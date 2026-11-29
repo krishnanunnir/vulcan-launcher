@@ -25,7 +25,12 @@
   .val { font-size:13.5px; font-variant-numeric:tabular-nums; text-align:right; color:var(--muted); }
   .v .name, .v .val { font-weight:700; color:var(--ink); }
   .v .bar { background:var(--vulcan); }
-  .one { padding:0; } .one header, .one .sub, .one footer, .one h2 { display:none; } .one .grid { display:block; } .one .card { border:none; border-radius:0; }
+  /* README images (?chart=N, &theme=dark): GitHub's page colours, no card, larger type */
+  .one { padding:0; --card:#FFFFFF; background:var(--card); } .one header, .one .sub, .one footer, .one h2, .one .hint { display:none; }
+  .one .grid { display:block; } .one .card { border:none; border-radius:0; padding:14px 4px; }
+  .one .row { grid-template-columns:104px 1fr 84px; gap:14px; margin:0 0 12px; } .one .row:last-child { margin:0; }
+  .one .name, .one .val { font-size:17px; } .one .track { height:28px; border-radius:8px; } .one .bar { border-radius:8px; }
+  .dark { --card:#0D1117; --ink:#F0F6FC; --muted:#9198A1; --track:#151B23; --other:#3D444D; }
   footer { color:var(--muted); font-size:12px; margin-top:20px; line-height:1.55; }
 </style>
 </head>
@@ -46,6 +51,7 @@ const charts = [
 // ?chart=N renders only that card, for the README images (docs/screenshots/benchmark-N.png)
 const only = new URLSearchParams(location.search).get("chart");
 if (only !== null) document.body.classList.add("one");
+if (new URLSearchParams(location.search).get("theme") === "dark") document.body.classList.add("dark");
 const grid = document.getElementById("grid");
 for (const c of charts.filter((_, i) => only === null || i == only)) {
   const max = Math.max(...Object.values(c.data));
