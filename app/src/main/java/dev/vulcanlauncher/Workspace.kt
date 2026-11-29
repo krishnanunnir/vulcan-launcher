@@ -10,21 +10,21 @@ import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
-import android.view.animation.Interpolator
-import android.widget.EdgeEffect
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
+import android.view.animation.Interpolator
+import android.widget.EdgeEffect
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
-import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * The page a released swipe settles on, by Launcher3's rule. [pos]: scroll position in pages; [from]: the page the swipe
- * started on; [vx]: release velocity (px/s, negative toward the next page). A fling faster than [flingV], or a drag past
- * 40% of a page, moves one page on (a fling's direction wins); flung back against a long drag, it returns. Else the nearest.
+ * The page a released swipe settles on, by Launcher3's rule. [pos]: scroll position in pages; [from]: the page the
+ * swipe started on; [vx]: release velocity (px/s, negative toward the next page). A fling faster than [flingV], or a
+ * drag past 40% of a page, moves one page on (a fling's direction wins); flung back against a long drag, it returns.
+ * Else the nearest.
  */
 fun releasePage(from: Int, pos: Float, vx: Float, flingV: Float): Int {
     val base = if (pos >= from) floor(pos).toInt() else ceil(pos).toInt() // the page being left
@@ -53,16 +53,23 @@ fun snapDuration(dist: Int, width: Int, velocity: Float, minFlingV: Float, minSn
 }
 
 /** Launcher3's SCROLL curve: quintic ease-out, so a snapped page lands softly. */
-val SCROLL = Interpolator { t -> val u = t - 1; u * u * u * u * u + 1 }
+val SCROLL = Interpolator { t ->
+    val u = t - 1
+    u * u * u * u * u + 1
+}
 
-/** Before Android 12 (no stretch overscroll): overscroll past an edge by [over] px, damped so it resists more the further it goes and never passes [limit]. */
-fun rubberBand(over: Float, limit: Float) = if (limit <= 0f) 0f else Math.copySign(limit * (1 - 1 / (abs(over) * 0.55f / limit + 1)), over)
+/**
+ * Before Android 12 (no stretch overscroll): overscroll past an edge by [over] px, damped so it resists more the
+ * further it goes and never passes [limit].
+ */
+fun rubberBand(over: Float, limit: Float) =
+    if (limit <= 0f) 0f else Math.copySign(limit * (1 - 1 / (abs(over) * 0.55f / limit + 1)), over)
 
 /**
  * Horizontally paged screens (home pages, dock pages, drawer pages). Turning pages is a child's claim on home's touch
- * ([HomeTouch]): past its slop sideways it calls requestDisallowInterceptTouchEvent. Swipes up and down, double taps and
- * two-finger gestures are home's root's. Reports the swipes past the first and last page ("swipeRight", "swipeLeft")
- * through [onGesture].
+ * ([HomeTouch]): past its slop sideways it calls requestDisallowInterceptTouchEvent. Swipes up and down, double taps
+ * and two-finger gestures are home's root's. Reports the swipes past the first and last page ("swipeRight",
+ * "swipeLeft") through [onGesture].
  */
 class Workspace(context: Context) : ViewGroup(context) {
     var onGesture: (String) -> Unit = {}
@@ -70,7 +77,8 @@ class Workspace(context: Context) : ViewGroup(context) {
     var onScroll: (Float) -> Unit = {}
     /**
      * Optional live swipe right past the first page: called with px pulled so far while the finger moves, then once
-     * more with [end] and the release velocity (px/s). Returning true takes the gesture over (no stretch, no "swipeRight").
+     * more with [end] and the release velocity (px/s). Returning true takes the gesture over (no stretch, no
+     * "swipeRight").
      */
     var onEdgePull: ((px: Float, vx: Float, end: Boolean) -> Boolean)? = null
     private var edgePulling = false
@@ -83,7 +91,10 @@ class Workspace(context: Context) : ViewGroup(context) {
      * The transition effect is off meanwhile, as in Launcher3's spring-loaded workspace.
      */
     var gap = 0f
-        set(v) { field = v; if (width > 0) onScrollChanged(scrollX, 0, scrollX, 0) }
+        set(v) {
+            field = v
+            if (width > 0) onScrollChanged(scrollX, 0, scrollX, 0)
+        }
 
     /**
      * The overview: a tap picks the page under it (-1 for none), a hold lifts it ([onPageHold]); swipes still turn
@@ -91,9 +102,12 @@ class Workspace(context: Context) : ViewGroup(context) {
      */
     var onPageTap: ((Int) -> Unit)? = null
     var onPageHold: ((Int) -> Unit)? = null
-    // Bound to home's lifetime: a rebuild mid-hold replaces this workspace, and its hold must not lift a page of the new one.
+    // Bound to home's lifetime: a rebuild mid-hold replaces this workspace, and its hold must not lift a page of the
+    // new one.
     private var hold: Runnable? = null
-    private val home get() = context as MainActivity
+    private val home
+        get() = context as MainActivity
+
     /** The touch began in the overview: the hold that opens it ends with a lift that must not count as a tap. */
     private var overviewTouch = false
 
@@ -109,8 +123,10 @@ class Workspace(context: Context) : ViewGroup(context) {
 
     var current = 0
         private set
+
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
-    // Launcher3's paging thresholds: twice the touch slop to start, 500 dp/s to fling, 250 dp/s to time a snap by speed.
+    // Launcher3's paging thresholds: twice the touch slop to start, 500 dp/s to fling, 250 dp/s to time a snap by
+    // speed.
     private val pageSlop = ViewConfiguration.get(context).scaledPagingTouchSlop
     private val density = context.resources.displayMetrics.density
     private val flingV = 500 * density
@@ -133,22 +149,35 @@ class Workspace(context: Context) : ViewGroup(context) {
     private val pointer = PointerTrack()
     private var anim: ValueAnimator? = null
 
-    /** Space (px) between each page's grid and the edges of its slot, left and right, top, and bottom: Page padding (#96). */
+    /**
+     * Space (px) between each page's grid and the edges of its slot, left and right, top, and bottom: Page padding
+     * (#96).
+     */
     var marginX = 0
     var marginTop = 0
     var marginBottom = 0
 
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
-        val w = MeasureSpec.getSize(widthSpec); val h = MeasureSpec.getSize(heightSpec)
-        val mx = marginX.coerceAtMost(w / 4); val mt = marginTop.coerceAtMost(h / 4); val mb = marginBottom.coerceAtMost(h / 4)
-        for (i in 0 until childCount) getChildAt(i).measure(MeasureSpec.makeMeasureSpec(w - 2 * mx, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h - mt - mb, MeasureSpec.EXACTLY))
+        val w = MeasureSpec.getSize(widthSpec)
+        val h = MeasureSpec.getSize(heightSpec)
+        val mx = marginX.coerceAtMost(w / 4)
+        val mt = marginTop.coerceAtMost(h / 4)
+        val mb = marginBottom.coerceAtMost(h / 4)
+        for (i in 0 until childCount) getChildAt(i)
+            .measure(
+                MeasureSpec.makeMeasureSpec(w - 2 * mx, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(h - mt - mb, MeasureSpec.EXACTLY),
+            )
         setMeasuredDimension(w, h)
     }
 
     // ponytail: pages run left to right in right-to-left languages too (each page's grid is mirrored, see CellLayout);
-    // Launcher3 also reverses the page order, which means mirroring scrollX, the transition effects and the edge gestures.
+    // Launcher3 also reverses the page order, which means mirroring scrollX, the transition effects and the edge
+    // gestures.
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-        val mx = marginX.coerceAtMost(width / 4); val mt = marginTop.coerceAtMost(height / 4); val mb = marginBottom.coerceAtMost(height / 4)
+        val mx = marginX.coerceAtMost(width / 4)
+        val mt = marginTop.coerceAtMost(height / 4)
+        val mb = marginBottom.coerceAtMost(height / 4)
         for (i in 0 until childCount) getChildAt(i).layout(i * width + mx, mt, (i + 1) * width - mx, height - mb)
         scrollTo(current * width, 0)
         // A page added while shrunk (the overview's "+") takes its place in the gap once it's laid out.
@@ -157,20 +186,25 @@ class Workspace(context: Context) : ViewGroup(context) {
 
     /** [velocity]: the finger's speed (px/s) on release; the page leaves at that speed and slows to a stop. */
     fun snapTo(page: Int, animate: Boolean = true, velocity: Float = 0f) {
-        val target = when {
-            infinite && childCount > 1 && page >= childCount -> 0
-            infinite && childCount > 1 && page < 0 -> childCount - 1
-            else -> page.coerceIn(0, maxOf(0, childCount - 1))
-        }
+        val target =
+            when {
+                infinite && childCount > 1 && page >= childCount -> 0
+                infinite && childCount > 1 && page < 0 -> childCount - 1
+                else -> page.coerceIn(0, maxOf(0, childCount - 1))
+            }
         current = target
         anim?.cancel()
-        if (!animate || width == 0 || scrollX == current * width) { scrollTo(current * width, 0); return }
-        anim = ValueAnimator.ofInt(scrollX, current * width).apply {
-            duration = snapDuration(abs(current * width - scrollX), width, velocity, minFling, minSnapV)
-            interpolator = SCROLL
-            addUpdateListener { scrollTo(it.animatedValue as Int, 0) }
-            start()
+        if (!animate || width == 0 || scrollX == current * width) {
+            scrollTo(current * width, 0)
+            return
         }
+        anim =
+            ValueAnimator.ofInt(scrollX, current * width).apply {
+                duration = snapDuration(abs(current * width - scrollX), width, velocity, minFling, minSnapV)
+                interpolator = SCROLL
+                addUpdateListener { scrollTo(it.animatedValue as Int, 0) }
+                start()
+            }
     }
 
     override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
@@ -180,7 +214,8 @@ class Workspace(context: Context) : ViewGroup(context) {
         // texture instead of redrawing every icon each frame. At rest no page holds one.
         val w = width
         val moving = l % w != 0
-        // [w], not `width`: inside apply that's the page's own, 0 for a page not laid out yet (the overview's new one) (#70).
+        // [w], not `width`: inside apply that's the page's own, 0 for a page not laid out yet (the overview's new one)
+        // (#70).
         for (i in 0 until childCount) getChildAt(i).apply {
             val o = (i * w - l) / w.toFloat()
             applyTransform(if (gap > 0f) PageTransform() else pageTransform(effect, o))
@@ -195,21 +230,26 @@ class Workspace(context: Context) : ViewGroup(context) {
     private fun itemAt(wx: Float, wy: Float): Pair<View, FloatArray>? {
         val page = getChildAt(current) as? ViewGroup ?: return null
         // Into the page's own coordinates: Page margins inset it in its slot (#96).
-        val x = wx - page.left + scrollX; val y = wy - page.top
+        val x = wx - page.left + scrollX
+        val y = wy - page.top
         for (i in page.childCount - 1 downTo 0) {
             val c = page.getChildAt(i)
-            if (c.visibility == View.VISIBLE && x >= c.left && x < c.right && y >= c.top && y < c.bottom) return c to floatArrayOf(x - c.left, y - c.top)
+            if (c.visibility == View.VISIBLE && x >= c.left && x < c.right && y >= c.top && y < c.bottom)
+                return c to floatArrayOf(x - c.left, y - c.top)
         }
         return null
     }
 
     private val at = IntArray(2)
     private val origin = IntArray(2)
+
     /** [itemAt] for a point in [root]'s coordinates, while this view is showing. */
     fun itemAt(root: View, rx: Float, ry: Float): Pair<View, FloatArray>? {
         if (!isShown) return null
-        getLocationInWindow(at); root.getLocationInWindow(origin)
-        val x = rx - (at[0] - origin[0]); val y = ry - (at[1] - origin[1])
+        getLocationInWindow(at)
+        root.getLocationInWindow(origin)
+        val x = rx - (at[0] - origin[0])
+        val y = ry - (at[1] - origin[1])
         return if (x < 0 || y < 0 || x >= width || y >= height) null else itemAt(x, y)
     }
 
@@ -221,34 +261,47 @@ class Workspace(context: Context) : ViewGroup(context) {
         }
         velocity?.addMovement(ev)
         pointer.onEvent(ev)
-        val x = pointer.x; val y = pointer.y
+        val x = pointer.x
+        val y = pointer.y
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 anim?.cancel()
-                downX = x; downY = y; startScroll = scrollX; mode = NONE
-                velocity?.recycle(); velocity = VelocityTracker.obtain().apply { addMovement(ev) }
+                downX = x
+                downY = y
+                startScroll = scrollX
+                mode = NONE
+                velocity?.recycle()
+                velocity = VelocityTracker.obtain().apply { addMovement(ev) }
                 overviewTouch = onPageTap != null
                 if (overviewTouch) {
-                    hold = home.later(ViewConfiguration.getLongPressTimeout().toLong()) {
-                        if (mode == NONE && parent != null && hasWindowFocus()) { mode = DONE; onPageHold?.invoke(pageAt(downX, downY)) }
-                    }
+                    hold =
+                        home.later(ViewConfiguration.getLongPressTimeout().toLong()) {
+                            if (mode == NONE && parent != null && hasWindowFocus()) {
+                                mode = DONE
+                                onPageHold?.invoke(pageAt(downX, downY))
+                            }
+                        }
                     home.whenTouchEnds { home.cancelLater(hold) }
                 }
             }
-            MotionEvent.ACTION_MOVE -> if (mode == NONE) {
-                val dx = abs(x - downX)
-                val dy = abs(y - downY)
-                // Sideways on a widget stack: left to the stack, which flips its widgets.
-                if (dx > pageSlop && dx > dy && itemAt(downX, downY)?.first is WidgetStack) mode = CHILD
-                else if (dx > pageSlop && dx > dy) {
-                    // The page starts moving from where the finger is now, not jumping the slop it took to decide.
-                    mode = HORIZONTAL; fromPage = current; startScroll += (x - downX).toInt()
-                    parent?.requestDisallowInterceptTouchEvent(true)
+            MotionEvent.ACTION_MOVE ->
+                if (mode == NONE) {
+                    val dx = abs(x - downX)
+                    val dy = abs(y - downY)
+                    // Sideways on a widget stack: left to the stack, which flips its widgets.
+                    if (dx > pageSlop && dx > dy && itemAt(downX, downY)?.first is WidgetStack) mode = CHILD
+                    else if (dx > pageSlop && dx > dy) {
+                        // The page starts moving from where the finger is now, not jumping the slop it took to decide.
+                        mode = HORIZONTAL
+                        fromPage = current
+                        startScroll += (x - downX).toInt()
+                        parent?.requestDisallowInterceptTouchEvent(true)
+                    }
+                    // Up or down first: not a page turn, whoever takes it.
+                    else if (dy > slop && dy > dx) mode = CHILD
                 }
-                // Up or down first: not a page turn, whoever takes it.
-                else if (dy > slop && dy > dx) mode = CHILD
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> finish(ev)
+            MotionEvent.ACTION_UP,
+            MotionEvent.ACTION_CANCEL -> finish(ev)
         }
         return mode == HORIZONTAL
     }
@@ -259,21 +312,50 @@ class Workspace(context: Context) : ViewGroup(context) {
         val vx = tracker?.xVelocity ?: 0f
         val dx = pointer.x - downX
         val last = childCount - 1
-        // A touch taken away (CANCEL: the system drag starting, a parent stepping in) settles the page but is no gesture (#129).
+        // A touch taken away (CANCEL: the system drag starting, a parent stepping in) settles the page but is no
+        // gesture (#129).
         val up = ev.actionMasked == MotionEvent.ACTION_UP
         home.cancelLater(hold)
-        if (onPageTap != null) when {
-            mode == HORIZONTAL -> snapTo(releasePage(fromPage, scrollX / maxOf(1, width).toFloat(), vx, flingV), velocity = vx)
-            mode == NONE && ev.actionMasked == MotionEvent.ACTION_UP && overviewTouch -> onPageTap?.invoke(pageAt(pointer.x, pointer.y))
+        if (onPageTap != null)
+            when {
+                mode == HORIZONTAL ->
+                    snapTo(releasePage(fromPage, scrollX / maxOf(1, width).toFloat(), vx, flingV), velocity = vx)
+                mode == NONE && ev.actionMasked == MotionEvent.ACTION_UP && overviewTouch ->
+                    onPageTap?.invoke(pageAt(pointer.x, pointer.y))
+            }
+        else
+            when {
+                mode == HORIZONTAL && edgePulling -> {
+                    snapTo(0)
+                    onEdgePull?.invoke(if (ev.actionMasked == MotionEvent.ACTION_UP) edgePx else 0f, vx, true)
+                }
+                mode == HORIZONTAL && up && current == 0 && dx > slop * 6 && !infinite && scrollX <= 0 -> {
+                    snapTo(0)
+                    onGesture("swipeRight")
+                }
+                mode == HORIZONTAL &&
+                    up &&
+                    current == last &&
+                    dx < -slop * 6 &&
+                    !infinite &&
+                    scrollX >= last * width -> {
+                    snapTo(last)
+                    onGesture("swipeLeft")
+                }
+                mode == HORIZONTAL ->
+                    snapTo(releasePage(fromPage, scrollX / maxOf(1, width).toFloat(), vx, flingV), velocity = vx)
+            }
+        velocity?.recycle()
+        velocity = null
+        mode = NONE
+        edgePulling = false
+        if (pulledLeft != 0f || pulledRight != 0f) {
+            edgeLeft.onRelease()
+            edgeRight.onRelease()
+            pulledLeft = 0f
+            pulledRight = 0f
+            postInvalidateOnAnimation()
         }
-        else when {
-            mode == HORIZONTAL && edgePulling -> { snapTo(0); onEdgePull?.invoke(if (ev.actionMasked == MotionEvent.ACTION_UP) edgePx else 0f, vx, true) }
-            mode == HORIZONTAL && up && current == 0 && dx > slop * 6 && !infinite && scrollX <= 0 -> { snapTo(0); onGesture("swipeRight") }
-            mode == HORIZONTAL && up && current == last && dx < -slop * 6 && !infinite && scrollX >= last * width -> { snapTo(last); onGesture("swipeLeft") }
-            mode == HORIZONTAL -> snapTo(releasePage(fromPage, scrollX / maxOf(1, width).toFloat(), vx, flingV), velocity = vx)
-        }
-        velocity?.recycle(); velocity = null; mode = NONE; edgePulling = false
-        if (pulledLeft != 0f || pulledRight != 0f) { edgeLeft.onRelease(); edgeRight.onRelease(); pulledLeft = 0f; pulledRight = 0f; postInvalidateOnAnimation() }
     }
 
     /** Stretches the edge being pulled past by [over] px (negative: before the first page), as a share of the page. */
@@ -281,8 +363,14 @@ class Workspace(context: Context) : ViewGroup(context) {
         if (Build.VERSION.SDK_INT < 31 || width == 0) return
         val left = maxOf(0f, -over) / width
         val right = maxOf(0f, over) / width
-        if (left != pulledLeft) { edgeLeft.onPullDistance(left - pulledLeft, 1 - y / height); pulledLeft = left }
-        if (right != pulledRight) { edgeRight.onPullDistance(right - pulledRight, y / height); pulledRight = right }
+        if (left != pulledLeft) {
+            edgeLeft.onPullDistance(left - pulledLeft, 1 - y / height)
+            pulledLeft = left
+        }
+        if (right != pulledRight) {
+            edgeRight.onPullDistance(right - pulledRight, y / height)
+            pulledRight = right
+        }
         postInvalidateOnAnimation()
     }
 
@@ -316,12 +404,23 @@ class Workspace(context: Context) : ViewGroup(context) {
             val x = (startScroll - (pointer.x - downX)).toInt()
             val inside = x.coerceIn(0, max)
             edgePx = maxOf(0, -x).toFloat()
-            if (!infinite && onPageTap == null && (edgePulling || edgePx > 0) && onEdgePull?.invoke(edgePx, 0f, false) == true) { edgePulling = true; scrollTo(0, 0) }
-            else when {
-                infinite -> scrollTo(inside, 0)
-                stretch -> { scrollTo(inside, 0); pull((x - inside).toFloat(), pointer.y) }
-                else -> scrollTo(inside + rubberBand((x - inside).toFloat(), width / 8f).toInt(), 0)
-            }
+            if (
+                !infinite &&
+                    onPageTap == null &&
+                    (edgePulling || edgePx > 0) &&
+                    onEdgePull?.invoke(edgePx, 0f, false) == true
+            ) {
+                edgePulling = true
+                scrollTo(0, 0)
+            } else
+                when {
+                    infinite -> scrollTo(inside, 0)
+                    stretch -> {
+                        scrollTo(inside, 0)
+                        pull((x - inside).toFloat(), pointer.y)
+                    }
+                    else -> scrollTo(inside + rubberBand((x - inside).toFloat(), width / 8f).toInt(), 0)
+                }
         }
         return true
     }
@@ -333,20 +432,27 @@ class Workspace(context: Context) : ViewGroup(context) {
         super.onInitializeAccessibilityNodeInfo(info)
         info.isScrollable = childCount > 1
         if (childCount > 1 && (infinite || current > 0)) info.addAction(AccessibilityAction.ACTION_SCROLL_BACKWARD)
-        if (childCount > 1 && (infinite || current < childCount - 1)) info.addAction(AccessibilityAction.ACTION_SCROLL_FORWARD)
+        if (childCount > 1 && (infinite || current < childCount - 1))
+            info.addAction(AccessibilityAction.ACTION_SCROLL_FORWARD)
     }
 
     override fun performAccessibilityAction(action: Int, args: Bundle?): Boolean {
-        val to = when (action) {
-            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> current + 1
-            AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> current - 1
-            else -> return super.performAccessibilityAction(action, args)
-        }
+        val to =
+            when (action) {
+                AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> current + 1
+                AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> current - 1
+                else -> return super.performAccessibilityAction(action, args)
+            }
         if (childCount < 2) return false
         snapTo(to)
         announceForAccessibility(context.getString(R.string.page_of, current + 1, childCount))
         return true
     }
 
-    private companion object { const val NONE = 0; const val HORIZONTAL = 1; const val DONE = 4; const val CHILD = 5 }
+    private companion object {
+        const val NONE = 0
+        const val HORIZONTAL = 1
+        const val DONE = 4
+        const val CHILD = 5
+    }
 }

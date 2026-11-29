@@ -11,10 +11,14 @@ class StringsTest {
     /** Strings by name; a plural's quantities are joined, which keeps their format arguments together. */
     private fun strings(f: File): Map<String, String> {
         val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(f)
-        return listOf("string", "plurals").flatMap { tag ->
-            val nodes = doc.getElementsByTagName(tag)
-            (0 until nodes.length).map { nodes.item(it).attributes.getNamedItem("name").nodeValue to nodes.item(it).textContent }
-        }.toMap()
+        return listOf("string", "plurals")
+            .flatMap { tag ->
+                val nodes = doc.getElementsByTagName(tag)
+                (0 until nodes.length).map {
+                    nodes.item(it).attributes.getNamedItem("name").nodeValue to nodes.item(it).textContent
+                }
+            }
+            .toMap()
     }
 
     /** The distinct format arguments, so a plural with more or fewer quantities than English still compares equal. */

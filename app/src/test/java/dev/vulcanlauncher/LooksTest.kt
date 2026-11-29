@@ -1,18 +1,18 @@
 package dev.vulcanlauncher
 
+import kotlin.math.hypot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.hypot
 
 class LooksTest {
     @Test
     fun fitItemsMovesWhatNoLongerFits() {
         val keep = Item(0, 0, 0, pkg = "a")
-        val offGrid = Item(0, 4, 4, pkg = "b")           // 5x5 → 4x4
-        val lostPage = Item(2, 0, 0, pkg = "c")          // 3 pages → 2
-        val dock = Item(DOCK, 4, 0, pkg = "d")           // 5 dock slots → 4
+        val offGrid = Item(0, 4, 4, pkg = "b") // 5x5 → 4x4
+        val lostPage = Item(2, 0, 0, pkg = "c") // 3 pages → 2
+        val dock = Item(DOCK, 4, 0, pkg = "d") // 5 dock slots → 4
         val wide = Item(1, 0, 0, w = 5, h = 2, widgetId = 7)
         val out = fitItems(listOf(keep, offGrid, lostPage, dock, wide), pages = 2, cols = 4, rows = 4, dockCols = 4)
         assertEquals(5, out.size)
@@ -27,7 +27,15 @@ class LooksTest {
     fun fitItemsMovesNegativeCellsAndEmptySizes() {
         val keep = Item(0, 0, 0, pkg = "a")
         // As read from outside: wellFormed puts a bad cell off the grid, and fitItems moves it.
-        val out = fitItems(listOf(keep, Item(0, -1, 0, pkg = "b"), Item(0, 2, 2, w = 0, h = -3, pkg = "c")).mapNotNull(::wellFormed), pages = 1, cols = 4, rows = 4, dockCols = 4)
+        val out =
+            fitItems(
+                listOf(keep, Item(0, -1, 0, pkg = "b"), Item(0, 2, 2, w = 0, h = -3, pkg = "c"))
+                    .mapNotNull(::wellFormed),
+                pages = 1,
+                cols = 4,
+                rows = 4,
+                dockCols = 4,
+            )
         assertEquals(listOf(keep, Item(0, 1, 0, pkg = "b"), Item(0, 2, 0, pkg = "c")), out)
     }
 
@@ -41,13 +49,20 @@ class LooksTest {
     @Test
     fun shapes() {
         assertNull(shapeOutline("system"))
-        for (s in SHAPES.drop(1)) shapeOutline(s)!!.forEach { (x, y) -> assertTrue(s, x in -1e-4f..1.0001f && y in -1e-4f..1.0001f) }
+        for (s in SHAPES.drop(1)) shapeOutline(s)!!.forEach { (x, y) ->
+            assertTrue(s, x in -1e-4f..1.0001f && y in -1e-4f..1.0001f)
+        }
         shapeOutline("circle")!!.forEach { (x, y) -> assertEquals(0.5, hypot(x - 0.5, y - 0.5), 1e-4) }
         assertEquals(listOf(0f to 0f, 1f to 0f, 1f to 1f, 0f to 1f), shapeOutline("square"))
         assertEquals(6, shapeOutline("hexagon")!!.size)
         // A teardrop badge's sharp corner points at the icon's centre, wherever the badge sits.
-        for ((pos, point) in mapOf("topRight" to (0f to 1f), "topLeft" to (1f to 1f), "bottomRight" to (0f to 0f), "bottomLeft" to (1f to 0f)))
-            assertTrue(pos, point in badgeOutline("teardrop", pos))
+        for ((pos, point) in
+            mapOf(
+                "topRight" to (0f to 1f),
+                "topLeft" to (1f to 1f),
+                "bottomRight" to (0f to 0f),
+                "bottomLeft" to (1f to 0f),
+            )) assertTrue(pos, point in badgeOutline("teardrop", pos))
         assertEquals(shapeOutline("circle"), badgeOutline("circle", "bottomLeft"))
         assertEquals(SHAPES.size, SHAPE_NAMES.size)
     }
@@ -79,13 +94,17 @@ class LooksTest {
         }
     }
 
-    /** Every setting of a sectioned page shows in exactly one of its sections, and every section key is a real setting. */
+    /**
+     * Every setting of a sectioned page shows in exactly one of its sections, and every section key is a real setting.
+     */
     @Test
     fun sectionsCoverEverySetting() {
         for ((group, sections) in SECTIONS) {
             val listed = sections.flatMap { it.second }.filterNot { it.startsWith("@") }
             assertEquals(group, listed.size, listed.toSet().size)
-            val keys = LOOKS.filter { it.group == group }.map { it.key } + if (group == LOOK) listOf("iconPack") else emptyList()
+            val keys =
+                LOOKS.filter { it.group == group }.map { it.key } +
+                    if (group == LOOK) listOf("iconPack") else emptyList()
             assertEquals(group, keys.toSet(), listed.toSet())
         }
     }
@@ -97,8 +116,8 @@ class LooksTest {
     @Test
     fun settingsStayWithinBudget() {
         assertTrue("${LOOKS.size} settings, budget $SETTINGS_BUDGET", LOOKS.size <= SETTINGS_BUDGET)
-        for ((group, sections) in SECTIONS) for ((title, keys) in sections)
-            if (keys !== GESTURE_KEYS) assertTrue("$group section $title has ${keys.size} rows", keys.size <= MAX_SECTION_ROWS)
+        for ((group, sections) in SECTIONS) for ((title, keys) in sections) if (keys !== GESTURE_KEYS)
+            assertTrue("$group section $title has ${keys.size} rows", keys.size <= MAX_SECTION_ROWS)
     }
 
     @Test
@@ -114,7 +133,8 @@ class LooksTest {
         assertEquals(Triple(0, 0, 0), paddingOf(""))
     }
 
-    @Test fun gridNumbersStayWithinTheirSetting() {
+    @Test
+    fun gridNumbersStayWithinTheirSetting() {
         fun c(key: String) = choiceOf(key)!!
         assertEquals(9, c("pages").intOf("100000"))
         assertEquals(3, c("cols").intOf("-4"))
@@ -123,21 +143,28 @@ class LooksTest {
         assertEquals(7, c("rows").intOf("7"))
     }
 
-    @Test fun aHugeSizeDoesNotOverflowIntoAFit() {
+    @Test
+    fun aHugeSizeDoesNotOverflowIntoAFit() {
         val huge = Item(0, 1, 0, w = Int.MAX_VALUE, h = 1, pkg = "a")
         val moved = fitItems(listOfNotNull(wellFormed(huge)), 1, 5, 5, 5).single()
         assertEquals(5, moved.w)
-        assertEquals(Item(0, MAX_CELL, MAX_CELL, w = MAX_CELL, h = 1), itemsFromJson(itemsToJson(listOf(Item(0, 1, 2, w = Int.MAX_VALUE, h = Int.MIN_VALUE)))).single())
+        assertEquals(
+            Item(0, MAX_CELL, MAX_CELL, w = MAX_CELL, h = 1),
+            itemsFromJson(itemsToJson(listOf(Item(0, 1, 2, w = Int.MAX_VALUE, h = Int.MIN_VALUE)))).single(),
+        )
     }
 
     /** Only settings home reads when used skip the rebuild; a new one is rebuilt for until it's proven otherwise. */
-    @Test fun onlyUseTimeSettingsSkipTheRebuild() {
+    @Test
+    fun onlyUseTimeSettingsSkipTheRebuild() {
         val live = LOOKS.filter { it.reload == Reload.LIVE }.map { it.key }.toSet()
         assertEquals(GESTURE_KEYS.toSet() - setOf("g_swipeUp", "g_swipeRight") + setOf("homeButton", "homeFirst"), live)
     }
 
     private companion object {
-        const val SETTINGS_BUDGET = 123 // 123 for the search result switches (#135), the owner's yes 2026-11-27; 120 for Widget padding (#121), the owner's yes 2026-11-24; 118 since Pages and Default page are the layout's (2026-11-27)
+        const val SETTINGS_BUDGET =
+            123 // 123 for the search result switches (#135), the owner's yes 2026-11-27; 120 for Widget padding (#121),
+        // the owner's yes 2026-11-24; 118 since Pages and Default page are the layout's (2026-11-27)
         const val MAX_SECTION_ROWS = 8
     }
 }

@@ -10,11 +10,19 @@ class Lifetime {
     var generation = 0
         private set
 
-    fun end() { generation++ }
+    fun end() {
+        generation++
+    }
 
     /** True while the lifetime this was taken in lasts. */
-    fun token(): () -> Boolean { val g = generation; return { g == generation } }
+    fun token(): () -> Boolean {
+        val g = generation
+        return { g == generation }
+    }
 
     /** [block], doing nothing once the lifetime it was bound in has ended. */
-    fun bind(block: () -> Unit): () -> Unit { val alive = token(); return { if (alive()) block() } }
+    fun bind(block: () -> Unit): () -> Unit {
+        val alive = token()
+        return { if (alive()) block() }
+    }
 }

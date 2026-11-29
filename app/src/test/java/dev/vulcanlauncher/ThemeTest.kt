@@ -6,6 +6,7 @@ import org.junit.Test
 
 class ThemeTest {
     private fun lum(c: Int) = luminance(c)
+
     /** WCAG contrast ratio; M3 pairs text roles with their containers at 4.5:1 or more. */
     private fun contrast(a: Int, b: Int) = (maxOf(lum(a), lum(b)) + 0.05) / (minOf(lum(a), lum(b)) + 0.05)
 
@@ -14,7 +15,11 @@ class ThemeTest {
         val blue = 0xFF1E88E5.toInt()
         assertEquals(0xFF000000.toInt(), tone(blue, 0, 1f, 1f))
         assertEquals(0xFFFFFFFF.toInt(), tone(blue, 100, 1f, 1f))
-        assertEquals(119.0, (tone(0xFFFF0000.toInt(), 50, 0f, 1f) and 255).toDouble(), 1.0) // no saturation: grey at L* 50 (#777777)
+        assertEquals(
+            119.0,
+            (tone(0xFFFF0000.toInt(), 50, 0f, 1f) and 255).toDouble(),
+            1.0,
+        ) // no saturation: grey at L* 50 (#777777)
         val red = tone(0xFFFF0000.toInt(), 50, 1f, 1f) // hue kept: red dominates
         assertTrue((red shr 16 and 255) > 3 * (red shr 8 and 255))
         assertEquals(0xFF804020.toInt(), blend(0xFF000000.toInt(), 0xFFFF8040.toInt(), 0.5f) or 0xFF000000.toInt())
@@ -22,14 +27,26 @@ class ThemeTest {
 
     @Test
     fun schemeContrast() {
-        for (seed in listOf(0xFF1E88E5.toInt(), 0xFFFDD835.toInt(), 0xFF6750A4.toInt(), 0xFF9E9E9E.toInt(), 0xFF43A047.toInt(), 0xFFE53935.toInt(), 0xFF000000.toInt())) for (dark in listOf(false, true)) {
+        for (seed in
+            listOf(
+                0xFF1E88E5.toInt(),
+                0xFFFDD835.toInt(),
+                0xFF6750A4.toInt(),
+                0xFF9E9E9E.toInt(),
+                0xFF43A047.toInt(),
+                0xFFE53935.toInt(),
+                0xFF000000.toInt(),
+            )) for (dark in listOf(false, true)) {
             check(seedPalette(seed, dark), "seed ${Integer.toHexString(seed)} dark=$dark", dark)
         }
         for (dark in listOf(false, true)) {
             val p = appliancePalette(dark)
             check(p, "appliance dark=$dark", dark)
             // The signal as a glyph or dot on the housing and in a well: 3:1, the WCAG minimum for graphics.
-            for (bg in listOf(p.surface, p.well)) assertTrue("appliance signalInk dark=$dark", contrast(p.signalInk, bg) >= 3.0)
+            for (bg in listOf(p.surface, p.well)) assertTrue(
+                "appliance signalInk dark=$dark",
+                contrast(p.signalInk, bg) >= 3.0,
+            )
         }
         for (seed in listOf(0xFF1E88E5.toInt(), 0xFFFDD835.toInt())) for (dark in listOf(false, true)) {
             val p = amoledPalette(seedPalette(seed, dark))
@@ -41,8 +58,12 @@ class ThemeTest {
     @Test
     fun customColors() {
         // Every preset reads well before the user changes anything.
-        for (dark in listOf(false, true)) for (p in listOf(appliancePalette(dark), seedPalette(0xFF1E88E5.toInt(), dark), amoledPalette(seedPalette(0xFF1E88E5.toInt(), dark))))
-            assertEquals("preset dark=$dark", null, p.lowContrast())
+        for (dark in listOf(false, true)) for (p in
+            listOf(
+                appliancePalette(dark),
+                seedPalette(0xFF1E88E5.toInt(), dark),
+                amoledPalette(seedPalette(0xFF1E88E5.toInt(), dark)),
+            )) assertEquals("preset dark=$dark", null, p.lowContrast())
         val navy = 0xFF0A1A3A.toInt()
         val p = amoledPalette(appliancePalette(false, mapOf("surface" to navy, "accent" to 0xFFFF00FF.toInt())))
         assertEquals(navy, p.surface) // overrides survive AMOLED
@@ -51,25 +72,42 @@ class ThemeTest {
         // White background under the dark scheme's light text: caught.
         assertTrue(seedPalette(0xFF1E88E5.toInt(), true, mapOf("surface" to 0xFFFFFFFF.toInt())).lowContrast() != null)
         // A dark accent on a dark background: the accent's 3:1 is what fails.
-        assertEquals(3.0, seedPalette(0xFF1E88E5.toInt(), true, mapOf("accent" to 0xFF1C1DE8.toInt())).lowContrast()?.second)
+        assertEquals(
+            3.0,
+            seedPalette(0xFF1E88E5.toInt(), true, mapOf("accent" to 0xFF1C1DE8.toInt())).lowContrast()?.second,
+        )
         // A custom accent on M3 gets readable text on it.
-        assertTrue(seedPalette(0xFF1E88E5.toInt(), false, mapOf("accent" to 0xFFFDD835.toInt())).let { contrast(it.onPrimary, it.primary) >= 4.5 })
+        assertTrue(
+            seedPalette(0xFF1E88E5.toInt(), false, mapOf("accent" to 0xFFFDD835.toInt())).let {
+                contrast(it.onPrimary, it.primary) >= 4.5
+            },
+        )
     }
 
-    /** The Appliance dialogs' checked colour (res/values/themes.xml) is the switch-on green: a copy that must stay equal. */
+    /**
+     * The Appliance dialogs' checked colour (res/values/themes.xml) is the switch-on green: a copy that must stay
+     * equal.
+     */
     @Test
     fun applianceDialogAccentMatchesPalette() {
         val xml = java.io.File("src/main/res/values/themes.xml").readText()
-        fun accent(style: String) = Regex("""name="$style"[^>]*>\s*<item name="android:colorAccent">#(\w{6})<""").find(xml)!!.groupValues[1]
+        fun accent(style: String) =
+            Regex("""name="$style"[^>]*>\s*<item name="android:colorAccent">#(\w{6})<""").find(xml)!!.groupValues[1]
         assertEquals(hex(appliancePalette(false).on), "#" + accent("VulcanDialogAppliance"))
         assertEquals(hex(appliancePalette(true).on), "#" + accent("VulcanDialogApplianceDark"))
     }
 
     private fun check(p: Palette, name: String, dark: Boolean) {
-        for ((role, pair) in mapOf("surface" to (p.onSurface to p.surfaceHigh), "variant" to (p.onSurfaceVariant to p.surfaceHigh),
-            "primary" to (p.onPrimary to p.primary), "primaryContainer" to (p.onPrimaryContainer to p.primaryContainer),
-            "secondaryContainer" to (p.onSecondaryContainer to p.secondaryContainer), "inverse" to (p.inverseOnSurface to p.inverseSurface),
-            "error" to (p.onError to p.error))) {
+        for ((role, pair) in
+            mapOf(
+                "surface" to (p.onSurface to p.surfaceHigh),
+                "variant" to (p.onSurfaceVariant to p.surfaceHigh),
+                "primary" to (p.onPrimary to p.primary),
+                "primaryContainer" to (p.onPrimaryContainer to p.primaryContainer),
+                "secondaryContainer" to (p.onSecondaryContainer to p.secondaryContainer),
+                "inverse" to (p.inverseOnSurface to p.inverseSurface),
+                "error" to (p.onError to p.error),
+            )) {
             val ratio = contrast(pair.first, pair.second)
             assertTrue("$name $role $ratio", ratio >= 4.5)
         }

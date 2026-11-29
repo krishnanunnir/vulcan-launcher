@@ -13,7 +13,10 @@ class StyleLinkTest {
 
     @Test
     fun readsDesignerSettingsWithoutImportingPrivateOrInvalidValues() {
-        val url = link("""{"accent":"#abcdef","labels":false,"cols":6,"shape":"invalid","lat":"12.34","g_swipeDown":"app:example/Main/0","g_swipeUp":"shortcut:example/id/0"}""")
+        val url =
+            link(
+                """{"accent":"#abcdef","labels":false,"cols":6,"shape":"invalid","lat":"12.34","g_swipeDown":"app:example/Main/0","g_swipeUp":"shortcut:example/id/0"}""",
+            )
         assertEquals(mapOf("accent" to "#abcdef", "labels" to "off", "cols" to "6"), readStyleLink("  $url\n"))
         assertEquals(mapOf("labels" to "on"), readStyleLink(link("""{"labels":"on"}""")))
     }
@@ -37,8 +40,16 @@ class StyleLinkTest {
     @Test
     fun rejectsWrongSitesAndMalformedPayloads() {
         val valid = link("""{"labels":"off"}""")
-        for (url in listOf(valid.replace(".dev/", ".dev.example/"), valid.replace("/design/", "/other/"),
-            prefix + "?", link("[]"), link("{"), link("{}[]"), prefix + "a".repeat(8193))) {
+        for (url in
+            listOf(
+                valid.replace(".dev/", ".dev.example/"),
+                valid.replace("/design/", "/other/"),
+                prefix + "?",
+                link("[]"),
+                link("{"),
+                link("{}[]"),
+                prefix + "a".repeat(8193),
+            )) {
             assertNull(url.take(100), readStyleLink(url))
         }
     }

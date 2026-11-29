@@ -7,14 +7,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Layout version 3 keeps the page count and default page with the items. Every way they can arrive (an older layout,
- * a backup of either format, a style file) ends with them in the layout, and an older build refuses a version 3 one.
+ * Layout version 3 keeps the page count and default page with the items. Every way they can arrive (an older layout, a
+ * backup of either format, a style file) ends with them in the layout, and an older build refuses a version 3 one.
  */
 class PageMigrationTest {
-    private val items = listOf(Item(0, 1, 2, pkg = "a", cls = "A"), Item(3, 0, 0, pkg = "b", cls = "B"), Item(DOCK, 0, 0, pkg = "c", cls = "C"))
+    private val items =
+        listOf(
+            Item(0, 1, 2, pkg = "a", cls = "A"),
+            Item(3, 0, 0, pkg = "b", cls = "B"),
+            Item(DOCK, 0, 0, pkg = "c", cls = "C"),
+        )
+
     private fun JSONObject.files() = readableBackupFiles(this) { _, _ -> null }.first
 
-    @Test fun aVersionTwoLayoutTakesItsPagesFromWhereAdoptPagesPutThem() {
+    @Test
+    fun aVersionTwoLayoutTakesItsPagesFromWhereAdoptPagesPutThem() {
         // Before adoptPages runs, a version 2 layout has no page keys: one page, the first.
         val bare = decodeLayout(itemsToJson(items), "2", "1").value!!
         assertEquals(1 to 0, bare.pages to bare.defaultPage)
@@ -29,43 +36,67 @@ class PageMigrationTest {
         assertEquals(2, decodeLayout("[]", "3", "1", "3", "8").value!!.defaultPage)
     }
 
-    @Test fun aVersionThreeLayoutRoundTrips() {
+    @Test
+    fun aVersionThreeLayoutRoundTrips() {
         val f = layoutFile(items, 2, 4, 3)
         assertEquals("3", f["version"])
         val l = decodeLayout(f["items"], f["version"], f["sub"], f["pages"], f["defaultPage"]).value!!
         assertEquals(listOf(items, 2, 4, 3), listOf(l.items, l.sub, l.pages, l.defaultPage))
     }
 
-    @Test fun anOlderBuildRefusesANewerLayout() {
-        // This build refuses version 4; a build of version 2 refuses what this one writes by the same rule (v > its own).
+    @Test
+    fun anOlderBuildRefusesANewerLayout() {
+        // This build refuses version 4; a build of version 2 refuses what this one writes by the same rule (v > its
+        // own).
         assertNull(decodeLayout(itemsToJson(items), "4", "1", "2", "0").value)
         assertTrue(layoutFile(items, 1, 2, 0).getValue("version").toInt() > 2)
     }
 
-    @Test fun aReadableBackupCarriesThePagesInHomeAndForOlderBuildsInSettings() {
-        val doc = JSONObject(readableBackup(mapOf("cols" to "5"), items, 1, emptyMap(), emptyList(), 4, 2) { "s$it" }.toString())
-        assertEquals(4 to 2, doc.getJSONObject("home").getInt("pages") to doc.getJSONObject("home").getInt("defaultPage"))
-        assertEquals("4" to "2", doc.getJSONObject("settings").getString("pages") to doc.getJSONObject("settings").getString("defaultPage"))
+    @Test
+    fun aReadableBackupCarriesThePagesInHomeAndForOlderBuildsInSettings() {
+        val doc =
+            JSONObject(
+                readableBackup(mapOf("cols" to "5"), items, 1, emptyMap(), emptyList(), 4, 2) { "s$it" }.toString(),
+            )
+        assertEquals(
+            4 to 2,
+            doc.getJSONObject("home").getInt("pages") to doc.getJSONObject("home").getInt("defaultPage"),
+        )
+        assertEquals(
+            "4" to "2",
+            doc.getJSONObject("settings").getString("pages") to doc.getJSONObject("settings").getString("defaultPage"),
+        )
         val files = doc.files()
         assertEquals("4" to "2", files.getValue("layout")["pages"] to files.getValue("layout")["defaultPage"])
         assertTrue(PAGE_KEYS.none { it in files.getValue("looks") })
         assertEquals(items, itemsFromJson(files.getValue("layout").getValue("items")))
     }
 
-    @Test fun aReadableBackupFromBeforeVersionThreeHasThemInSettings() {
-        val l = JSONObject("""{"format":"vulcan-backup-2","settings":{"pages":"5","defaultPage":3},"home":{"items":[]}}""").files()
+    @Test
+    fun aReadableBackupFromBeforeVersionThreeHasThemInSettings() {
+        val l =
+            JSONObject("""{"format":"vulcan-backup-2","settings":{"pages":"5","defaultPage":3},"home":{"items":[]}}""")
+                .files()
         assertEquals("5" to "3", l.getValue("layout")["pages"] to l.getValue("layout")["defaultPage"])
         assertTrue(PAGE_KEYS.none { it in l.getValue("looks") })
         // home's win over settings'.
-        val both = JSONObject("""{"format":"vulcan-backup-2","settings":{"pages":"5"},"home":{"pages":2,"defaultPage":1,"items":[]}}""").files()
+        val both =
+            JSONObject(
+                    """{"format":"vulcan-backup-2","settings":{"pages":"5"},"home":{"pages":2,"defaultPage":1,"items":[]}}""",
+                )
+                .files()
         assertEquals("2" to "1", both.getValue("layout")["pages"] to both.getValue("layout")["defaultPage"])
         // Neither: one page, the first.
         val none = JSONObject("""{"format":"vulcan-backup-2","home":{"items":[]}}""").files()
         assertEquals("1" to "0", none.getValue("layout")["pages"] to none.getValue("layout")["defaultPage"])
     }
 
-    @Test fun aFormatOneBackupHasThemInItsLooks() {
-        val old = JSONObject("""{"format":"vulcan-backup-1","layout":{"items":"[]","version":"2"},"looks":{"pages":"4","defaultPage":"1","cols":"6"}}""")
+    @Test
+    fun aFormatOneBackupHasThemInItsLooks() {
+        val old =
+            JSONObject(
+                """{"format":"vulcan-backup-1","layout":{"items":"[]","version":"2"},"looks":{"pages":"4","defaultPage":"1","cols":"6"}}""",
+            )
         val (files, rejected) = legacyBackupFiles(old)
         assertEquals("4" to "1", files.getValue("layout")["pages"] to files.getValue("layout")["defaultPage"])
         assertEquals(LAYOUT_VERSION.toString(), files.getValue("layout")["version"])
@@ -73,14 +104,20 @@ class PageMigrationTest {
         assertEquals(emptyList<String>(), rejected)
     }
 
-    @Test fun aStyleFileKeepsThemInLooksForAdoptPages() {
-        // No layout to put them in: they stay with the settings, and Store.adoptPages moves them onto the current layout.
+    @Test
+    fun aStyleFileKeepsThemInLooksForAdoptPages() {
+        // No layout to put them in: they stay with the settings, and Store.adoptPages moves them onto the current
+        // layout.
         val files = JSONObject("""{"format":"vulcan-backup-2","settings":{"pages":"3","cols":"6"}}""").files()
         assertEquals(mapOf("looks" to mapOf("pages" to "3", "cols" to "6")), files)
-        assertEquals(mapOf("looks" to mapOf("pages" to "2")), legacyBackupFiles(JSONObject("""{"format":"vulcan-backup-1","looks":{"pages":"2"}}""")).first)
+        assertEquals(
+            mapOf("looks" to mapOf("pages" to "2")),
+            legacyBackupFiles(JSONObject("""{"format":"vulcan-backup-1","looks":{"pages":"2"}}""")).first,
+        )
     }
 
-    @Test fun aNewerLayoutWithOldPageKeysWaitsForTheUsersFirstEdit() {
+    @Test
+    fun aNewerLayoutWithOldPageKeysWaitsForTheUsersFirstEdit() {
         // A downgrade: the stored layout is a newer build's, and looks still has page keys from before version 3.
         val newer = mapOf("items" to """[{"page":0,"x":0,"y":0,"pkg":"n"}]""", "version" to "4", "sub" to "1")
         val backup = readableBackup(emptyMap(), items, 1, emptyMap(), emptyList(), 4, 2) { "s$it" }.toString()

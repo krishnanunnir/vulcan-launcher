@@ -29,6 +29,7 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
 ## Conventions
 
 - Plain Views, built in Kotlin code (no XML layouts). Match the existing style: small files, `apply {}` builders, sizes in dp via `dp`.
+- Formatting is ktfmt's (kotlinlang style, 120 columns, one statement per line). Run `tools/format.sh` before a commit; `tools/format.sh --check` fails if a file needs it.
 - `pageLayout` in `MainActivity` is the single source of truth, changed only through `editLayout { … }` (see docs/ARCHITECTURE.md, Data flow).
 - Anything shown over home is an `Overlay`, opened with `showOverlay` and closed with `closeOverlay` or its own `close()`; don't keep your own "is open" field. A panel that shows model data gives a `refresh`.
 - Anything that changes home from outside a touch (HOME, BACK, a rebuild, a broadcast) calls `cutTouch()` first, so a finger still down can't carry on a gesture into the new state (docs/ARCHITECTURE.md, Who owns a touch).

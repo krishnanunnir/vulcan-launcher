@@ -9,48 +9,58 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 
 /**
- * Launcher actions, used by gestures, the home button, icon swipe actions and action shortcuts.
- * Parameterised forms: "page:N" (0-based page), "app:pkg/cls/user" and "shortcut:pkg/id/user" (an app shortcut).
+ * Launcher actions, used by gestures, the home button, icon swipe actions and action shortcuts. Parameterised forms:
+ * "page:N" (0-based page), "app:pkg/cls/user" and "shortcut:pkg/id/user" (an app shortcut).
  */
 /** One launcher action: the [code] that is stored, its name, and its [symbol] on an action shortcut. */
 class Action(val code: String, val name: Int, val symbol: String)
 
 /** Every action, in the order pickers list them. A new one also needs its branch in HomeMenus.perform. */
-val ACTION_LIST = listOf(
-    Action("none", R.string.action_none, "close"),
-    Action("drawer", R.string.action_drawer, "apps"),
-    Action("now", R.string.action_now, "sun"),
-    Action("notifications", R.string.action_notifications, "notifications"),
-    Action("quicksettings", R.string.action_quicksettings, "settings"),
-    Action("togglebar", R.string.action_togglebar, "notifications"),
-    Action("recents", R.string.action_recents, "recents"),
-    Action("defaultpage", R.string.action_defaultpage, "home"),
-    Action("previews", R.string.action_previews, "carousel"),
-    Action("toggledock", R.string.action_toggledock, "dock"),
-    Action("search", R.string.action_search, "search"),
-    Action("voice", R.string.action_voice, "mic"),
-    Action("assistant", R.string.action_assistant, "sparkle"),
-    Action("lock", R.string.action_lock, "lock"),
-    Action("power", R.string.action_power, "power"),
-    Action("settings", R.string.action_settings, "settings"),
-    Action("widgets", R.string.action_widgets, "widgets"),
-    Action("wallpaper", R.string.action_wallpaper, "image"),
-    Action("torch", R.string.action_torch, "flashlight"),
-    Action("locklayout", R.string.action_locklayout, "lock"),
-    Action("work", R.string.action_work, "person"),
-)
+val ACTION_LIST =
+    listOf(
+        Action("none", R.string.action_none, "close"),
+        Action("drawer", R.string.action_drawer, "apps"),
+        Action("now", R.string.action_now, "sun"),
+        Action("notifications", R.string.action_notifications, "notifications"),
+        Action("quicksettings", R.string.action_quicksettings, "settings"),
+        Action("togglebar", R.string.action_togglebar, "notifications"),
+        Action("recents", R.string.action_recents, "recents"),
+        Action("defaultpage", R.string.action_defaultpage, "home"),
+        Action("previews", R.string.action_previews, "carousel"),
+        Action("toggledock", R.string.action_toggledock, "dock"),
+        Action("search", R.string.action_search, "search"),
+        Action("voice", R.string.action_voice, "mic"),
+        Action("assistant", R.string.action_assistant, "sparkle"),
+        Action("lock", R.string.action_lock, "lock"),
+        Action("power", R.string.action_power, "power"),
+        Action("settings", R.string.action_settings, "settings"),
+        Action("widgets", R.string.action_widgets, "widgets"),
+        Action("wallpaper", R.string.action_wallpaper, "image"),
+        Action("torch", R.string.action_torch, "flashlight"),
+        Action("locklayout", R.string.action_locklayout, "lock"),
+        Action("work", R.string.action_work, "person"),
+    )
 val ACTIONS = ACTION_LIST.map { it.code }
 val ACTION_NAMES = ACTION_LIST.map { it.name }
 val ACTION_SYMBOLS = ACTION_LIST.associate { it.code to it.symbol }
 
-/** Display name for an action code; [text] reads a string resource with format arguments, [appLabel] resolves "app:" codes. */
-fun actionName(code: String, text: (Int, Array<Any>) -> String, appLabel: (String) -> String? = { null }): String = when {
-    code.startsWith("page:") -> text(R.string.action_jump_to_page, arrayOf((code.removePrefix("page:").toIntOrNull() ?: 0) + 1))
-    code == "folder" -> text(R.string.action_open_folder, arrayOf())
-    code.startsWith("app:") -> text(R.string.action_open_app, arrayOf(appLabel(code.removePrefix("app:")) ?: text(R.string.action_app_fallback, arrayOf())))
-    code.startsWith("shortcut:") -> appLabel(code) ?: text(R.string.app_shortcut, arrayOf())
-    else -> text(ACTION_NAMES.getOrElse(ACTIONS.indexOf(code)) { ACTION_NAMES[0] }, arrayOf())
-}
+/**
+ * Display name for an action code; [text] reads a string resource with format arguments, [appLabel] resolves "app:"
+ * codes.
+ */
+fun actionName(code: String, text: (Int, Array<Any>) -> String, appLabel: (String) -> String? = { null }): String =
+    when {
+        code.startsWith("page:") ->
+            text(R.string.action_jump_to_page, arrayOf((code.removePrefix("page:").toIntOrNull() ?: 0) + 1))
+        code == "folder" -> text(R.string.action_open_folder, arrayOf())
+        code.startsWith("app:") ->
+            text(
+                R.string.action_open_app,
+                arrayOf(appLabel(code.removePrefix("app:")) ?: text(R.string.action_app_fallback, arrayOf())),
+            )
+        code.startsWith("shortcut:") -> appLabel(code) ?: text(R.string.app_shortcut, arrayOf())
+        else -> text(ACTION_NAMES.getOrElse(ACTIONS.indexOf(code)) { ACTION_NAMES[0] }, arrayOf())
+    }
 
 /**
  * Whether a folder's swipe opens it (and a tap then opens its first app). Its own swipe action wins: "folder" opens it,
@@ -71,8 +81,8 @@ fun shortcutAction(code: String): Triple<String, String, Long>? {
 
 /**
  * Shortcut ids to keep pinned, by (package, user serial): those on home and in folders, and those an action opens
- * ([codes]: gesture and home button settings; icon swipes are read from [items]). Android drops a pinned-only
- * shortcut (Direct dial) once no launcher pins it.
+ * ([codes]: gesture and home button settings; icon swipes are read from [items]). Android drops a pinned-only shortcut
+ * (Direct dial) once no launcher pins it.
  */
 fun pinsByApp(items: List<Item>, codes: Collection<String>): Map<Pair<String, Long>, List<String>> {
     val all = items + items.flatMap { it.children }
@@ -84,25 +94,70 @@ fun pinsByApp(items: List<Item>, codes: Collection<String>): Map<Pair<String, Lo
 fun android.content.Context.actionName(code: String, appLabel: (String) -> String? = { null }) =
     actionName(code, { id, args -> getString(id, *args) }, appLabel)
 
-val GESTURE_KEYS = listOf("g_swipeUp", "g_swipeDown", "g_swipeUp2", "g_swipeDown2", "g_swipeLeft", "g_swipeRight", "g_doubleTap",
-    "g_doubleTapUp", "g_doubleTapDown", "g_pinchIn", "g_pinchOut", "g_rotateCw", "g_rotateCcw")
-val GESTURE_NAMES = listOf(
-    R.string.gesture_swipeup, R.string.gesture_swipedown, R.string.gesture_swipeup2, R.string.gesture_swipedown2,
-    R.string.gesture_swipeleft, R.string.gesture_swiperight, R.string.gesture_doubletap, R.string.gesture_doubletapup,
-    R.string.gesture_doubletapdown, R.string.gesture_pinchin, R.string.gesture_pinchout, R.string.gesture_rotatecw,
-    R.string.gesture_rotateccw,
-)
-val GESTURE_DEFAULTS = listOf("drawer", "notifications", "none", "quicksettings", "none", "now", "none", "none", "none",
-    "previews", "none", "none", "none")
+val GESTURE_KEYS =
+    listOf(
+        "g_swipeUp",
+        "g_swipeDown",
+        "g_swipeUp2",
+        "g_swipeDown2",
+        "g_swipeLeft",
+        "g_swipeRight",
+        "g_doubleTap",
+        "g_doubleTapUp",
+        "g_doubleTapDown",
+        "g_pinchIn",
+        "g_pinchOut",
+        "g_rotateCw",
+        "g_rotateCcw",
+    )
+val GESTURE_NAMES =
+    listOf(
+        R.string.gesture_swipeup,
+        R.string.gesture_swipedown,
+        R.string.gesture_swipeup2,
+        R.string.gesture_swipedown2,
+        R.string.gesture_swipeleft,
+        R.string.gesture_swiperight,
+        R.string.gesture_doubletap,
+        R.string.gesture_doubletapup,
+        R.string.gesture_doubletapdown,
+        R.string.gesture_pinchin,
+        R.string.gesture_pinchout,
+        R.string.gesture_rotatecw,
+        R.string.gesture_rotateccw,
+    )
+val GESTURE_DEFAULTS =
+    listOf(
+        "drawer",
+        "notifications",
+        "none",
+        "quicksettings",
+        "none",
+        "now",
+        "none",
+        "none",
+        "none",
+        "previews",
+        "none",
+        "none",
+        "none",
+    )
 
 /**
- * Classifies a finished two-finger gesture from the start and end positions of both fingers,
- * returning a gesture name without the "g_" prefix, or null when nothing clear happened.
- * Screen coordinates (y grows downward), so a positive angle change is clockwise.
+ * Classifies a finished two-finger gesture from the start and end positions of both fingers, returning a gesture name
+ * without the "g_" prefix, or null when nothing clear happened. Screen coordinates (y grows downward), so a positive
+ * angle change is clockwise.
  */
 fun twoFingerGesture(
-    ax0: Float, ay0: Float, bx0: Float, by0: Float,
-    ax1: Float, ay1: Float, bx1: Float, by1: Float, minMove: Float,
+    ax0: Float,
+    ay0: Float,
+    bx0: Float,
+    by0: Float,
+    ax1: Float,
+    ay1: Float,
+    bx1: Float,
+    by1: Float,
+    minMove: Float,
 ): String? {
     val d0 = hypot(bx0 - ax0, by0 - ay0)
     val d1 = hypot(bx1 - ax1, by1 - ay1)
@@ -121,10 +176,14 @@ fun twoFingerGesture(
 }
 
 val NIGHT_MODES = listOf("off", "on", "system", "schedule", "sun")
-val NIGHT_MODE_NAMES = listOf(
-    R.string.night_off, R.string.night_on, R.string.night_system, R.string.night_schedule,
-    R.string.night_sun,
-)
+val NIGHT_MODE_NAMES =
+    listOf(
+        R.string.night_off,
+        R.string.night_on,
+        R.string.night_system,
+        R.string.night_schedule,
+        R.string.night_sun,
+    )
 
 /**
  * Local sunrise and sunset in hours (e.g. 6.5 = 06:30) for a day of the year, computed offline with the NOAA
@@ -132,9 +191,15 @@ val NIGHT_MODE_NAMES = listOf(
  */
 fun sunTimes(lat: Double, lon: Double, dayOfYear: Int, utcOffsetHours: Double): Pair<Double, Double>? {
     val g = 2 * Math.PI / 365 * (dayOfYear - 1 + 0.5)
-    val eq = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g))
-    val decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) +
-        0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g)
+    val eq =
+        229.18 *
+            (0.000075 + 0.001868 * Math.cos(g) -
+                0.032077 * Math.sin(g) -
+                0.014615 * Math.cos(2 * g) -
+                0.040849 * Math.sin(2 * g))
+    val decl =
+        0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) +
+            0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g)
     val la = Math.toRadians(lat)
     val cosHa = Math.cos(Math.toRadians(90.833)) / (Math.cos(la) * Math.cos(decl)) - Math.tan(la) * Math.tan(decl)
     if (cosHa < -1 || cosHa > 1) return null
@@ -147,10 +212,16 @@ fun sunTimes(lat: Double, lon: Double, dayOfYear: Int, utcOffsetHours: Double): 
 fun isNightSun(hour: Double, sun: Pair<Double, Double>) = hour < sun.first || hour >= sun.second
 
 val SEARCH_ENGINES = listOf("browser", "google", "duckduckgo", "bing", "startpage", "ecosia", "brave")
-val SEARCH_ENGINE_NAMES = listOf(
-    R.string.engine_browser, R.string.engine_google, R.string.engine_duckduckgo, R.string.engine_bing,
-    R.string.engine_startpage, R.string.engine_ecosia, R.string.engine_brave,
-)
+val SEARCH_ENGINE_NAMES =
+    listOf(
+        R.string.engine_browser,
+        R.string.engine_google,
+        R.string.engine_duckduckgo,
+        R.string.engine_bing,
+        R.string.engine_startpage,
+        R.string.engine_ecosia,
+        R.string.engine_brave,
+    )
 
 /** URL for a web search, or null for "hand the query to the default web search app". */
 fun searchUrl(engine: String, q: String): String? {
@@ -167,18 +238,24 @@ fun searchUrl(engine: String, q: String): String? {
 }
 
 /** Is it night? A schedule from [start] to [end] (hours) may wrap past midnight. */
-fun isNight(mode: String, hour: Int, start: Int, end: Int, systemNight: Boolean) = when (mode) {
-    "on" -> true
-    "system" -> systemNight
-    "schedule" -> if (start <= end) hour in start until end else hour >= start || hour < end
-    else -> false
-}
+fun isNight(mode: String, hour: Int, start: Int, end: Int, systemNight: Boolean) =
+    when (mode) {
+        "on" -> true
+        "system" -> systemNight
+        "schedule" -> if (start <= end) hour in start until end else hour >= start || hour < end
+        else -> false
+    }
 
 /** "manual": the order the user arranged (data.drawerOrder for the drawer, each tab's own apps list for a tab). */
 val SORTS = listOf("az", "za", "installed", "used", "manual")
-val SORT_NAMES = listOf(
-    R.string.sort_az, R.string.sort_za, R.string.sort_installed, R.string.sort_used, R.string.sort_manual,
-)
+val SORT_NAMES =
+    listOf(
+        R.string.sort_az,
+        R.string.sort_za,
+        R.string.sort_installed,
+        R.string.sort_used,
+        R.string.sort_manual,
+    )
 
 /** One drawer entry's sort facts. [rank]: its place in the arranged order; apps never arranged go after, A–Z. */
 class SortKey(val label: String, val installed: Long, val launches: Int, val rank: Int = Int.MAX_VALUE)

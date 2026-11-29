@@ -8,7 +8,10 @@ import android.os.Bundle
 import android.os.UserManager
 import android.widget.Toast
 
-/** Accepts "add to home screen" requests from other apps (pinned shortcuts and widgets) and places them on the first free spot. */
+/**
+ * Accepts "add to home screen" requests from other apps (pinned shortcuts and widgets) and places them on the first
+ * free spot.
+ */
 class PinActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -24,33 +27,60 @@ fun addPinned(activity: Activity, req: LauncherApps.PinItemRequest): Boolean {
     val looks = Looks(activity)
     val sub = looks.sub
     val items = store.load(sub).items
-    val serial = { h: android.os.UserHandle -> activity.getSystemService(UserManager::class.java).getSerialNumberForUser(h) }
-    val (w, h) = when (req.requestType) {
-        LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT -> sub to sub
-        LauncherApps.PinItemRequest.REQUEST_TYPE_APPWIDGET -> {
-            val info = req.getAppWidgetProviderInfo(activity) ?: return false
-            // ponytail: square sub-cells estimated from the screen width (no page margins), exact once the widget is resized
-            val cell = activity.resources.displayMetrics.widthPixels / (looks.cols * sub).toFloat()
-            widgetSpan(info.targetCells(), info.minWidth, info.minHeight, cell, cell, looks.cols * sub, looks.rows * sub, sub)
-        }
-        else -> return false
+    val serial = { h: android.os.UserHandle ->
+        activity.getSystemService(UserManager::class.java).getSerialNumberForUser(h)
     }
+    val (w, h) =
+        when (req.requestType) {
+            LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT -> sub to sub
+            LauncherApps.PinItemRequest.REQUEST_TYPE_APPWIDGET -> {
+                val info = req.getAppWidgetProviderInfo(activity) ?: return false
+                // ponytail: square sub-cells estimated from the screen width (no page margins), exact once the widget
+                // is resized
+                val cell = activity.resources.displayMetrics.widthPixels / (looks.cols * sub).toFloat()
+                widgetSpan(
+                    info.targetCells(),
+                    info.minWidth,
+                    info.minHeight,
+                    cell,
+                    cell,
+                    looks.cols * sub,
+                    looks.rows * sub,
+                    sub,
+                )
+            }
+            else -> return false
+        }
     // Room first: accepting tells the other app it was added, and Android pins it, whether or not it then fits.
     val spot = firstFreeSpot(items, store.load(sub).pages, looks.cols * sub, looks.rows * sub, w, h)
     if (spot == null) {
         Toast.makeText(activity, R.string.no_room, Toast.LENGTH_SHORT).show()
         return false
     }
-    val added = if (req.requestType == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT) {
-        val s = req.shortcutInfo ?: return false
-        if (!req.accept()) return false
-        Item(spot.page, spot.x, spot.y, w, h, pkg = s.`package`, shortcutId = s.id, user = serial(s.userHandle), label = s.shortLabel?.toString() ?: "")
-    } else {
-        val host = AppWidgetHost(activity, MainActivity.HOST_ID)
-        val id = host.allocateAppWidgetId()
-        if (!req.accept(Bundle().apply { putInt(AppWidgetManager.EXTRA_APPWIDGET_ID, id) })) { host.deleteAppWidgetId(id); return false }
-        Item(spot.page, spot.x, spot.y, w, h, widgetId = id)
-    }
+    val added =
+        if (req.requestType == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT) {
+            val s = req.shortcutInfo ?: return false
+            if (!req.accept()) return false
+            Item(
+                spot.page,
+                spot.x,
+                spot.y,
+                w,
+                h,
+                pkg = s.`package`,
+                shortcutId = s.id,
+                user = serial(s.userHandle),
+                label = s.shortLabel?.toString() ?: "",
+            )
+        } else {
+            val host = AppWidgetHost(activity, MainActivity.HOST_ID)
+            val id = host.allocateAppWidgetId()
+            if (!req.accept(Bundle().apply { putInt(AppWidgetManager.EXTRA_APPWIDGET_ID, id) })) {
+                host.deleteAppWidgetId(id)
+                return false
+            }
+            Item(spot.page, spot.x, spot.y, w, h, widgetId = id)
+        }
     store.editLayout(sub) { it.copy(items = it.items + added) }
     Toast.makeText(activity, R.string.added_to_home, Toast.LENGTH_SHORT).show()
     return true

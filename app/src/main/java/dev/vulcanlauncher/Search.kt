@@ -19,12 +19,13 @@ private val NON_WORD = Regex("[^\\p{L}\\p{N}\\s]")
 private val SPACES = Regex("\\s+")
 
 /**
- * How well [label] matches the query [q], higher is better, 0 none: the label starts with it (5), a word does (4),
- * it's inside (3), the words' initials start with it ("gm", Google Maps: 2), or a word starts with it but for one slip
- * of the finger (two in a query of 7 or more letters: 1).
+ * How well [label] matches the query [q], higher is better, 0 none: the label starts with it (5), a word does (4), it's
+ * inside (3), the words' initials start with it ("gm", Google Maps: 2), or a word starts with it but for one slip of
+ * the finger (two in a query of 7 or more letters: 1).
  */
 fun matchScore(label: String, q: String): Int {
-    val l = searchForm(label); val s = searchForm(q)
+    val l = searchForm(label)
+    val s = searchForm(q)
     if (s.isEmpty()) return 0
     val words = l.split(SPACES).filter { it.isNotEmpty() }
     return when {
@@ -47,43 +48,74 @@ fun editDistance(a: String, b: String): Int {
     for (i in 1..a.length) for (j in 1..b.length) {
         val cost = if (a[i - 1] == b[j - 1]) 0 else 1
         d[i][j] = minOf(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
-        if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) d[i][j] = minOf(d[i][j], d[i - 2][j - 2] + 1)
+        if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1])
+            d[i][j] = minOf(d[i][j], d[i - 2][j - 2] + 1)
     }
     return d[a.length][b.length]
 }
 
 /**
- * The value of [q] when it's a sum: numbers, + − × ÷ ^ %, and brackets. Null for anything else, a bare number
- * included (that's a search for an app with a number in its name).
+ * The value of [q] when it's a sum: numbers, + − × ÷ ^ %, and brackets. Null for anything else, a bare number included
+ * (that's a search for an app with a number in its name).
  */
 fun calc(q: String): Double? {
     val s = q.replace(" ", "").replace('×', '*').replace('÷', '/').replace('−', '-').replace(',', '.')
-    if (s.isEmpty() || s.any { it !in "0123456789.+-*/^%()" } || s.none { it in "+-*/^%" } || s.none { it.isDigit() }) return null
+    if (s.isEmpty() || s.any { it !in "0123456789.+-*/^%()" } || s.none { it in "+-*/^%" } || s.none { it.isDigit() })
+        return null
     var i = 0
     fun peek() = s.getOrNull(i)
     lateinit var sum: () -> Double
     fun atom(): Double {
-        if (peek() == '(') { i++; val v = sum(); if (peek() == ')') i++; return v }
+        if (peek() == '(') {
+            i++
+            val v = sum()
+            if (peek() == ')') i++
+            return v
+        }
         val start = i
         while (peek()?.let { it.isDigit() || it == '.' } == true) i++
         val v = s.substring(start, i).toDouble()
         // A trailing % is a percentage: 50% is 0.5.
-        return if (peek() == '%' && s.getOrNull(i + 1)?.let { it.isDigit() || it == '(' } != true) { i++; v / 100 } else v
+        return if (peek() == '%' && s.getOrNull(i + 1)?.let { it.isDigit() || it == '(' } != true) {
+            i++
+            v / 100
+        } else v
     }
     // A leading minus binds looser than ^, as on a calculator: -2^2 is -4.
-    fun power(): Double { if (peek() == '-') { i++; return -power() }; val b = atom(); return if (peek() == '^') { i++; b.pow(power()) } else b }
+    fun power(): Double {
+        if (peek() == '-') {
+            i++
+            return -power()
+        }
+        val b = atom()
+        return if (peek() == '^') {
+            i++
+            b.pow(power())
+        } else b
+    }
     fun product(): Double {
         var v = power()
         while (true) when (peek()) {
-            '*' -> { i++; v *= power() }
-            '/' -> { i++; v /= power() }
-            '%' -> { i++; v %= power() }
+            '*' -> {
+                i++
+                v *= power()
+            }
+            '/' -> {
+                i++
+                v /= power()
+            }
+            '%' -> {
+                i++
+                v %= power()
+            }
             else -> return v
         }
     }
     sum = {
         var v = product()
-        while (peek() == '+' || peek() == '-') { if (s[i++] == '+') v += product() else v -= product() }
+        while (peek() == '+' || peek() == '-') {
+            if (s[i++] == '+') v += product() else v -= product()
+        }
         v
     }
     return runCatching { sum().takeIf { i == s.length && it.isFinite() } }.getOrNull()
@@ -91,11 +123,14 @@ fun calc(q: String): Double? {
 
 /** [v] as a calculator shows it: up to 10 significant digits, no trailing zeros. */
 fun calcText(v: Double): String =
-    java.math.BigDecimal(v).round(java.math.MathContext(10)).stripTrailingZeros().toPlainString().let { if (it == "-0") "0" else it }
+    java.math.BigDecimal(v).round(java.math.MathContext(10)).stripTrailingZeros().toPlainString().let {
+        if (it == "-0") "0" else it
+    }
 
 /** A timer of [seconds], or an alarm at [hour]:[minute]. */
 sealed class Command {
     data class Timer(val seconds: Int) : Command()
+
     data class Alarm(val hour: Int, val minute: Int) : Command()
 }
 
@@ -106,19 +141,30 @@ sealed class Command {
 fun command(q: String): Command? {
     val s = q.trim().lowercase()
     Regex("^timer\\s+(.+)$").find(s)?.let { m ->
-        val parts = Regex("(\\d+)\\s*(hours?|hrs|hr|h|minutes?|mins|min|m|seconds?|secs|sec|s)?\\s*").findAll(m.groupValues[1]).toList()
+        val parts =
+            Regex("(\\d+)\\s*(hours?|hrs|hr|h|minutes?|mins|min|m|seconds?|secs|sec|s)?\\s*")
+                .findAll(m.groupValues[1])
+                .toList()
         if (parts.isEmpty() || parts.joinToString("") { it.value } != m.groupValues[1]) return null
         val secs = parts.sumOf { p ->
             // No part can pass a day, which also keeps a pasted phone number from overflowing.
             val n = p.groupValues[1].toLongOrNull()?.takeIf { it <= 86_399 } ?: return null
-            when (p.groupValues[2].firstOrNull()) { 'h' -> n * 3600; 's' -> n; else -> n * 60 } // a bare number is minutes
+            when (p.groupValues[2].firstOrNull()) {
+                'h' -> n * 3600
+                's' -> n
+                else -> n * 60
+            } // a bare number is minutes
         }
         return if (secs in 1..86_399) Command.Timer(secs.toInt()) else null
     }
     Regex("^alarm\\s+(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm|a\\.m\\.|p\\.m\\.)?$").find(s)?.let { m ->
-        var h = m.groupValues[1].toInt(); val min = m.groupValues[2].ifEmpty { "0" }.toInt()
+        var h = m.groupValues[1].toInt()
+        val min = m.groupValues[2].ifEmpty { "0" }.toInt()
         val half = m.groupValues[3].firstOrNull()
-        if (half != null) { if (h !in 1..12) return null; h = h % 12 + if (half == 'p') 12 else 0 }
+        if (half != null) {
+            if (h !in 1..12) return null
+            h = h % 12 + if (half == 'p') 12 else 0
+        }
         return if (h in 0..23 && min in 0..59) Command.Alarm(h, min) else null
     }
     return null
@@ -168,10 +214,20 @@ fun convert(q: String): String? {
     val to = UNITS[toName] ?: return null
     if (from.kind != to.kind || from.size == to.size) return null
     val v = num.replace(',', '.').toDouble()
-    val out = if (from.kind == "temp") {
-        val c = when (from.size) { 1.0 -> (v - 32) * 5 / 9; 2.0 -> v - 273.15; else -> v }
-        when (to.size) { 1.0 -> c * 9 / 5 + 32; 2.0 -> c + 273.15; else -> c }
-    } else v * from.size / to.size
+    val out =
+        if (from.kind == "temp") {
+            val c =
+                when (from.size) {
+                    1.0 -> (v - 32) * 5 / 9
+                    2.0 -> v - 273.15
+                    else -> v
+                }
+            when (to.size) {
+                1.0 -> c * 9 / 5 + 32
+                2.0 -> c + 273.15
+                else -> c
+            }
+        } else v * from.size / to.size
     return "${calcText(v)} $fromName = ${java.math.BigDecimal.valueOf(out).round(java.math.MathContext(4)).stripTrailingZeros().toPlainString()} $toName"
 }
 
@@ -186,6 +242,8 @@ fun phoneNumber(q: String): String? {
 fun webLink(q: String): String? {
     val s = q.trim()
     if (s.any { it.isWhitespace() }) return null
-    val m = Regex("^(https?://)?([a-z0-9-]+\\.)+([a-z]{2,24})(:\\d+)?(/\\S*)?$", RegexOption.IGNORE_CASE).find(s) ?: return null
+    val m =
+        Regex("^(https?://)?([a-z0-9-]+\\.)+([a-z]{2,24})(:\\d+)?(/\\S*)?$", RegexOption.IGNORE_CASE).find(s)
+            ?: return null
     return if (m.groupValues[1].isEmpty()) "https://$s" else s
 }

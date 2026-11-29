@@ -45,11 +45,19 @@ fun MainActivity.markWelcome() {
     if (store.isNew && !store.data.contains(WELCOME)) store.data.edit().putBoolean(WELCOME, true).apply()
 }
 
-val MainActivity.welcome get() = root.findViewWithTag<WelcomeView>(WELCOME)
-val MainActivity.welcoming get() = welcome != null
+val MainActivity.welcome
+    get() = root.findViewWithTag<WelcomeView>(WELCOME)
+val MainActivity.welcoming
+    get() = welcome != null
 
-fun MainActivity.isDefaultHome() = packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
-    PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == packageName
+fun MainActivity.isDefaultHome() =
+    packageManager
+        .resolveActivity(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+            PackageManager.MATCH_DEFAULT_ONLY,
+        )
+        ?.activityInfo
+        ?.packageName == packageName
 
 /** In Store.data: the welcome is only the import's review and widget steps (an import started from Settings). */
 const val WELCOME_IMPORT = "welcomeImport"
@@ -70,33 +78,53 @@ fun MainActivity.showImport(picked: ImportedBackup) {
 
 private fun MainActivity.addWelcome(v: WelcomeView) {
     root.addView(v, FrameLayout.LayoutParams(-1, -1))
-    v.requestApplyInsets() // added over a home already on screen (an import from Settings): insets aren't sent again on their own
+    v.requestApplyInsets() // added over a home already on screen (an import from Settings): insets aren't sent again
+    // on their own
     @Suppress("DEPRECATION") // light system icons over the charcoal
-    window.decorView.systemUiVisibility = window.decorView.systemUiVisibility and
-        (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR).inv()
+    window.decorView.systemUiVisibility =
+        window.decorView.systemUiVisibility and
+            (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR).inv()
 }
 
 /**
  * Another launcher's backup, ready for the review: what this phone can't open (an app or a widget's app not installed
- * here) would vanish from home anyway, so it's left out of the preview and the counts and said not to come over.
- * Null (and said) when the file isn't one, or nothing in it can come over.
+ * here) would vanish from home anyway, so it's left out of the preview and the counts and said not to come over. Null
+ * (and said) when the file isn't one, or nothing in it can come over.
  */
 fun MainActivity.readForReview(uri: android.net.Uri): ImportedBackup? {
-    val b = runCatching { readLauncherBackup(this, uri) }.onFailure { toast(getString(R.string.import_failed, it.message)) }.getOrNull() ?: return null
+    val b =
+        runCatching { readLauncherBackup(this, uri) }
+            .onFailure { toast(getString(R.string.import_failed, it.message)) }
+            .getOrNull() ?: return null
     val layout = b.layout
     val (settings, gone) = withoutMissingApps(b.settings, repo.apps.keys)
-    val kept = layout.items.filter { if (it.isWidgetSlot) widgetFlow.slotProvider(it) != null else it.folder || resolve(it) != null }
-    val problem = when {
-        layout.items.isEmpty() && layout.skipped == 0 -> getString(R.string.import_no_layout, getString(b.name))
-        kept.isEmpty() -> getString(R.string.import_nothing)
-        else -> return ImportedBackup(ImportedLayout(kept, layout.subgrid, layout.skipped, layout.items.size - kept.size), settings, b.name, b.newer, b.drawer.installedOnly(repo.apps.keys, namedApps()), b.gesturesLeft + gone)
-    }
+    val kept =
+        layout.items.filter {
+            if (it.isWidgetSlot) widgetFlow.slotProvider(it) != null else it.folder || resolve(it) != null
+        }
+    val problem =
+        when {
+            layout.items.isEmpty() && layout.skipped == 0 -> getString(R.string.import_no_layout, getString(b.name))
+            kept.isEmpty() -> getString(R.string.import_nothing)
+            else ->
+                return ImportedBackup(
+                    ImportedLayout(kept, layout.subgrid, layout.skipped, layout.items.size - kept.size),
+                    settings,
+                    b.name,
+                    b.newer,
+                    b.drawer.installedOnly(repo.apps.keys, namedApps()),
+                    b.gesturesLeft + gone,
+                )
+        }
     toast(getString(R.string.import_failed, problem))
     return null
 }
 
 /** The apps the user has given their own name in Vulcan. */
-private fun MainActivity.namedApps() = store.obj("custom").let { c -> c.keys().asSequence().filter { c.optJSONObject(it)?.optString("label").orEmpty().isNotEmpty() }.toSet() }
+private fun MainActivity.namedApps() =
+    store.obj("custom").let { c ->
+        c.keys().asSequence().filter { c.optJSONObject(it)?.optString("label").orEmpty().isNotEmpty() }.toSet()
+    }
 
 /** Back from Android's home prompt: move on once Vulcan is the home app. */
 fun MainActivity.refreshWelcome() = welcome?.resumed()
@@ -106,25 +134,43 @@ fun MainActivity.welcomeBack() = welcome?.back()
 /** [import]: a Nova backup picked in Settings; the welcome is then just its review (and widget) steps. */
 class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) : FrameLayout(a) {
     private val dp = a.dp
+
     private fun px(v: Float) = (v * dp).roundToInt()
+
     /** Only the import's steps, without hello and setup: started from Settings, or its rebuild for the widget step. */
     private val importOnly = import != null || a.store.data.getBoolean(WELCOME_IMPORT, false)
-    private val steps = (if (importOnly) mutableListOf() else mutableListOf("hello").apply {
-        if (!a.isDefaultHome()) add("home")
-        add("setup")
-    }).apply {
-        if (import != null) add("review")
-        // Just imported, with widgets to bring back: Android's permission prompt comes from this step, not over home.
-        if (import == null && a.store.data.getBoolean(RESTORING_WIDGETS, false) && a.items.any { it.isWidgetSlot }) add("widgets")
-        if (isEmpty()) add("widgets") // ponytail: an import-only welcome whose widgets went meanwhile; its Continue just finishes
-    }
+    private val steps =
+        (if (importOnly) mutableListOf()
+            else
+                mutableListOf("hello").apply {
+                    if (!a.isDefaultHome()) add("home")
+                    add("setup")
+                })
+            .apply {
+                if (import != null) add("review")
+                // Just imported, with widgets to bring back: Android's permission prompt comes from this step, not over
+                // home.
+                if (
+                    import == null &&
+                        a.store.data.getBoolean(RESTORING_WIDGETS, false) &&
+                        a.items.any { it.isWidgetSlot }
+                )
+                    add("widgets")
+                if (isEmpty())
+                    add(
+                        "widgets",
+                    ) // ponytail: an import-only welcome whose widgets went meanwhile; its Continue just finishes
+            }
     /** The launcher backup picked on "setup", shown on "review" before it replaces anything. */
     private var picked: ImportedBackup? = import
     // Becoming the home app relaunches Vulcan, and that step is gone from the list then; a review lost its file. Both
     // carry on from "setup".
-    private var at = if (importOnly) 0 else a.store.data.getString(WELCOME_STEP, "")!!.let { saved ->
-        steps.indexOf(saved).takeIf { it >= 0 } ?: if (saved.isEmpty()) 0 else steps.indexOf("setup")
-    }
+    private var at =
+        if (importOnly) 0
+        else
+            a.store.data.getString(WELCOME_STEP, "")!!.let { saved ->
+                steps.indexOf(saved).takeIf { it >= 0 } ?: if (saved.isEmpty()) 0 else steps.indexOf("setup")
+            }
     private val sunSize = px(300f)
     private val sun = SunriseView(a, risen = steps[at] != "hello")
     private val sunArea = View(a)
@@ -138,11 +184,14 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
         setBackgroundColor(CHARCOAL)
         isClickable = true // nothing reaches home under it
         addView(sun, LayoutParams(sunSize, sunSize, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
-        addView(LinearLayout(a).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(sunArea, LinearLayout.LayoutParams(-1, 0))
-            addView(stage, LinearLayout.LayoutParams(-1, 0, 1f))
-        }, LayoutParams(minOf(resources.displayMetrics.widthPixels, px(460f)), -1, Gravity.CENTER_HORIZONTAL))
+        addView(
+            LinearLayout(a).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(sunArea, LinearLayout.LayoutParams(-1, 0))
+                addView(stage, LinearLayout.LayoutParams(-1, 0, 1f))
+            },
+            LayoutParams(minOf(resources.displayMetrics.widthPixels, px(460f)), -1, Gravity.CENTER_HORIZONTAL),
+        )
         setOnApplyWindowInsetsListener { _, ins ->
             topInset = ins.systemWindowInsetTop
             stage.setPadding(px(28f), 0, px(28f), ins.systemWindowInsetBottom + px(20f))
@@ -178,147 +227,264 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
             sun.translationY = v * (if (hello) 0.6f else 0.62f) - sunSize / 2f + (if (hello) 0f else px(8f).toFloat())
         }
         if (!animate || !ValueAnimator.areAnimatorsEnabled()) {
-            set(target); sun.scaleX = scale; sun.scaleY = scale; return
+            set(target)
+            sun.scaleX = scale
+            sun.scaleY = scale
+            return
         }
         val from = area
         val fromScale = sun.scaleX
-        areaAnim = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 640
-            interpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
-            addUpdateListener {
-                val f = it.animatedValue as Float
-                set((from + (target - from) * f).roundToInt())
-                val s = fromScale + (scale - fromScale) * f
-                sun.scaleX = s; sun.scaleY = s
+        areaAnim =
+            ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 640
+                interpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
+                addUpdateListener {
+                    val f = it.animatedValue as Float
+                    set((from + (target - from) * f).roundToInt())
+                    val s = fromScale + (scale - fromScale) * f
+                    sun.scaleX = s
+                    sun.scaleY = s
+                }
+                start()
             }
-            start()
-        }
     }
 
-    private fun build(step: String): LinearLayout = when (step) {
-        "review" -> buildReview()
-        "widgets" -> buildWidgets()
-        else -> buildStep(step)
-    }
+    private fun build(step: String): LinearLayout =
+        when (step) {
+            "review" -> buildReview()
+            "widgets" -> buildWidgets()
+            else -> buildStep(step)
+        }
 
     /**
      * Before Android's own widget prompt (which no app can restyle): the new home in miniature with its widget spots,
      * what Android will ask, and the one box worth ticking so it asks once.
      */
-    private fun buildWidgets() = LinearLayout(a).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER_HORIZONTAL
-        val slots = a.items.count { it.isWidgetSlot }
-        addView(title(a.resources.getQuantityString(R.plurals.widgets_title, slots, slots), 30f))
-        addView(LayoutPreview(a, ImportedLayout(a.items.filter { it.page == 0 || it.page == -1 }, a.sub == 2, 0),
-            a.looks.int("cols"), a.looks.int("rows"), a.looks.int("dockCols")), LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(20f) })
-        addView(body(a.getString(R.string.widgets_body)).apply { textSize = 15f }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(18f) })
-        addView(alwaysAllow(), LinearLayout.LayoutParams(-2, px(40f)).apply { topMargin = px(14f) })
-        addView(View(a), LinearLayout.LayoutParams(1, 0, 1f))
-        addView(primary(R.string.widgets_continue) {
-            if (!a.store.data.getBoolean(RESTORING_WIDGETS, false)) finish() else a.widgetFlow.restoreNextWidget()
-        }, keyParams())
-        addView(quiet(R.string.widgets_skip) { skipWidgets() }, keyParams(gap = 8f, h = 48f))
-    }
+    private fun buildWidgets() =
+        LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            val slots = a.items.count { it.isWidgetSlot }
+            addView(title(a.resources.getQuantityString(R.plurals.widgets_title, slots, slots), 30f))
+            addView(
+                LayoutPreview(
+                    a,
+                    ImportedLayout(a.items.filter { it.page == 0 || it.page == -1 }, a.sub == 2, 0),
+                    a.looks.int("cols"),
+                    a.looks.int("rows"),
+                    a.looks.int("dockCols"),
+                ),
+                LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(20f) },
+            )
+            addView(
+                body(a.getString(R.string.widgets_body)).apply { textSize = 15f },
+                LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(18f) },
+            )
+            addView(alwaysAllow(), LinearLayout.LayoutParams(-2, px(40f)).apply { topMargin = px(14f) })
+            addView(View(a), LinearLayout.LayoutParams(1, 0, 1f))
+            addView(
+                primary(R.string.widgets_continue) {
+                    if (!a.store.data.getBoolean(RESTORING_WIDGETS, false)) finish()
+                    else a.widgetFlow.restoreNextWidget()
+                },
+                keyParams(),
+            )
+            addView(quiet(R.string.widgets_skip) { skipWidgets() }, keyParams(gap = 8f, h = 48f))
+        }
 
     /** A picture of the box to tick in Android's prompt: a checked square and its words, in a quiet outlined pill. */
-    private fun alwaysAllow() = LinearLayout(a).apply {
-        gravity = Gravity.CENTER_VERTICAL
-        setPadding(px(14f), 0, px(18f), 0)
-        background = GradientDrawable().apply { cornerRadius = 20 * dp; setStroke(dp.roundToInt(), EDGE) }
-        addView(android.widget.ImageView(a).apply {
-            setImageDrawable(Symbol("check", CHARCOAL, px(16f)))
-            scaleType = android.widget.ImageView.ScaleType.CENTER
-            background = GradientDrawable().apply { cornerRadius = 4 * dp; setColor(WARM_WHITE) }
-        }, LinearLayout.LayoutParams(px(20f), px(20f)).apply { marginEnd = px(10f) })
-        addView(TextView(a).apply {
-            text = a.getString(R.string.widgets_always)
-            textSize = 14f
-            setTextColor(WARM_WHITE)
-        })
-        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-    }
+    private fun alwaysAllow() =
+        LinearLayout(a).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(px(14f), 0, px(18f), 0)
+            background =
+                GradientDrawable().apply {
+                    cornerRadius = 20 * dp
+                    setStroke(dp.roundToInt(), EDGE)
+                }
+            addView(
+                android.widget.ImageView(a).apply {
+                    setImageDrawable(Symbol("check", CHARCOAL, px(16f)))
+                    scaleType = android.widget.ImageView.ScaleType.CENTER
+                    background =
+                        GradientDrawable().apply {
+                            cornerRadius = 4 * dp
+                            setColor(WARM_WHITE)
+                        }
+                },
+                LinearLayout.LayoutParams(px(20f), px(20f)).apply { marginEnd = px(10f) },
+            )
+            addView(
+                TextView(a).apply {
+                    text = a.getString(R.string.widgets_always)
+                    textSize = 14f
+                    setTextColor(WARM_WHITE)
+                },
+            )
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        }
 
-    private fun buildStep(step: String) = LinearLayout(a).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER_HORIZONTAL
-        val hello = step == "hello"
-        addView(title(if (hello) a.getString(R.string.app_name) else a.getString(
-            if (step == "home") R.string.welcome_home_title else R.string.welcome_setup_title), if (hello) 56f else 32f))
-        addView(body(when (step) {
-            "hello" -> a.getString(R.string.welcome_tagline)
-            "home" -> a.getString(R.string.welcome_home_body)
-            else -> a.withLaunchers(R.string.welcome_setup_body)
-        }), LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(if (hello) 12f else 16f) })
-        addView(View(a), LinearLayout.LayoutParams(1, 0, 1f))
-        when (step) {
-            "hello" -> addView(primary(R.string.welcome_begin) { go(at + 1) }, keyParams())
-            "home" -> {
-                addView(primary(R.string.welcome_home_set) { askHomeRole() }, keyParams())
-                addView(quiet(R.string.welcome_not_now) { go(at + 1) }, keyParams(gap = 8f, h = 48f))
-            }
-            else -> {
-                addView(primary(R.string.welcome_import) { pickBackup() }, keyParams())
-                addView(secondary(R.string.welcome_restore) { pick("restore") }, keyParams(gap = 12f))
-                addView(quiet(R.string.welcome_fresh) { finish() }, keyParams(gap = 8f, h = 48f))
+    private fun buildStep(step: String) =
+        LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            val hello = step == "hello"
+            addView(
+                title(
+                    if (hello) a.getString(R.string.app_name)
+                    else
+                        a.getString(
+                            if (step == "home") R.string.welcome_home_title else R.string.welcome_setup_title,
+                        ),
+                    if (hello) 56f else 32f,
+                ),
+            )
+            addView(
+                body(
+                    when (step) {
+                        "hello" -> a.getString(R.string.welcome_tagline)
+                        "home" -> a.getString(R.string.welcome_home_body)
+                        else -> a.withLaunchers(R.string.welcome_setup_body)
+                    },
+                ),
+                LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(if (hello) 12f else 16f) },
+            )
+            addView(View(a), LinearLayout.LayoutParams(1, 0, 1f))
+            when (step) {
+                "hello" -> addView(primary(R.string.welcome_begin) { go(at + 1) }, keyParams())
+                "home" -> {
+                    addView(primary(R.string.welcome_home_set) { askHomeRole() }, keyParams())
+                    addView(quiet(R.string.welcome_not_now) { go(at + 1) }, keyParams(gap = 8f, h = 48f))
+                }
+                else -> {
+                    addView(primary(R.string.welcome_import) { pickBackup() }, keyParams())
+                    addView(secondary(R.string.welcome_restore) { pick("restore") }, keyParams(gap = 12f))
+                    addView(quiet(R.string.welcome_fresh) { finish() }, keyParams(gap = 8f, h = 48f))
+                }
             }
         }
-    }
 
     /** The picked layout in miniature, what it holds, and what comes back differently: then Import, or another file. */
-    private fun buildReview() = LinearLayout(a).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER_HORIZONTAL
-        val backup = picked ?: return@apply
-        val (layout, settings) = backup.layout to backup.settings
-        addView(title(a.getString(R.string.review_title, a.getString(backup.name)), 30f))
-        val home = LayoutPreview(a, layout, settings["cols"]?.toIntOrNull() ?: a.looks.int("cols"), settings["rows"]?.toIntOrNull() ?: a.looks.int("rows"),
-            settings["dockCols"]?.toIntOrNull() ?: a.looks.int("dockCols"), widthDp = 128f)
-        val d = backup.drawer
-        if ("drawerCols" !in settings && d.groups.isEmpty() && d.hidden.isEmpty() && d.labels.isEmpty())
-            addView(home, LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(14f) })
-        else addView(LinearLayout(a).apply { // the drawer beside home, as tall as it
-            fun captioned(v: View, label: Int) = LinearLayout(a).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-                addView(v, LinearLayout.LayoutParams(-2, 0, 1f))
-                addView(TextView(a).apply { text = a.getString(label); textSize = 11f; setTextColor(QUIET); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO },
-                    LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(4f) })
-            }
-            addView(captioned(home, R.string.review_row_home), LinearLayout.LayoutParams(-2, -2))
-            addView(captioned(DrawerPreview(a, backup, 128f), R.string.review_row_drawer), LinearLayout.LayoutParams(-2, -1).apply { marginStart = px(12f) })
-        }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(14f) })
-        val note = a.importNote(backup)
-        // The lists scroll on a short screen; the preview and the keys stay put.
-        addView(ScrollView(a).apply {
-            isVerticalScrollBarEnabled = false
-            isVerticalFadingEdgeEnabled = true // a list cut short fades out, so it reads as more below
-            setFadingEdgeLength(px(28f))
-            addView(LinearLayout(a).apply {
-                orientation = LinearLayout.VERTICAL
-                note.warning?.let { w ->
-                    addView(LinearLayout(a).apply {
-                        background = GradientDrawable().apply { cornerRadius = 6 * dp; setColor(0xFF3A3936.toInt()) }
-                        setPadding(px(12f), px(10f), px(12f), px(10f))
-                        addView(dot(SIGNAL, filled = true), LinearLayout.LayoutParams(px(6f), px(6f)).apply { topMargin = px(7f); marginEnd = px(10f) })
-                        addView(TextView(a).apply { text = w; textSize = 13f; setTextColor(WARM_WHITE); setLineSpacing(0f, 1.15f) })
-                    }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(14f) })
-                }
-                rows(R.string.review_comes_over, note.comes, filled = true)
-                rows(R.string.review_stays_behind, note.stays, filled = false)
-                addView(TextView(a).apply { text = note.kept; textSize = 13f; setTextColor(QUIET); setLineSpacing(0f, 1.15f) })
-            }, FrameLayout.LayoutParams(-1, -2))
-        }, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = px(16f); bottomMargin = px(12f) })
-        addView(primary(R.string.import_) {
-            a.applyImport(backup)
-            if (layout.widgets == 0) begin()
-            else { // home rebuilt, then the widgets step
-                a.store.data.edit().putBoolean(WELCOME, true).putString(WELCOME_STEP, "widgets").putBoolean(WELCOME_IMPORT, importOnly).commit()
-                a.recreate()
-            }
-        }, keyParams())
-        addView(quiet(R.string.review_another) { pickBackup() }, keyParams(gap = 8f, h = 48f))
-    }
+    private fun buildReview() =
+        LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            val backup = picked ?: return@apply
+            val (layout, settings) = backup.layout to backup.settings
+            addView(title(a.getString(R.string.review_title, a.getString(backup.name)), 30f))
+            val home =
+                LayoutPreview(
+                    a,
+                    layout,
+                    settings["cols"]?.toIntOrNull() ?: a.looks.int("cols"),
+                    settings["rows"]?.toIntOrNull() ?: a.looks.int("rows"),
+                    settings["dockCols"]?.toIntOrNull() ?: a.looks.int("dockCols"),
+                    widthDp = 128f,
+                )
+            val d = backup.drawer
+            if ("drawerCols" !in settings && d.groups.isEmpty() && d.hidden.isEmpty() && d.labels.isEmpty())
+                addView(home, LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(14f) })
+            else
+                addView(
+                    LinearLayout(a).apply { // the drawer beside home, as tall as it
+                        fun captioned(v: View, label: Int) =
+                            LinearLayout(a).apply {
+                                orientation = LinearLayout.VERTICAL
+                                gravity = Gravity.CENTER_HORIZONTAL
+                                addView(v, LinearLayout.LayoutParams(-2, 0, 1f))
+                                addView(
+                                    TextView(a).apply {
+                                        text = a.getString(label)
+                                        textSize = 11f
+                                        setTextColor(QUIET)
+                                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                                    },
+                                    LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(4f) },
+                                )
+                            }
+                        addView(captioned(home, R.string.review_row_home), LinearLayout.LayoutParams(-2, -2))
+                        addView(
+                            captioned(DrawerPreview(a, backup, 128f), R.string.review_row_drawer),
+                            LinearLayout.LayoutParams(-2, -1).apply { marginStart = px(12f) },
+                        )
+                    },
+                    LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(14f) },
+                )
+            val note = a.importNote(backup)
+            // The lists scroll on a short screen; the preview and the keys stay put.
+            addView(
+                ScrollView(a).apply {
+                    isVerticalScrollBarEnabled = false
+                    isVerticalFadingEdgeEnabled = true // a list cut short fades out, so it reads as more below
+                    setFadingEdgeLength(px(28f))
+                    addView(
+                        LinearLayout(a).apply {
+                            orientation = LinearLayout.VERTICAL
+                            note.warning?.let { w ->
+                                addView(
+                                    LinearLayout(a).apply {
+                                        background =
+                                            GradientDrawable().apply {
+                                                cornerRadius = 6 * dp
+                                                setColor(0xFF3A3936.toInt())
+                                            }
+                                        setPadding(px(12f), px(10f), px(12f), px(10f))
+                                        addView(
+                                            dot(SIGNAL, filled = true),
+                                            LinearLayout.LayoutParams(px(6f), px(6f)).apply {
+                                                topMargin = px(7f)
+                                                marginEnd = px(10f)
+                                            },
+                                        )
+                                        addView(
+                                            TextView(a).apply {
+                                                text = w
+                                                textSize = 13f
+                                                setTextColor(WARM_WHITE)
+                                                setLineSpacing(0f, 1.15f)
+                                            },
+                                        )
+                                    },
+                                    LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(14f) },
+                                )
+                            }
+                            rows(R.string.review_comes_over, note.comes, filled = true)
+                            rows(R.string.review_stays_behind, note.stays, filled = false)
+                            addView(
+                                TextView(a).apply {
+                                    text = note.kept
+                                    textSize = 13f
+                                    setTextColor(QUIET)
+                                    setLineSpacing(0f, 1.15f)
+                                },
+                            )
+                        },
+                        FrameLayout.LayoutParams(-1, -2),
+                    )
+                },
+                LinearLayout.LayoutParams(-1, 0, 1f).apply {
+                    topMargin = px(16f)
+                    bottomMargin = px(12f)
+                },
+            )
+            addView(
+                primary(R.string.import_) {
+                    a.applyImport(backup)
+                    if (layout.widgets == 0) begin()
+                    else { // home rebuilt, then the widgets step
+                        a.store.data
+                            .edit()
+                            .putBoolean(WELCOME, true)
+                            .putString(WELCOME_STEP, "widgets")
+                            .putBoolean(WELCOME_IMPORT, importOnly)
+                            .commit()
+                        a.recreate()
+                    }
+                },
+                keyParams(),
+            )
+            addView(quiet(R.string.review_another) { pickBackup() }, keyParams(gap = 8f, h = 48f))
+        }
 
     /** A launcher backup from the file picker: read now, so a file that isn't one is said at once, then the review. */
     private fun pickBackup() = pick("nova") // the key stays "nova": a picker answer can come back to an older key
@@ -331,91 +497,158 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
         when (key) {
             "restore" -> a.restoreBackup(uri, ::begin)
             // A launcher backup: read now, so a file that isn't one is said at once, then the review.
-            "nova" -> a.readForReview(uri)?.let {
-                picked = it
-                if ("review" !in steps) steps += "review"
-                go(steps.indexOf("review"), again = true)
-            }
+            "nova" ->
+                a.readForReview(uri)?.let {
+                    picked = it
+                    if ("review" !in steps) steps += "review"
+                    go(steps.indexOf("review"), again = true)
+                }
             else -> return false
         }
         return true
     }
 
-    /** A legend in small tracked capitals, then one line per row with a hairline under each. Nothing to list, nothing shown. */
+    /**
+     * A legend in small tracked capitals, then one line per row with a hairline under each. Nothing to list, nothing
+     * shown.
+     */
     private fun LinearLayout.rows(legend: Int, rows: List<ReviewRow>, filled: Boolean) {
         if (rows.isEmpty()) return
-        addView(TextView(a).apply {
-            text = a.getString(legend).uppercase()
-            textSize = 11f
-            letterSpacing = 0.12f
-            setTextColor(QUIET)
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            isFocusable = true
-        }, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = px(6f) })
+        addView(
+            TextView(a).apply {
+                text = a.getString(legend).uppercase()
+                textSize = 11f
+                letterSpacing = 0.12f
+                setTextColor(QUIET)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                isFocusable = true
+            },
+            LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = px(6f) },
+        )
         addView(View(a).apply { setBackgroundColor(HAIR) }, LinearLayout.LayoutParams(-1, px(1f)))
         for (r in rows) {
-            addView(LinearLayout(a).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, px(6f), 0, px(6f))
-                isFocusable = true // TalkBack reads the name and what it holds together
-                addView(dot(if (r.signal) SIGNAL else WARM_WHITE, filled), LinearLayout.LayoutParams(px(6f), px(6f)).apply { marginEnd = px(12f) })
-                addView(TextView(a).apply { text = r.label; textSize = 14f; setTextColor(WARM_WHITE) }, LinearLayout.LayoutParams(px(96f), -2).apply { marginEnd = px(8f) })
-                addView(TextView(a).apply { text = r.value; textSize = 14f; setTextColor(QUIET) }, LinearLayout.LayoutParams(0, -2, 1f))
-            }, LinearLayout.LayoutParams(-1, -2))
+            addView(
+                LinearLayout(a).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, px(6f), 0, px(6f))
+                    isFocusable = true // TalkBack reads the name and what it holds together
+                    addView(
+                        dot(if (r.signal) SIGNAL else WARM_WHITE, filled),
+                        LinearLayout.LayoutParams(px(6f), px(6f)).apply { marginEnd = px(12f) },
+                    )
+                    addView(
+                        TextView(a).apply {
+                            text = r.label
+                            textSize = 14f
+                            setTextColor(WARM_WHITE)
+                        },
+                        LinearLayout.LayoutParams(px(96f), -2).apply { marginEnd = px(8f) },
+                    )
+                    addView(
+                        TextView(a).apply {
+                            text = r.value
+                            textSize = 14f
+                            setTextColor(QUIET)
+                        },
+                        LinearLayout.LayoutParams(0, -2, 1f),
+                    )
+                },
+                LinearLayout.LayoutParams(-1, -2),
+            )
             addView(View(a).apply { setBackgroundColor(HAIR) }, LinearLayout.LayoutParams(-1, px(1f)))
         }
         addView(View(a), LinearLayout.LayoutParams(1, px(14f)))
     }
 
     /** Filled: comes over. A ring: stays behind. */
-    private fun dot(color: Int, filled: Boolean) = View(a).apply {
-        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        background = GradientDrawable().apply { shape = GradientDrawable.OVAL; if (filled) setColor(color) else setStroke(px(1f), QUIET) }
-    }
+    private fun dot(color: Int, filled: Boolean) =
+        View(a).apply {
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            background =
+                GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    if (filled) setColor(color) else setStroke(px(1f), QUIET)
+                }
+        }
 
-    private fun keyParams(gap: Float = 0f, h: Float = 56f) = LinearLayout.LayoutParams(-1, px(h)).apply { topMargin = px(gap) }
+    private fun keyParams(gap: Float = 0f, h: Float = 56f) =
+        LinearLayout.LayoutParams(-1, px(h)).apply { topMargin = px(gap) }
 
-    private fun title(s: String, sp: Float) = TextView(a).apply {
-        text = s
-        textSize = sp
-        setTextColor(WARM_WHITE)
-        typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-        letterSpacing = -0.02f
-        gravity = Gravity.CENTER
-        isFocusable = true
-    }
+    private fun title(s: String, sp: Float) =
+        TextView(a).apply {
+            text = s
+            textSize = sp
+            setTextColor(WARM_WHITE)
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            letterSpacing = -0.02f
+            gravity = Gravity.CENTER
+            isFocusable = true
+        }
 
-    private fun body(s: String) = TextView(a).apply {
-        text = s
-        textSize = 16f
-        setTextColor(QUIET)
-        gravity = Gravity.CENTER
-        maxWidth = px(320f)
-        setLineSpacing(0f, 1.2f)
-    }
+    private fun body(s: String) =
+        TextView(a).apply {
+            text = s
+            textSize = 16f
+            setTextColor(QUIET)
+            gravity = Gravity.CENTER
+            maxWidth = px(320f)
+            setLineSpacing(0f, 1.2f)
+        }
 
-    private fun key(label: Int, fill: Int, ink: Int, stroke: Int, onClick: () -> Unit) = TextView(a).apply {
-        text = a.getString(label)
-        textSize = 16f
-        setTextColor(ink)
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        gravity = Gravity.CENTER
-        val shape = GradientDrawable().apply { cornerRadius = 28 * dp; setColor(fill); if (stroke != 0) setStroke(dp.roundToInt(), stroke) }
-        background = RippleDrawable(ColorStateList.valueOf(ink and 0xFFFFFF or 0x24000000), shape,
-            GradientDrawable().apply { cornerRadius = 28 * dp; setColor(-1) })
-        setOnClickListener { it.confirm(); onClick() }
-    }
+    private fun key(label: Int, fill: Int, ink: Int, stroke: Int, onClick: () -> Unit) =
+        TextView(a).apply {
+            text = a.getString(label)
+            textSize = 16f
+            setTextColor(ink)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            gravity = Gravity.CENTER
+            val shape =
+                GradientDrawable().apply {
+                    cornerRadius = 28 * dp
+                    setColor(fill)
+                    if (stroke != 0) setStroke(dp.roundToInt(), stroke)
+                }
+            background =
+                RippleDrawable(
+                    ColorStateList.valueOf(ink and 0xFFFFFF or 0x24000000),
+                    shape,
+                    GradientDrawable().apply {
+                        cornerRadius = 28 * dp
+                        setColor(-1)
+                    },
+                )
+            setOnClickListener {
+                it.confirm()
+                onClick()
+            }
+        }
+
     private fun primary(label: Int, onClick: () -> Unit) = key(label, WARM_WHITE, CHARCOAL, 0, onClick)
+
     private fun secondary(label: Int, onClick: () -> Unit) = key(label, 0, WARM_WHITE, EDGE, onClick)
+
     private fun quiet(label: Int, onClick: () -> Unit) = key(label, 0, QUIET, 0, onClick).apply { textSize = 15f }
 
-    private fun hide(v: ViewGroup) = (0 until v.childCount).forEach { v.getChildAt(it).apply { alpha = 0f; translationY = 28 * dp } }
+    private fun hide(v: ViewGroup) =
+        (0 until v.childCount).forEach {
+            v.getChildAt(it).apply {
+                alpha = 0f
+                translationY = 28 * dp
+            }
+        }
 
     /** Each line arrives in turn: title, words, then the keys. */
     private fun reveal(v: ViewGroup, delay: Long) {
         hide(v)
         (0 until v.childCount).forEach { i ->
-            v.getChildAt(i).animate().alpha(1f).translationY(0f).setStartDelay(delay + i * 70L).setDuration(620).setInterpolator(ARRIVE).start()
+            v.getChildAt(i)
+                .animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setStartDelay(delay + i * 70L)
+                .setDuration(620)
+                .setInterpolator(ARRIVE)
+                .start()
         }
     }
 
@@ -425,10 +658,19 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
         val forward = to > at
         at = to
         a.store.data.edit().putString(WELCOME_STEP, steps[at]).apply()
-        if (steps[at] != "review") { steps.remove("review"); picked = null }
+        if (steps[at] != "review") {
+            steps.remove("review")
+            picked = null
+        }
         stage.getChildAt(stage.childCount - 1)?.let { old ->
-            old.animate().alpha(0f).translationY((if (forward) -20 else 20) * dp).setStartDelay(0).setDuration(200)
-                .setInterpolator(DecelerateInterpolator()).withEndAction { stage.removeView(old) }.start()
+            old.animate()
+                .alpha(0f)
+                .translationY((if (forward) -20 else 20) * dp)
+                .setStartDelay(0)
+                .setDuration(200)
+                .setInterpolator(DecelerateInterpolator())
+                .withEndAction { stage.removeView(old) }
+                .start()
         }
         val next = build(steps[at])
         stage.addView(next)
@@ -440,34 +682,55 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
     fun back() = if (steps[at] == "widgets") skipWidgets() else if (at > 0) go(at - 1) else finish()
 
     /** The widgets stay "Tap to add" spots, and nothing asks for them later on its own. */
-    private fun skipWidgets() { a.store.data.edit().remove(RESTORING_WIDGETS).apply(); finish() }
+    private fun skipWidgets() {
+        a.store.data.edit().remove(RESTORING_WIDGETS).apply()
+        finish()
+    }
 
     fun resumed() {
         if (steps[at] == "home" && a.isDefaultHome()) postDelayed({ go(at + 1) }, 250)
         // Every widget is back (or the user stopped): lift away onto the finished home.
         // The stored flag, not memory: Android may have restarted Vulcan while a widget's setup screen was open.
-        if (steps[at] == "widgets" && !a.store.data.getBoolean(RESTORING_WIDGETS, false) && tag != null) postDelayed({ finish() }, 300)
+        if (steps[at] == "widgets" && !a.store.data.getBoolean(RESTORING_WIDGETS, false) && tag != null)
+            postDelayed({ finish() }, 300)
     }
 
     /** Android's own "use as home app" prompt (10+), or its default-apps page. */
     private fun askHomeRole() {
         if (Build.VERSION.SDK_INT >= 29) {
             val roles = a.getSystemService(android.app.role.RoleManager::class.java)
-            if (roles != null && roles.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME) &&
-                runCatching { a.startActivityForResult(roles.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME), MainActivity.REQ_HOME) }.isSuccess) return
+            if (
+                roles != null &&
+                    roles.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME) &&
+                    runCatching {
+                        a.startActivityForResult(
+                            roles.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME),
+                            MainActivity.REQ_HOME,
+                        )
+                    }
+                        .isSuccess
+            )
+                return
         }
         runCatching { a.startActivity(Intent(android.provider.Settings.ACTION_HOME_SETTINGS)) }
     }
 
     private fun pick(key: String) {
         a.pickingDocument = key
-        a.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), MainActivity.REQ_DOC)
+        a.startActivityForResult(
+            Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),
+            MainActivity.REQ_DOC,
+        )
     }
 
-    private fun done() = a.store.data.edit().putBoolean(WELCOME, false).remove(WELCOME_STEP).remove(WELCOME_IMPORT).commit()
+    private fun done() =
+        a.store.data.edit().putBoolean(WELCOME, false).remove(WELCOME_STEP).remove(WELCOME_IMPORT).commit()
 
     /** An import or restore went through: home starts again from what was stored, without the welcome. */
-    private fun begin() { done(); a.recreate() }
+    private fun begin() {
+        done()
+        a.recreate()
+    }
 
     /** Start fresh: the words go, then the whole room opens onto the home already laid out under it. */
     fun finish() {
@@ -476,18 +739,26 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
         isClickable = false
         stage.animate().alpha(0f).setDuration(180).start()
         sun.animate().alpha(0f).scaleX(sun.scaleX * 0.8f).scaleY(sun.scaleY * 0.8f).setDuration(260).start()
-        animate().alpha(0f).scaleX(1.08f).scaleY(1.08f).setStartDelay(140).setDuration(460).setInterpolator(ARRIVE)
-            .withEndAction { (parent as? ViewGroup)?.removeView(this) }.start()
+        animate()
+            .alpha(0f)
+            .scaleX(1.08f)
+            .scaleY(1.08f)
+            .setStartDelay(140)
+            .setDuration(460)
+            .setInterpolator(ARRIVE)
+            .withEndAction { (parent as? ViewGroup)?.removeView(this) }
+            .start()
         @Suppress("DEPRECATION") // home's own status bar icons again (build() sets them from the setting)
-        a.window.decorView.systemUiVisibility = a.window.decorView.systemUiVisibility or
-            (if (a.looks.on("darkStatusIcons")) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else 0)
+        a.window.decorView.systemUiVisibility =
+            a.window.decorView.systemUiVisibility or
+                (if (a.looks.on("darkStatusIcons")) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else 0)
     }
 }
 
 /**
- * The sunset logo drawn straight onto the charcoal, in its fixed brand colours, with the warm light it gives off.
- * On first show the horizon draws out from the middle and the sun rises from behind it, lighting the room.
- * Geometry is the launcher icon's (ic_launcher_foreground.xml).
+ * The sunset logo drawn straight onto the charcoal, in its fixed brand colours, with the warm light it gives off. On
+ * first show the horizon draws out from the middle and the sun rises from behind it, lighting the room. Geometry is the
+ * launcher icon's (ic_launcher_foreground.xml).
  */
 class SunriseView(private val a: VulcanActivity, risen: Boolean) : View(a) {
     private var p = if (risen || !ValueAnimator.areAnimatorsEnabled()) 1f else 0f
@@ -496,30 +767,50 @@ class SunriseView(private val a: VulcanActivity, risen: Boolean) : View(a) {
     var onRise: (() -> Unit)? = null
     private val sun = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = SIGNAL }
     private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val horizon = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE9E7E2.toInt(); style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+    private val horizon =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFE9E7E2.toInt()
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+        }
 
-    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
 
     // Once the window is in front: on a cold start Android's opening transition would otherwise hide the sunrise.
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); if (hasWindowFocus()) play() }
-    override fun onWindowFocusChanged(focus: Boolean) { super.onWindowFocusChanged(focus); if (focus) play() }
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (hasWindowFocus()) play()
+    }
+
+    override fun onWindowFocusChanged(focus: Boolean) {
+        super.onWindowFocusChanged(focus)
+        if (focus) play()
+    }
 
     private fun play() {
         if (played) return
         played = true
         onRise?.invoke()
-        ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 2200
-            startDelay = 150
-            interpolator = null // linear: each part eases itself below
-            addUpdateListener { p = it.animatedValue as Float; invalidate() }
-        }.start()
+        ValueAnimator.ofFloat(0f, 1f)
+            .apply {
+                duration = 2200
+                startDelay = 150
+                interpolator = null // linear: each part eases itself below
+                addUpdateListener {
+                    p = it.animatedValue as Float
+                    invalidate()
+                }
+            }
+            .start()
     }
 
     override fun onDraw(c: Canvas) {
         val cx = width / 2f
         val cy = height / 2f
-        // The icon's 108-unit canvas, its 72-unit visible circle across 54% of the view; the rest is room for the light.
+        // The icon's 108-unit canvas, its 72-unit visible circle across 54% of the view; the rest is room for the
+        // light.
         val s = width * 0.54f / 72f
         fun y(v: Float) = cy + (v - 54f) * s
         val base = y(58.44f)
@@ -530,8 +821,19 @@ class SunriseView(private val a: VulcanActivity, risen: Boolean) : View(a) {
         // The light comes up with the sun.
         if (rise > 0f) {
             val r = width / 2f
-            glow.shader = RadialGradient(cx, base, r, intArrayOf(SIGNAL.withAlpha((26 * rise).roundToInt()), SIGNAL.withAlpha((8 * rise).roundToInt()), 0),
-                floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+            glow.shader =
+                RadialGradient(
+                    cx,
+                    base,
+                    r,
+                    intArrayOf(
+                        SIGNAL.withAlpha((26 * rise).roundToInt()),
+                        SIGNAL.withAlpha((8 * rise).roundToInt()),
+                        0,
+                    ),
+                    floatArrayOf(0f, 0.5f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
             c.drawCircle(cx, base, r, glow)
         }
         val drawn = 1 - (1 - (p / 0.4f).coerceIn(0f, 1f)).pow(3)
@@ -549,35 +851,63 @@ class SunriseView(private val a: VulcanActivity, risen: Boolean) : View(a) {
 }
 
 /**
- * An imported layout in miniature: its first page and dock in their cells, with the apps' own icons, folder previews and
- * widget spots drawn dashed. The icons land one after another when it first shows.
+ * An imported layout in miniature: its first page and dock in their cells, with the apps' own icons, folder previews
+ * and widget spots drawn dashed. The icons land one after another when it first shows.
  */
-class LayoutPreview(private val a: MainActivity, layout: ImportedLayout, private val cols: Int, private val rows: Int, private val dockCols: Int,
-    private val widthDp: Float = 196f) : View(a) {
+class LayoutPreview(
+    private val a: MainActivity,
+    layout: ImportedLayout,
+    private val cols: Int,
+    private val rows: Int,
+    private val dockCols: Int,
+    private val widthDp: Float = 196f,
+) : View(a) {
     private val dp = a.dp
     private val f = if (layout.subgrid) 2 else 1
+
     private class Tile(val item: Item, val icon: android.graphics.drawable.Drawable?)
-    private val tiles = layout.items.filter { it.page == 0 || it.page == -1 }
-        .sortedWith(compareBy({ if (isDock(it.page)) 1 else 0 }, { it.y }, { it.x }))
-        .map { Tile(it, iconOf(it)?.let { d -> d.constantState?.newDrawable(resources)?.mutate() ?: d }) }
+
+    private val tiles =
+        layout.items
+            .filter { it.page == 0 || it.page == -1 }
+            .sortedWith(compareBy({ if (isDock(it.page)) 1 else 0 }, { it.y }, { it.x }))
+            .map { Tile(it, iconOf(it)?.let { d -> d.constantState?.newDrawable(resources)?.mutate() ?: d }) }
     private var p = if (ValueAnimator.areAnimatorsEnabled()) 0f else 1f
-    private val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = EDGE; strokeWidth = dp }
+    private val frame =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = EDGE
+            strokeWidth = dp
+        }
     private val glass = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x0FFFFFFF }
-    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x1FFFFFFF; strokeWidth = dp }
-    private val dash = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; color = 0x8CFFFFFF.toInt(); strokeWidth = dp
-        pathEffect = android.graphics.DashPathEffect(floatArrayOf(4 * dp, 3 * dp), 0f)
-    }
+    private val line =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x1FFFFFFF
+            strokeWidth = dp
+        }
+    private val dash =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = 0x8CFFFFFF.toInt()
+            strokeWidth = dp
+            pathEffect = android.graphics.DashPathEffect(floatArrayOf(4 * dp, 3 * dp), 0f)
+        }
     private val pad = 12 * dp
     private val gap = 14 * dp
 
-    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
 
-    private fun iconOf(item: Item) = if (item.isWidgetSlot) a.repo.apps.values.firstOrNull { it.pkg == item.pkg }?.let(a.repo::icon)
+    private fun iconOf(item: Item) =
+        if (item.isWidgetSlot) a.repo.apps.values.firstOrNull { it.pkg == item.pkg }?.let(a.repo::icon)
         else a.resolve(item)?.second
 
-    private val cellW get() = (width - 2 * pad) / cols
-    private val cellH get() = cellW * 1.22f
+    private val cellW
+        get() = (width - 2 * pad) / cols
+
+    private val cellH
+        get() = cellW * 1.22f
 
     override fun onMeasure(w: Int, h: Int) {
         val width = (widthDp * dp).toInt()
@@ -588,12 +918,17 @@ class LayoutPreview(private val a: MainActivity, layout: ImportedLayout, private
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         if (p == 1f) return
-        ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 500L + tiles.size * 70L
-            startDelay = 380
-            interpolator = null
-            addUpdateListener { p = it.animatedValue as Float; invalidate() }
-        }.start()
+        ValueAnimator.ofFloat(0f, 1f)
+            .apply {
+                duration = 500L + tiles.size * 70L
+                startDelay = 380
+                interpolator = null
+                addUpdateListener {
+                    p = it.animatedValue as Float
+                    invalidate()
+                }
+            }
+            .start()
     }
 
     override fun onDraw(c: Canvas) {
@@ -611,13 +946,20 @@ class LayoutPreview(private val a: MainActivity, layout: ImportedLayout, private
             val q = k - 1
             val grow = 1 + 2.2f * q * q * q + 1.2f * q * q
             val it = t.item
-            val left: Float; val top: Float; val w: Float; val h: Float
+            val left: Float
+            val top: Float
+            val w: Float
+            val h: Float
             if (isDock(it.page)) {
-                w = (width - 2 * pad) / dockCols; h = cellH
-                left = pad + it.x * w; top = dockTop
+                w = (width - 2 * pad) / dockCols
+                h = cellH
+                left = pad + it.x * w
+                top = dockTop
             } else {
-                left = pad + it.x * cellW / f; top = pad + it.y * cellH / f
-                w = it.w * cellW / f; h = it.h * cellH / f
+                left = pad + it.x * cellW / f
+                top = pad + it.y * cellH / f
+                w = it.w * cellW / f
+                h = it.h * cellH / f
             }
             val cx = left + w / 2
             val cy = top + h / 2
@@ -641,39 +983,65 @@ class LayoutPreview(private val a: MainActivity, layout: ImportedLayout, private
 
 /**
  * The drawer an import leaves, in miniature beside [LayoutPreview]: the search bar, the tabs (in their colours), then
- * the folders and the apps that will show, in the imported columns, over a background as see-through as the import sets.
- * ponytail: icons keep the current shape and have no labels; the review's rows say the rest.
+ * the folders and the apps that will show, in the imported columns, over a background as see-through as the import
+ * sets. ponytail: icons keep the current shape and have no labels; the review's rows say the rest.
  */
 class DrawerPreview(private val a: MainActivity, backup: ImportedBackup, private val widthDp: Float) : View(a) {
     private val dp = a.dp
     private val settings = backup.settings
     private val cols = settings["drawerCols"]?.toIntOrNull() ?: a.looks.int("drawerCols")
     private val groups = mergedGroups(groupsFromJson(a.store.data.getString("groups", "[]")!!), backup.drawer.groups)
-    private val tabColors = listOf<Int?>(null) + groups.filter { it.type == "tab" }.map { g -> g.color?.let { runCatching { android.graphics.Color.parseColor(it) }.getOrNull() } }
+    private val tabColors =
+        listOf<Int?>(null) +
+            groups
+                .filter { it.type == "tab" }
+                .map { g -> g.color?.let { runCatching { android.graphics.Color.parseColor(it) }.getOrNull() } }
     private val icons: List<android.graphics.drawable.Drawable> = run {
         val hidden = a.store.strings("hidden") + backup.drawer.hidden
-        val apps = a.repo.apps.values.filter { it.key !in hidden }.sortedBy { (backup.drawer.labels[it.key] ?: it.title).lowercase() }
+        val apps =
+            a.repo.apps.values
+                .filter { it.key !in hidden }
+                .sortedBy { (backup.drawer.labels[it.key] ?: it.title).lowercase() }
         groups.filter { it.type == "folder" }.map { a.groupIcon(it.apps) } +
-            apps.take(cols * 12).map { a.repo.icon(it).let { d -> d.constantState?.newDrawable(resources)?.mutate() ?: d } }
+            apps.take(cols * 12).map {
+                a.repo.icon(it).let { d -> d.constantState?.newDrawable(resources)?.mutate() ?: d }
+            }
     }
     private val opacity = (settings["drawerAlpha"] ?: a.looks.str("drawerAlpha")).toIntOrNull() ?: 100
     private var p = if (ValueAnimator.areAnimatorsEnabled()) 0f else 1f
-    private val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = EDGE; strokeWidth = dp }
-    private val glass = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.argb(10 + 40 * opacity / 100, 255, 255, 255) }
+    private val frame =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = EDGE
+            strokeWidth = dp
+        }
+    private val glass =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.argb(10 + 40 * opacity / 100, 255, 255, 255)
+        }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val pad = 10 * dp
 
-    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
 
-    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension((widthDp * dp).toInt(), getDefaultSize(suggestedMinimumHeight, h))
+    override fun onMeasure(w: Int, h: Int) =
+        setMeasuredDimension((widthDp * dp).toInt(), getDefaultSize(suggestedMinimumHeight, h))
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         if (p == 1f) return
-        ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 600; startDelay = 380
-            addUpdateListener { p = it.animatedValue as Float; invalidate() }
-        }.start()
+        ValueAnimator.ofFloat(0f, 1f)
+            .apply {
+                duration = 600
+                startDelay = 380
+                addUpdateListener {
+                    p = it.animatedValue as Float
+                    invalidate()
+                }
+            }
+            .start()
     }
 
     override fun onDraw(c: Canvas) {
@@ -681,11 +1049,21 @@ class DrawerPreview(private val a: MainActivity, backup: ImportedBackup, private
         c.drawRoundRect(dp / 2, dp / 2, width - dp / 2, height - dp / 2, r, r, glass)
         c.drawRoundRect(dp / 2, dp / 2, width - dp / 2, height - dp / 2, r, r, frame)
         val k = (255 * p).toInt()
-        fill.color = 0xD6D3CC.toInt() or 0xFF000000.toInt(); fill.alpha = k
-        c.drawRoundRect(pad + 4 * dp, pad + 8 * dp, width - pad - 4 * dp, pad + 18 * dp, 5 * dp, 5 * dp, fill) // search bar
+        fill.color = 0xD6D3CC.toInt() or 0xFF000000.toInt()
+        fill.alpha = k
+        c.drawRoundRect(
+            pad + 4 * dp,
+            pad + 8 * dp,
+            width - pad - 4 * dp,
+            pad + 18 * dp,
+            5 * dp,
+            5 * dp,
+            fill,
+        ) // search bar
         val chipW = (width - 2 * pad - 8 * dp - 2 * 4 * dp) / 3
         tabColors.take(3).forEachIndexed { i, color -> // All apps, then the first tabs
-            fill.color = color ?: if (i == 0) WARM_WHITE else EDGE; fill.alpha = k
+            fill.color = color ?: if (i == 0) WARM_WHITE else EDGE
+            fill.alpha = k
             val left = pad + 4 * dp + i * (chipW + 4 * dp)
             c.drawRoundRect(left, pad + 23 * dp, left + chipW, pad + 30 * dp, 4 * dp, 4 * dp, fill)
         }
@@ -694,8 +1072,10 @@ class DrawerPreview(private val a: MainActivity, backup: ImportedBackup, private
         val rows = ((height - top - pad) / cell).toInt()
         icons.take(rows * cols).forEachIndexed { i, d ->
             val s = cell * 0.7f
-            val cx = pad + (i % cols + 0.5f) * cell; val cy = top + (i / cols + 0.5f) * cell
-            // Drawn at its own size and scaled: a folder tile's layers have fixed sizes and wouldn't shrink with its bounds.
+            val cx = pad + (i % cols + 0.5f) * cell
+            val cy = top + (i / cols + 0.5f) * cell
+            // Drawn at its own size and scaled: a folder tile's layers have fixed sizes and wouldn't shrink with its
+            // bounds.
             val n = d.intrinsicWidth.takeIf { it > 0 } ?: s.toInt()
             c.save()
             c.translate(cx - s / 2, cy - s / 2)

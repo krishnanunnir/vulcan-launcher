@@ -1,10 +1,10 @@
 package dev.vulcanlauncher
 
+import java.io.File
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * docs/schema/vulcan-backup-2.json is what the Designer and an AI assistant read: every setting, its default, its
@@ -14,8 +14,10 @@ class SchemaTest {
     private val root = JSONObject(schemaFile().readText())
     private val settings = root.getJSONObject("properties").getJSONObject("settings").getJSONObject("properties")
 
-    private fun schemaFile(): File = listOf("../docs/schema/vulcan-backup-2.json", "docs/schema/vulcan-backup-2.json")
-        .map(::File).firstOrNull { it.exists() } ?: error("docs/schema/vulcan-backup-2.json not found")
+    private fun schemaFile(): File =
+        listOf("../docs/schema/vulcan-backup-2.json", "docs/schema/vulcan-backup-2.json").map(::File).firstOrNull {
+            it.exists()
+        } ?: error("docs/schema/vulcan-backup-2.json not found")
 
     @Test
     fun everySettingIsListedWithItsDefaultValuesAndGroup() {
@@ -41,8 +43,13 @@ class SchemaTest {
     fun everyActionSettingTakesPageAppAndShortcutCodes() {
         for (c in LOOKS.filter { it.action }) {
             val anyOf = settings.getJSONObject(c.key).getJSONArray("anyOf")
-            val patterns = (0 until anyOf.length()).mapNotNull { anyOf.getJSONObject(it).optString("pattern").ifEmpty { null } }
-            assertEquals(c.key, setOf("^page:[0-8]$", "^app:[^/]+/[^/]+/\\d+$", "^shortcut:[^/]+/.+/\\d+$"), patterns.toSet())
+            val patterns =
+                (0 until anyOf.length()).mapNotNull { anyOf.getJSONObject(it).optString("pattern").ifEmpty { null } }
+            assertEquals(
+                c.key,
+                setOf("^page:[0-8]$", "^app:[^/]+/[^/]+/\\d+$", "^shortcut:[^/]+/.+/\\d+$"),
+                patterns.toSet(),
+            )
         }
     }
 
@@ -60,11 +67,15 @@ class SchemaTest {
             val sections = group.getJSONArray("sections")
             for (j in 0 until sections.length()) {
                 val rows = sections.getJSONObject(j).getJSONArray("keys")
-                for (k in 0 until rows.length()) assertTrue("${rows.getString(k)} listed twice", keys.add(rows.getString(k)))
+                for (k in 0 until rows.length()) assertTrue(
+                    "${rows.getString(k)} listed twice",
+                    keys.add(rows.getString(k)),
+                )
             }
         }
         // A group with no SECTIONS entry shows its settings as one untitled panel, so LOOKS has every key.
-        val keysOf = (LOOKS + PAGE_CHOICES).groupBy { it.group }.mapValues { (_, choices) -> choices.map { it.key }.toSet() }
+        val keysOf =
+            (LOOKS + PAGE_CHOICES).groupBy { it.group }.mapValues { (_, choices) -> choices.map { it.key }.toSet() }
         val absorbed = mapOf(DRAWER to listOf(TABS_GROUP, DRAWER_FOLDERS))
         val shown = keysOf.keys - absorbed.values.flatten().toSet()
         for (group in shown) {

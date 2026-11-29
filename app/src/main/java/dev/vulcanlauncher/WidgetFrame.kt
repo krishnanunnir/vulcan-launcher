@@ -6,10 +6,10 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.view.View
-import android.view.ViewGroup
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewConfiguration
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import kotlin.math.abs
 
@@ -29,41 +29,62 @@ open class WidgetFrame(context: Context) : FrameLayout(context) {
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                fired = false; downX = ev.x; downY = ev.y; downRawY = ev.rawY
+                fired = false
+                downX = ev.x
+                downY = ev.y
+                downRawY = ev.rawY
                 (context as MainActivity).let { home ->
                     home.cancelLater(longPress)
                     // Bound to home's lifetime, and only for a frame still on home in a window that has the touch.
-                    longPress = home.later(ViewConfiguration.getLongPressTimeout().toLong()) {
-                        if (parent != null && isAttachedToWindow && hasWindowFocus()) { fired = true; performLongClick() }
-                    }
-                    // However this touch ends, even unseen here (taken by home's root, or the frame moved away), no long-press after it.
+                    longPress =
+                        home.later(ViewConfiguration.getLongPressTimeout().toLong()) {
+                            if (parent != null && isAttachedToWindow && hasWindowFocus()) {
+                                fired = true
+                                performLongClick()
+                            }
+                        }
+                    // However this touch ends, even unseen here (taken by home's root, or the frame moved away), no
+                    // long-press after it.
                     home.whenTouchEnds { cancelPress() }
                 }
             }
-            MotionEvent.ACTION_MOVE ->
-                if (abs(ev.x - downX) > slop || abs(ev.y - downY) > slop) cancelPress()
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> cancelPress()
+            MotionEvent.ACTION_MOVE -> if (abs(ev.x - downX) > slop || abs(ev.y - downY) > slop) cancelPress()
+            MotionEvent.ACTION_UP,
+            MotionEvent.ACTION_CANCEL -> cancelPress()
         }
-        // The event that intercepting takes only cancels the widget and never reaches our touch listener: what must happen
+        // The event that intercepting takes only cancels the widget and never reaches our touch listener: what must
+        // happen
         // when a hold is let go goes through whenTouchEnds instead (the Now page's Remove, #105).
         return super.dispatchTouchEvent(ev)
     }
 
     override fun onInterceptTouchEvent(ev: MotionEvent) = fired
 
-    private fun cancelPress() { (context as MainActivity).cancelLater(longPress); longPress = null }
+    private fun cancelPress() {
+        (context as MainActivity).cancelLater(longPress)
+        longPress = null
+    }
 
     // Taken off home mid-press by a render, which moves the frame without a rebuild: its touch ends unseen, so the
     // long-press must not fire when the frame is put back.
-    override fun onDetachedFromWindow() { cancelPress(); super.onDetachedFromWindow() }
+    override fun onDetachedFromWindow() {
+        cancelPress()
+        super.onDetachedFromWindow()
+    }
 }
 
 /**
  * Widgets stacked in one spot: one shows, and a sideways swipe brings the next, wrapping round. Up and down stay with
- * the widget (a scrolling list) and the home screen. [shown] starts showing; [onFlip] gets the index now shown.
- * [dot]: the dots' colour.
+ * the widget (a scrolling list) and the home screen. [shown] starts showing; [onFlip] gets the index now shown. [dot]:
+ * the dots' colour.
  */
-class WidgetStack(context: Context, private val frames: List<View>, private var shown: Int, private val dot: Int, private val onFlip: (Int) -> Unit) : WidgetFrame(context) {
+class WidgetStack(
+    context: Context,
+    private val frames: List<View>,
+    private var shown: Int,
+    private val dot: Int,
+    private val onFlip: (Int) -> Unit,
+) : WidgetFrame(context) {
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private val dp = resources.displayMetrics.density
     // The page indicator's shadow: the dots sit on the wallpaper, so they need it to read on a light one.
@@ -76,7 +97,8 @@ class WidgetStack(context: Context, private val frames: List<View>, private var 
     init {
         frames.forEachIndexed { i, f ->
             (f.parent as? ViewGroup)?.removeView(f)
-            // A cached frame may still hold home's drag listener from when it stood alone; the stack takes the long-press.
+            // A cached frame may still hold home's drag listener from when it stood alone; the stack takes the
+            // long-press.
             f.setOnLongClickListener(null)
             f.isLongClickable = false
             f.translationX = 0f
@@ -100,7 +122,12 @@ class WidgetStack(context: Context, private val frames: List<View>, private var 
 
     private fun track(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { anim?.end(); startX = ev.x; startY = ev.y; dragging = false }
+            MotionEvent.ACTION_DOWN -> {
+                anim?.end()
+                startX = ev.x
+                startY = ev.y
+                dragging = false
+            }
             MotionEvent.ACTION_MOVE -> {
                 val dx = ev.x - startX
                 if (!dragging && abs(dx) > touchSlop && abs(dx) > abs(ev.y - startY)) {
@@ -110,14 +137,17 @@ class WidgetStack(context: Context, private val frames: List<View>, private var 
                 }
                 if (dragging) offset = ev.x - startX
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (dragging) {
-                dragging = false
-                // A quick flick sends few moves: where it let go counts, and a short flick flips as a long drag does.
-                val up = ev.actionMasked == MotionEvent.ACTION_UP
-                if (up) offset = ev.x - startX
-                settle(up, flick = up && ev.eventTime - ev.downTime < 250)
-                return true
-            }
+            MotionEvent.ACTION_UP,
+            MotionEvent.ACTION_CANCEL ->
+                if (dragging) {
+                    dragging = false
+                    // A quick flick sends few moves: where it let go counts, and a short flick flips as a long drag
+                    // does.
+                    val up = ev.actionMasked == MotionEvent.ACTION_UP
+                    if (up) offset = ev.x - startX
+                    settle(up, flick = up && ev.eventTime - ev.downTime < 250)
+                    return true
+                }
         }
         return dragging
     }
@@ -127,9 +157,14 @@ class WidgetStack(context: Context, private val frames: List<View>, private var 
     // DOWN on a part of the widget no child takes lands here: taken, so a sideways swipe from there still flips. Taps
     // belong to the widget's own views; TalkBack flips with the scroll actions below.
     @android.annotation.SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(ev: MotionEvent): Boolean { track(ev); return true }
+    override fun onTouchEvent(ev: MotionEvent): Boolean {
+        track(ev)
+        return true
+    }
 
-    /** Shows widget [to] at once (TalkBack's scroll actions, which its touch exploration needs instead of the swipe). */
+    /**
+     * Shows widget [to] at once (TalkBack's scroll actions, which its touch exploration needs instead of the swipe).
+     */
     private fun flipTo(to: Int) {
         anim?.end()
         shown = (to + frames.size) % frames.size
@@ -148,31 +183,41 @@ class WidgetStack(context: Context, private val frames: List<View>, private var 
         info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)
     }
 
-    override fun performAccessibilityAction(action: Int, args: android.os.Bundle?): Boolean = when (action) {
-        android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> { flipTo(shown + 1); true }
-        android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> { flipTo(shown - 1); true }
-        else -> super.performAccessibilityAction(action, args)
-    }
+    override fun performAccessibilityAction(action: Int, args: android.os.Bundle?): Boolean =
+        when (action) {
+            android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> {
+                flipTo(shown + 1)
+                true
+            }
+            android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> {
+                flipTo(shown - 1)
+                true
+            }
+            else -> super.performAccessibilityAction(action, args)
+        }
 
     /** A fifth of the width, or a [flick], flips to the neighbour; less springs back. */
     private fun settle(released: Boolean, flick: Boolean) {
         val dir = if (offset < 0) 1 else -1
         val flip = released && (flick || abs(offset) > width / 5f)
-        anim = ValueAnimator.ofFloat(offset, if (flip) -dir * width.toFloat() else 0f).apply {
-            duration = 200
-            addUpdateListener { offset = it.animatedValue as Float }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(a: Animator) {
-                    anim = null
-                    if (!flip) return
-                    shown = (shown + dir + frames.size) % frames.size
-                    offset = 0f
-                    invalidate()
-                    onFlip(shown)
-                }
-            })
-            start()
-        }
+        anim =
+            ValueAnimator.ofFloat(offset, if (flip) -dir * width.toFloat() else 0f).apply {
+                duration = 200
+                addUpdateListener { offset = it.animatedValue as Float }
+                addListener(
+                    object : AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(a: Animator) {
+                            anim = null
+                            if (!flip) return
+                            shown = (shown + dir + frames.size) % frames.size
+                            offset = 0f
+                            invalidate()
+                            onFlip(shown)
+                        }
+                    },
+                )
+                start()
+            }
     }
 
     override fun dispatchDraw(canvas: Canvas) {

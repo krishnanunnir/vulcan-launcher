@@ -13,28 +13,60 @@ import android.widget.FrameLayout
  */
 @SuppressLint("ViewConstructor")
 class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
-    private val env = object : HomeTouchEnv {
-        override fun shows() = if (a.overlays.panel != null || a.overlays.menu != null) HomeShows.OVERLAY else a.drawer.touchState
-        override fun overlayOpen() = a.overlays.panel != null || a.overlays.menu != null
-        override fun dragPending() = a.drag.waiting
-        override fun lift() = a.drag.lift()
-        override fun swipeAt(x: Float, y: Float) = (item(x, y)?.first as? IconView)?.onSwipe
-        override fun scrollsAt(x: Float, y: Float, dir: Int) = item(x, y)?.let { (v, p) -> v is WidgetFrame && scrollsAt(v, p[0], p[1], dir) } == true
-        override fun tapsHome(x: Float, y: Float) = a.homeTaps.any { hits(it, x, y) } && item(x, y) == null
-        override fun pullsDrawer() = a.looks.str("g_swipeUp") == "drawer"
-        override fun pullFrom(x: Float, y: Float) = a.drawer.pullFrom(this@HomeRoot, x, y)
-        override fun pullToSearch() = a.looks.on("pullToSearch")
-        override fun tabsAt(x: Float, y: Float) = a.drawer.tabsAt(this@HomeRoot, x, y)
-        override fun velocity() = velocity?.let { it.computeCurrentVelocity(1000); floatArrayOf(it.xVelocity, it.yVelocity) } ?: floatArrayOf(0f, 0f)
-        override fun pull(up: Float, vy: Float, end: Boolean) { a.drawer.pull(up, vy, end) }
-        override fun close(down: Float, vy: Float, end: Boolean) = a.drawer.followClose(down, vy, end)
-        override fun search() = a.drawer.focusSearch()
-        override fun tabs(dx: Float, end: Boolean, vx: Float, cancelled: Boolean) = a.drawer.followTabs(dx, end, vx, cancelled)
-        override fun gesture(name: String) = a.homeMenus.perform(a.looks.str("g_$name"))
-    }
+    private val env =
+        object : HomeTouchEnv {
+            override fun shows() =
+                if (a.overlays.panel != null || a.overlays.menu != null) HomeShows.OVERLAY else a.drawer.touchState
 
-    val touch = HomeTouch(env, ViewConfiguration.get(a).scaledTouchSlop.toFloat(), a.dp,
-        ViewConfiguration.getDoubleTapTimeout().toLong(), ViewConfiguration.getLongPressTimeout().toLong())
+            override fun overlayOpen() = a.overlays.panel != null || a.overlays.menu != null
+
+            override fun dragPending() = a.drag.waiting
+
+            override fun lift() = a.drag.lift()
+
+            override fun swipeAt(x: Float, y: Float) = (item(x, y)?.first as? IconView)?.onSwipe
+
+            override fun scrollsAt(x: Float, y: Float, dir: Int) =
+                item(x, y)?.let { (v, p) -> v is WidgetFrame && scrollsAt(v, p[0], p[1], dir) } == true
+
+            override fun tapsHome(x: Float, y: Float) = a.homeTaps.any { hits(it, x, y) } && item(x, y) == null
+
+            override fun pullsDrawer() = a.looks.str("g_swipeUp") == "drawer"
+
+            override fun pullFrom(x: Float, y: Float) = a.drawer.pullFrom(this@HomeRoot, x, y)
+
+            override fun pullToSearch() = a.looks.on("pullToSearch")
+
+            override fun tabsAt(x: Float, y: Float) = a.drawer.tabsAt(this@HomeRoot, x, y)
+
+            override fun velocity() =
+                velocity?.let {
+                    it.computeCurrentVelocity(1000)
+                    floatArrayOf(it.xVelocity, it.yVelocity)
+                } ?: floatArrayOf(0f, 0f)
+
+            override fun pull(up: Float, vy: Float, end: Boolean) {
+                a.drawer.pull(up, vy, end)
+            }
+
+            override fun close(down: Float, vy: Float, end: Boolean) = a.drawer.followClose(down, vy, end)
+
+            override fun search() = a.drawer.focusSearch()
+
+            override fun tabs(dx: Float, end: Boolean, vx: Float, cancelled: Boolean) =
+                a.drawer.followTabs(dx, end, vx, cancelled)
+
+            override fun gesture(name: String) = a.homeMenus.perform(a.looks.str("g_$name"))
+        }
+
+    val touch =
+        HomeTouch(
+            env,
+            ViewConfiguration.get(a).scaledTouchSlop.toFloat(),
+            a.dp,
+            ViewConfiguration.getDoubleTapTimeout().toLong(),
+            ViewConfiguration.getLongPressTimeout().toLong(),
+        )
     private val pointer = PointerTrack()
     private var velocity: VelocityTracker? = null
 
@@ -43,30 +75,50 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
 
     private val at = IntArray(2)
     private val origin = IntArray(2)
+
     /** [v] is showing and the point (in this view's coordinates) is on it. */
     fun hits(v: View, x: Float, y: Float): Boolean {
         if (!v.isShown) return false
-        v.getLocationInWindow(at); getLocationInWindow(origin)
-        val l = at[0] - origin[0]; val t = at[1] - origin[1]
+        v.getLocationInWindow(at)
+        getLocationInWindow(origin)
+        val l = at[0] - origin[0]
+        val t = at[1] - origin[1]
         return x >= l && x < l + v.width * v.scaleX && y >= t && y < t + v.height * v.scaleY
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         val action = ev.actionMasked
-        if (action == MotionEvent.ACTION_DOWN) { velocity?.recycle(); velocity = VelocityTracker.obtain() }
+        if (action == MotionEvent.ACTION_DOWN) {
+            velocity?.recycle()
+            velocity = VelocityTracker.obtain()
+        }
         velocity?.addMovement(ev)
         pointer.onEvent(ev)
         val two = ev.pointerCount >= 2
-        touch.feed(Touch(action, pointer.x, pointer.y, ev.eventTime, ev.pointerCount, if (two) ev.getX(1) else 0f, if (two) ev.getY(1) else 0f),
-            blocked = action == MotionEvent.ACTION_DOWN && (inGestureStrip(ev) || a.welcoming)) // the welcome or an import's review covers home: none of its gestures
+        touch.feed(
+            Touch(
+                action,
+                pointer.x,
+                pointer.y,
+                ev.eventTime,
+                ev.pointerCount,
+                if (two) ev.getX(1) else 0f,
+                if (two) ev.getY(1) else 0f,
+            ),
+            blocked = action == MotionEvent.ACTION_DOWN && (inGestureStrip(ev) || a.welcoming),
+        ) // the welcome or an import's review covers home: none of its gestures
         // A cut touch reaches no child either: they were cancelled when it was cut.
         dispatching = true
         val handled = touch.arbiter.cut || super.dispatchTouchEvent(ev)
         dispatching = false
-        if (cancelOwed) { cancelOwed = false; if (action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL) cancelChildren() }
+        if (cancelOwed) {
+            cancelOwed = false
+            if (action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL) cancelChildren()
+        }
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
             touch.arbiter.ended(action == MotionEvent.ACTION_UP)
-            velocity?.recycle(); velocity = null
+            velocity?.recycle()
+            velocity = null
         }
         return handled
     }
@@ -75,8 +127,9 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
     private var cancelOwed = false
 
     /**
-     * HOME, BACK or a rebuild while a finger is down: the touch ends here ([TouchArbiter.cut]), for home's claimants and
-     * for whichever child had it. Called from inside that touch's own dispatch, the children's CANCEL waits for it to return.
+     * HOME, BACK or a rebuild while a finger is down: the touch ends here ([TouchArbiter.cut]), for home's claimants
+     * and for whichever child had it. Called from inside that touch's own dispatch, the children's CANCEL waits for it
+     * to return.
      */
     fun cutTouch() {
         if (!touch.arbiter.cut()) return
@@ -90,32 +143,49 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
         e.recycle()
     }
 
-    /** Vulcan is the default home: its exclusion rects are exempt from the system's 200 dp cap. Checked on each resume. */
+    /**
+     * Vulcan is the default home: its exclusion rects are exempt from the system's 200 dp cap. Checked on each resume.
+     */
     var defaultHome = true
 
     fun checkDefaultHome() {
-        if (android.os.Build.VERSION.SDK_INT >= 29) defaultHome = a.getSystemService(android.app.role.RoleManager::class.java).isRoleHeld(android.app.role.RoleManager.ROLE_HOME)
+        if (android.os.Build.VERSION.SDK_INT >= 29)
+            defaultHome =
+                a.getSystemService(android.app.role.RoleManager::class.java)
+                    .isRoleHeld(android.app.role.RoleManager.ROLE_HOME)
     }
 
     private val band = android.graphics.Rect()
     private val noRects = emptyList<android.graphics.Rect>()
 
-    // While home shows as it is, an edge swipe is home's (a page turn, the Now page), not Back (#127). Anything open over
-    // it clears the rect, so Back works there. Not the default home, the system caps the rect at 200 dp per edge: a band
+    // While home shows as it is, an edge swipe is home's (a page turn, the Now page), not Back (#127). Anything open
+    // over
+    // it clears the rect, so Back works there. Not the default home, the system caps the rect at 200 dp per edge: a
+    // band
     // centred on the screen. Set only on change, so no work on most frames.
-    private val exclude = android.view.ViewTreeObserver.OnPreDrawListener {
-        if (android.os.Build.VERSION.SDK_INT >= 29) {
-            val normal = a.overlays.panel == null && a.overlays.menu == null && !a.drawer.visible
-            val band200 = (200 * a.dp).toInt()
-            if (defaultHome) band.set(0, 0, width, height) else band.set(0, (height - band200) / 2, width, (height + band200) / 2)
-            val want = if (normal && width > 0) listOf(band) else noRects
-            if (want != systemGestureExclusionRects) systemGestureExclusionRects = want.map { android.graphics.Rect(it) }
+    private val exclude =
+        android.view.ViewTreeObserver.OnPreDrawListener {
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                val normal = a.overlays.panel == null && a.overlays.menu == null && !a.drawer.visible
+                val band200 = (200 * a.dp).toInt()
+                if (defaultHome) band.set(0, 0, width, height)
+                else band.set(0, (height - band200) / 2, width, (height + band200) / 2)
+                val want = if (normal && width > 0) listOf(band) else noRects
+                if (want != systemGestureExclusionRects)
+                    systemGestureExclusionRects = want.map { android.graphics.Rect(it) }
+            }
+            true
         }
-        true
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        viewTreeObserver.addOnPreDrawListener(exclude)
     }
 
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); viewTreeObserver.addOnPreDrawListener(exclude) }
-    override fun onDetachedFromWindow() { viewTreeObserver.removeOnPreDrawListener(exclude); super.onDetachedFromWindow() }
+    override fun onDetachedFromWindow() {
+        viewTreeObserver.removeOnPreDrawListener(exclude)
+        super.onDetachedFromWindow()
+    }
 
     /** A DOWN in the strips where the system's gestures always win (API 30+): no claimant, the system takes it. */
     private fun inGestureStrip(ev: MotionEvent): Boolean {
@@ -128,8 +198,7 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
     override fun onInterceptTouchEvent(ev: MotionEvent) = touch.owner != null
 
     // Every touch is home's to arbitrate, even where no child takes the DOWN.
-    @SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(ev: MotionEvent) = true
+    @SuppressLint("ClickableViewAccessibility") override fun onTouchEvent(ev: MotionEvent) = true
 
     override fun requestDisallowInterceptTouchEvent(disallow: Boolean) {
         if (disallow) touch.arbiter.childClaimed()
@@ -137,7 +206,10 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
     }
 
     // A view gone while the state says open: closed, so nothing acts on it later.
-    override fun onViewRemoved(child: View) { super.onViewRemoved(child); a.overlays.removed(child) }
+    override fun onViewRemoved(child: View) {
+        super.onViewRemoved(child)
+        a.overlays.removed(child)
+    }
 }
 
 /** True when a list under the point ([x], [y] in [v]'s coordinates) can still scroll [dir] (1: its content up). */
@@ -148,10 +220,20 @@ internal fun scrollsAt(v: View, x: Float, y: Float, dir: Int): Boolean {
     val py = y + v.scrollY
     for (i in v.childCount - 1 downTo 0) {
         val c = v.getChildAt(i)
-        if (c.visibility == View.VISIBLE && px >= c.left && px < c.right && py >= c.top && py < c.bottom && scrollsAt(c, px - c.left, py - c.top, dir)) return true
+        if (
+            c.visibility == View.VISIBLE &&
+                px >= c.left &&
+                px < c.right &&
+                py >= c.top &&
+                py < c.bottom &&
+                scrollsAt(c, px - c.left, py - c.top, dir)
+        )
+            return true
     }
     return false
 }
 
 /** Runs [f] once when the touch now on home ends, with true for an UP, whether or not the caller sees that end. */
-fun MainActivity.whenTouchEnds(f: (up: Boolean) -> Unit) { (root as? HomeRoot)?.touch?.arbiter?.whenEnds(f) }
+fun MainActivity.whenTouchEnds(f: (up: Boolean) -> Unit) {
+    (root as? HomeRoot)?.touch?.arbiter?.whenEnds(f)
+}

@@ -20,31 +20,38 @@ abstract class VulcanActivity : Activity() {
         // Android 16 no longer dispatches onBackPressed for apps targeting API 36.
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
-                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT
-            ) { handleBack() }
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+            ) {
+                handleBack()
+            }
         }
     }
 
-    protected open fun handleBack() { finish() }
+    protected open fun handleBack() {
+        finish()
+    }
 
     @Deprecated("Legacy Android Back dispatch")
     @android.annotation.SuppressLint("GestureBackNavigation") // API 33+ uses the registered platform callback above.
-    override fun onBackPressed() { handleBack() }
+    override fun onBackPressed() {
+        handleBack()
+    }
 
     /** Both gestures and the Permissions page show this before opening Android's grant screen. */
     fun requestActionAccess() {
-        dialog().setTitle(R.string.accessibility_title)
+        dialog()
+            .setTitle(R.string.accessibility_title)
             .setMessage(R.string.accessibility_text)
             .setPositiveButton(R.string.agree_open_settings) { _, _ ->
                 startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
             }
-            .setNegativeButton(R.string.cancel, null).show()
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     fun showPrivacyPolicy() {
         val policy = resources.openRawResource(R.raw.privacy_policy).bufferedReader().use { it.readText() }
-        dialog().setTitle(R.string.privacy_policy).setMessage(policy)
-            .setPositiveButton(R.string.ok, null).show()
+        dialog().setTitle(R.string.privacy_policy).setMessage(policy).setPositiveButton(R.string.ok, null).show()
     }
 
     lateinit var store: Store
@@ -53,26 +60,40 @@ abstract class VulcanActivity : Activity() {
     /** The launcher: this activity on home, the one under it in settings. */
     abstract val home: MainActivity
     var night = false
-    val dp get() = resources.displayMetrics.density
+    val dp
+        get() = resources.displayMetrics.density
+
     /** Material 3 colours for this activity, from the theme colour setting and the panel theme. */
     lateinit var m3: Palette
     /** Text and panel colours for drawer, folders, menus and settings. */
-    val darkPanels get() = when (looks.str("drawerTheme")) { "dark" -> true; "light" -> false; else -> night }
-    val panelText get() = m3.onSurface
+    val darkPanels
+        get() =
+            when (looks.str("drawerTheme")) {
+                "dark" -> true
+                "light" -> false
+                else -> night
+            }
+
+    val panelText
+        get() = m3.onSurface
+
     fun panelBg(alphaPercent: Int = 100, radius: Float = 16 * dp, color: Int = m3.surfaceContainer) =
         rounded(color and 0xFFFFFF or ((alphaPercent * 255 / 100) shl 24), radius)
+
     /** A colour setting; "system" gives [fallback], a Material colour role. */
     fun themed(key: String, fallback: Int) = if (looks.str(key) == "system") fallback else looks.color(key)
+
     /** System window insets, kept for overlays that draw edge to edge. */
     val insets = Rect()
 
     /** The "Screen orientation" setting. */
     fun applyOrientation() {
-        requestedOrientation = when (looks.str("orientation")) {
-            "portrait" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            "landscape" -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-            else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        }
+        requestedOrientation =
+            when (looks.str("orientation")) {
+                "portrait" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                "landscape" -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
     }
 
     /** A full-screen page (settings, the icon grid): the window and its system bars in the surface colour. */
@@ -81,7 +102,8 @@ abstract class VulcanActivity : Activity() {
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(m3.surface))
         window.statusBarColor = m3.surface
         window.navigationBarColor = m3.surface
-        window.decorView.systemUiVisibility = if (m3.dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        window.decorView.systemUiVisibility =
+            if (m3.dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
     }
 
     /** Night mode and the palette, from the settings now. */
@@ -91,29 +113,54 @@ abstract class VulcanActivity : Activity() {
     }
 
     /** TalkBack (or another touch explorer) is on: it can't drag handles, so resizing offers a list instead. */
-    val touchExploring get() = getSystemService(android.view.accessibility.AccessibilityManager::class.java).isTouchExplorationEnabled
+    val touchExploring
+        get() = getSystemService(android.view.accessibility.AccessibilityManager::class.java).isTouchExplorationEnabled
 
     // Light or dark text by the dialog's own background (styleDialog), which custom colours can flip from the scheme's.
     /** A picker or form: [dialog] as a bottom sheet (see styleDialog). */
     fun sheet() = dialog(sheet = true)
-    fun dialog(sheet: Boolean = false): AlertDialog.Builder = object : AlertDialog.Builder(this, (onColor(m3.surfaceHigh) == Color.WHITE).let { dark -> when {
-        m3.housing -> if (dark) R.style.VulcanDialogApplianceDark else R.style.VulcanDialogAppliance
-        else -> if (dark) R.style.VulcanDialogDark else R.style.VulcanDialog
-    } }) {
-        // Styled before the first frame: built (buttons included) without showing, so it never flashes unstyled.
-        override fun create(): AlertDialog = super.create().also { d ->
-            d.create(); styleDialog(d, sheet)
-            // The dim is this window's, not each dialog's: a dialog opened from another (a menu item, a picker's next
-            // step) then takes its place over a steady dim. With their own, the dim faded out and back in between them.
-            d.window?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            dialogs += d
-            d.window?.decorView?.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-                override fun onViewAttachedToWindow(v: View) = dialogScrim(true)
-                // Posted: a dialog opened from this one is already showing by then, but not attached yet.
-                override fun onViewDetachedFromWindow(v: View) { root.post { dialogs.removeAll { !it.isShowing }; if (dialogs.isEmpty()) dialogScrim(false) } }
-            })
+
+    fun dialog(sheet: Boolean = false): AlertDialog.Builder =
+        object :
+            AlertDialog.Builder(
+                this,
+                (onColor(m3.surfaceHigh) == Color.WHITE).let { dark ->
+                    when {
+                        m3.housing -> if (dark) R.style.VulcanDialogApplianceDark else R.style.VulcanDialogAppliance
+                        else -> if (dark) R.style.VulcanDialogDark else R.style.VulcanDialog
+                    }
+                },
+            ) {
+            // Styled before the first frame: built (buttons included) without showing, so it never flashes unstyled.
+            override fun create(): AlertDialog =
+                super.create().also { d ->
+                    d.create()
+                    styleDialog(d, sheet)
+                    // The dim is this window's, not each dialog's: a dialog opened from another (a menu item, a
+                    // picker's next
+                    // step) then takes its place over a steady dim. With their own, the dim faded out and back in
+                    // between them.
+                    d.window?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                    dialogs += d
+                    d.window
+                        ?.decorView
+                        ?.addOnAttachStateChangeListener(
+                            object : View.OnAttachStateChangeListener {
+                                override fun onViewAttachedToWindow(v: View) = dialogScrim(true)
+
+                                // Posted: a dialog opened from this one is already showing by then, but not attached
+                                // yet.
+                                override fun onViewDetachedFromWindow(v: View) {
+                                    root.post {
+                                        dialogs.removeAll { !it.isShowing }
+                                        if (dialogs.isEmpty()) dialogScrim(false)
+                                    }
+                                }
+                            },
+                        )
+                }
         }
-    }
+
     /** Open dialogs; full-screen ones built without [dialog] add and remove themselves. */
     val dialogs = mutableSetOf<android.app.Dialog>()
 
@@ -122,15 +169,24 @@ abstract class VulcanActivity : Activity() {
         dialogs.toList().forEach { it.dismiss() }
         super.onDestroy()
     }
+
     private var scrim: View? = null
 
-    /** The dim behind open dialogs (50%, so a sheet's top edge stands out from the drawer behind it), faded in and out. */
+    /**
+     * The dim behind open dialogs (50%, so a sheet's top edge stands out from the drawer behind it), faded in and out.
+     */
     protected fun dialogScrim(on: Boolean) {
         val v = scrim ?: View(this).apply { setBackgroundColor(0x80000000.toInt()) }.also { scrim = it }
-        if (on && v.parent !== root) { (v.parent as? ViewGroup)?.removeView(v); v.alpha = 0f; root.addView(v, FrameLayout.LayoutParams(-1, -1)) }
+        if (on && v.parent !== root) {
+            (v.parent as? ViewGroup)?.removeView(v)
+            v.alpha = 0f
+            root.addView(v, FrameLayout.LayoutParams(-1, -1))
+        }
         v.animate().alpha(if (on) 1f else 0f).setDuration(150).withEndAction { if (!on) root.removeView(v) }.start()
     }
+
     fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+
     fun toast(id: Int, vararg args: Any?) = toast(getString(id, *args))
 
     private fun computeNight(): Boolean {
@@ -140,30 +196,65 @@ abstract class VulcanActivity : Activity() {
             val lat = looks.raw("lat")?.toDoubleOrNull()
             val lon = looks.raw("lon")?.toDoubleOrNull()
             val offset = cal.timeZone.getOffset(cal.timeInMillis) / 3_600_000.0
-            val sun = if (lat != null && lon != null) sunTimes(lat, lon, cal.get(Calendar.DAY_OF_YEAR), offset) else null
+            val sun =
+                if (lat != null && lon != null) sunTimes(lat, lon, cal.get(Calendar.DAY_OF_YEAR), offset) else null
             // Without a location yet, fall back to the manual schedule.
             if (sun != null) return isNightSun(cal.get(Calendar.HOUR_OF_DAY) + cal.get(Calendar.MINUTE) / 60.0, sun)
-            return isNight("schedule", cal.get(Calendar.HOUR_OF_DAY), looks.int("nightStart"), looks.int("nightEnd"), sys)
+            return isNight(
+                "schedule",
+                cal.get(Calendar.HOUR_OF_DAY),
+                looks.int("nightStart"),
+                looks.int("nightEnd"),
+                sys,
+            )
         }
-        return isNight(looks.str("nightMode"), cal.get(Calendar.HOUR_OF_DAY), looks.int("nightStart"), looks.int("nightEnd"), sys)
-    }
-    fun pickApp(title: String, only: (App) -> Boolean = { true }, onPicked: (App) -> Unit) = home.run {
-        val list = repo.apps.values.filter(only).sortedWith(compareBy(labelOrder()) { repo.label(it) })
-        this@VulcanActivity.pickList(title, list.map { repo.icon(it) to if (repo.spaces.isWork(it)) getString(R.string.work_app, repo.label(it)) else repo.label(it) }, appIcon = true) { onPicked(list[it]) }
+        return isNight(
+            looks.str("nightMode"),
+            cal.get(Calendar.HOUR_OF_DAY),
+            looks.int("nightStart"),
+            looks.int("nightEnd"),
+            sys,
+        )
     }
 
-    /** [folder]: a folder's swipe, which may also open the folder itself (listed last, "folder"). [shortcut]: offer app shortcuts. */
-    fun pickAction(title: String, folder: Boolean = false, shortcut: Boolean = true, onPicked: (String) -> Unit) {
-        val extra = listOfNotNull<Triple<String, Int, () -> Unit>>(
-            Triple("carousel", R.string.jump_to_page_item) {
-                sheet().setTitle(R.string.page).setItems(Array(home.pageLayout.pages) { getString(R.string.page_n, it + 1) }) { _, p -> onPicked("page:$p") }.show()
+    fun pickApp(title: String, only: (App) -> Boolean = { true }, onPicked: (App) -> Unit) = home.run {
+        val list = repo.apps.values.filter(only).sortedWith(compareBy(labelOrder()) { repo.label(it) })
+        this@VulcanActivity.pickList(
+            title,
+            list.map {
+                repo.icon(it) to
+                    if (repo.spaces.isWork(it)) getString(R.string.work_app, repo.label(it)) else repo.label(it)
             },
-            Triple("apps", R.string.open_app_item) { pickApp(getString(R.string.open_app)) { onPicked("app:${it.key}") } },
-            if (shortcut) Triple("link", R.string.app_shortcut_item) { pickShortcut(onPicked) } else null,
-            if (folder) Triple("folder", R.string.action_open_folder) { onPicked("folder") } else null,
-        )
-        val rows = ACTIONS.zip(ACTION_NAMES).map { (a, n) -> ACTION_SYMBOLS[a]?.let { symbol(it) } to getString(n) } +
-            extra.map { symbol(it.first) to getString(it.second) }
+            appIcon = true,
+        ) {
+            onPicked(list[it])
+        }
+    }
+
+    /**
+     * [folder]: a folder's swipe, which may also open the folder itself (listed last, "folder"). [shortcut]: offer app
+     * shortcuts.
+     */
+    fun pickAction(title: String, folder: Boolean = false, shortcut: Boolean = true, onPicked: (String) -> Unit) {
+        val extra =
+            listOfNotNull<Triple<String, Int, () -> Unit>>(
+                Triple("carousel", R.string.jump_to_page_item) {
+                    sheet()
+                        .setTitle(R.string.page)
+                        .setItems(Array(home.pageLayout.pages) { getString(R.string.page_n, it + 1) }) { _, p ->
+                            onPicked("page:$p")
+                        }
+                        .show()
+                },
+                Triple("apps", R.string.open_app_item) {
+                    pickApp(getString(R.string.open_app)) { onPicked("app:${it.key}") }
+                },
+                if (shortcut) Triple("link", R.string.app_shortcut_item) { pickShortcut(onPicked) } else null,
+                if (folder) Triple("folder", R.string.action_open_folder) { onPicked("folder") } else null,
+            )
+        val rows =
+            ACTIONS.zip(ACTION_NAMES).map { (a, n) -> ACTION_SYMBOLS[a]?.let { symbol(it) } to getString(n) } +
+                extra.map { symbol(it.first) to getString(it.second) }
         pickList(title, rows) { i -> if (i < ACTIONS.size) onPicked(ACTIONS[i]) else extra[i - ACTIONS.size].third() }
     }
 
@@ -175,23 +266,48 @@ abstract class VulcanActivity : Activity() {
      * It's pinned, as home's are, so it keeps working. Android only lets the default home app open shortcuts.
      */
     fun pickShortcut(onPicked: (String) -> Unit) {
-        if (!runCatching { home.launcherApps.hasShortcutHostPermission() }.getOrDefault(false)) { toast(R.string.shortcut_requires_home); return }
+        if (!runCatching { home.launcherApps.hasShortcutHostPermission() }.getOrDefault(false)) {
+            toast(R.string.shortcut_requires_home)
+            return
+        }
         pickApp(getString(R.string.app_shortcut)) { app ->
             val listed = home.repo.shortcutsFor(app)
-            val makers = packageManager.queryIntentActivities(android.content.Intent(android.content.Intent.ACTION_CREATE_SHORTCUT).setPackage(app.pkg), 0)
-                .filter { it.activityInfo.exported }
-            if (listed.isEmpty() && makers.isEmpty()) { toast(R.string.no_app_shortcuts, home.repo.label(app)); return@pickApp }
-            val rows = listed.map { home.repo.shortcutIcon(it) to (it.shortLabel ?: "") } + makers.map { it.loadIcon(packageManager) to it.loadLabel(packageManager) }
+            val makers =
+                packageManager
+                    .queryIntentActivities(
+                        android.content.Intent(android.content.Intent.ACTION_CREATE_SHORTCUT).setPackage(app.pkg),
+                        0,
+                    )
+                    .filter { it.activityInfo.exported }
+            if (listed.isEmpty() && makers.isEmpty()) {
+                toast(R.string.no_app_shortcuts, home.repo.label(app))
+                return@pickApp
+            }
+            val rows =
+                listed.map { home.repo.shortcutIcon(it) to (it.shortLabel ?: "") } +
+                    makers.map { it.loadIcon(packageManager) to it.loadLabel(packageManager) }
             pickList(home.repo.label(app), rows, appIcon = true) { i ->
-                if (i < listed.size) listed[i].let { s ->
-                    home.syncPins(s.`package`, app.serial, also = s.id)
-                    onPicked(shortcutCode(s.`package`, s.id, app.serial))
-                } else makers[i - listed.size].activityInfo.let { a ->
-                    onShortcutMade = onPicked
-                    runCatching { startActivityForResult(android.content.Intent(android.content.Intent.ACTION_CREATE_SHORTCUT)
-                        .setComponent(android.content.ComponentName(a.packageName, a.name)), MainActivity.REQ_ACTION_SHORTCUT) }
-                        .onFailure { onShortcutMade = null; toast(R.string.shortcut_unavailable) }
-                }
+                if (i < listed.size)
+                    listed[i].let { s ->
+                        home.syncPins(s.`package`, app.serial, also = s.id)
+                        onPicked(shortcutCode(s.`package`, s.id, app.serial))
+                    }
+                else
+                    makers[i - listed.size].activityInfo.let { a ->
+                        onShortcutMade = onPicked
+                        runCatching {
+                            startActivityForResult(
+                                android.content
+                                    .Intent(android.content.Intent.ACTION_CREATE_SHORTCUT)
+                                    .setComponent(android.content.ComponentName(a.packageName, a.name)),
+                                MainActivity.REQ_ACTION_SHORTCUT,
+                            )
+                        }
+                            .onFailure {
+                                onShortcutMade = null
+                                toast(R.string.shortcut_unavailable)
+                            }
+                    }
             }
         }
     }
@@ -203,10 +319,14 @@ abstract class VulcanActivity : Activity() {
     fun shortcutMade(requestCode: Int, resultCode: Int, data: android.content.Intent?): Boolean {
         if (requestCode != MainActivity.REQ_ACTION_SHORTCUT) return false
         val done = onShortcutMade.also { onShortcutMade = null } ?: return true
-        val req = data?.takeIf { resultCode == RESULT_OK }?.let { runCatching { home.launcherApps.getPinItemRequest(it) }.getOrNull() } ?: return true
+        val req =
+            data
+                ?.takeIf { resultCode == RESULT_OK }
+                ?.let { runCatching { home.launcherApps.getPinItemRequest(it) }.getOrNull() } ?: return true
         val s = req.shortcutInfo ?: return true
         // The default home app can change while the other app's screen is open.
-        if (runCatching { req.accept() }.getOrDefault(false)) done(shortcutCode(s.`package`, s.id, home.um.getSerialNumberForUser(s.userHandle)))
+        if (runCatching { req.accept() }.getOrDefault(false))
+            done(shortcutCode(s.`package`, s.id, home.um.getSerialNumberForUser(s.userHandle)))
         else toast(R.string.shortcut_requires_home)
         return true
     }

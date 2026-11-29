@@ -31,13 +31,20 @@ class ReorderTest {
         assertEquals(tabs to 2, moveWithWork(tabs, 0, 0, 2)) // Work dragged down past A and B
         assertEquals(listOf("B", "A", "C") to 0, moveWithWork(tabs, 0, 2, 1)) // B dragged above A, under Work
         assertEquals(listOf("C", "A", "B") to 2, moveWithWork(tabs, 1, 3, 0)) // C to the top: Work stays right after A
-        val g = listOf(Group("A", "tab", emptyList()), Group("F", "folder", emptyList()), Group("B", "tab", emptyList()))
+        val g =
+            listOf(Group("A", "tab", emptyList()), Group("F", "folder", emptyList()), Group("B", "tab", emptyList()))
         assertEquals(listOf("B", "F", "A"), withTabOrder(g, listOf("B", "A")).map { it.name })
     }
 
     @Test
     fun groupsReorderWithinTheirType() {
-        val g = listOf(Group("A", "tab", emptyList()), Group("F", "folder", emptyList()), Group("B", "tab", emptyList()), Group("C", "tab", emptyList()))
+        val g =
+            listOf(
+                Group("A", "tab", emptyList()),
+                Group("F", "folder", emptyList()),
+                Group("B", "tab", emptyList()),
+                Group("C", "tab", emptyList()),
+            )
         assertEquals(listOf("C", "F", "A", "B"), reorderGroups(g, "tab", 2, 0).map { it.name })
         assertEquals(g, reorderGroups(g, "folder", 0, 0))
     }
@@ -45,7 +52,10 @@ class ReorderTest {
     @Test
     fun pickedAppsLeaveOtherGroups() {
         val g = listOf(Group("A", "tab", listOf("x", "y")), Group("B", "tab", listOf("y", "z")))
-        assertEquals(listOf(Group("A", "tab", listOf("x")), Group("B", "tab", listOf("y", "z"))), withoutApps(g, setOf("y"), "B"))
+        assertEquals(
+            listOf(Group("A", "tab", listOf("x")), Group("B", "tab", listOf("y", "z"))),
+            withoutApps(g, setOf("y"), "B"),
+        )
     }
 
     @Test
@@ -63,7 +73,10 @@ class ReorderTest {
         assertEquals(nowCardId(a), nowCardId(a.copy()))
         assertTrue(nowCardId(a) != nowCardId(Item(0, 0, 0, children = listOf(Item(0, 0, 0, pkg = "q", cls = "c")))))
         // Moving among the cards shown leaves the hidden ones where they were.
-        assertEquals(listOf("apps", "calendar", "media", "contacts"), reorderWithin(NOW_CARDS, listOf("media", "contacts", "apps"), 2, 0))
+        assertEquals(
+            listOf("apps", "calendar", "media", "contacts"),
+            reorderWithin(NOW_CARDS, listOf("media", "contacts", "apps"), 2, 0),
+        )
     }
 
     @Test
