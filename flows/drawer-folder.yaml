@@ -4,10 +4,10 @@ tags: [edits]
 ---
 - runFlow: common/fresh.yaml
 - runFlow: common/drawer.yaml
-- longPressOn: "YouTube"
+- longPressOn: "Clock"
 - tapOn: "(?i)group"
 - tapOn: "New folder"
 - inputText: "Media"
 - tapOn: "(?i)ok|create|save|add"
 - tapOn: "Media"
-- assertVisible: "YouTube"
+- assertVisible: "Clock"

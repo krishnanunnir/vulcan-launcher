@@ -6,6 +6,6 @@ appId: dev.vulcanlauncher
     while:
       notVisible: "Home screen"
     commands:
-      - tapOn: "Launcher settings"
+      - tapOn: "Vulcan"
       - waitForAnimationToEnd
 - assertVisible: "Home screen"

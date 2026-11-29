@@ -1,4 +1,4 @@
-# Sorting Z–A puts YouTube above Camera; A–Z puts it back. (Not the first app, which is missing from the accessibility tree.)
+# Sorting Z–A puts YouTube first and Camera after it (or off screen, on a device with many apps); A–Z puts it back. (Not the first app, which is missing from the accessibility tree.)
 appId: dev.vulcanlauncher
 tags: [edits]
 ---
@@ -7,8 +7,10 @@ tags: [edits]
 - tapOn: "More options"
 - tapOn: "Sort apps"
 - tapOn: "Title \\(Z–A\\)"
-- assertVisible: { text: "Camera", below: "YouTube" }
+- assertVisible: "YouTube"
+- assertNotVisible: { text: "YouTube", below: "Camera" }
 - tapOn: "More options"
 - tapOn: "Sort apps"
 - tapOn: "Title \\(A–Z\\)"
-- assertVisible: { text: "YouTube", below: "Camera" }
+- assertVisible: "Camera"
+- assertNotVisible: { text: "Camera", below: "YouTube" }

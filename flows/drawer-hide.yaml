@@ -4,9 +4,9 @@ tags: [edits]
 ---
 - runFlow: common/fresh.yaml
 - runFlow: common/drawer.yaml
-- longPressOn: "YouTube"
+- longPressOn: "Clock"
 - tapOn: "(?i)hide"
-- assertNotVisible: "YouTube"
+- assertNotVisible: "Clock"
 - tapOn: "More options"
 - tapOn: "Show hidden apps"
-- assertVisible: "YouTube"
+- assertVisible: "Clock"

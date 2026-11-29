@@ -4,7 +4,7 @@ tags: [edits]
 ---
 - runFlow: common/fresh.yaml
 - runFlow: common/drawer.yaml
-- longPressOn: "YouTube"
+- longPressOn: "Clock"
 - tapOn: "(?i)app info"
 - assertVisible: "(?i)(force stop|uninstall|disable)"
 - pressKey: Home
