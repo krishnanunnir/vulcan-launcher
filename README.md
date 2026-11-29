@@ -42,9 +42,23 @@ Grids, gestures, icon packs, widgets and smart search, with no libraries and no 
 
 ## Vulcan performance
 
-Measured against Nova, Lawnchair and Octopi on a Galaxy S23: Vulcan starts in about 140 ms and uses half the memory of the next lightest launcher on the home screen. The chart's source and method notes are in [docs/benchmark.html](docs/benchmark.html).
+Measured against Nova, Lawnchair and Octopi on a Galaxy S23. Shorter bars are better. Method and versions are in [docs/benchmark.html](docs/benchmark.html).
 
-<img src="docs/screenshots/benchmark.png" alt="Bar charts on a Galaxy S23. Cold start: Vulcan 144 ms, Octopi 157, Lawnchair 467, Nova 565. Memory on home: Vulcan 69 MB, Lawnchair 144, Nova 308, Octopi 376. Memory with drawer open: Vulcan 122 MB, Lawnchair 173, Octopi 236, Nova 378. Drawer scroll jank: Vulcan 1.5%, Nova 2.1%, Lawnchair 2.4%, Octopi 4.0%.">
+### Cold start
+
+<img src="docs/screenshots/benchmark-0.png" alt="Cold start, median of 5 runs: Vulcan 144 ms, Octopi 157 ms, Lawnchair 467 ms, Nova 565 ms">
+
+### Memory on the home screen
+
+<img src="docs/screenshots/benchmark-1.png" alt="Memory on the home screen, idle: Vulcan 69 MB, Lawnchair 144 MB, Nova 308 MB, Octopi 376 MB">
+
+### Memory with the drawer open
+
+<img src="docs/screenshots/benchmark-2.png" alt="Memory with the app drawer open: Vulcan 122 MB, Lawnchair 173 MB, Octopi 236 MB, Nova 378 MB">
+
+### Drawer scroll jank
+
+<img src="docs/screenshots/benchmark-3.png" alt="Janky frames while scrolling the app drawer: Vulcan 1.5%, Nova 2.1%, Lawnchair 2.4%, Octopi 4.0%">
 
 ## Install
 

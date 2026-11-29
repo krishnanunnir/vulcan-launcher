@@ -25,6 +25,7 @@
   .val { font-size:13.5px; font-variant-numeric:tabular-nums; text-align:right; color:var(--muted); }
   .v .name, .v .val { font-weight:700; color:var(--ink); }
   .v .bar { background:var(--vulcan); }
+  .one { padding:0; } .one header, .one .sub, .one footer, .one h2 { display:none; } .one .grid { display:block; } .one .card { border:none; border-radius:0; }
   footer { color:var(--muted); font-size:12px; margin-top:20px; line-height:1.55; }
 </style>
 </head>
@@ -42,8 +43,11 @@ const charts = [
   { title:"Memory with the drawer open", hint:"total PSS", unit:" MB", data:{ Vulcan:122, Nova:378, Lawnchair:173, Octopi:236 } },
   { title:"Drawer scroll jank", hint:"janky frames while scrolling", unit:"%", data:{ Vulcan:1.5, Nova:2.1, Lawnchair:2.4, Octopi:4.0 } },
 ];
+// ?chart=N renders only that card, for the README images (docs/screenshots/benchmark-N.png)
+const only = new URLSearchParams(location.search).get("chart");
+if (only !== null) document.body.classList.add("one");
 const grid = document.getElementById("grid");
-for (const c of charts) {
+for (const c of charts.filter((_, i) => only === null || i == only)) {
   const max = Math.max(...Object.values(c.data));
   const rows = Object.entries(c.data).sort((a, b) => a[1] - b[1]).map(([n, v]) =>
     `<div class="row ${n === "Vulcan" ? "v" : ""}"><span class="name">${n}</span>` +
