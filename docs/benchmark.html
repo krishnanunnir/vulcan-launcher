@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Launcher benchmark</title>
+<meta name="description" content="Vulcan, Nova, Lawnchair and Octopi measured on a Galaxy S23: cold start, memory and drawer scroll jank.">
+<style>
+  :root { --bg:#FBFAF7; --card:#FFFFFF; --ink:#2A2A28; --muted:#7A7872; --line:#E9E7E2; --track:#F2F0EB; --vulcan:#E8721C; --other:#BDB9B0; }
+  * { box-sizing:border-box; margin:0; }
+  body { background:var(--bg); color:var(--ink); font:15px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif; padding:36px 16px; }
+  main { max-width:880px; margin:0 auto; }
+  header { display:flex; align-items:center; gap:14px; margin-bottom:6px; }
+  header img { width:44px; height:44px; }
+  h1 { font-size:26px; letter-spacing:-.01em; }
+  .sub { color:var(--muted); margin-bottom:26px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(380px, 1fr)); gap:18px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px 22px 18px; }
+  h2 { font-size:15px; font-weight:650; }
+  .hint { color:var(--muted); font-size:12.5px; margin:2px 0 16px; }
+  .row { display:grid; grid-template-columns:82px 1fr 64px; align-items:center; gap:10px; margin:9px 0; }
+  .name { font-size:13.5px; }
+  .track { background:var(--track); border-radius:6px; height:22px; overflow:hidden; }
+  .bar { height:100%; border-radius:6px; background:var(--other); }
+  .val { font-size:13.5px; font-variant-numeric:tabular-nums; text-align:right; color:var(--muted); }
+  .v .name, .v .val { font-weight:700; color:var(--ink); }
+  .v .bar { background:var(--vulcan); }
+  footer { color:var(--muted); font-size:12px; margin-top:20px; line-height:1.55; }
+</style>
+</head>
+<body>
+<main>
+  <header><img src="icon.svg" alt=""><h1>Vulcan vs other launchers</h1></header>
+  <p class="sub">Galaxy S23, Android 17, measured over adb on 29 Nov 2026. Shorter bars are better.</p>
+  <div class="grid" id="grid"></div>
+  <footer>Vulcan 0.33.1, Nova 9.0.2, Lawnchair 15 Beta 3, Octopi 1.955, each started as an app on the same phone. Cold start is the median of 5 runs (Android's “Displayed” time after a force-stop). Memory is total PSS from <code>dumpsys meminfo</code>. Jank is the share of janky frames while scrolling the app drawer (<code>dumpsys gfxinfo</code>, 120 Hz). One run per launcher; repeated runs vary by a few MB and a few percent. Nova shows video ads in its drawer.</footer>
+</main>
+<script>
+const charts = [
+  { title:"Cold start", hint:"median of 5 runs", unit:" ms", data:{ Vulcan:144, Nova:565, Lawnchair:467, Octopi:157 } },
+  { title:"Memory on the home screen", hint:"idle, total PSS", unit:" MB", data:{ Vulcan:69, Nova:308, Lawnchair:144, Octopi:376 } },
+  { title:"Memory with the drawer open", hint:"total PSS", unit:" MB", data:{ Vulcan:122, Nova:378, Lawnchair:173, Octopi:236 } },
+  { title:"Drawer scroll jank", hint:"janky frames while scrolling", unit:"%", data:{ Vulcan:1.5, Nova:2.1, Lawnchair:2.4, Octopi:4.0 } },
+];
+const grid = document.getElementById("grid");
+for (const c of charts) {
+  const max = Math.max(...Object.values(c.data));
+  const rows = Object.entries(c.data).sort((a, b) => a[1] - b[1]).map(([n, v]) =>
+    `<div class="row ${n === "Vulcan" ? "v" : ""}"><span class="name">${n}</span>` +
+    `<div class="track"><div class="bar" style="width:${(v / max * 100).toFixed(1)}%"></div></div>` +
+    `<span class="val">${c.unit === "%" ? v.toFixed(1) : v}${c.unit}</span></div>`).join("");
+  grid.insertAdjacentHTML("beforeend", `<section class="card"><h2>${c.title}</h2><p class="hint">${c.hint}</p>${rows}</section>`);
+}
+</script>
+</body>
+</html>

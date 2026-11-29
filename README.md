@@ -40,6 +40,12 @@ Grids, gestures, icon packs, widgets and smart search, with no libraries and no 
 - **Import and backups:** bring your home screen, app drawer, gestures and icon shape across from Nova, Lawnchair or Octopi, and back up or share your whole setup.
 - **Private by design:** no internet permission, no ads, no analytics. [What each permission is for](docs/PERMISSIONS.md).
 
+## Vulcan performance
+
+Measured against Nova, Lawnchair and Octopi on a Galaxy S23: Vulcan starts in about 140 ms and uses half the memory of the next lightest launcher on the home screen. The chart's source and method notes are in [docs/benchmark.html](docs/benchmark.html).
+
+<img src="docs/screenshots/benchmark.png" alt="Bar charts on a Galaxy S23. Cold start: Vulcan 144 ms, Octopi 157, Lawnchair 467, Nova 565. Memory on home: Vulcan 69 MB, Lawnchair 144, Nova 308, Octopi 376. Memory with drawer open: Vulcan 122 MB, Lawnchair 173, Octopi 236, Nova 378. Drawer scroll jank: Vulcan 1.5%, Nova 2.1%, Lawnchair 2.4%, Octopi 4.0%.">
+
 ## Install
 
 Get it from [F-Droid](https://f-droid.org/packages/dev.vulcanlauncher/), [Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/krishnanunnir/vulcan-launcher) or as an [APK](https://github.com/krishnanunnir/vulcan-launcher/releases/latest/download/vulcan-launcher.apk) (Android 8+), then press **Home** and pick **Vulcan → Always**. Coming from another launcher? See the [guide](docs/GUIDE.md#coming-from-another-launcher).
