@@ -771,10 +771,7 @@ class HomeMenus(private val a: MainActivity) {
                         statusBar("expandNotificationsPanel", AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
                     "quicksettings" ->
                         statusBar("expandSettingsPanel", AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)
-                    "togglebar" -> {
-                        a.barHidden = !a.barHidden
-                        a.applyBar()
-                    }
+                    "togglebar" -> a.toggleBar()
                     "recents" -> global(AccessibilityService.GLOBAL_ACTION_RECENTS)
                     "lock" ->
                         if (android.os.Build.VERSION.SDK_INT >= 28)

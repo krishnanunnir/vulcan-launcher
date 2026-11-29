@@ -739,13 +739,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
         runCatching { a.startActivity(Intent(android.provider.Settings.ACTION_HOME_SETTINGS)) }
     }
 
-    private fun pick(key: String) {
-        a.pickingDocument = key
-        a.startActivityForResult(
-            Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),
-            MainActivity.REQ_DOC,
-        )
-    }
+    private fun pick(key: String) = a.pickDocument(key)
 
     private fun done() =
         a.store.data.edit().putBoolean(WELCOME, false).remove(WELCOME_STEP).remove(WELCOME_IMPORT).commit()

@@ -30,7 +30,6 @@ import dev.vulcanlauncher.home.launch
 import dev.vulcanlauncher.home.openFolderWindow
 import dev.vulcanlauncher.home.refreshOverlay
 import dev.vulcanlauncher.home.scaleSpan
-import dev.vulcanlauncher.home.setDepth
 import dev.vulcanlauncher.icons.IconStyle
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.icons.accessibleActions
@@ -775,7 +774,7 @@ class Drawer(private val a: MainActivity) {
         if (animate) motion.settle(open = false)
         else {
             motion.stop()
-            if (a.overlay == null) a.setDepth(0f)
+            if (a.overlay == null) a.depth.set(0f)
             motion.gone()
         }
     }
@@ -1218,7 +1217,7 @@ class Drawer(private val a: MainActivity) {
                     .also {
                         view = it
                         bound[it] = e.app.key
-                        if (a.looks.str("badges") != "off") a.badge(it.image, e.app.pkg)
+                        if (a.looks.str("badges") != "off") a.badges.show(it.image, e.app.pkg)
                         accessibleActions(it, { a.homeMenus.showPopup(it, e.app) })
                     }
             }
@@ -1227,7 +1226,7 @@ class Drawer(private val a: MainActivity) {
                 folderItems(e.group).let { items ->
                     val keys = items.map { a.repo.badgeKey(it.pkg, it.user) }.distinct().joinToString("|")
                     IconView(a, e.group.name, a.folderIcon(items), iconStyle, a.badgeStyle(), keys).also {
-                        if (a.looks.str("badges") != "off") a.badge(it.image, keys)
+                        if (a.looks.str("badges") != "off") a.badges.show(it.image, keys)
                     }
                 }
             // Short label so the query survives the one-line ellipsis; the globe says "web".

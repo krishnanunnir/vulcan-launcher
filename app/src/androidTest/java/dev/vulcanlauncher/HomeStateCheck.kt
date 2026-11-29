@@ -142,7 +142,7 @@ class HomeStateCheck(private val test: Instrumentation) {
         rebuild()
         expect("$kind/$how: nothing left open (${open().map { it.kind }})", open().isEmpty())
         expect("$kind/$how: its view is gone", view?.isAttachedToWindow != true)
-        expect("$kind/$how: home is unblurred", a.depth == 0f)
+        expect("$kind/$how: home is unblurred", a.depth.value == 0f)
         // Back on a bare home does nothing harmful, then the same overlay opens again and Back closes it.
         back()
         expect(

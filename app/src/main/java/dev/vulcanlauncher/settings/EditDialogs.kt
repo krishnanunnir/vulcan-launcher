@@ -211,14 +211,7 @@ fun MainActivity.pickIcon(onPicked: (String) -> Unit) {
             i == 0 -> onPicked("")
             i <= packs.size -> pickPackIcon(packs[i - 1].first, onPicked)
             i == packs.size + 1 -> pickApp(getString(R.string.icon_from_app)) { onPicked("app:${it.pkg}/${it.cls}") }
-            else -> {
-                onPickedImage = { onPicked("uri:$it") }
-                @Suppress("DEPRECATION")
-                startActivityForResult(
-                    Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),
-                    MainActivity.REQ_ICON,
-                )
-            }
+            else -> pickImage { onPicked("uri:$it") }
         }
     }
 }

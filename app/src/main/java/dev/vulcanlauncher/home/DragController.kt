@@ -487,16 +487,14 @@ class DragController(private val a: MainActivity) {
             }
             .also {
                 plusPage = it
-                a.pages = a.pages + it
-                a.workspace.addView(it)
+                a.attachPage(it)
             }
     }
 
     private fun removePlusPage() {
         val p = plusPage ?: return
         plusPage = null
-        a.pages = a.pages - p
-        a.workspace.removeView(p)
+        a.detachPage(p)
         if (a.workspace.current >= a.pages.size) a.workspace.snapTo(a.pages.size - 1)
     }
 
@@ -648,8 +646,7 @@ class DragController(private val a: MainActivity) {
         newPage(a.pages.size).also {
             it.background = pageCard().apply { alpha = (spring * 255).toInt() }
             dragPage = it
-            a.pages = a.pages + it
-            a.workspace.addView(it)
+            a.attachPage(it)
         }
     }
 
@@ -660,8 +657,7 @@ class DragController(private val a: MainActivity) {
         val (next, gone) = a.pageLayout.settleDrag(if (dropped) dragFrom else null)
         if (next.pages == a.pageLayout.pages && gone < 0) {
             extra?.let {
-                a.pages = a.pages - it
-                a.workspace.removeView(it)
+                a.detachPage(it)
                 a.workspace.snapTo(a.workspace.current)
             }
             return

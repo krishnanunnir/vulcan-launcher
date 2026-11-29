@@ -57,6 +57,7 @@ Settings are declared once, as `Choice` entries in `LOOKS` (`Looks.kt`): stored 
 
 ## Home's state and lifetime
 
+- `MainActivity` owns home's views and the layout, and only it assigns them: its fields have private setters, so `a.workspace = …` or `a.pageLayout = …` from another file doesn't compile. A feature that needs state of its own keeps it in a small class beside its code, which home holds one of: `depth` (`Depth`, how far home sits behind a panel), `glance` (`Glance`, the clock's status line), `nowAhead` (`NowAhead`, the Now page built ahead) and `badges` (`Badges`). Don't add a feature's fields to `MainActivity`.
 - What is open over home is one `Overlay` (`home/Overlays.kt`; the panels themselves are in `Overview.kt`, `Resize.kt`, `Now.kt` and `Folders.kt`): its kind, its view, an optional exit animation, an optional `refresh` and a `closed` callback. `OverlayHost` (`overlays`) holds two slots, a panel (folder, overview, resize frame, Now page) and a menu, which can sit over a panel. Only `showOverlay` and `closeOverlay` (through the host) change them. Back asks the overlay (`onBack`), the status-bar rule reads its kind, and an overlay whose view leaves the root is closed.
 - After every model change `render()` calls `refreshOverlay()`: an open folder refills from its data, or closes once the folder is gone. Nothing refills a panel by hand.
 - `rebuild()` starts with one `teardown()`: it closes every overlay (their `closed` callbacks run, so a pending rename is kept), resets drag and depth, hides the drawer and ends home's `Lifetime`.

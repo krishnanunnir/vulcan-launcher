@@ -22,56 +22,70 @@ fun lightStatusIcons(depth: Float, darkTheme: Boolean, over: OverlayKind?, housi
 
 /**
  * How far the home screen sits behind a panel: 0 at rest, 1 under an open panel. It sinks back slightly and blurs: the
- * icons through a RenderEffect, the wallpaper (drawn by the system behind this window) through window blur.
+ * icons through a RenderEffect, the wallpaper (drawn by the system behind this window) through window blur. Home keeps
+ * one, as `depth`.
  */
-fun MainActivity.setDepth(p: Float, blur: Boolean = true) {
-    depth = p
-    // Dark status bar icons while a light panel covers home.
-    @Suppress("DEPRECATION")
-    window.decorView.apply {
-        val light =
-            lightStatusIcons(
-                p,
-                m3.dark,
-                this@setDepth.overlay?.kind,
-                looks.str("drawerStyle") == "housing",
-                looks.on("darkStatusIcons"),
-            )
-        val f =
-            if (light) systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-            else systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
-        if (f != systemUiVisibility) systemUiVisibility = f
-    }
-    val s = 1 - 0.04f * p
-    content.scaleX = s
-    content.scaleY = s
-    // The big clock text would read through a translucent panel and double up with its own clock.
-    clocks.forEach { it.alpha = 1 - p }
-    if (Build.VERSION.SDK_INT < 31) return
-    // [blur] false: home is fading out under the drawer, so blurring it each frame would be wasted work.
-    val r = if (blur && looks.on("blur")) 24 * dp * p else 0f
-    content.setRenderEffect(
-        if (r > 0.5f) android.graphics.RenderEffect.createBlurEffect(r, r, android.graphics.Shader.TileMode.CLAMP)
-        else null,
-    )
-    window.setBackgroundBlurRadius(if (windowBlur) (40 * dp * p).roundToInt() else 0)
-}
+class Depth(private val a: MainActivity) {
+    var value = 0f
+        private set
 
-/** Animates [setDepth] to 1 ([on]) or 0. */
-fun MainActivity.blurHome(on: Boolean, animate: Boolean = false, duration: Long = 340) {
-    depthAnim?.cancel()
-    val to = if (on) 1f else 0f
-    if (!animate) {
-        setDepth(to)
-        return
-    }
-    depthAnim =
-        ValueAnimator.ofFloat(depth, to).apply {
-            this.duration = duration
-            interpolator = EASE
-            addUpdateListener { setDepth(it.animatedValue as Float) }
-            start()
+    private var anim: ValueAnimator? = null
+
+    fun set(p: Float, blur: Boolean = true) {
+        value = p
+        // Dark status bar icons while a light panel covers home.
+        @Suppress("DEPRECATION")
+        a.window.decorView.apply {
+            val light =
+                lightStatusIcons(
+                    p,
+                    a.m3.dark,
+                    a.overlay?.kind,
+                    a.looks.str("drawerStyle") == "housing",
+                    a.looks.on("darkStatusIcons"),
+                )
+            val f =
+                if (light) systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                else systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+            if (f != systemUiVisibility) systemUiVisibility = f
         }
+        val s = 1 - 0.04f * p
+        a.content.scaleX = s
+        a.content.scaleY = s
+        // The big clock text would read through a translucent panel and double up with its own clock.
+        a.clocks.forEach { it.alpha = 1 - p }
+        if (Build.VERSION.SDK_INT < 31) return
+        // [blur] false: home is fading out under the drawer, so blurring it each frame would be wasted work.
+        val r = if (blur && a.looks.on("blur")) 24 * a.dp * p else 0f
+        a.content.setRenderEffect(
+            if (r > 0.5f) android.graphics.RenderEffect.createBlurEffect(r, r, android.graphics.Shader.TileMode.CLAMP)
+            else null,
+        )
+        a.window.setBackgroundBlurRadius(if (a.windowBlur) (40 * a.dp * p).roundToInt() else 0)
+    }
+
+    /** Animates [set] to 1 ([on]) or 0. */
+    fun blur(on: Boolean, animate: Boolean = false, duration: Long = 340) {
+        anim?.cancel()
+        val to = if (on) 1f else 0f
+        if (!animate) {
+            set(to)
+            return
+        }
+        anim =
+            ValueAnimator.ofFloat(value, to).apply {
+                this.duration = duration
+                interpolator = EASE
+                addUpdateListener { set(it.animatedValue as Float) }
+                start()
+            }
+    }
+
+    /** Back to 0 for a rebuild. Through [set], not the field alone: the window's blur outlives the old views. */
+    fun reset() {
+        anim?.cancel()
+        set(0f)
+    }
 }
 
 /**

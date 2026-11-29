@@ -23,7 +23,7 @@ import java.util.Date
 /**
  * The clock item's view. Appliance: a large light clock over a printed legend (date · status); otherwise the date over
  * a status line ("glanceStyle" picks either). The big clock grows with the item, like a clock widget. The date or clock
- * opens the calendar or clock; the status line is filled by [updateGlance]. A long-press anywhere on it is the item's
+ * opens the calendar or clock; the status line is filled by [Glance.update]. A long-press anywhere on it is the item's
  * own (move, resize, remove).
  */
 fun MainActivity.clockView() =
@@ -133,33 +133,43 @@ val MainActivity.clocks
  */
 private val glanceWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
 
-/**
- * Refreshes the glance status line: what's playing, else the next event today, else charging, else nothing. The last
- * answer is shown at once (a clock just rendered keeps its line), and the new one is looked up off the UI thread.
- */
-fun MainActivity.updateGlance() {
-    if (clocks.isEmpty()) return
-    showGlance(glance)
-    val mine = ++glanceAsked
-    glanceWorker.execute {
-        if (glanceAsked != mine) return@execute // a newer update is queued behind this one
-        val s = runCatching { glanceStatus() }.getOrNull()
-        runOnUiThread {
-            if (glanceAsked == mine && !isDestroyed) {
-                glance = s
-                showGlance(s)
+/** The clock's status line (the glance). Home keeps one, as `glance`. */
+class Glance(private val a: MainActivity) {
+    /** The last answer. */
+    private var status: Pair<String, (() -> Unit)?>? = null
+
+    /** The number of the latest lookup. */
+    @Volatile private var asked = 0
+
+    /**
+     * Refreshes the glance status line: what's playing, else the next event today, else charging, else nothing. The
+     * last answer is shown at once (a clock just rendered keeps its line), and the new one is looked up off the UI
+     * thread.
+     */
+    fun update() {
+        if (a.clocks.isEmpty()) return
+        show(status)
+        val mine = ++asked
+        glanceWorker.execute {
+            if (asked != mine) return@execute // a newer update is queued behind this one
+            val s = runCatching { a.glanceStatus() }.getOrNull()
+            a.runOnUiThread {
+                if (asked == mine && !a.isDestroyed) {
+                    status = s
+                    show(s)
+                }
             }
         }
     }
-}
 
-private fun MainActivity.showGlance(status: Pair<String, (() -> Unit)?>?) {
-    val (text, tap) = status ?: (null to null)
-    for (c in clocks) {
-        val line = c.findViewWithTag<TextView>("status") ?: continue
-        line.text = if (text != null && c.tag == true) " · $text" else text
-        line.visibility = if (text == null) View.GONE else View.VISIBLE
-        line.setOnClickListener(tap?.let { f -> View.OnClickListener { f() } })
+    private fun show(status: Pair<String, (() -> Unit)?>?) {
+        val (text, tap) = status ?: (null to null)
+        for (c in a.clocks) {
+            val line = c.findViewWithTag<TextView>("status") ?: continue
+            line.text = if (text != null && c.tag == true) " · $text" else text
+            line.visibility = if (text == null) View.GONE else View.VISIBLE
+            line.setOnClickListener(tap?.let { f -> View.OnClickListener { f() } })
+        }
     }
 }
 

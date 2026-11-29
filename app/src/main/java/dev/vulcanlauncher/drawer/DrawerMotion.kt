@@ -4,7 +4,6 @@ import android.view.View
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.home.SCROLL
 import dev.vulcanlauncher.home.glassTint
-import dev.vulcanlauncher.home.setDepth
 import dev.vulcanlauncher.ui.glassBlur
 import dev.vulcanlauncher.ui.semBlur
 import dev.vulcanlauncher.ui.tick
@@ -92,7 +91,7 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
         d.root.translationY = (1 - progress) * travel()
         val home = span(progress, 0f, 0.3f)
         if (d.glass && a.glassBlur) d.root.semBlur((40 * a.dp * home).toInt(), a.glassTint(true), 0f)
-        if (a.overlay == null) a.setDepth(home, blur = !handover)
+        if (a.overlay == null) a.depth.set(home, blur = !handover)
         if (handover) {
             a.content.alpha = 1 - home
             a.content.translationY = -home * 48 * a.dp

@@ -145,33 +145,42 @@ private const val NOW_FRESH_MS = 5 * 60_000L
 /**
  * Builds the Now page ahead, once home has been quiet for a moment, so the swipe that opens it only slides it in. Built
  * inside that swipe's first touch event, its widget, calendar, contacts and media calls took 12–21 ms: dropped frames.
- * Called when home resumes, after the page closes and when notifications (media) change; each call starts over.
+ * Called when home resumes, after the page closes and when notifications (media) change; each call starts over. Home
+ * keeps one, as `nowAhead`.
  */
-fun MainActivity.prepareNow() {
-    nowReady = null
-    root.removeCallbacks(nowBuilder)
-    // Not behind another app: a notification there would build a page nobody sees, and onResume builds it anyway.
-    if (resumed && looks.on("nowPage")) root.postDelayed(nowBuilder, 800)
-}
+class NowAhead(private val a: MainActivity) {
+    /** The page built ahead, and when. */
+    private var ready: Pair<Long, NowPanel>? = null
+    private val builder = Runnable { build() }
 
-/** [prepareNow]'s delayed build; not while the page is open (a widget's frame can only be in one page). */
-fun MainActivity.prebuildNow() {
-    if (overlay?.kind == OverlayKind.NOW || isFinishing || isDestroyed || !looks.on("nowPage")) return
-    nowReady = android.os.SystemClock.uptimeMillis() to buildNow()
+    fun prepare() {
+        ready = null
+        a.root.removeCallbacks(builder)
+        // Not behind another app: a notification there would build a page nobody sees, and onResume builds it anyway.
+        if (a.resumed && a.looks.on("nowPage")) a.root.postDelayed(builder, 800)
+    }
+
+    /** [prepare]'s delayed build; not while the page is open (a widget's frame can only be in one page). */
+    private fun build() {
+        if (a.overlay?.kind == OverlayKind.NOW || a.isFinishing || a.isDestroyed || !a.looks.on("nowPage")) return
+        ready = android.os.SystemClock.uptimeMillis() to a.buildNow()
+    }
+
+    /** The page built ahead if it's still fresh, else null. Either way it's used up. */
+    fun take(): NowPanel? =
+        ready?.takeIf { android.os.SystemClock.uptimeMillis() - it.first < NOW_FRESH_MS }?.second.also { ready = null }
 }
 
 fun MainActivity.showNow(slide: Boolean = true) {
     drawer.hide()
-    val panel =
-        nowReady?.takeIf { android.os.SystemClock.uptimeMillis() - it.first < NOW_FRESH_MS }?.second ?: buildNow()
-    nowReady = null
+    val panel = nowAhead.take() ?: buildNow()
     // No depth blur: home fades out behind the nearly opaque page anyway (NowPanel.progress).
     // Back slides it out the way it came.
     showOverlay(
         Overlay(OverlayKind.NOW, panel, exit = { done -> panel.settle(false, done) }) {
             content.translationX = 0f
             content.alpha = 1f
-            prepareNow()
+            nowAhead.prepare()
         },
     )
     // Slides in from the left, the way the swipe right that opened it points; a live pull (pullNow) moves it itself.
@@ -765,7 +774,7 @@ class NowPanel(private val a: MainActivity) : FrameLayout(a) {
             val w = a.root.width
             translationX = (p - 1) * w
             // Home fades out below, so a blur recreated each frame would cost the render thread for nothing (~25 ms).
-            a.setDepth(p, blur = false)
+            a.depth.set(p, blur = false)
             a.content.translationX = p * w * 0.2f
             // Home fades with the slide, so no shifted ghost of it shows through the panel.
             a.content.alpha = 1 - p

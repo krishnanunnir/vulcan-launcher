@@ -1,6 +1,5 @@
 package dev.vulcanlauncher
 
-import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.WallpaperManager
 import android.appwidget.AppWidgetHost
@@ -30,15 +29,18 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import dev.vulcanlauncher.drawer.Drawer
+import dev.vulcanlauncher.home.Badges
 import dev.vulcanlauncher.home.CellLayout
+import dev.vulcanlauncher.home.Depth
 import dev.vulcanlauncher.home.DragController
 import dev.vulcanlauncher.home.FolderFx
+import dev.vulcanlauncher.home.Glance
 import dev.vulcanlauncher.home.GlyphIcon
 import dev.vulcanlauncher.home.HomeMenus
 import dev.vulcanlauncher.home.HomeRoot
 import dev.vulcanlauncher.home.Indicator
 import dev.vulcanlauncher.home.Lifetime
-import dev.vulcanlauncher.home.NowPanel
+import dev.vulcanlauncher.home.NowAhead
 import dev.vulcanlauncher.home.OverlayHost
 import dev.vulcanlauncher.home.OverlayKind
 import dev.vulcanlauncher.home.PageMove
@@ -56,23 +58,18 @@ import dev.vulcanlauncher.home.markWelcome
 import dev.vulcanlauncher.home.nowCards
 import dev.vulcanlauncher.home.open
 import dev.vulcanlauncher.home.openFolder
-import dev.vulcanlauncher.home.prebuildNow
-import dev.vulcanlauncher.home.prepareNow
 import dev.vulcanlauncher.home.pullNow
 import dev.vulcanlauncher.home.refreshOverlay
 import dev.vulcanlauncher.home.refreshWelcome
 import dev.vulcanlauncher.home.reopenNow
 import dev.vulcanlauncher.home.searchBar
-import dev.vulcanlauncher.home.setDepth
 import dev.vulcanlauncher.home.showUndo
 import dev.vulcanlauncher.home.showWelcome
-import dev.vulcanlauncher.home.updateGlance
 import dev.vulcanlauncher.home.welcome
 import dev.vulcanlauncher.home.welcomeBack
 import dev.vulcanlauncher.home.welcoming
 import dev.vulcanlauncher.home.withoutFolderChild
 import dev.vulcanlauncher.icons.BadgeStyle
-import dev.vulcanlauncher.icons.IconImage
 import dev.vulcanlauncher.icons.IconStyle
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.icons.Icons
@@ -181,6 +178,8 @@ class MainActivity : VulcanActivity() {
         }
     }
     lateinit var icons: Icons
+        private set
+
     /** Home's layout, the single source of truth: changed only through [editLayout]. */
     var pageLayout = PageLayout(emptyList(), 1, 0)
         private set
@@ -189,22 +188,50 @@ class MainActivity : VulcanActivity() {
         get() = pageLayout.items
 
     lateinit var host: AppWidgetHost
+        private set
+
     lateinit var awm: AppWidgetManager
+        private set
+
     lateinit var launcherApps: LauncherApps
+        private set
+
     lateinit var um: UserManager
+        private set
+
     /** Apps, labels, icons and shortcuts. */
     lateinit var repo: AppRepo
+        private set
+
     /** Home pages, indicator and dock: blurred while a panel is open. */
     lateinit var content: LinearLayout
+        private set
+
     lateinit var workspace: Workspace
+        private set
+
     lateinit var pages: List<CellLayout>
+        private set
+
     lateinit var dock: Workspace
+        private set
+
     lateinit var dockPages: List<CellLayout>
+        private set
+
     lateinit var dockBox: LinearLayout
+        private set
+
     lateinit var indicator: Indicator
+        private set
+
     /** Where a tap or double tap is home's (not an item's): the pages, the dock and the strips between them. */
     var homeTaps = listOf<View>()
+        private set
+
     lateinit var drawer: Drawer
+        private set
+
     /** What is open over home: the folder window, desktop previews, resize frame or Now page, and a menu. */
     val overlays = OverlayHost(this)
     val overlay
@@ -216,14 +243,52 @@ class MainActivity : VulcanActivity() {
     val homeMenus = HomeMenus(this)
     val drag = DragController(this)
     var barHidden = false
+        private set
+
     val widgetFlow = WidgetFlow(this)
     val iconViews = ArrayList<IconView>()
     /** Gets the gallery picker's image for the open edit dialog, which a restart closes (see [restarted]). */
-    var onPickedImage: ((Uri) -> Unit)? = null
+    private var onPickedImage: ((Uri) -> Unit)? = null
     /**
      * What the open document picker is for, as a key the welcome knows: kept across a restart (onSaveInstanceState).
      */
-    var pickingDocument: String? = null
+    private var pickingDocument: String? = null
+
+    /** Opens the document picker for the welcome's [key]; the file comes back in onActivityResult. */
+    @Suppress("DEPRECATION")
+    fun pickDocument(key: String) {
+        pickingDocument = key
+        startActivityForResult(
+            Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),
+            REQ_DOC,
+        )
+    }
+
+    /** Opens the gallery picker; [onPicked] gets the image. */
+    @Suppress("DEPRECATION")
+    fun pickImage(onPicked: (Uri) -> Unit) {
+        onPickedImage = onPicked
+        startActivityForResult(
+            Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),
+            REQ_ICON,
+        )
+    }
+
+    /** Adds a page that isn't in the layout: the extra ones a drag shows. [detachPage] takes it away. */
+    fun attachPage(p: CellLayout) {
+        pages = pages + p
+        workspace.addView(p)
+    }
+
+    fun detachPage(p: CellLayout) {
+        pages = pages - p
+        workspace.removeView(p)
+    }
+
+    fun toggleBar() {
+        barHidden = !barHidden
+        applyBar()
+    }
 
     /** Subgrid factor of the grid, set when home is built (onCreate, [rebuild]). */
     var sub = 1
@@ -242,22 +307,17 @@ class MainActivity : VulcanActivity() {
     val floatingDock
         get() = looks.str("dockBg") in listOf("housing", "card", "glass")
 
-    /** How far home sits behind a panel (0–1), and its running animation (see setDepth, blurHome). */
-    var depth = 0f
-    var depthAnim: android.animation.ValueAnimator? = null
-    /** The Now page built ahead and when, and the delayed build that makes it (see prepareNow). */
-    var nowReady: Pair<Long, NowPanel>? = null
-    val nowBuilder = Runnable { prebuildNow() }
-    /** The glance line's last answer, and the number of the latest lookup (see updateGlance). */
-    var glance: Pair<String, (() -> Unit)?>? = null
-    @Volatile var glanceAsked = 0
+    val depth = Depth(this)
+    val nowAhead = NowAhead(this)
+    val glance = Glance(this)
+    val badges = Badges(this)
     /** Notifications come in bursts (a busy chat): the glance line and the Now page follow once the burst settles. */
     private var notifyQueued = false
     private val notified = Runnable {
         notifyQueued = false
         if (!isDestroyed) {
-            updateGlance()
-            prepareNow()
+            glance.update()
+            nowAhead.prepare()
         }
     }
     /** Where the last touch went down, in window coordinates; menus opened by a long-press appear there. */
@@ -375,7 +435,7 @@ class MainActivity : VulcanActivity() {
         BadgeService.onChange = { pkgs ->
             runOnUiThread {
                 if (pkgs.isNotEmpty()) {
-                    updateBadges(pkgs)
+                    badges.update(pkgs)
                     drawer.refreshBadges()
                 }
                 // Also with no badge change: a player whose channel shows no dot still changes the glance line. Not
@@ -423,12 +483,10 @@ class MainActivity : VulcanActivity() {
         (root as? HomeRoot)?.cutTouch()
         overlays.closeAll()
         drag.reset()
-        // setDepth, not the field alone: the window's blur outlives the old views.
-        depthAnim?.cancel()
-        setDepth(0f)
+        depth.reset()
         // Its open or close animator would go on writing the new home's alpha until it ended.
         drawer.hide(animate = false)
-        badgeIcons.clear()
+        badges.clear()
         widgetFlow.keepViews(emptySet()) // build() reloads the apps, which drops the cached icons
         lifetime.end()
     }
@@ -902,7 +960,7 @@ class MainActivity : VulcanActivity() {
         if (nightChanged()) rebuild()
         refreshWelcome()
         setClockHidden(true)
-        updateGlance()
+        glance.update()
         // PinActivity may have added an item while we were in the background.
         reloadItems()
         // Shortcuts restored before Vulcan was the default home app: pinned now that it is, and drawn with their icons.
@@ -911,7 +969,7 @@ class MainActivity : VulcanActivity() {
             if (!store.data.getBoolean(REPIN_SHORTCUTS, false)) render()
         }
         // Calendar, media and the apps' launch counts may have changed while away; not while the page is open.
-        if (overlay?.kind != OverlayKind.NOW) prepareNow()
+        if (overlay?.kind != OverlayKind.NOW) nowAhead.prepare()
     }
 
     /** Takes [items] from the store, where PinActivity may have added something meanwhile. */
@@ -1293,8 +1351,8 @@ class MainActivity : VulcanActivity() {
             viewItems[v] = item
         }
         widgetFlow.keepViews((items + nowCards()).flatMap { it.widgetIds }.toSet())
-        updateBadges()
-        updateGlance()
+        badges.update()
+        glance.update()
         folderFx.settle()
         refreshOverlay()
     }
@@ -1394,28 +1452,6 @@ class MainActivity : VulcanActivity() {
                 workspace.snapTo(spot.page)
             }
             .show()
-    }
-
-    /** [pkgs]: redraw only icons badged by these packages; null redraws all. */
-    fun updateBadges(pkgs: Set<String>? = null) {
-        val on = looks.str("badges") != "off"
-        pkgs?.let { badgeIcons.keys.removeAll(it) }
-        for (v in iconViews) if (pkgs == null || v.badgeKey.split("|").any { it in pkgs })
-            badge(v.image, if (on) v.badgeKey else "")
-    }
-
-    /** Each package's dynamic badge icon, loaded once per change rather than on every bind. */
-    private val badgeIcons = HashMap<String, Drawable?>()
-
-    fun badge(image: IconImage, keys: String) {
-        val list = if (keys.isEmpty()) emptyList() else keys.split("|").flatMap { BadgeService.byPackage[it].orEmpty() }
-        image.badgeCount = list.size
-        image.badgeIcon =
-            if (looks.str("badges") == "dynamic")
-                list.firstOrNull()?.let { n ->
-                    badgeIcons.getOrPut(n.packageName) { n.notification?.getLargeIcon()?.loadDrawable(this) }
-                }
-            else null
     }
 
     // ---- Drag and drop ----
