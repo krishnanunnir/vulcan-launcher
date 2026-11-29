@@ -173,4 +173,26 @@ class LooksTest {
         // the owner's yes 2026-11-24; 118 since Pages and Default page are the layout's (2026-11-27)
         const val MAX_SECTION_ROWS = 8
     }
+
+    /**
+     * `looks.str("dokBg")` compiles, and throws when it runs. Every key the sources read by name must be a setting.
+     * Keys built at run time ("g_$gesture", "c_$role") aren't covered.
+     */
+    @Test
+    fun everyKeyReadExists() {
+        val read = Regex("""(?:\blooks\.(?:str|int|on|color)|\bthemed)\(\s*"(\w+)"""")
+        val inLooks = Regex("""\b(?:str|int|on)\(\s*"(\w+)"""")
+        val known = LOOKS.map { it.key }.toSet()
+        val unknown =
+            java.io
+                .File("src/main/java")
+                .walk()
+                .filter { it.extension == "kt" }
+                .flatMap { f ->
+                    val text = f.readText()
+                    val keys = read.findAll(text) + if (f.name == "Looks.kt") inLooks.findAll(text) else emptySequence()
+                    keys.map { it.groupValues[1] }.filter { it !in known }.map { "${f.name}: $it" }
+                }
+        assertEquals(emptyList<String>(), unknown.toList())
+    }
 }
