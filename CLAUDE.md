@@ -5,9 +5,10 @@ A from-scratch Android launcher aiming at Nova Launcher feature parity with **no
 ## Build and test
 
 ```sh
-export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
-./gradlew testDebugUnitTest assembleDebug
+tools/check.sh
 ```
+
+- `tools/check.sh` is the one command before a commit: formatting, the unit tests and a debug build, and with `ANDROID_SERIAL` set to an emulator it also runs the on-device checks there. By hand: `export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home`, then `./gradlew testDebugUnitTest assembleDebug`.
 
 - APK: `app/build/outputs/apk/debug/app-debug.apk`. Install it with `adb install -r <apk>`.
 - The first build downloads Gradle, AGP and Kotlin (versions in `gradle/wrapper/gradle-wrapper.properties` and the build files). In the Claude Code sandbox, Java's network access times out (even though curl works), so run Gradle with the sandbox disabled when dependencies must be fetched.
@@ -30,6 +31,7 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
 
 - Plain Views, built in Kotlin code (no XML layouts). Match the existing style: small files, `apply {}` builders, sizes in dp via `dp`.
 - Formatting is ktfmt's (kotlinlang style, 120 columns, one statement per line). Run `tools/format.sh` before a commit; `tools/format.sh --check` fails if a file needs it.
+- `MainActivity`'s fields are assigned only inside it (private setters). A feature's own state goes in a small class next to the feature (`Depth`, `Glance`, `NowAhead`, `Badges`), not in a new `MainActivity` field. The classes the manifest names stay in the root package (docs/ARCHITECTURE.md, Where things live).
 - `pageLayout` in `MainActivity` is the single source of truth, changed only through `editLayout { … }` (see docs/ARCHITECTURE.md, Data flow).
 - Anything shown over home is an `Overlay`, opened with `showOverlay` and closed with `closeOverlay` or its own `close()`; don't keep your own "is open" field. A panel that shows model data gives a `refresh`.
 - Anything that changes home from outside a touch (HOME, BACK, a rebuild, a broadcast) calls `cutTouch()` first, so a finger still down can't carry on a gesture into the new state (docs/ARCHITECTURE.md, Who owns a touch).
