@@ -38,8 +38,6 @@ import dev.vulcanlauncher.model.labelOrder
 import dev.vulcanlauncher.model.takeFromFolder
 import dev.vulcanlauncher.settings.appSwitches
 import dev.vulcanlauncher.ui.confirm
-import dev.vulcanlauncher.ui.frost
-import dev.vulcanlauncher.ui.frostEdge
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.softInk

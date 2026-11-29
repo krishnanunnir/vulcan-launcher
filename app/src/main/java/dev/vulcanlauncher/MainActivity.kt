@@ -2,7 +2,6 @@ package dev.vulcanlauncher
 
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
-import android.app.ActivityOptions
 import android.app.WallpaperManager
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
@@ -19,10 +18,8 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
-import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
-import android.provider.MediaStore
 import android.provider.Settings
 import android.view.DragEvent
 import android.view.Gravity
@@ -50,12 +47,14 @@ import dev.vulcanlauncher.home.WidgetFrame
 import dev.vulcanlauncher.home.Workspace
 import dev.vulcanlauncher.home.clockView
 import dev.vulcanlauncher.home.closeOverlay
+import dev.vulcanlauncher.home.defaultLayout
 import dev.vulcanlauncher.home.firstFreeSpot
 import dev.vulcanlauncher.home.fitItems
 import dev.vulcanlauncher.home.folderIcon
 import dev.vulcanlauncher.home.granted
 import dev.vulcanlauncher.home.markWelcome
 import dev.vulcanlauncher.home.nowCards
+import dev.vulcanlauncher.home.open
 import dev.vulcanlauncher.home.openFolder
 import dev.vulcanlauncher.home.prebuildNow
 import dev.vulcanlauncher.home.prepareNow
@@ -64,6 +63,7 @@ import dev.vulcanlauncher.home.refreshOverlay
 import dev.vulcanlauncher.home.refreshWelcome
 import dev.vulcanlauncher.home.reopenNow
 import dev.vulcanlauncher.home.searchBar
+import dev.vulcanlauncher.home.setDepth
 import dev.vulcanlauncher.home.showUndo
 import dev.vulcanlauncher.home.showWelcome
 import dev.vulcanlauncher.home.updateGlance
@@ -81,7 +81,6 @@ import dev.vulcanlauncher.importer.REPIN_SHORTCUTS
 import dev.vulcanlauncher.model.ACTION_SYMBOLS
 import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.AppRepo
-import dev.vulcanlauncher.model.DOCK
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.LOOKS
 import dev.vulcanlauncher.model.Looks
@@ -106,7 +105,6 @@ import dev.vulcanlauncher.ui.blend
 import dev.vulcanlauncher.ui.housing
 import dev.vulcanlauncher.ui.housingFace
 import dev.vulcanlauncher.ui.semBlur
-import dev.vulcanlauncher.ui.setDepth
 import dev.vulcanlauncher.ui.viewBlur
 import dev.vulcanlauncher.ui.well
 
@@ -1103,44 +1101,6 @@ class MainActivity : VulcanActivity() {
     /** Puts [item] in place of the one at [i], saves and redraws. */
     fun replace(i: Int, item: Item) = editItems { it[i] = item }
 
-    /** A fresh install's layout, as Nova sets it up: a five-app dock, mail and photos above it, settings top right. */
-    fun defaultLayout(): MutableList<Item> {
-        val me = repo.serial(Process.myUserHandle())
-        fun role(category: String) = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, category)
-        fun apps(vararg intents: Intent) =
-            intents
-                .mapNotNull { intent ->
-                    // The user's default first; with no default set, resolveActivity returns the chooser, so fall back
-                    // to any handler.
-                    val handlers =
-                        listOfNotNull(packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)) +
-                            packageManager.queryIntentActivities(intent, 0)
-                    handlers.firstNotNullOfOrNull { r ->
-                        repo.apps.values.firstOrNull { it.pkg == r.activityInfo.packageName && it.serial == me }
-                    }
-                }
-                .distinctBy { it.key }
-        val dock =
-            apps(
-                    Intent(Intent.ACTION_DIAL),
-                    role(Intent.CATEGORY_APP_MESSAGING),
-                    role(Intent.CATEGORY_APP_MAPS),
-                    Intent(Intent.ACTION_VIEW, Uri.parse("https://")),
-                    Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),
-                )
-                .take(looks.dockCols)
-        val home =
-            apps(role(Intent.CATEGORY_APP_EMAIL), role(Intent.CATEGORY_APP_GALLERY)).filter { a ->
-                dock.none { it.key == a.key }
-            }
-        return (dock.mapIndexed { i, a -> Item(DOCK, i, 0, pkg = a.pkg, cls = a.cls, user = a.serial) } +
-                home.mapIndexed { i, a ->
-                    Item(0, i * sub, (looks.rows - 1) * sub, sub, sub, pkg = a.pkg, cls = a.cls, user = a.serial)
-                } +
-                Item(0, (looks.cols - 1) * sub, 0, sub, sub, action = "settings"))
-            .toMutableList()
-    }
-
     private val appsCallback =
         object : LauncherApps.Callback() {
             // Both write the layout: start from the stored one, which PinActivity may have changed while we were in the
@@ -1251,44 +1211,7 @@ class MainActivity : VulcanActivity() {
             }
         }
 
-    fun launch(a: App, v: View?) {
-        runCatching { launcherApps.startMainActivity(a.info.componentName, a.info.user, bounds(v), launchOptions(v)) }
-            .onFailure {
-                android.util.Log.w("Vulcan", "can't launch ${a.key}", it)
-                toast(R.string.cant_open, repo.label(a))
-            }
-        store.countLaunch(a.key)
-        if (drawer.visible && looks.on("closeAfterLaunch")) drawer.hide()
-    }
-
     fun launches() = store.launches()
-
-    private fun bounds(v: View?): Rect? = v?.let {
-        val loc = IntArray(2).also { l -> it.getLocationOnScreen(l) }
-        Rect(loc[0], loc[1], loc[0] + it.width, loc[1] + it.height)
-    }
-
-    fun launchOptions(v: View?): Bundle? =
-        when (looks.str("launchAnim")) {
-            "zoom" -> v?.let { ActivityOptions.makeScaleUpAnimation(it, 0, 0, it.width, it.height).toBundle() }
-            "reveal" -> v?.let { ActivityOptions.makeClipRevealAnimation(it, 0, 0, it.width, it.height).toBundle() }
-            "fade" ->
-                ActivityOptions.makeCustomAnimation(this, android.R.anim.fade_in, android.R.anim.fade_out).toBundle()
-            "slideUp" -> ActivityOptions.makeCustomAnimation(this, R.anim.slide_up_in, R.anim.stay).toBundle()
-            "slideLeft" ->
-                ActivityOptions.makeCustomAnimation(this, android.R.anim.slide_in_left, android.R.anim.slide_out_right)
-                    .toBundle()
-            "none" -> ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle()
-            else -> null
-        }
-
-    fun startShortcut(pkg: String, id: String, user: UserHandle, v: View?) {
-        runCatching { launcherApps.startShortcut(pkg, id, bounds(v), launchOptions(v), user) }
-            .onFailure {
-                android.util.Log.w("Vulcan", "can't start shortcut $pkg/$id", it)
-                toast(R.string.shortcut_unavailable)
-            }
-    }
 
     /** Gesture and home button actions, the ones settings hold. */
     fun settingActions() = LOOKS.filter { it.action }.map { looks[it] }
@@ -1443,29 +1366,6 @@ class MainActivity : VulcanActivity() {
                     else -> null
                 }
             iconViews += this
-        }
-    }
-
-    fun open(item: Item, v: View?) {
-        when {
-            item.folder ->
-                if (folderSwipeOpens(item.swipe, looks.on("folderSwipe")))
-                    item.children.firstOrNull()?.let { open(it, v) }
-                else openFolder(item)
-            item.isAction -> homeMenus.perform(item.action)
-            item.isShortcut -> startShortcut(item.pkg, item.shortcutId, repo.userOf(item.user), v)
-            item.action == "activity" ->
-                try {
-                    startActivity(
-                        Intent()
-                            .setComponent(ComponentName(item.pkg, item.cls))
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                        launchOptions(v),
-                    )
-                } catch (e: Exception) {
-                    toast(R.string.cant_open_activity)
-                }
-            else -> repo.apps[item.appKey]?.let { launch(it, v) } ?: toast(R.string.app_not_installed)
         }
     }
 

@@ -6,6 +6,7 @@ import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.home.GlyphIcon
 import dev.vulcanlauncher.home.granted
+import dev.vulcanlauncher.home.startShortcut
 import dev.vulcanlauncher.icons.flatIcon
 import dev.vulcanlauncher.model.Choice
 import dev.vulcanlauncher.model.Command

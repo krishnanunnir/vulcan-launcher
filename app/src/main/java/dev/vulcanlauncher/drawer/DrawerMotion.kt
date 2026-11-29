@@ -3,10 +3,10 @@ package dev.vulcanlauncher.drawer
 import android.view.View
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.home.SCROLL
+import dev.vulcanlauncher.home.glassTint
+import dev.vulcanlauncher.home.setDepth
 import dev.vulcanlauncher.ui.glassBlur
-import dev.vulcanlauncher.ui.glassTint
 import dev.vulcanlauncher.ui.semBlur
-import dev.vulcanlauncher.ui.setDepth
 import dev.vulcanlauncher.ui.tick
 import kotlin.math.abs
 

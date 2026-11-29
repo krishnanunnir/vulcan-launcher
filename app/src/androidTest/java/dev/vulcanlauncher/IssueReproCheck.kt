@@ -36,8 +36,10 @@ import dev.vulcanlauncher.model.groupsToJson
 import dev.vulcanlauncher.model.labelOrder
 import dev.vulcanlauncher.settings.COLORS
 import dev.vulcanlauncher.settings.editGroup
+import dev.vulcanlauncher.settings.editItem
 import dev.vulcanlauncher.settings.hex
 import dev.vulcanlauncher.settings.hideAppsMenu
+import dev.vulcanlauncher.settings.pickIcon
 import dev.vulcanlauncher.ui.COLOR_ROLES
 import dev.vulcanlauncher.ui.Toggle
 import java.io.File

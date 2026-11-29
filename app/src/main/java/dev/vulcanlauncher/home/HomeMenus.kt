@@ -24,8 +24,6 @@ import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.activityName
 import dev.vulcanlauncher.drawer.EASE
-import dev.vulcanlauncher.editApp
-import dev.vulcanlauncher.editItem
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.menuX
 import dev.vulcanlauncher.model.App
@@ -36,11 +34,10 @@ import dev.vulcanlauncher.model.labelOrder
 import dev.vulcanlauncher.model.name
 import dev.vulcanlauncher.model.shortcutAction
 import dev.vulcanlauncher.settings.addToGroup
+import dev.vulcanlauncher.settings.editApp
 import dev.vulcanlauncher.settings.editGroup
+import dev.vulcanlauncher.settings.editItem
 import dev.vulcanlauncher.showSettings
-import dev.vulcanlauncher.ui.frost
-import dev.vulcanlauncher.ui.frostEdge
-import dev.vulcanlauncher.ui.frostTint
 import dev.vulcanlauncher.ui.legend
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.pickList

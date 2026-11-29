@@ -1,0 +1,73 @@
+package dev.vulcanlauncher.home
+
+import android.app.ActivityOptions
+import android.content.ComponentName
+import android.content.Intent
+import android.graphics.Rect
+import android.os.Bundle
+import android.os.UserHandle
+import android.view.View
+import dev.vulcanlauncher.MainActivity
+import dev.vulcanlauncher.R
+import dev.vulcanlauncher.model.App
+import dev.vulcanlauncher.model.Item
+import dev.vulcanlauncher.model.appKey
+import dev.vulcanlauncher.model.folderSwipeOpens
+
+// Starting what a home or drawer icon stands for: an app, a shortcut, an activity, an action or a folder.
+
+fun MainActivity.open(item: Item, v: View?) {
+    when {
+        item.folder ->
+            if (folderSwipeOpens(item.swipe, looks.on("folderSwipe"))) item.children.firstOrNull()?.let { open(it, v) }
+            else openFolder(item)
+        item.isAction -> homeMenus.perform(item.action)
+        item.isShortcut -> startShortcut(item.pkg, item.shortcutId, repo.userOf(item.user), v)
+        item.action == "activity" ->
+            try {
+                startActivity(
+                    Intent().setComponent(ComponentName(item.pkg, item.cls)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    launchOptions(v),
+                )
+            } catch (e: Exception) {
+                toast(R.string.cant_open_activity)
+            }
+        else -> repo.apps[item.appKey]?.let { launch(it, v) } ?: toast(R.string.app_not_installed)
+    }
+}
+
+fun MainActivity.launch(a: App, v: View?) {
+    runCatching { launcherApps.startMainActivity(a.info.componentName, a.info.user, bounds(v), launchOptions(v)) }
+        .onFailure {
+            android.util.Log.w("Vulcan", "can't launch ${a.key}", it)
+            toast(R.string.cant_open, repo.label(a))
+        }
+    store.countLaunch(a.key)
+    if (drawer.visible && looks.on("closeAfterLaunch")) drawer.hide()
+}
+
+fun MainActivity.startShortcut(pkg: String, id: String, user: UserHandle, v: View?) {
+    runCatching { launcherApps.startShortcut(pkg, id, bounds(v), launchOptions(v), user) }
+        .onFailure {
+            android.util.Log.w("Vulcan", "can't start shortcut $pkg/$id", it)
+            toast(R.string.shortcut_unavailable)
+        }
+}
+
+fun MainActivity.launchOptions(v: View?): Bundle? =
+    when (looks.str("launchAnim")) {
+        "zoom" -> v?.let { ActivityOptions.makeScaleUpAnimation(it, 0, 0, it.width, it.height).toBundle() }
+        "reveal" -> v?.let { ActivityOptions.makeClipRevealAnimation(it, 0, 0, it.width, it.height).toBundle() }
+        "fade" -> ActivityOptions.makeCustomAnimation(this, android.R.anim.fade_in, android.R.anim.fade_out).toBundle()
+        "slideUp" -> ActivityOptions.makeCustomAnimation(this, R.anim.slide_up_in, R.anim.stay).toBundle()
+        "slideLeft" ->
+            ActivityOptions.makeCustomAnimation(this, android.R.anim.slide_in_left, android.R.anim.slide_out_right)
+                .toBundle()
+        "none" -> ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle()
+        else -> null
+    }
+
+private fun bounds(v: View?): Rect? = v?.let {
+    val loc = IntArray(2).also { l -> it.getLocationOnScreen(l) }
+    Rect(loc[0], loc[1], loc[0] + it.width, loc[1] + it.height)
+}

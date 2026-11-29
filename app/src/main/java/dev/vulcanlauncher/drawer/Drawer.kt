@@ -25,9 +25,12 @@ import dev.vulcanlauncher.home.PullFrom
 import dev.vulcanlauncher.home.Workspace
 import dev.vulcanlauncher.home.closeOverlay
 import dev.vulcanlauncher.home.folderIcon
+import dev.vulcanlauncher.home.glassTint
+import dev.vulcanlauncher.home.launch
 import dev.vulcanlauncher.home.openFolderWindow
 import dev.vulcanlauncher.home.refreshOverlay
 import dev.vulcanlauncher.home.scaleSpan
+import dev.vulcanlauncher.home.setDepth
 import dev.vulcanlauncher.icons.IconStyle
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.icons.accessibleActions
@@ -64,7 +67,6 @@ import dev.vulcanlauncher.settings.withWorkSlot
 import dev.vulcanlauncher.showSettings
 import dev.vulcanlauncher.ui.divider
 import dev.vulcanlauncher.ui.glassBlur
-import dev.vulcanlauncher.ui.glassTint
 import dev.vulcanlauncher.ui.housingFace
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.listItem
@@ -72,7 +74,6 @@ import dev.vulcanlauncher.ui.onColor
 import dev.vulcanlauncher.ui.pickList
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
-import dev.vulcanlauncher.ui.setDepth
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tick
