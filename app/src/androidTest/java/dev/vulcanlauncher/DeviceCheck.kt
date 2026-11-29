@@ -8,6 +8,11 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
+import dev.vulcanlauncher.home.closeOverlay
+import dev.vulcanlauncher.importer.readLauncherBackup
+import dev.vulcanlauncher.model.DOCK
+import dev.vulcanlauncher.model.GESTURE_KEYS
+import dev.vulcanlauncher.model.Item
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin

@@ -11,6 +11,25 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.Toast
+import dev.vulcanlauncher.model.ACTIONS
+import dev.vulcanlauncher.model.ACTION_NAMES
+import dev.vulcanlauncher.model.ACTION_SYMBOLS
+import dev.vulcanlauncher.model.App
+import dev.vulcanlauncher.model.Looks
+import dev.vulcanlauncher.model.Store
+import dev.vulcanlauncher.model.isNight
+import dev.vulcanlauncher.model.isNightSun
+import dev.vulcanlauncher.model.labelOrder
+import dev.vulcanlauncher.model.shortcutCode
+import dev.vulcanlauncher.model.sunTimes
+import dev.vulcanlauncher.ui.Palette
+import dev.vulcanlauncher.ui.housing
+import dev.vulcanlauncher.ui.onColor
+import dev.vulcanlauncher.ui.palette
+import dev.vulcanlauncher.ui.pickList
+import dev.vulcanlauncher.ui.rounded
+import dev.vulcanlauncher.ui.styleDialog
+import dev.vulcanlauncher.ui.symbol
 import java.util.Calendar
 
 /** What home (MainActivity) and the settings screen (SettingsActivity) share: settings, colours, dialogs. */

@@ -1,5 +1,8 @@
 package dev.vulcanlauncher
 
+import dev.vulcanlauncher.home.scaleSpan
+import dev.vulcanlauncher.icons.fitIcon
+import dev.vulcanlauncher.icons.sampleSize
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

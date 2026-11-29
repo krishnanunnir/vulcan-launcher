@@ -1,5 +1,8 @@
 package dev.vulcanlauncher
 
+import dev.vulcanlauncher.home.Lifetime
+import dev.vulcanlauncher.home.OverlayKind
+import dev.vulcanlauncher.ui.lightStatusIcons
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

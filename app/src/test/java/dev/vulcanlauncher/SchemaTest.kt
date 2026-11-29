@@ -1,5 +1,12 @@
 package dev.vulcanlauncher
 
+import dev.vulcanlauncher.model.DRAWER
+import dev.vulcanlauncher.model.DRAWER_FOLDERS
+import dev.vulcanlauncher.model.Item
+import dev.vulcanlauncher.model.LOOKS
+import dev.vulcanlauncher.model.PAGE_CHOICES
+import dev.vulcanlauncher.model.TABS_GROUP
+import dev.vulcanlauncher.model.toJson
 import java.io.File
 import org.json.JSONObject
 import org.junit.Assert.assertEquals

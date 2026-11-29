@@ -12,6 +12,12 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.ImageView
+import dev.vulcanlauncher.model.name
+import dev.vulcanlauncher.settings.CONTRIBUTORS
+import dev.vulcanlauncher.settings.CONTRIBUTORS_PAGE
+import dev.vulcanlauncher.settings.PersonaFace
+import dev.vulcanlauncher.settings.PersonaProfile
+import dev.vulcanlauncher.settings.showPersona
 import java.io.File
 
 /** Checks contributor portraits and the actual PNG handoff, without sending to a recipient. */

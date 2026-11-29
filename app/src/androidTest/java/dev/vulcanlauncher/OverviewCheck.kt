@@ -14,6 +14,11 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.TextView
+import dev.vulcanlauncher.home.closeOverlay
+import dev.vulcanlauncher.home.showOverview
+import dev.vulcanlauncher.model.DOCK
+import dev.vulcanlauncher.model.Item
+import dev.vulcanlauncher.model.PageLayout
 
 /**
  * Real framework drags: adb shell am instrument -w -e check pages

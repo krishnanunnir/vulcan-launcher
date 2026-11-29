@@ -1,5 +1,7 @@
 package dev.vulcanlauncher
 
+import dev.vulcanlauncher.home.cellCount
+import dev.vulcanlauncher.home.widgetSpan
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

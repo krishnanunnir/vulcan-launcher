@@ -1,5 +1,6 @@
 package dev.vulcanlauncher
 
+import dev.vulcanlauncher.model.iconCacheCapacity
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

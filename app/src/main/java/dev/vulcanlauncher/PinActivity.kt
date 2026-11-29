@@ -7,6 +7,13 @@ import android.content.pm.LauncherApps
 import android.os.Bundle
 import android.os.UserManager
 import android.widget.Toast
+import dev.vulcanlauncher.home.firstFreeSpot
+import dev.vulcanlauncher.home.targetCells
+import dev.vulcanlauncher.home.widgetSpan
+import dev.vulcanlauncher.model.Item
+import dev.vulcanlauncher.model.Looks
+import dev.vulcanlauncher.model.Store
+import dev.vulcanlauncher.model.editLayout
 
 /**
  * Accepts "add to home screen" requests from other apps (pinned shortcuts and widgets) and places them on the first

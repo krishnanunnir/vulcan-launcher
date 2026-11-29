@@ -1,5 +1,11 @@
 package dev.vulcanlauncher
 
+import dev.vulcanlauncher.home.fitItems
+import dev.vulcanlauncher.home.keptFolderChildren
+import dev.vulcanlauncher.home.overlaps
+import dev.vulcanlauncher.home.scaleItems
+import dev.vulcanlauncher.model.DOCK
+import dev.vulcanlauncher.model.Item
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

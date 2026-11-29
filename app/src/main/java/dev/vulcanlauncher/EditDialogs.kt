@@ -12,6 +12,22 @@ import android.widget.EditText
 import android.widget.GridView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import dev.vulcanlauncher.icons.flatIcon
+import dev.vulcanlauncher.icons.iconPacks
+import dev.vulcanlauncher.icons.imageIcon
+import dev.vulcanlauncher.icons.loadIconPack
+import dev.vulcanlauncher.model.App
+import dev.vulcanlauncher.model.Item
+import dev.vulcanlauncher.model.actionName
+import dev.vulcanlauncher.model.appKey
+import dev.vulcanlauncher.settings.checkRow
+import dev.vulcanlauncher.ui.field
+import dev.vulcanlauncher.ui.iconButton
+import dev.vulcanlauncher.ui.listItem
+import dev.vulcanlauncher.ui.pickList
+import dev.vulcanlauncher.ui.pressable
+import dev.vulcanlauncher.ui.rounded
+import dev.vulcanlauncher.ui.symbol
 import org.json.JSONObject
 
 // Editing one item or app: its label, icon and swipe action, and the icon pickers.

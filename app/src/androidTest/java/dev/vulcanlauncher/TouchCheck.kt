@@ -10,6 +10,12 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.widget.TextView
+import dev.vulcanlauncher.home.HomeRoot
+import dev.vulcanlauncher.home.ResizeFrame
+import dev.vulcanlauncher.home.closeOverlay
+import dev.vulcanlauncher.home.showResize
+import dev.vulcanlauncher.icons.IconView
+import dev.vulcanlauncher.model.Item
 
 /**
  * Who owns each touch on home ([HomeTouch]), replayed as the touches that broke before, plus the edges (#127): adb

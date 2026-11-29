@@ -1,5 +1,18 @@
 package dev.vulcanlauncher
 
+import dev.vulcanlauncher.drawer.drawerOpens
+import dev.vulcanlauncher.drawer.swipeDuration
+import dev.vulcanlauncher.drawer.swipedTab
+import dev.vulcanlauncher.home.releasePage
+import dev.vulcanlauncher.home.rubberBand
+import dev.vulcanlauncher.home.snapDuration
+import dev.vulcanlauncher.model.Group
+import dev.vulcanlauncher.model.SortKey
+import dev.vulcanlauncher.model.arranged
+import dev.vulcanlauncher.model.drawerComparator
+import dev.vulcanlauncher.model.frequentApps
+import dev.vulcanlauncher.model.groupsOfApps
+import dev.vulcanlauncher.model.tabApps
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

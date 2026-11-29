@@ -1,5 +1,22 @@
 package dev.vulcanlauncher
 
+import dev.vulcanlauncher.model.DOCK
+import dev.vulcanlauncher.model.Item
+import dev.vulcanlauncher.model.LAYOUT_VERSION
+import dev.vulcanlauncher.model.MAX_PAGES
+import dev.vulcanlauncher.model.PAGE_KEYS
+import dev.vulcanlauncher.model.PageAdoption
+import dev.vulcanlauncher.model.PageLayout
+import dev.vulcanlauncher.model.decodeLayout
+import dev.vulcanlauncher.model.itemsFromJson
+import dev.vulcanlauncher.model.itemsToJson
+import dev.vulcanlauncher.model.layoutFile
+import dev.vulcanlauncher.model.legacyBackupFiles
+import dev.vulcanlauncher.model.loadLayout
+import dev.vulcanlauncher.model.pageAdoption
+import dev.vulcanlauncher.model.readableBackup
+import dev.vulcanlauncher.model.readableBackupFiles
+import dev.vulcanlauncher.model.savesNow
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

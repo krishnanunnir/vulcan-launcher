@@ -17,6 +17,19 @@ MainActivity root (FrameLayout, handles window insets itself)
 
 ## Where things live
 
+The code is under `app/src/main/java/dev/vulcanlauncher`, in one package per area. Kotlin has no package-private visibility, so the packages are for finding things, not for hiding them.
+
+| Package | What is in it |
+|---|---|
+| (root) | The classes the manifest names: `MainActivity`, `SettingsActivity`, `IconGridActivity`, `PinActivity`, the two services, `PersonaCardProvider`; and `VulcanActivity`, their base. **These must not move**: Android remembers the default home, the accessibility grant and the notification-listener grant by class name. |
+| `model` | The stored layout and settings, apps, profiles, actions and search: no views. |
+| `importer` | Reading other launchers' backups. |
+| `home` | The home screen: pages, drag and drop, menus, folders, overlays, widgets, touch, the Now page, the welcome screen. |
+| `drawer` | The app drawer. |
+| `settings` | Settings pages and editors. |
+| `icons` | Icons, icon packs, the icon view, symbols. |
+| `ui` | Palette and the small view kit every screen uses. |
+
 One Kotlin file per area (home grid, drawer, settings, icons, theme, Now page, Nova import, and so on) named after it. `MainActivity` builds the screen, holds the items and renders them; the rest of the home screen sits in classes it owns, each taking the activity:
 
 - `AppRepo` (`repo`): the installed apps, their icons and labels, profiles and shortcuts. The only one that doesn't know the activity.
