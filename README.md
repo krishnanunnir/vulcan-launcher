@@ -42,45 +42,16 @@ Grids, gestures, icon packs, widgets and smart search, with no libraries and no 
 
 ## Vulcan performance
 
-Measured against Nova, Lawnchair and Octopi on the same Galaxy S23. Shorter bars are better.
+**Starts about 4× faster than Nova and needs less than half the home-screen memory of any other launcher tested, from a 0.7 MB download.**
 
-#### Cold start: 144 ms
+| Lower is better | **Vulcan** 0.33.1 | Octopi 1.955 | Lawnchair 15 Beta 3 | Nova 9.0.2 |
+|---|---|---|---|---|
+| Cold start | **144 ms** | 157 ms | 467 ms | 565 ms |
+| Memory, home screen idle | **69 MB** | 376 MB | 144 MB | 308 MB |
+| Memory, app drawer open | **122 MB** | 236 MB | 173 MB | 378 MB |
+| Janky frames, drawer scroll | **1.5%** | 4.0% | 2.4% | 2.1% |
 
-Opens about 4× faster than Nova and 3× faster than Lawnchair.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/benchmark-0-dark.png">
-  <img src="docs/screenshots/benchmark-0-light.png" width="100%" alt="Cold start, median of 5 runs: Vulcan 144 ms, Octopi 157 ms, Lawnchair 467 ms, Nova 565 ms">
-</picture>
-
-#### Memory on the home screen: 69 MB
-
-Half of Lawnchair, under a quarter of Nova and Octopi.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/benchmark-1-dark.png">
-  <img src="docs/screenshots/benchmark-1-light.png" width="100%" alt="Memory on the home screen, idle: Vulcan 69 MB, Lawnchair 144 MB, Nova 308 MB, Octopi 376 MB">
-</picture>
-
-#### Memory with the drawer open: 122 MB
-
-Still the lightest with every app icon loaded.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/benchmark-2-dark.png">
-  <img src="docs/screenshots/benchmark-2-light.png" width="100%" alt="Memory with the app drawer open: Vulcan 122 MB, Lawnchair 173 MB, Octopi 236 MB, Nova 378 MB">
-</picture>
-
-#### Drawer scroll: 1.5% janky frames
-
-The fewest janky frames of the four in this run.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/benchmark-3-dark.png">
-  <img src="docs/screenshots/benchmark-3-light.png" width="100%" alt="Janky frames while scrolling the app drawer: Vulcan 1.5%, Nova 2.1%, Lawnchair 2.4%, Octopi 4.0%">
-</picture>
-
-<sub>Vulcan 0.33.1, Nova 9.0.2, Lawnchair 15 Beta 3, Octopi 1.955 on Android 17, November 2026. Cold start is Android's “Displayed” time after a force-stop; memory is total PSS from <code>dumpsys meminfo</code>; jank is from <code>dumpsys gfxinfo</code> while scrolling the drawer at 120 Hz. One run per launcher; Nova shows video ads in its drawer. Chart source: <a href="docs/benchmark.html">docs/benchmark.html</a>.</sub>
+Galaxy S23, Android 17, 29 Nov 2026. Cold start is the median of 5 runs; memory and jank are one run each and vary by a few MB and a few percent between runs, so the jank gap is small: all four scroll smoothly. Method and charts: [docs/benchmark.html](docs/benchmark.html). Re-run it with `tools/perf/release-check.sh`.
 
 ## Install
 
