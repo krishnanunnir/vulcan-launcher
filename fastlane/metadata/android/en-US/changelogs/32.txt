@@ -1,0 +1,4 @@
+Delete the benchmark chart images the README no longer uses
+Restyle the README performance section for GitHub's light and dark themes
+Split the README performance chart into one titled chart per metric
+Add a Vulcan performance chart to the README
