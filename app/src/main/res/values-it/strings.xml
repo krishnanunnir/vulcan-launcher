@@ -26,10 +26,10 @@
     <string name="set_labelShadow">Ombra delle etichette</string>
     <string name="set_scrollEffect">Effetto di transizione</string>
     <string name="set_indicator">Indicatore di pagina</string>
-    <string name="indicator_plain">Puntini semplici</string>
-    <string name="indicator_signal">Punto segnale</string>
+    <string name="indicator_plain">Punti semplici</string>
+    <string name="indicator_signal">Punto con segnalatore</string>
     <string name="indicator_none">Nessuno</string>
-    <string name="indicator_dots">Puntini</string>
+    <string name="indicator_dots">Punti</string>
     <string name="indicator_line">Linea</string>
     <string name="set_infiniteScroll">Scorrimento infinito</string>
     <string name="set_wallpaperScroll">Scorrimento dello sfondo</string>
@@ -48,7 +48,7 @@
     <string name="glanceStyle_theme">Grande con il tema Appliance, solo data con gli altri</string>
     <string name="clock">Orologio</string>
     
-    <string name="set_lockLayout">Blocca disposizione</string>
+    <string name="set_lockLayout">Blocca layout</string>
     <string name="set_widgetOverlap">Sovrapposizione dei widget durante il posizionamento</string>
     <string name="set_pageMargin">Spaziatura della pagina</string>
     <string name="padding_sides">Sinistra e destra</string>
@@ -56,9 +56,9 @@
     <string name="padding_bottom">In basso</string>
     <string name="padding_value" translatable="false">%1$d × %2$d dp</string>
     <string name="padding_value_ends" translatable="false">%1$d × %2$d / %3$d dp</string>
-    <string name="set_widgetRadius">Raggio degli angoli dei widget</string>
+    <string name="set_widgetRadius">Curvatura degli angoli dei widget</string>
     <string name="set_widgetPadding">Spaziatura interna dei widget</string>
-    <string name="set_autoAdd">Aggiungi alla schermata Home le icone delle nuove app</string>
+    <string name="set_autoAdd">Aggiungi le icone delle nuove app alla schermata Home</string>
     <string name="set_hideClock">Nascondi l’orologio della barra di stato</string>
     <string name="set_hideClock_info">Nella schermata Home. Richiede un’autorizzazione da concedere una sola volta tramite computer</string>
     <string name="set_statusBar">Barra delle notifiche</string>
@@ -66,9 +66,9 @@
     <string name="statusBar_hide">Nascondi</string>
     <string name="set_darkStatusIcons">Icone scure nella barra delle notifiche</string>
     <string name="set_orientation">Orientamento dello schermo</string>
-    <string name="orientation_portrait">Verticale</string>
+    <string name="orientation_portrait">Verticale (ritratto)</string>
     <string name="orientation_auto">Ruota con il telefono</string>
-    <string name="orientation_landscape">Orizzontale</string>
+    <string name="orientation_landscape">Orizzontale (paesaggio)</string>
     <string name="set_dock">Dock</string>
     <string name="set_dockCols">Icone della dock</string>
     <string name="set_dockPages">Pagine della dock</string>
@@ -98,7 +98,7 @@
     <string name="set_drawerRows">Righe</string>
     <string name="set_drawerIconSize">Dimensione icone</string>
     <string name="set_drawerLabels">Etichette</string>
-    <string name="set_drawerTheme">Tema dei pannelli (drawer, menu, impostazioni)</string>
+    <string name="set_drawerTheme">Tema del pannello (drawer, menu, impostazioni)</string>
     <string name="drawerTheme_auto">Segui la modalità notturna</string>
     <string name="drawerTheme_dark">Scuro</string>
     <string name="drawerTheme_light">Chiaro</string>
@@ -115,7 +115,7 @@
     <string name="set_fillFromBottom_info">Le app e le schede iniziano in fondo allo schermo, vicino al tuo pollice</string>
     <string name="set_foldersFirst">Cartelle per prime</string>
     <string name="set_keepInAll">Mostra anche le app presenti in altre schede</string>
-    <string name="set_webSearch">Offri una ricerca sul web nel drawer</string>
+    <string name="set_webSearch">Abilita ricerca sul web nel drawer</string>
     <string name="set_webSearch_info">Apre il browser</string>
     <string name="set_searchEngine">Cerca sul web con</string>
     <string name="set_contactSearch">Cerca nei contatti</string>
@@ -167,7 +167,7 @@
     <string name="launchAnim_none">Nessuna</string>
     <string name="set_accent">Colore del tema</string>
     <string name="set_blur">Sfoca la schermata Home dietro i pannelli</string>
-    <string name="set_blur_info">Richiede Android 12 o versioni successive</string>
+    <string name="set_blur_info">Richiede Android 12+</string>
     <string name="set_popupShortcuts">Scorciatoie delle app nel menu con pressione prolungata</string>
     <string name="set_popupNotifications">Notifiche nel menu con pressione prolungata</string>
     <string name="set_undoBar">Mostra il tasto Annulla dopo aver rimosso un elemento</string>
@@ -204,8 +204,8 @@
     <string name="searchBar_dockabove">Dock (sopra le icone)</string>
     <string name="searchBar_dockbelow">Dock (sotto le icone)</string>
     <string name="badges_off">Disattivati</string>
-    <string name="badges_dots">Puntini</string>
-    <string name="badges_numeric">Puntini numerici</string>
+    <string name="badges_dots">Punti</string>
+    <string name="badges_numeric">Punti numerici</string>
     <string name="badges_dynamic">Dinamici (immagine della notifica)</string>
     <string name="accent_appliance">Appliance (grigio caldo, arancio segnale)</string>
     <string name="accent_amoled">Nero AMOLED (colori dello sfondo su nero)</string>
@@ -244,7 +244,7 @@
     <string name="night_on">Sempre attiva</string>
     <string name="night_system">Segui le impostazioni di sistema</string>
     <string name="night_schedule">Programma</string>
-    <string name="night_sun">Dal tramonto all’alba (in base alla posizione)</string>
+    <string name="night_sun">Dal tramonto all’alba (in base alla località)</string>
     <string name="preview_grid">Griglia</string>
     <string name="preview_stack">Mazzo</string>
     <string name="preview_line">Linea</string>
@@ -339,11 +339,11 @@
     <string name="cat_drawer">Layout, ordinamento, app nascoste e gruppi</string>
     <string name="cat_folders">Anteprime, sfondi e finestre</string>
     <string name="cat_look">Icone, colori, modalità notturna e animazioni</string>
-    <string name="cat_badges">Puntini e conteggi delle notifiche</string>
+    <string name="cat_badges">Punti e conteggi delle notifiche</string>
     <string name="cat_gestures">Scorrimenti, tocchi, pizzichi e pulsante Home</string>
     <string name="cat_now">Schede nella pagina Now</string>
     <string name="group_search">Ricerca</string>
-    <string name="cat_search">Aspetto della barra di ricerca e risultati web e dei contatti</string>
+    <string name="cat_search">Aspetto della barra di ricerca, risultati web e dei contatti</string>
     <string name="panel_style">Stile</string>
     <string name="sec_layout">Layout</string>
     <string name="sec_labels">Etichette</string>
@@ -385,9 +385,9 @@
     <string name="contrib_creator">Creatore</string>
     <string name="contrib_translations">Traduzioni in tedesco e russo</string>
     <string name="contrib_testing">Test di F-Droid e regression report</string>
-    <string name="contrib_feedback">Commenti sull’usabilità e idee per nuove funzionalità</string>
+    <string name="contrib_feedback">Feedback sull’usabilità e idee per nuove funzionalità</string>
     <string name="persona_architect">L’architetto</string>
-    <string name="persona_architect_line">Ha costruito tutto Vulcan dalle fondamenta.</string>
+    <string name="persona_architect_line">Ha costruito Vulcan dalle fondamenta.</string>
     <string name="persona_polyglot">Il poliglotta</string>
     <string name="persona_polyglot_line">Ha insegnato il tedesco e il russo a Vulcan.</string>
     <string name="persona_architect_signature">Trasforma uno schermo vuoto in una Home.</string>
@@ -397,7 +397,7 @@
     <string name="persona_bug_hunter_signature">Occhio attento, report chiari e ancora un altro test.</string>
     <string name="persona_refiner">Il perfezionista</string>
     <string name="persona_refiner_line">Ha curato ogni piccolo dettaglio.</string>
-    <string name="persona_refiner_signature">Si chiede sempre come appare sotto il pollice.</string>
+    <string name="persona_refiner_signature">Si chiede sempre come appare sotto il tuo pollice.</string>
     <string name="persona_hint">Tocca un collaboratore per scoprire il suo profilo.</string>
     <string name="persona_close">Chiudi</string>
     <string name="persona_share">Condividi profilo</string>
@@ -420,7 +420,7 @@
     <string name="iconPack_system">Icone di sistema</string>
     <string name="housing_follows_theme">Housing (segue il tema)</string>
     <string name="none">Nessuno</string>
-    <string name="setup_needed">È necessaria una configurazione iniziale</string>
+    <string name="setup_needed">Configurazione necessaria (solo una volta)</string>
     <string name="hide_clock_help">Android consente alle app di nascondere l’orologio della barra di stato solo con un’autorizzazione da concedere tramite computer:\n\nadb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS\n\nEsegui il comando una sola volta, poi riapri il launcher.</string>
     <string name="label">Etichetta</string>
     <string name="swipe_up_action">Azione di scorrimento verso l’alto</string>
@@ -585,7 +585,7 @@
     <string name="page_display">Impostazioni schermo</string>
     <string name="page_sound">Impostazioni audio</string>
     <string name="page_battery">Impostazioni batteria</string>
-    <string name="page_apps">Impostazioni app</string>
+    <string name="page_apps">Impostazioni delle app</string>
     <string name="page_default_apps">Impostazioni delle app predefinite</string>
     <string name="page_storage">Impostazioni archiviazione</string>
     <string name="page_location">Impostazioni posizione</string>
@@ -634,8 +634,8 @@
     <string name="custom_colors">Colori personalizzati</string>
     <string name="custom_colors_info">Ogni colore sostituisce quello del tema in tutti gli aspetti. Ripristina un colore per riavere quello predefinito del tema.</string>
     <plurals name="custom_colors_set">
-        <item quantity="one">Modificato %1$d colore</item>
-        <item quantity="other">Modificati %1$d colori</item>
+        <item quantity="one">%1$d colore modificato</item>
+        <item quantity="other">%1$d colori modificati</item>
     </plurals>
     <string name="role_accent">Colore principale</string>
     <string name="role_surface">Sfondo</string>
@@ -680,7 +680,7 @@
     <string name="backup_panel_other">Altri launcher</string>
     <string name="backup_panel_reset">Ricomincia da capo</string>
     <string name="backup_to_file">Salva un backup</string>
-    <string name="backup_to_file_info">Il layout e tutte le impostazioni in un unico file a tua scelta</string>
+    <string name="backup_to_file_info">Il tuo layout e tutte le impostazioni in un unico file a tua scelta</string>
     <string name="restore_from_file">Ripristina da un file</string>
     <string name="restore_from_file_info">Sostituisce il layout e le impostazioni attuali con quelli contenuti in un file di backup</string>
     <string name="restore_auto">Backup automatico</string>
@@ -699,7 +699,7 @@
     <string name="apply_style_hint">Incolla il link dello stile</string>
 <string name="apply_style_paste">Incolla</string>
 <string name="apply_style_review">Rivedi</string>
-<string name="apply_style_invalid">Incolla un link valido allo stile di Vulcan Designer.</string>
+<string name="apply_style_invalid">Incolla un link valido con lo stile di Vulcan Designer.</string>
 <string name="apply_style_empty_clipboard">Gli appunti non contengono link.</string>
 <string name="apply_style_no_changes">Nessuna impostazione da modificare in questo link</string>
 <string name="apply_style_apply">Applica</string>
@@ -710,13 +710,13 @@
 </plurals>
 <string name="import_launcher_backup">Importa da un altro launcher</string>
 <string name="import_launcher_backup_info">Un file di backup di %1$s</string>
-<string name="reset_defaults_info">Rimuove tutte le impostazioni e l’intera disposizione della schermata Home</string>
-<string name="perm_intro">Vulcan non si connette mai a Internet. Queste autorizzazioni permettono di aggiungere funzionalità; quest'ultime funzioneranno solo dopo aver concesso le relative autorizzazioni nelle impostazioni di Android.</string>
+<string name="reset_defaults_info">Rimuove tutte le impostazioni e l’intero layout della schermata Home</string>
+<string name="perm_intro">Vulcan non si connette mai a Internet. Queste autorizzazioni permettono di aggiungere funzionalità, che funzioneranno tutte soltanto dopo aver concesso le relative autorizzazioni nelle impostazioni di Android.</string>
 <string name="perm_count">%1$d di %2$d consentite</string>
 <string name="perm_notifications">Accesso alle notifiche</string>
 <string name="perm_notifications_info">Badge e notifiche nel menu che si apre con una pressione prolungata</string>
 <string name="perm_accessibility">Servizio di accessibilità</string>
-<string name="perm_accessibility_info">Blocco schermo, app recenti e menu di accensione tramite gesti</string>
+<string name="perm_accessibility_info">Blocco schermo, app recenti e menu di accensione tramite gestures</string>
 <string name="perm_default">App Home predefinita</string>
 <string name="perm_default_info">Necessaria per le scorciatoie delle app</string>
 <string name="perm_allowed">Consentita</string>
@@ -734,7 +734,7 @@
 <!-- First run -->
 <string name="welcome_tagline">Una schermata Home senza accesso a Internet. Nulla di ciò che fa può uscire dal tuo telefono.</string>
 <string name="welcome_begin">Inizia</string>
-<string name="welcome_home_title">Personalizza la schermata Home</string>
+<string name="welcome_home_title">Prepara la tua schermata Home</string>
 <string name="welcome_home_body">Vulcan si apre quando premi Home. Puoi tornare indietro in qualsiasi momento dalle impostazioni di Android.</string>
 <string name="welcome_home_set">Imposta come app Home</string>
 <string name="welcome_not_now">Non ora</string>
@@ -772,18 +772,18 @@
 <string name="review_row_dock">Dock</string>
 <string name="review_widgets_later">%1$d, quando Android lo consentirà</string>
 <string name="review_row_grid">Griglia</string>
-<string name="review_row_drawer">Cassetto delle app</string>
+<string name="review_row_drawer">App drawer (cassetto delle app)</string>
 <string name="review_only_in">Funziona solo in %1$s</string>
 <string name="review_not_installed">Non installata su questo telefono</string>
 <plurals name="review_icons"><item quantity="one">%1$d icona</item><item quantity="other">%1$d icone</item></plurals>
-<plurals name="review_icons_pages"><item quantity="one">%1$d icona su %2$d pagine del dock</item><item quantity="other">%1$d icone su %2$d pagine del dock</item></plurals>
+<plurals name="review_icons_pages"><item quantity="one">%1$d icona su %2$d pagine della dock</item><item quantity="other">%1$d icone su %2$d pagine della dock</item></plurals>
 <string name="review_row_widgets">Widget</string>
 <plurals name="review_columns"><item quantity="one">%1$d colonna</item><item quantity="other">%1$d colonne</item></plurals>
 <plurals name="review_items_count"><item quantity="one">%1$d elemento</item><item quantity="other">%1$d elementi</item></plurals>
 <plurals name="review_apps"><item quantity="one">%1$d app</item><item quantity="other">%1$d app</item></plurals>
 <plurals name="review_folders"><item quantity="one">%1$d cartella</item><item quantity="other">%1$d cartelle</item></plurals>
 <plurals name="review_pages"><item quantity="one">%1$d pagina</item><item quantity="other">%1$d pagine</item></plurals>
-<plurals name="widgets_title"><item quantity="one">Ripristina il widget</item><item quantity="other">Ripristina i %1$d widget</item></plurals>
+<plurals name="widgets_title"><item quantity="one">Ripristina il tuo widget</item><item quantity="other">Ripristina i tuoi %1$d widget</item></plurals>
 <string name="widgets_body">Android chiede una volta l’autorizzazione per mostrare i widget. Seleziona questa casella per ripristinare automaticamente tutti gli altri.</string>
 <string name="widgets_always">Consenti sempre a Vulcan</string>
 <string name="widgets_continue">Continua</string>
@@ -809,29 +809,29 @@
 <string name="folders_first">Prima</string>
 <string name="folders_sorted">Ordinate insieme alle app</string>
 <string name="your_folders">Le tue cartelle</string>
-<string name="folders_empty">Non ci sono ancora cartelle. Una cartella raccoglie le app sotto un’unica icona nel cassetto.</string>
-<string name="folders_hint">Trascina una cartella per spostarla. Falla scorrere verso sinistra per eliminarla; le app torneranno nel cassetto.</string>
+<string name="folders_empty">Non ci sono ancora cartelle. Una cartella raccoglie le app sotto un’unica icona nel drawer.</string>
+<string name="folders_hint">Trascina una cartella per spostarla. Falla scorrere verso sinistra per eliminarla; le app torneranno nel drawer.</string>
 <string name="suggest_folders">Suggerisci cartelle</string>
 <string name="suggest_title">Cartelle suggerite</string>
-<string name="suggest_info">Raggruppate in base alla categoria indicata da ogni app. Le app già in una cartella restano al loro posto.</string>
+<string name="suggest_info">Raggruppate in base alla categoria indicata da ogni app. Le app già presenti in una cartella restano al loro posto.</string>
 <string name="create">Crea</string>
 <string name="create_n">Crea %d</string>
 <string name="done">Fine</string>
 <string name="delete_group_title">Eliminare %s?</string>
 <plurals name="delete_tab_message">
-    <item quantity="one">Verrà rimossa solo la scheda. La sua app resterà nel cassetto.</item>
-    <item quantity="other">Verrà rimossa solo la scheda. Le sue %d app resteranno nel cassetto.</item>
+    <item quantity="one">Verrà rimossa solo la scheda. La sua app resterà nel drawer.</item>
+    <item quantity="other">Verrà rimossa solo la scheda. Le sue %d app resteranno nel drawer.</item>
 </plurals>
 <plurals name="delete_folder_message">
-    <item quantity="one">Verrà rimossa solo la cartella. La sua app tornerà nel cassetto.</item>
-    <item quantity="other">Verrà rimossa solo la cartella. Le sue %d app torneranno nel cassetto.</item>
+    <item quantity="one">Verrà rimossa solo la cartella. La sua app tornerà nel drawer.</item>
+    <item quantity="other">Verrà rimossa solo la cartella. Le sue %d app torneranno nel drawer.</item>
 </plurals>
 <plurals name="screens">
     <item quantity="one">%1$d schermata</item>
     <item quantity="other">%1$d schermate</item>
 </plurals>
 <plurals name="screens_matching">
-    <item quantity="one">%1$d schermata su %2$d</item>
-    <item quantity="other">%1$d schermate su %2$d</item>
+    <item quantity="one">%1$d schermata di %2$d</item>
+    <item quantity="other">%1$d schermate di %2$d</item>
 </plurals>
 </resources>
