@@ -517,4 +517,63 @@ class TouchTest {
         tap(500f, 1500f)
         assertFalse(touch.arbiter.cut())
     }
+
+    // --- Double-tap hardening (#148) ---
+
+    @Test
+    fun draggingPastSlopHorizontallyOrDiagonallyDoesNotFireDoubleTap() {
+        // First tap, then a short horizontal/diagonal drag below paging slop (18px < 20px, > 10px slop): not a tap.
+        tap(500f, 1500f)
+        swipe(500f, 1500f, 18f, 12f, steps = 4)
+        assertTrue(home.did.isEmpty())
+
+        // Nor does a diagonal jitter that returns to start count as tap 1 of a double tap.
+        ev(ACTION_DOWN, 500f, 1500f)
+        ev(ACTION_MOVE, 515f, 1500f)
+        ev(ACTION_UP, 502f, 1500f)
+        t += 80
+        tap(502f, 1500f)
+        assertTrue(home.did.isEmpty())
+    }
+
+    @Test
+    fun startingOnAnIconAndSlippingOntoEmptySpaceDoesNotCountAsTap() {
+        home.items = listOf(500f to 1500f)
+        // Down on icon (within ±50), slides slightly off icon (>50 from 500) before lifting.
+        ev(ACTION_DOWN, 545f, 1500f)
+        ev(ACTION_MOVE, 552f, 1500f)
+        ev(ACTION_UP, 552f, 1500f)
+        t += 80
+        // Second tap on empty space nearby must NOT see the slipped icon press as tap 1.
+        tap(552f, 1500f)
+        assertTrue(home.did.isEmpty())
+    }
+
+    @Test
+    fun cutBetweenTapsClearsPendingDoubleTapEvenWithNoTouchInFlight() {
+        tap(500f, 1500f)
+        // HOME / BACK / onPause after tap 1 lifted (no touch currently active).
+        assertFalse(touch.arbiter.cut())
+        tap(502f, 1502f)
+        assertTrue(home.did.isEmpty())
+    }
+
+    @Test
+    fun blockedDownBetweenTapsClearsPendingDoubleTap() {
+        tap(500f, 1500f)
+        touch.feed(Touch(ACTION_DOWN, 500f, 2390f, t), blocked = true)
+        ev(ACTION_UP, 500f, 2390f)
+        t += 40
+        tap(502f, 1502f)
+        assertTrue(home.did.isEmpty())
+    }
+
+    @Test
+    fun overlayOrDrawerOpeningMidTapDoesNotFireDoubleTap() {
+        tap(500f, 1500f)
+        ev(ACTION_DOWN, 502f, 1502f)
+        home.shows = HomeShows.DRAWER_MOVING
+        ev(ACTION_UP, 502f, 1502f)
+        assertTrue(home.did.isEmpty())
+    }
 }

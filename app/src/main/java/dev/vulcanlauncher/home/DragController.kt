@@ -52,13 +52,92 @@ class DragController(private val a: MainActivity) {
     fun reset() {
         wiggles.forEach { it.cancel() }
         wiggles = emptyList()
+        dragSource?.alpha = 1f
         dragSource = null
         pending = null
         springAnim?.cancel()
+        springAnim = null
         spring = 0f
         homeState = HomeState.NORMAL
-        dragPage = null
-        plusPage = null
+        removePlusPage()
+        dragPage?.let {
+            a.detachPage(it)
+            dragPage = null
+        }
+        a.pages.forEach {
+            it.background = null
+            it.landing = null
+            it.alpha = 1f
+        }
+        a.dockPages.forEach { it.landing = null }
+        if (a.viewsReady) {
+            a.workspace.apply {
+                scaleX = 1f
+                scaleY = 1f
+                gap = 0f
+                onPageTap = null
+                onPageHold = null
+                clipChildren = true
+                (parent as? ViewGroup)?.clipChildren = true
+            }
+            dropBar.visibility = View.GONE
+            dropBar.alpha = 0f
+            a.chrome.reconcile(snapAnimations = true)
+        }
+    }
+
+    /** Clears a long-press waiting for movement when the touch is cut outside [dispatchTouchEvent]. */
+    fun cancelPending() {
+        if (pending == null) return
+        pending = null
+        dragSource = null
+    }
+
+    /** Recovers stranded overview/drag state when returning to home with no active menu or drag. */
+    fun recoverToNormal() {
+        if (homeState == HomeState.NORMAL) return
+        homeState = HomeState.NORMAL
+        removePlusPage()
+        dragPage?.let {
+            a.detachPage(it)
+            dragPage = null
+        }
+        snapWorkspaceRest()
+    }
+
+    /** Finishes an in-flight spring-back animation when normal home stops or regains focus. */
+    fun settleSpringIfNormal() {
+        if (homeState != HomeState.NORMAL) return
+        val anim = springAnim
+        if (anim != null && anim.isRunning) {
+            anim.end()
+            springAnim = null
+        } else if (spring != 0f) {
+            snapWorkspaceRest()
+        }
+    }
+
+    private fun snapWorkspaceRest() {
+        springAnim?.cancel()
+        springAnim = null
+        spring = 0f
+        a.pages.forEach {
+            it.background = null
+            it.landing = null
+            it.alpha = 1f
+        }
+        a.dockPages.forEach { it.landing = null }
+        a.workspace.apply {
+            scaleX = 1f
+            scaleY = 1f
+            gap = 0f
+            onPageTap = null
+            onPageHold = null
+            clipChildren = true
+            (parent as? ViewGroup)?.clipChildren = true
+        }
+        dropBar.visibility = View.GONE
+        dropBar.alpha = 0f
     }
 
     lateinit var dropBar: LinearLayout
@@ -452,6 +531,7 @@ class DragController(private val a: MainActivity) {
 
     /** Home's one state; [setHomeState] changes it. */
     var homeState = HomeState.NORMAL
+        private set
 
     /**
      * As Launcher3's state manager: one call puts home in [s], and everything follows from it. The page shrinks into
@@ -465,8 +545,7 @@ class DragController(private val a: MainActivity) {
         springLoad(s != HomeState.NORMAL, animate)
         a.workspace.onPageTap = if (s == HomeState.OVERVIEW) ::overviewTap else null
         a.workspace.onPageHold = if (s == HomeState.OVERVIEW) ::overviewHold else null
-        val chrome = if (s == HomeState.OVERVIEW) 0f else 1f
-        listOf(a.dockBox, a.indicator).forEach { it.animate().alpha(chrome).setDuration(200).start() }
+        a.chrome.reconcile(animateOverviewChrome = animate)
         if (s == HomeState.DRAG && dragPayload !is GroupChild) dropBar.visibility = View.VISIBLE
     }
 

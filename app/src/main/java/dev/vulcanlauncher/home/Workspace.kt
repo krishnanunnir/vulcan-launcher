@@ -346,6 +346,7 @@ class Workspace(context: Context) : ViewGroup(context) {
                 }
                 mode == HORIZONTAL ->
                     snapTo(releasePage(fromPage, scrollX / maxOf(1, width).toFloat(), vx, flingV), velocity = vx)
+                width > 0 && scrollX != current * width -> snapTo(current)
             }
         velocity?.recycle()
         velocity = null

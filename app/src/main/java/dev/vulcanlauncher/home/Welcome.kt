@@ -779,6 +779,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
         a.window.decorView.systemUiVisibility =
             a.window.decorView.systemUiVisibility or
                 (if (a.looks.on("darkStatusIcons")) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else 0)
+        a.chrome.reconcile()
     }
 }
 

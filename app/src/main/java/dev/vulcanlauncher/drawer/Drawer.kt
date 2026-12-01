@@ -560,6 +560,15 @@ class Drawer(private val a: MainActivity) {
     val visible
         get() = root.visibility == View.VISIBLE
 
+    internal val closing
+        get() = motion.closing
+
+    internal val progress
+        get() = motion.progress
+
+    internal val handover
+        get() = motion.handover
+
     /**
      * What home's touch arbiter ([HomeTouch]) sees: home (the drawer gone or closing), the drawer open, or moving under
      * a finger or an animation.
@@ -805,7 +814,6 @@ class Drawer(private val a: MainActivity) {
         if (animate) motion.settle(open = false)
         else {
             motion.stop()
-            if (a.overlay == null) a.depth.set(0f)
             motion.gone()
         }
     }

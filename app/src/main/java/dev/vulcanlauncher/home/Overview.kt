@@ -52,7 +52,7 @@ private class PageDrag(val index: Int, private val source: View, color: Int) : V
  */
 @SuppressLint("SetTextI18n")
 fun MainActivity.showOverview(enter: Boolean = true, pop: Int = -1) {
-    drawer.hide()
+    drawer.hide(animate = false)
     // A reopen replaces it at once; only leaving fades it out.
     if (!enter) closeOverlay(animate = false)
     // Three tiles per row, each with 6 dp margins on both sides.
@@ -291,6 +291,7 @@ fun MainActivity.showOverview(enter: Boolean = true, pop: Int = -1) {
         }
     val panel = panelView
     // Leaving (a page tapped, a tap outside, Back): it fades out over home, its tiles growing a little, as they settle.
+    // HomeChrome hides content behind OVERVIEW and restores it on close.
     showOverlay(
         Overlay(
             OverlayKind.OVERVIEW,
@@ -299,9 +300,7 @@ fun MainActivity.showOverview(enter: Boolean = true, pop: Int = -1) {
                 tiles.forEach { it.animate().scaleX(1.04f).scaleY(1.04f).setStartDelay(0).setDuration(180).start() }
                 panel.animate().alpha(0f).setDuration(180).withEndAction(done).start()
             },
-        ) {
-            content.alpha = 1f
-        },
+        ),
     )
     if (enter) {
         panel.alpha = 0f
@@ -328,9 +327,6 @@ fun MainActivity.showOverview(enter: Boolean = true, pop: Int = -1) {
             scaleY = 0.7f
             animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(280).setInterpolator(EASE).start()
         }
-    // The wallpaper alone behind it: home's icons read through the scrim and crowded the previews. Set after
-    // showOverlay, whose closing of an earlier overview (reopened after "+") brings home back.
-    content.alpha = 0f
 }
 
 /**

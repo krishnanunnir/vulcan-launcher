@@ -178,14 +178,13 @@ class NowAhead(private val a: MainActivity) {
 }
 
 fun MainActivity.showNow(slide: Boolean = true) {
-    drawer.hide()
+    drawer.hide(animate = false)
     val panel = nowAhead.take() ?: buildNow()
     // No depth blur: home fades out behind the nearly opaque page anyway (NowPanel.progress).
     // Back slides it out the way it came.
     showOverlay(
-        Overlay(OverlayKind.NOW, panel, exit = { done -> panel.settle(false, done) }) {
-            content.translationX = 0f
-            content.alpha = 1f
+        Overlay(OverlayKind.NOW, panel, exit = { done -> panel.exitOut(done) }) {
+            chrome.setNowProgress(0f)
             nowAhead.prepare()
         },
     )
@@ -774,44 +773,94 @@ fun MainActivity.pullNow(px: Float, vx: Float, end: Boolean): Boolean {
 @SuppressLint("ViewConstructor")
 class NowPanel(private val a: MainActivity) : FrameLayout(a) {
     private var anim: android.animation.ValueAnimator? = null
+    private var settlingOpen = false
 
-    /** 0: off to the left, 1: open. Home sinks back, shifts a little right and fades out with it. */
+    val isClosing
+        get() = anim != null && !settlingOpen
+
+    /** 0: off to the left, 1: open. Home sinks back, shifts a little right and fades out with it while attached. */
     var progress = 1f
         set(p) {
             field = p
             val w = a.root.width
             translationX = (p - 1) * w
-            // Home fades out below, so a blur recreated each frame would cost the render thread for nothing (~25 ms).
-            a.depth.set(p, blur = false)
-            a.content.translationX = p * w * 0.2f
-            // Home fades with the slide, so no shifted ghost of it shows through the panel.
-            a.content.alpha = 1 - p
+            if (a.overlay?.view === this) a.chrome.setNowProgress(p)
         }
 
-    /** Animates to open or closed (then removes the page, or calls [done] when it's already leaving through Back). */
-    fun settle(open: Boolean, done: (() -> Unit)? = null) {
+    /** Animates to open or closed (then removes the page). */
+    fun settle(open: Boolean) {
         anim?.cancel()
+        settlingOpen = open
+        val alive = a.lifetime.token()
         anim =
             android.animation.ValueAnimator.ofFloat(progress, if (open) 1f else 0f).apply {
                 duration = (120 + 200 * kotlin.math.abs((if (open) 1f else 0f) - progress)).toLong()
                 interpolator = EASE
-                addUpdateListener { progress = it.animatedValue as Float }
-                if (!open)
-                    addListener(
-                        object : android.animation.AnimatorListenerAdapter() {
-                            var cancelled = false
+                addUpdateListener { if (alive()) progress = it.animatedValue as Float }
+                addListener(
+                    object : android.animation.AnimatorListenerAdapter() {
+                        var cancelled = false
 
-                            override fun onAnimationCancel(animation: android.animation.Animator) {
-                                cancelled = true
+                        override fun onAnimationCancel(animation: android.animation.Animator) {
+                            cancelled = true
+                            if (anim === animation) {
+                                anim = null
+                                settlingOpen = false
                             }
+                        }
 
-                            override fun onAnimationEnd(animation: android.animation.Animator) {
-                                if (cancelled) return
-                                if (done != null) done()
-                                else if (a.overlay?.view === this@NowPanel) a.closeOverlay(animate = false)
+                        override fun onAnimationEnd(animation: android.animation.Animator) {
+                            if (anim === animation) {
+                                anim = null
+                                settlingOpen = false
                             }
-                        },
-                    )
+                            if (cancelled || !alive()) return
+                            if (!open && a.overlay?.view === this@NowPanel) a.closeOverlay(animate = false)
+                        }
+                    },
+                )
+                start()
+            }
+    }
+
+    /** Slides this detached panel off-screen in the root overlay without writing back to home surfaces. */
+    fun exitOut(done: () -> Unit) {
+        anim?.cancel()
+        settlingOpen = false
+        if (progress <= 0f) {
+            done()
+            return
+        }
+        val alive = a.lifetime.token()
+        var finished = false
+        fun finish() {
+            if (!finished) {
+                finished = true
+                done()
+            }
+        }
+        anim =
+            android.animation.ValueAnimator.ofFloat(progress, 0f).apply {
+                duration = (120 + 200 * kotlin.math.abs(progress)).toLong()
+                interpolator = EASE
+                addUpdateListener {
+                    if (!alive()) return@addUpdateListener
+                    val p = it.animatedValue as Float
+                    translationX = (p - 1) * a.root.width
+                }
+                addListener(
+                    object : android.animation.AnimatorListenerAdapter() {
+                        override fun onAnimationCancel(animation: android.animation.Animator) {
+                            if (anim === animation) anim = null
+                            finish()
+                        }
+
+                        override fun onAnimationEnd(animation: android.animation.Animator) {
+                            if (anim === animation) anim = null
+                            finish()
+                        }
+                    },
+                )
                 start()
             }
     }
