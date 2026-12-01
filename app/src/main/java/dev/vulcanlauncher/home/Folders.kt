@@ -49,6 +49,17 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
+/** Visible height (px) of a folder's icon grid before scrolling, bounded by [maxGridH] (e.g. above the IME). */
+fun folderVisibleHeight(rows: Int, cellH: Int, maxRows: Int?, maxGridH: Int): Int {
+    if (rows <= 0 || cellH <= 0) return 0
+    val natural = (maxRows?.let { minOf(rows, it) } ?: rows) * cellH
+    return if (maxGridH >= 0) minOf(natural, maxGridH) else natural
+}
+
+/** Vertical translation (px) keeping a folder popup card clear of [minTop] and above [maxBottom] (e.g. dock/IME). */
+fun folderLiftY(cardTop: Int, cardHeight: Int, minTop: Int, maxBottom: Int): Float =
+    minOf(0, maxBottom - cardTop - cardHeight).coerceAtLeast(minTop - cardTop).toFloat()
+
 val PREVIEWS = listOf("grid", "stack", "line", "fan", "radial")
 val PREVIEW_NAMES =
     listOf(
@@ -668,7 +679,7 @@ fun MainActivity.openFolderWindow(
             children.size,
             base.sizePx + (36 * dp).toInt(),
             base.sizePx + (8 * dp).toInt(),
-            root.width - (64 * dp).toInt(),
+            (root.width - insets.left - insets.right - (64 * dp).toInt()).coerceAtLeast(1),
             looks.str("folderCols").toIntOrNull(),
         )
     val rows = maxOf(1, ceil(children.size / cols.toDouble()).toInt())
@@ -835,6 +846,7 @@ fun MainActivity.openFolderWindow(
                 )
         }
     lateinit var grid: View
+    val maxGridRows = if (full) shownRows else shownRows ?: 4
     val card =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -849,7 +861,12 @@ fun MainActivity.openFolderWindow(
             // Full screen: name and icons centred, within reach of the thumb as in the pop-up; a long folder scrolls.
             if (full) gravity = Gravity.CENTER_VERTICAL
             val p = (16 * dp).toInt()
-            setPadding(p, p + if (full) insets.top else 0, p, p + if (full) insets.bottom else 0)
+            setPadding(
+                p + if (full) insets.left else 0,
+                p + if (full) insets.top else 0,
+                p + if (full) insets.right else 0,
+                p + if (full) insets.bottom else 0,
+            )
             addView(
                 ScrollView(context).apply {
                     addView(cell, FrameLayout.LayoutParams(cols * cellW, rows * cellH))
@@ -857,7 +874,7 @@ fun MainActivity.openFolderWindow(
                 },
                 LinearLayout.LayoutParams(
                         -2,
-                        if (full && shownRows == null) -2 else minOf(rows, shownRows ?: 4) * cellH,
+                        folderVisibleHeight(rows, cellH, maxGridRows, -1),
                     )
                     .apply { gravity = Gravity.CENTER_HORIZONTAL },
             )
@@ -869,13 +886,13 @@ fun MainActivity.openFolderWindow(
     // The pop-up stays clear of the dock: above it, or left of it in landscape where it's a column on the right.
     val dockR = if (dockBox.visibility == View.VISIBLE && dockBox.isLaidOut) homeMenus.screenRect(dockBox) else null
     val bottom = if (dockR != null && dockR.width() > dockR.height()) dockR.top else root.height - insets.bottom
-    val right = if (dockR != null && dockR.width() <= dockR.height()) dockR.left else root.width
+    val right = if (dockR != null && dockR.width() <= dockR.height()) dockR.left else root.width - insets.right
     val spot =
         if (full || anchor == null) null
         else {
             card.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
             Point(
-                spanAround(anchor.centerX(), w, margin, right - margin),
+                spanAround(anchor.centerX(), w, margin + insets.left, right - margin),
                 spanAround(anchor.centerY(), card.measuredHeight, insets.top + margin, bottom - margin),
             )
         }
@@ -917,27 +934,58 @@ fun MainActivity.openFolderWindow(
                             leftMargin = spot.x
                             topMargin = spot.y
                         }
-                    else -> FrameLayout.LayoutParams(w, -2, Gravity.CENTER)
+                    else ->
+                        FrameLayout.LayoutParams(w, -2, Gravity.CENTER).apply {
+                            // CENTER_HORIZONTAL shifts by leftMargin - rightMargin (not half), so halve the asymmetry.
+                            leftMargin = (insets.left - insets.right) / 2
+                        }
                 },
             )
         }
-    if (spot != null) {
-        // Renaming opens the keyboard, which raises the bottom inset: lift the card above it, and back down after.
-        val lift =
-            android.view.ViewTreeObserver.OnGlobalLayoutListener {
-                card.translationY =
-                    minOf(0, minOf(bottom, root.height - insets.bottom) - margin - spot.y - card.height)
-                        .coerceAtLeast(insets.top - spot.y)
-                        .toFloat()
+    // Renaming opens the keyboard, raising insets.bottom: keep the grid scrolling (icons full size) and footer visible.
+    val pad = (16 * dp).toInt()
+    val layoutForIme =
+        android.view.ViewTreeObserver.OnGlobalLayoutListener {
+            if (root.height <= 0) return@OnGlobalLayoutListener
+            val footerH = footer.height
+            if (full) {
+                val pl = pad + insets.left
+                val pt = pad + insets.top
+                val pr = pad + insets.right
+                val pb = pad + insets.bottom
+                if (
+                    card.paddingLeft != pl ||
+                        card.paddingTop != pt ||
+                        card.paddingRight != pr ||
+                        card.paddingBottom != pb
+                ) {
+                    card.setPadding(pl, pt, pr, pb)
+                }
+                val maxGridH = (root.height - pt - pb - footerH).coerceAtLeast(0)
+                val targetGridH = folderVisibleHeight(rows, cellH, maxGridRows, maxGridH)
+                if (grid.layoutParams.height != targetGridH) {
+                    grid.layoutParams = grid.layoutParams.apply { height = targetGridH }
+                }
+            } else {
+                val maxBottom = minOf(bottom - margin, root.height - insets.bottom - margin)
+                val availCardH = (maxBottom - insets.top).coerceAtLeast(0)
+                val maxGridH = (availCardH - card.paddingTop - card.paddingBottom - footerH).coerceAtLeast(0)
+                val targetGridH = folderVisibleHeight(rows, cellH, maxGridRows, maxGridH)
+                if (grid.layoutParams.height != targetGridH) {
+                    grid.layoutParams = grid.layoutParams.apply { height = targetGridH }
+                }
+                val cardTop = spot?.y ?: card.top
+                card.translationY = folderLiftY(cardTop, card.height, insets.top, maxBottom)
             }
-        dim.addOnAttachStateChangeListener(
-            object : View.OnAttachStateChangeListener {
-                override fun onViewAttachedToWindow(v: View) = v.viewTreeObserver.addOnGlobalLayoutListener(lift)
+        }
+    dim.addOnAttachStateChangeListener(
+        object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = v.viewTreeObserver.addOnGlobalLayoutListener(layoutForIme)
 
-                override fun onViewDetachedFromWindow(v: View) = v.viewTreeObserver.removeOnGlobalLayoutListener(lift)
-            },
-        )
-    }
+            override fun onViewDetachedFromWindow(v: View) =
+                v.viewTreeObserver.removeOnGlobalLayoutListener(layoutForIme)
+        },
+    )
     val corner = looks.int("folderRadius") * dp
     val iconCorner =
         anchor?.let { minOf(it.width(), it.height()) * if (looks.str("folderBg") == "square") 0.2f else 0.5f } ?: 0f

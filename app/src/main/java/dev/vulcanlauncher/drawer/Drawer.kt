@@ -94,6 +94,36 @@ import dev.vulcanlauncher.ui.well
 import kotlin.math.abs
 
 /**
+ * Row height (px) for a non-list drawer grid. Adding [imeInset] back reconstructs the full un-squashed row height if
+ * first measured while the keyboard is already open (#151).
+ */
+fun drawerCellHeight(gridHeight: Int, imeInset: Int, paddingTop: Int, paddingBottom: Int, rows: Int): Int {
+    if (rows <= 0 || gridHeight <= 0) return 0
+    val usable = gridHeight + imeInset.coerceAtLeast(0) - paddingTop - paddingBottom
+    return if (usable > 0) usable / rows else 0
+}
+
+/**
+ * Resolves the stable row height across layout/search frames: updates dynamically while browsing with the keyboard
+ * down, reconstructs initial height if measured first during search/IME, and stays locked while searching or while the
+ * keyboard is animating closed (#151).
+ */
+fun nextDrawerCellHeight(
+    currentCellH: Int,
+    gridHeight: Int,
+    imeInset: Int,
+    paddingTop: Int,
+    paddingBottom: Int,
+    rows: Int,
+    searching: Boolean,
+): Int {
+    if (rows <= 0 || gridHeight <= 0) return currentCellH
+    if (!searching && imeInset <= 0) return drawerCellHeight(gridHeight, 0, paddingTop, paddingBottom, rows)
+    if (currentCellH <= 0) return drawerCellHeight(gridHeight, imeInset, paddingTop, paddingBottom, rows)
+    return currentCellH
+}
+
+/**
  * Lays out the drawer tabs. Scroll: one row, as Supernova's and Nova's tab bars: past the drawer's width it scrolls
  * sideways (inside a HorizontalScrollView), and the selected tab is brought to the middle when it changes. [wrap]: M3
  * chips in reading order, wrapping at the drawer's width (inside a capped vertical ScrollView).
@@ -276,22 +306,8 @@ class Drawer(private val a: MainActivity) {
                 isFillViewport = true
                 addView(tabs, FrameLayout.LayoutParams(-2, -2))
             }
-    private val grid =
-        GridView(a).apply {
-            // No scrollbar (the letter index scrolls); rows fade out at the edges instead of being cut by the tabs,
-            // status bar or search bar.
-            isVerticalScrollBarEnabled = false
-            isVerticalFadingEdgeEnabled = true
-            setFadingEdgeLength((32 * a.dp).toInt())
-        }
-    private val peek =
-        GridView(a).apply {
-            visibility = View.GONE
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-            isVerticalScrollBarEnabled = false
-            isVerticalFadingEdgeEnabled = true
-            setFadingEdgeLength((32 * a.dp).toInt())
-        }
+    private val grid = cellGrid()
+    private val peek = cellGrid(hideFromA11y = true).apply { visibility = View.GONE }
     /** Shown when a search matches no app or contact. */
     private val empty =
         a.text("", 15f, a.m3.onSurfaceVariant).apply {
@@ -320,9 +336,52 @@ class Drawer(private val a: MainActivity) {
     private val rows = scaleSpan(a.looks.int("drawerRows"), long, screen.heightPixels)
     /** A grid row's height, measured while the keyboard is down so searching doesn't squash it. 0 until known. */
     private var cellH = 0
+    private var imeInset = 0
     private val index = LetterIndex()
     private val searchIcon = android.widget.ImageView(a).apply { setImageDrawable(a.symbol("search")) }
-    private val pager = Workspace(a)
+    private val pager: Workspace =
+        object : Workspace(a) {
+            override fun onMeasure(w: Int, h: Int) {
+                if (MeasureSpec.getMode(h) != MeasureSpec.UNSPECIFIED) {
+                    captureCellHeight(MeasureSpec.getSize(h), paddingTop, paddingBottom)
+                }
+                if (cellH > 0) {
+                    val target = rows * cellH
+                    for (i in 0 until childCount) {
+                        val scroll = getChildAt(i) as? android.widget.ScrollView ?: continue
+                        val cell = scroll.getChildAt(0) as? CellLayout ?: continue
+                        if (cell.layoutParams.height != target) cell.layoutParams.height = target
+                    }
+                }
+                super.onMeasure(w, h)
+            }
+        }
+
+    private fun isSearching(): Boolean = search.hasFocus() || search.text.isNotEmpty()
+
+    private fun captureCellHeight(viewHeight: Int, padTop: Int, padBottom: Int) {
+        if (style == DrawerStyle.LIST || viewHeight <= 0) return
+        cellH = nextDrawerCellHeight(cellH, viewHeight, imeInset, padTop, padBottom, rows, isSearching())
+    }
+
+    private fun cellGrid(hideFromA11y: Boolean = false): GridView =
+        object : GridView(a) {
+                override fun onMeasure(w: Int, h: Int) {
+                    if (MeasureSpec.getMode(h) != MeasureSpec.UNSPECIFIED) {
+                        captureCellHeight(MeasureSpec.getSize(h), paddingTop, paddingBottom)
+                    }
+                    super.onMeasure(w, h)
+                }
+            }
+            .apply {
+                // No scrollbar (the letter index scrolls); rows fade out at the edges instead of being cut by the tabs,
+                // status bar or search bar.
+                if (hideFromA11y) importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                isVerticalScrollBarEnabled = false
+                isVerticalFadingEdgeEnabled = true
+                setFadingEdgeLength((32 * a.dp).toInt())
+            }
+
     private val search: EditText =
         EditText(a).apply {
             hint = a.getString(R.string.search_apps)
@@ -579,7 +638,9 @@ class Drawer(private val a: MainActivity) {
     internal fun pullFrom(root: HomeRoot, x: Float, y: Float) =
         when {
             root.hits(searchBar, x, y) || root.hits(frequentRow, x, y) -> PullFrom.BAR
-            style == DrawerStyle.PAGES && root.hits(pager, x, y) -> PullFrom.LIST
+            style == DrawerStyle.PAGES &&
+                root.hits(pager, x, y) &&
+                pager.getChildAt(pager.current)?.canScrollVertically(-1) != true -> PullFrom.LIST
             root.hits(grid, x, y) && !grid.canScrollVertically(-1) -> PullFrom.LIST
             else -> PullFrom.NONE
         }
@@ -602,8 +663,10 @@ class Drawer(private val a: MainActivity) {
     private val gripArea = 28 * a.dp
 
     /** System insets: the housing sheet starts below the status bar, over a dimmed home. */
-    fun applyInsets(l: Int, t: Int, r: Int, b: Int) =
+    fun applyInsets(l: Int, t: Int, r: Int, b: Int, stableB: Int = b) {
+        imeInset = maxOf(0, b - stableB)
         root.setPadding(l, t + if (housing) (sheetGap + gripArea).toInt() else 0, r, b)
+    }
 
     /**
      * The housing drawer's background: home dimmed behind, a soft shadow above the sheet, then the sheet itself with a
@@ -1239,19 +1302,26 @@ class Drawer(private val a: MainActivity) {
             .ifEmpty { listOf(emptyList()) }
             .forEach { chunk ->
                 pager.addView(
-                    CellLayout(a, cols, rows, 0).apply {
-                        chunk.forEachIndexed { i, e ->
-                            addView(
-                                entryView(e).apply {
-                                    layoutParams = CellLayout.CellParams(i % cols, i / cols, 1, 1)
-                                    setOnClickListener { v -> open(e, v) }
-                                    setOnLongClickListener { v ->
-                                        longPress(e, v)
-                                        true
-                                    }
-                                },
-                            )
-                        }
+                    android.widget.ScrollView(a).apply {
+                        isVerticalScrollBarEnabled = false
+                        isFillViewport = true
+                        addView(
+                            CellLayout(a, cols, rows, 0).apply {
+                                chunk.forEachIndexed { i, e ->
+                                    addView(
+                                        entryView(e).apply {
+                                            layoutParams = CellLayout.CellParams(i % cols, i / cols, 1, 1)
+                                            setOnClickListener { v -> open(e, v) }
+                                            setOnLongClickListener { v ->
+                                                longPress(e, v)
+                                                true
+                                            }
+                                        },
+                                    )
+                                }
+                            },
+                            FrameLayout.LayoutParams(-1, if (cellH > 0) rows * cellH else -1),
+                        )
                     },
                 )
             }
@@ -1609,8 +1679,7 @@ class Drawer(private val a: MainActivity) {
                     })
                 .apply {
                     if (style == DrawerStyle.LIST) return@apply
-                    if (!search.hasFocus() && parent.height > 0)
-                        cellH = (parent.height - parent.paddingTop - parent.paddingBottom) / rows
+                    captureCellHeight(parent.height, parent.paddingTop, parent.paddingBottom)
                     // Kept, not replaced: GridView marks the first cell it measures forceAdd, and new params lost that,
                     // so the
                     // cell was never attached to the window and accessibility skipped it.

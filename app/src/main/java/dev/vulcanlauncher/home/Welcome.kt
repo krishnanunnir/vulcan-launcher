@@ -52,7 +52,11 @@ import dev.vulcanlauncher.model.name
 import dev.vulcanlauncher.restoreBackup
 import dev.vulcanlauncher.settings.groupIcon
 import dev.vulcanlauncher.ui.SIGNAL
+import dev.vulcanlauncher.ui.centeredSheetSideInsets
 import dev.vulcanlauncher.ui.confirm
+import dev.vulcanlauncher.ui.readWindowInsets
+import dev.vulcanlauncher.ui.sheetWidthPx
+import dev.vulcanlauncher.ui.windowBounds
 import dev.vulcanlauncher.ui.withAlpha
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -113,10 +117,7 @@ private fun MainActivity.addWelcome(v: WelcomeView) {
     root.addView(v, FrameLayout.LayoutParams(-1, -1))
     v.requestApplyInsets() // added over a home already on screen (an import from Settings): insets aren't sent again
     // on their own
-    @Suppress("DEPRECATION") // light system icons over the charcoal
-    window.decorView.systemUiVisibility =
-        window.decorView.systemUiVisibility and
-            (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR).inv()
+    applyWelcomeBars(true)
 }
 
 /**
@@ -217,17 +218,26 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
         setBackgroundColor(CHARCOAL)
         isClickable = true // nothing reaches home under it
         addView(sun, LayoutParams(sunSize, sunSize, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
-        addView(
+        val column =
             LinearLayout(a).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(sunArea, LinearLayout.LayoutParams(-1, 0))
                 addView(stage, LinearLayout.LayoutParams(-1, 0, 1f))
-            },
-            LayoutParams(minOf(resources.displayMetrics.widthPixels, px(460f)), -1, Gravity.CENTER_HORIZONTAL),
+            }
+        addView(
+            column,
+            LayoutParams(sheetWidthPx(a.windowBounds().first, px(460f)), -1, Gravity.CENTER_HORIZONTAL),
         )
         setOnApplyWindowInsetsListener { _, ins ->
-            topInset = ins.systemWindowInsetTop
-            stage.setPadding(px(28f), 0, px(28f), ins.systemWindowInsetBottom + px(20f))
+            val r = readWindowInsets(ins, includeIme = true)
+            topInset = r.top
+            val boundsW = if (width > 0) width else a.windowBounds().first
+            val colW = sheetWidthPx(boundsW, px(460f))
+            if (column.layoutParams.width != colW) {
+                column.layoutParams = (column.layoutParams as LayoutParams).apply { width = colW }
+            }
+            val (extraL, extraR) = centeredSheetSideInsets(boundsW, colW, r.left, r.right)
+            stage.setPadding(px(28f) + extraL, 0, px(28f) + extraR, r.bottom + px(20f))
             post { place(animate = false) }
             ins
         }
@@ -775,10 +785,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
             .setInterpolator(ARRIVE)
             .withEndAction { (parent as? ViewGroup)?.removeView(this) }
             .start()
-        @Suppress("DEPRECATION") // home's own status bar icons again (build() sets them from the setting)
-        a.window.decorView.systemUiVisibility =
-            a.window.decorView.systemUiVisibility or
-                (if (a.looks.on("darkStatusIcons")) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else 0)
+        a.applyWelcomeBars(false)
     }
 }
 

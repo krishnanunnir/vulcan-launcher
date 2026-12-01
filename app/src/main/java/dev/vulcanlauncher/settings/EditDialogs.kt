@@ -120,7 +120,7 @@ fun MainActivity.editDialog(
     }
     sheet()
         .setTitle(title)
-        .setView(box)
+        .setView(android.widget.ScrollView(this).apply { addView(box) })
         .setPositiveButton(R.string.save) { _, _ -> onSave(name.text.toString().trim(), iconV, swipeV) }
         .setNegativeButton(R.string.cancel, null)
         .setOnDismissListener { if (IconGridActivity.onPicked === onIconPicked) IconGridActivity.onPicked = null }

@@ -103,9 +103,13 @@ import dev.vulcanlauncher.model.removePackage
 import dev.vulcanlauncher.model.savesNow
 import dev.vulcanlauncher.model.searchUrl
 import dev.vulcanlauncher.settings.saveGroups
+import dev.vulcanlauncher.ui.applySystemBarAppearance
 import dev.vulcanlauncher.ui.blend
+import dev.vulcanlauncher.ui.computeHomeInsets
+import dev.vulcanlauncher.ui.dockBehindNav
 import dev.vulcanlauncher.ui.housing
 import dev.vulcanlauncher.ui.housingFace
+import dev.vulcanlauncher.ui.readWindowInsets
 import dev.vulcanlauncher.ui.semBlur
 import dev.vulcanlauncher.ui.viewBlur
 import dev.vulcanlauncher.ui.well
@@ -588,6 +592,7 @@ class MainActivity : VulcanActivity() {
         drag.dropBar = dropBar()
         root = homeRoot()
         setContentView(root)
+        root.requestApplyInsets()
         render()
         showWelcome()
     }
@@ -628,11 +633,6 @@ class MainActivity : VulcanActivity() {
     private fun styleWindow() {
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
-        window.decorView.systemUiVisibility =
-            View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
-                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
-                (if (looks.on("darkStatusIcons")) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else 0)
         // No grey scrim behind three-button navigation, and a hidden status bar gives its space (notch included) to
         // home.
         // After decorView: installing the decor resets these from the theme.
@@ -640,13 +640,34 @@ class MainActivity : VulcanActivity() {
             window.isNavigationBarContrastEnforced = false
             window.isStatusBarContrastEnforced = false
         }
-        if (android.os.Build.VERSION.SDK_INT >= 28)
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            window.decorView
+            window.setDecorFitsSystemWindows(false)
             window.attributes =
                 window.attributes.apply {
-                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
                 }
+        } else {
+            window.decorView.systemUiVisibility =
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            if (android.os.Build.VERSION.SDK_INT >= 28)
+                window.attributes =
+                    window.attributes.apply {
+                        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    }
+        }
+        window.applySystemBarAppearance(lightStatus = looks.on("darkStatusIcons"), lightNav = false)
         barHidden = looks.str("statusBar") == "hide"
         applyBar()
+    }
+
+    internal fun applyWelcomeBars(welcoming: Boolean) {
+        window.applySystemBarAppearance(
+            lightStatus = if (welcoming) false else looks.on("darkStatusIcons"),
+            lightNav = false,
+        )
     }
 
     /** The dock's pages and the box around them, with its background and its search bar. */
@@ -825,40 +846,62 @@ class MainActivity : VulcanActivity() {
     }
 
     /** Home, the drawer and the drop bar stacked, each kept clear of the system bars. */
-    @Suppress("DEPRECATION")
     private fun homeRoot(): FrameLayout {
         return HomeRoot(this).apply {
             addView(content)
             addView(drawer.root)
             addView(drag.dropBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+            val dropPad = (12 * dp).toInt()
             setOnApplyWindowInsetsListener { _, ins ->
-                // LAYOUT_STABLE keeps reporting the status bar while it's hidden: only stay clear of a notch then.
-                val top =
-                    if (!barHidden) ins.systemWindowInsetTop
-                    else if (android.os.Build.VERSION.SDK_INT >= 28) ins.displayCutout?.safeInsetTop ?: 0 else 0
-                val behind = looks.on("dockBehindNav") && looks.dockOn && !floatingDock && !landscape
-                // The keyboard (renaming a folder) mustn't squash home: only the drawer and the folder card move for
-                // it.
-                // Ignoring visibility: another app's popup that hides the nav bar must not drop the dock (#124).
-                val bars =
-                    if (android.os.Build.VERSION.SDK_INT >= 30)
-                        ins.getInsetsIgnoringVisibility(android.view.WindowInsets.Type.systemBars()).bottom
-                    else ins.stableInsetBottom
-                content.setPadding(ins.systemWindowInsetLeft, top, ins.systemWindowInsetRight, if (behind) 0 else bars)
-                dockBox.setPadding(0, 0, 0, if (behind) bars else 0)
+                val barInsets =
+                    readWindowInsets(
+                        ins,
+                        includeIme = false,
+                        ignoreVisibility = true,
+                        hideStatusBar = barHidden,
+                    )
+                val imeInsets =
+                    readWindowInsets(
+                        ins,
+                        includeIme = true,
+                        ignoreVisibility = false,
+                        hideStatusBar = barHidden,
+                    )
+                val behind =
+                    dockBehindNav(
+                        looks.on("dockBehindNav"),
+                        looks.dockOn,
+                        floatingDock,
+                        landscape,
+                        looks.str("searchBar"),
+                    )
+                val layout = computeHomeInsets(barInsets, imeInsets, behind, dropPad)
+                content.setPadding(
+                    layout.content.left,
+                    layout.content.top,
+                    layout.content.right,
+                    layout.content.bottom,
+                )
+                dockBox.setPadding(0, 0, 0, layout.dockBottom)
                 drawer.applyInsets(
-                    ins.systemWindowInsetLeft,
-                    top,
-                    ins.systemWindowInsetRight,
-                    ins.systemWindowInsetBottom,
+                    layout.drawer.left,
+                    layout.drawer.top,
+                    layout.drawer.right,
+                    layout.drawer.bottom,
+                    layout.drawerStableBottom,
                 )
                 drag.dropBar.setPadding(
-                    drag.dropBar.paddingLeft,
-                    top + drag.dropBar.paddingBottom,
-                    drag.dropBar.paddingRight,
-                    drag.dropBar.paddingBottom,
+                    layout.dropBar.left,
+                    layout.dropBar.top,
+                    layout.dropBar.right,
+                    layout.dropBar.bottom,
                 )
-                insets.set(ins.systemWindowInsetLeft, top, ins.systemWindowInsetRight, ins.systemWindowInsetBottom)
+                insets.set(
+                    layout.overlay.left,
+                    layout.overlay.top,
+                    layout.overlay.right,
+                    layout.overlay.bottom,
+                )
                 ins
             }
         }
@@ -1547,8 +1590,17 @@ class MainActivity : VulcanActivity() {
 
     @Suppress("DEPRECATION")
     fun applyBar() {
-        if (barHidden) window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
-        else window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            window.decorView
+            window.insetsController?.apply {
+                systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                if (barHidden) hide(android.view.WindowInsets.Type.statusBars())
+                else show(android.view.WindowInsets.Type.statusBars())
+            }
+        } else {
+            if (barHidden) window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+            else window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        }
         window.decorView.requestApplyInsets()
     }
 

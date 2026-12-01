@@ -91,6 +91,7 @@ import dev.vulcanlauncher.ui.legend
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.readAsSwitch
+import dev.vulcanlauncher.ui.readWindowInsets
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
@@ -174,10 +175,18 @@ class SettingsActivity : VulcanActivity() {
         recolor()
         // The system bars and the keyboard pad the pages; the window's surface colour runs on under them. Dialogs dim
         // the whole window (root), bars included.
-        pages = android.widget.FrameLayout(this).apply { fitsSystemWindows = true }
+        pages =
+            android.widget.FrameLayout(this).apply {
+                setOnApplyWindowInsetsListener { v, ins ->
+                    val r = readWindowInsets(ins, includeIme = true)
+                    v.setPadding(r.left, r.top, r.right, r.bottom)
+                    ins
+                }
+            }
         root = android.widget.FrameLayout(this).apply { addView(pages) }
         setContentView(root)
         bars()
+        root.requestApplyInsets()
         showPage(
             state?.getString("page") ?: intent.getStringExtra("page").orEmpty(),
             state?.getInt("scroll") ?: 0,
@@ -1084,7 +1093,7 @@ private fun SettingsActivity.paddingRow(c: Choice): View {
             }
         dialog()
             .setTitle(c.title)
-            .setView(box)
+            .setView(android.widget.ScrollView(this).apply { addView(box) })
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.ok) { _, _ ->
                 applyChoice(c, "${px}x${pt}x$pb")

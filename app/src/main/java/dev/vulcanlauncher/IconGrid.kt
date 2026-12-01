@@ -15,6 +15,7 @@ import dev.vulcanlauncher.icons.flatIcon
 import dev.vulcanlauncher.icons.loadIconPack
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.pressable
+import dev.vulcanlauncher.ui.readWindowInsets
 import dev.vulcanlauncher.ui.rounded
 
 /**
@@ -133,24 +134,9 @@ class IconGridActivity : VulcanActivity() {
                     },
                 )
                 addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
-                @Suppress("DEPRECATION")
                 setOnApplyWindowInsetsListener { v, i ->
-                    if (android.os.Build.VERSION.SDK_INT >= 28) {
-                        val cutout = i.displayCutout
-                        v.setPadding(
-                            maxOf(i.systemWindowInsetLeft, cutout?.safeInsetLeft ?: 0),
-                            maxOf(i.systemWindowInsetTop, cutout?.safeInsetTop ?: 0),
-                            maxOf(i.systemWindowInsetRight, cutout?.safeInsetRight ?: 0),
-                            i.systemWindowInsetBottom,
-                        )
-                    } else {
-                        v.setPadding(
-                            i.systemWindowInsetLeft,
-                            i.systemWindowInsetTop,
-                            i.systemWindowInsetRight,
-                            i.systemWindowInsetBottom,
-                        )
-                    }
+                    val r = readWindowInsets(i, includeIme = true)
+                    v.setPadding(r.left, r.top, r.right, r.bottom)
                     i
                 }
             }

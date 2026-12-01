@@ -17,8 +17,16 @@ import dev.vulcanlauncher.VulcanActivity
  * VulcanActivity.dialog). A [sheet] (pickers, forms) slides up from the bottom edge, in thumb reach; confirmations and
  * warnings stay centred (#46).
  */
+@Suppress("DEPRECATION") // SOFT_INPUT_ADJUST_RESIZE / setDecorFitsSystemWindows / navigationBarColor support API 26-36+
 fun VulcanActivity.styleDialog(d: AlertDialog, sheet: Boolean = false) {
+    var topInset = window?.decorView?.currentWindowInsets()?.top ?: 0
+    val padTop = (20 * dp).toInt()
+    val padBottom = (8 * dp).toInt()
     d.window?.apply {
+        setSoftInputMode(
+            (attributes.softInputMode and android.view.WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE) or
+                android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE,
+        )
         if (sheet) {
             // As Launcher3's sheets: 28 dp top corners, a 32×4 dp handle, the surface running on under the navigation
             // bar.
@@ -40,30 +48,35 @@ fun VulcanActivity.styleDialog(d: AlertDialog, sheet: Boolean = false) {
                         ),
                     )
                     .apply {
+                        paddingMode = android.graphics.drawable.LayerDrawable.PADDING_MODE_STACK
                         setLayerGravity(1, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
                         setLayerSize(1, (32 * dp).toInt(), (4 * dp).toInt())
                         setLayerInsetTop(1, (16 * dp).toInt())
                     },
             )
-            setGravity(Gravity.BOTTOM)
+            setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+            val maxW = (640 * dp).toInt()
             // M3's 640 dp cap: a tablet's sheet doesn't stretch edge to edge.
             setLayout(
-                minOf(resources.displayMetrics.widthPixels, (640 * dp).toInt()),
+                sheetWidthPx(windowBounds().first, maxW),
                 android.view.WindowManager.LayoutParams.WRAP_CONTENT,
             )
             setWindowAnimations(android.R.style.Animation_InputMethod)
-            val pad = (8 * dp).toInt()
-            decorView.setPadding(0, (20 * dp).toInt(), 0, pad)
+            decorView.setPadding(0, padTop, 0, padBottom)
             // ponytail: before Android 11 the sheet stops above the navigation bar; setFitInsetsTypes needs API 30.
             if (Build.VERSION.SDK_INT >= 30) {
-                attributes = attributes.apply { fitInsetsTypes = 0 }
+                attributes = attributes.apply {
+                    fitInsetsTypes = 0
+                    layoutInDisplayCutoutMode =
+                        android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                }
                 setDecorFitsSystemWindows(false)
                 navigationBarColor = Color.TRANSPARENT
-                if (onColor(m3.surfaceHigh) != Color.WHITE)
-                    insetsController?.setSystemBarsAppearance(
-                        android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
-                        android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
-                    )
+                val lightNav = onColor(m3.surfaceHigh) != Color.WHITE
+                insetsController?.setSystemBarsAppearance(
+                    if (lightNav) android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS else 0,
+                    android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+                )
                 // The keyboard still lifts the sheet: it's padded by whichever is taller, the navigation bar or the
                 // keyboard.
                 // The keyboard's pad lays the sheet out once more in its old, shorter frame before the window grows. A
@@ -82,21 +95,23 @@ fun VulcanActivity.styleDialog(d: AlertDialog, sheet: Boolean = false) {
                 }
                 decorView.setOnApplyWindowInsetsListener { v, insets ->
                     refocus = v.findFocus() ?: refocus
-                    val side =
-                        insets.getInsets(
-                            android.view.WindowInsets.Type.systemBars() or
-                                android.view.WindowInsets.Type.displayCutout(),
-                        )
-                    val bottom =
-                        insets
-                            .getInsets(
-                                android.view.WindowInsets.Type.navigationBars() or
-                                    android.view.WindowInsets.Type.displayCutout() or
-                                    android.view.WindowInsets.Type.ime(),
-                            )
-                            .bottom
-                    v.setPadding(side.left, v.paddingTop, side.right, pad + bottom)
+                    val barAndCutout = readWindowInsets(insets, includeIme = false)
+                    val bottomAndIme = readWindowInsets(insets, includeIme = true)
+                    topInset =
+                        maxOf(barAndCutout.top, this@styleDialog.window?.decorView?.currentWindowInsets()?.top ?: 0)
+                    val (boundsW, _) = windowBounds()
+                    val sheetW = sheetWidthPx(boundsW, maxW)
+                    if (attributes.width != sheetW) {
+                        setLayout(sheetW, android.view.WindowManager.LayoutParams.WRAP_CONTENT)
+                    }
+                    val (padL, padR) = centeredSheetSideInsets(boundsW, sheetW, barAndCutout.left, barAndCutout.right)
+                    v.setPadding(padL, padTop, padR, padBottom + bottomAndIme.bottom)
                     insets
+                }
+            } else if (Build.VERSION.SDK_INT >= 28) {
+                attributes = attributes.apply {
+                    layoutInDisplayCutoutMode =
+                        android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                 }
             }
             // Drag the sheet down by its top (handle, title) to close it, as Launcher3's; lists and fields keep their
@@ -166,6 +181,21 @@ fun VulcanActivity.styleDialog(d: AlertDialog, sheet: Boolean = false) {
                 ),
             )
     }
+    val maxHeight: (() -> Int?)? =
+        if (sheet) {
+            {
+                val (_, boundsH) = windowBounds()
+                val dec = d.window?.decorView
+                if (boundsH > 0 && dec != null) {
+                    sheetMaxContentHeight(boundsH, topInset, dec.paddingTop, dec.paddingBottom)
+                } else {
+                    null
+                }
+            }
+        } else {
+            null
+        }
+    wrapDialogContent(d, maxHeight)
     for (b in listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL)) d.getButton(
             b,
         )
@@ -193,4 +223,66 @@ fun VulcanActivity.styleDialog(d: AlertDialog, sheet: Boolean = false) {
             override fun onChildViewRemoved(parent: View, child: View) {}
         },
     )
+}
+
+/**
+ * Wraps the dialog's internal panel so AlertDialogLayout never crushes its zero-minHeight button bar below the measured
+ * button height, and optionally caps height below status bars and cutouts on edge-to-edge sheets.
+ */
+private fun wrapDialogContent(d: AlertDialog, maxContentHeight: (() -> Int?)?) {
+    val content = d.findViewById<android.view.ViewGroup>(android.R.id.content) ?: return
+    if (content.childCount != 1) return
+    val panel = content.getChildAt(0)
+    if (panel is SheetFrame) return
+    val buttonPanel = findButtonPanel(d)
+    val panelLp = panel.layoutParams ?: android.widget.FrameLayout.LayoutParams(-1, -2)
+    content.removeViewAt(0)
+    val wrapper = SheetFrame(content.context, panel, buttonPanel, maxContentHeight).apply { addView(panel, panelLp) }
+    content.addView(wrapper, android.widget.FrameLayout.LayoutParams(-1, -2))
+}
+
+private fun findButtonPanel(d: AlertDialog): View? {
+    val sample =
+        listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL)
+            .firstNotNullOfOrNull { d.getButton(it)?.takeIf { b -> b.visibility != View.GONE } } ?: return null
+    val bar = sample.parent as? View ?: return null
+    return (bar.parent as? android.widget.ScrollView) ?: bar
+}
+
+private class SheetFrame(
+    context: android.content.Context,
+    private val panel: View,
+    private val buttonPanel: View?,
+    private val maxContentHeight: (() -> Int?)?,
+) : android.widget.FrameLayout(context) {
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val wSize = MeasureSpec.getSize(widthMeasureSpec)
+        val wMode = MeasureSpec.getMode(widthMeasureSpec)
+        val bp = buttonPanel?.takeIf { it.visibility != View.GONE }
+        if (bp != null && wSize > 0) {
+            val availW = maxOf(0, wSize - panel.paddingLeft - panel.paddingRight)
+            val bpWMode = if (wMode == MeasureSpec.EXACTLY) MeasureSpec.EXACTLY else MeasureSpec.AT_MOST
+            bp.minimumHeight = 0
+            bp.measure(
+                MeasureSpec.makeMeasureSpec(availW, bpWMode),
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+            )
+            bp.minimumHeight = bp.measuredHeight
+        }
+        val cap = maxContentHeight?.invoke()
+        val constrainedH =
+            if (cap != null) {
+                val hMode = MeasureSpec.getMode(heightMeasureSpec)
+                val hSize = MeasureSpec.getSize(heightMeasureSpec)
+                val minH = bp?.measuredHeight ?: 0
+                val bounded = maxOf(minH, if (hMode == MeasureSpec.UNSPECIFIED) cap else minOf(hSize, cap))
+                MeasureSpec.makeMeasureSpec(
+                    bounded,
+                    if (hMode == MeasureSpec.EXACTLY) MeasureSpec.EXACTLY else MeasureSpec.AT_MOST,
+                )
+            } else {
+                heightMeasureSpec
+            }
+        super.onMeasure(widthMeasureSpec, constrainedH)
+    }
 }

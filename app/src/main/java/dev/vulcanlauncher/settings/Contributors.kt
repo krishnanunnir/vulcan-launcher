@@ -10,6 +10,7 @@ import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.panel
 import dev.vulcanlauncher.ui.pressable
+import dev.vulcanlauncher.ui.styleSurfaceBars
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.well
@@ -141,6 +142,8 @@ internal fun SettingsActivity.showPersona(p: Persona): PersonaProfile {
     dialog.setContentView(profile)
     dialog.setOnDismissListener { dialogs -= dialog }
     dialogs += dialog
+    dialog.create()
+    dialog.window?.styleSurfaceBars(m3.surface, m3.dark)
     dialog.show()
     return profile
 }

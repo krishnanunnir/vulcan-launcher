@@ -271,7 +271,7 @@ fun MainActivity.showOverview(enter: Boolean = true, pop: Int = -1) {
             addView(
                 LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
-                    setPadding(0, insets.top + (24 * dp).toInt(), 0, insets.bottom)
+                    setPadding(insets.left, insets.top + (24 * dp).toInt(), insets.right, insets.bottom)
                     addView(text(getString(R.string.pages), 28f, 0xFFFFFFFF.toInt()).apply { gravity = Gravity.CENTER })
                     // The hint and the Remove target share one slot: Remove shows only while a page is held.
                     addView(

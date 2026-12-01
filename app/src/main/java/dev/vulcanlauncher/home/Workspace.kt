@@ -73,7 +73,7 @@ fun rubberBand(over: Float, limit: Float) =
  * and two-finger gestures are home's root's. Reports the swipes past the first and last page ("swipeRight",
  * "swipeLeft") through [onGesture].
  */
-class Workspace(context: Context) : ViewGroup(context) {
+open class Workspace(context: Context) : ViewGroup(context) {
     var onGesture: (String) -> Unit = {}
     /** Scroll position in pages (0 = first page), for the page indicator and wallpaper. */
     var onScroll: (Float) -> Unit = {}
@@ -159,7 +159,7 @@ class Workspace(context: Context) : ViewGroup(context) {
     var marginTop = 0
     var marginBottom = 0
 
-    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+    open override fun onMeasure(widthSpec: Int, heightSpec: Int) {
         val w = MeasureSpec.getSize(widthSpec)
         val h = MeasureSpec.getSize(heightSpec)
         val mx = marginX.coerceAtMost(w / 4)

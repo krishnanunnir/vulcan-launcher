@@ -31,6 +31,7 @@ import dev.vulcanlauncher.ui.palette
 import dev.vulcanlauncher.ui.pickList
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.styleDialog
+import dev.vulcanlauncher.ui.styleSurfaceBars
 import dev.vulcanlauncher.ui.symbol
 import java.util.Calendar
 
@@ -118,27 +119,7 @@ abstract class VulcanActivity : Activity() {
     }
 
     /** A full-screen page (settings, the icon grid): the window and its system bars in the surface colour. */
-    @Suppress("DEPRECATION")
-    protected fun bars() {
-        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(m3.surface))
-        window.statusBarColor = m3.surface
-        window.navigationBarColor = m3.surface
-        if (android.os.Build.VERSION.SDK_INT >= 29) {
-            window.isNavigationBarContrastEnforced = false
-            window.isStatusBarContrastEnforced = false
-        }
-        if (android.os.Build.VERSION.SDK_INT >= 30) {
-            // Ensure PhoneWindow has installed its DecorView before querying insetsController (API 35 NPE otherwise).
-            window.decorView
-            val light =
-                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                    android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            window.insetsController?.setSystemBarsAppearance(if (m3.dark) 0 else light, light)
-        } else {
-            val nav = if (android.os.Build.VERSION.SDK_INT >= 27) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0
-            window.decorView.systemUiVisibility = if (m3.dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or nav
-        }
-    }
+    protected fun bars() = window.styleSurfaceBars(m3.surface, m3.dark)
 
     /** Night mode and the palette, from the settings now. */
     fun recolor() {

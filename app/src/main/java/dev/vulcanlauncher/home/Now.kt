@@ -654,7 +654,7 @@ private fun MainActivity.buildNow(): NowPanel {
         // Clipped below the status bar, so the big clock doesn't scroll up under its icons.
         addView(
             ScrollView(context).apply {
-                setPadding(0, insets.top, 0, 0)
+                setPadding(insets.left, insets.top, insets.right, 0)
                 addView(list)
             },
         )

@@ -519,15 +519,25 @@ fun VulcanActivity.snackbar(message: String, millis: Long = 2500, onTimeout: () 
         root.removeView(bar)
         onUndo()
     }
+    val r = root.currentWindowInsets(includeIme = true)
+    val sideL = maxOf(insets.left, r.left)
+    val sideR = maxOf(insets.right, r.right)
+    val margin = (16 * dp).toInt()
+    val hasWidth = root.width > 0
+    val availW = maxOf(0, root.width - sideL - sideR)
     val w =
-        if (root.width <= 0) FrameLayout.LayoutParams.MATCH_PARENT
-        else maxOf((120 * dp).toInt(), minOf(root.width - (32 * dp).toInt(), (560 * dp).toInt()))
+        if (!hasWidth) FrameLayout.LayoutParams.MATCH_PARENT
+        else maxOf(minOf(availW, (120 * dp).toInt()), minOf(availW - margin * 2, (560 * dp).toInt()))
     root.addView(
         bar,
-        FrameLayout.LayoutParams(w, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-            // Settings doesn't keep [insets]; the window's own say where the navigation bar is.
-            @Suppress("DEPRECATION") val nav = maxOf(insets.bottom, root.rootWindowInsets?.systemWindowInsetBottom ?: 0)
-            bottomMargin = nav + (16 * dp).toInt()
+        FrameLayout.LayoutParams(w, -2, if (hasWidth) Gravity.BOTTOM or Gravity.LEFT else Gravity.BOTTOM).apply {
+            if (hasWidth) {
+                leftMargin = sideL + maxOf(0, (availW - w) / 2)
+            } else {
+                leftMargin = sideL + margin
+                rightMargin = sideR + margin
+            }
+            bottomMargin = maxOf(insets.bottom, r.bottom) + margin
         },
     )
     bar.translationY = 24 * dp

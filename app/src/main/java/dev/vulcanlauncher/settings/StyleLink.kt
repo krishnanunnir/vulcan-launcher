@@ -106,7 +106,7 @@ fun SettingsActivity.pasteStyle() {
     val picker =
         sheet()
             .setTitle(R.string.apply_style_link)
-            .setView(box)
+            .setView(android.widget.ScrollView(this).apply { addView(box) })
             .setPositiveButton(R.string.apply_style_review, null)
             .setNeutralButton(R.string.apply_style_paste, null)
             .setNegativeButton(R.string.cancel, null)

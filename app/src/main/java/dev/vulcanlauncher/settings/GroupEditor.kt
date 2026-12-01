@@ -71,6 +71,7 @@ import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.searchField
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
+import dev.vulcanlauncher.ui.windowBounds
 import kotlin.math.roundToInt
 
 // Picking and arranging apps, and the drawer tabs and folders built from them.
@@ -171,19 +172,42 @@ fun VulcanActivity.appSwitches(
                 },
             )
         }
+    val maxListH = (windowBounds().second * 0.62f).toInt()
     val box =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(
-                search,
-                LinearLayout.LayoutParams(-1, -2).apply {
-                    setMargins((24 * dp).toInt(), (4 * dp).toInt(), (24 * dp).toInt(), (8 * dp).toInt())
-                },
-            )
-            // A fixed height: inside a dialog a weighted list can measure to nothing. Most of the screen, as the list
-            // was.
-            addView(lv, LinearLayout.LayoutParams(-1, (resources.displayMetrics.heightPixels * 0.62f).toInt()))
-        }
+        object : LinearLayout(this) {
+                override fun onMeasure(w: Int, h: Int) {
+                    val cap =
+                        if (MeasureSpec.getMode(h) == MeasureSpec.UNSPECIFIED) maxListH
+                        else {
+                            measureChildWithMargins(
+                                search,
+                                w,
+                                0,
+                                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+                                0,
+                            )
+                            val searchLp = search.layoutParams as MarginLayoutParams
+                            val searchH = search.measuredHeight + searchLp.topMargin + searchLp.bottomMargin
+                            minOf(
+                                maxListH,
+                                (MeasureSpec.getSize(h) - paddingTop - paddingBottom - searchH).coerceAtLeast(0),
+                            )
+                        }
+                    if (lv.layoutParams.height != cap) lv.layoutParams.height = cap
+                    super.onMeasure(w, h)
+                }
+            }
+            .apply {
+                orientation = LinearLayout.VERTICAL
+                addView(
+                    search,
+                    LinearLayout.LayoutParams(-1, -2).apply {
+                        setMargins((24 * dp).toInt(), (4 * dp).toInt(), (24 * dp).toInt(), (8 * dp).toInt())
+                    },
+                )
+                // Capped to 62% of window height, or remaining height above the keyboard/buttons when space is tight.
+                addView(lv, LinearLayout.LayoutParams(-1, maxListH))
+            }
     sheet()
         .setTitle(title)
         .setView(box)
@@ -908,7 +932,7 @@ fun VulcanActivity.askName(title: String, current: String, onName: (String) -> U
         }
     sheet()
         .setTitle(title)
-        .setView(box)
+        .setView(ScrollView(this).apply { addView(box) })
         .setPositiveButton(R.string.ok) { _, _ -> input.text.toString().trim().takeIf { it.isNotEmpty() }?.let(onName) }
         .setNegativeButton(R.string.cancel, null)
         .show()
@@ -994,7 +1018,7 @@ fun VulcanActivity.editGroup(g: Group) {
     val box =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding((16 * dp).toInt(), (20 * dp).toInt(), (16 * dp).toInt(), (8 * dp).toInt())
+            setPadding((16 * dp).toInt(), (20 * dp).toInt(), (16 * dp).toInt(), 0)
         }
     box.addView(
         LinearLayout(this).apply {
@@ -1075,48 +1099,131 @@ fun VulcanActivity.editGroup(g: Group) {
         },
     )
     box.addView(rows)
-    // Delete is quiet text on the left, away from Done.
-    box.addView(
-        LinearLayout(this).apply {
+    val del =
+        text(getString(R.string.delete), 14f, m3.error, medium = true).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, (16 * dp).toInt(), 0, 0)
-            addView(
-                text(getString(R.string.delete), 14f, m3.error, medium = true).apply {
-                    gravity = Gravity.CENTER_VERTICAL
-                    minHeight = (44 * dp).toInt()
-                    setPadding((12 * dp).toInt(), 0, (16 * dp).toInt(), 0)
-                    compoundDrawablePadding = (8 * dp).toInt()
-                    setCompoundDrawablesRelative(
-                        symbol("delete", m3.error, 20f).apply { setBounds(0, 0, intrinsicWidth, intrinsicHeight) },
-                        null,
-                        null,
-                        null,
-                    )
-                    background = pressable(null, 22 * dp, m3.error)
-                    // Saved first: Delete can still be cancelled, and it deletes by the name as saved.
-                    setOnClickListener {
-                        keep()
-                        d.dismiss()
-                        current()?.let { deleteGroup(it) }
-                    }
-                },
+            minHeight = (44 * dp).toInt()
+            setPadding((12 * dp).toInt(), 0, (16 * dp).toInt(), 0)
+            compoundDrawablePadding = (8 * dp).toInt()
+            setCompoundDrawablesRelative(
+                symbol("delete", m3.error, 20f).apply { setBounds(0, 0, intrinsicWidth, intrinsicHeight) },
+                null,
+                null,
+                null,
             )
-            addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
-            addView(
-                text(getString(R.string.done), 14f, m3.onPrimary, medium = true).apply {
-                    gravity = Gravity.CENTER
-                    minHeight = (44 * dp).toInt()
-                    setPadding((24 * dp).toInt(), 0, (24 * dp).toInt(), 0)
-                    background = pressable(rounded(m3.primary, 22 * dp), 22 * dp, m3.onPrimary)
-                    setOnClickListener { d.dismiss() }
-                },
-            )
-        },
-    )
-    d = sheet().setView(ScrollView(this).apply { addView(box) }).create()
+            background = pressable(null, 22 * dp, m3.error)
+            // Saved first: Delete can still be cancelled, and it deletes by the name as saved.
+            setOnClickListener {
+                keep()
+                d.dismiss()
+                current()?.let { deleteGroup(it) }
+            }
+        }
+    val done =
+        text(getString(R.string.done), 14f, m3.onPrimary, medium = true).apply {
+            gravity = Gravity.CENTER
+            minHeight = (44 * dp).toInt()
+            setPadding((24 * dp).toInt(), 0, (24 * dp).toInt(), 0)
+            background = pressable(rounded(m3.primary, 22 * dp), 22 * dp, m3.onPrimary)
+            setOnClickListener { d.dismiss() }
+        }
+    // Delete is quiet text on the left, away from Done; wraps onto a second row at extreme font scales.
+    val footer =
+        object : ViewGroup(this) {
+            private val gap = (8 * dp).toInt()
+            private var wrap = false
+
+            init {
+                setPadding((16 * dp).toInt(), (12 * dp).toInt(), (16 * dp).toInt(), (8 * dp).toInt())
+                addView(del)
+                addView(done)
+            }
+
+            override fun onMeasure(w: Int, h: Int) {
+                val availW = (MeasureSpec.getSize(w) - paddingLeft - paddingRight).coerceAtLeast(0)
+                val childWSpec = MeasureSpec.makeMeasureSpec(availW, MeasureSpec.AT_MOST)
+                val unspec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+                del.measure(childWSpec, unspec)
+                done.measure(childWSpec, unspec)
+                wrap = del.measuredWidth + gap + done.measuredWidth > availW
+                val contentH =
+                    if (wrap) del.measuredHeight + gap + done.measuredHeight
+                    else maxOf(del.measuredHeight, done.measuredHeight)
+                setMeasuredDimension(
+                    View.resolveSize(availW + paddingLeft + paddingRight, w),
+                    paddingTop + contentH + paddingBottom,
+                )
+            }
+
+            override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+                val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+                val innerL = paddingLeft
+                val innerR = r - l - paddingRight
+                if (wrap) {
+                    val delX = if (rtl) innerR - del.measuredWidth else innerL
+                    val doneX = if (rtl) innerL else innerR - done.measuredWidth
+                    del.layout(delX, paddingTop, delX + del.measuredWidth, paddingTop + del.measuredHeight)
+                    val top2 = paddingTop + del.measuredHeight + gap
+                    done.layout(doneX, top2, doneX + done.measuredWidth, top2 + done.measuredHeight)
+                } else {
+                    val rowH = maxOf(del.measuredHeight, done.measuredHeight)
+                    val delY = paddingTop + (rowH - del.measuredHeight) / 2
+                    val doneY = paddingTop + (rowH - done.measuredHeight) / 2
+                    val delX = if (rtl) innerR - del.measuredWidth else innerL
+                    val doneX = if (rtl) innerL else innerR - done.measuredWidth
+                    del.layout(delX, delY, delX + del.measuredWidth, delY + del.measuredHeight)
+                    done.layout(doneX, doneY, doneX + done.measuredWidth, doneY + done.measuredHeight)
+                }
+            }
+        }
+    d = sheet().setView(pinnedFooterSheetView(box, footer)).create()
     // Closing the sheet any way keeps the new name and colour.
     d.setOnDismissListener { if (!isDestroyed) keep() }
     d.show()
+}
+
+private fun VulcanActivity.pinnedFooterSheetView(body: View, footer: View): View {
+    var maxScrollH = Int.MAX_VALUE
+    val scroll =
+        object : ScrollView(this) {
+                override fun onMeasure(w: Int, h: Int) {
+                    val hMode = MeasureSpec.getMode(h)
+                    val bounded =
+                        when {
+                            maxScrollH != Int.MAX_VALUE && hMode == MeasureSpec.UNSPECIFIED -> maxScrollH
+                            maxScrollH != Int.MAX_VALUE -> minOf(MeasureSpec.getSize(h), maxScrollH)
+                            hMode == MeasureSpec.UNSPECIFIED -> return super.onMeasure(w, h)
+                            else -> MeasureSpec.getSize(h)
+                        }
+                    super.onMeasure(w, MeasureSpec.makeMeasureSpec(bounded, MeasureSpec.AT_MOST))
+                }
+            }
+            .apply { addView(body) }
+    return object : LinearLayout(this) {
+            override fun onMeasure(w: Int, h: Int) {
+                val hMode = MeasureSpec.getMode(h)
+                maxScrollH =
+                    if (hMode == MeasureSpec.UNSPECIFIED) Int.MAX_VALUE
+                    else {
+                        measureChildWithMargins(
+                            footer,
+                            w,
+                            0,
+                            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+                            0,
+                        )
+                        val fLp = footer.layoutParams as MarginLayoutParams
+                        val fUsed = footer.measuredHeight + fLp.topMargin + fLp.bottomMargin
+                        (MeasureSpec.getSize(h) - paddingTop - paddingBottom - fUsed).coerceAtLeast(0)
+                    }
+                super.onMeasure(w, h)
+            }
+        }
+        .apply {
+            orientation = LinearLayout.VERTICAL
+            addView(scroll, LinearLayout.LayoutParams(-1, -2))
+            addView(footer, LinearLayout.LayoutParams(-1, -2))
+        }
 }
 
 /**
@@ -1130,7 +1237,7 @@ fun SettingsActivity.editAllTab() {
     val box =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding((16 * dp).toInt(), (20 * dp).toInt(), (16 * dp).toInt(), (8 * dp).toInt())
+            setPadding((16 * dp).toInt(), (20 * dp).toInt(), (16 * dp).toInt(), 0)
         }
     box.addView(
         LinearLayout(this).apply {
@@ -1182,10 +1289,10 @@ fun SettingsActivity.editAllTab() {
         },
     )
     box.addView(rows)
-    box.addView(
+    val footer =
         LinearLayout(this).apply {
             gravity = Gravity.END
-            setPadding(0, (16 * dp).toInt(), 0, 0)
+            setPadding((16 * dp).toInt(), (12 * dp).toInt(), (16 * dp).toInt(), (8 * dp).toInt())
             addView(
                 text(getString(R.string.done), 14f, m3.onPrimary, medium = true).apply {
                     gravity = Gravity.CENTER
@@ -1195,9 +1302,8 @@ fun SettingsActivity.editAllTab() {
                     setOnClickListener { d.dismiss() }
                 },
             )
-        },
-    )
-    d = sheet().setView(ScrollView(this).apply { addView(box) }).create()
+        }
+    d = sheet().setView(pinnedFooterSheetView(box, footer)).create()
     // Closing the sheet any way keeps the name and colour.
     d.setOnDismissListener {
         if (isDestroyed) return@setOnDismissListener

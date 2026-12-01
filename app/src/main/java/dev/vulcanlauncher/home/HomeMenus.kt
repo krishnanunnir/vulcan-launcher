@@ -273,7 +273,9 @@ class HomeMenus(private val a: MainActivity) {
         box.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
         val maxH = maxOf((120 * a.dp).toInt(), a.root.height - a.insets.top - a.insets.bottom - 2 * margin)
         val h = minOf(box.measuredHeight, maxH)
-        val x = menuX(anchor.left, anchor.right, w, a.root.width, margin)
+        val minX = a.insets.left + margin
+        val maxX = maxOf(minX, a.root.width - a.insets.right - w - margin)
+        val x = menuX(anchor.left, anchor.right, w, a.root.width, margin).coerceIn(minX, maxX)
         // As Launcher3: above the anchor if there's room, else below.
         val above = anchor.top - h - margin
         val y =
@@ -502,7 +504,7 @@ class HomeMenus(private val a: MainActivity) {
                     row,
                     FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
                         val p = (16 * a.dp).toInt()
-                        setMargins(p, 0, p, a.insets.bottom + (24 * a.dp).toInt())
+                        setMargins(a.insets.left + p, 0, a.insets.right + p, a.insets.bottom + (24 * a.dp).toInt())
                     },
                 )
             }

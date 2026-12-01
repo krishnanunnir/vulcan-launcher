@@ -30,6 +30,7 @@ import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tone
 import dev.vulcanlauncher.ui.well
+import dev.vulcanlauncher.ui.windowBounds
 import dev.vulcanlauncher.ui.with
 import kotlin.math.roundToInt
 
@@ -695,31 +696,55 @@ private fun VulcanActivity.colorSheet(
 
     // The controls scroll beside a fixed sample: under it in portrait, next to it in landscape, where there's no height
     // for both. Capped so the sample and buttons stay on screen.
-    val wide = resources.displayMetrics.run { widthPixels > heightPixels }
+    val (boundsW, boundsH) = windowBounds()
+    val wide = boundsW > boundsH
+    var controlsMaxH = (boundsH * if (wide) 0.5f else 0.45f).toInt()
     val scroll =
         object : android.widget.ScrollView(this) {
-                override fun onMeasure(w: Int, h: Int) =
-                    super.onMeasure(
-                        w,
-                        MeasureSpec.makeMeasureSpec(
-                            (resources.displayMetrics.heightPixels * if (wide) 0.5f else 0.45f).toInt(),
-                            MeasureSpec.AT_MOST,
-                        ),
-                    )
+                override fun onMeasure(w: Int, h: Int) {
+                    val hSize = MeasureSpec.getSize(h)
+                    val cap =
+                        if (MeasureSpec.getMode(h) == MeasureSpec.UNSPECIFIED) controlsMaxH
+                        else minOf(hSize, controlsMaxH)
+                    super.onMeasure(w, MeasureSpec.makeMeasureSpec(cap, MeasureSpec.AT_MOST))
+                }
             }
             .apply { addView(controls) }
     val box =
-        LinearLayout(this).apply {
-            orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-            setPadding(pad, pad / 2, pad, 0)
-            if (wide) {
-                addView(sample, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = pad })
-                addView(scroll, LinearLayout.LayoutParams(0, -2, 1f))
-            } else {
-                addView(sample, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = pad / 2 })
-                addView(scroll)
+        object : LinearLayout(this) {
+                override fun onMeasure(w: Int, h: Int) {
+                    val baseCap = (boundsH * if (wide) 0.5f else 0.45f).toInt()
+                    val hMode = MeasureSpec.getMode(h)
+                    val hSize = MeasureSpec.getSize(h)
+                    controlsMaxH =
+                        if (hMode == MeasureSpec.UNSPECIFIED) baseCap
+                        else if (wide) minOf(baseCap, (hSize - paddingTop - paddingBottom).coerceAtLeast(0))
+                        else {
+                            measureChildWithMargins(
+                                sample,
+                                w,
+                                0,
+                                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+                                0,
+                            )
+                            val sLp = sample.layoutParams as MarginLayoutParams
+                            val sampleH = sample.measuredHeight + sLp.topMargin + sLp.bottomMargin
+                            minOf(baseCap, (hSize - paddingTop - paddingBottom - sampleH).coerceAtLeast(0))
+                        }
+                    super.onMeasure(w, h)
+                }
             }
-        }
+            .apply {
+                orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+                setPadding(pad, pad / 2, pad, 0)
+                if (wide) {
+                    addView(sample, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = pad })
+                    addView(scroll, LinearLayout.LayoutParams(0, -2, 1f))
+                } else {
+                    addView(sample, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = pad / 2 })
+                    addView(scroll)
+                }
+            }
     sheet()
         .setTitle(title)
         .setView(box)
@@ -881,5 +906,10 @@ fun SettingsActivity.pickTheme(c: Choice, save: (String) -> Unit) {
                 )
             }
         }
-    d = sheet().setTitle(c.title).setView(grid).setNegativeButton(R.string.cancel, null).show()
+    d =
+        sheet()
+            .setTitle(c.title)
+            .setView(android.widget.ScrollView(this).apply { addView(grid) })
+            .setNegativeButton(R.string.cancel, null)
+            .show()
 }
