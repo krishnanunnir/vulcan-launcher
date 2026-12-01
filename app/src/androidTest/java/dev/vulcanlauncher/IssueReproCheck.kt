@@ -26,6 +26,7 @@ import dev.vulcanlauncher.model.DOCK
 import dev.vulcanlauncher.model.FOLDERS
 import dev.vulcanlauncher.model.GESTURES
 import dev.vulcanlauncher.model.Group
+import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.HOME
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.LOOK
@@ -298,15 +299,20 @@ class IssueReproCheck(private val t: Instrumentation, filter: String = "") {
                 for (style in listOf("housing", "glass", "grid", "list", "pages")) {
                     setup("drawerStyle" to style, "drawerSearch" to "off", "frequent" to "on")
                     ui {
-                        a.store.putObj(
-                            "launches",
-                            JSONObject().apply {
-                                a.repo.apps.values
-                                    .filter { !a.repo.spaces.isPrivate(it) }
-                                    .take(4)
-                                    .forEachIndexed { i, app -> put(app.key, 20 - i) }
-                            },
-                        )
+                        a.getSharedPreferences("usage", android.content.Context.MODE_PRIVATE)
+                            .edit()
+                            .putString(
+                                "launches",
+                                JSONObject()
+                                    .apply {
+                                        a.repo.apps.values
+                                            .filter { !a.repo.spaces.isPrivate(it) }
+                                            .take(4)
+                                            .forEachIndexed { i, app -> put(app.key, 20 - i) }
+                                    }
+                                    .toString(),
+                            )
+                            .commit()
                     }
                     drawer()
                     val row = field(a.drawer, "frequentRow") as LinearLayout
@@ -344,9 +350,9 @@ class IssueReproCheck(private val t: Instrumentation, filter: String = "") {
                             "groups",
                             groupsToJson(
                                 listOf(
-                                    Group("Repro group", "folder", keys),
-                                    Group("Tab one", "tab", keys.take(2)),
-                                    Group("Tab two", "tab", keys.takeLast(2)),
+                                    Group("Repro group", GroupType.FOLDER, keys),
+                                    Group("Tab one", GroupType.TAB, keys.take(2)),
+                                    Group("Tab two", GroupType.TAB, keys.takeLast(2)),
                                 ),
                             ),
                         )
@@ -737,7 +743,7 @@ class IssueReproCheck(private val t: Instrumentation, filter: String = "") {
             }
             case("#24") {
                 setup()
-                val group = Group("Animation group", "folder", a.repo.apps.keys.take(4))
+                val group = Group("Animation group", GroupType.FOLDER, a.repo.apps.keys.take(4))
                 ui { a.editGroup(group) }
                 settle()
                 shot("24-group-menu")

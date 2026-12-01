@@ -191,9 +191,10 @@ private fun MainActivity.glanceStatus(): Pair<String, (() -> Unit)?>? {
                     .filter { it.isNotBlank() }
                     .joinToString(" · ")
                     .ifEmpty { getString(R.string.now_playing) }
+            val action = c.sessionActivity
             return "♪  $what" to
                 {
-                    c.sessionActivity?.let { runCatching { it.send() } }
+                    action?.let { runCatching { it.sendAllowed() } }
                     Unit
                 }
         }
@@ -223,7 +224,7 @@ private fun MainActivity.glanceStatus(): Pair<String, (() -> Unit)?>? {
                         CalendarContract.Instances.TITLE,
                         CalendarContract.Instances.BEGIN,
                     ),
-                    "${CalendarContract.Instances.ALL_DAY}=0 AND ${CalendarContract.Instances.END}>?",
+                    "${CalendarContract.Instances.ALL_DAY}=0 AND ${CalendarContract.Instances.VISIBLE}=1 AND ${CalendarContract.Instances.SELF_ATTENDEE_STATUS}!=${CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED} AND ${CalendarContract.Instances.END}>?",
                     arrayOf(now.toString()),
                     "${CalendarContract.Instances.BEGIN} ASC",
                 )

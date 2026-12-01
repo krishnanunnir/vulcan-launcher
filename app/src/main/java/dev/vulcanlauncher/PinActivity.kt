@@ -23,8 +23,33 @@ class PinActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val req = applicationContext.getSystemService(LauncherApps::class.java).getPinItemRequest(intent)
-        if (req != null && req.isValid) addPinned(this, req)
-        finish()
+        if (req == null || !req.isValid) {
+            finish()
+            return
+        }
+        val looks = Looks(this)
+        if (looks.on("lockLayout")) {
+            Toast.makeText(this, R.string.layout_locked, Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
+        val label =
+            when (req.requestType) {
+                LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT -> req.shortcutInfo?.shortLabel?.toString()
+                LauncherApps.PinItemRequest.REQUEST_TYPE_APPWIDGET ->
+                    req.getAppWidgetProviderInfo(this)?.loadLabel(packageManager)
+                else -> null
+            }.orEmpty()
+        android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.menu_add)
+            .setMessage(label.ifEmpty { getString(R.string.app_name) })
+            .setPositiveButton(R.string.menu_add) { _, _ ->
+                if (req.isValid) addPinned(this, req)
+                finish()
+            }
+            .setNegativeButton(R.string.cancel) { _, _ -> finish() }
+            .setOnCancelListener { finish() }
+            .show()
     }
 }
 
@@ -33,7 +58,8 @@ fun addPinned(activity: Activity, req: LauncherApps.PinItemRequest): Boolean {
     val store = Store(activity)
     val looks = Looks(activity)
     val sub = looks.sub
-    val items = store.load(sub).items
+    val layout = store.load(sub)
+    val items = layout.items
     val serial = { h: android.os.UserHandle ->
         activity.getSystemService(UserManager::class.java).getSerialNumberForUser(h)
     }
@@ -59,7 +85,7 @@ fun addPinned(activity: Activity, req: LauncherApps.PinItemRequest): Boolean {
             else -> return false
         }
     // Room first: accepting tells the other app it was added, and Android pins it, whether or not it then fits.
-    val spot = firstFreeSpot(items, store.load(sub).pages, looks.cols * sub, looks.rows * sub, w, h)
+    val spot = firstFreeSpot(items, layout.pages, looks.cols * sub, looks.rows * sub, w, h)
     if (spot == null) {
         Toast.makeText(activity, R.string.no_room, Toast.LENGTH_SHORT).show()
         return false

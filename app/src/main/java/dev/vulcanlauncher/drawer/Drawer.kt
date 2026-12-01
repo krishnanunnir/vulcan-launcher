@@ -335,7 +335,9 @@ class Drawer(private val a: MainActivity) {
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_GO
             addTextChangedListener(
                 object : TextWatcher {
-                    override fun afterTextChanged(s: Editable?) = refresh()
+                    override fun afterTextChanged(s: Editable?) {
+                        if (!clearing) refresh()
+                    }
 
                     override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, af: Int) {}
 
@@ -343,7 +345,9 @@ class Drawer(private val a: MainActivity) {
                 },
             )
             // With nothing typed the list is the open tab, and Go must not launch its first app.
-            setOnEditorActionListener { _, _, _ ->
+            setOnEditorActionListener { _, _, event ->
+                if (event != null && event.action != android.view.KeyEvent.ACTION_DOWN)
+                    return@setOnEditorActionListener true
                 if (search.text.isNotBlank()) entries.firstOrNull()?.let { open(it, null) }
                 true
             }
@@ -366,6 +370,7 @@ class Drawer(private val a: MainActivity) {
         }
 
     private lateinit var searchBar: View
+    private var clearing = false
 
     /** Focuses search with the keyboard up, showing the bar first when it's turned off. */
     internal fun focusSearch() {
@@ -439,7 +444,11 @@ class Drawer(private val a: MainActivity) {
         if (market != null)
             privateBar.addView(
                 a.iconButton("download", a.getString(R.string.private_install)) {
-                    runCatching { a.startIntentSender(market, null, 0, 0, 0) }
+                    runCatching {
+                        val opts = dev.vulcanlauncher.home.balActivityOptions()
+                        if (opts != null) a.startIntentSender(market, null, 0, 0, 0, opts)
+                        else a.startIntentSender(market, null, 0, 0, 0)
+                    }
                         .onFailure { android.util.Log.w("Vulcan", "can't open the app store in Private Space", it) }
                 },
             )
@@ -499,7 +508,7 @@ class Drawer(private val a: MainActivity) {
                                     a.dp / 2,
                                 )
                             else a.rounded(a.m3.surfaceHighest, 28 * a.dp)
-                        setPadding(pad, 0, (4 * a.dp).toInt(), 0)
+                        setPaddingRelative(pad, 0, (4 * a.dp).toInt(), 0)
                         addView(searchIcon, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = pad })
                         // The bar's full height, so the field TalkBack focuses is a 48 dp target too.
                         addView(search, LinearLayout.LayoutParams(0, -1, 1f))
@@ -757,6 +766,7 @@ class Drawer(private val a: MainActivity) {
 
     /** Opens with [text] searched: what a speech-to-text app heard for the mic (#128). */
     fun searchFor(text: String) {
+        if (barOff) searchBar.visibility = View.VISIBLE
         show(false)
         search.setText(text)
         search.setSelection(text.length)
@@ -773,8 +783,16 @@ class Drawer(private val a: MainActivity) {
         found.forget()
         showHidden = false
         // Here, once it's gone, not as the close starts: that rebuilt the list on the close's first frame, and the
-        // results swapped to the tab's apps while the sheet faded.
-        if (search.text.isNotEmpty()) search.text.clear()
+        // results swapped to the tab's apps while the sheet faded. Clearing silently avoids a full refresh while GONE.
+        if (search.text.isNotEmpty()) {
+            clearing = true
+            try {
+                search.text.clear()
+            } finally {
+                clearing = false
+            }
+            shown = null
+        }
         // The focus goes before the text does on the way out, so the focus listener leaves the bar showing.
         if (barOff) searchBar.visibility = View.GONE
     }
@@ -998,7 +1016,19 @@ class Drawer(private val a: MainActivity) {
     }
 
     fun refreshBadges() {
-        if (visible) grid.invalidateViews()
+        if (!visible) return
+        if (style == DrawerStyle.PAGES) {
+            fun walk(v: View) {
+                if (v is IconView) a.badges.show(v.image, if (a.looks.badgeMode().shows) v.badgeKey else "")
+                else if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+            }
+            walk(pager)
+        } else grid.invalidateViews()
+        fun walkFreq(v: View) {
+            if (v is IconView) a.badges.show(v.image, if (a.looks.badgeMode().shows) v.badgeKey else "")
+            else if (v is ViewGroup) for (i in 0 until v.childCount) walkFreq(v.getChildAt(i))
+        }
+        walkFreq(frequentRow)
     }
 
     /** The tab keys in chip order, as [buildTabs] last laid them out; empty while the chips are hidden. */
@@ -1092,12 +1122,17 @@ class Drawer(private val a: MainActivity) {
 
     /** [order]: the tab keys after All apps and Private, "work" among the user's tab names. */
     private fun buildTabs(groups: List<Group>, order: List<String>, privateTab: Boolean, show: Boolean) {
+        if (!show) {
+            tabScroll.visibility = View.GONE
+            tabKeys = emptyList()
+            return
+        }
         tabs.removeAllViews()
         val names =
             (if (homeTab == "") listOf("" to a.allTabName()) else emptyList()) +
                 (if (privateTab) listOf("private" to a.getString(R.string.tab_private)) else emptyList()) +
                 order.map { it to if (it == "work") a.getString(R.string.tab_work) else it }
-        tabScroll.visibility = if (show && names.size > 1) View.VISIBLE else View.GONE
+        tabScroll.visibility = if (names.size > 1) View.VISIBLE else View.GONE
         tabKeys = if (tabScroll.visibility == View.VISIBLE) names.map { it.first } else emptyList()
         // The selected tab is a solid ink chip (a raised key in housing); the others are plain legends with no border.
         // Selected or not, a tab is the same width, so the rows never rewrap on a switch.
@@ -1239,28 +1274,24 @@ class Drawer(private val a: MainActivity) {
     private fun entryView(e: Entry, recycled: View? = null, style: IconStyle = iconStyle): IconView =
         when (e) {
             is Entry.AppE -> {
+                val badgeKey = a.repo.badgeKey(e.app.pkg, e.app.serial)
                 var view: IconView? = null
                 val icon =
                     if (!scrolling) a.repo.icon(e.app)
                     else
-                        a.repo.iconLater(e.app) { d -> view?.takeIf { bound[it] == e.app.key }?.image?.icon = d }
-                            ?: blank
+                        a.repo.iconLater(e.app, stillNeeded = { view?.let { bound[it] == e.app.key } != false }) { d ->
+                            view?.takeIf { bound[it] == e.app.key }?.image?.icon = d
+                        } ?: blank
                 ((recycled as? IconView)
                         ?.takeIf { it.tag == APP_VIEW }
-                        ?.apply { bind(a.repo.label(e.app), icon, e.app.pkg) }
-                        ?: IconView(
-                                a,
-                                a.repo.label(e.app),
-                                icon,
-                                style,
-                                a.badgeStyle(),
-                                a.repo.badgeKey(e.app.pkg, e.app.serial),
-                            )
-                            .apply { tag = APP_VIEW })
+                        ?.apply { bind(a.repo.label(e.app), icon, badgeKey) }
+                        ?: IconView(a, a.repo.label(e.app), icon, style, a.badgeStyle(), badgeKey).apply {
+                            tag = APP_VIEW
+                        })
                     .also {
                         view = it
                         bound[it] = e.app.key
-                        if (a.looks.badgeMode().shows) a.badges.show(it.image, e.app.pkg)
+                        if (a.looks.badgeMode().shows) a.badges.show(it.image, badgeKey)
                         accessibleActions(it, { a.homeMenus.showPopup(it, e.app) })
                     }
             }
@@ -1270,6 +1301,7 @@ class Drawer(private val a: MainActivity) {
                     val keys = items.map { a.repo.badgeKey(it.pkg, it.user) }.distinct().joinToString("|")
                     IconView(a, e.group.name, a.folderIcon(items), iconStyle, a.badgeStyle(), keys).also {
                         if (a.looks.badgeMode().shows) a.badges.show(it.image, keys)
+                        accessibleActions(it, { a.homeMenus.showPopup(it, e.group) })
                     }
                 }
             // Short label so the query survives the one-line ellipsis; the globe says "web".
@@ -1484,14 +1516,15 @@ class Drawer(private val a: MainActivity) {
                 android.graphics.Rect(0, top.toInt(), width, (top + step * s.size).toInt()).let { r ->
                     if (systemGestureExclusionRects.singleOrNull() != r) systemGestureExclusionRects = listOf(r)
                 }
-            val cx = width / 2f + 3 * a.dp
+            val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+            val cx = width / 2f + (if (rtl) -3 else 3) * a.dp
             s.forEachIndexed { i, l ->
                 val cy = top + step * i + step / 2
                 paint.color = if (i == current) a.m3.onSurface else a.m3.onSurfaceVariant
                 c.drawText(l, cx, cy - (paint.ascent() + paint.descent()) / 2, paint)
                 if (i == current && !search.hasFocus()) {
                     paint.color = a.m3.signalInk
-                    c.drawCircle(cx - 10 * a.dp, cy, 2.5f * a.dp, paint)
+                    c.drawCircle(cx + (if (rtl) 10 else -10) * a.dp, cy, 2.5f * a.dp, paint)
                 }
             }
         }
@@ -1572,7 +1605,7 @@ class Drawer(private val a: MainActivity) {
             return (getItem(pos)
                     ?.let { entryView(it, convert) }
                     ?.apply {
-                        if (style == DrawerStyle.LIST) setPadding((8 * a.dp).toInt(), 0, 0, 0)
+                        if (style == DrawerStyle.LIST) setPaddingRelative((8 * a.dp).toInt(), 0, 0, 0)
                         // A filler as tall as a real cell, or GridView misplaces the row. With the cell height known, a
                         // plain view will do:
                         // a real one (a folder, a contact) resolved icons or decoded a photo just to be hidden.

@@ -445,21 +445,29 @@ fun View.readAsSwitch(toggle: Toggle) {
 @SuppressLint("ViewConstructor")
 class Toggle(private val a: VulcanActivity, on: Boolean) : View(a) {
     private var pos = if (on) 1f else 0f
+    private var anim: ValueAnimator? = null
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val track = RectF()
     var checked = on
         set(v) {
             field = v
-            ValueAnimator.ofFloat(pos, if (v) 1f else 0f)
-                .apply {
+            anim?.cancel()
+            anim =
+                ValueAnimator.ofFloat(pos, if (v) 1f else 0f).apply {
                     duration = 180
                     addUpdateListener {
                         pos = it.animatedValue as Float
                         invalidate()
                     }
+                    start()
                 }
-                .start()
         }
+
+    override fun onDetachedFromWindow() {
+        anim?.cancel()
+        anim = null
+        super.onDetachedFromWindow()
+    }
 
     override fun onMeasure(w: Int, h: Int) = setMeasuredDimension((52 * a.dp).toInt(), (32 * a.dp).toInt())
 
@@ -479,7 +487,8 @@ class Toggle(private val a: VulcanActivity, on: Boolean) : View(a) {
         }
         paint.style = Paint.Style.FILL
         paint.color = blend(p.outline, p.onPrimary, pos)
-        canvas.drawCircle(16 * d + 20 * d * pos, height / 2f, (8 + 4 * pos) * d, paint)
+        val cx = if (layoutDirection == LAYOUT_DIRECTION_RTL) width - (16 * d + 20 * d * pos) else 16 * d + 20 * d * pos
+        canvas.drawCircle(cx, height / 2f, (8 + 4 * pos) * d, paint)
     }
 }
 
@@ -510,23 +519,30 @@ fun VulcanActivity.snackbar(message: String, millis: Long = 2500, onTimeout: () 
         root.removeView(bar)
         onUndo()
     }
+    val w =
+        if (root.width <= 0) FrameLayout.LayoutParams.MATCH_PARENT
+        else maxOf((120 * dp).toInt(), minOf(root.width - (32 * dp).toInt(), (560 * dp).toInt()))
     root.addView(
         bar,
-        FrameLayout.LayoutParams(
-                minOf(root.width - (32 * dp).toInt(), (560 * dp).toInt()),
-                -2,
-                Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
-            )
-            .apply {
-                // Settings doesn't keep [insets]; the window's own say where the navigation bar is.
-                @Suppress("DEPRECATION")
-                val nav = maxOf(insets.bottom, root.rootWindowInsets?.systemWindowInsetBottom ?: 0)
-                bottomMargin = nav + (16 * dp).toInt()
-            },
+        FrameLayout.LayoutParams(w, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            // Settings doesn't keep [insets]; the window's own say where the navigation bar is.
+            @Suppress("DEPRECATION") val nav = maxOf(insets.bottom, root.rootWindowInsets?.systemWindowInsetBottom ?: 0)
+            bottomMargin = nav + (16 * dp).toInt()
+        },
     )
     bar.translationY = 24 * dp
     bar.alpha = 0f
     bar.animate().translationY(0f).alpha(1f).setDuration(200).start()
+    val timeout =
+        if (Build.VERSION.SDK_INT >= 29)
+            getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+                .getRecommendedTimeoutMillis(
+                    millis.toInt(),
+                    android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT or
+                        android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS,
+                )
+                .toLong()
+        else millis
     bar.postDelayed(
         {
             if (bar.parent != null) {
@@ -534,6 +550,6 @@ fun VulcanActivity.snackbar(message: String, millis: Long = 2500, onTimeout: () 
                 onTimeout()
             }
         },
-        millis,
+        timeout,
     )
 }

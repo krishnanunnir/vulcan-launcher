@@ -76,7 +76,9 @@ fun fitItems(
 
 /** First free cell rectangle of size [w]x[h] on [page] (or any page from it onward), or null. */
 fun firstFreeSpot(items: List<Item>, pages: Int, cols: Int, rows: Int, w: Int, h: Int, page: Int = 0): Item? {
-    for (p in (page until pages) + (0 until page)) for (y in 0..rows - h) for (x in 0..cols - w) if (
+    if (pages <= 0) return null
+    val start = page.coerceIn(0, pages - 1)
+    for (p in (start until pages) + (0 until start)) for (y in 0..rows - h) for (x in 0..cols - w) if (
         items.none { it.page == p && overlaps(x, y, w, h, it.x, it.y, it.w, it.h) }
     )
         return Item(p, x, y, w, h)

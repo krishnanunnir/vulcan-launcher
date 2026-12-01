@@ -94,9 +94,18 @@ fun keepWidgets(items: List<Item>, valid: (Int) -> Boolean): List<Item> = items.
 fun restoredWidgets(items: List<Item>, provider: (Int) -> String?, canAdd: (Item) -> Boolean): List<Item> =
     items.mapNotNull { i ->
         if (!i.isWidget) return@mapNotNull i
-        val noted = if (i.pkg.isEmpty()) null else "${i.pkg}/${i.cls}"
+        val notedById =
+            (listOf(i) + i.children).associate { w ->
+                w.widgetId to (if (w.pkg.isEmpty()) null else "${w.pkg}/${w.cls}")
+            }
+        val noted = notedById[i.widgetId]
+        val frontMismatch = noted != null && provider(i.widgetId).let { it != null && it != noted }
         val ids =
-            i.widgetIds.filter { id -> provider(id)?.let { id != i.widgetId || noted == null || it == noted } == true }
+            i.widgetIds.filter { id ->
+                val actual = provider(id) ?: return@filter false
+                val expected = notedById[id]
+                if (expected != null) actual == expected else !frontMismatch
+            }
         // ponytail: a stack whose IDs are all gone comes back as its front widget's spot only; note each one's provider
         // if missed
         i.copy(pkg = "", cls = "", user = 0).withWidgets(ids)
@@ -467,8 +476,14 @@ class Store(private val context: Context) {
             PageAdoption.MOVE ->
                 prefs
                     .edit()
-                    .apply { old.forEach { (k, v) -> putString(k, v) } }
-                    .putString("version", LAYOUT_VERSION.toString())
+                    .apply {
+                        old.forEach { (k, v) -> putString(k, v) }
+                        // Only bump to version 3 once pages is present (or on restore), so a pre-0.16 upgrade with
+                        // only defaultPage set can still adopt PRE_NOVA_DEFAULTS["pages"] right after Store.<init>.
+                        if ("pages" in old || all.containsKey("pages") || restored) {
+                            putString("version", LAYOUT_VERSION.toString())
+                        }
+                    }
                     .commit()
             PageAdoption.DROP -> {}
         }
@@ -579,8 +594,8 @@ class Store(private val context: Context) {
         // it).
         val awm = android.appwidget.AppWidgetManager.getInstance(context)
         val um = context.getSystemService(android.os.UserManager::class.java)
-        val items =
-            stored.items.map { i ->
+        fun annotateWidget(i: Item): Item {
+            val annotated =
                 (if (i.isWidget) awm.getAppWidgetInfo(i.widgetId) else null)?.let { w ->
                     i.copy(
                         pkg = w.provider.packageName,
@@ -588,7 +603,11 @@ class Store(private val context: Context) {
                         user = um.getSerialNumberForUser(w.profile),
                     )
                 } ?: i
-            }
+            return if (annotated.isWidget && annotated.children.isNotEmpty())
+                annotated.copy(children = annotated.children.map(::annotateWidget))
+            else annotated
+        }
+        val items = stored.items.map(::annotateWidget)
         // A backup keeps the launch counts where they always were, in data.
         val data =
             (data.all.filterKeys { it !in PASSING_STATE }.mapValues { it.value.toString() } +
@@ -628,11 +647,14 @@ class Store(private val context: Context) {
         // What's about to be replaced stays restorable from Settings. It throws, and nothing is replaced, if it can't
         // be saved.
         if (replacedLayout) rotateAutoBackup()
+        // Preserve device-local clockHiddenByUs across full restore so Vulcan still knows to unhide the clock.
+        val clockHidden = context.getSharedPreferences("looks", Context.MODE_PRIVATE).getString("clockHiddenByUs", null)
         for ((name, values) in files) context
             .getSharedPreferences(name, Context.MODE_PRIVATE)
             .edit()
             .apply {
                 if (replacedLayout) clear()
+                if (replacedLayout && name == "looks" && clockHidden != null) putString("clockHiddenByUs", clockHidden)
                 // data keeps its flags as booleans; the backup has them as "true"/"false"
                 values.forEach { (k, v) ->
                     if (restoredKey(name, k)) {
@@ -654,7 +676,18 @@ class Store(private val context: Context) {
         rotateAutoBackup()
     }
         .let { _ ->
-            (FILES + "usage").forEach { context.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().commit() }
+            val clockHidden =
+                context.getSharedPreferences("looks", Context.MODE_PRIVATE).getString("clockHiddenByUs", null)
+            (FILES + "usage").forEach {
+                context
+                    .getSharedPreferences(it, Context.MODE_PRIVATE)
+                    .edit()
+                    .apply {
+                        clear()
+                        if (it == "looks" && clockHidden != null) putString("clockHiddenByUs", clockHidden)
+                    }
+                    .commit()
+            }
         }
 
     companion object {
@@ -703,7 +736,19 @@ val BACKUP_HOW_TO =
  */
 /** data keys that say where a welcome or a widget's setup stands: true of the moment, so they stay out of backups. */
 val PASSING_STATE =
-    setOf("welcome", "welcomeStep", "welcomeImport", "pendingWidget", "pendingSlot", "widgetToNow", RESTORING_WIDGETS)
+    setOf(
+        "welcome",
+        "welcomeStep",
+        "welcomeImport",
+        "pendingWidget",
+        "pendingSlot",
+        "widgetToNow",
+        RESTORING_WIDGETS,
+        REPIN_SHORTCUTS,
+    )
+
+/** data keys whose stored string value is JSON (not plain user text like allTabName). */
+private val JSON_DATA_KEYS = setOf("hidden", "favourites", "groups", "custom", "launches", "drawerOrder", "nowCustom")
 
 /** data keys read with getBoolean, which throws on text: on every start, for a hand-edited "hideWorkTab": "on". */
 val DATA_FLAGS =
@@ -829,12 +874,19 @@ fun readableBackup(
             "data",
             JSONObject().apply {
                 data.forEach { (k, v) ->
-                    put(
-                        k,
-                        runCatching { org.json.JSONTokener(v).nextValue() }
-                            .getOrNull()
-                            ?.takeIf { it is JSONObject || it is JSONArray } ?: v,
-                    )
+                    val parsed =
+                        if (k !in JSON_DATA_KEYS) null
+                        else
+                            runCatching {
+                                val t = v.trim()
+                                when {
+                                    t.startsWith("{") -> JSONObject(t)
+                                    t.startsWith("[") -> JSONArray(t)
+                                    else -> null
+                                }
+                            }
+                                .getOrNull()
+                    put(k, parsed ?: v)
                 }
             },
         )
@@ -932,6 +984,7 @@ fun legacyBackupFiles(root: JSONObject): BackupFiles {
                 val o = root.optJSONObject(name) ?: JSONObject()
                 o.keys()
                     .asSequence()
+                    .filter { !o.isNull(it) }
                     .associateWith { o.get(it).toString() }
                     .filter { (k, v) ->
                         (name != "looks" || choiceOf(k)?.accepts(v) != false).also { if (!it) rejected += "$k=$v" }
@@ -981,6 +1034,7 @@ fun readableBackupFiles(root: JSONObject, cls: (pkg: String, user: Long) -> Stri
     val looks = HashMap<String, String>()
     root.optJSONObject("settings")?.let { s ->
         for (k in s.keys()) {
+            if (s.isNull(k)) continue
             val v =
                 when (val raw = s.get(k)) {
                     true -> "on"
@@ -1007,8 +1061,9 @@ fun readableBackupFiles(root: JSONObject, cls: (pkg: String, user: Long) -> Stri
     // Subgrid factors are 1 and 2: any other (a hand edit) is the settings' own.
     val sub = home.optInt("sub").takeIf { it == 1 || it == 2 } ?: if (looks["subgrid"] == "on") 2 else 1
     val data =
-        root.optJSONObject("data")?.let { d -> d.keys().asSequence().associateWith { d.get(it).toString() } }
-            ?: emptyMap()
+        root.optJSONObject("data")?.let { d ->
+            d.keys().asSequence().filter { !d.isNull(it) }.associateWith { d.get(it).toString() }
+        } ?: emptyMap()
     // home's page settings win over settings' (a backup from before layout version 3 has only those), each read as the
     // layout decoder reads them: out of range is held to it, missing is one page, the first.
     fun page(k: String) = home.opt(k)?.takeIf { it != JSONObject.NULL }?.toString() ?: looks[k]

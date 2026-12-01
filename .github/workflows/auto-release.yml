@@ -103,8 +103,9 @@ jobs:
           # F-Droid shows fastlane changelogs/<versionCode>.txt, max 500 bytes. A hand-written one wins.
           cl=fastlane/metadata/android/en-US/changelogs/$code.txt
           if [ -z "$HEAL" ] && [ ! -f "$cl" ]; then
-            # Whole lines only, up to 500 bytes. ponytail: wording is the raw commit subjects; hand-write $cl for nicer text.
-            awk '{ n += length($0) + 1; if (n > 500) exit; print }' "$RUNNER_TEMP/changes.txt" > "$cl"
+            # Whole lines only, up to 500 bytes (LC_ALL=C counts UTF-8 bytes, not characters). ponytail: wording is the raw commit subjects; hand-write $cl for nicer text.
+            LC_ALL=C awk '{ n += length($0) + 1; if (n > 500) exit; print }' "$RUNNER_TEMP/changes.txt" > "$cl"
+            [ -s "$cl" ] || echo "Small fixes and improvements." > "$cl"
           fi
 
           if [ -z "$HEAL" ]; then

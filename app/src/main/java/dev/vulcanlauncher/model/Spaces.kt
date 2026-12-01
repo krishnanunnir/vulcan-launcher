@@ -124,7 +124,7 @@ class Spaces(private val um: UserManager, private val launcherApps: LauncherApps
 
     /** A locked Private Space shows none of its apps, anywhere. */
     val privateLocked
-        get() = privateUser?.let { state(it) == SpaceState.OFF } ?: false
+        get() = privateUser?.let { state(it) != SpaceState.ON } ?: false
 
     val work
         get() = kinds.filterValues { it == Profile.WORK }.keys
@@ -151,7 +151,7 @@ class Spaces(private val um: UserManager, private val launcherApps: LauncherApps
                     } catch (e: SecurityException) {
                         Outcome.NOT_HOME
                     } catch (e: Exception) {
-                        refuse(u)
+                        if (pause) refuse(u) else Outcome.FAILED
                     }
                 }
                 .minBy { it.ordinal }

@@ -11,13 +11,12 @@ cd "$(dirname "$0")/.."
 export JAVA_HOME=${JAVA_HOME:-/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home}
 
 tools/format.sh --check >/dev/null 2>&1 || { echo "Needs formatting: run tools/format.sh" >&2; exit 1; }
-./gradlew -q testDebugUnitTest assembleDebug
-echo "ok: formatting, unit tests, debug build"
+./gradlew -q testDebugUnitTest assembleDebug assembleDebugAndroidTest
+echo "ok: formatting, unit tests, debug and androidTest builds"
 
 s=${ANDROID_SERIAL:-}
 [ -n "$s" ] || exit 0
 case $s in emulator-*) ;; *) echo "$s isn't an emulator; not running the on-device checks there" >&2; exit 1 ;; esac
-./gradlew -q assembleDebugAndroidTest
 adb -s "$s" install -r app/build/outputs/apk/debug/app-debug.apk >/dev/null
 adb -s "$s" install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk >/dev/null
 adb -s "$s" shell cmd package set-home-activity dev.vulcanlauncher/.MainActivity >/dev/null

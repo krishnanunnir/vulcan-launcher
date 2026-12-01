@@ -31,6 +31,7 @@ import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tone
 import dev.vulcanlauncher.ui.well
 import dev.vulcanlauncher.ui.with
+import kotlin.math.roundToInt
 
 // Custom colours: one row per colour role (COLOR_ROLES), each opening a picker (swatches, HSV sliders, hex field). A
 // colour is saved
@@ -452,7 +453,7 @@ private fun VulcanActivity.colorSheet(
                 android.text.InputType.TYPE_CLASS_TEXT or
                     android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
                     android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            filters = arrayOf(android.text.InputFilter.LengthFilter(7))
+            filters = arrayOf(android.text.InputFilter.LengthFilter(11))
             contentDescription = getString(R.string.exact_color)
             // A slot pressed into the sheet, led by a dot in the colour it holds.
             background = rounded(m3.well, 16 * dp)
@@ -484,9 +485,9 @@ private fun VulcanActivity.colorSheet(
     lateinit var update: (Int?, Boolean) -> Unit
     val sliders =
         listOf(
-            Slider(R.string.hsv_hue, 359, "°", { hsv[0].toInt() }, { hsv[0] = it.toFloat() }),
-            Slider(R.string.hsv_saturation, 100, "%", { (hsv[1] * 100).toInt() }, { hsv[1] = it / 100f }),
-            Slider(R.string.hsv_brightness, 100, "%", { (hsv[2] * 100).toInt() }, { hsv[2] = it / 100f }),
+            Slider(R.string.hsv_hue, 359, "°", { hsv[0].roundToInt() % 360 }, { hsv[0] = it.toFloat() }),
+            Slider(R.string.hsv_saturation, 100, "%", { (hsv[1] * 100f).roundToInt() }, { hsv[1] = it / 100f }),
+            Slider(R.string.hsv_brightness, 100, "%", { (hsv[2] * 100f).roundToInt() }, { hsv[2] = it / 100f }),
         )
     sliders[0].track.colors = IntArray(7) { Color.HSVToColor(floatArrayOf(it * 60f % 360, 1f, 1f)) }
 
@@ -676,8 +677,8 @@ private fun VulcanActivity.colorSheet(
             override fun afterTextChanged(s: Editable) {
                 if (updating) return
                 val c =
-                    Regex("#?[0-9a-fA-F]{6}").matchEntire(s.trim())?.let {
-                        Color.parseColor("#" + it.value.removePrefix("#"))
+                    Regex("#?([0-9a-fA-F]{6}|[0-9a-fA-F]{8})").matchEntire(s.trim())?.let {
+                        Color.parseColor("#" + it.groupValues[1].takeLast(6))
                     }
                 if (c == null) {
                     saveButton?.isEnabled = false
@@ -774,7 +775,7 @@ fun VulcanActivity.pickTabColor(
     val auto = tabFill()
     colorSheet(
         R.string.tab_color,
-        current?.let(Color::parseColor) ?: auto,
+        current?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: auto,
         current == null,
         auto,
         R.string.color_from_theme,
@@ -856,7 +857,7 @@ fun SettingsActivity.pickTheme(c: Choice, save: (String) -> Unit) {
                 val wallpaper = palette(this@pickTheme, darkPanels, "system").signal
                 colorSheet(
                     R.string.theme_yours,
-                    mine?.let(Color::parseColor) ?: wallpaper,
+                    mine?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: wallpaper,
                     false,
                     wallpaper,
                     R.string.theme_wallpaper,

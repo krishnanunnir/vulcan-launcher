@@ -160,6 +160,12 @@ class NowAhead(private val a: MainActivity) {
         if (a.resumed && a.looks.on("nowPage")) a.root.postDelayed(builder, 800)
     }
 
+    /** Drops any prebuilt panel and cancels a pending build (called on rebuild/destroy). */
+    fun clear() {
+        ready = null
+        a.root.removeCallbacks(builder)
+    }
+
     /** [prepare]'s delayed build; not while the page is open (a widget's frame can only be in one page). */
     private fun build() {
         if (a.overlay?.kind == OverlayKind.NOW || a.isFinishing || a.isDestroyed || !a.looks.on("nowPage")) return
@@ -262,7 +268,9 @@ private fun MainActivity.buildNow(): NowPanel {
             when {
                 sessions.isFailure ->
                     action(getString(R.string.now_notification_access)) {
-                        startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        runCatching {
+                            startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        }
                     }
                 c == null -> return null
                 else ->
@@ -336,7 +344,7 @@ private fun MainActivity.buildNow(): NowPanel {
                                 c.transportControls.skipToNext()
                             },
                         )
-                        setOnClickListener { c.sessionActivity?.let { runCatching { it.send() } } }
+                        setOnClickListener { c.sessionActivity?.let { runCatching { it.sendAllowed() } } }
                     }
             },
         )
@@ -386,7 +394,7 @@ private fun MainActivity.buildNow(): NowPanel {
                         CalendarContract.Instances.END,
                         CalendarContract.Instances.ALL_DAY,
                     ),
-                    null,
+                    "${CalendarContract.Instances.VISIBLE}=1 AND ${CalendarContract.Instances.SELF_ATTENDEE_STATUS}!=${CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED}",
                     null,
                     "${CalendarContract.Instances.BEGIN} ASC",
                 )
@@ -462,7 +470,7 @@ private fun MainActivity.buildNow(): NowPanel {
                         val look = ContactsContract.Contacts.getLookupUri(c.getLong(0), c.getString(1))
                         row.addView(
                             contactView(c.getString(2) ?: "", c.getString(3)) {
-                                startActivity(Intent(Intent.ACTION_VIEW, look))
+                                runCatching { startActivity(Intent(Intent.ACTION_VIEW, look)) }
                             },
                         )
                     }
@@ -813,6 +821,26 @@ class NowPanel(private val a: MainActivity) : FrameLayout(a) {
     private var downY = 0f
     private var velocity: android.view.VelocityTracker? = null
 
+    override fun onDetachedFromWindow() {
+        anim?.cancel()
+        anim = null
+        velocity?.recycle()
+        velocity = null
+        super.onDetachedFromWindow()
+    }
+
+    private fun childCanScrollRight(v: View, rawX: Float, rawY: Float): Boolean {
+        val loc = IntArray(2).also(v::getLocationOnScreen)
+        if (rawX < loc[0] || rawX > loc[0] + v.width || rawY < loc[1] || rawY > loc[1] + v.height) return false
+        if (v !== this && v.canScrollHorizontally(1)) return true
+        if (v is android.view.ViewGroup) {
+            for (i in 0 until v.childCount) {
+                if (childCanScrollRight(v.getChildAt(i), rawX, rawY)) return true
+            }
+        }
+        return false
+    }
+
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -822,7 +850,9 @@ class NowPanel(private val a: MainActivity) : FrameLayout(a) {
             }
             MotionEvent.ACTION_MOVE -> {
                 val dx = downX - ev.rawX
-                if (dx > slop && dx > 2 * kotlin.math.abs(ev.rawY - downY)) {
+                if (
+                    dx > slop && dx > 2 * kotlin.math.abs(ev.rawY - downY) && !childCanScrollRight(this, downX, downY)
+                ) {
                     parent?.requestDisallowInterceptTouchEvent(true) // a child claim on home's touch
                     downX = ev.rawX // follow from here, without jumping the slop
                     velocity = android.view.VelocityTracker.obtain()

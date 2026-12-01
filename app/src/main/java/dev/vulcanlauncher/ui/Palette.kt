@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
 
 /** Linear mix of two ARGB colours; [f] 0 gives [a], 1 gives [b]. */
 fun blend(a: Int, b: Int, f: Float): Int {
-    fun ch(s: Int) = ((a shr s and 255) * (1 - f) + (b shr s and 255) * f).roundToInt() shl s
+    fun ch(s: Int) = ((a shr s and 255) * (1 - f) + (b shr s and 255) * f).roundToInt().coerceIn(0, 255) shl s
     return ch(24) or ch(16) or ch(8) or ch(0)
 }
 
@@ -337,4 +337,4 @@ fun palette(c: Context, dark: Boolean, accent: String, ov: Map<String, Int> = em
 }
 
 /** This colour with its alpha scaled to [percent]. */
-fun Int.withAlpha(percent: Int) = this and 0xFFFFFF or ((Color.alpha(this) * percent / 100) shl 24)
+fun Int.withAlpha(percent: Int) = this and 0xFFFFFF or (((this ushr 24) * percent.coerceIn(0, 100) / 100) shl 24)

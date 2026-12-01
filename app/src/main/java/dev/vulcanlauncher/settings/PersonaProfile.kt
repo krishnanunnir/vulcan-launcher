@@ -22,6 +22,7 @@ internal class PersonaProfile(private val activity: SettingsActivity, val person
     LinearLayout(activity) {
     private val dp = activity.dp
     internal val card = PersonaCard(activity, persona)
+    private var sharing = false
 
     private fun px(value: Int) = (value * dp).roundToInt()
 
@@ -181,34 +182,47 @@ internal class PersonaProfile(private val activity: SettingsActivity, val person
     }
 
     private fun share() {
-        try {
-            val bitmap = Bitmap.createBitmap(1080, 1350, Bitmap.Config.ARGB_8888)
-            val uri =
-                try {
-                    card.render(Canvas(bitmap), 1080f, 1350f)
-                    PersonaCardProvider.save(activity, bitmap)
-                } finally {
-                    bitmap.recycle()
+        if (sharing) return
+        sharing = true
+        val appContext = activity.applicationContext
+        val text =
+            activity.getString(
+                R.string.persona_share_text,
+                persona.name,
+                activity.getString(persona.title),
+                activity.getString(persona.tagline),
+            )
+        val title = activity.getString(R.string.persona_share)
+        java.lang
+            .Thread {
+                val result = runCatching {
+                    val bitmap = Bitmap.createBitmap(1080, 1350, Bitmap.Config.ARGB_8888)
+                    try {
+                        card.render(Canvas(bitmap), 1080f, 1350f)
+                        PersonaCardProvider.save(appContext, bitmap)
+                    } finally {
+                        bitmap.recycle()
+                    }
                 }
-            val send =
-                Intent(Intent.ACTION_SEND).apply {
-                    type = "image/png"
-                    putExtra(Intent.EXTRA_STREAM, uri)
-                    putExtra(
-                        Intent.EXTRA_TEXT,
-                        activity.getString(
-                            R.string.persona_share_text,
-                            persona.name,
-                            activity.getString(persona.title),
-                            activity.getString(persona.tagline),
-                        ),
-                    )
-                    clipData = ClipData.newUri(activity.contentResolver, "", uri)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                post {
+                    sharing = false
+                    if (activity.isDestroyed) return@post
+                    result
+                        .onSuccess { uri ->
+                            val send =
+                                Intent(Intent.ACTION_SEND).apply {
+                                    type = "image/png"
+                                    putExtra(Intent.EXTRA_STREAM, uri)
+                                    putExtra(Intent.EXTRA_TEXT, text)
+                                    clipData = ClipData.newUri(activity.contentResolver, "", uri)
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                            runCatching { activity.startActivity(Intent.createChooser(send, title)) }
+                                .onFailure { activity.toast(R.string.persona_share_failed) }
+                        }
+                        .onFailure { activity.toast(R.string.persona_share_failed) }
                 }
-            activity.startActivity(Intent.createChooser(send, activity.getString(R.string.persona_share)))
-        } catch (_: Exception) {
-            activity.toast(R.string.persona_share_failed)
-        }
+            }
+            .start()
     }
 }

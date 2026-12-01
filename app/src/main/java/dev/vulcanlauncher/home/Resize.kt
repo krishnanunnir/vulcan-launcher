@@ -18,11 +18,21 @@ import kotlin.math.roundToInt
 fun MainActivity.showResize(cell: CellLayout, item: Item, v: View, minW: Int, minH: Int, canW: Boolean, canH: Boolean) {
     val frame = ResizeFrame(this, cell, item, v, minW, minH, canW, canH)
     showOverlay(
-        Overlay(OverlayKind.RESIZE, frame) {
+        Overlay(
+            OverlayKind.RESIZE,
+            frame,
+            refresh = {
+                val live = views[item]
+                if (live == null) false
+                else {
+                    frame.rebind(live)
+                    true
+                }
+            },
+        ) {
             val n = frame.result()
             val i = items.indexOf(item)
-            if (n != item && i >= 0) replace(i, n)
-            else v.layoutParams = CellLayout.CellParams(item.x, item.y, item.w, item.h) // the live preview, undone
+            if (n != item && i >= 0) replace(i, n) else frame.restore() // the live preview, undone
         },
     )
 }
@@ -32,12 +42,21 @@ class ResizeFrame(
     private val a: MainActivity,
     private val cell: CellLayout,
     private val item: Item,
-    private val widget: View,
+    private var widget: View,
     private val minW: Int,
     private val minH: Int,
     private val canW: Boolean,
     private val canH: Boolean,
 ) : View(a) {
+    fun rebind(v: View) {
+        widget = v
+        widget.layoutParams = CellLayout.CellParams(l, t, r - l, b - t)
+    }
+
+    fun restore() {
+        widget.layoutParams = CellLayout.CellParams(item.x, item.y, item.w, item.h)
+    }
+
     private var l = item.x
     private var t = item.y
     private var r = item.x + item.w
@@ -107,12 +126,17 @@ class ResizeFrame(
         val rc = rect()
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                edge = handles(rc).indexOfFirst { (x, y) -> hypot(ev.x - x, ev.y - y) < 32 * a.dp }
-                if (edge >= 0 && !(if (edge % 2 == 0) canW else canH)) edge = -1
+                edge =
+                    handles(rc)
+                        .withIndex()
+                        .firstOrNull { (i, p) ->
+                            (if (i % 2 == 0) canW else canH) && hypot(ev.x - p.first, ev.y - p.second) < 32 * a.dp
+                        }
+                        ?.index ?: -1
                 if (edge < 0 && !rc.contains(ev.x, ev.y)) a.closeOverlay()
             }
             MotionEvent.ACTION_MOVE ->
-                if (edge >= 0) {
+                if (edge >= 0 && cell.cellW > 0 && cell.cellH > 0) {
                     val (ox, oy) = cellOrigin()
                     val cx = cell.column(ev.x - ox).roundToInt()
                     val cy = ((ev.y - oy) / cell.cellH).roundToInt()

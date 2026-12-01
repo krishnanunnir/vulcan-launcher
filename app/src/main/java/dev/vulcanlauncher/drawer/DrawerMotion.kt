@@ -48,6 +48,9 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
     var held = false
         private set
 
+    private var lastBlur = -1
+    private var pullBase = 0f
+
     /**
      * Finger travel that fully opens or closes the drawer (Launcher3's phones: 300 dp; shorter here, so it's quicker).
      */
@@ -90,7 +93,13 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
         for (i in 0 until d.root.childCount) d.root.getChildAt(i).alpha = apps
         d.root.translationY = (1 - progress) * travel()
         val home = span(progress, 0f, 0.3f)
-        if (d.glass && a.glassBlur) d.root.semBlur((40 * a.dp * home).toInt(), a.glassTint(true), 0f)
+        if (d.glass && a.glassBlur) {
+            val r = (40 * a.dp * home).toInt()
+            if (r != lastBlur) {
+                lastBlur = r
+                d.root.semBlur(r, a.glassTint(true), 0f)
+            }
+        }
         if (a.overlay == null) a.depth.set(home, blur = !handover)
         if (handover) {
             a.content.alpha = 1 - home
@@ -104,6 +113,7 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
      */
     fun settle(open: Boolean, speed: Float? = null) {
         stop()
+        held = false
         val to = if (open) 1f else 0f
         val left = kotlin.math.abs(to - progress)
         // Already there: finish now, so the keyboard isn't held back by an animation that moves nothing.
@@ -164,6 +174,8 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
         d.root.translationY = d.root.height.toFloat()
         progress = 0f
         held = false
+        lastBlur = -1
+        pullBase = 0f
     }
 
     /**
@@ -174,11 +186,14 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
     fun pull(up: Float, vy: Float, end: Boolean): Boolean {
         if (!end && !d.visible && up <= 0f) return false
         // Once per gesture: a close still animating (held is false until this pull moves) is forgotten too.
-        if (!d.visible || !held) d.prepare()
+        if (!d.visible || !held) {
+            pullBase = if (d.visible) progress else 0f
+            d.prepare()
+        }
         stop()
         held = !end
         // On release too: the last MOVE can lag well behind where the finger lifted when input comes in sparse.
-        setProgress(up / travel())
+        setProgress(pullBase + up / travel())
         if (end) {
             val open = release(vy, 0.3f)
             if (open && !armed) d.root.tick() // a fling that never crossed the line still gets its tick

@@ -51,7 +51,9 @@ const val ITEM_OWN = -1
 
 /** Package and class from an intent URI ("#Intent;…;component=pkg/.Cls;end"), or null when it names no component. */
 fun intentComponent(intent: String): Pair<String, String>? {
-    val c = Regex("component=([^;]+)").find(intent)?.groupValues?.get(1) ?: return null
+    val body = intent.indexOf("#Intent;").let { if (it >= 0) intent.substring(it) else intent }
+    val raw = Regex("(?:^|;)component=([^;]+)").find(body)?.groupValues?.get(1) ?: return null
+    val c = runCatching { java.net.URLDecoder.decode(raw.replace("+", "%2B"), "UTF-8") }.getOrDefault(raw)
     val pkg = c.substringBefore("/")
     val cls = c.substringAfter("/", "")
     if (pkg.isEmpty() || cls.isEmpty()) return null
@@ -60,11 +62,10 @@ fun intentComponent(intent: String): Pair<String, String>? {
 
 /** (package, shortcut id) of a deep-shortcut intent, or null. */
 fun intentShortcut(intent: String): Pair<String, String>? {
-    val id = Regex("S\\.shortcut_id=([^;]+)").find(intent)?.groupValues?.get(1) ?: return null
+    val body = intent.indexOf("#Intent;").let { if (it >= 0) intent.substring(it) else intent }
+    val id = Regex("(?:^|;)S\\.shortcut_id=([^;]+)").find(body)?.groupValues?.get(1) ?: return null
     val pkg =
-        Regex("(?:^|;)package=([^;]+)").find(intent)?.groupValues?.get(1)
-            ?: intentComponent(intent)?.first
-            ?: return null
+        Regex("(?:^|;)package=([^;]+)").find(body)?.groupValues?.get(1) ?: intentComponent(intent)?.first ?: return null
     // A malformed %xx drops this shortcut, not the whole import.
     return runCatching { pkg to java.net.URLDecoder.decode(id.replace("+", "%2B"), "UTF-8") }.getOrNull()
 }
@@ -73,10 +74,10 @@ fun intentShortcut(intent: String): Pair<String, String>? {
  * A widget's spot from its provider ("pkg/.Cls"), filled with a new widget of that kind after the import. Null for the
  * other launcher's own widgets ("pkg/#custom-widget-0"), which exist only inside it.
  */
-fun widgetSlot(provider: String): Item? =
+fun widgetSlot(provider: String, user: Long = 0L): Item? =
     intentComponent("component=$provider")
         ?.takeIf { '#' !in it.second }
-        ?.let { (pkg, cls) -> Item(0, 0, 0, pkg = pkg, cls = cls, action = WIDGET_SLOT) }
+        ?.let { (pkg, cls) -> Item(0, 0, 0, pkg = pkg, cls = cls, user = maxOf(0L, user), action = WIDGET_SLOT) }
 
 /**
  * In Store.data: set by an import with widgets, until each spot is filled or the user stops
@@ -155,7 +156,7 @@ fun importToItems(rows: List<ImportRow>, screenRank: Map<Long, Int>, dockCols: I
                     else Item(0, 0, 0, folder = true, label = r.title.ifEmpty { "Folder" }, children = kids)
                 }
                 ITEM_WIDGET,
-                ITEM_CUSTOM_WIDGET -> widgetSlot(r.provider)
+                ITEM_CUSTOM_WIDGET -> widgetSlot(r.provider, r.profileId)
                 else -> leaf(r)
             }
         if (base == null) {
@@ -188,11 +189,46 @@ fun importToItems(rows: List<ImportRow>, screenRank: Map<Long, Int>, dockCols: I
 /** A cell or span from a backup row, in whole cells: NaN (which roundToInt throws on) is -1, off the grid. */
 private fun cell(d: Double) = if (d.isNaN()) -1 else d.roundToInt()
 
+private fun unescapeXml(s: String): String =
+    if ('&' !in s) s
+    else
+        Regex("&(?:#x([0-9a-fA-F]+)|#(\\d+)|(amp|quot|apos|lt|gt));").replace(s) { m ->
+            when {
+                m.groupValues[1].isNotEmpty() -> m.groupValues[1].toIntOrNull(16)?.toChar()?.toString() ?: m.value
+                m.groupValues[2].isNotEmpty() -> m.groupValues[2].toIntOrNull()?.toChar()?.toString() ?: m.value
+                else ->
+                    when (m.groupValues[3]) {
+                        "amp" -> "&"
+                        "quot" -> "\""
+                        "apos" -> "'"
+                        "lt" -> "<"
+                        "gt" -> ">"
+                        else -> m.value
+                    }
+            }
+        }
+
 /** A SharedPreferences XML file's int, long, float, boolean and string values by name. */
-fun prefValues(xml: String): Map<String, String> =
-    Regex("<(?:int|string|long|float|boolean)\\s+name=\"([^\"]+)\"(?:\\s+value=\"([^\"]*)\"\\s*/>|>([^<]*)</string>)")
-        .findAll(xml)
-        .associate { m -> m.groupValues[1] to (m.groupValues[2].ifEmpty { m.groupValues[3] }) }
+fun prefValues(xml: String): Map<String, String> {
+    val out = LinkedHashMap<String, String>()
+    val attr = Regex("""(\w+)\s*=\s*"([^"]*)"""")
+    // Self-closing scalar tags (<int name="…" value="…" /> in either attribute order).
+    Regex("""<(?:int|long|float|boolean|string)\s+([^>]*?)\s*/>""").findAll(xml).forEach { m ->
+        val attrs = attr.findAll(m.groupValues[1]).associate { it.groupValues[1] to unescapeXml(it.groupValues[2]) }
+        val name = attrs["name"] ?: return@forEach
+        out[name] = attrs["value"] ?: ""
+    }
+    // <string name="…">…</string>, with CDATA or XML entities (not self-closing <string .../>).
+    Regex("""<string\s+([^>]*?[^/])>(.*?)</string>""", RegexOption.DOT_MATCHES_ALL).findAll(xml).forEach { m ->
+        val attrs = attr.findAll(m.groupValues[1]).associate { it.groupValues[1] to unescapeXml(it.groupValues[2]) }
+        val name = attrs["name"] ?: return@forEach
+        val body = m.groupValues[2]
+        out[name] =
+            if (body.startsWith("<![CDATA[") && body.endsWith("]]>")) body.substring(9, body.length - 3)
+            else unescapeXml(body)
+    }
+    return out
+}
 
 /**
  * Vulcan setting [ours] set to [n], kept within what the setting allows (a value outside it shows wrong in settings and
@@ -247,10 +283,10 @@ fun importedPrefs(xml: String): Map<String, String> {
             Triple("desktop_grid", "desktop_grid_rows", "desktop_grid_cols"),
             Triple("drawer_grid", "drawer_app_grid_rows", "drawer_app_grid_cols"),
         )) Regex("^(\\d+)x(\\d+)").find(values[grid].orEmpty().trim())?.let { m ->
-        values.putIfAbsent(rows, m.groupValues[1])
-        values.putIfAbsent(cols, m.groupValues[2])
+        values[rows] = m.groupValues[1]
+        values[cols] = m.groupValues[2]
     }
-    values["workspace_screen_count"]?.let { values.putIfAbsent("desktop_page_count", it) }
+    values["workspace_screen_count"]?.let { values["desktop_page_count"] = it }
     val map =
         mapOf(
             "desktop_grid_cols" to "cols",
@@ -323,7 +359,8 @@ fun readArchive(input: InputStream, tooLarge: String): BackupArchive {
     buffered.mark(64)
     val head = ByteArray(64).let { it.copyOf(maxOf(0, buffered.read(it))) }
     buffered.reset()
-    if (head.decodeToString().trimStart().startsWith("{")) return BackupArchive(emptyMap(), isJson = true)
+    if (head.decodeToString().removePrefix("\uFEFF").trimStart().startsWith("{"))
+        return BackupArchive(emptyMap(), isJson = true)
     val files = LinkedHashMap<String, ByteArray>()
     var left = 4 * MAX_BACKUP_BYTES
     val skip =
@@ -441,9 +478,9 @@ fun Context.withLaunchers(text: Int): String = getString(text, importLaunchers()
 /** Reads another launcher's backup chosen by the user. Throws with a readable message when it isn't one. */
 fun readLauncherBackup(context: Context, uri: Uri): ImportedBackup {
     val archive =
-        context.contentResolver.openInputStream(uri)!!.use {
-            readArchive(it, context.getString(R.string.backup_too_large))
-        }
+        (context.contentResolver.openInputStream(uri)
+                ?: throw ImportProblem(context.withLaunchers(R.string.not_launcher_backup)))
+            .use { readArchive(it, context.getString(R.string.backup_too_large)) }
     if (archive.isJson) throw ImportProblem(context.getString(R.string.import_is_vulcan))
     val format =
         BACKUP_FORMATS.firstOrNull { it.matches(archive) }

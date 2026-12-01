@@ -362,7 +362,7 @@ class Workspace(context: Context) : ViewGroup(context) {
 
     /** Stretches the edge being pulled past by [over] px (negative: before the first page), as a share of the page. */
     private fun pull(over: Float, y: Float) {
-        if (Build.VERSION.SDK_INT < 31 || width == 0) return
+        if (Build.VERSION.SDK_INT < 31 || width == 0 || height == 0) return
         val left = maxOf(0f, -over) / width
         val right = maxOf(0f, over) / width
         if (left != pulledLeft) {
@@ -397,11 +397,20 @@ class Workspace(context: Context) : ViewGroup(context) {
         }
     }
 
+    override fun onDetachedFromWindow() {
+        anim?.cancel()
+        anim = null
+        velocity?.recycle()
+        velocity = null
+        super.onDetachedFromWindow()
+    }
+
     override fun onInterceptTouchEvent(ev: MotionEvent) = track(ev) || onPageTap != null
 
     override fun onTouchEvent(ev: MotionEvent): Boolean {
         track(ev)
         if (mode == HORIZONTAL && ev.actionMasked == MotionEvent.ACTION_MOVE) {
+            if (childCount == 0) return true
             val max = (childCount - 1) * width
             val x = (startScroll - (pointer.x - downX)).toInt()
             val inside = x.coerceIn(0, max)

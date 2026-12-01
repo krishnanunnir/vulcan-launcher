@@ -24,6 +24,7 @@ data class PageLayout(val items: List<Item>, val pages: Int, val defaultPage: In
      * place.
      */
     fun removePageAt(i: Int): Pair<PageLayout, List<Item>> {
+        if (pages <= 1 || i !in 0 until pages) return this to emptyList()
         val (kept, gone) = removePage(items, i)
         return PageLayout(kept, pages - 1, shifted(i, pages - 1)) to gone
     }

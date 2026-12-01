@@ -203,14 +203,15 @@ fun sunTimes(lat: Double, lon: Double, dayOfYear: Int, utcOffsetHours: Double): 
             0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g)
     val la = Math.toRadians(lat)
     val cosHa = Math.cos(Math.toRadians(90.833)) / (Math.cos(la) * Math.cos(decl)) - Math.tan(la) * Math.tan(decl)
-    if (cosHa < -1 || cosHa > 1) return null
+    if (cosHa !in -1.0..1.0) return null
     val ha = Math.toDegrees(Math.acos(cosHa))
     fun local(min: Double) = ((min / 60 + utcOffsetHours) % 24 + 24) % 24
     return local(720 - 4 * (lon + ha) - eq) to local(720 - 4 * (lon - ha) - eq)
 }
 
-/** Night between sunset and sunrise; [hour] is fractional local time. */
-fun isNightSun(hour: Double, sun: Pair<Double, Double>) = hour < sun.first || hour >= sun.second
+/** Night between sunset and sunrise; [hour] is fractional local time. Handles sunset wrapping past midnight. */
+fun isNightSun(hour: Double, sun: Pair<Double, Double>) =
+    if (sun.first <= sun.second) hour < sun.first || hour >= sun.second else hour >= sun.second && hour < sun.first
 
 val SEARCH_ENGINES = listOf("browser", "google", "duckduckgo", "bing", "startpage", "ecosia", "brave")
 val SEARCH_ENGINE_NAMES =

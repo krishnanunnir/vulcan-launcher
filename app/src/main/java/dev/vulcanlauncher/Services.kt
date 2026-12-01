@@ -16,6 +16,12 @@ class BadgeService : NotificationListenerService() {
     }
 
     private val um by lazy { getSystemService(android.os.UserManager::class.java) }
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private var refreshQueued = false
+    private val refreshNow = Runnable {
+        refreshQueued = false
+        refresh()
+    }
 
     override fun onListenerConnected() {
         instance = this
@@ -23,17 +29,33 @@ class BadgeService : NotificationListenerService() {
     }
 
     override fun onListenerDisconnected() {
+        main.removeCallbacks(refreshNow)
+        refreshQueued = false
         instance = null
         val old = byPackage.keys
         byPackage = emptyMap()
         onChange(old)
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification) = refresh()
+    override fun onDestroy() {
+        main.removeCallbacks(refreshNow)
+        refreshQueued = false
+        if (instance === this) instance = null
+        super.onDestroy()
+    }
 
-    override fun onNotificationRemoved(sbn: StatusBarNotification) = refresh()
+    override fun onNotificationPosted(sbn: StatusBarNotification) = scheduleRefresh()
 
-    override fun onNotificationRankingUpdate(rankingMap: RankingMap) = refresh()
+    override fun onNotificationRemoved(sbn: StatusBarNotification) = scheduleRefresh()
+
+    override fun onNotificationRankingUpdate(rankingMap: RankingMap) = scheduleRefresh()
+
+    private fun scheduleRefresh() {
+        if (!refreshQueued) {
+            refreshQueued = true
+            main.postDelayed(refreshNow, 100)
+        }
+    }
 
     private val ranking = Ranking()
 
@@ -42,15 +64,16 @@ class BadgeService : NotificationListenerService() {
      * "Miscellaneous" channel; the channel's "Show dot" switch, group summaries and empty notifications don't.
      */
     private fun badges(sbn: StatusBarNotification): Boolean {
-        val n = sbn.notification
+        val n = sbn.notification ?: return false
         if (n.flags and android.app.Notification.FLAG_GROUP_SUMMARY != 0) return false
         if (currentRanking?.getRanking(sbn.key, ranking) == true) {
             if (!ranking.canShowBadge()) return false
             if (ranking.channel?.id == android.app.NotificationChannel.DEFAULT_CHANNEL_ID && !sbn.isClearable)
                 return false
         } else if (!sbn.isClearable) return false
-        return !(n.extras.getCharSequence(android.app.Notification.EXTRA_TITLE).isNullOrEmpty() &&
-            n.extras.getCharSequence(android.app.Notification.EXTRA_TEXT).isNullOrEmpty())
+        val extras = n.extras ?: return false
+        return !(extras.getCharSequence(android.app.Notification.EXTRA_TITLE).isNullOrEmpty() &&
+            extras.getCharSequence(android.app.Notification.EXTRA_TEXT).isNullOrEmpty())
     }
 
     private fun refresh() {

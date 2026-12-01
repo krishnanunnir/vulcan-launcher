@@ -592,13 +592,16 @@ private fun readPackXml(res: Resources, pkg: String, name: String, read: (XmlPul
  * thread. And by the system colours: a pack's resources keep the ones they were loaded with, and its icons can be drawn
  * in them (#133).
  */
-private val parsedPacks = java.util.concurrent.ConcurrentHashMap<String, Pair<String, IconPack>>()
+private val parsedPacks = object : android.util.LruCache<String, Pair<String, IconPack>>(4) {}
 
 fun loadIconPack(context: Context, pkg: String): IconPack? = runCatching {
+    val cfg = context.resources.configuration
+    val night = cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK
     val version =
-        "${context.packageManager.getPackageInfo(pkg, 0).lastUpdateTime}|" +
+        "${context.packageManager.getPackageInfo(pkg, 0).lastUpdateTime}|$night|${cfg.densityDpi}|" +
             (if (android.os.Build.VERSION.SDK_INT >= 31) context.getColor(android.R.color.system_accent1_500) else 0)
-    parsedPacks[pkg]
+    parsedPacks
+        .get(pkg)
         ?.takeIf { it.first == version }
         ?.let {
             return it.second
@@ -607,7 +610,7 @@ fun loadIconPack(context: Context, pkg: String): IconPack? = runCatching {
     val filter = Appfilter()
     readPackXml(res, pkg, "appfilter") { readAppfilter(it, filter) }
     IconPack(pkg, res, filter.map, filter.back, filter.mask, filter.upon, filter.scale).also {
-        parsedPacks[pkg] = version to it
+        parsedPacks.put(pkg, version to it)
     }
 }
     .getOrNull()
@@ -664,8 +667,9 @@ fun snapshot(w: Int, h: Int, draw: (Canvas) -> Unit): Bitmap {
             android.hardware.HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or
                 android.hardware.HardwareBuffer.USAGE_GPU_COLOR_OUTPUT,
         )
-    val renderer = android.graphics.HardwareRenderer()
+    var renderer: android.graphics.HardwareRenderer? = null
     try {
+        renderer = android.graphics.HardwareRenderer()
         draw(node.beginRecording())
         node.endRecording()
         renderer.isOpaque = false
@@ -673,11 +677,13 @@ fun snapshot(w: Int, h: Int, draw: (Canvas) -> Unit): Bitmap {
         renderer.setContentRoot(node)
         renderer.createRenderRequest().setWaitForPresent(true).syncAndDraw()
         // The bitmap keeps the buffer alive after the image and the reader close.
-        return reader.acquireNextImage().use { img ->
-            img.hardwareBuffer!!.use { Bitmap.wrapHardwareBuffer(it, null)!! }
-        }
+        val bmp =
+            reader.acquireNextImage()?.use { img ->
+                img.hardwareBuffer?.use { Bitmap.wrapHardwareBuffer(it, null) }
+            }
+        return bmp ?: rendered(w, h, draw)
     } finally {
-        renderer.destroy()
+        renderer?.destroy()
         reader.close()
         node.discardDisplayList()
     }
@@ -690,10 +696,10 @@ fun snapshot(w: Int, h: Int, draw: (Canvas) -> Unit): Bitmap {
  * locale.
  */
 class AppCache(context: Context, private val looks: String) {
-    private val dir = File(context.cacheDir, "apps").apply { mkdirs() }
+    private val dir = File(context.cacheDir, "apps")
     private val locale = context.resources.configuration.locales.toLanguageTags()
     // Vulcan's own APK too: an update that draws icons differently (#92) must not keep serving the old ones.
-    private val self = File(context.applicationInfo.sourceDir).lastModified()
+    private val self by lazy { File(context.applicationInfo.sourceDir).lastModified() }
 
     private fun name(key: String) = key.replace('/', '#')
 
@@ -709,7 +715,7 @@ class AppCache(context: Context, private val looks: String) {
             ?.let {
                 return it
             }
-        return a.info.label.toString().also { l -> write(f, s) { it.writeUTF(l) } }
+        return a.info.label.toString().also { l -> writer.execute { write(f, s) { it.writeUTF(l) } } }
     }
 
     fun icon(a: App, custom: String, make: () -> Bitmap): Bitmap {
@@ -724,13 +730,19 @@ class AppCache(context: Context, private val looks: String) {
     }
 
     /** Drops the entries of [pkgs]: an app can change its icon or label without an update. */
-    fun forget(pkgs: Collection<String>) =
-        dir.listFiles()?.forEach { f -> if (pkgs.any { f.name.startsWith("$it#") }) f.delete() }
+    fun forget(pkgs: Collection<String>) {
+        val copy = pkgs.toList()
+        writer.execute { dir.listFiles()?.forEach { f -> if (copy.any { f.name.startsWith("$it#") }) f.delete() } }
+    }
 
     /** Drops the entries of apps not in [keys] (uninstalled while the launcher wasn't running). */
     fun keepOnly(keys: Collection<String>) {
         val names = keys.map(::name).toSet()
-        dir.listFiles()?.forEach { f -> if (f.name.substringBeforeLast('.') !in names) f.delete() }
+        writer.execute {
+            dir.listFiles()?.forEach { f ->
+                if (!f.name.endsWith(".tmp") && f.name.substringBeforeLast('.') !in names) f.delete()
+            }
+        }
     }
 
     private fun <T> read(f: File, stamp: String, body: (DataInputStream) -> T?): T? = runCatching {
@@ -739,7 +751,8 @@ class AppCache(context: Context, private val looks: String) {
         .getOrNull()
 
     private fun write(f: File, stamp: String, body: (DataOutputStream) -> Unit) {
-        val tmp = File(f.path + ".tmp")
+        dir.mkdirs()
+        val tmp = File(dir, "${f.name}.${System.nanoTime()}.tmp")
         // A failed write (a full disk) leaves no half-written .tmp behind until the next keepOnly.
         runCatching {
             DataOutputStream(tmp.outputStream().buffered()).use {
@@ -886,6 +899,7 @@ class Icons(private val context: Context, private val looks: Looks) {
         icon.setBounds(0, 0, n, n)
         icon.draw(Canvas(bmp))
         val px = IntArray(n * n).also { bmp.getPixels(it, 0, n, 0, 0, n, n) }
+        bmp.recycle()
         val (color, extent, peel) =
             legacyFill(px, n, shapeMask)
                 ?: run {
@@ -899,7 +913,6 @@ class Icons(private val context: Context, private val looks: Looks) {
         // clipped away and its edge colour fills the rest.
         val fill = ((1 - 2 * 1.04f / (3 * extent)) / 2).coerceIn(-0.25f, 0.4f)
         val m = (2 * size).coerceAtLeast(n)
-        val layer = Bitmap.createBitmap(m, m, Bitmap.Config.ARGB_8888)
         if (peel) {
             // A peeled icon is small inside its plate: enlarged to the shape's edge it went soft (#92). It grows only
             // up to its own pixels (never smaller than on its plate, 1/6), and its edge colour fills the shape around
@@ -917,6 +930,7 @@ class Icons(private val context: Context, private val looks: Looks) {
                 InsetDrawable(BitmapDrawable(context.resources, big), inset),
             )
         }
+        val layer = Bitmap.createBitmap(m, m, Bitmap.Config.ARGB_8888)
         // The whole layer drawn once, the icon's edge stretched out over its corners and any shadow or halo past it.
         InsetDrawable(icon, fill).apply {
             setBounds(0, 0, m, m)

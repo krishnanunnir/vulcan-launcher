@@ -1,9 +1,11 @@
 package dev.vulcanlauncher.home
 
 import android.app.ActivityOptions
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Rect
+import android.os.Build
 import android.os.Bundle
 import android.os.UserHandle
 import android.view.View
@@ -37,13 +39,35 @@ fun MainActivity.open(item: Item, v: View?) {
 }
 
 fun MainActivity.launch(a: App, v: View?) {
-    runCatching { launcherApps.startMainActivity(a.info.componentName, a.info.user, bounds(v), launchOptions(v)) }
+    val ok = runCatching {
+        launcherApps.startMainActivity(a.info.componentName, a.info.user, bounds(v), launchOptions(v))
+    }
         .onFailure {
             android.util.Log.w("Vulcan", "can't launch ${a.key}", it)
             toast(R.string.cant_open, repo.label(a))
         }
+        .isSuccess
+    if (!ok) return
     store.countLaunch(a.key)
     if (drawer.visible && looks.on("closeAfterLaunch")) drawer.hide()
+}
+
+/**
+ * ActivityOptions opting in to launching an activity from a PendingIntent / IntentSender while Vulcan is in the
+ * foreground (required on Android 14–16 when targeting SDK 34+).
+ */
+fun balActivityOptions(): Bundle? =
+    if (Build.VERSION.SDK_INT >= 34) {
+        val mode =
+            if (Build.VERSION.SDK_INT >= 36) ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS
+            else ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+        ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(mode).toBundle()
+    } else null
+
+/** Sends this [PendingIntent] with foreground BAL opt-in on Android 14+. */
+fun PendingIntent.sendAllowed() {
+    val opts = balActivityOptions()
+    if (opts != null && Build.VERSION.SDK_INT >= 34) send(opts) else send()
 }
 
 fun MainActivity.startShortcut(pkg: String, id: String, user: UserHandle, v: View?) {

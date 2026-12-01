@@ -72,10 +72,11 @@ dependencies {
     testImplementation("net.sf.kxml:kxml2:2.3.0") // an XmlPullParser for JVM tests of icon-pack parsing; Android has its own
 }
 
-// SchemaTest reads the published backup schema and StringsTest and LooksTest read src/main from disk; a change to either must
-// rerun the tests, not leave them up to date (a translation's text doesn't change R).
+// SchemaTest reads the published backup schema, FlowLabelsTest reads flows/, and StringsTest and LooksTest read
+// src/main from disk; a change to any of them must rerun the tests, not leave them up to date.
 tasks.withType<Test>().configureEach {
     inputs.file(rootProject.file("docs/schema/vulcan-backup-2.json"))
+    inputs.dir(rootProject.file("flows"))
     inputs.dir("src/main/res")
     inputs.dir("src/main/java") // LooksTest.everyKeyReadExists reads the setting keys the sources use
 }

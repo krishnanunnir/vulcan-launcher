@@ -82,41 +82,78 @@ fun VulcanActivity.styleDialog(d: AlertDialog, sheet: Boolean = false) {
                 }
                 decorView.setOnApplyWindowInsetsListener { v, insets ->
                     refocus = v.findFocus() ?: refocus
-                    v.setPadding(
-                        0,
-                        v.paddingTop,
-                        0,
-                        pad +
-                            insets
-                                .getInsets(
-                                    android.view.WindowInsets.Type.navigationBars() or
-                                        android.view.WindowInsets.Type.ime(),
-                                )
-                                .bottom,
-                    )
+                    val side =
+                        insets.getInsets(
+                            android.view.WindowInsets.Type.systemBars() or
+                                android.view.WindowInsets.Type.displayCutout(),
+                        )
+                    val bottom =
+                        insets
+                            .getInsets(
+                                android.view.WindowInsets.Type.navigationBars() or
+                                    android.view.WindowInsets.Type.displayCutout() or
+                                    android.view.WindowInsets.Type.ime(),
+                            )
+                            .bottom
+                    v.setPadding(side.left, v.paddingTop, side.right, pad + bottom)
                     insets
                 }
             }
             // Drag the sheet down by its top (handle, title) to close it, as Launcher3's; lists and fields keep their
-            // touches.
+            // touches. Taps outside the sheet fall through so Dialog.onTouchEvent cancels it.
             var y0 = 0f
+            var dragging = false
+            var velocity: android.view.VelocityTracker? = null
             decorView.setOnTouchListener { v, e ->
                 when (e.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> y0 = e.rawY
-                    MotionEvent.ACTION_MOVE -> v.translationY = (e.rawY - y0).coerceAtLeast(0f)
-                    // ponytail: closes past a quarter of its height, no fling velocity; add a VelocityTracker if it
-                    // feels stiff.
+                    MotionEvent.ACTION_DOWN -> {
+                        if (e.x < 0 || e.x > v.width || e.y < 0 || e.y > v.height) return@setOnTouchListener false
+                        v.animate().cancel()
+                        dragging = true
+                        y0 = e.rawY - v.translationY
+                        velocity?.recycle()
+                        velocity =
+                            android.view.VelocityTracker.obtain().also { vt ->
+                                val raw = MotionEvent.obtain(e).apply { setLocation(e.rawX, e.rawY) }
+                                vt.addMovement(raw)
+                                raw.recycle()
+                            }
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        if (!dragging) return@setOnTouchListener false
+                        val raw = MotionEvent.obtain(e).apply { setLocation(e.rawX, e.rawY) }
+                        velocity?.addMovement(raw)
+                        raw.recycle()
+                        v.translationY = (e.rawY - y0).coerceAtLeast(0f)
+                        true
+                    }
                     MotionEvent.ACTION_UP,
-                    MotionEvent.ACTION_CANCEL ->
-                        if (v.translationY > v.height / 4f)
+                    MotionEvent.ACTION_CANCEL -> {
+                        if (!dragging) return@setOnTouchListener false
+                        dragging = false
+                        val vy =
+                            velocity?.run {
+                                computeCurrentVelocity(1000)
+                                yVelocity.also {
+                                    recycle()
+                                    velocity = null
+                                }
+                            } ?: 0f
+                        val dismiss =
+                            e.actionMasked == MotionEvent.ACTION_UP &&
+                                (v.translationY > v.height / 4f || (v.translationY > 16 * dp && vy > 800 * dp))
+                        if (dismiss)
                             v.animate()
                                 .translationY(v.height.toFloat())
                                 .setDuration(150)
                                 .withEndAction { d.cancel() }
                                 .start()
                         else v.animate().translationY(0f).setDuration(200).start()
+                        true
+                    }
+                    else -> dragging
                 }
-                true
             }
         } else
             setBackgroundDrawable(

@@ -98,7 +98,8 @@ internal fun MainActivity.pagesHint(): CharSequence {
             setSpan(
                 android.text.style.ImageSpan(
                     symbol("home", 0xB3FFFFFF.toInt(), 16f).apply { setBounds(0, 0, s, s) },
-                    android.text.style.DynamicDrawableSpan.ALIGN_CENTER,
+                    if (android.os.Build.VERSION.SDK_INT >= 29) android.text.style.DynamicDrawableSpan.ALIGN_CENTER
+                    else android.text.style.DynamicDrawableSpan.ALIGN_BOTTOM,
                 ),
                 at,
                 at + 1,

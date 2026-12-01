@@ -8,8 +8,6 @@
     <!-- Uninstall from the long-press menu or drop target (the system asks the user to confirm). -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
-    <!-- "Close app" in the long-press menu (Android only lets this stop background processes). Normal permission. -->
-
     <!-- Private Space (Android 15+): lists its apps and locks or unlocks it. Android only honours it for the default
          home app. Normal permission. -->
     <uses-permission android:name="android.permission.ACCESS_HIDDEN_PROFILES" />

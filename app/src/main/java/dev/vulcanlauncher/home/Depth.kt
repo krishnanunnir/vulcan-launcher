@@ -88,6 +88,12 @@ class Depth(private val a: MainActivity) {
         anim?.cancel()
         set(0f)
     }
+
+    /** Stops any running fade when the activity is destroyed. */
+    fun cancel() {
+        anim?.cancel()
+        anim = null
+    }
 }
 
 /**

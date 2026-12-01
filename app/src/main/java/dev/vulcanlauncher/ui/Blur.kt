@@ -8,9 +8,11 @@ import dev.vulcanlauncher.MainActivity
 val MainActivity.windowBlur
     get() = Build.VERSION.SDK_INT >= 31 && looks.on("blur") && windowManager.isCrossWindowBlurEnabled
 
+private var semFailed = false
+
 /** True when panels get real frosted glass, from either Android's window blur or Samsung's view blur. */
 val MainActivity.glassBlur
-    get() = windowBlur || looks.on("blur") && SEM_BLUR != null
+    get() = windowBlur || viewBlur
 
 /** Samsung's view blur: SemBlurInfo.Builder(mode), its setters and build(), and View.semSetBlurInfo. */
 private class SemBlur(
@@ -47,6 +49,7 @@ private val SEM_BLUR: SemBlur? by lazy {
  * clipped to [corner]. [radius] 0 removes it. Does nothing elsewhere.
  */
 fun View.semBlur(radius: Int, tint: Int, corner: Float) {
+    if (semFailed) return
     val s = SEM_BLUR ?: return
     runCatching {
         s.set.invoke(
@@ -61,8 +64,13 @@ fun View.semBlur(radius: Int, tint: Int, corner: Float) {
                 },
         )
     }
+        .onFailure { semFailed = true }
 }
 
 /** True when a single view (a menu card, the dock) can blur what's behind it: Samsung's view blur. */
 val MainActivity.viewBlur
-    get() = looks.on("blur") && SEM_BLUR != null
+    get() =
+        looks.on("blur") &&
+            SEM_BLUR != null &&
+            !semFailed &&
+            !getSystemService(android.os.PowerManager::class.java).isPowerSaveMode

@@ -277,7 +277,9 @@ fun VulcanActivity.chooseFavourites() {
     appSwitches(getString(R.string.favourites), pinned) { chosen ->
         val keep = pinned.filter { it in chosen } + chosen.filter { it !in pinned }
         fun save(keys: List<String>) {
-            store.putStrings("favourites", keys)
+            // Preserve unshown keys (e.g. locked Private Space apps) that arrangeApps filters out.
+            val merged = keys + keep.filter { it !in keys && it !in home.repo.apps }
+            store.putStrings("favourites", merged)
             home.drawer.refresh()
         }
         if (keep.size > 1) arrangeApps(getString(R.string.favourites), keep, ::save) else save(keep)
@@ -308,6 +310,7 @@ fun VulcanActivity.saveGroups(saved: List<Group>, renamed: Pair<String, String>?
         .putString("groups", groupsToJson(groups))
         .apply { if (newAt != at) putInt(WORK_AT, newAt) }
         .apply { if (newOrder != order) putString("drawerOrder", org.json.JSONArray(newOrder).toString()) }
+        .apply { if (groups.none { it.type == GroupType.TAB && !it.hidden }) remove(ALL_HIDDEN) }
         .apply()
     home.drawer.refresh()
     (this as? SettingsActivity)?.takeIf { it.page == TABS_GROUP || it.page == DRAWER_FOLDERS }?.refresh()
@@ -440,6 +443,7 @@ private fun VulcanActivity.swipeToDelete(row: View, onDelete: () -> Unit) {
     var x0 = 0f
     var y0 = 0f
     var swiping = false
+    var anim: android.animation.ValueAnimator? = null
     // The row stays put: its content slides and a red Delete area fills the gap it leaves.
     val icon = symbol("delete", m3.onErrorContainer)
     val red =
@@ -475,10 +479,22 @@ private fun VulcanActivity.swipeToDelete(row: View, onDelete: () -> Unit) {
         (v as ViewGroup).let { g -> for (i in 0 until g.childCount) g.getChildAt(i).translationX = by * toward }
     }
     row.overlay.add(red)
+    row.addOnAttachStateChangeListener(
+        object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {}
+
+            override fun onViewDetachedFromWindow(v: View) {
+                anim?.cancel()
+                anim = null
+            }
+        },
+    )
     row.setOnTouchListener { v, ev ->
         val dx = (ev.rawX - x0) * toward // how far toward the start, positive
         when (ev.actionMasked) {
             android.view.MotionEvent.ACTION_DOWN -> {
+                anim?.cancel()
+                anim = null
                 x0 = ev.rawX
                 y0 = ev.rawY
                 swiping = false
@@ -500,18 +516,27 @@ private fun VulcanActivity.swipeToDelete(row: View, onDelete: () -> Unit) {
                     if (!swiping) return@also
                     swiping = false
                     val del = ev.actionMasked == android.view.MotionEvent.ACTION_UP && dx > v.width * 0.35f
-                    android.animation.ValueAnimator.ofFloat(maxOf(0f, dx), if (del) v.width.toFloat() else 0f)
-                        .apply {
-                            duration = 150
-                            addUpdateListener { slide(v, it.animatedValue as Float) }
-                            if (del)
-                                addListener(
-                                    object : android.animation.AnimatorListenerAdapter() {
-                                        override fun onAnimationEnd(a: android.animation.Animator) = onDelete()
-                                    },
-                                )
-                        }
-                        .start()
+                    var cancelled = false
+                    anim?.cancel()
+                    anim =
+                        android.animation.ValueAnimator.ofFloat(maxOf(0f, dx), if (del) v.width.toFloat() else 0f)
+                            .apply {
+                                duration = 150
+                                addUpdateListener { slide(v, it.animatedValue as Float) }
+                                if (del)
+                                    addListener(
+                                        object : android.animation.AnimatorListenerAdapter() {
+                                            override fun onAnimationCancel(a: android.animation.Animator) {
+                                                cancelled = true
+                                            }
+
+                                            override fun onAnimationEnd(a: android.animation.Animator) {
+                                                if (!cancelled && !isFinishing && !isDestroyed) onDelete()
+                                            }
+                                        },
+                                    )
+                                start()
+                            }
                 }
             else -> swiping
         }
@@ -521,11 +546,16 @@ private fun VulcanActivity.swipeToDelete(row: View, onDelete: () -> Unit) {
 /** App drawer › Apps: Tabs and Folders, each saying what's in it. */
 fun SettingsActivity.tabsLink(): View {
     val tabs = home.drawer.groups().filter { it.type == GroupType.TAB }
-    val hasWork = home.repo.apps.values.any { home.repo.spaces.isWork(it) }
+    val hasVisibleTab = tabs.any { !it.hidden }
+    val allShown = !store.data.getBoolean(ALL_HIDDEN, false) || !hasVisibleTab
+    val hasWork = home.repo.apps.values.any { home.repo.spaces.isWork(it) } && workTabShown()
     val names =
-        listOfNotNull(allTabName(), getString(R.string.tab_private).takeIf { home.repo.spaces.privateUser != null }) +
+        listOfNotNull(
+            allTabName().takeIf { allShown },
+            getString(R.string.tab_private).takeIf { home.repo.spaces.privateUser != null },
+        ) +
             withWorkSlot(tabs.map { it.name }, store.data.workAt())
-                .filter { it != WORK_SLOT || hasWork }
+                .filter { if (it == WORK_SLOT) hasWork else tabs.none { t -> t.name == it && t.hidden } }
                 .map { if (it == WORK_SLOT) getString(R.string.tab_work) else it }
     val summary =
         if (names.size <= 3) names.joinToString()
@@ -581,7 +611,9 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
             val p = (8 * dp).toInt()
             setPadding(p, p, p, p)
             // All apps' own colour when it leads; any other first tab shows the theme's fill, as before.
-            val fill = allTabColor()?.takeIf { allShown }?.let(Color::parseColor) ?: tabFill()
+            val fill =
+                allTabColor()?.takeIf { allShown }?.let { runCatching { Color.parseColor(it) }.getOrNull() }
+                    ?: tabFill()
             shownNames.forEachIndexed { i, n ->
                 val on = i == 0
                 addView(
@@ -657,7 +689,8 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
             setSpan(
                 android.text.style.ImageSpan(
                     symbol("briefcase", m3.onSurfaceVariant, 16f).apply { setBounds(0, 0, s, s) },
-                    android.text.style.DynamicDrawableSpan.ALIGN_CENTER,
+                    if (android.os.Build.VERSION.SDK_INT >= 29) android.text.style.DynamicDrawableSpan.ALIGN_CENTER
+                    else android.text.style.DynamicDrawableSpan.ALIGN_BOTTOM,
                 ),
                 length - 1,
                 length,
@@ -684,7 +717,11 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
                 resources.getQuantityString(R.plurals.group_apps, g.apps.size, g.apps.size),
                 !g.hidden,
                 {
-                    saveGroups(home.drawer.groups().map { if (it.name == g.name) it.copy(hidden = !g.hidden) else it })
+                    saveGroups(
+                        home.drawer.groups().map {
+                            if (it.name == g.name && it.type == GroupType.TAB) it.copy(hidden = !g.hidden) else it
+                        },
+                    )
                 },
             ) {
                 editGroup(g)
@@ -929,11 +966,14 @@ fun VulcanActivity.editGroup(g: Group) {
     lateinit var d: android.app.AlertDialog
     /** The group's name now: the typed one once [keep] has saved it. */
     var now = g.name
-    fun current() = home.drawer.groups().firstOrNull { it.name == now }
+    var kept = false
+    fun current() = home.drawer.groups().firstOrNull { it.name == now && it.type == g.type }
     /** Saves the typed name and the colour. Run before anything else reads the groups, and when the sheet closes. */
     fun keep() {
+        if (kept) return
+        kept = true
         val groups = home.drawer.groups()
-        val cur = groups.firstOrNull { it.name == now } ?: return
+        val cur = groups.firstOrNull { it.name == now && it.type == g.type } ?: return
         val typed = name.text.toString().trim()
         val newName =
             when {
@@ -946,7 +986,7 @@ fun VulcanActivity.editGroup(g: Group) {
             }
         if (newName != cur.name || color != cur.color)
             saveGroups(
-                groups.map { if (it.name == now) it.copy(name = newName, color = color) else it },
+                groups.map { if (it.name == now && it.type == g.type) it.copy(name = newName, color = color) else it },
                 renamed = cur.name to newName,
             )
         now = newName
@@ -978,7 +1018,7 @@ fun VulcanActivity.editGroup(g: Group) {
             d.dismiss()
             keep()
             chooseApps(now, g.apps, home.drawer.groups(), now) { apps, rest ->
-                saveGroups(rest.map { if (it.name == now) it.copy(apps = apps) else it })
+                saveGroups(rest.map { if (it.name == now && it.type == g.type) it.copy(apps = apps) else it })
             }
         },
     )
@@ -1000,7 +1040,7 @@ fun VulcanActivity.editGroup(g: Group) {
             dot.background =
                 GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(color?.let(Color::parseColor) ?: tabFill())
+                    setColor(color?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: tabFill())
                     setStroke(dp.toInt(), m3.outlineVariant)
                 }
         }
@@ -1022,7 +1062,13 @@ fun VulcanActivity.editGroup(g: Group) {
         ) {
             current()?.let { cur ->
                 saveGroups(
-                    home.drawer.groups().map { if (it === cur || it.name == cur.name) it.copy(type = other) else it },
+                    home.drawer.groups().map {
+                        if (it === cur || (it.name == cur.name && it.type == cur.type))
+                            if (other == GroupType.FOLDER)
+                                it.copy(type = other, hidden = false, color = null, order = emptyList())
+                            else it.copy(type = other)
+                        else it
+                    },
                 )
             }
             d.dismiss()
@@ -1069,7 +1115,7 @@ fun VulcanActivity.editGroup(g: Group) {
     )
     d = sheet().setView(ScrollView(this).apply { addView(box) }).create()
     // Closing the sheet any way keeps the new name and colour.
-    d.setOnDismissListener { keep() }
+    d.setOnDismissListener { if (!isDestroyed) keep() }
     d.show()
 }
 
@@ -1112,7 +1158,7 @@ fun SettingsActivity.editAllTab() {
         dot.background =
             GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(color?.let(Color::parseColor) ?: tabFill())
+                setColor(color?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: tabFill())
                 setStroke(dp.toInt(), m3.outlineVariant)
             }
     }
@@ -1154,6 +1200,7 @@ fun SettingsActivity.editAllTab() {
     d = sheet().setView(ScrollView(this).apply { addView(box) }).create()
     // Closing the sheet any way keeps the name and colour.
     d.setOnDismissListener {
+        if (isDestroyed) return@setOnDismissListener
         val typed = name.text.toString().trim()
         store.data
             .edit()
@@ -1170,7 +1217,7 @@ fun SettingsActivity.editAllTab() {
 
 /** Asks, showing what's in [g], then deletes it and puts its apps back in the drawer. */
 fun VulcanActivity.deleteGroup(g: Group) {
-    fun go() = saveGroups(home.drawer.groups().filterNot { it.name == g.name })
+    fun go() = saveGroups(home.drawer.groups().filterNot { it.name == g.name && it.type == g.type })
     val icons =
         LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL

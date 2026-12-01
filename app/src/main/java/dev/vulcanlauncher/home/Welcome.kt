@@ -1079,19 +1079,28 @@ class DrawerPreview(private val a: MainActivity, backup: ImportedBackup, private
     override fun onMeasure(w: Int, h: Int) =
         setMeasuredDimension((widthDp * dp).toInt(), getDefaultSize(suggestedMinimumHeight, h))
 
+    private var anim: ValueAnimator? = null
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (p == 1f) return
-        ValueAnimator.ofFloat(0f, 1f)
-            .apply {
-                duration = 600
-                startDelay = 380
-                addUpdateListener {
-                    p = it.animatedValue as Float
-                    invalidate()
+        if (p == 1f || anim?.isRunning == true) return
+        anim =
+            ValueAnimator.ofFloat(0f, 1f)
+                .apply {
+                    duration = 600
+                    startDelay = 380
+                    addUpdateListener {
+                        p = it.animatedValue as Float
+                        invalidate()
+                    }
                 }
-            }
-            .start()
+                .also { it.start() }
+    }
+
+    override fun onDetachedFromWindow() {
+        anim?.cancel()
+        anim = null
+        super.onDetachedFromWindow()
     }
 
     override fun onDraw(c: Canvas) {
@@ -1117,16 +1126,18 @@ class DrawerPreview(private val a: MainActivity, backup: ImportedBackup, private
             val left = pad + 4 * dp + i * (chipW + 4 * dp)
             c.drawRoundRect(left, pad + 23 * dp, left + chipW, pad + 30 * dp, 4 * dp, 4 * dp, fill)
         }
-        val cell = (width - 2 * pad) / cols
+        val safeCols = cols.coerceAtLeast(1)
+        val cell = (width - 2 * pad) / safeCols
+        if (cell <= 0f) return
         val top = pad + 36 * dp
-        val rows = ((height - top - pad) / cell).toInt()
-        icons.take(rows * cols).forEachIndexed { i, d ->
+        val rows = maxOf(0, ((height - top - pad) / cell).toInt())
+        icons.take(rows * safeCols).forEachIndexed { i, d ->
             val s = cell * 0.7f
-            val cx = pad + (i % cols + 0.5f) * cell
-            val cy = top + (i / cols + 0.5f) * cell
+            val cx = pad + (i % safeCols + 0.5f) * cell
+            val cy = top + (i / safeCols + 0.5f) * cell
             // Drawn at its own size and scaled: a folder tile's layers have fixed sizes and wouldn't shrink with its
             // bounds.
-            val n = d.intrinsicWidth.takeIf { it > 0 } ?: s.toInt()
+            val n = (d.intrinsicWidth.takeIf { it > 0 } ?: s.toInt()).coerceAtLeast(1)
             c.save()
             c.translate(cx - s / 2, cy - s / 2)
             c.scale(s / n, s / n)

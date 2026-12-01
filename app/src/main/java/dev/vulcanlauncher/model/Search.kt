@@ -83,26 +83,38 @@ fun calc(q: String): Double? {
     fun peek() = s.getOrNull(i)
     lateinit var sum: () -> Double
     fun atom(): Double {
-        if (peek() == '(') {
+        var v =
+            if (peek() == '(') {
+                i++
+                val inner = sum()
+                if (peek() != ')') throw IllegalArgumentException("unclosed")
+                i++
+                inner
+            } else {
+                val start = i
+                while (peek()?.let { it.isDigit() || it == '.' } == true) i++
+                s.substring(start, i).toDouble()
+            }
+        // A trailing % is a percentage (50% is 0.5, (50+50)% is 1), unless another operand immediately follows (10%3 or
+        // 10%-3 is modulo).
+        while (
+            peek() == '%' &&
+                s.getOrNull(i + 1)?.let { it.isDigit() || it == '(' || it == '.' || it == '-' || it == '+' } != true
+        ) {
             i++
-            val v = sum()
-            if (peek() == ')') i++
-            return v
+            v /= 100
         }
-        val start = i
-        while (peek()?.let { it.isDigit() || it == '.' } == true) i++
-        val v = s.substring(start, i).toDouble()
-        // A trailing % is a percentage: 50% is 0.5.
-        return if (peek() == '%' && s.getOrNull(i + 1)?.let { it.isDigit() || it == '(' } != true) {
-            i++
-            v / 100
-        } else v
+        return v
     }
-    // A leading minus binds looser than ^, as on a calculator: -2^2 is -4.
+    // A leading minus/plus binds looser than ^, as on a calculator: -2^2 is -4.
     fun power(): Double {
         if (peek() == '-') {
             i++
             return -power()
+        }
+        if (peek() == '+') {
+            i++
+            return power()
         }
         val b = atom()
         return if (peek() == '^') {
@@ -231,6 +243,7 @@ fun convert(q: String): String? {
     val to = UNITS[toName] ?: return null
     if (from.kind != to.kind || from.size == to.size) return null
     val v = num.replace(',', '.').toDouble()
+    if (!v.isFinite()) return null
     val out =
         if (from.kind == "temp") {
             val c =
@@ -245,6 +258,7 @@ fun convert(q: String): String? {
                 else -> c
             }
         } else v * from.size / to.size
+    if (!out.isFinite()) return null
     return "${calcText(v)} $fromName = ${java.math.BigDecimal.valueOf(out).round(java.math.MathContext(4)).stripTrailingZeros().toPlainString()} $toName"
 }
 
@@ -252,6 +266,18 @@ fun convert(q: String): String? {
 fun phoneNumber(q: String): String? {
     val s = q.trim()
     if (!Regex("^\\+?[0-9 ()\\-]+$").matches(s)) return null
+    // Reject obvious arithmetic subtraction like "1000000 - 500000", repeated/edge hyphens, and nested/unbalanced
+    // parens.
+    if (" - " in s || "--" in s || s.startsWith('-') || s.endsWith('-')) return null
+    var depth = 0
+    for (ch in s) {
+        if (ch == '(') {
+            if (++depth > 1) return null
+        } else if (ch == ')') {
+            if (--depth < 0) return null
+        }
+    }
+    if (depth != 0) return null
     return s.takeIf { it.count(Char::isDigit) in 7..15 }
 }
 

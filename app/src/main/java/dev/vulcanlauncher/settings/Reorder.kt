@@ -134,9 +134,10 @@ class Reorder(
         startY = rawY
         tops = rows.map { it.top }
         heights = rows.map { it.height }
-        slot =
-            if (from + 1 < rows.size) tops[from + 1] - tops[from]
-            else if (from > 0) tops[from] - tops[from - 1] else heights[from]
+        val gap =
+            if (from + 1 < rows.size) tops[from + 1] - tops[from] - heights[from]
+            else if (from > 0) tops[from] - tops[from - 1] - heights[from - 1] else 0
+        slot = heights[from] + gap
         row.parent?.requestDisallowInterceptTouchEvent(true)
         // A bare row (Arrange apps) gets a surface while lifted: without one it casts no shadow and its text shows
         // through.
@@ -194,6 +195,7 @@ class Reorder(
         from = -1
         settling = true
         // Settle into the slot it was dropped on, then hand the new order over (which rebuilds the rows).
+        if (!up) rows.forEachIndexed { i, r -> if (i != f) r.animate().translationY(0f).setDuration(150).start() }
         val land = (tops[t] - tops[f] + if (t > f) heights[t] - heights[f] else 0).toFloat()
         row.animate()
             .translationY(land)
@@ -203,7 +205,10 @@ class Reorder(
             .setDuration(150)
             .withEndAction {
                 settling = false
-                rows.forEach { it.translationY = 0f }
+                rows.forEach {
+                    it.animate().cancel()
+                    it.translationY = 0f
+                }
                 if (lifted === row) {
                     row.background = null
                     lifted = null

@@ -66,18 +66,13 @@ fun jsonTablesToRows(tables: Map<String, String>, serialOf: (Int) -> Long): Json
             .map { it.optLong("homeScreenId") }
             .toSet()
             .let { pages -> icons.count { it.optLong("homeScreenOwnerId") in pages } }
-    // The phone-shaped screen the user set up, the one with the most icons when there are several.
+    val screens = table("Screen").filter { it.optBoolean("screenConfigCompleted", true) }
     val screen =
-        table("Screen")
-            .filter { it.optBoolean("screenConfigCompleted", true) && it.optString("screenOrientation") != "LANDSCAPE" }
-            .maxByOrNull(::iconsOn) ?: error("no screen")
+        (screens.filter { it.optString("screenOrientation") != "LANDSCAPE" }.ifEmpty { screens }).maxByOrNull(::iconsOn)
+            ?: error("no screen")
     val screenId = screen.optLong("screenId")
-    val ranks =
-        pagesOf[screenId]
-            .orEmpty()
-            .sortedBy { it.optInt("homeScreenIndex") }
-            .withIndex()
-            .associate { (i, p) -> p.optLong("homeScreenId") to i }
+    val pageList = pagesOf[screenId].orEmpty().sortedBy { it.optInt("homeScreenIndex") }
+    val ranks = pageList.withIndex().associate { (i, p) -> p.optLong("homeScreenId") to i }
     val cols = screen.optInt("homeIconsX", 5).coerceAtLeast(1)
     val rowCount = screen.optInt("homeIconsY", 6).coerceAtLeast(1)
     val placed = (icons + folders).filter { it.optLong("homeScreenOwnerId") in ranks }
@@ -89,12 +84,14 @@ fun jsonTablesToRows(tables: Map<String, String>, serialOf: (Int) -> Long): Json
                 screen.optDouble("rightPadding", 0.0)) / cols)
     val cellH = commonest(placed.map { it.optDouble("height") }.sizes()) ?: cellW
     fun origin(key: String, size: Double) =
-        commonest(
-            placed
-                .map { it.optDouble(key) }
-                .filter { it.isFinite() }
-                .map { ((it % size + size) % size * 2).roundToInt() / 2.0 },
-        ) ?: 0.0
+        if (!size.isFinite() || size <= 0.0) 0.0
+        else
+            commonest(
+                placed
+                    .map { it.optDouble(key) }
+                    .filter { it.isFinite() }
+                    .map { ((it % size + size) % size * 2).roundToInt() / 2.0 },
+            ) ?: 0.0
     val x0 = origin("x", cellW)
     val y0 = origin("y", cellH)
     fun user(o: JSONObject) =
@@ -164,8 +161,8 @@ fun jsonTablesToRows(tables: Map<String, String>, serialOf: (Int) -> Long): Json
                 "",
                 -100,
                 page,
-                cells(w.optDouble("x") - x0, cellW).coerceAtMost(cols - spanX),
-                cells(w.optDouble("y") - y0, cellH).coerceAtMost(rowCount - spanY),
+                cells(w.optDouble("x") - x0, cellW).coerceIn(0.0, (cols - spanX).coerceAtLeast(0.0)),
+                cells(w.optDouble("y") - y0, cellH).coerceIn(0.0, (rowCount - spanY).coerceAtLeast(0.0)),
                 spanX,
                 spanY,
                 if (stacked) ITEM_OWN else ITEM_WIDGET,
@@ -183,7 +180,11 @@ fun jsonTablesToRows(tables: Map<String, String>, serialOf: (Int) -> Long): Json
         val slot = dock.optDouble("width", cellW * dockCols) / dockCols
         for (p in table("PanelIcons").filter { it.optLong("homePanelOwnerId") == dock.optLong("homePanelId") }) {
             val inFolder = !p.isNull("homePanelFolderOwnerId")
-            val pos = p.optInt("panelIndex") * dockCols + (p.optDouble("x") / slot).roundToInt()
+            val px = p.optDouble("x")
+            val pos =
+                p.optInt("panelIndex") * dockCols +
+                    (if (px.isFinite() && slot.isFinite() && slot > 0.0) (px / slot).roundToInt().coerceAtLeast(0)
+                    else 0)
             rows += app(p, -101, 0, pos.toDouble(), 0.0).let { if (inFolder) it.copy(itemType = ITEM_OWN) else it }
         }
     }
@@ -236,9 +237,9 @@ private val OCTOPI_ACTIONS =
 fun octopiGestures(screen: JSONObject): Pair<Map<String, String>, Int> =
     gestureSettings(
         OCTOPI_GESTURES.keys.associateWith { k ->
-            screen.optString("actionType$k").let { t ->
-                screen.optString("componentName$k").takeIf { '/' in it }?.let { "app:$it" } ?: t
-            }
+            val t = screen.optString("actionType$k")
+            if (t.isNotEmpty() && t in OCTOPI_ACTIONS) t
+            else screen.optString("componentName$k").takeIf { '/' in it }?.let { "app:$it" } ?: t
         },
         OCTOPI_GESTURES,
     ) { v ->

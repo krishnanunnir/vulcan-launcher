@@ -232,6 +232,8 @@ class OfflineFeaturesTest {
             ),
         )
         assertEquals("com.a" to "x.Y", intentComponent("#Intent;component=com.a/x.Y;end"))
+        assertEquals("com.a" to "com.a.Outer\$Inner", intentComponent("#Intent;component=com.a/.Outer%24Inner;end"))
+        assertNull(intentComponent("https://example.com/?component=com.a/.Main"))
         assertNull(intentComponent("#Intent;action=android.intent.action.VIEW;end"))
         assertEquals(
             "com.g" to "compose id",
@@ -386,5 +388,12 @@ class OfflineFeaturesTest {
         assertEquals(1, out.count { it.name == "Work" }) // a tab's name isn't reused
         assertEquals(1, made)
         assertEquals(1, added)
+    }
+
+    @Test
+    fun sunNightHandlesMidnightWrapAndNan() {
+        assertFalse(isNightSun(12.0, 2.86 to 0.06))
+        assertTrue(isNightSun(1.0, 2.86 to 0.06))
+        assertNull(dev.vulcanlauncher.model.sunTimes(Double.NaN, 0.0, 172, 0.0))
     }
 }

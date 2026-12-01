@@ -387,7 +387,8 @@
             "wallpaper",
             "torch",
             "locklayout",
-            "work"
+            "work",
+            "folder"
           ]},
           {
             "pattern": "^page:[0-8]$",
@@ -422,9 +423,9 @@
         "type": "string"
       },
       "page": {
-        "description": "0 is the first home page; the dock is -1 (a second dock page -2). 0 inside a folder.",
+        "description": "0 is the first home page; the dock is -1 (a second dock page -2, a third -3). 0 inside a folder.",
         "type": "integer",
-        "minimum": -2
+        "minimum": -3
       },
       "user": {
         "description": "A work profile serial from reference.installedApps; 0 or left out for the main profile.",
@@ -4499,7 +4500,15 @@
                 "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
                 "type": "string"
               },
+              "hidden": {"type": "boolean"},
               "name": {"type": "string"},
+              "order": {
+                "type": "array",
+                "items": {
+                  "pattern": "^([^/]+/[^/]*/\\d+|folder:.+)$",
+                  "type": "string"
+                }
+              },
               "type": {"enum": [
                 "tab",
                 "folder"
@@ -4517,13 +4526,25 @@
         "drawerOrder": {
           "type": "array",
           "items": {
-            "pattern": "^[^/]+/[^/]*/\\d+$",
+            "pattern": "^([^/]+/[^/]*/\\d+|folder:.+)$",
             "type": "string"
           }
         },
         "launches": {
           "additionalProperties": {"type": "integer"},
           "type": "object"
+        },
+        "allTabName": {"type": "string"},
+        "allTabColor": {
+          "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+          "type": "string"
+        },
+        "hideAllTab": {"type": "string"},
+        "hideWorkTab": {"type": "string"},
+        "workTabAt": {"type": "string"},
+        "nowCustom": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/item"}
         }
       }
     },

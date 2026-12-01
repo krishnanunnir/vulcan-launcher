@@ -6,8 +6,10 @@ import android.content.Intent
 import android.os.Build
 import android.text.InputType
 import android.widget.LinearLayout
+import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
+import dev.vulcanlauncher.home.granted
 import dev.vulcanlauncher.model.Choice
 import dev.vulcanlauncher.model.LOOKS
 import dev.vulcanlauncher.model.accepts
@@ -37,7 +39,10 @@ fun styleLink(value: (Choice) -> String): String {
  * Only portable, recognised settings can be shared or applied. App and shortcut actions carry a device's profile ID.
  */
 private fun Choice.shareable(value: String) =
-    !value.startsWith("app:") && !value.startsWith("shortcut:") && accepts(value)
+    !value.startsWith("app:") &&
+        !value.startsWith("shortcut:") &&
+        (!value.startsWith("#") || value.length == 7) &&
+        accepts(value)
 
 /** Null means an unreadable link; an empty map is a readable link with no supported changes. Never fetches the URL. */
 fun readStyleLink(text: String): Map<String, String>? {
@@ -108,7 +113,7 @@ fun SettingsActivity.pasteStyle() {
             .show()
     picker.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
         val clip = getSystemService(ClipboardManager::class.java).primaryClip
-        val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text
+        val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)
         if (text.isNullOrBlank()) link.error = getString(R.string.apply_style_empty_clipboard)
         else {
             link.setText(text)
@@ -122,7 +127,9 @@ fun SettingsActivity.pasteStyle() {
             return@setOnClickListener
         }
         picker.dismiss()
-        val changes = settings.filter { (key, value) -> looks.str(key) != value }
+        val changes = settings.filter { (key, value) ->
+            !looks.str(key).equals(value, ignoreCase = value.startsWith("#"))
+        }
         if (changes.isEmpty()) {
             toast(R.string.apply_style_no_changes)
             return@setOnClickListener
@@ -147,6 +154,21 @@ fun SettingsActivity.pasteStyle() {
                 looks.applyStyle(changes)
                 changed()
                 toast(R.string.apply_style_done)
+                val perms = buildList {
+                    if (changes["contactSearch"] == "on" || changes["nowContacts"] == "on")
+                        add(android.Manifest.permission.READ_CONTACTS)
+                    if (changes["nowCalendar"] == "on" || changes["calendarSearch"] == "on")
+                        add(android.Manifest.permission.READ_CALENDAR)
+                    if (changes["nightMode"] == "sun") add(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                }
+                    .filterNot(::granted)
+                if (perms.isNotEmpty()) requestPermissions(perms.toTypedArray(), MainActivity.REQ_PERMISSION)
+                if (changes["hideClock"] == "on" && !granted(android.Manifest.permission.WRITE_SECURE_SETTINGS))
+                    dialog()
+                        .setTitle(R.string.setup_needed)
+                        .setMessage(getString(R.string.hide_clock_help, packageName))
+                        .setPositiveButton(R.string.ok, null)
+                        .show()
             }
             .setNegativeButton(R.string.cancel, null)
             .show()

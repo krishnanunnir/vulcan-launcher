@@ -585,4 +585,25 @@ class LauncherImportTest {
         assertEquals(mapOf("g_swipeUp" to "app:a/A/0", "homeButton" to "drawer", "cols" to "5"), kept)
         assertEquals(1, gone)
     }
+
+    @Test
+    fun importerHandlesEntitiesReversedAttrsBomAndZeroWidth() {
+        val xml =
+            """<map><string value="A &amp; B &quot;C&quot;" name="k1"/><boolean name="k2" value="true"/><string name="k3"><![CDATA[x<y]]></string></map>"""
+        assertEquals(mapOf("k1" to "A & B \"C\"", "k2" to "true", "k3" to "x<y"), prefValues(xml))
+        // Protobuf field 0 is rejected.
+        assertThrows(IllegalArgumentException::class.java) { protoFields(byteArrayOf(0, 1)) }
+        // UTF-8 BOM JSON is detected as a JSON archive.
+        val bomJson = ("\uFEFF" + """{"Screen":[]}""").toByteArray()
+        assertTrue(readArchive(java.io.ByteArrayInputStream(bomJson), "big").isJson)
+        // Widget slots preserve work-profile user serial.
+        val workWidget = ImportRow(1, "", "#Intent;end", -100, 0, 0.0, 0.0, 2.0, 2.0, 4, 10L, 0, "com.w/com.w.Provider")
+        assertEquals(10L, importToItems(listOf(workWidget), emptyMap(), 5).items.single().user)
+        // Known Octopi actionType wins over a stale componentName left in the same row.
+        val staleGesture =
+            org.json.JSONObject(
+                """{"actionTypeDoubleTap":"SCREEN_OFF","componentNameDoubleTap":"com.old/com.old.A"}""",
+            )
+        assertEquals(mapOf("g_doubleTap" to "lock") to 0, octopiGestures(staleGesture))
+    }
 }
