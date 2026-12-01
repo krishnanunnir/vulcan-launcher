@@ -1,6 +1,8 @@
 package dev.vulcanlauncher
 
+import dev.vulcanlauncher.drawer.TabChipBounds
 import dev.vulcanlauncher.drawer.drawerOpens
+import dev.vulcanlauncher.drawer.layoutTabChips
 import dev.vulcanlauncher.drawer.swipeDuration
 import dev.vulcanlauncher.drawer.swipedTab
 import dev.vulcanlauncher.home.releasePage
@@ -142,5 +144,64 @@ class ManualOrderTest {
             )
         eq(mapOf("x" to listOf("A", "B"), "y" to listOf("A"), "z" to listOf("C")), groupsOfApps(groups, null))
         eq(mapOf("x" to listOf("B"), "z" to listOf("C")), groupsOfApps(groups, "A"))
+    }
+}
+
+class DrawerTabsLayoutTest {
+    @Test
+    fun scrollModeCentersWhenChipsFitAndScrollsWhenOverflowing() {
+        // Two 100px chips + 20px gap = 220px inside 500px (with 20px start/end padding -> 460px inner, offset = 120).
+        val fit = layoutTabChips(listOf(100, 100), 500, 20, 20, 0, 10, 20, 40, wrap = false, rtl = false)
+        assertEquals(500, fit.width)
+        assertEquals(50, fit.height)
+        assertEquals(listOf(TabChipBounds(140, 0, 240, 40), TabChipBounds(260, 0, 360, 40)), fit.chips)
+        assertEquals(fit.chips.first().left, fit.width - fit.chips.last().right)
+
+        // Overflowing chips keep fixed widths and start at paddingStart so HorizontalScrollView scrolls from edge to
+        // edge.
+        val overflow = layoutTabChips(listOf(200, 200, 200), 500, 20, 20, 0, 10, 20, 40, wrap = false, rtl = false)
+        assertEquals(680, overflow.width)
+        assertEquals(
+            listOf(TabChipBounds(20, 0, 220, 40), TabChipBounds(240, 0, 440, 40), TabChipBounds(460, 0, 660, 40)),
+            overflow.chips,
+        )
+
+        // RTL mirrors around the strip width without changing chip widths.
+        val fitRtl = layoutTabChips(listOf(120, 80), 500, 20, 20, 0, 10, 20, 40, wrap = false, rtl = true)
+        assertEquals(listOf(TabChipBounds(240, 0, 360, 40), TabChipBounds(140, 0, 220, 40)), fitRtl.chips)
+    }
+
+    @Test
+    fun wrapModeCentersEachRowAndPreservesChipWidths() {
+        // Single row fits: centered.
+        val oneRow = layoutTabChips(listOf(100, 100), 500, 20, 20, 4, 8, 20, 40, wrap = true, rtl = false)
+        assertEquals(500, oneRow.width)
+        assertEquals(52, oneRow.height)
+        assertEquals(listOf(TabChipBounds(140, 4, 240, 44), TabChipBounds(260, 4, 360, 44)), oneRow.chips)
+
+        // Multiple rows: innerWidth = 300; [140, 140] fits row 1 (total 300 -> offset 0), [100] wraps to row 2
+        // (centered).
+        val twoRows = layoutTabChips(listOf(140, 140, 100), 340, 20, 20, 0, 8, 20, 40, wrap = true, rtl = false)
+        assertEquals(340, twoRows.width)
+        assertEquals(108, twoRows.height)
+        assertEquals(
+            listOf(
+                TabChipBounds(20, 0, 160, 40),
+                TabChipBounds(180, 0, 320, 40),
+                TabChipBounds(120, 60, 220, 100),
+            ),
+            twoRows.chips,
+        )
+
+        // RTL wrap keeps each chip's width and centers each row from right to left.
+        val twoRowsRtl = layoutTabChips(listOf(140, 100, 80), 340, 20, 20, 0, 8, 20, 40, wrap = true, rtl = true)
+        assertEquals(
+            listOf(
+                TabChipBounds(160, 0, 300, 40),
+                TabChipBounds(40, 0, 140, 40),
+                TabChipBounds(130, 60, 210, 100),
+            ),
+            twoRowsRtl.chips,
+        )
     }
 }

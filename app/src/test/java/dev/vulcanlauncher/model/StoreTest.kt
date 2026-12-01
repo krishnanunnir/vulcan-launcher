@@ -377,6 +377,16 @@ class StoreTest {
             listOf(Group("Z", GroupType.FOLDER, listOf("k"))),
             groupsFromJson(groupsToJson(listOf(Group("Z", GroupType.FOLDER, listOf("k"))))),
         )
+        assertFalse("keepInDrawer" in groupsToJson(listOf(Group("Z", GroupType.FOLDER, listOf("k")))))
+        // A folder's keepInDrawer survives JSON round-trip; on a tab or non-boolean value it stays false.
+        val keptFolder = Group("K", GroupType.FOLDER, listOf("k"), keepInDrawer = true)
+        assertEquals(listOf(keptFolder), groupsFromJson(groupsToJson(listOf(keptFolder))))
+        assertEquals(
+            listOf(Group("T", GroupType.TAB, emptyList()), Group("F", GroupType.FOLDER, emptyList())),
+            groupsFromJson(
+                """[{"name":"T","type":"tab","apps":[],"keepInDrawer":true},{"name":"F","type":"folder","apps":[],"keepInDrawer":"yes"}]""",
+            ),
+        )
         // A tab's colour survives a save; one that isn't #RRGGBB falls back to the theme's.
         assertEquals(
             listOf(Group("T", GroupType.TAB, listOf("k"), "#E53935")),

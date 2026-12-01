@@ -62,11 +62,13 @@ import dev.vulcanlauncher.model.workAtAfter
 import dev.vulcanlauncher.model.workTabShown
 import dev.vulcanlauncher.panel
 import dev.vulcanlauncher.showPage
+import dev.vulcanlauncher.ui.Toggle
 import dev.vulcanlauncher.ui.field
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.onColor
 import dev.vulcanlauncher.ui.pressable
+import dev.vulcanlauncher.ui.readAsSwitch
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.searchField
 import dev.vulcanlauncher.ui.symbol
@@ -638,6 +640,7 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
                 else
                     android.widget.HorizontalScrollView(context).apply {
                         isHorizontalScrollBarEnabled = false
+                        isFillViewport = true
                         addView(bar)
                     },
                 LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = (16 * dp).toInt() },
@@ -837,10 +840,11 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
     )
 
     val rows = folders.map { g ->
+        val count = resources.getQuantityString(R.plurals.group_apps, g.apps.size, g.apps.size)
         listItem(
                 groupIcon(g.apps),
                 g.name,
-                resources.getQuantityString(R.plurals.group_apps, g.apps.size, g.apps.size),
+                if (g.keepInDrawer) getString(R.string.folder_apps_and_drawer, count) else count,
                 appIcon = true,
             ) {
                 editGroup(g)
@@ -899,12 +903,19 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
     )
 }
 
-fun VulcanActivity.askName(title: String, current: String, onName: (String) -> Unit) {
+fun VulcanActivity.askName(title: String, current: String, extra: View? = null, onName: (String) -> Unit) {
     val input = field(current, getString(R.string.name))
     val box =
-        android.widget.FrameLayout(this).apply {
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             setPadding((24 * dp).toInt(), (8 * dp).toInt(), (24 * dp).toInt(), 0)
             addView(input)
+            extra?.let {
+                addView(
+                    it,
+                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = (8 * dp).toInt() },
+                )
+            }
         }
     sheet()
         .setTitle(title)
@@ -920,15 +931,30 @@ fun VulcanActivity.askName(title: String, current: String, onName: (String) -> U
     )
 }
 
-private fun SettingsActivity.newGroup(type: GroupType) =
-    askName(getString(if (type == GroupType.TAB) R.string.new_tab else R.string.new_folder), "") { name ->
+private fun VulcanActivity.askFolderName(onCreate: (String, Boolean) -> Unit) {
+    var keep = false
+    val check =
+        checkRow(getString(R.string.folder_keep_in_drawer), false) { keep = it }
+            .apply {
+                setPaddingRelative(0, 0, 0, 0)
+            }
+    askName(getString(R.string.new_folder), "", extra = check) { name -> onCreate(name, keep) }
+}
+
+private fun SettingsActivity.newGroup(type: GroupType) {
+    fun create(name: String, keepInDrawer: Boolean) {
         val groups = home.drawer.groups()
         if (nameTaken(groups, name)) {
             toast(getString(R.string.group_exists))
-            return@askName
+            return
         }
-        chooseApps(name, emptyList(), groups, name) { apps, rest -> saveGroups(rest + Group(name, type, apps)) }
+        chooseApps(name, emptyList(), groups, name) { apps, rest ->
+            saveGroups(rest + Group(name, type, apps, keepInDrawer = keepInDrawer))
+        }
     }
+    if (type == GroupType.FOLDER) askFolderName(::create)
+    else askName(getString(R.string.new_tab), "") { create(it, false) }
+}
 
 /**
  * Group [name]'s apps: those still ticked keep their place (a tab's arranged order), new ones go at the end. New ones
@@ -963,12 +989,16 @@ private fun VulcanActivity.chooseApps(
 fun VulcanActivity.editGroup(g: Group) {
     val name = field(g.name, getString(R.string.name))
     var color = g.color
+    var keepInDrawer = g.keepInDrawer
     lateinit var d: android.app.AlertDialog
     /** The group's name now: the typed one once [keep] has saved it. */
     var now = g.name
     var kept = false
     fun current() = home.drawer.groups().firstOrNull { it.name == now && it.type == g.type }
-    /** Saves the typed name and the colour. Run before anything else reads the groups, and when the sheet closes. */
+    /**
+     * Saves the typed name, colour and drawer-list visibility. Run before anything else reads the groups, and when the
+     * sheet closes.
+     */
     fun keep() {
         if (kept) return
         kept = true
@@ -984,9 +1014,13 @@ fun VulcanActivity.editGroup(g: Group) {
                 }
                 else -> typed
             }
-        if (newName != cur.name || color != cur.color)
+        if (newName != cur.name || color != cur.color || keepInDrawer != cur.keepInDrawer)
             saveGroups(
-                groups.map { if (it.name == now && it.type == g.type) it.copy(name = newName, color = color) else it },
+                groups.map {
+                    if (it.name == now && it.type == g.type)
+                        it.copy(name = newName, color = color, keepInDrawer = keepInDrawer)
+                    else it
+                },
                 renamed = cur.name to newName,
             )
         now = newName
@@ -1022,6 +1056,21 @@ fun VulcanActivity.editGroup(g: Group) {
             }
         },
     )
+    if (g.type == GroupType.FOLDER) {
+        val toggle = Toggle(this, keepInDrawer)
+        rows.addView(
+            listItem(
+                    symbol("show"),
+                    getString(R.string.folder_keep_in_drawer),
+                    getString(R.string.folder_keep_in_drawer_info),
+                    trailing = toggle,
+                ) {
+                    keepInDrawer = !keepInDrawer
+                    toggle.checked = keepInDrawer
+                }
+                .apply { readAsSwitch(toggle) },
+        )
+    }
     if (g.type == GroupType.TAB)
         rows.addView(
             listItem(symbol("drag"), getString(R.string.arrange_apps)) {
@@ -1060,13 +1109,20 @@ fun VulcanActivity.editGroup(g: Group) {
             symbol(if (other == GroupType.TAB) "tabs" else "folder"),
             getString(if (other == GroupType.TAB) R.string.convert_to_tab else R.string.convert_to_folder),
         ) {
+            keep()
             current()?.let { cur ->
                 saveGroups(
                     home.drawer.groups().map {
                         if (it === cur || (it.name == cur.name && it.type == cur.type))
                             if (other == GroupType.FOLDER)
-                                it.copy(type = other, hidden = false, color = null, order = emptyList())
-                            else it.copy(type = other)
+                                it.copy(
+                                    type = other,
+                                    hidden = false,
+                                    color = null,
+                                    order = emptyList(),
+                                    keepInDrawer = false,
+                                )
+                            else it.copy(type = other, keepInDrawer = false)
                         else it
                     },
                 )
@@ -1120,10 +1176,10 @@ fun VulcanActivity.editGroup(g: Group) {
 }
 
 /**
- * All apps' sheet (#131): its name and colour, saved when the sheet closes (blank or the default name: unset), and Keep
- * in all. As a tab's own sheet, without apps, Convert or Delete: All apps holds every app and can only be hidden.
+ * All apps' sheet (#131, #145): its name and colour, saved when the sheet closes (blank or the default name: unset),
+ * Keep in all, and Hide this tab when another user tab is shown. Shared between the drawer and Settings › Tabs.
  */
-fun SettingsActivity.editAllTab() {
+fun VulcanActivity.editAllTab() {
     val name = field(allTabName(), getString(R.string.name))
     var color = allTabColor()
     lateinit var d: android.app.AlertDialog
@@ -1163,12 +1219,18 @@ fun SettingsActivity.editAllTab() {
             }
     }
     show()
+    val otherTab =
+        home.drawer.groups().firstOrNull { it.type == GroupType.TAB && !it.hidden }?.name
+            ?: getString(R.string.tab_work).takeIf {
+                home.repo.apps.values.any { home.repo.spaces.isWork(it) } && workTabShown()
+            }
+            ?: getString(R.string.tab_private).takeIf { home.repo.spaces.privateUser != null }
     rows.addView(
         listItem(symbol("palette"), getString(R.string.tab_color), trailing = dot) {
             pickTabColor(
                 name.text.toString().trim().ifEmpty { getString(R.string.tab_all) },
                 color,
-                home.drawer.groups().firstOrNull { it.type == GroupType.TAB }?.name,
+                otherTab,
             ) {
                 color = it
                 show()
@@ -1178,9 +1240,19 @@ fun SettingsActivity.editAllTab() {
     rows.addView(
         checkRow(getString(R.string.set_keepInAll), looks.on("keepInAll")) {
             looks[LOOKS.first { c -> c.key == "keepInAll" }] = if (it) "on" else "off"
-            changed()
+            home.drawer.invalidate()
+            (this as? SettingsActivity)?.changed()
         },
     )
+    val allHidden = store.data.getBoolean(ALL_HIDDEN, false)
+    val hasVisibleTab = home.drawer.groups().any { it.type == GroupType.TAB && !it.hidden }
+    if (!allHidden && hasVisibleTab)
+        rows.addView(
+            listItem(symbol("hide"), getString(R.string.tab_all_hide), getString(R.string.tab_all_hide_info)) {
+                store.data.edit().putBoolean(ALL_HIDDEN, true).apply()
+                d.dismiss()
+            },
+        )
     box.addView(rows)
     box.addView(
         LinearLayout(this).apply {
@@ -1210,7 +1282,7 @@ fun SettingsActivity.editAllTab() {
             }
             .apply()
         home.drawer.refresh()
-        refresh()
+        (this as? SettingsActivity)?.refresh()
     }
     d.show()
 }
@@ -1304,11 +1376,11 @@ fun VulcanActivity.addToGroup(key: String) {
         .setPositiveButton(R.string.ok) { _, _ -> save() }
         .setNegativeButton(R.string.cancel, null)
         .setNeutralButton(R.string.new_folder) { _, _ ->
-            askName(getString(R.string.new_folder), "") {
+            askFolderName { name, keepInDrawer ->
                 // Groups are found by name: a second one of the same name would be edited and deleted along with the
                 // first.
-                if (nameTaken(groups, it)) toast(R.string.group_exists)
-                else save(listOf(Group(it, GroupType.FOLDER, listOf(key))))
+                if (nameTaken(groups, name)) toast(R.string.group_exists)
+                else save(listOf(Group(name, GroupType.FOLDER, listOf(key), keepInDrawer = keepInDrawer)))
             }
         }
         .show()
@@ -1333,6 +1405,7 @@ private fun SettingsActivity.suggestFolders() {
         return
     }
     val on = ideas.map { it.key }.toMutableSet()
+    var keepInDrawer = false
     lateinit var d: android.app.AlertDialog
     fun cta() =
         d.getButton(android.app.AlertDialog.BUTTON_POSITIVE)?.apply {
@@ -1391,13 +1464,21 @@ private fun SettingsActivity.suggestFolders() {
                         },
                 )
             }
+            if (ideas.any { (n, _) -> groups.none { it.name == n && it.type == GroupType.FOLDER } })
+                addView(
+                    checkRow(getString(R.string.folder_keep_in_drawer), false) { keepInDrawer = it }
+                        .apply {
+                            setPaddingRelative((8 * dp).toInt(), (4 * dp).toInt(), (16 * dp).toInt(), 0)
+                        },
+                )
         }
     d =
         sheet()
             .setTitle(R.string.suggest_title)
             .setView(ScrollView(this).apply { addView(box) })
             .setPositiveButton(R.string.create) { _, _ ->
-                val (out, count, added) = smartGroups(home.drawer.groups(), byName.filterKeys { it in on })
+                val (out, count, added) =
+                    smartGroups(home.drawer.groups(), byName.filterKeys { it in on }, keepInDrawer)
                 if (count > 0) toast(resources.getQuantityString(R.plurals.created_folders, count, count))
                 else if (added > 0) toast(resources.getQuantityString(R.plurals.added_to_folders, added, added))
                 saveGroups(out)

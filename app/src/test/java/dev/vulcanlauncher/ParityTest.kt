@@ -361,17 +361,30 @@ class ParityTest {
 
     @Test
     fun drawerTabs() {
-        val all = listOf("a", "b", "c", "w")
-        val groups = listOf(Group("Games", GroupType.TAB, listOf("b")), Group("Tools", GroupType.FOLDER, listOf("c")))
-        assertEquals(listOf("a", "b", "c"), tabApps(all, groups, "", emptySet(), true, setOf("w"), true))
-        assertEquals(listOf("a"), tabApps(all, groups, "", emptySet(), false, setOf("w"), true))
-        assertEquals(listOf("a", "c", "w"), tabApps(all, groups, "", setOf("b"), true, setOf("w"), false))
-        assertEquals(listOf("a", "b", "c", "w"), tabApps(all, groups, "", emptySet(), true, setOf("w"), false))
+        val all = listOf("a", "b", "c", "d", "w")
+        val groups =
+            listOf(
+                Group("Games", GroupType.TAB, listOf("b")),
+                Group("Tools", GroupType.FOLDER, listOf("c")),
+                Group("Quick", GroupType.FOLDER, listOf("d"), keepInDrawer = true),
+            )
+        // Folder apps stay inside their folder unless keepInDrawer is set; tab apps stay in All apps when keepInAll.
+        assertEquals(listOf("a", "b", "d"), tabApps(all, groups, "", emptySet(), true, setOf("w"), true))
+        assertEquals(listOf("a", "d"), tabApps(all, groups, "", emptySet(), false, setOf("w"), true))
+        assertEquals(listOf("a", "d", "w"), tabApps(all, groups, "", setOf("b"), true, setOf("w"), false))
+        assertEquals(listOf("a", "b", "d", "w"), tabApps(all, groups, "", emptySet(), true, setOf("w"), false))
         assertEquals(listOf("w"), tabApps(all, groups, "work", emptySet(), true, setOf("w"), true))
         assertEquals(listOf("b"), tabApps(all, groups, "Games", emptySet(), true, emptySet(), false))
         assertEquals(emptyList<String>(), tabApps(all, groups, "Tools", emptySet(), true, emptySet(), false))
+        // If an app is in both a hiding folder and a folder that keeps its apps in the drawer, keepInDrawer wins.
+        val shared =
+            listOf(
+                Group("Hide", GroupType.FOLDER, listOf("c")),
+                Group("Keep", GroupType.FOLDER, listOf("c"), keepInDrawer = true),
+            )
+        assertEquals(listOf("a", "b", "c", "d"), tabApps(all, shared, "", emptySet(), true, setOf("w"), true))
         // Private Space apps only ever show in their own tab, even with no work tab.
-        assertEquals(listOf("a", "b", "c"), tabApps(all, groups, "", emptySet(), true, emptySet(), false, setOf("w")))
+        assertEquals(listOf("a", "b", "d"), tabApps(all, groups, "", emptySet(), true, emptySet(), false, setOf("w")))
         assertEquals(listOf("w"), tabApps(all, groups, "private", emptySet(), true, emptySet(), false, setOf("w")))
         assertEquals(groups, groupsFromJson(groupsToJson(groups)))
     }
