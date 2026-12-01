@@ -843,6 +843,7 @@
     <string name="your_folders">Twoje foldery</string>
     <string name="folders_empty">Brak folderów. Folder grupuje aplikacje pod jedną ikoną w szufladzie.</string>
     <string name="folders_hint">Przeciągnij folder, aby go przenieść. Przesuń w lewo, aby usunąć; aplikacje wrócą do szuflady.</string>
+    <string name="folders_hint_sorted">Foldery znajdują się wśród aplikacji, zgodnie z sortowaniem szuflady. Przeciągnij folder, aby ustalić kolejność, gdy wybrana jest opcja Najpierw. Przesuń w lewo, aby usunąć – aplikacje wrócą do szuflady.</string>
     <string name="suggest_folders">Zaproponuj foldery</string>
     <string name="suggest_title">Proponowane foldery</string>
     <string name="suggest_info">Pogrupowane według kategorii aplikacji. Aplikacje już przypisane do folderów pozostaną na swoim miejscu.</string>
