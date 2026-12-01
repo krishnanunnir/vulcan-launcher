@@ -19,16 +19,24 @@ import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.drawer.Drawer
 import dev.vulcanlauncher.drawer.DrawerTabs
+import dev.vulcanlauncher.drawer.drawerGridCols
+import dev.vulcanlauncher.drawer.drawerGridRows
+import dev.vulcanlauncher.home.FolderIcon
+import dev.vulcanlauncher.icons.BadgeStyle
+import dev.vulcanlauncher.icons.IconStyle
+import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.model.ALL_COLOR
 import dev.vulcanlauncher.model.ALL_HIDDEN
 import dev.vulcanlauncher.model.ALL_NAME
 import dev.vulcanlauncher.model.App
+import dev.vulcanlauncher.model.BadgeMode
 import dev.vulcanlauncher.model.CAT_FINANCE
 import dev.vulcanlauncher.model.CAT_HEALTH
 import dev.vulcanlauncher.model.CAT_SHOPPING
 import dev.vulcanlauncher.model.CAT_TOOLS
 import dev.vulcanlauncher.model.DRAWER_FOLDERS
 import dev.vulcanlauncher.model.DrawerSort
+import dev.vulcanlauncher.model.DrawerStyle
 import dev.vulcanlauncher.model.FolderPlace
 import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.GroupType
@@ -41,6 +49,7 @@ import dev.vulcanlauncher.model.allTabColor
 import dev.vulcanlauncher.model.allTabName
 import dev.vulcanlauncher.model.arranged
 import dev.vulcanlauncher.model.drawerOrdering
+import dev.vulcanlauncher.model.drawerStyle
 import dev.vulcanlauncher.model.folderOrderKey
 import dev.vulcanlauncher.model.foldersInOrder
 import dev.vulcanlauncher.model.groupsOfApps
@@ -193,53 +202,161 @@ fun VulcanActivity.appSwitches(
 }
 
 /**
- * Puts [keys] in order by dragging the rows' handles (Move up/down for accessibility); Save hands back the new order.
- * shortcut: the list doesn't scroll itself during a drag, so a long move takes a drag per screenful; add edge
- * auto-scroll to Reorder if that gets tedious.
+ * Drawer folder icon matching the drawer's own `FolderIcon` settings, raised slightly above the sheet's `surfaceHigh`
+ * when using the system folder colour.
  */
-fun VulcanActivity.arrangeApps(title: String, keys: List<String>, onSave: (List<String>) -> Unit) {
-    // A folder sorted in with the apps has a row too, by its key in data.drawerOrder (folderOrderKey).
-    fun folders() = home.drawer.groups().filter { it.type == GroupType.FOLDER }.associateBy { folderOrderKey(it.name) }
-    var order = folders().let { f -> keys.filter { it in home.repo.apps || it in f } }
-    val rows =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, (8 * dp).toInt(), 0, 0)
+private fun VulcanActivity.drawerFolderIcon(g: Group): Drawable {
+    val hidden = home.repo.spaces.hidden
+    val apps =
+        g.apps
+            .mapNotNull { home.repo.apps[it] }
+            .filter { home.repo.spaces.shows(it, Surface.DRAWER, hidden) }
+            .ifEmpty { g.apps.mapNotNull { home.repo.apps[it] } }
+    val icons =
+        apps.take(6).map { app ->
+            home.repo.icon(app).let { d -> d.constantState?.newDrawable(resources)?.mutate() ?: d }
         }
-    fun build() {
-        rows.removeAllViews()
-        // Again on each build: an app removed while the sheet is open (uninstalled, its profile locked) has no row.
-        val f = folders()
-        order = order.filter { it in home.repo.apps || it in f }
-        val views = order.map { k ->
-            val app = home.repo.apps[k]
-            val g = f[k]
-            (if (app != null) listItem(home.repo.icon(app), home.repo.label(app), appIcon = true, onClick = null)
-                else listItem(groupIcon(g!!.apps), g.name, appIcon = true, onClick = null))
-                .apply {
-                    setPaddingRelative((24 * dp).toInt(), paddingTop, (12 * dp).toInt(), paddingBottom)
-                }
-        }
-        lateinit var rebuild: () -> Unit
-        val reorder =
-            Reorder(this, views) { from, to ->
+    val tint =
+        (if (looks.str("folderColor") == "system") m3.surfaceHighest else looks.color("folderColor")) and
+            0xFFFFFF or
+            0xE6000000.toInt()
+    return FolderIcon(
+        icons,
+        looks.str("folderPreview"),
+        looks.str("folderBg").let { if (it == "icon") "icon:" + looks.str("shape") else it },
+        tint,
+        looks.on("folderClip"),
+        looks.on("folderFirstBig"),
+    )
+}
+
+/**
+ * Puts [keys] in order using a 2D grid matching the drawer's column count (or a 1-column list when [DrawerStyle.LIST]
+ * is active, unless [columns] overrides it); Save hands back the new order.
+ */
+fun VulcanActivity.arrangeApps(
+    title: String,
+    keys: List<String>,
+    columns: Int? = null,
+    onSave: (List<String>) -> Unit,
+) {
+    // A folder sorted in with the apps has a slot too, by its key in data.drawerOrder / Group.order (folderOrderKey).
+    val folders = home.drawer.groups().filter { it.type == GroupType.FOLDER }.associateBy { folderOrderKey(it.name) }
+    var order = keys.filter { it in home.repo.apps || it in folders }
+    if (order.isEmpty()) {
+        toast(R.string.arrange_empty)
+        return
+    }
+    val style = looks.drawerStyle()
+    val dm = resources.displayMetrics
+    val cols = (columns ?: if (style == DrawerStyle.LIST) 1 else drawerGridCols(looks, dm)).coerceAtLeast(1)
+    val listMode = cols == 1
+    val pageRows = if (style == DrawerStyle.PAGES && !listMode) drawerGridRows(looks, dm) else 0
+    val baseStyle = home.style("drawer")
+    val iconStyle =
+        IconStyle(
+            sizePx = if (listMode) minOf(baseStyle.sizePx, (44 * dp).toInt()) else baseStyle.sizePx,
+            labels = true,
+            labelSize = baseStyle.labelSize,
+            labelColor = m3.onSurface,
+            shadow = false,
+            iconShadow = baseStyle.iconShadow,
+            horizontal = listMode,
+            font = baseStyle.font,
+            lines = if (listMode) 1 else baseStyle.lines,
+        )
+    val offBadges = BadgeStyle(BadgeMode.OFF, "topRight", 1f, 0)
+    val blank = android.graphics.drawable.ColorDrawable(0)
+    var open = true
+
+    val grid =
+        ReorderGrid(
+                this,
+                cols = cols,
+                gapX = if (listMode) 0 else (4 * dp).toInt(),
+                gapY = if (listMode) (2 * dp).toInt() else (6 * dp).toInt(),
+                pageRows = pageRows,
+            ) { from, to ->
                 order = moveItem(order, from, to)
-                rebuild()
             }
-        rebuild = ::build
-        views.forEach { v ->
-            if (views.size > 1) (v as LinearLayout).addView(reorder.handle(v))
-            rows.addView(v)
+            .apply {
+                val hPad = (if (listMode) 8 else 12) * dp
+                setPadding(hPad.toInt(), (4 * dp).toInt(), hPad.toInt(), (12 * dp).toInt())
+            }
+
+    val views = order.map { k ->
+        val app = home.repo.apps[k]
+        val g = folders[k]
+        var iv: IconView? = null
+        val label: String
+        val a11yLabel: String
+        val icon: Drawable
+        if (app != null) {
+            label = home.repo.label(app)
+            a11yLabel = label
+            icon =
+                home.repo.iconLater(app, stillNeeded = { open && !isDestroyed }) { d -> iv?.image?.icon = d } ?: blank
+        } else {
+            label = g!!.name
+            a11yLabel = getString(R.string.a11y_folder_item, label)
+            icon = drawerFolderIcon(g)
+        }
+        iv = IconView(this, label, icon, iconStyle, offBadges, "")
+        if (listMode) {
+            LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = (56 * dp).toInt()
+                setPaddingRelative((16 * dp).toInt(), (6 * dp).toInt(), (4 * dp).toInt(), (6 * dp).toInt())
+                isFocusable = true
+                contentDescription = a11yLabel
+                iv.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                addView(iv, LinearLayout.LayoutParams(0, -2, 1f))
+                if (order.size > 1) {
+                    val handle = iconButton("drag", getString(R.string.drag_to_reorder)) {}
+                    grid.attachHandle(handle, this)
+                    addView(handle)
+                }
+            }
+        } else {
+            iv.apply {
+                setPadding((4 * dp).toInt(), (6 * dp).toInt(), (4 * dp).toInt(), (6 * dp).toInt())
+                isFocusable = true
+                contentDescription = a11yLabel
+            }
         }
     }
-    build()
-    val scroll = ScrollView(this).apply { addView(rows) }
-    sheet()
-        .setTitle(title)
-        .setView(scroll)
-        .setPositiveButton(R.string.save) { _, _ -> onSave(order) }
-        .setNegativeButton(R.string.cancel, null)
-        .show()
+    grid.setItems(views)
+
+    val container =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(
+                text(
+                        getString(if (listMode) R.string.arrange_list_hint else R.string.arrange_grid_hint),
+                        13f,
+                        m3.onSurfaceVariant,
+                    )
+                    .apply {
+                        setPaddingRelative((24 * dp).toInt(), (2 * dp).toInt(), (24 * dp).toInt(), (8 * dp).toInt())
+                    },
+            )
+            addView(grid, LinearLayout.LayoutParams(-1, -2))
+        }
+    val scroll =
+        ScrollView(this).apply {
+            isVerticalFadingEdgeEnabled = true
+            setFadingEdgeLength((24 * dp).toInt())
+            addView(container, ViewGroup.LayoutParams(-1, -2))
+        }
+    val d =
+        sheet()
+            .setTitle(title)
+            .setView(scroll)
+            .setPositiveButton(R.string.save) { _, _ -> onSave(order) }
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+    d.setOnDismissListener { open = false }
+    d.show()
 }
 
 /**
@@ -248,10 +365,10 @@ fun VulcanActivity.arrangeApps(title: String, keys: List<String>, onSave: (List<
  * the manual sort, where that order shows.
  */
 fun VulcanActivity.arrangeTab(tab: String, shown: List<String>) {
-    val groups = home.drawer.groups()
-    val group = groups.firstOrNull { it.name == tab && it.type == GroupType.TAB }
     arrangeApps(getString(R.string.arrange_apps), shown) { order ->
         looks.setDrawerSort(DrawerSort.MANUAL)
+        val groups = home.drawer.groups()
+        val group = groups.firstOrNull { it.name == tab && it.type == GroupType.TAB }
         // A tab group keeps its members in apps and the arranged order, folders' places too, in order (drawerRanks).
         if (group != null)
             saveGroups(
@@ -282,7 +399,9 @@ fun VulcanActivity.chooseFavourites() {
             store.putStrings("favourites", merged)
             home.drawer.refresh()
         }
-        if (keep.size > 1) arrangeApps(getString(R.string.favourites), keep, ::save) else save(keep)
+        val favCols = drawerGridCols(looks, resources.displayMetrics)
+        if (keep.size > 1) arrangeApps(getString(R.string.favourites), keep, columns = favCols, onSave = ::save)
+        else save(keep)
     }
 }
 
@@ -1027,7 +1146,15 @@ fun VulcanActivity.editGroup(g: Group) {
             listItem(symbol("drag"), getString(R.string.arrange_apps)) {
                 d.dismiss()
                 keep()
-                arrangeTab(now, g.apps)
+                val cur = current()
+                val keys =
+                    if (cur == null || cur.hidden)
+                        cur?.let { c ->
+                            val valid = c.apps.toSet()
+                            c.order.filter { it in valid } + c.apps.filter { it !in c.order }
+                        } ?: g.apps
+                    else home.drawer.tabOrderKeys(now)
+                arrangeTab(now, keys)
             },
         )
     // A tab's own colour, as Nova's: it marks the tab while it's selected (Drawer.buildTabs). No setting of its own

@@ -42,6 +42,7 @@ import dev.vulcanlauncher.model.FolderPlace
 import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.Item
+import dev.vulcanlauncher.model.Looks
 import dev.vulcanlauncher.model.SORT_NAMES
 import dev.vulcanlauncher.model.Section
 import dev.vulcanlauncher.model.SortKey
@@ -196,6 +197,14 @@ private const val APP_VIEW = "app"
 /** Material "emphasized" easing: quick start, long soft landing. */
 val EASE = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
 
+/** Drawer grid columns for the screen's current orientation (scaled from portrait `drawerCols`). */
+fun drawerGridCols(looks: Looks, dm: android.util.DisplayMetrics): Int =
+    scaleSpan(looks.int("drawerCols"), minOf(dm.widthPixels, dm.heightPixels), dm.widthPixels)
+
+/** Drawer grid rows for the screen's current orientation (scaled from portrait `drawerRows`). */
+fun drawerGridRows(looks: Looks, dm: android.util.DisplayMetrics): Int =
+    scaleSpan(looks.int("drawerRows"), maxOf(dm.widthPixels, dm.heightPixels), dm.heightPixels)
+
 /** The app drawer overlay. Built once per activity; [refresh] rebuilds its contents. */
 class Drawer(private val a: MainActivity) {
     internal sealed class Entry {
@@ -215,10 +224,8 @@ class Drawer(private val a: MainActivity) {
 
     private val style = a.looks.drawerStyle()
     private val screen = a.resources.displayMetrics
-    private val long = maxOf(screen.widthPixels, screen.heightPixels)
-    private val short = minOf(screen.widthPixels, screen.heightPixels)
     // Columns and rows are set for portrait; landscape gets more columns and fewer rows of the same-size cells.
-    private val gridCols = scaleSpan(a.looks.int("drawerCols"), short, screen.widthPixels)
+    private val gridCols = drawerGridCols(a.looks, screen)
     private val cols = if (style == DrawerStyle.LIST) 1 else gridCols
     private val iconStyle =
         a.style("drawer").let {
@@ -317,7 +324,7 @@ class Drawer(private val a: MainActivity) {
      */
     private val fromBottom = a.looks.on("fillFromBottom") && style != DrawerStyle.PAGES
     /** As Nova: the grid's height holds this many rows; the icons shrink to fit if they must. */
-    private val rows = scaleSpan(a.looks.int("drawerRows"), long, screen.heightPixels)
+    private val rows = drawerGridRows(a.looks, screen)
     /** A grid row's height, measured while the keyboard is down so searching doesn't squash it. 0 until known. */
     private var cellH = 0
     private val index = LetterIndex()
@@ -901,6 +908,20 @@ class Drawer(private val a: MainActivity) {
     /** The home tab's list as the drawer would show it now, for the Folders page's preview. */
     internal fun homeList() = Lists(a.repo.spaces.hidden, a.launches()).let { it.of(it.homeTab) }
 
+    private fun orderKeys(list: List<Entry>, withApps: Boolean) = list.mapNotNull {
+        when (it) {
+            is Entry.AppE -> it.app.key
+            is Entry.FolderE -> if (withApps) folderOrderKey(it.group.name) else null
+            else -> null
+        }
+    }
+
+    /** Keys of tab [t] in the drawer's current order, including folders on the home tab when sorted with apps. */
+    internal fun tabOrderKeys(t: String): List<String> =
+        Lists(a.repo.spaces.hidden, a.launches()).let { lists ->
+            orderKeys(lists.of(t), a.looks.drawerOrdering().place == FolderPlace.WITH_APPS)
+        }
+
     fun refresh() {
         shown = inputs()
         val q = search.text.toString().trim()
@@ -1411,16 +1432,7 @@ class Drawer(private val a: MainActivity) {
     private fun arrange() {
         if (search.text.isNotEmpty()) search.setText("") // the tab's apps, not search results
         val withApps = a.looks.drawerOrdering().place == FolderPlace.WITH_APPS
-        a.arrangeTab(
-            tab,
-            entriesOf(tab).mapNotNull {
-                when (it) {
-                    is Entry.AppE -> it.app.key
-                    is Entry.FolderE -> if (withApps) folderOrderKey(it.group.name) else null
-                    else -> null
-                }
-            },
-        )
+        a.arrangeTab(tab, orderKeys(entriesOf(tab), withApps))
     }
 
     private fun menu() {
