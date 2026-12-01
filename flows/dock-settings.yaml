@@ -4,9 +4,13 @@ tags: [edits]
 ---
 - runFlow: common/fresh.yaml
 - runFlow: common/settings.yaml
+- tapOn: "Home screen"
+- scrollUntilVisible: { element: { text: "Dock" }, direction: DOWN, timeout: 90000 }   # a page inside Home screen
 - tapOn: "Dock"
-- tapOn: "Dock icons"
-- tapOn: "3"
+- assertVisible: "Dock icons"
+- tapOn: { point: "8%,30%" }   # the slider's first tick, 3 (Dock is the first section on the page)
+- assertVisible: "3"
+- back
 - back
 - back
 - assertVisible: { text: "Camera", above: "Gmail" }

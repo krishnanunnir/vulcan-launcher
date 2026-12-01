@@ -1,21 +1,21 @@
-# Every settings section opens and comes back; Backup & restore opens its dialog.
+# Every settings section opens and comes back (Dock is inside Home screen, Night mode inside Look & feel); Backup & restore opens its dialog.
 appId: dev.vulcanlauncher
 ---
 - runFlow: common/start.yaml
 - runFlow: common/drawer.yaml
 - tapOn: "More options"
-- tapOn: { text: "Launcher settings", below: "Hidden apps" }
-- evalScript: ${output.sections = ["Home screen", "Dock", "App drawer", "Folders", "Look & feel", "Night mode", "Notification badges", "Gestures & inputs", "Now page"]}
+- tapOn: "Launcher settings"
+- evalScript: ${output.sections = ["Home screen", "App drawer", "Folders", "Search", "Gestures & inputs", "Now page", "Notification badges", "Look & feel"]}
 - repeat:
-    times: 9
+    times: 8
     commands:
       - evalScript: ${output.s = output.sections.shift()}
-      - scrollUntilVisible: { element: { text: "${output.s}" }, direction: DOWN }
+      - scrollUntilVisible: { element: { text: "${output.s}" }, direction: DOWN, timeout: 90000 }
       - tapOn: "${output.s}"
       - assertVisible: { text: "${output.s}", below: "Back" }
       - back
-- scrollUntilVisible: { element: { text: "Backup & restore" }, direction: DOWN }
+- scrollUntilVisible: { element: { text: "Backup & restore" }, direction: DOWN, timeout: 90000 }
 - tapOn: "Backup & restore"
-- assertVisible: "Back up to a file…"
+- assertVisible: "Save a backup"
 - back
 - back

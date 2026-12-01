@@ -17,6 +17,19 @@ MainActivity root (FrameLayout, handles window insets itself)
 
 ## Where things live
 
+The code is under `app/src/main/java/dev/vulcanlauncher`, in one package per area. Kotlin has no package-private visibility, so the packages are for finding things, not for hiding them.
+
+| Package | What is in it |
+|---|---|
+| (root) | The classes the manifest names: `MainActivity`, `SettingsActivity`, `IconGridActivity`, `PinActivity`, the two services, `PersonaCardProvider`; and `VulcanActivity`, their base. **These must not move**: Android remembers the default home, the accessibility grant and the notification-listener grant by class name. |
+| `model` | The stored layout and settings, apps, profiles, actions and search: no views. |
+| `importer` | Reading other launchers' backups. |
+| `home` | The home screen: pages, drag and drop, menus, folders, overlays, widgets, touch, the Now page, the welcome screen. |
+| `drawer` | The app drawer. |
+| `settings` | Settings pages and editors. |
+| `icons` | Icons, icon packs, the icon view, symbols. |
+| `ui` | `Palette.kt` (colours), `Kit.kt` (text, buttons, rows, fields, the toggle, the snackbar), `Dialogs.kt`, `Blur.kt`. |
+
 One Kotlin file per area (home grid, drawer, settings, icons, theme, Now page, Nova import, and so on) named after it. `MainActivity` builds the screen, holds the items and renders them; the rest of the home screen sits in classes it owns, each taking the activity:
 
 - `AppRepo` (`repo`): the installed apps, their icons and labels, profiles and shortcuts. The only one that doesn't know the activity.
@@ -26,7 +39,7 @@ One Kotlin file per area (home grid, drawer, settings, icons, theme, Now page, N
 - `Drawer` (`drawer`): the app drawer's tabs, pages and app grid. Its open and close motion is in `DrawerMotion`, what search finds besides apps in `DrawerSearch`, and tabs and folders as data in `Groups.kt`.
 - `FolderFx` (`folderFx`): the folder window.
 
-Settings are split by job: `SettingsUi.kt` (the screen and its pages), `EditDialogs.kt` (an item's label, icon and swipe) and `GroupEditor.kt` (app pickers, drawer tabs and folders).
+Settings are split by job: `SettingsUi.kt` (the screen and its pages), `settings/EditDialogs.kt` (an item's label, icon and swipe), `IconGrid.kt` (an icon pack's grid, its own activity) and `GroupEditor.kt` (app pickers, drawer tabs and folders).
 
 Pure logic (grid geometry, gestures, page effects, parsing, colour) is kept in top-level functions so it can be unit-tested without a device.
 
@@ -44,7 +57,8 @@ Settings are declared once, as `Choice` entries in `LOOKS` (`Looks.kt`): stored 
 
 ## Home's state and lifetime
 
-- What is open over home is one `Overlay` (`Overlays.kt`): its kind, its view, an optional exit animation, an optional `refresh` and a `closed` callback. `OverlayHost` (`overlays`) holds two slots, a panel (folder, overview, resize frame, Now page) and a menu, which can sit over a panel. Only `showOverlay` and `closeOverlay` (through the host) change them. Back asks the overlay (`onBack`), the status-bar rule reads its kind, and an overlay whose view leaves the root is closed.
+- `MainActivity` owns home's views and the layout, and only it assigns them: its fields have private setters, so `a.workspace = …` or `a.pageLayout = …` from another file doesn't compile. A feature that needs state of its own keeps it in a small class beside its code, which home holds one of: `depth` (`Depth`, how far home sits behind a panel), `glance` (`Glance`, the clock's status line), `nowAhead` (`NowAhead`, the Now page built ahead) and `badges` (`Badges`). Don't add a feature's fields to `MainActivity`.
+- What is open over home is one `Overlay` (`home/Overlays.kt`; the panels themselves are in `Overview.kt`, `Resize.kt`, `Now.kt` and `Folders.kt`): its kind, its view, an optional exit animation, an optional `refresh` and a `closed` callback. `OverlayHost` (`overlays`) holds two slots, a panel (folder, overview, resize frame, Now page) and a menu, which can sit over a panel. Only `showOverlay` and `closeOverlay` (through the host) change them. Back asks the overlay (`onBack`), the status-bar rule reads its kind, and an overlay whose view leaves the root is closed.
 - After every model change `render()` calls `refreshOverlay()`: an open folder refills from its data, or closes once the folder is gone. Nothing refills a panel by hand.
 - `rebuild()` starts with one `teardown()`: it closes every overlay (their `closed` callbacks run, so a pending rename is kept), resets drag and depth, hides the drawer and ends home's `Lifetime`.
 - Work deferred against home goes through the lifetime, so a rebuild drops it: `later(ms) {}` for a posted runnable or timer (cancel with `cancelLater`), `lifetime.token()` checked in an animator's update and end or in an async result, and `afterLayout(view) {}` for work that needs a view measured (#70, #111, #117). Long-press timers also check the view still has a parent and window focus. Three waits are left unbound on purpose: a widget being placed (it survives a rebuild), the undo bar's timeout (it finishes a removal) and the Now page's background build (it touches no old views).

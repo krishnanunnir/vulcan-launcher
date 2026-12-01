@@ -1,5 +1,20 @@
 package dev.vulcanlauncher
 
+import dev.vulcanlauncher.drawer.drawerOpens
+import dev.vulcanlauncher.drawer.swipeDuration
+import dev.vulcanlauncher.drawer.swipedTab
+import dev.vulcanlauncher.home.releasePage
+import dev.vulcanlauncher.home.rubberBand
+import dev.vulcanlauncher.home.snapDuration
+import dev.vulcanlauncher.model.DrawerSort
+import dev.vulcanlauncher.model.Group
+import dev.vulcanlauncher.model.GroupType
+import dev.vulcanlauncher.model.SortKey
+import dev.vulcanlauncher.model.arranged
+import dev.vulcanlauncher.model.drawerComparator
+import dev.vulcanlauncher.model.frequentApps
+import dev.vulcanlauncher.model.groupsOfApps
+import dev.vulcanlauncher.model.tabApps
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -8,41 +23,49 @@ import org.junit.Test
 class DrawerPullTest {
     @Test
     fun releaseOpensByDistanceOrFling() {
-        assertTrue(drawerOpens(0.6f, 0f, 1000f))       // past halfway
-        assertFalse(drawerOpens(0.4f, 0f, 1000f))      // short of halfway
-        assertTrue(drawerOpens(0.1f, 1500f, 1000f))    // short pull, flung up
-        assertFalse(drawerOpens(0.9f, -1500f, 1000f))  // nearly open, flung down
-        assertTrue(drawerOpens(0.35f, 0f, 1000f, 0.3f))  // pulled up past 30%: opens
+        assertTrue(drawerOpens(0.6f, 0f, 1000f)) // past halfway
+        assertFalse(drawerOpens(0.4f, 0f, 1000f)) // short of halfway
+        assertTrue(drawerOpens(0.1f, 1500f, 1000f)) // short pull, flung up
+        assertFalse(drawerOpens(0.9f, -1500f, 1000f)) // nearly open, flung down
+        assertTrue(drawerOpens(0.35f, 0f, 1000f, 0.3f)) // pulled up past 30%: opens
         assertFalse(drawerOpens(0.65f, 0f, 1000f, 0.7f)) // pulled down below 70%: closes
     }
 
     @Test
     fun releaseIsQuickerWhenFlungFaster() {
-        assertEquals(200L, swipeDuration(0f, 0.5f))   // slow release: 400 ms per whole travel
-        assertEquals(80L, swipeDuration(10f, 0.5f))   // 10 px/ms: five times quicker
-        assertEquals(80L, swipeDuration(50f, 0.5f))   // never under 80 ms
-        assertEquals(80L, swipeDuration(0f, 0f))      // a tiny remainder still counts as a fifth
+        assertEquals(200L, swipeDuration(0f, 0.5f)) // slow release: 400 ms per whole travel
+        assertEquals(80L, swipeDuration(10f, 0.5f)) // 10 px/ms: five times quicker
+        assertEquals(80L, swipeDuration(50f, 0.5f)) // never under 80 ms
+        assertEquals(80L, swipeDuration(0f, 0f)) // a tiny remainder still counts as a fifth
     }
 }
 
 class PagingTest {
     @Test
     fun flingSettlesFromWhereTheFingerIs() {
-        assertEquals(2, releasePage(1, 1.3f, -2000f, 500f))  // flung on toward the next page
-        assertEquals(1, releasePage(1, 1.3f, 2000f, 500f))   // short drag toward 2, flung back: home to 1, not past it to 0
-        assertEquals(1, releasePage(1, 1.6f, 2000f, 500f))   // long drag toward 2, flung back: returns to 1
-        assertEquals(0, releasePage(1, 1.0f, 2000f, 500f))   // flung from rest goes one page
-        assertEquals(1, releasePage(0, 0.45f, 100f, 500f))   // slow release past 40%: on to the next page
-        assertEquals(0, releasePage(0, 0.35f, 100f, 500f))   // slow release short of 40%: back
-        assertEquals(0, releasePage(1, 0.55f, 100f, 500f))   // dragged back from 1 past 40%: on to 0
-        assertEquals(0, releasePage(0, -0.1f, 100f, 500f))   // released in edge overscroll
+        assertEquals(2, releasePage(1, 1.3f, -2000f, 500f)) // flung on toward the next page
+        assertEquals(
+            1,
+            releasePage(1, 1.3f, 2000f, 500f),
+        ) // short drag toward 2, flung back: home to 1, not past it to 0
+        assertEquals(1, releasePage(1, 1.6f, 2000f, 500f)) // long drag toward 2, flung back: returns to 1
+        assertEquals(0, releasePage(1, 1.0f, 2000f, 500f)) // flung from rest goes one page
+        assertEquals(1, releasePage(0, 0.45f, 100f, 500f)) // slow release past 40%: on to the next page
+        assertEquals(0, releasePage(0, 0.35f, 100f, 500f)) // slow release short of 40%: back
+        assertEquals(0, releasePage(1, 0.55f, 100f, 500f)) // dragged back from 1 past 40%: on to 0
+        assertEquals(0, releasePage(0, -0.1f, 100f, 500f)) // released in edge overscroll
     }
 
     @Test
     fun snapTakesLongerWhenSlower() {
-        assertEquals(750L, snapDuration(500, 1000, 100f, 250f, 1500f))                                      // slow release: fixed 750 ms
-        assertTrue(snapDuration(500, 1000, 2000f, 250f, 1500f) > snapDuration(500, 1000, 6000f, 250f, 1500f)) // faster fling, quicker snap
-        assertEquals(snapDuration(500, 1000, 300f, 250f, 1500f), snapDuration(500, 1000, 1500f, 250f, 1500f)) // floored at the minimum snap speed
+        assertEquals(750L, snapDuration(500, 1000, 100f, 250f, 1500f)) // slow release: fixed 750 ms
+        assertTrue(
+            snapDuration(500, 1000, 2000f, 250f, 1500f) > snapDuration(500, 1000, 6000f, 250f, 1500f),
+        ) // faster fling, quicker snap
+        assertEquals(
+            snapDuration(500, 1000, 300f, 250f, 1500f),
+            snapDuration(500, 1000, 1500f, 250f, 1500f),
+        ) // floored at the minimum snap speed
     }
 
     @Test
@@ -55,7 +78,8 @@ class PagingTest {
 }
 
 class SwipedTabTest {
-    @org.junit.Test fun neighbours() {
+    @org.junit.Test
+    fun neighbours() {
         val keys = listOf("", "work", "Games")
         org.junit.Assert.assertEquals("work", swipedTab(keys, "", true))
         org.junit.Assert.assertEquals("", swipedTab(keys, "work", false))
@@ -73,22 +97,33 @@ class SwipedTabTest {
 class ManualOrderTest {
     private fun eq(expected: Any?, actual: Any?) = org.junit.Assert.assertEquals(expected, actual)
 
-    @org.junit.Test fun manualSortUsesRankThenLabels() {
-        val keys = listOf(SortKey("Zulu", 0, 0, 0), SortKey("Bravo", 0, 0), SortKey("Mike", 0, 0, 1), SortKey("Alpha", 0, 0))
-        eq(listOf("Zulu", "Mike", "Alpha", "Bravo"), keys.sortedWith(drawerComparator("manual", java.util.Locale.ENGLISH)).map { it.label })
+    @org.junit.Test
+    fun manualSortUsesRankThenLabels() {
+        val keys =
+            listOf(SortKey("Zulu", 0, 0, 0), SortKey("Bravo", 0, 0), SortKey("Mike", 0, 0, 1), SortKey("Alpha", 0, 0))
+        eq(
+            listOf("Zulu", "Mike", "Alpha", "Bravo"),
+            keys.sortedWith(drawerComparator(DrawerSort.MANUAL, java.util.Locale.ENGLISH)).map { it.label },
+        )
     }
-    @org.junit.Test fun tabKeepsItsOwnOrderOnlyWhenManual() {
-        val groups = listOf(Group("T", "tab", listOf("c", "a", "x", "b")))
+
+    @org.junit.Test
+    fun tabOnlyFiltersTheOrderItIsGiven() {
+        // The order is drawerList's (DrawerOrderTest.tabGroupRanksAreItsOwnList); tabApps only picks the tab's apps.
+        val groups = listOf(Group("T", GroupType.TAB, listOf("c", "a", "x", "b")))
         val all = listOf("a", "b", "c")
         eq(listOf("a", "b", "c"), tabApps(all, groups, "T", emptySet(), true, emptySet(), false))
-        eq(listOf("c", "a", "b"), tabApps(all, groups, "T", emptySet(), true, emptySet(), false, manual = true))
-        eq(listOf("c", "b"), tabApps(all, groups, "T", setOf("a"), true, emptySet(), false, manual = true))
+        eq(listOf("b", "c"), tabApps(all, groups, "T", setOf("a"), true, emptySet(), false))
     }
-    @org.junit.Test fun arrangingKeepsTheRestBehind() {
+
+    @org.junit.Test
+    fun arrangingKeepsTheRestBehind() {
         eq(listOf("c", "a", "b", "x"), arranged(listOf("a", "x", "b", "c"), listOf("c", "a", "b")))
         eq(listOf("b", "a"), arranged(emptyList(), listOf("b", "a")))
     }
-    @org.junit.Test fun favouritesReplaceMostUsed() {
+
+    @org.junit.Test
+    fun favouritesReplaceMostUsed() {
         val used = mapOf("a" to 5, "b" to 9, "c" to 0, "h" to 20)
         val shown = { k: String -> k != "h" && k != "gone" }
         eq(listOf("b", "a"), frequentApps(emptyList(), used, shown, 4))
@@ -96,8 +131,15 @@ class ManualOrderTest {
         eq(listOf("c"), frequentApps(listOf("c", "a"), used, shown, 1))
         eq(listOf("b", "a"), frequentApps(listOf("gone"), used, shown, 4))
     }
-    @org.junit.Test fun otherGroupsOfEachApp() {
-        val groups = listOf(Group("A", "tab", listOf("x", "y")), Group("B", "folder", listOf("x")), Group("C", "tab", listOf("z")))
+
+    @org.junit.Test
+    fun otherGroupsOfEachApp() {
+        val groups =
+            listOf(
+                Group("A", GroupType.TAB, listOf("x", "y")),
+                Group("B", GroupType.FOLDER, listOf("x")),
+                Group("C", GroupType.TAB, listOf("z")),
+            )
         eq(mapOf("x" to listOf("A", "B"), "y" to listOf("A"), "z" to listOf("C")), groupsOfApps(groups, null))
         eq(mapOf("x" to listOf("B"), "z" to listOf("C")), groupsOfApps(groups, "A"))
     }

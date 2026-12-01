@@ -1,5 +1,58 @@
 package dev.vulcanlauncher
 
+import dev.vulcanlauncher.home.EFFECTS
+import dev.vulcanlauncher.home.EFFECT_NAMES
+import dev.vulcanlauncher.home.PREVIEWS
+import dev.vulcanlauncher.home.PageTransform
+import dev.vulcanlauncher.home.firstFreeSpot
+import dev.vulcanlauncher.home.fitItems
+import dev.vulcanlauncher.home.folderGrid
+import dev.vulcanlauncher.home.folderPreview
+import dev.vulcanlauncher.home.movePage
+import dev.vulcanlauncher.home.pageTransform
+import dev.vulcanlauncher.home.removePage
+import dev.vulcanlauncher.home.scaleItems
+import dev.vulcanlauncher.home.settlePages
+import dev.vulcanlauncher.home.spanAround
+import dev.vulcanlauncher.icons.SHAPES
+import dev.vulcanlauncher.model.ACTIONS
+import dev.vulcanlauncher.model.ACTION_NAMES
+import dev.vulcanlauncher.model.COLOR_NAMES
+import dev.vulcanlauncher.model.COLOR_VALUES
+import dev.vulcanlauncher.model.DOCK
+import dev.vulcanlauncher.model.DrawerSort
+import dev.vulcanlauncher.model.GESTURE_DEFAULTS
+import dev.vulcanlauncher.model.GESTURE_KEYS
+import dev.vulcanlauncher.model.GESTURE_NAMES
+import dev.vulcanlauncher.model.Group
+import dev.vulcanlauncher.model.GroupType
+import dev.vulcanlauncher.model.Item
+import dev.vulcanlauncher.model.LOOKS
+import dev.vulcanlauncher.model.NightMode
+import dev.vulcanlauncher.model.Outcome
+import dev.vulcanlauncher.model.Profile
+import dev.vulcanlauncher.model.SortKey
+import dev.vulcanlauncher.model.SpaceState
+import dev.vulcanlauncher.model.Surface
+import dev.vulcanlauncher.model.actionName
+import dev.vulcanlauncher.model.drawerComparator
+import dev.vulcanlauncher.model.folderSwipeOpens
+import dev.vulcanlauncher.model.groupsFromJson
+import dev.vulcanlauncher.model.groupsToJson
+import dev.vulcanlauncher.model.indexLetter
+import dev.vulcanlauncher.model.isNight
+import dev.vulcanlauncher.model.itemsFromJson
+import dev.vulcanlauncher.model.itemsToJson
+import dev.vulcanlauncher.model.labelOrder
+import dev.vulcanlauncher.model.pinsByApp
+import dev.vulcanlauncher.model.profileOf
+import dev.vulcanlauncher.model.shortcutAction
+import dev.vulcanlauncher.model.shortcutCode
+import dev.vulcanlauncher.model.shows
+import dev.vulcanlauncher.model.spaceState
+import dev.vulcanlauncher.model.tabApps
+import dev.vulcanlauncher.model.twoFingerGesture
+import dev.vulcanlauncher.model.workSwitch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -64,7 +117,11 @@ class ParityTest {
             assertEquals("drawer $kind $hidden $reveal", listed, shows(Surface.DRAWER, kind, hidden, reveal))
             assertEquals("search $kind $hidden $reveal", listed, shows(Surface.SEARCH, kind, hidden, reveal))
             // Never offered unasked: a hidden app, even revealed, or a Private Space one.
-            assertEquals("suggest $kind $hidden $reveal", !hidden && kind != Profile.PRIVATE, shows(Surface.SUGGEST, kind, hidden, reveal))
+            assertEquals(
+                "suggest $kind $hidden $reveal",
+                !hidden && kind != Profile.PRIVATE,
+                shows(Surface.SUGGEST, kind, hidden, reveal),
+            )
         }
     }
 
@@ -89,16 +146,36 @@ class ParityTest {
     fun shortcutActions() {
         val code = shortcutCode("com.android.contacts", "dial/42", 10)
         assertEquals(Triple("com.android.contacts", "dial/42", 10L), shortcutAction(code))
-        listOf("shortcut:", "shortcut:pkg/id", "shortcut:/id/0", "shortcut:pkg//0", "shortcut:pkg/id/x", "app:a/b/0").forEach { assertNull(it, shortcutAction(it)) }
+        listOf("shortcut:", "shortcut:pkg/id", "shortcut:/id/0", "shortcut:pkg//0", "shortcut:pkg/id/x", "app:a/b/0")
+            .forEach { assertNull(it, shortcutAction(it)) }
         val t = { id: Int, args: Array<Any> -> "$id:" + args.joinToString() }
         assertEquals("Mom", actionName(code, t) { if (it == code) "Mom" else null })
         assertEquals("${R.string.app_shortcut}:", actionName(code, t))
         // Kept pinned: home's own, a folder's, an icon swipe's and a gesture's; never an unrelated app's.
-        val items = listOf(
-            Item(0, 0, 0, pkg = "c", shortcutId = "home"),
-            Item(0, 1, 0, folder = true, children = listOf(Item(0, 0, 0, pkg = "c", shortcutId = "inFolder", swipe = shortcutCode("c", "swipe", 0)))),
-        )
-        val pins = pinsByApp(items, listOf("lock", shortcutCode("c", "gesture", 0), shortcutCode("c", "work", 10), shortcutCode("c", "home", 0)))
+        val items =
+            listOf(
+                Item(0, 0, 0, pkg = "c", shortcutId = "home"),
+                Item(
+                    0,
+                    1,
+                    0,
+                    folder = true,
+                    children =
+                        listOf(
+                            Item(0, 0, 0, pkg = "c", shortcutId = "inFolder", swipe = shortcutCode("c", "swipe", 0)),
+                        ),
+                ),
+            )
+        val pins =
+            pinsByApp(
+                items,
+                listOf(
+                    "lock",
+                    shortcutCode("c", "gesture", 0),
+                    shortcutCode("c", "work", 10),
+                    shortcutCode("c", "home", 0),
+                ),
+            )
         assertEquals(setOf("home", "inFolder", "swipe", "gesture"), pins["c" to 0L]?.toSet())
         assertEquals(listOf("work"), pins["c" to 10L])
         assertEquals(2, pins.size)
@@ -116,33 +193,40 @@ class ParityTest {
 
     @Test
     fun night() {
-        assertTrue(isNight("on", 12, 20, 7, false))
-        assertFalse(isNight("off", 23, 20, 7, true))
-        assertTrue(isNight("system", 12, 20, 7, true))
-        assertTrue(isNight("schedule", 23, 20, 7, false))
-        assertTrue(isNight("schedule", 3, 20, 7, false))
-        assertFalse(isNight("schedule", 7, 20, 7, false))
-        assertTrue(isNight("schedule", 10, 9, 17, false))
-        assertFalse(isNight("schedule", 18, 9, 17, false))
+        assertTrue(isNight(NightMode.ON, 12, 20, 7, false))
+        assertFalse(isNight(NightMode.OFF, 23, 20, 7, true))
+        assertTrue(isNight(NightMode.SYSTEM, 12, 20, 7, true))
+        assertTrue(isNight(NightMode.SCHEDULE, 23, 20, 7, false))
+        assertTrue(isNight(NightMode.SCHEDULE, 3, 20, 7, false))
+        assertFalse(isNight(NightMode.SCHEDULE, 7, 20, 7, false))
+        assertTrue(isNight(NightMode.SCHEDULE, 10, 9, 17, false))
+        assertFalse(isNight(NightMode.SCHEDULE, 18, 9, 17, false))
     }
 
     @Test
     fun sorting() {
         val keys = listOf(SortKey("b", 1, 5), SortKey("A", 3, 0), SortKey("c", 2, 9))
-        assertEquals(listOf("A", "b", "c"), keys.sortedWith(drawerComparator("az")).map { it.label })
-        assertEquals(listOf("c", "b", "A"), keys.sortedWith(drawerComparator("za")).map { it.label })
-        assertEquals(listOf("A", "c", "b"), keys.sortedWith(drawerComparator("installed")).map { it.label })
-        assertEquals(listOf("c", "b", "A"), keys.sortedWith(drawerComparator("used")).map { it.label })
+        assertEquals(listOf("A", "b", "c"), keys.sortedWith(drawerComparator(DrawerSort.AZ)).map { it.label })
+        assertEquals(listOf("c", "b", "A"), keys.sortedWith(drawerComparator(DrawerSort.ZA)).map { it.label })
+        assertEquals(listOf("A", "c", "b"), keys.sortedWith(drawerComparator(DrawerSort.INSTALLED)).map { it.label })
+        assertEquals(listOf("c", "b", "A"), keys.sortedWith(drawerComparator(DrawerSort.USED)).map { it.label })
     }
 
     @Test
     fun localeSorting() {
         val de = listOf("Zoom", "Äpfel", "apps", "Öffi", "Bank")
-        assertEquals(listOf("Äpfel", "apps", "Bank", "Öffi", "Zoom"), de.sortedWith(labelOrder(java.util.Locale.GERMAN)))
+        assertEquals(
+            listOf("Äpfel", "apps", "Bank", "Öffi", "Zoom"),
+            de.sortedWith(labelOrder(java.util.Locale.GERMAN)),
+        )
         val ru = listOf("Yahoo", "Электричка", "Catima", "Ёлка", "Банк", "Organic", "Контакт")
-        assertEquals(listOf("Банк", "Ёлка", "Контакт", "Электричка", "Catima", "Organic", "Yahoo"),
-            ru.sortedWith(labelOrder(java.util.Locale("ru"))))
-        assertEquals(listOf("A", "O", "Е", "#"), listOf("Äpfel", "Öffi", "Ёлка", "1Password").map(::indexLetter))
+        assertEquals(
+            listOf("Банк", "Ёлка", "Контакт", "Электричка", "Catima", "Organic", "Yahoo"),
+            ru.sortedWith(labelOrder(java.util.Locale("ru"))),
+        )
+        val german = java.util.Locale.GERMAN
+        assertEquals(listOf("A", "O", "#"), listOf("Äpfel", "Öffi", "1Password").map { indexLetter(it, german) })
+        assertEquals("Е", indexLetter("Ёлка", java.util.Locale("ru")))
     }
 
     @Test
@@ -150,8 +234,8 @@ class ParityTest {
         assertEquals(13, EFFECTS.size)
         assertEquals(EFFECTS.size, EFFECT_NAMES.size)
         for (e in EFFECTS) {
-            assertEquals(e, PageTransform(), pageTransform(e, 0f))   // the page on screen is untouched
-            assertEquals(e, PageTransform(), pageTransform(e, 1f))   // fully off screen too
+            assertEquals(e, PageTransform(), pageTransform(e, 0f)) // the page on screen is untouched
+            assertEquals(e, PageTransform(), pageTransform(e, 1f)) // fully off screen too
             val t = pageTransform(e, 0.5f)
             assertTrue(e, t.alpha in 0f..1f && t.scaleX in 0f..1f && t.clipLeft in 0f..1f)
         }
@@ -180,8 +264,14 @@ class ParityTest {
         val (kept, gone) = removePage(listOf(a, b, c, d), 1)
         assertEquals(listOf(b), gone)
         assertEquals(listOf(a, c.copy(page = 1), d), kept)
-        assertEquals(listOf(a.copy(page = 2), b.copy(page = 0), c.copy(page = 1), d), movePage(listOf(a, b, c, d), 0, 2))
-        assertEquals(listOf(a.copy(page = 1), b.copy(page = 2), c.copy(page = 0), d), movePage(listOf(a, b, c, d), 2, 0))
+        assertEquals(
+            listOf(a.copy(page = 2), b.copy(page = 0), c.copy(page = 1), d),
+            movePage(listOf(a, b, c, d), 0, 2),
+        )
+        assertEquals(
+            listOf(a.copy(page = 1), b.copy(page = 2), c.copy(page = 0), d),
+            movePage(listOf(a, b, c, d), 2, 0),
+        )
     }
 
     @Test
@@ -214,7 +304,10 @@ class ParityTest {
     fun dockPagesAndFreeSpots() {
         val onSecondDockPage = Item(-2, 1, 0, pkg = "a")
         assertEquals(listOf(onSecondDockPage), fitItems(listOf(onSecondDockPage), 1, 4, 4, dockCols = 4, dockPages = 2))
-        assertEquals(Item(DOCK, 0, 0, pkg = "a"), fitItems(listOf(onSecondDockPage), 1, 4, 4, dockCols = 4, dockPages = 1)[0])
+        assertEquals(
+            Item(DOCK, 0, 0, pkg = "a"),
+            fitItems(listOf(onSecondDockPage), 1, 4, 4, dockCols = 4, dockPages = 1)[0],
+        )
         val busy = listOf(Item(0, 0, 0), Item(0, 1, 0))
         assertEquals(Item(0, 0, 1, 1, 1), firstFreeSpot(busy, 1, 2, 2, 1, 1))
         assertEquals(Item(1, 0, 0, 2, 2), firstFreeSpot(busy, 2, 2, 2, 2, 2))
@@ -223,13 +316,25 @@ class ParityTest {
 
     @Test
     fun itemJsonRoundTrip() {
-        val folder = Item(1, 2, 3, folder = true, label = "Work", swipe = "page:1",
-            children = listOf(Item(0, 0, 0, pkg = "p", cls = "c", user = 10), Item(0, 0, 0, pkg = "q", shortcutId = "s1")))
-        val list = listOf(folder, Item(DOCK, 0, 0, action = "drawer", icon = "pack:x:y"), Item(0, 0, 0, 4, 2, widgetId = 9))
+        val folder =
+            Item(
+                1,
+                2,
+                3,
+                folder = true,
+                label = "Work",
+                swipe = "page:1",
+                children =
+                    listOf(Item(0, 0, 0, pkg = "p", cls = "c", user = 10), Item(0, 0, 0, pkg = "q", shortcutId = "s1")),
+            )
+        val list =
+            listOf(folder, Item(DOCK, 0, 0, action = "drawer", icon = "pack:x:y"), Item(0, 0, 0, 4, 2, widgetId = 9))
         assertEquals(list, itemsFromJson(itemsToJson(list)))
         // Stage 1 layouts (no new fields) still load.
-        assertEquals(Item(0, 1, 2, pkg = "a", cls = "b"),
-            itemsFromJson("""[{"page":0,"x":1,"y":2,"w":1,"h":1,"pkg":"a","cls":"b","widgetId":-1}]""")[0])
+        assertEquals(
+            Item(0, 1, 2, pkg = "a", cls = "b"),
+            itemsFromJson("""[{"page":0,"x":1,"y":2,"w":1,"h":1,"pkg":"a","cls":"b","widgetId":-1}]""")[0],
+        )
         assertTrue(folder.folder && !folder.isApp)
         assertTrue(list[1].isAction && !list[1].isApp)
         assertTrue(Item(0, 0, 0, pkg = "p", cls = "c", action = "activity").let { !it.isAction && !it.isApp })
@@ -237,27 +342,27 @@ class ParityTest {
 
     @Test
     fun folderPopupOverItsIcon() {
-        assertEquals(400, spanAround(500, 200, 16, 1064))   // centred on the icon
-        assertEquals(16, spanAround(50, 200, 16, 1064))     // pushed in from the left edge
-        assertEquals(864, spanAround(1050, 200, 16, 1064))  // and from the right
-        assertEquals(16, spanAround(500, 2000, 16, 1064))   // too big: starts at the edge
+        assertEquals(400, spanAround(500, 200, 16, 1064)) // centred on the icon
+        assertEquals(16, spanAround(50, 200, 16, 1064)) // pushed in from the left edge
+        assertEquals(864, spanAround(1050, 200, 16, 1064)) // and from the right
+        assertEquals(16, spanAround(500, 2000, 16, 1064)) // too big: starts at the edge
     }
 
     @Test
     fun folderGridFitsTheScreen() {
-        assertEquals(2 to 100, folderGrid(4, 100, 60, 1000))  // room to spare: 2×2 at full width
+        assertEquals(2 to 100, folderGrid(4, 100, 60, 1000)) // room to spare: 2×2 at full width
         assertEquals(4 to 100, folderGrid(12, 100, 60, 1000))
-        assertEquals(4 to 75, folderGrid(12, 100, 60, 300))   // narrow screen: cells shrink, still four columns
-        assertEquals(3 to 66, folderGrid(12, 100, 60, 200))   // narrower: a column goes rather than squash the icons
-        assertEquals(1 to 50, folderGrid(3, 100, 60, 50))     // never fewer than one
+        assertEquals(4 to 75, folderGrid(12, 100, 60, 300)) // narrow screen: cells shrink, still four columns
+        assertEquals(3 to 66, folderGrid(12, 100, 60, 200)) // narrower: a column goes rather than squash the icons
+        assertEquals(1 to 50, folderGrid(3, 100, 60, 50)) // never fewer than one
         assertEquals(6 to 100, folderGrid(4, 100, 60, 1000, want = 6)) // set columns win over the content-sized grid
-        assertEquals(3 to 66, folderGrid(4, 100, 60, 200, want = 6))   // but still fit the screen
+        assertEquals(3 to 66, folderGrid(4, 100, 60, 200, want = 6)) // but still fit the screen
     }
 
     @Test
     fun drawerTabs() {
         val all = listOf("a", "b", "c", "w")
-        val groups = listOf(Group("Games", "tab", listOf("b")), Group("Tools", "folder", listOf("c")))
+        val groups = listOf(Group("Games", GroupType.TAB, listOf("b")), Group("Tools", GroupType.FOLDER, listOf("c")))
         assertEquals(listOf("a", "b", "c"), tabApps(all, groups, "", emptySet(), true, setOf("w"), true))
         assertEquals(listOf("a"), tabApps(all, groups, "", emptySet(), false, setOf("w"), true))
         assertEquals(listOf("a", "c", "w"), tabApps(all, groups, "", setOf("b"), true, setOf("w"), false))

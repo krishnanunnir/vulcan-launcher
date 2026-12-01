@@ -8,8 +8,8 @@ warnings, and is resumable: stop it any time and re-run.
 
 | File | What it is |
 | --- | --- |
-| `gen_settings.py` | Parses `app/src/main/java/dev/vulcanlauncher/Looks.kt` (mirrors the `onOff`/`sizes`/`percent`/`color`/`range`/`listOf` constructors) into `settings.json`. Run it after changing `LOOKS`. |
-| `settings.json` | The sweep table: 105 settings, 704 values. |
+| `gen_settings.py` | Writes `settings.json` from the app's real `LOOKS` list (via the `SettingsTableTest` unit test). Run it after changing `LOOKS`. |
+| `settings.json` | The sweep table, generated: one entry per `LOOKS` setting with its values and English names. |
 | `harness.py` | The sweep driver. |
 | `montage.py` | Builds per-setting contact sheets from a finished run, for review. |
 | `a11y.py` | Accessibility check of the current screen: clickable views with no label, touch targets under 48 dp. Exits 1 on a finding. |
