@@ -1017,18 +1017,12 @@ class Drawer(private val a: MainActivity) {
 
     fun refreshBadges() {
         if (!visible) return
-        if (style == DrawerStyle.PAGES) {
-            fun walk(v: View) {
-                if (v is IconView) a.badges.show(v.image, if (a.looks.badgeMode().shows) v.badgeKey else "")
-                else if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
-            }
-            walk(pager)
-        } else grid.invalidateViews()
-        fun walkFreq(v: View) {
+        fun walk(v: View) {
             if (v is IconView) a.badges.show(v.image, if (a.looks.badgeMode().shows) v.badgeKey else "")
-            else if (v is ViewGroup) for (i in 0 until v.childCount) walkFreq(v.getChildAt(i))
+            else if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
         }
-        walkFreq(frequentRow)
+        if (style == DrawerStyle.PAGES) walk(pager) else grid.invalidateViews()
+        walk(frequentRow)
     }
 
     /** The tab keys in chip order, as [buildTabs] last laid them out; empty while the chips are hidden. */

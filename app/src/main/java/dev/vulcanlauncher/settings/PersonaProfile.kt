@@ -193,12 +193,14 @@ internal class PersonaProfile(private val activity: SettingsActivity, val person
                 activity.getString(persona.tagline),
             )
         val title = activity.getString(R.string.persona_share)
+        // Its own card: render() writes the on-screen card's Paint, which its onDraw uses on the UI thread meanwhile.
+        val offscreen = PersonaCard(activity, persona)
         java.lang
             .Thread {
                 val result = runCatching {
                     val bitmap = Bitmap.createBitmap(1080, 1350, Bitmap.Config.ARGB_8888)
                     try {
-                        card.render(Canvas(bitmap), 1080f, 1350f)
+                        offscreen.render(Canvas(bitmap), 1080f, 1350f)
                         PersonaCardProvider.save(appContext, bitmap)
                     } finally {
                         bitmap.recycle()

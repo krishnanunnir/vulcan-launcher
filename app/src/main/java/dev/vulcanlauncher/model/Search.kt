@@ -95,12 +95,9 @@ fun calc(q: String): Double? {
                 while (peek()?.let { it.isDigit() || it == '.' } == true) i++
                 s.substring(start, i).toDouble()
             }
-        // A trailing % is a percentage (50% is 0.5, (50+50)% is 1), unless another operand immediately follows (10%3 or
-        // 10%-3 is modulo).
-        while (
-            peek() == '%' &&
-                s.getOrNull(i + 1)?.let { it.isDigit() || it == '(' || it == '.' || it == '-' || it == '+' } != true
-        ) {
+        // A trailing % is a percentage (50% is 0.5, (50+50)% is 1), unless a number follows (10%3 is modulo). Not a
+        // sign: 50%+50% is 1 and 100-20%-5 is 94.8, as on a calculator.
+        while (peek() == '%' && s.getOrNull(i + 1)?.let { it.isDigit() || it == '(' || it == '.' } != true) {
             i++
             v /= 100
         }

@@ -40,7 +40,11 @@ class PinActivity : Activity() {
                     req.getAppWidgetProviderInfo(this)?.loadLabel(packageManager)
                 else -> null
             }.orEmpty()
-        android.app.AlertDialog.Builder(this)
+        // Vulcan's dialog style: this activity's translucent theme would otherwise give the pre-Material one.
+        val night =
+            resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
+        android.app.AlertDialog.Builder(this, if (night) R.style.VulcanDialogDark else R.style.VulcanDialog)
             .setTitle(R.string.menu_add)
             .setMessage(label.ifEmpty { getString(R.string.app_name) })
             .setPositiveButton(R.string.menu_add) { _, _ ->
