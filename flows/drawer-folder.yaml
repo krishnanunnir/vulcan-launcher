@@ -1,13 +1,37 @@
-# Put a drawer app into a new folder; the folder shows in the drawer and opens to the app.
+# Put a drawer app into a new folder; the folder shows in the drawer and opens to the app. Then "Sorted with apps" puts
+# it among the apps by name, after Files, not first (#144).
 appId: dev.vulcanlauncher
 tags: [edits]
 ---
 - runFlow: common/fresh.yaml
 - runFlow: common/drawer.yaml
+- scrollUntilVisible: { element: { text: "YouTube" }, direction: DOWN, timeout: 90000 }   # past the stub apps on a big drawer
 - longPressOn: "YouTube"
 - tapOn: "(?i)group"
 - tapOn: "New folder"
+# Keys sent while the keyboard still slides in lose the field after the first letter (the sheet is squeezed once,
+# Dialogs.kt): a person types on the keyboard, so only a test can. ponytail: a fixed 2 s wait, no event to wait for.
+- extendedWaitUntil: { visible: "keyboard settled, never shown", timeout: 2000, optional: true }
 - inputText: "Media"
+- assertVisible: "Media"
 - tapOn: "(?i)ok|create|save|add"
+- pressKey: Home
+- runFlow: common/drawer.yaml   # opens at the top, where folders first puts Media (scrolling up past the top closes it)
 - tapOn: "Media"
 - assertVisible: "YouTube"
+- back
+- back
+- runFlow: common/settings.yaml
+- tapOn: "App drawer"
+- scrollUntilVisible:
+    element: "Folders"
+- tapOn: "Folders"
+- tapOn: "Sorted with apps"
+- back
+- back
+- back
+- runFlow: common/drawer.yaml
+# A–Z with the folder sorted in: Files (F) before Media (M). Folders first would put Media at the top.
+- scrollUntilVisible: { element: { text: "Files" }, direction: DOWN, timeout: 90000 }
+- copyTextFrom: { text: "Files|Media", index: 0 }
+- assertTrue: ${maestro.copiedText == "Files"}

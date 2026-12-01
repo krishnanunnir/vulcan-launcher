@@ -18,6 +18,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.home.CellLayout
+import dev.vulcanlauncher.model.BadgeMode
 import dev.vulcanlauncher.ui.onColor
 
 /** How an icon looks on one surface (home, dock, drawer, folder). */
@@ -34,7 +35,7 @@ class IconStyle(
 )
 
 /** Badge settings: style "off" / "dots" / "numeric" / "dynamic". */
-class BadgeStyle(val style: String, val pos: String, val scale: Float, val color: Int, val shape: String = "circle")
+class BadgeStyle(val style: BadgeMode, val pos: String, val scale: Float, val color: Int, val shape: String = "circle")
 
 /** Badge outline in the unit square for [pos]; a teardrop's point faces the icon's centre. */
 fun badgeOutline(shape: String, pos: String): List<Pair<Float, Float>> {
@@ -150,8 +151,8 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
         }
         icon.setBounds(l, t, l + s, t + s)
         icon.draw(canvas)
-        if (badgeCount <= 0 || badgeStyle.style == "off") return
-        val r = s * 0.16f * badgeStyle.scale * (if (badgeStyle.style == "dots") 0.8f else 1.25f)
+        if (badgeCount <= 0 || badgeStyle.style == BadgeMode.OFF) return
+        val r = s * 0.16f * badgeStyle.scale * (if (badgeStyle.style == BadgeMode.DOTS) 0.8f else 1.25f)
         // Sits half off the icon's corner; IconView lets it draw past the image (#82).
         // In the first or last column a 64 dp icon is 4 dp from the screen edge, which cut the badge off: it moves in
         // to fit.
@@ -179,7 +180,7 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
         }
         val path = badgePath!!
         val dyn = badgeIcon
-        if (badgeStyle.style == "dynamic" && dyn != null) {
+        if (badgeStyle.style == BadgeMode.DYNAMIC && dyn != null) {
             dyn.bounds = badgeRect
             canvas.save()
             canvas.clipPath(path)
@@ -189,7 +190,7 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
         }
         paint.color = badgeStyle.color
         canvas.drawPath(path, paint)
-        if (badgeStyle.style != "dots") {
+        if (badgeStyle.style != BadgeMode.DOTS) {
             paint.color =
                 onColor(badgeStyle.color) // readable on a bright badge (#82), by the same contrast rule as the rest
             paint.textAlign = Paint.Align.CENTER
@@ -267,7 +268,7 @@ class IconView(
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(info)
         val n = image.badgeCount
-        if (n <= 0 || image.badgeStyle.style == "off") return
+        if (n <= 0 || image.badgeStyle.style == BadgeMode.OFF) return
         val count = resources.getQuantityString(R.plurals.a11y_notifications, n, n)
         if (android.os.Build.VERSION.SDK_INT >= 30) info.stateDescription = count
         else info.contentDescription = "$contentDescription, $count"

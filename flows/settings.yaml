@@ -4,6 +4,6 @@ appId: dev.vulcanlauncher
 - runFlow: common/start.yaml
 - runFlow: common/drawer.yaml
 - tapOn: "More options"
-- tapOn: { text: "Launcher settings", below: "Hidden apps" }
+- tapOn: "Launcher settings"
 - assertVisible: "Home screen"
 - back

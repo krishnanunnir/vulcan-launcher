@@ -36,10 +36,12 @@ import dev.vulcanlauncher.model.DEFAULT_PAGE_CHOICE
 import dev.vulcanlauncher.model.DOCK_GROUP
 import dev.vulcanlauncher.model.DRAWER
 import dev.vulcanlauncher.model.DRAWER_FOLDERS
+import dev.vulcanlauncher.model.DockBg
 import dev.vulcanlauncher.model.FOLDERS
 import dev.vulcanlauncher.model.GESTURES
 import dev.vulcanlauncher.model.GESTURE_KEYS
 import dev.vulcanlauncher.model.GROUP_TITLES
+import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.HOME
 import dev.vulcanlauncher.model.LOOK
 import dev.vulcanlauncher.model.LOOKS
@@ -53,7 +55,9 @@ import dev.vulcanlauncher.model.SEARCH_GROUP
 import dev.vulcanlauncher.model.SECTIONS
 import dev.vulcanlauncher.model.TABS_GROUP
 import dev.vulcanlauncher.model.actionName
+import dev.vulcanlauncher.model.badgeMode
 import dev.vulcanlauncher.model.choiceName
+import dev.vulcanlauncher.model.dockBg
 import dev.vulcanlauncher.model.editLayout
 import dev.vulcanlauncher.model.groupsFromJson
 import dev.vulcanlauncher.model.groupsToJson
@@ -62,6 +66,7 @@ import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.model.mergedGroups
 import dev.vulcanlauncher.model.missingApps
 import dev.vulcanlauncher.model.name
+import dev.vulcanlauncher.model.nightMode
 import dev.vulcanlauncher.model.paddingOf
 import dev.vulcanlauncher.settings.COLORS
 import dev.vulcanlauncher.settings.CONTRIBUTORS_PAGE
@@ -652,7 +657,7 @@ private fun SettingsActivity.nameplate() =
  * location is known.
  */
 private fun SettingsActivity.shows(c: Choice) =
-    c.key != "nightStart" && c.key != "nightEnd" || looks.str("nightMode") in listOf("schedule", "sun")
+    c.key != "nightStart" && c.key != "nightEnd" || looks.nightMode().usesHours
 
 private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout) {
     val choices =
@@ -720,12 +725,12 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
     fun row(c: Choice): View =
         when {
             // The housing dock has its own shadow; no background has none to cast.
-            c.key == "dockShadow" && looks.str("dockBg") in listOf("housing", "none") ->
+            c.key == "dockShadow" && !looks.dockBg().castsShadow ->
                 listItem(
                         null,
                         getString(c.title),
                         getString(
-                            if (looks.str("dockBg") == "none") R.string.dock_shadow_no_bg
+                            if (looks.dockBg() == DockBg.NONE) R.string.dock_shadow_no_bg
                             else R.string.dock_shadow_housing,
                         ),
                     ) {}
@@ -746,19 +751,18 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
                     }
                 }
             // Settings the chosen dock background doesn't use: shown dimmed and saying so, still pickable.
-            c.key == "dockAlpha" && looks.str("dockBg") in listOf("housing", "glass", "none") ||
-                c.key == "dockColor" && looks.str("dockBg") == "none" ->
+            c.key == "dockAlpha" && !looks.dockBg().usesAlpha || c.key == "dockColor" && !looks.dockBg().usesColor ->
                 listItem(
                         null,
                         getString(c.title),
-                        if (looks.str("dockBg") == "none") getString(R.string.dock_shadow_no_bg)
+                        if (looks.dockBg() == DockBg.NONE) getString(R.string.dock_shadow_no_bg)
                         else getString(R.string.not_used_by_bg, valueName(LOOKS.first { it.key == "dockBg" })),
                     ) {
                         pick(c)
                     }
                     .apply { alpha = 0.5f }
             // Badge options while badges are off: dimmed and saying so, still pickable, as the dock's.
-            c.group == BADGES && c.key != "badges" && looks.str("badges") == "off" ->
+            c.group == BADGES && c.key != "badges" && !looks.badgeMode().shows ->
                 listItem(null, getString(c.title), getString(R.string.badges_off_unused)) { pick(c) }
                     .apply { alpha = 0.5f }
             // AMOLED Black is always dark, whatever the panel theme says.
@@ -1549,9 +1553,12 @@ fun VulcanActivity.importNote(backup: ImportedBackup): ImportNote {
     val drawerParts =
         listOfNotNull(
             s["drawerCols"]?.toIntOrNull()?.let { n -> count(R.plurals.review_columns, n, n) },
-            drawer.groups.count { it.type == "tab" }.takeIf { it > 0 }?.let { n -> count(R.plurals.review_tabs, n, n) },
             drawer.groups
-                .count { it.type == "folder" }
+                .count { it.type == GroupType.TAB }
+                .takeIf { it > 0 }
+                ?.let { n -> count(R.plurals.review_tabs, n, n) },
+            drawer.groups
+                .count { it.type == GroupType.FOLDER }
                 .takeIf { it > 0 }
                 ?.let { n -> count(R.plurals.review_folders, n, n) },
         )

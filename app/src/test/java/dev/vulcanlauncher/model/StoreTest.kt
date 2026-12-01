@@ -354,18 +354,21 @@ class StoreTest {
         val s =
             """[{"type":"folder"}, 5, null, {"name":"X","type":"folder","apps":"no"},
             {"name":"Y","type":"tab","apps":["a",1,null,{"b":2},"c"]}, {"name":7,"type":"tab","apps":[]}]"""
-        assertEquals(listOf(Group("X", "folder", emptyList()), Group("Y", "tab", listOf("a", "c"))), groupsFromJson(s))
         assertEquals(
-            listOf(Group("Z", "folder", listOf("k"))),
-            groupsFromJson(groupsToJson(listOf(Group("Z", "folder", listOf("k"))))),
+            listOf(Group("X", GroupType.FOLDER, emptyList()), Group("Y", GroupType.TAB, listOf("a", "c"))),
+            groupsFromJson(s),
+        )
+        assertEquals(
+            listOf(Group("Z", GroupType.FOLDER, listOf("k"))),
+            groupsFromJson(groupsToJson(listOf(Group("Z", GroupType.FOLDER, listOf("k"))))),
         )
         // A tab's colour survives a save; one that isn't #RRGGBB falls back to the theme's.
         assertEquals(
-            listOf(Group("T", "tab", listOf("k"), "#E53935")),
-            groupsFromJson(groupsToJson(listOf(Group("T", "tab", listOf("k"), "#E53935")))),
+            listOf(Group("T", GroupType.TAB, listOf("k"), "#E53935")),
+            groupsFromJson(groupsToJson(listOf(Group("T", GroupType.TAB, listOf("k"), "#E53935")))),
         )
         assertEquals(
-            listOf(Group("T", "tab", emptyList())),
+            listOf(Group("T", GroupType.TAB, emptyList())),
             groupsFromJson("""[{"name":"T","type":"tab","apps":[],"color":"red"}]"""),
         )
         // All apps' colour (#131) takes the same check.
@@ -374,7 +377,9 @@ class StoreTest {
         assertEquals(null, tabColor(null))
         // Reserved tab keys, blank names and repeats are numbered, so each group keeps its own identity and apps.
         val read =
-            groupsFromJson(groupsToJson(listOf("work", "private", "", "T", "T").map { Group(it, "tab", emptyList()) }))
+            groupsFromJson(
+                groupsToJson(listOf("work", "private", "", "T", "T").map { Group(it, GroupType.TAB, emptyList()) }),
+            )
         assertEquals(listOf("work 2", "private 2", "2", "T", "T 2"), read.map { it.name })
     }
 
@@ -407,7 +412,7 @@ class StoreTest {
 
     @Test
     fun groupNamesAndTheWorkTabsPlace() {
-        val groups = listOf(Group("Games", "tab", emptyList()))
+        val groups = listOf(Group("Games", GroupType.TAB, emptyList()))
         assertEquals(
             listOf(true, true, true, false),
             listOf("Games", "work", "private", "Work").map { nameTaken(groups, it) },

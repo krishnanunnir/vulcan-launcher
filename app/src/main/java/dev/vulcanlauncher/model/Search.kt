@@ -38,6 +38,23 @@ fun matchScore(label: String, q: String): Int {
     }
 }
 
+/**
+ * Search's own order, the one deliberate exception to the drawer's (DrawerOrder.kt): the entries of [ordered] (the
+ * drawer's order) whose [label] matches [q], best match first; equal matches keep the drawer's order.
+ */
+fun <T> searchOrder(ordered: List<T>, label: (T) -> String, q: String): List<T> =
+    ordered
+        .map { it to matchScore(label(it), q) }
+        .filter { it.second > 0 }
+        .sortedByDescending { it.second }
+        .map { it.first }
+
+/**
+ * The drawer's folders, then its tabs, named like [q] (a word starting with it at least), each in the drawer's order.
+ */
+fun searchGroups(groups: List<Group>, q: String): List<Group> =
+    groups.filter { matchScore(it.name, q) >= 4 }.sortedBy { it.type != GroupType.FOLDER }
+
 /** Whether some prefix of [word] is within [max] edits (a swap of two letters is one) of [s]. */
 private fun nearPrefix(word: String, s: String, max: Int): Boolean =
     (s.length - max..s.length + max).any { n -> n in 1..word.length && editDistance(word.substring(0, n), s) <= max }

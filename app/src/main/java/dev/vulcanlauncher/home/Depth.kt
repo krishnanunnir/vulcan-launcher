@@ -5,6 +5,8 @@ import android.os.Build
 import android.view.View
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.drawer.EASE
+import dev.vulcanlauncher.model.DrawerStyle
+import dev.vulcanlauncher.model.drawerStyle
 import dev.vulcanlauncher.ui.housing
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.semBlur
@@ -41,7 +43,7 @@ class Depth(private val a: MainActivity) {
                     p,
                     a.m3.dark,
                     a.overlay?.kind,
-                    a.looks.str("drawerStyle") == "housing",
+                    a.looks.drawerStyle() == DrawerStyle.HOUSING,
                     a.looks.on("darkStatusIcons"),
                 )
             val f =

@@ -195,4 +195,81 @@ class LooksTest {
                 }
         assertEquals(emptyList<String>(), unknown.toList())
     }
+
+    /** Kotlin sources under src/main, by file name. */
+    private fun sources() = java.io.File("src/main/java").walk().filter { it.extension == "kt" }
+
+    /**
+     * Every value code compares a setting to (`str("k") == "v"`, `in listOf(…)`, a `when` branch) is one the setting
+     * has, so renaming or dropping a value fails here instead of leaving a branch that can never run.
+     */
+    @Test
+    fun everyComparedValueExists() {
+        val values = LOOKS.associate { it.key to it.values.toSet() }
+        val quoted = Regex(""""([^"]*)"""")
+        val compare = Regex("""\bstr\(\s*"(\w+)"\s*\)\s*(?:==|!=)\s*"([^"]*)"""")
+        val among = Regex("""\bstr\(\s*"(\w+)"\s*\)\s*!?in\s*(?:listOf|setOf)\(([^)]*)\)""")
+        val whenOn = Regex("""\bwhen\s*\(\s*(?:\w+\.)*str\(\s*"(\w+)"\s*\)\s*\)\s*\{""")
+        val branch = Regex("""^\s*((?:"[^"]*"\s*,\s*)*"[^"]*")\s*->""", RegexOption.MULTILINE)
+        val bad =
+            sources()
+                .flatMap { f ->
+                    val text = f.readText()
+                    val uses =
+                        compare.findAll(text).map { it.groupValues[1] to listOf(it.groupValues[2]) } +
+                            among.findAll(text).map { m ->
+                                m.groupValues[1] to quoted.findAll(m.groupValues[2]).map { it.groupValues[1] }.toList()
+                            } +
+                            whenOn.findAll(text).map { m ->
+                                // The when's own block, brace-matched; its branches' literal values.
+                                var depth = 1
+                                var i = m.range.last + 1
+                                while (i < text.length && depth > 0) {
+                                    if (text[i] == '{') depth++ else if (text[i] == '}') depth--
+                                    i++
+                                }
+                                val block = text.substring(m.range.last + 1, i)
+                                m.groupValues[1] to
+                                    branch
+                                        .findAll(block)
+                                        .flatMap { b -> quoted.findAll(b.groupValues[1]).map { it.groupValues[1] } }
+                                        .toList()
+                            }
+                    uses.flatMap { (k, vs) ->
+                        val known = values[k] ?: return@flatMap emptyList()
+                        vs.filter { it !in known }.map { "${f.name}: $k == \"$it\"" }
+                    }
+                }
+                .toList()
+        assertEquals(emptyList<String>(), bad)
+    }
+
+    /** The typed settings list exactly their setting's values, in order, and fall back to its default. */
+    @Test
+    fun typedChoicesMatchTheirSettings() {
+        fun values(k: String) = LOOKS.first { it.key == k }.values
+        fun default(k: String) = LOOKS.first { it.key == k }.default
+        assertEquals(values("dockBg"), DockBg.entries.map { it.key })
+        assertEquals(values("drawerStyle"), DrawerStyle.entries.map { it.key })
+        assertEquals(values("badges"), BadgeMode.entries.map { it.key })
+        assertEquals(values("nightMode"), NightMode.entries.map { it.key })
+        assertEquals(values("drawerSort"), DrawerSort.entries.map { it.key })
+        assertEquals(default("dockBg"), DockBg.of("?").key)
+        assertEquals(default("drawerStyle"), DrawerStyle.of("?").key)
+        assertEquals(default("badges"), BadgeMode.of("?").key)
+        assertEquals(default("nightMode"), NightMode.of("?").key)
+        assertEquals(default("drawerSort"), DrawerSort.of("?").key)
+    }
+
+    /** The typed settings are read only through their owner (Choices.kt), never by key, so no reader keeps a copy. */
+    @Test
+    fun typedChoicesHaveOneReader() {
+        val read = Regex("""\b(?:str|raw)\(\s*"(?:dockBg|drawerStyle|badges|nightMode)"\s*\)""")
+        val found =
+            sources()
+                .filter { it.name != "Choices.kt" }
+                .flatMap { f -> read.findAll(f.readText()).map { "${f.name}: ${it.value}" } }
+                .toList()
+        assertEquals(emptyList<String>(), found)
+    }
 }

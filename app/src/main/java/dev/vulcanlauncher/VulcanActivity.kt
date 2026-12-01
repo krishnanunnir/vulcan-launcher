@@ -16,10 +16,12 @@ import dev.vulcanlauncher.model.ACTION_NAMES
 import dev.vulcanlauncher.model.ACTION_SYMBOLS
 import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.Looks
+import dev.vulcanlauncher.model.NightMode
 import dev.vulcanlauncher.model.Store
 import dev.vulcanlauncher.model.isNight
 import dev.vulcanlauncher.model.isNightSun
 import dev.vulcanlauncher.model.labelOrder
+import dev.vulcanlauncher.model.nightMode
 import dev.vulcanlauncher.model.shortcutCode
 import dev.vulcanlauncher.model.sunTimes
 import dev.vulcanlauncher.ui.Palette
@@ -211,7 +213,7 @@ abstract class VulcanActivity : Activity() {
     private fun computeNight(): Boolean {
         val sys = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         val cal = Calendar.getInstance()
-        if (looks.str("nightMode") == "sun") {
+        if (looks.nightMode() == NightMode.SUN) {
             val lat = looks.raw("lat")?.toDoubleOrNull()
             val lon = looks.raw("lon")?.toDoubleOrNull()
             val offset = cal.timeZone.getOffset(cal.timeInMillis) / 3_600_000.0
@@ -220,7 +222,7 @@ abstract class VulcanActivity : Activity() {
             // Without a location yet, fall back to the manual schedule.
             if (sun != null) return isNightSun(cal.get(Calendar.HOUR_OF_DAY) + cal.get(Calendar.MINUTE) / 60.0, sun)
             return isNight(
-                "schedule",
+                NightMode.SCHEDULE,
                 cal.get(Calendar.HOUR_OF_DAY),
                 looks.int("nightStart"),
                 looks.int("nightEnd"),
@@ -228,7 +230,7 @@ abstract class VulcanActivity : Activity() {
             )
         }
         return isNight(
-            looks.str("nightMode"),
+            looks.nightMode(),
             cal.get(Calendar.HOUR_OF_DAY),
             looks.int("nightStart"),
             looks.int("nightEnd"),

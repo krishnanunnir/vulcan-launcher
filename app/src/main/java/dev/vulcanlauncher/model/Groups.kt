@@ -7,17 +7,30 @@ import org.json.JSONObject
 
 // Drawer tabs and folders as data: reading, ordering and filling them, and the smart-folder categories.
 
+/** Whether a drawer group is a tab or a folder, stored in data.groups by [key]. */
+enum class GroupType(val key: String) {
+    TAB("tab"),
+    FOLDER("folder");
+
+    companion object {
+        /** null for a type no group has (a hand-edited file): that group is skipped. */
+        fun of(key: String?) = entries.firstOrNull { it.key == key }
+    }
+}
+
 /**
- * A drawer tab or drawer folder: [type] is "tab" or "folder"; [apps] are app keys; [color] a tab's own "#RRGGBB", null
+ * A drawer tab or drawer folder: [type] is a tab or a folder; [apps] are app keys; [color] a tab's own "#RRGGBB", null
  * for the theme's. A [hidden] tab is left out of the drawer as if it weren't there, its apps back in All apps; it keeps
- * its apps.
+ * its apps. [order]: a tab's arranged order for the manual sort, its app keys and the places of the folders it shows
+ * ([folderOrderKey]), empty until arranged; [apps] stays the tab's members.
  */
 data class Group(
     val name: String,
-    val type: String,
+    val type: GroupType,
     val apps: List<String>,
     val color: String? = null,
     val hidden: Boolean = false,
+    val order: List<String> = emptyList(),
 )
 
 /**
@@ -31,15 +44,17 @@ fun groupsFromJson(s: String): List<Group> =
             .mapNotNull {
                 val o = a.optJSONObject(it) ?: return@mapNotNull null
                 val name = o.opt("name") as? String ?: return@mapNotNull null
-                val type = o.opt("type") as? String ?: return@mapNotNull null
+                val type = GroupType.of(o.opt("type") as? String) ?: return@mapNotNull null
                 val apps = o.optJSONArray("apps") ?: JSONArray()
                 val color = tabColor(o.opt("color") as? String)
+                val order = o.optJSONArray("order") ?: JSONArray()
                 Group(
                     name,
                     type,
                     (0 until apps.length()).mapNotNull { i -> apps.opt(i) as? String },
                     color,
                     o.optBoolean("hidden"),
+                    (0 until order.length()).mapNotNull { i -> order.opt(i) as? String },
                 )
             }
             .fold(ArrayList<Group>()) { out, g ->
@@ -55,9 +70,10 @@ fun groupsToJson(groups: List<Group>) =
         .apply {
             groups.forEach {
                 put(
-                    JSONObject().put("name", it.name).put("type", it.type).put("apps", JSONArray(it.apps)).apply {
+                    JSONObject().put("name", it.name).put("type", it.type.key).put("apps", JSONArray(it.apps)).apply {
                         it.color?.let { c -> put("color", c) }
                         if (it.hidden) put("hidden", true)
+                        if (it.order.isNotEmpty()) put("order", JSONArray(it.order))
                     },
                 )
             }
@@ -65,7 +81,7 @@ fun groupsToJson(groups: List<Group>) =
         .toString()
 
 /**
- * App keys shown in a drawer tab, in [ordered] order, or a tab group's own order when [manual]. [tab] is "" (all apps),
+ * App keys shown in a drawer tab, in [ordered] order (the order itself is [drawerList]'s). [tab] is "" (all apps),
  * "work", "private", or a tab group's name. [hidden]: the keys to leave out everywhere ([unlisted]). The main tab also
  * leaves out work apps when they have their own tab, Private Space apps (always in their own tab), and grouped apps
  * unless [keepInAll].
@@ -79,7 +95,6 @@ fun tabApps(
     work: Set<String>,
     workTab: Boolean,
     private: Set<String> = emptySet(),
-    manual: Boolean = false,
 ): List<String> {
     val shown = ordered.filter { it !in hidden }
     return when (tab) {
@@ -91,12 +106,10 @@ fun tabApps(
         "private" -> shown.filter { it in private }
         else ->
             groups
-                .firstOrNull { it.name == tab && it.type == "tab" }
+                .firstOrNull { it.name == tab && it.type == GroupType.TAB }
                 ?.apps
-                ?.let { g ->
-                    if (manual) shown.toSet().let { s -> g.distinct().filter { it in s } }
-                    else g.toSet().let { s -> shown.filter { it in s } }
-                } ?: emptyList()
+                ?.toSet()
+                ?.let { g -> shown.filter { it in g } } ?: emptyList()
     }
 }
 
@@ -481,20 +494,20 @@ fun smartCategory(declared: Int, game: Boolean, role: Int?, pkg: String, label: 
  * groups, the folders made and the apps added to existing ones.
  */
 fun smartGroups(groups: List<Group>, byName: Map<String, List<String>>): Triple<List<Group>, Int, Int> {
-    val foldered = groups.filter { it.type == "folder" }.flatMap { it.apps }.toSet()
+    val foldered = groups.filter { it.type == GroupType.FOLDER }.flatMap { it.apps }.toSet()
     var made = 0
     var added = 0
     val out = groups.toMutableList()
     for ((name, keys) in byName) {
         val fresh = keys.filter { it !in foldered }.distinct()
-        val i = out.indexOfFirst { it.name == name && it.type == "folder" }
+        val i = out.indexOfFirst { it.name == name && it.type == GroupType.FOLDER }
         when {
             i >= 0 && fresh.isNotEmpty() -> {
                 out[i] = out[i].copy(apps = out[i].apps + fresh)
                 added += fresh.size
             }
             i < 0 && out.none { it.name == name } && fresh.size >= 2 -> {
-                out += Group(name, "folder", fresh)
+                out += Group(name, GroupType.FOLDER, fresh)
                 made++
             }
         }

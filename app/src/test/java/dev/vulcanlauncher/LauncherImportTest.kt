@@ -33,6 +33,7 @@ import dev.vulcanlauncher.importer.protoFields
 import dev.vulcanlauncher.importer.readArchive
 import dev.vulcanlauncher.importer.withoutMissingApps
 import dev.vulcanlauncher.model.Group
+import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.MAX_CELL
 import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.model.mergedGroups
@@ -286,8 +287,8 @@ class LauncherImportTest {
             novaDrawer(groups, members, listOf(Triple("com.r/com.r.R", -1L, "Mine"), Triple("com.s/com.s.S", -1L, "")))
         assertEquals(
             listOf(
-                Group("Work stuff", "tab", listOf("com.w/com.w.W/0"), "#1E88E5"),
-                Group("Games", "folder", listOf("com.g/com.g.G/0")),
+                Group("Work stuff", GroupType.TAB, listOf("com.w/com.w.W/0"), "#1E88E5"),
+                Group("Games", GroupType.FOLDER, listOf("com.g/com.g.G/0")),
             ),
             drawer.groups,
         )
@@ -374,19 +375,20 @@ class LauncherImportTest {
 
     @Test
     fun importedGroupsJoinOursByName() {
-        val ours = listOf(Group("Games", "folder", listOf("a")), Group("Work stuff", "tab", listOf("b")))
+        val ours =
+            listOf(Group("Games", GroupType.FOLDER, listOf("a")), Group("Work stuff", GroupType.TAB, listOf("b")))
         val theirs =
             listOf(
-                Group("Games", "folder", listOf("c", "a")),
-                Group("Games", "tab", listOf("d")),
-                Group("New", "tab", listOf("e")),
+                Group("Games", GroupType.FOLDER, listOf("c", "a")),
+                Group("Games", GroupType.TAB, listOf("d")),
+                Group("New", GroupType.TAB, listOf("e")),
             )
         assertEquals(
             listOf(
-                Group("Games", "folder", listOf("a", "c")),
-                Group("Work stuff", "tab", listOf("b")),
-                Group("Games", "tab", listOf("d")),
-                Group("New", "tab", listOf("e")),
+                Group("Games", GroupType.FOLDER, listOf("a", "c")),
+                Group("Work stuff", GroupType.TAB, listOf("b")),
+                Group("Games", GroupType.TAB, listOf("d")),
+                Group("New", GroupType.TAB, listOf("e")),
             ),
             mergedGroups(ours, theirs),
         )
@@ -515,14 +517,14 @@ class LauncherImportTest {
         val d =
             ImportedDrawer(
                     listOf(
-                        Group("Tab", "tab", listOf("a/A#0", "gone/G#0")),
-                        Group("Gone", "folder", listOf("gone/G#0")),
+                        Group("Tab", GroupType.TAB, listOf("a/A#0", "gone/G#0")),
+                        Group("Gone", GroupType.FOLDER, listOf("gone/G#0")),
                     ),
                     setOf("a/A#0", "gone/G#0"),
                     mapOf("a/A#0" to "Mail", "gone/G#0" to "Old"),
                 )
                 .installedOnly(setOf("a/A#0"))
-        assertEquals(listOf(Group("Tab", "tab", listOf("a/A#0"))), d.groups)
+        assertEquals(listOf(Group("Tab", GroupType.TAB, listOf("a/A#0"))), d.groups)
         assertEquals(setOf("a/A#0"), d.hidden)
         assertEquals(mapOf("a/A#0" to "Mail"), d.labels)
         assertTrue(

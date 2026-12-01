@@ -22,6 +22,8 @@ import android.widget.TextView
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.icons.Symbol
+import dev.vulcanlauncher.model.DrawerStyle
+import dev.vulcanlauncher.model.drawerStyle
 import kotlin.math.roundToInt
 
 fun VulcanActivity.rounded(color: Int, radius: Float, stroke: Int = 0, strokeWidth: Float = dp) =
@@ -166,7 +168,7 @@ fun VulcanActivity.searchField(hintText: String) =
             null,
         )
         // The drawer style, not the Appliance theme, decides the well: the grid drawer's pill is flat in every theme.
-        val housing = looks.str("drawerStyle") == "housing"
+        val housing = looks.drawerStyle() == DrawerStyle.HOUSING
         background = if (housing) well(28 * dp) else rounded(m3.surfaceHighest, 28 * dp)
     }
 

@@ -78,19 +78,24 @@ import dev.vulcanlauncher.importer.REPIN_SHORTCUTS
 import dev.vulcanlauncher.model.ACTION_SYMBOLS
 import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.AppRepo
+import dev.vulcanlauncher.model.DockBg
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.LOOKS
 import dev.vulcanlauncher.model.Looks
+import dev.vulcanlauncher.model.NightMode
 import dev.vulcanlauncher.model.PageLayout
 import dev.vulcanlauncher.model.Store
 import dev.vulcanlauncher.model.actionName
 import dev.vulcanlauncher.model.appKey
+import dev.vulcanlauncher.model.badgeMode
 import dev.vulcanlauncher.model.checked
+import dev.vulcanlauncher.model.dockBg
 import dev.vulcanlauncher.model.dockIndex
 import dev.vulcanlauncher.model.folderSwipeOpens
 import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.model.keepWidgets
 import dev.vulcanlauncher.model.name
+import dev.vulcanlauncher.model.nightMode
 import dev.vulcanlauncher.model.paddingOf
 import dev.vulcanlauncher.model.pinsByApp
 import dev.vulcanlauncher.model.removeApps
@@ -305,7 +310,7 @@ class MainActivity : VulcanActivity() {
 
     /** Housing, card and glass docks float above the bottom edge instead of running under the navigation bar. */
     val floatingDock
-        get() = looks.str("dockBg") in listOf("housing", "card", "glass")
+        get() = looks.dockBg().floats
 
     val depth = Depth(this)
     val nowAhead = NowAhead(this)
@@ -663,13 +668,13 @@ class MainActivity : VulcanActivity() {
                     else LinearLayout.LayoutParams(-1, ((looks.int("dockIconSize") + 28 + labels) * dp).toInt()),
                 )
                 if (search == "dockBelow" && !landscape) addView(searchBar())
-                val bg = looks.str("dockBg")
+                val bg = looks.dockBg()
                 // Glass: a light frost that's a little brighter at the top, with a hairline edge; on Samsung it really
                 // blurs the wallpaper behind it.
                 // Housing: an Appliance body standing off the wallpaper, a pill in the housing colour (or the chosen
                 // one)
                 // with a recessed channel that the icons sit in.
-                if (bg == "housing") {
+                if (bg == DockBg.HOUSING) {
                     val c = themed("dockColor", m3.surface)
                     housing(this, 1000 * dp, c)
                     background =
@@ -684,7 +689,7 @@ class MainActivity : VulcanActivity() {
                                 val i = (5 * dp).toInt()
                                 setLayerInset(1, i, i, i, i)
                             }
-                } else if (bg == "glass") {
+                } else if (bg == DockBg.GLASS) {
                     val c = if (looks.str("dockColor") == "system") 0xFFFFFF else looks.color("dockColor") and 0xFFFFFF
                     background =
                         GradientDrawable(
@@ -696,7 +701,7 @@ class MainActivity : VulcanActivity() {
                                 setStroke(maxOf(1, (dp / 2).toInt()), 0x2EFFFFFF)
                             }
                     if (viewBlur) semBlur((24 * dp).toInt(), c or 0x33000000, 32 * dp)
-                } else if (bg != "none")
+                } else if (bg != DockBg.NONE)
                     background =
                         GradientDrawable().apply {
                             setColor(
@@ -704,9 +709,9 @@ class MainActivity : VulcanActivity() {
                                     0xFFFFFF or
                                     ((looks.int("dockAlpha") * 255 / 100) shl 24),
                             )
-                            cornerRadius = if (bg == "rect") 0f else 28 * dp
+                            cornerRadius = if (bg == DockBg.RECT) 0f else 28 * dp
                         }
-                if (bg != "none" && bg != "housing" && looks.on("dockShadow")) {
+                if (bg.castsShadow && looks.on("dockShadow")) {
                     elevation = 8 * dp
                     outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
                 }
@@ -1039,7 +1044,7 @@ class MainActivity : VulcanActivity() {
     /** For sunset-to-sunrise night mode: the last location Android already knows. No new fix is requested. */
     @SuppressLint("MissingPermission")
     private fun updateLocation() {
-        if (looks.str("nightMode") != "sun" || !granted(android.Manifest.permission.ACCESS_COARSE_LOCATION)) return
+        if (looks.nightMode() != NightMode.SUN || !granted(android.Manifest.permission.ACCESS_COARSE_LOCATION)) return
         val lm = getSystemService(android.location.LocationManager::class.java)
         val loc =
             lm.getProviders(true)
@@ -1308,7 +1313,7 @@ class MainActivity : VulcanActivity() {
 
     fun badgeStyle() =
         BadgeStyle(
-            looks.str("badges"),
+            looks.badgeMode(),
             looks.str("badgePos"),
             when (looks.str("badgeSize")) {
                 "small" -> 0.8f

@@ -17,6 +17,7 @@ import android.widget.ScrollView
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.VulcanActivity
+import dev.vulcanlauncher.drawer.Drawer
 import dev.vulcanlauncher.drawer.DrawerTabs
 import dev.vulcanlauncher.model.ALL_COLOR
 import dev.vulcanlauncher.model.ALL_HIDDEN
@@ -27,7 +28,10 @@ import dev.vulcanlauncher.model.CAT_HEALTH
 import dev.vulcanlauncher.model.CAT_SHOPPING
 import dev.vulcanlauncher.model.CAT_TOOLS
 import dev.vulcanlauncher.model.DRAWER_FOLDERS
+import dev.vulcanlauncher.model.DrawerSort
+import dev.vulcanlauncher.model.FolderPlace
 import dev.vulcanlauncher.model.Group
+import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.LOOKS
 import dev.vulcanlauncher.model.Surface
 import dev.vulcanlauncher.model.TABS_GROUP
@@ -36,15 +40,23 @@ import dev.vulcanlauncher.model.WORK_HIDDEN
 import dev.vulcanlauncher.model.allTabColor
 import dev.vulcanlauncher.model.allTabName
 import dev.vulcanlauncher.model.arranged
+import dev.vulcanlauncher.model.drawerOrdering
+import dev.vulcanlauncher.model.folderOrderKey
+import dev.vulcanlauncher.model.foldersInOrder
 import dev.vulcanlauncher.model.groupsOfApps
 import dev.vulcanlauncher.model.groupsToJson
+import dev.vulcanlauncher.model.isFolderKey
 import dev.vulcanlauncher.model.labelOrder
 import dev.vulcanlauncher.model.matchScore
 import dev.vulcanlauncher.model.name
 import dev.vulcanlauncher.model.nameTaken
+import dev.vulcanlauncher.model.previewSlice
 import dev.vulcanlauncher.model.putData
+import dev.vulcanlauncher.model.setDrawerSort
+import dev.vulcanlauncher.model.setFolderPlace
 import dev.vulcanlauncher.model.smartCategory
 import dev.vulcanlauncher.model.smartGroups
+import dev.vulcanlauncher.model.tabsInOrder
 import dev.vulcanlauncher.model.workAt
 import dev.vulcanlauncher.model.workAtAfter
 import dev.vulcanlauncher.model.workTabShown
@@ -186,7 +198,9 @@ fun VulcanActivity.appSwitches(
  * auto-scroll to Reorder if that gets tedious.
  */
 fun VulcanActivity.arrangeApps(title: String, keys: List<String>, onSave: (List<String>) -> Unit) {
-    var order = keys.filter { it in home.repo.apps }
+    // A folder sorted in with the apps has a row too, by its key in data.drawerOrder (folderOrderKey).
+    fun folders() = home.drawer.groups().filter { it.type == GroupType.FOLDER }.associateBy { folderOrderKey(it.name) }
+    var order = folders().let { f -> keys.filter { it in home.repo.apps || it in f } }
     val rows =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -195,12 +209,16 @@ fun VulcanActivity.arrangeApps(title: String, keys: List<String>, onSave: (List<
     fun build() {
         rows.removeAllViews()
         // Again on each build: an app removed while the sheet is open (uninstalled, its profile locked) has no row.
-        order = order.filter { it in home.repo.apps }
+        val f = folders()
+        order = order.filter { it in home.repo.apps || it in f }
         val views = order.map { k ->
-            val app = home.repo.apps.getValue(k)
-            listItem(home.repo.icon(app), home.repo.label(app), appIcon = true, onClick = null).apply {
-                setPaddingRelative((24 * dp).toInt(), paddingTop, (12 * dp).toInt(), paddingBottom)
-            }
+            val app = home.repo.apps[k]
+            val g = f[k]
+            (if (app != null) listItem(home.repo.icon(app), home.repo.label(app), appIcon = true, onClick = null)
+                else listItem(groupIcon(g!!.apps), g.name, appIcon = true, onClick = null))
+                .apply {
+                    setPaddingRelative((24 * dp).toInt(), paddingTop, (12 * dp).toInt(), paddingBottom)
+                }
         }
         lateinit var rebuild: () -> Unit
         val reorder =
@@ -225,15 +243,27 @@ fun VulcanActivity.arrangeApps(title: String, keys: List<String>, onSave: (List<
 }
 
 /**
- * Arranges [shown], the apps of drawer tab [tab] ("" for all apps): a tab group keeps the order in its apps list, the
- * other tabs share data.drawerOrder. Saving switches the drawer to the manual sort, where that order shows.
+ * Arranges [shown], the apps of drawer tab [tab] ("" for all apps) and its folders' places ([folderOrderKey]): a tab
+ * group keeps the order in its own [Group.order], the other tabs share data.drawerOrder. Saving switches the drawer to
+ * the manual sort, where that order shows.
  */
 fun VulcanActivity.arrangeTab(tab: String, shown: List<String>) {
     val groups = home.drawer.groups()
-    val group = groups.firstOrNull { it.name == tab && it.type == "tab" }
+    val group = groups.firstOrNull { it.name == tab && it.type == GroupType.TAB }
     arrangeApps(getString(R.string.arrange_apps), shown) { order ->
-        looks["drawerSort"] = "manual"
-        if (group != null) saveGroups(groups.map { if (it === group) it.copy(apps = arranged(it.apps, order)) else it })
+        looks.setDrawerSort(DrawerSort.MANUAL)
+        // A tab group keeps its members in apps and the arranged order, folders' places too, in order (drawerRanks).
+        if (group != null)
+            saveGroups(
+                groups.map {
+                    if (it === group)
+                        it.copy(
+                            apps = arranged(it.apps, order.filterNot(::isFolderKey)),
+                            order = arranged(it.order, order),
+                        )
+                    else it
+                },
+            )
         else {
             store.putStrings("drawerOrder", arranged(store.strings("drawerOrder").toList(), order))
             home.drawer.refresh()
@@ -262,14 +292,22 @@ fun VulcanActivity.hideAppsMenu() =
 
 // ---- Drawer groups (tabs and folders) ----
 
-fun VulcanActivity.saveGroups(groups: List<Group>) {
-    fun tabs(l: List<Group>) = l.filter { it.type == "tab" }.map { it.name }
+/**
+ * The one writer of data.groups. Folders' places in the arranged order move with them: a [renamed] folder (old to new
+ * name) keeps its place, a deleted one's is dropped.
+ */
+fun VulcanActivity.saveGroups(saved: List<Group>, renamed: Pair<String, String>? = null) {
+    val groups = tabsInOrder(saved, renamed)
+    fun tabs(l: List<Group>) = l.filter { it.type == GroupType.TAB }.map { it.name }
     val at = store.data.workAt()
     val newAt = workAtAfter(tabs(home.drawer.groups()), tabs(groups), at)
+    val order = store.strings("drawerOrder").toList()
+    val newOrder = foldersInOrder(order, groups, renamed)
     store.data
         .edit()
         .putString("groups", groupsToJson(groups))
         .apply { if (newAt != at) putInt(WORK_AT, newAt) }
+        .apply { if (newOrder != order) putString("drawerOrder", org.json.JSONArray(newOrder).toString()) }
         .apply()
     home.drawer.refresh()
     (this as? SettingsActivity)?.takeIf { it.page == TABS_GROUP || it.page == DRAWER_FOLDERS }?.refresh()
@@ -482,7 +520,7 @@ private fun VulcanActivity.swipeToDelete(row: View, onDelete: () -> Unit) {
 
 /** App drawer › Apps: Tabs and Folders, each saying what's in it. */
 fun SettingsActivity.tabsLink(): View {
-    val tabs = home.drawer.groups().filter { it.type == "tab" }
+    val tabs = home.drawer.groups().filter { it.type == GroupType.TAB }
     val hasWork = home.repo.apps.values.any { home.repo.spaces.isWork(it) }
     val names =
         listOfNotNull(allTabName(), getString(R.string.tab_private).takeIf { home.repo.spaces.privateUser != null }) +
@@ -498,7 +536,7 @@ fun SettingsActivity.tabsLink(): View {
 }
 
 fun SettingsActivity.foldersLink(): View {
-    val folders = home.drawer.groups().filter { it.type == "folder" }
+    val folders = home.drawer.groups().filter { it.type == GroupType.FOLDER }
     return listItem(
         folders.firstOrNull()?.let { groupIcon(it.apps) } ?: symbol("folder", m3.onPrimaryContainer),
         getString(R.string.group_drawer_folders),
@@ -517,7 +555,7 @@ fun SettingsActivity.foldersLink(): View {
  */
 fun SettingsActivity.tabsPage(list: LinearLayout) {
     val groups = home.drawer.groups()
-    val tabs = groups.filter { it.type == "tab" }
+    val tabs = groups.filter { it.type == GroupType.TAB }
     val hasVisibleTab = tabs.any { !it.hidden }
     val allShown = !store.data.getBoolean(ALL_HIDDEN, false) || !hasVisibleTab
     val hasWork = home.repo.apps.values.any { home.repo.spaces.isWork(it) }
@@ -659,15 +697,16 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
     val reorder =
         Reorder(this, movable) { from, to ->
             val now = home.drawer.groups()
-            if (workRow == null) saveGroups(reorderGroups(now, "tab", from, to))
+            if (workRow == null) saveGroups(reorderGroups(now, GroupType.TAB, from, to))
             else
-                moveWithWork(now.filter { it.type == "tab" }.map { it.name }, workAt, from, to).let { (order, at) ->
+                moveWithWork(now.filter { it.type == GroupType.TAB }.map { it.name }, workAt, from, to).let {
+                    (order, at) ->
                     store.data.edit().putInt(WORK_AT, at).apply()
                     saveGroups(withTabOrder(now, order))
                 }
         }
     if (movable.size > 1) movable.forEach { (it as LinearLayout).addView(reorder.handle(it)) }
-    val newTab = listItem(symbol("add", m3.primary), getString(R.string.new_tab)) { newGroup("tab") }
+    val newTab = listItem(symbol("add", m3.primary), getString(R.string.new_tab)) { newGroup(GroupType.TAB) }
     // Private Space is the system's: always right after All apps, as the preview shows, and not hidden from here.
     val privateRow =
         if (home.repo.spaces.privateUser != null)
@@ -687,19 +726,18 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
  * folder (tap to edit, drag to reorder, slide away to delete), and New folder or Suggest folders.
  */
 fun SettingsActivity.foldersPage(list: LinearLayout) {
-    val folders = home.drawer.groups().filter { it.type == "folder" }
-    val first = looks.on("foldersFirst")
-    // A row of the drawer: a few apps and folders, in the chosen order.
-    val apps =
-        home.repo.apps.values
-            .filterNot { home.repo.spaces.isWork(it) }
-            .sortedWith(compareBy(labelOrder()) { home.repo.label(it) })
-            .take(if (folders.isEmpty()) 4 else 6)
+    val folders = home.drawer.groups().filter { it.type == GroupType.FOLDER }
+    val first = looks.drawerOrdering().place == FolderPlace.FIRST
+    // A real stretch of the drawer, around its first folder: the same list the drawer shows, never sorted here.
     data class Cell(val name: String, val icon: Drawable)
-    val folderCells = folders.take(2).map { Cell(it.name, groupIcon(it.apps)) }
-    val appCells = apps.map { Cell(home.repo.label(it), home.repo.icon(it)) }
     val cells =
-        if (first) folderCells + appCells else (folderCells + appCells).sortedWith(compareBy(labelOrder()) { it.name })
+        previewSlice(home.drawer.homeList(), { it is Drawer.Entry.FolderE }, 4, 2).mapNotNull {
+            when (it) {
+                is Drawer.Entry.AppE -> Cell(home.repo.label(it.app), home.repo.icon(it.app))
+                is Drawer.Entry.FolderE -> Cell(it.group.name, groupIcon(it.group.apps))
+                else -> null
+            }
+        }
     val grid =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -752,7 +790,7 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
                             listOf(getString(R.string.folders_first), getString(R.string.folders_sorted)),
                             if (first) 0 else 1,
                         ) {
-                            looks[LOOKS.first { c -> c.key == "foldersFirst" }] = if (it == 0) "on" else "off"
+                            looks.setFolderPlace(if (it == 0) FolderPlace.FIRST else FolderPlace.WITH_APPS)
                             changed()
                         }
                         .apply { contentDescription = getString(R.string.folders_in_grid) },
@@ -773,7 +811,7 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
             .also { swipeToDelete(it) { deleteGroup(g) } }
     }
     val reorder =
-        Reorder(this, rows) { from, to -> saveGroups(reorderGroups(home.drawer.groups(), "folder", from, to)) }
+        Reorder(this, rows) { from, to -> saveGroups(reorderGroups(home.drawer.groups(), GroupType.FOLDER, from, to)) }
     if (rows.size > 1) rows.forEach { (it as LinearLayout).addView(reorder.handle(it)) }
     // Two ways to add, side by side.
     fun add(icon: String, label: Int, onClick: () -> Unit) =
@@ -793,7 +831,10 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
         }
     val adds =
         LinearLayout(this).apply {
-            addView(add("add", R.string.new_folder) { newGroup("folder") }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(
+                add("add", R.string.new_folder) { newGroup(GroupType.FOLDER) },
+                LinearLayout.LayoutParams(0, -2, 1f),
+            )
             addView(
                 View(context).apply { setBackgroundColor(m3.outlineVariant) },
                 LinearLayout.LayoutParams(maxOf(1, (dp / 2).roundToInt()), (32 * dp).toInt()).apply {
@@ -805,7 +846,13 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
     panel(list, getString(R.string.your_folders), rows + adds)
     list.addView(
         text(
-                getString(if (folders.isEmpty()) R.string.folders_empty else R.string.folders_hint),
+                getString(
+                    when {
+                        folders.isEmpty() -> R.string.folders_empty
+                        first -> R.string.folders_hint
+                        else -> R.string.folders_hint_sorted
+                    },
+                ),
                 13f,
                 m3.onSurfaceVariant,
             )
@@ -836,8 +883,8 @@ fun VulcanActivity.askName(title: String, current: String, onName: (String) -> U
     )
 }
 
-private fun SettingsActivity.newGroup(type: String) =
-    askName(getString(if (type == "tab") R.string.new_tab else R.string.new_folder), "") { name ->
+private fun SettingsActivity.newGroup(type: GroupType) =
+    askName(getString(if (type == GroupType.TAB) R.string.new_tab else R.string.new_folder), "") { name ->
         val groups = home.drawer.groups()
         if (nameTaken(groups, name)) {
             toast(getString(R.string.group_exists))
@@ -898,7 +945,10 @@ fun VulcanActivity.editGroup(g: Group) {
                 else -> typed
             }
         if (newName != cur.name || color != cur.color)
-            saveGroups(groups.map { if (it.name == now) it.copy(name = newName, color = color) else it })
+            saveGroups(
+                groups.map { if (it.name == now) it.copy(name = newName, color = color) else it },
+                renamed = cur.name to newName,
+            )
         now = newName
     }
     val box =
@@ -932,7 +982,7 @@ fun VulcanActivity.editGroup(g: Group) {
             }
         },
     )
-    if (g.type == "tab")
+    if (g.type == GroupType.TAB)
         rows.addView(
             listItem(symbol("drag"), getString(R.string.arrange_apps)) {
                 d.dismiss()
@@ -944,7 +994,7 @@ fun VulcanActivity.editGroup(g: Group) {
     // (#49).
     // It opens the same colour sheet as every other colour, with the tab bar as its sample; saved when this sheet
     // closes.
-    if (g.type == "tab") {
+    if (g.type == GroupType.TAB) {
         val dot = View(this).apply { layoutParams = LinearLayout.LayoutParams((24 * dp).toInt(), (24 * dp).toInt()) }
         fun show() {
             dot.background =
@@ -964,11 +1014,11 @@ fun VulcanActivity.editGroup(g: Group) {
             },
         )
     }
-    val other = if (g.type == "tab") "folder" else "tab"
+    val other = if (g.type == GroupType.TAB) GroupType.FOLDER else GroupType.TAB
     rows.addView(
         listItem(
-            symbol(if (other == "tab") "tabs" else "folder"),
-            getString(if (other == "tab") R.string.convert_to_tab else R.string.convert_to_folder),
+            symbol(if (other == GroupType.TAB) "tabs" else "folder"),
+            getString(if (other == GroupType.TAB) R.string.convert_to_tab else R.string.convert_to_folder),
         ) {
             current()?.let { cur ->
                 saveGroups(
@@ -1072,7 +1122,7 @@ fun SettingsActivity.editAllTab() {
             pickTabColor(
                 name.text.toString().trim().ifEmpty { getString(R.string.tab_all) },
                 color,
-                home.drawer.groups().firstOrNull { it.type == "tab" }?.name,
+                home.drawer.groups().firstOrNull { it.type == GroupType.TAB }?.name,
             ) {
                 color = it
                 show()
@@ -1154,7 +1204,7 @@ fun VulcanActivity.deleteGroup(g: Group) {
             addView(
                 text(
                     resources.getQuantityString(
-                        if (g.type == "tab") R.plurals.delete_tab_message else R.plurals.delete_folder_message,
+                        if (g.type == GroupType.TAB) R.plurals.delete_tab_message else R.plurals.delete_folder_message,
                         g.apps.size,
                         g.apps.size,
                     ),
@@ -1211,7 +1261,7 @@ fun VulcanActivity.addToGroup(key: String) {
                 // Groups are found by name: a second one of the same name would be edited and deleted along with the
                 // first.
                 if (nameTaken(groups, it)) toast(R.string.group_exists)
-                else save(listOf(Group(it, "folder", listOf(key))))
+                else save(listOf(Group(it, GroupType.FOLDER, listOf(key))))
             }
         }
         .show()
@@ -1224,7 +1274,7 @@ fun VulcanActivity.addToGroup(key: String) {
 private fun SettingsActivity.suggestFolders() {
     val byName = smartCategories()
     val groups = home.drawer.groups()
-    val foldered = groups.filter { it.type == "folder" }.flatMap { it.apps }.toSet()
+    val foldered = groups.filter { it.type == GroupType.FOLDER }.flatMap { it.apps }.toSet()
     // Only what Create would change: a new folder of two or more, or apps for a folder of that name.
     val ideas =
         byName

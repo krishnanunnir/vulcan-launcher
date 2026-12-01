@@ -1,4 +1,4 @@
-# Start from a fresh install's layout (Gmail, Photos, Launcher settings; Phone, Messages, Maps, Chrome, Camera dock).
+# Start from a fresh install's layout (Gmail, Photos, the Vulcan settings icon; Phone, Messages, Maps, Chrome, Camera dock).
 # Wipes Vulcan's data: only for flows tagged "edits", which run on the emulators, where Vulcan is the home app.
 # Home restarts it; launchApp would go through the hand-off to home, which on Android 11 leaves the last app in front.
 appId: dev.vulcanlauncher
@@ -6,18 +6,4 @@ appId: dev.vulcanlauncher
 - clearState
 - pressKey: Home
 - waitForAnimationToEnd
-# A fresh install opens on the welcome: through it, with nothing imported.
-- runFlow:
-    when:
-      visible: "Get started"
-    commands:
-      - tapOn: "Get started"
-      - waitForAnimationToEnd
-      - runFlow:
-          when:
-            visible: "Not now"
-          commands:
-            - tapOn: "Not now"
-            - waitForAnimationToEnd
-      - tapOn: "Start fresh"
-      - waitForAnimationToEnd
+- runFlow: welcome.yaml

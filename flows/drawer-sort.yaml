@@ -7,8 +7,13 @@ tags: [edits]
 - tapOn: "More options"
 - tapOn: "Sort apps"
 - tapOn: "Title \\(Z–A\\)"
-- assertVisible: { text: "Camera", below: "YouTube" }
+# Which of a first and a last app comes first; apps the home screen doesn't have, so only the drawer's count.
+- scrollUntilVisible: { element: { text: "Calendar|YT Music" }, direction: DOWN, timeout: 90000 }
+- copyTextFrom: { text: "Calendar|YT Music", index: 0 }
+- assertTrue: ${maestro.copiedText == "YT Music"}
 - tapOn: "More options"
 - tapOn: "Sort apps"
 - tapOn: "Title \\(A–Z\\)"
-- assertVisible: { text: "YouTube", below: "Camera" }
+- scrollUntilVisible: { element: { text: "Calendar|YT Music" }, direction: DOWN, timeout: 90000 }
+- copyTextFrom: { text: "Calendar|YT Music", index: 0 }
+- assertTrue: ${maestro.copiedText == "Calendar"}

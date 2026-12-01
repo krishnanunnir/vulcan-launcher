@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.model.Group
+import dev.vulcanlauncher.model.GroupType
 import java.io.File
 
 // A zip holding an SQLite database with a Launcher3-style `favorites` table (and, in older ones, `workspaceScreens` for
@@ -86,8 +87,8 @@ fun novaDrawer(
         groups.sortedWith(compareBy({ it.order }, { it.id })).mapNotNull { g ->
             val type =
                 when (g.type) {
-                    "TAB_APP_GROUP" -> "tab"
-                    "FOLDER_APP_GROUP" -> "folder"
+                    "TAB_APP_GROUP" -> GroupType.TAB
+                    "FOLDER_APP_GROUP" -> GroupType.FOLDER
                     else -> return@mapNotNull null
                 }
             val keys = apps[g.id].orEmpty().takeIf { it.isNotEmpty() } ?: return@mapNotNull null
@@ -95,7 +96,7 @@ fun novaDrawer(
                 g.title,
                 type,
                 keys,
-                if (type == "tab" && g.color != NOVA_NO_COLOR) "#%06X".format(g.color and 0xFFFFFF) else null,
+                if (type == GroupType.TAB && g.color != NOVA_NO_COLOR) "#%06X".format(g.color and 0xFFFFFF) else null,
             )
         }
     val labels =

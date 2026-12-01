@@ -6,7 +6,9 @@ import dev.vulcanlauncher.drawer.swipedTab
 import dev.vulcanlauncher.home.releasePage
 import dev.vulcanlauncher.home.rubberBand
 import dev.vulcanlauncher.home.snapDuration
+import dev.vulcanlauncher.model.DrawerSort
 import dev.vulcanlauncher.model.Group
+import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.SortKey
 import dev.vulcanlauncher.model.arranged
 import dev.vulcanlauncher.model.drawerComparator
@@ -101,17 +103,17 @@ class ManualOrderTest {
             listOf(SortKey("Zulu", 0, 0, 0), SortKey("Bravo", 0, 0), SortKey("Mike", 0, 0, 1), SortKey("Alpha", 0, 0))
         eq(
             listOf("Zulu", "Mike", "Alpha", "Bravo"),
-            keys.sortedWith(drawerComparator("manual", java.util.Locale.ENGLISH)).map { it.label },
+            keys.sortedWith(drawerComparator(DrawerSort.MANUAL, java.util.Locale.ENGLISH)).map { it.label },
         )
     }
 
     @org.junit.Test
-    fun tabKeepsItsOwnOrderOnlyWhenManual() {
-        val groups = listOf(Group("T", "tab", listOf("c", "a", "x", "b")))
+    fun tabOnlyFiltersTheOrderItIsGiven() {
+        // The order is drawerList's (DrawerOrderTest.tabGroupRanksAreItsOwnList); tabApps only picks the tab's apps.
+        val groups = listOf(Group("T", GroupType.TAB, listOf("c", "a", "x", "b")))
         val all = listOf("a", "b", "c")
         eq(listOf("a", "b", "c"), tabApps(all, groups, "T", emptySet(), true, emptySet(), false))
-        eq(listOf("c", "a", "b"), tabApps(all, groups, "T", emptySet(), true, emptySet(), false, manual = true))
-        eq(listOf("c", "b"), tabApps(all, groups, "T", setOf("a"), true, emptySet(), false, manual = true))
+        eq(listOf("b", "c"), tabApps(all, groups, "T", setOf("a"), true, emptySet(), false))
     }
 
     @org.junit.Test
@@ -134,9 +136,9 @@ class ManualOrderTest {
     fun otherGroupsOfEachApp() {
         val groups =
             listOf(
-                Group("A", "tab", listOf("x", "y")),
-                Group("B", "folder", listOf("x")),
-                Group("C", "tab", listOf("z")),
+                Group("A", GroupType.TAB, listOf("x", "y")),
+                Group("B", GroupType.FOLDER, listOf("x")),
+                Group("C", GroupType.TAB, listOf("z")),
             )
         eq(mapOf("x" to listOf("A", "B"), "y" to listOf("A"), "z" to listOf("C")), groupsOfApps(groups, null))
         eq(mapOf("x" to listOf("B"), "z" to listOf("C")), groupsOfApps(groups, "A"))

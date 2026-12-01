@@ -7,6 +7,27 @@ import org.junit.Test
 
 class SearchTest {
     @Test
+    fun searchKeepsTheDrawersOrderBetweenEqualMatches() {
+        // Given in the drawer's order (here Z–A): the best match first, then equal matches as the drawer has them.
+        val drawer = listOf("Maps Go", "Maps", "Gmail", "Google Maps")
+        assertEquals(listOf("Maps Go", "Maps", "Google Maps"), searchOrder(drawer, { it }, "maps"))
+        assertEquals(listOf("Maps", "Maps Go", "Google Maps"), searchOrder(drawer.reversed(), { it }, "maps"))
+        assertEquals(emptyList<String>(), searchOrder(drawer, { it }, "zzz"))
+    }
+
+    @Test
+    fun searchFindsFoldersBeforeTabsAndNeedsAWordMatch() {
+        val groups =
+            listOf(
+                Group("Games tab", GroupType.TAB, emptyList()),
+                Group("Games", GroupType.FOLDER, emptyList()),
+                Group("Endgames", GroupType.FOLDER, emptyList()),
+            )
+        // "Endgames" only holds "games" inside a word: too weak a match to list a whole folder.
+        assertEquals(listOf("Games", "Games tab"), searchGroups(groups, "games").map { it.name })
+    }
+
+    @Test
     fun matching() {
         assertEquals(5, matchScore("Google Maps", "goo"))
         assertEquals(4, matchScore("Google Maps", "map"))

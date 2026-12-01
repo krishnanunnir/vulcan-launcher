@@ -4,9 +4,11 @@ tags: [edits]
 ---
 - runFlow: common/fresh.yaml
 - runFlow: common/drawer.yaml
+- scrollUntilVisible: { element: { text: "YouTube" }, direction: DOWN, timeout: 90000 }   # past the stub apps on a big drawer
 - longPressOn: "YouTube"
 - tapOn: "(?i)hide"
 - assertNotVisible: "YouTube"
 - tapOn: "More options"
 - tapOn: "Show hidden apps"
+- scrollUntilVisible: { element: { text: "YouTube" }, direction: DOWN, timeout: 90000 }   # past the stub apps on a big drawer
 - assertVisible: "YouTube"

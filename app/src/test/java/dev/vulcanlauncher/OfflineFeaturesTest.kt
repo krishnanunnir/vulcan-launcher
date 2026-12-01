@@ -15,6 +15,7 @@ import dev.vulcanlauncher.model.CAT_FINANCE
 import dev.vulcanlauncher.model.CAT_SHOPPING
 import dev.vulcanlauncher.model.CAT_TOOLS
 import dev.vulcanlauncher.model.Group
+import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.SEARCH_ENGINES
 import dev.vulcanlauncher.model.SEARCH_ENGINE_NAMES
@@ -365,9 +366,9 @@ class OfflineFeaturesTest {
 
         val groups =
             listOf(
-                Group("Social", "folder", listOf("a")),
-                Group("Mine", "folder", listOf("b")),
-                Group("Work", "tab", listOf("c")),
+                Group("Social", GroupType.FOLDER, listOf("a")),
+                Group("Mine", GroupType.FOLDER, listOf("b")),
+                Group("Work", GroupType.TAB, listOf("c")),
             )
         val (out, made, added) =
             smartGroups(

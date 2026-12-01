@@ -35,7 +35,16 @@ import dev.vulcanlauncher.importer.installedOnly
 import dev.vulcanlauncher.importer.readLauncherBackup
 import dev.vulcanlauncher.importer.withLaunchers
 import dev.vulcanlauncher.importer.withoutMissingApps
+import dev.vulcanlauncher.model.App
+import dev.vulcanlauncher.model.Group
+import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.Item
+import dev.vulcanlauncher.model.SortKey
+import dev.vulcanlauncher.model.drawerList
+import dev.vulcanlauncher.model.drawerOrdering
+import dev.vulcanlauncher.model.drawerRanks
+import dev.vulcanlauncher.model.folderOrderKey
+import dev.vulcanlauncher.model.folderSortKey
 import dev.vulcanlauncher.model.groupsFromJson
 import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.model.mergedGroups
@@ -1012,18 +1021,41 @@ class DrawerPreview(private val a: MainActivity, backup: ImportedBackup, private
     private val tabColors =
         listOf<Int?>(null) +
             groups
-                .filter { it.type == "tab" }
+                .filter { it.type == GroupType.TAB }
                 .map { g -> g.color?.let { runCatching { android.graphics.Color.parseColor(it) }.getOrNull() } }
     private val icons: List<android.graphics.drawable.Drawable> = run {
         val hidden = a.store.strings("hidden") + backup.drawer.hidden
-        val apps =
-            a.repo.apps.values
-                .filter { it.key !in hidden }
-                .sortedBy { (backup.drawer.labels[it.key] ?: it.title).lowercase() }
-        groups.filter { it.type == "folder" }.map { a.groupIcon(it.apps) } +
-            apps.take(cols * 12).map {
-                a.repo.icon(it).let { d -> d.constantState?.newDrawable(resources)?.mutate() ?: d }
+        // In the drawer's own order (drawerList), with the imported names: never a second copy of the rule.
+        val launches = a.launches()
+        val ranks = drawerRanks(groups, "", a.store.strings("drawerOrder").toList())
+        val facts =
+            a.repo.apps.values.associate {
+                it.key to
+                    SortKey(
+                        backup.drawer.labels[it.key] ?: a.repo.label(it),
+                        it.info.firstInstallTime,
+                        launches.optInt(it.key),
+                        ranks[it.key] ?: Int.MAX_VALUE,
+                    )
             }
+        val apps = a.repo.apps.values.filter { it.key !in hidden }.map { it to facts.getValue(it.key) }
+        val folders =
+            groups
+                .filter { it.type == GroupType.FOLDER }
+                .map { g ->
+                    g to
+                        folderSortKey(
+                            g.name,
+                            g.apps.filter { it !in hidden }.mapNotNull { facts[it] },
+                            ranks[folderOrderKey(g.name)] ?: Int.MAX_VALUE,
+                        )
+                }
+        drawerList<Any>(apps, folders, a.looks.drawerOrdering()).take(cols * 12).map {
+            when (it) {
+                is Group -> a.groupIcon(it.apps)
+                else -> a.repo.icon(it as App).let { d -> d.constantState?.newDrawable(resources)?.mutate() ?: d }
+            }
+        }
     }
     private val opacity = (settings["drawerAlpha"] ?: a.looks.str("drawerAlpha")).toIntOrNull() ?: 100
     private var p = if (ValueAnimator.areAnimatorsEnabled()) 0f else 1f

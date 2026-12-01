@@ -36,21 +36,34 @@ import dev.vulcanlauncher.icons.accessibleActions
 import dev.vulcanlauncher.model.ALL_HIDDEN
 import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.DRAWER_FOLDERS
+import dev.vulcanlauncher.model.DrawerSort
+import dev.vulcanlauncher.model.DrawerStyle
+import dev.vulcanlauncher.model.FolderPlace
 import dev.vulcanlauncher.model.Group
+import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.Item
-import dev.vulcanlauncher.model.SORTS
 import dev.vulcanlauncher.model.SORT_NAMES
+import dev.vulcanlauncher.model.Section
 import dev.vulcanlauncher.model.SortKey
 import dev.vulcanlauncher.model.Surface
 import dev.vulcanlauncher.model.TABS_GROUP
 import dev.vulcanlauncher.model.allTabColor
 import dev.vulcanlauncher.model.allTabName
-import dev.vulcanlauncher.model.drawerComparator
+import dev.vulcanlauncher.model.badgeMode
+import dev.vulcanlauncher.model.drawerList
+import dev.vulcanlauncher.model.drawerOrdering
+import dev.vulcanlauncher.model.drawerRanks
+import dev.vulcanlauncher.model.drawerSections
+import dev.vulcanlauncher.model.drawerStyle
+import dev.vulcanlauncher.model.folderOrderKey
+import dev.vulcanlauncher.model.folderSortKey
 import dev.vulcanlauncher.model.frequentApps
 import dev.vulcanlauncher.model.groupsFromJson
-import dev.vulcanlauncher.model.indexLetter
-import dev.vulcanlauncher.model.matchScore
 import dev.vulcanlauncher.model.name
+import dev.vulcanlauncher.model.searchGroups
+import dev.vulcanlauncher.model.searchOrder
+import dev.vulcanlauncher.model.sectionAt
+import dev.vulcanlauncher.model.setDrawerSort
 import dev.vulcanlauncher.model.shows
 import dev.vulcanlauncher.model.tabApps
 import dev.vulcanlauncher.model.workAt
@@ -200,25 +213,25 @@ class Drawer(private val a: MainActivity) {
             Entry()
     }
 
-    private val styleName = a.looks.str("drawerStyle")
+    private val style = a.looks.drawerStyle()
     private val screen = a.resources.displayMetrics
     private val long = maxOf(screen.widthPixels, screen.heightPixels)
     private val short = minOf(screen.widthPixels, screen.heightPixels)
     // Columns and rows are set for portrait; landscape gets more columns and fewer rows of the same-size cells.
     private val gridCols = scaleSpan(a.looks.int("drawerCols"), short, screen.widthPixels)
-    private val cols = if (styleName == "list") 1 else gridCols
+    private val cols = if (style == DrawerStyle.LIST) 1 else gridCols
     private val iconStyle =
         a.style("drawer").let {
             // Glass: quieter labels (smaller, slightly see-through) so the icons carry the screen.
-            val quiet = styleName == "glass"
+            val quiet = style == DrawerStyle.GLASS
             IconStyle(
                 it.sizePx,
-                it.labels || styleName == "list",
+                it.labels || style == DrawerStyle.LIST,
                 if (quiet) it.labelSize - 1 else it.labelSize,
                 if (quiet) a.panelText and 0xFFFFFF or 0xD9000000.toInt() else a.panelText,
                 false,
                 it.iconShadow,
-                horizontal = styleName == "list",
+                horizontal = style == DrawerStyle.LIST,
                 font = it.font,
                 lines = it.lines,
             )
@@ -286,14 +299,14 @@ class Drawer(private val a: MainActivity) {
             visibility = View.GONE
         }
     /** Glass style: a tint over the blurred home screen and a frosted search bar with a hairline edge. */
-    internal val glass = styleName == "glass"
+    internal val glass = style == DrawerStyle.GLASS
     /** Appliance housing: an opaque warm-grey body, a recessed search slot at the bottom and a letter index. */
-    internal val housing = styleName == "housing"
+    internal val housing = style == DrawerStyle.HOUSING
     /**
      * Our own letter index in a strip the grid leaves free. Android's fast scroller took taps on a 48 dp strip over the
      * last column, visible or not, so the right edge of those icons did nothing (#47). Horizontal pages have none.
      */
-    private val letterIndex = a.looks.on("fastScroll") && styleName != "pages"
+    private val letterIndex = a.looks.on("fastScroll") && style != DrawerStyle.PAGES
     private val searchPlace = a.looks.str("drawerSearch")
     /** Search bar under the thumb, results stacked above it: glass and housing put it there unless the user chose. */
     private val bottomBar = if (searchPlace == "style") glass || housing else searchPlace == "bottom"
@@ -302,7 +315,7 @@ class Drawer(private val a: MainActivity) {
     /**
      * One-handed: apps fill from the bottom up and the tabs sit under them, near the thumb. Not for horizontal pages.
      */
-    private val fromBottom = a.looks.on("fillFromBottom") && styleName != "pages"
+    private val fromBottom = a.looks.on("fillFromBottom") && style != DrawerStyle.PAGES
     /** As Nova: the grid's height holds this many rows; the icons shrink to fit if they must. */
     private val rows = scaleSpan(a.looks.int("drawerRows"), long, screen.heightPixels)
     /** A grid row's height, measured while the keyboard is down so searching doesn't squash it. 0 until known. */
@@ -313,7 +326,7 @@ class Drawer(private val a: MainActivity) {
     private val search: EditText =
         EditText(a).apply {
             hint = a.getString(R.string.search_apps)
-            textSize = if (styleName == "glass" || styleName == "housing") 15f else 16f
+            textSize = if (style == DrawerStyle.GLASS || style == DrawerStyle.HOUSING) 15f else 16f
             setSingleLine()
             setTextColor(a.m3.onSurface)
             setHintTextColor(a.m3.onSurfaceVariant)
@@ -508,7 +521,7 @@ class Drawer(private val a: MainActivity) {
                     (8 * a.dp).toInt(),
                 )
                 val content = FrameLayout(a)
-                if (styleName == "pages") content.addView(pager)
+                if (style == DrawerStyle.PAGES) content.addView(pager)
                 else {
                     content.addView(peek)
                     content.addView(grid)
@@ -521,9 +534,9 @@ class Drawer(private val a: MainActivity) {
                 if (letterIndex) content.addView(index, FrameLayout.LayoutParams((28 * a.dp).toInt(), -1, Gravity.END))
                 if (fromBottom) addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
                 // Nova: above the tabs, except horizontal pages, where it sits under them. A divider closes it off.
-                if (styleName != "pages") addView(frequentRow, LinearLayout.LayoutParams(-1, -2))
+                if (style != DrawerStyle.PAGES) addView(frequentRow, LinearLayout.LayoutParams(-1, -2))
                 addView(tabScroll, LinearLayout.LayoutParams(-1, -2))
-                if (styleName == "pages") addView(frequentRow, LinearLayout.LayoutParams(-1, -2))
+                if (style == DrawerStyle.PAGES) addView(frequentRow, LinearLayout.LayoutParams(-1, -2))
                 addView(privateBar, LinearLayout.LayoutParams(-1, -2).apply { setMargins(pad, 0, pad / 2, 0) })
                 if (!fromBottom) addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
                 if (bottomBar) addView(bar, barParams)
@@ -557,7 +570,7 @@ class Drawer(private val a: MainActivity) {
     internal fun pullFrom(root: HomeRoot, x: Float, y: Float) =
         when {
             root.hits(searchBar, x, y) || root.hits(frequentRow, x, y) -> PullFrom.BAR
-            styleName == "pages" && root.hits(pager, x, y) -> PullFrom.LIST
+            style == DrawerStyle.PAGES && root.hits(pager, x, y) -> PullFrom.LIST
             root.hits(grid, x, y) && !grid.canScrollVertically(-1) -> PullFrom.LIST
             else -> PullFrom.NONE
         }
@@ -566,7 +579,7 @@ class Drawer(private val a: MainActivity) {
      * Sideways on the list moves the tabs: the list follows the finger with the next or previous tab beside it, as
      * pages do.
      */
-    internal fun tabsAt(root: HomeRoot, x: Float, y: Float) = styleName != "pages" && root.hits(grid, x, y)
+    internal fun tabsAt(root: HomeRoot, x: Float, y: Float) = style != DrawerStyle.PAGES && root.hits(grid, x, y)
 
     internal fun followClose(down: Float, vy: Float, end: Boolean) = motion.followClose(down, vy, end)
 
@@ -635,7 +648,7 @@ class Drawer(private val a: MainActivity) {
     private fun GridView.lay() {
         numColumns = cols
         // Grid styles: the row height holds the air between rows.
-        verticalSpacing = if (styleName == "list") (16 * a.dp).toInt() else 0
+        verticalSpacing = if (style == DrawerStyle.LIST) (16 * a.dp).toInt() else 0
         val side = ((if (bottomBar) 12 else 8) * a.dp).toInt()
         // Room at the end (the right, or the left in right-to-left languages) for the letter index.
         setPaddingRelative(
@@ -713,7 +726,7 @@ class Drawer(private val a: MainActivity) {
      */
     private fun forgetPosition() {
         tab = homeTab
-        if (styleName == "pages") pager.snapTo(0, animate = false)
+        if (style == DrawerStyle.PAGES) pager.snapTo(0, animate = false)
         forgetScroll = true
         grid.requestLayout()
     }
@@ -800,92 +813,121 @@ class Drawer(private val a: MainActivity) {
      * on its next pull.
      */
     private fun usage() =
-        if (a.looks.str("drawerSort") == "used" || a.looks.on("frequent")) a.store.usageState else null
+        if (a.looks.drawerOrdering().sort == DrawerSort.USED || a.looks.on("frequent")) a.store.usageState else null
 
     private var shown: List<Any?>? = null
+
+    /**
+     * What the drawer shows, read fresh: each tab's list from [drawerList] (the one owner of the order), the groups
+     * shown, and the tab the drawer opens on. [refresh] and the Folders page's preview both build from it.
+     */
+    private inner class Lists(hidden: Set<String>, launches: org.json.JSONObject) {
+        private val o = a.looks.drawerOrdering()
+        private val spaces = a.repo.spaces
+        private val unlisted =
+            a.repo.apps.values.filterNot { spaces.shows(it, Surface.DRAWER, hidden, showHidden) }.map { it.key }.toSet()
+        private val order = a.store.strings("drawerOrder").toList()
+        // Each label once: a comparator's selector runs on every comparison.
+        private val facts =
+            a.repo.apps.values.associate {
+                it.key to SortKey(a.repo.label(it), it.info.firstInstallTime, launches.optInt(it.key))
+            }
+        // Hidden tabs aren't in the drawer at all; their apps are back in All apps.
+        val groups = groups().filterNot { it.type == GroupType.TAB && it.hidden }
+        private val work = a.repo.apps.values.filter { spaces.isWork(it) }.map { it.key }.toSet()
+        val workTab = a.workTabShown() && work.isNotEmpty()
+        private val private = a.repo.apps.values.filter { spaces.isPrivate(it) }.map { it.key }.toSet()
+        val privateTab = spaces.privateUser != null
+        // All apps can be hidden while there's a tab to show instead; its folders then show on that tab.
+        val homeTab =
+            groups.firstOrNull { it.type == GroupType.TAB }?.takeIf { a.store.data.getBoolean(ALL_HIDDEN, false) }?.name
+                ?: ""
+        private val keepInAll = a.looks.on("keepInAll")
+        private val keys = a.repo.apps.keys.toList()
+
+        /** Every app in All apps' order, hidden ones too: search breaks ties by it. */
+        val ordered: List<App> by lazy {
+            val ranks = drawerRanks(groups, "", order)
+            drawerList(a.repo.apps.values.map { it to ranked(it.key, ranks) }, emptyList(), o)
+        }
+
+        private fun ranked(k: String, ranks: Map<String, Int>) =
+            facts.getValue(k).let { SortKey(it.label, it.installed, it.launches, ranks[k] ?: Int.MAX_VALUE) }
+
+        // Each tab sorted once: a tab swipe asks for the next tab's list mid-gesture. Lists is new on each refresh.
+        private val built = HashMap<String, List<Entry>>()
+
+        /** Tab [t]'s apps, and on the home tab the folders, in the drawer's order. */
+        fun of(t: String): List<Entry> = built.getOrPut(t) { build(t) }
+
+        private fun build(t: String): List<Entry> {
+            val ranks = drawerRanks(groups, t, order)
+            val apps =
+                tabApps(keys, groups, t, unlisted, keepInAll, work, workTab, private).map {
+                    Entry.AppE(a.repo.apps.getValue(it)) to ranked(it, ranks)
+                }
+            val folders =
+                if (t != homeTab) emptyList()
+                else
+                    groups
+                        .filter { it.type == GroupType.FOLDER }
+                        .map { g ->
+                            val members = g.apps.filter { it !in unlisted }.mapNotNull { facts[it] }
+                            Entry.FolderE(g) to
+                                folderSortKey(g.name, members, ranks[folderOrderKey(g.name)] ?: Int.MAX_VALUE)
+                        }
+            return drawerList(apps, folders, o)
+        }
+    }
+
+    /** The home tab's list as the drawer would show it now, for the Folders page's preview. */
+    internal fun homeList() = Lists(a.repo.spaces.hidden, a.launches()).let { it.of(it.homeTab) }
 
     fun refresh() {
         shown = inputs()
         val q = search.text.toString().trim()
         val spaces = a.repo.spaces
         val hidden = spaces.hidden
-        val unlisted =
-            a.repo.apps.values.filterNot { spaces.shows(it, Surface.DRAWER, hidden, showHidden) }.map { it.key }.toSet()
         val launches = a.launches()
-        // Each key once: a comparator's selector runs on every comparison.
-        val sort = a.looks.str("drawerSort")
-        val rank = a.store.strings("drawerOrder").withIndex().associate { it.value to it.index }
-        val ordered =
-            a.repo.apps.values
-                .map {
-                    it to
-                        SortKey(
-                            a.repo.label(it),
-                            it.info.firstInstallTime,
-                            launches.optInt(it.key),
-                            rank[it.key] ?: Int.MAX_VALUE,
-                        )
-                }
-                .sortedWith(compareBy(drawerComparator(sort)) { it.second })
-                .map { it.first }
-        // Hidden tabs aren't in the drawer at all; their apps are back in All apps.
-        val groups = groups().filterNot { it.type == "tab" && it.hidden }
-        val work = a.repo.apps.values.filter { a.repo.spaces.isWork(it) }.map { it.key }.toSet()
-        val workTab = a.workTabShown() && work.isNotEmpty()
-        val private = a.repo.apps.values.filter { a.repo.spaces.isPrivate(it) }.map { it.key }.toSet()
-        val privateTab = a.repo.spaces.privateUser != null
-        // All apps can be hidden while there's a tab to show instead; its folders then show on that tab.
-        homeTab =
-            groups.firstOrNull { it.type == "tab" }?.takeIf { a.store.data.getBoolean(ALL_HIDDEN, false) }?.name ?: ""
+        val lists = Lists(hidden, launches)
+        val groups = lists.groups
+        homeTab = lists.homeTab
         if (
-            tab == "work" && !workTab ||
-                tab == "private" && !privateTab ||
+            tab == "work" && !lists.workTab ||
+                tab == "private" && !lists.privateTab ||
                 tab == "" && homeTab != "" ||
                 tab.isNotEmpty() &&
                     tab != "work" &&
                     tab != "private" &&
-                    groups.none { it.name == tab && it.type == "tab" }
+                    groups.none { it.name == tab && it.type == GroupType.TAB }
         )
             tab = homeTab
-        val keepInAll = a.looks.on("keepInAll")
-        val foldersFirst = a.looks.on("foldersFirst")
-        val keys = ordered.map { it.key }
-        entriesOf = { t ->
-            val list =
-                tabApps(keys, groups, t, unlisted, keepInAll, work, workTab, private, sort == "manual")
-                    .mapNotNull { a.repo.apps[it] }
-                    .map { Entry.AppE(it) }
-            val folders =
-                if (t == homeTab) groups.filter { it.type == "folder" }.map { Entry.FolderE(it) } else emptyList()
-            if (foldersFirst) folders + list else list + folders
-        }
+        entriesOf = lists::of
         entries =
             if (q.isNotEmpty()) {
                 // Hidden apps can be found by name while they stay out of the list (#135).
                 val reveal = showHidden || a.looks.on("hiddenSearch")
-                // Best match first; sortedByDescending is stable, so equal matches keep the drawer's order.
                 val apps =
                     found.quick(q) +
-                        ordered
-                            .filter { spaces.shows(it, Surface.SEARCH, hidden, reveal) }
-                            .map { it to matchScore(a.repo.label(it), q) }
-                            .filter { it.second > 0 }
-                            .sortedByDescending { it.second }
-                            .map { Entry.AppE(it.first) }
-                // The drawer's own folders and tabs by name: a folder opens, a tab shows.
+                        searchOrder(
+                                lists.ordered.filter { spaces.shows(it, Surface.SEARCH, hidden, reveal) },
+                                a.repo::label,
+                                q,
+                            )
+                            .map { Entry.AppE(it) }
+                // The drawer's own folders and tabs by name, after the apps: a folder opens, a tab shows.
                 val places =
-                    groups.filter { it.type == "folder" && matchScore(it.name, q) >= 4 }.map { Entry.FolderE(it) } +
-                        groups
-                            .filter { it.type == "tab" && matchScore(it.name, q) >= 4 }
-                            .map { g ->
-                                Entry.ActionE(
-                                    a.getString(R.string.search_tab, g.name),
-                                    GlyphIcon(a.m3.primaryContainer, a.m3.onPrimaryContainer, symbol = "tabs"),
-                                ) {
-                                    tab = g.name
-                                    search.setText("")
-                                }
+                    searchGroups(groups, q).map { g ->
+                        if (g.type == GroupType.FOLDER) Entry.FolderE(g)
+                        else
+                            Entry.ActionE(
+                                a.getString(R.string.search_tab, g.name),
+                                GlyphIcon(a.m3.primaryContainer, a.m3.onPrimaryContainer, symbol = "tabs"),
+                            ) {
+                                tab = g.name
+                                search.setText("")
                             }
+                    }
                 val settings = places + found.settingsHits(q) + found.vulcanHits(q)
                 val web =
                     (if (apps.isEmpty()) found.storeHit(q) else emptyList()) +
@@ -901,7 +943,7 @@ class Drawer(private val a: MainActivity) {
                     if (hits.isEmpty() && people.isEmpty() || !alive()) return@later
                     entries = apps + hits + settings + people + web
                     empty.visibility = View.GONE
-                    if (styleName == "pages") buildPages() else adapter.notifyDataSetChanged()
+                    if (style == DrawerStyle.PAGES) buildPages() else adapter.notifyDataSetChanged()
                 }
                 apps + settings + web
             } else {
@@ -927,12 +969,12 @@ class Drawer(private val a: MainActivity) {
         empty.text = a.getString(R.string.no_apps_match, q)
         empty.visibility = if (q.isNotEmpty() && entries.none { it !is Entry.WebE }) View.VISIBLE else View.GONE
         // The user's tabs with Work at its place among them, hidden tabs counted so hiding one doesn't move Work.
-        val shownTabs = groups.filter { it.type == "tab" }.map { it.name }.toSet()
+        val shownTabs = groups.filter { it.type == GroupType.TAB }.map { it.name }.toSet()
         val order =
-            withWorkSlot(this.groups().filter { it.type == "tab" }.map { it.name }, a.store.data.workAt())
-                .filter { if (it == WORK_SLOT) workTab else it in shownTabs }
+            withWorkSlot(this.groups().filter { it.type == GroupType.TAB }.map { it.name }, a.store.data.workAt())
+                .filter { if (it == WORK_SLOT) lists.workTab else it in shownTabs }
                 .map { if (it == WORK_SLOT) "work" else it }
-        rebuildTabs = { buildTabs(groups, order, privateTab, q.isEmpty()) }
+        rebuildTabs = { buildTabs(groups, order, lists.privateTab, q.isEmpty()) }
         rebuildTabs()
         // Locked, the centred lock takes over; the bar (state, install, lock) is for the open space.
         val locked = a.repo.spaces.privateLocked
@@ -941,7 +983,7 @@ class Drawer(private val a: MainActivity) {
         if (privateBar.visibility == View.VISIBLE) buildPrivateBar()
         // Warm the first two screens off the UI thread; the rest is prefetched as the list scrolls (see Adapter).
         a.repo.prefetchIcons(entries.filterIsInstance<Entry.AppE>().map { it.app }.take(cols * rows * 2))
-        if (styleName == "pages") buildPages() else adapter.notifyDataSetChanged()
+        if (style == DrawerStyle.PAGES) buildPages() else adapter.notifyDataSetChanged()
         index.invalidate() // its letters are the new list's
         a.refreshOverlay() // an open drawer folder shows what the drawer now has
     }
@@ -1064,7 +1106,8 @@ class Drawer(private val a: MainActivity) {
             // A tab's own colour (set in its editor, as Nova's) marks it while selected: the bar, or the housing key's
             // fill.
             val own =
-                (if (key == "") a.allTabColor() else groups.firstOrNull { it.name == key && it.type == "tab" }?.color)
+                (if (key == "") a.allTabColor()
+                    else groups.firstOrNull { it.name == key && it.type == GroupType.TAB }?.color)
                     ?.let(android.graphics.Color::parseColor)
             val chip = !housing
             val ink = onColor(own ?: a.tabFill())
@@ -1105,7 +1148,7 @@ class Drawer(private val a: MainActivity) {
                             true
                         }
                     // All apps can be hidden once there's a tab of the user's own to open on instead.
-                    if (key == "" && groups.any { it.type == "tab" })
+                    if (key == "" && groups.any { it.type == GroupType.TAB })
                         setOnLongClickListener {
                             a.pickList(
                                 title,
@@ -1217,7 +1260,7 @@ class Drawer(private val a: MainActivity) {
                     .also {
                         view = it
                         bound[it] = e.app.key
-                        if (a.looks.str("badges") != "off") a.badges.show(it.image, e.app.pkg)
+                        if (a.looks.badgeMode().shows) a.badges.show(it.image, e.app.pkg)
                         accessibleActions(it, { a.homeMenus.showPopup(it, e.app) })
                     }
             }
@@ -1226,7 +1269,7 @@ class Drawer(private val a: MainActivity) {
                 folderItems(e.group).let { items ->
                     val keys = items.map { a.repo.badgeKey(it.pkg, it.user) }.distinct().joinToString("|")
                     IconView(a, e.group.name, a.folderIcon(items), iconStyle, a.badgeStyle(), keys).also {
-                        if (a.looks.str("badges") != "off") a.badges.show(it.image, keys)
+                        if (a.looks.badgeMode().shows) a.badges.show(it.image, keys)
                     }
                 }
             // Short label so the query survives the one-line ellipsis; the globe says "web".
@@ -1299,7 +1342,7 @@ class Drawer(private val a: MainActivity) {
                         // None of its apps left (all uninstalled or hidden): it closes, as a home folder does, not an
                         // empty window.
                         groups()
-                            .firstOrNull { it.name == group.name && it.type == "folder" }
+                            .firstOrNull { it.name == group.name && it.type == GroupType.FOLDER }
                             ?.let {
                                 group = it
                                 apps = folderApps(it)
@@ -1335,10 +1378,23 @@ class Drawer(private val a: MainActivity) {
         }
     }
 
-    /** Arranges the open tab's apps by hand; that switches the drawer to the manual sort. */
+    /**
+     * Arranges the open tab by hand, in the order it shows now; that switches the drawer to the manual sort. Folders
+     * sorted in with the apps are arranged with them; folders shown first keep the Folders page's order.
+     */
     private fun arrange() {
         if (search.text.isNotEmpty()) search.setText("") // the tab's apps, not search results
-        a.arrangeTab(tab, entries.mapNotNull { (it as? Entry.AppE)?.app?.key })
+        val withApps = a.looks.drawerOrdering().place == FolderPlace.WITH_APPS
+        a.arrangeTab(
+            tab,
+            entriesOf(tab).mapNotNull {
+                when (it) {
+                    is Entry.AppE -> it.app.key
+                    is Entry.FolderE -> if (withApps) folderOrderKey(it.group.name) else null
+                    else -> null
+                }
+            },
+        )
     }
 
     private fun menu() {
@@ -1362,12 +1418,13 @@ class Drawer(private val a: MainActivity) {
                     .setTitle(R.string.set_drawerSort)
                     .setSingleChoiceItems(
                         SORT_NAMES.map(a::getString).toTypedArray(),
-                        SORTS.indexOf(a.looks.str("drawerSort")),
+                        a.looks.drawerOrdering().sort.ordinal,
                     ) { d, i ->
-                        a.looks["drawerSort"] = SORTS[i]
+                        val sort = DrawerSort.entries[i]
+                        a.looks.setDrawerSort(sort)
                         d.dismiss()
                         refresh()
-                        if (SORTS[i] == "manual") arrange()
+                        if (sort == DrawerSort.MANUAL) arrange()
                     }
                     .show()
             }
@@ -1470,22 +1527,27 @@ class Drawer(private val a: MainActivity) {
         private val grid
             get() = host()
 
-        private fun letter(e: Entry) =
-            when (e) {
-                is Entry.AppE -> indexLetter(a.repo.label(e.app))
-                is Entry.FolderE -> "▤"
-                is Entry.WebE -> "⌕"
-                is Entry.ContactE -> "☺"
-                is Entry.ActionE -> "⌕"
-            }
-
-        private var sections = arrayOf<String>()
+        private var sections = listOf<Section>()
+        private var letters = arrayOf<String>()
 
         override fun notifyDataSetChanged() {
-            // Only the name orders have letters to scroll by: in any other they'd come out of order and repeat.
+            // From the list itself (drawerSections), so the index can't disagree with it; search results have none.
             sections =
-                if (a.looks.str("drawerSort") in setOf("az", "za")) entries.map(::letter).distinct().toTypedArray()
-                else arrayOf()
+                if (search.text.isNotEmpty()) emptyList()
+                else
+                    drawerSections(
+                        entries,
+                        { e ->
+                            when (e) {
+                                is Entry.AppE -> a.repo.label(e.app)
+                                is Entry.FolderE -> e.group.name
+                                else -> ""
+                            }
+                        },
+                        { it is Entry.FolderE },
+                        a.looks.drawerOrdering(),
+                    )
+            letters = sections.map { it.letter }.toTypedArray()
             super.notifyDataSetChanged()
         }
 
@@ -1510,16 +1572,16 @@ class Drawer(private val a: MainActivity) {
             return (getItem(pos)
                     ?.let { entryView(it, convert) }
                     ?.apply {
-                        if (styleName == "list") setPadding((8 * a.dp).toInt(), 0, 0, 0)
+                        if (style == DrawerStyle.LIST) setPadding((8 * a.dp).toInt(), 0, 0, 0)
                         // A filler as tall as a real cell, or GridView misplaces the row. With the cell height known, a
                         // plain view will do:
                         // a real one (a folder, a contact) resolved icons or decoded a photo just to be hidden.
                     }
-                    ?: (if (cellH > 0 && styleName != "list") View(a) else entryView(entries[0])).apply {
+                    ?: (if (cellH > 0 && style != DrawerStyle.LIST) View(a) else entryView(entries[0])).apply {
                         visibility = View.INVISIBLE
                     })
                 .apply {
-                    if (styleName == "list") return@apply
+                    if (style == DrawerStyle.LIST) return@apply
                     if (!search.hasFocus() && parent.height > 0)
                         cellH = (parent.height - parent.paddingTop - parent.paddingBottom) / rows
                     // Kept, not replaced: GridView marks the first cell it measures forceAdd, and new params lost that,
@@ -1531,11 +1593,10 @@ class Drawer(private val a: MainActivity) {
                 }
         }
 
-        override fun getSections(): Array<String> = sections
+        override fun getSections(): Array<String> = letters
 
-        override fun getPositionForSection(s: Int) =
-            entries.indexOfFirst { letter(it) == sections.getOrNull(s) }.coerceAtLeast(0) + lead
+        override fun getPositionForSection(s: Int) = (sections.getOrNull(s)?.start ?: 0) + lead
 
-        override fun getSectionForPosition(p: Int) = sections.indexOf(getItem(p)?.let(::letter)).coerceAtLeast(0)
+        override fun getSectionForPosition(p: Int) = sectionAt(sections, p - lead)
     }
 }

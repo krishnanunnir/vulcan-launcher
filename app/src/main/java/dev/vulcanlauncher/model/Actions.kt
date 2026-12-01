@@ -239,15 +239,16 @@ fun searchUrl(engine: String, q: String): String? {
 }
 
 /** Is it night? A schedule from [start] to [end] (hours) may wrap past midnight. */
-fun isNight(mode: String, hour: Int, start: Int, end: Int, systemNight: Boolean) =
+fun isNight(mode: NightMode, hour: Int, start: Int, end: Int, systemNight: Boolean) =
     when (mode) {
-        "on" -> true
-        "system" -> systemNight
-        "schedule" -> if (start <= end) hour in start until end else hour >= start || hour < end
-        else -> false
+        NightMode.ON -> true
+        NightMode.SYSTEM -> systemNight
+        NightMode.SCHEDULE -> if (start <= end) hour in start until end else hour >= start || hour < end
+        NightMode.OFF,
+        NightMode.SUN -> false // sunset to sunrise is decided by isNightSun
     }
 
-/** "manual": the order the user arranged (data.drawerOrder for the drawer, each tab's own apps list for a tab). */
+/** [DrawerSort]'s keys, in the settings' order (a literal: tools/ui-test/gen_settings.py reads it). */
 val SORTS = listOf("az", "za", "installed", "used", "manual")
 val SORT_NAMES =
     listOf(
@@ -273,19 +274,16 @@ fun labelOrder(locale: Locale = Locale.getDefault()): Comparator<String> {
     return compareBy<String> { foreign(it) }.thenComparator { x, y -> c.compare(x, y) }
 }
 
-/** The drawer's index letter for a label: its first letter without accents (Ä → A), or "#". */
-fun indexLetter(label: String): String {
-    val c = label.firstOrNull()?.takeIf { it.isLetter() } ?: return "#"
-    return Normalizer.normalize(c.toString(), Normalizer.Form.NFD).first().uppercase()
-}
-
-fun drawerComparator(sort: String, locale: Locale = Locale.getDefault()): Comparator<SortKey> {
-    val byLabel = compareBy(labelOrder(locale)) { k: SortKey -> k.label }
-    return when (sort) {
-        "za" -> byLabel.reversed()
-        "installed" -> compareByDescending<SortKey> { it.installed }.then(byLabel)
-        "used" -> compareByDescending<SortKey> { it.launches }.then(byLabel)
-        "manual" -> compareBy<SortKey> { it.rank }.then(byLabel)
-        else -> byLabel
-    }
+/**
+ * The drawer's index letter for a label: its first letter, or "#". Accents go where the language sorts the letter with
+ * its plain one (German Ä → A, Ё → Е), and stay where it's a letter of its own ([locale] Swedish: Ö, after Z), so the
+ * letters come in the same order as [labelOrder] puts the labels.
+ */
+fun indexLetter(label: String, locale: Locale = Locale.getDefault()): String {
+    // Upper case in the language: Turkish i is İ, a letter of its own.
+    val c = label.firstOrNull()?.takeIf { it.isLetter() }?.toString()?.uppercase(locale)?.take(1) ?: return "#"
+    val plain = Normalizer.normalize(c, Normalizer.Form.NFD).first().toString()
+    if (plain == c) return c // most labels: no accent, no collator to make
+    val primary = Collator.getInstance(locale).apply { strength = Collator.PRIMARY }
+    return if (primary.compare(c, plain) == 0) plain else c
 }

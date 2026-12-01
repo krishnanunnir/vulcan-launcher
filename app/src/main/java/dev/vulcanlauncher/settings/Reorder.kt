@@ -7,6 +7,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.model.Group
+import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.name
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.rounded
@@ -33,7 +34,7 @@ fun reorderTarget(tops: List<Int>, heights: List<Int>, from: Int, dy: Float): In
  * [groups] with the [type] groups ("tab" or "folder") reordered, the one at [from] moved to [to]; the other type keeps
  * its places.
  */
-fun reorderGroups(groups: List<Group>, type: String, from: Int, to: Int): List<Group> {
+fun reorderGroups(groups: List<Group>, type: GroupType, from: Int, to: Int): List<Group> {
     val order = moveItem(groups.filter { it.type == type }, from, to).iterator()
     return groups.map { if (it.type == type) order.next() else it }
 }
@@ -51,9 +52,9 @@ fun moveWithWork(tabs: List<String>, workAt: Int, from: Int, to: Int): Pair<List
 
 /** [groups] with their tabs put in [order] (tab names); folders keep their places. */
 fun withTabOrder(groups: List<Group>, order: List<String>): List<Group> {
-    val byName = groups.filter { it.type == "tab" }.associateBy { it.name }
+    val byName = groups.filter { it.type == GroupType.TAB }.associateBy { it.name }
     val next = order.mapNotNull { byName[it] }.iterator()
-    return groups.map { if (it.type == "tab" && next.hasNext()) next.next() else it }
+    return groups.map { if (it.type == GroupType.TAB && next.hasNext()) next.next() else it }
 }
 
 /** [groups] with [keys] taken out of every group but [keep]: picking apps for one group moves them there. */

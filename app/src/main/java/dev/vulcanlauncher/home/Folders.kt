@@ -33,6 +33,7 @@ import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.icons.Symbol
 import dev.vulcanlauncher.icons.shapePath
 import dev.vulcanlauncher.model.Item
+import dev.vulcanlauncher.model.badgeMode
 import dev.vulcanlauncher.model.editLayout
 import dev.vulcanlauncher.model.labelOrder
 import dev.vulcanlauncher.model.takeFromFolder
@@ -671,7 +672,7 @@ fun MainActivity.openFolderWindow(
                     .also { order[i] = it }
                     .apply {
                         layoutParams = CellLayout.CellParams(i % cols, i / cols, 1, 1)
-                        if (looks.str("badges") != "off") badges.show(image, c.pkg)
+                        if (looks.badgeMode().shows) badges.show(image, c.pkg)
                         // The flashlight keeps the folder open, so the same tap turns it off again (#103).
                         setOnClickListener { v ->
                             if (c.isAction && c.action == "torch") open(c, v)

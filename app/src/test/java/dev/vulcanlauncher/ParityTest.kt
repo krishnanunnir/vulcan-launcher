@@ -20,12 +20,15 @@ import dev.vulcanlauncher.model.ACTION_NAMES
 import dev.vulcanlauncher.model.COLOR_NAMES
 import dev.vulcanlauncher.model.COLOR_VALUES
 import dev.vulcanlauncher.model.DOCK
+import dev.vulcanlauncher.model.DrawerSort
 import dev.vulcanlauncher.model.GESTURE_DEFAULTS
 import dev.vulcanlauncher.model.GESTURE_KEYS
 import dev.vulcanlauncher.model.GESTURE_NAMES
 import dev.vulcanlauncher.model.Group
+import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.LOOKS
+import dev.vulcanlauncher.model.NightMode
 import dev.vulcanlauncher.model.Outcome
 import dev.vulcanlauncher.model.Profile
 import dev.vulcanlauncher.model.SortKey
@@ -190,23 +193,23 @@ class ParityTest {
 
     @Test
     fun night() {
-        assertTrue(isNight("on", 12, 20, 7, false))
-        assertFalse(isNight("off", 23, 20, 7, true))
-        assertTrue(isNight("system", 12, 20, 7, true))
-        assertTrue(isNight("schedule", 23, 20, 7, false))
-        assertTrue(isNight("schedule", 3, 20, 7, false))
-        assertFalse(isNight("schedule", 7, 20, 7, false))
-        assertTrue(isNight("schedule", 10, 9, 17, false))
-        assertFalse(isNight("schedule", 18, 9, 17, false))
+        assertTrue(isNight(NightMode.ON, 12, 20, 7, false))
+        assertFalse(isNight(NightMode.OFF, 23, 20, 7, true))
+        assertTrue(isNight(NightMode.SYSTEM, 12, 20, 7, true))
+        assertTrue(isNight(NightMode.SCHEDULE, 23, 20, 7, false))
+        assertTrue(isNight(NightMode.SCHEDULE, 3, 20, 7, false))
+        assertFalse(isNight(NightMode.SCHEDULE, 7, 20, 7, false))
+        assertTrue(isNight(NightMode.SCHEDULE, 10, 9, 17, false))
+        assertFalse(isNight(NightMode.SCHEDULE, 18, 9, 17, false))
     }
 
     @Test
     fun sorting() {
         val keys = listOf(SortKey("b", 1, 5), SortKey("A", 3, 0), SortKey("c", 2, 9))
-        assertEquals(listOf("A", "b", "c"), keys.sortedWith(drawerComparator("az")).map { it.label })
-        assertEquals(listOf("c", "b", "A"), keys.sortedWith(drawerComparator("za")).map { it.label })
-        assertEquals(listOf("A", "c", "b"), keys.sortedWith(drawerComparator("installed")).map { it.label })
-        assertEquals(listOf("c", "b", "A"), keys.sortedWith(drawerComparator("used")).map { it.label })
+        assertEquals(listOf("A", "b", "c"), keys.sortedWith(drawerComparator(DrawerSort.AZ)).map { it.label })
+        assertEquals(listOf("c", "b", "A"), keys.sortedWith(drawerComparator(DrawerSort.ZA)).map { it.label })
+        assertEquals(listOf("A", "c", "b"), keys.sortedWith(drawerComparator(DrawerSort.INSTALLED)).map { it.label })
+        assertEquals(listOf("c", "b", "A"), keys.sortedWith(drawerComparator(DrawerSort.USED)).map { it.label })
     }
 
     @Test
@@ -221,7 +224,9 @@ class ParityTest {
             listOf("Банк", "Ёлка", "Контакт", "Электричка", "Catima", "Organic", "Yahoo"),
             ru.sortedWith(labelOrder(java.util.Locale("ru"))),
         )
-        assertEquals(listOf("A", "O", "Е", "#"), listOf("Äpfel", "Öffi", "Ёлка", "1Password").map(::indexLetter))
+        val german = java.util.Locale.GERMAN
+        assertEquals(listOf("A", "O", "#"), listOf("Äpfel", "Öffi", "1Password").map { indexLetter(it, german) })
+        assertEquals("Е", indexLetter("Ёлка", java.util.Locale("ru")))
     }
 
     @Test
@@ -357,7 +362,7 @@ class ParityTest {
     @Test
     fun drawerTabs() {
         val all = listOf("a", "b", "c", "w")
-        val groups = listOf(Group("Games", "tab", listOf("b")), Group("Tools", "folder", listOf("c")))
+        val groups = listOf(Group("Games", GroupType.TAB, listOf("b")), Group("Tools", GroupType.FOLDER, listOf("c")))
         assertEquals(listOf("a", "b", "c"), tabApps(all, groups, "", emptySet(), true, setOf("w"), true))
         assertEquals(listOf("a"), tabApps(all, groups, "", emptySet(), false, setOf("w"), true))
         assertEquals(listOf("a", "c", "w"), tabApps(all, groups, "", setOf("b"), true, setOf("w"), false))

@@ -7,6 +7,7 @@ import dev.vulcanlauncher.home.nowCardSteps
 import dev.vulcanlauncher.home.nowOrder
 import dev.vulcanlauncher.home.reorderWithin
 import dev.vulcanlauncher.model.Group
+import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.Item
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -40,7 +41,11 @@ class ReorderTest {
         assertEquals(listOf("B", "A", "C") to 0, moveWithWork(tabs, 0, 2, 1)) // B dragged above A, under Work
         assertEquals(listOf("C", "A", "B") to 2, moveWithWork(tabs, 1, 3, 0)) // C to the top: Work stays right after A
         val g =
-            listOf(Group("A", "tab", emptyList()), Group("F", "folder", emptyList()), Group("B", "tab", emptyList()))
+            listOf(
+                Group("A", GroupType.TAB, emptyList()),
+                Group("F", GroupType.FOLDER, emptyList()),
+                Group("B", GroupType.TAB, emptyList()),
+            )
         assertEquals(listOf("B", "F", "A"), withTabOrder(g, listOf("B", "A")).map { it.name })
     }
 
@@ -48,20 +53,20 @@ class ReorderTest {
     fun groupsReorderWithinTheirType() {
         val g =
             listOf(
-                Group("A", "tab", emptyList()),
-                Group("F", "folder", emptyList()),
-                Group("B", "tab", emptyList()),
-                Group("C", "tab", emptyList()),
+                Group("A", GroupType.TAB, emptyList()),
+                Group("F", GroupType.FOLDER, emptyList()),
+                Group("B", GroupType.TAB, emptyList()),
+                Group("C", GroupType.TAB, emptyList()),
             )
-        assertEquals(listOf("C", "F", "A", "B"), reorderGroups(g, "tab", 2, 0).map { it.name })
-        assertEquals(g, reorderGroups(g, "folder", 0, 0))
+        assertEquals(listOf("C", "F", "A", "B"), reorderGroups(g, GroupType.TAB, 2, 0).map { it.name })
+        assertEquals(g, reorderGroups(g, GroupType.FOLDER, 0, 0))
     }
 
     @Test
     fun pickedAppsLeaveOtherGroups() {
-        val g = listOf(Group("A", "tab", listOf("x", "y")), Group("B", "tab", listOf("y", "z")))
+        val g = listOf(Group("A", GroupType.TAB, listOf("x", "y")), Group("B", GroupType.TAB, listOf("y", "z")))
         assertEquals(
-            listOf(Group("A", "tab", listOf("x")), Group("B", "tab", listOf("y", "z"))),
+            listOf(Group("A", GroupType.TAB, listOf("x")), Group("B", GroupType.TAB, listOf("y", "z"))),
             withoutApps(g, setOf("y"), "B"),
         )
     }

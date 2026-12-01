@@ -1,0 +1,17 @@
+# Past the welcome screen of a new install with a fresh layout; nothing when it isn't showing.
+appId: dev.vulcanlauncher
+---
+- runFlow:
+    when:
+      visible: "Get started"
+    commands:
+      - tapOn: "Get started"
+      - waitForAnimationToEnd
+      - runFlow:
+          when:
+            visible: "Not now"
+          commands:
+            - tapOn: "Not now"
+            - waitForAnimationToEnd
+      - tapOn: "Start fresh"
+      - waitForAnimationToEnd
