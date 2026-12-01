@@ -73,7 +73,8 @@ internal class DrawerSearch(private val a: MainActivity) {
         searchWorker.execute {
             if (asked != mine) return@execute // typed on meanwhile: this query's answer would be dropped anyway
             val hits = runCatching { shortcutHits(q, shown, iconPx) }.getOrDefault(emptyList())
-            val people = contacts(q) + events(q)
+            if (asked != mine) return@execute
+            val people = contacts(q) + if (asked == mine) events(q) else emptyList()
             a.runOnUiThread { if (asked == mine) done(hits, people) }
         }
     }
@@ -127,6 +128,8 @@ internal class DrawerSearch(private val a: MainActivity) {
                 java.util.Locale.getDefault(),
             )
         val out = ArrayList<Drawer.Entry>()
+        val seen = HashSet<Long>()
+        val escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         runCatching {
             a.contentResolver
                 .query(
@@ -136,18 +139,20 @@ internal class DrawerSearch(private val a: MainActivity) {
                         android.provider.CalendarContract.Instances.TITLE,
                         android.provider.CalendarContract.Instances.BEGIN,
                     ),
-                    "${android.provider.CalendarContract.Instances.TITLE} LIKE ?",
-                    arrayOf("%$q%"),
+                    "${android.provider.CalendarContract.Instances.TITLE} LIKE ? ESCAPE '\\'",
+                    arrayOf("%$escaped%"),
                     "${android.provider.CalendarContract.Instances.BEGIN} ASC",
                 )
                 ?.use { c ->
                     while (c.moveToNext() && out.size < 3) {
                         val id = c.getLong(0)
+                        if (!seen.add(id)) continue
+                        val begin = c.getLong(2)
                         val label =
                             a.getString(
                                 R.string.search_event,
                                 c.getString(1) ?: "",
-                                fmt.format(java.util.Date(c.getLong(2))),
+                                fmt.format(java.util.Date(begin)),
                             )
                         out +=
                             Drawer.Entry.ActionE(label, glyph("clock")) {
@@ -160,6 +165,7 @@ internal class DrawerSearch(private val a: MainActivity) {
                                                     id,
                                                 ),
                                             )
+                                            .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, begin)
                                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                                     )
                                 }
@@ -223,6 +229,8 @@ internal class DrawerSearch(private val a: MainActivity) {
                 Drawer.Entry.ActionE(t, glyph(text = "=")) { copy(t.substringAfter("= ").substringBeforeLast(' ')) },
             )
         }
+        // Before calc: "555-123-4567" and "+1 555 123 4567" also read as sums. phoneNumber turns down "1000000 -
+        // 500000".
         phoneNumber(q)?.let { n ->
             val tel = n.filter { it.isDigit() || it == '+' }
             return listOf(

@@ -184,6 +184,10 @@ fun MainActivity.showOverview(enter: Boolean = true, pop: Int = -1) {
                             contentDescription =
                                 "${getString(R.string.page_n, i + 1)}, ${getString(R.string.page_set_default)}"
                             setOnClickListener {
+                                if (locked) {
+                                    toast(R.string.layout_locked)
+                                    return@setOnClickListener
+                                }
                                 editLayout { it.withDefault(i) }
                                 showOverview(enter = false)
                             }
@@ -358,12 +362,19 @@ fun MainActivity.removePageAt(i: Int, then: () -> Unit = { reopenOverview() }) {
         return
     }
     val doRemove = {
-        val (next, gone) = pageLayout.removePageAt(i)
-        gone.flatMap { it.widgetIds }.forEach(host::deleteAppWidgetId)
-        editLayout { next }
-        // After the edit: syncPins reads the items to keep the pins they still use.
-        gone.filter { it.isShortcut }.forEach { syncPins(it.pkg, it.user) }
-        then()
+        if (locked) {
+            toast(R.string.layout_locked)
+        } else if (pageLayout.pages > 1 && i in 0 until pageLayout.pages) {
+            val (next, gone) = pageLayout.removePageAt(i)
+            gone.flatMap { it.widgetIds }.forEach(host::deleteAppWidgetId)
+            editLayout { next }
+            // After the edit: syncPins reads the items to keep the pins they still use.
+            (gone + gone.flatMap { it.children })
+                .filter { it.isShortcut }
+                .distinctBy { it.pkg to it.user }
+                .forEach { syncPins(it.pkg, it.user) }
+            then()
+        }
     }
     if (items.none { it.page == i }) doRemove()
     else

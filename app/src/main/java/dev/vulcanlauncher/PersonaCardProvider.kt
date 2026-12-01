@@ -38,28 +38,24 @@ class PersonaCardProvider : ContentProvider() {
 
     override fun onCreate() = true
 
-    private fun file(uri: Uri): File {
-        val ctx = context ?: throw FileNotFoundException()
+    private fun file(uri: Uri): File? {
+        val ctx = context ?: return null
         if (
             uri.authority != "${ctx.packageName}.persona-cards" ||
                 uri.pathSegments.size != 2 ||
                 uri.pathSegments[0] != "card" ||
                 !Regex("[a-f0-9-]{36}\\.png").matches(uri.lastPathSegment.orEmpty())
         )
-            throw FileNotFoundException()
-        return File(File(ctx.cacheDir, "persona-cards"), uri.lastPathSegment!!).also {
-            if (!it.isFile) throw FileNotFoundException()
-        }
+            return null
+        return File(File(ctx.cacheDir, "persona-cards"), uri.lastPathSegment!!).takeIf { it.isFile }
     }
 
-    override fun getType(uri: Uri): String {
-        file(uri)
-        return "image/png"
-    }
+    override fun getType(uri: Uri): String? = if (file(uri) != null) "image/png" else null
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         if (mode != "r") throw FileNotFoundException("Read only")
-        return ParcelFileDescriptor.open(file(uri), ParcelFileDescriptor.MODE_READ_ONLY)
+        val f = file(uri) ?: throw FileNotFoundException()
+        return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY)
     }
 
     override fun query(
@@ -69,13 +65,13 @@ class PersonaCardProvider : ContentProvider() {
         selectionArgs: Array<out String>?,
         sortOrder: String?,
     ): Cursor {
-        val file = file(uri)
         val columns =
             (projection ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE))
                 .filter { it == OpenableColumns.DISPLAY_NAME || it == OpenableColumns.SIZE }
                 .toTypedArray()
+        val f = file(uri) ?: return MatrixCursor(columns)
         return MatrixCursor(columns).apply {
-            addRow(columns.map { if (it == OpenableColumns.DISPLAY_NAME) "Vulcan-Persona.png" else file.length() })
+            addRow(columns.map { if (it == OpenableColumns.DISPLAY_NAME) "Vulcan-Persona.png" else f.length() })
         }
     }
 

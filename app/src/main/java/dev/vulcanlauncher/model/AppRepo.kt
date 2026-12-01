@@ -94,15 +94,16 @@ class AppRepo(
     val datedPackages
         get() = dateIcons.keys.map { it.substringBefore('/') }.distinct()
 
+    @Volatile
     var apps = mapOf<String, App>()
         private set
 
+    @Volatile
     var customs = JSONObject()
         private set
 
     /** Bounded and thread-safe (LruCache locks internally), so prefetch can fill it off the UI thread. */
     private val iconCache = android.util.LruCache<String, Drawable>(iconCacheCapacity(Runtime.getRuntime().maxMemory()))
-    private val iconLoader = java.util.concurrent.Executors.newSingleThreadExecutor()
     /** Icons and labels kept on disk across starts, so loading them doesn't open every app's APK. Set with [icons]. */
     private lateinit var appCache: AppCache
 
@@ -264,7 +265,7 @@ class AppRepo(
      * Launcher activities that draw today's date ("<pkg>.dynamic_icons" meta-data: 31 drawables), to their array; 0 for
      * a Samsung live icon.
      */
-    private var dateIcons: Map<String, Int> = emptyMap()
+    @Volatile private var dateIcons: Map<String, Int> = emptyMap()
 
     /** Day [day]'s drawable from [a]'s dynamic-icon [array], as Launcher3 picks it for Google Calendar. */
     private fun dateIcon(a: App, array: Int, day: Int): Drawable? = runCatching {
@@ -282,19 +283,25 @@ class AppRepo(
 
     /** Warms the icons of [apps] on a worker thread, so scrolling the drawer does not decode them on the UI thread. */
     /** [a]'s icon if it's in memory; else null, and [ready] gets it on the UI thread once loaded off it. */
-    fun iconLater(a: App, ready: (Drawable) -> Unit): Drawable? =
+    fun iconLater(a: App, stillNeeded: () -> Boolean = { true }, ready: (Drawable) -> Unit): Drawable? =
         if (iconCache.get(a.key) != null) icon(a)
         else
             null.also {
                 iconLoader.execute {
+                    if (!stillNeeded()) return@execute
                     val d = icon(a)
-                    ui.post { ready(d) }
+                    ui.post { if (stillNeeded()) ready(d) }
                 }
             }
 
     fun prefetchIcons(apps: Collection<App>) {
         val missing = apps.filter { iconCache.get(it.key) == null }
         if (missing.isNotEmpty()) iconLoader.execute { missing.forEach(::icon) }
+    }
+
+    companion object {
+        /** Shared across MainActivity recreations so recreating home doesn't leak a worker thread. */
+        private val iconLoader = java.util.concurrent.Executors.newSingleThreadExecutor()
     }
 
     /** Main activity of [pkg] in profile [user], for apps a backup names by package only. */

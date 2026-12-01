@@ -339,10 +339,13 @@ class HomeTouch(
                 closeDone = true
                 env.close(d, 0f, true)
             }
-            MotionEvent.ACTION_UP,
-            MotionEvent.ACTION_CANCEL -> {
+            MotionEvent.ACTION_UP -> {
                 closeDone = true
                 env.close(d, -env.velocity()[1], true)
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                closeDone = true
+                env.close(0f, 0f, true)
             }
         }
         return true
@@ -417,10 +420,13 @@ class HomeTouch(
                 pullDone = true
                 env.pull(up - slop, 0f, true)
             }
-            MotionEvent.ACTION_UP,
-            MotionEvent.ACTION_CANCEL -> {
+            MotionEvent.ACTION_UP -> {
                 pullDone = true
                 env.pull(up - slop, -env.velocity()[1], true)
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                pullDone = true
+                env.pull(0f, 0f, true)
             }
         }
         return true

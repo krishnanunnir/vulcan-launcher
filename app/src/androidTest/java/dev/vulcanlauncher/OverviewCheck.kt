@@ -106,7 +106,10 @@ class OverviewCheck(private val test: Instrumentation) {
                 remove.isSelected && remove.currentTextColor == a.m3.onError,
             )
             move(overRemove, end)
-            expect("leaving Remove clears the warning", !remove.isSelected && remove.currentTextColor == a.m3.onSurface)
+            expect(
+                "leaving Remove clears the warning",
+                !remove.isSelected && remove.currentTextColor == 0xFFFFFFFF.toInt(),
+            )
             screenshot("pages-remove-exited.png")
         } else move(start, end)
         if (destination === remove) {

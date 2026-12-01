@@ -297,7 +297,7 @@ fun MainActivity.mergeTarget(cell: CellLayout, px: Float, py: Float, payload: An
                 it.page == payload.page &&
                 it.x == payload.x &&
                 it.y == payload.y) &&
-            (it.isApp || it.folder || it.isShortcut || it.isAction)
+            (it.isApp || it.folder || it.isShortcut || it.isAction || it.action == "activity")
     }
 }
 
@@ -355,6 +355,7 @@ fun MainActivity.withoutFolderChild(list: List<Item>, fc: FolderChild): List<Ite
 fun MainActivity.removeFromFolder(fc: FolderChild, redraw: Boolean = true): Boolean {
     val now = withoutFolderChild(items, fc) ?: return false
     editLayout(redraw) { it.copy(items = now) }
+    if (fc.child.isShortcut) syncPins(fc.child.pkg, fc.child.user)
     return true
 }
 
@@ -508,27 +509,40 @@ fun MainActivity.openFolder(item: Item) {
     openFolderWindow(
         item.label,
         item.children,
-        { name ->
-            val i = folderIndex(folder)
-            if (i >= 0 && name != items[i].label) {
-                folder = items[i].copy(label = name.ifEmpty { getString(R.string.folder) })
-                replace(i, folder)
-            }
-        },
-        reorder = { from, to ->
-            val i = items.indexOf(folder)
-            if (i >= 0) {
-                folder = folder.copy(children = folder.children.toMutableList().apply { add(to, removeAt(from)) })
-                editItems(redraw = false) { it[i] = folder }
-            }
-            folder.children
-        },
+        if (locked) null
+        else
+            { name ->
+                val i = folderIndex(folder)
+                if (i >= 0 && name != items[i].label) {
+                    folder = items[i].copy(label = name.ifEmpty { getString(R.string.folder) })
+                    replace(i, folder)
+                }
+            },
+        reorder =
+            if (locked) null
+            else
+                { from, to ->
+                    val i = folderIndex(folder)
+                    if (i >= 0) {
+                        val cur = items[i]
+                        if (from in cur.children.indices && to in cur.children.indices) {
+                            folder = cur.copy(children = cur.children.toMutableList().apply { add(to, removeAt(from)) })
+                            editItems(redraw = false) { it[i] = folder }
+                        }
+                    }
+                    folder.children
+                },
         icon = (views[item] as? IconView)?.image,
-        more = { v ->
-            homeMenus.showMenu(homeMenus.screenRect(v), narrow = true) {
-                with(homeMenus) { addActions(folderActions(folder, reopen = true), 4, lead = setOf("check", "sort")) }
-            }
-        },
+        more =
+            if (locked) null
+            else
+                { v ->
+                    homeMenus.showMenu(homeMenus.screenRect(v), narrow = true) {
+                        with(homeMenus) {
+                            addActions(folderActions(folder, reopen = true), 4, lead = setOf("check", "sort"))
+                        }
+                    }
+                },
         reload = {
             items
                 .firstOrNull { it.folder && it.page == folder.page && it.x == folder.x && it.y == folder.y }
@@ -545,16 +559,18 @@ fun MainActivity.folderActions(f: Item, reopen: Boolean = false) =
     listOf(
         Triple("check", getString(R.string.folder_select_apps)) {
             closeOverlay()
-            selectFolderApps(f)
+            val live = items.getOrNull(folderIndex(f)) ?: f
+            selectFolderApps(live)
         },
         Triple("sort", getString(R.string.folder_sort)) {
+            val live = items.getOrNull(folderIndex(f)) ?: f
             val order = labelOrder()
-            setFolderChildren(f, f.children.sortedWith(compareBy(order) { resolve(it)?.first?.toString() ?: "" }))
+            setFolderChildren(live, live.children.sortedWith(compareBy(order) { resolve(it)?.first?.toString() ?: "" }))
             if (reopen) {
                 closeOverlay()
                 later(220) {
                     items
-                        .firstOrNull { it.folder && it.page == f.page && it.x == f.x && it.y == f.y }
+                        .firstOrNull { it.folder && it.page == live.page && it.x == live.x && it.y == live.y }
                         ?.let(::openFolder)
                 }
             }
@@ -672,7 +688,8 @@ fun MainActivity.openFolderWindow(
                     .also { order[i] = it }
                     .apply {
                         layoutParams = CellLayout.CellParams(i % cols, i / cols, 1, 1)
-                        if (looks.badgeMode().shows) badges.show(image, c.pkg)
+                        val key = repo.badgeKey(c.pkg, c.user)
+                        if (looks.badgeMode().shows) badges.show(image, key)
                         // The flashlight keeps the folder open, so the same tap turns it off again (#103).
                         setOnClickListener { v ->
                             if (c.isAction && c.action == "torch") open(c, v)
@@ -936,11 +953,13 @@ fun MainActivity.openFolderWindow(
     // Kept, so a close during the open stops it first: two animators on the same views fought, and the open's end
     // dropped the shrinking card's outline.
     var opening: ValueAnimator? = null
+    var exiting = false
     // Dragging an icon out, Back, or a tap outside: the window shrinks back into its folder.
     val exit =
         if (spot == null || anchor == null) null
         else
             { done: () -> Unit ->
+                exiting = true
                 val at =
                     opening
                         ?.takeIf { it.isRunning }
@@ -962,6 +981,13 @@ fun MainActivity.openFolderWindow(
         Overlay(OverlayKind.FOLDER, dim, exit, refresh) {
             stay()
             stopShuffle()
+            if (!exiting) {
+                opening?.cancel()
+                tile?.alpha = 1f
+            }
+            if (name is EditText)
+                getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                    .hideSoftInputFromWindow(name.windowToken, 0)
             onRename?.invoke(name.text.toString().trim())
         },
     )

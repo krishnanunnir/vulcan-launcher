@@ -119,12 +119,15 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
 
     override fun onDraw(canvas: Canvas) {
         val s = minOf(width, height)
+        if (s <= 0) return
         val l = (width - s) / 2
         val t = (height - s) / 2
         if (shadow) {
-            // A software copy: the alpha of a hardware bitmap can't be read.
+            // A software copy: the alpha of a hardware bitmap can't be read. Keyed per (icon, size) so two surfaces
+            // showing the same icon at different sizes don't thrash on every frame.
+            val bySize = shadows.getOrPut(icon) { HashMap(2) }
             val bmp =
-                shadows[icon]?.takeIf { it.first == s }?.second
+                bySize[s]
                     ?: rendered(s, s) {
                             icon.setBounds(0, 0, s, s)
                             icon.draw(it)
@@ -134,20 +137,23 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
                                 r.copy(Bitmap.Config.ARGB_8888, false).also { r.recycle() }
                             else r
                         }
-                        .let { b ->
+                        ?.let { b ->
                             // Only the blurred alpha is kept: free the full-colour copy now instead of at some later
                             // GC.
+                            val radius = (s / 24f).coerceAtLeast(0.5f)
                             b.extractAlpha(
-                                    Paint().apply { maskFilter = BlurMaskFilter(s / 24f, BlurMaskFilter.Blur.NORMAL) },
+                                    Paint().apply { maskFilter = BlurMaskFilter(radius, BlurMaskFilter.Blur.NORMAL) },
                                     null,
                                 )
                                 .also {
-                                    shadows[icon] = s to it
+                                    bySize[s] = it
                                     b.recycle()
                                 }
                         }
-            paint.color = 0x66000000
-            canvas.drawBitmap(bmp, l.toFloat(), t + s / 30f, paint)
+            if (bmp != null) {
+                paint.color = 0x66000000
+                canvas.drawBitmap(bmp, l.toFloat(), t + s / 30f, paint)
+            }
         }
         icon.setBounds(l, t, l + s, t + s)
         icon.draw(canvas)
@@ -211,7 +217,7 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
          * view recycled while scrolling finds its new icon's shadow made already. Dropped with the icon. UI thread
          * only.
          */
-        val shadows = java.util.WeakHashMap<Drawable, Pair<Int, Bitmap>>()
+        val shadows = java.util.WeakHashMap<Drawable, MutableMap<Int, Bitmap>>()
     }
 }
 
@@ -253,6 +259,7 @@ class IconView(
                 else setPadding(side, style.sizePx / 10, side, 0)
                 if (style.shadow) setShadowLayer(4f, 0f, 1f, 0xAA000000.toInt())
                 setTextColor(style.labelColor)
+                importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
             }
 
     init {
@@ -294,6 +301,9 @@ class IconView(
 
     /** Shows another app in this view, for lists that recycle their views. */
     fun bind(label: CharSequence, icon: Drawable, badgeKey: String) {
+        image.animate().cancel()
+        image.scaleX = 1f
+        image.scaleY = 1f
         text?.text = label
         contentDescription = label
         image.icon = icon

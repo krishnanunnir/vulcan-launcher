@@ -159,6 +159,7 @@ class MainActivity : VulcanActivity() {
         const val REQ_VOICE = 12
         /** The live launcher activity, for the on-device check (androidTest/DeviceCheck). */
         var running: java.lang.ref.WeakReference<MainActivity>? = null
+        private val autoBackupWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
     }
 
     override val home
@@ -370,12 +371,20 @@ class MainActivity : VulcanActivity() {
         store.data
             .getString("pendingWidget", "")!!
             .split(" ")
-            .takeIf { it.size == 2 }
-            ?.let { (id, provider) ->
-                val c = ComponentName.unflattenFromString(provider)
-                awm.installedProviders
-                    .firstOrNull { it.provider == c }
-                    ?.let { widgetFlow.pendingWidget = id.toInt() to it }
+            .takeIf { it.size in 2..3 }
+            ?.let { parts ->
+                val id = parts[0].toIntOrNull() ?: return@let
+                val c = ComponentName.unflattenFromString(parts[1]) ?: return@let
+                val serial = parts.getOrNull(2)?.toLongOrNull()
+                val profile = serial?.let { um.getUserForSerialNumber(it) }
+                val providers =
+                    if (profile != null)
+                        runCatching { awm.getInstalledProvidersForProfile(profile) }.getOrDefault(emptyList())
+                    else
+                        launcherApps.profiles.flatMap { u ->
+                            runCatching { awm.getInstalledProvidersForProfile(u) }.getOrDefault(emptyList())
+                        }
+                providers.firstOrNull { it.provider == c }?.let { widgetFlow.pendingWidget = id to it }
             }
         // A fresh start gets no result for a setup begun before it (a reboot or crash mid-setup): let that widget go,
         // or its spot would catch the next widget added and an import's restore would never resume.
@@ -489,6 +498,7 @@ class MainActivity : VulcanActivity() {
         overlays.closeAll()
         drag.reset()
         depth.reset()
+        nowAhead.clear()
         // Its open or close animator would go on writing the new home's alpha until it ended.
         drawer.hide(animate = false)
         badges.clear()
@@ -888,12 +898,20 @@ class MainActivity : VulcanActivity() {
     override fun onDestroy() {
         super.onDestroy()
         if (!::launcherApps.isInitialized) return // handed off to home in onCreate
+        lifetime.end()
+        depth.cancel()
+        nowAhead.clear()
+        onPickedImage = null
         launcherApps.unregisterCallback(appsCallback)
         appsCallback.cancel()
         unregisterReceiver(dateReceiver)
         unregisterReceiver(profileReceiver)
         // A copy left over from before Vulcan became the home app must not take the live one's badge updates away.
-        if (running?.get() === this) BadgeService.onChange = {}
+        if (running?.get() === this) {
+            BadgeService.onChange = {}
+            running = null
+        }
+        mainHandler.removeCallbacks(rebuildStale)
         mainHandler.removeCallbacks(notified)
         mainHandler.removeCallbacks(listenAgain)
         homeMenus.torchWatch?.let {
@@ -934,10 +952,14 @@ class MainActivity : VulcanActivity() {
         }
         // Daily automatic backup, kept privately on the device and offered in Backup & restore.
         // Once a day (not on every stop) so a reset or bad change can't overwrite the last good copy straight away.
-        val auto = store.autoBackups[0]
-        if (!auto.exists() || System.currentTimeMillis() - auto.lastModified() > 24 * 3600_000L)
-            runCatching { store.rotateAutoBackup() }
-                .onFailure { android.util.Log.w("Vulcan", "automatic backup failed", it) }
+        // Runs off the UI thread so disk reads, writes and fsync never stall onStop.
+        val s = store
+        autoBackupWorker.execute {
+            val auto = s.autoBackups[0]
+            if (!auto.exists() || System.currentTimeMillis() - auto.lastModified() > 24 * 3600_000L)
+                runCatching { s.rotateAutoBackup() }
+                    .onFailure { android.util.Log.w("Vulcan", "automatic backup failed", it) }
+        }
     }
 
     /**
@@ -1117,7 +1139,16 @@ class MainActivity : VulcanActivity() {
             welcoming -> welcomeBack()
             homeMenus.menu != null -> homeMenus.closeMenu()
             overlay != null -> overlay?.onBack()
-            else -> drawer.hide()
+            drawer.visible -> drawer.hide()
+            else -> {
+                val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                val isDefault =
+                    packageManager
+                        .resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)
+                        ?.activityInfo
+                        ?.packageName == packageName
+                if (!isDefault) finish()
+            }
         }
     }
 
@@ -1601,7 +1632,8 @@ class MainActivity : VulcanActivity() {
                     ?.firstOrNull()
                     ?.takeIf { ok && it.isNotBlank() }
                     ?.let(drawer::searchFor)
-            REQ_ICON ->
+            REQ_ICON -> {
+                val callback = onPickedImage.also { onPickedImage = null }
                 data
                     ?.data
                     ?.takeIf { ok }
@@ -1609,9 +1641,9 @@ class MainActivity : VulcanActivity() {
                         runCatching {
                             contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
-                        onPickedImage?.invoke(uri) ?: restarted()
-                        onPickedImage = null
+                        callback?.invoke(uri) ?: restarted()
                     }
+            }
         }
     }
 }

@@ -54,7 +54,12 @@ class SearchTest {
         assertEquals(-4.0, calc("-2*2")!!, 0.0)
         assertEquals(30.0, calc("50%*60")!!, 1e-9)
         assertEquals(1.0, calc("7%3")!!, 0.0)
+        assertEquals(1.0, calc("(50+50)%")!!, 1e-9)
+        assertEquals(1.0, calc("50% + 50%")!!, 1e-9)
+        assertEquals(94.8, calc("100 - 20% - 5")!!, 1e-9)
+        assertEquals(3.0, calc("+1+2")!!, 0.0)
         assertEquals(2.5, calc("1,5+1")!!, 0.0)
+        assertNull(calc("(1+2"))
         assertNull(calc("42")) // a number alone isn't a sum
         assertNull(calc("2048 game"))
         assertNull(calc("1/0"))
@@ -104,6 +109,8 @@ class SearchTest {
         assertNull(convert("5 km in km"))
         assertNull(convert("km in mi"))
         assertNull(convert("timer 5m"))
+        assertNull(convert("9".repeat(309) + " m in cm"))
+        assertNull(convert("1" + "0".repeat(306) + " km in mm"))
     }
 
     @Test
@@ -112,6 +119,11 @@ class SearchTest {
         assertEquals("(555) 123-4567", phoneNumber("(555) 123-4567"))
         assertNull(phoneNumber("123456")) // too short: a search for an app with a number in its name
         assertNull(phoneNumber("12*3"))
+        assertNull(phoneNumber("1000000 - 500000"))
+        assertNull(phoneNumber("((---1234567---))"))
+        // Drawer search tries phoneNumber before calc, so these stay calls rather than sums.
+        assertEquals("555-123-4567", phoneNumber("555-123-4567"))
+        assertEquals("+1 555 123 4567", phoneNumber("+1 555 123 4567"))
         assertEquals("https://example.com", webLink("example.com"))
         assertEquals("http://x.org/a?b=1", webLink("http://x.org/a?b=1"))
         assertEquals("https://news.bbc.co.uk", webLink("news.bbc.co.uk"))

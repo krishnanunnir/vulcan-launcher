@@ -47,7 +47,12 @@ class WidgetFlow(private val a: MainActivity) {
             field = v
             a.store.data
                 .edit()
-                .putString("pendingWidget", v?.let { "${it.first} ${it.second.provider.flattenToString()}" } ?: "")
+                .putString(
+                    "pendingWidget",
+                    v?.let {
+                        "${it.first} ${it.second.provider.flattenToString()} ${a.um.getSerialNumberForUser(it.second.profile)}"
+                    } ?: "",
+                )
                 .apply()
         }
 
@@ -94,6 +99,7 @@ class WidgetFlow(private val a: MainActivity) {
         // updateAppWidgetSize takes Android's own padding off what it is given, so that goes back on first.
         val w = ((hv.width - hv.paddingLeft - hv.paddingRight + d.left + d.right) / a.dp).toInt()
         val h = ((hv.height - hv.paddingTop - hv.paddingBottom + d.top + d.bottom) / a.dp).toInt()
+        if (w <= 0 || h <= 0) return
         // Android 12+: the size list, which widgets with a layout per size choose from (the old call sends none).
         if (android.os.Build.VERSION.SDK_INT >= 31)
             hv.updateAppWidgetSize(android.os.Bundle(), listOf(android.util.SizeF(w.toFloat(), h.toFloat())))
@@ -499,13 +505,16 @@ class WidgetFlow(private val a: MainActivity) {
         pendingWidget = id to info
         if (a.awm.bindAppWidgetIdIfAllowed(id, info.profile, info.provider, null)) configureWidget()
         else
-            a.startActivityForResult(
-                Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
-                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider)
-                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, info.profile),
-                MainActivity.REQ_BIND,
-            )
+            runCatching {
+                a.startActivityForResult(
+                    Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
+                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider)
+                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, info.profile),
+                    MainActivity.REQ_BIND,
+                )
+            }
+                .onFailure { cancelWidget() }
     }
 
     fun configureWidget() {
@@ -522,7 +531,15 @@ class WidgetFlow(private val a: MainActivity) {
         if (
             info.configure == null ||
                 optional ||
-                runCatching { a.host.startAppWidgetConfigureActivityForResult(a, id, 0, MainActivity.REQ_CONFIG, null) }
+                runCatching {
+                    a.host.startAppWidgetConfigureActivityForResult(
+                        a,
+                        id,
+                        0,
+                        MainActivity.REQ_CONFIG,
+                        balActivityOptions(),
+                    )
+                }
                     .isFailure
         )
             placeWidget()
@@ -543,7 +560,7 @@ class WidgetFlow(private val a: MainActivity) {
                         window.viewTreeObserver.removeOnGlobalLayoutListener(this)
                         // After this layout pass: views added during it (the widget, and render()'s dock) were never
                         // laid out.
-                        window.post { placeWidget() }
+                        window.post { if (!a.isDestroyed) placeWidget() }
                     }
                 },
             )
@@ -669,8 +686,9 @@ fun widgetSpan(
     rows: Int,
     sub: Int,
 ): Pair<Int, Int> =
-    (target?.first?.times(sub) ?: ceil(minW / cellW).toInt()).coerceIn(1, cols) to
-        (target?.second?.times(sub) ?: ceil(minH / cellH).toInt()).coerceIn(1, rows)
+    (target?.first?.times(sub) ?: if (cellW > 0f) ceil(minW / cellW).toInt() else sub).coerceIn(1, cols) to
+        (target?.second?.times(sub) ?: if (cellH > 0f) ceil(minH / cellH).toInt() else sub).coerceIn(1, rows)
 
-/** [n] sub-cells as whole cells, with a ½ for an odd half cell: "2", "1½". */
-fun cellCount(n: Int, sub: Int) = if (n % sub == 0) "${n / sub}" else "${n / sub}½"
+/** [n] sub-cells as whole cells, with a ½ for an odd half cell: "2", "1½", "½". */
+fun cellCount(n: Int, sub: Int) =
+    if (n % sub == 0) "${n / sub}" else "${(n / sub).takeIf { it > 0 }?.toString().orEmpty()}½"

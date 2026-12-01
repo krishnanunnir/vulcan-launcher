@@ -32,6 +32,10 @@ class PagesTest {
         // Down to one page: everything on page 0, dock untouched.
         val one = PageLayout(listOf(a, b, d), 2, 1).removePageAt(0).first
         assertEquals(PageLayout(listOf(b.copy(page = 0), d), 1, 0), one)
+        // Removing the only page or an out-of-range index is a safe no-op.
+        assertEquals(one to emptyList<Item>(), one.removePageAt(0))
+        assertEquals(three to emptyList<Item>(), three.removePageAt(-1))
+        assertEquals(three to emptyList<Item>(), three.removePageAt(9))
     }
 
     @Test

@@ -19,8 +19,9 @@ private fun <T> withDatabase(context: Context, db: ByteArray, read: (SQLiteDatab
             deleteRecursively()
             mkdirs()
         }
-    val file = File(dir, "import.db").apply { writeBytes(db) }
+    val file = File(dir, "import.db")
     try {
+        file.writeBytes(db)
         return SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use(read)
     } finally {
         dir.deleteRecursively()
@@ -40,7 +41,8 @@ fun readFavorites(context: Context, db: ByteArray): Pair<List<ImportRow>, Map<Lo
         val rows = ArrayList<ImportRow>()
         sql.rawQuery("SELECT * FROM favorites LIMIT $MAX_IMPORT_ROWS", null).use { c ->
             fun s(n: String) = c.getColumnIndex(n).let { if (it < 0 || c.isNull(it)) "" else c.getString(it) }
-            fun d(n: String) = c.getColumnIndex(n).let { if (it < 0 || c.isNull(it)) 0.0 else c.getDouble(it) }
+            fun d(n: String, def: Double = 0.0) =
+                c.getColumnIndex(n).let { if (it < 0 || c.isNull(it)) def else c.getDouble(it) }
             fun l(n: String, def: Long = 0) =
                 c.getColumnIndex(n).let { if (it < 0 || c.isNull(it)) def else c.getLong(it) }
             while (c.moveToNext()) rows +=
@@ -50,8 +52,8 @@ fun readFavorites(context: Context, db: ByteArray): Pair<List<ImportRow>, Map<Lo
                     s("intent"),
                     l("container"),
                     l("screen"),
-                    d("cellX"),
-                    d("cellY"),
+                    d("cellX", -1.0),
+                    d("cellY", -1.0),
                     d("spanX").takeIf { it > 0 } ?: 1.0,
                     d("spanY").takeIf { it > 0 } ?: 1.0,
                     l("itemType").toInt(),
@@ -122,8 +124,12 @@ fun readNovaDrawer(context: Context, db: ByteArray): ImportedDrawer =
             .getOrDefault(emptyList())
         fun android.database.Cursor.s(i: Int) = if (isNull(i)) "" else getString(i)
         novaDrawer(
-            rows("SELECT _id, title, groupType, tabOrder, tabColor FROM drawer_groups") {
-                NovaGroup(it.getLong(0), it.s(1), it.s(2), it.getInt(3), it.getInt(4))
+            rows("SELECT * FROM drawer_groups") { c ->
+                fun col(n: String) = c.getColumnIndex(n)
+                fun str(n: String) = col(n).let { if (it < 0 || c.isNull(it)) "" else c.getString(it) }
+                fun num(n: String, def: Int = 0) = col(n).let { if (it < 0 || c.isNull(it)) def else c.getInt(it) }
+                fun lng(n: String) = col(n).let { if (it < 0 || c.isNull(it)) 0L else c.getLong(it) }
+                NovaGroup(lng("_id"), str("title"), str("groupType"), num("tabOrder"), num("tabColor", NOVA_NO_COLOR))
             },
             rows("SELECT groupId, component FROM appgroups") { it.getLong(0) to it.s(1) },
             rows("SELECT componentName, profileId, title FROM allapps") { Triple(it.s(0), it.getLong(1), it.s(2)) },
@@ -177,11 +183,13 @@ private val NOVA_ACTIONS =
  * The Vulcan action for a Nova gesture value ("Label$#Intent;…;end"): its LAUNCHER_ACTION, Nova's settings, or an app.
  */
 fun novaAction(value: String): String? {
-    val intent = value.substringAfter("$", value)
+    val intent =
+        value.indexOf("#Intent;").let { if (it >= 0) value.substring(it) else value.substringAfter("$", value) }
     Regex(";S\\.LAUNCHER_ACTION=([A-Z_]+);").find(intent)?.let {
         return NOVA_ACTIONS[it.groupValues[1]]
     }
-    val component = Regex(";component=([^;]+);").find(intent)?.groupValues?.get(1) ?: return null
+    val raw = Regex(";component=([^;]+);").find(intent)?.groupValues?.get(1) ?: return null
+    val component = runCatching { java.net.URLDecoder.decode(raw.replace("+", "%2B"), "UTF-8") }.getOrDefault(raw)
     if (component.startsWith("com.teslacoilsw.launcher/"))
         return "settings".takeIf { component.endsWith("SettingsActivity") }
     return appAction(componentKey(component))

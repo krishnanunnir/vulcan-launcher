@@ -58,7 +58,11 @@ class OverlayHost(private val a: MainActivity) {
 
     /** Opens [o], closing the panel (or menu) it replaces. */
     fun show(o: Overlay) {
-        if (o.kind == OverlayKind.MENU) close(menu) else close(panel)
+        if (o.kind == OverlayKind.MENU) close(menu)
+        else {
+            close(menu, animate = false)
+            close(panel)
+        }
         a.root.addView(o.view)
         o.host = this
         if (o.kind == OverlayKind.MENU) menu = o else panel = o
@@ -69,7 +73,10 @@ class OverlayHost(private val a: MainActivity) {
     fun close(o: Overlay?, animate: Boolean = true) {
         when {
             o == null -> return
-            o === panel -> panel = null
+            o === panel -> {
+                panel = null
+                close(menu, animate = false)
+            }
             o === menu -> menu = null
             else -> return // closed already
         }
@@ -120,12 +127,16 @@ fun MainActivity.showUndo(item: Item, finalize: () -> Unit) {
         return
     }
     snackbar(getString(R.string.item_removed), onTimeout = finalize) {
-        // Its cells may have been taken in the meantime: it then goes to the first free spot.
-        if (items.any { it.page == item.page && overlaps(item.x, item.y, item.w, item.h, it.x, it.y, it.w, it.h) })
-            addItem(
-                if (isDock(item.page)) item.copy(w = sub, h = sub) else item,
-                quiet = true,
-            ) // a dock cell is one home icon
-        else editItems { it += item }
+        // Its page may have been removed or its cells taken in the meantime: it then goes to the first free spot.
+        val validPage = isDock(item.page) || item.page in 0 until pageLayout.pages
+        val occupied =
+            !validPage ||
+                items.any { it.page == item.page && overlaps(item.x, item.y, item.w, item.h, it.x, it.y, it.w, it.h) }
+        if (occupied) {
+            if (!addItem(if (isDock(item.page)) item.copy(w = sub, h = sub) else item, quiet = true)) {
+                finalize()
+                toast(R.string.no_room)
+            }
+        } else editItems { it += item }
     }
 }

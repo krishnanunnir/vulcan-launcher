@@ -1,10 +1,13 @@
 package dev.vulcanlauncher.model
 
 import dev.vulcanlauncher.home.widgetSizes
+import dev.vulcanlauncher.importer.REPIN_SHORTCUTS
 import dev.vulcanlauncher.importer.readAtMost
 import dev.vulcanlauncher.settings.pickerResult
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StoreTest {
@@ -110,6 +113,18 @@ class StoreTest {
         // A stack keeps what's left of it.
         val stack = Item(0, 0, 0, pkg = "p", cls = "W", widgetId = 5).withWidgets(listOf(5, 8))!!
         assertEquals(listOf(8), restore(listOf(stack))[0].widgetIds)
+        // A cross-device stack with mismatched child providers does not adopt foreign widgets.
+        val foreignStack =
+            Item(
+                0,
+                0,
+                0,
+                pkg = "p",
+                cls = "W",
+                widgetId = 8,
+                children = listOf(Item(0, 0, 0, pkg = "r", cls = "Z", widgetId = 7)),
+            )
+        assertEquals(WIDGET_SLOT, restore(listOf(foreignStack))[0].action)
     }
 
     @Test
@@ -455,5 +470,29 @@ class StoreTest {
         // import() clears every file when "layout" is among them: settings alone must not wipe home.
         val (files, _) = legacyBackupFiles(org.json.JSONObject("""{"format":"vulcan-backup-1","looks":{"cols":"6"}}"""))
         assertEquals(mapOf("looks" to mapOf("cols" to "6")), files)
+    }
+
+    @Test
+    fun backupPreservesBracketedTabNamesAndSkipsJsonNulls() {
+        val json =
+            readableBackup(
+                mapOf("cols" to "5"),
+                emptyList(),
+                1,
+                mapOf(ALL_NAME to "[1] Apps", "hidden" to "[\"a/A#0\"]"),
+                emptyList(),
+            ) {
+                ""
+            }
+        assertEquals("[1] Apps", json.getJSONObject("data").getString(ALL_NAME))
+        assertTrue(json.getJSONObject("data").get("hidden") is org.json.JSONArray)
+        val withNull =
+            org.json.JSONObject(
+                """{"format":"vulcan-backup-2","settings":{"cols":"5","iconPack":null},"home":{"items":[]},"data":{"allTabName":null}}""",
+            )
+        val (files, _) = readableBackupFiles(withNull) { _, _ -> null }
+        assertFalse("iconPack" in files.getValue("looks"))
+        assertFalse("allTabName" in files.getValue("data"))
+        assertTrue(REPIN_SHORTCUTS in PASSING_STATE)
     }
 }

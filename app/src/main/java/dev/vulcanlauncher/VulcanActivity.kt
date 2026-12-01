@@ -123,8 +123,21 @@ abstract class VulcanActivity : Activity() {
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(m3.surface))
         window.statusBarColor = m3.surface
         window.navigationBarColor = m3.surface
-        window.decorView.systemUiVisibility =
-            if (m3.dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            window.isNavigationBarContrastEnforced = false
+            window.isStatusBarContrastEnforced = false
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            // Ensure PhoneWindow has installed its DecorView before querying insetsController (API 35 NPE otherwise).
+            window.decorView
+            val light =
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                    android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if (m3.dark) 0 else light, light)
+        } else {
+            val nav = if (android.os.Build.VERSION.SDK_INT >= 27) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0
+            window.decorView.systemUiVisibility = if (m3.dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or nav
+        }
     }
 
     /** Night mode and the palette, from the settings now. */

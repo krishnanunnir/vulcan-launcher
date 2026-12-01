@@ -21,12 +21,13 @@ class Badges(private val a: MainActivity) {
     private val icons = HashMap<String, Drawable?>()
 
     fun show(image: IconImage, keys: String) {
-        val list = if (keys.isEmpty()) emptyList() else keys.split("|").flatMap { BadgeService.byPackage[it].orEmpty() }
-        image.badgeCount = list.size
+        val parts = if (keys.isEmpty()) emptyList() else keys.split("|")
+        val first = parts.firstNotNullOfOrNull { k -> BadgeService.byPackage[k]?.firstOrNull()?.let { k to it } }
+        image.badgeCount = parts.sumOf { BadgeService.byPackage[it]?.size ?: 0 }
         image.badgeIcon =
             if (a.looks.badgeMode() == BadgeMode.DYNAMIC)
-                list.firstOrNull()?.let { n ->
-                    icons.getOrPut(n.packageName) { n.notification?.getLargeIcon()?.loadDrawable(a) }
+                first?.let { (k, n) ->
+                    icons.getOrPut(k) { runCatching { n.notification?.getLargeIcon()?.loadDrawable(a) }.getOrNull() }
                 }
             else null
     }

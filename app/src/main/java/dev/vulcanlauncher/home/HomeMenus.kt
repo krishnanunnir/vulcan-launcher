@@ -99,7 +99,7 @@ class HomeMenus(private val a: MainActivity) {
                 row(
                     a.repo.shortcutIcon(s),
                     s.shortLabel?.toString() ?: "",
-                    long = { v -> if (!a.locked) a.drag.startDrag(v, s) },
+                    long = if (a.locked) null else { v -> a.drag.startDrag(v, s) },
                 ) {
                     a.startShortcut(s.`package`, s.id, s.userHandle, anchor)
                 }
@@ -110,15 +110,16 @@ class HomeMenus(private val a: MainActivity) {
                 .sortedByDescending { it.postTime }
                 .take(1)
                 .forEach { n ->
-                    val title = n.notification.extras.getCharSequence("android.title") ?: ""
-                    val body = n.notification.extras.getCharSequence("android.text") ?: ""
+                    val extras = n.notification.extras
+                    val title = extras?.getCharSequence("android.title") ?: ""
+                    val body = extras?.getCharSequence("android.text") ?: ""
                     row(
                         a.symbol("notifications"),
                         title.toString(),
                         body.toString(),
                         long = { BadgeService.instance?.cancelNotification(n.key) },
                     ) {
-                        runCatching { n.notification.contentIntent?.send() }
+                        runCatching { n.notification.contentIntent?.sendAllowed() }
                     }
                 }
         }
@@ -138,7 +139,12 @@ class HomeMenus(private val a: MainActivity) {
                 if (item.folder) a.folderActions(item).forEach { (sym, title, click) -> tile(sym, title, click) }
                 if (item.isBlock) tile("resize", a.getString(R.string.resize)) { a.widgetFlow.resizeWidget(item) }
                 val widget = if (item.isWidget) a.awm.getAppWidgetInfo(a.widgetFlow.shownWidget(item)) else null
-                if (widget?.configure != null)
+                val reconfigurable =
+                    widget?.configure != null &&
+                        (android.os.Build.VERSION.SDK_INT < 28 ||
+                            widget.widgetFeatures and
+                                android.appwidget.AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0)
+                if (reconfigurable)
                     tile("settings", a.getString(R.string.settings)) {
                         runCatching {
                             a.host.startAppWidgetConfigureActivityForResult(
@@ -146,10 +152,10 @@ class HomeMenus(private val a: MainActivity) {
                                 a.widgetFlow.shownWidget(item),
                                 0,
                                 MainActivity.REQ_RECONFIG,
-                                null,
+                                balActivityOptions(),
                             )
                         }
-                            .onFailure { a.toast(R.string.cant_open, widget.loadLabel(a.packageManager)) }
+                            .onFailure { a.toast(R.string.cant_open, widget!!.loadLabel(a.packageManager)) }
                     }
                 if (item.isWidget && item.children.isNotEmpty())
                     tile("widgets", a.getString(R.string.unstack)) { a.widgetFlow.unstack(item) }
@@ -191,7 +197,9 @@ class HomeMenus(private val a: MainActivity) {
         }
         if (owner != null) {
             tile("info", a.getString(R.string.app_info)) {
-                a.launcherApps.startAppDetailsActivity(owner.info.componentName, owner.info.user, null, null)
+                runCatching {
+                    a.launcherApps.startAppDetailsActivity(owner.info.componentName, owner.info.user, null, null)
+                }
             }
             // The optional ones last, so every app's other tiles keep their places.
             if (app != null && !a.locked && a.widgetFlow.hasWidgets(app))
@@ -251,20 +259,26 @@ class HomeMenus(private val a: MainActivity) {
         val box =
             LinearLayout(a).apply {
                 orientation = LinearLayout.VERTICAL
-                a.frost(this, 24 * a.dp)
-                clipToOutline = true
                 val p = (6 * a.dp).toInt()
                 setPadding(0, p, 0, p)
                 build()
             }
+        val card =
+            android.widget.ScrollView(a).apply {
+                isVerticalScrollBarEnabled = false
+                a.frost(this, 24 * a.dp)
+                clipToOutline = true
+                addView(box)
+            }
         box.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
+        val maxH = maxOf((120 * a.dp).toInt(), a.root.height - a.insets.top - a.insets.bottom - 2 * margin)
+        val h = minOf(box.measuredHeight, maxH)
         val x = menuX(anchor.left, anchor.right, w, a.root.width, margin)
         // As Launcher3: above the anchor if there's room, else below.
-        val above = anchor.top - box.measuredHeight - margin
+        val above = anchor.top - h - margin
         val y =
             if (above >= a.insets.top) above
-            else
-                minOf(anchor.bottom + margin, maxOf(a.insets.top, a.root.height - a.insets.bottom - box.measuredHeight))
+            else minOf(anchor.bottom + margin, maxOf(a.insets.top, a.root.height - a.insets.bottom - h))
         val up = y > above
         // As Nova: an arrow joins the menu to its anchor, in the menu's own glass (or housing) with its hairline edge.
         // Its base overlaps the panel by the edge's width, covering the edge there so the two read as one shape.
@@ -309,7 +323,7 @@ class HomeMenus(private val a: MainActivity) {
                     }
                 }
                 .apply {
-                    elevation = box.elevation
+                    elevation = card.elevation
                     outlineProvider = null
                 }
         val shade =
@@ -321,8 +335,8 @@ class HomeMenus(private val a: MainActivity) {
                 // (#1).
                 // LEFT, not the default START: x is measured from the left edge in right-to-left languages too.
                 addView(
-                    box,
-                    FrameLayout.LayoutParams(w, -2, Gravity.TOP or Gravity.LEFT).apply {
+                    card,
+                    FrameLayout.LayoutParams(w, h, Gravity.TOP or Gravity.LEFT).apply {
                         leftMargin = x
                         topMargin = y
                     },
@@ -331,7 +345,7 @@ class HomeMenus(private val a: MainActivity) {
                     arrow,
                     FrameLayout.LayoutParams(aw, ah + seam, Gravity.TOP or Gravity.LEFT).apply {
                         leftMargin = ax
-                        topMargin = if (up) y - ah else y + box.measuredHeight - seam
+                        topMargin = if (up) y - ah else y + h - seam
                     },
                 )
             }
@@ -346,22 +360,22 @@ class HomeMenus(private val a: MainActivity) {
         )
         // As Nova: the panel reveals out of the anchor, then its contents fade in.
         // ponytail: a circular reveal; Launcher3 reveals a growing rounded rectangle.
-        box.visibility = View.INVISIBLE
+        card.visibility = View.INVISIBLE
         arrow.alpha = 0f
         arrow.animate().alpha(1f).setDuration(100).start()
         for (i in 0 until box.childCount) box.getChildAt(i).apply {
             alpha = 0f
             animate().alpha(1f).setStartDelay(90).setDuration(150).start()
         }
-        a.afterLayout(box) {
-            if (!box.isAttachedToWindow) return@afterLayout
-            box.visibility = View.VISIBLE
+        a.afterLayout(card) {
+            if (!card.isAttachedToWindow) return@afterLayout
+            card.visibility = View.VISIBLE
             android.view.ViewAnimationUtils.createCircularReveal(
-                    box,
+                    card,
                     ax - x + aw / 2,
-                    if (up) 0 else box.height,
+                    if (up) 0 else card.height,
                     0f,
-                    hypot(box.width.toFloat(), box.height.toFloat()),
+                    hypot(card.width.toFloat(), card.height.toFloat()),
                 )
                 .apply {
                     duration = 220
@@ -791,10 +805,15 @@ class HomeMenus(private val a: MainActivity) {
                     "assistant" -> startAny(Intent(Intent.ACTION_ASSIST), Intent(Intent.ACTION_VOICE_COMMAND))
                     "settings" -> a.showSettings()
                     "widgets" -> a.widgetFlow.pickWidget()
-                    "wallpaper" ->
-                        a.startActivity(
-                            Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), a.getString(R.string.wallpaper)),
-                        )
+                    "wallpaper" -> runCatching {
+                            a.startActivity(
+                                Intent.createChooser(
+                                    Intent(Intent.ACTION_SET_WALLPAPER),
+                                    a.getString(R.string.wallpaper),
+                                ),
+                            )
+                        }
+                            .onFailure { a.toast(R.string.no_app_handles) }
                     "torch" -> toggleTorch()
                     "locklayout" -> {
                         a.looks["lockLayout"] = if (a.locked) "off" else "on"
@@ -820,6 +839,8 @@ class HomeMenus(private val a: MainActivity) {
     }
 
     private var torchOn = false
+    private var torchReady = false
+    private var torchPending = 0
     /** Keeps [torchOn] current, also when the torch is switched elsewhere (quick settings). Registered on first use. */
     var torchWatch: android.hardware.camera2.CameraManager.TorchCallback? = null
 
@@ -840,24 +861,31 @@ class HomeMenus(private val a: MainActivity) {
                 .onSuccess { torchOn = !torchOn }
                 .onFailure { a.toast(R.string.no_flashlight) }
         }
-        if (torchWatch != null) return switch()
+        if (torchWatch != null) {
+            if (torchReady) switch() else torchPending++
+            return
+        }
         // The first report after registering is the torch as it is now, perhaps already on (quick settings): the first
         // switch waits for it.
-        var first = true
+        torchReady = false
+        torchPending = 1
         torchWatch =
             object : android.hardware.camera2.CameraManager.TorchCallback() {
                     override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
                         if (cameraId != id) return
                         torchOn = enabled
-                        if (first) {
-                            first = false
-                            switch()
+                        if (!torchReady) {
+                            torchReady = true
+                            val pending = torchPending
+                            torchPending = 0
+                            if (pending % 2 == 1) switch()
                         }
                     }
 
                     override fun onTorchModeUnavailable(cameraId: String) {
-                        if (cameraId == id && first) {
-                            first = false
+                        if (cameraId == id && !torchReady) {
+                            torchReady = true
+                            torchPending = 0
                             a.toast(R.string.no_flashlight)
                         }
                     }

@@ -1,8 +1,12 @@
 package dev.vulcanlauncher
 
 import dev.vulcanlauncher.home.cellCount
+import dev.vulcanlauncher.home.firstFreeSpot
 import dev.vulcanlauncher.home.widgetSpan
+import dev.vulcanlauncher.ui.blend
+import dev.vulcanlauncher.ui.withAlpha
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class WidgetSpanTest {
@@ -21,8 +25,21 @@ class WidgetSpanTest {
         val (w, h) = widgetSpan(null, 110, 40, 50f, 50f, 8, 10, 2)
         assertEquals(3 to 1, w to h)
         assertEquals("1½", cellCount(w, 2))
+        assertEquals("½", cellCount(1, 2))
         assertEquals("2", cellCount(4, 2))
         assertEquals(1 to 1, widgetSpan(null, 0, 0, 100f, 100f, 4, 5, 1))
+        assertEquals(1 to 1, widgetSpan(null, 100, 100, 0f, 0f, 4, 5, 1))
         assertEquals(4 to 5, widgetSpan(null, 9999, 9999, 100f, 100f, 4, 5, 1))
+    }
+
+    @Test
+    fun freeSpotAndColorHelpersClampOutOfRangeInputs() {
+        assertNull(firstFreeSpot(emptyList(), 0, 4, 5, 1, 1, 0))
+        assertEquals(0, firstFreeSpot(emptyList(), 2, 4, 5, 1, 1, -3)?.page)
+        assertEquals(1, firstFreeSpot(emptyList(), 2, 4, 5, 1, 1, 9)?.page)
+        assertEquals(0xFFFFFFFF.toInt(), blend(0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 2f))
+        assertEquals(0xFF000000.toInt(), blend(0xFF000000.toInt(), 0xFFFFFFFF.toInt(), -1f))
+        assertEquals(0xFF123456.toInt(), 0xFF123456.toInt().withAlpha(150))
+        assertEquals(0x00123456, 0xFF123456.toInt().withAlpha(-10))
     }
 }

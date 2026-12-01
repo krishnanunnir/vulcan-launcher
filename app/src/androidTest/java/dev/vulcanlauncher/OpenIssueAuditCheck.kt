@@ -19,6 +19,7 @@ import dev.vulcanlauncher.home.closeOverlay
 import dev.vulcanlauncher.home.showOverview
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.model.Group
+import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.LOOKS
 import dev.vulcanlauncher.model.PageLayout
@@ -195,7 +196,11 @@ class OpenIssueAuditCheck(private val t: Instrumentation, cases: String = "") {
     private fun seedTabs() {
         val keys = a.repo.apps.values.filter { !a.repo.spaces.isPrivate(it) }.map { it.key }
         require(keys.size >= 4)
-        ui { a.saveGroups(listOf(Group("Zulu", "tab", keys.take(4)), Group("Alpha", "tab", keys.takeLast(4)))) }
+        ui {
+            a.saveGroups(
+                listOf(Group("Zulu", GroupType.TAB, keys.take(4)), Group("Alpha", GroupType.TAB, keys.takeLast(4))),
+            )
+        }
         ui { a.drawer.show(false) }
         settle()
     }
@@ -282,7 +287,7 @@ class OpenIssueAuditCheck(private val t: Instrumentation, cases: String = "") {
                 setup()
                 val apps = a.repo.apps.values.filterNot(a.repo.spaces::isPrivate).take(12).map { it.key }
                 ui {
-                    a.saveGroups((1..9).map { Group("Drawer regression tab $it", "tab", apps.drop(it - 1)) })
+                    a.saveGroups((1..9).map { Group("Drawer regression tab $it", GroupType.TAB, apps.drop(it - 1)) })
                     a.drawer.show(false)
                 }
                 settle()
@@ -448,7 +453,7 @@ class OpenIssueAuditCheck(private val t: Instrumentation, cases: String = "") {
                     if (bottom) {
                         val keys = a.repo.apps.values.filter { !a.repo.spaces.isPrivate(it) }.take(2).map { it.key }
                         ui {
-                            a.saveGroups(listOf(Group("Pair", "tab", keys)))
+                            a.saveGroups(listOf(Group("Pair", GroupType.TAB, keys)))
                             a.drawer.show(false)
                         }
                         settle()
@@ -508,7 +513,7 @@ class OpenIssueAuditCheck(private val t: Instrumentation, cases: String = "") {
                     setup("drawerStyle" to "grid", "nightMode" to "on", "accent" to "system", "fillFromBottom" to "on")
                     val keys = a.repo.apps.values.filter { !a.repo.spaces.isPrivate(it) }.take(2).map { it.key }
                     ui {
-                        a.saveGroups(listOf(Group("Pair", "tab", keys)))
+                        a.saveGroups(listOf(Group("Pair", GroupType.TAB, keys)))
                         a.drawer.show(false)
                     }
                     settle()
@@ -566,7 +571,7 @@ class OpenIssueAuditCheck(private val t: Instrumentation, cases: String = "") {
                 setup()
                 val key = a.repo.apps.values.first { !a.repo.spaces.isPrivate(it) }.key
                 ui {
-                    a.saveGroups(listOf(Group("Audit folder", "folder", listOf(key))))
+                    a.saveGroups(listOf(Group("Audit folder", GroupType.FOLDER, listOf(key))))
                     a.addToGroup(key)
                 }
                 settle()

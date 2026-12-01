@@ -76,13 +76,12 @@ fun MainActivity.editDialog(
     }
     show()
     reshapeRow()
-    iconView?.setOnClickListener {
-        pickIcon {
-            iconV = it.ifEmpty { defaultIcon }
-            show()
-            reshapeRow()
-        }
+    val onIconPicked: (String) -> Unit = {
+        iconV = it.ifEmpty { defaultIcon }
+        show()
+        reshapeRow()
     }
+    iconView?.setOnClickListener { pickIcon(onIconPicked) }
     box.addView(
         LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -124,6 +123,7 @@ fun MainActivity.editDialog(
         .setView(box)
         .setPositiveButton(R.string.save) { _, _ -> onSave(name.text.toString().trim(), iconV, swipeV) }
         .setNegativeButton(R.string.cancel, null)
+        .setOnDismissListener { if (IconGridActivity.onPicked === onIconPicked) IconGridActivity.onPicked = null }
         .show()
 }
 

@@ -566,23 +566,24 @@ class DragController(private val a: MainActivity) {
         dropBar.getChildAt(1).visibility = View.GONE
         dropBar.visibility = View.VISIBLE
         val s = a.workspace.scaleX
-        page.startDragAndDrop(
-            null,
-            object : View.DragShadowBuilder(page) {
-                override fun onProvideShadowMetrics(size: Point, touch: Point) {
-                    size.set((page.width * s).toInt(), (page.height * s).toInt())
-                    touch.set(size.x / 2, size.y / 2)
-                }
+        val started =
+            page.startDragAndDrop(
+                null,
+                object : View.DragShadowBuilder(page) {
+                    override fun onProvideShadowMetrics(size: Point, touch: Point) {
+                        size.set((page.width * s).toInt().coerceAtLeast(1), (page.height * s).toInt().coerceAtLeast(1))
+                        touch.set(size.x / 2, size.y / 2)
+                    }
 
-                override fun onDrawShadow(c: android.graphics.Canvas) {
-                    c.scale(s, s)
-                    page.draw(c)
-                }
-            },
-            PageMove(i),
-            View.DRAG_FLAG_OPAQUE,
-        )
-        page.alpha = 0.3f
+                    override fun onDrawShadow(c: android.graphics.Canvas) {
+                        c.scale(s, s)
+                        runCatching { page.draw(c) }
+                    }
+                },
+                PageMove(i),
+                View.DRAG_FLAG_OPAQUE,
+            )
+        if (started) page.alpha = 0.3f else dropBar.visibility = View.GONE
     }
 
     /** A page's drag over [cell]: holding it near an edge turns the page; dropping it there moves it. */

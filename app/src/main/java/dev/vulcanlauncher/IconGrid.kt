@@ -43,7 +43,6 @@ class IconGridActivity : VulcanActivity() {
         looks = h.looks
         applyOrientation()
         recolor()
-        bars()
         val all = pack.names
         var shown = all
         val cell = (72 * dp).toInt()
@@ -136,17 +135,28 @@ class IconGridActivity : VulcanActivity() {
                 addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
                 @Suppress("DEPRECATION")
                 setOnApplyWindowInsetsListener { v, i ->
-                    v.setPadding(
-                        i.systemWindowInsetLeft,
-                        i.systemWindowInsetTop,
-                        i.systemWindowInsetRight,
-                        i.systemWindowInsetBottom,
-                    )
+                    if (android.os.Build.VERSION.SDK_INT >= 28) {
+                        val cutout = i.displayCutout
+                        v.setPadding(
+                            maxOf(i.systemWindowInsetLeft, cutout?.safeInsetLeft ?: 0),
+                            maxOf(i.systemWindowInsetTop, cutout?.safeInsetTop ?: 0),
+                            maxOf(i.systemWindowInsetRight, cutout?.safeInsetRight ?: 0),
+                            i.systemWindowInsetBottom,
+                        )
+                    } else {
+                        v.setPadding(
+                            i.systemWindowInsetLeft,
+                            i.systemWindowInsetTop,
+                            i.systemWindowInsetRight,
+                            i.systemWindowInsetBottom,
+                        )
+                    }
                     i
                 }
             }
         root = android.widget.FrameLayout(this).apply { addView(panel) }
         setContentView(root)
+        bars()
     }
 
     override fun onDestroy() {

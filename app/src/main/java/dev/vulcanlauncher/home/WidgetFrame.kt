@@ -29,6 +29,7 @@ open class WidgetFrame(context: Context) : FrameLayout(context) {
     // In dispatch, not intercept: a touch on a part of the widget no child takes never reaches intercept again after
     // DOWN, so its UP didn't cancel the timer and a plain tap became a failed drag that left the widget hidden (#60).
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (parent is WidgetStack) return super.dispatchTouchEvent(ev)
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 fired = false
@@ -201,7 +202,8 @@ class WidgetStack(
     /** A fifth of the width, or a [flick], flips to the neighbour; less springs back. */
     private fun settle(released: Boolean, flick: Boolean) {
         val dir = if (offset < 0) 1 else -1
-        val flip = released && (flick || abs(offset) > width / 5f)
+        val flip = released && offset != 0f && (flick || abs(offset) > width / 5f)
+        anim?.cancel()
         anim =
             ValueAnimator.ofFloat(offset, if (flip) -dir * width.toFloat() else 0f).apply {
                 duration = 200
@@ -209,6 +211,7 @@ class WidgetStack(
                 addListener(
                     object : AnimatorListenerAdapter() {
                         override fun onAnimationEnd(a: Animator) {
+                            if (anim !== a) return
                             anim = null
                             if (!flip) return
                             shown = (shown + dir + frames.size) % frames.size
@@ -220,6 +223,12 @@ class WidgetStack(
                 )
                 start()
             }
+    }
+
+    override fun onDetachedFromWindow() {
+        anim?.cancel()
+        anim = null
+        super.onDetachedFromWindow()
     }
 
     override fun dispatchDraw(canvas: Canvas) {

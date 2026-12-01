@@ -85,7 +85,6 @@ Anything that needs the network: weather, news, Google Discover, web search sugg
 
 - Changing a setting restarts the launcher screen.
 - App shortcuts only work while Vulcan is the default home app (an Android rule).
-- "Close app" can only stop an app's background work (also an Android rule).
 - Widgets whose setup screen hands off to another screen (Samsung's clock widgets) report "cancelled" at once, so Vulcan can't add them.
 - A paused work profile greys out its apps; the Private tab shows even when Android's "hide when locked" is on, since launchers can't read that setting.
 - Items that have no room after the grid shrinks stay hidden until it grows again.
