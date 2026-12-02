@@ -35,7 +35,10 @@ class Claimant(val name: String, val may: (Touch) -> Boolean, val claims: (Touch
  * A touch is also over when something outside it changes what home shows: HOME, BACK, a rebuild ([cut]). Without that
  * the owner went on acting on a screen that had moved on (a drawer pulled back open after HOME closed it).
  */
-class TouchArbiter(private val claimants: () -> List<Claimant>) {
+class TouchArbiter(
+    private val claimants: () -> List<Claimant>,
+    private val onCut: () -> Unit = {},
+) {
     var owner: Claimant? = null
         private set
 
@@ -87,6 +90,7 @@ class TouchArbiter(private val claimants: () -> List<Claimant>) {
      * change is what stays. Returns false when no touch was in flight.
      */
     fun cut(): Boolean {
+        onCut()
         if (!active || cut) return false
         val l = last
         if (l != null) owner?.claims(l.copy(action = MotionEvent.ACTION_CANCEL))
@@ -232,7 +236,7 @@ class HomeTouch(
     private val doubleTapTimeout: Long = 300,
     private val longPress: Long = 400,
 ) {
-    val arbiter = TouchArbiter { claimants }
+    val arbiter = TouchArbiter({ claimants }, ::clearTap)
     val owner
         get() = arbiter.owner
 
@@ -244,22 +248,31 @@ class HomeTouch(
     private var lastTapX = 0f
     private var lastTapY = 0f
     private var doubleTapDown = false
+    private var downOnHome = false
+    private var tapMoved = false
+
+    fun clearTap() {
+        lastTapUp = Long.MIN_VALUE / 2
+        doubleTapDown = false
+    }
 
     fun feed(t: Touch, blocked: Boolean = false): Claimant? {
-        if (t.action == MotionEvent.ACTION_DOWN) start(t)
+        if (t.action == MotionEvent.ACTION_DOWN) start(t, blocked)
+        else if (hypot(t.x - downX, t.y - downY) > slop) tapMoved = true
         return arbiter.feed(t, blocked)
     }
 
-    private fun start(t: Touch) {
+    private fun start(t: Touch, blocked: Boolean) {
         shows = env.shows()
         downX = t.x
         downY = t.y
         downTime = t.time
+        downOnHome = !blocked && shows == HomeShows.HOME && env.tapsHome(t.x, t.y)
+        tapMoved = false
         doubleTapDown =
-            shows == HomeShows.HOME &&
-                t.time - lastTapUp < doubleTapTimeout &&
-                hypot(t.x - lastTapX, t.y - lastTapY) < slop * 6 &&
-                env.tapsHome(t.x, t.y)
+            downOnHome &&
+                t.time - lastTapUp in 0 until doubleTapTimeout &&
+                hypot(t.x - lastTapX, t.y - lastTapY) < slop * 6
         lastTapUp = Long.MIN_VALUE / 2 // set again by this touch's UP only if it is a tap
         overlayAtDown = false
         swipe = null
@@ -474,7 +487,14 @@ class HomeTouch(
                 when (mode) {
                     // A tap, which no one else took: the first or second of a double tap.
                     NONE ->
-                        if (env.tapsHome(t.x, t.y) && t.time - downTime < longPress) {
+                        if (
+                            !tapMoved &&
+                                hypot(t.x - downX, t.y - downY) <= slop &&
+                                downOnHome &&
+                                env.tapsHome(t.x, t.y) &&
+                                env.shows() == HomeShows.HOME &&
+                                t.time - downTime < longPress
+                        ) {
                             if (doubleTapDown) env.gesture("doubleTap")
                             else {
                                 lastTapUp = t.time

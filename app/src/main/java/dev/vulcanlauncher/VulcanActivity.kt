@@ -78,6 +78,9 @@ abstract class VulcanActivity : Activity() {
     lateinit var store: Store
     lateinit var looks: Looks
     lateinit var root: FrameLayout
+    protected val hasRoot
+        get() = ::root.isInitialized
+
     /** The launcher: this activity on home, the one under it in settings. */
     abstract val home: MainActivity
     var night = false

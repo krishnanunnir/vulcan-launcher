@@ -36,16 +36,17 @@ import dev.vulcanlauncher.home.DragController
 import dev.vulcanlauncher.home.FolderFx
 import dev.vulcanlauncher.home.Glance
 import dev.vulcanlauncher.home.GlyphIcon
+import dev.vulcanlauncher.home.HomeChrome
 import dev.vulcanlauncher.home.HomeMenus
 import dev.vulcanlauncher.home.HomeRoot
 import dev.vulcanlauncher.home.Indicator
 import dev.vulcanlauncher.home.Lifetime
 import dev.vulcanlauncher.home.NowAhead
+import dev.vulcanlauncher.home.NowPanel
 import dev.vulcanlauncher.home.OverlayHost
 import dev.vulcanlauncher.home.OverlayKind
 import dev.vulcanlauncher.home.PageMove
 import dev.vulcanlauncher.home.WidgetFlow
-import dev.vulcanlauncher.home.WidgetFrame
 import dev.vulcanlauncher.home.Workspace
 import dev.vulcanlauncher.home.clockView
 import dev.vulcanlauncher.home.closeOverlay
@@ -248,8 +249,8 @@ class MainActivity : VulcanActivity() {
     val folderFx = FolderFx(this)
     val homeMenus = HomeMenus(this)
     val drag = DragController(this)
-    var barHidden = false
-        private set
+    val barHidden
+        get() = chrome.barHidden
 
     val widgetFlow = WidgetFlow(this)
     val iconViews = ArrayList<IconView>()
@@ -291,10 +292,17 @@ class MainActivity : VulcanActivity() {
         workspace.removeView(p)
     }
 
-    fun toggleBar() {
-        barHidden = !barHidden
-        applyBar()
-    }
+    fun toggleBar() = chrome.toggleBar()
+
+    internal val viewsReady
+        get() =
+            hasRoot &&
+                ::content.isInitialized &&
+                ::dockBox.isInitialized &&
+                ::dock.isInitialized &&
+                ::indicator.isInitialized &&
+                ::workspace.isInitialized &&
+                ::drawer.isInitialized
 
     /** Subgrid factor of the grid, set when home is built (onCreate, [rebuild]). */
     var sub = 1
@@ -314,6 +322,7 @@ class MainActivity : VulcanActivity() {
         get() = looks.dockBg().floats
 
     val depth = Depth(this)
+    val chrome = HomeChrome(this)
     val nowAhead = NowAhead(this)
     val glance = Glance(this)
     val badges = Badges(this)
@@ -494,13 +503,14 @@ class MainActivity : VulcanActivity() {
      * [afterLayout], bound animators) does nothing from here on.
      */
     private fun teardown() {
-        (root as? HomeRoot)?.cutTouch()
+        cutTouch()
         overlays.closeAll()
         drag.reset()
-        depth.reset()
-        nowAhead.clear()
         // Its open or close animator would go on writing the new home's alpha until it ended.
         drawer.hide(animate = false)
+        depth.reset()
+        chrome.reset()
+        nowAhead.clear()
         badges.clear()
         widgetFlow.keepViews(emptySet()) // build() reloads the apps, which drops the cached icons
         lifetime.end()
@@ -645,8 +655,7 @@ class MainActivity : VulcanActivity() {
                 window.attributes.apply {
                     layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                 }
-        barHidden = looks.str("statusBar") == "hide"
-        applyBar()
+        chrome.initBar(looks.str("statusBar") == "hide")
     }
 
     /** The dock's pages and the box around them, with its background and its search bar. */
@@ -869,18 +878,7 @@ class MainActivity : VulcanActivity() {
      * other, and come back when the dock is toggled off. Widgets stay, they're what the space behind is for. Layout
      * positions, not screen ones, so a shrunk page in the overview doesn't change the answer.
      */
-    fun coverDock() {
-        val dockTop =
-            if (looks.on("dockOverlay") && !landscape && dockBox.visibility == View.VISIBLE) dockBox.top + dock.top
-            else Int.MAX_VALUE
-        for (cell in pages) for (i in 0 until cell.childCount) cell
-            .getChildAt(i)
-            .takeIf { it !is WidgetFrame }
-            ?.let {
-                it.visibility =
-                    if (workspace.top + cell.top + it.top + it.height / 2 > dockTop) View.INVISIBLE else View.VISIBLE
-            }
-    }
+    fun coverDock() = chrome.updateDockCover()
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
         // Before lastDown moves: a new DOWN must drop a pending drag measured from the old one.
@@ -900,7 +898,10 @@ class MainActivity : VulcanActivity() {
         if (!::launcherApps.isInitialized) return // handed off to home in onCreate
         lifetime.end()
         depth.cancel()
+        chrome.cancel()
         nowAhead.clear()
+        if (window.decorView.viewTreeObserver.isAlive)
+            window.decorView.viewTreeObserver.removeOnGlobalLayoutListener(coverDockListener)
         onPickedImage = null
         launcherApps.unregisterCallback(appsCallback)
         appsCallback.cancel()
@@ -925,6 +926,7 @@ class MainActivity : VulcanActivity() {
             stale = false
             rebuild()
         }
+        chrome.reconcile(snapAnimations = true)
         // The system answers with every widget's waiting update at once; too big a reply throws, and home must still
         // open.
         // Once more a moment later, or widgets would stay frozen until the next start.
@@ -946,10 +948,12 @@ class MainActivity : VulcanActivity() {
         // Stops the host id for the whole process: only the live copy may (see onDestroy).
         mainHandler.removeCallbacks(listenAgain)
         if (running?.get() === this) host.stopListening()
-        if (drawer.closeOnStop) {
+        if (drawer.closeOnStop || drawer.closing) {
             drawer.closeOnStop = false
             drawer.hide(animate = false)
         }
+        if ((overlay?.view as? NowPanel)?.isClosing == true) closeOverlay(animate = false)
+        chrome.reconcile(snapAnimations = true)
         // Daily automatic backup, kept privately on the device and offered in Backup & restore.
         // Once a day (not on every stop) so a reset or bad change can't overwrite the last good copy straight away.
         // Runs off the UI thread so disk reads, writes and fsync never stall onStop.
@@ -997,6 +1001,7 @@ class MainActivity : VulcanActivity() {
         }
         // Calendar, media and the apps' launch counts may have changed while away; not while the page is open.
         if (overlay?.kind != OverlayKind.NOW) nowAhead.prepare()
+        chrome.reconcile(snapAnimations = true)
     }
 
     /** Takes [items] from the store, where PinActivity may have added something meanwhile. */
@@ -1028,6 +1033,13 @@ class MainActivity : VulcanActivity() {
         super.onPause()
         resumed = false
         setClockHidden(false)
+        cutTouch()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!viewsReady) return
+        if (!hasFocus) cutTouch(cancelDrag = false) else chrome.reconcile(snapAnimations = true)
     }
 
     /** Persisted, so a launcher killed while showing (no onPause) still puts the clock back on its next start. */
@@ -1122,15 +1134,17 @@ class MainActivity : VulcanActivity() {
                 else homeMenus.perform(action)
             }
         }
+        chrome.reconcile()
     }
 
     /**
      * HOME or BACK with a finger still down: that touch and any drag end first, so what they close stays closed and a
      * dragged icon goes back instead of landing where HOME took the page. A rebuild does the same in [teardown].
      */
-    private fun cutTouch() {
-        (root as? HomeRoot)?.cutTouch()
-        if (drag.dragSource != null) root.cancelDragAndDrop()
+    private fun cutTouch(cancelDrag: Boolean = true) {
+        if (viewsReady) (root as? HomeRoot)?.cutTouch()
+        drag.cancelPending()
+        if (cancelDrag && drag.dragSource != null && viewsReady) root.cancelDragAndDrop()
     }
 
     override fun handleBack() {
@@ -1391,6 +1405,7 @@ class MainActivity : VulcanActivity() {
         glance.update()
         folderFx.settle()
         refreshOverlay()
+        chrome.reconcile()
     }
 
     /** Label and icon for any non-widget item, or null when its app is gone. */
@@ -1550,6 +1565,12 @@ class MainActivity : VulcanActivity() {
         if (barHidden) window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
         window.decorView.requestApplyInsets()
+    }
+
+    @Suppress("DEPRECATION")
+    fun syncBar() {
+        val hasFlag = window.attributes.flags and WindowManager.LayoutParams.FLAG_FULLSCREEN != 0
+        if (hasFlag != barHidden) applyBar()
     }
 
     private var wallpaperPages = -1

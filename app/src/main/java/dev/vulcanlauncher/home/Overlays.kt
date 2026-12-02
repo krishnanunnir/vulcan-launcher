@@ -66,7 +66,7 @@ class OverlayHost(private val a: MainActivity) {
         a.root.addView(o.view)
         o.host = this
         if (o.kind == OverlayKind.MENU) menu = o else panel = o
-        if (o.kind.depth) a.depth.blur(true)
+        a.chrome.reconcile()
     }
 
     /** [animate] false: it goes at once (a reopen in place, a rebuild, its view already removed). */
@@ -87,8 +87,8 @@ class OverlayHost(private val a: MainActivity) {
             a.root.overlay.add(o.view)
             if (!o.playExit { a.root.overlay.remove(o.view) }) a.root.overlay.remove(o.view)
         }
-        if (o.kind != OverlayKind.MENU && !a.drawer.visible) a.depth.blur(false)
         o.closed()
+        a.chrome.reconcile()
     }
 
     /** Everything open, without animation: home is about to be built again. */

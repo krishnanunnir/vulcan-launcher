@@ -795,12 +795,7 @@ class HomeMenus(private val a: MainActivity) {
                     "defaultpage" -> a.workspace.snapTo(a.pageLayout.defaultPage)
                     "previews" -> a.showOverview()
                     // Keep an enabled dock's space when the gesture hides it so the home grid doesn't move (#84).
-                    "toggledock" -> {
-                        a.dockBox.visibility =
-                            if (a.dockBox.visibility != View.VISIBLE) View.VISIBLE
-                            else if (a.looks.dockOn) View.INVISIBLE else View.GONE
-                        a.coverDock()
-                    }
+                    "toggledock" -> a.chrome.toggleDock()
                     "voice" -> voice()
                     "assistant" -> startAny(Intent(Intent.ACTION_ASSIST), Intent(Intent.ACTION_VOICE_COMMAND))
                     "settings" -> a.showSettings()

@@ -32,61 +32,101 @@ class Depth(private val a: MainActivity) {
         private set
 
     private var anim: ValueAnimator? = null
+    private var lastRenderContent: View? = null
+    private var lastBlurRadius = -1f
+    private var lastBgBlurRadius = -1
 
-    fun set(p: Float, blur: Boolean = true) {
-        value = p
+    fun set(p: Float, blur: Boolean = true) = applyDepth(p, blur, fromAnim = false)
+
+    private fun applyDepth(p: Float, blur: Boolean, fromAnim: Boolean) {
+        if (!fromAnim) cancel()
+        val clamped = p.coerceIn(0f, 1f)
+        value = clamped
         // Dark status bar icons while a light panel covers home.
         @Suppress("DEPRECATION")
         a.window.decorView.apply {
             val light =
                 lightStatusIcons(
-                    p,
+                    clamped,
                     a.m3.dark,
                     a.overlay?.kind,
                     a.looks.drawerStyle() == DrawerStyle.HOUSING,
-                    a.looks.on("darkStatusIcons"),
+                    a.looks.on("darkStatusIcons") && !a.welcoming,
                 )
             val f =
                 if (light) systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
                 else systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
             if (f != systemUiVisibility) systemUiVisibility = f
         }
-        val s = 1 - 0.04f * p
-        a.content.scaleX = s
-        a.content.scaleY = s
+        val s = 1 - 0.04f * clamped
+        if (a.content.scaleX != s) a.content.scaleX = s
+        if (a.content.scaleY != s) a.content.scaleY = s
         // The big clock text would read through a translucent panel and double up with its own clock.
-        a.clocks.forEach { it.alpha = 1 - p }
+        a.clocks.forEach { if (it.alpha != 1 - clamped) it.alpha = 1 - clamped }
         if (Build.VERSION.SDK_INT < 31) return
         // [blur] false: home is fading out under the drawer, so blurring it each frame would be wasted work.
-        val r = if (blur && a.looks.on("blur")) 24 * a.dp * p else 0f
-        a.content.setRenderEffect(
-            if (r > 0.5f) android.graphics.RenderEffect.createBlurEffect(r, r, android.graphics.Shader.TileMode.CLAMP)
-            else null,
-        )
-        a.window.setBackgroundBlurRadius(if (a.windowBlur) (40 * a.dp * p).roundToInt() else 0)
+        val r = if (blur && a.looks.on("blur")) 24 * a.dp * clamped else 0f
+        val effectiveR = if (r > 0.5f) r else 0f
+        if (a.content !== lastRenderContent || effectiveR != lastBlurRadius) {
+            lastRenderContent = a.content
+            lastBlurRadius = effectiveR
+            a.content.setRenderEffect(
+                if (effectiveR > 0f)
+                    android.graphics.RenderEffect.createBlurEffect(
+                        effectiveR,
+                        effectiveR,
+                        android.graphics.Shader.TileMode.CLAMP,
+                    )
+                else null,
+            )
+        }
+        val bg = if (a.windowBlur) (40 * a.dp * clamped).roundToInt() else 0
+        if (bg != lastBgBlurRadius) {
+            lastBgBlurRadius = bg
+            a.window.setBackgroundBlurRadius(bg)
+        }
     }
 
     /** Animates [set] to 1 ([on]) or 0. */
     fun blur(on: Boolean, animate: Boolean = false, duration: Long = 340) {
-        anim?.cancel()
+        cancel()
         val to = if (on) 1f else 0f
         if (!animate) {
-            set(to)
+            applyDepth(to, blur = true, fromAnim = false)
             return
         }
+        val alive = a.lifetime.token()
         anim =
             ValueAnimator.ofFloat(value, to).apply {
                 this.duration = duration
                 interpolator = EASE
-                addUpdateListener { set(it.animatedValue as Float) }
+                addUpdateListener { if (alive()) applyDepth(it.animatedValue as Float, blur = true, fromAnim = true) }
+                addListener(
+                    object : android.animation.AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(animation: android.animation.Animator) {
+                            if (anim === animation) anim = null
+                        }
+
+                        override fun onAnimationCancel(animation: android.animation.Animator) {
+                            if (anim === animation) anim = null
+                        }
+                    },
+                )
                 start()
             }
     }
 
     /** Back to 0 for a rebuild. Through [set], not the field alone: the window's blur outlives the old views. */
     fun reset() {
-        anim?.cancel()
-        set(0f)
+        cancel()
+        lastRenderContent = null
+        lastBlurRadius = -1f
+        lastBgBlurRadius = -1
+        if (a.viewsReady) applyDepth(0f, blur = true, fromAnim = false)
+        else {
+            value = 0f
+            if (Build.VERSION.SDK_INT >= 31) a.window.setBackgroundBlurRadius(0)
+        }
     }
 
     /** Stops any running fade when the activity is destroyed. */

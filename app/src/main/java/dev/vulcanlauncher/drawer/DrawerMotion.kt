@@ -3,6 +3,7 @@ package dev.vulcanlauncher.drawer
 import android.view.View
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.home.SCROLL
+import dev.vulcanlauncher.home.drawerHomeProgress
 import dev.vulcanlauncher.home.glassTint
 import dev.vulcanlauncher.ui.glassBlur
 import dev.vulcanlauncher.ui.semBlur
@@ -48,6 +49,9 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
     var held = false
         private set
 
+    val closing
+        get() = d.visible && anim != null && !settlingOpen
+
     private var lastBlur = -1
     private var pullBase = 0f
 
@@ -78,7 +82,7 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
      * Opaque panels hand home over, as One UI does: home lifts and fades out as the drawer covers it, so it isn't
      * blurred every frame. Glass and housing keep home showing (blurred or dimmed) behind them.
      */
-    private val handover = !d.housing && !d.glass
+    internal val handover = !d.housing && !d.glass
 
     /**
      * The drawer at [p], staged as Launcher3's swipe to all apps on phones but earlier: the sheet rises [travel] with
@@ -92,7 +96,7 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
         val apps = span(progress, 0.25f, 0.6f)
         for (i in 0 until d.root.childCount) d.root.getChildAt(i).alpha = apps
         d.root.translationY = (1 - progress) * travel()
-        val home = span(progress, 0f, 0.3f)
+        val home = drawerHomeProgress(progress)
         if (d.glass && a.glassBlur) {
             val r = (40 * a.dp * home).toInt()
             if (r != lastBlur) {
@@ -100,11 +104,7 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
                 d.root.semBlur(r, a.glassTint(true), 0f)
             }
         }
-        if (a.overlay == null) a.depth.set(home, blur = !handover)
-        if (handover) {
-            a.content.alpha = 1 - home
-            a.content.translationY = -home * 48 * a.dp
-        }
+        a.chrome.reconcile()
     }
 
     /**
@@ -140,6 +140,7 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
                         override fun onAnimationEnd(x: android.animation.Animator) {
                             if (anim === x) {
                                 anim = null
+                                settlingOpen = false
                                 if (alive()) {
                                     if (!open) gone() else d.opened()
                                 }
@@ -155,6 +156,7 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
     fun stop() {
         val old = anim
         anim = null
+        settlingOpen = false
         old?.cancel()
     }
 
@@ -168,14 +170,13 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
         d.hideKeyboard()
         d.root.visibility = View.GONE
         d.root.semBlur(0, 0, 0f)
-        a.content.alpha = 1f
-        a.content.translationY = 0f
         // A drag in progress still routes events to a GONE view by its bounds, so move it off-screen too.
         d.root.translationY = d.root.height.toFloat()
         progress = 0f
         held = false
         lastBlur = -1
         pullBase = 0f
+        a.chrome.reconcile()
     }
 
     /**
