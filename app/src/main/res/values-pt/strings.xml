@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
+<!-- English, the default. A translation goes in values-<language>/strings.xml with the same names. -->
+<resources>
     <string name="action_service_description">Permite que o Vulcan bloqueie a tela, abra aplicativos recentes, configurações rápidas e o menu de energia a partir de um gesto. Ele não lê o conteúdo da tela.</string>
     <string name="set_cols">Colunas</string>
     <string name="set_rows">Linhas</string>
@@ -693,7 +694,7 @@
     <string name="perm_notifications_info">Selos e notificações no menu de toque longo</string>
     <string name="perm_accessibility">Serviço de acessibilidade</string>
     <string name="perm_accessibility_info">Bloqueio de tela, aplicativos recentes e menu de energia por gestos</string>
-    <string name="perm_default">aplicativo inicial padrão</string>
+    <string name="perm_default">Aplicativo inicial padrão</string>
     <string name="perm_default_info">Necessário para atalhos de aplicativos</string>
     <string name="perm_allowed">Permitido</string>
     <string name="perm_allow">Permitir</string>
@@ -782,10 +783,10 @@
     <string name="folders_sorted">Ordenadas junto com os aplicativos</string>
     <string name="your_folders">Suas pastas</string>
     <string name="folders_empty">Nenhuma pasta ainda. Uma pasta reúne aplicativos sob um único ícone na gaveta.</string>
-    <string name="folders_hint">Arraste uma pasta para movê-la. Deslize uma para a esquerda para excluí-la; os aplicativos dela voltam para a gaveta.</string>
+    <string name="folders_hint">Toque em uma pasta para editá-la ou exibir seus aplicativos na gaveta de aplicativos. Arraste-a para movê-la; deslize para a esquerda para excluí-la e retornar seus aplicativos para a gaveta.</string>
     <string name="suggest_folders">Sugerir pastas</string>
     <string name="suggest_title">Pastas sugeridas</string>
-    <string name="suggest_info">Agrupadas pelo que cada aplicativo informa ser. aplicativos que já estão em uma pasta permanecem onde estão.</string>
+    <string name="suggest_info">Agrupadas pelo que cada aplicativo informa ser. Aplicativos que já estão em uma pasta permanecem onde estão.</string>
     <string name="create">Criar</string>
     <string name="create_n">Criar %d</string>
     <string name="done">Concluir</string>
@@ -806,4 +807,42 @@
         <item quantity="one">%1$d de %2$d tela</item>
         <item quantity="other">%1$d de %2$d telas</item>
     </plurals>
+    <string name="padding_value" translatable="false">%1$d × %2$d dp</string>
+    <string name="padding_value_ends" translatable="false">%1$d × %2$d / %3$d dp</string>
+    <string name="now_card_height" translatable="false">%1$d dp</string>
+    <string name="set_searchShortcuts">Atalhos de aplicativos</string>
+    <string name="set_searchShortcuts_info">Como Nova aba ou Escrever</string>
+    <string name="set_searchSettings">Configurações do Android</string>
+    <string name="set_searchSettings_info">Como Wi-Fi ou Bateria</string>
+    <string name="set_quickAnswers">Respostas rápidas</string>
+    <string name="set_quickAnswers_info">Somas, unidades, cronômetros, alarmes, números de telefone e links</string>
+    <string name="set_calendarSearch">Pesquisar calendário</string>
+    <string name="set_calendarSearch_info">Próximos eventos. Solicita permissão de calendário</string>
+    <string name="set_hiddenSearch">Incluir aplicativos ocultos</string>
+    <string name="set_hiddenSearch_info">Encontre aplicativos ocultos pelo nome. Eles continuam fora da lista de A a Z.</string>
+    <string name="arrange_grid_hint">Mantenha pressionado e arraste um ícone para movê-lo</string>
+    <string name="arrange_list_hint">Arraste a alça ou mantenha uma linha pressionada para movê-la</string>
+    <string name="arrange_empty">Nenhum aplicativo para organizar</string>
+    <string name="move_left">Mover para a esquerda</string>
+    <string name="move_right">Mover para a direita</string>
+    <string name="moved_to_grid">Movido para a linha %1$d, coluna %2$d</string>
+    <string name="moved_to_slot">Movido para a posição %1$d</string>
+    <string name="a11y_folder_item">%1$s, pasta</string>
+    <string name="search_call">Ligar para %1$s</string>
+    <string name="search_message">Enviar mensagem para %1$s</string>
+    <string name="search_open">Abrir %1$s</string>
+    <string name="search_tab">Aba %1$s</string>
+    <string name="search_vulcan_setting">%1$s (configuração)</string>
+    <string name="search_event">%1$s, %2$s</string>
+    <string name="search_store">Pesquisar em %1$s por “%2$s”</string>
+    <string name="search_store_any">Loja de aplicativos</string>
+    <string name="app_name" translatable="false">Vulcan</string>
+    <string name="format_nova" translatable="false">Nova</string>
+    <string name="format_lawnchair" translatable="false">Lawnchair</string>
+    <string name="format_octopi" translatable="false">Octopi</string>
+    <string name="format_launcher3" translatable="false">Launcher3</string>
+    <string name="folders_hint_sorted">As pastas ficam entre os aplicativos, na ordenação da gaveta. Toque em uma para editá-la ou mostrar os apps dela na gaveta também. Arraste uma para definir a ordem que mantêm quando em Primeiro; deslize para a esquerda para excluir.</string>
+    <string name="folder_keep_in_drawer">Mostrar também aplicativos na gaveta</string>
+    <string name="folder_keep_in_drawer_info">Mantê-los também na lista principal de aplicativos</string>
+    <string name="folder_apps_only_folder">%1$s · Apenas na pasta</string>
 </resources>
