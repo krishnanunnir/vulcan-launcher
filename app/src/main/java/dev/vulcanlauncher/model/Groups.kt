@@ -23,7 +23,8 @@ enum class GroupType(val key: String) {
  * for the theme's. A [hidden] tab is left out of the drawer as if it weren't there, its apps back in All apps; it keeps
  * its apps. [order]: a tab's arranged order for the manual sort, its app keys and the places of the folders it shows
  * ([folderOrderKey]), empty until arranged; [apps] stays the tab's members. [keepInDrawer]: for a folder, whether its
- * apps also stay loose in the main drawer list (`false` by default, so apps placed in a folder live inside the folder).
+ * apps also stay loose in the main drawer list (`true` by default, as before the setting existed; `false` moves them
+ * into the folder only). Saved only when `false`, so folders saved before it load as `true`.
  */
 data class Group(
     val name: String,
@@ -32,7 +33,7 @@ data class Group(
     val color: String? = null,
     val hidden: Boolean = false,
     val order: List<String> = emptyList(),
-    val keepInDrawer: Boolean = false,
+    val keepInDrawer: Boolean = true,
 )
 
 /**
@@ -50,7 +51,7 @@ fun groupsFromJson(s: String): List<Group> =
                 val apps = o.optJSONArray("apps") ?: JSONArray()
                 val color = tabColor(o.opt("color") as? String)
                 val order = o.optJSONArray("order") ?: JSONArray()
-                val keepInDrawer = type == GroupType.FOLDER && o.optBoolean("keepInDrawer")
+                val keepInDrawer = o.optBoolean("keepInDrawer", true)
                 Group(
                     name,
                     type,
@@ -78,7 +79,7 @@ fun groupsToJson(groups: List<Group>) =
                         it.color?.let { c -> put("color", c) }
                         if (it.hidden) put("hidden", true)
                         if (it.order.isNotEmpty()) put("order", JSONArray(it.order))
-                        if (it.type == GroupType.FOLDER && it.keepInDrawer) put("keepInDrawer", true)
+                        if (!it.keepInDrawer) put("keepInDrawer", false)
                     },
                 )
             }
@@ -508,7 +509,7 @@ fun smartCategory(declared: Int, game: Boolean, role: Int?, pkg: String, label: 
 fun smartGroups(
     groups: List<Group>,
     byName: Map<String, List<String>>,
-    keepInDrawer: Boolean = false,
+    keepInDrawer: Boolean = true,
 ): Triple<List<Group>, Int, Int> {
     val foldered = groups.filter { it.type == GroupType.FOLDER }.flatMap { it.apps }.toSet()
     var made = 0

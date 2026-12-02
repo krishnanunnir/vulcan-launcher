@@ -365,10 +365,10 @@ class ParityTest {
         val groups =
             listOf(
                 Group("Games", GroupType.TAB, listOf("b")),
-                Group("Tools", GroupType.FOLDER, listOf("c")),
-                Group("Quick", GroupType.FOLDER, listOf("d"), keepInDrawer = true),
+                Group("Tools", GroupType.FOLDER, listOf("c"), keepInDrawer = false),
+                Group("Quick", GroupType.FOLDER, listOf("d")),
             )
-        // Folder apps stay inside their folder unless keepInDrawer is set; tab apps stay in All apps when keepInAll.
+        // Folder apps stay in the main list unless keepInDrawer is off; tab apps stay in All apps when keepInAll.
         assertEquals(listOf("a", "b", "d"), tabApps(all, groups, "", emptySet(), true, setOf("w"), true))
         assertEquals(listOf("a", "d"), tabApps(all, groups, "", emptySet(), false, setOf("w"), true))
         assertEquals(listOf("a", "d", "w"), tabApps(all, groups, "", setOf("b"), true, setOf("w"), false))
@@ -379,8 +379,8 @@ class ParityTest {
         // If an app is in both a hiding folder and a folder that keeps its apps in the drawer, keepInDrawer wins.
         val shared =
             listOf(
-                Group("Hide", GroupType.FOLDER, listOf("c")),
-                Group("Keep", GroupType.FOLDER, listOf("c"), keepInDrawer = true),
+                Group("Hide", GroupType.FOLDER, listOf("c"), keepInDrawer = false),
+                Group("Keep", GroupType.FOLDER, listOf("c")),
             )
         assertEquals(listOf("a", "b", "c", "d"), tabApps(all, shared, "", emptySet(), true, setOf("w"), true))
         // Private Space apps only ever show in their own tab, even with no work tab.

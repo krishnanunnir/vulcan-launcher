@@ -814,7 +814,7 @@
     <string name="folders_hint_sorted">Folders sit among the apps, in the drawer\'s sort. Tap one to edit it or show its apps in the drawer too. Drag one to set the order they keep when First; slide left to delete it.</string>
     <string name="folder_keep_in_drawer">Also show apps in drawer</string>
     <string name="folder_keep_in_drawer_info">Keep them in the main app list too</string>
-    <string name="folder_apps_and_drawer">%1$s · Also in drawer</string>
+    <string name="folder_apps_only_folder">%1$s · Only in folder</string>
     <string name="suggest_folders">Suggest folders</string>
     <string name="suggest_title">Suggested folders</string>
     <string name="suggest_info">Grouped by what each app says it is. Apps already in a folder stay put.</string>

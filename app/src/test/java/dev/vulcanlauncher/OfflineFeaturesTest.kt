@@ -384,17 +384,17 @@ class OfflineFeaturesTest {
             )
         assertEquals(listOf("a", "d"), out.first { it.name == "Social" }.apps) // b stays in Mine
         assertEquals(listOf("e", "f"), out.first { it.name == "Games" }.apps)
-        assertFalse(out.first { it.name == "Games" }.keepInDrawer)
+        assertTrue(out.first { it.name == "Games" }.keepInDrawer)
         assertTrue(out.none { it.name == "News" }) // one app isn't a folder
         assertEquals(1, out.count { it.name == "Work" }) // a tab's name isn't reused
         assertEquals(1, made)
         assertEquals(1, added)
 
-        // New smart folders inherit keepInDrawer when asked; existing folders keep theirs.
+        // New smart folders take keepInDrawer as asked; existing folders keep theirs.
         val (outKept, _, _) =
-            smartGroups(groups, mapOf("Social" to listOf("d"), "Games" to listOf("e", "f")), keepInDrawer = true)
-        assertFalse(outKept.first { it.name == "Social" }.keepInDrawer)
-        assertTrue(outKept.first { it.name == "Games" }.keepInDrawer)
+            smartGroups(groups, mapOf("Social" to listOf("d"), "Games" to listOf("e", "f")), keepInDrawer = false)
+        assertTrue(outKept.first { it.name == "Social" }.keepInDrawer)
+        assertFalse(outKept.first { it.name == "Games" }.keepInDrawer)
     }
 
     @Test

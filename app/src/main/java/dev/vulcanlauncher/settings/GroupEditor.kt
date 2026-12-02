@@ -844,7 +844,7 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
         listItem(
                 groupIcon(g.apps),
                 g.name,
-                if (g.keepInDrawer) getString(R.string.folder_apps_and_drawer, count) else count,
+                if (g.keepInDrawer) count else getString(R.string.folder_apps_only_folder, count),
                 appIcon = true,
             ) {
                 editGroup(g)
@@ -932,9 +932,9 @@ fun VulcanActivity.askName(title: String, current: String, extra: View? = null, 
 }
 
 private fun VulcanActivity.askFolderName(onCreate: (String, Boolean) -> Unit) {
-    var keep = false
+    var keep = true
     val check =
-        checkRow(getString(R.string.folder_keep_in_drawer), false) { keep = it }
+        checkRow(getString(R.string.folder_keep_in_drawer), true) { keep = it }
             .apply {
                 setPaddingRelative(0, 0, 0, 0)
             }
@@ -1120,9 +1120,9 @@ fun VulcanActivity.editGroup(g: Group) {
                                     hidden = false,
                                     color = null,
                                     order = emptyList(),
-                                    keepInDrawer = false,
+                                    keepInDrawer = true,
                                 )
-                            else it.copy(type = other, keepInDrawer = false)
+                            else it.copy(type = other, keepInDrawer = true)
                         else it
                     },
                 )
@@ -1405,7 +1405,7 @@ private fun SettingsActivity.suggestFolders() {
         return
     }
     val on = ideas.map { it.key }.toMutableSet()
-    var keepInDrawer = false
+    var keepInDrawer = true
     lateinit var d: android.app.AlertDialog
     fun cta() =
         d.getButton(android.app.AlertDialog.BUTTON_POSITIVE)?.apply {
@@ -1466,7 +1466,7 @@ private fun SettingsActivity.suggestFolders() {
             }
             if (ideas.any { (n, _) -> groups.none { it.name == n && it.type == GroupType.FOLDER } })
                 addView(
-                    checkRow(getString(R.string.folder_keep_in_drawer), false) { keepInDrawer = it }
+                    checkRow(getString(R.string.folder_keep_in_drawer), true) { keepInDrawer = it }
                         .apply {
                             setPaddingRelative((8 * dp).toInt(), (4 * dp).toInt(), (16 * dp).toInt(), 0)
                         },
