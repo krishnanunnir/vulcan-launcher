@@ -178,7 +178,9 @@ fun scaleItems(items: List<Item>, factor: Int): List<Item> {
 
 /**
  * Fixed grid; each child carries its cell rectangle in [CellParams]. [transposed] stands the grid on its side (the
- * landscape dock): cell (x, y) is drawn at column y, row x. [cellW]/[cellH] are always along x/y.
+ * landscape dock): cell (x, y) is drawn at column y, row x. [cellW]/[cellH] are always along x/y. The cells split
+ * whatever size this view has: home's doesn't follow the keyboard, and a caller whose height does must hold it itself,
+ * as the drawer's pages do (#151, DrawerCells.kt).
  */
 class CellLayout(context: Context, val cols: Int, val rows: Int, val page: Int, val transposed: Boolean = false) :
     ViewGroup(context) {

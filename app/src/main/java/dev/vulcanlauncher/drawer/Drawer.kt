@@ -29,7 +29,6 @@ import dev.vulcanlauncher.home.glassTint
 import dev.vulcanlauncher.home.launch
 import dev.vulcanlauncher.home.openFolderWindow
 import dev.vulcanlauncher.home.refreshOverlay
-import dev.vulcanlauncher.home.scaleSpan
 import dev.vulcanlauncher.icons.IconStyle
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.icons.accessibleActions
@@ -42,7 +41,6 @@ import dev.vulcanlauncher.model.FolderPlace
 import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.Item
-import dev.vulcanlauncher.model.Looks
 import dev.vulcanlauncher.model.SORT_NAMES
 import dev.vulcanlauncher.model.Section
 import dev.vulcanlauncher.model.SortKey
@@ -246,14 +244,6 @@ private const val APP_VIEW = "app"
 /** Material "emphasized" easing: quick start, long soft landing. */
 val EASE = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
 
-/** Drawer grid columns for the screen's current orientation (scaled from portrait `drawerCols`). */
-fun drawerGridCols(looks: Looks, dm: android.util.DisplayMetrics): Int =
-    scaleSpan(looks.int("drawerCols"), minOf(dm.widthPixels, dm.heightPixels), dm.widthPixels)
-
-/** Drawer grid rows for the screen's current orientation (scaled from portrait `drawerRows`). */
-fun drawerGridRows(looks: Looks, dm: android.util.DisplayMetrics): Int =
-    scaleSpan(looks.int("drawerRows"), maxOf(dm.widthPixels, dm.heightPixels), dm.heightPixels)
-
 /** The app drawer overlay. Built once per activity; [refresh] rebuilds its contents. */
 class Drawer(private val a: MainActivity) {
     internal sealed class Entry {
@@ -374,8 +364,10 @@ class Drawer(private val a: MainActivity) {
     private val fromBottom = a.looks.on("fillFromBottom") && style != DrawerStyle.PAGES
     /** As Nova: the grid's height holds this many rows; the icons shrink to fit if they must. */
     private val rows = drawerGridRows(a.looks, screen)
-    /** A grid row's height, measured while the keyboard is down so searching doesn't squash it. 0 until known. */
-    private var cellH = 0
+    /** A row's height, which neither the keyboard nor a search moves (DrawerCells.kt). */
+    private val cells = DrawerCells(style, rows)
+    /** How much of the bottom inset is the keyboard's: see [applyInsets]. */
+    private var keyboard = 0
     private val index = LetterIndex()
     private val searchIcon = android.widget.ImageView(a).apply { setImageDrawable(a.symbol("search")) }
     private val pager = Workspace(a)
@@ -520,6 +512,31 @@ class Drawer(private val a: MainActivity) {
 
     private val motion = DrawerMotion(a, this)
 
+    /** A search is under way: a query is typed, or the search bar that is otherwise off is showing for one. */
+    private fun searching() = search.text.isNotBlank() || barOff && searchBar.visibility == View.VISIBLE
+
+    /**
+     * The list area: the grid, or the paged style's pager. The one place the row height is measured, before either
+     * measures its rows, from the height and the keyboard's inset of the same pass.
+     */
+    private val content =
+        object : FrameLayout(a) {
+            override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+                if (MeasureSpec.getMode(heightSpec) != MeasureSpec.UNSPECIFIED) {
+                    val list: View = if (style == DrawerStyle.PAGES) pager else grid
+                    val had = cells.rowHeight > 0
+                    val area = MeasureSpec.getSize(heightSpec) - list.paddingTop - list.paddingBottom
+                    val changed = cells.measure(area, keyboard, searching())
+                    // The pages keep their rows' height whatever the keyboard leaves; this area clips the rest.
+                    if (style == DrawerStyle.PAGES && cells.rowHeight > 0)
+                        pager.layoutParams.height = rows * cells.rowHeight
+                    // Rows on show are laid out again without being bound again, and would keep the old height.
+                    if (changed && had && grid.isShown) a.afterLayout(this) { grid.invalidateViews() }
+                }
+                super.onMeasure(widthSpec, heightSpec)
+            }
+        }
+
     val root =
         object : LinearLayout(a) {
                 // Only a drawer that's fully open and at rest takes a new touch: home's root swallows one while it
@@ -585,9 +602,12 @@ class Drawer(private val a: MainActivity) {
                     pad,
                     (8 * a.dp).toInt(),
                 )
-                val content = FrameLayout(a)
-                if (style == DrawerStyle.PAGES) content.addView(pager)
-                else {
+                if (style == DrawerStyle.PAGES) {
+                    content.addView(pager)
+                    // A typed query's results: a list that scrolls above the keyboard, as Nova's and Launcher3's.
+                    grid.visibility = View.GONE
+                    content.addView(grid)
+                } else {
                     content.addView(peek)
                     content.addView(grid)
                 }
@@ -644,7 +664,8 @@ class Drawer(private val a: MainActivity) {
     internal fun pullFrom(root: HomeRoot, x: Float, y: Float) =
         when {
             root.hits(searchBar, x, y) || root.hits(frequentRow, x, y) -> PullFrom.BAR
-            style == DrawerStyle.PAGES && root.hits(pager, x, y) -> PullFrom.LIST
+            // Within the list area: the pager keeps its height under the keyboard and runs past it.
+            style == DrawerStyle.PAGES && root.hits(content, x, y) && root.hits(pager, x, y) -> PullFrom.LIST
             root.hits(grid, x, y) && !grid.canScrollVertically(-1) -> PullFrom.LIST
             else -> PullFrom.NONE
         }
@@ -666,9 +687,14 @@ class Drawer(private val a: MainActivity) {
     private val sheetGap = 12 * a.dp
     private val gripArea = 28 * a.dp
 
-    /** System insets: the housing sheet starts below the status bar, over a dimmed home. */
-    fun applyInsets(l: Int, t: Int, r: Int, b: Int) =
+    /**
+     * System insets: the housing sheet starts below the status bar, over a dimmed home. [keyboard] is how much of [b]
+     * is the keyboard's, which the row height must not follow.
+     */
+    fun applyInsets(l: Int, t: Int, r: Int, b: Int, keyboard: Int) {
+        this.keyboard = keyboard
         root.setPadding(l, t + if (housing) (sheetGap + gripArea).toInt() else 0, r, b)
+    }
 
     /**
      * The housing drawer's background: home dimmed behind, a soft shadow above the sheet, then the sheet itself with a
@@ -723,7 +749,8 @@ class Drawer(private val a: MainActivity) {
         numColumns = cols
         // Grid styles: the row height holds the air between rows.
         verticalSpacing = if (style == DrawerStyle.LIST) (16 * a.dp).toInt() else 0
-        val side = ((if (bottomBar) 12 else 8) * a.dp).toInt()
+        // The paged style's results: no side padding, as its pages have none, so the columns stay where they were.
+        val side = if (style == DrawerStyle.PAGES) 0 else ((if (bottomBar) 12 else 8) * a.dp).toInt()
         // Room at the end (the right, or the left in right-to-left languages) for the letter index.
         setPaddingRelative(
             side,
@@ -777,7 +804,8 @@ class Drawer(private val a: MainActivity) {
             addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
                 if (forgetScroll) {
                     forgetScroll = false
-                    a.afterLayout(v) { setSelection(if (fromBottom) this@Drawer.adapter.count - 1 else 0) }
+                    // The end the list is stacked from: the paged style's results under a bottom bar start there too.
+                    a.afterLayout(v) { setSelection(if (isStackFromBottom) this@Drawer.adapter.count - 1 else 0) }
                 }
             }
             setOnItemClickListener { _, v, pos, _ -> this@Drawer.adapter.getItem(pos)?.let { open(it, v) } }
@@ -1039,7 +1067,7 @@ class Drawer(private val a: MainActivity) {
                     if (hits.isEmpty() && people.isEmpty() || !alive()) return@later
                     entries = apps + hits + settings + people + web
                     empty.visibility = View.GONE
-                    if (style == DrawerStyle.PAGES) buildPages() else adapter.notifyDataSetChanged()
+                    showEntries()
                 }
                 apps + settings + web
             } else {
@@ -1079,7 +1107,7 @@ class Drawer(private val a: MainActivity) {
         if (privateBar.visibility == View.VISIBLE) buildPrivateBar()
         // Warm the first two screens off the UI thread; the rest is prefetched as the list scrolls (see Adapter).
         a.repo.prefetchIcons(entries.filterIsInstance<Entry.AppE>().map { it.app }.take(cols * rows * 2))
-        if (style == DrawerStyle.PAGES) buildPages() else adapter.notifyDataSetChanged()
+        showEntries()
         index.invalidate() // its letters are the new list's
         a.refreshOverlay() // an open drawer folder shows what the drawer now has
     }
@@ -1099,7 +1127,7 @@ class Drawer(private val a: MainActivity) {
             if (v is IconView) a.badges.show(v.image, if (a.looks.badgeMode().shows) v.badgeKey else "")
             else if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
         }
-        if (style == DrawerStyle.PAGES) walk(pager) else grid.invalidateViews()
+        if (pager.isShown) walk(pager) else grid.invalidateViews()
         walk(frequentRow)
     }
 
@@ -1298,6 +1326,18 @@ class Drawer(private val a: MainActivity) {
         )
         // Every style: without it, the row reads as the first row of the list, its apps as duplicates.
         frequentRow.addView(a.divider())
+    }
+
+    /** Puts [entries] on show. The paged style has pages for its apps and a scrolling list for a query's results. */
+    private fun showEntries() {
+        val list = style != DrawerStyle.PAGES || search.text.isNotBlank()
+        if (style == DrawerStyle.PAGES) {
+            // Each search starts at its first result, not where the last one was left.
+            if (list && grid.visibility != View.VISIBLE) forgetScroll = true
+            grid.visibility = if (list) View.VISIBLE else View.GONE
+            pager.visibility = if (list) View.GONE else View.VISIBLE
+        }
+        if (list) adapter.notifyDataSetChanged() else buildPages()
     }
 
     private fun buildPages() {
@@ -1665,19 +1705,17 @@ class Drawer(private val a: MainActivity) {
                         // plain view will do:
                         // a real one (a folder, a contact) resolved icons or decoded a photo just to be hidden.
                     }
-                    ?: (if (cellH > 0 && style != DrawerStyle.LIST) View(a) else entryView(entries[0])).apply {
+                    ?: (if (cells.rowHeight > 0) View(a) else entryView(entries[0])).apply {
                         visibility = View.INVISIBLE
                     })
                 .apply {
                     if (style == DrawerStyle.LIST) return@apply
-                    if (!search.hasFocus() && parent.height > 0)
-                        cellH = (parent.height - parent.paddingTop - parent.paddingBottom) / rows
                     // Kept, not replaced: GridView marks the first cell it measures forceAdd, and new params lost that,
                     // so the
                     // cell was never attached to the window and accessibility skipped it.
                     (layoutParams as? android.widget.AbsListView.LayoutParams
                             ?: android.widget.AbsListView.LayoutParams(-1, -2).also { layoutParams = it })
-                        .height = if (cellH > 0) cellH else -2
+                        .height = if (cells.rowHeight > 0) cells.rowHeight else -2
                 }
         }
 
