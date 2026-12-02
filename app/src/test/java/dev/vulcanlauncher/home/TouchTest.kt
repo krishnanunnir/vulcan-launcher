@@ -95,10 +95,40 @@ class TouchTest {
     private val touch = HomeTouch(home, slop, dp = 1f)
     private var t = 1000L
 
-    private fun ev(action: Int, x: Float, y: Float, pointers: Int = 1, x2: Float = 0f, y2: Float = 0f) =
-        touch.feed(Touch(action, x, y, t.also { t += 16 }, pointers, x2, y2)).also {
-            if (action == ACTION_UP || action == ACTION_CANCEL) touch.arbiter.ended(action == ACTION_UP)
+    private fun ev(
+        action: Int,
+        x: Float,
+        y: Float,
+        pointers: Int = 1,
+        x2: Float = 0f,
+        y2: Float = 0f,
+        on: HomeTouch = touch,
+    ) =
+        on.feed(Touch(action, x, y, t.also { t += 16 }, pointers, x2, y2)).also {
+            if (action == ACTION_UP || action == ACTION_CANCEL) on.arbiter.ended(action == ACTION_UP)
         }
+
+    /**
+     * Two fingers landing together at ([ax], [ay]) and ([bx], [by]), the first moving by ([adx], [ady]) and the second
+     * by ([bdx], [bdy]), then lifting.
+     */
+    private fun twoFingers(
+        ax: Float,
+        ay: Float,
+        bx: Float,
+        by: Float,
+        adx: Float,
+        ady: Float,
+        bdx: Float,
+        bdy: Float,
+        on: HomeTouch = touch,
+    ) {
+        ev(ACTION_DOWN, ax, ay, on = on)
+        ev(ACTION_POINTER_DOWN, ax, ay, 2, bx, by, on)
+        for (i in 1..8) ev(ACTION_MOVE, ax + adx * i / 8, ay + ady * i / 8, 2, bx + bdx * i / 8, by + bdy * i / 8, on)
+        ev(ACTION_POINTER_UP, ax + adx, ay + ady, 2, bx + bdx, by + bdy, on)
+        ev(ACTION_UP, ax + adx, ay + ady, on = on)
+    }
 
     /** One finger from ([x], [y]) by ([dx], [dy]) in [steps] moves, then up (or [end]). */
     private fun swipe(x: Float, y: Float, dx: Float, dy: Float, steps: Int = 8, end: Int = ACTION_UP): String? {
@@ -426,6 +456,94 @@ class TouchTest {
         for (i in 1..6) ev(ACTION_MOVE, 440f - 30 * i, 1000f, 2, 700f + 30 * i, 1000f)
         assertNull(ev(ACTION_POINTER_UP, 260f, 1000f, 2, 880f, 1000f))
         assertTrue(home.did.isEmpty())
+    }
+
+    // --- Two fingers as a hand moves them (#160) ---
+
+    @Test
+    fun issue160_aTwoFingerSwipeWhoseGapDriftsIsASwipe() {
+        // 120 px apart closing to 80 over a long swipe up: it was a pinch in.
+        twoFingers(440f, 1500f, 560f, 1500f, 20f, -500f, -20f, -500f)
+        assertEquals(listOf("swipeUp2"), home.did)
+    }
+
+    @Test
+    fun issue160_oneFingerBehindIsASwipeNotARotation() {
+        twoFingers(460f, 800f, 540f, 800f, 0f, 200f, 0f, 260f)
+        assertEquals(listOf("swipeDown2"), home.did)
+    }
+
+    @Test
+    fun issue160_aPinchWhoseHandDriftsIsStillAPinch() {
+        twoFingers(375f, 1000f, 625f, 1000f, 75f, -40f, -75f, -40f)
+        assertEquals(listOf("pinchIn"), home.did)
+    }
+
+    @Test
+    fun issue160_aSidewaysTwoFingerDragIsNoPinch() {
+        // The gap closes 100 to 60 on the way: it was a pinch in.
+        twoFingers(300f, 1000f, 400f, 1000f, 200f, 0f, 160f, 0f)
+        assertTrue(home.did.isEmpty())
+    }
+
+    @Test
+    fun issue160_fingersLandingOneAfterTheOtherAndEitherLiftingFirst() {
+        for (first in 0..1) {
+            home.did.clear()
+            // As home's root builds each touch: the followed finger, and the second pointer of the event.
+            val p = PointerTrack()
+            fun feed(action: Int, index: Int, ids: IntArray, xs: FloatArray, ys: FloatArray) {
+                p.onEvent(action, index, ids, xs, ys)
+                ev(action, p.x, p.y, ids.size, xs.getOrElse(1) { 0f }, ys.getOrElse(1) { 0f })
+            }
+            val both = intArrayOf(0, 1)
+            feed(ACTION_DOWN, 0, intArrayOf(0), floatArrayOf(450f), floatArrayOf(1500f))
+            // Already moving, under the slop, when the second lands.
+            feed(ACTION_MOVE, 0, intArrayOf(0), floatArrayOf(451f), floatArrayOf(1494f))
+            feed(ACTION_POINTER_DOWN, 1, both, floatArrayOf(451f, 560f), floatArrayOf(1494f, 1510f))
+            for (i in 1..8) feed(
+                ACTION_MOVE,
+                0,
+                both,
+                floatArrayOf(451f + 2 * i, 560f - 3 * i),
+                floatArrayOf(1494f - 50 * i, 1510f - 40 * i),
+            )
+            val xs = floatArrayOf(467f, 536f)
+            val ys = floatArrayOf(1094f, 1190f)
+            feed(ACTION_POINTER_UP, first, both, xs, ys)
+            val left = 1 - first
+            feed(ACTION_MOVE, 0, intArrayOf(left), floatArrayOf(xs[left]), floatArrayOf(ys[left] + 30))
+            feed(ACTION_UP, 0, intArrayOf(left), floatArrayOf(xs[left]), floatArrayOf(ys[left] + 30))
+            assertEquals("finger $first lifts first", listOf("swipeUp2"), home.did)
+        }
+    }
+
+    @Test
+    fun issue160_howFarTwoFingersMustMoveIsInDp() {
+        // 36 px is past 32 dp at a density of 1 (it was four times the slop: 40 px here).
+        twoFingers(450f, 1000f, 550f, 1000f, 0f, -36f, 0f, -36f)
+        assertEquals(listOf("swipeUp2"), home.did)
+        home.did.clear()
+        val dense = HomeTouch(home, slop, dp = 3f)
+        twoFingers(450f, 1000f, 550f, 1000f, 0f, -60f, 0f, -60f, dense)
+        assertTrue(home.did.isEmpty())
+        twoFingers(450f, 1000f, 550f, 1000f, 0f, -100f, 0f, -100f, dense)
+        assertEquals(listOf("swipeUp2"), home.did)
+    }
+
+    @Test
+    fun aThirdFingerIsIgnoredButItsLiftEndsTheGesture() {
+        ev(ACTION_DOWN, 450f, 1500f)
+        ev(ACTION_POINTER_DOWN, 450f, 1500f, 2, 550f, 1500f)
+        ev(ACTION_MOVE, 450f, 1400f, 2, 550f, 1400f)
+        ev(ACTION_POINTER_DOWN, 450f, 1400f, 3, 550f, 1400f) // a third finger: no new start
+        ev(ACTION_MOVE, 450f, 1300f, 3, 550f, 1300f)
+        ev(ACTION_POINTER_UP, 450f, 1300f, 3, 550f, 1300f) // any finger lifting: the first two are read where they are
+        assertEquals(listOf("swipeUp2"), home.did)
+        ev(ACTION_MOVE, 300f, 1300f, 2, 700f, 1300f) // what the two still down do after it is nothing
+        ev(ACTION_POINTER_UP, 300f, 1300f, 2, 700f, 1300f)
+        ev(ACTION_UP, 300f, 1300f)
+        assertEquals(listOf("swipeUp2"), home.did)
     }
 
     @Test

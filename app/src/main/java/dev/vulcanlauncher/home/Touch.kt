@@ -1,6 +1,7 @@
 package dev.vulcanlauncher.home
 
 import android.view.MotionEvent
+import dev.vulcanlauncher.model.TWO_FINGER_MOVE_DP
 import dev.vulcanlauncher.model.twoFingerGesture
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -479,7 +480,17 @@ class HomeTouch(
                 }
             MotionEvent.ACTION_POINTER_UP ->
                 if (mode == MULTI) {
-                    twoFingerGesture(start[0], start[1], start[2], start[3], end[0], end[1], end[2], end[3], slop * 4f)
+                    twoFingerGesture(
+                            start[0],
+                            start[1],
+                            start[2],
+                            start[3],
+                            end[0],
+                            end[1],
+                            end[2],
+                            end[3],
+                            TWO_FINGER_MOVE_DP * dp,
+                        )
                         ?.let(env::gesture)
                     mode = DONE
                 }
