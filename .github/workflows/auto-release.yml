@@ -1,11 +1,8 @@
-# Twice-weekly release: if main changed since the last v* tag, bump the version, write the changelog, tag,
-# build the signed APK, publish. Monday = major (0.30.2 → 0.31), Wednesday = minor (0.31 → 0.31.1 → 0.31.2).
-name: Auto release
+# Release, started by hand only (Actions → Release → Run workflow): if main changed since the last v* tag, bump the
+# version, write the changelog, tag, build the signed APK, publish. major = 0.30.2 → 0.31, minor = 0.31 → 0.31.1 → 0.31.2.
+name: Release
 
 on:
-  schedule:
-    - cron: "0 3 * * 1" # Mondays 03:00 UTC: major
-    - cron: "0 3 * * 3" # Wednesdays 03:00 UTC: minor
   workflow_dispatch:
     inputs:
       kind: { type: choice, options: [minor, major], default: minor }
@@ -66,7 +63,7 @@ jobs:
         env:
           GH_TOKEN: "${{ github.token }}"
           HEAL: "${{ steps.check.outputs.heal }}"
-          KIND: "${{ github.event_name == 'schedule' && (github.event.schedule == '0 3 * * 1' && 'major' || 'minor') || inputs.kind }}"
+          KIND: "${{ inputs.kind }}"
         run: |
           f=app/build.gradle.kts
           code=$(sed -nE 's/^ *versionCode = ([0-9]+).*/\1/p' $f)
