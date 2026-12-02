@@ -76,6 +76,8 @@ Every touch on home has exactly one owner, fixed by the first claim (`Touch.kt`,
 
 **A new gesture is a new claimant or a child claim, never a flag.** Outside `cutTouch()`: no synthesised CANCELs, no "ignore the rest of this touch" fields, no second handler for the same swipe: if two places can start the same gesture, the claimant asks where the DOWN was. Each claimant's touches are replayed in `TouchTest`, named by the issue or commit they broke in.
 
+**A recogniser compares distances in dp, never only a ratio or an angle.** Fingers close together reach any ratio of their gap, or any angle, by drifting a few dp: that is how a two-finger swipe became a pinch (#160). So `twoFingerGesture` asks how far the fingers went the same way against how far they moved relative to each other. A recogniser's tests include strokes as a hand makes them (the gap drifting, one finger behind, a pinch that travels), as `TwoFingerTest` does, not only straight ones.
+
 ## Apps and profiles
 
 Apps come from `LauncherApps` for every profile, so work-profile and Private Space apps are included. An app's key is package, class and user serial. A package callback reloads the list when apps change.

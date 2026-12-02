@@ -8,6 +8,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
+import kotlin.math.sqrt
 
 /**
  * Launcher actions, used by gestures, the home button, icon swipe actions and action shortcuts. Parameterised forms:
@@ -144,10 +145,16 @@ val GESTURE_DEFAULTS =
         "none",
     )
 
+/** How far (dp) two fingers must move, together or against each other, before it is a gesture (#160). */
+const val TWO_FINGER_MOVE_DP = 32f
+
 /**
- * Classifies a finished two-finger gesture from the start and end positions of both fingers, returning a gesture name
- * without the "g_" prefix, or null when nothing clear happened. Screen coordinates (y grows downward), so a positive
- * angle change is clockwise.
+ * Classifies a finished two-finger gesture from the start and end positions of both fingers (px), returning a gesture
+ * name without the "g_" prefix, or null when nothing clear happened. It compares distances, never only a ratio or an
+ * angle, which fingers close together reach by drifting (#160): how far the fingers went the same way against how far
+ * they moved relative to each other, and of that, how much turned the pair against how much changed the gap. [minMove]
+ * is the least of any of them that counts. Screen coordinates (y grows downward), so a positive angle change is
+ * clockwise.
  */
 fun twoFingerGesture(
     ax0: Float,
@@ -160,18 +167,35 @@ fun twoFingerGesture(
     by1: Float,
     minMove: Float,
 ): String? {
+    val ax = ax1 - ax0
+    val ay = ay1 - ay0
+    val bx = bx1 - bx0
+    val by = by1 - by0
+    // How far both went the same way along one axis: the lesser finger's travel, none if they went opposite ways or one
+    // stayed put. So a pinch or a rotation about a still finger has none.
+    fun same(p: Float, q: Float) = if (p * q > 0) minOf(abs(p), abs(q)) else 0f
+    val vertical = same(ay, by)
+    val together = hypot(same(ax, bx), vertical)
+    val apart = hypot(bx - ax, by - ay)
+    // Further together than against each other: a swipe up or down, or nothing. Never a pinch or a rotation.
+    if (together >= minMove && together >= apart)
+        return when {
+            vertical < minMove || abs(ay + by) <= abs(ax + bx) -> null
+            ay < 0 -> "swipeUp2"
+            else -> "swipeDown2"
+        }
     val d0 = hypot(bx0 - ax0, by0 - ay0)
     val d1 = hypot(bx1 - ax1, by1 - ay1)
+    val gap = abs(d1 - d0)
+    // apart² = gap² + turning²: the part of the relative movement that turned the pair instead of changing the gap.
+    val turning = sqrt(maxOf(0f, apart * apart - gap * gap))
     var turn = (atan2(by1 - ay1, bx1 - ax1) - atan2(by0 - ay0, bx0 - ax0)) * 180 / PI.toFloat()
     if (turn > 180) turn -= 360
     if (turn < -180) turn += 360
-    val dy = (ay1 + by1 - ay0 - by0) / 2
     return when {
-        abs(turn) > 35 -> if (turn > 0) "rotateCw" else "rotateCcw"
-        d1 < d0 * 0.7f -> "pinchIn"
-        d1 > d0 * 1.4f -> "pinchOut"
-        dy < -minMove -> "swipeUp2"
-        dy > minMove -> "swipeDown2"
+        abs(turn) > 35 && turning >= minMove && turning >= gap -> if (turn > 0) "rotateCw" else "rotateCcw"
+        gap >= minMove && d1 < d0 * 0.7f -> "pinchIn"
+        gap >= minMove && d1 > d0 * 1.4f -> "pinchOut"
         else -> null
     }
 }
