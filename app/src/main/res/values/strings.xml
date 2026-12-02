@@ -229,8 +229,16 @@
     <string name="sort_used">Most used</string>
     <string name="sort_manual">Manual</string>
     <string name="arrange_apps">Arrange apps</string>
+    <string name="arrange_grid_hint">Hold and drag an icon to move it</string>
+    <string name="arrange_list_hint">Drag the handle or hold a row to move it</string>
+    <string name="arrange_empty">No apps to arrange</string>
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
+    <string name="move_left">Move left</string>
+    <string name="move_right">Move right</string>
+    <string name="moved_to_grid">Moved to row %1$d, column %2$d</string>
+    <string name="moved_to_slot">Moved to position %1$d</string>
+    <string name="a11y_folder_item">%1$s, folder</string>
     <string name="favourites">Favourites</string>
     <string name="in_groups">In %1$s</string>
     <string name="engine_browser">Default web search app</string>
