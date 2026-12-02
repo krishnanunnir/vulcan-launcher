@@ -36,7 +36,7 @@ One Kotlin file per area (home grid, drawer, settings, icons, theme, Now page, N
 - `WidgetFlow` (`widgetFlow`): widget views and stacks, and the pick, bind, configure and place steps of adding one.
 - `DragController` (`drag`): drag and drop, the drop bar, and the shrunk-page states with their extra pages.
 - `HomeMenus` (`homeMenus`): the long-press menu, the home overview and menu, and the actions a gesture or menu row runs.
-- `Drawer` (`drawer`): the app drawer's tabs, pages and app grid. Its open and close motion is in `DrawerMotion`, what search finds besides apps in `DrawerSearch`, and tabs and folders as data in `Groups.kt`.
+- `Drawer` (`drawer`): the app drawer's tabs, pages and app grid. Its open and close motion is in `DrawerMotion`, what search finds besides apps in `DrawerSearch`, and tabs and folders as data in `Groups.kt`. How many cells fit and how tall a row is, in every drawer style, is decided in `DrawerCells.kt` only: the row height is the list area's at rest split into rows, and neither the keyboard nor a search moves it (#151). The paged style shows a typed query's results as a scrolling list.
 - `FolderFx` (`folderFx`): the folder window.
 
 Settings are split by job: `SettingsUi.kt` (the screen and its pages), `settings/EditDialogs.kt` (an item's label, icon and swipe), `IconGrid.kt` (an icon pack's grid, its own activity) and `GroupEditor.kt` (app pickers, drawer tabs and folders).

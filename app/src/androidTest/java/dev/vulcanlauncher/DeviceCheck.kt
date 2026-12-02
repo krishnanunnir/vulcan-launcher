@@ -22,8 +22,9 @@ import kotlin.math.sin
  * into the launcher window. Each gesture is mapped to "jump to page N" and the resulting page is checked. Settings are
  * restored afterwards. Run: adb shell am instrument -w dev.vulcanlauncher.test/dev.vulcanlauncher.DeviceCheck (add -e
  * check import for the import check, -e check readable for the readable backup, -e check pages for the page overview,
- * -e check homestate for overlays across rebuilds, -e check touch for who owns each touch) Disposable emulator only: -e
- * check issues / openissues [-e cases '#33,#34'] (issue audits), -e check persona.
+ * -e check homestate for overlays across rebuilds, -e check touch for who owns each touch, -e check drawercells for the
+ * drawer's cell size through a search) Disposable emulator only: -e check issues / openissues [-e cases '#33,#34']
+ * (issue audits), -e check persona.
  */
 class DeviceCheck : Instrumentation() {
     private var mode = "gestures"
@@ -155,6 +156,7 @@ class DeviceCheck : Instrumentation() {
         if (mode == "homestate") return HomeStateCheck(this).run()
         if (mode == "pull") return PullCheck(this).run()
         if (mode == "touch") return TouchCheck(this).run()
+        if (mode == "drawercells") return DrawerCellsCheck(this).run()
         val looks = targetContext.getSharedPreferences("looks", Context.MODE_PRIVATE)
         val layout = targetContext.getSharedPreferences("layout", Context.MODE_PRIVATE)
         // The setup is copied to disk before the test touches it: a crash or a killed process skips the finally below,

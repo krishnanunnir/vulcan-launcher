@@ -860,6 +860,7 @@ class MainActivity : VulcanActivity() {
                     top,
                     ins.systemWindowInsetRight,
                     ins.systemWindowInsetBottom,
+                    keyboard = maxOf(0, ins.systemWindowInsetBottom - bars),
                 )
                 drag.dropBar.setPadding(
                     drag.dropBar.paddingLeft,
