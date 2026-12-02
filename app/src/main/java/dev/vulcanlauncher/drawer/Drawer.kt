@@ -71,6 +71,7 @@ import dev.vulcanlauncher.model.workTabShown
 import dev.vulcanlauncher.settings.WORK_SLOT
 import dev.vulcanlauncher.settings.arrangeTab
 import dev.vulcanlauncher.settings.chooseFavourites
+import dev.vulcanlauncher.settings.editAllTab
 import dev.vulcanlauncher.settings.editGroup
 import dev.vulcanlauncher.settings.hideAppsMenu
 import dev.vulcanlauncher.settings.saveGroups
@@ -83,7 +84,6 @@ import dev.vulcanlauncher.ui.housingFace
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.onColor
-import dev.vulcanlauncher.ui.pickList
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.symbol
@@ -93,10 +93,79 @@ import dev.vulcanlauncher.ui.tonalButton
 import dev.vulcanlauncher.ui.well
 import kotlin.math.abs
 
+internal data class TabChipBounds(val left: Int, val top: Int, val right: Int, val bottom: Int)
+
+internal data class TabStripLayout(val width: Int, val height: Int, val chips: List<TabChipBounds>)
+
 /**
- * Lays out the drawer tabs. Scroll: one row, as Supernova's and Nova's tab bars: past the drawer's width it scrolls
- * sideways (inside a HorizontalScrollView), and the selected tab is brought to the middle when it changes. [wrap]: M3
- * chips in reading order, wrapping at the drawer's width (inside a capped vertical ScrollView).
+ * Places tab chips of fixed [chipWidths]: centered inside [availableWidth] when they fit on a line (in both Scroll and
+ * Wrap modes), start-aligned and scrollable when a single row overflows in Scroll mode, and each wrapped line centered
+ * in Wrap mode.
+ */
+internal fun layoutTabChips(
+    chipWidths: List<Int>,
+    availableWidth: Int,
+    paddingStart: Int,
+    paddingEnd: Int,
+    paddingTop: Int,
+    paddingBottom: Int,
+    gap: Int,
+    chipHeight: Int,
+    wrap: Boolean,
+    rtl: Boolean,
+): TabStripLayout {
+    if (chipWidths.isEmpty()) {
+        return TabStripLayout(maxOf(paddingStart + paddingEnd, availableWidth), paddingTop + paddingBottom, emptyList())
+    }
+    if (!wrap) {
+        val contentWidth = chipWidths.sum() + gap * (chipWidths.size - 1)
+        val width = maxOf(paddingStart + contentWidth + paddingEnd, availableWidth)
+        val innerWidth = (width - paddingStart - paddingEnd).coerceAtLeast(0)
+        val offset = ((innerWidth - contentWidth) / 2).coerceAtLeast(0)
+        var x = paddingStart + offset
+        val chips = chipWidths.map { w ->
+            val left = if (rtl) width - x - w else x
+            x += w + gap
+            TabChipBounds(left, paddingTop, left + w, paddingTop + chipHeight)
+        }
+        return TabStripLayout(width, paddingTop + chipHeight + paddingBottom, chips)
+    }
+    val width = maxOf(paddingStart + paddingEnd, availableWidth)
+    val rowWidth = (width - paddingStart - paddingEnd).coerceAtLeast(0)
+    val lines = mutableListOf<Pair<List<Int>, Int>>()
+    var line = mutableListOf<Int>()
+    var lineWidth = 0
+    for (w in chipWidths) {
+        val nextWidth = if (line.isEmpty()) w else lineWidth + gap + w
+        if (line.isNotEmpty() && nextWidth > rowWidth) {
+            lines += line to lineWidth
+            line = mutableListOf(w)
+            lineWidth = w
+        } else {
+            line += w
+            lineWidth = nextWidth
+        }
+    }
+    lines += line to lineWidth
+    val chips = mutableListOf<TabChipBounds>()
+    var y = paddingTop
+    for ((rowChips, total) in lines) {
+        val offset = ((rowWidth - total) / 2).coerceAtLeast(0)
+        var x = paddingStart + offset
+        for (w in rowChips) {
+            val left = if (rtl) width - x - w else x
+            chips += TabChipBounds(left, y, left + w, y + chipHeight)
+            x += w + gap
+        }
+        y += chipHeight + gap
+    }
+    return TabStripLayout(width, y - gap + paddingBottom, chips)
+}
+
+/**
+ * Lays out the drawer tabs. Scroll: one row, centered when the tabs fit on screen, scrolling sideways past the drawer's
+ * width (inside a HorizontalScrollView) with the selected tab brought to the middle when it changes. [wrap]: M3 chips
+ * centered per row and wrapping at the drawer's width (inside a capped vertical ScrollView).
  */
 internal class DrawerTabs(
     context: android.content.Context,
@@ -107,58 +176,38 @@ internal class DrawerTabs(
     private val positions = mutableListOf<android.graphics.Rect>()
     var chipToReveal: View? = null
 
-    override fun onMeasure(widthSpec: Int, heightSpec: Int) =
-        if (wrap) measureWrapped(widthSpec, heightSpec) else measureRow(widthSpec, heightSpec)
-
-    private fun measureWrapped(widthSpec: Int, heightSpec: Int) {
-        val width = MeasureSpec.getSize(widthSpec)
-        val rowWidth = (width - paddingStart - paddingEnd).coerceAtLeast(0)
-        val childWidth = MeasureSpec.makeMeasureSpec(rowWidth, MeasureSpec.AT_MOST)
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        val availWidth = MeasureSpec.getSize(widthSpec)
         val childHeight = MeasureSpec.makeMeasureSpec(chipHeight, MeasureSpec.EXACTLY)
-        var x = 0
-        var y = paddingTop
-        positions.clear()
-        for (i in 0 until childCount) {
-            val chip = getChildAt(i)
-            chip.measure(childWidth, childHeight)
-            if (x > 0 && x + chip.measuredWidth > rowWidth) {
-                x = 0
-                y += chipHeight + gap
+        val childWidth =
+            if (wrap)
+                MeasureSpec.makeMeasureSpec(
+                    (availWidth - paddingStart - paddingEnd).coerceAtLeast(0),
+                    MeasureSpec.AT_MOST,
+                )
+            else MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+        val widths =
+            (0 until childCount).map { i ->
+                val chip = getChildAt(i)
+                chip.measure(childWidth, childHeight)
+                chip.measuredWidth
             }
-            val start = paddingStart + x
-            val left = if (layoutDirection == LAYOUT_DIRECTION_RTL) width - start - chip.measuredWidth else start
-            positions.add(android.graphics.Rect(left, y, left + chip.measuredWidth, y + chipHeight))
-            x += chip.measuredWidth + gap
-        }
-        setMeasuredDimension(
-            width,
-            resolveSize(y + (if (childCount == 0) 0 else chipHeight) + paddingBottom, heightSpec),
-        )
-    }
-
-    private fun measureRow(widthSpec: Int, heightSpec: Int) {
-        val childWidth = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
-        val childHeight = MeasureSpec.makeMeasureSpec(chipHeight, MeasureSpec.EXACTLY)
-        var row = paddingStart
-        for (i in 0 until childCount) {
-            getChildAt(i).measure(childWidth, childHeight)
-            row += getChildAt(i).measuredWidth + if (i < childCount - 1) gap else 0
-        }
-        row += paddingEnd
-        // At least the visible width (the scroll view's fillViewport), so a short row still starts at the edge.
-        val width = maxOf(row, MeasureSpec.getSize(widthSpec))
-        var x = paddingStart
+        val layout =
+            layoutTabChips(
+                widths,
+                availWidth,
+                paddingStart,
+                paddingEnd,
+                paddingTop,
+                paddingBottom,
+                gap,
+                chipHeight,
+                wrap,
+                layoutDirection == LAYOUT_DIRECTION_RTL,
+            )
         positions.clear()
-        for (i in 0 until childCount) {
-            val chip = getChildAt(i)
-            val left = if (layoutDirection == LAYOUT_DIRECTION_RTL) width - x - chip.measuredWidth else x
-            positions.add(android.graphics.Rect(left, paddingTop, left + chip.measuredWidth, paddingTop + chipHeight))
-            x += chip.measuredWidth + gap
-        }
-        setMeasuredDimension(
-            width,
-            resolveSize(paddingTop + (if (childCount == 0) 0 else chipHeight) + paddingBottom, heightSpec),
-        )
+        layout.chips.forEach { b -> positions.add(android.graphics.Rect(b.left, b.top, b.right, b.bottom)) }
+        setMeasuredDimension(layout.width, resolveSize(layout.height, heightSpec))
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -524,7 +573,7 @@ class Drawer(private val a: MainActivity) {
                     }
                 if (!bottomBar) addView(bar, barParams)
                 tabs.setPaddingRelative(
-                    pad + (4 * a.dp).toInt(),
+                    pad,
                     if (bottomBar || fromBottom) pad / 2 else 0,
                     pad,
                     (8 * a.dp).toInt(),
@@ -1171,22 +1220,14 @@ class Drawer(private val a: MainActivity) {
                         tab = key
                         refresh()
                     }
-                    if (key != "" && key != "work" && key != "private")
+                    if (key == "")
                         setOnLongClickListener {
-                            a.editGroup(groups.first { it.name == key })
+                            a.editAllTab()
                             true
                         }
-                    // All apps can be hidden once there's a tab of the user's own to open on instead.
-                    if (key == "" && groups.any { it.type == GroupType.TAB })
+                    else if (key != "work" && key != "private")
                         setOnLongClickListener {
-                            a.pickList(
-                                title,
-                                listOf(a.symbol("hide") to a.getString(R.string.tab_all_hide)),
-                                summaries = listOf(a.getString(R.string.tab_all_hide_info)),
-                            ) {
-                                a.store.data.edit().putBoolean(ALL_HIDDEN, true).apply()
-                                refresh()
-                            }
+                            groups.firstOrNull { it.name == key && it.type == GroupType.TAB }?.let(a::editGroup)
                             true
                         }
                 },

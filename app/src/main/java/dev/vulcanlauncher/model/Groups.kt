@@ -22,7 +22,9 @@ enum class GroupType(val key: String) {
  * A drawer tab or drawer folder: [type] is a tab or a folder; [apps] are app keys; [color] a tab's own "#RRGGBB", null
  * for the theme's. A [hidden] tab is left out of the drawer as if it weren't there, its apps back in All apps; it keeps
  * its apps. [order]: a tab's arranged order for the manual sort, its app keys and the places of the folders it shows
- * ([folderOrderKey]), empty until arranged; [apps] stays the tab's members.
+ * ([folderOrderKey]), empty until arranged; [apps] stays the tab's members. [keepInDrawer]: for a folder, whether its
+ * apps also stay loose in the main drawer list (`true` by default, as before the setting existed; `false` moves them
+ * into the folder only). Saved only when `false`, so folders saved before it load as `true`.
  */
 data class Group(
     val name: String,
@@ -31,6 +33,7 @@ data class Group(
     val color: String? = null,
     val hidden: Boolean = false,
     val order: List<String> = emptyList(),
+    val keepInDrawer: Boolean = true,
 )
 
 /**
@@ -48,6 +51,7 @@ fun groupsFromJson(s: String): List<Group> =
                 val apps = o.optJSONArray("apps") ?: JSONArray()
                 val color = tabColor(o.opt("color") as? String)
                 val order = o.optJSONArray("order") ?: JSONArray()
+                val keepInDrawer = o.optBoolean("keepInDrawer", true)
                 Group(
                     name,
                     type,
@@ -55,6 +59,7 @@ fun groupsFromJson(s: String): List<Group> =
                     color,
                     o.optBoolean("hidden"),
                     (0 until order.length()).mapNotNull { i -> order.opt(i) as? String },
+                    keepInDrawer,
                 )
             }
             .fold(ArrayList<Group>()) { out, g ->
@@ -74,6 +79,7 @@ fun groupsToJson(groups: List<Group>) =
                         it.color?.let { c -> put("color", c) }
                         if (it.hidden) put("hidden", true)
                         if (it.order.isNotEmpty()) put("order", JSONArray(it.order))
+                        if (!it.keepInDrawer) put("keepInDrawer", false)
                     },
                 )
             }
@@ -83,8 +89,8 @@ fun groupsToJson(groups: List<Group>) =
 /**
  * App keys shown in a drawer tab, in [ordered] order (the order itself is [drawerList]'s). [tab] is "" (all apps),
  * "work", "private", or a tab group's name. [hidden]: the keys to leave out everywhere ([unlisted]). The main tab also
- * leaves out work apps when they have their own tab, Private Space apps (always in their own tab), and grouped apps
- * unless [keepInAll].
+ * leaves out work apps when they have their own tab, Private Space apps (always in their own tab), apps in other tabs
+ * unless [keepInAll], and apps in folders unless the folder keeps them in the drawer ([Group.keepInDrawer]).
  */
 fun tabApps(
     ordered: List<String>,
@@ -99,7 +105,14 @@ fun tabApps(
     val shown = ordered.filter { it !in hidden }
     return when (tab) {
         "" -> {
-            val grouped = if (keepInAll) emptySet() else groups.flatMap { it.apps }.toSet()
+            val inTabs =
+                if (keepInAll) emptySet() else groups.filter { it.type == GroupType.TAB }.flatMap { it.apps }.toSet()
+            val shownByFolder =
+                groups.filter { it.type == GroupType.FOLDER && it.keepInDrawer }.flatMap { it.apps }.toSet()
+            val inFolders =
+                groups.filter { it.type == GroupType.FOLDER && !it.keepInDrawer }.flatMap { it.apps }.toSet() -
+                    shownByFolder
+            val grouped = inTabs + inFolders
             shown.filter { it !in grouped && !(workTab && it in work) && it !in private }
         }
         "work" -> shown.filter { it in work }
@@ -490,10 +503,14 @@ fun smartCategory(declared: Int, game: Boolean, role: Int?, pkg: String, label: 
 
 /**
  * [groups] with smart folders added: [byName] maps each category's folder name to its apps' keys. An app already in a
- * drawer folder stays where it is. An existing folder of that name takes the new apps; a new one needs two. Returns the
- * groups, the folders made and the apps added to existing ones.
+ * drawer folder stays where it is. An existing folder of that name takes the new apps; a new one needs two and uses
+ * [keepInDrawer]. Returns the groups, the folders made and the apps added to existing ones.
  */
-fun smartGroups(groups: List<Group>, byName: Map<String, List<String>>): Triple<List<Group>, Int, Int> {
+fun smartGroups(
+    groups: List<Group>,
+    byName: Map<String, List<String>>,
+    keepInDrawer: Boolean = true,
+): Triple<List<Group>, Int, Int> {
     val foldered = groups.filter { it.type == GroupType.FOLDER }.flatMap { it.apps }.toSet()
     var made = 0
     var added = 0
@@ -507,7 +524,7 @@ fun smartGroups(groups: List<Group>, byName: Map<String, List<String>>): Triple<
                 added += fresh.size
             }
             i < 0 && out.none { it.name == name } && fresh.size >= 2 -> {
-                out += Group(name, GroupType.FOLDER, fresh)
+                out += Group(name, GroupType.FOLDER, fresh, keepInDrawer = keepInDrawer)
                 made++
             }
         }

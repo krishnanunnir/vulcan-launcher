@@ -1124,7 +1124,7 @@
             {"type": "boolean"}
           ],
           "description": "Drawer tabs. Values: on (On), off (Off).",
-          "title": "Keep grouped apps in the main tab"
+          "title": "Also show apps that are in other tabs"
         },
         "reshape": {
           "default": "unthemed",
@@ -4501,6 +4501,7 @@
                 "type": "string"
               },
               "hidden": {"type": "boolean"},
+              "keepInDrawer": {"type": "boolean"},
               "name": {"type": "string"},
               "order": {
                 "type": "array",
