@@ -55,7 +55,8 @@ class Depth(private val a: MainActivity) {
                     housing,
                     a.looks.on("darkStatusIcons") && !a.welcoming,
                 )
-            val lightNav = lightStatusIcons(clamped, a.m3.dark, a.overlay?.kind, housing, false)
+            // The housing sheet leaves a dimmed strip under the status bar only: at the bottom it's light.
+            val lightNav = lightStatusIcons(clamped, a.m3.dark, a.overlay?.kind, false, false)
             val bits = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
             val f =
                 systemUiVisibility and
