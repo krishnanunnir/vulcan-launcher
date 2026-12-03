@@ -853,7 +853,8 @@ class MainActivity : VulcanActivity() {
                     if (android.os.Build.VERSION.SDK_INT >= 30)
                         ins.getInsetsIgnoringVisibility(android.view.WindowInsets.Type.systemBars()).bottom
                     // Before Android 11 the insets reaching this view have lost their stable part (0 on Android 10,
-                    // #142); the window's own still have it.
+                    // #142); the window's own still have it. In split screen the decor already stops above the bar.
+                    else if (isInMultiWindowMode) ins.stableInsetBottom
                     else window.decorView.rootWindowInsets?.stableInsetBottom ?: ins.stableInsetBottom
                 content.setPadding(ins.systemWindowInsetLeft, top, ins.systemWindowInsetRight, if (behind) 0 else bars)
                 dockBox.setPadding(0, 0, 0, if (behind) bars else 0)
