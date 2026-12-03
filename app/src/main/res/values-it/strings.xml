@@ -229,8 +229,16 @@
     <string name="sort_used">Le più usate</string>
     <string name="sort_manual">Manuale</string>
     <string name="arrange_apps">Organizza le app</string>
+    <string name="arrange_grid_hint">Tieni premuta un’icona e trascinala per spostarla</string>
+    <string name="arrange_list_hint">Trascina il gestore o tieni premuta una riga per spostarla</string>
+    <string name="arrange_empty">Nessuna app da organizzare</string>    
     <string name="move_up">Sposta in alto</string>
     <string name="move_down">Sposta in basso</string>
+    <string name="move_left">Sposta a sinistra</string>
+    <string name="move_right">Sposta a destra</string>
+    <string name="moved_to_grid">Spostato alla riga %1$d, colonna %2$d</string>
+    <string name="moved_to_slot">Spostato alla posizione %1$d</string>
+    <string name="a11y_folder_item">%1$s, folder</string>    
     <string name="favourites">Preferiti</string>
     <string name="in_groups">In %1$s</string>
     <string name="engine_browser">App predefinita per la ricerca sul web</string>
@@ -697,141 +705,145 @@
     <string name="apply_style_link">Importa da URL</string>
     <string name="apply_style_info">Incolla un link di Vulcan o Vulcan Designer</string>
     <string name="apply_style_hint">Incolla il link dello stile</string>
-<string name="apply_style_paste">Incolla</string>
-<string name="apply_style_review">Rivedi</string>
-<string name="apply_style_invalid">Incolla un link valido con lo stile di Vulcan Designer.</string>
-<string name="apply_style_empty_clipboard">Gli appunti non contengono link.</string>
-<string name="apply_style_no_changes">Nessuna impostazione da modificare in questo link</string>
-<string name="apply_style_apply">Applica</string>
-<string name="apply_style_done">Stile applicato</string>
-<plurals name="apply_style_confirm">
-    <item quantity="one">Applicare %1$d impostazione da questo link? Gli elementi della schermata Home resteranno salvati, anche se le modifiche alla griglia potrebbero spostarli.</item>
-    <item quantity="other">Applicare %1$d impostazioni da questo link? Gli elementi della schermata Home resteranno salvati, anche se le modifiche alla griglia potrebbero spostarli.</item>
-</plurals>
-<string name="import_launcher_backup">Importa da un altro launcher</string>
-<string name="import_launcher_backup_info">Un file di backup di %1$s</string>
-<string name="reset_defaults_info">Rimuove tutte le impostazioni e l’intero layout della schermata Home</string>
-<string name="perm_intro">Vulcan non si connette mai a Internet. Queste autorizzazioni permettono di aggiungere funzionalità, che funzioneranno tutte soltanto dopo aver concesso le relative autorizzazioni nelle impostazioni di Android.</string>
-<string name="perm_count">%1$d di %2$d consentite</string>
-<string name="perm_notifications">Accesso alle notifiche</string>
-<string name="perm_notifications_info">Badge e notifiche nel menu che si apre con una pressione prolungata</string>
-<string name="perm_accessibility">Servizio di accessibilità</string>
-<string name="perm_accessibility_info">Blocco schermo, app recenti e menu di accensione tramite gestures</string>
-<string name="perm_default">App Home predefinita</string>
-<string name="perm_default_info">Necessaria per le scorciatoie delle app</string>
-<string name="perm_allowed">Consentita</string>
-<string name="perm_allow">Consenti</string>
-<string name="perm_is_default">Predefinita</string>
-<string name="perm_set_default">Imposta</string>
-<plurals name="group_apps">
-    <item quantity="one">%1$d app</item>
-    <item quantity="other">%1$d app</item>
-</plurals>
-<plurals name="widget_count">
-    <item quantity="one">%1$d widget</item>
-    <item quantity="other">%1$d widget</item>
-</plurals>
-<!-- First run -->
-<string name="welcome_tagline">Una schermata Home senza accesso a Internet. Nulla di ciò che fa può uscire dal tuo telefono.</string>
-<string name="welcome_begin">Inizia</string>
-<string name="welcome_home_title">Prepara la tua schermata Home</string>
-<string name="welcome_home_body">Vulcan si apre quando premi Home. Puoi tornare indietro in qualsiasi momento dalle impostazioni di Android.</string>
-<string name="welcome_home_set">Imposta come app Home</string>
-<string name="welcome_not_now">Non ora</string>
-<string name="welcome_setup_title">Trasferisci la schermata Home</string>
-<string name="welcome_setup_body">Scegli un backup di %1$s per trasferire app, cartelle, dock, griglia e widget.</string>
-<string name="welcome_import">Importa da un altro launcher</string>
-<string name="welcome_restore">Ripristina un backup di Vulcan</string>
-<string name="welcome_fresh">Inizia da zero</string>
-<string name="widget_slot_add">Tocca per aggiungere</string>
-<string name="widget_slot_missing">App non installata</string>
-<string name="widget_slot_missing_toast">L’app di questo widget non è installata</string>
-<string name="widget_slot_describe">Aggiungi il widget %1$s</string>
-<string name="review_title">La schermata Home di %1$s</string>
-<string name="review_another">Scegli un altro file</string>
-<string name="format_nova" translatable="false">Nova</string>
-<string name="format_lawnchair" translatable="false">Lawnchair</string>
-<string name="format_octopi" translatable="false">Octopi</string>
-<string name="format_launcher3" translatable="false">Launcher3</string>
-<string name="import_is_vulcan">È un backup di Vulcan: usa Ripristina da un file.</string>
-<string name="import_unknown_shape">Sembra un backup di %1$s che Vulcan non riesce a leggere; potrebbe provenire da una versione più recente di %1$s</string>
-<string name="import_no_layout">Questo backup di %1$s non contiene una schermata Home</string>
-<string name="import_nothing">Nessuna delle app di questo backup è installata sul telefono</string>
-<string name="review_grid">%1$d × %2$d</string>
-<string name="review_grid_half">, celle a metà</string>
-<string name="review_grid_start">, inizia alla pagina %1$d</string>
-<string name="review_kept">Il pacchetto di icone, il tema e le altre impostazioni di Vulcan resteranno invariati.</string>
-<string name="review_newer">Questo backup proviene da una versione di %1$s più recente di quella supportata da Vulcan. Controlla l’anteprima prima di importarlo.</string>
-<string name="review_row_renamed">App rinominate</string>
-<plurals name="review_tabs"><item quantity="one">%1$d scheda</item><item quantity="other">%1$d schede</item></plurals>
-<plurals name="review_gestures"><item quantity="one">%1$d gesto</item><item quantity="other">%1$d gesti</item></plurals>
-<string name="review_comes_over">Viene trasferito</string>
-<string name="review_stays_behind">Resta dov’è</string>
-<string name="review_row_home">Schermata Home</string>
-<string name="review_where">%1$s, nella posizione originale</string>
-<string name="review_row_dock">Dock</string>
-<string name="review_widgets_later">%1$d, quando Android lo consentirà</string>
-<string name="review_row_grid">Griglia</string>
-<string name="review_row_drawer">App drawer (cassetto delle app)</string>
-<string name="review_only_in">Funziona solo in %1$s</string>
-<string name="review_not_installed">Non installata su questo telefono</string>
-<plurals name="review_icons"><item quantity="one">%1$d icona</item><item quantity="other">%1$d icone</item></plurals>
-<plurals name="review_icons_pages"><item quantity="one">%1$d icona su %2$d pagine della dock</item><item quantity="other">%1$d icone su %2$d pagine della dock</item></plurals>
-<string name="review_row_widgets">Widget</string>
-<plurals name="review_columns"><item quantity="one">%1$d colonna</item><item quantity="other">%1$d colonne</item></plurals>
-<plurals name="review_items_count"><item quantity="one">%1$d elemento</item><item quantity="other">%1$d elementi</item></plurals>
-<plurals name="review_apps"><item quantity="one">%1$d app</item><item quantity="other">%1$d app</item></plurals>
-<plurals name="review_folders"><item quantity="one">%1$d cartella</item><item quantity="other">%1$d cartelle</item></plurals>
-<plurals name="review_pages"><item quantity="one">%1$d pagina</item><item quantity="other">%1$d pagine</item></plurals>
-<plurals name="widgets_title"><item quantity="one">Ripristina il tuo widget</item><item quantity="other">Ripristina i tuoi %1$d widget</item></plurals>
-<string name="widgets_body">Android chiede una volta l’autorizzazione per mostrare i widget. Seleziona questa casella per ripristinare automaticamente tutti gli altri.</string>
-<string name="widgets_always">Consenti sempre a Vulcan</string>
-<string name="widgets_continue">Continua</string>
-<string name="widgets_skip">Salta per ora</string>
-<!-- App drawer › Tabs and Folders -->
-<string name="group_tabs">Schede</string>
-<string name="group_drawer_folders">Cartelle</string>
-<string name="set_tabBar">Barra delle schede</string>
-<string name="tab_bar_scroll">Scorrimento</string>
-<string name="tab_bar_wrap">A capo</string>
-<string name="names_and_more">%1$s e altre %2$d</string>
-<string name="tabs_in_bar">Nella barra delle schede</string>
-<string name="tabs_hint">Tocca una scheda per rinominarla o cambiarne il colore. Trascinala per spostarla; falla scorrere verso sinistra per eliminarla.</string>
-<string name="tab_hidden">Nascosta</string>
-<string name="tab_show">Mostra %s</string>
-<string name="tab_hide">Nascondi %s</string>
-<string name="folders_none">Ancora nessuna</string>
-<plurals name="folders_count">
-    <item quantity="one">%d cartella</item>
-    <item quantity="other">%d cartelle</item>
-</plurals>
-<string name="folders_in_grid">Cartelle nella griglia</string>
-<string name="folders_first">Prima</string>
-<string name="folders_sorted">Ordinate insieme alle app</string>
-<string name="your_folders">Le tue cartelle</string>
-<string name="folders_empty">Non ci sono ancora cartelle. Una cartella raccoglie le app sotto un’unica icona nel drawer.</string>
-<string name="folders_hint">Trascina una cartella per spostarla. Falla scorrere verso sinistra per eliminarla; le app torneranno nel drawer.</string>
-<string name="suggest_folders">Suggerisci cartelle</string>
-<string name="suggest_title">Cartelle suggerite</string>
-<string name="suggest_info">Raggruppate in base alla categoria indicata da ogni app. Le app già presenti in una cartella restano al loro posto.</string>
-<string name="create">Crea</string>
-<string name="create_n">Crea %d</string>
-<string name="done">Fine</string>
-<string name="delete_group_title">Eliminare %s?</string>
-<plurals name="delete_tab_message">
-    <item quantity="one">Verrà rimossa solo la scheda. La sua app resterà nel drawer.</item>
-    <item quantity="other">Verrà rimossa solo la scheda. Le sue %d app resteranno nel drawer.</item>
-</plurals>
-<plurals name="delete_folder_message">
-    <item quantity="one">Verrà rimossa solo la cartella. La sua app tornerà nel drawer.</item>
-    <item quantity="other">Verrà rimossa solo la cartella. Le sue %d app torneranno nel drawer.</item>
-</plurals>
-<plurals name="screens">
-    <item quantity="one">%1$d schermata</item>
-    <item quantity="other">%1$d schermate</item>
-</plurals>
-<plurals name="screens_matching">
-    <item quantity="one">%1$d schermata di %2$d</item>
-    <item quantity="other">%1$d schermate di %2$d</item>
-</plurals>
+    <string name="apply_style_paste">Incolla</string>
+    <string name="apply_style_review">Rivedi</string>
+    <string name="apply_style_invalid">Incolla un link valido con lo stile di Vulcan Designer.</string>
+    <string name="apply_style_empty_clipboard">Gli appunti non contengono link.</string>
+    <string name="apply_style_no_changes">Nessuna impostazione da modificare in questo link</string>
+    <string name="apply_style_apply">Applica</string>
+    <string name="apply_style_done">Stile applicato</string>
+    <plurals name="apply_style_confirm">
+        <item quantity="one">Applicare %1$d impostazione da questo link? Gli elementi della schermata Home resteranno salvati, anche se le modifiche alla griglia potrebbero spostarli.</item>
+        <item quantity="other">Applicare %1$d impostazioni da questo link? Gli elementi della schermata Home resteranno salvati, anche se le modifiche alla griglia potrebbero spostarli.</item>
+    </plurals>
+    <string name="import_launcher_backup">Importa da un altro launcher</string>
+    <string name="import_launcher_backup_info">Un file di backup di %1$s</string>
+    <string name="reset_defaults_info">Rimuove tutte le impostazioni e l’intero layout della schermata Home</string>
+    <string name="perm_intro">Vulcan non si connette mai a Internet. Queste autorizzazioni permettono di aggiungere funzionalità, che funzioneranno tutte soltanto dopo aver concesso le relative autorizzazioni nelle impostazioni di Android.</string>
+    <string name="perm_count">%1$d di %2$d consentite</string>
+    <string name="perm_notifications">Accesso alle notifiche</string>
+    <string name="perm_notifications_info">Badge e notifiche nel menu che si apre con una pressione prolungata</string>
+    <string name="perm_accessibility">Servizio di accessibilità</string>
+    <string name="perm_accessibility_info">Blocco schermo, app recenti e menu di accensione tramite gestures</string>
+    <string name="perm_default">App Home predefinita</string>
+    <string name="perm_default_info">Necessaria per le scorciatoie delle app</string>
+    <string name="perm_allowed">Consentita</string>
+    <string name="perm_allow">Consenti</string>
+    <string name="perm_is_default">Predefinita</string>
+    <string name="perm_set_default">Imposta</string>
+    <plurals name="group_apps">
+        <item quantity="one">%1$d app</item>
+        <item quantity="other">%1$d app</item>
+    </plurals>
+    <plurals name="widget_count">
+        <item quantity="one">%1$d widget</item>
+        <item quantity="other">%1$d widget</item>
+    </plurals>
+    <!-- First run -->
+    <string name="welcome_tagline">Una schermata Home senza accesso a Internet. Nulla di ciò che fa può uscire dal tuo telefono.</string>
+    <string name="welcome_begin">Inizia</string>
+    <string name="welcome_home_title">Prepara la tua schermata Home</string>
+    <string name="welcome_home_body">Vulcan si apre quando premi Home. Puoi tornare indietro in qualsiasi momento dalle impostazioni di Android.</string>
+    <string name="welcome_home_set">Imposta come app Home</string>
+    <string name="welcome_not_now">Non ora</string>
+    <string name="welcome_setup_title">Trasferisci la schermata Home</string>
+    <string name="welcome_setup_body">Scegli un backup di %1$s per trasferire app, cartelle, dock, griglia e widget.</string>
+    <string name="welcome_import">Importa da un altro launcher</string>
+    <string name="welcome_restore">Ripristina un backup di Vulcan</string>
+    <string name="welcome_fresh">Inizia da zero</string>
+    <string name="widget_slot_add">Tocca per aggiungere</string>
+    <string name="widget_slot_missing">App non installata</string>
+    <string name="widget_slot_missing_toast">L’app di questo widget non è installata</string>
+    <string name="widget_slot_describe">Aggiungi il widget %1$s</string>
+    <string name="review_title">La schermata Home di %1$s</string>
+    <string name="review_another">Scegli un altro file</string>
+    <string name="format_nova" translatable="false">Nova</string>
+    <string name="format_lawnchair" translatable="false">Lawnchair</string>
+    <string name="format_octopi" translatable="false">Octopi</string>
+    <string name="format_launcher3" translatable="false">Launcher3</string>
+    <string name="import_is_vulcan">È un backup di Vulcan: usa Ripristina da un file.</string>
+    <string name="import_unknown_shape">Sembra un backup di %1$s che Vulcan non riesce a leggere; potrebbe provenire da una versione più recente di %1$s</string>
+    <string name="import_no_layout">Questo backup di %1$s non contiene una schermata Home</string>
+    <string name="import_nothing">Nessuna delle app di questo backup è installata sul telefono</string>
+    <string name="review_grid">%1$d × %2$d</string>
+    <string name="review_grid_half">, celle a metà</string>
+    <string name="review_grid_start">, inizia alla pagina %1$d</string>
+    <string name="review_kept">Il pacchetto di icone, il tema e le altre impostazioni di Vulcan resteranno invariati.</string>
+    <string name="review_newer">Questo backup proviene da una versione di %1$s più recente di quella supportata da Vulcan. Controlla l’anteprima prima di importarlo.</string>
+    <string name="review_row_renamed">App rinominate</string>
+    <plurals name="review_tabs"><item quantity="one">%1$d scheda</item><item quantity="other">%1$d schede</item></plurals>
+    <plurals name="review_gestures"><item quantity="one">%1$d gesto</item><item quantity="other">%1$d gesti</item></plurals>
+    <string name="review_comes_over">Viene trasferito</string>
+    <string name="review_stays_behind">Resta dov’è</string>
+    <string name="review_row_home">Schermata Home</string>
+    <string name="review_where">%1$s, nella posizione originale</string>
+    <string name="review_row_dock">Dock</string>
+    <string name="review_widgets_later">%1$d, quando Android lo consentirà</string>
+    <string name="review_row_grid">Griglia</string>
+    <string name="review_row_drawer">App drawer (cassetto delle app)</string>
+    <string name="review_only_in">Funziona solo in %1$s</string>
+    <string name="review_not_installed">Non installata su questo telefono</string>
+    <plurals name="review_icons"><item quantity="one">%1$d icona</item><item quantity="other">%1$d icone</item></plurals>
+    <plurals name="review_icons_pages"><item quantity="one">%1$d icona su %2$d pagine della dock</item><item quantity="other">%1$d icone su %2$d pagine della dock</item></plurals>
+    <string name="review_row_widgets">Widget</string>
+    <plurals name="review_columns"><item quantity="one">%1$d colonna</item><item quantity="other">%1$d colonne</item></plurals>
+    <plurals name="review_items_count"><item quantity="one">%1$d elemento</item><item quantity="other">%1$d elementi</item></plurals>
+    <plurals name="review_apps"><item quantity="one">%1$d app</item><item quantity="other">%1$d app</item></plurals>
+    <plurals name="review_folders"><item quantity="one">%1$d cartella</item><item quantity="other">%1$d cartelle</item></plurals>
+    <plurals name="review_pages"><item quantity="one">%1$d pagina</item><item quantity="other">%1$d pagine</item></plurals>
+    <plurals name="widgets_title"><item quantity="one">Ripristina il tuo widget</item><item quantity="other">Ripristina i tuoi %1$d widget</item></plurals>
+    <string name="widgets_body">Android chiede una volta l’autorizzazione per mostrare i widget. Seleziona questa casella per ripristinare automaticamente tutti gli altri.</string>
+    <string name="widgets_always">Consenti sempre a Vulcan</string>
+    <string name="widgets_continue">Continua</string>
+    <string name="widgets_skip">Salta per ora</string>
+    <!-- App drawer › Tabs and Folders -->
+    <string name="group_tabs">Schede</string>
+    <string name="group_drawer_folders">Cartelle</string>
+    <string name="set_tabBar">Barra delle schede</string>
+    <string name="tab_bar_scroll">Scorrimento</string>
+    <string name="tab_bar_wrap">A capo</string>
+    <string name="names_and_more">%1$s e altre %2$d</string>
+    <string name="tabs_in_bar">Nella barra delle schede</string>
+    <string name="tabs_hint">Tocca una scheda per rinominarla o cambiarne il colore. Trascinala per spostarla; falla scorrere verso sinistra per eliminarla.</string>
+    <string name="tab_hidden">Nascosta</string>
+    <string name="tab_show">Mostra %s</string>
+    <string name="tab_hide">Nascondi %s</string>
+    <string name="folders_none">Ancora nessuna</string>
+    <plurals name="folders_count">
+        <item quantity="one">%d cartella</item>
+        <item quantity="other">%d cartelle</item>
+    </plurals>
+    <string name="folders_in_grid">Cartelle nella griglia</string>
+    <string name="folders_first">Prima</string>
+    <string name="folders_sorted">Ordinate insieme alle app</string>
+    <string name="your_folders">Le tue cartelle</string>
+    <string name="folders_empty">Non ci sono ancora cartelle. Una cartella raccoglie le app sotto un’unica icona nel drawer.</string>
+    <string name="folders_hint">Tocca una cartella per modificarla o mostra le sue app anche nel drawer. Trascina una per muoverla; scorri verso sinistra per eliminarla e riportare le sue app nel drawer.</string>
+    <string name="folders_hint_sorted">Le cartelle si trovano tra le app, all'interno dell'elenco nel drawer. Toccane una per modificarla o mostra le sue app anche nel drawer. Trascinane una per impostare l'ordine che mantengono; scorri verso sinistra per eliminarla.</string>
+    <string name="folder_keep_in_drawer">Mostra le app anche nel drawer</string>
+    <string name="folder_keep_in_drawer_info">Mantienile anche nell’elenco principale delle app.</string>
+    <string name="folder_apps_only_folder">%1$s · Solo nella cartella</string>
+    <string name="suggest_folders">Suggerisci cartelle</string>
+    <string name="suggest_title">Cartelle suggerite</string>
+    <string name="suggest_info">Raggruppate in base alla categoria indicata da ogni app. Le app già presenti in una cartella restano al loro posto.</string>
+    <string name="create">Crea</string>
+    <string name="create_n">Crea %d</string>
+    <string name="done">Fine</string>
+    <string name="delete_group_title">Eliminare %s?</string>
+    <plurals name="delete_tab_message">
+        <item quantity="one">Verrà rimossa solo la scheda. La sua app resterà nel drawer.</item>
+        <item quantity="other">Verrà rimossa solo la scheda. Le sue %d app resteranno nel drawer.</item>
+    </plurals>
+    <plurals name="delete_folder_message">
+        <item quantity="one">Verrà rimossa solo la cartella. La sua app tornerà nel drawer.</item>
+        <item quantity="other">Verrà rimossa solo la cartella. Le sue %d app torneranno nel drawer.</item>
+    </plurals>
+    <plurals name="screens">
+        <item quantity="one">%1$d schermata</item>
+        <item quantity="other">%1$d schermate</item>
+    </plurals>
+    <plurals name="screens_matching">
+        <item quantity="one">%1$d schermata di %2$d</item>
+        <item quantity="other">%1$d schermate di %2$d</item>
+    </plurals>
 </resources>
