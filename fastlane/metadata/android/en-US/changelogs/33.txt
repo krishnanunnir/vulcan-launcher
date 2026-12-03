@@ -1,0 +1,9 @@
+- Arrange apps is a drag grid shaped like your drawer
+- Drawer folders: choose whether their apps also stay in the main list
+- Long-press All apps to rename or recolour it; tabs are centred
+- Folders sort with apps as the preview shows
+- Drawer icons keep their size while you search
+- Two-finger swipes no longer read as pinches
+- The dock no longer vanishes after a double-tap
+- Sheets no longer cut off on Android 17; dock fix on Android 10
+- Search, backup and settings fixes
