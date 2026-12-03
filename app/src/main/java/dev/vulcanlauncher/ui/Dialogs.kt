@@ -59,7 +59,7 @@ fun VulcanActivity.styleDialog(d: AlertDialog, sheet: Boolean = false) {
                 attributes = attributes.apply { fitInsetsTypes = 0 }
                 setDecorFitsSystemWindows(false)
                 // Without this flag the system paints its own opaque black bar over the sheet's bottom, cutting off
-                // its buttons (Android 17, #148); the colour below only applies with it.
+                // its buttons (Android 17, #148); with it the bar stays transparent over the sheet.
                 addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
                 navigationBarColor = Color.TRANSPARENT
                 isNavigationBarContrastEnforced = false
