@@ -756,7 +756,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="delete_group_title">%s löschen?</string>
     <string name="done">Fertig</string>
     <string name="folders_empty">Noch keine Ordner. Ein Ordner bündelt Apps unter einem Symbol in der App-Übersicht.</string>
-    <string name="folders_first">Ordner zuerst</string>
+    <string name="folders_first">Zuerst</string>
     <string name="folders_hint">Ziehe einen Ordner, um ihn zu verschieben. Wische ihn nach links, um ihn zu löschen; die enthaltenen Apps kehren in die App-Übersicht zurück.</string>
     <string name="folders_in_grid">Ordner im Raster</string>
     <string name="folders_none">Noch keine vorhanden</string>
@@ -837,5 +837,16 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="set_searchShortcuts_info">Zum Beispiel „Neuer Tab“ oder „Schreiben“</string>
     <string name="work_needs_home">Lege Vulcan als Standard-Launcher fest, um Apps im Arbeitsprofil pausieren zu können</string>
     <string name="work_refused">Android hat das Arbeitsprofil nicht geändert</string>
-    <string name="folders_hint_sorted">Ordner werden entsprechend der Sortierung in der App-Übersicht zwischen den Apps einsortiert. Ziehe Ordner, um ihre Reihenfolge für den Tab „Ordner zuerst“ festzulegen. Wische einen Ordner nach links, um ihn zu löschen; die enthaltenen Apps kehren in die App-Übersicht zurück.</string>
+    <string name="a11y_folder_item">%1$s — Ordner</string>
+    <string name="arrange_empty">Keine Apps vorhanden</string>
+    <string name="arrange_grid_hint">Halte ein Symbol gedrückt und ziehe es, um es zu verschieben</string>
+    <string name="arrange_list_hint">Ziehe den Ziehpunkt oder halte eine Zeile gedrückt, um sie zu verschieben</string>
+    <string name="folder_apps_only_folder">%1$s · Nur im Ordner</string>
+    <string name="folder_keep_in_drawer">Apps in der App-Übersicht anzeigen</string>
+    <string name="folder_keep_in_drawer_info">Sie bleiben auch in der Hauptliste der Apps sichtbar</string>
+    <string name="folders_hint_sorted">Ordner werden entsprechend der Sortierung der App-Übersicht zwischen den Apps angeordnet. Tippe auf einen Ordner, um ihn zu bearbeiten oder seine Apps zusätzlich in der App-Übersicht anzuzeigen. Ziehe einen Ordner, um die Reihenfolge für die Option „Zuerst“ festzulegen. Wische einen Ordner nach links, um ihn zu löschen.</string>
+    <string name="moved_to_grid">Verschoben: Zeile %1$d, Spalte %2$d</string>
+    <string name="moved_to_slot">An Position %1$d verschoben</string>
+    <string name="move_left">Nach links verschieben</string>
+    <string name="move_right">Nach rechts verschieben</string>
 </resources>
