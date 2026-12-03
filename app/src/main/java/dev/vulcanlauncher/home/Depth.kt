@@ -42,20 +42,26 @@ class Depth(private val a: MainActivity) {
         if (!fromAnim) cancel()
         val clamped = p.coerceIn(0f, 1f)
         value = clamped
-        // Dark status bar icons while a light panel covers home.
+        // Dark status and navigation bar icons while a light panel covers home ("darkStatusIcons" is only for the
+        // status bar over a light wallpaper).
         @Suppress("DEPRECATION")
         a.window.decorView.apply {
+            val housing = a.looks.drawerStyle() == DrawerStyle.HOUSING
             val light =
                 lightStatusIcons(
                     clamped,
                     a.m3.dark,
                     a.overlay?.kind,
-                    a.looks.drawerStyle() == DrawerStyle.HOUSING,
+                    housing,
                     a.looks.on("darkStatusIcons") && !a.welcoming,
                 )
+            val lightNav = lightStatusIcons(clamped, a.m3.dark, a.overlay?.kind, housing, false)
+            val bits = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
             val f =
-                if (light) systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-                else systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+                systemUiVisibility and
+                    bits.inv() or
+                    (if (light) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else 0) or
+                    (if (lightNav) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0)
             if (f != systemUiVisibility) systemUiVisibility = f
         }
         val s = 1 - 0.04f * clamped
