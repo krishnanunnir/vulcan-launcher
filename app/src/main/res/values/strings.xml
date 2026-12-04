@@ -617,6 +617,9 @@
     <!-- The last two of a list: "Lawnchair or Octopi". -->
     <string name="list_or">%1$s or %2$s</string>
     <string name="not_vulcan_backup">Not a Vulcan backup</string>
+    <string name="backup_empty">The file is empty. The backup may not have finished saving.</string>
+    <string name="backup_other_launcher">That\'s another launcher\'s backup: use Import from another launcher.</string>
+    <string name="backup_newer">Made by a newer Vulcan. Update Vulcan to restore it.</string>
     <string name="backup_too_large">The file is too large to be a backup</string>
     <string name="auto_backup_not_saved">The automatic backup couldn’t be saved</string>
     <string name="restore_not_saved">The restored setup couldn’t be saved</string>

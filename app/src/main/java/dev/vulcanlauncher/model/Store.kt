@@ -655,7 +655,7 @@ class Store(private val context: Context) {
         val (files, rejected) =
             backup.value
                 ?: throw IllegalArgumentException(
-                    backup.dropped.firstOrNull() ?: context.getString(R.string.not_vulcan_backup),
+                    backup.dropped.firstOrNull() ?: context.getString(notBackupReason(json)),
                 )
         // ponytail: three commits, not one transaction; an I/O failure between them can mix old and new files (each
         // failed commit throws, and the auto-backup just written restores the rest). Upgrade if a mixed restore is ever
@@ -956,7 +956,8 @@ typealias BackupFiles = Pair<Map<String, Map<String, String>>, List<String>>
  */
 fun decodeBackup(text: String, cls: (pkg: String, user: Long) -> String? = { _, _ -> null }): Decoded<BackupFiles> =
     runCatching {
-        // Not JSON at all (cut short, binary, an array): no reason, the parser's own text is no message to show.
+        // Not JSON at all (cut short, binary, an array): no reason, the parser's own text is no message to show
+        // (notBackupReason says which).
         val root = runCatching { JSONObject(text) }.getOrNull() ?: return Decoded(null)
         when (root.optString("format")) {
             "vulcan-backup-2" -> Decoded(readableBackupFiles(root, cls))
@@ -965,6 +966,21 @@ fun decodeBackup(text: String, cls: (pkg: String, user: Long) -> String? = { _, 
         }
     }
     .getOrElse { Decoded(null, listOf(it.message ?: it.toString())) }
+
+/** Why [decodeBackup] refused [text] without a reason of its own, as a string resource (#167). */
+fun notBackupReason(text: String): Int {
+    val t = text.removePrefix("\uFEFF").trim()
+    return when {
+        t.isEmpty() -> R.string.backup_empty
+        // A zip: Lawnchair's and Nova's backups are.
+        t.startsWith("PK") -> R.string.backup_other_launcher
+        runCatching { JSONObject(t).optString("format") }
+            .getOrNull()
+            ?.let { it.startsWith("vulcan-backup-") && it !in listOf("vulcan-backup-1", "vulcan-backup-2") } == true ->
+            R.string.backup_newer
+        else -> R.string.not_vulcan_backup
+    }
+}
 
 /** The layout held in backup [text], whichever format it is in, or null when it holds none this build can read. */
 fun backupLayout(text: String): StoredLayout? =

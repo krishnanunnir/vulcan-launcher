@@ -12,6 +12,17 @@ import org.junit.Test
 
 class StoreTest {
     @Test
+    fun refusedBackupsSayWhy() {
+        assertEquals(dev.vulcanlauncher.R.string.backup_empty, notBackupReason(" \n"))
+        assertEquals(dev.vulcanlauncher.R.string.backup_empty, notBackupReason("\uFEFF"))
+        assertEquals(dev.vulcanlauncher.R.string.backup_other_launcher, notBackupReason("PK\u0003\u0004rest"))
+        assertEquals(dev.vulcanlauncher.R.string.backup_newer, notBackupReason("""{"format":"vulcan-backup-9"}"""))
+        assertEquals(dev.vulcanlauncher.R.string.not_vulcan_backup, notBackupReason("""{"format":"vulcan-backup-2"}"""))
+        assertEquals(dev.vulcanlauncher.R.string.not_vulcan_backup, notBackupReason("""{"a":1}"""))
+        assertEquals(dev.vulcanlauncher.R.string.not_vulcan_backup, notBackupReason("<html>"))
+    }
+
+    @Test
     fun widgetStacks() {
         val a = Item(1, 2, 0, 4, 2, widgetId = 7)
         val stack = a.withWidgets(a.widgetIds + listOf(8, 9))!!
