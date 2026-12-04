@@ -22,7 +22,7 @@ It has no `INTERNET` permission, and the Permissions table in docs/PERMISSIONS.m
 - Runs on stock Android and OEM skins. Samsung One UI is the primary test device, and some platform features (cross-window blur) behave differently there.
 
 ## Capabilities and Constraints
-- The hard rules (no network, justified permissions, no runtime dependencies, no Nova code) are in `CLAUDE.md`. Architecture is in `docs/ARCHITECTURE.md`; what's out of scope is in docs/GUIDE.md.
+- The hard rules (no network, justified permissions, no runtime dependencies, no Nova code) are held by `RulesTest`. Architecture is in `docs/ARCHITECTURE.md`; what's out of scope is in docs/GUIDE.md.
 - Optional permissions stay off until the user turns on the feature that needs them.
 
 ## Brand Commitments

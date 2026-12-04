@@ -116,6 +116,9 @@ esac
 
 
 
+# Not Gradle's: without JAVA_HOME, use Homebrew's JDK 21 (docs/BUILDING.md) rather than fail with "no Java runtime".
+brew_jdk=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
+[ -z "$JAVA_HOME" ] && [ -x "$brew_jdk/bin/java" ] && JAVA_HOME=$brew_jdk
 # Determine the Java command to use to start the JVM.
 if [ -n "$JAVA_HOME" ] ; then
     if [ -x "$JAVA_HOME/jre/sh/java" ] ; then

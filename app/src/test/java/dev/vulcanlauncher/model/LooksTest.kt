@@ -116,12 +116,17 @@ class LooksTest {
     }
 
     /**
-     * Settings must not grow without end (CLAUDE.md). A new setting replaces or merges an old one; raising
-     * [SETTINGS_BUDGET] needs the owner's yes, said in the commit message. Gestures are one row per input, so exempt.
+     * Settings must not grow without end: "calm by default" means fewer, better settings. A new setting replaces or
+     * merges an old one; raising [SETTINGS_BUDGET] needs the owner's yes, said in the commit message. Gestures are one
+     * row per input, so exempt.
      */
     @Test
     fun settingsStayWithinBudget() {
-        assertTrue("${LOOKS.size} settings, budget $SETTINGS_BUDGET", LOOKS.size <= SETTINGS_BUDGET)
+        assertTrue(
+            "${LOOKS.size} settings, budget $SETTINGS_BUDGET. Don't raise the budget to pass: merge or replace a setting, " +
+                "or stop and ask the owner, and leave this failing until they say yes.",
+            LOOKS.size <= SETTINGS_BUDGET,
+        )
         for ((group, sections) in SECTIONS) for ((title, keys) in sections) if (keys !== GESTURE_KEYS)
             assertTrue("$group section $title has ${keys.size} rows", keys.size <= MAX_SECTION_ROWS)
     }
