@@ -8,11 +8,11 @@ body:
         Vulcan has no internet permission and aims to stay calm by default while covering Nova-level depth. Before suggesting a feature, please check [what Vulcan won't do](https://github.com/krishnanunnir/vulcan-launcher/blob/main/docs/GUIDE.md#what-it-wont-do) and search [existing issues](https://github.com/krishnanunnir/vulcan-launcher/issues).
 
   - type: textarea
-    id: problem
+    id: description
     attributes:
-      label: Problem or use case
-      description: What are you trying to do that Vulcan currently makes hard or doesn't support?
-      placeholder: Describe the real-world workflow or limitation...
+      label: Description
+      description: What would you like to see in Vulcan, and what problem or use case does it solve?
+      placeholder: Describe the feature or limitation...
     validations:
       required: true
 
@@ -23,7 +23,7 @@ body:
       description: How should this work? If you're coming from Nova or another launcher, describe how it worked there.
       placeholder: Describe the behavior, interaction, or setting you have in mind...
     validations:
-      required: true
+      required: false
 
   - type: dropdown
     id: area
@@ -61,6 +61,6 @@ body:
       label: Before submitting
       options:
         - label: This feature works offline and does not require internet access or cloud services.
-          required: true
+          required: false
         - label: I searched existing issues to make sure this hasn't already been requested.
-          required: true
+          required: false

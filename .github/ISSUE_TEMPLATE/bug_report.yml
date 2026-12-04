@@ -7,6 +7,15 @@ body:
       value: |
         Thanks for reporting a bug. Before submitting, please check the [known limitations](https://github.com/krishnanunnir/vulcan-launcher/blob/main/docs/GUIDE.md#known-limitations) and search [existing issues](https://github.com/krishnanunnir/vulcan-launcher/issues).
 
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: Explain what happened and what you expected to happen instead.
+      placeholder: Describe the bug clearly...
+    validations:
+      required: true
+
   - type: input
     id: version
     attributes:
@@ -14,7 +23,7 @@ body:
       description: Shown at the top of Vulcan Settings (long-press an empty spot on the home screen → Settings).
       placeholder: e.g. 0.34.1
     validations:
-      required: true
+      required: false
 
   - type: dropdown
     id: install-source
@@ -28,7 +37,7 @@ body:
         - Built from source
         - Other
     validations:
-      required: true
+      required: false
 
   - type: input
     id: device
@@ -37,7 +46,28 @@ body:
       description: Include your phone model, Android version, and OEM skin if applicable.
       placeholder: e.g. Galaxy S23, Android 16 (One UI 8) or Pixel 8, Android 15
     validations:
-      required: true
+      required: false
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the steps needed to trigger the issue.
+      placeholder: |
+        1. Open ...
+        2. Tap or swipe ...
+        3. Observe ...
+    validations:
+      required: false
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or screen recording
+      description: Drag and drop, paste, or attach screenshots or a short screen recording showing the issue.
+      placeholder: Drop screenshots or a short video here (if applicable).
+    validations:
+      required: false
 
   - type: dropdown
     id: area
@@ -57,36 +87,6 @@ body:
         - Backup, restore & import
         - Settings
         - Crash / other
-    validations:
-      required: false
-
-  - type: textarea
-    id: description
-    attributes:
-      label: Description
-      description: Explain what happened and what you expected to happen instead.
-      placeholder: Describe the bug clearly...
-    validations:
-      required: true
-
-  - type: textarea
-    id: steps
-    attributes:
-      label: Steps to reproduce
-      description: List the steps needed to trigger the issue.
-      placeholder: |
-        1. Open ...
-        2. Tap or swipe ...
-        3. Observe ...
-    validations:
-      required: true
-
-  - type: textarea
-    id: screenshots
-    attributes:
-      label: Screenshots or screen recording
-      description: Drag and drop, paste, or attach screenshots or a short screen recording showing the issue.
-      placeholder: Drop screenshots or a short video here (if applicable).
     validations:
       required: false
 
