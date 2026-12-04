@@ -216,11 +216,11 @@ class GlyphIcon(
 
 /** Fill of folder icons, also used by the hover disc that previews a new folder. */
 // A chosen colour is as solid as the theme's: at 60% a dark wallpaper showed through, and the icon was darker than its
-// open window.
+// open window. Folder opacity scales it, so a see-through window gets a see-through icon too (#168); 100% is unchanged.
 fun MainActivity.folderTint() =
     (if (looks.str("folderColor") == "system") m3.surfaceHigh else looks.color("folderColor")) and
         0xFFFFFF or
-        0xE6000000.toInt()
+        ((0xE6 * looks.int("folderAlpha") / 100) shl 24)
 
 fun MainActivity.folderIcon(children: List<Item>) =
     FolderIcon(
