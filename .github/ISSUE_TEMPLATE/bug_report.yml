@@ -1,0 +1,99 @@
+name: Bug report
+description: Report something that isn't working in Vulcan.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Before submitting, please check the [known limitations](https://github.com/krishnanunnir/vulcan-launcher/blob/main/docs/GUIDE.md#known-limitations) and search [existing issues](https://github.com/krishnanunnir/vulcan-launcher/issues).
+
+  - type: input
+    id: version
+    attributes:
+      label: Vulcan version
+      description: Shown at the top of Vulcan Settings (long-press an empty spot on the home screen → Settings).
+      placeholder: e.g. 0.34.1
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install-source
+    attributes:
+      label: Install source
+      description: Where did you install Vulcan from?
+      options:
+        - F-Droid
+        - Obtainium
+        - GitHub Releases APK
+        - Built from source
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+      description: Include your phone model, Android version, and OEM skin if applicable.
+      placeholder: e.g. Galaxy S23, Android 16 (One UI 8) or Pixel 8, Android 15
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area of Vulcan
+      description: Which part of the launcher is affected?
+      options:
+        - Home screen & dock
+        - App drawer
+        - Folders
+        - Search
+        - Gestures
+        - Widgets
+        - Icons, look & night mode
+        - Now page
+        - Badges
+        - Backup, restore & import
+        - Settings
+        - Crash / other
+    validations:
+      required: false
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: Explain what happened and what you expected to happen instead.
+      placeholder: Describe the bug clearly...
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the steps needed to trigger the issue.
+      placeholder: |
+        1. Open ...
+        2. Tap or swipe ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or screen recording
+      description: Drag and drop, paste, or attach screenshots or a short screen recording showing the issue.
+      placeholder: Drop screenshots or a short video here (if applicable).
+    validations:
+      required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Optional — relevant settings (e.g. grid size, 3-button vs gesture nav, icon pack), crash details, or a backup file if this involves layout or launcher import.
+    validations:
+      required: false
