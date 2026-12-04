@@ -79,4 +79,5 @@ tasks.withType<Test>().configureEach {
     inputs.dir(rootProject.file("flows"))
     inputs.dir("src/main/res")
     inputs.dir("src/main/java") // LooksTest.everyKeyReadExists reads the setting keys the sources use
+    inputs.files("src/main/AndroidManifest.xml", "build.gradle.kts", rootProject.file("docs/PERMISSIONS.md")) // RulesTest
 }
