@@ -22,6 +22,8 @@ class Symbol(private val name: String, private val color: Int, private val size:
             strokeJoin = Paint.Join.ROUND
         }
     private var opacity = 255
+    private val tmpRect = RectF()
+    private val tmpPath = Path()
     private lateinit var c: Canvas
 
     override fun getIntrinsicWidth() = size
@@ -53,28 +55,30 @@ class Symbol(private val name: String, private val color: Int, private val size:
 
     private fun rect(l: Float, t: Float, r: Float, b: Float, rad: Float, filled: Boolean = false) {
         if (filled) fill() else stroke()
-        c.drawRoundRect(RectF(l, t, r, b), rad, rad, paint)
+        tmpRect.set(l, t, r, b)
+        c.drawRoundRect(tmpRect, rad, rad, paint)
     }
 
     private fun arc(l: Float, t: Float, r: Float, b: Float, start: Float, sweep: Float) {
         stroke()
-        c.drawArc(RectF(l, t, r, b), start, sweep, false, paint)
+        tmpRect.set(l, t, r, b)
+        c.drawArc(tmpRect, start, sweep, false, paint)
     }
 
     private fun poly(vararg p: Float, close: Boolean = false, filled: Boolean = false) {
-        val path =
-            Path().apply {
-                moveTo(p[0], p[1])
-                for (i in 2 until p.size step 2) lineTo(p[i], p[i + 1])
-                if (close) close()
-            }
+        tmpPath.rewind()
+        tmpPath.moveTo(p[0], p[1])
+        for (i in 2 until p.size step 2) tmpPath.lineTo(p[i], p[i + 1])
+        if (close) tmpPath.close()
         if (filled) fill() else stroke()
-        c.drawPath(path, paint)
+        c.drawPath(tmpPath, paint)
     }
 
     private fun path(filled: Boolean = false, build: Path.() -> Unit) {
         if (filled) fill() else stroke()
-        c.drawPath(Path().apply(build), paint)
+        tmpPath.rewind()
+        tmpPath.build()
+        c.drawPath(tmpPath, paint)
     }
 
     private fun eye() {

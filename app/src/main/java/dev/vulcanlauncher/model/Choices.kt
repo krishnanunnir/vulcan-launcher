@@ -31,7 +31,9 @@ enum class DockBg(val key: String) {
         get() = this != HOUSING && this != NONE
 
     companion object {
-        fun of(key: String) = entries.firstOrNull { it.key == key } ?: NONE
+        private val byKey = entries.associateBy { it.key }
+
+        fun of(key: String) = byKey[key] ?: NONE
     }
 }
 
@@ -44,7 +46,9 @@ enum class DrawerStyle(val key: String) {
     PAGES("pages");
 
     companion object {
-        fun of(key: String) = entries.firstOrNull { it.key == key } ?: GRID
+        private val byKey = entries.associateBy { it.key }
+
+        fun of(key: String) = byKey[key] ?: GRID
     }
 }
 
@@ -59,7 +63,9 @@ enum class BadgeMode(val key: String) {
         get() = this != OFF
 
     companion object {
-        fun of(key: String) = entries.firstOrNull { it.key == key } ?: OFF
+        private val byKey = entries.associateBy { it.key }
+
+        fun of(key: String) = byKey[key] ?: OFF
     }
 }
 
@@ -76,7 +82,9 @@ enum class NightMode(val key: String) {
         get() = this == SCHEDULE || this == SUN
 
     companion object {
-        fun of(key: String) = entries.firstOrNull { it.key == key } ?: SYSTEM
+        private val byKey = entries.associateBy { it.key }
+
+        fun of(key: String) = byKey[key] ?: SYSTEM
     }
 }
 

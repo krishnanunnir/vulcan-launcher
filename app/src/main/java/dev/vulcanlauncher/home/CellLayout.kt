@@ -240,22 +240,23 @@ class CellLayout(context: Context, val cols: Int, val rows: Int, val page: Int, 
         }
     }
 
-    private fun cellRect(x: Int, y: Int, w: Int, h: Int, inset: Float) =
-        (if (transposed)
-                RectF(
-                    (y * cellH).toFloat(),
-                    (x * cellW).toFloat(),
-                    ((y + h) * cellH).toFloat(),
-                    ((x + w) * cellW).toFloat(),
-                )
-            else
-                RectF(
-                    spanLeft(x, w).toFloat(),
-                    (y * cellH).toFloat(),
-                    (spanLeft(x, w) + w * cellW).toFloat(),
-                    ((y + h) * cellH).toFloat(),
-                ))
-            .apply { inset(inset, inset) }
+    private val tmpRect = RectF()
+
+    private fun cellRect(x: Int, y: Int, w: Int, h: Int, inset: Float): RectF {
+        if (transposed)
+            tmpRect.set(
+                (y * cellH).toFloat(),
+                (x * cellW).toFloat(),
+                ((y + h) * cellH).toFloat(),
+                ((x + w) * cellW).toFloat(),
+            )
+        else {
+            val left = spanLeft(x, w).toFloat()
+            tmpRect.set(left, (y * cellH).toFloat(), left + w * cellW, ((y + h) * cellH).toFloat())
+        }
+        tmpRect.inset(inset, inset)
+        return tmpRect
+    }
 
     override fun dispatchDraw(canvas: Canvas) {
         val d = resources.displayMetrics.density

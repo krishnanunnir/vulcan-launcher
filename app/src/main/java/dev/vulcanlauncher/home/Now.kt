@@ -156,8 +156,9 @@ class NowAhead(private val a: MainActivity) {
     fun prepare() {
         ready = null
         a.root.removeCallbacks(builder)
-        // Not behind another app: a notification there would build a page nobody sees, and onResume builds it anyway.
-        if (a.resumed && a.looks.on("nowPage")) a.root.postDelayed(builder, 800)
+        // Only prebuild while home is resumed and swipe-right actually pulls the Now page (otherwise no touch gesture
+        // needs it ahead of time, saving ~100 detached views and widget frames at idle).
+        if (a.resumed && a.looks.on("nowPage") && a.looks.str("g_swipeRight") == "now") a.root.postDelayed(builder, 800)
     }
 
     /** Drops any prebuilt panel and cancels a pending build (called on rebuild/destroy). */

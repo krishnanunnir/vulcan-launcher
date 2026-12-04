@@ -220,7 +220,7 @@ class Workspace(context: Context) : ViewGroup(context) {
         // (#70).
         for (i in 0 until childCount) getChildAt(i).apply {
             val o = (i * w - l) / w.toFloat()
-            applyTransform(if (gap > 0f) PageTransform() else pageTransform(effect, o))
+            applyTransform(if (gap > 0f) IDENTITY_TRANSFORM else pageTransform(effect, o))
             if (gap > 0f) translationX = gap * o.coerceIn(-1f, 1f)
             val type = if (moving && abs(o) < 1f) LAYER_TYPE_HARDWARE else LAYER_TYPE_NONE
             if (layerType != type) setLayerType(type, null)

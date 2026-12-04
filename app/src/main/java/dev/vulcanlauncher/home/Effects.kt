@@ -55,9 +55,11 @@ data class PageTransform(
     val clipLeft: Float = 0f,
 )
 
+internal val IDENTITY_TRANSFORM = PageTransform()
+
 /** [o] is the page's offset from the screen in page widths: 0 = on screen, -1 = one page left, 1 = one page right. */
 fun pageTransform(effect: String, o: Float): PageTransform {
-    if (o == 0f || abs(o) >= 1f) return PageTransform()
+    if (o == 0f || abs(o) >= 1f || effect == "simple") return IDENTITY_TRANSFORM
     val a = abs(o)
     return when (effect) {
         "cube" -> PageTransform(rotationY = 90 * o, pivotX = if (o < 0) 1f else 0f)
@@ -67,18 +69,33 @@ fun pageTransform(effect: String, o: Float): PageTransform {
         "accordion" -> PageTransform(scaleX = 1 - a, pivotX = if (o < 0) 0f else 1f, tx = 0f)
         "cardStack" ->
             if (o > 0) PageTransform(tx = -o, scaleX = 1 - a / 4, scaleY = 1 - a / 4, alpha = 1 - a)
-            else PageTransform()
+            else IDENTITY_TRANSFORM
         "inOut" -> PageTransform(scaleX = 1 - a * 0.3f, scaleY = 1 - a * 0.3f)
         "revolvingDoor" -> PageTransform(rotationY = -90 * o, pivotX = 0f)
         "tablet" -> PageTransform(rotationY = -30 * o)
         "throw" -> PageTransform(rotation = 25 * o, pivotY = 1f, alpha = 1 - a / 2)
-        "wipe" -> if (o > 0) PageTransform(tx = -o, clipLeft = o) else PageTransform()
+        "wipe" -> if (o > 0) PageTransform(tx = -o, clipLeft = o) else IDENTITY_TRANSFORM
         "zoomFade" -> PageTransform(tx = -o, scaleX = 1 - a / 2, scaleY = 1 - a / 2, alpha = 1 - a)
-        else -> PageTransform()
+        else -> IDENTITY_TRANSFORM
     }
 }
 
 fun View.applyTransform(t: PageTransform) {
+    if (t === IDENTITY_TRANSFORM) {
+        if (rotationX != 0f) rotationX = 0f
+        if (rotationY != 0f) rotationY = 0f
+        if (rotation != 0f) rotation = 0f
+        if (scaleX != 1f) scaleX = 1f
+        if (scaleY != 1f) scaleY = 1f
+        if (alpha != 1f) alpha = 1f
+        if (translationX != 0f) translationX = 0f
+        val px = 0.5f * width
+        val py = 0.5f * height
+        if (pivotX != px) pivotX = px
+        if (pivotY != py) pivotY = py
+        if (clipBounds != null) clipBounds = null
+        return
+    }
     rotationX = t.rotationX
     rotationY = t.rotationY
     rotation = t.rotation
