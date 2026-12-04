@@ -68,32 +68,3 @@ body:
       placeholder: Drop screenshots or a short video here (if applicable).
     validations:
       required: false
-
-  - type: dropdown
-    id: area
-    attributes:
-      label: Area of Vulcan
-      description: Which part of the launcher is affected?
-      options:
-        - Home screen & dock
-        - App drawer
-        - Folders
-        - Search
-        - Gestures
-        - Widgets
-        - Icons, look & night mode
-        - Now page
-        - Badges
-        - Backup, restore & import
-        - Settings
-        - Crash / other
-    validations:
-      required: false
-
-  - type: textarea
-    id: context
-    attributes:
-      label: Additional context
-      description: Optional — relevant settings (e.g. grid size, 3-button vs gesture nav, icon pack), crash details, or a backup file if this involves layout or launcher import.
-    validations:
-      required: false

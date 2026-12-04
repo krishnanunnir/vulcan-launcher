@@ -25,27 +25,6 @@ body:
     validations:
       required: false
 
-  - type: dropdown
-    id: area
-    attributes:
-      label: Area of Vulcan
-      description: Which part of the launcher does this relate to?
-      options:
-        - Home screen & dock
-        - App drawer
-        - Folders
-        - Search
-        - Gestures
-        - Widgets
-        - Icons, look & night mode
-        - Now page
-        - Badges
-        - Backup, restore & import
-        - Settings
-        - Other
-    validations:
-      required: false
-
   - type: textarea
     id: examples
     attributes:
