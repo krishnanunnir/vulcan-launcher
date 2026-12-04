@@ -31,16 +31,9 @@ enum class DockBg(val key: String) {
         get() = this != HOUSING && this != NONE
 
     companion object {
-        fun of(key: String) =
-            when (key) {
-                "housing" -> HOUSING
-                "glass" -> GLASS
-                "none" -> NONE
-                "rect" -> RECT
-                "rounded" -> ROUNDED
-                "card" -> CARD
-                else -> NONE
-            }
+        private val byKey = entries.associateBy { it.key }
+
+        fun of(key: String) = byKey[key] ?: NONE
     }
 }
 
@@ -53,15 +46,9 @@ enum class DrawerStyle(val key: String) {
     PAGES("pages");
 
     companion object {
-        fun of(key: String) =
-            when (key) {
-                "housing" -> HOUSING
-                "glass" -> GLASS
-                "grid" -> GRID
-                "list" -> LIST
-                "pages" -> PAGES
-                else -> GRID
-            }
+        private val byKey = entries.associateBy { it.key }
+
+        fun of(key: String) = byKey[key] ?: GRID
     }
 }
 
@@ -76,14 +63,9 @@ enum class BadgeMode(val key: String) {
         get() = this != OFF
 
     companion object {
-        fun of(key: String) =
-            when (key) {
-                "off" -> OFF
-                "dots" -> DOTS
-                "numeric" -> NUMERIC
-                "dynamic" -> DYNAMIC
-                else -> OFF
-            }
+        private val byKey = entries.associateBy { it.key }
+
+        fun of(key: String) = byKey[key] ?: OFF
     }
 }
 
@@ -100,15 +82,9 @@ enum class NightMode(val key: String) {
         get() = this == SCHEDULE || this == SUN
 
     companion object {
-        fun of(key: String) =
-            when (key) {
-                "off" -> OFF
-                "on" -> ON
-                "system" -> SYSTEM
-                "schedule" -> SCHEDULE
-                "sun" -> SUN
-                else -> SYSTEM
-            }
+        private val byKey = entries.associateBy { it.key }
+
+        fun of(key: String) = byKey[key] ?: SYSTEM
     }
 }
 

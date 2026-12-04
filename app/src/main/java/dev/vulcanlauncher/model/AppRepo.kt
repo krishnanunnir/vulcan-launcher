@@ -36,8 +36,8 @@ class App(val info: LauncherActivityInfo, val serial: Long, labelOf: (App) -> St
  */
 fun iconCacheCapacity(maxMemoryBytes: Long): Int = ((maxMemoryBytes / 32) / (110 * 1024)).coerceIn(64, 112).toInt()
 
-/** Icons kept in memory while home is hidden or after the drawer closes: one full screen, so coming back draws fast. */
-const val ICONS_KEPT_HIDDEN = 28
+/** Icons kept in memory while home is hidden: a full drawer screen plus home/dock, so coming back draws fast. */
+const val ICONS_KEPT_HIDDEN = 48
 
 /**
  * The installed apps of every profile, with their labels, icons and shortcuts. Owns the icon caches. [context] is the
@@ -209,6 +209,7 @@ class AppRepo(
             }
             if (updated != dateIcons) {
                 dateIcons = updated
+                dateIconsVersion++
                 writeDateIconsCache(updated)
             }
         } else {
@@ -216,17 +217,32 @@ class AppRepo(
             if (cached != null) {
                 dateIcons = cached
                 dateIconsLoaded = true
+                val ver = dateIconsVersion
                 // Verify off the UI thread so cold start skips the full GET_META_DATA binder scan across all apps.
                 iconLoader.execute {
                     val fresh = runCatching { queryAllDateIcons() }.getOrNull() ?: return@execute
-                    if (fresh != dateIcons) {
+                    ui.post {
+                        if (dateIconsVersion != ver || fresh == dateIcons) return@post
+                        val diffPkgs = HashSet<String>()
+                        for (k in dateIcons.keys) if (fresh[k] != dateIcons[k]) diffPkgs.add(k.substringBefore('/'))
+                        for (k in fresh.keys) if (dateIcons[k] != fresh[k]) diffPkgs.add(k.substringBefore('/'))
                         dateIcons = fresh
-                        writeDateIconsCache(fresh)
+                        dateIconsVersion++
+                        if (diffPkgs.isNotEmpty()) {
+                            iconCache
+                                .snapshot()
+                                .keys
+                                .filter { it.substringBefore('/') in diffPkgs }
+                                .forEach(iconCache::remove)
+                            appCache.forget(diffPkgs)
+                        }
+                        iconLoader.execute { writeDateIconsCache(fresh) }
                     }
                 }
             } else {
                 dateIcons = queryAllDateIcons()
                 dateIconsLoaded = true
+                dateIconsVersion++
                 writeDateIconsCache(dateIcons)
             }
         }
@@ -325,7 +341,11 @@ class AppRepo(
                     BitmapDrawable(
                         resources,
                         hardware(
-                            appCache.icon(a, if (dated == null) custom else "$custom|day$day") {
+                            appCache.icon(
+                                a,
+                                if (dated == null) custom else "$custom|day$day",
+                                ownsBitmap = custom.isEmpty(),
+                            ) {
                                 (icons.get(a.pkg, a.cls, custom) {
                                         dated?.takeIf { it != 0 }?.let { dateIcon(a, it, day) }
                                             ?: a.info.getBadgedIcon(0)
@@ -343,6 +363,7 @@ class AppRepo(
      * a Samsung live icon.
      */
     @Volatile private var dateIcons: Map<String, Int> = emptyMap()
+    private var dateIconsVersion = 0
 
     /** Day [day]'s drawable from [a]'s dynamic-icon [array], as Launcher3 picks it for Google Calendar. */
     private fun dateIcon(a: App, array: Int, day: Int): Drawable? = runCatching {

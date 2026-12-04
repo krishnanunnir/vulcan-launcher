@@ -38,18 +38,23 @@ fun searchForm(s: String): String {
     }
     val norm = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD)
     val sb = StringBuilder(norm.length)
-    for (i in 0 until norm.length) {
-        val c = norm[i]
-        val type = Character.getType(c)
-        if (type == Character.NON_SPACING_MARK.toInt()) continue
-        if (
-            Character.isLetterOrDigit(c) ||
-                type == Character.LETTER_NUMBER.toInt() ||
-                type == Character.OTHER_NUMBER.toInt() ||
-                c == ' ' ||
-                c in '\t'..'\r'
-        )
-            sb.append(c)
+    var i = 0
+    while (i < norm.length) {
+        val cp = Character.codePointAt(norm, i)
+        val n = Character.charCount(cp)
+        val type = Character.getType(cp)
+        if (type != Character.NON_SPACING_MARK.toInt()) {
+            if (
+                Character.isLetterOrDigit(cp) ||
+                    type == Character.LETTER_NUMBER.toInt() ||
+                    type == Character.OTHER_NUMBER.toInt() ||
+                    cp == ' '.code ||
+                    cp in '\t'.code..'\r'.code
+            ) {
+                sb.appendCodePoint(cp)
+            }
+        }
+        i += n
     }
     return trimWhitespace(sb)
 }
@@ -96,7 +101,7 @@ internal fun matchNormalized(l: String, s: String, sHasSpace: Boolean = s.any(::
         }
         if (matched == sLen) return 2
     }
-    if (sLen >= 4 && !sHasSpace) {
+    if (sLen >= 4) {
         val max = if (sLen >= 7) 2 else 1
         var i = 0
         while (i < lLen) {
@@ -274,12 +279,9 @@ fun calc(q: String): Double? {
                 while (peek()?.let { it.isDigit() || it == '.' } == true) i++
                 s.substring(start, i).toDouble()
             }
-        // A trailing % is a percentage (50% is 0.5, (50+50)% is 1), unless another operand immediately follows (10%3 or
-        // 10%-3 is modulo).
-        while (
-            peek() == '%' &&
-                s.getOrNull(i + 1)?.let { it.isDigit() || it == '(' || it == '.' || it == '-' || it == '+' } != true
-        ) {
+        // A trailing % is a percentage (50% is 0.5, (50+50)% is 1), unless a number follows (10%3 is modulo). Not a
+        // sign: 50%+50% is 1 and 100-20%-5 is 94.8, as on a calculator.
+        while (peek() == '%' && s.getOrNull(i + 1)?.let { it.isDigit() || it == '(' || it == '.' } != true) {
             i++
             v /= 100
         }

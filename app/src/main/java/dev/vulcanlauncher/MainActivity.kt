@@ -984,7 +984,8 @@ class MainActivity : VulcanActivity() {
             val all = level >= TRIM_MEMORY_COMPLETE
             repo.trim(all = all)
             if (::icons.isInitialized) icons.trim(all = all)
-            dev.vulcanlauncher.icons.IconImage.clearShadows()
+            // Keep icon shadows across ordinary app switches so returning home doesn't re-blur on the first frame.
+            if (level >= TRIM_MEMORY_RUNNING_LOW) dev.vulcanlauncher.icons.IconImage.clearShadows()
             badges.clear()
             nowAhead.clear()
             if (::drawer.isInitialized && !drawer.visible) drawer.trimMemory()

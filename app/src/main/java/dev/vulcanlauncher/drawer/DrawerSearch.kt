@@ -240,10 +240,8 @@ internal class DrawerSearch(private val a: MainActivity) {
                 Drawer.Entry.ActionE(t, glyph(text = "=")) { copy(t.substringAfter("= ").substringBeforeLast(' ')) },
             )
         }
-        calc(q)?.let { v ->
-            val t = calcText(v)
-            return listOf(Drawer.Entry.ActionE("= $t", glyph(text = "=")) { copy(t) })
-        }
+        // Before calc: "555-123-4567" and "+1 555 123 4567" also read as sums. phoneNumber turns down "1000000 -
+        // 500000".
         phoneNumber(q)?.let { n ->
             val tel = n.filter { it.isDigit() || it == '+' }
             return listOf(
@@ -258,6 +256,10 @@ internal class DrawerSearch(private val a: MainActivity) {
                     Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:$tel")),
                 ),
             )
+        }
+        calc(q)?.let { v ->
+            val t = calcText(v)
+            return listOf(Drawer.Entry.ActionE("= $t", glyph(text = "=")) { copy(t) })
         }
         webLink(q)?.let { url ->
             return listOf(

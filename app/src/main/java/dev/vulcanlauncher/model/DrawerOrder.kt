@@ -21,16 +21,10 @@ enum class DrawerSort(val key: String) {
         get() = this == AZ || this == ZA
 
     companion object {
+        private val byKey = entries.associateBy { it.key }
+
         /** A key no sort has (a hand-edited backup) reads as A–Z, the default. */
-        fun of(key: String) =
-            when (key) {
-                "az" -> AZ
-                "za" -> ZA
-                "installed" -> INSTALLED
-                "used" -> USED
-                "manual" -> MANUAL
-                else -> AZ
-            }
+        fun of(key: String) = byKey[key] ?: AZ
     }
 }
 
@@ -57,20 +51,21 @@ fun Looks.setDrawerSort(sort: DrawerSort) = set("drawerSort", sort.key)
 /** Saves [place] as where the drawer's folders go. */
 fun Looks.setFolderPlace(place: FolderPlace) = set("foldersFirst", if (place == FolderPlace.FIRST) "on" else "off")
 
+private fun <T> sortComparator(sort: DrawerSort, keyOf: (T) -> SortKey, byLabel: Comparator<T>): Comparator<T> =
+    when (sort) {
+        DrawerSort.AZ -> byLabel
+        DrawerSort.ZA -> byLabel.reversed()
+        DrawerSort.INSTALLED -> compareByDescending<T> { keyOf(it).installed }.then(byLabel)
+        DrawerSort.USED -> compareByDescending<T> { keyOf(it).launches }.then(byLabel)
+        DrawerSort.MANUAL -> compareBy<T> { keyOf(it).rank }.then(byLabel)
+    }
+
 /**
  * The comparator of [sort]. Ties fall to the label in [locale]'s order, so the list never shuffles between two opens.
  * MANUAL: arranged entries by their [SortKey.rank], then the never arranged ones A–Z.
  */
-fun drawerComparator(sort: DrawerSort, locale: Locale = Locale.getDefault()): Comparator<SortKey> {
-    val byLabel = compareBy(labelOrder(locale)) { k: SortKey -> k.label }
-    return when (sort) {
-        DrawerSort.AZ -> byLabel
-        DrawerSort.ZA -> byLabel.reversed()
-        DrawerSort.INSTALLED -> compareByDescending<SortKey> { it.installed }.then(byLabel)
-        DrawerSort.USED -> compareByDescending<SortKey> { it.launches }.then(byLabel)
-        DrawerSort.MANUAL -> compareBy<SortKey> { it.rank }.then(byLabel)
-    }
-}
+fun drawerComparator(sort: DrawerSort, locale: Locale = Locale.getDefault()): Comparator<SortKey> =
+    sortComparator(sort, { it }, compareBy(labelOrder(locale)) { k: SortKey -> k.label })
 
 /** A drawer folder's entry in data.drawerOrder, beside the app keys ("pkg/cls/user", never with ':'). */
 fun folderOrderKey(name: String) = "folder:$name"
@@ -116,29 +111,11 @@ private fun <T> sortByKey(items: List<Pair<T, SortKey>>, sort: DrawerSort, local
             val (v, k) = items[i]
             Keyed(v, k, isForeignScript(k.label, own), c.getCollationKey(k.label))
         }
-    fun cmpLabel(a: Keyed<T>, b: Keyed<T>): Int =
-        if (a.foreign != b.foreign) (if (a.foreign) 1 else -1) else a.collation.compareTo(b.collation)
-    val cmp =
-        when (sort) {
-            DrawerSort.AZ -> Comparator<Keyed<T>> { a, b -> cmpLabel(a, b) }
-            DrawerSort.ZA -> Comparator { a, b -> -cmpLabel(a, b) }
-            DrawerSort.INSTALLED ->
-                Comparator { a, b ->
-                    val d = b.key.installed.compareTo(a.key.installed)
-                    if (d != 0) d else cmpLabel(a, b)
-                }
-            DrawerSort.USED ->
-                Comparator { a, b ->
-                    val d = b.key.launches.compareTo(a.key.launches)
-                    if (d != 0) d else cmpLabel(a, b)
-                }
-            DrawerSort.MANUAL ->
-                Comparator { a, b ->
-                    val d = a.key.rank.compareTo(b.key.rank)
-                    if (d != 0) d else cmpLabel(a, b)
-                }
+    val byLabel =
+        Comparator<Keyed<T>> { a, b ->
+            if (a.foreign != b.foreign) (if (a.foreign) 1 else -1) else a.collation.compareTo(b.collation)
         }
-    java.util.Arrays.sort(keyed, cmp)
+    java.util.Arrays.sort(keyed, sortComparator(sort, { it.key }, byLabel))
     return ArrayList<T>(keyed.size).apply { for (e in keyed) add(e.value) }
 }
 

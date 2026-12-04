@@ -892,9 +892,9 @@ class Drawer(private val a: MainActivity) {
             shown = null
         }
         if (release) {
-            // Release transient drawer search/tab caches and excess scrolled icons when closed back to idle home.
+            // Release transient drawer search/tab caches when closed back to idle home; keep the icon cache warm so
+            // reopening doesn't decode on the UI thread (onTrimMemory trims icons when home hides or under pressure).
             trimMemory()
-            a.repo.trim(all = false)
         }
         // The focus goes before the text does on the way out, so the focus listener leaves the bar showing.
         if (barOff) searchBar.visibility = View.GONE
@@ -1081,6 +1081,7 @@ class Drawer(private val a: MainActivity) {
                 Lists(a.repo.spaces.hidden, a.launches()).also {
                     cachedBaseInputs = base
                     cachedLists = it
+                    lastFrequentKeys = null
                 }
         val groups = lists.groups
         homeTab = lists.homeTab

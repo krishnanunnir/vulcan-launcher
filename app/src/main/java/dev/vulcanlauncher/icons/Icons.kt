@@ -510,12 +510,15 @@ fun extendEdge(px: IntArray, n: Int) {
             val uy = dy / len
             val steps = len.toInt()
             var hit = -1
+            var hitPx = 0
             var fx = x + 0.5f
             var fy = y + 0.5f
             for (s in 0..steps) {
                 val p = fy.toInt() * n + fx.toInt()
-                if (src[p] ushr 24 >= 250) {
+                val cur = src[p]
+                if (cur ushr 24 >= 250) {
                     hit = s
+                    hitPx = cur
                     break
                 }
                 fx += ux
@@ -524,8 +527,7 @@ fun extendEdge(px: IntArray, n: Int) {
             if (hit < 0) continue // no solid pixel toward the middle: an empty layer
             val s = minOf(hit + skip, steps)
             val q = src[(y + uy * s + 0.5f).toInt() * n + (x + ux * s + 0.5f).toInt()]
-            px[row + x] =
-                if (q ushr 24 >= 250) q else src[(y + uy * hit + 0.5f).toInt() * n + (x + ux * hit + 0.5f).toInt()]
+            px[row + x] = if (q ushr 24 >= 250) q else hitPx
         }
     }
 }
@@ -988,7 +990,7 @@ class AppCache(context: Context, private val looks: String) {
         }
     }
 
-    fun icon(a: App, custom: String, make: () -> Bitmap): Bitmap {
+    fun icon(a: App, custom: String, ownsBitmap: Boolean = true, make: () -> Bitmap): Bitmap {
         val f = File(dir, name(a.key) + ".png")
         val s = stamp(a, "$looks|$custom")
         read(f, s) { stream ->
@@ -1001,7 +1003,8 @@ class AppCache(context: Context, private val looks: String) {
                 return it
             }
         // PNG encoding takes a few ms an icon; nothing draws into the bitmap again, so it's encoded off the UI thread.
-        // With HARDWARE_ICONS, copy to GPU memory now and recycle the software copy once written to disk.
+        // With HARDWARE_ICONS, copy to GPU memory now and recycle the software copy once written (only when owned by
+        // this call, not when borrowed from Icons.customs).
         val b = make()
         val misses = coldMisses.incrementAndGet()
         if (HARDWARE_ICONS) {
@@ -1011,7 +1014,7 @@ class AppCache(context: Context, private val looks: String) {
                     try {
                         write(f, s) { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
                     } finally {
-                        b.recycle()
+                        if (ownsBitmap) b.recycle()
                     }
                     // Bulk cold misses (e.g. first open after update) map dozens of foreign APK resource tables via
                     // WeakReferences in ResourcesManager; nudging GC off the UI thread unmaps them promptly.

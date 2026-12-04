@@ -317,11 +317,9 @@ class IconView(
 
     /** Shows another app in this view, for lists that recycle their views. */
     fun bind(label: CharSequence, icon: Drawable, badgeKey: String) {
-        if (image.scaleX != 1f || image.scaleY != 1f) {
-            image.animate().cancel()
-            image.scaleX = 1f
-            image.scaleY = 1f
-        }
+        image.animate().cancel()
+        if (image.scaleX != 1f) image.scaleX = 1f
+        if (image.scaleY != 1f) image.scaleY = 1f
         text?.let { if (it.text != label) it.text = label }
         contentDescription = label
         image.icon = icon
