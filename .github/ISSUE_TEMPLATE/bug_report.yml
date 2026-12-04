@@ -3,34 +3,16 @@ description: Report something that isn't working in Vulcan.
 labels: ["bug"]
 body:
   - type: textarea
-    id: description
+    id: report
     attributes:
-      label: Description
-      description: What happened, and what did you expect instead? One bug per issue.
-    validations:
-      required: true
+      label: Bug report
+      description: Fill in the lines below. One bug per issue. Drag and drop or paste screenshots.
+      value: |
+        **What happened:**
 
-  - type: textarea
-    id: screenshots
-    attributes:
-      label: Screenshots or screen recording
-      description: Drag and drop or paste them here.
-    validations:
-      required: false
+        **Screenshots:**
 
-  - type: input
-    id: version
-    attributes:
-      label: Vulcan version
-      description: Shown at the top of Vulcan Settings.
-      placeholder: e.g. 0.34.1
-    validations:
-      required: true
-
-  - type: input
-    id: android
-    attributes:
-      label: Android version and device
-      placeholder: e.g. Android 16, Galaxy S23
+        **Vulcan version:**
+        **Android version and device:**
     validations:
       required: true

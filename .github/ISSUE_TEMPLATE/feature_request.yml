@@ -3,17 +3,13 @@ description: Suggest a new feature or an improvement to Vulcan.
 labels: ["enhancement"]
 body:
   - type: textarea
-    id: description
+    id: request
     attributes:
-      label: Description
-      description: What would you like, and why? One request per issue. Vulcan has no internet permission, so it has to work offline.
+      label: Feature request
+      description: Fill in the lines below. One request per issue. Vulcan has no internet permission, so it has to work offline.
+      value: |
+        **What you would like:**
+
+        **Screenshots or examples:**
     validations:
       required: true
-
-  - type: textarea
-    id: screenshots
-    attributes:
-      label: Screenshots or examples
-      description: Drag and drop or paste them here, e.g. how another launcher does it.
-    validations:
-      required: false
