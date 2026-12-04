@@ -14,7 +14,12 @@ enum class GroupType(val key: String) {
 
     companion object {
         /** null for a type no group has (a hand-edited file): that group is skipped. */
-        fun of(key: String?) = entries.firstOrNull { it.key == key }
+        fun of(key: String?) =
+            when (key) {
+                "tab" -> TAB
+                "folder" -> FOLDER
+                else -> null
+            }
     }
 }
 

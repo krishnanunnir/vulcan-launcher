@@ -72,8 +72,10 @@ class Depth(private val a: MainActivity) {
         a.clocks.forEach { if (it.alpha != 1 - clamped) it.alpha = 1 - clamped }
         if (Build.VERSION.SDK_INT < 31) return
         // [blur] false: home is fading out under the drawer, so blurring it each frame would be wasted work.
-        val r = if (blur && a.looks.on("blur")) 24 * a.dp * clamped else 0f
-        val effectiveR = if (r > 0.5f) r else 0f
+        // Quantized to whole pixels and guarded against no-op updates: avoids rebuilding the full-screen RenderEffect
+        // and calling windowBlur/setBackgroundBlurRadius (Binder IPC) on every frame when unchanged.
+        val effectiveR =
+            if (blur && clamped > 0f && a.looks.on("blur")) (24 * a.dp * clamped).roundToInt().toFloat() else 0f
         if (a.content !== lastRenderContent || effectiveR != lastBlurRadius) {
             lastRenderContent = a.content
             lastBlurRadius = effectiveR
@@ -87,7 +89,7 @@ class Depth(private val a: MainActivity) {
                 else null,
             )
         }
-        val bg = if (a.windowBlur) (40 * a.dp * clamped).roundToInt() else 0
+        val bg = if (clamped > 0f && a.windowBlur) (40 * a.dp * clamped).roundToInt() else 0
         if (bg != lastBgBlurRadius) {
             lastBgBlurRadius = bg
             a.window.setBackgroundBlurRadius(bg)

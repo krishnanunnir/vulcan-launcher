@@ -958,6 +958,8 @@ class MainActivity : VulcanActivity() {
         }
         if ((overlay?.view as? NowPanel)?.isClosing == true) closeOverlay(animate = false)
         chrome.reconcile(snapAnimations = true)
+        // Don't hold the prebuilt Now page (~100 detached views/widgets) while in the background; onResume rebuilds it.
+        nowAhead.clear()
         // Daily automatic backup, kept privately on the device and offered in Backup & restore.
         // Once a day (not on every stop) so a reset or bad change can't overwrite the last good copy straight away.
         // Runs off the UI thread so disk reads, writes and fsync never stall onStop.
@@ -978,7 +980,15 @@ class MainActivity : VulcanActivity() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         // Not set in an activity that handed off to home in onCreate.
-        if (::repo.isInitialized && level >= TRIM_MEMORY_UI_HIDDEN) repo.trim(all = level >= TRIM_MEMORY_COMPLETE)
+        if (::repo.isInitialized && level >= TRIM_MEMORY_UI_HIDDEN) {
+            val all = level >= TRIM_MEMORY_COMPLETE
+            repo.trim(all = all)
+            if (::icons.isInitialized) icons.trim(all = all)
+            dev.vulcanlauncher.icons.IconImage.clearShadows()
+            badges.clear()
+            nowAhead.clear()
+            if (::drawer.isInitialized && !drawer.visible) drawer.trimMemory()
+        }
     }
 
     /** Between onResume and onPause: home is what the user sees. */
@@ -1381,12 +1391,13 @@ class MainActivity : VulcanActivity() {
         iconViews.clear()
         val home = style("")
         val dockStyle = style("dock")
+        val badge = badgeStyle()
         for (item in items) {
             val cell =
                 (if (isDock(item.page)) dockPages.getOrNull(dockIndex(item.page)) else pages.getOrNull(item.page))
                     ?: continue
             if (item.x + item.w > cell.cols || item.y + item.h > cell.rows) continue // no room after a grid change
-            val v = itemView(item, if (isDock(item.page)) dockStyle else home) ?: continue
+            val v = itemView(item, if (isDock(item.page)) dockStyle else home, badge) ?: continue
             v.layoutParams = CellLayout.CellParams(item.x, item.y, item.w, item.h)
             v.setOnLongClickListener {
                 drag.startDrag(it, item)
@@ -1454,7 +1465,7 @@ class MainActivity : VulcanActivity() {
                 }
         }
 
-    fun itemView(item: Item, style: IconStyle): View? {
+    fun itemView(item: Item, style: IconStyle, badge: BadgeStyle = badgeStyle()): View? {
         if (item.isWidget)
             return if (item.children.isEmpty()) widgetFlow.widgetView(item) else widgetFlow.stackView(item)
         if (item.isWidgetSlot) return widgetFlow.widgetSlotView(item)
@@ -1463,7 +1474,7 @@ class MainActivity : VulcanActivity() {
         val key =
             if (item.folder) item.children.joinToString("|") { repo.badgeKey(it.pkg, it.user) }
             else repo.badgeKey(item.pkg, item.user)
-        return IconView(this, label, icon, style, badgeStyle(), key).apply {
+        return IconView(this, label, icon, style, badge, key).apply {
             contentDescription = label
             setOnClickListener { open(item, it) }
             onSwipe =
@@ -1578,6 +1589,7 @@ class MainActivity : VulcanActivity() {
     }
 
     private var wallpaperPages = -1
+    private val wallpaperManager by lazy(LazyThreadSafetyMode.NONE) { WallpaperManager.getInstance(this) }
 
     private fun wallpaperScroll(pos: Float) {
         val n = pageLayout.pages
@@ -1589,7 +1601,7 @@ class MainActivity : VulcanActivity() {
                 "reverse" -> 1 - f
                 else -> f
             }
-        val wm = WallpaperManager.getInstance(this)
+        val wm = wallpaperManager
         // As Launcher3: the steps change only with the page count, so they're set then rather than every scroll frame.
         if (n != wallpaperPages) {
             wm.setWallpaperOffsetSteps(if (n > 1) 1f / (n - 1) else 1f, 1f)

@@ -48,7 +48,6 @@ import dev.vulcanlauncher.model.Surface
 import dev.vulcanlauncher.model.TABS_GROUP
 import dev.vulcanlauncher.model.allTabColor
 import dev.vulcanlauncher.model.allTabName
-import dev.vulcanlauncher.model.badgeMode
 import dev.vulcanlauncher.model.drawerList
 import dev.vulcanlauncher.model.drawerOrdering
 import dev.vulcanlauncher.model.drawerRanks
@@ -59,8 +58,9 @@ import dev.vulcanlauncher.model.folderSortKey
 import dev.vulcanlauncher.model.frequentApps
 import dev.vulcanlauncher.model.groupsFromJson
 import dev.vulcanlauncher.model.name
+import dev.vulcanlauncher.model.searchForm
 import dev.vulcanlauncher.model.searchGroups
-import dev.vulcanlauncher.model.searchOrder
+import dev.vulcanlauncher.model.searchOrderNormalized
 import dev.vulcanlauncher.model.sectionAt
 import dev.vulcanlauncher.model.setDrawerSort
 import dev.vulcanlauncher.model.shows
@@ -286,6 +286,9 @@ class Drawer(private val a: MainActivity) {
     private val rowStyle = iconStyle.run {
         IconStyle(sizePx, labels, labelSize, labelColor, shadow, iconShadow, font = font, lines = lines)
     }
+    /** Cached per drawer instance (rebuilt on settings change) so recycled/new cells skip 5 pref lookups each. */
+    private val badgeStyle = a.badgeStyle()
+    private val showBadges = badgeStyle.style.shows
     private var entries = listOf<Entry>()
     private var tab = ""
     private var showHidden = false
@@ -789,12 +792,14 @@ class Drawer(private val a: MainActivity) {
 
                     // onScroll comes every frame; the letter changes only with the first row or the list (a new
                     // sections array).
-                    var last: Pair<Int, Array<String>>? = null
+                    var lastFirst = -1
+                    var lastSections: Array<String>? = null
 
                     override fun onScroll(v: android.widget.AbsListView, first: Int, visible: Int, total: Int) {
-                        val now = first to this@Drawer.adapter.getSections()
-                        if (index.dragging || now == last) return
-                        last = now
+                        val secs = this@Drawer.adapter.getSections()
+                        if (index.dragging || (first == lastFirst && secs === lastSections)) return
+                        lastFirst = first
+                        lastSections = secs
                         index.current = this@Drawer.adapter.getSectionForPosition(first)
                     }
                 },
@@ -839,7 +844,7 @@ class Drawer(private val a: MainActivity) {
         if (visible && motion.progress >= 1f) return
         if (search.text.isNotEmpty()) search.text.clear()
         // A close cut short by this open never reached gone(): what it resets is reset here.
-        closed()
+        closed(release = false)
         if (!a.looks.on("rememberPosition")) forgetPosition()
         if (inputs() != shown) refresh()
     }
@@ -872,7 +877,7 @@ class Drawer(private val a: MainActivity) {
     }
 
     /** What every close resets, a pull down included: called from [DrawerMotion.gone]. */
-    internal fun closed() {
+    internal fun closed(release: Boolean = true) {
         found.forget()
         showHidden = false
         // Here, once it's gone, not as the close starts: that rebuilt the list on the close's first frame, and the
@@ -886,8 +891,25 @@ class Drawer(private val a: MainActivity) {
             }
             shown = null
         }
+        if (release) {
+            // Release transient drawer search/tab caches and excess scrolled icons when closed back to idle home.
+            trimMemory()
+            a.repo.trim(all = false)
+        }
         // The focus goes before the text does on the way out, so the focus listener leaves the bar showing.
         if (barOff) searchBar.visibility = View.GONE
+    }
+
+    /** Drops transient drawer caches and secondary peek grid entries when hidden or under memory pressure. */
+    fun trimMemory() {
+        found.forget()
+        cachedBaseInputs = null
+        cachedLists = null
+        if (peekEntries.isNotEmpty()) {
+            peekEntries = emptyList()
+            peekTab = null
+            peekAdapter.notifyDataSetChanged()
+        }
     }
 
     /** [animate] false for a drag leaving the drawer: it must be out of the way at once. */
@@ -904,8 +926,8 @@ class Drawer(private val a: MainActivity) {
 
     fun groups() = groupsFromJson(a.store.data.getString("groups", "[]")!!)
 
-    /** What [refresh] reads; when it's unchanged, opening the drawer reuses what's already built. */
-    private fun inputs() =
+    /** What [Lists] reads; unchanged while typing search or switching tabs, so neither re-sorts or re-parses JSON. */
+    private fun baseInputs() =
         listOf(
             a.repo.apps,
             a.store.data.all,
@@ -913,10 +935,11 @@ class Drawer(private val a: MainActivity) {
             a.looks.all(),
             a.repo.spaces.privateUser,
             a.repo.spaces.privateLocked,
-            tab,
             showHidden,
-            search.text.toString(),
         )
+
+    /** What [refresh] reads; when it's unchanged, opening the drawer reuses what's already built. */
+    private fun inputs() = baseInputs() + listOf(tab, search.text.toString())
 
     /**
      * Launch counts matter only to the most-used order and the frequent row; otherwise every launch rebuilt the drawer
@@ -926,12 +949,14 @@ class Drawer(private val a: MainActivity) {
         if (a.looks.drawerOrdering().sort == DrawerSort.USED || a.looks.on("frequent")) a.store.usageState else null
 
     private var shown: List<Any?>? = null
+    private var cachedBaseInputs: List<Any?>? = null
+    private var cachedLists: Lists? = null
 
     /**
      * What the drawer shows, read fresh: each tab's list from [drawerList] (the one owner of the order), the groups
      * shown, and the tab the drawer opens on. [refresh] and the Folders page's preview both build from it.
      */
-    private inner class Lists(hidden: Set<String>, launches: org.json.JSONObject) {
+    private inner class Lists(val hidden: Set<String>, val launches: org.json.JSONObject) {
         private val o = a.looks.drawerOrdering()
         private val spaces = a.repo.spaces
         private val unlisted =
@@ -942,8 +967,10 @@ class Drawer(private val a: MainActivity) {
             a.repo.apps.values.associate {
                 it.key to SortKey(a.repo.label(it), it.info.firstInstallTime, launches.optInt(it.key))
             }
+        /** Every group parsed once per Lists (including hidden tabs, so Work keeps its slot). */
+        val allGroups: List<Group> = this@Drawer.groups()
         // Hidden tabs aren't in the drawer at all; their apps are back in All apps.
-        val groups = groups().filterNot { it.type == GroupType.TAB && it.hidden }
+        val groups = allGroups.filterNot { it.type == GroupType.TAB && it.hidden }
         private val work = a.repo.apps.values.filter { spaces.isWork(it) }.map { it.key }.toSet()
         val workTab = a.workTabShown() && work.isNotEmpty()
         private val private = a.repo.apps.values.filter { spaces.isPrivate(it) }.map { it.key }.toSet()
@@ -954,17 +981,53 @@ class Drawer(private val a: MainActivity) {
                 ?: ""
         private val keepInAll = a.looks.on("keepInAll")
         private val keys = a.repo.apps.keys.toList()
+        val tabOrder: List<String> by
+            lazy(LazyThreadSafetyMode.NONE) {
+                val shownTabs = groups.filter { it.type == GroupType.TAB }.map { it.name }.toSet()
+                withWorkSlot(allGroups.filter { it.type == GroupType.TAB }.map { it.name }, a.store.data.workAt())
+                    .filter { if (it == WORK_SLOT) workTab else it in shownTabs }
+                    .map { if (it == WORK_SLOT) "work" else it }
+            }
+        val frequentList: List<App> by
+            lazy(LazyThreadSafetyMode.NONE) {
+                if (!a.looks.on("frequent")) emptyList()
+                else
+                    frequentApps(
+                            a.store.strings("favourites").toList(),
+                            a.repo.apps.keys.associateWith { launches.optInt(it) },
+                            { k -> a.repo.apps[k]?.let { spaces.shows(it, Surface.SUGGEST, hidden) } == true },
+                            gridCols,
+                        )
+                        .mapNotNull { a.repo.apps[it] }
+            }
 
         /** Every app in All apps' order, hidden ones too: search breaks ties by it. */
-        val ordered: List<App> by lazy {
-            val ranks = drawerRanks(groups, "", order)
-            drawerList(a.repo.apps.values.map { it to ranked(it.key, ranks) }, emptyList(), o)
-        }
+        val ordered: List<App> by
+            lazy(LazyThreadSafetyMode.NONE) {
+                val ranks = drawerRanks(groups, "", order)
+                drawerList(a.repo.apps.values.map { it to ranked(it.key, ranks) }, emptyList(), o)
+            }
+
+        /** Searchable apps with pre-normalized [searchForm] labels, computed once when typing starts. */
+        val searchable: List<Pair<App, String>> by
+            lazy(LazyThreadSafetyMode.NONE) {
+                val reveal = showHidden || a.looks.on("hiddenSearch")
+                ordered
+                    .filter { spaces.shows(it, Surface.SEARCH, hidden, reveal) }
+                    .map { it to searchForm(facts.getValue(it.key).label) }
+            }
+
+        /** (pkg, user) pairs visible in search, cached once for shortcut filtering. */
+        val shownInSearch: Set<Pair<String, android.os.UserHandle>> by
+            lazy(LazyThreadSafetyMode.NONE) {
+                searchable.mapTo(HashSet(searchable.size)) { (app, _) -> app.pkg to app.info.user }
+            }
 
         private fun ranked(k: String, ranks: Map<String, Int>) =
             facts.getValue(k).let { SortKey(it.label, it.installed, it.launches, ranks[k] ?: Int.MAX_VALUE) }
 
-        // Each tab sorted once: a tab swipe asks for the next tab's list mid-gesture. Lists is new on each refresh.
+        // Each tab sorted once: a tab swipe asks for the next tab's list mid-gesture. Lists is cached while inputs
+        // stay.
         private val built = HashMap<String, List<Entry>>()
 
         /** Tab [t]'s apps, and on the home tab the folders, in the drawer's order. */
@@ -1008,12 +1071,17 @@ class Drawer(private val a: MainActivity) {
         }
 
     fun refresh() {
-        shown = inputs()
-        val q = search.text.toString().trim()
-        val spaces = a.repo.spaces
-        val hidden = spaces.hidden
-        val launches = a.launches()
-        val lists = Lists(hidden, launches)
+        val base = baseInputs()
+        val rawQ = search.text.toString()
+        shown = base + listOf(tab, rawQ)
+        val q = rawQ.trim()
+        val lists =
+            if (base == cachedBaseInputs && cachedLists != null) cachedLists!!
+            else
+                Lists(a.repo.spaces.hidden, a.launches()).also {
+                    cachedBaseInputs = base
+                    cachedLists = it
+                }
         val groups = lists.groups
         homeTab = lists.homeTab
         if (
@@ -1030,15 +1098,10 @@ class Drawer(private val a: MainActivity) {
         entries =
             if (q.isNotEmpty()) {
                 // Hidden apps can be found by name while they stay out of the list (#135).
-                val reveal = showHidden || a.looks.on("hiddenSearch")
+                val sq = searchForm(q)
                 val apps =
                     found.quick(q) +
-                        searchOrder(
-                                lists.ordered.filter { spaces.shows(it, Surface.SEARCH, hidden, reveal) },
-                                a.repo::label,
-                                q,
-                            )
-                            .map { Entry.AppE(it) }
+                        searchOrderNormalized(lists.searchable, { it.second }, sq).map { Entry.AppE(it.first) }
                 // The drawer's own folders and tabs by name, after the apps: a folder opens, a tab shows.
                 val places =
                     searchGroups(groups, q).map { g ->
@@ -1057,13 +1120,8 @@ class Drawer(private val a: MainActivity) {
                     (if (apps.isEmpty()) found.storeHit(q) else emptyList()) +
                         if (a.looks.on("webSearch")) listOf(Entry.WebE(q)) else emptyList()
                 // Apps show at once; shortcuts and contacts join them when the worker has them, if no key came since.
-                val shown =
-                    a.repo.apps.values
-                        .filter { spaces.shows(it, Surface.SEARCH, hidden, reveal) }
-                        .map { it.pkg to it.info.user }
-                        .toSet()
                 val alive = a.lifetime.token()
-                found.later(q, shown, iconStyle.sizePx) { hits, people ->
+                found.later(q, lists.shownInSearch, iconStyle.sizePx) { hits, people ->
                     if (hits.isEmpty() && people.isEmpty() || !alive()) return@later
                     entries = apps + hits + settings + people + web
                     empty.visibility = View.GONE
@@ -1075,17 +1133,7 @@ class Drawer(private val a: MainActivity) {
                 entriesOf(tab)
             }
         // As Nova: the row sits above the tabs and stays whichever tab is open.
-        buildFrequent(
-            if (q.isEmpty() && a.looks.on("frequent"))
-                frequentApps(
-                        a.store.strings("favourites").toList(),
-                        a.repo.apps.keys.associateWith { launches.optInt(it) },
-                        { k -> a.repo.apps[k]?.let { spaces.shows(it, Surface.SUGGEST, hidden) } == true },
-                        gridCols,
-                    )
-                    .mapNotNull { a.repo.apps[it] }
-            else emptyList(),
-        )
+        buildFrequent(if (q.isEmpty()) lists.frequentList else emptyList())
         // Glass and housing: search results sit just above the bottom search bar, under the thumb.
         grid.isStackFromBottom = fromBottom || bottomBar && q.isNotEmpty()
         // No index for a list that fits on one screen: there's nothing to jump to.
@@ -1093,12 +1141,7 @@ class Drawer(private val a: MainActivity) {
         empty.text = a.getString(R.string.no_apps_match, q)
         empty.visibility = if (q.isNotEmpty() && entries.none { it !is Entry.WebE }) View.VISIBLE else View.GONE
         // The user's tabs with Work at its place among them, hidden tabs counted so hiding one doesn't move Work.
-        val shownTabs = groups.filter { it.type == GroupType.TAB }.map { it.name }.toSet()
-        val order =
-            withWorkSlot(this.groups().filter { it.type == GroupType.TAB }.map { it.name }, a.store.data.workAt())
-                .filter { if (it == WORK_SLOT) lists.workTab else it in shownTabs }
-                .map { if (it == WORK_SLOT) "work" else it }
-        rebuildTabs = { buildTabs(groups, order, lists.privateTab, q.isEmpty()) }
+        rebuildTabs = { buildTabs(groups, lists.tabOrder, lists.privateTab, q.isEmpty()) }
         rebuildTabs()
         // Locked, the centred lock takes over; the bar (state, install, lock) is for the open space.
         val locked = a.repo.spaces.privateLocked
@@ -1106,14 +1149,32 @@ class Drawer(private val a: MainActivity) {
         privateBar.visibility = if (q.isEmpty() && tab == "private" && !locked) View.VISIBLE else View.GONE
         if (privateBar.visibility == View.VISIBLE) buildPrivateBar()
         // Warm the first two screens off the UI thread; the rest is prefetched as the list scrolls (see Adapter).
-        a.repo.prefetchIcons(entries.filterIsInstance<Entry.AppE>().map { it.app }.take(cols * rows * 2))
+        prefetchRange(0, cols * rows * 2)
         showEntries()
         index.invalidate() // its letters are the new list's
         a.refreshOverlay() // an open drawer folder shows what the drawer now has
     }
 
+    /** Prefetches uncached app icons in [entries] from [start] up to [limit] entries without intermediate copies. */
+    private fun prefetchRange(start: Int, limit: Int) {
+        val end = minOf(start + limit, entries.size)
+        if (start >= end) return
+        var missing: ArrayList<App>? = null
+        for (i in start until end) {
+            val e = entries[i] as? Entry.AppE ?: continue
+            if (!a.repo.isIconCached(e.app.key)) {
+                if (missing == null) missing = ArrayList()
+                missing.add(e.app)
+            }
+        }
+        if (missing != null) a.repo.prefetchIcons(missing)
+    }
+
     /** Something it shows changed: rebuilt now if open, else on the next open. */
     fun invalidate() {
+        cachedBaseInputs = null
+        cachedLists = null
+        lastFrequentKeys = null
         if (visible) refresh()
         else {
             shown = null
@@ -1124,7 +1185,7 @@ class Drawer(private val a: MainActivity) {
     fun refreshBadges() {
         if (!visible) return
         fun walk(v: View) {
-            if (v is IconView) a.badges.show(v.image, if (a.looks.badgeMode().shows) v.badgeKey else "")
+            if (v is IconView) a.badges.show(v.image, if (showBadges) v.badgeKey else "")
             else if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
         }
         if (pager.isShown) walk(pager) else grid.invalidateViews()
@@ -1223,8 +1284,8 @@ class Drawer(private val a: MainActivity) {
     /** [order]: the tab keys after All apps and Private, "work" among the user's tab names. */
     private fun buildTabs(groups: List<Group>, order: List<String>, privateTab: Boolean, show: Boolean) {
         if (!show) {
-            tabScroll.visibility = View.GONE
-            tabKeys = emptyList()
+            if (tabScroll.visibility != View.GONE) tabScroll.visibility = View.GONE
+            if (tabKeys.isNotEmpty()) tabKeys = emptyList()
             return
         }
         tabs.removeAllViews()
@@ -1294,7 +1355,12 @@ class Drawer(private val a: MainActivity) {
         tabs.chipToReveal = tabs.getChildAt(tabKeys.indexOf(tab))
     }
 
+    private var lastFrequentKeys: List<String>? = null
+
     private fun buildFrequent(apps: List<App>) {
+        val keys = if (apps.isEmpty()) emptyList() else apps.map { it.key }
+        if (keys == lastFrequentKeys) return
+        lastFrequentKeys = keys
         frequentRow.removeAllViews()
         frequentRow.visibility = if (apps.isEmpty()) View.GONE else View.VISIBLE
         if (apps.isEmpty()) return
@@ -1372,7 +1438,7 @@ class Drawer(private val a: MainActivity) {
     /** The grid is moving: an icon missing from memory is decoded off the UI thread, not in the middle of a frame. */
     private var scrolling = false
     /** The app each recycled cell shows now, so a late icon lands only where it still belongs. */
-    private val bound = java.util.WeakHashMap<IconView, String>()
+    private val bound = java.util.WeakHashMap<IconView, App>()
     private val blank = android.graphics.drawable.ColorDrawable(0)
 
     private fun entryView(e: Entry, recycled: View? = null, style: IconStyle = iconStyle): IconView =
@@ -1383,28 +1449,31 @@ class Drawer(private val a: MainActivity) {
                 val icon =
                     if (!scrolling) a.repo.icon(e.app)
                     else
-                        a.repo.iconLater(e.app, stillNeeded = { view?.let { bound[it] == e.app.key } != false }) { d ->
-                            view?.takeIf { bound[it] == e.app.key }?.image?.icon = d
+                        a.repo.iconLater(e.app, stillNeeded = { view?.let { bound[it]?.key == e.app.key } != false }) {
+                            d ->
+                            view?.takeIf { bound[it]?.key == e.app.key }?.image?.icon = d
                         } ?: blank
                 ((recycled as? IconView)
                         ?.takeIf { it.tag == APP_VIEW }
                         ?.apply { bind(a.repo.label(e.app), icon, badgeKey) }
-                        ?: IconView(a, a.repo.label(e.app), icon, style, a.badgeStyle(), badgeKey).apply {
+                        ?: IconView(a, a.repo.label(e.app), icon, style, badgeStyle, badgeKey).apply {
                             tag = APP_VIEW
+                            // Installed once at view creation; reads the currently bound app so recycling allocates
+                            // nothing.
+                            accessibleActions(this, { bound[this]?.let { app -> a.homeMenus.showPopup(this, app) } })
                         })
                     .also {
                         view = it
-                        bound[it] = e.app.key
-                        if (a.looks.badgeMode().shows) a.badges.show(it.image, badgeKey)
-                        accessibleActions(it, { a.homeMenus.showPopup(it, e.app) })
+                        bound[it] = e.app
+                        if (showBadges) a.badges.show(it.image, badgeKey)
                     }
             }
             // As a folder on home: badged by the apps inside it (#118).
             is Entry.FolderE ->
                 folderItems(e.group).let { items ->
                     val keys = items.map { a.repo.badgeKey(it.pkg, it.user) }.distinct().joinToString("|")
-                    IconView(a, e.group.name, a.folderIcon(items), iconStyle, a.badgeStyle(), keys).also {
-                        if (a.looks.badgeMode().shows) a.badges.show(it.image, keys)
+                    IconView(a, e.group.name, a.folderIcon(items), iconStyle, badgeStyle, keys).also {
+                        if (showBadges) a.badges.show(it.image, keys)
                         accessibleActions(it, { a.homeMenus.showPopup(it, e.group) })
                     }
                 }
@@ -1415,7 +1484,7 @@ class Drawer(private val a: MainActivity) {
                     a.getString(R.string.search_web_for, e.query),
                     GlyphIcon(a.m3.primaryContainer, a.m3.onPrimaryContainer, symbol = "globe"),
                     iconStyle,
-                    a.badgeStyle(),
+                    badgeStyle,
                     "",
                 )
             is Entry.ContactE ->
@@ -1425,10 +1494,10 @@ class Drawer(private val a: MainActivity) {
                     e.photo
                         ?: GlyphIcon(a.m3.primaryContainer, a.m3.onPrimaryContainer, text = e.name.take(1).uppercase()),
                     iconStyle,
-                    a.badgeStyle(),
+                    badgeStyle,
                     "",
                 )
-            is Entry.ActionE -> IconView(a, e.label, e.icon, iconStyle, a.badgeStyle(), "")
+            is Entry.ActionE -> IconView(a, e.label, e.icon, iconStyle, badgeStyle, "")
         }
 
     /** Hidden apps stay out of a folder as they do out of a tab. */
@@ -1597,6 +1666,10 @@ class Drawer(private val a: MainActivity) {
             contentDescription = context.getString(R.string.letter_index)
         }
 
+        private var lastExclTop = -1
+        private var lastExclBottom = -1
+        private var lastExclW = -1
+
         private fun step(n: Int) = minOf(height / n.toFloat(), 20 * a.dp)
 
         override fun onDraw(c: android.graphics.Canvas) {
@@ -1607,10 +1680,16 @@ class Drawer(private val a: MainActivity) {
             // It sits on the right edge: with gesture navigation a scrub starting there was read as Back and closed the
             // drawer. Android honours up to 200 dp of each edge; the letters' span is asked for, set again as it
             // changes.
-            if (android.os.Build.VERSION.SDK_INT >= 29)
-                android.graphics.Rect(0, top.toInt(), width, (top + step * s.size).toInt()).let { r ->
-                    if (systemGestureExclusionRects.singleOrNull() != r) systemGestureExclusionRects = listOf(r)
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                val t = top.toInt()
+                val b = (top + step * s.size).toInt()
+                if (t != lastExclTop || b != lastExclBottom || width != lastExclW) {
+                    lastExclTop = t
+                    lastExclBottom = b
+                    lastExclW = width
+                    systemGestureExclusionRects = listOf(android.graphics.Rect(0, t, width, b))
                 }
+            }
             val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
             val cx = width / 2f + (if (rtl) -3 else 3) * a.dp
             s.forEachIndexed { i, l ->
@@ -1695,8 +1774,7 @@ class Drawer(private val a: MainActivity) {
 
         override fun getView(pos: Int, convert: View?, parent: ViewGroup): View {
             // Once per row, warm the next screen off the UI thread while this one is on show.
-            if (pos % cols == 0 && pos < entries.size)
-                a.repo.prefetchIcons(entries.drop(pos).take(cols * rows).filterIsInstance<Entry.AppE>().map { it.app })
+            if (pos % cols == 0 && pos < entries.size) prefetchRange(pos, cols * rows)
             return (getItem(pos)
                     ?.let { entryView(it, convert) }
                     ?.apply {

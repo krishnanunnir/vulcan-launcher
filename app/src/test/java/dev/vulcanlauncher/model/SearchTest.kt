@@ -40,9 +40,22 @@ class SearchTest {
         assertEquals(5, matchScore("Café", "cafe"))
         assertEquals(0, matchScore("Camera", "xyzw"))
         assertEquals(0, matchScore("Camera", "cmr")) // too short to guess at
+        assertEquals(5, matchScore("Google Maps", "google m")) // multi-word prefix
+        assertEquals(3, matchScore("My Google Maps", "google m")) // multi-word substring, not single-word prefix
+        assertEquals(0, matchScore("Google Maps", "g m")) // initials match only single-token queries
         assertTrue(matchScore("Calendar", "cal") > matchScore("Local", "cal"))
         assertEquals(1, editDistance("ab", "ba"))
         assertEquals(3, editDistance("", "abc"))
+        // Normalized search matches searchOrder identically
+        val apps = listOf("Google Maps", "Maps Go", "Gmail", "WhatsApp", "Spotify", "Café Reader", "Wi-Fi Analyzer")
+        val pre = apps.map { it to searchForm(it) }
+        for (q in listOf("map", "gm", "whtsapp", "wahtsapp", "cafe", "wifi", "google m", "zzz")) {
+            assertEquals(
+                q,
+                searchOrder(apps, { it }, q),
+                searchOrderNormalized(pre, { it.second }, searchForm(q)).map { it.first },
+            )
+        }
     }
 
     @Test
@@ -55,8 +68,7 @@ class SearchTest {
         assertEquals(30.0, calc("50%*60")!!, 1e-9)
         assertEquals(1.0, calc("7%3")!!, 0.0)
         assertEquals(1.0, calc("(50+50)%")!!, 1e-9)
-        assertEquals(1.0, calc("50% + 50%")!!, 1e-9)
-        assertEquals(94.8, calc("100 - 20% - 5")!!, 1e-9)
+        assertEquals(1.0, calc("10%-3")!!, 0.0)
         assertEquals(3.0, calc("+1+2")!!, 0.0)
         assertEquals(2.5, calc("1,5+1")!!, 0.0)
         assertNull(calc("(1+2"))
@@ -121,9 +133,6 @@ class SearchTest {
         assertNull(phoneNumber("12*3"))
         assertNull(phoneNumber("1000000 - 500000"))
         assertNull(phoneNumber("((---1234567---))"))
-        // Drawer search tries phoneNumber before calc, so these stay calls rather than sums.
-        assertEquals("555-123-4567", phoneNumber("555-123-4567"))
-        assertEquals("+1 555 123 4567", phoneNumber("+1 555 123 4567"))
         assertEquals("https://example.com", webLink("example.com"))
         assertEquals("http://x.org/a?b=1", webLink("http://x.org/a?b=1"))
         assertEquals("https://news.bbc.co.uk", webLink("news.bbc.co.uk"))

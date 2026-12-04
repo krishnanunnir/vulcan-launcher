@@ -7,16 +7,107 @@ import kotlin.math.pow
 
 /** Lowercase, without accents or punctuation: "Wi-Fi" and "wifi", "Café" and "cafe" are the same word. */
 fun searchForm(s: String): String {
-    val l = s.lowercase()
-    // Plain ASCII has no accents: skip Unicode normalising, which ran for every label on every keystroke.
-    val n = if (l.all { it.code < 128 }) l else MARKS.replace(Normalizer.normalize(l, Normalizer.Form.NFD), "")
-    return NON_WORD.replace(n, "").trim()
+    val len = s.length
+    if (len == 0) return ""
+    var ascii = true
+    var clean = true
+    for (i in 0 until len) {
+        val c = s[i]
+        if (c.code >= 128) {
+            ascii = false
+            break
+        }
+        if (clean) {
+            if (c in 'a'..'z' || c in '0'..'9') continue
+            if (c == ' ' && i > 0 && i < len - 1) continue
+            clean = false
+        }
+    }
+    if (ascii) {
+        if (clean) return s
+        val sb = StringBuilder(len)
+        for (i in 0 until len) {
+            val c = s[i]
+            when {
+                c in 'a'..'z' || c in '0'..'9' -> sb.append(c)
+                c in 'A'..'Z' -> sb.append((c.code + 32).toChar())
+                c == ' ' || c in '\t'..'\r' -> sb.append(c)
+            }
+        }
+        return trimWhitespace(sb)
+    }
+    val norm = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD)
+    val sb = StringBuilder(norm.length)
+    for (i in 0 until norm.length) {
+        val c = norm[i]
+        val type = Character.getType(c)
+        if (type == Character.NON_SPACING_MARK.toInt()) continue
+        if (
+            Character.isLetterOrDigit(c) ||
+                type == Character.LETTER_NUMBER.toInt() ||
+                type == Character.OTHER_NUMBER.toInt() ||
+                c == ' ' ||
+                c in '\t'..'\r'
+        )
+            sb.append(c)
+    }
+    return trimWhitespace(sb)
 }
 
-// Compiled once: compiling them per label made each keystroke cost 20–60 ms on a Galaxy S23.
-private val MARKS = Regex("\\p{Mn}+")
-private val NON_WORD = Regex("[^\\p{L}\\p{N}\\s]")
-private val SPACES = Regex("\\s+")
+private fun trimWhitespace(sb: StringBuilder): String {
+    var start = 0
+    var end = sb.length
+    while (start < end && sb[start].isWhitespace()) start++
+    while (end > start && sb[end - 1].isWhitespace()) end--
+    return if (start == 0 && end == sb.length) sb.toString() else sb.substring(start, end)
+}
+
+private fun isSpace(c: Char) = c == ' ' || c in '\t'..'\r' || c.isWhitespace()
+
+/**
+ * How well pre-normalized [l] ([searchForm] of a label) matches pre-normalized query [s] ([searchForm] of a query).
+ * Callers scanning many labels against one query avoid re-normalizing the query (and cached labels) per item.
+ */
+internal fun matchNormalized(l: String, s: String, sHasSpace: Boolean = s.any(::isSpace)): Int {
+    val sLen = s.length
+    if (sLen == 0 || l.isEmpty()) return 0
+    if (l.startsWith(s)) return 5
+    val lLen = l.length
+    // Word prefix match: a single word contains no spaces, so multi-word queries cannot match a word prefix.
+    if (!sHasSpace) {
+        var i = 0
+        while (i < lLen) {
+            while (i < lLen && isSpace(l[i])) i++
+            if (i >= lLen) break
+            if (i + sLen <= lLen && l.regionMatches(i, s, 0, sLen)) return 4
+            while (i < lLen && !isSpace(l[i])) i++
+        }
+    }
+    if (l.contains(s)) return 3
+    if (sLen >= 2 && !sHasSpace) {
+        var matched = 0
+        var i = 0
+        while (i < lLen && matched < sLen) {
+            while (i < lLen && isSpace(l[i])) i++
+            if (i >= lLen) break
+            if (l[i] != s[matched]) break
+            matched++
+            while (i < lLen && !isSpace(l[i])) i++
+        }
+        if (matched == sLen) return 2
+    }
+    if (sLen >= 4 && !sHasSpace) {
+        val max = if (sLen >= 7) 2 else 1
+        var i = 0
+        while (i < lLen) {
+            while (i < lLen && isSpace(l[i])) i++
+            val start = i
+            while (i < lLen && !isSpace(l[i])) i++
+            if (i > start && nearPrefixRange(l, start, i, s, max)) return 1
+        }
+    }
+    return 0
+}
 
 /**
  * How well [label] matches the query [q], higher is better, 0 none: the label starts with it (5), a word does (4), it's
@@ -24,51 +115,139 @@ private val SPACES = Regex("\\s+")
  * the finger (two in a query of 7 or more letters: 1).
  */
 fun matchScore(label: String, q: String): Int {
-    val l = searchForm(label)
     val s = searchForm(q)
     if (s.isEmpty()) return 0
-    val words = l.split(SPACES).filter { it.isNotEmpty() }
-    return when {
-        l.startsWith(s) -> 5
-        words.any { it.startsWith(s) } -> 4
-        s in l -> 3
-        s.length >= 2 && words.joinToString("") { it.take(1) }.startsWith(s) -> 2
-        s.length >= 4 && words.any { w -> nearPrefix(w, s, if (s.length >= 7) 2 else 1) } -> 1
-        else -> 0
-    }
+    return matchNormalized(searchForm(label), s)
 }
 
 /**
  * Search's own order, the one deliberate exception to the drawer's (DrawerOrder.kt): the entries of [ordered] (the
  * drawer's order) whose [label] matches [q], best match first; equal matches keep the drawer's order.
  */
-fun <T> searchOrder(ordered: List<T>, label: (T) -> String, q: String): List<T> =
-    ordered
-        .map { it to matchScore(label(it), q) }
-        .filter { it.second > 0 }
-        .sortedByDescending { it.second }
-        .map { it.first }
+fun <T> searchOrder(ordered: List<T>, label: (T) -> String, q: String): List<T> {
+    val s = searchForm(q)
+    if (s.isEmpty()) return emptyList()
+    return searchOrderNormalized(ordered, { searchForm(label(it)) }, s)
+}
+
+/** [searchOrder] when both the query [s] and each item's [normalizedLabel] are already in [searchForm]. */
+internal fun <T> searchOrderNormalized(ordered: List<T>, normalizedLabel: (T) -> String, s: String): List<T> {
+    if (s.isEmpty()) return emptyList()
+    val hasSpace = s.any(::isSpace)
+    val b5 = ArrayList<T>()
+    val b4 = ArrayList<T>()
+    val b3 = ArrayList<T>()
+    val b2 = ArrayList<T>()
+    val b1 = ArrayList<T>()
+    for (item in ordered) {
+        when (matchNormalized(normalizedLabel(item), s, hasSpace)) {
+            5 -> b5.add(item)
+            4 -> b4.add(item)
+            3 -> b3.add(item)
+            2 -> b2.add(item)
+            1 -> b1.add(item)
+        }
+    }
+    val total = b5.size + b4.size + b3.size + b2.size + b1.size
+    if (total == 0) return emptyList()
+    return ArrayList<T>(total).apply {
+        addAll(b5)
+        addAll(b4)
+        addAll(b3)
+        addAll(b2)
+        addAll(b1)
+    }
+}
 
 /**
  * The drawer's folders, then its tabs, named like [q] (a word starting with it at least), each in the drawer's order.
  */
-fun searchGroups(groups: List<Group>, q: String): List<Group> =
-    groups.filter { matchScore(it.name, q) >= 4 }.sortedBy { it.type != GroupType.FOLDER }
+fun searchGroups(groups: List<Group>, q: String): List<Group> {
+    val s = searchForm(q)
+    if (s.isEmpty()) return emptyList()
+    val hasSpace = s.any(::isSpace)
+    val folders = ArrayList<Group>()
+    val tabs = ArrayList<Group>()
+    for (g in groups) {
+        if (matchNormalized(searchForm(g.name), s, hasSpace) >= 4) {
+            if (g.type == GroupType.FOLDER) folders.add(g) else tabs.add(g)
+        }
+    }
+    if (tabs.isEmpty()) return folders
+    folders.addAll(tabs)
+    return folders
+}
 
-/** Whether some prefix of [word] is within [max] edits (a swap of two letters is one) of [s]. */
-private fun nearPrefix(word: String, s: String, max: Int): Boolean =
-    (s.length - max..s.length + max).any { n -> n in 1..word.length && editDistance(word.substring(0, n), s) <= max }
+/**
+ * Whether some prefix of `src[start until end]` of length in `s.length - max .. s.length + max` is within [max] OSA
+ * edits of [s]. Computes all prefix lengths in one 3-row DP pass with early pruning.
+ */
+private fun nearPrefixRange(src: String, start: Int, end: Int, s: String, max: Int): Boolean {
+    val wLen = end - start
+    val m = s.length
+    val minN = maxOf(1, m - max)
+    if (wLen < minN) return false
+    val maxN = minOf(wLen, m + max)
+    var prev2 = IntArray(m + 1)
+    var prev1 = IntArray(m + 1) { it }
+    var curr = IntArray(m + 1)
+    var prev1Min = 0
+    for (i in 1..maxN) {
+        curr[0] = i
+        var rowMin = i
+        val ai = src[start + i - 1]
+        val aiPrev = if (i > 1) src[start + i - 2] else '\u0000'
+        for (j in 1..m) {
+            val bj = s[j - 1]
+            val cost = if (ai == bj) 0 else 1
+            var v = minOf(prev1[j] + 1, curr[j - 1] + 1, prev1[j - 1] + cost)
+            if (i > 1 && j > 1 && ai == s[j - 2] && aiPrev == bj) {
+                val t = prev2[j - 2] + 1
+                if (t < v) v = t
+            }
+            curr[j] = v
+            if (v < rowMin) rowMin = v
+        }
+        if (i >= minN && curr[m] <= max) return true
+        if (prev1Min > max && rowMin > max) return false
+        prev1Min = rowMin
+        val tmp = prev2
+        prev2 = prev1
+        prev1 = curr
+        curr = tmp
+    }
+    return false
+}
 
 /** Optimal string alignment distance: insertions, deletions, substitutions and adjacent swaps. */
 fun editDistance(a: String, b: String): Int {
-    val d = Array(a.length + 1) { i -> IntArray(b.length + 1) { j -> if (i == 0) j else if (j == 0) i else 0 } }
-    for (i in 1..a.length) for (j in 1..b.length) {
-        val cost = if (a[i - 1] == b[j - 1]) 0 else 1
-        d[i][j] = minOf(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
-        if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1])
-            d[i][j] = minOf(d[i][j], d[i - 2][j - 2] + 1)
+    val n = a.length
+    val m = b.length
+    if (n == 0) return m
+    if (m == 0) return n
+    var prev2 = IntArray(m + 1)
+    var prev1 = IntArray(m + 1) { it }
+    var curr = IntArray(m + 1)
+    for (i in 1..n) {
+        curr[0] = i
+        val ai = a[i - 1]
+        val aiPrev = if (i > 1) a[i - 2] else '\u0000'
+        for (j in 1..m) {
+            val bj = b[j - 1]
+            val cost = if (ai == bj) 0 else 1
+            var v = minOf(prev1[j] + 1, curr[j - 1] + 1, prev1[j - 1] + cost)
+            if (i > 1 && j > 1 && ai == b[j - 2] && aiPrev == bj) {
+                val t = prev2[j - 2] + 1
+                if (t < v) v = t
+            }
+            curr[j] = v
+        }
+        val tmp = prev2
+        prev2 = prev1
+        prev1 = curr
+        curr = tmp
     }
-    return d[a.length][b.length]
+    return prev1[m]
 }
 
 /**
@@ -95,9 +274,12 @@ fun calc(q: String): Double? {
                 while (peek()?.let { it.isDigit() || it == '.' } == true) i++
                 s.substring(start, i).toDouble()
             }
-        // A trailing % is a percentage (50% is 0.5, (50+50)% is 1), unless a number follows (10%3 is modulo). Not a
-        // sign: 50%+50% is 1 and 100-20%-5 is 94.8, as on a calculator.
-        while (peek() == '%' && s.getOrNull(i + 1)?.let { it.isDigit() || it == '(' || it == '.' } != true) {
+        // A trailing % is a percentage (50% is 0.5, (50+50)% is 1), unless another operand immediately follows (10%3 or
+        // 10%-3 is modulo).
+        while (
+            peek() == '%' &&
+                s.getOrNull(i + 1)?.let { it.isDigit() || it == '(' || it == '.' || it == '-' || it == '+' } != true
+        ) {
             i++
             v /= 100
         }
@@ -160,38 +342,46 @@ sealed class Command {
     data class Alarm(val hour: Int, val minute: Int) : Command()
 }
 
+private val TIMER_RE = Regex("^timer\\s+(.+)$")
+private val TIMER_PART_RE = Regex("(\\d+)\\s*(hours?|hrs|hr|h|minutes?|mins|min|m|seconds?|secs|sec|s)?\\s*")
+private val ALARM_RE = Regex("^alarm\\s+(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm|a\\.m\\.|p\\.m\\.)?$")
+private val PHONE_RE = Regex("^\\+?[0-9 ()\\-]+$")
+private val WEB_LINK_RE = Regex("^(https?://)?([a-z0-9-]+\\.)+([a-z]{2,24})(:\\d+)?(/\\S*)?$", RegexOption.IGNORE_CASE)
+
 /**
  * "timer 5m", "timer 1h 30m", "timer 90 sec"; "alarm 7", "alarm 7:30 pm", "alarm 19.30". Null for anything else.
- * ponytail: English keywords only; add translated ones to strings.xml if non-English users ask.
+ * ponytail: English keywords only; add translated ones if non-English users ask.
  */
 fun command(q: String): Command? {
     val s = q.trim().lowercase()
-    Regex("^timer\\s+(.+)$").find(s)?.let { m ->
-        val parts =
-            Regex("(\\d+)\\s*(hours?|hrs|hr|h|minutes?|mins|min|m|seconds?|secs|sec|s)?\\s*")
-                .findAll(m.groupValues[1])
-                .toList()
-        if (parts.isEmpty() || parts.joinToString("") { it.value } != m.groupValues[1]) return null
-        val secs = parts.sumOf { p ->
-            // No part can pass a day, which also keeps a pasted phone number from overflowing.
-            val n = p.groupValues[1].toLongOrNull()?.takeIf { it <= 86_399 } ?: return null
-            when (p.groupValues[2].firstOrNull()) {
-                'h' -> n * 3600
-                's' -> n
-                else -> n * 60
-            } // a bare number is minutes
+    if (s.startsWith("timer")) {
+        TIMER_RE.find(s)?.let { m ->
+            val parts = TIMER_PART_RE.findAll(m.groupValues[1]).toList()
+            if (parts.isEmpty() || parts.joinToString("") { it.value } != m.groupValues[1]) return null
+            val secs = parts.sumOf { p ->
+                // No part can pass a day, which also keeps a pasted phone number from overflowing.
+                val n = p.groupValues[1].toLongOrNull()?.takeIf { it <= 86_399 } ?: return null
+                when (p.groupValues[2].firstOrNull()) {
+                    'h' -> n * 3600
+                    's' -> n
+                    else -> n * 60
+                } // a bare number is minutes
+            }
+            return if (secs in 1..86_399) Command.Timer(secs.toInt()) else null
         }
-        return if (secs in 1..86_399) Command.Timer(secs.toInt()) else null
+        return null
     }
-    Regex("^alarm\\s+(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm|a\\.m\\.|p\\.m\\.)?$").find(s)?.let { m ->
-        var h = m.groupValues[1].toInt()
-        val min = m.groupValues[2].ifEmpty { "0" }.toInt()
-        val half = m.groupValues[3].firstOrNull()
-        if (half != null) {
-            if (h !in 1..12) return null
-            h = h % 12 + if (half == 'p') 12 else 0
+    if (s.startsWith("alarm")) {
+        ALARM_RE.find(s)?.let { m ->
+            var h = m.groupValues[1].toInt()
+            val min = m.groupValues[2].ifEmpty { "0" }.toInt()
+            val half = m.groupValues[3].firstOrNull()
+            if (half != null) {
+                if (h !in 1..12) return null
+                h = h % 12 + if (half == 'p') 12 else 0
+            }
+            return if (h in 0..23 && min in 0..59) Command.Alarm(h, min) else null
         }
-        return if (h in 0..23 && min in 0..59) Command.Alarm(h, min) else null
     }
     return null
 }
@@ -234,7 +424,11 @@ private val CONVERT = Regex("^(-?\\d+(?:[.,]\\d+)?)\\s*([a-z°/]+)\\s+(?:in|to)\
  * ponytail: English unit names only; add translated ones if non-English users ask.
  */
 fun convert(q: String): String? {
-    val m = CONVERT.find(q.trim().lowercase()) ?: return null
+    val trimmed = q.trim()
+    if (trimmed.length < 5) return null
+    val c0 = trimmed[0]
+    if (c0 !in '0'..'9' && c0 != '-') return null
+    val m = CONVERT.find(trimmed.lowercase()) ?: return null
     val (num, fromName, toName) = m.destructured
     val from = UNITS[fromName] ?: return null
     val to = UNITS[toName] ?: return null
@@ -262,7 +456,7 @@ fun convert(q: String): String? {
 /** [q] when it's a phone number to call (7 to 15 digits, maybe a leading +, spaces, dashes or brackets), else null. */
 fun phoneNumber(q: String): String? {
     val s = q.trim()
-    if (!Regex("^\\+?[0-9 ()\\-]+$").matches(s)) return null
+    if (s.length < 7 || !PHONE_RE.matches(s)) return null
     // Reject obvious arithmetic subtraction like "1000000 - 500000", repeated/edge hyphens, and nested/unbalanced
     // parens.
     if (" - " in s || "--" in s || s.startsWith('-') || s.endsWith('-')) return null
@@ -281,9 +475,7 @@ fun phoneNumber(q: String): String? {
 /** The web address [q] names ("example.com", "https://x.org/a"), ready to open, or null. */
 fun webLink(q: String): String? {
     val s = q.trim()
-    if (s.any { it.isWhitespace() }) return null
-    val m =
-        Regex("^(https?://)?([a-z0-9-]+\\.)+([a-z]{2,24})(:\\d+)?(/\\S*)?$", RegexOption.IGNORE_CASE).find(s)
-            ?: return null
+    if ('.' !in s || s.any { it.isWhitespace() }) return null
+    val m = WEB_LINK_RE.find(s) ?: return null
     return if (m.groupValues[1].isEmpty()) "https://$s" else s
 }

@@ -21,13 +21,42 @@ class Badges(private val a: MainActivity) {
     private val icons = HashMap<String, Drawable?>()
 
     fun show(image: IconImage, keys: String) {
-        val parts = if (keys.isEmpty()) emptyList() else keys.split("|")
-        val first = parts.firstNotNullOfOrNull { k -> BadgeService.byPackage[k]?.firstOrNull()?.let { k to it } }
-        image.badgeCount = parts.sumOf { BadgeService.byPackage[it]?.size ?: 0 }
+        if (keys.isEmpty()) {
+            image.badgeCount = 0
+            image.badgeIcon = null
+            return
+        }
+        val mode = a.looks.badgeMode()
+        if ('|' !in keys) {
+            val list = BadgeService.byPackage[keys]
+            image.badgeCount = list?.size ?: 0
+            image.badgeIcon =
+                if (mode == BadgeMode.DYNAMIC)
+                    list?.firstOrNull()?.let { n ->
+                        icons.getOrPut(keys) {
+                            runCatching { n.notification?.getLargeIcon()?.loadDrawable(a) }.getOrNull()
+                        }
+                    }
+                else null
+            return
+        }
+        val parts = keys.split("|")
+        var count = 0
+        var firstKey: String? = null
+        var firstNotif: android.service.notification.StatusBarNotification? = null
+        for (k in parts) {
+            val list = BadgeService.byPackage[k] ?: continue
+            count += list.size
+            if (firstNotif == null && list.isNotEmpty()) {
+                firstKey = k
+                firstNotif = list[0]
+            }
+        }
+        image.badgeCount = count
         image.badgeIcon =
-            if (a.looks.badgeMode() == BadgeMode.DYNAMIC)
-                first?.let { (k, n) ->
-                    icons.getOrPut(k) { runCatching { n.notification?.getLargeIcon()?.loadDrawable(a) }.getOrNull() }
+            if (mode == BadgeMode.DYNAMIC && firstKey != null && firstNotif != null)
+                icons.getOrPut(firstKey) {
+                    runCatching { firstNotif.notification?.getLargeIcon()?.loadDrawable(a) }.getOrNull()
                 }
             else null
     }

@@ -18,8 +18,9 @@ import dev.vulcanlauncher.model.calc
 import dev.vulcanlauncher.model.calcText
 import dev.vulcanlauncher.model.command
 import dev.vulcanlauncher.model.convert
-import dev.vulcanlauncher.model.matchScore
+import dev.vulcanlauncher.model.matchNormalized
 import dev.vulcanlauncher.model.phoneNumber
+import dev.vulcanlauncher.model.searchForm
 import dev.vulcanlauncher.model.webLink
 import dev.vulcanlauncher.showSettings
 
@@ -177,15 +178,25 @@ internal class DrawerSearch(private val a: MainActivity) {
         return out
     }
 
+    /** Cached app-store lookup: avoids a PackageManager binder IPC on every keystroke with 0 app hits. */
+    private var storeChecked = false
+    private var storeName: String? = null
+
     /** "Search Play Store for …" (or F-Droid, or whichever app store is installed), for a query no app matched. */
     fun storeHit(q: String): List<Drawer.Entry> {
         val intent =
             Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://search?q=" + android.net.Uri.encode(q)))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val stores = a.packageManager.queryIntentActivities(intent, 0)
-        if (stores.isEmpty()) return emptyList()
-        val name =
-            stores.singleOrNull()?.loadLabel(a.packageManager)?.toString() ?: a.getString(R.string.search_store_any)
+        if (!storeChecked) {
+            storeChecked = true
+            val stores = a.packageManager.queryIntentActivities(intent, 0)
+            storeName =
+                if (stores.isEmpty()) null
+                else
+                    stores.singleOrNull()?.loadLabel(a.packageManager)?.toString()
+                        ?: a.getString(R.string.search_store_any)
+        }
+        val name = storeName ?: return emptyList()
         return listOf(
             Drawer.Entry.ActionE(a.getString(R.string.search_store, name, q), glyph("download")) {
                 runCatching { a.startActivity(intent) }.onFailure { a.toast(R.string.cant_open, name) }
@@ -229,8 +240,10 @@ internal class DrawerSearch(private val a: MainActivity) {
                 Drawer.Entry.ActionE(t, glyph(text = "=")) { copy(t.substringAfter("= ").substringBeforeLast(' ')) },
             )
         }
-        // Before calc: "555-123-4567" and "+1 555 123 4567" also read as sums. phoneNumber turns down "1000000 -
-        // 500000".
+        calc(q)?.let { v ->
+            val t = calcText(v)
+            return listOf(Drawer.Entry.ActionE("= $t", glyph(text = "=")) { copy(t) })
+        }
         phoneNumber(q)?.let { n ->
             val tel = n.filter { it.isDigit() || it == '+' }
             return listOf(
@@ -254,10 +267,6 @@ internal class DrawerSearch(private val a: MainActivity) {
                     Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)),
                 ),
             )
-        }
-        calc(q)?.let { v ->
-            val t = calcText(v)
-            return listOf(Drawer.Entry.ActionE("= $t", glyph(text = "=")) { copy(t) })
         }
         fun clock(label: String, intent: Intent) =
             listOf(
@@ -306,6 +315,7 @@ internal class DrawerSearch(private val a: MainActivity) {
     fun forget() {
         opening++
         shortcuts = null
+        storeChecked = false
     }
 
     /**
@@ -318,11 +328,15 @@ internal class DrawerSearch(private val a: MainActivity) {
         iconPx: Int,
     ): List<Drawer.Entry> {
         if (q.length < 3 || !a.looks.on("searchShortcuts")) return emptyList()
+        val sq = searchForm(q)
+        if (sq.isEmpty()) return emptyList()
         val now = opening
         val all = shortcuts ?: a.repo.allShortcuts().also { if (opening == now) shortcuts = it }
         return all.filter { (it.`package` to it.userHandle) in shown }
-            .map { it to matchScore(it.shortLabel?.toString() ?: "", q) }
-            .filter { it.second >= 2 }
+            .mapNotNull { s ->
+                val score = matchNormalized(searchForm(s.shortLabel?.toString() ?: ""), sq)
+                if (score >= 2) s to score else null
+            }
             .sortedByDescending { it.second }
             .take(4)
             .map { (s, _) ->
@@ -333,40 +347,72 @@ internal class DrawerSearch(private val a: MainActivity) {
             }
     }
 
+    /** Pre-resolved Vulcan settings titles and their [searchForm]s, built once per drawer instead of per keystroke. */
+    private val vulcanCatalog: List<Triple<Choice, String, String>> by
+        lazy(LazyThreadSafetyMode.NONE) {
+            (LOOKS + PAGE_CHOICES + Choice(LOOK, "iconPack", R.string.set_iconPack, "", listOf("")))
+                .filter { it.group in GROUP_TITLES }
+                .map { c ->
+                    val title = a.getString(c.title)
+                    Triple(c, title, searchForm(title))
+                }
+        }
+
+    /** Pre-resolved Android settings page titles and their [searchForm]s. */
+    private val settingsCatalog: List<Triple<String, String, String>> by
+        lazy(LazyThreadSafetyMode.NONE) {
+            SETTINGS_PAGES.map { (res, action) ->
+                val title = a.getString(res)
+                Triple(title, action, searchForm(title))
+            }
+        }
+
     /**
      * Up to three of Vulcan's own settings ("Icon pack", "Dock") whose names match: a tap opens settings at that one.
      */
     fun vulcanHits(q: String): List<Drawer.Entry> {
         if (q.length < 3) return emptyList()
-        // Icon pack's row is built from the installed packs, so it isn't in LOOKS: added here by name.
-        return (LOOKS + PAGE_CHOICES + Choice(LOOK, "iconPack", R.string.set_iconPack, "", listOf("")))
-            .filter { it.group in GROUP_TITLES }
-            .map { it to matchScore(a.getString(it.title), q) }
-            .filter { it.second >= 4 }
-            .sortedByDescending { it.second }
-            .take(3)
-            .map { (c, _) ->
-                Drawer.Entry.ActionE(
-                    a.getString(R.string.search_vulcan_setting, a.getString(c.title)),
-                    glyph("settings"),
-                ) {
-                    a.showSettings(c.group, c.key)
-                }
+        val sq = searchForm(q)
+        if (sq.isEmpty()) return emptyList()
+        val sHasSpace = sq.any { it.isWhitespace() }
+        val b5 = ArrayList<Pair<Choice, String>>()
+        val b4 = ArrayList<Pair<Choice, String>>()
+        for ((c, title, norm) in vulcanCatalog) {
+            when (matchNormalized(norm, sq, sHasSpace)) {
+                5 -> b5.add(c to title)
+                4 -> b4.add(c to title)
             }
+        }
+        val hits = ArrayList<Pair<Choice, String>>(3)
+        for (h in b5) if (hits.size < 3) hits.add(h)
+        for (h in b4) if (hits.size < 3) hits.add(h)
+        return hits.map { (c, title) ->
+            Drawer.Entry.ActionE(a.getString(R.string.search_vulcan_setting, title), glyph("settings")) {
+                a.showSettings(c.group, c.key)
+            }
+        }
     }
 
     /** Up to three of Android's settings pages ("Wi-Fi settings", "Battery settings") whose names match. */
     fun settingsHits(q: String): List<Drawer.Entry> {
         if (q.length < 3 || !a.looks.on("searchSettings")) return emptyList()
-        return SETTINGS_PAGES.map { a.getString(it.first) to it.second }
-            .filter { matchScore(it.first, q) >= 2 }
-            .sortedByDescending { matchScore(it.first, q) }
-            .take(3)
-            .map { (title, action) ->
-                Drawer.Entry.ActionE(title, glyph("settings")) {
-                    runCatching { a.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        .onFailure { a.toast(R.string.cant_open, title) }
-                }
+        val sq = searchForm(q)
+        if (sq.isEmpty()) return emptyList()
+        val sHasSpace = sq.any { it.isWhitespace() }
+        val scored = ArrayList<Pair<Pair<String, String>, Int>>()
+        for ((title, action, norm) in settingsCatalog) {
+            val sc = matchNormalized(norm, sq, sHasSpace)
+            if (sc >= 2) scored.add((title to action) to sc)
+        }
+        if (scored.isEmpty()) return emptyList()
+        scored.sortByDescending { it.second }
+        val limit = minOf(3, scored.size)
+        return List(limit) { i ->
+            val (title, action) = scored[i].first
+            Drawer.Entry.ActionE(title, glyph("settings")) {
+                runCatching { a.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    .onFailure { a.toast(R.string.cant_open, title) }
             }
+        }
     }
 }
