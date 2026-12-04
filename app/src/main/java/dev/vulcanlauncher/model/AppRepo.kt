@@ -229,6 +229,7 @@ class AppRepo(
                         dateIcons = fresh
                         dateIconsVersion++
                         if (diffPkgs.isNotEmpty()) {
+                            synchronized(this) { generation++ }
                             iconCache
                                 .snapshot()
                                 .keys
