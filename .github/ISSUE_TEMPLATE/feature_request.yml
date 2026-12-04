@@ -2,44 +2,14 @@ name: Feature request
 description: Suggest a new feature or an improvement to Vulcan.
 labels: ["enhancement"]
 body:
-  - type: markdown
-    attributes:
-      value: |
-        Vulcan has no internet permission and aims to stay calm by default while covering Nova-level depth. Before suggesting a feature, please check [what Vulcan won't do](https://github.com/krishnanunnir/vulcan-launcher/blob/main/docs/GUIDE.md#what-it-wont-do) and search [existing issues](https://github.com/krishnanunnir/vulcan-launcher/issues).
-
   - type: textarea
-    id: description
+    id: request
     attributes:
-      label: Description
-      description: What would you like to see in Vulcan, and what problem or use case does it solve?
-      placeholder: Describe the feature or limitation...
+      label: Feature request
+      description: Fill in the lines below. One request per issue. Vulcan has no internet permission, so it has to work offline.
+      value: |
+        **What you would like:**
+
+        **Screenshots or examples:**
     validations:
       required: true
-
-  - type: textarea
-    id: proposal
-    attributes:
-      label: Proposed solution
-      description: How should this work? If you're coming from Nova or another launcher, describe how it worked there.
-      placeholder: Describe the behavior, interaction, or setting you have in mind...
-    validations:
-      required: false
-
-  - type: textarea
-    id: examples
-    attributes:
-      label: Screenshots, mockups, or examples
-      description: Optional — attach screenshots from another launcher, rough sketches, or examples that illustrate what you mean.
-      placeholder: Drop images or references here (optional).
-    validations:
-      required: false
-
-  - type: checkboxes
-    id: checks
-    attributes:
-      label: Before submitting
-      options:
-        - label: This feature works offline and does not require internet access or cloud services.
-          required: false
-        - label: I searched existing issues to make sure this hasn't already been requested.
-          required: false
