@@ -64,6 +64,16 @@ On the emulators instead (boots each in turn, installs the debug APK, runs the f
 
 Each flow in `flows/` is one scenario; shared steps live in `flows/common/` (not run on their own). Maestro can't drag (long-press then move) or send multi-touch, so moving icons, making folders by dropping and gestures stay manual or in DeviceCheck.
 
+## Before a commit, before a release
+
+`tools/check.sh` is the one command before a commit: formatting (`brew install ktfmt`), the unit tests and a debug build. With `ANDROID_SERIAL` set to an emulator it also runs the on-device checks there.
+
+Before a release, on the phone with the release build as home (each script's header has the details):
+
+- `ANDROID_SERIAL=<serial> tools/perf/release-check.sh <version>`, then `tools/perf/summ.py .local/perf/*.txt` to compare with earlier versions (0.32 on a Galaxy S23: cold start about 200 ms, drawer scroll 1.4% janky). A clear jump is a regression to find before shipping. `tools/perf/screens.py <version>` does the same for every screen and gesture.
+- `ANDROID_SERIAL=<serial> tools/stress/endurance.py <version>` fails on a crash, a killed process or growing memory. `tools/stress/hostile-backups.py <backup.json>` makes broken copies of a backup to restore by hand, on an emulator.
+- `aapt2 dump permissions <apk>` lists what the APK asks for.
+
 ## Release build
 
 `./gradlew assembleRelease` signs the APK when a git-ignored `keystore.properties` sits in the repo root:
