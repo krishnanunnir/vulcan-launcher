@@ -280,6 +280,36 @@ class AppRepo(
         }
     }
 
+    /**
+     * [item]'s app as Android still has it although Vulcan can't open it (turned off, on an unmounted SD card, its
+     * activity gone), or null: uninstalled, its profile gone, or in a locked Private Space, which stays hidden.
+     */
+    fun appInfo(item: Item): android.content.pm.ApplicationInfo? {
+        val user = um.getUserForSerialNumber(item.user) ?: return null
+        if (user == spaces.privateUser && spaces.privateLocked) return null
+        return runCatching {
+            launcherApps.getApplicationInfo(item.pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES, user)
+        }
+            .getOrNull()
+            ?.takeIf { it.flags and android.content.pm.ApplicationInfo.FLAG_INSTALLED != 0 }
+    }
+
+    /**
+     * Label and greyed icon for an item that can't open now (#173), so it is seen and can be moved or removed instead
+     * of holding its cell unseen. [custom] is the item's own icon. Null where [appInfo] is.
+     */
+    // ponytail: not cached, so each render asks Android once and decodes the icon once per such item; cache it in
+    // iconCache under appKey + "#off" if a page of them ever shows up slow.
+    fun unavailableFace(item: Item, custom: String): Pair<CharSequence, Drawable>? {
+        val info = appInfo(item) ?: return null
+        val d =
+            icons.get(item.pkg, item.cls, custom) {
+                packageManager.getUserBadgedIcon(packageManager.getApplicationIcon(info), userOf(item.user))
+            }
+        // A custom icon is one drawable shared by every item that wears it: grey a copy.
+        return info.loadLabel(packageManager) to greyed(d.constantState?.newDrawable(resources) ?: d)
+    }
+
     fun label(a: App): String = customs.optJSONObject(a.key)?.optString("label")?.takeIf { it.isNotEmpty() } ?: a.title
 
     /** A paused work profile's apps show greyed out, as in Launcher3 (#73). */

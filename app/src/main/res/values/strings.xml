@@ -469,6 +469,7 @@
     <string name="shortcut_unavailable">Shortcut isn\'t available (set Vulcan as the default launcher)</string>
     <string name="cant_open_activity">Can\'t open this activity</string>
     <string name="app_not_installed">App isn\'t installed</string>
+    <string name="app_unavailable">%1$s can\'t open now. It may be turned off: see App info.</string>
     <string name="move_to_page">Move to page</string>
     <string name="page_n">Page %1$d</string>
     <string name="no_room">No room on the home screen</string>

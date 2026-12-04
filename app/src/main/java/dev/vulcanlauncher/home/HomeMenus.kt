@@ -207,6 +207,23 @@ class HomeMenus(private val a: MainActivity) {
                     a.widgetFlow.pickWidget(app.pkg, user = app.info.user)
                 }
             if (app != null && !isSystemApp(app)) tile("delete", a.getString(R.string.uninstall)) { a.uninstall(app) }
+        } else {
+            // A greyed app (#173): its info page is where it is turned back on.
+            (item ?: (payload as? FolderChild)?.child)
+                ?.takeIf { !it.folder && it.pkg.isNotEmpty() }
+                ?.let { i -> a.repo.appInfo(i)?.let { i to it } }
+                ?.let { (i, info) ->
+                    tile("info", a.getString(R.string.app_info)) {
+                        runCatching {
+                            a.launcherApps.startAppDetailsActivity(
+                                ComponentName(info.packageName, i.cls.ifEmpty { info.packageName }),
+                                android.os.UserHandle.getUserHandleForUid(info.uid),
+                                null,
+                                null,
+                            )
+                        }
+                    }
+                }
         }
         if (rows.isEmpty() && tiles.isEmpty()) return
         // Lined up with the icon itself, not its cell; clear of its label.

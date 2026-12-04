@@ -1385,7 +1385,10 @@ class MainActivity : VulcanActivity() {
             looks.str("badgeShape"),
         )
 
-    /** Rebuilds every page from [items]. Apps that are missing (e.g. mid-update) are skipped, not deleted. */
+    /**
+     * Rebuilds every page from [items]. Apps that are missing are skipped, not deleted; ones Android still has show
+     * greyed (#173).
+     */
     fun render() {
         (pages + dockPages).forEach { it.removeAllViews() }
         views.clear()
@@ -1425,8 +1428,12 @@ class MainActivity : VulcanActivity() {
         chrome.reconcile()
     }
 
-    /** Label and icon for any non-widget item, or null when its app is gone. */
-    fun resolve(item: Item): Pair<CharSequence, Drawable>? =
+    /**
+     * Label and icon for any non-widget item, or null when its app is gone. An app or activity Android still has but
+     * Vulcan can't open (turned off, say) comes greyed, so it doesn't hold its cell unseen (#173); [orUnavailable]
+     * false leaves those out too, as an import does.
+     */
+    fun resolve(item: Item, orUnavailable: Boolean = true): Pair<CharSequence, Drawable>? =
         when {
             item.folder -> item.label to (icons.custom(item.icon) ?: folderIcon(item.children))
             // The settings shortcut wears the app icon, so it takes the app's short name; "Launcher settings" didn't
@@ -1460,12 +1467,16 @@ class MainActivity : VulcanActivity() {
                     ?.let {
                         item.label.ifEmpty { it.loadLabel(packageManager).toString() } to
                             (icons.custom(item.icon) ?: it.loadIcon(packageManager))
-                    }
+                    } ?: unavailable(item, orUnavailable)
             else ->
                 repo.apps[item.appKey]?.let { a ->
                     item.label.ifEmpty { repo.label(a) } to (icons.custom(item.icon) ?: repo.icon(a))
-                }
+                } ?: unavailable(item, orUnavailable)
         }
+
+    private fun unavailable(item: Item, wanted: Boolean) =
+        if (!wanted) null
+        else repo.unavailableFace(item, item.icon)?.let { (label, icon) -> item.label.ifEmpty { label } to icon }
 
     fun itemView(item: Item, style: IconStyle, badge: BadgeStyle = badgeStyle()): View? {
         if (item.isWidget)

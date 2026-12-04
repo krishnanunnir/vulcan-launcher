@@ -32,11 +32,16 @@ fun MainActivity.open(item: Item, v: View?) {
                     launchOptions(v),
                 )
             } catch (e: Exception) {
-                toast(R.string.cant_open_activity)
+                unavailableToast(item) ?: toast(R.string.cant_open_activity)
             }
-        else -> repo.apps[item.appKey]?.let { launch(it, v) } ?: toast(R.string.app_not_installed)
+        else ->
+            repo.apps[item.appKey]?.let { launch(it, v) } ?: unavailableToast(item) ?: toast(R.string.app_not_installed)
     }
 }
+
+/** For a greyed item (#173): Android still has its app, it just can't open now. Null when it doesn't. */
+private fun MainActivity.unavailableToast(item: Item) =
+    repo.appInfo(item)?.let { toast(R.string.app_unavailable, it.loadLabel(packageManager)) }
 
 fun MainActivity.launch(a: App, v: View?) {
     val ok = runCatching {
