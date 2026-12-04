@@ -238,7 +238,7 @@
     <string name="move_right">Sposta a destra</string>
     <string name="moved_to_grid">Spostato alla riga %1$d, colonna %2$d</string>
     <string name="moved_to_slot">Spostato alla posizione %1$d</string>
-    <string name="a11y_folder_item">%1$s, folder</string>    
+    <string name="a11y_folder_item">%1$s, cartella</string>    
     <string name="favourites">Preferiti</string>
     <string name="in_groups">In %1$s</string>
     <string name="engine_browser">App predefinita per la ricerca sul web</string>
