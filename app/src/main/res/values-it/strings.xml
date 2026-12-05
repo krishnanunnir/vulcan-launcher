@@ -775,7 +775,7 @@
     <string name="review_row_dock">Dock</string>
     <string name="review_widgets_later">%1$d, quando Android lo consentirà</string>
     <string name="review_row_grid">Griglia</string>
-    <string name="review_row_drawer">App drawer (cassetto delle app)</string>
+    <string name="review_row_drawer">Drawer delle app (cassetto delle app)</string>
     <string name="review_only_in">Funziona solo in %1$s</string>
     <string name="review_not_installed">Non installata su questo telefono</string>
     <plurals name="review_icons"><item quantity="one">%1$d icona</item><item quantity="other">%1$d icone</item></plurals>
