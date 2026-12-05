@@ -113,10 +113,7 @@ class Symbol(private val name: String, private val color: Int, private val size:
                 line(19f, 12f, 5f, 12f)
                 poly(11f, 6f, 5f, 12f, 11f, 18f)
             }
-            "left" -> poly(15f, 6f, 9f, 12f, 15f, 18f)
             "right" -> poly(9f, 6f, 15f, 12f, 9f, 18f)
-            "up" -> poly(6f, 15f, 12f, 9f, 18f, 15f)
-            "down" -> poly(6f, 9f, 12f, 15f, 18f, 9f)
             "star" ->
                 poly(
                     12.0f,
@@ -262,10 +259,6 @@ class Symbol(private val name: String, private val color: Int, private val size:
                 rect(11f, 8f, 21f, 16f, 4f)
                 line(8f, 12f, 16f, 12f)
             }
-            "stop" -> {
-                circle(12f, 12f, 9f)
-                rect(9f, 9f, 15f, 15f, 1f, filled = true)
-            }
             "notifications" -> {
                 path {
                     moveTo(6f, 17f)
@@ -296,11 +289,6 @@ class Symbol(private val name: String, private val color: Int, private val size:
                 dot(14.5f, 7f)
                 dot(17f, 11f)
             }
-            "moon" ->
-                path {
-                    addCircle(11f, 13f, 8f, Path.Direction.CW)
-                    op(Path().apply { addCircle(17f, 7f, 6.5f, Path.Direction.CW) }, Path.Op.DIFFERENCE)
-                }
             "sun" -> {
                 circle(12f, 12f, 4f)
                 for (k in 0 until 8) {

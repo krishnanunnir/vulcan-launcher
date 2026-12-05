@@ -237,13 +237,8 @@ class StoreTest {
     }
 
     @Test
-    fun widgetSizesStayInTheGridAndHonourResizeMode() {
-        assertEquals(
-            listOf(2 to 1, 3 to 1, 2 to 2, 3 to 2),
-            widgetSizes(1, 4, 2, 1, 2, 1, 4, 6, canW = true, canH = true),
-        )
-        assertEquals(listOf(2 to 1, 2 to 2), widgetSizes(1, 4, 2, 1, 2, 1, 4, 6, canW = false, canH = true))
-        assertEquals(listOf(4 to 6), widgetSizes(0, 0, 4, 6, 1, 1, 4, 6, canW = false, canH = false))
+    fun widgetSizesStayInTheGrid() {
+        assertEquals(listOf(2 to 1, 3 to 1, 2 to 2, 3 to 2), widgetSizes(1, 4, 2, 1, 4, 6))
     }
 
     @Test

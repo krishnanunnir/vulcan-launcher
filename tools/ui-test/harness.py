@@ -723,7 +723,10 @@ def main():
     OUT = os.path.abspath(args.out) if args.out else OUT
     pick = json.load(open(args.pick)) if args.pick else None
     os.makedirs(OUT, exist_ok=True)
-    settings = json.load(open(f"{ROOT}/settings.json"))
+    settings_path = f"{ROOT}/settings.json"
+    if not os.path.exists(settings_path):
+        subprocess.run([sys.executable, f"{ROOT}/gen_settings.py"], check=True)
+    settings = json.load(open(settings_path))
     if args.phase != "main":
         sys.exit("phase not implemented yet")
     r = Runner()

@@ -58,8 +58,7 @@ class HomeStateTest {
     }
 
     @Test
-    fun onlyTheOverviewRecedesHome() {
-        assertEquals(listOf(OverlayKind.OVERVIEW), OverlayKind.entries.filter { it.depth })
+    fun onlyTheOverviewUsesADarkScrim() {
         assertEquals(listOf(OverlayKind.OVERVIEW), OverlayKind.entries.filter { it.darkScrim })
     }
 

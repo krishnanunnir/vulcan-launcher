@@ -9,12 +9,11 @@ import dev.vulcanlauncher.ui.snackbar
 
 /**
  * What can be open over home. Panels (all but [MENU]) take one slot, a menu its own slot above them, so a folder's ⋮
- * menu opens over its folder. [depth]: home recedes (blur, scale) behind it; folders keep home as it is, as in
- * Launcher3. [darkScrim]: it sits on a dark scrim, which keeps light status bar icons over it.
+ * menu opens over its folder. [darkScrim]: it sits on a dark scrim, which keeps light status bar icons over it.
  */
-enum class OverlayKind(val depth: Boolean = false, val darkScrim: Boolean = false) {
+enum class OverlayKind(val darkScrim: Boolean = false) {
     FOLDER,
-    OVERVIEW(depth = true, darkScrim = true),
+    OVERVIEW(darkScrim = true),
     RESIZE,
     NOW,
     MENU,

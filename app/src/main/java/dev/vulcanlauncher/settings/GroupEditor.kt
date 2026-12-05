@@ -1022,8 +1022,8 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
     )
 }
 
-fun VulcanActivity.askName(title: String, current: String, extra: View? = null, onName: (String) -> Unit) {
-    val input = field(current, getString(R.string.name))
+fun VulcanActivity.askName(title: String, extra: View? = null, onName: (String) -> Unit) {
+    val input = field("", getString(R.string.name))
     val box =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1057,7 +1057,7 @@ private fun VulcanActivity.askFolderName(onCreate: (String, Boolean) -> Unit) {
             .apply {
                 setPaddingRelative(0, 0, 0, 0)
             }
-    askName(getString(R.string.new_folder), "", extra = check) { name -> onCreate(name, keep) }
+    askName(getString(R.string.new_folder), extra = check) { name -> onCreate(name, keep) }
 }
 
 private fun SettingsActivity.newGroup(type: GroupType) {
@@ -1072,7 +1072,7 @@ private fun SettingsActivity.newGroup(type: GroupType) {
         }
     }
     if (type == GroupType.FOLDER) askFolderName(::create)
-    else askName(getString(R.string.new_tab), "") { create(it, false) }
+    else askName(getString(R.string.new_tab)) { create(it, false) }
 }
 
 /**

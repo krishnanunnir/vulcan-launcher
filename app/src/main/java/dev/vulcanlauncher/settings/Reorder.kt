@@ -98,8 +98,6 @@ class Reorder(
      * A dropped row still settling: [onDrop] then rebuilds the rows, so a drag begun meanwhile would use the old ones.
      */
     private var settling = false
-    val dragging
-        get() = from >= 0
 
     init {
         rows.forEachIndexed { i, row ->

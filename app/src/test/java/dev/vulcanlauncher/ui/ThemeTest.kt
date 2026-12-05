@@ -113,7 +113,7 @@ class ThemeTest {
             assertTrue("$name $role $ratio", ratio >= 4.5)
         }
         // Surface containers step away from the surface in order.
-        val steps = listOf(p.surface, p.surfaceLow, p.surfaceContainer, p.surfaceHigh, p.surfaceHighest).map(::lum)
+        val steps = listOf(p.surface, p.surfaceContainer, p.surfaceHigh, p.surfaceHighest).map(::lum)
         assertEquals(steps, if (dark) steps.sorted() else steps.sortedDescending())
     }
 

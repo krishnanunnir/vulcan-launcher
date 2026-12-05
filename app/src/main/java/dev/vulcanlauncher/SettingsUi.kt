@@ -707,7 +707,6 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
         // Badge and icon shapes are easier to pick from a sample than from a name (#82): wrap the sheet's own rows to
         // keep their style.
         if (c.key == "badgeShape" || c.key == "shape") {
-            d.create()
             val rows = d.listView.adapter
             d.listView.adapter =
                 object : BaseAdapter() {

@@ -265,10 +265,7 @@ class LoadedLayout(
     val setAside: String?,
     val why: List<String>,
     val repaired: List<String>,
-) {
-    val items
-        get() = layout.items
-}
+)
 
 fun loadLayout(
     stored: Map<String, Any?>,

@@ -13,7 +13,6 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.GridView
 import android.widget.LinearLayout
-import android.widget.SectionIndexer
 import dev.vulcanlauncher.GroupChild
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
@@ -296,7 +295,7 @@ class Drawer(private val a: MainActivity) {
     private val adapter = Adapter({ entries }, { grid })
     /** The neighbouring tab's apps, shown beside the list while a sideways swipe moves it. */
     private var peekEntries = listOf<Entry>()
-    private val peekAdapter = Adapter({ peekEntries }, { peek })
+    private val peekAdapter = Adapter({ peekEntries }, { peek }, indexed = false)
     /** [peekEntries]' tab key, or null while no swipe shows one. */
     private var peekTab: String? = null
     /** The apps of any tab, as [refresh] last worked them out; a swipe asks it for the neighbouring tab's. */
@@ -1306,7 +1305,6 @@ class Drawer(private val a: MainActivity) {
                 (if (key == "") a.allTabColor()
                     else groups.firstOrNull { it.name == key && it.type == GroupType.TAB }?.color)
                     ?.let(android.graphics.Color::parseColor)
-            val chip = !housing
             val ink = onColor(own ?: a.tabFill())
             tabs.addView(
                 a.text(title, 14f, if (on) ink else a.m3.onSurfaceVariant, medium = true).apply {
@@ -1318,19 +1316,15 @@ class Drawer(private val a: MainActivity) {
                     setPaddingRelative(p, 0, p, 0)
                     background =
                         a.pressable(
-                            when {
-                                housing ->
-                                    if (on)
-                                        a.rounded(
-                                            own ?: a.tabFill(),
-                                            16 * a.dp,
-                                            if (a.m3.dark) 0x1FFFFFFF else 0x14000000,
-                                            a.dp / 2,
-                                        )
-                                    else null
-                                chip -> if (on) a.rounded(own ?: a.tabFill(), 8 * a.dp) else null
-                                else -> null
-                            },
+                            if (!on) null
+                            else if (housing)
+                                a.rounded(
+                                    own ?: a.tabFill(),
+                                    16 * a.dp,
+                                    if (a.m3.dark) 0x1FFFFFFF else 0x14000000,
+                                    a.dp / 2,
+                                )
+                            else a.rounded(own ?: a.tabFill(), 8 * a.dp),
                             if (housing) 16 * a.dp else 8 * a.dp,
                         )
                     // A swipe still settling would otherwise land after this and take its tab back.
@@ -1727,8 +1721,11 @@ class Drawer(private val a: MainActivity) {
     }
 
     /** A list of [source]'s entries in [host]: the drawer's own, or the neighbouring tab's during a swipe. */
-    private inner class Adapter(private val source: () -> List<Entry>, private val host: () -> GridView) :
-        BaseAdapter(), SectionIndexer {
+    private inner class Adapter(
+        private val source: () -> List<Entry>,
+        private val host: () -> GridView,
+        private val indexed: Boolean = true,
+    ) : BaseAdapter() {
         private val entries
             get() = source()
 
@@ -1740,22 +1737,24 @@ class Drawer(private val a: MainActivity) {
 
         override fun notifyDataSetChanged() {
             // From the list itself (drawerSections), so the index can't disagree with it; search results have none.
-            sections =
-                if (search.text.isNotEmpty()) emptyList()
-                else
-                    drawerSections(
-                        entries,
-                        { e ->
-                            when (e) {
-                                is Entry.AppE -> a.repo.label(e.app)
-                                is Entry.FolderE -> e.group.name
-                                else -> ""
-                            }
-                        },
-                        { it is Entry.FolderE },
-                        a.looks.drawerOrdering(),
-                    )
-            letters = sections.map { it.letter }.toTypedArray()
+            if (indexed) {
+                sections =
+                    if (search.text.isNotEmpty()) emptyList()
+                    else
+                        drawerSections(
+                            entries,
+                            { e ->
+                                when (e) {
+                                    is Entry.AppE -> a.repo.label(e.app)
+                                    is Entry.FolderE -> e.group.name
+                                    else -> ""
+                                }
+                            },
+                            { it is Entry.FolderE },
+                            a.looks.drawerOrdering(),
+                        )
+                letters = sections.map { it.letter }.toTypedArray()
+            }
             super.notifyDataSetChanged()
         }
 
@@ -1798,10 +1797,10 @@ class Drawer(private val a: MainActivity) {
                 }
         }
 
-        override fun getSections(): Array<String> = letters
+        fun getSections(): Array<String> = letters
 
-        override fun getPositionForSection(s: Int) = (sections.getOrNull(s)?.start ?: 0) + lead
+        fun getPositionForSection(s: Int) = (sections.getOrNull(s)?.start ?: 0) + lead
 
-        override fun getSectionForPosition(p: Int) = sectionAt(sections, p - lead)
+        fun getSectionForPosition(p: Int) = sectionAt(sections, p - lead)
     }
 }

@@ -901,7 +901,6 @@ class MainActivity : VulcanActivity() {
         super.onDestroy()
         if (!::launcherApps.isInitialized) return // handed off to home in onCreate
         lifetime.end()
-        depth.cancel()
         chrome.cancel()
         nowAhead.clear()
         if (window.decorView.viewTreeObserver.isAlive)

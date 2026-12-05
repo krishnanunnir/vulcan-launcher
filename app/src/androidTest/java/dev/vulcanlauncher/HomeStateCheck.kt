@@ -122,7 +122,7 @@ class HomeStateCheck(private val test: Instrumentation) {
                 OverlayKind.RESIZE to
                     {
                         val v = a.views.getValue(action)
-                        a.showResize(v.parent as CellLayout, action, v, 1, 1, true, true)
+                        a.showResize(v.parent as CellLayout, action, v, 1, 1)
                     },
                 OverlayKind.NOW to { a.showNow(slide = false) },
                 OverlayKind.MENU to { a.homeMenus.showPopup(a.views.getValue(action), action) },

@@ -127,15 +127,9 @@ fun matchScore(label: String, q: String): Int {
 
 /**
  * Search's own order, the one deliberate exception to the drawer's (DrawerOrder.kt): the entries of [ordered] (the
- * drawer's order) whose [label] matches [q], best match first; equal matches keep the drawer's order.
+ * drawer's order) whose [normalizedLabel] matches [s] (both in [searchForm]), best match first; equal matches keep the
+ * drawer's order.
  */
-fun <T> searchOrder(ordered: List<T>, label: (T) -> String, q: String): List<T> {
-    val s = searchForm(q)
-    if (s.isEmpty()) return emptyList()
-    return searchOrderNormalized(ordered, { searchForm(label(it)) }, s)
-}
-
-/** [searchOrder] when both the query [s] and each item's [normalizedLabel] are already in [searchForm]. */
 internal fun <T> searchOrderNormalized(ordered: List<T>, normalizedLabel: (T) -> String, s: String): List<T> {
     if (s.isEmpty()) return emptyList()
     val hasSpace = s.any(::isSpace)
@@ -222,37 +216,6 @@ private fun nearPrefixRange(src: String, start: Int, end: Int, s: String, max: I
         curr = tmp
     }
     return false
-}
-
-/** Optimal string alignment distance: insertions, deletions, substitutions and adjacent swaps. */
-fun editDistance(a: String, b: String): Int {
-    val n = a.length
-    val m = b.length
-    if (n == 0) return m
-    if (m == 0) return n
-    var prev2 = IntArray(m + 1)
-    var prev1 = IntArray(m + 1) { it }
-    var curr = IntArray(m + 1)
-    for (i in 1..n) {
-        curr[0] = i
-        val ai = a[i - 1]
-        val aiPrev = if (i > 1) a[i - 2] else '\u0000'
-        for (j in 1..m) {
-            val bj = b[j - 1]
-            val cost = if (ai == bj) 0 else 1
-            var v = minOf(prev1[j] + 1, curr[j - 1] + 1, prev1[j - 1] + cost)
-            if (i > 1 && j > 1 && ai == b[j - 2] && aiPrev == bj) {
-                val t = prev2[j - 2] + 1
-                if (t < v) v = t
-            }
-            curr[j] = v
-        }
-        val tmp = prev2
-        prev2 = prev1
-        prev1 = curr
-        curr = tmp
-    }
-    return prev1[m]
 }
 
 /**

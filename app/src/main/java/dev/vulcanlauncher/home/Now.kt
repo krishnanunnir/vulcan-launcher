@@ -107,7 +107,7 @@ fun MainActivity.addNowCard() {
                 return@setItems
             }
             // As Nova's new drawer tab: name it, then tick its apps in the same list (icons, search) drawer groups use.
-            askName(getString(R.string.now_card_apps), "") { name ->
+            askName(getString(R.string.now_card_apps)) { name ->
                 appSwitches(name, emptyList()) { keys ->
                     val picked =
                         keys.mapNotNull(repo.apps::get).map {

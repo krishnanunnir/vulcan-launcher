@@ -33,14 +33,14 @@ fun MainActivity.editDialog(
     title: String,
     label: String,
     defaultLabel: String,
-    icon: String?,
+    icon: String,
     swipe: String?,
     preview: (String) -> Drawable?,
     folder: Boolean = false,
     defaultIcon: String = "",
     onSave: (String, String, String) -> Unit,
 ) {
-    var iconV = icon ?: ""
+    var iconV = icon
     var swipeV = swipe ?: ""
     val pad = (24 * dp).toInt()
     val box =
@@ -51,16 +51,14 @@ fun MainActivity.editDialog(
     val name = field(label, defaultLabel.ifEmpty { getString(R.string.label) })
     // As Nova: the icon sits beside the name; tap it to change it.
     val iconView =
-        if (icon != null)
-            ImageView(this).apply {
-                contentDescription = getString(R.string.icon)
-                val p = (8 * dp).toInt()
-                setPadding(p, p, p, p)
-                background = pressable(rounded(m3.surfaceHighest, 16 * dp), 16 * dp)
-            }
-        else null
+        ImageView(this).apply {
+            contentDescription = getString(R.string.icon)
+            val p = (8 * dp).toInt()
+            setPadding(p, p, p, p)
+            background = pressable(rounded(m3.surfaceHighest, 16 * dp), 16 * dp)
+        }
     fun show() {
-        iconView?.setImageDrawable(preview(iconV))
+        iconView.setImageDrawable(preview(iconV))
     }
     // A picked image takes the icon shape; this one can opt out, as Nova offers (#92, #132).
     val reshapeBox = android.widget.FrameLayout(this)
@@ -81,17 +79,16 @@ fun MainActivity.editDialog(
         show()
         reshapeRow()
     }
-    iconView?.setOnClickListener { pickIcon(onIconPicked) }
+    iconView.setOnClickListener { pickIcon(onIconPicked) }
     box.addView(
         LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            if (iconView != null)
-                addView(
-                    iconView,
-                    LinearLayout.LayoutParams((56 * dp).toInt(), (56 * dp).toInt()).apply {
-                        marginEnd = (16 * dp).toInt()
-                    },
-                )
+            addView(
+                iconView,
+                LinearLayout.LayoutParams((56 * dp).toInt(), (56 * dp).toInt()).apply {
+                    marginEnd = (16 * dp).toInt()
+                },
+            )
             addView(name, LinearLayout.LayoutParams(0, -2, 1f))
         },
     )

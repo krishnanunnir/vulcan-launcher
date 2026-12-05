@@ -98,4 +98,4 @@ The contributor rules (no network, every permission justified in [PERMISSIONS.md
 
 ## Google Play
 
-Run `./gradlew testDebugUnitTest lintRelease bundleRelease` with the release signing configuration above. The signed bundle is `app/build/outputs/bundle/release/app-release.aab`. Follow [play-store/RELEASE.md](play-store/RELEASE.md) for the listing, signing enrollment, policy declarations and testing track. Run `python3 tools/prepare-play-assets.py` to export the public privacy policy and listing graphics. This does not upload or publish anything.
+Run `./gradlew testDebugUnitTest lintRelease bundleRelease` with the release signing configuration above. The signed bundle is `app/build/outputs/bundle/release/app-release.aab`. Follow [play-store/RELEASE.md](play-store/RELEASE.md) for the listing, signing enrollment, policy declarations and testing track. Run `python3 tools/prepare-play-assets.py` to export the Play listing graphics and padded screenshots. This does not upload or publish anything.
