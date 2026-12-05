@@ -466,6 +466,7 @@
     <string name="shortcut_unavailable">Skrót jest niedostępny (ustaw Vulcan jako domyślny launcher)</string>
     <string name="cant_open_activity">Nie można otworzyć tej aktywności</string>
     <string name="app_not_installed">Aplikacja nie jest zainstalowana</string>
+    <string name="app_unavailable">Nie można teraz otworzyć aplikacji %1$s. Może być wyłączona: sprawdź Informacje o aplikacji.</string>
     <string name="move_to_page">Przenieś na stronę</string>
     <string name="page_n">Strona %1$d</string>
     <string name="no_room">Brak miejsca na ekranie głównym</string>
@@ -563,7 +564,7 @@
     <string name="move_apps_keep">Zostaw w obu</string>
     <string name="sec_cards">Karty</string>
     <string name="sec_general">Ogólne</string>
-    <string name="now_cards_info">Puste karty pozostają ukryte. Przytrzymaj kartę na ekranie Teraz, aby ją przenieść.</string>
+    <string name="now_cards_info">Puste karty pozostają ukryte. Przytrzymaj kartę na stronie Teraz, aby ją przenieść.</string>
     <string name="tab_work">Praca</string>
     <string name="tab_private">Prywatne</string>
     <string name="private_space">Przestrzeń prywatna</string>
@@ -616,6 +617,9 @@
     <string name="not_launcher_backup">To nie jest kopia zapasowa z %1$s</string>
     <string name="list_or">%1$s lub %2$s</string>
     <string name="not_vulcan_backup">To nie jest kopia zapasowa aplikacji Vulcan</string>
+    <string name="backup_empty">Plik jest pusty. Zapisywanie kopii zapasowej mogło się jeszcze nie zakończyć.</string>
+    <string name="backup_other_launcher">Kopia zapasowa innego launchera: użyj opcji Importuj poniżej.</string>
+    <string name="backup_newer">Utworzono w nowszej wersji Vulcan. Zaktualizuj aplikację Vulcan, aby przywrócić kopię.</string>
     <string name="backup_too_large">Plik jest za duży, aby mógł być kopią zapasową</string>
     <string name="auto_backup_not_saved">Nie udało się zapisać automatycznej kopii zapasowej</string>
     <string name="restore_not_saved">Nie udało się zapisać przywróconej konfiguracji</string>
@@ -847,12 +851,12 @@
     </plurals>
     <string name="folders_in_grid">Foldery w siatce</string>
     <string name="folders_first">Na początku</string>
-    <string name="folders_sorted">Sortowane z aplikacjami</string>
+    <string name="folders_sorted">Sortuj z aplikacjami</string>
     <string name="your_folders">Twoje foldery</string>
     <string name="folders_empty">Brak folderów. Folder grupuje aplikacje pod jedną ikoną w szufladzie.</string>
-    <string name="folders_hint">Dotknij folderu, aby go edytować lub wyświetlać jego aplikacje również w szufladzie. Przeciągnij, aby przenieść; przesuń w lewo, aby usunąć i przywrócić aplikacje do szuflady.</string>
-    <string name="folders_hint_sorted">Foldery znajdują się wśród aplikacji zgodnie z sortowaniem szuflady. Dotknij folderu, aby go edytować lub wyświetlać jego aplikacje również w szufladzie. Przeciągnij, aby ustalić kolejność dla opcji Najpierw; przesuń w lewo, aby usunąć.</string>
-    <string name="folder_keep_in_drawer">Pokazuj aplikacje też w szufladzie</string>
+    <string name="folders_hint">Dotknij folderu, aby go edytować lub pokazywać jego aplikacje także w szufladzie. Przeciągnij, aby zmienić kolejność; przesuń w lewo, aby usunąć folder i przywrócić aplikacje do szuflady.</string>
+    <string name="folders_hint_sorted">Foldery są wyświetlane między aplikacjami zgodnie z sortowaniem szuflady. Dotknij folderu, aby go edytować lub pokazywać jego aplikacje także w szufladzie. Przeciągnij, aby ustalić ich kolejność dla opcji Na początku; przesuń w lewo, aby usunąć.</string>
+    <string name="folder_keep_in_drawer">Pokazuj aplikacje także w szufladzie</string>
     <string name="folder_keep_in_drawer_info">Zachowaj je również na głównej liście aplikacji</string>
     <string name="folder_apps_only_folder">%1$s · Tylko w folderze</string>
     <string name="suggest_folders">Zaproponuj foldery</string>
