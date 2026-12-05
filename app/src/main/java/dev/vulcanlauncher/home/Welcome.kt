@@ -133,7 +133,8 @@ fun MainActivity.readForReview(uri: android.net.Uri): ImportedBackup? {
     val (settings, gone) = withoutMissingApps(b.settings, repo.apps.keys)
     val kept =
         layout.items.filter {
-            if (it.isWidgetSlot) widgetFlow.slotProvider(it) != null else it.folder || resolve(it) != null
+            if (it.isWidgetSlot) widgetFlow.slotProvider(it) != null
+            else it.folder || resolve(it, orUnavailable = false) != null
         }
     val problem =
         when {

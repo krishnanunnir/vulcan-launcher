@@ -51,7 +51,6 @@ import dev.vulcanlauncher.model.shortcutCode
 import dev.vulcanlauncher.model.shows
 import dev.vulcanlauncher.model.spaceState
 import dev.vulcanlauncher.model.tabApps
-import dev.vulcanlauncher.model.twoFingerGesture
 import dev.vulcanlauncher.model.workSwitch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -60,20 +59,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ParityTest {
-    @Test
-    fun twoFingerGestures() {
-        val m = 40f
-        // fingers 200px apart horizontally, centred at (300, 500)
-        assertEquals("pinchIn", twoFingerGesture(200f, 500f, 400f, 500f, 260f, 500f, 340f, 500f, m))
-        assertEquals("pinchOut", twoFingerGesture(260f, 500f, 340f, 500f, 150f, 500f, 450f, 500f, m))
-        assertEquals("swipeUp2", twoFingerGesture(200f, 500f, 400f, 500f, 200f, 300f, 400f, 300f, m))
-        assertEquals("swipeDown2", twoFingerGesture(200f, 500f, 400f, 500f, 200f, 700f, 400f, 700f, m))
-        // right finger moves down, left finger up: clockwise on screen
-        assertEquals("rotateCw", twoFingerGesture(200f, 500f, 400f, 500f, 220f, 420f, 380f, 580f, m))
-        assertEquals("rotateCcw", twoFingerGesture(200f, 500f, 400f, 500f, 220f, 580f, 380f, 420f, m))
-        assertNull(twoFingerGesture(200f, 500f, 400f, 500f, 205f, 505f, 405f, 505f, m))
-    }
-
     @Test
     fun profiles() {
         val p = "android.os.usertype.profile."

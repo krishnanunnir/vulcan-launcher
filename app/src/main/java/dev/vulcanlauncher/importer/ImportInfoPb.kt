@@ -116,7 +116,7 @@ private val LAWNCHAIR_ACTIONS =
     )
 
 /** A Lawnchair app key ("pkg/cls#user"), personal apps only. */
-private fun lawnchairKey(s: String) =
+fun lawnchairKey(s: String) =
     componentKey(s) {
         it.takeIf { it == 0L }
     } // ponytail: #N is a user id, not a serial; work apps are dropped until a backup with one shows how to map it
@@ -181,7 +181,8 @@ private const val PREFS = "com.android.launcher3.prefs.xml"
 
 object InfoPbFormat : BackupFormat {
     override val name = R.string.format_lawnchair
-    override val reads = listOf("info.pb", "launcher.db", PREFS, "preferences.preferences_pb")
+    // "preferences" is Lawnchair's own database, with its app-drawer folders.
+    override val reads = listOf("info.pb", "launcher.db", PREFS, "preferences.preferences_pb", "preferences")
 
     override fun matches(archive: BackupArchive) = "info.pb" in archive
 
@@ -195,12 +196,18 @@ object InfoPbFormat : BackupFormat {
         val settings = infoPbSettings(info, archive.text(PREFS), archive["preferences.preferences_pb"])
         val (rows, ranks) = readFavorites(context, db)
         val (own, left, drawer) = lawnchairOwn(archive["preferences.preferences_pb"])
+        // Lawnchair hides a folder's apps from the list unless "Hide folder apps" is turned off.
+        val keepInDrawer = prefValues(archive.text(PREFS))["pref_hideFolderApps"] == "false"
+        val folders =
+            archive["preferences"]
+                ?.let { runCatching { readLawnchairFolders(context, it, keepInDrawer) }.getOrNull() }
+                .orEmpty()
         return ImportedBackup(
             importToItems(rows, ranks, settings["dockCols"]?.toInt() ?: 5),
             settings + own,
             name,
             newer = (fields.long(2) ?: 1L) > 1L,
-            drawer = drawer,
+            drawer = ImportedDrawer(drawer.groups + folders, drawer.hidden, drawer.labels),
             gesturesLeft = left,
         )
     }

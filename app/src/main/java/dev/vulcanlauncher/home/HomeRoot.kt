@@ -159,22 +159,37 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
 
     private val band = android.graphics.Rect()
     private val noRects = emptyList<android.graphics.Rect>()
+    private var lastExclNormal: Boolean? = null
+    private var lastExclDefault = false
+    private var lastExclW = -1
+    private var lastExclH = -1
 
     // While home shows as it is, an edge swipe is home's (a page turn, the Now page), not Back (#127). Anything open
-    // over
-    // it clears the rect, so Back works there. Not the default home, the system caps the rect at 200 dp per edge: a
-    // band
-    // centred on the screen. Set only on change, so no work on most frames.
+    // over it clears the rect, so Back works there. Not the default home, the system caps the rect at 200 dp per edge:
+    // a band centred on the screen. Set only on change, so zero allocations or getter calls on steady frames.
     private val exclude =
         android.view.ViewTreeObserver.OnPreDrawListener {
             if (android.os.Build.VERSION.SDK_INT >= 29) {
                 val normal = a.overlays.panel == null && a.overlays.menu == null && !a.drawer.visible
-                val band200 = (200 * a.dp).toInt()
-                if (defaultHome) band.set(0, 0, width, height)
-                else band.set(0, (height - band200) / 2, width, (height + band200) / 2)
-                val want = if (normal && width > 0) listOf(band) else noRects
-                if (want != systemGestureExclusionRects)
-                    systemGestureExclusionRects = want.map { android.graphics.Rect(it) }
+                if (
+                    normal != lastExclNormal ||
+                        defaultHome != lastExclDefault ||
+                        width != lastExclW ||
+                        height != lastExclH
+                ) {
+                    lastExclNormal = normal
+                    lastExclDefault = defaultHome
+                    lastExclW = width
+                    lastExclH = height
+                    if (normal && width > 0) {
+                        val band200 = (200 * a.dp).toInt()
+                        if (defaultHome) band.set(0, 0, width, height)
+                        else band.set(0, (height - band200) / 2, width, (height + band200) / 2)
+                        systemGestureExclusionRects = listOf(android.graphics.Rect(band))
+                    } else {
+                        systemGestureExclusionRects = noRects
+                    }
+                }
             }
             true
         }

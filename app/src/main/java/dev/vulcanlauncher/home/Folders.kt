@@ -119,15 +119,23 @@ class FolderIcon(
     private val b = RectF()
     private val oval = RectF()
     private val shape = Path()
+    private val slots = folderPreview(style, icons.size, firstBig)
+    private val shapeBounds = Rect()
+    private var shapeReady = false
 
-    override fun draw(canvas: Canvas) {
+    override fun onBoundsChange(bounds: Rect) {
+        super.onBoundsChange(bounds)
+        shapeReady = false
+    }
+
+    private fun updateShape(bounds: Rect) {
+        shapeBounds.set(bounds)
+        shapeReady = true
         b.set(bounds)
         val w = b.width()
         shape.rewind()
-        paint.style = Paint.Style.FILL
-        paint.color = color
         when (bg) {
-            "circle" -> shape.addCircle(b.centerX(), b.centerY(), w / 2, Path.Direction.CW)
+            "circle",
             "disc" -> shape.addCircle(b.centerX(), b.centerY(), w / 2, Path.Direction.CW)
             "square" -> shape.addRoundRect(b, w / 5, w / 5, Path.Direction.CW)
             "platform" ->
@@ -135,6 +143,13 @@ class FolderIcon(
             "none" -> {}
             else -> shape.set(shapePath(bg.removePrefix("icon:"), bounds)) // "squircle" or "icon:<icon shape>"
         }
+    }
+
+    override fun draw(canvas: Canvas) {
+        if (!shapeReady || shapeBounds != bounds) updateShape(bounds)
+        val w = b.width()
+        paint.style = Paint.Style.FILL
+        paint.color = color
         if (bg != "none") canvas.drawPath(shape, paint)
         if (bg == "disc") {
             paint.style = Paint.Style.STROKE
@@ -144,14 +159,13 @@ class FolderIcon(
         }
         canvas.save()
         if (clip && bg != "none" && bg != "platform") canvas.clipPath(shape)
-        val slots = folderPreview(style, icons.size, firstBig)
         for (i in slots.indices.reversed()) { // first item on top
             val s = slots[i]
             val half = s.size * w / 2
             val cx = b.left + s.cx * w
             val cy = b.top + s.cy * b.height()
             canvas.save()
-            canvas.rotate(s.rotation, cx, cy)
+            if (s.rotation != 0f) canvas.rotate(s.rotation, cx, cy)
             icons[i].setBounds((cx - half).toInt(), (cy - half).toInt(), (cx + half).toInt(), (cy + half).toInt())
             icons[i].draw(canvas)
             canvas.restore()
@@ -174,14 +188,16 @@ class GlyphIcon(
     private val symbol: String? = null,
 ) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+    private val cachedSymbol = symbol?.let { Symbol(it, fg, 0) }
 
     override fun draw(canvas: Canvas) {
         val b = bounds
         paint.color = bg
         canvas.drawCircle(b.exactCenterX(), b.exactCenterY(), b.width() / 2f, paint)
-        if (symbol != null) {
+        if (cachedSymbol != null) {
             val q = b.width() / 4
-            Symbol(symbol, fg, q * 2).apply { setBounds(b.left + q, b.top + q, b.right - q, b.bottom - q) }.draw(canvas)
+            cachedSymbol.setBounds(b.left + q, b.top + q, b.right - q, b.bottom - q)
+            cachedSymbol.draw(canvas)
             return
         }
         paint.color = fg
@@ -200,11 +216,11 @@ class GlyphIcon(
 
 /** Fill of folder icons, also used by the hover disc that previews a new folder. */
 // A chosen colour is as solid as the theme's: at 60% a dark wallpaper showed through, and the icon was darker than its
-// open window.
+// open window. Folder opacity scales it, so a see-through window gets a see-through icon too (#168); 100% is unchanged.
 fun MainActivity.folderTint() =
     (if (looks.str("folderColor") == "system") m3.surfaceHigh else looks.color("folderColor")) and
         0xFFFFFF or
-        0xE6000000.toInt()
+        ((0xE6 * looks.int("folderAlpha") / 100) shl 24)
 
 fun MainActivity.folderIcon(children: List<Item>) =
     FolderIcon(

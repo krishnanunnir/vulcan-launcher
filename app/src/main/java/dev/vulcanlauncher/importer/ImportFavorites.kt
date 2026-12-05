@@ -136,6 +136,34 @@ fun readNovaDrawer(context: Context, db: ByteArray): ImportedDrawer =
         )
     }
 
+/**
+ * Lawnchair's app-drawer folders (#149): [folders] as (id, title) in their order, [items] as (folderId, "pkg/cls#user")
+ * in theirs. [keepInDrawer] is Lawnchair's "Hide folder apps" turned off. Folders left with no apps go.
+ */
+fun lawnchairFolders(folders: List<Pair<Long, String>>, items: List<Pair<Long, String>>, keepInDrawer: Boolean) =
+    folders.mapNotNull { (id, title) ->
+        val apps = items.filter { it.first == id }.mapNotNull { lawnchairKey(it.second) }.distinct()
+        if (apps.isEmpty()) null else Group(title, GroupType.FOLDER, apps, keepInDrawer = keepInDrawer)
+    }
+
+/** [lawnchairFolders] from Lawnchair's `preferences` database [db]; none from one without them. */
+fun readLawnchairFolders(context: Context, db: ByteArray, keepInDrawer: Boolean): List<Group> =
+    withDatabase(context, db) { sql ->
+        fun <T> rows(query: String, row: (android.database.Cursor) -> T): List<T> = runCatching {
+            sql.rawQuery("$query LIMIT $MAX_IMPORT_ROWS", null).use { c ->
+                buildList { while (c.moveToNext()) add(row(c)) }
+            }
+        }
+            .getOrDefault(emptyList())
+        lawnchairFolders(
+            rows("SELECT id, title FROM Folders ORDER BY rank, id") { it.getLong(0) to (it.getString(1) ?: "") },
+            rows("SELECT folderId, item_info FROM FolderItems ORDER BY folderId, rank") {
+                it.getLong(0) to (it.getString(1) ?: "")
+            },
+            keepInDrawer,
+        )
+    }
+
 /** Nova's gesture settings by name, with the Vulcan setting each is. */
 val NOVA_GESTURES =
     mapOf(

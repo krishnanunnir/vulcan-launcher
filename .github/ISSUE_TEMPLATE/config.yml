@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Discord — questions, help & setups
+    url: https://discord.gg/SH4R7ERCVK
+    about: Ask quick questions, get help, or share home screen setups (bugs and feature requests stay on GitHub).
+  - name: Vulcan Guide & Known Limitations
+    url: https://github.com/krishnanunnir/vulcan-launcher/blob/main/docs/GUIDE.md
+    about: Full feature list, importing from Nova/Lawnchair/Octopi, what Vulcan won't do, and known limitations.

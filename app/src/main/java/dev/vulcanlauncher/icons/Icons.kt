@@ -73,25 +73,35 @@ val SHAPE_NAMES =
         R.string.shape_octagon,
     )
 
+private val shapeOutlines = java.util.concurrent.ConcurrentHashMap<String, List<Pair<Float, Float>>>()
+
 /** Outline of [shape] as points in the unit square, or null for "system" (keep the OS mask). */
-fun shapeOutline(shape: String): List<Pair<Float, Float>>? =
-    when (shape) {
-        "circle" -> roundedSquare(0.5f, 0.5f, 0.5f, 0.5f)
-        "square" -> roundedSquare(0f, 0f, 0f, 0f)
-        "rounded" -> roundedSquare(0.2f, 0.2f, 0.2f, 0.2f)
-        "teardrop" -> roundedSquare(0.5f, 0.5f, 0f, 0.5f)
-        "tapered" -> roundedSquare(0.12f, 0.12f, 0.4f, 0.4f)
-        "crop" -> listOf(0f to 0f, 0.75f to 0f, 1f to 0.25f, 1f to 1f, 0f to 1f)
-        "squircle" -> superellipse(4.0, 4.0)
-        "vessel" -> superellipse(2.0, 5.0)
-        "pebble" -> polar { 0.92f + 0.08f * cos(2 * it - 0.7f) }
-        "flower" -> polar { 0.92f + 0.08f * cos(8 * it) }
-        "pentagon" -> polygon(5)
-        "hexagon" -> polygon(6)
-        "heptagon" -> polygon(7)
-        "octagon" -> polygon(8)
-        else -> null
+fun shapeOutline(shape: String): List<Pair<Float, Float>>? {
+    if (shape == "system") return null
+    shapeOutlines[shape]?.let {
+        return it
     }
+    val out =
+        when (shape) {
+            "circle" -> roundedSquare(0.5f, 0.5f, 0.5f, 0.5f)
+            "square" -> roundedSquare(0f, 0f, 0f, 0f)
+            "rounded" -> roundedSquare(0.2f, 0.2f, 0.2f, 0.2f)
+            "teardrop" -> roundedSquare(0.5f, 0.5f, 0f, 0.5f)
+            "tapered" -> roundedSquare(0.12f, 0.12f, 0.4f, 0.4f)
+            "crop" -> listOf(0f to 0f, 0.75f to 0f, 1f to 0.25f, 1f to 1f, 0f to 1f)
+            "squircle" -> superellipse(4.0, 4.0)
+            "vessel" -> superellipse(2.0, 5.0)
+            "pebble" -> polar { 0.92f + 0.08f * cos(2 * it - 0.7f) }
+            "flower" -> polar { 0.92f + 0.08f * cos(8 * it) }
+            "pentagon" -> polygon(5)
+            "hexagon" -> polygon(6)
+            "heptagon" -> polygon(7)
+            "octagon" -> polygon(8)
+            else -> return null
+        }
+    shapeOutlines[shape] = out
+    return out
+}
 
 /** Corner radii clockwise from top-left, as a fraction of the side. */
 private fun roundedSquare(tl: Float, tr: Float, br: Float, bl: Float): List<Pair<Float, Float>> {
@@ -166,6 +176,25 @@ fun visibleExtent(alpha: List<Int>, n: Int): Float? {
     return maxOf(r - l + 1, b - t + 1) / n.toFloat()
 }
 
+/** Zero-boxing [visibleExtent] directly on ARGB pixels. */
+private fun visibleExtentPx(px: IntArray, n: Int): Float? {
+    var l = n
+    var t = n
+    var r = -1
+    var b = -1
+    for (y in 0 until n) {
+        val row = y * n
+        for (x in 0 until n) if (px[row + x] ushr 24 > 24) {
+            if (x < l) l = x
+            if (x > r) r = x
+            if (y < t) t = y
+            if (y > b) b = y
+        }
+    }
+    if (r < 0) return null
+    return maxOf(r - l + 1, b - t + 1) / n.toFloat()
+}
+
 /**
  * How a legacy icon fills its shape: scaled so its visible part ([extent] of its box) just covers the shape, its edge
  * stretched out over whatever the shape shows past it ([extendEdge]), on [color]; [peel] clears a system plate off it
@@ -191,27 +220,43 @@ fun legacyFill(px: IntArray, n: Int, shape: BooleanArray = circleMask(n)): Legac
     }
     // A white plate with a solid icon inside: the system's (EMUI puts every unthemed icon on one, #92). Peel it, and
     // fill the shape on the inner icon's own edge colour, if that icon is an icon shape, not a mark on the plate.
-    if (outer == null || (0..16 step 8).all { outer.color shr it and 0xFF >= 230 }) {
+    if (
+        outer == null ||
+            (outer.color shr 16 and 0xFF >= 230 && outer.color shr 8 and 0xFF >= 230 && outer.color and 0xFF >= 230)
+    ) {
         val inner = px.copyOf().also { peelPlate(it, n) }
-        val opaque = { a: IntArray -> a.count { it ushr 24 > 200 } }
-        val extent = visibleExtent(px.map { it ushr 24 }, n)
+        fun opaque(a: IntArray): Int {
+            var count = 0
+            for (p in a) if (p ushr 24 > 200) count++
+            return count
+        }
+        val extent = visibleExtentPx(px, n)
         val peeled =
             solidEdge(inner, n, n / 32)
                 ?.takeIf { extent != null && it.second < extent * 0.9f && opaque(px) - opaque(inner) >= n * n / 4 }
                 ?.let { (fill, e) -> LegacyFill(fill, e, peel = true) }
-        // Judged as drawn, without the rim the plate blended into it (reshaped() peels with a grow too).
-        val drawn = px.copyOf().also { peelPlate(it, n, grow = maxOf(1, n / 48)) }
-        if (peeled != null && iconBody(inner, n) { it != 0 } && keepsArt(drawn, n, peeled.extent, shape)) return peeled
+        if (peeled != null && iconBody(inner, n) { it != 0 }) {
+            // Judged as drawn, without the rim the plate blended into it (reshaped() peels with a grow too).
+            val drawn = px.copyOf().also { peelPlate(it, n, grow = maxOf(1, n / 48)) }
+            if (keepsArt(drawn, n, peeled.extent, shape)) return peeled
+        }
     }
     if (outer != null) return outer.takeIf { fills(px, it) { p -> p ushr 24 >= 250 } }
     // (An icon shape is opaque: a see-through one would show through its stretched edge, so it goes on a plate.)
     // No one edge colour (a gradient, a two-tone split, a photo to its edge): on the mean of its edge.
     val ring = edgeRing(px, n) ?: return null
-    fun mean(shift: Int) = ring.sumOf { it shr shift and 0xFF } / ring.size
+    var sr = 0
+    var sg = 0
+    var sb = 0
+    for (c in ring) {
+        sr += c shr 16 and 0xFF
+        sg += c shr 8 and 0xFF
+        sb += c and 0xFF
+    }
     val fill =
         LegacyFill(
-            0xFF shl 24 or (mean(16) shl 16) or (mean(8) shl 8) or mean(0),
-            visibleExtent(px.map { it ushr 24 }, n) ?: return null,
+            0xFF shl 24 or ((sr / ring.size) shl 16) or ((sg / ring.size) shl 8) or (sb / ring.size),
+            visibleExtentPx(px, n) ?: return null,
         )
     return fill.takeIf { fills(px, it) { p -> p ushr 24 >= 250 } }
 }
@@ -221,16 +266,62 @@ fun legacyFill(px: IntArray, n: Int, shape: BooleanArray = circleMask(n)): Legac
  * hue, 46% into white), or white when it has little colour or a warm one (red, orange, brown), as Nova's plates are.
  */
 fun plateTint(px: IntArray, n: Int): Int {
-    val opaque = px.filter { it ushr 24 > 200 }
-    val coloured = opaque.filter { c -> (0..16 step 8).map { c shr it and 0xFF }.let { it.max() - it.min() >= 48 } }
-    if (coloured.size < maxOf(opaque.size / 5, 1)) return android.graphics.Color.WHITE
-    fun chroma(c: Int) = (0..16 step 8).map { c shr it and 0xFF }.let { it.max() - it.min() }
-    val main = coloured.groupBy { hue(it) / 30 }.maxBy { (_, cs) -> cs.sumOf(::chroma) }.value
-    fun ch(shift: Int) = main.map { it shr shift and 0xFF }.sorted()[main.size / 2]
-    val c = 0xFF shl 24 or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
+    var opaqueCount = 0
+    var colouredCount = 0
+    val chromaSum = IntArray(12)
+    val bucketCount = IntArray(12)
+    val firstSeen = IntArray(12) { Int.MAX_VALUE }
+    var seenOrder = 0
+    for (c in px) {
+        if (c ushr 24 <= 200) continue
+        opaqueCount++
+        val r = c shr 16 and 0xFF
+        val g = c shr 8 and 0xFF
+        val b = c and 0xFF
+        val chroma = maxOf(r, g, b) - minOf(r, g, b)
+        if (chroma < 48) continue
+        colouredCount++
+        val bucket = hue(c) / 30
+        if (firstSeen[bucket] == Int.MAX_VALUE) firstSeen[bucket] = seenOrder++
+        chromaSum[bucket] += chroma
+        bucketCount[bucket]++
+    }
+    if (colouredCount < maxOf(opaqueCount / 5, 1)) return android.graphics.Color.WHITE
+    var best = 0
+    var bestSum = -1
+    for (b in 0 until 12) {
+        if (bucketCount[b] == 0) continue
+        if (chromaSum[b] > bestSum || (chromaSum[b] == bestSum && firstSeen[b] < firstSeen[best])) {
+            bestSum = chromaSum[b]
+            best = b
+        }
+    }
+    val cnt = bucketCount[best]
+    val rs = IntArray(cnt)
+    val gs = IntArray(cnt)
+    val bs = IntArray(cnt)
+    var k = 0
+    for (c in px) {
+        if (c ushr 24 <= 200) continue
+        val r = c shr 16 and 0xFF
+        val g = c shr 8 and 0xFF
+        val b = c and 0xFF
+        if (maxOf(r, g, b) - minOf(r, g, b) < 48) continue
+        if (hue(c) / 30 == best) {
+            rs[k] = r
+            gs[k] = g
+            bs[k] = b
+            k++
+        }
+    }
+    java.util.Arrays.sort(rs)
+    java.util.Arrays.sort(gs)
+    java.util.Arrays.sort(bs)
+    val mid = cnt / 2
+    val c = 0xFF shl 24 or (rs[mid] shl 16) or (gs[mid] shl 8) or bs[mid]
     if (hue(c) < 45 || hue(c) >= 315) return android.graphics.Color.WHITE
-    fun tint(shift: Int) = 255 - (255 - (c shr shift and 0xFF)) * 46 / 100
-    return 0xFF shl 24 or (tint(16) shl 16) or (tint(8) shl 8) or tint(0)
+    fun tint(v: Int) = 255 - (255 - v) * 46 / 100
+    return 0xFF shl 24 or (tint(rs[mid]) shl 16) or (tint(gs[mid]) shl 8) or tint(bs[mid])
 }
 
 /** Hue of an RGB colour in degrees, 0 until 360. */
@@ -253,6 +344,28 @@ fun hue(c: Int): Int {
 /** Visible size of a plated legacy icon, as a part of the shape: Nova's plates measure 0.62 to 0.66. */
 const val PLATE_FILL = 0.64f
 
+private fun powFast(x: Double, e: Double): Double =
+    when (e) {
+        2.0 -> x * x
+        3.0 -> x * x * x
+        4.0 -> {
+            val x2 = x * x
+            x2 * x2
+        }
+        6.0 -> {
+            val x3 = x * x * x
+            x3 * x3
+        }
+        12.0 -> {
+            val x3 = x * x * x
+            val x6 = x3 * x3
+            x6 * x6
+        }
+        else -> x.pow(e)
+    }
+
+private val BODY_EXPONENTS = doubleArrayOf(2.0, 2.5, 3.0, 4.0, 6.0, 12.0)
+
 /**
  * Whether [solid] pixels make an icon shape: about as wide as tall, and close to a superellipse in their box (one of a
  * circle, squircle, rounded or plain square). Not a figure, letters, a shield, a speech bubble or a banner.
@@ -265,54 +378,85 @@ private fun iconBody(px: IntArray, n: Int, solid: (Int) -> Boolean): Boolean {
     for (i in px.indices) if (solid(px[i])) {
         val x = i % n
         val y = i / n
-        t = minOf(t, y)
+        if (y < t) t = y
         b = y
-        l = minOf(l, x)
-        r = maxOf(r, x)
+        if (x < l) l = x
+        if (x > r) r = x
     }
     if (b < 0) return false
-    val w = r - l + 1f
-    val h = b - t + 1f
+    val bw = r - l + 1
+    val bh = b - t + 1
+    val w = bw.toFloat()
+    val h = bh.toFloat()
     if (w / h !in 0.88f..1.14f) return false
-    return listOf(2.0, 2.5, 3.0, 4.0, 6.0, 12.0).any { e ->
+    val us = DoubleArray(bw) { abs((it + 0.5f) / w * 2 - 1).toDouble() }
+    val vs = DoubleArray(bh) { abs((it + 0.5f) / h * 2 - 1).toDouble() }
+    val uPow = DoubleArray(bw)
+    val vPow = DoubleArray(bh)
+    val onGrid = BooleanArray(bw * bh)
+    for (dy in 0 until bh) {
+        val srcRow = (t + dy) * n + l
+        val dstRow = dy * bw
+        for (dx in 0 until bw) onGrid[dstRow + dx] = solid(px[srcRow + dx])
+    }
+    for (e in BODY_EXPONENTS) {
+        for (dx in 0 until bw) uPow[dx] = powFast(us[dx], e)
+        for (dy in 0 until bh) vPow[dy] = powFast(vs[dy], e)
         var both = 0
         var either = 0
-        for (y in t..b) for (x in l..r) {
-            val u = abs((x + 0.5f - l) / w * 2 - 1).toDouble()
-            val v = abs((y + 0.5f - t) / h * 2 - 1).toDouble()
-            val inShape = u.pow(e) + v.pow(e) <= 1
-            val on = solid(px[y * n + x])
-            if (inShape && on) both++
-            if (inShape || on) either++
+        for (dy in 0 until bh) {
+            val vp = vPow[dy]
+            val row = dy * bw
+            for (dx in 0 until bw) {
+                val inShape = uPow[dx] + vp <= 1.0
+                val on = onGrid[row + dx]
+                if (inShape && on) both++
+                if (inShape || on) either++
+            }
         }
-        both >= ICON_BODY * either
+        if (both >= ICON_BODY * either) return true
     }
+    return false
 }
 
 /** How close (intersection over union) an icon's outline must be to a superellipse to be an icon shape. */
 const val ICON_BODY = 0.92f
 
+private val RING_DX = FloatArray(96) { cos(it * PI / 48).toFloat() }
+private val RING_DY = FloatArray(96) { sin(it * PI / 48).toFloat() }
+
 /**
  * The edge colour at 96 angles round an [n]×[n] icon: in from the box's corner to the first solid pixel, then past its
  * anti-aliasing. Null when a ray finds none.
  */
-private fun edgeRing(px: IntArray, n: Int): List<Int>? {
+private fun edgeRing(px: IntArray, n: Int): IntArray? {
     val c = (n - 1) / 2f
     val skip = n / 32
-    fun at(r: Int, dx: Float, dy: Float): Int? {
-        val x = Math.round(c + dx * r)
-        val y = Math.round(c + dy * r)
-        return if (x in 0 until n && y in 0 until n) px[y * n + x] else null
+    val rMax = n * 3 / 4
+    val out = IntArray(96)
+    for (k in 0 until 96) {
+        val dx = RING_DX[k]
+        val dy = RING_DY[k]
+        var hit = -1
+        for (r in rMax downTo 0) {
+            val x = Math.round(c + dx * r)
+            val y = Math.round(c + dy * r)
+            if (x in 0 until n && y in 0 until n && px[y * n + x] ushr 24 > 200) {
+                hit = r
+                break
+            }
+        }
+        if (hit < 0) return null
+        val r2 = maxOf(hit - skip, 0)
+        out[k] = px[Math.round(c + dy * r2) * n + Math.round(c + dx * r2)]
     }
-    return (0 until 96).map { k ->
-        val dx = cos(k * PI / 48).toFloat()
-        val dy = sin(k * PI / 48).toFloat()
-        val hit = (n * 3 / 4 downTo 0).firstOrNull { (at(it, dx, dy) ?: 0) ushr 24 > 200 } ?: return null
-        at(maxOf(hit - skip, 0), dx, dy)!!
-    }
+    return out
 }
 
-private fun diff(a: Int, b: Int) = (0..16 step 8).sumOf { abs((a shr it and 0xFF) - (b shr it and 0xFF)) }
+private fun diff(a: Int, b: Int) =
+    abs((a shr 16 and 0xFF) - (b shr 16 and 0xFF)) +
+        abs((a shr 8 and 0xFF) - (b shr 8 and 0xFF)) +
+        abs((a and 0xFF) - (b and 0xFF))
 
 /**
  * Whether an icon of visible [extent], scaled to just cover [shape] (1.04 of it), loses only background: of its solid
@@ -324,17 +468,25 @@ private fun keepsArt(px: IntArray, n: Int, extent: Float, shape: BooleanArray): 
     val ring = edgeRing(px, n) ?: return false
     val c = (n - 1) / 2f
     val s = 1.04f / extent
+    val limit = n * n / 1000
     var art = 0
-    for (y in 0 until n) for (x in 0 until n) {
-        val p = px[y * n + x]
-        if (p ushr 24 <= 200) continue
-        val u = Math.round(c + (x - c) * s)
+    val invStep = 48.0 / PI
+    for (y in 0 until n) {
+        val row = y * n
+        val dy = (y - c).toDouble()
         val v = Math.round(c + (y - c) * s)
-        if (u in 0 until n && v in 0 until n && shape[v * n + u]) continue
-        val k = Math.floorMod(Math.round(Math.atan2((y - c).toDouble(), (x - c).toDouble()) / (PI / 48)).toInt(), 96)
-        if (diff(p, ring[k]) > 120) art++
+        val vIn = v in 0 until n
+        val vRow = v * n
+        for (x in 0 until n) {
+            val p = px[row + x]
+            if (p ushr 24 <= 200) continue
+            val u = Math.round(c + (x - c) * s)
+            if (vIn && u in 0 until n && shape[vRow + u]) continue
+            val k = Math.floorMod(Math.round(Math.atan2(dy, (x - c).toDouble()) * invStep).toInt(), 96)
+            if (diff(p, ring[k]) > 120 && ++art > limit) return false
+        }
     }
-    return art <= n * n / 1000
+    return true
 }
 
 /**
@@ -346,25 +498,37 @@ fun extendEdge(px: IntArray, n: Int) {
     val src = px.copyOf()
     val c = (n - 1) / 2f
     val skip = maxOf(n / 32, 1)
-    for (y in 0 until n) for (x in 0 until n) {
-        if (src[y * n + x] ushr 24 >= 250) continue
-        val dx = c - x
+    for (y in 0 until n) {
+        val row = y * n
         val dy = c - y
-        val len = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat().coerceAtLeast(1f)
-        val ux = dx / len
-        val uy = dy / len
-        var hit = -1
-        for (s in 0..len.toInt()) {
-            val p = Math.round(y + uy * s) * n + Math.round(x + ux * s)
-            if (src[p] ushr 24 >= 250) {
-                hit = s
-                break
+        val dy2 = dy * dy
+        for (x in 0 until n) {
+            if (src[row + x] ushr 24 >= 250) continue
+            val dx = c - x
+            val len = kotlin.math.sqrt(dx * dx + dy2).coerceAtLeast(1f)
+            val ux = dx / len
+            val uy = dy / len
+            val steps = len.toInt()
+            var hit = -1
+            var hitPx = 0
+            var fx = x + 0.5f
+            var fy = y + 0.5f
+            for (s in 0..steps) {
+                val p = fy.toInt() * n + fx.toInt()
+                val cur = src[p]
+                if (cur ushr 24 >= 250) {
+                    hit = s
+                    hitPx = cur
+                    break
+                }
+                fx += ux
+                fy += uy
             }
+            if (hit < 0) continue // no solid pixel toward the middle: an empty layer
+            val s = minOf(hit + skip, steps)
+            val q = src[(y + uy * s + 0.5f).toInt() * n + (x + ux * s + 0.5f).toInt()]
+            px[row + x] = if (q ushr 24 >= 250) q else hitPx
         }
-        if (hit < 0) continue // no solid pixel toward the middle: an empty layer
-        val s = minOf(hit + skip, len.toInt())
-        val q = src[Math.round(y + uy * s) * n + Math.round(x + ux * s)]
-        px[y * n + x] = if (q ushr 24 >= 250) q else src[Math.round(y + uy * hit) * n + Math.round(x + ux * hit)]
     }
 }
 
@@ -374,72 +538,128 @@ fun extendEdge(px: IntArray, n: Int) {
  * plate, opaque and tinted, which showed as a light seam once the shape is filled in the icon's own colour.
  */
 fun peelPlate(px: IntArray, n: Int, grow: Int = 0) {
-    // Light and near grey: a plate is white with a shaded edge.
-    fun plate(c: Int): Boolean {
-        val r = c shr 16 and 0xFF
-        val g = c shr 8 and 0xFF
-        val b = c and 0xFF
-        return c ushr 24 <= 200 || minOf(r, g, b) >= 0xD8 && maxOf(r, g, b) - minOf(r, g, b) <= 16
-    }
-    val seen = BooleanArray(n * n)
-    val todo = ArrayDeque<Int>()
-    fun next(p: Int, into: MutableCollection<Int>) {
-        val x = p % n
-        for (q in intArrayOf(if (x > 0) p - 1 else -1, if (x < n - 1) p + 1 else -1, p - n, p + n)) if (
-            q in 0 until n * n && !seen[q]
-        ) {
-            seen[q] = true
-            into += q
+    val total = n * n
+    val seen = BooleanArray(total)
+    val todo = IntArray(total)
+    var head = 0
+    var tail = 0
+    fun enqueue(p: Int) {
+        if (!seen[p]) {
+            seen[p] = true
+            todo[tail++] = p
         }
     }
-    for (i in 0 until n) for (p in intArrayOf(i, (n - 1) * n + i, i * n, i * n + n - 1)) if (!seen[p]) {
-        seen[p] = true
-        todo += p
+    for (i in 0 until n) {
+        enqueue(i)
+        enqueue((n - 1) * n + i)
+        enqueue(i * n)
+        enqueue(i * n + n - 1)
     }
-    var edge = ArrayList<Int>() // the first pixels past the plate
-    while (todo.isNotEmpty()) {
-        val p = todo.removeFirst()
-        if (!plate(px[p])) {
-            edge += p
+    val edge = if (grow > 0) IntArray(total) else null
+    var edgeLen = 0
+    while (head < tail) {
+        val p = todo[head++]
+        val c = px[p]
+        val isPlate =
+            if (c ushr 24 <= 200) true
+            else {
+                val r = c shr 16 and 0xFF
+                val g = c shr 8 and 0xFF
+                val b = c and 0xFF
+                val mn = minOf(r, g, b)
+                mn >= 0xD8 && maxOf(r, g, b) - mn <= 16
+            }
+        if (!isPlate) {
+            if (edge != null) edge[edgeLen++] = p
             continue
         }
         px[p] = 0
-        next(p, todo)
+        val x = p % n
+        if (x > 0) enqueue(p - 1)
+        if (x < n - 1) enqueue(p + 1)
+        if (p >= n) enqueue(p - n)
+        if (p + n < total) enqueue(p + n)
     }
-    repeat(grow) {
-        val more = ArrayList<Int>()
-        for (p in edge) {
-            px[p] = 0
-            next(p, more)
+    if (grow > 0 && edge != null) {
+        var cur: IntArray = edge
+        var curLen = edgeLen
+        var next = IntArray(total)
+        repeat(grow) {
+            var nextLen = 0
+            for (idx in 0 until curLen) {
+                val p = cur[idx]
+                px[p] = 0
+                val x = p % n
+                if (x > 0 && !seen[p - 1]) {
+                    seen[p - 1] = true
+                    next[nextLen++] = p - 1
+                }
+                if (x < n - 1 && !seen[p + 1]) {
+                    seen[p + 1] = true
+                    next[nextLen++] = p + 1
+                }
+                if (p >= n && !seen[p - n]) {
+                    seen[p - n] = true
+                    next[nextLen++] = p - n
+                }
+                if (p + n < total && !seen[p + n]) {
+                    seen[p + n] = true
+                    next[nextLen++] = p + n
+                }
+            }
+            val tmp = cur
+            cur = next
+            next = tmp
+            curLen = nextLen
         }
-        edge = more
     }
 }
 
 /** [legacyFill] without the plate peeling: the one colour of the icon's outer edge, and its visible extent. */
 private fun solidEdge(px: IntArray, n: Int, skip: Int = 0): Pair<Int, Float>? {
-    val edge = ArrayList<Int>()
+    val edge = IntArray(n * 4)
+    var count = 0
     // The first and last solid pixel of each row and column: the icon's outer edge, whatever its outline. [skip]
     // pixels further in, past an opaque blend into a peeled plate.
     for (y in 0 until n) {
-        (0 until n).firstOrNull { px[y * n + it] ushr 24 > 200 }?.let { edge += px[y * n + minOf(it + skip, n - 1)] }
-        (n - 1 downTo 0).firstOrNull { px[y * n + it] ushr 24 > 200 }?.let { edge += px[y * n + maxOf(it - skip, 0)] }
+        val row = y * n
+        for (x in 0 until n) if (px[row + x] ushr 24 > 200) {
+            edge[count++] = px[row + minOf(x + skip, n - 1)]
+            break
+        }
+        for (x in n - 1 downTo 0) if (px[row + x] ushr 24 > 200) {
+            edge[count++] = px[row + maxOf(x - skip, 0)]
+            break
+        }
     }
     for (x in 0 until n) {
-        (0 until n).firstOrNull { px[it * n + x] ushr 24 > 200 }?.let { edge += px[minOf(it + skip, n - 1) * n + x] }
-        (n - 1 downTo 0).firstOrNull { px[it * n + x] ushr 24 > 200 }?.let { edge += px[maxOf(it - skip, 0) * n + x] }
+        for (y in 0 until n) if (px[y * n + x] ushr 24 > 200) {
+            edge[count++] = px[minOf(y + skip, n - 1) * n + x]
+            break
+        }
+        for (y in n - 1 downTo 0) if (px[y * n + x] ushr 24 > 200) {
+            edge[count++] = px[maxOf(y - skip, 0) * n + x]
+            break
+        }
     }
-    if (edge.size < n) return null
+    if (count < n) return null
     // Each channel's median: anti-aliasing and a stray highlight don't pull it off the plate's colour.
-    fun median(shift: Int) = edge.map { it shr shift and 0xFF }.sorted()[edge.size / 2]
+    val ch = IntArray(count)
+    fun median(shift: Int): Int {
+        for (i in 0 until count) ch[i] = edge[i] shr shift and 0xFF
+        java.util.Arrays.sort(ch)
+        return ch[count / 2]
+    }
     val r = median(16)
     val g = median(8)
     val b = median(0)
-    val close = edge.count {
-        abs((it shr 16 and 0xFF) - r) + abs((it shr 8 and 0xFF) - g) + abs((it and 0xFF) - b) < 60
+    var close = 0
+    for (i in 0 until count) {
+        val p = edge[i]
+        if (abs((p shr 16 and 0xFF) - r) + abs((p shr 8 and 0xFF) - g) + abs((p and 0xFF) - b) < 60) close++
     }
-    if (close < edge.size * 0.85f) return null
-    val extent = visibleExtent(px.map { it ushr 24 }, n) ?: return null
+    if (close < count * 0.85f) return null
+    val extent = visibleExtentPx(px, n) ?: return null
     return (0xFF shl 24 or (r shl 16) or (g shl 8) or b) to extent
 }
 
@@ -697,50 +917,155 @@ fun snapshot(w: Int, h: Int, draw: (Canvas) -> Unit): Bitmap {
  */
 class AppCache(context: Context, private val looks: String) {
     private val dir = File(context.cacheDir, "apps")
+    private val labelsFile = File(dir, "labels.bin")
     private val locale = context.resources.configuration.locales.toLanguageTags()
     // Vulcan's own APK too: an update that draws icons differently (#92) must not keep serving the old ones.
-    private val self by lazy { File(context.applicationInfo.sourceDir).lastModified() }
+    private val self by
+        lazy(LazyThreadSafetyMode.PUBLICATION) { File(context.applicationInfo.sourceDir).lastModified() }
+    /** Cached APK modification timestamps so stamp() doesn't stat() every APK on every label and icon read. */
+    private val mtimes = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /** All app labels kept in one compact file on disk and loaded once, avoiding hundreds of file opens per start. */
+    private val labels: java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>> by
+        lazy(LazyThreadSafetyMode.SYNCHRONIZED) { loadLabels() }
+    private val labelsDirty = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    private val coldMisses = java.util.concurrent.atomic.AtomicInteger(0)
 
     private fun name(key: String) = key.replace('/', '#')
 
+    private fun mtime(path: String): Long = mtimes.getOrPut(path) { File(path).lastModified() }
+
+    private fun labelStamp(a: App) =
+        a.info.applicationInfo.sourceDir.let { "$it|${mtime(it)}|${android.os.Build.FINGERPRINT}|$locale" }
+
     private fun stamp(a: App, extra: String) =
         a.info.applicationInfo.sourceDir.let {
-            "$it|${File(it).lastModified()}|${android.os.Build.FINGERPRINT}|$self|$extra"
+            "$it|${mtime(it)}|${android.os.Build.FINGERPRINT}|$self|$extra"
         }
 
-    fun label(a: App): String {
-        val f = File(dir, name(a.key) + ".label")
-        val s = stamp(a, locale)
-        read(f, s) { it.readUTF() }
-            ?.let {
-                return it
+    private fun loadLabels(): java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>> {
+        val map = java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>>()
+        runCatching {
+            if (!labelsFile.exists()) return map
+            DataInputStream(labelsFile.inputStream().buffered()).use { s ->
+                if (s.readUTF() != locale) return map
+                val n = s.readInt()
+                repeat(n) {
+                    val k = s.readUTF()
+                    val st = s.readUTF()
+                    val v = s.readUTF()
+                    map[k] = st to v
+                }
             }
-        return a.info.label.toString().also { l -> writer.execute { write(f, s) { it.writeUTF(l) } } }
+        }
+        return map
     }
 
-    fun icon(a: App, custom: String, make: () -> Bitmap): Bitmap {
+    private fun flushLabelsSoon() {
+        if (!labelsDirty.compareAndSet(false, true)) return
+        writer.execute {
+            if (!labelsDirty.compareAndSet(true, false)) return@execute
+            val snap = labels.entries.map { Triple(it.key, it.value.first, it.value.second) }
+            write(labelsFile, locale) { out ->
+                out.writeInt(snap.size)
+                for ((k, st, v) in snap) {
+                    out.writeUTF(k)
+                    out.writeUTF(st)
+                    out.writeUTF(v)
+                }
+            }
+        }
+    }
+
+    fun label(a: App): String {
+        val s = labelStamp(a)
+        labels[a.key]
+            ?.takeIf { it.first == s }
+            ?.let {
+                return it.second
+            }
+        return a.info.label.toString().also { l ->
+            labels[a.key] = s to l
+            flushLabelsSoon()
+        }
+    }
+
+    fun icon(a: App, custom: String, ownsBitmap: Boolean = true, make: () -> Bitmap): Bitmap {
         val f = File(dir, name(a.key) + ".png")
         val s = stamp(a, "$looks|$custom")
-        read(f, s) { BitmapFactory.decodeStream(it) }
+        read(f, s) { stream ->
+                if (HARDWARE_ICONS) {
+                    val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.HARDWARE }
+                    BitmapFactory.decodeStream(stream, null, opts)
+                } else BitmapFactory.decodeStream(stream)
+            }
             ?.let {
                 return it
             }
         // PNG encoding takes a few ms an icon; nothing draws into the bitmap again, so it's encoded off the UI thread.
-        return make().also { b -> writer.execute { write(f, s) { b.compress(Bitmap.CompressFormat.PNG, 100, it) } } }
+        // With HARDWARE_ICONS, copy to GPU memory now and recycle the software copy once written (only when owned by
+        // this call, not when borrowed from Icons.customs).
+        val b = make()
+        val misses = coldMisses.incrementAndGet()
+        if (HARDWARE_ICONS) {
+            val hw = b.copy(Bitmap.Config.HARDWARE, false)
+            if (hw != null) {
+                writer.execute {
+                    try {
+                        write(f, s) { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    } finally {
+                        if (ownsBitmap) b.recycle()
+                    }
+                    // Bulk cold misses (e.g. first open after update) map dozens of foreign APK resource tables via
+                    // WeakReferences in ResourcesManager; nudging GC off the UI thread unmaps them promptly.
+                    if (misses >= 16 && coldMisses.compareAndSet(misses, 0)) Runtime.getRuntime().gc()
+                }
+                return hw
+            }
+        }
+        writer.execute {
+            write(f, s) { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            if (misses >= 16 && coldMisses.compareAndSet(misses, 0)) Runtime.getRuntime().gc()
+        }
+        return b
     }
 
     /** Drops the entries of [pkgs]: an app can change its icon or label without an update. */
     fun forget(pkgs: Collection<String>) {
-        val copy = pkgs.toList()
-        writer.execute { dir.listFiles()?.forEach { f -> if (copy.any { f.name.startsWith("$it#") }) f.delete() } }
+        mtimes.clear()
+        val copy = pkgs.toSet()
+        var removed = false
+        for (k in labels.keys.toList()) {
+            if (k.substringBefore('/') in copy && labels.remove(k) != null) removed = true
+        }
+        if (removed) flushLabelsSoon()
+        writer.execute {
+            dir.listFiles()?.forEach { f ->
+                val n = f.name
+                if (n != "labels.bin" && n != "date-icons.bin" && n.substringBefore('#') in copy) f.delete()
+            }
+        }
     }
 
     /** Drops the entries of apps not in [keys] (uninstalled while the launcher wasn't running). */
     fun keepOnly(keys: Collection<String>) {
-        val names = keys.map(::name).toSet()
+        val keySet = if (keys is Set<String>) keys else keys.toSet()
+        val names = keySet.map(::name).toSet()
         writer.execute {
+            var removed = false
+            for (k in labels.keys.toList()) {
+                if (k !in keySet && labels.remove(k) != null) removed = true
+            }
+            if (removed) flushLabelsSoon()
             dir.listFiles()?.forEach { f ->
-                if (!f.name.endsWith(".tmp") && f.name.substringBeforeLast('.') !in names) f.delete()
+                val n = f.name
+                if (
+                    n != "labels.bin" &&
+                        n != "date-icons.bin" &&
+                        !n.endsWith(".tmp") &&
+                        (n.endsWith(".label") || n.substringBeforeLast('.') !in names)
+                )
+                    f.delete()
             }
         }
     }
@@ -865,13 +1190,18 @@ class Icons(private val context: Context, private val looks: Looks) {
     private fun finished(icon: Drawable, fromPack: Boolean): Drawable {
         if (icon is AdaptiveIconDrawable) return drawn(icon)
         val reshape = looks.str("reshape")
-        return drawn(
-            when {
-                reshape == "always" || reshape == "unthemed" && !fromPack -> reshaped(icon)
-                looks.on("normalize") -> normalized(icon)
-                else -> icon
-            },
-        )
+        if (reshape == "always" || reshape == "unthemed" && !fromPack) return drawnReshaped(icon)
+        return drawn(if (looks.on("normalize")) normalized(icon) else icon)
+    }
+
+    /** Reshapes [icon], flattens it to [size], and recycles any temporary full-size layer bitmap immediately. */
+    private fun drawnReshaped(icon: Drawable): Drawable {
+        val (d, temp) = reshaped(icon)
+        return try {
+            drawn(d)
+        } finally {
+            temp?.recycle()
+        }
     }
 
     /** The last step of every icon: flattened, and clipped to the shape when it is an adaptive one. */
@@ -886,14 +1216,16 @@ class Icons(private val context: Context, private val looks: Looks) {
         val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
         Canvas(bmp).drawPath(shapePath(looks.str("shape"), Rect(0, 0, n, n)), Paint(Paint.ANTI_ALIAS_FLAG))
         val px = IntArray(n * n).also { bmp.getPixels(it, 0, n, 0, 0, n, n) }
+        bmp.recycle()
         BooleanArray(n * n) { px[it] ushr 24 >= 128 }
     }
 
     /**
      * A legacy icon as an adaptive one, so the shape clips it: an icon shape that loses none of its art fills the
-     * shape, its edge stretched out ([legacyFill]); any other sits on a plate ([plateTint]).
+     * shape, its edge stretched out ([legacyFill]); any other sits on a plate ([plateTint]). Returns the drawable plus
+     * any temporary full-size layer bitmap for the caller to recycle once flattened.
      */
-    private fun reshaped(icon: Drawable): Drawable {
+    private fun reshaped(icon: Drawable): Pair<Drawable, Bitmap?> {
         val n = 64
         val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
         icon.setBounds(0, 0, n, n)
@@ -905,9 +1237,9 @@ class Icons(private val context: Context, private val looks: Looks) {
                 ?: run {
                     // The layer is 108 units with the shape's 72 in its middle: the icon's visible part takes
                     // PLATE_FILL of it.
-                    val visible = visibleExtent(px.map { it ushr 24 }, n) ?: 1f
+                    val visible = visibleExtentPx(px, n) ?: 1f
                     val inset = ((1 - 2 * PLATE_FILL / (3 * visible)) / 2).coerceIn(0f, 0.4f)
-                    return AdaptiveIconDrawable(ColorDrawable(plateTint(px, n)), InsetDrawable(icon, inset))
+                    return AdaptiveIconDrawable(ColorDrawable(plateTint(px, n)), InsetDrawable(icon, inset)) to null
                 }
         // The icon's visible part is scaled to just past the shape's edge (1.04), so its own rounded corners are
         // clipped away and its edge colour fills the rest.
@@ -928,7 +1260,7 @@ class Icons(private val context: Context, private val looks: Looks) {
             return AdaptiveIconDrawable(
                 ColorDrawable(color),
                 InsetDrawable(BitmapDrawable(context.resources, big), inset),
-            )
+            ) to big
         }
         val layer = Bitmap.createBitmap(m, m, Bitmap.Config.ARGB_8888)
         // The whole layer drawn once, the icon's edge stretched out over its corners and any shadow or halo past it.
@@ -939,7 +1271,7 @@ class Icons(private val context: Context, private val looks: Looks) {
         val all = IntArray(m * m).also { layer.getPixels(it, 0, m, 0, 0, m, m) }
         extendEdge(all, m)
         layer.setPixels(all, 0, m, 0, 0, m, m)
-        return AdaptiveIconDrawable(ColorDrawable(color), BitmapDrawable(context.resources, layer))
+        return AdaptiveIconDrawable(ColorDrawable(color), BitmapDrawable(context.resources, layer)) to layer
     }
 
     /** Scales a legacy icon so its visible (non-transparent) part fills [NORMAL_FILL] of the icon box. */
@@ -949,7 +1281,8 @@ class Icons(private val context: Context, private val looks: Looks) {
         icon.setBounds(0, 0, n, n)
         icon.draw(Canvas(bmp))
         val px = IntArray(n * n).also { bmp.getPixels(it, 0, n, 0, 0, n, n) }
-        val extent = visibleExtent(px.map { it ushr 24 }, n) ?: return icon
+        bmp.recycle()
+        val extent = visibleExtentPx(px, n) ?: return icon
         val inset = ((1 - NORMAL_FILL / extent) / 2).coerceIn(-0.25f, 0.4f)
         return InsetDrawable(icon, inset)
     }
@@ -961,6 +1294,12 @@ class Icons(private val context: Context, private val looks: Looks) {
      * package change if that shows.
      */
     private val customs = android.util.LruCache<String, Drawable>(32)
+
+    /** Releases cached custom icons and parsed icon packs under memory pressure. */
+    fun trim(all: Boolean) {
+        customs.evictAll()
+        if (all) parsedPacks.evictAll()
+    }
 
     fun custom(custom: String): Drawable? {
         if (custom.isEmpty()) return null
@@ -974,7 +1313,7 @@ class Icons(private val context: Context, private val looks: Looks) {
         // A picked image takes the icon shape unless this icon opted out (uriraw:), whatever Reshape legacy icons says,
         // as Nova does (#92, #132).
         imageIcon(custom)?.let { (uri, reshape) ->
-            return image(Uri.parse(uri))?.let { if (reshape) drawn(reshaped(it)) else flat(it) }
+            return image(Uri.parse(uri))?.let { if (reshape) drawnReshaped(it) else flat(it) }
         }
         return when {
             // Another app's icon, as this launcher draws it (pack, theming, shape). Gone app: null, so the default
@@ -1037,10 +1376,20 @@ class Icons(private val context: Context, private val looks: Looks) {
             ?.let { m ->
                 m.setBounds(0, 0, size, size)
                 val maskBmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-                m.draw(Canvas(maskBmp))
-                ic.drawBitmap(maskBmp, 0f, 0f, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) })
+                try {
+                    m.draw(Canvas(maskBmp))
+                    ic.drawBitmap(
+                        maskBmp,
+                        0f,
+                        0f,
+                        Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) },
+                    )
+                } finally {
+                    maskBmp.recycle()
+                }
             }
         c.drawBitmap(inner, 0f, 0f, null)
+        inner.recycle()
         p.upon
             ?.let { p.drawable(it) }
             ?.let {

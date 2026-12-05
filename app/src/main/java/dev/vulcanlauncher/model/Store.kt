@@ -452,12 +452,23 @@ class Store(private val context: Context) {
      * `files/layout-v<version>.json`, and the newest readable automatic backup is used, so the launcher never
      * crash-loops and never saves over it unread.
      */
+    /** Cached decoded layout keyed by the raw SharedPreferences snapshot, avoiding JSON re-parse on every onResume. */
+    private class LayoutCache(val raw: Map<String, Any?>, val sub: Int, val layout: PageLayout, val readable: Boolean)
+
+    @Volatile private var layoutCache: LayoutCache? = null
+
     fun load(sub: Int): PageLayout {
         val all = prefs.all
+        layoutCache
+            ?.takeIf { it.readable && it.sub == sub && it.raw == all }
+            ?.let {
+                return it.layout
+            }
         val l =
             loadLayout(all, autoBackups.asSequence().map { f -> runCatching { f.readText() }.getOrDefault("") }, sub)
         if (l.repaired.isNotEmpty()) android.util.Log.w("Vulcan", "layout: repaired ${l.repaired}")
         l.setAside?.let { setAside(it, all["items"]?.toString() ?: "", l.why) }
+        layoutCache = LayoutCache(all, sub, l.layout, !l.standIn)
         return l.layout
     }
 
@@ -495,8 +506,16 @@ class Store(private val context: Context) {
      * layout (a save on start, freeing widget IDs it doesn't hold, a daily backup) must wait, as the stored one may
      * hold them.
      */
-    val layoutReadable
-        get() = prefs.all.let { decodeLayout(it["items"] ?: "[]", it["version"], it["sub"]).value != null }
+    val layoutReadable: Boolean
+        get() {
+            val all = prefs.all
+            layoutCache
+                ?.takeIf { it.raw == all }
+                ?.let {
+                    return it.readable
+                }
+            return decodeLayout(all["items"] ?: "[]", all["version"], all["sub"]).value != null
+        }
 
     private fun setAside(name: String, raw: String, why: List<String>) {
         android.util.Log.w("Vulcan", "layout: set aside in $name, can't read $why")
@@ -508,13 +527,11 @@ class Store(private val context: Context) {
      * Saves [layout], its home positions in subgrid factor [sub], in one edit: the items, page count and default page
      * can't be stored out of step. Strings only, so backups round-trip them.
      */
-    fun save(layout: PageLayout, sub: Int) =
-        prefs
-            .edit()
-            .apply {
-                layoutFile(layout.items, sub, layout.pages, layout.defaultPage).forEach { (k, v) -> putString(k, v) }
-            }
-            .apply()
+    fun save(layout: PageLayout, sub: Int) {
+        val encoded = layoutFile(layout.items, sub, layout.pages, layout.defaultPage)
+        prefs.edit().apply { encoded.forEach { (k, v) -> putString(k, v) } }.apply()
+        layoutCache = LayoutCache(prefs.all, sub, layout, true)
+    }
 
     /**
      * Writes today's automatic backup, keeping the two before it. A setup already kept moves to the front instead of
@@ -638,7 +655,7 @@ class Store(private val context: Context) {
         val (files, rejected) =
             backup.value
                 ?: throw IllegalArgumentException(
-                    backup.dropped.firstOrNull() ?: context.getString(R.string.not_vulcan_backup),
+                    backup.dropped.firstOrNull() ?: context.getString(notBackupReason(json)),
                 )
         // ponytail: three commits, not one transaction; an I/O failure between them can mix old and new files (each
         // failed commit throws, and the auto-backup just written restores the rest). Upgrade if a mixed restore is ever
@@ -939,7 +956,8 @@ typealias BackupFiles = Pair<Map<String, Map<String, String>>, List<String>>
  */
 fun decodeBackup(text: String, cls: (pkg: String, user: Long) -> String? = { _, _ -> null }): Decoded<BackupFiles> =
     runCatching {
-        // Not JSON at all (cut short, binary, an array): no reason, the parser's own text is no message to show.
+        // Not JSON at all (cut short, binary, an array): no reason, the parser's own text is no message to show
+        // (notBackupReason says which).
         val root = runCatching { JSONObject(text) }.getOrNull() ?: return Decoded(null)
         when (root.optString("format")) {
             "vulcan-backup-2" -> Decoded(readableBackupFiles(root, cls))
@@ -948,6 +966,21 @@ fun decodeBackup(text: String, cls: (pkg: String, user: Long) -> String? = { _, 
         }
     }
     .getOrElse { Decoded(null, listOf(it.message ?: it.toString())) }
+
+/** Why [decodeBackup] refused [text] without a reason of its own, as a string resource (#167). */
+fun notBackupReason(text: String): Int {
+    val t = text.removePrefix("\uFEFF").trim()
+    return when {
+        t.isEmpty() -> R.string.backup_empty
+        // A zip: Lawnchair's and Nova's backups are.
+        t.startsWith("PK") -> R.string.backup_other_launcher
+        runCatching { JSONObject(t).optString("format") }
+            .getOrNull()
+            ?.let { it.startsWith("vulcan-backup-") && it !in listOf("vulcan-backup-1", "vulcan-backup-2") } == true ->
+            R.string.backup_newer
+        else -> R.string.not_vulcan_backup
+    }
+}
 
 /** The layout held in backup [text], whichever format it is in, or null when it holds none this build can read. */
 fun backupLayout(text: String): StoredLayout? =
@@ -969,7 +1002,7 @@ fun layoutFile(items: List<Item>, sub: Int, pages: Int, defaultPage: Int) =
     )
 
 /** The setting [key] is, the page settings included (they are stored with the layout, not in `looks`). */
-fun choiceOf(key: String) = LOOKS.firstOrNull { it.key == key } ?: PAGE_CHOICES.firstOrNull { it.key == key }
+fun choiceOf(key: String) = LOOKS_BY_KEY[key] ?: PAGE_CHOICES.firstOrNull { it.key == key }
 
 /**
  * The preference files a format 1 backup restores to, and the "key=value" settings left out: its settings are held to

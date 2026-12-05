@@ -40,9 +40,25 @@ class SearchTest {
         assertEquals(5, matchScore("Café", "cafe"))
         assertEquals(0, matchScore("Camera", "xyzw"))
         assertEquals(0, matchScore("Camera", "cmr")) // too short to guess at
+        assertEquals(5, matchScore("Google Maps", "google m")) // multi-word prefix
+        assertEquals(3, matchScore("My Google Maps", "google m")) // multi-word substring, not single-word prefix
+        assertEquals(0, matchScore("Google Maps", "g m")) // initials match only single-token queries
+        assertEquals(1, matchScore("WhatsApp", "whats app")) // stray space in one-word app name
+        assertEquals(1, matchScore("YouTube", "you tube"))
+        assertEquals("\uD801\uDC28", searchForm("\uD801\uDC00")) // supplementary-plane Unicode letter
         assertTrue(matchScore("Calendar", "cal") > matchScore("Local", "cal"))
         assertEquals(1, editDistance("ab", "ba"))
         assertEquals(3, editDistance("", "abc"))
+        // Normalized search matches searchOrder identically
+        val apps = listOf("Google Maps", "Maps Go", "Gmail", "WhatsApp", "Spotify", "Café Reader", "Wi-Fi Analyzer")
+        val pre = apps.map { it to searchForm(it) }
+        for (q in listOf("map", "gm", "whtsapp", "wahtsapp", "whats app", "cafe", "wifi", "google m", "zzz")) {
+            assertEquals(
+                q,
+                searchOrder(apps, { it }, q),
+                searchOrderNormalized(pre, { it.second }, searchForm(q)).map { it.first },
+            )
+        }
     }
 
     @Test

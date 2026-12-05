@@ -21,8 +21,10 @@ enum class DrawerSort(val key: String) {
         get() = this == AZ || this == ZA
 
     companion object {
+        private val byKey = entries.associateBy { it.key }
+
         /** A key no sort has (a hand-edited backup) reads as A–Z, the default. */
-        fun of(key: String) = entries.firstOrNull { it.key == key } ?: AZ
+        fun of(key: String) = byKey[key] ?: AZ
     }
 }
 
@@ -49,20 +51,21 @@ fun Looks.setDrawerSort(sort: DrawerSort) = set("drawerSort", sort.key)
 /** Saves [place] as where the drawer's folders go. */
 fun Looks.setFolderPlace(place: FolderPlace) = set("foldersFirst", if (place == FolderPlace.FIRST) "on" else "off")
 
+private fun <T> sortComparator(sort: DrawerSort, keyOf: (T) -> SortKey, byLabel: Comparator<T>): Comparator<T> =
+    when (sort) {
+        DrawerSort.AZ -> byLabel
+        DrawerSort.ZA -> byLabel.reversed()
+        DrawerSort.INSTALLED -> compareByDescending<T> { keyOf(it).installed }.then(byLabel)
+        DrawerSort.USED -> compareByDescending<T> { keyOf(it).launches }.then(byLabel)
+        DrawerSort.MANUAL -> compareBy<T> { keyOf(it).rank }.then(byLabel)
+    }
+
 /**
  * The comparator of [sort]. Ties fall to the label in [locale]'s order, so the list never shuffles between two opens.
  * MANUAL: arranged entries by their [SortKey.rank], then the never arranged ones A–Z.
  */
-fun drawerComparator(sort: DrawerSort, locale: Locale = Locale.getDefault()): Comparator<SortKey> {
-    val byLabel = compareBy(labelOrder(locale)) { k: SortKey -> k.label }
-    return when (sort) {
-        DrawerSort.AZ -> byLabel
-        DrawerSort.ZA -> byLabel.reversed()
-        DrawerSort.INSTALLED -> compareByDescending<SortKey> { it.installed }.then(byLabel)
-        DrawerSort.USED -> compareByDescending<SortKey> { it.launches }.then(byLabel)
-        DrawerSort.MANUAL -> compareBy<SortKey> { it.rank }.then(byLabel)
-    }
-}
+fun drawerComparator(sort: DrawerSort, locale: Locale = Locale.getDefault()): Comparator<SortKey> =
+    sortComparator(sort, { it }, compareBy(labelOrder(locale)) { k: SortKey -> k.label })
 
 /** A drawer folder's entry in data.drawerOrder, beside the app keys ("pkg/cls/user", never with ':'). */
 fun folderOrderKey(name: String) = "folder:$name"
@@ -92,6 +95,30 @@ fun drawerRanks(groups: List<Group>, tab: String, order: List<String>): Map<Stri
     return ranks
 }
 
+private class Keyed<T>(
+    val value: T,
+    val key: SortKey,
+    val foreign: Boolean,
+    val collation: java.text.CollationKey,
+)
+
+private fun <T> sortByKey(items: List<Pair<T, SortKey>>, sort: DrawerSort, locale: Locale): List<T> {
+    if (items.size <= 1) return items.map { it.first }
+    val c = primaryCollator(locale)
+    val own = ownScript(locale)
+    val keyed =
+        Array(items.size) { i ->
+            val (v, k) = items[i]
+            Keyed(v, k, isForeignScript(k.label, own), c.getCollationKey(k.label))
+        }
+    val byLabel =
+        Comparator<Keyed<T>> { a, b ->
+            if (a.foreign != b.foreign) (if (a.foreign) 1 else -1) else a.collation.compareTo(b.collation)
+        }
+    java.util.Arrays.sort(keyed, sortComparator(sort, { it.key }, byLabel))
+    return ArrayList<T>(keyed.size).apply { for (e in keyed) add(e.value) }
+}
+
 /**
  * The drawer's list: [apps] and [folders] with their sort facts, ordered by [o]. FIRST: the folders before the apps, in
  * the order given (the Folders page's). WITH_APPS: one sort over both, and on a tie a folder before the app.
@@ -102,11 +129,20 @@ fun <T> drawerList(
     o: DrawerOrdering,
     locale: Locale = Locale.getDefault(),
 ): List<T> {
-    // sortedWith is stable: folders go in ahead, so they stay ahead of an equal app.
-    val order = compareBy(drawerComparator(o.sort, locale)) { e: Pair<T, SortKey> -> e.second }
+    // Arrays.sort on objects (TimSort) is stable: folders go in ahead, so they stay ahead of an equal app.
     return when (o.place) {
-        FolderPlace.FIRST -> folders.map { it.first } + apps.sortedWith(order).map { it.first }
-        FolderPlace.WITH_APPS -> (folders + apps).sortedWith(order).map { it.first }
+        FolderPlace.FIRST -> {
+            val out = ArrayList<T>(folders.size + apps.size)
+            for (f in folders) out.add(f.first)
+            out.addAll(sortByKey(apps, o.sort, locale))
+            out
+        }
+        FolderPlace.WITH_APPS -> {
+            val combined = ArrayList<Pair<T, SortKey>>(folders.size + apps.size)
+            combined.addAll(folders)
+            combined.addAll(apps)
+            sortByKey(combined, o.sort, locale)
+        }
     }
 }
 
@@ -139,7 +175,10 @@ fun <T> drawerSections(
 }
 
 /** The section that position [p] of the list is in; before the first, the first. */
-fun sectionAt(sections: List<Section>, p: Int) = (sections.indexOfLast { it.start <= p }).coerceAtLeast(0)
+fun sectionAt(sections: List<Section>, p: Int): Int {
+    for (i in sections.lastIndex downTo 0) if (sections[i].start <= p) return i
+    return 0
+}
 
 /**
  * An arranged [order] (data.drawerOrder or a tab's [Group.order]) after the folders changed to [groups]: a renamed

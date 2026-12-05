@@ -13,8 +13,10 @@ enum class GroupType(val key: String) {
     FOLDER("folder");
 
     companion object {
+        private val byKey = entries.associateBy { it.key }
+
         /** null for a type no group has (a hand-edited file): that group is skipped. */
-        fun of(key: String?) = entries.firstOrNull { it.key == key }
+        fun of(key: String?) = if (key == null) null else byKey[key]
     }
 }
 

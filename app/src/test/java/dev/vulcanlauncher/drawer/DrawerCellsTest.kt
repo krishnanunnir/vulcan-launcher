@@ -1,0 +1,138 @@
+package dev.vulcanlauncher.drawer
+
+import dev.vulcanlauncher.model.DrawerStyle
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The drawer's row height (DrawerCells.kt): the keyboard and a search don't move it, and only one place decides it. */
+class DrawerCellsTest {
+    private val grids = DrawerStyle.entries - DrawerStyle.LIST
+
+    private fun height(known: Int, area: Int, keyboard: Int = 0, searching: Boolean = false, style: DrawerStyle) =
+        drawerRowHeight(known, style, area, keyboard, searching, 6)
+
+    @Test
+    fun issue151_keyboardUpKeepsTheRow() {
+        for (style in grids) {
+            val rest = height(0, 1200, style = style)
+            assertEquals(200, rest)
+            // The keyboard takes 500 px of the list area: the rows aren't split again from what is left.
+            assertEquals("$style", 200, height(rest, 700, keyboard = 500, style = style))
+        }
+    }
+
+    @Test
+    fun scrollingResultsKeepsTheRow() {
+        for (style in grids) {
+            // A query hides the tabs and the frequent row, so the area is taller; a scroll then puts the keyboard away.
+            assertEquals("$style", 200, height(200, 880, keyboard = 500, searching = true, style = style))
+            assertEquals("$style", 200, height(200, 1380, searching = true, style = style))
+        }
+    }
+
+    @Test
+    fun theBarThatIsOffKeepsTheRow() {
+        // Search bar "off": it shows for a search, before the keyboard does, and takes its height from the list.
+        assertEquals(200, height(200, 1128, searching = true, style = DrawerStyle.GRID))
+    }
+
+    @Test
+    fun firstSeenWithTheKeyboardUp() {
+        assertEquals(200, height(0, 700, keyboard = 500, style = DrawerStyle.PAGES))
+    }
+
+    @Test
+    fun firstSeenWhileSearchingThenCleared() {
+        // Opened straight into a search (the mic): the tabs are hidden, so the first height is a little off...
+        val first = height(0, 1380, searching = true, style = DrawerStyle.GRID)
+        assertEquals(230, first)
+        // ...and it stays put while the search lasts, then becomes the resting one.
+        assertEquals(230, height(first, 880, keyboard = 500, searching = true, style = DrawerStyle.GRID))
+        assertEquals(200, height(first, 1200, style = DrawerStyle.GRID))
+    }
+
+    @Test
+    fun noAreaKeepsWhatIsKnown() {
+        assertEquals(0, height(0, 0, keyboard = 500, style = DrawerStyle.GRID))
+        assertEquals(0, height(0, -24, style = DrawerStyle.GRID))
+        assertEquals(200, height(200, 0, style = DrawerStyle.GRID))
+        assertEquals(200, drawerRowHeight(200, DrawerStyle.GRID, 1200, 0, false, 0))
+    }
+
+    @Test
+    fun restingChangeIsFollowed() {
+        // At rest the frequent row appears: the same rows share what is left.
+        assertEquals(180, height(200, 1080, style = DrawerStyle.GRID))
+    }
+
+    @Test
+    fun listRowsWrap() {
+        assertEquals(0, height(0, 1200, style = DrawerStyle.LIST))
+        assertEquals(0, height(0, 700, keyboard = 500, searching = true, style = DrawerStyle.LIST))
+    }
+
+    @Test
+    fun measureSaysWhenItChanged() {
+        val cells = DrawerCells(DrawerStyle.GRID, 6)
+        assertEquals(0, cells.rowHeight)
+        assertTrue(cells.measure(1200, 0, false))
+        assertEquals(200, cells.rowHeight)
+        assertFalse(cells.measure(1200, 0, false))
+        assertFalse(cells.measure(700, 500, false))
+        assertTrue(cells.measure(1080, 0, false))
+        assertEquals(180, cells.rowHeight)
+    }
+
+    /** A whole search, step by step as the drawer's list area sees it: the row moves on no step of it. */
+    @Test
+    fun aSearchSessionNeverMovesTheRow() {
+        for (style in grids) {
+            val cells = DrawerCells(style, 6)
+            cells.measure(1200, 0, false) // opened
+            val rest = cells.rowHeight
+            val steps =
+                listOf(
+                    Triple(700, 500, false), // search focused, the keyboard up
+                    Triple(880, 500, true), // a letter typed: tabs and frequent row gone
+                    Triple(880, 500, true), // results scrolled: focus gone, the keyboard still on its way out
+                    Triple(1380, 0, true), // the keyboard gone, the query still there
+                    Triple(880, 500, true), // back in the field, another letter
+                    Triple(700, 500, false), // the query cleared
+                    Triple(1200, 0, false), // the keyboard put away
+                )
+            for ((area, keyboard, searching) in steps) {
+                assertFalse("$style $area/$keyboard/$searching", cells.measure(area, keyboard, searching))
+                assertEquals(rest, cells.rowHeight)
+            }
+        }
+    }
+
+    /**
+     * Nothing in the drawer but DrawerCells.kt works out a row's height: no other height split into rows, no second
+     * caller of the rule or of the measuring, and no second grid that splits its own height (CellLayout does). A second
+     * copy of the rule is how #151 happened. [DrawerCells.rowHeight]'s private setter is the other half.
+     */
+    @Test
+    fun noSecondCopyOfTheRowHeight() {
+        val rules =
+            listOf(
+                Regex("""/\s*(?:\w+\.)?rows\b""") to 0,
+                Regex("""\bdrawerRowHeight\(""") to 0,
+                Regex("""\bcells\.measure\(""") to 1,
+                Regex("""\bCellLayout\(""") to 1,
+            )
+        val sources =
+            java.io
+                .File("src/main/java/dev/vulcanlauncher/drawer")
+                .walk()
+                .filter { it.extension == "kt" && it.name != "DrawerCells.kt" }
+                .toList()
+        assertTrue(sources.any { it.name == "Drawer.kt" })
+        for ((rule, allowed) in rules) {
+            val found = sources.flatMap { f -> rule.findAll(f.readText()).map { "${f.name}: ${it.value}" } }
+            assertEquals("$rule: $found", allowed, found.size)
+        }
+    }
+}

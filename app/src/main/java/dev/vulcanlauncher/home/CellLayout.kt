@@ -178,7 +178,9 @@ fun scaleItems(items: List<Item>, factor: Int): List<Item> {
 
 /**
  * Fixed grid; each child carries its cell rectangle in [CellParams]. [transposed] stands the grid on its side (the
- * landscape dock): cell (x, y) is drawn at column y, row x. [cellW]/[cellH] are always along x/y.
+ * landscape dock): cell (x, y) is drawn at column y, row x. [cellW]/[cellH] are always along x/y. The cells split
+ * whatever size this view has: home's doesn't follow the keyboard, and a caller whose height does must hold it itself,
+ * as the drawer's pages do (#151, DrawerCells.kt).
  */
 class CellLayout(context: Context, val cols: Int, val rows: Int, val page: Int, val transposed: Boolean = false) :
     ViewGroup(context) {
@@ -238,22 +240,23 @@ class CellLayout(context: Context, val cols: Int, val rows: Int, val page: Int, 
         }
     }
 
-    private fun cellRect(x: Int, y: Int, w: Int, h: Int, inset: Float) =
-        (if (transposed)
-                RectF(
-                    (y * cellH).toFloat(),
-                    (x * cellW).toFloat(),
-                    ((y + h) * cellH).toFloat(),
-                    ((x + w) * cellW).toFloat(),
-                )
-            else
-                RectF(
-                    spanLeft(x, w).toFloat(),
-                    (y * cellH).toFloat(),
-                    (spanLeft(x, w) + w * cellW).toFloat(),
-                    ((y + h) * cellH).toFloat(),
-                ))
-            .apply { inset(inset, inset) }
+    private val tmpRect = RectF()
+
+    private fun cellRect(x: Int, y: Int, w: Int, h: Int, inset: Float): RectF {
+        if (transposed)
+            tmpRect.set(
+                (y * cellH).toFloat(),
+                (x * cellW).toFloat(),
+                ((y + h) * cellH).toFloat(),
+                ((x + w) * cellW).toFloat(),
+            )
+        else {
+            val left = spanLeft(x, w).toFloat()
+            tmpRect.set(left, (y * cellH).toFloat(), left + w * cellW, ((y + h) * cellH).toFloat())
+        }
+        tmpRect.inset(inset, inset)
+        return tmpRect
+    }
 
     override fun dispatchDraw(canvas: Canvas) {
         val d = resources.displayMetrics.density

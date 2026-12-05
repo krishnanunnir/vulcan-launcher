@@ -32,28 +32,42 @@ class IconStyle(
     val horizontal: Boolean = false,
     val font: String = "sans-serif",
     val lines: Int = 1,
-)
+) {
+    /** Resolved once per surface style instead of calling Typeface.create() for every IconView. */
+    val typeface: Typeface by
+        lazy(LazyThreadSafetyMode.NONE) {
+            if (font == "system") Typeface.DEFAULT else Typeface.create(font, Typeface.NORMAL)
+        }
+}
 
 /** Badge settings: style "off" / "dots" / "numeric" / "dynamic". */
 class BadgeStyle(val style: BadgeMode, val pos: String, val scale: Float, val color: Int, val shape: String = "circle")
 
+private val badgeOutlines = java.util.concurrent.ConcurrentHashMap<String, List<Pair<Float, Float>>>()
+
 /** Badge outline in the unit square for [pos]; a teardrop's point faces the icon's centre. */
 fun badgeOutline(shape: String, pos: String): List<Pair<Float, Float>> {
-    val o = shapeOutline(shape) ?: shapeOutline("circle")!!
-    if (shape != "teardrop") return o
-    val mx = pos.endsWith("Right")
-    val my = pos.startsWith("bottom") // the outline's point is at the bottom right
-    return o.map { (x, y) -> (if (mx) 1 - x else x) to (if (my) 1 - y else y) }
+    if (shape != "teardrop") return shapeOutline(shape) ?: shapeOutline("circle")!!
+    val key = "$shape|$pos"
+    return badgeOutlines.getOrPut(key) {
+        val o = shapeOutline(shape) ?: shapeOutline("circle")!!
+        val mx = pos.endsWith("Right")
+        val my = pos.startsWith("bottom") // the outline's point is at the bottom right
+        o.map { (x, y) -> (if (mx) 1 - x else x) to (if (my) 1 - y else y) }
+    }
 }
 
 /**
  * Icon size and label visibility for a [w]x[h] cell (px) holding an icon of [size] over a [labelH]-tall label: the icon
- * shrinks to fit, keeping an eighth of the cell as air; if that would halve it, the label goes first.
+ * shrinks to fit, keeping an eighth of the cell as air; if that would halve it, the label goes first. Under a label the
+ * air is given up before the label is, down to half the icon: without it a two-line label touched the icon in the row
+ * below (#178).
  */
 fun fitIcon(size: Int, w: Int, h: Int, labelH: Int): Pair<Int, Boolean> {
     val bare = minOf(size, w - w / 8, h - h / 8).coerceAtLeast(0)
     val withLabel = minOf(size, w - w / 8, h - labelH)
-    return if (labelH == 0) bare to true else if (withLabel >= size / 2) withLabel to true else bare to false
+    val aired = minOf(withLabel, h - labelH - h / 8).coerceAtLeast(size / 2)
+    return if (labelH == 0) bare to true else if (withLabel >= size / 2) aired to true else bare to false
 }
 
 /** TalkBack can't drag: an item offers its menu (and on home "Move to page") as accessibility actions instead. */
@@ -87,18 +101,21 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
     View(context) {
     var icon = icon
         set(v) {
+            if (field === v) return
             field = v
             invalidate()
         }
 
     var badgeCount = 0
         set(v) {
+            if (field == v) return
             field = v
             invalidate()
         }
 
     var badgeIcon: Drawable? = null
         set(v) {
+            if (field === v) return
             field = v
             invalidate()
         }
@@ -211,13 +228,16 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
         }
     }
 
-    private companion object {
+    companion object {
         /**
          * Each icon's blurred shadow at the size it was last drawn, by the icon itself: icons are shared, so a drawer
          * view recycled while scrolling finds its new icon's shadow made already. Dropped with the icon. UI thread
          * only.
          */
-        val shadows = java.util.WeakHashMap<Drawable, MutableMap<Int, Bitmap>>()
+        private val shadows = java.util.WeakHashMap<Drawable, MutableMap<Int, Bitmap>>()
+
+        /** Releases cached blurred shadow bitmaps under memory pressure. UI thread only. */
+        fun clearShadows() = shadows.clear()
     }
 }
 
@@ -247,8 +267,7 @@ class IconView(
                 maxLines = if (style.horizontal) 1 else style.lines
                 // Every label takes all its lines, so a one-line label's icon lines up with a two-line one's (#75).
                 minLines = maxLines
-                typeface =
-                    if (style.font == "system") Typeface.DEFAULT else Typeface.create(style.font, Typeface.NORMAL)
+                typeface = style.typeface
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 textSize = style.labelSize
                 gravity = if (style.horizontal) Gravity.START else Gravity.TOP or Gravity.CENTER_HORIZONTAL
@@ -302,13 +321,13 @@ class IconView(
     /** Shows another app in this view, for lists that recycle their views. */
     fun bind(label: CharSequence, icon: Drawable, badgeKey: String) {
         image.animate().cancel()
-        image.scaleX = 1f
-        image.scaleY = 1f
-        text?.text = label
+        if (image.scaleX != 1f) image.scaleX = 1f
+        if (image.scaleY != 1f) image.scaleY = 1f
+        text?.let { if (it.text != label) it.text = label }
         contentDescription = label
         image.icon = icon
         this.badgeKey = badgeKey
-        visibility = VISIBLE
+        if (visibility != VISIBLE) visibility = VISIBLE
     }
 
     /** Shrinks the icon (and drops the label) when the cell is too small for them, instead of clipping. */
@@ -330,8 +349,9 @@ class IconView(
                 val v = if (showLabel) VISIBLE else GONE
                 if (it.visibility != v) it.visibility = v
             }
-            image.layoutParams.width = s
-            image.layoutParams.height = s
+            val lp = image.layoutParams
+            if (lp.width != s) lp.width = s
+            if (lp.height != s) lp.height = s
         }
         super.onMeasure(widthSpec, heightSpec)
     }

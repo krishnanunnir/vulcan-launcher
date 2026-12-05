@@ -852,7 +852,10 @@ class MainActivity : VulcanActivity() {
                 val bars =
                     if (android.os.Build.VERSION.SDK_INT >= 30)
                         ins.getInsetsIgnoringVisibility(android.view.WindowInsets.Type.systemBars()).bottom
-                    else ins.stableInsetBottom
+                    // Before Android 11 the insets reaching this view have lost their stable part (0 on Android 10,
+                    // #142); the window's own still have it. In split screen the decor already stops above the bar.
+                    else if (isInMultiWindowMode) ins.stableInsetBottom
+                    else window.decorView.rootWindowInsets?.stableInsetBottom ?: ins.stableInsetBottom
                 content.setPadding(ins.systemWindowInsetLeft, top, ins.systemWindowInsetRight, if (behind) 0 else bars)
                 dockBox.setPadding(0, 0, 0, if (behind) bars else 0)
                 drawer.applyInsets(
@@ -860,6 +863,7 @@ class MainActivity : VulcanActivity() {
                     top,
                     ins.systemWindowInsetRight,
                     ins.systemWindowInsetBottom,
+                    keyboard = maxOf(0, ins.systemWindowInsetBottom - bars),
                 )
                 drag.dropBar.setPadding(
                     drag.dropBar.paddingLeft,
@@ -954,6 +958,8 @@ class MainActivity : VulcanActivity() {
         }
         if ((overlay?.view as? NowPanel)?.isClosing == true) closeOverlay(animate = false)
         chrome.reconcile(snapAnimations = true)
+        // Don't hold the prebuilt Now page (~100 detached views/widgets) while in the background; onResume rebuilds it.
+        nowAhead.clear()
         // Daily automatic backup, kept privately on the device and offered in Backup & restore.
         // Once a day (not on every stop) so a reset or bad change can't overwrite the last good copy straight away.
         // Runs off the UI thread so disk reads, writes and fsync never stall onStop.
@@ -974,7 +980,17 @@ class MainActivity : VulcanActivity() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         // Not set in an activity that handed off to home in onCreate.
-        if (::repo.isInitialized && level >= TRIM_MEMORY_UI_HIDDEN) repo.trim(all = level >= TRIM_MEMORY_COMPLETE)
+        if (::repo.isInitialized && level >= TRIM_MEMORY_UI_HIDDEN) {
+            val all = level >= TRIM_MEMORY_COMPLETE
+            repo.trim(all = all)
+            if (::icons.isInitialized) icons.trim(all = all)
+            // Keep icon shadows across ordinary app switches (UI_HIDDEN=20) so returning home doesn't re-blur on the
+            // first frame; clear only under background memory pressure (BACKGROUND=40+).
+            if (level >= TRIM_MEMORY_BACKGROUND) dev.vulcanlauncher.icons.IconImage.clearShadows()
+            badges.clear()
+            nowAhead.clear()
+            if (::drawer.isInitialized && !drawer.visible) drawer.trimMemory()
+        }
     }
 
     /** Between onResume and onPause: home is what the user sees. */
@@ -1369,7 +1385,10 @@ class MainActivity : VulcanActivity() {
             looks.str("badgeShape"),
         )
 
-    /** Rebuilds every page from [items]. Apps that are missing (e.g. mid-update) are skipped, not deleted. */
+    /**
+     * Rebuilds every page from [items]. Apps that are missing are skipped, not deleted; ones Android still has show
+     * greyed (#173).
+     */
     fun render() {
         (pages + dockPages).forEach { it.removeAllViews() }
         views.clear()
@@ -1377,12 +1396,13 @@ class MainActivity : VulcanActivity() {
         iconViews.clear()
         val home = style("")
         val dockStyle = style("dock")
+        val badge = badgeStyle()
         for (item in items) {
             val cell =
                 (if (isDock(item.page)) dockPages.getOrNull(dockIndex(item.page)) else pages.getOrNull(item.page))
                     ?: continue
             if (item.x + item.w > cell.cols || item.y + item.h > cell.rows) continue // no room after a grid change
-            val v = itemView(item, if (isDock(item.page)) dockStyle else home) ?: continue
+            val v = itemView(item, if (isDock(item.page)) dockStyle else home, badge) ?: continue
             v.layoutParams = CellLayout.CellParams(item.x, item.y, item.w, item.h)
             v.setOnLongClickListener {
                 drag.startDrag(it, item)
@@ -1408,8 +1428,12 @@ class MainActivity : VulcanActivity() {
         chrome.reconcile()
     }
 
-    /** Label and icon for any non-widget item, or null when its app is gone. */
-    fun resolve(item: Item): Pair<CharSequence, Drawable>? =
+    /**
+     * Label and icon for any non-widget item, or null when its app is gone. An app or activity Android still has but
+     * Vulcan can't open (turned off, say) comes greyed, so it doesn't hold its cell unseen (#173); [orUnavailable]
+     * false leaves those out too, as an import does.
+     */
+    fun resolve(item: Item, orUnavailable: Boolean = true): Pair<CharSequence, Drawable>? =
         when {
             item.folder -> item.label to (icons.custom(item.icon) ?: folderIcon(item.children))
             // The settings shortcut wears the app icon, so it takes the app's short name; "Launcher settings" didn't
@@ -1443,14 +1467,18 @@ class MainActivity : VulcanActivity() {
                     ?.let {
                         item.label.ifEmpty { it.loadLabel(packageManager).toString() } to
                             (icons.custom(item.icon) ?: it.loadIcon(packageManager))
-                    }
+                    } ?: unavailable(item, orUnavailable)
             else ->
                 repo.apps[item.appKey]?.let { a ->
                     item.label.ifEmpty { repo.label(a) } to (icons.custom(item.icon) ?: repo.icon(a))
-                }
+                } ?: unavailable(item, orUnavailable)
         }
 
-    fun itemView(item: Item, style: IconStyle): View? {
+    private fun unavailable(item: Item, wanted: Boolean) =
+        if (!wanted) null
+        else repo.unavailableFace(item, item.icon)?.let { (label, icon) -> item.label.ifEmpty { label } to icon }
+
+    fun itemView(item: Item, style: IconStyle, badge: BadgeStyle = badgeStyle()): View? {
         if (item.isWidget)
             return if (item.children.isEmpty()) widgetFlow.widgetView(item) else widgetFlow.stackView(item)
         if (item.isWidgetSlot) return widgetFlow.widgetSlotView(item)
@@ -1459,7 +1487,7 @@ class MainActivity : VulcanActivity() {
         val key =
             if (item.folder) item.children.joinToString("|") { repo.badgeKey(it.pkg, it.user) }
             else repo.badgeKey(item.pkg, item.user)
-        return IconView(this, label, icon, style, badgeStyle(), key).apply {
+        return IconView(this, label, icon, style, badge, key).apply {
             contentDescription = label
             setOnClickListener { open(item, it) }
             onSwipe =
@@ -1574,6 +1602,7 @@ class MainActivity : VulcanActivity() {
     }
 
     private var wallpaperPages = -1
+    private val wallpaperManager by lazy(LazyThreadSafetyMode.NONE) { WallpaperManager.getInstance(this) }
 
     private fun wallpaperScroll(pos: Float) {
         val n = pageLayout.pages
@@ -1585,7 +1614,7 @@ class MainActivity : VulcanActivity() {
                 "reverse" -> 1 - f
                 else -> f
             }
-        val wm = WallpaperManager.getInstance(this)
+        val wm = wallpaperManager
         // As Launcher3: the steps change only with the page count, so they're set then rather than every scroll frame.
         if (n != wallpaperPages) {
             wm.setWallpaperOffsetSteps(if (n > 1) 1f / (n - 1) else 1f, 1f)

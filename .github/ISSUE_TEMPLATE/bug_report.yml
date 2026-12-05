@@ -1,0 +1,18 @@
+name: Bug report
+description: Report something that isn't working in Vulcan.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: report
+    attributes:
+      label: Bug report
+      description: Fill in the lines below. One bug per issue. Drag and drop or paste screenshots.
+      value: |
+        **What happened:**
+
+        **Screenshots:**
+
+        **Vulcan version:**
+        **Android version and device:**
+    validations:
+      required: true

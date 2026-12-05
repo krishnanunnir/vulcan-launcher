@@ -22,8 +22,9 @@ import kotlin.math.sin
  * into the launcher window. Each gesture is mapped to "jump to page N" and the resulting page is checked. Settings are
  * restored afterwards. Run: adb shell am instrument -w dev.vulcanlauncher.test/dev.vulcanlauncher.DeviceCheck (add -e
  * check import for the import check, -e check readable for the readable backup, -e check pages for the page overview,
- * -e check homestate for overlays across rebuilds, -e check touch for who owns each touch) Disposable emulator only: -e
- * check issues / openissues [-e cases '#33,#34'] (issue audits), -e check persona.
+ * -e check homestate for overlays across rebuilds, -e check touch for who owns each touch, -e check drawercells for the
+ * drawer's cell size through a search) Disposable emulator only: -e check issues / openissues [-e cases '#33,#34']
+ * (issue audits), -e check persona.
  */
 class DeviceCheck : Instrumentation() {
     private var mode = "gestures"
@@ -155,6 +156,7 @@ class DeviceCheck : Instrumentation() {
         if (mode == "homestate") return HomeStateCheck(this).run()
         if (mode == "pull") return PullCheck(this).run()
         if (mode == "touch") return TouchCheck(this).run()
+        if (mode == "drawercells") return DrawerCellsCheck(this).run()
         val looks = targetContext.getSharedPreferences("looks", Context.MODE_PRIVATE)
         val layout = targetContext.getSharedPreferences("layout", Context.MODE_PRIVATE)
         // The setup is copied to disk before the test touches it: a crash or a killed process skips the finally below,
@@ -182,7 +184,14 @@ class DeviceCheck : Instrumentation() {
             val h = a.workspace.height.toFloat()
             val cx = w / 2
             val cy = top + h * 0.45f
-            fun check(g: String, startPage: Int, target: Int, expect: Int = target, gesture: () -> Unit) {
+            fun check(
+                g: String,
+                startPage: Int,
+                target: Int,
+                expect: Int = target,
+                note: String = "",
+                gesture: () -> Unit,
+            ) {
                 GESTURE_KEYS.forEach { looks.edit().putString(it, "none").commit() }
                 looks.edit().putString("g_$g", "page:$target").commit()
                 // Rebuild installs live drawer/Now pull callbacks from the gesture settings, just as Settings does.
@@ -202,7 +211,7 @@ class DeviceCheck : Instrumentation() {
                 runOnMainSync { page = a.workspace.current }
                 val ok = page == expect
                 if (!ok) failures++
-                log.append("${if (ok) "PASS" else "FAIL"} $g (page $startPage → $page, expected $expect)\n")
+                log.append("${if (ok) "PASS" else "FAIL"} $g$note (page $startPage → $page, expected $expect)\n")
             }
             val ex = w * 0.9f // right column: empty on most layouts, so taps don't hit icons
             val ey = top + h * 0.12f
@@ -218,6 +227,64 @@ class DeviceCheck : Instrumentation() {
             check("pinchOut", 0, 1) { two(cx - 80, cy, cx + 80, cy, cx - 400, cy, cx + 400, cy) }
             check("rotateCw", 0, 2) { rotate(cx, cy, 300f, 60.0) }
             check("rotateCcw", 0, 1) { rotate(cx, cy, 300f, -60.0) }
+            // #160: as a hand moves two fingers, sized in dp. A swipe whose gap drifts or with one finger behind is a
+            // swipe; a pinch that travels, or a pinch or rotation about one still finger, is itself.
+            val d = a.dp
+            check("swipeUp2", 0, 2, note = ", the gap closing 40%") {
+                two(
+                    cx - 50 * d,
+                    cy + 100 * d,
+                    cx + 50 * d,
+                    cy + 100 * d,
+                    cx - 30 * d,
+                    cy - 100 * d,
+                    cx + 30 * d,
+                    cy - 100 * d,
+                )
+            }
+            check("swipeDown2", 0, 1, note = ", the gap spreading 60%") {
+                two(
+                    cx - 40 * d,
+                    cy - 90 * d,
+                    cx + 40 * d,
+                    cy - 90 * d,
+                    cx - 64 * d,
+                    cy + 90 * d,
+                    cx + 64 * d,
+                    cy + 90 * d,
+                )
+            }
+            check("swipeUp2", 0, 2, note = ", one finger behind") {
+                two(
+                    cx - 30 * d,
+                    cy + 100 * d,
+                    cx + 30 * d,
+                    cy + 100 * d,
+                    cx - 30 * d,
+                    cy - 100 * d,
+                    cx + 30 * d,
+                    cy - 150 * d,
+                )
+            }
+            check("pinchIn", 0, 2, note = ", the hand drifting") {
+                two(
+                    cx - 125 * d,
+                    cy + 20 * d,
+                    cx + 125 * d,
+                    cy + 20 * d,
+                    cx - 50 * d,
+                    cy - 20 * d,
+                    cx + 50 * d,
+                    cy - 20 * d,
+                )
+            }
+            check("pinchOut", 0, 1, note = ", one finger still") {
+                two(cx - 45 * d, cy, cx + 45 * d, cy, cx - 45 * d, cy, cx + 165 * d, cy)
+            }
+            check("rotateCw", 0, 2, note = ", one finger still") {
+                val r = 180 * d * cos(PI / 4).toFloat()
+                two(cx - 90 * d, cy, cx + 90 * d, cy, cx - 90 * d, cy, cx - 90 * d + r, cy + r)
+            }
             check("doubleTap", 0, 2) {
                 tap(ex, ey)
                 SystemClock.sleep(80)

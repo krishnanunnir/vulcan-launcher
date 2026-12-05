@@ -36,7 +36,7 @@ One Kotlin file per area (home grid, drawer, settings, icons, theme, Now page, N
 - `WidgetFlow` (`widgetFlow`): widget views and stacks, and the pick, bind, configure and place steps of adding one.
 - `DragController` (`drag`): drag and drop, the drop bar, and the shrunk-page states with their extra pages.
 - `HomeMenus` (`homeMenus`): the long-press menu, the home overview and menu, and the actions a gesture or menu row runs.
-- `Drawer` (`drawer`): the app drawer's tabs, pages and app grid. Its open and close motion is in `DrawerMotion`, what search finds besides apps in `DrawerSearch`, and tabs and folders as data in `Groups.kt`.
+- `Drawer` (`drawer`): the app drawer's tabs, pages and app grid. Its open and close motion is in `DrawerMotion`, what search finds besides apps in `DrawerSearch`, and tabs and folders as data in `Groups.kt`. How many cells fit and how tall a row is, in every drawer style, is decided in `DrawerCells.kt` only: the row height is the list area's at rest split into rows, and neither the keyboard nor a search moves it (#151). The paged style shows a typed query's results as a scrolling list.
 - `FolderFx` (`folderFx`): the folder window.
 
 Settings are split by job: `SettingsUi.kt` (the screen and its pages), `settings/EditDialogs.kt` (an item's label, icon and swipe), `IconGrid.kt` (an icon pack's grid, its own activity) and `GroupEditor.kt` (app pickers, drawer tabs and folders).
@@ -75,6 +75,8 @@ Every touch on home has exactly one owner, fixed by the first claim (`Touch.kt`,
 - The arbiter hears only touch events, so whatever changes home from outside a touch cuts the touch first: HOME (`onNewIntent`), BACK (`handleBack`) and a rebuild (`teardown`) call `cutTouch()` before they act. A cut gives the owner and the children a CANCEL, runs the `whenTouchEnds` callbacks, drops the rest of that touch and cancels a system drag. Without it a finger still down after HOME reopened the drawer or dropped a dragged icon on the default page. A new outside event (a broadcast that changes home, a new key) does the same.
 
 **A new gesture is a new claimant or a child claim, never a flag.** Outside `cutTouch()`: no synthesised CANCELs, no "ignore the rest of this touch" fields, no second handler for the same swipe: if two places can start the same gesture, the claimant asks where the DOWN was. Each claimant's touches are replayed in `TouchTest`, named by the issue or commit they broke in.
+
+**A recogniser compares distances in dp, never only a ratio or an angle.** Fingers close together reach any ratio of their gap, or any angle, by drifting a few dp: that is how a two-finger swipe became a pinch (#160). So `twoFingerGesture` asks how far the fingers went the same way against how far they moved relative to each other. A recogniser's tests include strokes as a hand makes them (the gap drifting, one finger behind, a pinch that travels), as `TwoFingerTest` does, not only straight ones.
 
 ## Apps and profiles
 

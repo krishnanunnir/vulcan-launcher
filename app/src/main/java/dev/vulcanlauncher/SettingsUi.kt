@@ -267,6 +267,10 @@ class SettingsActivity : VulcanActivity() {
                     val out =
                         contentResolver.openOutputStream(uri, "wt") ?: throw java.io.IOException("Could not open file")
                     out.use { it.write(store.export(home.repo.apps.values.toList()).toByteArray()) }
+                    // A provider that took the write and kept nothing leaves a file no restore can read (#167). Its
+                    // size is -1 when the provider can't say; only a known 0 counts.
+                    val size = runCatching { contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } }
+                    if (size.getOrNull() == 0L) throw java.io.IOException(getString(R.string.backup_empty))
                 }
                     .onSuccess { toast(R.string.backup_saved) }
                     .onFailure { toast(R.string.backup_failed, it.message) }

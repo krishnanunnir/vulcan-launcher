@@ -1,0 +1,15 @@
+name: Feature request
+description: Suggest a new feature or an improvement to Vulcan.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: request
+    attributes:
+      label: Feature request
+      description: Fill in the lines below. One request per issue. Vulcan has no internet permission, so it has to work offline.
+      value: |
+        **What you would like:**
+
+        **Screenshots or examples:**
+    validations:
+      required: true

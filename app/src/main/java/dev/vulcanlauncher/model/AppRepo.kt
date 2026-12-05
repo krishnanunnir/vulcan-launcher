@@ -36,7 +36,7 @@ class App(val info: LauncherActivityInfo, val serial: Long, labelOf: (App) -> St
  */
 fun iconCacheCapacity(maxMemoryBytes: Long): Int = ((maxMemoryBytes / 32) / (110 * 1024)).coerceIn(64, 112).toInt()
 
-/** Icons kept in memory while home is hidden: the two drawer screens seen last, so coming back draws at once. */
+/** Icons kept in memory while home is hidden: a full drawer screen plus home/dock, so coming back draws fast. */
 const val ICONS_KEPT_HIDDEN = 48
 
 /**
@@ -122,6 +122,61 @@ class AppRepo(
     /** Profiles and hidden apps: what kind each profile is, whether it is on, and where an app may show. */
     val spaces = Spaces(um, launcherApps, store)
 
+    private val dateIconsFile = java.io.File(java.io.File(context.cacheDir, "apps"), "date-icons.bin")
+    private var dateIconsLoaded = false
+
+    private fun extractDateIcons(list: List<android.content.pm.ResolveInfo>): Map<String, Int> {
+        val out = HashMap<String, Int>()
+        for (r in list) {
+            val ai = r.activityInfo
+            // Samsung's "LiveIconSupport" apps (Samsung Calendar) draw the date into their own icon: 0, no array.
+            val v =
+                ai.metaData?.getInt("${ai.packageName}.dynamic_icons")?.takeIf { it != 0 }
+                    ?: if (ai.applicationInfo.metaData?.getBoolean("LiveIconSupport") == true) 0 else null
+            if (v != null) out["${ai.packageName}/${ai.name}"] = v
+        }
+        return out
+    }
+
+    private fun queryAllDateIcons(): Map<String, Int> =
+        extractDateIcons(
+            packageManager.queryIntentActivities(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
+                PackageManager.GET_META_DATA,
+            ),
+        )
+
+    private fun readDateIconsCache(): Map<String, Int>? = runCatching {
+        if (!dateIconsFile.exists()) return null
+        java.io.DataInputStream(dateIconsFile.inputStream().buffered()).use { s ->
+            if (s.readUTF() != android.os.Build.FINGERPRINT) return null
+            val n = s.readInt()
+            val out = HashMap<String, Int>(n)
+            repeat(n) { out[s.readUTF()] = s.readInt() }
+            out
+        }
+    }
+        .getOrNull()
+
+    private fun writeDateIconsCache(map: Map<String, Int>) {
+        val snap = map.entries.map { it.key to it.value }
+        iconLoader.execute {
+            runCatching {
+                dateIconsFile.parentFile?.mkdirs()
+                val tmp = java.io.File(dateIconsFile.parentFile, "date-icons.${System.nanoTime()}.tmp")
+                java.io.DataOutputStream(tmp.outputStream().buffered()).use { out ->
+                    out.writeUTF(android.os.Build.FINGERPRINT)
+                    out.writeInt(snap.size)
+                    for ((k, v) in snap) {
+                        out.writeUTF(k)
+                        out.writeInt(v)
+                    }
+                }
+                if (!tmp.renameTo(dateIconsFile)) tmp.delete()
+            }
+        }
+    }
+
     /** [changed]: the only packages whose icons may have changed; null drops every cached icon. */
     fun loadApps(changed: Collection<String>? = null) {
         val profiles = launcherApps.profiles
@@ -140,30 +195,67 @@ class AppRepo(
         customs = store.obj("custom")
         // ponytail: personal profile only (PackageManager sees one user); a work-profile calendar keeps its static
         // icon.
-        dateIcons =
-            packageManager
-                .queryIntentActivities(
-                    Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
-                    PackageManager.GET_META_DATA,
-                )
-                .mapNotNull { r ->
-                    r.activityInfo.let { ai ->
-                        // Samsung's "LiveIconSupport" apps (Samsung Calendar) draw the date into their own icon: 0, no
-                        // array.
-                        (ai.metaData?.getInt("${ai.packageName}.dynamic_icons")?.takeIf { it != 0 }
-                                ?: 0.takeIf { ai.applicationInfo.metaData?.getBoolean("LiveIconSupport") == true })
-                            ?.let { "${ai.packageName}/${ai.name}" to it }
+        if (changed != null && changed.isNotEmpty() && dateIconsLoaded) {
+            val changedSet = if (changed is Set<String>) changed else changed.toSet()
+            val updated = HashMap(dateIcons)
+            updated.keys.removeAll { it.substringBefore('/') in changedSet }
+            for (pkg in changedSet) {
+                val res =
+                    packageManager.queryIntentActivities(
+                        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(pkg),
+                        PackageManager.GET_META_DATA,
+                    )
+                updated.putAll(extractDateIcons(res))
+            }
+            if (updated != dateIcons) {
+                dateIcons = updated
+                dateIconsVersion++
+                writeDateIconsCache(updated)
+            }
+        } else {
+            val cached = if (!dateIconsLoaded) readDateIconsCache() else null
+            if (cached != null) {
+                dateIcons = cached
+                dateIconsLoaded = true
+                val ver = dateIconsVersion
+                // Verify off the UI thread so cold start skips the full GET_META_DATA binder scan across all apps.
+                iconLoader.execute {
+                    val fresh = runCatching { queryAllDateIcons() }.getOrNull() ?: return@execute
+                    ui.post {
+                        if (dateIconsVersion != ver || fresh == dateIcons) return@post
+                        val diffPkgs = HashSet<String>()
+                        for (k in dateIcons.keys) if (fresh[k] != dateIcons[k]) diffPkgs.add(k.substringBefore('/'))
+                        for (k in fresh.keys) if (dateIcons[k] != fresh[k]) diffPkgs.add(k.substringBefore('/'))
+                        dateIcons = fresh
+                        dateIconsVersion++
+                        if (diffPkgs.isNotEmpty()) {
+                            synchronized(this) { generation++ }
+                            iconCache
+                                .snapshot()
+                                .keys
+                                .filter { it.substringBefore('/') in diffPkgs }
+                                .forEach(iconCache::remove)
+                            appCache.forget(diffPkgs)
+                        }
+                        iconLoader.execute { writeDateIconsCache(fresh) }
                     }
                 }
-                .toMap()
+            } else {
+                dateIcons = queryAllDateIcons()
+                dateIconsLoaded = true
+                dateIconsVersion++
+                writeDateIconsCache(dateIcons)
+            }
+        }
         if (changed == null) {
             // Held icons stay good unless their style or a custom icon (a restored backup) changed.
             if (restyled || customs.toString() != customsWere) iconCache.evictAll()
             restyled = false
             appCache.keepOnly(apps.keys)
         } else {
-            iconCache.snapshot().keys.filter { it.substringBefore('/') in changed }.forEach(iconCache::remove)
-            appCache.forget(changed)
+            val changedSet = if (changed is Set<String>) changed else changed.toSet()
+            iconCache.snapshot().keys.filter { it.substringBefore('/') in changedSet }.forEach(iconCache::remove)
+            appCache.forget(changedSet)
         }
     }
 
@@ -188,6 +280,36 @@ class AppRepo(
         }
     }
 
+    /**
+     * [item]'s app as Android still has it although Vulcan can't open it (turned off, on an unmounted SD card, its
+     * activity gone), or null: uninstalled, its profile gone, or in a locked Private Space, which stays hidden.
+     */
+    fun appInfo(item: Item): android.content.pm.ApplicationInfo? {
+        val user = um.getUserForSerialNumber(item.user) ?: return null
+        if (user == spaces.privateUser && spaces.privateLocked) return null
+        return runCatching {
+            launcherApps.getApplicationInfo(item.pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES, user)
+        }
+            .getOrNull()
+            ?.takeIf { it.flags and android.content.pm.ApplicationInfo.FLAG_INSTALLED != 0 }
+    }
+
+    /**
+     * Label and greyed icon for an item that can't open now (#173), so it is seen and can be moved or removed instead
+     * of holding its cell unseen. [custom] is the item's own icon. Null where [appInfo] is.
+     */
+    // ponytail: not cached, so each render asks Android once and decodes the icon once per such item; cache it in
+    // iconCache under appKey + "#off" if a page of them ever shows up slow.
+    fun unavailableFace(item: Item, custom: String): Pair<CharSequence, Drawable>? {
+        val info = appInfo(item) ?: return null
+        val d =
+            icons.get(item.pkg, item.cls, custom) {
+                packageManager.getUserBadgedIcon(packageManager.getApplicationIcon(info), userOf(item.user))
+            }
+        // A custom icon is one drawable shared by every item that wears it: grey a copy.
+        return info.loadLabel(packageManager) to greyed(d.constantState?.newDrawable(resources) ?: d)
+    }
+
     fun label(a: App): String = customs.optJSONObject(a.key)?.optString("label")?.takeIf { it.isNotEmpty() } ?: a.title
 
     /** A paused work profile's apps show greyed out, as in Launcher3 (#73). */
@@ -198,8 +320,7 @@ class AppRepo(
 
     private fun greyed(d: Drawable) =
         d.mutate().apply {
-            colorFilter =
-                android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) })
+            colorFilter = greyFilter
             alpha = 140
         }
 
@@ -231,7 +352,9 @@ class AppRepo(
      * the same.
      */
     private fun hardware(b: android.graphics.Bitmap) =
-        if (HARDWARE_ICONS) b.copy(android.graphics.Bitmap.Config.HARDWARE, false) ?: b else b
+        if (HARDWARE_ICONS && b.config != android.graphics.Bitmap.Config.HARDWARE)
+            b.copy(android.graphics.Bitmap.Config.HARDWARE, false) ?: b
+        else b
 
     private fun baseIcon(a: App): Drawable =
         iconCache.get(a.key)
@@ -241,14 +364,19 @@ class AppRepo(
                 // thread
                 // while the UI thread may decode the same icon, so a duplicate decode is merged by the put below.
                 val dated = dateIcons["${a.pkg}/${a.cls}"]?.takeIf { a.info.user == Process.myUserHandle() }
-                val day = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH)
+                val day =
+                    if (dated != null) java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH) else 0
                 // A date icon's disk entry also holds the day it shows, so tomorrow draws afresh.
                 val (gen, icons, appCache) = synchronized(this) { Triple(generation, icons, appCache) }
                 val d =
                     BitmapDrawable(
                         resources,
                         hardware(
-                            appCache.icon(a, if (dated == null) custom else "$custom|day$day") {
+                            appCache.icon(
+                                a,
+                                if (dated == null) custom else "$custom|day$day",
+                                ownsBitmap = custom.isEmpty(),
+                            ) {
                                 (icons.get(a.pkg, a.cls, custom) {
                                         dated?.takeIf { it != 0 }?.let { dateIcon(a, it, day) }
                                             ?: a.info.getBadgedIcon(0)
@@ -266,6 +394,7 @@ class AppRepo(
      * a Samsung live icon.
      */
     @Volatile private var dateIcons: Map<String, Int> = emptyMap()
+    private var dateIconsVersion = 0
 
     /** Day [day]'s drawable from [a]'s dynamic-icon [array], as Launcher3 picks it for Google Calendar. */
     private fun dateIcon(a: App, array: Int, day: Int): Drawable? = runCatching {
@@ -294,14 +423,35 @@ class AppRepo(
                 }
             }
 
+    fun isIconCached(key: String): Boolean = iconCache.get(key) != null
+
     fun prefetchIcons(apps: Collection<App>) {
-        val missing = apps.filter { iconCache.get(it.key) == null }
-        if (missing.isNotEmpty()) iconLoader.execute { missing.forEach(::icon) }
+        if (apps.isEmpty()) return
+        val missing = ArrayList<App>()
+        for (app in apps) if (iconCache.get(app.key) == null) missing.add(app)
+        if (missing.isEmpty()) return
+        // Split across the pool so two cores decode/upload icons in parallel while scrolling.
+        if (missing.size <= 4) {
+            iconLoader.execute { for (app in missing) icon(app) }
+        } else {
+            val mid = missing.size / 2
+            iconLoader.execute { for (i in 0 until mid) icon(missing[i]) }
+            iconLoader.execute { for (i in mid until missing.size) icon(missing[i]) }
+        }
     }
 
     companion object {
-        /** Shared across MainActivity recreations so recreating home doesn't leak a worker thread. */
-        private val iconLoader = java.util.concurrent.Executors.newSingleThreadExecutor()
+        private val greyFilter =
+            android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) })
+
+        /** Shared across MainActivity recreations so recreating home doesn't leak worker threads. */
+        private val iconLoader =
+            java.util.concurrent.Executors.newFixedThreadPool(2) { r ->
+                Thread(r, "vulcan-icons").apply {
+                    isDaemon = true
+                    priority = Thread.NORM_PRIORITY - 1
+                }
+            }
     }
 
     /** Main activity of [pkg] in profile [user], for apps a backup names by package only. */

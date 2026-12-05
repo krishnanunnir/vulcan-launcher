@@ -1,0 +1,6 @@
+- Speed and memory work across the drawer, search and icons
+- Folder opacity now reaches the folder icon too
+- Two-line labels no longer touch the icons in the row below
+- An app that can't open shows greyed, instead of an empty cell that refuses drops
+- Importing from Lawnchair brings its drawer folders
+- Restore says why a backup file is refused

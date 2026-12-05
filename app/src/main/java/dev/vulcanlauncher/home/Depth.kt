@@ -42,20 +42,27 @@ class Depth(private val a: MainActivity) {
         if (!fromAnim) cancel()
         val clamped = p.coerceIn(0f, 1f)
         value = clamped
-        // Dark status bar icons while a light panel covers home.
+        // Dark status and navigation bar icons while a light panel covers home ("darkStatusIcons" is only for the
+        // status bar over a light wallpaper).
         @Suppress("DEPRECATION")
         a.window.decorView.apply {
+            val housing = a.looks.drawerStyle() == DrawerStyle.HOUSING
             val light =
                 lightStatusIcons(
                     clamped,
                     a.m3.dark,
                     a.overlay?.kind,
-                    a.looks.drawerStyle() == DrawerStyle.HOUSING,
+                    housing,
                     a.looks.on("darkStatusIcons") && !a.welcoming,
                 )
+            // The housing sheet leaves a dimmed strip under the status bar only: at the bottom it's light.
+            val lightNav = lightStatusIcons(clamped, a.m3.dark, a.overlay?.kind, false, false)
+            val bits = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
             val f =
-                if (light) systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-                else systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+                systemUiVisibility and
+                    bits.inv() or
+                    (if (light) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else 0) or
+                    (if (lightNav) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0)
             if (f != systemUiVisibility) systemUiVisibility = f
         }
         val s = 1 - 0.04f * clamped
@@ -65,8 +72,10 @@ class Depth(private val a: MainActivity) {
         a.clocks.forEach { if (it.alpha != 1 - clamped) it.alpha = 1 - clamped }
         if (Build.VERSION.SDK_INT < 31) return
         // [blur] false: home is fading out under the drawer, so blurring it each frame would be wasted work.
-        val r = if (blur && a.looks.on("blur")) 24 * a.dp * clamped else 0f
-        val effectiveR = if (r > 0.5f) r else 0f
+        // Quantized to whole pixels and guarded against no-op updates: avoids rebuilding the full-screen RenderEffect
+        // and calling windowBlur/setBackgroundBlurRadius (Binder IPC) on every frame when unchanged.
+        val effectiveR =
+            if (blur && clamped > 0f && a.looks.on("blur")) (24 * a.dp * clamped).roundToInt().toFloat() else 0f
         if (a.content !== lastRenderContent || effectiveR != lastBlurRadius) {
             lastRenderContent = a.content
             lastBlurRadius = effectiveR
@@ -80,7 +89,7 @@ class Depth(private val a: MainActivity) {
                 else null,
             )
         }
-        val bg = if (a.windowBlur) (40 * a.dp * clamped).roundToInt() else 0
+        val bg = if (clamped > 0f && a.windowBlur) (40 * a.dp * clamped).roundToInt() else 0
         if (bg != lastBgBlurRadius) {
             lastBgBlurRadius = bg
             a.window.setBackgroundBlurRadius(bg)

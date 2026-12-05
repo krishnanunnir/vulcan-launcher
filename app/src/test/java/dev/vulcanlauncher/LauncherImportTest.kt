@@ -23,6 +23,7 @@ import dev.vulcanlauncher.importer.intentShortcut
 import dev.vulcanlauncher.importer.jsonTablesDrawer
 import dev.vulcanlauncher.importer.jsonTablesToRows
 import dev.vulcanlauncher.importer.lawnchairAction
+import dev.vulcanlauncher.importer.lawnchairFolders
 import dev.vulcanlauncher.importer.lawnchairOwn
 import dev.vulcanlauncher.importer.novaAction
 import dev.vulcanlauncher.importer.novaDrawer
@@ -294,6 +295,37 @@ class LauncherImportTest {
         )
         assertEquals(setOf("com.h/com.h.H/0"), drawer.hidden)
         assertEquals(mapOf("com.r/com.r.R/0" to "Mine"), drawer.labels)
+    }
+
+    @Test
+    fun lawnchairDrawerFolders() {
+        // As a Lawnchair 15 Beta 3 backup has them (its `preferences` database), plus a work app, junk and an empty
+        // one.
+        val folders = listOf(1L to "Work", 2L to "Empty", 3L to "Games")
+        val items =
+            listOf(
+                1L to "com.android.chrome/com.google.android.apps.chrome.Main#0",
+                1L to "com.android.camera2/com.android.camera.CameraLauncher#0",
+                1L to "com.w/.W#10",
+                3L to "junk",
+                3L to "com.g/.G#0",
+            )
+        assertEquals(
+            listOf(
+                Group(
+                    "Work",
+                    GroupType.FOLDER,
+                    listOf(
+                        "com.android.chrome/com.google.android.apps.chrome.Main/0",
+                        "com.android.camera2/com.android.camera.CameraLauncher/0",
+                    ),
+                    keepInDrawer = false,
+                ),
+                Group("Games", GroupType.FOLDER, listOf("com.g/com.g.G/0"), keepInDrawer = false),
+            ),
+            lawnchairFolders(folders, items, keepInDrawer = false),
+        )
+        assertTrue(lawnchairFolders(folders, items, keepInDrawer = true).all { it.keepInDrawer })
     }
 
     @Test

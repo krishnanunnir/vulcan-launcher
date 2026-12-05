@@ -8,6 +8,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
+import kotlin.math.sqrt
 
 /**
  * Launcher actions, used by gestures, the home button, icon swipe actions and action shortcuts. Parameterised forms:
@@ -144,10 +145,16 @@ val GESTURE_DEFAULTS =
         "none",
     )
 
+/** How far (dp) two fingers must move, together or against each other, before it is a gesture (#160). */
+const val TWO_FINGER_MOVE_DP = 32f
+
 /**
- * Classifies a finished two-finger gesture from the start and end positions of both fingers, returning a gesture name
- * without the "g_" prefix, or null when nothing clear happened. Screen coordinates (y grows downward), so a positive
- * angle change is clockwise.
+ * Classifies a finished two-finger gesture from the start and end positions of both fingers (px), returning a gesture
+ * name without the "g_" prefix, or null when nothing clear happened. It compares distances, never only a ratio or an
+ * angle, which fingers close together reach by drifting (#160): how far the fingers went the same way against how far
+ * they moved relative to each other, and of that, how much turned the pair against how much changed the gap. [minMove]
+ * is the least of any of them that counts. Screen coordinates (y grows downward), so a positive angle change is
+ * clockwise.
  */
 fun twoFingerGesture(
     ax0: Float,
@@ -160,18 +167,35 @@ fun twoFingerGesture(
     by1: Float,
     minMove: Float,
 ): String? {
+    val ax = ax1 - ax0
+    val ay = ay1 - ay0
+    val bx = bx1 - bx0
+    val by = by1 - by0
+    // How far both went the same way along one axis: the lesser finger's travel, none if they went opposite ways or one
+    // stayed put. So a pinch or a rotation about a still finger has none.
+    fun same(p: Float, q: Float) = if (p * q > 0) minOf(abs(p), abs(q)) else 0f
+    val vertical = same(ay, by)
+    val together = hypot(same(ax, bx), vertical)
+    val apart = hypot(bx - ax, by - ay)
+    // Further together than against each other: a swipe up or down, or nothing. Never a pinch or a rotation.
+    if (together >= minMove && together >= apart)
+        return when {
+            vertical < minMove || abs(ay + by) <= abs(ax + bx) -> null
+            ay < 0 -> "swipeUp2"
+            else -> "swipeDown2"
+        }
     val d0 = hypot(bx0 - ax0, by0 - ay0)
     val d1 = hypot(bx1 - ax1, by1 - ay1)
+    val gap = abs(d1 - d0)
+    // apart² = gap² + turning²: the part of the relative movement that turned the pair instead of changing the gap.
+    val turning = sqrt(maxOf(0f, apart * apart - gap * gap))
     var turn = (atan2(by1 - ay1, bx1 - ax1) - atan2(by0 - ay0, bx0 - ax0)) * 180 / PI.toFloat()
     if (turn > 180) turn -= 360
     if (turn < -180) turn += 360
-    val dy = (ay1 + by1 - ay0 - by0) / 2
     return when {
-        abs(turn) > 35 -> if (turn > 0) "rotateCw" else "rotateCcw"
-        d1 < d0 * 0.7f -> "pinchIn"
-        d1 > d0 * 1.4f -> "pinchOut"
-        dy < -minMove -> "swipeUp2"
-        dy > minMove -> "swipeDown2"
+        abs(turn) > 35 && turning >= minMove && turning >= gap -> if (turn > 0) "rotateCw" else "rotateCcw"
+        gap >= minMove && d1 < d0 * 0.7f -> "pinchIn"
+        gap >= minMove && d1 > d0 * 1.4f -> "pinchOut"
         else -> null
     }
 }
@@ -263,16 +287,48 @@ val SORT_NAMES =
 /** One drawer entry's sort facts. [rank]: its place in the arranged order; apps never arranged go after, A–Z. */
 class SortKey(val label: String, val installed: Long, val launches: Int, val rank: Int = Int.MAX_VALUE)
 
+private class LocaleSort(val collator: Collator, val ownScript: Character.UnicodeScript?)
+
+private val localeSorts = java.util.concurrent.ConcurrentHashMap<Locale, LocaleSort>()
+
+private val ASCII_UPPER = Array(26) { ('A' + it).toString() }
+
+private fun firstLetterScript(s: String): Character.UnicodeScript? {
+    for (i in 0 until s.length) {
+        val ch = s[i]
+        if (ch.isLetter()) return Character.UnicodeScript.of(ch.code)
+    }
+    return null
+}
+
+private fun localeSort(locale: Locale): LocaleSort =
+    localeSorts.getOrPut(locale) {
+        val c = Collator.getInstance(locale).apply { strength = Collator.PRIMARY }
+        LocaleSort(c, firstLetterScript(locale.getDisplayLanguage(locale)))
+    }
+
+internal fun primaryCollator(locale: Locale): Collator = localeSort(locale).collator.clone() as Collator
+
+internal fun ownScript(locale: Locale): Character.UnicodeScript? = localeSort(locale).ownScript
+
+internal fun isForeignScript(s: String, own: Character.UnicodeScript?): Boolean {
+    if (own == null) return false
+    val sc = firstLetterScript(s)
+    return sc != null && sc != own
+}
+
 /**
  * Label order in the system language: Ä sorts with A in German, Ё with Е in Russian; case and accents are ignored.
  * Labels in the language's own script come first (Russian: Банк before Catima).
  */
 fun labelOrder(locale: Locale = Locale.getDefault()): Comparator<String> {
-    val c = Collator.getInstance(locale).apply { strength = Collator.PRIMARY }
-    fun script(s: String) = s.firstOrNull { it.isLetter() }?.let { Character.UnicodeScript.of(it.code) }
-    val own = script(locale.getDisplayLanguage(locale))
-    fun foreign(s: String) = own != null && script(s).let { it != null && it != own }
-    return compareBy<String> { foreign(it) }.thenComparator { x, y -> c.compare(x, y) }
+    val c = primaryCollator(locale)
+    val own = ownScript(locale)
+    return Comparator { x, y ->
+        val fx = isForeignScript(x, own)
+        val fy = isForeignScript(y, own)
+        if (fx != fy) if (fx) 1 else -1 else c.compare(x, y)
+    }
 }
 
 /**
@@ -281,10 +337,18 @@ fun labelOrder(locale: Locale = Locale.getDefault()): Comparator<String> {
  * letters come in the same order as [labelOrder] puts the labels.
  */
 fun indexLetter(label: String, locale: Locale = Locale.getDefault()): String {
+    if (label.isEmpty()) return "#"
+    val first = label[0]
+    if (first in 'A'..'Z') return ASCII_UPPER[first - 'A']
+    if (first in 'a'..'z') {
+        if (first == 'i' && (locale.language == "tr" || locale.language == "az")) return "İ"
+        return ASCII_UPPER[first - 'a']
+    }
+    if (!first.isLetter()) return "#"
     // Upper case in the language: Turkish i is İ, a letter of its own.
-    val c = label.firstOrNull()?.takeIf { it.isLetter() }?.toString()?.uppercase(locale)?.take(1) ?: return "#"
+    val c = first.toString().uppercase(locale).take(1)
     val plain = Normalizer.normalize(c, Normalizer.Form.NFD).first().toString()
     if (plain == c) return c // most labels: no accent, no collator to make
-    val primary = Collator.getInstance(locale).apply { strength = Collator.PRIMARY }
+    val primary = primaryCollator(locale)
     return if (primary.compare(c, plain) == 0) plain else c
 }

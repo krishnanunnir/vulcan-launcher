@@ -28,7 +28,22 @@ class Choice(
     val action: Boolean = false,
     val info: Int = 0, // a toggle's summary line
     val reload: Reload = Reload.REBUILD,
-)
+) {
+    internal val defaultInt: Int by lazy(LazyThreadSafetyMode.PUBLICATION) { default.toInt() }
+    internal val intBounds: IntRange? by
+        lazy(LazyThreadSafetyMode.PUBLICATION) {
+            var min = Int.MAX_VALUE
+            var max = Int.MIN_VALUE
+            var found = false
+            for (v in values) {
+                val n = v.toIntOrNull() ?: continue
+                if (n < min) min = n
+                if (n > max) max = n
+                found = true
+            }
+            if (found) min..max else null
+        }
+}
 
 /**
  * What a changed setting needs from home. [LIVE]: home reads it each time it's used (a gesture's action), so nothing.
@@ -47,9 +62,9 @@ private val GESTURES_BUILT = setOf("g_swipeUp", "g_swipeRight")
  * numbers, so a hand-edited or restored "pages": "100000" can't build 100000 pages.
  */
 fun Choice.intOf(v: String?): Int {
-    val n = v?.toIntOrNull() ?: default.toInt()
-    val allowed = values.mapNotNull { it.toIntOrNull() }
-    return if (allowed.isEmpty()) n else n.coerceIn(allowed.min(), allowed.max())
+    val n = v?.toIntOrNull() ?: defaultInt
+    val bounds = intBounds
+    return if (bounds == null) n else n.coerceIn(bounds.first, bounds.last)
 }
 
 /** What value [i] is called on screen; [text] reads a string resource. */
@@ -630,6 +645,9 @@ val LOOKS =
             onOff(GESTURES, "homeFirst", R.string.set_homeFirst, true, reload = Reload.LIVE),
         )
 
+/** O(1) lookup of [LOOKS] by setting key, avoiding a linear scan on every setting read. */
+internal val LOOKS_BY_KEY: Map<String, Choice> = LOOKS.associateBy { it.key }
+
 /**
  * How each settings page is laid out, as Nova 8.9.4's: titled sections of keys, in order. "@…" keys are links to other
  * pages (Dock, Hidden apps, Drawer groups, Custom colors). A group not listed shows its settings as one untitled panel.
@@ -786,9 +804,9 @@ class Looks(context: Context) {
             }
             .toMap()
 
-    fun str(key: String) = prefs.getString(key, null) ?: LOOKS.first { it.key == key }.default
+    fun str(key: String) = prefs.getString(key, null) ?: LOOKS_BY_KEY.getValue(key).default
 
-    fun int(key: String) = LOOKS.first { it.key == key }.intOf(prefs.getString(key, null))
+    fun int(key: String) = LOOKS_BY_KEY.getValue(key).intOf(prefs.getString(key, null))
 
     fun on(key: String) = str(key) == "on"
 
