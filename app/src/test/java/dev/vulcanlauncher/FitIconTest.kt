@@ -11,10 +11,13 @@ class FitIconTest {
     fun fitIcon() {
         assertEquals(192 to true, fitIcon(192, 270, 330, 60)) // 4x6 grid: room to spare
         assertEquals(158 to true, fitIcon(192, 180, 330, 60)) // narrow: icon shrinks, keeps air
-        assertEquals(130 to true, fitIcon(192, 270, 190, 60)) // short: icon shrinks above the label
+        assertEquals(107 to true, fitIcon(192, 270, 190, 60)) // short: icon shrinks above the label, keeps air
+        // #178: a two-line label that just fits leaves air under it, so it doesn't touch the row below
+        assertEquals(146 to true, fitIcon(168, 270, 300, 117))
+        assertEquals(96 to true, fitIcon(192, 270, 160, 60)) // tight: the air goes before the label does
         assertEquals(79 to false, fitIcon(192, 90, 330, 60)) // 12 columns: label goes, icon fits
         assertEquals(105 to false, fitIcon(192, 600, 120, 60)) // landscape row: label goes, icon keeps air
-        assertEquals(150 to true, fitIcon(192, 1 shl 24, 210, 60)) // unspecified width
+        assertEquals(124 to true, fitIcon(192, 1 shl 24, 210, 60)) // unspecified width
         assertEquals(88 to true, fitIcon(192, 270, 100, 0)) // no label: capped by height, with air
     }
 }

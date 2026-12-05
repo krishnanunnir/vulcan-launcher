@@ -59,12 +59,15 @@ fun badgeOutline(shape: String, pos: String): List<Pair<Float, Float>> {
 
 /**
  * Icon size and label visibility for a [w]x[h] cell (px) holding an icon of [size] over a [labelH]-tall label: the icon
- * shrinks to fit, keeping an eighth of the cell as air; if that would halve it, the label goes first.
+ * shrinks to fit, keeping an eighth of the cell as air; if that would halve it, the label goes first. Under a label the
+ * air is given up before the label is, down to half the icon: without it a two-line label touched the icon in the row
+ * below (#178).
  */
 fun fitIcon(size: Int, w: Int, h: Int, labelH: Int): Pair<Int, Boolean> {
     val bare = minOf(size, w - w / 8, h - h / 8).coerceAtLeast(0)
     val withLabel = minOf(size, w - w / 8, h - labelH)
-    return if (labelH == 0) bare to true else if (withLabel >= size / 2) withLabel to true else bare to false
+    val aired = minOf(withLabel, h - labelH - h / 8).coerceAtLeast(size / 2)
+    return if (labelH == 0) bare to true else if (withLabel >= size / 2) aired to true else bare to false
 }
 
 /** TalkBack can't drag: an item offers its menu (and on home "Move to page") as accessibility actions instead. */
