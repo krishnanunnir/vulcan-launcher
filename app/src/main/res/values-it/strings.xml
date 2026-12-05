@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- English, the default. A translation goes in values-<language>/strings.xml with the same names. -->
 <resources>
     <string name="action_service_description">Permetti a Vulcan di bloccare lo schermo, aprire le app recenti, le impostazioni rapide e il menu di accensione con una gesture. Non legge il contenuto dello schermo.</string>
     <string name="set_cols">Colonne</string>
@@ -54,8 +53,6 @@
     <string name="padding_sides">Sinistra e destra</string>
     <string name="padding_top">In alto</string>
     <string name="padding_bottom">In basso</string>
-    <string name="padding_value" translatable="false">%1$d × %2$d dp</string>
-    <string name="padding_value_ends" translatable="false">%1$d × %2$d / %3$d dp</string>
     <string name="set_widgetRadius">Curvatura degli angoli dei widget</string>
     <string name="set_widgetPadding">Spaziatura interna dei widget</string>
     <string name="set_autoAdd">Aggiungi le icone delle nuove app alla schermata Home</string>
@@ -530,7 +527,6 @@
     <string name="now_add_card">Aggiungi una scheda</string>
     <string name="now_card_apps">App</string>
     <string name="now_card_widget">Widget</string>
-    <string name="now_card_height" translatable="false">%1$d dp</string>
     <string name="now_frequent">Usate di frequente</string>
     <string name="now_now">Now</string>
     <string name="charging">In carica · %1$d%%</string>
@@ -620,7 +616,6 @@
     <string name="backup_too_large">Il file è troppo grande per essere un backup</string>
     <string name="auto_backup_not_saved">Impossibile salvare il backup automatico</string>
     <string name="restore_not_saved">Impossibile salvare la configurazione ripristinata</string>
-    <string name="app_name" translatable="false">Vulcan</string>
     <string name="badge_service_label">Badge di Vulcan</string>
     <string name="action_service_label">Azioni di Vulcan</string>
     <plurals name="filter_icons">
@@ -757,10 +752,6 @@
     <string name="widget_slot_describe">Aggiungi il widget %1$s</string>
     <string name="review_title">La schermata Home di %1$s</string>
     <string name="review_another">Scegli un altro file</string>
-    <string name="format_nova" translatable="false">Nova</string>
-    <string name="format_lawnchair" translatable="false">Lawnchair</string>
-    <string name="format_octopi" translatable="false">Octopi</string>
-    <string name="format_launcher3" translatable="false">Launcher3</string>
     <string name="import_is_vulcan">È un backup di Vulcan: usa Ripristina da un file.</string>
     <string name="import_unknown_shape">Sembra un backup di %1$s che Vulcan non riesce a leggere; potrebbe provenire da una versione più recente di %1$s</string>
     <string name="import_no_layout">Questo backup di %1$s non contiene una schermata Home</string>
