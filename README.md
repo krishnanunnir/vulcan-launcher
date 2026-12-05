@@ -4,10 +4,10 @@
 
 # Vulcan
 
-**A full launcher in half a megabyte.**<br>
+**A full launcher under 1 MB.**<br>
 Grids, gestures, icon packs, widgets and smart search, with no libraries and no internet access.
 
-### 0.5 MB download · 0 third-party libraries · 0 network permissions
+### 0.7 MB download · 0 third-party libraries · 0 network permissions
 
 [![Latest release](https://img.shields.io/github/v/release/krishnanunnir/vulcan-launcher?label=release&color=E8721C)](https://github.com/krishnanunnir/vulcan-launcher/releases/latest)
 [![Android 8+](https://img.shields.io/badge/Android-8%2B-4E8F3A?logo=android&logoColor=white)](docs/GUIDE.md#install)
@@ -51,7 +51,7 @@ Grids, gestures, icon packs, widgets and smart search, with no libraries and no 
 | Memory, app drawer open | **122 MB** | 236 MB | 173 MB | 378 MB |
 | Janky frames, drawer scroll | **1.5%** | 4.0% | 2.4% | 2.1% |
 
-Galaxy S23, Android 17, 29 Nov 2026. Cold start is the median of 5 runs; memory and jank are one run each and vary by a few MB and a few percent between runs, so the jank gap is small: all four scroll smoothly. Method and charts: [docs/benchmark.html](docs/benchmark.html). Re-run it with `tools/perf/release-check.sh`.
+Galaxy S23, Android 17, 29 Nov 2026. Cold start is the median of 5 runs; memory and jank are one run each and vary by a few MB and a few percent between runs, so the jank gap is small: all four scroll smoothly. Method and charts: [vulcanlauncher.dev/benchmark.html](https://vulcanlauncher.dev/benchmark.html) ([source](docs/benchmark.html)). Re-run it with `tools/perf/release-check.sh`.
 
 ## Install
 
