@@ -842,11 +842,15 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="arrange_grid_hint">Halte ein Symbol gedrückt und ziehe es, um es zu verschieben</string>
     <string name="arrange_list_hint">Ziehe den Ziehpunkt oder halte eine Zeile gedrückt, um sie zu verschieben</string>
     <string name="folder_apps_only_folder">%1$s · Nur im Ordner</string>
-    <string name="folder_keep_in_drawer">Apps in der App-Übersicht anzeigen</string>
+    <string name="folder_keep_in_drawer">Apps auch in der App-Übersicht anzeigen</string>
     <string name="folder_keep_in_drawer_info">Sie bleiben auch in der Hauptliste der Apps sichtbar</string>
     <string name="folders_hint_sorted">Ordner werden entsprechend der Sortierung der App-Übersicht zwischen den Apps angeordnet. Tippe auf einen Ordner, um ihn zu bearbeiten oder seine Apps zusätzlich in der App-Übersicht anzuzeigen. Ziehe einen Ordner, um die Reihenfolge für die Option „Zuerst“ festzulegen. Wische einen Ordner nach links, um ihn zu löschen.</string>
     <string name="moved_to_grid">Verschoben: Zeile %1$d, Spalte %2$d</string>
     <string name="moved_to_slot">An Position %1$d verschoben</string>
     <string name="move_left">Nach links verschieben</string>
     <string name="move_right">Nach rechts verschieben</string>
+    <string name="app_unavailable">%1$s kann momentan nicht geöffnet werden. Möglicherweise ist die App deaktiviert. Siehe App-Info.</string>
+    <string name="backup_empty">Die Datei ist leer. Die Sicherung wurde möglicherweise nicht vollständig gespeichert.</string>
+    <string name="backup_other_launcher">Sicherung eines anderen Launchers: Verwende unten „Importieren“.</string>
+    <string name="backup_newer">Mit einer neueren Vulcan-Version erstellt. Aktualisiere Vulcan, um die Sicherung wiederherzustellen.</string>
 </resources>

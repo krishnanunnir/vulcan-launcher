@@ -888,4 +888,8 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="moved_to_slot">Перемещено на позицию %1$d</string>
     <string name="move_left">Переместить влево</string>
     <string name="move_right">Переместить вправо</string>
+    <string name="app_unavailable">%1$s сейчас не удаётся открыть. Возможно, приложение отключено. См. сведения о приложении.</string>
+    <string name="backup_empty">Файл пуст. Возможно, сохранение резервной копии не завершилось.</string>
+    <string name="backup_other_launcher">Резервная копия другого лаунчера: используйте пункт «Импорт» ниже.</string>
+    <string name="backup_newer">Резервная копия создана в более новой версии Vulcan. Обновите Vulcan, чтобы восстановить её.</string>
 </resources>
