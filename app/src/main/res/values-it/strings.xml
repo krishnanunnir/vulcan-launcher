@@ -819,7 +819,7 @@
     <string name="your_folders">Le tue cartelle</string>
     <string name="folders_empty">Non ci sono ancora cartelle. Una cartella raccoglie le app sotto un’unica icona nel drawer.</string>
     <string name="folders_hint">Tocca una cartella per modificarla o mostra le sue app anche nel drawer. Trascina una per muoverla; scorri verso sinistra per eliminarla e riportare le sue app nel drawer.</string>
-    <string name="folders_hint_sorted">Le cartelle si trovano tra le app, all'interno dell'elenco nel drawer. Toccane una per modificarla o mostra le sue app anche nel drawer. Trascinane una per impostare l'ordine che mantengono; scorri verso sinistra per eliminarla.</string>
+    <string name="folders_hint_sorted">Le cartelle si trovano tra le app, all’interno dell’elenco nel drawer. Toccane una per modificarla o mostra le sue app anche nel drawer. Trascinane una per impostare l’ordine che mantengono; scorri verso sinistra per eliminarla.</string>
     <string name="folder_keep_in_drawer">Mostra le app anche nel drawer</string>
     <string name="folder_keep_in_drawer_info">Mantienile anche nell’elenco principale delle app.</string>
     <string name="folder_apps_only_folder">%1$s · Solo nella cartella</string>
