@@ -416,7 +416,7 @@
     <string name="settings_search">Cerca nelle impostazioni</string>
     <string name="settings_no_match">Nessuna impostazione corrispondente</string>
     <string name="dock_shadow_no_bg">Non utilizzata senza uno sfondo della dock</string>
-    <string name="dock_shadow_housing">Il dock Housing ha un’ombra propria</string>
+    <string name="dock_shadow_housing">La dock Contenitore ha un’ombra propria</string>
     <string name="tab_private_fixed">Sempre dopo Tutte le app</string>
     <string name="badges_off_unused">Non utilizzato quando i badge sono disattivati</string>
     <string name="not_used_by_bg">Non utilizzato dallo sfondo %1$s</string>
@@ -763,7 +763,7 @@
     <string name="review_newer">Questo backup proviene da una versione di %1$s più recente di quella supportata da Vulcan. Controlla l’anteprima prima di importarlo.</string>
     <string name="review_row_renamed">App rinominate</string>
     <plurals name="review_tabs"><item quantity="one">%1$d scheda</item><item quantity="other">%1$d schede</item></plurals>
-    <plurals name="review_gestures"><item quantity="one">%1$d gesto</item><item quantity="other">%1$d gesti</item></plurals>
+    <plurals name="review_gestures"><item quantity="one">%1$d gesture</item><item quantity="other">%1$d gestures</item></plurals>
     <string name="review_comes_over">Viene trasferito</string>
     <string name="review_stays_behind">Resta dov’è</string>
     <string name="review_row_home">Schermata Home</string>
@@ -809,8 +809,8 @@
     <string name="folders_sorted">Ordinate insieme alle app</string>
     <string name="your_folders">Le tue cartelle</string>
     <string name="folders_empty">Non ci sono ancora cartelle. Una cartella raccoglie le app sotto un’unica icona nel drawer.</string>
-    <string name="folders_hint">Tocca una cartella per modificarla o mostra le sue app anche nel drawer. Trascina una per muoverla; scorri verso sinistra per eliminarla e riportare le sue app nel drawer.</string>
-    <string name="folders_hint_sorted">Le cartelle si trovano tra le app, all’interno dell’elenco nel drawer. Toccane una per modificarla o mostra le sue app anche nel drawer. Trascinane una per impostare l’ordine che mantengono; scorri verso sinistra per eliminarla.</string>
+    <string name="folders_hint">Tocca una cartella per modificarla o mostrare le sue app anche nel drawer. Trascina una per muoverla; scorri verso sinistra per eliminarla e riportare le sue app nel drawer.</string>
+    <string name="folders_hint_sorted">Le cartelle si trovano tra le app, all’interno dell’elenco nel drawer. Toccane una per modificarla o mostrare le sue app anche nel drawer. Trascinane una per impostare l’ordine che mantengono; scorri verso sinistra per eliminarla.</string>
     <string name="folder_keep_in_drawer">Mostra le app anche nel drawer</string>
     <string name="folder_keep_in_drawer_info">Mantienile anche nell’elenco principale delle app.</string>
     <string name="folder_apps_only_folder">%1$s · Solo nella cartella</string>
