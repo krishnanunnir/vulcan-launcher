@@ -1,0 +1,7 @@
+Widgets : redimensionnement en direct, nouveau réglage Marges des widgets (0 % pour bord à bord), coins arrondis pour Glance.
+Le dock reste en place quand la barre de navigation se masque.
+Page Maintenant plus fluide, appui long, sortie du sélecteur par Accueil.
+Sauvegardes plus sûres : fichiers modifiés acceptés, emplacement exclu.
+L’accueil n’empile plus ses éléments après un changement de grille ou de dock.
+Maintenant en portugais ; allemand et russe améliorés.
+Corrigé : de nombreux bugs.

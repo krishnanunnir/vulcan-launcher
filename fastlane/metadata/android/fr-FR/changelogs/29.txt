@@ -1,0 +1,8 @@
+Maintenant en français ; polonais, allemand, russe et espagnol complets.
+Nouveau : marges de page haut et bas séparées ; tout widget se réduit à une case.
+Dossiers du tiroir : pastilles, mise à jour en direct et éditeur de groupe.
+Raccourcis : Infos, notifications.
+Anciennes icônes et icônes photo remises en forme avec un interrupteur par icône.
+Restauration, import ou réinitialisation : sauvegarde enregistrée avant.
+Moins de mémoire pour les icônes.
+Corrigé : plantages et dispositions perdues.

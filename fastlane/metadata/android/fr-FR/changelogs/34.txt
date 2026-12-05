@@ -1,0 +1,6 @@
+- Travail sur la vitesse et la mémoire dans le tiroir, la recherche et les icônes
+- L’opacité des dossiers atteint désormais aussi l’icône du dossier
+- Les étiquettes sur deux lignes ne touchent plus les icônes de la ligne du dessous
+- Une appli qui ne peut pas s’ouvrir s’affiche grisée, au lieu d’une case vide qui refuse les dépôts
+- L’import depuis Lawnchair apporte ses dossiers du tiroir
+- La restauration indique pourquoi un fichier de sauvegarde est refusé

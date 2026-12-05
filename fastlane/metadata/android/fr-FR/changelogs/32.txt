@@ -1,0 +1,4 @@
+Images des graphiques de référence retirées du README
+Section performances du README restylée pour les thèmes clair et sombre de GitHub
+Graphique de performances du README scindé en un graphique par mesure
+Ajout d’un graphique de performances Vulcan au README
