@@ -67,8 +67,8 @@
     <string name="orientation_auto">Ruota con il telefono</string>
     <string name="orientation_landscape">Orizzontale (paesaggio)</string>
     <string name="set_dock">Dock</string>
-    <string name="set_dockCols">Icone della dock</string>
-    <string name="set_dockPages">Pagine della dock</string>
+    <string name="set_dockCols">Icone del dock</string>
+    <string name="set_dockPages">Pagine del dock</string>
     <string name="set_dockIconSize">Dimensione icone</string>
     <string name="set_dockLabels">Etichette</string>
     <string name="set_dockBg">Sfondo</string>
@@ -81,10 +81,10 @@
     <string name="set_dockColor">Colore dello sfondo</string>
     <string name="set_dockAlpha">Opacità dello sfondo</string>
     <string name="set_dockBehindNav">Disegna dietro la barra di navigazione</string>
-    <string name="set_swipeIndicator">Freccia indicatrice dello scorrimento sopra la dock</string>
+    <string name="set_swipeIndicator">Freccia indicatrice dello scorrimento sopra il dock</string>
     <string name="set_dockShadow">Ombra dello sfondo</string>
     <string name="set_dockOverlay">Visualizza come sovrapposizione</string>
-    <string name="set_dockOverlay_info">La griglia della Home continua dietro la dock</string>
+    <string name="set_dockOverlay_info">La griglia della Home continua dietro il dock</string>
     <string name="set_drawerStyle">Stile del drawer delle app</string>
     <string name="drawerStyle_housing">Griglia contenitore</string>
     <string name="drawerStyle_glass">Griglia glass</string>
@@ -285,7 +285,7 @@
     <string name="action_recents">App recenti</string>
     <string name="action_defaultpage">Pagina predefinita</string>
     <string name="action_previews">Anteprime del desktop</string>
-    <string name="action_toggledock">Mostra o nascondi la dock</string>
+    <string name="action_toggledock">Mostra o nascondi il dock</string>
     <string name="action_search">Cerca</string>
     <string name="action_voice">Ricerca vocale</string>
     <string name="action_assistant">Assistente</string>
@@ -415,8 +415,8 @@
     <string name="about_text">Una schermata Home senza accesso alla rete: niente pubblicità, analisi o tracciamento. Tutto resta su questo dispositivo.</string>
     <string name="settings_search">Cerca nelle impostazioni</string>
     <string name="settings_no_match">Nessuna impostazione corrispondente</string>
-    <string name="dock_shadow_no_bg">Non utilizzata senza uno sfondo della dock</string>
-    <string name="dock_shadow_housing">La dock Contenitore ha un’ombra propria</string>
+    <string name="dock_shadow_no_bg">Non utilizzata senza uno sfondo del dock</string>
+    <string name="dock_shadow_housing">Il dock Contenitore ha un’ombra propria</string>
     <string name="tab_private_fixed">Sempre dopo Tutte le app</string>
     <string name="badges_off_unused">Non utilizzato quando i badge sono disattivati</string>
     <string name="not_used_by_bg">Non utilizzato dallo sfondo %1$s</string>
@@ -775,7 +775,7 @@
     <string name="review_only_in">Funziona solo in %1$s</string>
     <string name="review_not_installed">Non installata su questo telefono</string>
     <plurals name="review_icons"><item quantity="one">%1$d icona</item><item quantity="other">%1$d icone</item></plurals>
-    <plurals name="review_icons_pages"><item quantity="one">%1$d icona su %2$d pagine della dock</item><item quantity="other">%1$d icone su %2$d pagine della dock</item></plurals>
+    <plurals name="review_icons_pages"><item quantity="one">%1$d icona su %2$d pagine del dock</item><item quantity="other">%1$d icone su %2$d pagine del dock</item></plurals>
     <string name="review_row_widgets">Widget</string>
     <plurals name="review_columns"><item quantity="one">%1$d colonna</item><item quantity="other">%1$d colonne</item></plurals>
     <plurals name="review_items_count"><item quantity="one">%1$d elemento</item><item quantity="other">%1$d elementi</item></plurals>
