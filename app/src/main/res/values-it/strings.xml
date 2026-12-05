@@ -466,6 +466,7 @@
     <string name="shortcut_unavailable">La scorciatoia non è disponibile (imposta Vulcan come launcher predefinito)</string>
     <string name="cant_open_activity">Impossibile aprire questa attività</string>
     <string name="app_not_installed">L’app non è installata</string>
+    <string name="app_unavailable">%1$s non può essere aperta adesso. Potrebbe essere disattivata: vedi App info.</string>
     <string name="move_to_page">Sposta nella pagina</string>
     <string name="page_n">Pagina %1$d</string>
     <string name="no_room">Spazio insufficiente nella schermata Home</string>
@@ -613,6 +614,9 @@
     <!-- The last two of a list: "Lawnchair or Octopi". -->
     <string name="list_or">%1$s o %2$s</string>
     <string name="not_vulcan_backup">Non è un backup di Vulcan</string>
+    <string name="backup_empty">Il file è vuoto. Il salvataggio del backup potrebbe non essere stato completato.</string>
+    <string name="backup_other_launcher">Backup di un altro launcher: utilizza l'opzione Importa qui sotto.</string>
+    <string name="backup_newer">Effettuato con una versione più recente di Vulcan. Aggiorna prima Vulcan per ripristinarlo.</string>
     <string name="backup_too_large">Il file è troppo grande per essere un backup</string>
     <string name="auto_backup_not_saved">Impossibile salvare il backup automatico</string>
     <string name="restore_not_saved">Impossibile salvare la configurazione ripristinata</string>
