@@ -214,7 +214,7 @@ class HomeChrome(private val a: MainActivity) {
                     drawerVisible = a.drawer.visible,
                     drawerProgress = a.drawer.progress,
                     drawerHandover = a.drawer.handover,
-                    dragActive = a.drag.dragSource != null,
+                    dragActive = a.drag.dragging,
                     menuOpen = a.overlays.menu != null,
                 ),
             )

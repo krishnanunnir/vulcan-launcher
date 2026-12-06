@@ -419,9 +419,9 @@ class Drawer(private val a: MainActivity) {
             setOnFocusChangeListener { _, f ->
                 if (housing) {
                     searchIcon.setImageDrawable(a.symbol("search", if (f) a.m3.signalInk else a.m3.onSurfaceVariant))
-                    index.invalidate()
                 }
-                if (!f && barOff && text.isEmpty()) searchBar.visibility = View.GONE
+                index.invalidate()
+                if (!f && barOff && text.isBlank()) searchBar.visibility = View.GONE
             }
         }
 
@@ -1764,7 +1764,7 @@ class Drawer(private val a: MainActivity) {
             // From the list itself (drawerSections), so the index can't disagree with it; search results have none.
             if (indexed) {
                 sections =
-                    if (search.text.isNotEmpty()) emptyList()
+                    if (search.text.isNotBlank()) emptyList()
                     else
                         drawerSections(
                             entries,

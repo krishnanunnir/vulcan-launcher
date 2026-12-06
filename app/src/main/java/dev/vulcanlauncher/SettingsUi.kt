@@ -765,7 +765,8 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
                             if (looks.dockBg() == DockBg.NONE) R.string.dock_shadow_no_bg
                             else R.string.dock_shadow_housing,
                         ),
-                    ) {}
+                        onClick = null,
+                    )
                     .apply { alpha = 0.5f }
             c.values.toSet() == setOf("on", "off") -> {
                 val toggle = Toggle(this, looks[c] == "on")
@@ -802,7 +803,9 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
                 listItem(null, getString(c.title), getString(R.string.panels_amoled)) { pick(c) }.apply { alpha = 0.5f }
             // One page leaves nothing to choose between.
             c.key == "defaultPage" && home.pageLayout.pages <= 1 ->
-                listItem(null, getString(c.title), getString(R.string.default_page_one)) {}.apply { alpha = 0.5f }
+                listItem(null, getString(c.title), getString(R.string.default_page_one), onClick = null).apply {
+                    alpha = 0.5f
+                }
             c.key == "pageMargin" -> paddingRow(c)
             c.values.size > 2 && c.values.all { it.toIntOrNull() != null } -> slider(c)
             else -> listItem(null, getString(c.title), valueName(c), trailing = swatch(c)) { pick(c) }
@@ -942,11 +945,24 @@ private fun SettingsActivity.slider(c: Choice): View {
                     override fun onProgressChanged(b: android.widget.SeekBar, i: Int, user: Boolean) {
                         value.text = choiceName(c, i)
                         if (android.os.Build.VERSION.SDK_INT >= 30) stateDescription = value.text
-                        // Keys and accessibility moves have no let go: save them as they come.
+                        // Keys and accessibility moves have no let go: save them as they come, keeping focus on the
+                        // rebuilt slider when refreshing the page.
                         if (user && !dragging) {
+                            val hadFocus = b.isFocused
                             applyChoice(c, c.values[i])
+                            val rebuilt = c.key == "pages" || c.key == "nightStart" || c.key == "nightEnd"
                             if (c.key == "pages") refresh()
                             else if (c.key == "nightStart" || c.key == "nightEnd") changed(c.reload)
+                            if (rebuilt && hadFocus) {
+                                val row = panel?.findViewWithTag<ViewGroup>(c.key)
+                                if (row != null) {
+                                    (0 until row.childCount)
+                                        .map(row::getChildAt)
+                                        .filterIsInstance<android.widget.SeekBar>()
+                                        .firstOrNull()
+                                        ?.requestFocus()
+                                }
+                            }
                         }
                     }
 

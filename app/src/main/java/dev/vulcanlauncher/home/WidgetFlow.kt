@@ -678,8 +678,9 @@ class WidgetFlow(private val a: MainActivity) {
     fun resizeWidget(item: Item) {
         val v = a.views[item] ?: return
         val cell = v.parent as? CellLayout ?: return
-        // The clock: any size from two cells wide and one tall. A widget that is gone has nothing to resize.
-        if (!item.isClock && a.awm.getAppWidgetInfo(item.widgetId) == null) return
+        // The clock and imported widget slots resize directly; a gone widget with no live sibling has nothing to
+        // resize.
+        if (!item.isClock && !item.isWidgetSlot && item.widgetIds.none { a.awm.getAppWidgetInfo(it) != null }) return
         // As Nova, every widget resizes both ways and down to a single cell, whatever its resizeMode and minResize
         // say (#74, #115): the grid's half cells are finer than a widget declares, and the user sees what still fits.
         val minW = if (item.isClock) minOf(2 * a.sub, item.w) else 1

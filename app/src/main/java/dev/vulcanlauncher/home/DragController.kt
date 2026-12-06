@@ -54,6 +54,7 @@ class DragController(private val a: MainActivity) {
         wiggles = emptyList()
         dragSource?.alpha = 1f
         dragSource = null
+        pageDragging = false
         pending = null
         springAnim?.cancel()
         springAnim = null
@@ -144,6 +145,10 @@ class DragController(private val a: MainActivity) {
 
     private var lastEdgeFlip = 0L
     var dragSource: View? = null
+    private var pageDragging = false
+    val dragging: Boolean
+        get() = dragSource != null || pageDragging
+
     private var dragPayload: Any? = null
     private var dragStart: PointF? = null
     var dragMoved = false
@@ -368,7 +373,7 @@ class DragController(private val a: MainActivity) {
                 }
                 look(false)
                 setOnDragListener { _, e ->
-                    val p = e.localState
+                    val p = e.localState ?: return@setOnDragListener false
                     when (e.action) {
                         DragEvent.ACTION_DRAG_ENTERED -> {
                             look(true)
@@ -662,7 +667,10 @@ class DragController(private val a: MainActivity) {
                 PageMove(i),
                 View.DRAG_FLAG_OPAQUE,
             )
-        if (started) page.alpha = 0.3f else dropBar.visibility = View.GONE
+        if (started) {
+            pageDragging = true
+            page.alpha = 0.3f
+        } else dropBar.visibility = View.GONE
     }
 
     /** A page's drag over [cell]: holding it near an edge turns the page; dropping it there moves it. */
@@ -671,9 +679,10 @@ class DragController(private val a: MainActivity) {
         when (e.action) {
             DragEvent.ACTION_DRAG_LOCATION -> edgeFlip(a.workspace, e.x, cell.width)
             DragEvent.ACTION_DROP ->
-                if (cell !== plusPage && cell.page != m.index)
+                if (homeState == HomeState.OVERVIEW && cell !== plusPage && cell.page != m.index)
                     a.later { a.movePageTo(m.index, cell.page) { a.workspace.snapTo(cell.page) } }
             DragEvent.ACTION_DRAG_ENDED -> {
+                pageDragging = false
                 dropBar.visibility = View.GONE
                 a.pages.forEach { it.alpha = 1f }
             }
@@ -724,6 +733,7 @@ class DragController(private val a: MainActivity) {
     private fun addDragPage() {
         if (dragPage != null || a.pages.size >= MAX_PAGES || a.pages.last().childCount == 0) return
         newPage(a.pages.size).also {
+            it.outlineColor = workspaceAccent()
             it.background = pageCard().apply { alpha = (spring * 255).toInt() }
             dragPage = it
             a.attachPage(it)
@@ -738,11 +748,11 @@ class DragController(private val a: MainActivity) {
         if (next.pages == a.pageLayout.pages && gone < 0) {
             extra?.let {
                 a.detachPage(it)
-                a.workspace.snapTo(a.workspace.current)
+                a.workspace.snapTo(a.workspace.current.coerceAtMost(a.pages.size - 1))
             }
             return
         }
-        val show = a.workspace.current - if (gone in 0 until a.workspace.current) 1 else 0
+        val show = (a.workspace.current - if (gone in 0 until a.workspace.current) 1 else 0).coerceIn(0, next.pages - 1)
         // Built again even when the count comes out the same (a page added and one removed): the drag's extra page
         // goes.
         a.editLayout(redraw = false) { next }

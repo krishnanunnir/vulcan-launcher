@@ -1200,7 +1200,7 @@ class MainActivity : VulcanActivity() {
     private fun cutTouch(cancelDrag: Boolean = true) {
         if (viewsReady) (root as? HomeRoot)?.cutTouch()
         drag.cancelPending()
-        if (cancelDrag && drag.dragSource != null && viewsReady) root.cancelDragAndDrop()
+        if (cancelDrag && drag.dragging && viewsReady) root.cancelDragAndDrop()
     }
 
     override fun handleBack() {
