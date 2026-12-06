@@ -142,8 +142,8 @@
     <string name="gesture_rotatecw">Zwei-Finger-Drehung (im Uhrzeigersinn)</string>
     <string name="gesture_swipedown">Nach unten wischen</string>
     <string name="gesture_swipedown2">Zwei-Finger-Wischen nach unten</string>
-    <string name="gesture_swipeleft">Nach links wischen (letzte Seite)</string>
-    <string name="gesture_swiperight">Nach rechts wischen (erste Seite)</string>
+    <string name="gesture_swipeleft">Nach links wischen (auf der letzten Seite)</string>
+    <string name="gesture_swiperight">Nach rechts wischen (auf der ersten Seite)</string>
     <string name="gesture_swipeup">Nach oben wischen</string>
     <string name="gesture_swipeup2">Zwei-Finger-Wischen nach oben</string>
     <string name="group_badges">Benachrichtigungs-Badges</string>

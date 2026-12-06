@@ -142,8 +142,8 @@
     <string name="gesture_rotatecw">Вращение двумя пальцами (по часовой стрелке)</string>
     <string name="gesture_swipedown">Свайп вниз</string>
     <string name="gesture_swipedown2">Свайп двумя пальцами вниз</string>
-    <string name="gesture_swipeleft">Свайп влево (на последнюю страницу)</string>
-    <string name="gesture_swiperight">Свайп вправо (на первую страницу)</string>
+    <string name="gesture_swipeleft">Свайп влево (на последней странице)</string>
+    <string name="gesture_swiperight">Свайп вправо (на первой странице)</string>
     <string name="gesture_swipeup">Свайп вверх</string>
     <string name="gesture_swipeup2">Свайп двумя пальцами вверх</string>
     <string name="group_badges">Значки уведомлений</string>
