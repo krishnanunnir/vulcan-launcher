@@ -399,7 +399,7 @@ private fun MainActivity.reveal(
     at: Float = if (open) 0f else 1f,
     started: (ValueAnimator) -> Unit = {},
     done: () -> Unit = {},
-) {
+): () -> Unit {
     var f = at
     fun lerp(x: Float, y: Float) = x + (y - x) * f
     // The folder icon draws in the largest square of its view, centred.
@@ -505,17 +505,28 @@ private fun MainActivity.reveal(
             started(this)
         }
     }
-    if (card.isLaidOut && !card.isLayoutRequested) begin()
-    else
-        card.viewTreeObserver.addOnPreDrawListener(
-            object : android.view.ViewTreeObserver.OnPreDrawListener {
-                override fun onPreDraw(): Boolean {
-                    card.viewTreeObserver.removeOnPreDrawListener(this)
-                    begin()
-                    return true
-                }
-            },
-        )
+    val token = lifetime.token()
+    var cancelled = false
+    if (card.isLaidOut && !card.isLayoutRequested) {
+        begin()
+        return { cancelled = true }
+    }
+    val observer = card.viewTreeObserver
+    val listener =
+        object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                val target = if (observer.isAlive) observer else card.viewTreeObserver
+                if (target.isAlive) target.removeOnPreDrawListener(this)
+                if (!cancelled && token() && card.isAttachedToWindow) begin()
+                return true
+            }
+        }
+    observer.addOnPreDrawListener(listener)
+    return {
+        cancelled = true
+        val target = if (observer.isAlive) observer else card.viewTreeObserver
+        if (target.isAlive) target.removeOnPreDrawListener(listener)
+    }
 }
 
 /** Opens a home-screen folder; its name is editable in the window. */
@@ -969,12 +980,15 @@ fun MainActivity.openFolderWindow(
     // Kept, so a close during the open stops it first: two animators on the same views fought, and the open's end
     // dropped the shrinking card's outline.
     var opening: ValueAnimator? = null
+    var cancelOpenReveal: (() -> Unit)? = null
     var exiting = false
     // Dragging an icon out, Back, or a tap outside: the window shrinks back into its folder.
-    val exit =
+    val exit: ((() -> Unit) -> Unit)? =
         if (spot == null || anchor == null) null
         else
-            { done: () -> Unit ->
+            { done ->
+                cancelOpenReveal?.invoke()
+                cancelOpenReveal = null
                 exiting = true
                 val at =
                     opening
@@ -998,6 +1012,8 @@ fun MainActivity.openFolderWindow(
             stay()
             stopShuffle()
             if (!exiting) {
+                cancelOpenReveal?.invoke()
+                cancelOpenReveal = null
                 opening?.cancel()
                 tile?.alpha = 1f
             }
@@ -1009,7 +1025,8 @@ fun MainActivity.openFolderWindow(
     )
     if (spot != null && anchor != null) {
         tile?.alpha = 0f
-        reveal(card, cell, footer, anchor, slots, iconCorner, corner, open = true, started = { opening = it })
+        cancelOpenReveal =
+            reveal(card, cell, footer, anchor, slots, iconCorner, corner, open = true, started = { opening = it })
     } else if (!full) {
         card.scaleX = 0.9f
         card.scaleY = 0.9f

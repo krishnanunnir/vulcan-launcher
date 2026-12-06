@@ -111,8 +111,8 @@ class HomeMenus(private val a: MainActivity) {
                 .take(1)
                 .forEach { n ->
                     val extras = n.notification.extras
-                    val title = extras?.getCharSequence("android.title") ?: ""
-                    val body = extras?.getCharSequence("android.text") ?: ""
+                    val title = runCatching { extras?.getCharSequence("android.title") }.getOrNull() ?: ""
+                    val body = runCatching { extras?.getCharSequence("android.text") }.getOrNull() ?: ""
                     row(
                         a.symbol("notifications"),
                         title.toString(),

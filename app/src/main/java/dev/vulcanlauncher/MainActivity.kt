@@ -347,10 +347,13 @@ class MainActivity : VulcanActivity() {
                         editLayout(automatic = true) { l -> l.copy(items = keepWidgets(l.items) { it in ids }) }
                     }
                     // Widget IDs no item holds (the process died mid-flow, a pin failed, an undo bar was cut short)
-                    // still get updates from their providers: free them.
+                    // still get updates from their providers: free them. Check stored items too (PinActivity may have
+                    // pinned while paused) and any widget waiting on an active Undo snackbar.
                     val held =
                         items.flatMap { it.widgetIds } +
+                            store.load(sub).items.flatMap { it.widgetIds } +
                             nowCards().flatMap { it.widgetIds } +
+                            widgetFlow.undoWidgetIds +
                             listOfNotNull(widgetFlow.pendingWidget?.first)
                     ids.filter { it !in held }.forEach(host::deleteAppWidgetId)
                 }
@@ -394,8 +397,14 @@ class MainActivity : VulcanActivity() {
         launcherApps = applicationContext.getSystemService(LauncherApps::class.java)
         um = getSystemService(UserManager::class.java)
         repo = AppRepo(this, store, launcherApps, um)
+        repo.onDateIconsChanged = {
+            if (!isDestroyed) {
+                cutTouch()
+                drawer.invalidate()
+                render()
+            }
+        }
         build(savedInstanceState?.getInt("page", -1)?.takeIf { it >= 0 })
-        justCreated = true
         // On the window, once: it outlives every root a rebuild puts in it, and coverDock reads the current views.
         window.decorView.viewTreeObserver.addOnGlobalLayoutListener(coverDockListener)
         store.data
@@ -547,7 +556,7 @@ class MainActivity : VulcanActivity() {
         )
     }
 
-    private var justCreated = false
+    private var loadedRevision = -1L
 
     /** Everything the settings shape: palette, icons, layout and the views. At creation, and again in [rebuild]. */
     @Suppress("DEPRECATION")
@@ -634,6 +643,7 @@ class MainActivity : VulcanActivity() {
         recolor()
         applyOrientation()
         repo.loadApps()
+        val rev = Store.layoutRevision.get()
         // Items of apps uninstalled while the launcher wasn't running (no callback came) would hold their cells unseen.
         var next =
             fit(
@@ -655,6 +665,7 @@ class MainActivity : VulcanActivity() {
                 ?.let { next = next.copy(items = next.items + it.copy(action = "clock")) }
         }
         editLayout(redraw = false, automatic = true) { next }
+        if (loadedRevision < rev) loadedRevision = rev
     }
 
     /** Transparent system bars, home drawn behind them and into the notch. */
@@ -925,6 +936,8 @@ class MainActivity : VulcanActivity() {
         super.onDestroy()
         if (!::launcherApps.isInitialized) return // handed off to home in onCreate
         lifetime.end()
+        repo.destroy()
+        widgetFlow.undoWidgetIds.clear()
         chrome.cancel()
         nowAhead.clear()
         if (window.decorView.viewTreeObserver.isAlive)
@@ -1032,9 +1045,9 @@ class MainActivity : VulcanActivity() {
         refreshWelcome()
         setClockHidden(true)
         glance.update()
-        // PinActivity may have added an item while we were in the background; skip only on the initial resume right
-        // after onCreate() which just loaded the store.
-        if (justCreated) justCreated = false else reloadItems()
+        // PinActivity may have added an item while we were in the background or recreating; skip only when the stored
+        // layout revision hasn't changed since we last loaded or saved it.
+        if (loadedRevision != Store.layoutRevision.get()) reloadItems()
         // Shortcuts restored before Vulcan was the default home app: pinned now that it is, and drawn with their icons.
         if (store.data.getBoolean(REPIN_SHORTCUTS, false)) {
             repinShortcuts()
@@ -1047,7 +1060,9 @@ class MainActivity : VulcanActivity() {
 
     /** Takes [items] from the store, where PinActivity may have added something meanwhile. */
     private fun reloadItems() {
+        val rev = Store.layoutRevision.get()
         editLayout(automatic = true) { fit(store.load(sub)) }
+        if (loadedRevision < rev) loadedRevision = rev
     }
 
     /**
@@ -1236,7 +1251,10 @@ class MainActivity : VulcanActivity() {
         val next = edit(was).checked()
         if (next == was) return was
         pageLayout = next
-        if (savesNow(automatic, store::layoutReadable)) store.save(next, sub)
+        if (savesNow(automatic, store::layoutReadable)) {
+            store.save(next, sub)
+            loadedRevision = Store.layoutRevision.get()
+        }
         if (redraw) {
             if (next.pages != was.pages) rebuild() else if (next.items != was.items) render()
         }
@@ -1255,6 +1273,7 @@ class MainActivity : VulcanActivity() {
             // Both write the layout: start from the stored one, which PinActivity may have changed while we were in the
             // background.
             override fun onPackageAdded(pkg: String, user: UserHandle) {
+                cutTouch()
                 reloadItems()
                 reload(listOf(pkg))
                 // Not twice: a second MainActivity, or an app that was removed and came back, already has its icon.
@@ -1272,6 +1291,7 @@ class MainActivity : VulcanActivity() {
             // Uninstalled (an update is onPackageChanged): its icons go too, or they'd hold their cells invisibly. The
             // system has already deleted its widgets.
             override fun onPackageRemoved(pkg: String, user: UserHandle) {
+                cutTouch()
                 reloadItems()
                 editLayout(redraw = false, automatic = true) { l ->
                     l.copy(
@@ -1312,11 +1332,13 @@ class MainActivity : VulcanActivity() {
                 queued = false
                 if (isDestroyed) return@Runnable
                 val pkgs = changed.toList().also { changed.clear() }
+                val homeAffected = redraw || (items + items.flatMap { it.children }).any { it.pkg in pkgs }
+                if (homeAffected) cutTouch()
                 if (pkgs.isNotEmpty()) {
                     repo.loadApps(pkgs)
                     drawer.invalidate()
                 }
-                if (redraw || (items + items.flatMap { it.children }).any { it.pkg in pkgs }) render()
+                if (homeAffected) render()
                 redraw = false
             }
 
@@ -1342,6 +1364,7 @@ class MainActivity : VulcanActivity() {
             override fun onReceive(c: android.content.Context, i: Intent) {
                 val dated = repo.datedPackages
                 if (dated.isEmpty()) return
+                cutTouch()
                 repo.loadApps(dated)
                 drawer.invalidate()
                 render()
@@ -1354,6 +1377,7 @@ class MainActivity : VulcanActivity() {
     private val profileReceiver =
         object : android.content.BroadcastReceiver() {
             override fun onReceive(c: android.content.Context, i: Intent) {
+                cutTouch()
                 repo.loadApps()
                 drawer.invalidate()
                 render()

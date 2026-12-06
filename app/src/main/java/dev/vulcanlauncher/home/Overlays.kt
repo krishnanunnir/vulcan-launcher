@@ -125,7 +125,16 @@ fun MainActivity.showUndo(item: Item, finalize: () -> Unit) {
         finalize()
         return
     }
-    snackbar(getString(R.string.item_removed), onTimeout = finalize) {
+    val ids = item.widgetIds
+    widgetFlow.undoWidgetIds += ids
+    snackbar(
+        getString(R.string.item_removed),
+        onTimeout = {
+            widgetFlow.undoWidgetIds -= ids
+            finalize()
+        },
+    ) {
+        widgetFlow.undoWidgetIds -= ids
         // Its page may have been removed or its cells taken in the meantime: it then goes to the first free spot.
         val validPage = isDock(item.page) || item.page in 0 until pageLayout.pages
         val occupied =

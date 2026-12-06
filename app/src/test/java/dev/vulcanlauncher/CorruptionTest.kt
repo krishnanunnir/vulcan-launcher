@@ -338,4 +338,14 @@ class CorruptionTest {
             assertTrue("$s", f.scale > 0f && f.scale.isFinite())
         }
     }
+
+    @Test
+    fun bomPrefixedBackup() {
+        val raw =
+            "\uFEFF" +
+                """{"format":"vulcan-backup-2","settings":{"cols":5},"home":{"items":[{"page":0,"x":0,"y":0,"action":"lock"}]}}"""
+        val decoded = decodeBackup(raw)
+        assertTrue("BOM backup should decode cleanly: ${decoded.dropped}", decoded.value != null)
+        assertEquals("5", decoded.value!!.first["looks"]?.get("cols"))
+    }
 }

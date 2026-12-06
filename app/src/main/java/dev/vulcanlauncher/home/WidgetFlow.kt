@@ -59,6 +59,9 @@ class WidgetFlow(private val a: MainActivity) {
     /** Kept across render(), so a widget isn't inflated again (and reset) whenever any item changes. */
     private val widgetFrames = HashMap<Int, WidgetFrame>()
 
+    /** Widget IDs waiting on an active Undo snackbar, so startup sweep doesn't free them prematurely. */
+    val undoWidgetIds = HashSet<Int>()
+
     /** Forgets the kept views of every widget not in [ids]. */
     fun keepViews(ids: Set<Int>) {
         widgetFrames.keys.retainAll(ids)
@@ -656,16 +659,26 @@ class WidgetFlow(private val a: MainActivity) {
      */
     fun dropForeignWidgets() {
         val s = a.looks.sub // the restored setting; load converts the restored layout to it
-        a.store.editLayout(s) { l ->
-            l.copy(
-                items =
-                    restoredWidgets(
-                        l.items,
-                        { a.awm.getAppWidgetInfo(it)?.provider?.let { p -> "${p.packageName}/${p.className}" } },
-                        { slotProvider(it) != null },
-                    ),
-            )
+        val providerOf: (Int) -> String? = {
+            a.awm.getAppWidgetInfo(it)?.provider?.let { p -> "${p.packageName}/${p.className}" }
         }
+        a.store.editLayout(s) { l ->
+            l.copy(items = restoredWidgets(l.items, providerOf) { slotProvider(it) != null })
+        }
+        val homeWidgetIds = a.store.load(s).items.flatMap { it.widgetIds }.toSet()
+        val cards = a.nowCards()
+        val keptCards = cards.filter { c ->
+            if (!c.isWidget) true
+            else {
+                val live = providerOf(c.widgetId)
+                live != null &&
+                    c.pkg.isNotEmpty() &&
+                    c.cls.isNotEmpty() &&
+                    live == "${c.pkg}/${c.cls}" &&
+                    c.widgetId !in homeWidgetIds
+            }
+        }
+        if (keptCards.size != cards.size) a.saveNowCards(keptCards)
     }
 }
 

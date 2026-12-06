@@ -329,7 +329,7 @@ class Workspace(context: Context) : ViewGroup(context) {
             when {
                 mode == HORIZONTAL && edgePulling -> {
                     snapTo(0)
-                    onEdgePull?.invoke(if (ev.actionMasked == MotionEvent.ACTION_UP) edgePx else 0f, vx, true)
+                    onEdgePull?.invoke(if (up) edgePx else 0f, if (up) vx else 0f, true)
                 }
                 mode == HORIZONTAL && up && current == 0 && dx > slop * 6 && !infinite && scrollX <= 0 -> {
                     snapTo(0)

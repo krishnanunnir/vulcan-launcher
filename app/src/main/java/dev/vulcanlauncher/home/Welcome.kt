@@ -131,10 +131,23 @@ fun MainActivity.readForReview(uri: android.net.Uri): ImportedBackup? {
             .getOrNull() ?: return null
     val layout = b.layout
     val (settings, gone) = withoutMissingApps(b.settings, repo.apps.keys)
+    var missing = 0
     val kept =
-        layout.items.filter {
-            if (it.isWidgetSlot) widgetFlow.slotProvider(it) != null
-            else it.folder || resolve(it, orUnavailable = false) != null
+        layout.items.mapNotNull {
+            when {
+                it.isWidgetSlot ->
+                    it.takeIf { widgetFlow.slotProvider(it) != null }.also { k -> if (k == null) missing++ }
+                it.folder -> {
+                    val rest = it.children.filter { c -> resolve(c, orUnavailable = false) != null }
+                    missing += it.children.size - rest.size
+                    when {
+                        rest.isEmpty() -> null
+                        rest.size == 1 -> rest[0].copy(page = it.page, x = it.x, y = it.y, w = it.w, h = it.h)
+                        else -> it.copy(children = rest)
+                    }
+                }
+                else -> it.takeIf { resolve(it, orUnavailable = false) != null }.also { k -> if (k == null) missing++ }
+            }
         }
     val problem =
         when {
@@ -142,7 +155,7 @@ fun MainActivity.readForReview(uri: android.net.Uri): ImportedBackup? {
             kept.isEmpty() -> getString(R.string.import_nothing)
             else ->
                 return ImportedBackup(
-                    ImportedLayout(kept, layout.subgrid, layout.skipped, layout.items.size - kept.size),
+                    ImportedLayout(kept, layout.subgrid, layout.skipped, missing),
                     settings,
                     b.name,
                     b.newer,

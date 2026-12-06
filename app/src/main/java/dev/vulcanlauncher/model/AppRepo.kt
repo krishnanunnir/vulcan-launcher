@@ -124,6 +124,17 @@ class AppRepo(
 
     private val dateIconsFile = java.io.File(java.io.File(context.cacheDir, "apps"), "date-icons.bin")
     private var dateIconsLoaded = false
+    private var dateIconsVerify: Runnable? = null
+    @Volatile private var destroyed = false
+    /** Called on the UI thread when deferred date-icon verification discovers a changed calendar app. */
+    var onDateIconsChanged: (() -> Unit)? = null
+
+    fun destroy() {
+        destroyed = true
+        dateIconsVerify?.let(ui::removeCallbacks)
+        dateIconsVerify = null
+        onDateIconsChanged = null
+    }
 
     private fun extractDateIcons(list: List<android.content.pm.ResolveInfo>): Map<String, Int> {
         val out = HashMap<String, Int>()
@@ -212,41 +223,42 @@ class AppRepo(
                 dateIconsVersion++
                 writeDateIconsCache(updated)
             }
-        } else {
-            val cached = if (!dateIconsLoaded) readDateIconsCache() else null
+        } else if (!dateIconsLoaded) {
+            val cached = readDateIconsCache()
             if (cached != null) {
                 dateIcons = cached
                 dateIconsLoaded = true
                 val ver = dateIconsVersion
                 // Verify off the UI thread after startup settles so cold start skips the full GET_META_DATA binder
                 // scan across all apps.
-                ui.postDelayed(
-                    {
-                        iconLoader.execute {
-                            val fresh = runCatching { queryAllDateIcons() }.getOrNull() ?: return@execute
-                            ui.post {
-                                if (dateIconsVersion != ver || fresh == dateIcons) return@post
-                                val diffPkgs = HashSet<String>()
-                                for (k in dateIcons.keys) if (fresh[k] != dateIcons[k])
-                                    diffPkgs.add(k.substringBefore('/'))
-                                for (k in fresh.keys) if (dateIcons[k] != fresh[k]) diffPkgs.add(k.substringBefore('/'))
-                                dateIcons = fresh
-                                dateIconsVersion++
-                                if (diffPkgs.isNotEmpty()) {
-                                    synchronized(this) { generation++ }
-                                    iconCache
-                                        .snapshot()
-                                        .keys
-                                        .filter { it.substringBefore('/') in diffPkgs }
-                                        .forEach(iconCache::remove)
-                                    appCache.forget(diffPkgs)
-                                }
-                                iconLoader.execute { writeDateIconsCache(fresh) }
+                val task = Runnable {
+                    if (destroyed) return@Runnable
+                    iconLoader.execute {
+                        if (destroyed) return@execute
+                        val fresh = runCatching { queryAllDateIcons() }.getOrNull() ?: return@execute
+                        ui.post {
+                            if (destroyed || dateIconsVersion != ver || fresh == dateIcons) return@post
+                            val diffPkgs = HashSet<String>()
+                            for (k in dateIcons.keys) if (fresh[k] != dateIcons[k]) diffPkgs.add(k.substringBefore('/'))
+                            for (k in fresh.keys) if (dateIcons[k] != fresh[k]) diffPkgs.add(k.substringBefore('/'))
+                            dateIcons = fresh
+                            dateIconsVersion++
+                            if (diffPkgs.isNotEmpty()) {
+                                synchronized(this) { generation++ }
+                                iconCache
+                                    .snapshot()
+                                    .keys
+                                    .filter { it.substringBefore('/') in diffPkgs }
+                                    .forEach(iconCache::remove)
+                                appCache.forget(diffPkgs)
+                                onDateIconsChanged?.invoke()
                             }
+                            writeDateIconsCache(fresh)
                         }
-                    },
-                    4000L,
-                )
+                    }
+                }
+                dateIconsVerify = task
+                ui.postDelayed(task, 4000L)
             } else {
                 dateIcons = queryAllDateIcons()
                 dateIconsLoaded = true

@@ -879,8 +879,8 @@ class Drawer(private val a: MainActivity) {
 
     /** Opens with [text] searched: what a speech-to-text app heard for the mic (#128). */
     fun searchFor(text: String) {
-        if (barOff) searchBar.visibility = View.VISIBLE
         show(false)
+        if (barOff) searchBar.visibility = View.VISIBLE
         search.setText(text)
         search.setSelection(text.length)
     }

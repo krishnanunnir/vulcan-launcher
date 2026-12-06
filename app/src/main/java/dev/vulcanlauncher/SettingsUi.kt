@@ -260,13 +260,19 @@ class SettingsActivity : VulcanActivity() {
 
     @Deprecated("Plain Activity result API is fine without androidx")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        val h = MainActivity.running?.get()?.takeUnless { it.isDestroyed }
+        if (h == null) {
+            finish()
+            return
+        }
         if (shortcutMade(requestCode, resultCode, data)) return
         val uri = data?.data?.takeIf { resultCode == RESULT_OK } ?: return
         when (requestCode) {
             MainActivity.REQ_BACKUP -> runCatching {
+                    val bytes = store.export(h.repo.apps.values.toList()).toByteArray()
                     val out =
                         contentResolver.openOutputStream(uri, "wt") ?: throw java.io.IOException("Could not open file")
-                    out.use { it.write(store.export(home.repo.apps.values.toList()).toByteArray()) }
+                    out.use { it.write(bytes) }
                     // A provider that took the write and kept nothing leaves a file no restore can read (#167). Its
                     // size is -1 when the provider can't say; only a known 0 counts.
                     val size = runCatching { contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } }
@@ -277,8 +283,8 @@ class SettingsActivity : VulcanActivity() {
             MainActivity.REQ_RESTORE -> restoreBackup(uri, ::restartHome)
             // The same review (and widget) steps as the first run, over home: settings closes onto them.
             MainActivity.REQ_DOC ->
-                home.readForReview(uri)?.let {
-                    home.showImport(it)
+                h.readForReview(uri)?.let {
+                    h.showImport(it)
                     finish()
                 }
         }
@@ -939,7 +945,8 @@ private fun SettingsActivity.slider(c: Choice): View {
                         // Keys and accessibility moves have no let go: save them as they come.
                         if (user && !dragging) {
                             applyChoice(c, c.values[i])
-                            if (c.key == "nightStart" || c.key == "nightEnd") changed(c.reload)
+                            if (c.key == "pages") refresh()
+                            else if (c.key == "nightStart" || c.key == "nightEnd") changed(c.reload)
                         }
                     }
 
@@ -1409,14 +1416,19 @@ private fun SettingsActivity.valueName(c: Choice) =
  * it.
  */
 private fun SettingsActivity.applyChoice(c: Choice, value: String) {
+    val h = MainActivity.running?.get()?.takeUnless { it.isDestroyed }
+    if (h == null) {
+        finish()
+        return
+    }
     if (value == valueOf(c)) return
     // Pages and the default page are part of home's layout, stored with it; home is built again when it shows.
     when (c) {
-        PAGES_CHOICE -> home.editLayout(redraw = false) { it.withPages(value.toInt()) }
-        DEFAULT_PAGE_CHOICE -> home.editLayout(redraw = false) { it.withDefault(value.toInt()) }
+        PAGES_CHOICE -> h.editLayout(redraw = false) { it.withPages(value.toInt()) }
+        DEFAULT_PAGE_CHOICE -> h.editLayout(redraw = false) { it.withDefault(value.toInt()) }
         else -> looks[c] = value
     }
-    if (c.reload == Reload.REBUILD) home.stale = true
+    if (c.reload == Reload.REBUILD) h.stale = true
     val perm =
         when {
             value == "on" && c.key in listOf("contactSearch", "nowContacts") ->
@@ -1480,13 +1492,18 @@ private fun SettingsActivity.backupPage(list: LinearLayout) {
                     dialog()
                         .setMessage(getString(R.string.restore_auto_confirm, saved))
                         .setPositiveButton(R.string.restore) { _, _ ->
-                            runCatching { store.import(f.readText(), home.repo::mainActivity) }
+                            val h = MainActivity.running?.get()?.takeUnless { it.isDestroyed }
+                            if (h == null) {
+                                finish()
+                                return@setPositiveButton
+                            }
+                            runCatching { store.import(f.readText(), h.repo::mainActivity) }
                                 .onSuccess {
                                     if (it.replacedLayout) {
-                                        home.widgetFlow.dropForeignWidgets()
+                                        h.widgetFlow.dropForeignWidgets()
                                         toastMissing()
                                     }
-                                    home.repinShortcuts()
+                                    h.repinShortcuts()
                                     restartHome()
                                 }
                                 .onFailure { toast(getString(R.string.restore_failed, it.message)) }
@@ -1525,10 +1542,15 @@ private fun SettingsActivity.backupPage(list: LinearLayout) {
                 dialog()
                     .setMessage(R.string.reset_confirm)
                     .setPositiveButton(R.string.reset) { _, _ ->
-                        val nowWidgetIds = home.nowCards().flatMap { it.widgetIds }
+                        val h = MainActivity.running?.get()?.takeUnless { it.isDestroyed }
+                        if (h == null) {
+                            finish()
+                            return@setPositiveButton
+                        }
+                        val nowWidgetIds = h.nowCards().flatMap { it.widgetIds }
                         store
                             .reset() // first: its automatic backup notes each widget's provider, which goes with the ID
-                        (home.items.flatMap { it.widgetIds } + nowWidgetIds).forEach(home.host::deleteAppWidgetId)
+                        (h.items.flatMap { it.widgetIds } + nowWidgetIds).forEach(h.host::deleteAppWidgetId)
                         restartHome()
                     }
                     .setNegativeButton(R.string.cancel, null)

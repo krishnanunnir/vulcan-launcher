@@ -170,7 +170,7 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
     private val exclude =
         android.view.ViewTreeObserver.OnPreDrawListener {
             if (android.os.Build.VERSION.SDK_INT >= 29) {
-                val normal = a.overlays.panel == null && a.overlays.menu == null && !a.drawer.visible
+                val normal = a.overlays.panel == null && a.overlays.menu == null && !a.drawer.visible && !a.welcoming
                 if (
                     normal != lastExclNormal ||
                         defaultHome != lastExclDefault ||
