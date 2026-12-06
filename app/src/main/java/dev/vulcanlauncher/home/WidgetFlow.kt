@@ -24,11 +24,13 @@ import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.model.itemsFromJson
 import dev.vulcanlauncher.model.itemsToJson
 import dev.vulcanlauncher.model.labelOrder
+import dev.vulcanlauncher.model.matchScore
 import dev.vulcanlauncher.model.restoredWidgets
 import dev.vulcanlauncher.model.withWidgets
 import dev.vulcanlauncher.ui.legend
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.pressable
+import dev.vulcanlauncher.ui.searchField
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import kotlin.math.ceil
@@ -338,49 +340,113 @@ class WidgetFlow(private val a: MainActivity) {
             }
         val list = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         val scroll = android.widget.ScrollView(a).apply { addView(list) }
-        var close = {}
-        for ((p, app, widgets) in groups) {
-            if (flat) {
-                widgets.forEach { (info, label) -> list.addView(widgetRow(info, label)) }
-                continue
-            }
-            val rows by lazy { widgets.map { (info, label) -> widgetRow(info, label) } }
-            val chevron =
-                ImageView(a).apply {
-                    setImageDrawable(a.symbol("right"))
-                    if (layoutDirection == View.LAYOUT_DIRECTION_RTL) scaleX = -1f
-                }
-            val icon =
-                ownerOf(widgets[0].first)?.let(a.repo::icon)
-                    ?: runCatching { a.packageManager.getApplicationIcon(p) }.getOrNull()
-            lateinit var header: View
-            var open = false
-            header =
-                a.listItem(
-                    icon,
-                    app,
-                    a.resources.getQuantityString(R.plurals.widget_count, widgets.size, widgets.size),
-                    chevron,
-                    appIcon = true,
-                ) {
-                    val opening = !open
-                    close()
-                    if (!opening) return@listItem
-                    open = true
-                    chevron.animate().rotation(90f * chevron.scaleX).setDuration(150).start()
-                    val at = list.indexOfChild(header) + 1
-                    rows.forEachIndexed { i, r -> list.addView(r, at + i) }
-                    close = {
-                        rows.forEach(list::removeView)
-                        chevron.animate().rotation(0f).setDuration(150).start()
-                        open = false
-                        close = {}
-                    }
-                    header.post { scroll.smoothScrollTo(0, header.top) }
-                }
-            list.addView(header)
+        val iconsByGroup = groups.associateWith { (p, _, widgets) ->
+            ownerOf(widgets[0].first)?.let(a.repo::icon)
+                ?: runCatching { a.packageManager.getApplicationIcon(p) }.getOrNull()
         }
-        d = a.sheet().setTitle(R.string.widgets).setView(scroll).create().also { it.show() }
+        var close = {}
+        fun fill(query: String) {
+            close()
+            list.removeAllViews()
+            scroll.scrollTo(0, 0)
+            val searching = query.isNotBlank()
+            val matched = filterWidgets(groups, query, { it.second }, { it.third }, { it.second })
+            if (matched.isEmpty()) {
+                val pad = (24 * a.dp).toInt()
+                list.addView(
+                    a.text(a.getString(R.string.widgets_no_match), 14f, a.m3.onSurfaceVariant).apply {
+                        gravity = Gravity.CENTER
+                        setPadding(pad, pad, pad, pad)
+                    },
+                )
+                return
+            }
+            for ((group, widgets) in matched) {
+                val (_, app, _) = group
+                if (flat) {
+                    widgets.forEach { (info, label) -> list.addView(widgetRow(info, label)) }
+                    continue
+                }
+                val icon = iconsByGroup[group]
+                if (searching) {
+                    list.addView(
+                        a.listItem(
+                            icon,
+                            app,
+                            a.resources.getQuantityString(R.plurals.widget_count, widgets.size, widgets.size),
+                            appIcon = true,
+                            onClick = null,
+                        ),
+                    )
+                    widgets.forEach { (info, label) -> list.addView(widgetRow(info, label)) }
+                    continue
+                }
+                val rows by lazy { widgets.map { (info, label) -> widgetRow(info, label) } }
+                val chevron =
+                    ImageView(a).apply {
+                        setImageDrawable(a.symbol("right"))
+                        if (layoutDirection == View.LAYOUT_DIRECTION_RTL) scaleX = -1f
+                    }
+                lateinit var header: View
+                var open = false
+                header =
+                    a.listItem(
+                        icon,
+                        app,
+                        a.resources.getQuantityString(R.plurals.widget_count, widgets.size, widgets.size),
+                        chevron,
+                        appIcon = true,
+                    ) {
+                        val opening = !open
+                        close()
+                        if (!opening) return@listItem
+                        open = true
+                        chevron.animate().rotation(90f * chevron.scaleX).setDuration(150).start()
+                        val at = list.indexOfChild(header) + 1
+                        rows.forEachIndexed { i, r -> list.addView(r, at + i) }
+                        close = {
+                            rows.forEach(list::removeView)
+                            chevron.animate().rotation(0f).setDuration(150).start()
+                            open = false
+                            close = {}
+                        }
+                        header.post { scroll.smoothScrollTo(0, header.top) }
+                    }
+                list.addView(header)
+            }
+        }
+        fill("")
+        val content: View =
+            if (flat) scroll
+            else {
+                val search =
+                    a.searchField(a.getString(R.string.search_widgets)).apply {
+                        addTextChangedListener(
+                            object : android.text.TextWatcher {
+                                override fun afterTextChanged(e: android.text.Editable?) = fill(e.toString().trim())
+
+                                override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, af: Int) {}
+
+                                override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+                            },
+                        )
+                    }
+                LinearLayout(a).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(
+                        search,
+                        LinearLayout.LayoutParams(-1, -2).apply {
+                            setMargins((24 * a.dp).toInt(), (4 * a.dp).toInt(), (24 * a.dp).toInt(), (8 * a.dp).toInt())
+                        },
+                    )
+                    // A fixed height, as in appSwitches: inside a dialog a weighted view can measure to nothing.
+                    addView(
+                        scroll,
+                        LinearLayout.LayoutParams(-1, (a.resources.displayMetrics.heightPixels * 0.62f).toInt()),
+                    )
+                }
+            }
+        d = a.sheet().setTitle(R.string.widgets).setView(content).create().also { it.show() }
     }
 
     /** The provider an imported widget's spot asks for, if its app is installed. */
@@ -702,3 +768,23 @@ fun widgetSpan(
 /** [n] sub-cells as whole cells, with a ½ for an odd half cell: "2", "1½", "½". */
 fun cellCount(n: Int, sub: Int) =
     if (n % sub == 0) "${n / sub}" else "${(n / sub).takeIf { it > 0 }?.toString().orEmpty()}½"
+
+/**
+ * Filters widget [groups] for search [query] (#184): an app whose name matches keeps all of its widgets; otherwise only
+ * matching widgets stay, and groups with none are dropped. A blank query returns every group unchanged.
+ */
+fun <G, W> filterWidgets(
+    groups: List<G>,
+    query: String,
+    appName: (G) -> String,
+    widgetsOf: (G) -> List<W>,
+    widgetLabel: (W) -> String,
+): List<Pair<G, List<W>>> {
+    val q = query.trim()
+    if (q.isEmpty()) return groups.map { it to widgetsOf(it) }
+    return groups.mapNotNull { g ->
+        val all = widgetsOf(g)
+        if (matchScore(appName(g), q) > 0) g to all
+        else all.filter { matchScore(widgetLabel(it), q) > 0 }.takeIf { it.isNotEmpty() }?.let { g to it }
+    }
+}

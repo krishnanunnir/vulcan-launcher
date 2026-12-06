@@ -1,6 +1,7 @@
 package dev.vulcanlauncher
 
 import dev.vulcanlauncher.home.cellCount
+import dev.vulcanlauncher.home.filterWidgets
 import dev.vulcanlauncher.home.firstFreeSpot
 import dev.vulcanlauncher.home.widgetSpan
 import dev.vulcanlauncher.ui.blend
@@ -41,5 +42,23 @@ class WidgetSpanTest {
         assertEquals(0xFF000000.toInt(), blend(0xFF000000.toInt(), 0xFFFFFFFF.toInt(), -1f))
         assertEquals(0xFF123456.toInt(), 0xFF123456.toInt().withAlpha(150))
         assertEquals(0x00123456, 0xFF123456.toInt().withAlpha(-10))
+    }
+
+    @Test
+    fun filterWidgetsMatchesAppsAndWidgetLabels() {
+        val groups =
+            listOf(
+                "Clock" to listOf("Analog", "Digital", "World"),
+                "Calendar" to listOf("Month", "Agenda"),
+                "Notes" to listOf("Quick note"),
+            )
+        fun run(q: String) =
+            filterWidgets(groups, q, { it.first }, { it.second }, { it }).map { it.first.first to it.second }
+        assertEquals(groups, run("   "))
+        // Matching an app keeps all of its widgets.
+        assertEquals(listOf("Clock" to listOf("Analog", "Digital", "World")), run("clock"))
+        // Matching only a widget label keeps just that widget under its app.
+        assertEquals(listOf("Calendar" to listOf("Agenda")), run("agen"))
+        assertEquals(emptyList<Pair<String, List<String>>>(), run("zzzzz"))
     }
 }

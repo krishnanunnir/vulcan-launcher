@@ -435,7 +435,7 @@ val LOOKS =
                 R.string.searchBar_bottom,
             ),
         ),
-        Choice(DRAWER, "drawerCols", R.string.set_drawerCols, "4", range(3, 8)),
+        Choice(DRAWER, "drawerCols", R.string.set_drawerCols, "4", range(3, 12)),
         // As Nova: rows size the cells in every grid style, not just pages.
         Choice(DRAWER, "drawerRows", R.string.set_drawerRows, "6", range(3, 12)),
         sizes(DRAWER, "drawerIconSize", R.string.set_drawerIconSize, "60"),

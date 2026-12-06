@@ -79,7 +79,7 @@ fun MainActivity.editDialog(
         show()
         reshapeRow()
     }
-    iconView.setOnClickListener { pickIcon(onIconPicked) }
+    iconView.setOnClickListener { pickIcon(folder, onIconPicked) }
     box.addView(
         LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -166,7 +166,7 @@ fun MainActivity.editItem(
                 }
         replace(
             item.copy(
-                label = if (item.folder) l.ifEmpty { getString(R.string.folder) } else l,
+                label = l,
                 icon = if (ic == own) "" else ic,
                 swipe = if (swipes) sw else item.swipe,
             ),
@@ -193,10 +193,12 @@ fun MainActivity.editApp(app: App) {
     }
 }
 
-fun MainActivity.pickIcon(onPicked: (String) -> Unit) {
+fun MainActivity.pickIcon(folder: Boolean = false, onPicked: (String) -> Unit) {
     val packs = iconPacks(this)
+    val firstApp = if (folder) 1 else 0
     val rows =
         listOf(symbol("refresh") to getString(R.string.icon_default_option)) +
+            (if (folder) listOf(symbol("folder") to getString(R.string.icon_first_app)) else emptyList()) +
             packs.map { (pkg, name) ->
                 runCatching { packageManager.getApplicationIcon(pkg) }.getOrNull() to
                     getString(R.string.icon_from_pack, name)
@@ -206,8 +208,10 @@ fun MainActivity.pickIcon(onPicked: (String) -> Unit) {
     pickList(getString(R.string.icon), rows) { i ->
         when {
             i == 0 -> onPicked("")
-            i <= packs.size -> pickPackIcon(packs[i - 1].first, onPicked)
-            i == packs.size + 1 -> pickApp(getString(R.string.icon_from_app)) { onPicked("app:${it.pkg}/${it.cls}") }
+            folder && i == 1 -> onPicked("first")
+            i <= packs.size + firstApp -> pickPackIcon(packs[i - 1 - firstApp].first, onPicked)
+            i == packs.size + 1 + firstApp ->
+                pickApp(getString(R.string.icon_from_app)) { onPicked("app:${it.pkg}/${it.cls}") }
             else -> pickImage { onPicked("uri:$it") }
         }
     }

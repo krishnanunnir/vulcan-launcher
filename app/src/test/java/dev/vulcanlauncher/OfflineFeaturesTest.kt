@@ -325,9 +325,9 @@ class OfflineFeaturesTest {
         assertEquals(mapOf("cols" to "6", "rows" to "7", "dockCols" to "4", "pages" to "2"), importedPrefs(xml))
         // Values outside what a setting allows are brought inside it.
         assertEquals(
-            mapOf("dockCols" to "3", "dockPages" to "3", "drawerCols" to "8"),
+            mapOf("dockCols" to "3", "dockPages" to "3", "drawerCols" to "12"),
             importedPrefs(
-                """<int name="dock_grid_cols" value="0" /><int name="dock_pages_count" value="5" /><int name="drawer_app_grid_cols" value="11" />""",
+                """<int name="dock_grid_cols" value="0" /><int name="dock_pages_count" value="5" /><int name="drawer_app_grid_cols" value="15" />""",
             ),
         )
     }
@@ -384,7 +384,7 @@ class OfflineFeaturesTest {
             )
         assertEquals(listOf("a", "d"), out.first { it.name == "Social" }.apps) // b stays in Mine
         assertEquals(listOf("e", "f"), out.first { it.name == "Games" }.apps)
-        assertTrue(out.first { it.name == "Games" }.keepInDrawer)
+        assertFalse(out.first { it.name == "Games" }.keepInDrawer)
         assertTrue(out.none { it.name == "News" }) // one app isn't a folder
         assertEquals(1, out.count { it.name == "Work" }) // a tab's name isn't reused
         assertEquals(1, made)
@@ -392,9 +392,9 @@ class OfflineFeaturesTest {
 
         // New smart folders take keepInDrawer as asked; existing folders keep theirs.
         val (outKept, _, _) =
-            smartGroups(groups, mapOf("Social" to listOf("d"), "Games" to listOf("e", "f")), keepInDrawer = false)
+            smartGroups(groups, mapOf("Social" to listOf("d"), "Games" to listOf("e", "f")), keepInDrawer = true)
         assertTrue(outKept.first { it.name == "Social" }.keepInDrawer)
-        assertFalse(outKept.first { it.name == "Games" }.keepInDrawer)
+        assertTrue(outKept.first { it.name == "Games" }.keepInDrawer)
     }
 
     @Test

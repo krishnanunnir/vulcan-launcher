@@ -1051,9 +1051,9 @@ fun VulcanActivity.askName(title: String, extra: View? = null, onName: (String) 
 }
 
 private fun VulcanActivity.askFolderName(onCreate: (String, Boolean) -> Unit) {
-    var keep = true
+    var keep = false
     val check =
-        checkRow(getString(R.string.folder_keep_in_drawer), true) { keep = it }
+        checkRow(getString(R.string.folder_keep_in_drawer), false) { keep = it }
             .apply {
                 setPaddingRelative(0, 0, 0, 0)
             }
@@ -1247,7 +1247,7 @@ fun VulcanActivity.editGroup(g: Group) {
                                     hidden = false,
                                     color = null,
                                     order = emptyList(),
-                                    keepInDrawer = true,
+                                    keepInDrawer = false,
                                 )
                             else it.copy(type = other, keepInDrawer = true)
                         else it
@@ -1532,7 +1532,7 @@ private fun SettingsActivity.suggestFolders() {
         return
     }
     val on = ideas.map { it.key }.toMutableSet()
-    var keepInDrawer = true
+    var keepInDrawer = false
     lateinit var d: android.app.AlertDialog
     fun cta() =
         d.getButton(android.app.AlertDialog.BUTTON_POSITIVE)?.apply {
@@ -1593,7 +1593,7 @@ private fun SettingsActivity.suggestFolders() {
             }
             if (ideas.any { (n, _) -> groups.none { it.name == n && it.type == GroupType.FOLDER } })
                 addView(
-                    checkRow(getString(R.string.folder_keep_in_drawer), true) { keepInDrawer = it }
+                    checkRow(getString(R.string.folder_keep_in_drawer), false) { keepInDrawer = it }
                         .apply {
                             setPaddingRelative((8 * dp).toInt(), (4 * dp).toInt(), (16 * dp).toInt(), 0)
                         },

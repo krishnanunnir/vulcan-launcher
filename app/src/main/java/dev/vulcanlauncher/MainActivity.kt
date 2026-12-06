@@ -1484,7 +1484,10 @@ class MainActivity : VulcanActivity() {
      */
     fun resolve(item: Item, orUnavailable: Boolean = true): Pair<CharSequence, Drawable>? =
         when {
-            item.folder -> item.label to (icons.custom(item.icon) ?: folderIcon(item.children))
+            item.folder ->
+                item.label to
+                    ((if (item.icon == "first") item.children.firstOrNull()?.let { resolve(it)?.second }
+                    else icons.custom(item.icon)) ?: folderIcon(item.children))
             // The settings shortcut wears the app icon, so it takes the app's short name; "Launcher settings" didn't
             // fit.
             item.isAction ->
@@ -1537,7 +1540,7 @@ class MainActivity : VulcanActivity() {
             if (item.folder) item.children.joinToString("|") { repo.badgeKey(it.pkg, it.user) }
             else repo.badgeKey(item.pkg, item.user)
         return IconView(this, label, icon, style, badge, key).apply {
-            contentDescription = label
+            contentDescription = label.ifEmpty { if (item.folder) getString(R.string.folder) else label }
             setOnClickListener { open(item, it) }
             onSwipe =
                 when {
