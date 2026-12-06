@@ -994,10 +994,12 @@ class AppCache(context: Context, private val looks: String) {
         val f = File(dir, name(a.key) + ".png")
         val s = stamp(a, "$looks|$custom")
         read(f, s) { stream ->
-                if (HARDWARE_ICONS) {
-                    val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.HARDWARE }
-                    BitmapFactory.decodeStream(stream, null, opts)
-                } else BitmapFactory.decodeStream(stream)
+                val opts =
+                    BitmapFactory.Options().apply {
+                        inTempStorage = decodeBuf.get()
+                        if (HARDWARE_ICONS) inPreferredConfig = Bitmap.Config.HARDWARE
+                    }
+                BitmapFactory.decodeStream(stream, null, opts)
             }
             ?.let {
                 return it
@@ -1071,7 +1073,7 @@ class AppCache(context: Context, private val looks: String) {
     }
 
     private fun <T> read(f: File, stamp: String, body: (DataInputStream) -> T?): T? = runCatching {
-        DataInputStream(f.inputStream().buffered()).use { if (it.readUTF() == stamp) body(it) else null }
+        DataInputStream(f.inputStream().buffered(2048)).use { if (it.readUTF() == stamp) body(it) else null }
     }
         .getOrNull()
 
@@ -1091,6 +1093,7 @@ class AppCache(context: Context, private val looks: String) {
 
     companion object {
         private val writer = java.util.concurrent.Executors.newSingleThreadExecutor()
+        private val decodeBuf = ThreadLocal.withInitial { ByteArray(16 * 1024) }
     }
 }
 

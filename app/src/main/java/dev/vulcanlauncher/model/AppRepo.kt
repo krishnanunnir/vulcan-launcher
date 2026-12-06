@@ -218,28 +218,35 @@ class AppRepo(
                 dateIcons = cached
                 dateIconsLoaded = true
                 val ver = dateIconsVersion
-                // Verify off the UI thread so cold start skips the full GET_META_DATA binder scan across all apps.
-                iconLoader.execute {
-                    val fresh = runCatching { queryAllDateIcons() }.getOrNull() ?: return@execute
-                    ui.post {
-                        if (dateIconsVersion != ver || fresh == dateIcons) return@post
-                        val diffPkgs = HashSet<String>()
-                        for (k in dateIcons.keys) if (fresh[k] != dateIcons[k]) diffPkgs.add(k.substringBefore('/'))
-                        for (k in fresh.keys) if (dateIcons[k] != fresh[k]) diffPkgs.add(k.substringBefore('/'))
-                        dateIcons = fresh
-                        dateIconsVersion++
-                        if (diffPkgs.isNotEmpty()) {
-                            synchronized(this) { generation++ }
-                            iconCache
-                                .snapshot()
-                                .keys
-                                .filter { it.substringBefore('/') in diffPkgs }
-                                .forEach(iconCache::remove)
-                            appCache.forget(diffPkgs)
+                // Verify off the UI thread after startup settles so cold start skips the full GET_META_DATA binder
+                // scan across all apps.
+                ui.postDelayed(
+                    {
+                        iconLoader.execute {
+                            val fresh = runCatching { queryAllDateIcons() }.getOrNull() ?: return@execute
+                            ui.post {
+                                if (dateIconsVersion != ver || fresh == dateIcons) return@post
+                                val diffPkgs = HashSet<String>()
+                                for (k in dateIcons.keys) if (fresh[k] != dateIcons[k])
+                                    diffPkgs.add(k.substringBefore('/'))
+                                for (k in fresh.keys) if (dateIcons[k] != fresh[k]) diffPkgs.add(k.substringBefore('/'))
+                                dateIcons = fresh
+                                dateIconsVersion++
+                                if (diffPkgs.isNotEmpty()) {
+                                    synchronized(this) { generation++ }
+                                    iconCache
+                                        .snapshot()
+                                        .keys
+                                        .filter { it.substringBefore('/') in diffPkgs }
+                                        .forEach(iconCache::remove)
+                                    appCache.forget(diffPkgs)
+                                }
+                                iconLoader.execute { writeDateIconsCache(fresh) }
+                            }
                         }
-                        iconLoader.execute { writeDateIconsCache(fresh) }
-                    }
-                }
+                    },
+                    4000L,
+                )
             } else {
                 dateIcons = queryAllDateIcons()
                 dateIconsLoaded = true
@@ -432,11 +439,13 @@ class AppRepo(
         if (missing.isEmpty()) return
         // Split across the pool so two cores decode/upload icons in parallel while scrolling.
         if (missing.size <= 4) {
-            iconLoader.execute { for (app in missing) icon(app) }
+            iconLoader.execute { for (app in missing) if (iconCache.get(app.key) == null) icon(app) }
         } else {
             val mid = missing.size / 2
-            iconLoader.execute { for (i in 0 until mid) icon(missing[i]) }
-            iconLoader.execute { for (i in mid until missing.size) icon(missing[i]) }
+            iconLoader.execute { for (i in 0 until mid) if (iconCache.get(missing[i].key) == null) icon(missing[i]) }
+            iconLoader.execute {
+                for (i in mid until missing.size) if (iconCache.get(missing[i].key) == null) icon(missing[i])
+            }
         }
     }
 

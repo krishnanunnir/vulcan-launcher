@@ -291,7 +291,10 @@ class Drawer(private val a: MainActivity) {
     private var entries = listOf<Entry>()
     private var tab = ""
     private var showHidden = false
-    private val found = DrawerSearch(a)
+    private var found: DrawerSearch? = null
+
+    private fun searcher(): DrawerSearch = found ?: DrawerSearch(a).also { found = it }
+
     private val adapter = Adapter({ entries }, { grid })
     /** The neighbouring tab's apps, shown beside the list while a sideways swipe moves it. */
     private var peekEntries = listOf<Entry>()
@@ -327,10 +330,12 @@ class Drawer(private val a: MainActivity) {
     private val grid =
         GridView(a).apply {
             // No scrollbar (the letter index scrolls); rows fade out at the edges instead of being cut by the tabs,
-            // status bar or search bar.
+            // status bar or search bar. Disable StretchEffect overscroll: on Android 12+ it allocates a 6.4 MB
+            // offscreen GPU Scratch RenderTarget FBO on scroll that GL mtrack retains permanently even in background.
             isVerticalScrollBarEnabled = false
             isVerticalFadingEdgeEnabled = true
             setFadingEdgeLength((32 * a.dp).toInt())
+            overScrollMode = View.OVER_SCROLL_NEVER
         }
     private val peek =
         GridView(a).apply {
@@ -339,6 +344,7 @@ class Drawer(private val a: MainActivity) {
             isVerticalScrollBarEnabled = false
             isVerticalFadingEdgeEnabled = true
             setFadingEdgeLength((32 * a.dp).toInt())
+            overScrollMode = View.OVER_SCROLL_NEVER
         }
     /** Shown when a search matches no app or contact. */
     private val empty =
@@ -437,30 +443,41 @@ class Drawer(private val a: MainActivity) {
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
         }
-    /** The locked Private tab: a closed padlock, the state, and an Unlock button, centred where the apps would be. */
-    private val privateLockedView =
-        LinearLayout(a).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            visibility = View.GONE
-            addView(
-                android.widget.ImageView(a).apply {
-                    setImageDrawable(a.symbol("lock", a.m3.onSurfaceVariant, 48f))
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                },
-            )
-            addView(
-                a.text(a.getString(R.string.private_locked), 16f, a.m3.onSurface).apply { gravity = Gravity.CENTER },
-                LinearLayout.LayoutParams(-2, -2).apply {
-                    topMargin = (16 * a.dp).toInt()
-                    bottomMargin = (20 * a.dp).toInt()
-                },
-            )
-            addView(
-                a.tonalButton(a.getString(R.string.unlock)) { a.repo.spaces.setPrivateLocked(false) },
-                LinearLayout.LayoutParams(-2, -2),
-            )
-        }
+    /** The locked Private tab: built only when a locked Private Space tab is opened. */
+    private var privateLockedView: LinearLayout? = null
+
+    private fun ensurePrivateLockedView(): LinearLayout =
+        privateLockedView
+            ?: LinearLayout(a)
+                .apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    visibility = View.GONE
+                    addView(
+                        android.widget.ImageView(a).apply {
+                            setImageDrawable(a.symbol("lock", a.m3.onSurfaceVariant, 48f))
+                            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                        },
+                    )
+                    addView(
+                        a.text(a.getString(R.string.private_locked), 16f, a.m3.onSurface).apply {
+                            gravity = Gravity.CENTER
+                        },
+                        LinearLayout.LayoutParams(-2, -2).apply {
+                            topMargin = (16 * a.dp).toInt()
+                            bottomMargin = (20 * a.dp).toInt()
+                        },
+                    )
+                    addView(
+                        a.tonalButton(a.getString(R.string.unlock)) { a.repo.spaces.setPrivateLocked(false) },
+                        LinearLayout.LayoutParams(-2, -2),
+                    )
+                }
+                .also {
+                    privateLockedView = it
+                    content.addView(it, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+                }
+
     /** As Nova: the most-launched apps in their own row above the list, in every style; they stay in the list too. */
     private val frequentRow =
         LinearLayout(a).apply {
@@ -617,7 +634,6 @@ class Drawer(private val a: MainActivity) {
                     empty,
                     FrameLayout.LayoutParams(-1, -2, Gravity.CENTER).apply { setMargins(pad * 2, 0, pad * 2, 0) },
                 )
-                content.addView(privateLockedView, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
                 if (letterIndex) content.addView(index, FrameLayout.LayoutParams((28 * a.dp).toInt(), -1, Gravity.END))
                 if (fromBottom) addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
                 // Nova: above the tabs, except horizontal pages, where it sits under them. A divider closes it off.
@@ -877,7 +893,7 @@ class Drawer(private val a: MainActivity) {
 
     /** What every close resets, a pull down included: called from [DrawerMotion.gone]. */
     internal fun closed(release: Boolean = true) {
-        found.forget()
+        found?.forget()
         showHidden = false
         // Here, once it's gone, not as the close starts: that rebuilt the list on the close's first frame, and the
         // results swapped to the tab's apps while the sheet faded. Clearing silently avoids a full refresh while GONE.
@@ -901,7 +917,7 @@ class Drawer(private val a: MainActivity) {
 
     /** Drops transient drawer caches and secondary peek grid entries when hidden or under memory pressure. */
     fun trimMemory() {
-        found.forget()
+        found?.forget()
         cachedBaseInputs = null
         cachedLists = null
         if (peekEntries.isNotEmpty()) {
@@ -961,10 +977,18 @@ class Drawer(private val a: MainActivity) {
         private val unlisted =
             a.repo.apps.values.filterNot { spaces.shows(it, Surface.DRAWER, hidden, showHidden) }.map { it.key }.toSet()
         private val order = a.store.strings("drawerOrder").toList()
-        // Each label once: a comparator's selector runs on every comparison.
+        // Each label once: a comparator's selector runs on every comparison. Skip firstInstallTime unless sorting by
+        // install date (avoids one PackageManager binder call per app).
         private val facts =
-            a.repo.apps.values.associate {
-                it.key to SortKey(a.repo.label(it), it.info.firstInstallTime, launches.optInt(it.key))
+            (o.sort == DrawerSort.INSTALLED).let { byInstall ->
+                a.repo.apps.values.associate {
+                    it.key to
+                        SortKey(
+                            a.repo.label(it),
+                            if (byInstall) it.info.firstInstallTime else 0L,
+                            launches.optInt(it.key),
+                        )
+                }
             }
         /** Every group parsed once per Lists (including hidden tabs, so Work keeps its slot). */
         val allGroups: List<Group> = this@Drawer.groups()
@@ -1097,11 +1121,11 @@ class Drawer(private val a: MainActivity) {
         entriesOf = lists::of
         entries =
             if (q.isNotEmpty()) {
+                val s = searcher()
                 // Hidden apps can be found by name while they stay out of the list (#135).
                 val sq = searchForm(q)
                 val apps =
-                    found.quick(q) +
-                        searchOrderNormalized(lists.searchable, { it.second }, sq).map { Entry.AppE(it.first) }
+                    s.quick(q) + searchOrderNormalized(lists.searchable, { it.second }, sq).map { Entry.AppE(it.first) }
                 // The drawer's own folders and tabs by name, after the apps: a folder opens, a tab shows.
                 val places =
                     searchGroups(groups, q).map { g ->
@@ -1115,13 +1139,13 @@ class Drawer(private val a: MainActivity) {
                                 search.setText("")
                             }
                     }
-                val settings = places + found.settingsHits(q) + found.vulcanHits(q)
+                val settings = places + s.settingsHits(q) + s.vulcanHits(q)
                 val web =
-                    (if (apps.isEmpty()) found.storeHit(q) else emptyList()) +
+                    (if (apps.isEmpty()) s.storeHit(q) else emptyList()) +
                         if (a.looks.on("webSearch")) listOf(Entry.WebE(q)) else emptyList()
                 // Apps show at once; shortcuts and contacts join them when the worker has them, if no key came since.
                 val alive = a.lifetime.token()
-                found.later(q, lists.shownInSearch, iconStyle.sizePx) { hits, people ->
+                s.later(q, lists.shownInSearch, iconStyle.sizePx) { hits, people ->
                     if (hits.isEmpty() && people.isEmpty() || !alive()) return@later
                     entries = apps + hits + settings + people + web
                     empty.visibility = View.GONE
@@ -1129,7 +1153,7 @@ class Drawer(private val a: MainActivity) {
                 }
                 apps + settings + web
             } else {
-                found.cancel()
+                found?.cancel()
                 entriesOf(tab)
             }
         // As Nova: the row sits above the tabs and stays whichever tab is open.
@@ -1145,7 +1169,8 @@ class Drawer(private val a: MainActivity) {
         rebuildTabs()
         // Locked, the centred lock takes over; the bar (state, install, lock) is for the open space.
         val locked = a.repo.spaces.privateLocked
-        privateLockedView.visibility = if (q.isEmpty() && tab == "private" && locked) View.VISIBLE else View.GONE
+        if (q.isEmpty() && tab == "private" && locked) ensurePrivateLockedView().visibility = View.VISIBLE
+        else privateLockedView?.visibility = View.GONE
         privateBar.visibility = if (q.isEmpty() && tab == "private" && !locked) View.VISIBLE else View.GONE
         if (privateBar.visibility == View.VISIBLE) buildPrivateBar()
         // Warm the first two screens off the UI thread; the rest is prefetched as the list scrolls (see Adapter).

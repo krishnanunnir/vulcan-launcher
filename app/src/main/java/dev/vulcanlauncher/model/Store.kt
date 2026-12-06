@@ -410,7 +410,7 @@ class Store(private val context: Context) {
             }
         }
 
-    private val usage = context.getSharedPreferences("usage", Context.MODE_PRIVATE)
+    private val usage by lazy(LazyThreadSafetyMode.NONE) { context.getSharedPreferences("usage", Context.MODE_PRIVATE) }
 
     init {
         adoptLaunches()
@@ -419,6 +419,7 @@ class Store(private val context: Context) {
 
     /** The counts were data's "launches" before 0.34, and a backup still holds them there: moved to `usage`. */
     private fun adoptLaunches() {
+        if (!data.contains("launches")) return
         val old = data.all["launches"] as? String ?: return
         usage.edit().putString("launches", old).commit()
         data.edit().remove("launches").commit()
@@ -476,6 +477,7 @@ class Store(private val context: Context) {
      */
     fun adoptPages(restored: Boolean = false) {
         val looks = context.getSharedPreferences("looks", Context.MODE_PRIVATE)
+        if (PAGE_KEYS.none(looks::contains)) return
         val old = PAGE_KEYS.associateWith { looks.getString(it, null) }.filterValues { it != null }
         if (old.isEmpty()) return
         val all = prefs.all
