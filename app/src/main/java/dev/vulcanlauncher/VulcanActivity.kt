@@ -130,16 +130,17 @@ abstract class VulcanActivity : Activity() {
             window.isNavigationBarContrastEnforced = false
             window.isStatusBarContrastEnforced = false
         }
+        val darkSurface = onColor(m3.surface) == Color.WHITE
         if (android.os.Build.VERSION.SDK_INT >= 30) {
             // Ensure PhoneWindow has installed its DecorView before querying insetsController (API 35 NPE otherwise).
             window.decorView
             val light =
                 android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
                     android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            window.insetsController?.setSystemBarsAppearance(if (m3.dark) 0 else light, light)
+            window.insetsController?.setSystemBarsAppearance(if (darkSurface) 0 else light, light)
         } else {
             val nav = if (android.os.Build.VERSION.SDK_INT >= 27) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0
-            window.decorView.systemUiVisibility = if (m3.dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or nav
+            window.decorView.systemUiVisibility = if (darkSurface) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or nav
         }
     }
 

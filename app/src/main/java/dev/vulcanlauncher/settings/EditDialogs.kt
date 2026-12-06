@@ -33,14 +33,14 @@ fun MainActivity.editDialog(
     title: String,
     label: String,
     defaultLabel: String,
-    icon: String?,
+    icon: String,
     swipe: String?,
     preview: (String) -> Drawable?,
     folder: Boolean = false,
     defaultIcon: String = "",
     onSave: (String, String, String) -> Unit,
 ) {
-    var iconV = icon ?: ""
+    var iconV = icon
     var swipeV = swipe ?: ""
     val pad = (24 * dp).toInt()
     val box =
@@ -51,16 +51,14 @@ fun MainActivity.editDialog(
     val name = field(label, defaultLabel.ifEmpty { getString(R.string.label) })
     // As Nova: the icon sits beside the name; tap it to change it.
     val iconView =
-        if (icon != null)
-            ImageView(this).apply {
-                contentDescription = getString(R.string.icon)
-                val p = (8 * dp).toInt()
-                setPadding(p, p, p, p)
-                background = pressable(rounded(m3.surfaceHighest, 16 * dp), 16 * dp)
-            }
-        else null
+        ImageView(this).apply {
+            contentDescription = getString(R.string.icon)
+            val p = (8 * dp).toInt()
+            setPadding(p, p, p, p)
+            background = pressable(rounded(m3.surfaceHighest, 16 * dp), 16 * dp)
+        }
     fun show() {
-        iconView?.setImageDrawable(preview(iconV))
+        iconView.setImageDrawable(preview(iconV))
     }
     // A picked image takes the icon shape; this one can opt out, as Nova offers (#92, #132).
     val reshapeBox = android.widget.FrameLayout(this)
@@ -81,17 +79,16 @@ fun MainActivity.editDialog(
         show()
         reshapeRow()
     }
-    iconView?.setOnClickListener { pickIcon(onIconPicked) }
+    iconView.setOnClickListener { pickIcon(folder, onIconPicked) }
     box.addView(
         LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            if (iconView != null)
-                addView(
-                    iconView,
-                    LinearLayout.LayoutParams((56 * dp).toInt(), (56 * dp).toInt()).apply {
-                        marginEnd = (16 * dp).toInt()
-                    },
-                )
+            addView(
+                iconView,
+                LinearLayout.LayoutParams((56 * dp).toInt(), (56 * dp).toInt()).apply {
+                    marginEnd = (16 * dp).toInt()
+                },
+            )
             addView(name, LinearLayout.LayoutParams(0, -2, 1f))
         },
     )
@@ -169,7 +166,7 @@ fun MainActivity.editItem(
                 }
         replace(
             item.copy(
-                label = if (item.folder) l.ifEmpty { getString(R.string.folder) } else l,
+                label = l,
                 icon = if (ic == own) "" else ic,
                 swipe = if (swipes) sw else item.swipe,
             ),
@@ -196,10 +193,12 @@ fun MainActivity.editApp(app: App) {
     }
 }
 
-fun MainActivity.pickIcon(onPicked: (String) -> Unit) {
+fun MainActivity.pickIcon(folder: Boolean = false, onPicked: (String) -> Unit) {
     val packs = iconPacks(this)
+    val firstApp = if (folder) 1 else 0
     val rows =
         listOf(symbol("refresh") to getString(R.string.icon_default_option)) +
+            (if (folder) listOf(symbol("folder") to getString(R.string.icon_first_app)) else emptyList()) +
             packs.map { (pkg, name) ->
                 runCatching { packageManager.getApplicationIcon(pkg) }.getOrNull() to
                     getString(R.string.icon_from_pack, name)
@@ -209,8 +208,10 @@ fun MainActivity.pickIcon(onPicked: (String) -> Unit) {
     pickList(getString(R.string.icon), rows) { i ->
         when {
             i == 0 -> onPicked("")
-            i <= packs.size -> pickPackIcon(packs[i - 1].first, onPicked)
-            i == packs.size + 1 -> pickApp(getString(R.string.icon_from_app)) { onPicked("app:${it.pkg}/${it.cls}") }
+            folder && i == 1 -> onPicked("first")
+            i <= packs.size + firstApp -> pickPackIcon(packs[i - 1 - firstApp].first, onPicked)
+            i == packs.size + 1 + firstApp ->
+                pickApp(getString(R.string.icon_from_app)) { onPicked("app:${it.pkg}/${it.cls}") }
             else -> pickImage { onPicked("uri:$it") }
         }
     }

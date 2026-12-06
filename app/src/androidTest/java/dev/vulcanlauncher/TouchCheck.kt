@@ -391,7 +391,7 @@ class TouchCheck(private val test: Instrumentation) {
                 settle(1200)
                 val moved = a.items.first { it.label == "TouchCheck" }
                 val v = all(a.pages[0]).first { it is IconView && it.contentDescription == "TouchCheck" }
-                ui { a.showResize(a.pages[0], moved, v, 1, 1, true, true) }
+                ui { a.showResize(a.pages[0], moved, v, 1, 1) }
                 settle()
                 val frame = all(a.root).firstOrNull { it is ResizeFrame }
                 var frameRects = emptyList<android.graphics.Rect>()

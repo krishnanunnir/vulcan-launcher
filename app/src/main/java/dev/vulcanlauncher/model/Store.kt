@@ -167,6 +167,9 @@ fun wellFormed(i: Item): Item? {
 }
 
 /** The item [o] as written, unchecked; [decodeItems] is what reads one from outside. */
+/** Reads a string field from JSON, treating explicit JSON `null` as empty instead of Android's literal `"null"`. */
+private fun JSONObject.str(key: String): String = if (isNull(key)) "" else optString(key)
+
 private fun itemFromJson(o: JSONObject): Item =
     Item(
         o.getInt("page"),
@@ -174,19 +177,19 @@ private fun itemFromJson(o: JSONObject): Item =
         o.getInt("y"),
         o.optInt("w", 1),
         o.optInt("h", 1),
-        o.optString("pkg"),
-        o.optString("cls"),
+        o.str("pkg"),
+        o.str("cls"),
         o.optInt("widgetId", -1),
         o.optLong("user"),
-        o.optString("shortcutId"),
-        o.optString("action"),
+        o.str("shortcutId"),
+        o.str("action"),
         o.optBoolean("folder"),
         o.optJSONArray("children")?.let { a ->
             (0 until a.length()).mapNotNull { runCatching { itemFromJson(a.getJSONObject(it)) }.getOrNull() }
         } ?: emptyList(),
-        o.optString("label"),
-        o.optString("icon"),
-        o.optString("swipe"),
+        o.str("label"),
+        o.str("icon"),
+        o.str("swipe"),
     )
 
 /** The items of [a], each [wellFormed]: one that can't be read is dropped, not the whole list. */
@@ -265,10 +268,7 @@ class LoadedLayout(
     val setAside: String?,
     val why: List<String>,
     val repaired: List<String>,
-) {
-    val items
-        get() = layout.items
-}
+)
 
 fun loadLayout(
     stored: Map<String, Any?>,
@@ -413,7 +413,10 @@ class Store(private val context: Context) {
             }
         }
 
-    private val usage = context.getSharedPreferences("usage", Context.MODE_PRIVATE)
+    private val usage by
+        lazy(LazyThreadSafetyMode.PUBLICATION) {
+            context.getSharedPreferences("usage", Context.MODE_PRIVATE)
+        }
 
     init {
         adoptLaunches()
@@ -422,6 +425,7 @@ class Store(private val context: Context) {
 
     /** The counts were data's "launches" before 0.34, and a backup still holds them there: moved to `usage`. */
     private fun adoptLaunches() {
+        if (!data.contains("launches")) return
         val old = data.all["launches"] as? String ?: return
         usage.edit().putString("launches", old).commit()
         data.edit().remove("launches").commit()
@@ -479,6 +483,7 @@ class Store(private val context: Context) {
      */
     fun adoptPages(restored: Boolean = false) {
         val looks = context.getSharedPreferences("looks", Context.MODE_PRIVATE)
+        if (PAGE_KEYS.none(looks::contains)) return
         val old = PAGE_KEYS.associateWith { looks.getString(it, null) }.filterValues { it != null }
         if (old.isEmpty()) return
         val all = prefs.all
@@ -531,43 +536,61 @@ class Store(private val context: Context) {
         val encoded = layoutFile(layout.items, sub, layout.pages, layout.defaultPage)
         prefs.edit().apply { encoded.forEach { (k, v) -> putString(k, v) } }.apply()
         layoutCache = LayoutCache(prefs.all, sub, layout, true)
+        layoutRevision.incrementAndGet()
     }
 
     /**
      * Writes today's automatic backup, keeping the two before it. A setup already kept moves to the front instead of
      * taking a second slot, so restoring back and forth between backups can't push out the last different one.
      */
-    fun rotateAutoBackup() {
-        // A stand-in isn't backed up: the backups are what it came from, and the stored text is kept in its set-aside
-        // file.
-        if (!layoutReadable) return
-        val old = autoBackups.mapNotNull { f -> runCatching { f.readText() to f.lastModified() }.getOrNull() }.toMap()
-        val now = export()
-        // Unchanged since the newest: it is dated now instead, or the daily check (MainActivity.onStop) would rerun on
-        // every stop while a kept backup that moved to the front shows its old date.
-        if (runCatching { autoBackups[0].readText() }.getOrNull() == now) {
-            autoBackups[0].setLastModified(System.currentTimeMillis())
-            return
-        }
-        val texts = rotatedBackups(now, old.keys.toList(), autoBackups.size)
-        // All written whole and synced before any replaces a file: a write cut short (a full disk) must not stand as a
-        // backup
-        // or lose one. A kept backup keeps its date: the list in Settings tells them apart by it.
-        val tmps = autoBackups.take(texts.size).map { File(it.path + ".tmp") }
-        try {
-            texts.zip(tmps).forEach { (text, tmp) ->
-                tmp.writeSynced(text)
-                old[text]?.let(tmp::setLastModified)
+    fun rotateAutoBackup() =
+        synchronized(autoBackupLock) {
+            // A stand-in isn't backed up: the backups are what it came from, and the stored text is kept in its
+            // set-aside
+            // file.
+            if (!layoutReadable) return
+            val old =
+                autoBackups.mapNotNull { f -> runCatching { f.readText() to f.lastModified() }.getOrNull() }.toMap()
+            val now = export()
+            val newest = runCatching { autoBackups[0].readText() }.getOrNull()
+            // Unchanged since the newest: it is dated now instead, or the daily check (MainActivity.onStop) would rerun
+            // on every stop while a kept backup that moved to the front shows its old date. If only launch counts
+            // changed, refresh slot 0 in place so launching apps doesn't churn older distinct backups out of the ring.
+            if (newest == now) {
+                autoBackups[0].setLastModified(System.currentTimeMillis())
+                return
             }
-            tmps.zip(autoBackups).forEach { (tmp, f) -> tmp.moveTo(f) }
-        } catch (e: Exception) {
-            throw IllegalStateException(context.getString(R.string.auto_backup_not_saved), e)
-        } finally {
-            tmps.forEach {
-                it.delete()
-            } // what was moved into place is no longer there; nothing half-written is left behind
+            if (newest != null && backupIdentity(newest) == backupIdentity(now)) {
+                val tmp = File(autoBackups[0].path + ".tmp")
+                try {
+                    tmp.writeSynced(now)
+                    tmp.moveTo(autoBackups[0])
+                } catch (e: Exception) {
+                    throw IllegalStateException(context.getString(R.string.auto_backup_not_saved), e)
+                } finally {
+                    tmp.delete()
+                }
+                return
+            }
+            val texts = rotatedBackups(now, old.keys.toList(), autoBackups.size)
+            // All written whole and synced before any replaces a file: a write cut short (a full disk) must not stand
+            // as a backup or lose one. A kept backup keeps its date: the list in Settings tells them apart by it.
+            val tmps = autoBackups.take(texts.size).map { File(it.path + ".tmp") }
+            try {
+                texts.zip(tmps).forEach { (text, tmp) ->
+                    tmp.writeSynced(text)
+                    old[text]?.let(tmp::setLastModified)
+                }
+                // Rename oldest slot first so slot 0 is never overwritten before its previous copy lands in slot 1.
+                tmps.zip(autoBackups).asReversed().forEach { (tmp, f) -> tmp.moveTo(f) }
+            } catch (e: Exception) {
+                throw IllegalStateException(context.getString(R.string.auto_backup_not_saved), e)
+            } finally {
+                tmps.forEach {
+                    it.delete()
+                } // what was moved into place is no longer there; nothing half-written is left behind
+            }
         }
-    }
 
     // Lenient: a restored or hand-edited value of the wrong type reads as empty instead of crashing home on every
     // start.
@@ -625,10 +648,17 @@ class Store(private val context: Context) {
             else annotated
         }
         val items = stored.items.map(::annotateWidget)
-        // A backup keeps the launch counts where they always were, in data.
+        // A backup keeps the launch counts where they always were, in data, and notes each Now widget card's provider
+        // so a restore onto another phone can tell its own widget IDs from foreign ones.
         val data =
-            (data.all.filterKeys { it !in PASSING_STATE }.mapValues { it.value.toString() } +
-                    listOfNotNull(usage.getString("launches", null)?.let { "launches" to it }))
+            (data.all
+                    .filterKeys { it !in PASSING_STATE }
+                    .mapValues { (k, v) ->
+                        val raw = v.toString()
+                        if (k == "nowCustom")
+                            runCatching { itemsToJson(itemsFromJson(raw).map(::annotateWidget)) }.getOrDefault(raw)
+                        else raw
+                    } + listOfNotNull(usage.getString("launches", null)?.let { "launches" to it }))
                 .toSortedMap()
         return readableBackup(
                 looks,
@@ -681,7 +711,10 @@ class Store(private val context: Context) {
             }
             .commit()
             .let { ok -> check(ok) { context.getString(R.string.restore_not_saved) } }
-        if (replacedLayout) usage.edit().clear().commit()
+        if (replacedLayout) {
+            usage.edit().clear().commit()
+            layoutRevision.incrementAndGet()
+        }
         adoptLaunches()
         // A settings-only file (a style file) still sets them, now on the current layout.
         adoptPages(restored = true)
@@ -705,10 +738,14 @@ class Store(private val context: Context) {
                     }
                     .commit()
             }
+            layoutRevision.incrementAndGet()
         }
 
     companion object {
         val FILES = listOf("layout", "looks", "data")
+        /** Monotonic counter bumped whenever stored layout changes, so home knows if another activity wrote it. */
+        val layoutRevision = java.util.concurrent.atomic.AtomicLong(0L)
+        private val autoBackupLock = Any()
     }
 }
 
@@ -849,11 +886,18 @@ fun File.moveTo(to: File) {
     }
 }
 
+/** A backup's content ignoring launch counts (`data.launches`), so daily app launches don't churn backup slots. */
+fun backupIdentity(text: String): String = runCatching {
+    JSONObject(text).apply { optJSONObject("data")?.remove("launches") }.toString()
+}
+    .getOrDefault(text)
+
 /**
  * The automatic backups after saving [now] in front of [kept] (newest first): one already kept moves up, not into a
  * second slot.
  */
-fun rotatedBackups(now: String, kept: List<String>, slots: Int) = (listOf(now) + kept).distinct().take(slots)
+fun rotatedBackups(now: String, kept: List<String>, slots: Int) =
+    (listOf(now) + kept).distinctBy(::backupIdentity).take(slots)
 
 fun readableBackup(
     looks: Map<String, String>,
@@ -958,7 +1002,7 @@ fun decodeBackup(text: String, cls: (pkg: String, user: Long) -> String? = { _, 
     runCatching {
         // Not JSON at all (cut short, binary, an array): no reason, the parser's own text is no message to show
         // (notBackupReason says which).
-        val root = runCatching { JSONObject(text) }.getOrNull() ?: return Decoded(null)
+        val root = runCatching { JSONObject(text.removePrefix("\uFEFF")) }.getOrNull() ?: return Decoded(null)
         when (root.optString("format")) {
             "vulcan-backup-2" -> Decoded(readableBackupFiles(root, cls))
             "vulcan-backup-1" -> Decoded(legacyBackupFiles(root))

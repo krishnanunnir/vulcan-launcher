@@ -130,6 +130,8 @@ internal class PersonaCheck(private val inst: Instrumentation) {
                 }
                 expect("Share persona control exists", share(profile))
             }
+            val deadline = SystemClock.uptimeMillis() + 5000
+            while (chooser == null && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(50)
             expect("persona opens Android share sheet", chooser != null)
             @Suppress("DEPRECATION") val send = chooser!!.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
             expect(

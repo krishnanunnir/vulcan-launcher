@@ -511,7 +511,7 @@ fun smartCategory(declared: Int, game: Boolean, role: Int?, pkg: String, label: 
 fun smartGroups(
     groups: List<Group>,
     byName: Map<String, List<String>>,
-    keepInDrawer: Boolean = true,
+    keepInDrawer: Boolean = false,
 ): Triple<List<Group>, Int, Int> {
     val foldered = groups.filter { it.type == GroupType.FOLDER }.flatMap { it.apps }.toSet()
     var made = 0

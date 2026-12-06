@@ -9,7 +9,6 @@ import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
@@ -368,6 +367,4 @@ class IconView(
             .setInterpolator(android.view.animation.DecelerateInterpolator())
             .start()
     }
-
-    override fun onInterceptTouchEvent(ev: MotionEvent) = false
 }

@@ -335,6 +335,29 @@ class MainActivity : VulcanActivity() {
             nowAhead.prepare()
         }
     }
+    private val sweepWidgets = Runnable {
+        if (!isDestroyed && store.layoutReadable)
+            runCatching { host.appWidgetIds.toSet() }
+                .onFailure { android.util.Log.w("Vulcan", "can't list widget IDs", it) }
+                .getOrNull()
+                ?.let { ids ->
+                    val kept = keepWidgets(items) { it in ids }
+                    if (kept != items) {
+                        cutTouch()
+                        editLayout(automatic = true) { l -> l.copy(items = keepWidgets(l.items) { it in ids }) }
+                    }
+                    // Widget IDs no item holds (the process died mid-flow, a pin failed, an undo bar was cut short)
+                    // still get updates from their providers: free them. Check stored items too (PinActivity may have
+                    // pinned while paused) and any widget waiting on an active Undo snackbar.
+                    val held =
+                        items.flatMap { it.widgetIds } +
+                            store.load(sub).items.flatMap { it.widgetIds } +
+                            nowCards().flatMap { it.widgetIds } +
+                            widgetFlow.undoWidgetIds +
+                            listOfNotNull(widgetFlow.pendingWidget?.first)
+                    ids.filter { it !in held }.forEach(host::deleteAppWidgetId)
+                }
+    }
     /** Where the last touch went down, in window coordinates; menus opened by a long-press appear there. */
     val lastDown = PointF()
 
@@ -374,7 +397,14 @@ class MainActivity : VulcanActivity() {
         launcherApps = applicationContext.getSystemService(LauncherApps::class.java)
         um = getSystemService(UserManager::class.java)
         repo = AppRepo(this, store, launcherApps, um)
-        build()
+        repo.onDateIconsChanged = {
+            if (!isDestroyed) {
+                cutTouch()
+                drawer.invalidate()
+                render()
+            }
+        }
+        build(savedInstanceState?.getInt("page", -1)?.takeIf { it >= 0 })
         // On the window, once: it outlives every root a rebuild puts in it, and coverDock reads the current views.
         window.decorView.viewTreeObserver.addOnGlobalLayoutListener(coverDockListener)
         store.data
@@ -403,23 +433,9 @@ class MainActivity : VulcanActivity() {
             widgetFlow.pendingSlot = null
         }
         // A widget whose ID is gone (its app uninstalled while Vulcan wasn't running) has no view, but would hold its
-        // cells.
-        // Read once: if it throws, a second unguarded read would too, and a launcher crashing in onCreate loops.
-        if (store.layoutReadable)
-            runCatching { host.appWidgetIds.toSet() }
-                .onFailure { android.util.Log.w("Vulcan", "can't list widget IDs", it) }
-                .getOrNull()
-                ?.let { ids ->
-                    editLayout(automatic = true) { l -> l.copy(items = keepWidgets(l.items) { it in ids }) }
-                    // Widget IDs no item holds (the process died mid-flow, a pin failed, an undo bar was cut short)
-                    // still get
-                    // updates from their providers: free them.
-                    val held =
-                        items.flatMap { it.widgetIds } +
-                            nowCards().flatMap { it.widgetIds } +
-                            listOfNotNull(widgetFlow.pendingWidget?.first)
-                    ids.filter { it !in held }.forEach(host::deleteAppWidgetId)
-                }
+        // cells. Deferred past the first frame so cold start skips the AppWidgetService binder round-trip and JSON
+        // parse of Now cards. Not tied to home's lifetime so an early rebuild can't drop it.
+        mainHandler.postDelayed(sweepWidgets, 500L)
         launcherApps.registerCallback(appsCallback)
         val dateFilter =
             android.content.IntentFilter(Intent.ACTION_DATE_CHANGED).apply {
@@ -470,11 +486,6 @@ class MainActivity : VulcanActivity() {
                 }
             }
         }
-        // Rotation recreates the activity: stay on the page the user was on.
-        savedInstanceState
-            ?.getInt("page", -1)
-            ?.takeIf { it in 0 until pageLayout.pages }
-            ?.let { workspace.snapTo(it, animate = false) }
         // Just imported: put the widgets back (not when a restore was already under way and this is its restart).
         // While the welcome shows, its widgets step starts this instead, after saying what Android will ask.
         if (widgetFlow.pendingWidget == null && !welcoming) root.post { widgetFlow.restoreNextWidget() }
@@ -489,8 +500,7 @@ class MainActivity : VulcanActivity() {
     fun rebuild() {
         val page = workspace.current
         teardown()
-        build()
-        workspace.snapTo(page.coerceAtMost(pageLayout.pages - 1), animate = false)
+        build(page)
         if (dialogs.any { it.isShowing }) dialogScrim(true)
     }
 
@@ -546,10 +556,14 @@ class MainActivity : VulcanActivity() {
         )
     }
 
+    private var loadedRevision = -1L
+
     /** Everything the settings shape: palette, icons, layout and the views. At creation, and again in [rebuild]. */
     @Suppress("DEPRECATION")
-    private fun build() {
+    private fun build(initialPage: Int? = null) {
         loadItems()
+        val startPage = (initialPage ?: pageLayout.defaultPage).coerceIn(0, pageLayout.pages - 1)
+        preloadHomeIcons(startPage)
         styleWindow()
 
         val gesture = { g: String -> homeMenus.perform(looks.str("g_$g")) }
@@ -570,7 +584,7 @@ class MainActivity : VulcanActivity() {
                     indicator.position = it
                     wallpaperScroll(it)
                 }
-                snapTo(pageLayout.defaultPage.coerceAtMost(pageLayout.pages - 1), animate = false)
+                snapTo(startPage, animate = false)
             }
         val search = looks.str("searchBar")
         buildDock(gesture, search)
@@ -602,6 +616,25 @@ class MainActivity : VulcanActivity() {
         showWelcome()
     }
 
+    /**
+     * Kicks off off-thread decoding of [visiblePage] and dock icons in reverse order while [build] creates the home
+     * view hierarchy, overlapping I/O with view creation without colliding with [render]'s forward pass.
+     */
+    private fun preloadHomeIcons(visiblePage: Int) {
+        val apps = ArrayList<App>()
+        val seen = HashSet<String>()
+        fun addApp(item: Item) {
+            if (!item.isApp || item.icon.isNotEmpty()) return
+            val key = item.appKey
+            if (seen.add(key)) repo.apps[key]?.let(apps::add)
+        }
+        for (item in items) {
+            if (!isDock(item.page) && item.page != visiblePage) continue
+            if (item.folder) item.children.take(6).forEach(::addApp) else addApp(item)
+        }
+        if (apps.isNotEmpty()) repo.prefetchIcons(apps.asReversed())
+    }
+
     /** The stored items, fitted to the grid the settings give. */
     private fun loadItems() {
         sub = looks.sub
@@ -610,6 +643,7 @@ class MainActivity : VulcanActivity() {
         recolor()
         applyOrientation()
         repo.loadApps()
+        val rev = Store.layoutRevision.get()
         // Items of apps uninstalled while the launcher wasn't running (no callback came) would hold their cells unseen.
         var next =
             fit(
@@ -631,6 +665,7 @@ class MainActivity : VulcanActivity() {
                 ?.let { next = next.copy(items = next.items + it.copy(action = "clock")) }
         }
         editLayout(redraw = false, automatic = true) { next }
+        if (loadedRevision < rev) loadedRevision = rev
     }
 
     /** Transparent system bars, home drawn behind them and into the notch. */
@@ -901,7 +936,8 @@ class MainActivity : VulcanActivity() {
         super.onDestroy()
         if (!::launcherApps.isInitialized) return // handed off to home in onCreate
         lifetime.end()
-        depth.cancel()
+        repo.destroy()
+        widgetFlow.undoWidgetIds.clear()
         chrome.cancel()
         nowAhead.clear()
         if (window.decorView.viewTreeObserver.isAlive)
@@ -918,6 +954,7 @@ class MainActivity : VulcanActivity() {
         }
         mainHandler.removeCallbacks(rebuildStale)
         mainHandler.removeCallbacks(notified)
+        mainHandler.removeCallbacks(sweepWidgets)
         mainHandler.removeCallbacks(listenAgain)
         homeMenus.torchWatch?.let {
             getSystemService(android.hardware.camera2.CameraManager::class.java).unregisterTorchCallback(it)
@@ -1008,8 +1045,9 @@ class MainActivity : VulcanActivity() {
         refreshWelcome()
         setClockHidden(true)
         glance.update()
-        // PinActivity may have added an item while we were in the background.
-        reloadItems()
+        // PinActivity may have added an item while we were in the background or recreating; skip only when the stored
+        // layout revision hasn't changed since we last loaded or saved it.
+        if (loadedRevision != Store.layoutRevision.get()) reloadItems()
         // Shortcuts restored before Vulcan was the default home app: pinned now that it is, and drawn with their icons.
         if (store.data.getBoolean(REPIN_SHORTCUTS, false)) {
             repinShortcuts()
@@ -1022,7 +1060,9 @@ class MainActivity : VulcanActivity() {
 
     /** Takes [items] from the store, where PinActivity may have added something meanwhile. */
     private fun reloadItems() {
+        val rev = Store.layoutRevision.get()
         editLayout(automatic = true) { fit(store.load(sub)) }
+        if (loadedRevision < rev) loadedRevision = rev
     }
 
     /**
@@ -1160,7 +1200,7 @@ class MainActivity : VulcanActivity() {
     private fun cutTouch(cancelDrag: Boolean = true) {
         if (viewsReady) (root as? HomeRoot)?.cutTouch()
         drag.cancelPending()
-        if (cancelDrag && drag.dragSource != null && viewsReady) root.cancelDragAndDrop()
+        if (cancelDrag && drag.dragging && viewsReady) root.cancelDragAndDrop()
     }
 
     override fun handleBack() {
@@ -1211,7 +1251,10 @@ class MainActivity : VulcanActivity() {
         val next = edit(was).checked()
         if (next == was) return was
         pageLayout = next
-        if (savesNow(automatic, store::layoutReadable)) store.save(next, sub)
+        if (savesNow(automatic, store::layoutReadable)) {
+            store.save(next, sub)
+            loadedRevision = Store.layoutRevision.get()
+        }
         if (redraw) {
             if (next.pages != was.pages) rebuild() else if (next.items != was.items) render()
         }
@@ -1230,6 +1273,7 @@ class MainActivity : VulcanActivity() {
             // Both write the layout: start from the stored one, which PinActivity may have changed while we were in the
             // background.
             override fun onPackageAdded(pkg: String, user: UserHandle) {
+                cutTouch()
                 reloadItems()
                 reload(listOf(pkg))
                 // Not twice: a second MainActivity, or an app that was removed and came back, already has its icon.
@@ -1247,6 +1291,7 @@ class MainActivity : VulcanActivity() {
             // Uninstalled (an update is onPackageChanged): its icons go too, or they'd hold their cells invisibly. The
             // system has already deleted its widgets.
             override fun onPackageRemoved(pkg: String, user: UserHandle) {
+                cutTouch()
                 reloadItems()
                 editLayout(redraw = false, automatic = true) { l ->
                     l.copy(
@@ -1287,11 +1332,13 @@ class MainActivity : VulcanActivity() {
                 queued = false
                 if (isDestroyed) return@Runnable
                 val pkgs = changed.toList().also { changed.clear() }
+                val homeAffected = redraw || (items + items.flatMap { it.children }).any { it.pkg in pkgs }
+                if (homeAffected) cutTouch()
                 if (pkgs.isNotEmpty()) {
                     repo.loadApps(pkgs)
                     drawer.invalidate()
                 }
-                if (redraw || (items + items.flatMap { it.children }).any { it.pkg in pkgs }) render()
+                if (homeAffected) render()
                 redraw = false
             }
 
@@ -1317,6 +1364,7 @@ class MainActivity : VulcanActivity() {
             override fun onReceive(c: android.content.Context, i: Intent) {
                 val dated = repo.datedPackages
                 if (dated.isEmpty()) return
+                cutTouch()
                 repo.loadApps(dated)
                 drawer.invalidate()
                 render()
@@ -1329,6 +1377,7 @@ class MainActivity : VulcanActivity() {
     private val profileReceiver =
         object : android.content.BroadcastReceiver() {
             override fun onReceive(c: android.content.Context, i: Intent) {
+                cutTouch()
                 repo.loadApps()
                 drawer.invalidate()
                 render()
@@ -1435,7 +1484,10 @@ class MainActivity : VulcanActivity() {
      */
     fun resolve(item: Item, orUnavailable: Boolean = true): Pair<CharSequence, Drawable>? =
         when {
-            item.folder -> item.label to (icons.custom(item.icon) ?: folderIcon(item.children))
+            item.folder ->
+                item.label to
+                    ((if (item.icon == "first") item.children.firstOrNull()?.let { resolve(it)?.second }
+                    else icons.custom(item.icon)) ?: folderIcon(item.children))
             // The settings shortcut wears the app icon, so it takes the app's short name; "Launcher settings" didn't
             // fit.
             item.isAction ->
@@ -1488,7 +1540,7 @@ class MainActivity : VulcanActivity() {
             if (item.folder) item.children.joinToString("|") { repo.badgeKey(it.pkg, it.user) }
             else repo.badgeKey(item.pkg, item.user)
         return IconView(this, label, icon, style, badge, key).apply {
-            contentDescription = label
+            contentDescription = label.ifEmpty { if (item.folder) getString(R.string.folder) else label }
             setOnClickListener { open(item, it) }
             onSwipe =
                 when {

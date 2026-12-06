@@ -3,22 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vulcan</title>
-<meta name="description" content="A full-featured Android home screen in half a megabyte. No libraries, no internet access, no ads, trackers or analytics.">
-<meta property="og:title" content="Vulcan">
-<meta property="og:description" content="A full-featured Android home screen in half a megabyte. No libraries, no internet access.">
+<title>Vulcan — Open-source Android launcher under 1 MB (no internet permission)</title>
+<meta name="description" content="A full-featured open-source Android launcher in 0.7 MB. Grids, gestures, icon packs, widgets, smart search, and Nova backup import. No libraries, no internet access, no ads or trackers.">
+<link rel="canonical" href="https://vulcanlauncher.dev/">
+<meta property="og:title" content="Vulcan — A full Android launcher under 1 MB">
+<meta property="og:description" content="0.7 MB APK, zero third-party libraries, zero network permissions, and Nova backup import. 4× faster cold start than Nova.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://vulcanlauncher.dev/">
-<meta property="og:image" content="https://vulcanlauncher.dev/icon.png">
+<meta property="og:image" content="https://vulcanlauncher.dev/og-card.png">
 <meta property="og:image:type" content="image/png">
-<meta property="og:image:width" content="512">
-<meta property="og:image:height" content="512">
-<meta property="og:image:alt" content="Vulcan's orange sunset logo on charcoal">
-<meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="Vulcan">
-<meta name="twitter:description" content="A full-featured Android home screen in half a megabyte. No libraries, no internet access.">
-<meta name="twitter:image" content="https://vulcanlauncher.dev/icon.png">
-<meta name="twitter:image:alt" content="Vulcan's orange sunset logo on charcoal">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Vulcan: a full Android launcher under 1 MB, showing Fresh install, Appliance, and AMOLED looks alongside key stats">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Vulcan — A full Android launcher under 1 MB">
+<meta name="twitter:description" content="0.7 MB APK, zero third-party libraries, zero network permissions, and Nova backup import.">
+<meta name="twitter:image" content="https://vulcanlauncher.dev/og-card.png">
+<meta name="twitter:image:alt" content="Vulcan: a full Android launcher under 1 MB, showing Fresh install, Appliance, and AMOLED looks alongside key stats">
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
@@ -94,7 +95,7 @@
   .bars p { display: flex; justify-content: space-between; gap: 16px; margin: 0 0 10px; font-weight: 600; }
   .bars p span { font-weight: 500; color: var(--ink-2); font-variant-numeric: tabular-nums; }
   .bars i { display: block; height: 44px; background: var(--ink); }
-  .bars .v + i { width: 1.44%; min-width: 6px; background: var(--acc); }
+  .bars .v + i { width: 1.90%; min-width: 6px; background: var(--acc); }
 
   .privacy { display: grid; grid-template-columns: .9fr 1.1fr; gap: 48px; align-items: start; }
   .panel { background: var(--paper); border-radius: 16px; padding: 4px 24px; }
@@ -187,6 +188,7 @@
     <a class="brand" href="#"><img src="icon.png" width="30" height="30" alt="">Vulcan</a>
     <nav>
       <a class="jump" href="#size">Size</a>
+      <a href="benchmark.html">Benchmark</a>
       <a class="jump" href="#compare">Vs Nova</a>
       <a class="jump" href="#nova">From another launcher</a>
       <a class="jump" href="#features">Features</a>
@@ -198,12 +200,13 @@
 
 <main>
   <div class="wrap hero">
-    <h1>A full launcher in half a megabyte.</h1>
+    <h1>A full launcher under 1&nbsp;MB.</h1>
     <div>
     <p class="lede">Grids, gestures, icon packs, widgets and smart search. No libraries. No internet access.</p>
     <div class="actions">
-      <a class="pill go" href="https://github.com/krishnanunnir/vulcan-launcher/releases/latest/download/vulcan-launcher.apk">Download · 0.5 MB</a>
+      <a class="pill go" href="https://github.com/krishnanunnir/vulcan-launcher/releases/latest/download/vulcan-launcher.apk">Download · 0.7 MB</a>
       <a class="pill" href="https://f-droid.org/packages/dev.vulcanlauncher/">Get it on F-Droid</a>
+      <a class="pill" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/krishnanunnir/vulcan-launcher">Obtainium</a>
       <a class="pill" href="design/">Design your home screen</a>
     </div>
     </div>
@@ -223,7 +226,7 @@
   </div>
 
   <div class="wrap stats">
-    <div><b>0.5 MB</b><strong>The whole download</strong><span>Smaller than a single photo from your camera.</span></div>
+    <div><b>0.7 MB</b><strong>The whole download</strong><span>Smaller than a single photo from your camera.</span></div>
     <div><b>0</b><strong>Third-party libraries</strong><span>Built on Android's own APIs and nothing else.</span></div>
     <div><b>0</b><strong>Network permissions</strong><span>Nothing it does can leave your phone.</span></div>
   </div>
@@ -234,8 +237,9 @@
       <p class="intro">Download sizes, drawn to the same scale.</p>
       <div class="bars">
         <div><p>Nova Launcher 8.9.4 <span>37.1 MB</span></p><i></i></div>
-        <div><p class="v">Vulcan <span>0.5 MB</span></p><i></i></div>
+        <div><p class="v">Vulcan <span>0.7 MB</span></p><i></i></div>
       </div>
+      <p class="note">On a Galaxy S23 (Android 17, 29 Nov 2026), Vulcan started about 4× faster than Nova (144&nbsp;ms vs 565&nbsp;ms) and used 69&nbsp;MB idle memory versus Nova's 308&nbsp;MB. <a href="benchmark.html">See the full benchmark</a>.</p>
     </div>
   </section>
 
@@ -316,10 +320,11 @@
   <section class="close">
     <div class="wrap">
       <h2>Press Home. Pick Vulcan.</h2>
-      <p>Get it on F-Droid or download the APK. The wallpapers below were made for Vulcan and are free to use.</p>
+      <p>Get it on F-Droid, Obtainium, or download the APK. The wallpapers below were made for Vulcan and are free to use.</p>
       <div class="actions">
-        <a class="pill paper" href="https://github.com/krishnanunnir/vulcan-launcher/releases/latest/download/vulcan-launcher.apk">Download · 0.5 MB</a>
+        <a class="pill paper" href="https://github.com/krishnanunnir/vulcan-launcher/releases/latest/download/vulcan-launcher.apk">Download · 0.7 MB</a>
         <a class="pill" href="https://f-droid.org/packages/dev.vulcanlauncher/">Get it on F-Droid</a>
+        <a class="pill" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/krishnanunnir/vulcan-launcher">Get it on Obtainium</a>
         <a class="pill" href="wallpaper-dusk.jpg" download>Dusk wallpaper</a>
         <a class="pill" href="wallpaper-ridge.jpg" download>Ridge wallpaper</a>
         <a class="pill" href="wallpaper-backwater.jpg" download>Backwater wallpaper</a>

@@ -97,12 +97,12 @@ internal class DrawerSearch(private val a: MainActivity) {
                     null,
                 )
                 ?.use { c ->
-                    while (c.moveToNext() && out.size < 4) out +=
-                        Drawer.Entry.ContactE(
-                            c.getString(2) ?: "",
-                            photo(c.getString(3)),
-                            android.provider.ContactsContract.Contacts.getLookupUri(c.getLong(0), c.getString(1)),
-                        )
+                    while (c.moveToNext() && out.size < 4) {
+                        val uri =
+                            android.provider.ContactsContract.Contacts.getLookupUri(c.getLong(0), c.getString(1))
+                                ?: continue
+                        out += Drawer.Entry.ContactE(c.getString(2) ?: "", photo(c.getString(3)), uri)
+                    }
                 }
         }
         return out
@@ -315,6 +315,7 @@ internal class DrawerSearch(private val a: MainActivity) {
     @Volatile private var opening = 0
 
     fun forget() {
+        cancel()
         opening++
         shortcuts = null
         storeChecked = false

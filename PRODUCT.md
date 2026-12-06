@@ -7,18 +7,19 @@
 android
 
 ## Users
-People leaving Nova Launcher. They depend on its depth (grids, gestures, icon packs, drawer groups, backups) but no longer want ads, trackers or an activity logger running on their home screen. They want a launcher they can install and trust, and import their Nova setup into, without losing the features they rely on.
+People leaving a heavy or untrusted launcher: Nova first, and also Lawnchair and Octopi. They depend on that depth (grids, gestures, icon packs, drawer groups, backups) but no longer want ads, trackers or an activity logger running on their home screen. They want a launcher they can install and trust, and import their old setup into, without losing the features they rely on.
 
 ## Product Purpose
 Vulcan is an Android home-screen launcher written from scratch. It covers what people use Nova for, with no network access at all. It succeeds when a Nova user can switch over, import their backup, and not miss anything, while knowing that nothing the launcher does can leave the phone.
 
 ## Positioning
-It has no `INTERNET` permission, and the Permissions table in docs/PERMISSIONS.md justifies every permission it does request. Privacy is a property of the manifest, not a policy promise. It matches Nova's feature depth and comes with its own calm default look, not a Nova clone or an iOS clone.
+It has no `INTERNET` permission, and the Permissions table in docs/PERMISSIONS.md justifies every permission it does request. Privacy is a property of the manifest, not a policy promise. It is a full launcher in a sub-megabyte download with zero third-party libraries, and it starts faster and uses less memory than the launchers it replaces. It matches Nova's feature depth and comes with its own calm default look, not a Nova clone or an iOS clone.
 
 ## Operating Context
 - Used hundreds of times a day as the phone's home screen: one-handed, quick glances, launching apps, gestures, drag and drop.
-- Users arrive with a Nova backup and expect it to import cleanly.
-- Distributed through F-Droid: open source, no proprietary dependencies, reproducible builds.
+- Users arrive with a Nova, Lawnchair or Octopi backup and expect it to import cleanly.
+- Distributed through F-Droid, Obtainium and the APK on GitHub releases: open source, no proprietary dependencies, reproducible builds.
+- The website, vulcanlauncher.dev (source in `docs/`), carries the landing page, the privacy page, the benchmark and the style designer at `/design/`.
 - Runs on stock Android and OEM skins. Samsung One UI is the primary test device, and some platform features (cross-window blur) behave differently there.
 
 ## Capabilities and Constraints
@@ -34,6 +35,7 @@ It has no `INTERNET` permission, and the Permissions table in docs/PERMISSIONS.m
 
 ## Evidence on Hand
 - The "no INTERNET permission" claim can be checked with `aapt2 dump permissions` on any release APK.
+- Size, cold start, memory and jank figures against Nova, Lawnchair and Octopi are in `docs/benchmark.html` and the README table; `tools/perf/release-check.sh` re-runs them. Quote only measured numbers, with the device and date.
 - Don't invent user counts, testimonials or press.
 
 ## Product Principles

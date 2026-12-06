@@ -86,8 +86,8 @@ fun shows(surface: Surface, kind: Profile, hidden: Boolean, reveal: Boolean = fa
     }
 
 class Spaces(private val um: UserManager, private val launcherApps: LauncherApps, private val store: Store) {
-    private var kinds = emptyMap<UserHandle, Profile>()
-    private var states = emptyMap<UserHandle, SpaceState>()
+    @Volatile private var kinds = emptyMap<UserHandle, Profile>()
+    @Volatile private var states = emptyMap<UserHandle, SpaceState>()
     // ponytail: kept in memory only, so after a restart the first press of the work switch learns it again.
     private val refused = HashSet<UserHandle>()
 

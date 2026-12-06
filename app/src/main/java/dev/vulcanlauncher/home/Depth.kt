@@ -1,10 +1,8 @@
 package dev.vulcanlauncher.home
 
-import android.animation.ValueAnimator
 import android.os.Build
 import android.view.View
 import dev.vulcanlauncher.MainActivity
-import dev.vulcanlauncher.drawer.EASE
 import dev.vulcanlauncher.model.DrawerStyle
 import dev.vulcanlauncher.model.drawerStyle
 import dev.vulcanlauncher.ui.housing
@@ -31,15 +29,11 @@ class Depth(private val a: MainActivity) {
     var value = 0f
         private set
 
-    private var anim: ValueAnimator? = null
     private var lastRenderContent: View? = null
     private var lastBlurRadius = -1f
     private var lastBgBlurRadius = -1
 
-    fun set(p: Float, blur: Boolean = true) = applyDepth(p, blur, fromAnim = false)
-
-    private fun applyDepth(p: Float, blur: Boolean, fromAnim: Boolean) {
-        if (!fromAnim) cancel()
+    fun set(p: Float, blur: Boolean = true) {
         val clamped = p.coerceIn(0f, 1f)
         value = clamped
         // Dark status and navigation bar icons while a light panel covers home ("darkStatusIcons" is only for the
@@ -96,52 +90,16 @@ class Depth(private val a: MainActivity) {
         }
     }
 
-    /** Animates [set] to 1 ([on]) or 0. */
-    fun blur(on: Boolean, animate: Boolean = false, duration: Long = 340) {
-        cancel()
-        val to = if (on) 1f else 0f
-        if (!animate) {
-            applyDepth(to, blur = true, fromAnim = false)
-            return
-        }
-        val alive = a.lifetime.token()
-        anim =
-            ValueAnimator.ofFloat(value, to).apply {
-                this.duration = duration
-                interpolator = EASE
-                addUpdateListener { if (alive()) applyDepth(it.animatedValue as Float, blur = true, fromAnim = true) }
-                addListener(
-                    object : android.animation.AnimatorListenerAdapter() {
-                        override fun onAnimationEnd(animation: android.animation.Animator) {
-                            if (anim === animation) anim = null
-                        }
-
-                        override fun onAnimationCancel(animation: android.animation.Animator) {
-                            if (anim === animation) anim = null
-                        }
-                    },
-                )
-                start()
-            }
-    }
-
     /** Back to 0 for a rebuild. Through [set], not the field alone: the window's blur outlives the old views. */
     fun reset() {
-        cancel()
         lastRenderContent = null
         lastBlurRadius = -1f
         lastBgBlurRadius = -1
-        if (a.viewsReady) applyDepth(0f, blur = true, fromAnim = false)
+        if (a.viewsReady) set(0f, blur = true)
         else {
             value = 0f
             if (Build.VERSION.SDK_INT >= 31) a.window.setBackgroundBlurRadius(0)
         }
-    }
-
-    /** Stops any running fade when the activity is destroyed. */
-    fun cancel() {
-        anim?.cancel()
-        anim = null
     }
 }
 

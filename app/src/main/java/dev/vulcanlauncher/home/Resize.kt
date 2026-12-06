@@ -15,8 +15,8 @@ import kotlin.math.roundToInt
  * Drag handles on a widget's edges: the widget follows them, and tapping outside keeps the new size. Home stays as it
  * is behind (#121).
  */
-fun MainActivity.showResize(cell: CellLayout, item: Item, v: View, minW: Int, minH: Int, canW: Boolean, canH: Boolean) {
-    val frame = ResizeFrame(this, cell, item, v, minW, minH, canW, canH)
+fun MainActivity.showResize(cell: CellLayout, item: Item, v: View, minW: Int, minH: Int) {
+    val frame = ResizeFrame(this, cell, item, v, minW, minH)
     showOverlay(
         Overlay(
             OverlayKind.RESIZE,
@@ -45,8 +45,6 @@ class ResizeFrame(
     private var widget: View,
     private val minW: Int,
     private val minH: Int,
-    private val canW: Boolean,
-    private val canH: Boolean,
 ) : View(a) {
     fun rebind(v: View) {
         widget = v
@@ -98,25 +96,21 @@ class ResizeFrame(
         paint.color = a.accent
         canvas.drawRoundRect(rc, 8 * a.dp, 8 * a.dp, paint)
         paint.style = Paint.Style.FILL
-        handles(rc).forEachIndexed { i, (x, y) ->
-            if (if (i % 2 == 0) canW else canH) canvas.drawCircle(x, y, 9 * a.dp, paint)
-        }
+        handles(rc).forEach { (x, y) -> canvas.drawCircle(x, y, 9 * a.dp, paint) }
         // A handle by the screen's edge is the frame's, not the back gesture's (#127). Here, not onLayout: resizing
         // moves
         // the handles without a layout. Set only on change, so no work on most frames.
         if (android.os.Build.VERSION.SDK_INT >= 29) {
             val reach = (32 * a.dp).toInt()
             val rects =
-                handles(rc)
-                    .filterIndexed { i, _ -> if (i % 2 == 0) canW else canH }
-                    .map { (x, y) ->
-                        android.graphics.Rect(
-                            x.toInt() - reach,
-                            y.toInt() - reach,
-                            x.toInt() + reach,
-                            y.toInt() + reach,
-                        )
-                    }
+                handles(rc).map { (x, y) ->
+                    android.graphics.Rect(
+                        x.toInt() - reach,
+                        y.toInt() - reach,
+                        x.toInt() + reach,
+                        y.toInt() + reach,
+                    )
+                }
             if (rects != systemGestureExclusionRects) systemGestureExclusionRects = rects
         }
     }
@@ -129,9 +123,7 @@ class ResizeFrame(
                 edge =
                     handles(rc)
                         .withIndex()
-                        .firstOrNull { (i, p) ->
-                            (if (i % 2 == 0) canW else canH) && hypot(ev.x - p.first, ev.y - p.second) < 32 * a.dp
-                        }
+                        .firstOrNull { (_, p) -> hypot(ev.x - p.first, ev.y - p.second) < 32 * a.dp }
                         ?.index ?: -1
                 if (edge < 0 && !rc.contains(ev.x, ev.y)) a.closeOverlay()
             }

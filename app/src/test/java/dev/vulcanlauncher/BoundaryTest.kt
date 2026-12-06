@@ -232,7 +232,7 @@ class BoundaryTest {
             1..2) { // the next start on the same build reads it the same way: nothing saved over it in between
             val l = loadLayout(newer, sequenceOf("not a backup", backup), 1)
             assertTrue(l.standIn)
-            assertEquals(mine, l.items)
+            assertEquals(mine, l.layout.items)
             assertEquals("layout-v4.json", l.setAside)
             // What Store.layoutReadable checks before the saves and sweeps that would act on the stand-in.
             assertNull(decodeLayout(newer["items"], newer["version"], newer["sub"]).value)
@@ -240,15 +240,15 @@ class BoundaryTest {
         // A build that reads version 4 gets the stored layout back, not the stand-in.
         val back = loadLayout(newer, sequenceOf(backup), 1, readable = 4)
         assertEquals(false, back.standIn)
-        assertEquals(listOf(Item(0, 0, 0, pkg = "n")), back.items)
+        assertEquals(listOf(Item(0, 0, 0, pkg = "n")), back.layout.items)
         // The first edit saves as usual (layoutFile is what Store.save writes), and from then on that is what loads.
         val edited = loadLayout(layoutFile(mine + Item(0, 1, 0, pkg = "b"), 1, 1, 0), sequenceOf(backup), 1)
         assertEquals(false, edited.standIn)
-        assertEquals(mine + Item(0, 1, 0, pkg = "b"), edited.items)
+        assertEquals(mine + Item(0, 1, 0, pkg = "b"), edited.layout.items)
         assertNull(edited.setAside)
         // No backup to recover from: home is empty, and still a stand-in. A value of the wrong type is unreadable, not
         // empty.
-        assertTrue(loadLayout(mapOf("items" to 7), emptySequence(), 1).let { it.standIn && it.items.isEmpty() })
+        assertTrue(loadLayout(mapOf("items" to 7), emptySequence(), 1).let { it.standIn && it.layout.items.isEmpty() })
         assertEquals(false, loadLayout(emptyMap(), emptySequence(), 1).standIn)
     }
 }

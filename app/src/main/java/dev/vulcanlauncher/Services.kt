@@ -72,8 +72,11 @@ class BadgeService : NotificationListenerService() {
                 return false
         } else if (!sbn.isClearable) return false
         val extras = n.extras ?: return false
-        return !(extras.getCharSequence(android.app.Notification.EXTRA_TITLE).isNullOrEmpty() &&
-            extras.getCharSequence(android.app.Notification.EXTRA_TEXT).isNullOrEmpty())
+        return runCatching {
+                !(extras.getCharSequence(android.app.Notification.EXTRA_TITLE).isNullOrEmpty() &&
+                    extras.getCharSequence(android.app.Notification.EXTRA_TEXT).isNullOrEmpty())
+            }
+            .getOrDefault(false)
     }
 
     private fun refresh() {

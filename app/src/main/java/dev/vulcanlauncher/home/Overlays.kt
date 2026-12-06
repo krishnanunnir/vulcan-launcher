@@ -9,12 +9,11 @@ import dev.vulcanlauncher.ui.snackbar
 
 /**
  * What can be open over home. Panels (all but [MENU]) take one slot, a menu its own slot above them, so a folder's ⋮
- * menu opens over its folder. [depth]: home recedes (blur, scale) behind it; folders keep home as it is, as in
- * Launcher3. [darkScrim]: it sits on a dark scrim, which keeps light status bar icons over it.
+ * menu opens over its folder. [darkScrim]: it sits on a dark scrim, which keeps light status bar icons over it.
  */
-enum class OverlayKind(val depth: Boolean = false, val darkScrim: Boolean = false) {
+enum class OverlayKind(val darkScrim: Boolean = false) {
     FOLDER,
-    OVERVIEW(depth = true, darkScrim = true),
+    OVERVIEW(darkScrim = true),
     RESIZE,
     NOW,
     MENU,
@@ -126,7 +125,16 @@ fun MainActivity.showUndo(item: Item, finalize: () -> Unit) {
         finalize()
         return
     }
-    snackbar(getString(R.string.item_removed), onTimeout = finalize) {
+    val ids = item.widgetIds
+    widgetFlow.undoWidgetIds += ids
+    snackbar(
+        getString(R.string.item_removed),
+        onTimeout = {
+            widgetFlow.undoWidgetIds -= ids
+            finalize()
+        },
+    ) {
+        widgetFlow.undoWidgetIds -= ids
         // Its page may have been removed or its cells taken in the meantime: it then goes to the first free spot.
         val validPage = isDock(item.page) || item.page in 0 until pageLayout.pages
         val occupied =

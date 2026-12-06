@@ -116,7 +116,6 @@ class Palette(
     /** A container tone; under a custom background, that background stepped toward the text by [f]. */
     private fun step(f: Float, tone: Int) = ov["surface"]?.let { blend(it, onSurface, f) } ?: tone
 
-    val surfaceLow = step(0.03f, r(n1, 96, 10, 0xFFE4E2DC, 0xFF2E2E2B))
     val surfaceContainer = step(0.05f, r(n1, 94, 12, 0xFFDEDBD5, 0xFF33332F))
     val surfaceHigh = step(0.08f, r(n1, 92, 17, 0xFFD8D5CE, 0xFF383834))
     val surfaceHighest = step(0.11f, r(n1, 90, 22, 0xFFD1CEC7, 0xFF3E3E3A))

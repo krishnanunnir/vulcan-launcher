@@ -97,6 +97,29 @@ class StoreTest {
         assertEquals(listOf("d", "a", "b"), rotatedBackups("d", listOf("a", "b", "c"), 3))
         assertEquals(listOf("a"), rotatedBackups("a", emptyList(), 3))
         assertEquals(listOf("a", "b"), rotatedBackups("a", listOf("a", "b", "b"), 3))
+        // Changing only launch counts must not evict older distinct backups.
+        val day1 = """{"home":[{"page":0}],"data":{"launches":{"a/b/0":1}}}"""
+        val day2 = """{"home":[{"page":0}],"data":{"launches":{"a/b/0":2}}}"""
+        val older = """{"home":[{"page":1}],"data":{"launches":{"a/b/0":1}}}"""
+        assertEquals(listOf(day2, older), rotatedBackups(day2, listOf(day1, older), 3))
+        assertEquals(backupIdentity(day1), backupIdentity(day2))
+    }
+
+    @Test
+    fun explicitJsonNullFieldsDecodeAsEmptyStrings() {
+        val json =
+            """[{"page":0,"x":1,"y":2,"pkg":"com.example","cls":"com.example.Main","shortcutId":null,"action":null,"label":null,"icon":null,"swipe":null}]"""
+        val items = itemsFromJson(json)
+        assertEquals(1, items.size)
+        val item = items[0]
+        assertEquals("", item.shortcutId)
+        assertEquals("", item.action)
+        assertEquals("", item.label)
+        assertEquals("", item.icon)
+        assertEquals("", item.swipe)
+        assertEquals(true, item.isApp)
+        assertEquals(false, item.isAction)
+        assertEquals(false, item.isShortcut)
     }
 
     @Test
@@ -237,13 +260,8 @@ class StoreTest {
     }
 
     @Test
-    fun widgetSizesStayInTheGridAndHonourResizeMode() {
-        assertEquals(
-            listOf(2 to 1, 3 to 1, 2 to 2, 3 to 2),
-            widgetSizes(1, 4, 2, 1, 2, 1, 4, 6, canW = true, canH = true),
-        )
-        assertEquals(listOf(2 to 1, 2 to 2), widgetSizes(1, 4, 2, 1, 2, 1, 4, 6, canW = false, canH = true))
-        assertEquals(listOf(4 to 6), widgetSizes(0, 0, 4, 6, 1, 1, 4, 6, canW = false, canH = false))
+    fun widgetSizesStayInTheGrid() {
+        assertEquals(listOf(2 to 1, 3 to 1, 2 to 2, 3 to 2), widgetSizes(1, 4, 2, 1, 4, 6))
     }
 
     @Test

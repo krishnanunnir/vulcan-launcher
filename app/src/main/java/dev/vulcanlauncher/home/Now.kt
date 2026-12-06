@@ -107,7 +107,7 @@ fun MainActivity.addNowCard() {
                 return@setItems
             }
             // As Nova's new drawer tab: name it, then tick its apps in the same list (icons, search) drawer groups use.
-            askName(getString(R.string.now_card_apps), "") { name ->
+            askName(getString(R.string.now_card_apps)) { name ->
                 appSwitches(name, emptyList()) { keys ->
                     val picked =
                         keys.mapNotNull(repo.apps::get).map {
@@ -891,20 +891,23 @@ class NowPanel(private val a: MainActivity) : FrameLayout(a) {
         return false
     }
 
+    private var dragStart = 1f
+
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = ev.rawX
                 downY = ev.rawY
-                anim?.cancel()
             }
             MotionEvent.ACTION_MOVE -> {
                 val dx = downX - ev.rawX
                 if (
                     dx > slop && dx > 2 * kotlin.math.abs(ev.rawY - downY) && !childCanScrollRight(this, downX, downY)
                 ) {
+                    anim?.cancel()
                     parent?.requestDisallowInterceptTouchEvent(true) // a child claim on home's touch
                     downX = ev.rawX // follow from here, without jumping the slop
+                    dragStart = progress
                     velocity = android.view.VelocityTracker.obtain()
                     return true
                 }
@@ -916,9 +919,9 @@ class NowPanel(private val a: MainActivity) : FrameLayout(a) {
     override fun onTouchEvent(ev: MotionEvent): Boolean {
         val v = velocity ?: return super.onTouchEvent(ev)
         v.addMovement(ev)
-        val x = minOf(0f, ev.rawX - downX)
+        val x = ev.rawX - downX
         when (ev.actionMasked) {
-            MotionEvent.ACTION_MOVE -> progress = 1 + x / maxOf(1, width)
+            MotionEvent.ACTION_MOVE -> progress = (dragStart + x / maxOf(1, width)).coerceIn(0f, 1f)
             MotionEvent.ACTION_UP,
             MotionEvent.ACTION_CANCEL -> {
                 v.computeCurrentVelocity(1000)

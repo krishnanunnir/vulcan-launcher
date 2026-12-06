@@ -94,26 +94,9 @@ fun android.appwidget.AppWidgetProviderInfo.targetCells(): Pair<Int, Int>? =
         targetCellWidth to targetCellHeight
     else null
 
-/**
- * Widget sizes (w to h, in cells) reachable from its top corner at ([x], [y]) inside a [cols]×[rows] grid: at least
- * [minW]×[minH], and only the current width or height along an axis the provider doesn't let resize.
- */
-fun widgetSizes(
-    x: Int,
-    y: Int,
-    w: Int,
-    h: Int,
-    minW: Int,
-    minH: Int,
-    cols: Int,
-    rows: Int,
-    canW: Boolean,
-    canH: Boolean,
-): List<Pair<Int, Int>> {
-    val ws = if (canW) (minW..cols - x).toList() else listOf(w)
-    val hs = if (canH) (minH..rows - y).toList() else listOf(h)
-    return hs.flatMap { hh -> ws.map { ww -> ww to hh } }
-}
+/** Widget sizes (w to h, in cells) reachable from its top corner at ([x], [y]) inside a [cols]×[rows] grid. */
+fun widgetSizes(x: Int, y: Int, minW: Int, minH: Int, cols: Int, rows: Int): List<Pair<Int, Int>> =
+    (minH..rows - y).flatMap { hh -> (minW..cols - x).map { ww -> ww to hh } }
 
 /** Deletes home page [page]: its items are dropped and later pages shift left. Returns kept items and dropped ones. */
 fun removePage(items: List<Item>, page: Int): Pair<List<Item>, List<Item>> {

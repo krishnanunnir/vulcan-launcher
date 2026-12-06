@@ -6,3 +6,4 @@ backup-prefs/
 *.apk.idsig
 *.tar
 __pycache__/
+settings.json

@@ -6,7 +6,8 @@ import java.util.Locale
 // its paged style, Arrange apps, the Folders page's preview and the import review all ask here instead of deciding for
 // themselves. Two copies of this rule once disagreed (#144: "Sorted with apps" showed sorted in the preview and put the
 // folders after the apps in the drawer); DrawerOrderTest fails the build if a second copy comes back.
-// Search is the one deliberate exception: it ranks by match (searchOrder, Search.kt), the drawer's order breaking ties.
+// Search is the one deliberate exception: it ranks by match (searchOrderNormalized, Search.kt), the drawer's order
+// breaking ties.
 
 /** The drawer's sorts, stored in looks.drawerSort by [key]. [SORTS] lists the same keys for the settings, in order. */
 enum class DrawerSort(val key: String) {

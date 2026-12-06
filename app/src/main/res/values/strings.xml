@@ -437,6 +437,7 @@
     <string name="edit">Edit</string>
     <string name="edit_app">Edit app</string>
     <string name="icon_default_option">Default icon</string>
+    <string name="icon_first_app">First app\'s icon</string>
     <string name="icon_from_pack">From %1$s</string>
     <string name="icon_from_gallery">Image from gallery</string>
     <string name="icon_from_app">Another app\'s icon</string>
@@ -547,6 +548,8 @@
     <string name="item_removed">Item removed</string>
     <string name="undo">Undo</string>
     <string name="search_apps">Search apps</string>
+    <string name="search_widgets">Search widgets</string>
+    <string name="widgets_no_match">No matching widgets</string>
     <string name="search_list">Search</string>
     <string name="more_options">More options</string>
     <string name="folder_select_apps">Select apps</string>

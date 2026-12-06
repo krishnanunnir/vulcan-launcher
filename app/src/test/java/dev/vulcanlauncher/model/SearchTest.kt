@@ -10,9 +10,15 @@ class SearchTest {
     fun searchKeepsTheDrawersOrderBetweenEqualMatches() {
         // Given in the drawer's order (here Z–A): the best match first, then equal matches as the drawer has them.
         val drawer = listOf("Maps Go", "Maps", "Gmail", "Google Maps")
-        assertEquals(listOf("Maps Go", "Maps", "Google Maps"), searchOrder(drawer, { it }, "maps"))
-        assertEquals(listOf("Maps", "Maps Go", "Google Maps"), searchOrder(drawer.reversed(), { it }, "maps"))
-        assertEquals(emptyList<String>(), searchOrder(drawer, { it }, "zzz"))
+        assertEquals(
+            listOf("Maps Go", "Maps", "Google Maps"),
+            searchOrderNormalized(drawer, ::searchForm, searchForm("maps")),
+        )
+        assertEquals(
+            listOf("Maps", "Maps Go", "Google Maps"),
+            searchOrderNormalized(drawer.reversed(), ::searchForm, searchForm("maps")),
+        )
+        assertEquals(emptyList<String>(), searchOrderNormalized(drawer, ::searchForm, searchForm("zzz")))
     }
 
     @Test
@@ -47,18 +53,6 @@ class SearchTest {
         assertEquals(1, matchScore("YouTube", "you tube"))
         assertEquals("\uD801\uDC28", searchForm("\uD801\uDC00")) // supplementary-plane Unicode letter
         assertTrue(matchScore("Calendar", "cal") > matchScore("Local", "cal"))
-        assertEquals(1, editDistance("ab", "ba"))
-        assertEquals(3, editDistance("", "abc"))
-        // Normalized search matches searchOrder identically
-        val apps = listOf("Google Maps", "Maps Go", "Gmail", "WhatsApp", "Spotify", "Café Reader", "Wi-Fi Analyzer")
-        val pre = apps.map { it to searchForm(it) }
-        for (q in listOf("map", "gm", "whtsapp", "wahtsapp", "whats app", "cafe", "wifi", "google m", "zzz")) {
-            assertEquals(
-                q,
-                searchOrder(apps, { it }, q),
-                searchOrderNormalized(pre, { it.second }, searchForm(q)).map { it.first },
-            )
-        }
     }
 
     @Test

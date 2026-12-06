@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Export Play listing graphics and the public policy from repository-owned sources.
+"""Export Play listing graphics from repository-owned sources.
 
 Requires Pillow. Does not publish anything or read signing credentials.
 """
-from html import escape
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -14,25 +13,6 @@ IMAGES = METADATA / "images"
 
 
 def main():
-    policy = (ROOT / "app/src/main/res/raw/privacy_policy.txt").read_text()
-    blocks = policy.strip().split("\n\n")
-    html = ["<!doctype html><html lang='en'><meta charset='utf-8'>",
-            "<meta name='viewport' content='width=device-width, initial-scale=1'>",
-            "<title>Vulcan Privacy Policy</title>",
-            "<style>body{margin:48px auto;padding:0 24px;max-width:760px;background:#e9e7e2;"
-            "color:#2a2a28;font:17px/1.65 system-ui,sans-serif}h1{font-size:36px}h2{font-size:23px;"
-            "margin-top:36px}a{color:inherit}p{white-space:pre-line}</style><main>"]
-    title, date = blocks[0].split("\n", 1)
-    html += [f"<h1>{escape(title)}</h1><p>{escape(date)}</p>"]
-    for block in blocks[1:]:
-        if "\n" in block:
-            heading, body = block.split("\n", 1)
-            html.append(f"<h2>{escape(heading)}</h2><p>{escape(body)}</p>")
-        else:
-            html.append(f"<p>{escape(block)}</p>")
-    html.append("<p><a href='./'>Vulcan home</a></p></main></html>")
-    (ROOT / "docs/privacy.html").write_text("\n".join(html) + "\n")
-
     # Store icons must be opaque; keep the approved artwork's colour and geometry.
     icon = Image.open(IMAGES / "icon.png").convert("RGBA")
     opaque = Image.new("RGB", icon.size, "#2A2A28")
@@ -97,7 +77,7 @@ def main():
             image.save(screenshots / image_path.name, quality=95)
             w, h = image.size
             assert min(w, h) >= 320 and max(w, h) <= 3840 and max(w, h) <= 2 * min(w, h), image_path
-    print("Public policy and Play graphics exported; metadata limits verified.")
+    print("Play graphics exported; metadata limits verified.")
 
 
 if __name__ == "__main__":

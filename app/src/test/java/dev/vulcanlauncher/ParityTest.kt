@@ -236,6 +236,10 @@ class ParityTest {
             slots.forEach { assertTrue("$s $n", it.cx - it.size / 2 >= -0.01f && it.cx + it.size / 2 <= 1.01f) }
         }
         assertEquals(4, folderPreview("grid", 9, false).size)
+        assertEquals(
+            listOf(0.3f to 0.3f, 0.7f to 0.3f, 0.5f to 0.7f),
+            folderPreview("grid", 3, false).map { it.cx to it.cy },
+        )
         assertEquals(0.56f, folderPreview("grid", 3, true)[0].size)
         assertTrue(folderPreview("grid", 0, false).isEmpty())
     }
