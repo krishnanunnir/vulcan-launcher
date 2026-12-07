@@ -2,6 +2,7 @@ package dev.vulcanlauncher
 
 import dev.vulcanlauncher.drawer.TabChipBounds
 import dev.vulcanlauncher.drawer.drawerOpens
+import dev.vulcanlauncher.drawer.drawerPageIndicatorStyle
 import dev.vulcanlauncher.drawer.layoutTabChips
 import dev.vulcanlauncher.drawer.swipeDuration
 import dev.vulcanlauncher.drawer.swipedTab
@@ -93,6 +94,16 @@ class SwipedTabTest {
         org.junit.Assert.assertNull(swipedTab(keys, "Games", true, wrap = false))
         org.junit.Assert.assertNull(swipedTab(keys, "", false, wrap = false))
         org.junit.Assert.assertEquals("work", swipedTab(keys, "", true, wrap = false))
+    }
+
+    @Test
+    fun drawerPageIndicatorFollowsHomeSettingWithSignalFallback() {
+        assertEquals("plain", drawerPageIndicatorStyle("plain"))
+        assertEquals("signal", drawerPageIndicatorStyle("signal"))
+        assertEquals("dots", drawerPageIndicatorStyle("dots"))
+        assertEquals("line", drawerPageIndicatorStyle("line"))
+        assertEquals("signal", drawerPageIndicatorStyle("none"))
+        assertEquals("signal", drawerPageIndicatorStyle(""))
     }
 }
 

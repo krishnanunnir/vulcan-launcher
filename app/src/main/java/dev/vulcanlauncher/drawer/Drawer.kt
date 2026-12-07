@@ -21,6 +21,7 @@ import dev.vulcanlauncher.home.ExtSearchHit
 import dev.vulcanlauncher.home.GlyphIcon
 import dev.vulcanlauncher.home.HomeRoot
 import dev.vulcanlauncher.home.HomeShows
+import dev.vulcanlauncher.home.Indicator
 import dev.vulcanlauncher.home.PullFrom
 import dev.vulcanlauncher.home.Workspace
 import dev.vulcanlauncher.home.closeOverlay
@@ -238,6 +239,13 @@ fun swipedTab(keys: List<String>, current: String, forward: Boolean, wrap: Boole
     return if (wrap) keys[i.mod(keys.size)] else keys.getOrNull(i)
 }
 
+/**
+ * Page indicator style for horizontal drawer pages: follows the Home page indicator setting, falling back to signal
+ * dots when Home's indicator is turned off so paged drawers always keep a visual cue.
+ */
+internal fun drawerPageIndicatorStyle(homeIndicator: String): String =
+    if (homeIndicator == "none" || homeIndicator.isBlank()) "signal" else homeIndicator
+
 /** Tag on a drawer view that shows an app, so GridView can hand it back for another app. */
 private const val APP_VIEW = "app"
 
@@ -387,6 +395,21 @@ class Drawer(private val a: MainActivity) {
     private val index = LetterIndex()
     private val searchIcon = android.widget.ImageView(a).apply { setImageDrawable(a.symbol("search")) }
     private val pager = Workspace(a)
+    /**
+     * Bottom page indicator for horizontal drawer pages; follows Home's indicator style with signal dots as fallback.
+     */
+    private val pageIndicator: Indicator? =
+        if (style == DrawerStyle.PAGES)
+            Indicator(
+                a,
+                0,
+                drawerPageIndicatorStyle(a.looks.str("indicator")),
+                a.panelText,
+                a.m3.signalInk,
+                shadow = false,
+                collapseWhenSingle = false,
+            )
+        else null
     private val search: EditText =
         EditText(a).apply {
             hint = a.getString(R.string.search_apps)
@@ -665,6 +688,7 @@ class Drawer(private val a: MainActivity) {
                 if (style == DrawerStyle.PAGES) addView(frequentRow, LinearLayout.LayoutParams(-1, -2))
                 addView(privateBar, LinearLayout.LayoutParams(-1, -2).apply { setMargins(pad, 0, pad / 2, 0) })
                 if (!fromBottom) addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+                if (pageIndicator != null) addView(pageIndicator, LinearLayout.LayoutParams(-1, (22 * a.dp).toInt()))
                 if (bottomBar) {
                     addView(extResultsRow, LinearLayout.LayoutParams(-1, -2))
                     addView(bar, barParams)
@@ -806,6 +830,9 @@ class Drawer(private val a: MainActivity) {
     }
 
     init {
+        if (style == DrawerStyle.PAGES) {
+            pager.onScroll = { pageIndicator?.position = it }
+        }
         peek.apply {
             lay()
             adapter = peekAdapter
@@ -874,7 +901,10 @@ class Drawer(private val a: MainActivity) {
      */
     private fun forgetPosition() {
         tab = homeTab
-        if (style == DrawerStyle.PAGES) pager.snapTo(0, animate = false)
+        if (style == DrawerStyle.PAGES) {
+            pager.snapTo(0, animate = false)
+            pageIndicator?.position = 0f
+        }
         forgetScroll = true
         grid.requestLayout()
     }
@@ -1582,7 +1612,10 @@ class Drawer(private val a: MainActivity) {
             grid.visibility = if (list) View.VISIBLE else View.GONE
             pager.visibility = if (list) View.GONE else View.VISIBLE
         }
-        if (list) adapter.notifyDataSetChanged() else buildPages()
+        if (list) {
+            pageIndicator?.visibility = View.GONE
+            adapter.notifyDataSetChanged()
+        } else buildPages()
     }
 
     private fun buildPages() {
@@ -1612,6 +1645,8 @@ class Drawer(private val a: MainActivity) {
             }
         val target = page.coerceIn(0, pager.childCount - 1)
         pager.snapTo(target, animate = false)
+        pageIndicator?.count = pager.childCount
+        pageIndicator?.position = target.toFloat()
     }
 
     /** [recycled]: a view GridView no longer shows; an app's view is rebound instead of built again. */
