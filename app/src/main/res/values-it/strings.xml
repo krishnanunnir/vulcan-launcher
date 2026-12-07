@@ -615,7 +615,7 @@
     <string name="list_or">%1$s o %2$s</string>
     <string name="not_vulcan_backup">Non è un backup di Vulcan</string>
     <string name="backup_empty">Il file è vuoto. Il salvataggio del backup potrebbe non essere stato completato.</string>
-    <string name="backup_other_launcher">Backup di un altro launcher: utilizza l'opzione Importa qui sotto.</string>
+    <string name="backup_other_launcher">Backup di un altro launcher: utilizza l’opzione Importa qui sotto.</string>
     <string name="backup_newer">Effettuato con una versione più recente di Vulcan. Aggiorna prima Vulcan per ripristinarlo.</string>
     <string name="backup_too_large">Il file è troppo grande per essere un backup</string>
     <string name="auto_backup_not_saved">Impossibile salvare il backup automatico</string>
@@ -826,11 +826,11 @@
     <string name="done">Fine</string>
     <string name="delete_group_title">Eliminare %s?</string>
     <plurals name="delete_tab_message">
-        <item quantity="one">Verrà rimossa solo la scheda. La sua app resterà nel drawer.</item>
+        <item quantity="one">Verrà rimossa solo la scheda. La sua %d app resterà nel drawer.</item>
         <item quantity="other">Verrà rimossa solo la scheda. Le sue %d app resteranno nel drawer.</item>
     </plurals>
     <plurals name="delete_folder_message">
-        <item quantity="one">Verrà rimossa solo la cartella. La sua app tornerà nel drawer.</item>
+        <item quantity="one">Verrà rimossa solo la cartella. La sua %d app tornerà nel drawer.</item>
         <item quantity="other">Verrà rimossa solo la cartella. Le sue %d app torneranno nel drawer.</item>
     </plurals>
     <plurals name="screens">

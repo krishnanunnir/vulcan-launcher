@@ -54,8 +54,6 @@
     <string name="padding_sides">Esquerda &amp; direita</string>
     <string name="padding_top">Superior</string>
     <string name="padding_bottom">Inferior</string>
-    <string name="padding_value" translatable="false">%1$d × %2$d dp</string>
-    <string name="padding_value_ends" translatable="false">%1$d × %2$d / %3$d dp</string>
     <string name="set_widgetRadius">Raio dos cantos do widget</string>
     <string name="set_widgetPadding">Preenchimento do widget</string>
     <string name="set_autoAdd">Adicionar ícones de novos aplicativos à tela inicial</string>
@@ -532,7 +530,6 @@
     <string name="now_add_card">Adicionar um cartão</string>
     <string name="now_card_apps">Aplicativos</string>
     <string name="now_card_widget">Widget</string>
-    <string name="now_card_height" translatable="false">%1$d dp</string>
     <string name="now_frequent">Usados com frequência</string>
     <string name="now_now">Now</string>
     <string name="charging">Carregando · %1$d%%</string>
@@ -627,7 +624,6 @@
     <string name="backup_too_large">O arquivo é grande demais para ser um backup</string>
     <string name="auto_backup_not_saved">Não foi possível salvar o backup automático</string>
     <string name="restore_not_saved">Não foi possível salvar a configuração restaurada</string>
-    <string name="app_name" translatable="false">Vulcan</string>
     <string name="badge_service_label">Emblemas do Vulcan</string>
     <string name="action_service_label">Ações do Vulcan</string>
     <plurals name="filter_icons">
@@ -764,10 +760,6 @@
     <string name="widget_slot_describe">Adicionar o widget %1$s</string>
     <string name="review_title">Sua tela inicial do %1$s</string>
     <string name="review_another">Escolher outro arquivo</string>
-    <string name="format_nova" translatable="false">Nova</string>
-    <string name="format_lawnchair" translatable="false">Lawnchair</string>
-    <string name="format_octopi" translatable="false">Octopi</string>
-    <string name="format_launcher3" translatable="false">Launcher3</string>
     <string name="import_is_vulcan">Esse é um backup do Vulcan: use Restaurar de um arquivo.</string>
     <string name="import_unknown_shape">Parece um backup do %1$s que o Vulcan não consegue ler, talvez de uma versão mais recente do %1$s</string>
     <string name="import_no_layout">Este backup do %1$s não contém nenhuma tela inicial</string>

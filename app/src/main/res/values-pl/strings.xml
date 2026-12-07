@@ -931,7 +931,12 @@
     <string name="status_bar_no_clock">Bez zegara</string>
     <string name="sheet_dock_icons">Ikony i układ</string>
     <string name="dock_off_unused">Nieużywane, gdy dock jest wyłączony</string>
-    <string name="dock_icons_summary">Ikony: %1$d · %2$d dp</string>
+    <plurals name="dock_icons_summary">
+        <item quantity="one">%1$d ikona · %2$d dp</item>
+        <item quantity="few">%1$d ikony · %2$d dp</item>
+        <item quantity="many">%1$d ikon · %2$d dp</item>
+        <item quantity="other">%1$d ikony · %2$d dp</item>
+    </plurals>
     <string name="sheet_drawer_style">Styl i przezroczystość szuflady</string>
     <string name="sheet_drawer_grid">Siatka i ikony</string>
     <string name="sheet_drawer_search">Wyszukiwanie w szufladzie</string>
@@ -954,7 +959,6 @@
     <string name="sec_folder_appearance">Wygląd</string>
     <string name="sec_folder_interaction">Interakcja</string>
     <string name="sheet_tab_background">Tło</string>
-    <string name="sheet_tab_style">Styl</string>
     <string name="folder_sample_name">Praca</string>
     <string name="folderbg_icon_short">Kształt ikony</string>
     <string name="folder_clipped_short">Przycięte</string>
@@ -963,24 +967,40 @@
     <string name="folder_clip_none_unused">Nieużywane, gdy tło jest wyłączone</string>
     <string name="folder_clip_platform_unused">Nieużywane przy tle systemowym</string>
     <string name="folder_radius_summary">Narożniki %1$d dp</string>
-    <string name="folder_labels_off_short">Etykiety wył.</string>
     <string name="folder_title_hidden_short">Tytuł ukryty</string>
-    <string name="folder_layout_auto">Układ automatyczny</string>
     <string name="folder_radius_fullscreen_unused">Nieużywane na pełnym ekranie</string>
     <string name="folder_open_title">Tytuł folderu</string>
-    <string name="folder_open_title_info">Pokaż nazwę nad aplikacjami w folderze</string>
     <string name="sheet_folder_grid">Kolumny i wiersze</string>
     <string name="folder_grid_auto_summary">Auto · Dopasowane do zawartości</string>
     <string name="folder_grid_custom_summary">Kolumny: %1$s · wiersze: %2$s</string>
-    <string name="folder_grid_preview_scrolls">9 przykładowych aplikacji · %1$d kol. × %2$d widocznych wierszy · przewijanie reszty</string>
-    <string name="folder_grid_preview_fits">9 przykładowych aplikacji · %1$d kol. × %2$d widocznych wierszy · wszystko mieści się bez przewijania</string>
+    <plurals name="folder_grid_preview_scrolls">
+        <item quantity="one">9 przykładowych aplikacji · %1$d kol. × %2$d widoczny wiersz · przewijanie reszty</item>
+        <item quantity="few">9 przykładowych aplikacji · %1$d kol. × %2$d widoczne wiersze · przewijanie reszty</item>
+        <item quantity="many">9 przykładowych aplikacji · %1$d kol. × %2$d widocznych wierszy · przewijanie reszty</item>
+        <item quantity="other">9 przykładowych aplikacji · %1$d kol. × %2$d widocznego wiersza · przewijanie reszty</item>
+    </plurals>
+    <plurals name="folder_grid_preview_fits">
+        <item quantity="one">9 przykładowych aplikacji · %1$d kol. × %2$d widoczny wiersz · wszystko mieści się bez przewijania</item>
+        <item quantity="few">9 przykładowych aplikacji · %1$d kol. × %2$d widoczne wiersze · wszystko mieści się bez przewijania</item>
+        <item quantity="many">9 przykładowych aplikacji · %1$d kol. × %2$d widocznych wierszy · wszystko mieści się bez przewijania</item>
+        <item quantity="other">9 przykładowych aplikacji · %1$d kol. × %2$d widocznego wiersza · wszystko mieści się bez przewijania</item>
+    </plurals>
     <string name="folder_cols_auto_info">Automatyczne dopasowanie do zawartości</string>
-    <string name="folder_cols_fixed_info">Stała liczba kolumn: %1$s</string>
+    <plurals name="folder_cols_fixed_info">
+        <item quantity="one">Stała liczba kolumn: %1$d</item>
+        <item quantity="few">Stała liczba kolumn: %1$d</item>
+        <item quantity="many">Stała liczba kolumn: %1$d</item>
+        <item quantity="other">Stała liczba kolumn: %1$d</item>
+    </plurals>
     <string name="folder_rows_auto_info">Automatycznie pokazuje wszystko bez przewijania</string>
-    <string name="folder_rows_fixed_info">Przewijanie powyżej %1$s wierszy</string>
+    <plurals name="folder_rows_fixed_info">
+        <item quantity="one">Przewijanie powyżej %1$d wiersza</item>
+        <item quantity="few">Przewijanie powyżej %1$d wierszy</item>
+        <item quantity="many">Przewijanie powyżej %1$d wierszy</item>
+        <item quantity="other">Przewijanie powyżej %1$d wiersza</item>
+    </plurals>
     <string name="sheet_folder_labels">Etykiety</string>
     <string name="folder_sample_notes">Notatki</string>
-    <string name="sec_badge_appearance">Wygląd</string>
     <string name="badges_numeric_short">Liczbowe</string>
     <string name="badges_dynamic_short">Dynamiczne</string>
     <string name="badge_sample_messages">Wiadomości</string>
@@ -1015,18 +1035,7 @@
     <string name="shape_preview_adaptive">Adaptacyjna</string>
     <string name="shape_preview_unthemed">Bez motywu</string>
     <string name="shape_preview_styled">Z pakietu</string>
-    <string name="shape_preview_always">Zawsze: %1$s</string>
-    <string name="shape_preview_plate">Dopasowane tło</string>
-    <string name="shape_preview_forced">Wymuszone tło</string>
-    <string name="shape_preview_original">Oryginalny kształt</string>
-    <string name="shape_preview_keeps_pack">Zachowuje kształt pakietu</string>
-    <string name="shape_hint_off">Adaptacyjne przyjmują kształt (%1$s) · Ikony bez motywu i z pakietu zachowują oryginalny kształt</string>
-    <string name="shape_hint_unthemed">Ikony bez motywu zyskują tło (%1$s) · Ikony z pakietu zachowują swój kształt</string>
-    <string name="shape_hint_always">Wszystkie ikony — w tym z pakietu — mają kształt (%1$s)</string>
     <string name="reshape_unthemed_short">Bez motywu</string>
-    <string name="reshape_explainer">Opcja „Bez motywu” otacza starsze ikony ramką, pozwalając pakietom ikon zachować własne kształty. Opcja „Zawsze” zmienia też kształt ikon z pakietu.</string>
-    <string name="normalize_info">Wyrównuje wizualny rozmiar ikon</string>
-    <string name="iconShadow_info">Subtelny cień pod ikonami</string>
     <string name="shape_summary_reshape">Zmiana kształtu: %1$s</string>
     <string name="shape_summary_normalized">Znormalizowane</string>
     <string name="shape_summary_shadow">Cień</string>
