@@ -1,6 +1,8 @@
 package dev.vulcanlauncher.model
 
 import java.util.Calendar
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -11,40 +13,68 @@ import org.junit.Test
 class CardsTest {
 
     @Test
-    fun builtInStarterCardsAllParseCleanly() {
+    fun builtInStarterCardsAllParseCleanlyAsNativeDsl() {
         assertEquals(4, BUILTIN_CARDS.size)
         val byId = BUILTIN_CARDS.associateBy { it.id }
-        assertEquals(CardKind.HTML, byId["battery-ring"]?.kind)
-        assertEquals(CardKind.HTML, byId["analog-clock"]?.kind)
-        assertEquals(CardKind.DSL, byId["year-progress"]?.kind)
-        assertEquals(CardKind.DSL, byId["world-clocks"]?.kind)
+        assertNotNull(byId["battery-ring"])
+        assertNotNull(byId["analog-clock"])
+        assertNotNull(byId["year-progress"])
+        assertNotNull(byId["world-clocks"])
+
+        val cal =
+            Calendar.getInstance().apply {
+                set(2026, Calendar.DECEMBER, 7, 14, 30, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+        val env = LocalCardEnv(nowMs = cal.timeInMillis, batteryPct = 82, batteryCharging = true, batteryTempC = 26.0f)
+
+        val ringPayload = evaluateDslCard(byId["battery-ring"]!!, env, mapOf("label" to "CELL"))!!
+        val ring = ringPayload.blocks.single() as CardBlock.Ring
+        assertEquals(82, ring.value)
+        assertEquals("CELL", ring.label)
+        assertEquals("82%", ring.text)
+        assertEquals("⚡ 26.0°C", ring.subtext)
+        assertEquals(ExtTone.OK, ring.tone)
+
+        val clockPayload =
+            evaluateDslCard(byId["analog-clock"]!!, env, mapOf("brand" to "BRAUN", "showDate" to "true"))!!
+        val clock = clockPayload.blocks.single() as CardBlock.Clock
+        assertEquals(14, clock.hour)
+        assertEquals(30, clock.minute)
+        assertEquals("BRAUN", clock.label)
+        assertEquals(7, clock.day)
+        assertTrue(clock.showDate)
     }
 
     @Test
-    fun parseHtmlCardAndRejectInvalidMetadataOrOversized() {
-        val html =
-            """<script type="application/json" id="vulcan">
-            {"v":1,"id":"my-card","name":"Custom Ring","size":"3x2","refresh":"battery","tap":"copy:hello","params":{"lbl":{"type":"text","label":"Label","default":"HI"}}}
-            </script><div>hi</div>"""
-        val res = parseCardTemplate(html) as DecodeResult.Ok
+    fun parseDslCardRejectsHtmlOversizedAndUnimplementedActions() {
+        val dsl =
+            """{"v":1,"id":"my-card","name":"Custom Counter","size":"3x2","refresh":"static","tap":"copy:hello","params":{"lbl":{"type":"text","label":"Label","default":"HI"}},"blocks":[{"type":"hero","value":"{counter.water.value}"},{"type":"chips","items":[{"label":"+1","actionId":"counter:water:+1","inline":true}]}]}"""
+        val res = parseCardTemplate(dsl) as DecodeResult.Ok
         assertEquals("my-card", res.value.id)
-        assertEquals("Custom Ring", res.value.name)
-        assertEquals(CardKind.HTML, res.value.kind)
+        assertEquals("Custom Counter", res.value.name)
         assertEquals(3, res.value.defaultW)
         assertEquals(2, res.value.defaultH)
-        assertEquals(CardRefresh.BATTERY, res.value.refresh)
+        assertEquals(CardRefresh.STATIC, res.value.refresh)
         assertEquals("copy:hello", res.value.tapAction)
         assertEquals(1, res.value.params.size)
+        assertEquals(listOf("copy:hello", "counter:water:+1"), cardDeclaredActions(res.value))
 
-        assertTrue(parseCardTemplate("<div>no metadata</div>") is DecodeResult.Invalid)
-        assertTrue(parseCardTemplate("a".repeat(CARD_MAX_HTML_BYTES + 10)) is DecodeResult.Invalid)
+        // HTML / WebView payloads are rejected cleanly in native-only mode.
+        assertTrue(parseCardTemplate("<div>not json</div>") is DecodeResult.Invalid)
+        assertTrue(parseCardTemplate("<script id=\"vulcan\">{\"v\":1,\"id\":\"x\"}</script>") is DecodeResult.Invalid)
+        assertTrue(parseCardTemplate("{${"a".repeat(CARD_MAX_DSL_BYTES + 10)}}") is DecodeResult.Invalid)
+
         assertEquals("", sanitizeCardAction("intent://evil"))
         assertEquals("", sanitizeCardAction("https://phish.example"))
+        assertEquals("", sanitizeCardAction("timer:pomodoro:start"))
+        assertEquals("", sanitizeCardAction("app:com.example"))
         assertEquals("vulcan:search", sanitizeCardAction("vulcan:search"))
+        assertEquals("counter:water:+1", sanitizeCardAction("counter:water:+1"))
     }
 
     @Test
-    fun cardLinkRoundTripWorksForHtmlAndDsl() {
+    fun cardLinkRoundTripWorksForNativeDsl() {
         val starter = BUILTIN_CARDS.first { it.id == "battery-ring" }
         val link = encodeCardLink(starter.rawSource)
         assertNotNull(link)
@@ -52,12 +82,11 @@ class CardsTest {
 
         val parsed = parseCardTemplate(link) as DecodeResult.Ok
         assertEquals(starter.id, parsed.value.id)
-        assertEquals(CardKind.HTML, parsed.value.kind)
         assertNull(decodeCardLink("https://evil.example/#c=abc"))
     }
 
     @Test
-    fun resolveCardTokensEvaluatesOfflineTelemetryDatesAndWorldClocks() {
+    fun resolveCardTokensEvaluatesTelemetryAndHandlesUnclosedBraces() {
         val cal =
             Calendar.getInstance().apply {
                 set(2026, Calendar.DECEMBER, 7, 14, 30, 0)
@@ -77,11 +106,17 @@ class CardsTest {
                 storageTotalGb = 16.0f,
                 storagePct = 41,
                 uptimeShort = "3h 15m",
+                counters = mapOf("water" to 5),
             )
         val params = mapOf("c1" to "Europe/London", "use24h" to "true", "fahrenheit" to "true")
 
         assertEquals("2026", resolveCardTokens("{date.year}", env, params))
         assertEquals("4", resolveCardTokens("{date.quarter}", env, params))
+        assertEquals("DEC", resolveCardTokens("{date.month_short}", env, params))
+        assertEquals("MON", resolveCardTokens("{date.weekday_short}", env, params))
+        assertEquals("14:30", resolveCardTokens("{time.24h}", env, params))
+        assertEquals("2:30", resolveCardTokens("{time.12h}", env, params))
+        assertEquals("PM", resolveCardTokens("{time.ampm}", env, params))
         assertEquals("82%", resolveCardTokens("{battery.pct}%", env, params))
         assertEquals("CHARGING", resolveCardTokens("{battery.state}", env, params))
         assertEquals("78.8°F", resolveCardTokens("{battery.temp}", env, params))
@@ -89,11 +124,14 @@ class CardsTest {
         assertTrue(resolveCardTokens("{tz.@c1.symbol}", env, params) in setOf("sun", "moon"))
         assertEquals("2.4/4.0G", resolveCardTokens("{ram.used_gb}/{ram.total_gb}G", env, params))
         assertEquals("3h 15m", resolveCardTokens("{device.uptime}", env, params))
+        assertEquals("5", resolveCardTokens("{counter.water.value}", env, params))
         assertEquals("", resolveCardTokens("{unknown.token}", env, params))
+        // Unclosed leading `{` must not swallow the subsequent valid token.
+        assertEquals("{foo 2026", resolveCardTokens("{foo {date.year}", env, params))
     }
 
     @Test
-    fun evaluateBuiltInDslCardsProducesValidSixBlockPayloads() {
+    fun evaluateBuiltInDslCardsProducesValidPayloads() {
         val yearCard = BUILTIN_CARDS.first { it.id == "year-progress" }
         val env = LocalCardEnv(batteryPct = 90)
         val withStats = evaluateDslCard(yearCard, env, mapOf("showSubStats" to "true"))
@@ -103,7 +141,6 @@ class CardsTest {
         assertTrue(withStats.blocks[1] is CardBlock.Dots)
         assertTrue(withStats.blocks[2] is CardBlock.Columns)
 
-        // Parameter toggle hides optional block cleanly.
         val withoutStats = evaluateDslCard(yearCard, env, mapOf("showSubStats" to "false"))
         assertNotNull(withoutStats)
         assertEquals(2, withoutStats!!.blocks.size)
@@ -116,27 +153,23 @@ class CardsTest {
     }
 
     @Test
-    fun prepareHtmlCardDocumentInjectsCspThemeAndVulcanState() {
-        val batteryCard = BUILTIN_CARDS.first { it.id == "battery-ring" }
-        val theme = CardThemeVars(true, "#1E1E1E", "#FFFFFF", "#AAAAAA", "#E85D04", "#333333", false)
-        val doc = prepareHtmlCardDocument(batteryCard, LocalCardEnv(batteryPct = 77), mapOf("label" to "CELL"), theme)
-        assertTrue(doc.contains("Content-Security-Policy"))
-        assertTrue(doc.contains("default-src 'none'"))
-        assertTrue(doc.contains("--v-accent: #E85D04;"))
-        assertTrue(doc.contains("window.VULCAN ="))
-        assertTrue(doc.contains("\"pct\":77"))
-        assertTrue(doc.contains("\"label\":\"CELL\""))
-        assertFalse(doc.contains("id=\"vulcan\""))
-    }
+    fun backupSanitizationAndShortcutGuardWork() {
+        // Hand-edited backup item with action="card", cls="", shortcutId="foo" must not flip to isShortcut.
+        val malformedCardItem = Item(0, 0, 0, action = LOCAL_CARD_ACTION, cls = "", shortcutId = "foo")
+        assertFalse(malformedCardItem.isLocalCard)
+        assertFalse(malformedCardItem.isShortcut)
 
-    @Test
-    fun htmlCardStateHashChangesWhenParamOrBatteryChanges() {
-        val batteryCard = BUILTIN_CARDS.first { it.id == "battery-ring" }
-        val theme = CardThemeVars(false, "#EEEEEE", "#111111", "#666666", "#E85D04", "#DDDDDD", false)
-        val h1 = htmlCardStateHash(batteryCard, LocalCardEnv(batteryPct = 77), mapOf("label" to "A"), theme)
-        val h2 = htmlCardStateHash(batteryCard, LocalCardEnv(batteryPct = 78), mapOf("label" to "A"), theme)
-        val h3 = htmlCardStateHash(batteryCard, LocalCardEnv(batteryPct = 77), mapOf("label" to "B"), theme)
-        assertFalse(h1 == h2)
-        assertFalse(h1 == h3)
+        // sanitizeCardsJson drops invalid/HTML entries and enforces CARD_MAX_SAVED cap.
+        val validCard = BUILTIN_CARDS.first().rawSource
+        val rawArr = JSONArray().put("<html>bad</html>").put(validCard).put(validCard)
+        val sanitized = JSONArray(sanitizeCardsJson(rawArr.toString())!!)
+        assertEquals(1, sanitized.length())
+
+        // sanitizeCardStateJson clamps counters and keeps CARD_STATE_KEY restorable in backups.
+        assertFalse(CARD_STATE_KEY in PASSING_STATE)
+        val state = sanitizeCardStateJson("""{"counters":{"water":999999,"bad!!":2}}""")!!
+        val counters = JSONObject(state).getJSONObject("counters")
+        assertEquals(99_999, counters.getInt("water"))
+        assertEquals(2, counters.getInt("bad"))
     }
 }

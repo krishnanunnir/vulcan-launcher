@@ -153,15 +153,22 @@ class NowAhead(private val a: MainActivity) {
     private var ready: Pair<Long, NowPanel>? = null
     private val builder = Runnable { build() }
 
-    fun prepare() {
+    private fun scheduleBuild() {
         ready = null
         a.root.removeCallbacks(builder)
-        // Only prebuild while home is resumed and swipe-right actually pulls the Now page (otherwise no touch gesture
-        // needs it ahead of time, saving ~100 detached views and widget frames at idle).
         if (a.resumed && a.looks.on("nowPage") && a.looks.str("g_swipeRight") == "now") {
             a.root.postDelayed(builder, 800)
+        }
+    }
+
+    fun prepare() {
+        scheduleBuild()
+        // Only refresh extensions if at least one is enabled, and rebuild panel without re-entering refreshCards().
+        if (
+            a.resumed && a.looks.on("nowPage") && a.looks.str("g_swipeRight") == "now" && a.extensions.hasAnyEnabled()
+        ) {
             a.extensions.refreshCards(extraCards = a.placedExtCardSpecs()) {
-                if (a.overlay?.kind != OverlayKind.NOW) prepare()
+                if (a.overlay?.kind != OverlayKind.NOW) scheduleBuild()
             }
         }
     }
@@ -197,9 +204,11 @@ fun MainActivity.showNow(slide: Boolean = true) {
     // Slides in from the left, the way the swipe right that opened it points; a live pull (pullNow) moves it itself.
     panel.progress = 0f
     if (slide) panel.settle(true)
-    val alive = lifetime.token()
-    extensions.refreshCards(extraCards = placedExtCardSpecs()) {
-        if (alive() && overlay?.kind == OverlayKind.NOW) reopenNow()
+    if (extensions.hasAnyEnabled()) {
+        val alive = lifetime.token()
+        extensions.refreshCards(extraCards = placedExtCardSpecs()) {
+            if (alive() && overlay?.kind == OverlayKind.NOW) reopenNow()
+        }
     }
 }
 
@@ -582,7 +591,7 @@ private fun MainActivity.buildNow(): NowPanel {
     fun extCardView(ec: CachedExtCard): View {
         val refreshHere: () -> Unit = { if (overlay?.kind == OverlayKind.NOW) reopenNow() }
         val body = buildExtCardBody(ec, surface = "card", compact = false, onInlineRefresh = refreshHere)
-        val meta = extensions.installed().firstOrNull { it.pkg == ec.pkg }
+        val meta = extensions.installedCached()?.firstOrNull { it.pkg == ec.pkg }
         val v =
             card(ec.payload.title.ifEmpty { ec.label }, body) {
                 // Remove only turns off the Card hook — Glance and Search stay untouched.

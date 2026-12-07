@@ -58,7 +58,7 @@ data class Item(
         get() = widgetId != -1
 
     val isShortcut
-        get() = shortcutId.isNotEmpty() && !isLocalCard
+        get() = shortcutId.isNotEmpty() && action != LOCAL_CARD_ACTION
 
     val isClock
         get() = action == "clock"
@@ -668,15 +668,24 @@ class Store(private val context: Context) {
         val items = stored.items.map(::annotateWidget)
         // A backup keeps the launch counts where they always were, in data, and notes each Now widget card's provider
         // so a restore onto another phone can tell its own widget IDs from foreign ones.
+        val savedCardsRaw = runCatching {
+            java.io.File(context.filesDir, CARDS_FILE_NAME).takeIf { it.isFile }?.readText(Charsets.UTF_8)
+        }
+            .getOrNull()
+            ?.let(::sanitizeCardsJson)
         val data =
             (data.all
-                    .filterKeys { it !in PASSING_STATE }
+                    .filterKeys { it !in PASSING_STATE && it != CARD_DATA_KEY }
                     .mapValues { (k, v) ->
                         val raw = v.toString()
                         if (k == "nowCustom")
                             runCatching { itemsToJson(itemsFromJson(raw).map(::annotateWidget)) }.getOrDefault(raw)
                         else raw
-                    } + listOfNotNull(usage.getString("launches", null)?.let { "launches" to it }))
+                    } +
+                    listOfNotNull(
+                        usage.getString("launches", null)?.let { "launches" to it },
+                        savedCardsRaw?.let { CARD_DATA_KEY to it },
+                    ))
                 .toSortedMap()
         return readableBackup(
                 looks,
@@ -715,22 +724,34 @@ class Store(private val context: Context) {
         // Preserve device-local clockHiddenByUs and extension grants across full restore (never imported from backups).
         val clockHidden = context.getSharedPreferences("looks", Context.MODE_PRIVATE).getString("clockHiddenByUs", null)
         val savedExts = context.getSharedPreferences("data", Context.MODE_PRIVATE).getString(EXT_DATA_KEY, null)
-        for ((name, values) in files) context
-            .getSharedPreferences(name, Context.MODE_PRIVATE)
-            .edit()
-            .apply {
-                if (replacedLayout) clear()
-                if (replacedLayout && name == "looks" && clockHidden != null) putString("clockHiddenByUs", clockHidden)
-                if (replacedLayout && name == "data" && savedExts != null) putString(EXT_DATA_KEY, savedExts)
-                // data keeps its flags as booleans; the backup has them as "true"/"false"
-                values.forEach { (k, v) ->
-                    if (restoredKey(name, k)) {
-                        if (name == "data") putData(k, dataValue(k, v)) else putString(k, v)
-                    }
+        for ((name, values) in files) {
+            if (name == "data") {
+                val cardsFile = java.io.File(context.filesDir, CARDS_FILE_NAME)
+                val restoredCards = values[CARD_DATA_KEY]?.let(::sanitizeCardsJson)
+                if (restoredCards != null) {
+                    runCatching { cardsFile.writeText(restoredCards, Charsets.UTF_8) }
+                } else if (replacedLayout) {
+                    runCatching { cardsFile.delete() }
                 }
             }
-            .commit()
-            .let { ok -> check(ok) { context.getString(R.string.restore_not_saved) } }
+            context
+                .getSharedPreferences(name, Context.MODE_PRIVATE)
+                .edit()
+                .apply {
+                    if (replacedLayout) clear()
+                    if (replacedLayout && name == "looks" && clockHidden != null)
+                        putString("clockHiddenByUs", clockHidden)
+                    if (replacedLayout && name == "data" && savedExts != null) putString(EXT_DATA_KEY, savedExts)
+                    // data keeps its flags as booleans; the backup has them as "true"/"false"
+                    values.forEach { (k, v) ->
+                        if (restoredKey(name, k) && !(name == "data" && k == CARD_DATA_KEY)) {
+                            if (name == "data") putData(k, dataValue(k, v)) else putString(k, v)
+                        }
+                    }
+                }
+                .commit()
+                .let { ok -> check(ok) { context.getString(R.string.restore_not_saved) } }
+        }
         if (replacedLayout) {
             usage.edit().clear().commit()
             layoutRevision.incrementAndGet()
@@ -758,6 +779,7 @@ class Store(private val context: Context) {
                     }
                     .commit()
             }
+            runCatching { java.io.File(context.filesDir, CARDS_FILE_NAME).delete() }
             layoutRevision.incrementAndGet()
         }
 
@@ -820,7 +842,6 @@ val PASSING_STATE =
         RESTORING_WIDGETS,
         REPIN_SHORTCUTS,
         EXT_DATA_KEY,
-        CARD_STATE_KEY,
     )
 
 /** data keys whose stored string value is JSON (not plain user text like allTabName). */
@@ -835,6 +856,7 @@ private val JSON_DATA_KEYS =
         "nowCustom",
         CARD_DATA_KEY,
         CARD_PARAMS_KEY,
+        CARD_STATE_KEY,
     )
 
 /** data keys read with getBoolean, which throws on text: on every start, for a hand-edited "hideWorkTab": "on". */
@@ -1081,6 +1103,19 @@ fun layoutFile(items: List<Item>, sub: Int, pages: Int, defaultPage: Int) =
 /** The setting [key] is, the page settings included (they are stored with the layout, not in `looks`). */
 fun choiceOf(key: String) = LOOKS_BY_KEY[key] ?: PAGE_CHOICES.firstOrNull { it.key == key }
 
+private fun sanitizeBackupData(raw: Map<String, String>): Map<String, String> {
+    val out = LinkedHashMap<String, String>(raw.size)
+    for ((k, v) in raw) {
+        when (k) {
+            CARD_DATA_KEY -> sanitizeCardsJson(v)?.let { out[k] = it }
+            CARD_PARAMS_KEY -> sanitizeCardParamsJson(v)?.let { out[k] = it }
+            CARD_STATE_KEY -> sanitizeCardStateJson(v)?.let { out[k] = it }
+            else -> out[k] = v
+        }
+    }
+    return out
+}
+
 /**
  * The preference files a format 1 backup restores to, and the "key=value" settings left out: its settings are held to
  * what a format 2 one accepts, so a hand-edited "pages": "100000" can't crash home on every start.
@@ -1092,13 +1127,15 @@ fun legacyBackupFiles(root: JSONObject): BackupFiles {
         Store.FILES.filter { root.has("layout") || root.has(it) }
             .associateWith { name ->
                 val o = root.optJSONObject(name) ?: JSONObject()
-                o.keys()
-                    .asSequence()
-                    .filter { !o.isNull(it) }
-                    .associateWith { o.get(it).toString() }
-                    .filter { (k, v) ->
-                        (name != "looks" || choiceOf(k)?.accepts(v) != false).also { if (!it) rejected += "$k=$v" }
-                    }
+                val rawMap =
+                    o.keys()
+                        .asSequence()
+                        .filter { !o.isNull(it) }
+                        .associateWith { o.get(it).toString() }
+                        .filter { (k, v) ->
+                            (name != "looks" || choiceOf(k)?.accepts(v) != false).also { if (!it) rejected += "$k=$v" }
+                        }
+                if (name == "data") sanitizeBackupData(rawMap) else rawMap
             }
     // Its layout is read now, as load would read it, and stored as this build writes one; a newer or unreadable one is
     // refused.
@@ -1171,9 +1208,11 @@ fun readableBackupFiles(root: JSONObject, cls: (pkg: String, user: Long) -> Stri
     // Subgrid factors are 1 and 2: any other (a hand edit) is the settings' own.
     val sub = home.optInt("sub").takeIf { it == 1 || it == 2 } ?: if (looks["subgrid"] == "on") 2 else 1
     val data =
-        root.optJSONObject("data")?.let { d ->
-            d.keys().asSequence().filter { !d.isNull(it) }.associateWith { d.get(it).toString() }
-        } ?: emptyMap()
+        sanitizeBackupData(
+            root.optJSONObject("data")?.let { d ->
+                d.keys().asSequence().filter { !d.isNull(it) }.associateWith { d.get(it).toString() }
+            } ?: emptyMap(),
+        )
     // home's page settings win over settings' (a backup from before layout version 3 has only those), each read as the
     // layout decoder reads them: out of range is held to it, missing is one page, the first.
     fun page(k: String) = home.opt(k)?.takeIf { it != JSONObject.NULL }?.toString() ?: looks[k]

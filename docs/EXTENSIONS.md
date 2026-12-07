@@ -9,8 +9,8 @@ Core Vulcan (`dev.vulcanlauncher`) never declares `INTERNET` or `QUERY_ALL_PACKA
 | Capability | Where it shows | Timeout | Max output |
 |---|---|---|---|
 | `glance` | Status line beside the date on the home clock | 500 ms | 1 line (48 chars) |
-| `card` (alias `now_card`) | Now page **and** placeable resizable Home-screen cards (`card`, `tint`, or `floating`) | 600 ms | 1 card, up to 6 appliance blocks |
-| `search` | Full-width attributed Spotlight cards in drawer search | 450 ms (1.8 s when prefixed) | Up to 5 results per extension |
+| `card` (alias `now_card`) | Now page **and** placeable resizable Home-screen cards (`card`, `tint`, or `floating`) | 600 ms | 1 card, up to 6 appliance blocks (`hero`, `columns`, `sparkline`, `dots`, `rows`, `chips`, `ring`, `clock`) |
+| `search` | Full-width attributed Spotlight cards in drawer search | 450 ms (2.5 s when prefixed) | Up to 5 results per extension |
 
 ## Manifest declaration
 

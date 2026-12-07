@@ -168,7 +168,7 @@ class HomeMenus(private val a: MainActivity) {
                 }
                 if (item.isExtCard) {
                     tile("palette", a.getString(R.string.ext_card_surface)) { pickExtCardSurface(item) }
-                    val ext = a.extensions.installed().firstOrNull { it.pkg == item.pkg }
+                    val ext = a.extensions.installedCached()?.firstOrNull { it.pkg == item.pkg }
                     if (ext?.hasSettings == true) {
                         tile("settings", a.getString(R.string.ext_configure)) {
                             a.extensions.openSettings(ext, cardId = item.cls)
@@ -186,7 +186,6 @@ class HomeMenus(private val a: MainActivity) {
                     }
                 }
                 tile("close", a.getString(R.string.remove)) {
-                    if (item.isLocalCard && item.shortcutId.isNotEmpty()) a.cards.removeParamOverrides(item.shortcutId)
                     a.removeItem(item)
                     a.render()
                 }
@@ -664,16 +663,16 @@ class HomeMenus(private val a: MainActivity) {
     }
 
     /**
-     * Unified Home card picker: shows all offline Vulcan Cards (HTML Snapshot & JSON DSL starters + imported cards)
-     * plus cards offered by any currently enabled Extensions.
+     * Unified Home card picker: shows all offline Vulcan Cards (built-in + imported native JSON DSL cards) plus cards
+     * offered by any currently enabled Extensions.
      */
     private fun addCardMenu() {
         val localCards = a.cards.allCards()
         val extChoices = a.extensions.placeableCards()
         val labels = ArrayList<String>(localCards.size + extChoices.size + 1)
+        val cardTag = a.getString(R.string.cards_badge_dsl)
         for (c in localCards) {
-            val tag = if (c.kind == dev.vulcanlauncher.model.CardKind.HTML) "HTML" else "Card"
-            labels += "${c.name} · $tag (${c.defaultW}×${c.defaultH})"
+            labels += "${c.name} · $cardTag (${c.defaultW}×${c.defaultH})"
         }
         for ((ext, spec) in extChoices) {
             labels += "${ext.label} · ${spec.label} (${spec.defaultW}×${spec.defaultH})"
@@ -690,7 +689,7 @@ class HomeMenus(private val a: MainActivity) {
                             a.toast(R.string.cards_limit)
                             return@setItems
                         }
-                        val instanceId = "${c.id}_${System.currentTimeMillis() and 0xFFFFF}"
+                        val instanceId = "${c.id}_${java.util.UUID.randomUUID().toString().take(8)}"
                         val item =
                             Item(
                                 page = 0,

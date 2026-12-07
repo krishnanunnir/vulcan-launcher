@@ -63,9 +63,7 @@ import dev.vulcanlauncher.home.markWelcome
 import dev.vulcanlauncher.home.nowCards
 import dev.vulcanlauncher.home.open
 import dev.vulcanlauncher.home.openFolder
-import dev.vulcanlauncher.home.placedExtCardSpecs
 import dev.vulcanlauncher.home.pullNow
-import dev.vulcanlauncher.home.refreshHomeExtCards
 import dev.vulcanlauncher.home.refreshOverlay
 import dev.vulcanlauncher.home.refreshWelcome
 import dev.vulcanlauncher.home.reopenNow
@@ -163,8 +161,8 @@ class MainActivity : VulcanActivity() {
         const val REQ_PERMISSION = 9
         const val REQ_HOME = 10
         const val REQ_ACTION_SHORTCUT = 11
-        const val REQ_IMPORT_CARD = 12
         const val REQ_VOICE = 12
+        const val REQ_IMPORT_CARD = 13
         /** The live launcher activity, for the on-device check (androidTest/DeviceCheck). */
         var running: java.lang.ref.WeakReference<MainActivity>? = null
         private val autoBackupWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
@@ -1058,9 +1056,6 @@ class MainActivity : VulcanActivity() {
         glance.update()
         extensions.onHomeResumed()
         cards.onHomeResumed()
-        if (items.any { it.isExtCard }) {
-            extensions.refreshCards(extraCards = placedExtCardSpecs()) { refreshHomeExtCards() }
-        }
         // PinActivity may have added an item while we were in the background or recreating; skip only when the stored
         // layout revision hasn't changed since we last loaded or saved it.
         if (loadedRevision != Store.layoutRevision.get()) reloadItems()
@@ -1630,9 +1625,11 @@ class MainActivity : VulcanActivity() {
     fun removeItem(item: Item) {
         if (item !in items) return // a second tap on Remove while the menu fades
         editItems(redraw = false) { it.remove(item) }
+        if (item.isLocalCard) cards.onHomeResumed()
         showUndo(item) {
             item.widgetIds.forEach(host::deleteAppWidgetId)
             if (item.isShortcut) syncPins(item.pkg, item.user)
+            if (item.isLocalCard && item.shortcutId.isNotEmpty()) cards.removeParamOverrides(item.shortcutId)
         }
     }
 

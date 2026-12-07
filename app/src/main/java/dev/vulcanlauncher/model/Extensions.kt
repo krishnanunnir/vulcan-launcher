@@ -40,7 +40,7 @@ const val EXT_META_CARDS = "vulcan.cards"
 
 const val EXT_DATA_KEY = "extensions"
 const val EXT_NOTIFY_PATH = "vulcan"
-const val EXT_PUSH_MIN_INTERVAL_MS = 2_000L
+const val EXT_PUSH_MIN_INTERVAL_MS = 30_000L
 
 const val EXT_REVOKE_NETWORK = "network_added"
 const val EXT_REVOKE_CERT = "cert_changed"
@@ -251,6 +251,24 @@ sealed class CardBlock {
     data class Rows(val items: List<CardRow>) : CardBlock()
 
     data class Chips(val items: List<CardChip>) : CardBlock()
+
+    /** Native Canvas radial progress ring (zero WebView). */
+    data class Ring(
+        val value: Int,
+        val label: String = "",
+        val text: String = "",
+        val subtext: String = "",
+        val tone: ExtTone = ExtTone.ACCENT,
+    ) : CardBlock()
+
+    /** Native Canvas Braun/Dieter Rams analog clock dial (zero WebView). */
+    data class Clock(
+        val hour: Int,
+        val minute: Int,
+        val label: String = "",
+        val day: Int = 0,
+        val showDate: Boolean = true,
+    ) : CardBlock()
 }
 
 /** Decoded card payload for Home and Now page. */
@@ -604,6 +622,28 @@ private fun decodeBlock(o: JSONObject): CardBlock? =
         }
         "rows" -> decodeRowsArray(o.optJSONArray("items")).takeIf { it.isNotEmpty() }?.let(CardBlock::Rows)
         "chips" -> decodeChipsArray(o.optJSONArray("items")).takeIf { it.isNotEmpty() }?.let(CardBlock::Chips)
+        "ring" -> {
+            val v = (o.opt("value") as? Number)?.toInt()?.coerceIn(0, 100) ?: return null
+            CardBlock.Ring(
+                value = v,
+                label = o.safeString("label", 16),
+                text = o.safeString("text", 12).ifEmpty { "$v%" },
+                subtext = o.safeString("subtext", 24),
+                tone = ExtTone.of(o.opt("tone") as? String),
+            )
+        }
+        "clock" -> {
+            val h = ((o.opt("hour") as? Number)?.toInt() ?: 0).mod(24)
+            val m = ((o.opt("minute") as? Number)?.toInt() ?: 0).mod(60)
+            val day = ((o.opt("day") as? Number)?.toInt() ?: 0).coerceIn(0, 31)
+            CardBlock.Clock(
+                hour = h,
+                minute = m,
+                label = o.safeString("label", 16),
+                day = day,
+                showDate = o.optBoolean("showDate", day > 0),
+            )
+        }
         else -> null
     }
 
@@ -715,6 +755,19 @@ fun isCapEnabled(ext: ExtMeta, pref: ExtPref, cap: ExtCap): Boolean =
         cap in pref.grantedCaps &&
         (pref.trustedInternet || !ext.hasInternet) &&
         (pref.certSha256.isEmpty() || ext.certSha256 == pref.certSha256)
+
+/**
+ * Combines one or more 64-char SHA-256 certificate hex digests into a single deterministic 64-char pin. Single-signer
+ * APKs keep their direct digest; multi-signer / APK Signature Scheme v3 rotated APKs hash the sorted comma-joined list
+ * so the pin never exceeds 64 chars or trips truncation in [extPrefsFromJson].
+ */
+fun combineCertDigests(digests: List<String>): String {
+    val clean = digests.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.sorted()
+    if (clean.isEmpty()) return ""
+    if (clean.size == 1) return clean[0]
+    val md = java.security.MessageDigest.getInstance("SHA-256")
+    return md.digest(clean.joinToString(",").toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+}
 
 /**
  * Trust-on-first-enable check: auto-disables an enabled extension if:

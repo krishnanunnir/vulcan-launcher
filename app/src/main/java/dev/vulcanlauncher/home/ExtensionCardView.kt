@@ -1,5 +1,6 @@
 package dev.vulcanlauncher.home
 
+import android.app.PendingIntent
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -13,6 +14,7 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.widget.Chronometer
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -31,14 +33,18 @@ import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tonalButton
+import kotlin.math.cos
+import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
-/** Surface style for a placed Home extension card. */
+/** Surface style for a placed Home extension or local card. */
 private data class CardInk(
     val floating: Boolean,
     val primaryText: Int,
     val secondaryText: Int,
     val accent: Int,
+    val signal: Int,
     val track: Int,
     val shadow: Boolean,
 )
@@ -52,6 +58,7 @@ private fun MainActivity.cardInk(surface: String): CardInk {
             primaryText = fg,
             secondaryText = (fg and 0x00FFFFFF) or 0xCC000000.toInt(),
             accent = m3.signalInk,
+            signal = m3.signalInk,
             track = (fg and 0x00FFFFFF) or 0x33000000,
             shadow = looks.on("labelShadow"),
         )
@@ -61,6 +68,7 @@ private fun MainActivity.cardInk(surface: String): CardInk {
         primaryText = m3.onSurface,
         secondaryText = m3.onSurfaceVariant,
         accent = m3.primary,
+        signal = m3.signalInk,
         track = m3.surfaceHigh,
         shadow = false,
     )
@@ -79,10 +87,18 @@ private fun MainActivity.toneColors(tone: ExtTone, floating: Boolean): Pair<Int,
             } else m3.surfaceHigh to m3.onSurfaceVariant
     }
 
+private fun MainActivity.toneStroke(tone: ExtTone, ink: CardInk): Int =
+    when (tone) {
+        ExtTone.OK -> m3.on
+        ExtTone.WARN -> m3.error
+        ExtTone.ACCENT -> ink.signal
+        ExtTone.NEUTRAL -> ink.primaryText
+    }
+
 /**
- * Builds the native 6-block appliance body for an extension card (shared between Now page cards and Home-screen placed
- * cards). When [compact] is true (1-row Home cells), trims to the leading block(s) with tighter padding so text never
- * clips awkwardly inside `CellLayout`'s `EXACTLY` bounds.
+ * Builds the native appliance block body for an extension or local DSL card (shared between Now page cards and
+ * Home-screen placed cards). When [onAction] is provided (used by local DSL cards), row and chip taps dispatch there
+ * instead of calling `extensions.runTap`.
  */
 fun MainActivity.buildExtCardBody(
     ec: CachedExtCard,
@@ -91,15 +107,25 @@ fun MainActivity.buildExtCardBody(
     snug: Boolean = false,
     showSubtitle: Boolean = true,
     onInlineRefresh: () -> Unit = {},
+    onAction: ((actionId: String, copyText: String, inline: Boolean, pi: PendingIntent?) -> Unit)? = null,
 ): LinearLayout {
     val p = ec.payload
     val ink = cardInk(surface)
     val pad = ((if (compact || snug) 10 else 16) * dp).toInt()
+    val dispatch: (String, String, Boolean, PendingIntent?) -> Unit =
+        onAction
+            ?: { actionId, copyText, inline, pi ->
+                extensions.runTap(ec.pkg, pi, actionId, copyText, inline = inline, onInlineRefresh = onInlineRefresh)
+            }
     fun TextView.styled() = apply { if (ink.shadow) setShadowLayer(4 * dp, 0f, dp, 0x77000000) }
+
+    val singleVisual =
+        p.blocks.size == 1 && (p.blocks[0] is CardBlock.Ring || p.blocks[0] is CardBlock.Clock) && p.footer.isEmpty()
 
     return LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        if (showSubtitle && p.subtitle.isNotEmpty() && !compact) {
+        if (singleVisual) gravity = Gravity.CENTER
+        if (showSubtitle && p.subtitle.isNotEmpty() && !compact && !singleVisual) {
             addView(
                 text(p.subtitle, 13f, ink.secondaryText).styled().apply {
                     maxLines = 2
@@ -117,10 +143,15 @@ fun MainActivity.buildExtCardBody(
                     is CardBlock.Columns -> renderColumnsBlock(block, ink, compact || snug)
                     is CardBlock.Sparkline -> renderSparklineBlock(block, ink, compact, snug)
                     is CardBlock.Dots -> renderDotsBlock(block, ink, compact)
-                    is CardBlock.Rows -> renderRowsBlock(ec, block, ink, compact || snug, onInlineRefresh)
-                    is CardBlock.Chips -> renderChipsBlock(ec, block, ink, onInlineRefresh)
+                    is CardBlock.Rows -> renderRowsBlock(ec, block, ink, compact || snug, dispatch)
+                    is CardBlock.Chips -> renderChipsBlock(ec, block, dispatch)
+                    is CardBlock.Ring -> renderRingBlock(block, ink)
+                    is CardBlock.Clock -> renderClockBlock(block, ink)
                 }
-            addView(v, LinearLayout.LayoutParams(-1, -2).apply { topMargin = topGap })
+            val lp =
+                if (singleVisual) LinearLayout.LayoutParams(-1, -1)
+                else LinearLayout.LayoutParams(-1, -2).apply { topMargin = topGap }
+            addView(v, lp)
         }
         if (p.footer.isNotEmpty() && !compact && !snug) {
             addView(
@@ -151,8 +182,9 @@ private fun MainActivity.renderHeroBlock(b: CardBlock.Hero, ink: CardInk, compac
         val row =
             LinearLayout(context).apply {
                 gravity = Gravity.CENTER_VERTICAL
+                val isChrono = b.chronometerTargetMs > 0L
                 val numeralView: TextView =
-                    if (b.chronometerTargetMs > 0L) {
+                    if (isChrono) {
                         Chronometer(context).apply {
                             val delta = b.chronometerTargetMs - System.currentTimeMillis()
                             base = SystemClock.elapsedRealtime() + delta
@@ -161,6 +193,8 @@ private fun MainActivity.renderHeroBlock(b: CardBlock.Hero, ink: CardInk, compac
                             textSize = if (compact) 30f else 42f
                             setTextColor(ink.primaryText)
                             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+                            // Tabular numerals + fixed flex width stop 1 Hz ticks from re-laying out Home.
+                            fontFeatureSettings = "tnum"
                             letterSpacing = -0.02f
                             includeFontPadding = false
                             maxLines = 1
@@ -175,7 +209,10 @@ private fun MainActivity.renderHeroBlock(b: CardBlock.Hero, ink: CardInk, compac
                             ellipsize = TextUtils.TruncateAt.END
                         }
                     }
-                addView(numeralView, LinearLayout.LayoutParams(-2, -2))
+                addView(
+                    numeralView,
+                    if (isChrono) LinearLayout.LayoutParams(0, -2, 1f) else LinearLayout.LayoutParams(-2, -2),
+                )
                 if (b.symbol != null) {
                     val sz = ((if (compact) 26 else 34) * dp).toInt()
                     addView(
@@ -191,7 +228,7 @@ private fun MainActivity.renderHeroBlock(b: CardBlock.Hero, ink: CardInk, compac
                         LinearLayout.LayoutParams(sz, sz).apply { marginStart = (10 * dp).toInt() },
                     )
                 }
-                addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+                if (!isChrono) addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
                 if (b.badge.isNotEmpty()) {
                     val (bg, fg) = toneColors(b.tone, ink.floating)
                     addView(
@@ -222,6 +259,229 @@ private fun MainActivity.renderHeroBlock(b: CardBlock.Hero, ink: CardInk, compac
             )
         }
         b.progress?.let { pct -> addView(progressPillView(pct, ink)) }
+    }
+}
+
+private fun MainActivity.renderRingBlock(b: CardBlock.Ring, ink: CardInk): View =
+    RingCanvas(this, b, toneStroke(b.tone, ink), ink, dp).apply {
+        contentDescription = listOf(b.label, b.text, b.subtext).filter { it.isNotEmpty() }.joinToString(" ")
+    }
+
+private fun MainActivity.renderClockBlock(b: CardBlock.Clock, ink: CardInk): View =
+    AnalogClockCanvas(this, b, ink, dp).apply {
+        contentDescription = String.format(java.util.Locale.US, "%02d:%02d", b.hour, b.minute)
+    }
+
+/** Native Canvas circular progress ring (zero WebView, zero per-frame allocations). */
+private class RingCanvas(
+    context: Context,
+    private val b: CardBlock.Ring,
+    arcColor: Int,
+    ink: CardInk,
+    private val dp: Float,
+) : View(context) {
+    private val trackPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = ink.track
+        }
+    private val arcPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            color = arcColor
+        }
+    private val labelPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            color = ink.secondaryText
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            letterSpacing = 0.12f
+        }
+    private val valuePaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            color = ink.primaryText
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+        }
+    private val subPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            color = ink.secondaryText
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
+    private val arcRect = RectF()
+    private val labelUpper = b.label.uppercase(java.util.Locale.US)
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val def = (132 * dp).toInt()
+        val w = resolveSize(def, widthMeasureSpec)
+        val h = resolveSize(def, heightMeasureSpec)
+        setMeasuredDimension(w, h)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val side = min(width, height).toFloat()
+        if (side <= 8f) return
+        val cx = width * 0.5f
+        val cy = height * 0.5f
+        val stroke = (side * 0.068f).coerceIn(4f * dp, 11f * dp)
+        val r = (side * 0.44f - stroke * 0.5f).coerceAtLeast(8f)
+        trackPaint.strokeWidth = stroke
+        arcPaint.strokeWidth = stroke
+        arcRect.set(cx - r, cy - r, cx + r, cy + r)
+
+        canvas.drawCircle(cx, cy, r, trackPaint)
+        val sweep = (b.value.coerceIn(0, 100) / 100f) * 360f
+        if (sweep > 0f) canvas.drawArc(arcRect, -90f, sweep, false, arcPaint)
+
+        labelPaint.textSize = (side * 0.082f).coerceIn(8f * dp, 12f * dp)
+        valuePaint.textSize = (side * 0.24f).coerceIn(18f * dp, 36f * dp)
+        subPaint.textSize = (side * 0.084f).coerceIn(8f * dp, 12f * dp)
+
+        if (labelUpper.isNotEmpty()) {
+            canvas.drawText(labelUpper, cx, cy - r * 0.34f, labelPaint)
+        }
+        val valOffset = (valuePaint.descent() + valuePaint.ascent()) * 0.5f
+        canvas.drawText(b.text, cx, cy - valOffset + r * 0.02f, valuePaint)
+        if (b.subtext.isNotEmpty()) {
+            canvas.drawText(b.subtext, cx, cy + r * 0.54f, subPaint)
+        }
+    }
+}
+
+/** Native Canvas Braun / Dieter Rams analog clock face (zero WebView, zero per-frame allocations). */
+private class AnalogClockCanvas(
+    context: Context,
+    private val b: CardBlock.Clock,
+    ink: CardInk,
+    private val dp: Float,
+) : View(context) {
+    private val ringPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = ink.track
+        }
+    private val majorTickPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            color = ink.primaryText
+            alpha = 230
+        }
+    private val minorTickPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            color = ink.secondaryText
+            alpha = 115
+        }
+    private val handPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            color = ink.primaryText
+        }
+    private val pivotPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = ink.signal
+        }
+    private val dateBgPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = ink.track
+        }
+    private val brandPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            color = ink.secondaryText
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            letterSpacing = 0.16f
+        }
+    private val datePaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            color = ink.primaryText
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        }
+    private val dateRect = RectF()
+    private val brandUpper = b.label.uppercase(java.util.Locale.US)
+    private val dayStr = if (b.day > 0) b.day.toString() else ""
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val def = (136 * dp).toInt()
+        setMeasuredDimension(resolveSize(def, widthMeasureSpec), resolveSize(def, heightMeasureSpec))
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val side = min(width, height).toFloat()
+        if (side <= 8f) return
+        val cx = width * 0.5f
+        val cy = height * 0.5f
+        val r = side * 0.45f
+
+        ringPaint.strokeWidth = (side * 0.013f).coerceAtLeast(1f * dp)
+        canvas.drawCircle(cx, cy, r, ringPaint)
+
+        majorTickPaint.strokeWidth = (side * 0.016f).coerceAtLeast(1.2f * dp)
+        minorTickPaint.strokeWidth = (side * 0.008f).coerceAtLeast(0.7f * dp)
+        val outerR = r * 0.94f
+        val majorR = r * 0.81f
+        val minorR = r * 0.89f
+        for (i in 0 until 60) {
+            val major = i % 5 == 0
+            val rad = Math.toRadians(i * 6.0 - 90.0)
+            val cosA = cos(rad).toFloat()
+            val sinA = sin(rad).toFloat()
+            val r1 = if (major) majorR else minorR
+            canvas.drawLine(
+                cx + cosA * r1,
+                cy + sinA * r1,
+                cx + cosA * outerR,
+                cy + sinA * outerR,
+                if (major) majorTickPaint else minorTickPaint,
+            )
+        }
+
+        if (brandUpper.isNotEmpty()) {
+            brandPaint.textSize = (side * 0.064f).coerceIn(6.5f * dp, 10f * dp)
+            canvas.drawText(brandUpper, cx, cy - r * 0.36f, brandPaint)
+        }
+
+        if (b.showDate && dayStr.isNotEmpty()) {
+            val bw = r * 0.34f
+            val bh = r * 0.25f
+            val bx = cx + r * 0.46f
+            dateRect.set(bx - bw * 0.5f, cy - bh * 0.5f, bx + bw * 0.5f, cy + bh * 0.5f)
+            canvas.drawRoundRect(dateRect, bh * 0.22f, bh * 0.22f, dateBgPaint)
+            datePaint.textSize = (side * 0.075f).coerceIn(7.5f * dp, 11f * dp)
+            val off = (datePaint.descent() + datePaint.ascent()) * 0.5f
+            canvas.drawText(dayStr, bx, cy - off, datePaint)
+        }
+
+        val hAngle = Math.toRadians(((b.hour % 12) * 30.0 + b.minute * 0.5) - 90.0)
+        val mAngle = Math.toRadians((b.minute * 6.0) - 90.0)
+
+        handPaint.strokeWidth = (side * 0.032f).coerceAtLeast(2.4f * dp)
+        canvas.drawLine(
+            cx,
+            cy,
+            cx + cos(hAngle).toFloat() * (r * 0.54f),
+            cy + sin(hAngle).toFloat() * (r * 0.54f),
+            handPaint,
+        )
+
+        handPaint.strokeWidth = (side * 0.019f).coerceAtLeast(1.5f * dp)
+        canvas.drawLine(
+            cx,
+            cy,
+            cx + cos(mAngle).toFloat() * (r * 0.76f),
+            cy + sin(mAngle).toFloat() * (r * 0.76f),
+            handPaint,
+        )
+
+        canvas.drawCircle(cx, cy, (side * 0.034f).coerceAtLeast(2.8f * dp), pivotPaint)
     }
 }
 
@@ -360,6 +620,23 @@ private class SparklineCanvas(
     private val path = Path()
     private val fillPath = Path()
     private val barRect = RectF()
+    private var areaShader: LinearGradient? = null
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        areaShader =
+            if (!bars && !floating && h > 0) {
+                LinearGradient(
+                    0f,
+                    5f * dp,
+                    0f,
+                    h.toFloat(),
+                    (strokeColor and 0x00FFFFFF) or 0x38000000,
+                    strokeColor and 0x00FFFFFF,
+                    Shader.TileMode.CLAMP,
+                )
+            } else null
+    }
 
     override fun onDraw(canvas: Canvas) {
         if (values.size < 2 || width <= 0 || height <= 0) return
@@ -411,19 +688,10 @@ private class SparklineCanvas(
             lastX = x
             lastY = y
         }
-        if (!floating) {
+        if (!floating && areaShader != null) {
             fillPath.lineTo(lastX, height.toFloat())
             fillPath.close()
-            fillPaint.shader =
-                LinearGradient(
-                    0f,
-                    padY,
-                    0f,
-                    height.toFloat(),
-                    (strokeColor and 0x00FFFFFF) or 0x38000000,
-                    strokeColor and 0x00FFFFFF,
-                    Shader.TileMode.CLAMP,
-                )
+            fillPaint.shader = areaShader
             canvas.drawPath(fillPath, fillPaint)
         }
         canvas.drawPath(path, linePaint)
@@ -479,7 +747,7 @@ private fun MainActivity.renderRowsBlock(
     b: CardBlock.Rows,
     ink: CardInk,
     compact: Boolean,
-    onInlineRefresh: () -> Unit,
+    dispatch: (actionId: String, copyText: String, inline: Boolean, pi: PendingIntent?) -> Unit,
 ): View {
     fun TextView.styled() = apply { if (ink.shadow) setShadowLayer(4 * dp, 0f, dp, 0x77000000) }
     val pad = ((if (compact) 4 else 6) * dp).toInt()
@@ -497,16 +765,7 @@ private fun MainActivity.renderRowsBlock(
                     setPadding(0, pad, 0, pad)
                     if (tappable) {
                         background = pressable(null, 8 * dp)
-                        setOnClickListener {
-                            extensions.runTap(
-                                ec.pkg,
-                                rowPi,
-                                r.actionId,
-                                r.copyText,
-                                inline = r.inlineAction,
-                                onInlineRefresh = onInlineRefresh,
-                            )
-                        }
+                        setOnClickListener { dispatch(r.actionId, r.copyText, r.inlineAction, rowPi) }
                     }
                     addView(
                         LinearLayout(context).apply {
@@ -567,8 +826,7 @@ private fun MainActivity.renderRowsBlock(
 private fun MainActivity.renderChipsBlock(
     ec: CachedExtCard,
     b: CardBlock.Chips,
-    ink: CardInk,
-    onInlineRefresh: () -> Unit,
+    dispatch: (actionId: String, copyText: String, inline: Boolean, pi: PendingIntent?) -> Unit,
 ): View {
     val chipRow =
         LinearLayout(this).apply {
@@ -576,14 +834,7 @@ private fun MainActivity.renderChipsBlock(
                 val chipPi = ec.chipTaps[ch.sourceIndex]
                 val btn =
                     tonalButton(ch.label) {
-                        extensions.runTap(
-                            ec.pkg,
-                            chipPi,
-                            ch.actionId,
-                            ch.copyText,
-                            inline = ch.inlineAction,
-                            onInlineRefresh = onInlineRefresh,
-                        )
+                        dispatch(ch.actionId, ch.copyText, ch.inlineAction, chipPi)
                     }
                 addView(
                     btn,
@@ -619,12 +870,11 @@ private fun MainActivity.progressPillView(pct: Int, ink: CardInk): View {
 
 /**
  * Builds a placed Home-screen extension card view wrapped in [WidgetFrame] so long-press always drags/resizes/removes
- * cleanly even over tappable rows or chips. NEVER returns null (renders an explicit removable placeholder when loading,
- * disabled, paused, or uninstalled so Home never gets an invisible dead zone).
+ * cleanly even over tappable rows or chips. NEVER calls PackageManager or disk I/O on the UI thread, and NEVER returns
+ * null.
  */
 fun MainActivity.homeExtCardView(item: Item): View {
     val surface = item.surface.ifEmpty { "card" }
-    val cardId = item.cls.ifEmpty { "default" }
     val compact = item.h <= sub
     val snug = !compact && item.h <= 2 * sub
     val padH = ((if (compact) 14 else 16) * dp).toInt()
@@ -654,8 +904,28 @@ fun MainActivity.homeExtCardView(item: Item): View {
                 }
             clipToOutline = surface != "floating"
         }
+    bindExtCardContainer(container, item)
+    val inset = (5 * dp).toInt()
+    return WidgetFrame(this).apply {
+        addView(
+            container,
+            FrameLayout.LayoutParams(-1, -1).apply {
+                setMargins(inset, inset, inset, inset)
+            },
+        )
+    }
+}
 
-    val ext = extensions.installed().firstOrNull { it.pkg == item.pkg }
+private fun MainActivity.bindExtCardContainer(container: LinearLayout, item: Item) {
+    container.removeAllViews()
+    container.setOnClickListener(null)
+    val surface = item.surface.ifEmpty { "card" }
+    val cardId = item.cls.ifEmpty { "default" }
+    val compact = item.h <= sub
+    val snug = !compact && item.h <= 2 * sub
+
+    val discovered = extensions.installedCached()
+    val ext = discovered?.firstOrNull { it.pkg == item.pkg }
     val pref = extensions.pref(item.pkg)
     val enabled = ext != null && isCapEnabled(ext, pref, ExtCap.CARD)
     val cached = if (enabled) extensions.cachedCard(item.pkg, cardId, allowExpired = true) else null
@@ -680,15 +950,18 @@ fun MainActivity.homeExtCardView(item: Item): View {
                 },
             )
         }
-        container.addView(body, LinearLayout.LayoutParams(-1, -2))
+        val singleVisual =
+            cached.payload.blocks.size == 1 &&
+                (cached.payload.blocks[0] is CardBlock.Ring || cached.payload.blocks[0] is CardBlock.Clock)
+        container.addView(body, LinearLayout.LayoutParams(-1, if (singleVisual) -1 else -2))
         if (cached.headerTap != null) {
             container.setOnClickListener { extensions.runTap(item.pkg, cached.headerTap, "", "") }
         }
     } else {
-        // Explicit, visible, removable state (never null / invisible dead zone).
         val title = item.label.ifEmpty { ext?.label ?: item.pkg.substringAfterLast('.') }
         val statusText =
             when {
+                discovered == null && pref.enabled -> getString(R.string.ext_card_loading)
                 ext == null -> getString(R.string.ext_card_not_installed)
                 breaker.autoPaused -> getString(R.string.ext_paused_title)
                 !enabled -> getString(R.string.ext_card_disabled)
@@ -704,27 +977,16 @@ fun MainActivity.homeExtCardView(item: Item): View {
         )
         container.setOnClickListener { showSettings(EXTENSIONS_PAGE) }
     }
-
-    // Wrap in WidgetFrame with subtle outer inset so stacked cards have crisp breathing room
-    // (matching Android widgets).
-    val inset = (5 * dp).toInt()
-    val frame =
-        WidgetFrame(this).apply {
-            addView(
-                container,
-                android.widget.FrameLayout.LayoutParams(-1, -1).apply {
-                    setMargins(inset, inset, inset, inset)
-                },
-            )
-        }
-    return frame
 }
 
-/** Re-renders placed Home extension cards for [pkg] (or all placed Home extension cards if null) in place. */
+/** Updates placed Home extension card bodies in place inside their existing [WidgetFrame]s (never calls `render()`). */
 fun MainActivity.refreshHomeExtCards(pkg: String? = null) {
-    val affected = items.filter { it.isExtCard && (pkg == null || it.pkg == pkg) }
-    if (affected.isEmpty()) return
-    render()
+    for (item in items) {
+        if (!item.isExtCard || (pkg != null && item.pkg != pkg)) continue
+        val frame = views[item] as? WidgetFrame ?: continue
+        val container = frame.getChildAt(0) as? LinearLayout ?: continue
+        bindExtCardContainer(container, item)
+    }
 }
 
 /** Collects geometry specs for all placed Home extension cards so `refreshCards()` passes real width/height dp. */

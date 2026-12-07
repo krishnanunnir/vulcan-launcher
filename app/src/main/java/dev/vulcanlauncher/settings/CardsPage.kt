@@ -1,5 +1,7 @@
 package dev.vulcanlauncher.settings
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.view.Gravity
@@ -8,11 +10,16 @@ import android.widget.LinearLayout
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
+import dev.vulcanlauncher.home.CardStore
+import dev.vulcanlauncher.home.refreshLocalCards
 import dev.vulcanlauncher.model.BUILTIN_CARDS
-import dev.vulcanlauncher.model.CARD_MAX_HTML_BYTES
-import dev.vulcanlauncher.model.CardKind
+import dev.vulcanlauncher.model.CARD_MAX_DSL_BYTES
+import dev.vulcanlauncher.model.CARD_MAX_SAVED
 import dev.vulcanlauncher.model.CardTemplate
 import dev.vulcanlauncher.model.DecodeResult
+import dev.vulcanlauncher.model.cardDeclaredActions
+import dev.vulcanlauncher.model.encodeCardLink
+import dev.vulcanlauncher.model.parseCardTemplate
 import dev.vulcanlauncher.panel
 import dev.vulcanlauncher.showPage
 import dev.vulcanlauncher.ui.listItem
@@ -22,22 +29,18 @@ import dev.vulcanlauncher.ui.tonalButton
 
 const val CARDS_PAGE = "Cards"
 
-/** Settings → Cards: manage starter and user-imported offline HTML Snapshot and JSON DSL cards. */
+/** Settings → Cards: manage starter and user-imported offline native JSON DSL cards (works without live Home). */
 fun SettingsActivity.cardsPage(list: LinearLayout) {
-    val home = MainActivity.running?.get()?.takeUnless { it.isDestroyed }
-    val host = home?.cards
     list.addView(
         text(getString(R.string.cards_intro), 14f, m3.onSurfaceVariant).apply {
             setPadding((20 * dp).toInt(), (8 * dp).toInt(), (20 * dp).toInt(), (12 * dp).toInt())
         },
     )
-    if (host == null) return
 
     fun refresh() {
         showPage(CARDS_PAGE, scroll = this.scroll?.scrollY ?: 0, restoring = true)
     }
 
-    // Import panel: file picker (.html / .json) or direct paste (#c= link / source).
     panel(
         list,
         getString(R.string.cards_import),
@@ -62,13 +65,12 @@ fun SettingsActivity.cardsPage(list: LinearLayout) {
                 getString(R.string.cards_import_paste_info),
                 tonalIcon = true,
             ) {
-                openPasteCardDialog(host, ::refresh)
+                openPasteCardDialog(::refresh)
             },
         ),
     )
 
-    // Imported user cards.
-    val custom = host.savedCards()
+    val custom = CardStore.loadSaved(this)
     if (custom.isEmpty()) {
         panel(
             list,
@@ -85,36 +87,52 @@ fun SettingsActivity.cardsPage(list: LinearLayout) {
         panel(
             list,
             getString(R.string.cards_custom),
-            custom.map { card -> cardSummaryRow(card, host, deletable = true, onChanged = ::refresh) },
+            custom.map { card -> cardSummaryRow(card, deletable = true, onChanged = ::refresh) },
         )
     }
 
-    // Built-in starter cards (HTML Snapshot + Native 6-Block DSL).
     panel(
         list,
         getString(R.string.cards_builtin),
-        BUILTIN_CARDS.map { card -> cardSummaryRow(card, host, deletable = false, onChanged = ::refresh) },
+        BUILTIN_CARDS.map { card -> cardSummaryRow(card, deletable = false, onChanged = ::refresh) },
     )
+}
+
+private fun SettingsActivity.notifyHomeCardsChanged() {
+    val h = MainActivity.running?.get()?.takeUnless { it.isDestroyed } ?: return
+    h.cards.invalidateCache()
+    h.cards.onHomeResumed()
+    h.refreshLocalCards()
+    h.stale = true
+}
+
+private fun SettingsActivity.shareCard(card: CardTemplate) {
+    val link = encodeCardLink(card.rawSource)
+    if (link == null) {
+        toast(R.string.cards_share_too_large)
+        return
+    }
+    getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(card.name, link))
+    toast(R.string.cards_share_copied)
 }
 
 private fun SettingsActivity.cardSummaryRow(
     card: CardTemplate,
-    host: dev.vulcanlauncher.home.CardHost,
     deletable: Boolean,
     onChanged: () -> Unit,
 ): LinearLayout {
-    val badge = getString(if (card.kind == CardKind.HTML) R.string.cards_badge_html else R.string.cards_badge_dsl)
-    val summary = "$badge · ${card.defaultW}×${card.defaultH} · ${card.params.size} options"
+    val badge = getString(R.string.cards_badge_dsl)
+    val opts = resources.getQuantityString(R.plurals.cards_options_count, card.params.size, card.params.size)
+    val summary = "$badge · ${card.defaultW}×${card.defaultH} · $opts"
     val trailing =
         LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(
-                tonalButton(getString(R.string.cards_share_link)) { host.shareCardLink(card) },
-            )
+            addView(tonalButton(getString(R.string.cards_share_link)) { shareCard(card) })
             if (deletable) {
                 addView(
                     tonalButton(getString(R.string.remove)) {
-                        host.deleteCard(card.id)
+                        CardStore.deleteCard(this@cardSummaryRow, card.id)
+                        notifyHomeCardsChanged()
                         onChanged()
                     },
                     LinearLayout.LayoutParams(-2, -2).apply { marginStart = (6 * dp).toInt() },
@@ -122,19 +140,56 @@ private fun SettingsActivity.cardSummaryRow(
             }
         }
     return listItem(
-        symbol(if (card.kind == CardKind.HTML) "sparkle" else "widgets", m3.onSurfaceVariant),
+        symbol("widgets", m3.onSurfaceVariant),
         card.name,
         summary,
         trailing = trailing,
     ) {
-        host.shareCardLink(card)
+        shareCard(card)
     }
 }
 
-private fun SettingsActivity.openPasteCardDialog(
-    host: dev.vulcanlauncher.home.CardHost,
-    onImported: () -> Unit,
-) {
+/** Shows a confirmation preview (name, size, refresh, actions, overwrite/cap warnings) before saving a card. */
+private fun SettingsActivity.confirmAndSaveCard(rawInput: String, onImported: () -> Unit) {
+    val parsed = parseCardTemplate(rawInput, builtIn = false)
+    if (parsed !is DecodeResult.Ok) {
+        toast(R.string.cards_import_invalid, (parsed as DecodeResult.Invalid).reason)
+        return
+    }
+    val card = parsed.value
+    val existing = CardStore.loadSaved(this)
+    val replacesCustom = existing.any { it.id == card.id }
+    val replacesBuiltIn = BUILTIN_CARDS.any { it.id == card.id }
+    val dropsOldest = !replacesCustom && existing.size >= CARD_MAX_SAVED
+    val actions = cardDeclaredActions(card)
+    val opts = resources.getQuantityString(R.plurals.cards_options_count, card.params.size, card.params.size)
+
+    val lines = ArrayList<String>()
+    lines += getString(R.string.cards_preview_meta, card.id, card.defaultW, card.defaultH, card.refresh.wire, opts)
+    lines +=
+        if (actions.isEmpty()) getString(R.string.cards_preview_no_actions)
+        else getString(R.string.cards_preview_actions, actions.joinToString(", "))
+    if (replacesCustom || replacesBuiltIn) {
+        lines += getString(R.string.cards_preview_replaces, card.id)
+    }
+    if (dropsOldest) {
+        lines += getString(R.string.cards_preview_cap_warning, existing.last().name)
+    }
+
+    sheet()
+        .setTitle(getString(R.string.cards_preview_title, card.name))
+        .setMessage(lines.joinToString("\n\n"))
+        .setPositiveButton(R.string.cards_import) { _, _ ->
+            CardStore.saveCard(this, card)
+            notifyHomeCardsChanged()
+            toast(R.string.cards_imported, card.name)
+            onImported()
+        }
+        .setNegativeButton(R.string.cancel, null)
+        .show()
+}
+
+private fun SettingsActivity.openPasteCardDialog(onImported: () -> Unit) {
     val pad = (16 * dp).toInt()
     val input =
         EditText(this).apply {
@@ -150,31 +205,24 @@ private fun SettingsActivity.openPasteCardDialog(
         .setTitle(R.string.cards_import_paste)
         .setView(input)
         .setPositiveButton(R.string.cards_import) { _, _ ->
-            when (val res = host.importCard(input.text.toString())) {
-                is DecodeResult.Ok -> {
-                    toast(R.string.cards_imported, res.value.name)
-                    onImported()
-                }
-                is DecodeResult.Invalid -> toast(R.string.cards_import_invalid, res.reason)
-            }
+            confirmAndSaveCard(input.text.toString(), onImported)
         }
         .setNegativeButton(R.string.cancel, null)
         .show()
 }
 
-/** Reads an imported `.html` / `.json` card document from [uri] (capped at 32 KB UTF-8). */
+/** Reads an imported `.json` card document from [uri] (capped at 8 KB UTF-8) and shows a confirmation preview. */
 fun SettingsActivity.importCardFromUri(uri: Uri) {
-    val home = MainActivity.running?.get()?.takeUnless { it.isDestroyed } ?: return
     val text = runCatching {
         contentResolver.openInputStream(uri)?.use { stream ->
-            val buf = ByteArray(CARD_MAX_HTML_BYTES + 1)
+            val buf = ByteArray(CARD_MAX_DSL_BYTES + 1)
             var total = 0
             while (total < buf.size) {
                 val n = stream.read(buf, total, buf.size - total)
                 if (n <= 0) break
                 total += n
             }
-            if (total > CARD_MAX_HTML_BYTES) throw IllegalArgumentException("file_too_large")
+            if (total > CARD_MAX_DSL_BYTES) throw IllegalArgumentException("file_too_large")
             String(buf, 0, total, Charsets.UTF_8)
         }
     }
@@ -186,11 +234,7 @@ fun SettingsActivity.importCardFromUri(uri: Uri) {
         toast(R.string.cards_import_invalid, "empty")
         return
     }
-    when (val res = home.cards.importCard(text)) {
-        is DecodeResult.Ok -> {
-            toast(R.string.cards_imported, res.value.name)
-            if (page == CARDS_PAGE) showPage(CARDS_PAGE, restoring = true)
-        }
-        is DecodeResult.Invalid -> toast(R.string.cards_import_invalid, res.reason)
+    confirmAndSaveCard(text) {
+        if (page == CARDS_PAGE) showPage(CARDS_PAGE, restoring = true)
     }
 }

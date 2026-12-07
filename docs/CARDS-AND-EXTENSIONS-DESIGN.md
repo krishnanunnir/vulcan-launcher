@@ -53,9 +53,9 @@ Matching [`StyleLink.kt`](../app/src/main/java/dev/vulcanlauncher/settings/Style
   - Hard cap: **≤ 8 KB** decoded UTF-8 JSON (typical cards are 400–1,200 bytes).
 - **Local file:** `*.vulcan-card.json` imported via Android's system document picker (`ACTION_OPEN_DOCUMENT` — zero storage permissions).
 - **Paste JSON or link:** Direct paste box in **Settings → Cards** (or **Home Long-Press → More → Cards → Import**).
-- **Built-in starter gallery (optional, ≤ 4 KB total in `res/raw/`):** Ships 4 clean starter templates (Year Progress, World Clocks, System Pulse, Focus & Habits) that users can add in one tap, inspect, export as JSON/link, edit on a laptop, and re-import.
+- **Built-in starter gallery:** Ships 4 clean native starter templates (Battery Ring, Braun Clock, Year Progress, World Clocks) that users can add in one tap, customize via native params, export as a `#c=` link, edit on a laptop, and re-import.
 
-Before importing any external link or file, Vulcan shows a **live rendered preview** of the card (using current local data) plus its declared actions so the user sees exactly what it looks like before saving.
+Before importing any external link or file, Vulcan shows a **confirmation preview** listing the card's metadata, declared tap actions, and any overwrite/limit warnings before saving.
 
 ### 3.2 Card Schema (`vulcan-card-1`)
 
@@ -112,7 +112,7 @@ A card JSON document has 5 top-level fields:
 | `refresh` | Hint for update cadence: `"static"` (tap/resume only), `"minute"` (when visible on Home/Now), `"battery"` (on sticky battery/screen-on). Never wakes the device in the background. |
 | `params` | Optional map of **≤ 8** user-editable parameters (see §3.4). |
 | `glance` | Optional Glance line template (max 48 chars after interpolation). Only active if user enables this card for Glance. |
-| `blocks` | Required array of **1..6** blocks using the exact 6 Native Appliance Block types (`hero`, `columns`, `sparkline`, `dots`, `rows`, `chips`). |
+| `blocks` | Required array of **1..6** blocks using Vulcan's native Appliance Block types (`hero`, `columns`, `sparkline`, `dots`, `rows`, `chips`, `ring`, `clock`). |
 
 ### 3.3 Built-in Offline Data Tokens (Zero Extra Permissions)
 

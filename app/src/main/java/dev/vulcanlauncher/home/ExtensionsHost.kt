@@ -61,6 +61,7 @@ import dev.vulcanlauncher.model.EXT_TIMEOUT_SEARCH_PREFIXED_MS
 import dev.vulcanlauncher.model.ExtCap
 import dev.vulcanlauncher.model.ExtMeta
 import dev.vulcanlauncher.model.ExtPref
+import dev.vulcanlauncher.model.combineCertDigests
 import dev.vulcanlauncher.model.decodeCardJson
 import dev.vulcanlauncher.model.decodeGlanceJson
 import dev.vulcanlauncher.model.decodeSearchJson
@@ -80,12 +81,13 @@ import java.security.MessageDigest
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Future
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.Semaphore
 import java.util.concurrent.ThreadFactory
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 
 /** One cached extension card snapshot (shared between Home cards and Now page cards). */
 data class CachedExtCard(
@@ -112,32 +114,54 @@ data class ExtSearchHit(
 )
 
 /**
- * Process-scoped runtime holding the extension thread pool, per-(pkg, cap) circuit breaker, per-package hung-thread
- * guards, and card caches. Holds ZERO references to any Activity so dark-mode/rotation recreates never leak
- * [MainActivity] or wipe healthy caches/circuit-breaker state.
+ * Process-scoped runtime holding separated orchestration vs Binder thread pools (eliminating pool self-deadlock),
+ * per-(pkg, cap) circuit breaker, per-package Binder permits, and card caches. Holds ZERO references to any Activity so
+ * dark-mode/rotation recreates never leak [MainActivity] or wipe healthy caches/circuit-breaker state.
  */
 object ExtensionsRuntime {
-    /** Fixed 4-thread daemon pool (core == max == 4 with core timeout so tasks never queue behind 1 slow thread). */
-    val callPool: ThreadPoolExecutor =
+    private fun daemonFactory(name: String) = ThreadFactory { r ->
+        Thread(r, name).apply {
+            isDaemon = true
+            priority = Thread.NORM_PRIORITY - 1
+        }
+    }
+
+    /** Orchestration pool (discovery, disk preload, fan-out waiters) — never runs direct Binder calls. */
+    val orchestratorPool: ThreadPoolExecutor =
         ThreadPoolExecutor(
                 4,
                 4,
                 30L,
                 TimeUnit.SECONDS,
-                ArrayBlockingQueue(16),
-                ThreadFactory { r ->
-                    Thread(r, "vulcan-ext").apply {
-                        isDaemon = true
-                        priority = Thread.NORM_PRIORITY - 1
-                    }
-                },
+                LinkedBlockingQueue(64),
+                daemonFactory("vulcan-ext-orch"),
+                ThreadPoolExecutor.DiscardPolicy(),
             )
             .apply { allowCoreThreadTimeOut(true) }
 
+    /** Dedicated Binder IPC pool — tasks here never wait on other pool tasks, preventing self-deadlock. */
+    val binderPool: ThreadPoolExecutor =
+        ThreadPoolExecutor(
+                4,
+                4,
+                30L,
+                TimeUnit.SECONDS,
+                ArrayBlockingQueue(32),
+                daemonFactory("vulcan-ext-ipc"),
+            )
+            .apply { allowCoreThreadTimeOut(true) }
+
+    fun executeOrch(task: Runnable) {
+        runCatching { orchestratorPool.execute(task) }
+    }
+
     val breaker = CircuitBreaker()
 
-    /** Number of threads currently inside Binder `call()` for each package (capped at 1 so a hang can't fill pool). */
-    val runningByPkg = ConcurrentHashMap<String, AtomicInteger>()
+    /**
+     * Per-package 1-permit semaphore so 1 hanging extension can never occupy more than 1 Binder thread, while quick
+     * concurrent calls (e.g. Glance + Card on resume) wait briefly instead of silently dropping work.
+     */
+    val pkgPermits = ConcurrentHashMap<String, Semaphore>()
 
     /** In-flight keys `"pkg:method:cardId"` -> active flag; cleared reliably on completion OR pre-start cancel. */
     val inFlight = ConcurrentHashMap<String, Boolean>()
@@ -148,13 +172,16 @@ object ExtensionsRuntime {
     /** Cached discovery list, invalidated on package changes or explicit Settings refresh. */
     @Volatile var discovered: List<ExtMeta>? = null
 
+    /** Cached fast flag indicating whether any extension is enabled (avoids fragile substring checks). */
+    @Volatile var anyEnabled: Boolean? = null
+
     /** Serializes reads/writes of `store.data["extensions"]` across worker and UI threads. */
     val prefsLock = Any()
 
     /** Packages whose ContentObserver fired while home was paused; flushed on next `onResume`. */
     val dirtyPkgs = ConcurrentHashMap.newKeySet<String>()
 
-    /** Disk cache directory for last-good card JSON so cold starts draw placed Home cards immediately. */
+    /** Disk cache directory for last-good card JSON so cold starts draw placed Home cards quickly off-UI-thread. */
     private fun cacheFile(app: Context, pkg: String, cardId: String): File {
         val dir = File(app.cacheDir, "ext-cards").apply { mkdirs() }
         val safePkg = pkg.replace(Regex("[^a-zA-Z0-9._-]"), "_")
@@ -170,6 +197,10 @@ object ExtensionsRuntime {
         cacheFile(app, pkg, cardId).takeIf { it.isFile && it.length() <= EXT_MAX_JSON_BYTES }?.readText()
     }
         .getOrNull()
+
+    fun deleteDiskCard(app: Context, pkg: String, cardId: String) {
+        runCatching { cacheFile(app, pkg, cardId).delete() }
+    }
 
     fun deleteDiskCards(app: Context, pkg: String) {
         runCatching {
@@ -200,16 +231,29 @@ class ExtensionsHost(private val a: MainActivity) {
 
     /** Zero-cost fast check: true only if at least one extension is enabled in prefs (0 PackageManager IPCs). */
     fun hasAnyEnabled(): Boolean {
-        val raw = a.store.data.getString(EXT_DATA_KEY, null) ?: return false
-        return "\"enabled\":true" in raw
+        ExtensionsRuntime.anyEnabled?.let {
+            return it
+        }
+        val computed =
+            synchronized(ExtensionsRuntime.prefsLock) {
+                extPrefsFromJson(a.store.data.getString(EXT_DATA_KEY, null)).values.any { it.enabled }
+            }
+        ExtensionsRuntime.anyEnabled = computed
+        return computed
     }
+
+    /** Non-blocking memory-only snapshot of discovered extensions (safe on the UI thread; never calls PM). */
+    fun installedCached(): List<ExtMeta>? = ExtensionsRuntime.discovered
 
     fun invalidateDiscovery() {
         ExtensionsRuntime.discovered = null
         mainHandler.post { if (!a.isDestroyed && hasAnyEnabled()) syncObserversAsync() }
     }
 
-    /** Discovers installed extensions deterministically (sorted by component name), verifying provider ownership. */
+    /**
+     * Discovers installed extensions deterministically (sorted by component name), verifying provider ownership. Must
+     * be called off the UI thread during normal home operation.
+     */
     fun installed(fresh: Boolean = false): List<ExtMeta> {
         if (!fresh)
             ExtensionsRuntime.discovered?.let {
@@ -283,7 +327,7 @@ class ExtensionsHost(private val a: MainActivity) {
         return pm.checkPermission(Manifest.permission.INTERNET, pkg) == PackageManager.PERMISSION_GRANTED
     }
 
-    /** Sorted SHA-256 hex digest of all signing certificates (branches API 28+ vs 26–27 for `minSdk 26`). */
+    /** Deterministic 64-char SHA-256 certificate pin (branches API 28+ vs 26–27; handles multi-signer/v3 rotation). */
     private fun signingCertSha256(pm: PackageManager, pkg: String): String = runCatching {
         val sigBytes: List<ByteArray> =
             if (Build.VERSION.SDK_INT >= 28) {
@@ -305,7 +349,8 @@ class ExtensionsHost(private val a: MainActivity) {
             }
         if (sigBytes.isEmpty()) return ""
         val md = MessageDigest.getInstance("SHA-256")
-        sigBytes.map { bytes -> md.digest(bytes).joinToString("") { "%02x".format(it) } }.sorted().joinToString(",")
+        val digests = sigBytes.map { bytes -> md.digest(bytes).joinToString("") { "%02x".format(it) } }
+        combineCertDigests(digests)
     }
         .getOrDefault("")
 
@@ -318,6 +363,7 @@ class ExtensionsHost(private val a: MainActivity) {
         synchronized(ExtensionsRuntime.prefsLock) {
             val prefs = extPrefsFromJson(a.store.data.getString(EXT_DATA_KEY, null)).toMutableMap()
             if (edit(prefs)) {
+                ExtensionsRuntime.anyEnabled = prefs.values.any { it.enabled }
                 a.store.data.edit().putString(EXT_DATA_KEY, extPrefsToJson(prefs)).apply()
             }
         }
@@ -371,7 +417,7 @@ class ExtensionsHost(private val a: MainActivity) {
         }
         if (enabled) {
             ExtensionsRuntime.breaker.reset(ext.pkg)
-            if (ExtCap.CARD in ext.caps) refreshCards(force = true)
+            if (ExtCap.CARD in ext.caps) refreshCards(force = true) { a.refreshHomeExtCards(ext.pkg) }
         } else {
             ExtensionsRuntime.cardCache.keys.removeAll { it.startsWith("${ext.pkg}:") }
             ExtensionsRuntime.deleteDiskCards(app, ext.pkg)
@@ -392,7 +438,7 @@ class ExtensionsHost(private val a: MainActivity) {
             true
         }
         if (cap == ExtCap.CARD) {
-            if (enabled) refreshCards(force = true, onlyPkg = ext.pkg)
+            if (enabled) refreshCards(force = true, onlyPkg = ext.pkg) { a.refreshHomeExtCards(ext.pkg) }
             else {
                 ExtensionsRuntime.cardCache.keys.removeAll { it.startsWith("${ext.pkg}:") }
                 ExtensionsRuntime.deleteDiskCards(app, ext.pkg)
@@ -450,21 +496,63 @@ class ExtensionsHost(private val a: MainActivity) {
             .isSuccess
     }
 
-    /** Called from MainActivity.onResume(): flushes any push notifications received while paused, zero-cost if idle. */
+    /**
+     * Warms extension discovery and disk-cached cards strictly off the UI thread so cold starts never block `render()`,
+     * then invokes [onReady] on the main thread if anything became available.
+     */
+    fun preloadColdStartAsync(extraCards: List<Triple<String, String, Triple<Int, Int, String>>>, onReady: () -> Unit) {
+        if (!hasAnyEnabled()) return
+        val dark = a.night
+        ExtensionsRuntime.executeOrch {
+            val enabled = enabledFor(ExtCap.CARD)
+            val byPkg = enabled.associate { it.first.pkg to it.first }
+            val nowMs = System.currentTimeMillis()
+            var loadedAny = false
+            val pairs = LinkedHashSet<Pair<String, String>>()
+            for ((ext, _) in enabled) {
+                pairs += ext.pkg to (ext.cards.firstOrNull()?.id ?: "default")
+            }
+            for ((pkg, cardId, _) in extraCards) {
+                if (pkg in byPkg) pairs += pkg to cardId.ifEmpty { "default" }
+            }
+            for ((pkg, cardId) in pairs) {
+                val key = ExtensionsRuntime.cardKey(pkg, cardId)
+                if (ExtensionsRuntime.cardCache.containsKey(key)) continue
+                val diskJson = ExtensionsRuntime.readDiskCard(app, pkg, cardId) ?: continue
+                val label = byPkg[pkg]?.label ?: pkg.substringAfterLast('.')
+                val decoded = decodeCardJson(diskJson, label, nowMs, allowExpired = true)
+                val payload = (decoded as? DecodeResult.Ok)?.value ?: continue
+                ExtensionsRuntime.cardCache[key] =
+                    CachedExtCard(pkg, cardId, label, payload, dark, null, emptyMap(), emptyMap())
+                loadedAny = true
+            }
+            if (loadedAny || enabled.isNotEmpty()) {
+                mainHandler.post { if (!a.isDestroyed) onReady() }
+            }
+        }
+    }
+
+    /**
+     * Called from MainActivity.onResume(): consolidates observer sync, disk preload, and card refreshes into 1 pass.
+     */
     fun onHomeResumed() {
         if (!hasAnyEnabled()) return
+        val extra = a.placedExtCardSpecs()
         syncObserversAsync()
+        if (ExtensionsRuntime.discovered == null) {
+            preloadColdStartAsync(extra) { a.refreshHomeExtCards() }
+        }
         val dirty = ExtensionsRuntime.dirtyPkgs.toList().also { ExtensionsRuntime.dirtyPkgs.clear() }
         if (dirty.isNotEmpty()) {
             a.glance.update()
             for (pkg in dirty) {
-                refreshCards(force = true, onlyPkg = pkg) {
+                refreshCards(force = true, onlyPkg = pkg, extraCards = extra) {
                     if (a.overlay?.kind == OverlayKind.NOW) a.reopenNow() else a.nowAhead.prepare()
                     a.refreshHomeExtCards(pkg)
                 }
             }
-        } else if (a.items.any { it.isExtCard }) {
-            refreshCards(force = false) { a.refreshHomeExtCards() }
+        } else if (extra.isNotEmpty()) {
+            refreshCards(force = false, extraCards = extra) { a.refreshHomeExtCards() }
         }
     }
 
@@ -474,7 +562,7 @@ class ExtensionsHost(private val a: MainActivity) {
             mainHandler.post { destroy() }
             return
         }
-        ExtensionsRuntime.callPool.execute {
+        ExtensionsRuntime.executeOrch {
             val wanted =
                 installed()
                     .filter { ext ->
@@ -511,7 +599,7 @@ class ExtensionsHost(private val a: MainActivity) {
         }
     }
 
-    /** Leading + trailing 2 s throttle per package so rapid updates coalesce without starving or dropping the last. */
+    /** Leading + trailing 30 s throttle per package so third-party apps can never hammer Home updates. */
     private fun schedulePushRefresh(ext: ExtMeta) {
         val now = SystemClock.uptimeMillis()
         val prev = lastPushMs[ext.pkg] ?: 0L
@@ -545,7 +633,7 @@ class ExtensionsHost(private val a: MainActivity) {
         trailingPush.clear()
     }
 
-    /** Returns enabled extensions that have [cap] in their allow-list and pass trust checks. */
+    /** Returns enabled extensions that have [cap] in their allow-list and pass trust checks (worker-thread use). */
     private fun enabledFor(cap: ExtCap): List<Pair<ExtMeta, ExtPref>> {
         if (!hasAnyEnabled()) return emptyList()
         val list = installed()
@@ -557,9 +645,21 @@ class ExtensionsHost(private val a: MainActivity) {
         }
     }
 
-    /** All placeable cards offered by currently enabled extensions (for Home Long-Press → More → Extensions). */
+    /** Memory-only variant of [enabledFor] safe to call on the UI thread (zero PackageManager IPC). */
+    private fun enabledForCached(cap: ExtCap): List<Pair<ExtMeta, ExtPref>> {
+        if (!hasAnyEnabled()) return emptyList()
+        val list = installedCached() ?: return emptyList()
+        val prefs = allPrefs()
+        return list.mapNotNull { ext ->
+            val p = prefs[ext.pkg] ?: return@mapNotNull null
+            if (!isCapEnabled(ext, p, cap)) return@mapNotNull null
+            ext to p
+        }
+    }
+
+    /** All placeable cards offered by currently discovered enabled extensions (0 ms UI-thread read). */
     fun placeableCards(): List<Pair<ExtMeta, dev.vulcanlauncher.model.ExtCardSpec>> =
-        enabledFor(ExtCap.CARD).flatMap { (ext, _) -> ext.cards.map { ext to it } }
+        enabledForCached(ExtCap.CARD).flatMap { (ext, _) -> ext.cards.map { ext to it } }
 
     /** Queries enabled Glance extensions off the UI thread; returns first non-empty, non-expired status. */
     fun fetchGlance(): Pair<String, (() -> Unit)?>? {
@@ -597,32 +697,22 @@ class ExtensionsHost(private val a: MainActivity) {
         return null
     }
 
-    /** Instant, non-blocking snapshot of one cached card (loads disk fallback on cold start if needed). */
+    /** Instant, strictly memory-only snapshot of one cached card (zero disk or PackageManager I/O on UI thread). */
     fun cachedCard(pkg: String, cardId: String, allowExpired: Boolean = true): CachedExtCard? {
         val id = cardId.ifEmpty { "default" }
         val key = ExtensionsRuntime.cardKey(pkg, id)
         val nowMs = System.currentTimeMillis()
-        ExtensionsRuntime.cardCache[key]?.let { c ->
-            if (!allowExpired && c.payload.expiresAt > 0L && c.payload.expiresAt <= nowMs) {
-                ExtensionsRuntime.cardCache.remove(key)
-                return null
-            }
-            return c
+        val c = ExtensionsRuntime.cardCache[key] ?: return null
+        if (!allowExpired && c.payload.expiresAt > 0L && c.payload.expiresAt <= nowMs) {
+            ExtensionsRuntime.cardCache.remove(key)
+            return null
         }
-        // Cold-start disk fallback (only for enabled packages).
-        val p = pref(pkg)
-        if (!p.enabled || ExtCap.CARD !in p.grantedCaps) return null
-        val diskJson = ExtensionsRuntime.readDiskCard(app, pkg, id) ?: return null
-        val decoded = decodeCardJson(diskJson, pkg.substringAfterLast('.'), nowMs, allowExpired = allowExpired)
-        val payload = (decoded as? DecodeResult.Ok)?.value ?: return null
-        return CachedExtCard(pkg, id, payload.title, payload, a.night, null, emptyMap(), emptyMap()).also {
-            ExtensionsRuntime.cardCache[key] = it
-        }
+        return c
     }
 
-    /** Instant, non-blocking snapshot of Now page cards (each enabled extension's primary card). */
+    /** Instant, strictly memory-only snapshot of Now page cards (zero PM IPC or disk reads on UI thread). */
     fun cachedNowCards(): List<CachedExtCard> {
-        val enabled = enabledFor(ExtCap.CARD)
+        val enabled = enabledForCached(ExtCap.CARD)
         val out = ArrayList<CachedExtCard>(enabled.size)
         for ((ext, _) in enabled) {
             val primaryId = ext.cards.firstOrNull()?.id ?: "default"
@@ -632,41 +722,42 @@ class ExtensionsHost(private val a: MainActivity) {
     }
 
     /**
-     * Fans out async card refreshes in parallel on [ExtensionsRuntime.callPool] for every distinct `(pkg, cardId)`
-     * needed by Now page and placed Home cards. Always refreshes PendingIntents even when payload text is unchanged.
+     * Fans out async card refreshes across [ExtensionsRuntime.orchestratorPool] → [ExtensionsRuntime.binderPool] for
+     * every distinct `(pkg, cardId)` needed by Now page and placed Home cards. Always refreshes PendingIntents even
+     * when payload text is unchanged.
      */
     fun refreshCards(
         force: Boolean = false,
         onlyPkg: String? = null,
-        extraCards: List<Triple<String, String, Triple<Int, Int, String>>> = a.placedExtCardSpecs(),
+        extraCards: List<Triple<String, String, Triple<Int, Int, String>>>? = null,
         onChanged: () -> Unit = {},
     ) {
         if (!hasAnyEnabled()) return
         val uptime = SystemClock.uptimeMillis()
         if (!force && onlyPkg == null && uptime - lastRefreshSweepMs < 5_000L) return
         if (onlyPkg == null) lastRefreshSweepMs = uptime
+        val specs = extraCards ?: a.placedExtCardSpecs()
         val dark = a.night
-        ExtensionsRuntime.callPool.execute {
+        ExtensionsRuntime.executeOrch {
             val enabled = enabledFor(ExtCap.CARD).filter { onlyPkg == null || it.first.pkg == onlyPkg }
-            if (enabled.isEmpty()) return@execute
+            if (enabled.isEmpty()) return@executeOrch
             val byPkg = enabled.associate { it.first.pkg to it.first }
-            // Deduplicate distinct (pkg, cardId) pairs across Now + placed Home cards.
+            // Deduplicate distinct (pkg, cardId) pairs across Now + placed Home cards (Home card geometry wins when
+            // placed so Home tiles receive exact cell dimensions).
             val targets = LinkedHashMap<String, Triple<ExtMeta, String, Triple<Int, Int, String>>>()
             for ((ext, _) in enabled) {
                 val primaryId = ext.cards.firstOrNull()?.id ?: "default"
                 targets[ExtensionsRuntime.cardKey(ext.pkg, primaryId)] =
                     Triple(ext, primaryId, Triple(360, 220, "card"))
             }
-            for ((pkg, cardId, spec) in extraCards) {
+            for ((pkg, cardId, spec) in specs) {
                 val ext = byPkg[pkg] ?: continue
                 val id = cardId.ifEmpty { ext.cards.firstOrNull()?.id ?: "default" }
                 targets[ExtensionsRuntime.cardKey(pkg, id)] = Triple(ext, id, spec)
             }
-            // Group by package so different extensions run in parallel while multiple cardIds of the same package run
-            // sequentially on one worker (never colliding with runningByPkg's 1-active-call-per-package wall).
             val byPackage = targets.values.groupBy { it.first.pkg }
             for ((_, pkgTargets) in byPackage) {
-                ExtensionsRuntime.callPool.execute {
+                ExtensionsRuntime.executeOrch {
                     var anyChanged = false
                     for ((ext, cardId, geom) in pkgTargets) {
                         if (fetchOneCard(ext, cardId, dark, geom.first, geom.second, geom.third)) anyChanged = true
@@ -694,7 +785,6 @@ class ExtensionsHost(private val a: MainActivity) {
                 putInt(EXT_EXTRA_HEIGHT_DP, heightDp)
                 putString(EXT_EXTRA_SURFACE, surface)
             }
-        // Call "card" (with cardId), falling back to legacy "now_card" if provider returns null.
         val res =
             callProvider(ext, ExtCap.CARD, EXT_METHOD_CARD, cardId, extras, EXT_TIMEOUT_CARD_MS)
                 ?: callProvider(ext, ExtCap.CARD, EXT_METHOD_NOW_CARD, null, extras, EXT_TIMEOUT_CARD_MS)
@@ -717,6 +807,7 @@ class ExtensionsHost(private val a: MainActivity) {
                 val prev = ExtensionsRuntime.cardCache[key]
                 val payload = decoded.value
                 if (payload == null) {
+                    ExtensionsRuntime.deleteDiskCard(app, ext.pkg, cardId)
                     if (prev != null) {
                         ExtensionsRuntime.cardCache.remove(key)
                         true
@@ -726,7 +817,6 @@ class ExtensionsHost(private val a: MainActivity) {
                     val rowTaps = extractIndexedTaps(res, EXT_KEY_ROW_TAPS, ext.pkg, payload.rowSourceIndices())
                     val chipTaps = extractIndexedTaps(res, EXT_KEY_CHIP_TAPS, ext.pkg, payload.chipSourceIndices())
                     val next = CachedExtCard(ext.pkg, cardId, ext.label, payload, dark, headerTap, rowTaps, chipTaps)
-                    // Always store `next` so fresh PendingIntents replace old ones even when payload text is equal.
                     ExtensionsRuntime.cardCache[key] = next
                     if (json != null) ExtensionsRuntime.writeDiskCard(app, ext.pkg, cardId, json)
                     prev == null || prev.payload != next.payload || prev.dark != next.dark
@@ -795,10 +885,10 @@ class ExtensionsHost(private val a: MainActivity) {
      */
     fun runInlineAction(extPkg: String, actionId: String, onDone: () -> Unit = {}) {
         if (actionId.isEmpty()) return
-        val ext = installed().firstOrNull { it.pkg == extPkg } ?: return
-        val p = pref(extPkg)
-        if (!isCapEnabled(ext, p, ExtCap.CARD)) return
-        ExtensionsRuntime.callPool.execute {
+        ExtensionsRuntime.executeOrch {
+            val ext = installed().firstOrNull { it.pkg == extPkg } ?: return@executeOrch
+            val p = pref(extPkg)
+            if (!isCapEnabled(ext, p, ExtCap.CARD)) return@executeOrch
             val extras = Bundle().apply { putInt(EXT_EXTRA_PROTOCOL, EXT_PROTOCOL) }
             val res = callProvider(ext, ExtCap.CARD, EXT_METHOD_ACTION, actionId, extras, EXT_TIMEOUT_GLANCE_MS)
             if (res != null) ExtensionsRuntime.breaker.recordSuccess(ext.pkg, ExtCap.CARD)
@@ -854,11 +944,12 @@ class ExtensionsHost(private val a: MainActivity) {
     }
 
     /**
-     * Crash-isolated, timeout-bounded, hung-thread-capped ContentProvider call.
-     * - Uses `applicationContext` only (never captures `MainActivity`).
-     * - Caps each package to at most 1 active Binder thread so a hanging extension can never exhaust the 4-thread pool.
-     * - Clears `inFlight` reliably on completion OR pre-start cancellation (cannot wedge a hook).
-     * - Counts at most 1 breaker failure per call (never double-counts a timeout followed by a late exception).
+     * Crash-isolated, timeout-bounded, hung-thread-capped ContentProvider call on [ExtensionsRuntime.binderPool].
+     * - Runs strictly on `binderPool` (separate from `orchestratorPool` so waiters can never deadlock).
+     * - Uses a per-package 1-permit Semaphore with short wait so concurrent Glance + Card resume calls serialize
+     *   cleanly without dropping work, while a hung package still occupies at most 1 Binder thread.
+     * - Sets `reply.classLoader` before unparceling any Bundle key.
+     * - Clears `inFlight` and releases the permit reliably on completion OR pre-start cancellation.
      */
     private fun callProvider(
         ext: ExtMeta,
@@ -870,11 +961,18 @@ class ExtensionsHost(private val a: MainActivity) {
     ): Bundle? {
         val nowUptime = SystemClock.uptimeMillis()
         if (!ExtensionsRuntime.breaker.allow(ext.pkg, cap, nowUptime)) return null
-        val pkgCounter = ExtensionsRuntime.runningByPkg.computeIfAbsent(ext.pkg) { AtomicInteger(0) }
-        // At most 1 blocked Binder thread per package so 1 hanging extension can never starve the other 3 threads.
-        if (pkgCounter.get() >= 1) return null
         val flightKey = "${ext.pkg}:$method:${if (method == EXT_METHOD_CARD) arg.orEmpty() else ""}"
         if (ExtensionsRuntime.inFlight.putIfAbsent(flightKey, true) != null) return null
+
+        val permit = ExtensionsRuntime.pkgPermits.computeIfAbsent(ext.pkg) { Semaphore(1) }
+        val acquired = runCatching {
+            permit.tryAcquire(minOf(timeoutMs, 250L), TimeUnit.MILLISECONDS)
+        }
+            .getOrDefault(false)
+        if (!acquired) {
+            ExtensionsRuntime.inFlight.remove(flightKey)
+            return null
+        }
 
         val started = AtomicBoolean(false)
         val timedOut = AtomicBoolean(false)
@@ -884,9 +982,8 @@ class ExtensionsHost(private val a: MainActivity) {
 
         val future: Future<Bundle?> =
             try {
-                ExtensionsRuntime.callPool.submit<Bundle?> {
+                ExtensionsRuntime.binderPool.submit<Bundle?> {
                     if (!started.compareAndSet(false, true)) return@submit null
-                    pkgCounter.incrementAndGet()
                     try {
                         val client = ctx.contentResolver.acquireUnstableContentProviderClient(authority)
                         if (client == null) {
@@ -903,7 +1000,6 @@ class ExtensionsHost(private val a: MainActivity) {
                         try {
                             val reply = client.call(method, arg, extras)
                             if (reply == null) {
-                                // Fallback from "card" to "now_card" isn't a breaker failure on its own.
                                 if (method != EXT_METHOD_CARD && !timedOut.get()) {
                                     ExtensionsRuntime.breaker.recordFailure(
                                         pkg,
@@ -914,6 +1010,7 @@ class ExtensionsHost(private val a: MainActivity) {
                                 }
                                 return@submit null
                             }
+                            reply.classLoader = PendingIntent::class.java.classLoader
                             val raw = reply.getString(EXT_KEY_JSON)
                             if (raw != null && raw.length > EXT_MAX_JSON_BYTES) {
                                 if (!timedOut.get()) {
@@ -942,11 +1039,12 @@ class ExtensionsHost(private val a: MainActivity) {
                         }
                         null
                     } finally {
-                        pkgCounter.decrementAndGet()
+                        permit.release()
                         ExtensionsRuntime.inFlight.remove(flightKey)
                     }
                 }
             } catch (_: Throwable) {
+                permit.release()
                 ExtensionsRuntime.inFlight.remove(flightKey)
                 return null
             }
@@ -955,15 +1053,19 @@ class ExtensionsHost(private val a: MainActivity) {
         } catch (_: TimeoutException) {
             timedOut.set(true)
             future.cancel(true)
-            // If the task was cancelled before starting, clear inFlight here; if already running, its finally clears
-            // it.
-            if (started.compareAndSet(false, true)) ExtensionsRuntime.inFlight.remove(flightKey)
+            if (started.compareAndSet(false, true)) {
+                permit.release()
+                ExtensionsRuntime.inFlight.remove(flightKey)
+            }
             ExtensionsRuntime.breaker.recordFailure(pkg, cap, "timeout", SystemClock.uptimeMillis())
             null
         } catch (e: Throwable) {
             timedOut.set(true)
             future.cancel(true)
-            if (started.compareAndSet(false, true)) ExtensionsRuntime.inFlight.remove(flightKey)
+            if (started.compareAndSet(false, true)) {
+                permit.release()
+                ExtensionsRuntime.inFlight.remove(flightKey)
+            }
             if (e is Error && e !is OutOfMemoryError && e !is StackOverflowError) throw e
             ExtensionsRuntime.breaker.recordFailure(pkg, cap, e.javaClass.simpleName, SystemClock.uptimeMillis())
             null

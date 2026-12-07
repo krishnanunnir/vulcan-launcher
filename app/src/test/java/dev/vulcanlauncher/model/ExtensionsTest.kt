@@ -221,4 +221,45 @@ class ExtensionsTest {
         assertEquals(ExtCardSpec("compact", "Compact", 2, 1), specs[1])
         assertEquals(setOf(ExtCap.GLANCE, ExtCap.CARD, ExtCap.SEARCH), parseCapabilities("glance, now_card, search"))
     }
+
+    @Test
+    fun multiSignerCertPinningAlwaysFitsSingle64CharDigest() {
+        val c1 = "a".repeat(64)
+        val c2 = "b".repeat(64)
+        val c3 = "c".repeat(64)
+        // Single signer keeps direct 64-char digest.
+        assertEquals(c1, combineCertDigests(listOf(c1)))
+        // Multi-signer / v3 key rotation hashes sorted digests into a single 64-char digest (order-independent).
+        val combined1 = combineCertDigests(listOf(c2, c1, c3))
+        val combined2 = combineCertDigests(listOf(c3, c2, c1))
+        assertEquals(64, combined1.length)
+        assertEquals(combined1, combined2)
+        // Round-trips cleanly through extPrefsFromJson without truncation.
+        val prefs = mapOf("com.multi" to ExtPref(enabled = true, certSha256 = combined1))
+        assertEquals(combined1, extPrefsFromJson(extPrefsToJson(prefs))["com.multi"]?.certSha256)
+        assertTrue(EXT_PUSH_MIN_INTERVAL_MS >= 30_000L)
+    }
+
+    @Test
+    fun decodeCardSupportsRingAndClockNativeCanvasBlocks() {
+        val now = 1_700_000_000_000L
+        val json =
+            """{
+                "title":"Dials",
+                "blocks":[
+                    {"type":"ring","value":120,"label":"POWER","text":"100%","subtext":"25°C","tone":"ok"},
+                    {"type":"clock","hour":26,"minute":65,"label":"VULCAN","day":40,"showDate":true}
+                ]
+            }"""
+        val card = (decodeCardJson(json, "Fallback", now) as DecodeResult.Ok).value!!
+        assertEquals(2, card.blocks.size)
+        val ring = card.blocks[0] as CardBlock.Ring
+        assertEquals(100, ring.value)
+        assertEquals(ExtTone.OK, ring.tone)
+        val clock = card.blocks[1] as CardBlock.Clock
+        assertEquals(2, clock.hour)
+        assertEquals(5, clock.minute)
+        assertEquals(31, clock.day)
+        assertTrue(clock.showDate)
+    }
 }

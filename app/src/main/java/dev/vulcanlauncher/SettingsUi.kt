@@ -259,6 +259,7 @@ class SettingsActivity : VulcanActivity() {
 
     /** After a restore, an import or a reset: home starts again from what was stored, and settings closes. */
     fun restartHome() {
+        dev.vulcanlauncher.home.ExtensionsRuntime.anyEnabled = null
         MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.recreate()
         finish()
     }

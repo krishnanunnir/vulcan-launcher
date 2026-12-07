@@ -854,22 +854,32 @@
         <item quantity="other">%1$d of %2$d screens</item>
     </plurals>
 
-    <!-- Cards (offline HTML/CSS/SVG/JS snapshot cards & JSON DSL cards) -->
+    <!-- Cards (offline native JSON DSL cards — zero WebViews, zero APKs) -->
     <string name="cards">Cards</string>
-    <string name="cards_info">Offline HTML and JSON cards for Home and Now</string>
-    <string name="cards_intro">Vulcan Cards are lightweight offline HTML/CSS/SVG/JS or JSON cards you author on a laptop or import via #c= link. Zero extra apps and zero internet access.</string>
+    <string name="cards_info">Offline JSON cards for Home</string>
+    <string name="cards_intro">Vulcan Cards are lightweight offline JSON cards rendered with Vulcan\'s native blocks. Zero extra apps, zero WebViews, and zero internet access.</string>
     <string name="cards_builtin">Starter cards</string>
     <string name="cards_custom">Imported cards</string>
     <string name="cards_custom_empty">No imported cards yet</string>
-    <string name="cards_custom_empty_info">Import a .html or .json card file, or paste a #c= share link.</string>
-    <string name="cards_import_file">Import .html or .json file</string>
+    <string name="cards_custom_empty_info">Import a .json card file, or paste a #c= share link.</string>
+    <string name="cards_import_file">Import .json file</string>
     <string name="cards_import_file_info">Pick a card authored on your laptop</string>
-    <string name="cards_import_paste">Paste #c= link or card source</string>
-    <string name="cards_import_paste_info">Paste a share link, HTML card, or JSON DSL</string>
-    <string name="cards_paste_hint">Paste https://vulcanlauncher.dev/design/#c=… or .html / .json source</string>
+    <string name="cards_import_paste">Paste #c= link or JSON card</string>
+    <string name="cards_import_paste_info">Paste a share link or vulcan-card-1 JSON</string>
+    <string name="cards_paste_hint">Paste https://vulcanlauncher.dev/design/#c=… or JSON card source</string>
     <string name="cards_import">Import</string>
     <string name="cards_imported">Imported card: %1$s</string>
     <string name="cards_import_invalid">Invalid card: %1$s</string>
+    <string name="cards_preview_title">Import %1$s?</string>
+    <string name="cards_preview_meta">ID: %1$s · %2$d×%3$d · refresh: %4$s · %5$s</string>
+    <string name="cards_preview_no_actions">Tap actions: none</string>
+    <string name="cards_preview_actions">Tap actions: %1$s</string>
+    <string name="cards_preview_replaces">Warning: replaces existing card \"%1$s\" on Home.</string>
+    <string name="cards_preview_cap_warning">Saved card limit reached: importing will remove \"%1$s\".</string>
+    <plurals name="cards_options_count">
+        <item quantity="one">%1$d option</item>
+        <item quantity="other">%1$d options</item>
+    </plurals>
     <string name="cards_add_home">Add card</string>
     <string name="cards_edit_params">Customize</string>
     <string name="cards_share_link">Share #c= link</string>
@@ -877,9 +887,7 @@
     <string name="cards_share_too_large">Card is too large for a link</string>
     <string name="cards_delete">Delete card</string>
     <string name="cards_missing">Card removed</string>
-    <string name="cards_rendering">Rendering card…</string>
-    <string name="cards_badge_html">HTML Snapshot</string>
-    <string name="cards_badge_dsl">Native Blocks</string>
+    <string name="cards_badge_dsl">Native Card</string>
     <string name="cards_limit">Card limit reached</string>
 
     <!-- Extensions -->

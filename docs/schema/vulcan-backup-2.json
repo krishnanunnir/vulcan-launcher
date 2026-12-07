@@ -428,7 +428,7 @@
         "minimum": 0
       },
       "action": {
-        "description": "An action icon's code (see reference.actions), or clock for the clock item.",
+        "description": "An action icon's code (see reference.actions), clock for the clock item, card for a placed local Vulcan Card (with cls holding the card ID and shortcutId holding the instance ID), or extcard for a placed extension card.",
         "type": "string"
       },
       "page": {
@@ -4561,12 +4561,27 @@
           "items": {"$ref": "#/$defs/item"}
         },
         "cards": {
-          "description": "User-imported portable Vulcan Card templates (HTML snapshot or JSON DSL).",
-          "type": "array"
+          "description": "User-imported portable Vulcan Card JSON DSL templates.",
+          "type": "array",
+          "items": {"type": "string"}
         },
         "cardParams": {
           "description": "Per-instance parameter overrides for placed Vulcan Cards.",
-          "type": "object"
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {"type": "string"}
+          }
+        },
+        "cardState": {
+          "description": "Local counter state for interactive Vulcan Cards.",
+          "type": "object",
+          "properties": {
+            "counters": {
+              "type": "object",
+              "additionalProperties": {"type": "integer"}
+            }
+          }
         }
       }
     },

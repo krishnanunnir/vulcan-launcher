@@ -1,9 +1,7 @@
 package dev.vulcanlauncher.model
 
-import java.text.SimpleDateFormat
 import java.util.Base64
 import java.util.Calendar
-import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.ceil
@@ -14,10 +12,10 @@ import org.json.JSONObject
 const val CARD_DATA_KEY = "cards"
 const val CARD_PARAMS_KEY = "cardParams"
 const val CARD_STATE_KEY = "cardState"
+const val CARDS_FILE_NAME = "vulcan-cards.json"
 
-const val CARD_MAX_HTML_BYTES = 32 * 1024
 const val CARD_MAX_DSL_BYTES = 8 * 1024
-const val CARD_MAX_LINK_BYTES = 24 * 1024
+const val CARD_MAX_LINK_BYTES = 8 * 1024
 const val CARD_MAX_SAVED = 32
 const val CARD_MAX_PARAMS = 8
 const val CARD_MAX_TOKENS_PER_CARD = 64
@@ -25,18 +23,9 @@ const val CARD_MAX_PLACED_TOTAL = 12
 
 private const val CARD_LINK_PREFIX = "https://vulcanlauncher.dev/design/#c="
 private val CARD_LINK_REGEX = Regex("https://vulcanlauncher\\.dev/design/?#c=([A-Za-z0-9_-]+)")
-private val META_SCRIPT_REGEX =
-    Regex(
-        """<script\b[^>]*\bid\s*=\s*["']vulcan["'][^>]*>([\s\S]*?)</script>""",
-        setOf(RegexOption.IGNORE_CASE),
-    )
-
-enum class CardKind {
-    /** Offline HTML/CSS/SVG/JS rendered via offscreen Snapshot Mode WebView into a cached bitmap. */
-    HTML,
-    /** Declarative JSON DSL rendered natively using Vulcan's 6 Appliance Blocks. */
-    DSL,
-}
+private val MONTH_SHORTS = arrayOf("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
+private val MONTH_NAMES = arrayOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+private val WEEKDAY_SHORTS = arrayOf("", "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
 
 enum class CardRefresh(val wire: String) {
     STATIC("static"),
@@ -74,7 +63,6 @@ data class CardParam(
 data class CardTemplate(
     val id: String,
     val name: String,
-    val kind: CardKind,
     val defaultW: Int,
     val defaultH: Int,
     val refresh: CardRefresh,
@@ -95,7 +83,7 @@ data class LocalCardEnv(
     val ramUsedGb: Float = 2.0f,
     val ramTotalGb: Float = 4.0f,
     val ramPct: Int = 50,
-    val ramHistory: List<Float> = listOf(46f, 48f, 51f, 49f, 53f, 52f, 50f, 54f, 51f, 50f),
+    val ramHistory: List<Float> = emptyList(),
     val storageFreeGb: Float = 8.0f,
     val storageTotalGb: Float = 16.0f,
     val storagePct: Int = 50,
@@ -103,17 +91,6 @@ data class LocalCardEnv(
     val deviceModel: String = "Android",
     val androidRelease: String = "15",
     val counters: Map<String, Int> = emptyMap(),
-)
-
-/** Theme tokens injected into HTML Snapshot cards as CSS custom properties (`--v-*`) and `window.VULCAN.theme`. */
-data class CardThemeVars(
-    val dark: Boolean,
-    val surfaceHex: String,
-    val inkHex: String,
-    val mutedHex: String,
-    val accentHex: String,
-    val trackHex: String,
-    val floating: Boolean,
 )
 
 data class WorldTzPreset(val code: String, val label: String, val tzId: String)
@@ -144,38 +121,21 @@ fun sanitizeCardId(raw: String?): String {
     return trimmed.take(32)
 }
 
-/** Parses either a single-file `.html` card (with `<script id="vulcan">`) or a `vulcan-card-1` JSON DSL card. */
+/** Parses a pure declarative `vulcan-card-1` JSON DSL card (or `#c=` Base64URL share link). Zero WebViews/JS. */
 fun parseCardTemplate(rawInput: String?, builtIn: Boolean = false): DecodeResult<CardTemplate> {
     if (rawInput.isNullOrBlank()) return DecodeResult.Invalid("empty_card")
     val trimmed = rawInput.trim()
-    // Allow pasting a #c= share link directly into the parser.
-    val linkDecoded = decodeCardLink(trimmed)
-    val source = linkDecoded ?: trimmed
+    val source = decodeCardLink(trimmed) ?: trimmed
     val bytes = source.toByteArray(Charsets.UTF_8).size
-    val isJson = source.startsWith("{")
-    if (isJson && bytes > CARD_MAX_DSL_BYTES) return DecodeResult.Invalid("dsl_too_large")
-    if (!isJson && bytes > CARD_MAX_HTML_BYTES) return DecodeResult.Invalid("html_too_large")
+    if (bytes > CARD_MAX_DSL_BYTES) return DecodeResult.Invalid("dsl_too_large")
+    if (!source.startsWith("{")) return DecodeResult.Invalid("malformed_json")
 
-    return if (isJson) parseDslTemplate(source, builtIn) else parseHtmlTemplate(source, builtIn)
-}
-
-private fun parseDslTemplate(source: String, builtIn: Boolean): DecodeResult<CardTemplate> {
     val root = runCatching { JSONObject(source) }.getOrNull() ?: return DecodeResult.Invalid("malformed_json")
     if (root.optInt("v", 1) != 1) return DecodeResult.Invalid("unsupported_version")
     val blocks = root.optJSONArray("blocks")
     if (blocks == null || blocks.length() == 0) return DecodeResult.Invalid("missing_blocks")
     val meta = parseCommonMeta(root) ?: return DecodeResult.Invalid("invalid_card_id")
-    return DecodeResult.Ok(meta.copy(kind = CardKind.DSL, rawSource = source, builtIn = builtIn))
-}
-
-private fun parseHtmlTemplate(source: String, builtIn: Boolean): DecodeResult<CardTemplate> {
-    val match = META_SCRIPT_REGEX.find(source) ?: return DecodeResult.Invalid("missing_vulcan_metadata")
-    val metaJson = match.groupValues.getOrNull(1)?.trim().orEmpty()
-    val root =
-        runCatching { JSONObject(metaJson) }.getOrNull() ?: return DecodeResult.Invalid("malformed_metadata_json")
-    if (root.optInt("v", 1) != 1) return DecodeResult.Invalid("unsupported_version")
-    val meta = parseCommonMeta(root) ?: return DecodeResult.Invalid("invalid_card_id")
-    return DecodeResult.Ok(meta.copy(kind = CardKind.HTML, rawSource = source, builtIn = builtIn))
+    return DecodeResult.Ok(meta.copy(rawSource = source, builtIn = builtIn))
 }
 
 private fun parseCommonMeta(root: JSONObject): CardTemplate? {
@@ -191,7 +151,6 @@ private fun parseCommonMeta(root: JSONObject): CardTemplate? {
     return CardTemplate(
         id = id,
         name = name,
-        kind = CardKind.DSL,
         defaultW = w,
         defaultH = h,
         refresh = refresh,
@@ -227,21 +186,39 @@ private fun parseCardParams(obj: JSONObject?): List<CardParam> {
     return out
 }
 
-/** Validates an allow-listed local card tap action (`counter:`, `timer:`, `copy:`, `vulcan:`, `app:`). */
+/** Validates an allow-listed local card tap action (`counter:`, `copy:`, `vulcan:`). */
 fun sanitizeCardAction(raw: String?): String {
     val s = sanitizeText(raw, EXT_MAX_COPY_CHARS)
     if (s.isEmpty()) return ""
     return when {
         s.startsWith("counter:") -> s
-        s.startsWith("timer:") -> s
         s.startsWith("copy:") -> s
         s.startsWith("vulcan:") -> s
-        s.startsWith("app:") -> s
         else -> ""
     }
 }
 
-/** Encodes a card source (`.html` or `.json`) as a portable `#c=` Base64URL link, or null if too large. */
+/** Summarizes all declared tap/row/chip actions in [template] for import confirmation previews. */
+fun cardDeclaredActions(template: CardTemplate): List<String> {
+    val out = LinkedHashSet<String>()
+    if (template.tapAction.isNotEmpty()) out += template.tapAction
+    val root = runCatching { JSONObject(template.rawSource) }.getOrNull() ?: return out.toList()
+    val blocks = root.optJSONArray("blocks") ?: return out.toList()
+    for (i in 0 until minOf(blocks.length(), EXT_MAX_BLOCKS)) {
+        val b = blocks.optJSONObject(i) ?: continue
+        val items = b.optJSONArray("items") ?: continue
+        for (j in 0 until minOf(items.length(), EXT_MAX_ROWS)) {
+            val it = items.optJSONObject(j) ?: continue
+            val act = sanitizeCardAction(it.optString("actionId"))
+            if (act.isNotEmpty()) out += act
+            val copy = sanitizeText(it.optString("copyText"), 48)
+            if (copy.isNotEmpty()) out += "copy:$copy"
+        }
+    }
+    return out.toList()
+}
+
+/** Encodes a JSON DSL card source as a portable `#c=` Base64URL link, or null if empty/oversized. */
 fun encodeCardLink(rawSource: String): String? {
     val bytes = rawSource.trim().toByteArray(Charsets.UTF_8)
     if (bytes.isEmpty() || bytes.size > CARD_MAX_LINK_BYTES) return null
@@ -255,8 +232,73 @@ fun decodeCardLink(input: String): String? {
     val b64 = match.groupValues.getOrNull(1) ?: return null
     if (b64.length > CARD_MAX_LINK_BYTES * 2) return null
     val bytes = runCatching { Base64.getUrlDecoder().decode(b64) }.getOrNull() ?: return null
-    if (bytes.size > CARD_MAX_HTML_BYTES) return null
+    if (bytes.size > CARD_MAX_DSL_BYTES) return null
     return String(bytes, Charsets.UTF_8)
+}
+
+/** Validates and caps a JSON array of saved card templates (used on backup restore & disk load). */
+fun sanitizeCardsJson(raw: String?): String? {
+    if (raw.isNullOrBlank()) return null
+    val arr = runCatching { JSONArray(raw) }.getOrNull() ?: return null
+    val out = JSONArray()
+    val seen = HashSet<String>()
+    for (i in 0 until arr.length()) {
+        if (out.length() >= CARD_MAX_SAVED) break
+        val src = arr.optString(i)
+        val parsed = parseCardTemplate(src, builtIn = false)
+        if (parsed is DecodeResult.Ok && seen.add(parsed.value.id)) {
+            out.put(parsed.value.rawSource)
+        }
+    }
+    return if (out.length() > 0) out.toString() else null
+}
+
+/** Validates and caps persisted `cardParams` JSON (used on backup restore). */
+fun sanitizeCardParamsJson(raw: String?): String? {
+    if (raw.isNullOrBlank()) return null
+    val root = runCatching { JSONObject(raw) }.getOrNull() ?: return null
+    val out = JSONObject()
+    val keys = root.keys()
+    var count = 0
+    while (keys.hasNext() && count < CARD_MAX_PLACED_TOTAL * 2) {
+        val instKey = sanitizeText(keys.next(), 64)
+        if (instKey.isEmpty()) continue
+        val obj = root.optJSONObject(instKey) ?: continue
+        val cleanObj = JSONObject()
+        val pKeys = obj.keys()
+        var pCount = 0
+        while (pKeys.hasNext() && pCount < CARD_MAX_PARAMS) {
+            val rawPk = pKeys.next()
+            val pk = sanitizeCardId(rawPk)
+            if (pk.isEmpty()) continue
+            val pv = sanitizeText(obj.opt(rawPk)?.toString().orEmpty(), 64)
+            cleanObj.put(pk, pv)
+            pCount++
+        }
+        if (cleanObj.length() > 0) {
+            out.put(instKey, cleanObj)
+            count++
+        }
+    }
+    return if (out.length() > 0) out.toString() else null
+}
+
+/** Validates and caps persisted `cardState` JSON (local counters, used on backup restore). */
+fun sanitizeCardStateJson(raw: String?): String? {
+    if (raw.isNullOrBlank()) return null
+    val root = runCatching { JSONObject(raw) }.getOrNull() ?: return null
+    val counters = root.optJSONObject("counters") ?: return null
+    val cleanCounters = JSONObject()
+    val keys = counters.keys()
+    var count = 0
+    while (keys.hasNext() && count < 32) {
+        val rawK = keys.next()
+        val k = sanitizeCardId(rawK)
+        if (k.isEmpty()) continue
+        cleanCounters.put(k, counters.optInt(rawK, 0).coerceIn(0, 99_999))
+        count++
+    }
+    return if (cleanCounters.length() > 0) JSONObject().put("counters", cleanCounters).toString() else null
 }
 
 /** Resolves effective param values (user overrides falling back to template defaults). */
@@ -265,7 +307,10 @@ fun effectiveCardParams(template: CardTemplate, overrides: Map<String, String>):
     return template.params.associate { p -> p.key to (norm[p.key] ?: overrides[p.key] ?: p.defaultValue) }
 }
 
-/** Single-pass O(n) non-Turing-complete token expander (max 64 expansions, zero recursion). */
+/**
+ * Single-pass O(n) non-Turing-complete token expander (max 64 expansions, zero recursion). An unclosed `{` before
+ * another `{` is emitted literally so `{foo {date.year}` resolves to `{foo 2026`.
+ */
 fun resolveCardTokens(
     input: String,
     env: LocalCardEnv,
@@ -278,8 +323,21 @@ fun resolveCardTokens(
     var count = 0
     while (i < input.length) {
         if (input[i] == '{' && count < CARD_MAX_TOKENS_PER_CARD) {
-            val end = input.indexOf('}', i + 1)
-            if (end > i + 1 && end - i <= 64) {
+            val limit = minOf(input.length - 1, i + 64)
+            var end = -1
+            var nestedOpen = false
+            for (j in (i + 1)..limit) {
+                val ch = input[j]
+                if (ch == '{') {
+                    nestedOpen = true
+                    break
+                }
+                if (ch == '}') {
+                    end = j
+                    break
+                }
+            }
+            if (!nestedOpen && end > i + 1) {
                 val expr = input.substring(i + 1, end).trim()
                 val resolved = evalToken(expr, cal, env, params)
                 sb.append(resolved)
@@ -293,6 +351,16 @@ fun resolveCardTokens(
     }
     return sb.toString()
 }
+
+private fun format24h(cal: Calendar): String =
+    String.format(Locale.US, "%02d:%02d", cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
+
+private fun format12h(cal: Calendar): String {
+    val h = cal.get(Calendar.HOUR).let { if (it == 0) 12 else it }
+    return String.format(Locale.US, "%d:%02d", h, cal.get(Calendar.MINUTE))
+}
+
+private fun formatAmPm(cal: Calendar): String = if (cal.get(Calendar.AM_PM) == Calendar.AM) "AM" else "PM"
 
 private fun evalToken(
     expr: String,
@@ -312,7 +380,9 @@ private fun evalToken(
     val monthIdx = cal.get(Calendar.MONTH)
     val dayOfMonth = cal.get(Calendar.DAY_OF_MONTH)
     val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH).coerceAtLeast(28)
-    val minsToday = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+    val hour24 = cal.get(Calendar.HOUR_OF_DAY)
+    val minute = cal.get(Calendar.MINUTE)
+    val minsToday = hour24 * 60 + minute
     val dayFraction = minsToday / 1440.0
     val exactYearPct = (((dayOfYear - 1 + dayFraction) / daysInYear) * 100.0).coerceIn(0.0, 100.0)
     val use24h = params["use24h"]?.lowercase(Locale.US) != "false"
@@ -322,14 +392,16 @@ private fun evalToken(
         expr == "date.year" -> year.toString()
         expr == "date.quarter" -> ((monthIdx / 3) + 1).toString()
         expr == "date.month" -> (monthIdx + 1).toString()
-        expr == "date.month_short" -> SimpleDateFormat("MMM", Locale.US).format(Date(env.nowMs)).uppercase(Locale.US)
+        expr == "date.month_short" -> MONTH_SHORTS.getOrElse(monthIdx) { "JAN" }
         expr == "date.day" -> dayOfMonth.toString()
-        expr == "date.weekday_short" -> SimpleDateFormat("EEE", Locale.US).format(Date(env.nowMs)).uppercase(Locale.US)
+        expr == "date.weekday_short" -> WEEKDAY_SHORTS.getOrElse(cal.get(Calendar.DAY_OF_WEEK)) { "" }
         expr == "date.week" -> cal.get(Calendar.WEEK_OF_YEAR).toString()
         expr == "date.weeks_in_year" -> cal.getActualMaximum(Calendar.WEEK_OF_YEAR).coerceAtLeast(52).toString()
-        expr == "time.24h" -> SimpleDateFormat("HH:mm", Locale.US).format(Date(env.nowMs))
-        expr == "time.12h" -> SimpleDateFormat("h:mm", Locale.US).format(Date(env.nowMs))
-        expr == "time.ampm" -> SimpleDateFormat("a", Locale.US).format(Date(env.nowMs)).uppercase(Locale.US)
+        expr == "time.hour24" -> hour24.toString()
+        expr == "time.minute" -> minute.toString()
+        expr == "time.24h" -> format24h(cal)
+        expr == "time.12h" -> format12h(cal)
+        expr == "time.ampm" -> formatAmPm(cal)
         expr == "year.day" -> dayOfYear.toString()
         expr == "year.days" -> daysInYear.toString()
         expr == "year.days_left" -> (daysInYear - dayOfYear).coerceAtLeast(0).toString()
@@ -339,6 +411,7 @@ private fun evalToken(
             (((dayOfMonth - 1 + dayFraction) / daysInMonth) * 100.0).roundToInt().coerceIn(0, 100).toString()
         expr == "day.pct" -> (dayFraction * 100.0).roundToInt().coerceIn(0, 100).toString()
         expr == "battery.pct" -> env.batteryPct.toString()
+        expr == "battery.charging_bolt" -> if (env.batteryCharging) "⚡ " else ""
         expr == "battery.state" ->
             when {
                 env.batteryFull -> "FULL"
@@ -394,10 +467,9 @@ private fun evalTzToken(rest: String, nowMs: Long, use24h: Boolean, params: Map<
     val hour = zCal.get(Calendar.HOUR_OF_DAY)
     return when (field) {
         "code" -> preset?.code ?: tz.id.substringAfterLast('/').take(3).uppercase(Locale.US)
-        "24h" -> SimpleDateFormat("HH:mm", Locale.US).apply { timeZone = tz }.format(Date(nowMs))
-        "12h" -> SimpleDateFormat("h:mm a", Locale.US).apply { timeZone = tz }.format(Date(nowMs))
-        "time" ->
-            SimpleDateFormat(if (use24h) "HH:mm" else "h:mm", Locale.US).apply { timeZone = tz }.format(Date(nowMs))
+        "24h" -> format24h(zCal)
+        "12h" -> "${format12h(zCal)} ${formatAmPm(zCal)}"
+        "time" -> if (use24h) format24h(zCal) else format12h(zCal)
         "symbol" -> if (hour in 6..18) "sun" else "moon"
         "offset" -> {
             val hrs = tz.getOffset(nowMs) / 3_600_000f
@@ -428,7 +500,8 @@ private fun evalCountdownToken(rest: String, nowMs: Long, daysInYear: Int, param
     return when (field) {
         "days" -> days.toString()
         "pct" -> (100 - (days * 100 / daysInYear.coerceAtLeast(1))).coerceIn(0, 100).toString()
-        "date" -> SimpleDateFormat("MMM d, yyyy", Locale.US).format(target.time)
+        "date" ->
+            "${MONTH_NAMES.getOrElse(target.get(Calendar.MONTH)) { "Jan" }} ${target.get(Calendar.DAY_OF_MONTH)}, ${target.get(Calendar.YEAR)}"
         "epoch_ms" -> target.timeInMillis.toString()
         else -> ""
     }
@@ -446,13 +519,12 @@ private fun evalCounterToken(rest: String, counters: Map<String, Int>): String {
     }
 }
 
-/** Evaluates a `CardKind.DSL` template into a standard [CardPayload] rendered by Vulcan's 6 Appliance Blocks. */
+/** Evaluates a pure JSON DSL [CardTemplate] into a standard [CardPayload] rendered natively by Vulcan's blocks. */
 fun evaluateDslCard(
     template: CardTemplate,
     env: LocalCardEnv,
     overrides: Map<String, String> = emptyMap(),
 ): CardPayload? {
-    if (template.kind != CardKind.DSL) return null
     val root = runCatching { JSONObject(template.rawSource) }.getOrNull() ?: return null
     val params = effectiveCardParams(template, overrides)
     val cal = Calendar.getInstance().apply { timeInMillis = env.nowMs }
@@ -476,6 +548,31 @@ fun evaluateDslCard(
                 if (src.has("progress")) {
                     val p = resolveCardTokens(src.opt("progress")?.toString().orEmpty(), env, params).toIntOrNull()
                     if (p != null) b.put("progress", p.coerceIn(0, 100))
+                }
+            }
+            "ring" -> {
+                val v = resolveCardTokens(src.opt("value")?.toString().orEmpty(), env, params).toIntOrNull() ?: 0
+                b.put("value", v.coerceIn(0, 100))
+                for (k in listOf("label", "text", "subtext", "tone")) {
+                    if (src.has(k)) b.put(k, resolveCardTokens(src.optString(k), env, params))
+                }
+            }
+            "clock" -> {
+                val h = resolveCardTokens(src.opt("hour")?.toString().orEmpty(), env, params).toIntOrNull() ?: 0
+                val m = resolveCardTokens(src.opt("minute")?.toString().orEmpty(), env, params).toIntOrNull() ?: 0
+                b.put("hour", h.mod(24))
+                b.put("minute", m.mod(60))
+                if (src.has("label")) b.put("label", resolveCardTokens(src.optString("label"), env, params))
+                if (src.has("day")) {
+                    val d = resolveCardTokens(src.opt("day")?.toString().orEmpty(), env, params).toIntOrNull() ?: 0
+                    b.put("day", d.coerceIn(0, 31))
+                }
+                if (src.has("showDate")) {
+                    val sd =
+                        resolveCardTokens(src.opt("showDate")?.toString().orEmpty(), env, params)
+                            .trim()
+                            .lowercase(Locale.US)
+                    b.put("showDate", sd != "false" && sd != "0" && sd.isNotEmpty())
                 }
             }
             "columns" -> {
@@ -531,6 +628,7 @@ fun evaluateDslCard(
                         for (k in listOf("title", "subtitle", "value", "symbol", "copyText", "actionId")) {
                             if (r.has(k)) orow.put(k, resolveCardTokens(r.optString(k), env, params))
                         }
+                        if (r.optBoolean("inline", false)) orow.put("inline", true)
                         if (r.has("progress")) {
                             resolveCardTokens(r.opt("progress").toString(), env, params).toIntOrNull()?.let {
                                 orow.put("progress", it.coerceIn(0, 100))
@@ -569,175 +667,19 @@ fun evaluateDslCard(
     return (decodeCardJson(cardJson.toString(), template.name, env.nowMs) as? DecodeResult.Ok)?.value
 }
 
-/** Builds the `window.VULCAN` JSON object injected into HTML Snapshot cards (offline, 0 network). */
-fun buildVulcanJsState(
-    env: LocalCardEnv,
-    params: Map<String, String>,
-    theme: CardThemeVars,
-): JSONObject {
-    val cal = Calendar.getInstance().apply { timeInMillis = env.nowMs }
-    val year = cal.get(Calendar.YEAR)
-    val dayOfYear = cal.get(Calendar.DAY_OF_YEAR)
-    val daysInYear = cal.getActualMaximum(Calendar.DAY_OF_YEAR).coerceAtLeast(365)
-    val monthIdx = cal.get(Calendar.MONTH)
-    val minsToday = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
-    val exactYearPct = (((dayOfYear - 1 + minsToday / 1440.0) / daysInYear) * 100.0).coerceIn(0.0, 100.0)
-
-    return JSONObject()
-        .put(
-            "time",
-            JSONObject()
-                .put("hour24", cal.get(Calendar.HOUR_OF_DAY))
-                .put("hour12", cal.get(Calendar.HOUR).let { if (it == 0) 12 else it })
-                .put("minute", cal.get(Calendar.MINUTE))
-                .put("text24", SimpleDateFormat("HH:mm", Locale.US).format(Date(env.nowMs)))
-                .put("text12", SimpleDateFormat("h:mm", Locale.US).format(Date(env.nowMs)))
-                .put("day", cal.get(Calendar.DAY_OF_MONTH))
-                .put("weekday", SimpleDateFormat("EEE", Locale.US).format(Date(env.nowMs)).uppercase(Locale.US))
-                .put("monthShort", SimpleDateFormat("MMM", Locale.US).format(Date(env.nowMs)).uppercase(Locale.US))
-                .put("year", year),
-        )
-        .put(
-            "year",
-            JSONObject()
-                .put("day", dayOfYear)
-                .put("days", daysInYear)
-                .put("daysLeft", (daysInYear - dayOfYear).coerceAtLeast(0))
-                .put("pct", exactYearPct.roundToInt())
-                .put("pct1", String.format(Locale.US, "%.1f", exactYearPct))
-                .put("monthIndex", monthIdx),
-        )
-        .put(
-            "battery",
-            JSONObject()
-                .put("pct", env.batteryPct)
-                .put("charging", env.batteryCharging)
-                .put("full", env.batteryFull)
-                .put("tempC", String.format(Locale.US, "%.1f", env.batteryTempC))
-                .put("tempF", String.format(Locale.US, "%.1f", env.batteryTempC * 9f / 5f + 32f))
-                .put("volts", String.format(Locale.US, "%.2f", env.batteryVolts)),
-        )
-        .put(
-            "ram",
-            JSONObject()
-                .put("pct", env.ramPct)
-                .put("usedGb", String.format(Locale.US, "%.1f", env.ramUsedGb))
-                .put("totalGb", String.format(Locale.US, "%.1f", env.ramTotalGb)),
-        )
-        .put(
-            "storage",
-            JSONObject()
-                .put("pct", env.storagePct)
-                .put("freeGb", String.format(Locale.US, "%.1f", env.storageFreeGb))
-                .put("totalGb", String.format(Locale.US, "%.0f", env.storageTotalGb)),
-        )
-        .put("device", JSONObject().put("uptime", env.uptimeShort).put("model", env.deviceModel))
-        .put("params", JSONObject(params))
-        .put(
-            "theme",
-            JSONObject()
-                .put("dark", theme.dark)
-                .put("floating", theme.floating)
-                .put("surface", theme.surfaceHex)
-                .put("ink", theme.inkHex)
-                .put("muted", theme.mutedHex)
-                .put("accent", theme.accentHex)
-                .put("track", theme.trackHex),
-        )
-}
-
-/**
- * Wraps a user `.html` card in a strict offline CSP shell with Vulcan's `--v-*` CSS variables and `window.VULCAN`
- * injected before any user scripts execute. Strips `<meta http-equiv="Content-Security-Policy">` overrides.
- */
-fun prepareHtmlCardDocument(
-    template: CardTemplate,
-    env: LocalCardEnv,
-    overrides: Map<String, String>,
-    theme: CardThemeVars,
-): String {
-    val params = effectiveCardParams(template, overrides)
-    val stateJson = buildVulcanJsState(env, params, theme).toString().replace("</", "<\\/")
-    val bodyHtml = META_SCRIPT_REGEX.replace(template.rawSource, "")
-    return """<!doctype html>
-<html>
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:;">
-<style>
-:root {
-  --v-surface: ${theme.surfaceHex};
-  --v-ink: ${theme.inkHex};
-  --v-muted: ${theme.mutedHex};
-  --v-accent: ${theme.accentHex};
-  --v-track: ${theme.trackHex};
-  --v-dark: ${if (theme.dark) "1" else "0"};
-}
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body {
-  margin: 0; padding: 0; width: 100%; height: 100%;
-  overflow: hidden; background: transparent;
-  color: var(--v-ink);
-  font-family: system-ui, -apple-system, sans-serif;
-}
-</style>
-<script>window.VULCAN = $stateJson;</script>
-</head>
-<body>
-$bodyHtml
-</body>
-</html>"""
-}
-
-/**
- * Computes a short deterministic cache hash for Snapshot Mode PNG caching so identical state skips re-rendering
- * Chromium completely (0 ms cold start).
- */
-fun htmlCardStateHash(
-    template: CardTemplate,
-    env: LocalCardEnv,
-    overrides: Map<String, String>,
-    theme: CardThemeVars,
-): String {
-    val cal = Calendar.getInstance().apply { timeInMillis = env.nowMs }
-    val minuteBucket =
-        if (template.refresh == CardRefresh.MINUTE)
-            "${cal.get(Calendar.YEAR)}-${cal.get(Calendar.DAY_OF_YEAR)}-${cal.get(Calendar.HOUR_OF_DAY)}-${cal.get(Calendar.MINUTE)}"
-        else "${cal.get(Calendar.YEAR)}-${cal.get(Calendar.DAY_OF_YEAR)}"
-    val key =
-        listOf(
-                template.id,
-                template.rawSource.hashCode().toString(),
-                minuteBucket,
-                env.batteryPct.toString(),
-                env.batteryCharging.toString(),
-                String.format(Locale.US, "%.1f", env.batteryTempC),
-                env.ramPct.toString(),
-                theme.dark.toString(),
-                theme.floating.toString(),
-                theme.inkHex,
-                theme.accentHex,
-                overrides.entries.sortedBy { it.key }.joinToString(",") { "${it.key}=${it.value}" },
-            )
-            .joinToString("|")
-    return Integer.toHexString(key.hashCode())
-}
-
-/** Four curated built-in starter cards (2 HTML/SVG Snapshot cards + 2 Native 6-Block JSON DSL cards — 0 APKs!). */
+/** Four curated built-in native starter cards (0 WebViews, 0 APKs, 0 network). */
 val BUILTIN_CARDS: List<CardTemplate> by lazy {
     listOf(
-            BUILTIN_BATTERY_RING_HTML,
-            BUILTIN_ANALOG_CLOCK_HTML,
+            BUILTIN_BATTERY_RING_DSL,
+            BUILTIN_ANALOG_CLOCK_DSL,
             BUILTIN_YEAR_PROGRESS_DSL,
             BUILTIN_WORLD_CLOCKS_DSL,
         )
         .mapNotNull { (parseCardTemplate(it, builtIn = true) as? DecodeResult.Ok)?.value }
 }
 
-private const val BUILTIN_BATTERY_RING_HTML =
-    """<script type="application/json" id="vulcan">
-{
+private const val BUILTIN_BATTERY_RING_DSL =
+    """{
   "v": 1,
   "id": "battery-ring",
   "name": "Battery Ring",
@@ -746,43 +688,21 @@ private const val BUILTIN_BATTERY_RING_HTML =
   "params": {
     "label": { "type": "text", "label": "Label", "default": "POWER" },
     "fahrenheit": { "type": "toggle", "label": "Temperature in °F", "default": false }
-  }
-}
-</script>
-<style>
-  .wrap { width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:8px; }
-  svg { width:100%; height:100%; max-width:140px; max-height:140px; overflow:visible; }
-  .lbl { font-size:10px; font-weight:600; letter-spacing:1.6px; fill:var(--v-muted); text-transform:uppercase; }
-  .pct { font-size:29px; font-weight:300; fill:var(--v-ink); letter-spacing:-0.8px; }
-  .sub { font-size:10px; font-weight:500; fill:var(--v-muted); }
-</style>
-<div class="wrap">
-  <svg viewBox="0 0 120 120">
-    <circle cx="60" cy="60" r="48" fill="none" stroke="var(--v-track)" stroke-width="8" />
-    <circle id="arc" cx="60" cy="60" r="48" fill="none" stroke="var(--v-accent)" stroke-width="8"
-            stroke-linecap="round" transform="rotate(-90 60 60)" stroke-dasharray="301.6" stroke-dashoffset="60" />
-    <text id="lbl" x="60" y="42" text-anchor="middle" class="lbl">POWER</text>
-    <text id="pct" x="60" y="71" text-anchor="middle" class="pct">84%</text>
-    <text id="sub" x="60" y="88" text-anchor="middle" class="sub">25.0°C</text>
-  </svg>
-</div>
-<script>
-  const V = window.VULCAN || { battery:{pct:84,charging:true,tempC:"25.0",tempF:"77.0"}, params:{label:"POWER",fahrenheit:"false"} };
-  const pct = Math.max(0, Math.min(100, Number(V.battery.pct || 0)));
-  const C = 2 * Math.PI * 48;
-  const arc = document.getElementById("arc");
-  arc.setAttribute("stroke-dasharray", C.toFixed(1));
-  arc.setAttribute("stroke-dashoffset", (C * (1 - pct / 100)).toFixed(1));
-  document.getElementById("lbl").textContent = (V.params.label || "POWER").slice(0, 12);
-  document.getElementById("pct").textContent = pct + "%";
-  const useF = String(V.params.fahrenheit) === "true";
-  const temp = useF ? (V.battery.tempF + "°F") : (V.battery.tempC + "°C");
-  document.getElementById("sub").textContent = (V.battery.charging ? "⚡ " : "") + temp;
-</script>"""
+  },
+  "blocks": [
+    {
+      "type": "ring",
+      "value": "{battery.pct}",
+      "label": "{param.label}",
+      "text": "{battery.pct}%",
+      "subtext": "{battery.charging_bolt}{battery.temp}",
+      "tone": "{battery.tone}"
+    }
+  ]
+}"""
 
-private const val BUILTIN_ANALOG_CLOCK_HTML =
-    """<script type="application/json" id="vulcan">
-{
+private const val BUILTIN_ANALOG_CLOCK_DSL =
+    """{
   "v": 1,
   "id": "analog-clock",
   "name": "Braun Clock",
@@ -791,56 +711,18 @@ private const val BUILTIN_ANALOG_CLOCK_HTML =
   "params": {
     "brand": { "type": "text", "label": "Dial label", "default": "VULCAN" },
     "showDate": { "type": "toggle", "label": "Show date window", "default": true }
-  }
-}
-</script>
-<style>
-  .wrap { width:100%; height:100%; display:flex; align-items:center; justify-content:center; padding:6px; }
-  svg { width:100%; height:100%; max-width:144px; max-height:144px; }
-  .brand { font-size:7.5px; font-weight:600; letter-spacing:1.8px; fill:var(--v-muted); text-transform:uppercase; }
-  .date-txt { font-size:9px; font-weight:700; fill:var(--v-ink); }
-</style>
-<div class="wrap">
-  <svg id="dial" viewBox="0 0 120 120">
-    <circle cx="60" cy="60" r="54" fill="none" stroke="var(--v-track)" stroke-width="1.5" />
-    <g id="ticks"></g>
-    <text id="brand" x="60" y="38" text-anchor="middle" class="brand">VULCAN</text>
-    <g id="dateBox">
-      <rect x="76" y="53" width="18" height="14" rx="3" fill="var(--v-track)" />
-      <text id="dayNum" x="85" y="63.3" text-anchor="middle" class="date-txt">7</text>
-    </g>
-    <line id="hr" x1="60" y1="60" x2="60" y2="30" stroke="var(--v-ink)" stroke-width="3.6" stroke-linecap="round" />
-    <line id="mn" x1="60" y1="60" x2="60" y2="18" stroke="var(--v-ink)" stroke-width="2.2" stroke-linecap="round" />
-    <circle cx="60" cy="60" r="4" fill="var(--v-accent)" />
-  </svg>
-</div>
-<script>
-  const V = window.VULCAN || { time:{hour12:10,minute:10,day:7}, params:{brand:"VULCAN",showDate:"true"} };
-  const ticks = document.getElementById("ticks");
-  for (let i = 0; i < 60; i++) {
-    const major = i % 5 === 0;
-    const a = (i * 6 - 90) * Math.PI / 180;
-    const r1 = major ? 44 : 48, r2 = 51;
-    const l = document.createElementNS("http://www.w3.org/2000/svg", "line");
-    l.setAttribute("x1", (60 + Math.cos(a) * r1).toFixed(1));
-    l.setAttribute("y1", (60 + Math.sin(a) * r1).toFixed(1));
-    l.setAttribute("x2", (60 + Math.cos(a) * r2).toFixed(1));
-    l.setAttribute("y2", (60 + Math.sin(a) * r2).toFixed(1));
-    l.setAttribute("stroke", major ? "var(--v-ink)" : "var(--v-muted)");
-    l.setAttribute("stroke-width", major ? "1.8" : "0.9");
-    l.setAttribute("stroke-opacity", major ? "0.9" : "0.45");
-    l.setAttribute("stroke-linecap", "round");
-    ticks.appendChild(l);
-  }
-  const h = Number(V.time.hour12 || 0), m = Number(V.time.minute || 0);
-  const hDeg = (h % 12) * 30 + m * 0.5;
-  const mDeg = m * 6;
-  document.getElementById("hr").setAttribute("transform", "rotate(" + hDeg + " 60 60)");
-  document.getElementById("mn").setAttribute("transform", "rotate(" + mDeg + " 60 60)");
-  document.getElementById("brand").textContent = (V.params.brand || "VULCAN").slice(0, 12);
-  document.getElementById("dayNum").textContent = String(V.time.day || 1);
-  if (String(V.params.showDate) === "false") document.getElementById("dateBox").style.display = "none";
-</script>"""
+  },
+  "blocks": [
+    {
+      "type": "clock",
+      "hour": "{time.hour24}",
+      "minute": "{time.minute}",
+      "label": "{param.brand}",
+      "day": "{date.day}",
+      "showDate": "{param.showDate}"
+    }
+  ]
+}"""
 
 private const val BUILTIN_YEAR_PROGRESS_DSL =
     """{
