@@ -250,7 +250,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="on">Вкл.</string>
     <string name="open_app">Открыть приложение</string>
     <string name="open_app_item">Открыть приложение…</string>
-    <string name="orientation_auto">Поворачивать с телефоном</string>
+    <string name="orientation_auto">Авто</string>
     <string name="orientation_landscape">Альбомная</string>
     <string name="orientation_portrait">Книжная</string>
     <string name="page">Страница</string>

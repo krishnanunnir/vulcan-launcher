@@ -63,7 +63,7 @@
     <string name="set_darkStatusIcons">Ciemne ikony paska powiadomień</string>
     <string name="set_orientation">Orientacja ekranu</string>
     <string name="orientation_portrait">Pionowa</string>
-    <string name="orientation_auto">Obracaj wraz z telefonem</string>
+    <string name="orientation_auto">Auto</string>
     <string name="orientation_landscape">Pozioma</string>
     <string name="set_dock">Dock</string>
     <string name="set_dockCols">Ikony w docku</string>

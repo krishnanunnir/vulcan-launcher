@@ -28,7 +28,11 @@
           "title": "Labels"
         },
         {
-          "keys": ["searchBar"],
+          "keys": [
+            "searchBar",
+            "searchStyle",
+            "searchColor"
+          ],
           "title": "Search"
         },
         {
@@ -74,13 +78,6 @@
     {
       "title": "Search",
       "sections": [
-        {
-          "keys": [
-            "searchStyle",
-            "searchColor"
-          ],
-          "title": "Search bar"
-        },
         {
           "keys": [
             "searchShortcuts",
@@ -213,7 +210,9 @@
           "keys": [
             "folderCols",
             "folderRows",
-            "folderLabelSize"
+            "folderLabelSize",
+            "folderLabelFont",
+            "folderLabelColor"
           ],
           "title": "Layout"
         }
@@ -2588,6 +2587,74 @@
           "description": "Folders. Values: system (Wallpaper colors), #FFFFFF (White), #000000 (Black), #9E9E9E (Grey), #212121 (Charcoal), #E53935 (Red), #FB8C00 (Orange), #FDD835 (Yellow), #43A047 (Green), #00897B (Teal), #1E88E5 (Blue), #3949AB (Indigo), #8E24AA (Purple), #D81B60 (Pink).",
           "title": "Folder background color"
         },
+        "folderLabelFont": {
+          "default": "home",
+          "x-names": {
+            "home": "Same as home screen",
+            "system": "System font",
+            "monospace": "Monospace",
+            "serif": "Serif",
+            "sans-serif": "Roboto",
+            "sans-serif-light": "Roboto light",
+            "sans-serif-condensed": "Roboto condensed",
+            "sans-serif-medium": "Roboto medium"
+          },
+          "description": "Folders. Values: home (Same as home screen), system (System font), sans-serif (Roboto), sans-serif-medium (Roboto medium), sans-serif-light (Roboto light), sans-serif-condensed (Roboto condensed), serif (Serif), monospace (Monospace).",
+          "title": "Label font",
+          "enum": [
+            "home",
+            "system",
+            "sans-serif",
+            "sans-serif-medium",
+            "sans-serif-light",
+            "sans-serif-condensed",
+            "serif",
+            "monospace"
+          ]
+        },
+        "folderLabelColor": {
+          "default": "system",
+          "x-names": {
+            "#E53935": "Red",
+            "#9E9E9E": "Grey",
+            "#FB8C00": "Orange",
+            "#FFFFFF": "White",
+            "#00897B": "Teal",
+            "#D81B60": "Pink",
+            "system": "Wallpaper colors",
+            "#3949AB": "Indigo",
+            "#212121": "Charcoal",
+            "#43A047": "Green",
+            "#1E88E5": "Blue",
+            "#FDD835": "Yellow",
+            "#000000": "Black",
+            "#8E24AA": "Purple"
+          },
+          "anyOf": [
+            {"enum": [
+              "system",
+              "#FFFFFF",
+              "#000000",
+              "#9E9E9E",
+              "#212121",
+              "#E53935",
+              "#FB8C00",
+              "#FDD835",
+              "#43A047",
+              "#00897B",
+              "#1E88E5",
+              "#3949AB",
+              "#8E24AA",
+              "#D81B60"
+            ]},
+            {
+              "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+              "type": "string"
+            }
+          ],
+          "description": "Folders. Values: system (Wallpaper colors), #FFFFFF (White), #000000 (Black), #9E9E9E (Grey), #212121 (Charcoal), #E53935 (Red), #FB8C00 (Orange), #FDD835 (Yellow), #43A047 (Green), #00897B (Teal), #1E88E5 (Blue), #3949AB (Indigo), #8E24AA (Purple), #D81B60 (Pink).",
+          "title": "Label color"
+        },
         "g_pinchIn": {
           "default": "previews",
           "x-names": {
@@ -3981,7 +4048,7 @@
               "type": "string"
             }
           ],
-          "description": "Search. Values: system (Wallpaper colors), #FFFFFF (White), #000000 (Black), #9E9E9E (Grey), #212121 (Charcoal), #E53935 (Red), #FB8C00 (Orange), #FDD835 (Yellow), #43A047 (Green), #00897B (Teal), #1E88E5 (Blue), #3949AB (Indigo), #8E24AA (Purple), #D81B60 (Pink).",
+          "description": "Home screen. Values: system (Wallpaper colors), #FFFFFF (White), #000000 (Black), #9E9E9E (Grey), #212121 (Charcoal), #E53935 (Red), #FB8C00 (Orange), #FDD835 (Yellow), #43A047 (Green), #00897B (Teal), #1E88E5 (Blue), #3949AB (Indigo), #8E24AA (Purple), #D81B60 (Pink).",
           "title": "Search bar color"
         },
         "folderBg": {
@@ -4050,19 +4117,18 @@
           ]
         },
         "folderNames": {
-          "default": "on",
+          "default": "bottom",
           "x-names": {
-            "off": "Off",
-            "on": "On"
+            "off": "None",
+            "top": "Top",
+            "bottom": "Bottom"
           },
-          "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+          "enum": [
+            "off",
+            "top",
+            "bottom"
           ],
-          "description": "Folders. Values: on (On), off (Off).",
+          "description": "Folders. Values: off (None), top (Top), bottom (Bottom).",
           "title": "Show folder name"
         },
         "searchStyle": {
@@ -4072,7 +4138,7 @@
             "rounded": "Rounded",
             "pill": "Pill"
           },
-          "description": "Search. Values: rect (Rectangle), rounded (Rounded), pill (Pill).",
+          "description": "Home screen. Values: rect (Rectangle), rounded (Rounded), pill (Pill).",
           "title": "Search bar shape",
           "enum": [
             "rect",
@@ -4101,10 +4167,10 @@
           "default": "portrait",
           "x-names": {
             "portrait": "Portrait",
-            "auto": "Rotate with phone",
+            "auto": "Auto",
             "landscape": "Landscape"
           },
-          "description": "Home screen. Values: portrait (Portrait), auto (Rotate with phone), landscape (Landscape).",
+          "description": "Home screen. Values: portrait (Portrait), auto (Auto), landscape (Landscape).",
           "title": "Screen orientation",
           "enum": [
             "portrait",

@@ -64,7 +64,7 @@
     <string name="set_darkStatusIcons">Ícones escuros na barra de notificações</string>
     <string name="set_orientation">Orientação da tela</string>
     <string name="orientation_portrait">Retrato</string>
-    <string name="orientation_auto">Girar com o aparelho</string>
+    <string name="orientation_auto">Auto</string>
     <string name="orientation_landscape">Paisagem</string>
     <string name="set_dock">Doca</string>
     <string name="set_dockCols">Ícones da doca</string>

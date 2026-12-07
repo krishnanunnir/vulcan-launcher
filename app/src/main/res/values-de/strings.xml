@@ -250,7 +250,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="on">An</string>
     <string name="open_app">App öffnen</string>
     <string name="open_app_item">App öffnen…</string>
-    <string name="orientation_auto">Mit Telefon drehen</string>
+    <string name="orientation_auto">Auto</string>
     <string name="orientation_landscape">Querformat</string>
     <string name="orientation_portrait">Hochformat</string>
     <string name="page">Seite</string>

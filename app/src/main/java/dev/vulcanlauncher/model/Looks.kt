@@ -323,14 +323,14 @@ val LOOKS =
             ),
         ),
         Choice(
-            SEARCH_GROUP,
+            HOME,
             "searchStyle",
             R.string.set_searchStyle,
             "pill",
             listOf("rect", "rounded", "pill"),
             listOf(R.string.searchStyle_rect, R.string.searchStyle_rounded, R.string.searchStyle_pill),
         ),
-        color(SEARCH_GROUP, "searchColor", R.string.set_searchColor, "system", themed = true),
+        color(HOME, "searchColor", R.string.set_searchColor, "system", themed = true),
         // The clock item (long-press home → Clock). "style": a big clock with the Appliance look, the date alone
         // otherwise.
         Choice(
@@ -455,8 +455,8 @@ val LOOKS =
         onOff(DRAWER, "frequent", R.string.set_frequent, true),
         onOff(DRAWER, "showKeyboard", R.string.set_showKeyboard, false),
         onOff(DRAWER, "pullToSearch", R.string.set_pullToSearch, false, R.string.set_pullToSearch_info),
-        onOff(DRAWER, "rememberPosition", R.string.set_rememberPosition, false),
-        onOff(DRAWER, "closeAfterLaunch", R.string.set_closeAfterLaunch, true),
+        onOff(DRAWER, "rememberPosition", R.string.set_rememberPosition, false, R.string.set_rememberPosition_info),
+        onOff(DRAWER, "closeAfterLaunch", R.string.set_closeAfterLaunch, true, R.string.set_closeAfterLaunch_info),
         onOff(DRAWER, "fastScroll", R.string.set_fastScroll, true),
         Choice(
             TABS_GROUP,
@@ -500,8 +500,42 @@ val LOOKS =
             listOf(R.string.folderWindow_popup, R.string.folderWindow_fullscreen),
         ),
         onOff(FOLDERS, "folderSwipe", R.string.set_folderSwipe, false, R.string.set_folderSwipe_info),
-        onOff(FOLDERS, "folderNames", R.string.set_folderNames, true),
+        Choice(
+            FOLDERS,
+            "folderNames",
+            R.string.set_folderNames,
+            "bottom",
+            listOf("off", "top", "bottom"),
+            listOf(R.string.none, R.string.padding_top, R.string.padding_bottom),
+        ),
         labelSize(FOLDERS, "folderLabelSize", off = true),
+        Choice(
+            FOLDERS,
+            "folderLabelFont",
+            R.string.set_labelFont,
+            "home",
+            listOf(
+                "home",
+                "system",
+                "sans-serif",
+                "sans-serif-medium",
+                "sans-serif-light",
+                "sans-serif-condensed",
+                "serif",
+                "monospace",
+            ),
+            listOf(
+                R.string.labelSize_home,
+                R.string.labelFont_system,
+                R.string.labelFont_sans_serif,
+                R.string.labelFont_sans_serif_medium,
+                R.string.labelFont_sans_serif_light,
+                R.string.labelFont_sans_serif_condensed,
+                R.string.labelFont_serif,
+                R.string.labelFont_monospace,
+            ),
+        ),
+        color(FOLDERS, "folderLabelColor", R.string.set_labelColor, "system", themed = true),
         // Auto: sized to the contents (folderGrid); a number fixes the columns, or how many rows show before it
         // scrolls.
         Choice(
@@ -656,39 +690,44 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
     mapOf(
         HOME to
             listOf(
-                R.string.sec_layout to
-                    listOf("cols", "rows", "@pages", "@defaultPage", "subgrid", "iconSize", "pageMargin", "@dock"),
-                R.string.sec_labels to
-                    listOf("labels", "labelSize", "labelColor", "labelFont", "labelLines", "labelShadow"),
-                R.string.sec_search to listOf("searchBar"),
-                R.string.sec_scroll to listOf("wallpaperScroll", "scrollEffect", "infiniteScroll", "indicator"),
-                R.string.sec_widgets to listOf("glanceStyle", "widgetRadius", "widgetPadding", "widgetOverlap"),
-                R.string.sec_status to listOf("statusBar", "darkStatusIcons", "hideClock"),
-                R.string.sec_new_apps to listOf("autoAdd"),
-                R.string.sec_advanced to listOf("lockLayout", "orientation"),
+                R.string.sec_layout_appearance to
+                    listOf(
+                        "cols+rows+subgrid+pageMargin",
+                        "iconSize+labels+labelSize+labelColor+labelFont+labelLines+labelShadow",
+                        "searchBar+searchStyle+searchColor",
+                        "@dock",
+                    ),
+                R.string.sec_pages_scrolling to
+                    listOf("@pages", "@defaultPage", "indicator", "scrollEffect", "wallpaperScroll", "infiniteScroll"),
+                R.string.sec_widgets_status to
+                    listOf(
+                        "widgetRadius+widgetPadding+widgetOverlap",
+                        "glanceStyle",
+                        "statusBar+darkStatusIcons+hideClock",
+                    ),
+                R.string.sec_behavior_orientation to listOf("autoAdd", "lockLayout", "orientation"),
             ),
         DOCK_GROUP to
             listOf(
-                R.string.sec_layout to listOf("dock", "dockCols", "dockPages", "dockIconSize", "dockLabels"),
-                R.string.sec_background to listOf("dockBg", "dockColor", "dockAlpha", "dockShadow", "dockBehindNav"),
-                R.string.sec_advanced to listOf("swipeIndicator", "dockOverlay"),
+                R.string.sec_layout_appearance to
+                    listOf(
+                        "dock",
+                        "dockCols+dockPages+dockIconSize+dockLabels",
+                        "dockBg+dockColor+dockAlpha+dockShadow",
+                        "dockBehindNav",
+                    ),
+                R.string.sec_dock_behavior to listOf("swipeIndicator", "dockOverlay"),
             ),
         DRAWER to
             listOf(
-                R.string.sec_layout to
+                R.string.sec_drawer_appearance to
                     listOf(
-                        "drawerStyle",
-                        "drawerCols",
-                        "drawerRows",
-                        "drawerIconSize",
-                        "drawerLabels",
-                        "drawerLabelSize",
-                        "fillFromBottom",
+                        "drawerStyle+drawerAlpha+drawerTheme",
+                        "drawerCols+drawerRows+drawerIconSize+drawerLabels+drawerLabelSize",
+                        "drawerSearch+pullToSearch+showKeyboard",
                     ),
-                R.string.sec_colors to listOf("drawerTheme", "drawerAlpha"),
-                R.string.group_drawer to
-                    listOf("drawerSearch", "drawerSort", "frequent", "pullToSearch", "showKeyboard", "fastScroll"),
-                R.string.sec_apps to listOf("@tabs", "@folders", "@hidden"),
+                R.string.sec_drawer_browsing to listOf("drawerSort", "frequent", "fillFromBottom", "fastScroll"),
+                R.string.sec_drawer_groups to listOf("@tabs", "@folders", "@hidden"),
                 R.string.sec_advanced to listOf("closeAfterLaunch", "rememberPosition"),
             ),
         // Laid out by hand around the tabs and folders themselves; listed so search and the tests know where they live.
@@ -696,15 +735,18 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
         DRAWER_FOLDERS to listOf(R.string.group_drawer_folders to listOf("foldersFirst")),
         FOLDERS to
             listOf(
-                R.string.sec_folder_icon to listOf("folderPreview", "folderBg", "folderClip", "folderFirstBig"),
-                R.string.sec_window to
-                    listOf("folderWindow", "folderColor", "folderAlpha", "folderRadius", "folderNames", "folderSwipe"),
-                R.string.sec_layout to listOf("folderCols", "folderRows", "folderLabelSize"),
+                R.string.sec_folder_appearance to
+                    listOf(
+                        "folderPreview+folderBg+folderClip+folderFirstBig",
+                        "folderWindow+folderColor+folderAlpha+folderRadius",
+                        "folderCols+folderRows",
+                        "folderNames+folderLabelSize+folderLabelFont+folderLabelColor",
+                    ),
+                R.string.sec_folder_interaction to listOf("folderSwipe"),
             ),
         SEARCH_GROUP to
             listOf(
-                R.string.sec_search_bar to listOf("searchStyle", "searchColor"),
-                R.string.sec_results to
+                R.string.sec_on_device to
                     listOf(
                         "searchShortcuts",
                         "searchSettings",
@@ -712,30 +754,43 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                         "contactSearch",
                         "calendarSearch",
                         "hiddenSearch",
-                        "webSearch",
-                        "searchEngine",
                     ),
+                R.string.sec_web_search to listOf("webSearch", "searchEngine"),
             ),
         LOOK to
             listOf(
-                R.string.sec_icons to
-                    listOf("iconPack", "shape", "reshape", "autogen", "normalize", "themedIcons", "iconShadow"),
-                R.string.sec_colors to listOf("accent", "@colors"),
-                R.string.group_night to listOf("nightMode", "nightStart", "nightEnd"),
-                R.string.sec_animation to listOf("launchAnim", "wiggle", "blur"),
+                R.string.sec_icons to listOf("iconPack+themedIcons+autogen", "shape+reshape+normalize+iconShadow"),
+                R.string.sec_colors_night to listOf("accent", "@colors", "nightMode+nightStart+nightEnd"),
+                R.string.sec_motion_blur to listOf("launchAnim", "wiggle", "blur"),
                 R.string.sec_popups to listOf("popupShortcuts", "popupNotifications", "undoBar"),
             ),
         NOW to
             listOf(
-                R.string.sec_general to listOf("nowPage", "nowClock"),
-                R.string.sec_cards to listOf("nowMedia", "nowCalendar", "nowContacts", "nowApps", "@nowCards"),
+                R.string.sec_general to listOf("nowPage"),
+                R.string.sec_cards to
+                    listOf("nowClock", "nowMedia", "nowCalendar", "nowContacts", "nowApps", "@nowCards"),
             ),
         GESTURES to
             listOf(
                 R.string.sec_buttons to listOf("homeButton", "homeFirst"),
-                R.string.sec_gestures to GESTURE_KEYS,
+                R.string.sec_swipes to
+                    listOf("g_swipeUp", "g_swipeDown", "g_swipeLeft", "g_swipeRight", "g_swipeUp2", "g_swipeDown2"),
+                R.string.sec_taps to listOf("g_doubleTap", "g_doubleTapUp", "g_doubleTapDown"),
+                R.string.sec_pinch_rotate to listOf("g_pinchIn", "g_pinchOut", "g_rotateCw", "g_rotateCcw"),
             ),
     )
+
+/**
+ * Maps any setting key inside a consolidated `+`-joined [SECTIONS] token to its parent row tag, so Settings search
+ * still scrolls to and highlights the right consolidated row.
+ */
+val FOCUS_TARGET: Map<String, String> =
+    SECTIONS.values
+        .flatten()
+        .flatMap { it.second }
+        .filter { '+' in it }
+        .flatMap { token -> token.split('+').map { member -> member to token } }
+        .toMap()
 
 /**
  * Defaults before 0.16, for settings whose default changed then. "glance" on becomes a clock item
@@ -759,6 +814,8 @@ class Looks(context: Context) {
         context.getSharedPreferences("looks", Context.MODE_PRIVATE).apply {
             // Before 0.16 the home button had its own values; "default" is now the "defaultpage" action.
             if (getString("homeButton", null) == "default") edit().putString("homeButton", "defaultpage").apply()
+            // folderNames grew from on/off to off/top/bottom; legacy "on" sits at the bottom as before.
+            if (getString("folderNames", null) == "on") edit().putString("folderNames", "bottom").apply()
         }
 
     /**

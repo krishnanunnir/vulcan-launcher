@@ -15,6 +15,7 @@ import dev.vulcanlauncher.model.LOOKS
 import dev.vulcanlauncher.model.accepts
 import dev.vulcanlauncher.model.actionName
 import dev.vulcanlauncher.model.choiceName
+import dev.vulcanlauncher.model.normalizeSettingValue
 import dev.vulcanlauncher.ui.field
 import dev.vulcanlauncher.ui.text
 import java.util.Base64
@@ -60,13 +61,16 @@ fun readStyleLink(text: String): Map<String, String>? {
     return buildMap {
         for (choice in LOOKS) {
             val value =
-                when (val raw = settings.opt(choice.key)) {
-                    true -> "on"
-                    false -> "off"
-                    is String,
-                    is Number -> raw.toString()
-                    else -> continue
-                }
+                normalizeSettingValue(
+                    choice.key,
+                    when (val raw = settings.opt(choice.key)) {
+                        true -> "on"
+                        false -> "off"
+                        is String,
+                        is Number -> raw.toString()
+                        else -> continue
+                    },
+                )
             if (choice.shareable(value)) put(choice.key, value)
         }
     }

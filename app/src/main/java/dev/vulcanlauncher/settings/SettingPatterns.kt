@@ -1,0 +1,941 @@
+package dev.vulcanlauncher.settings
+
+import android.app.AlertDialog
+import android.content.res.ColorStateList
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.TextView
+import dev.vulcanlauncher.R
+import dev.vulcanlauncher.SettingsActivity
+import dev.vulcanlauncher.model.Choice
+import dev.vulcanlauncher.model.choiceName
+import dev.vulcanlauncher.ui.Toggle
+import dev.vulcanlauncher.ui.housingFace
+import dev.vulcanlauncher.ui.listItem
+import dev.vulcanlauncher.ui.onColor
+import dev.vulcanlauncher.ui.pressable
+import dev.vulcanlauncher.ui.readAsSwitch
+import dev.vulcanlauncher.ui.rounded
+import dev.vulcanlauncher.ui.text
+import dev.vulcanlauncher.ui.tick
+import dev.vulcanlauncher.ui.well
+import kotlin.math.roundToInt
+
+/**
+ * Repeatable Settings UI pattern primitives (see docs/SETTINGS-PATTERNS.md and DESIGN.md).
+ *
+ * Every visual helper draws purely on Android [Canvas] with Appliance Light / Night palette tokens, stays safe across 7
+ * locales (wrapping chips, full-width visual radio rows, 2-3 item segmented bars), and reuses Vulcan's native bottom
+ * [sheet] and shared [pickColor] sheet.
+ */
+
+/** Applies a [android.widget.RadioButton] accessibility delegate with [selected] checked state. */
+internal fun View.radioAccessibility(selected: Boolean) {
+    isSelected = selected
+    accessibilityDelegate =
+        object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(
+                v: View,
+                info: android.view.accessibility.AccessibilityNodeInfo,
+            ) {
+                super.onInitializeAccessibilityNodeInfo(v, info)
+                info.className = android.widget.RadioButton::class.java.name
+                info.isCheckable = true
+                info.isChecked = selected
+            }
+        }
+}
+
+/** Applies an 8-bit [alpha] (0–255) to an ARGB [color] for Canvas schematic drawing. */
+internal fun withAlpha(color: Int, alpha: Int): Int = (color and 0x00FFFFFF) or (alpha.coerceIn(0, 255) shl 24)
+
+/** Turns a [Canvas] draw lambda into a sized [Drawable] in dp. */
+fun SettingsActivity.canvasDrawable(wDp: Float, hDp: Float, drawBlock: (Canvas, Float, Float) -> Unit): Drawable {
+    val wPx = (wDp * dp).roundToInt()
+    val hPx = (hDp * dp).roundToInt()
+    return object : Drawable() {
+        override fun getIntrinsicWidth() = wPx
+
+        override fun getIntrinsicHeight() = hPx
+
+        override fun draw(canvas: Canvas) {
+            val b = bounds
+            val w = if (b.width() > 0) b.width().toFloat() else wPx.toFloat()
+            val h = if (b.height() > 0) b.height().toFloat() else hPx.toFloat()
+            canvas.save()
+            canvas.translate(b.left.toFloat(), b.top.toFloat())
+            drawBlock(canvas, w, h)
+            canvas.restore()
+        }
+
+        override fun setAlpha(alpha: Int) {}
+
+        override fun setColorFilter(cf: ColorFilter?) {}
+
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+}
+
+/**
+ * Scales a bottom-sheet preview height to the current window so compact phones (e.g. S23) and landscape screens still
+ * show the sheet's controls right below the preview without hiding them below the fold.
+ */
+fun SettingsActivity.scaledPreviewHeight(fraction: Float = 0.21f, minDp: Float = 76f, maxDp: Float = 184f): Int {
+    val hDp = resources.displayMetrics.heightPixels / dp
+    return (hDp * fraction).coerceIn(minDp, maxDp).let { (it * dp).roundToInt() }
+}
+
+/**
+ * Pattern #13: Normal single-column settings row with a live 44×34 dp drawn thumbnail on the trailing edge. When
+ * [onClick] is null (or inactive), summary stays AA-readable rather than dimming the row with alpha.
+ */
+fun SettingsActivity.thumbRow(
+    title: CharSequence,
+    summary: CharSequence?,
+    thumb: Drawable,
+    onClick: (() -> Unit)?,
+): View {
+    val box =
+        FrameLayout(this).apply {
+            background = if (m3.housing) well(10 * dp) else rounded(m3.well, 10 * dp)
+            val pad = (2 * dp).roundToInt()
+            setPadding(pad, pad, pad, pad)
+            addView(
+                ImageView(context).apply {
+                    setImageDrawable(thumb)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                },
+                FrameLayout.LayoutParams(-1, -1, Gravity.CENTER),
+            )
+            layoutParams = LinearLayout.LayoutParams((48 * dp).roundToInt(), (36 * dp).roundToInt())
+        }
+    return listItem(null, title, summary, trailing = box, onClick = onClick?.let { fn -> { fn() } }).apply {
+        isEnabled = onClick != null
+    }
+}
+
+/** Pattern #03: Tactile `− value +` stepper row for small exact integer settings (e.g. Pages 1–9, Dock pages 1–3). */
+fun SettingsActivity.stepperRow(
+    title: CharSequence,
+    summary: CharSequence?,
+    value: Int,
+    min: Int,
+    max: Int,
+    enabled: Boolean = true,
+    onStep: (Int) -> Unit,
+): View {
+    val valView =
+        text(value.toString(), 14f, if (enabled) m3.onSurface else m3.onSurfaceVariant, medium = true).apply {
+            gravity = Gravity.CENTER
+            minWidth = (28 * dp).roundToInt()
+            contentDescription = "$title: $value"
+        }
+    fun btn(glyph: String, label: String, canTap: Boolean, delta: Int) =
+        text(glyph, 16f, if (canTap) m3.onSurface else m3.outline, medium = true).apply {
+            gravity = Gravity.CENTER
+            contentDescription = label
+            minWidth = (48 * dp).roundToInt()
+            minHeight = (48 * dp).roundToInt()
+            background =
+                if (canTap)
+                    pressable(if (m3.housing) housingFace(m3.raised, 9 * dp) else rounded(m3.raised, 9 * dp), 9 * dp)
+                else rounded(m3.well, 9 * dp)
+            isEnabled = canTap
+            setOnClickListener {
+                tick()
+                onStep((value + delta).coerceIn(min, max))
+            }
+        }
+    val pill =
+        LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            background = if (m3.housing) well(12 * dp) else rounded(m3.well, 12 * dp)
+            val p = (3 * dp).roundToInt()
+            setPadding(p, p, p, p)
+            addView(btn("−", getString(R.string.stepper_decrease, title), enabled && value > min, -1))
+            addView(
+                valView,
+                LinearLayout.LayoutParams(-2, -2).apply {
+                    setMargins((4 * dp).roundToInt(), 0, (4 * dp).roundToInt(), 0)
+                },
+            )
+            addView(btn("+", getString(R.string.stepper_increase, title), enabled && value < max, 1))
+        }
+    return listItem(null, title, summary, trailing = pill, onClick = null)
+}
+
+/**
+ * Pattern #04: Segmented control for 2–3 short mutually exclusive labels (wraps safely for longer translations, #85).
+ * Never stack two segmented pill bars on one sheet (use [sheetTabs] for sheet tab switching).
+ */
+fun SettingsActivity.segmentedControl(
+    options: List<String>,
+    chosen: Int,
+    enabled: Boolean = true,
+    onPick: (Int) -> Unit,
+): View =
+    LinearLayout(this).apply {
+        background = rounded(0, 20 * dp, if (enabled) m3.outline else m3.outlineVariant)
+        setPadding(dp.roundToInt(), dp.roundToInt(), dp.roundToInt(), dp.roundToInt())
+        isBaselineAligned = false
+        gravity = Gravity.CENTER_VERTICAL
+        val fill = tabFill()
+        options.forEachIndexed { i, label ->
+            val selected = i == chosen
+            addView(
+                text(
+                        label,
+                        13.5f,
+                        when {
+                            !enabled -> m3.onSurfaceVariant
+                            selected -> onColor(fill)
+                            else -> m3.onSurface
+                        },
+                        medium = true,
+                    )
+                    .apply {
+                        gravity = Gravity.CENTER
+                        minimumHeight = (48 * dp).roundToInt()
+                        setPaddingRelative(
+                            (8 * dp).roundToInt(),
+                            (6 * dp).roundToInt(),
+                            (8 * dp).roundToInt(),
+                            (6 * dp).roundToInt(),
+                        )
+                        background =
+                            if (enabled) pressable(if (selected) rounded(fill, 20 * dp) else null, 20 * dp)
+                            else if (selected) rounded(m3.surfaceHighest, 20 * dp) else null
+                        isEnabled = enabled
+                        radioAccessibility(selected)
+                        setOnClickListener {
+                            if (enabled && i != chosen) {
+                                tick()
+                                onPick(i)
+                            }
+                        }
+                    },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f),
+            )
+        }
+    }
+
+/** Pattern #04 wrapped as a panel row with title, 2–3 item segmented bar, and optional helper [summary] below. */
+fun SettingsActivity.segmentedRow(
+    title: CharSequence,
+    options: List<String>,
+    chosen: Int,
+    enabled: Boolean = true,
+    summary: CharSequence? = null,
+    onPick: (Int) -> Unit,
+): View =
+    LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = pressable(null)
+        setPaddingRelative(
+            (16 * dp).roundToInt(),
+            (10 * dp).roundToInt(),
+            (16 * dp).roundToInt(),
+            (12 * dp).roundToInt(),
+        )
+        addView(
+            text(title, 15f, if (enabled) m3.onSurface else m3.onSurfaceVariant).apply {
+                setPadding(0, 0, 0, (8 * dp).roundToInt())
+            },
+        )
+        addView(segmentedControl(options, chosen, enabled, onPick), LinearLayout.LayoutParams(-1, -2))
+        if (!summary.isNullOrEmpty()) {
+            addView(
+                text(summary, 13f, m3.onSurfaceVariant).apply {
+                    setPadding(0, (8 * dp).roundToInt(), 0, 0)
+                },
+            )
+        }
+    }
+
+/** Lightweight zero-dependency wrapping flow container for Pattern #05 choice chips. */
+private class ChipFlow(context: android.content.Context, private val hGap: Int, private val vGap: Int) :
+    ViewGroup(context) {
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val maxW = (MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight).coerceAtLeast(0)
+        var x = 0
+        var y = 0
+        var rowH = 0
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            if (child.visibility == GONE) continue
+            child.measure(
+                MeasureSpec.makeMeasureSpec(maxW, MeasureSpec.AT_MOST),
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+            )
+            val cw = child.measuredWidth
+            val ch = child.measuredHeight
+            if (x > 0 && x + cw > maxW) {
+                x = 0
+                y += rowH + vGap
+                rowH = 0
+            }
+            x += cw + hGap
+            if (ch > rowH) rowH = ch
+        }
+        val totalH = paddingTop + y + rowH + paddingBottom
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), resolveSize(totalH, heightMeasureSpec))
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val maxW = r - l - paddingLeft - paddingRight
+        val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+        var x = 0
+        var y = paddingTop
+        var rowH = 0
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            if (child.visibility == GONE) continue
+            val cw = child.measuredWidth
+            val ch = child.measuredHeight
+            if (x > 0 && x + cw > maxW) {
+                x = 0
+                y += rowH + vGap
+                rowH = 0
+            }
+            val left = if (rtl) (r - l - paddingRight - x - cw) else (paddingLeft + x)
+            child.layout(left, y, left + cw, y + ch)
+            x += cw + hGap
+            if (ch > rowH) rowH = ch
+        }
+    }
+}
+
+/**
+ * Pattern #05: Wrapping choice chips (4–7 text options, safe for German & Russian). Optional [footer] lets callers
+ * reveal a contextual row underneath (e.g. Arrange apps when Manual is active).
+ */
+fun SettingsActivity.wrappingChipsRow(
+    title: CharSequence,
+    options: List<String>,
+    chosen: Int,
+    enabled: Boolean = true,
+    footer: View? = null,
+    onPick: (Int) -> Unit,
+): View =
+    LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        val hPad = (16 * dp).roundToInt()
+        setPaddingRelative(hPad, (10 * dp).roundToInt(), hPad, (12 * dp).roundToInt())
+        addView(
+            text(title, 15f, if (enabled) m3.onSurface else m3.onSurfaceVariant).apply {
+                setPadding(0, 0, 0, (8 * dp).roundToInt())
+            },
+        )
+        val flow = ChipFlow(context, (8 * dp).roundToInt(), (8 * dp).roundToInt())
+        options.forEachIndexed { i, label ->
+            val selected = i == chosen
+            val bg =
+                when {
+                    selected && enabled -> rounded(m3.raised, 12 * dp, m3.on, 2f * dp)
+                    else -> rounded(m3.well, 12 * dp, m3.outlineVariant, dp)
+                }
+            val chip =
+                text(
+                        label,
+                        13.5f,
+                        if (selected && enabled) m3.onSurface else m3.onSurfaceVariant,
+                        medium = selected,
+                    )
+                    .apply {
+                        gravity = Gravity.CENTER
+                        minimumHeight = (48 * dp).roundToInt()
+                        setPaddingRelative(
+                            (13 * dp).roundToInt(),
+                            (6 * dp).roundToInt(),
+                            (13 * dp).roundToInt(),
+                            (6 * dp).roundToInt(),
+                        )
+                        background = if (enabled) pressable(bg, 12 * dp) else bg
+                        isEnabled = enabled
+                        radioAccessibility(selected)
+                        setOnClickListener {
+                            if (enabled) {
+                                tick()
+                                onPick(i)
+                            }
+                        }
+                    }
+            flow.addView(chip)
+        }
+        addView(flow, LinearLayout.LayoutParams(-1, -2))
+        footer?.let {
+            addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10 * dp).roundToInt() })
+        }
+    }
+
+/**
+ * Compact single-row horizontally scrolling chip strip (e.g. 7 label fonts inside a sheet without wrapping to 3–4
+ * rows). Pass [initialScrollX] and [onScrollChanged] to preserve horizontal scroll across sheet rebuilds.
+ */
+fun SettingsActivity.horizontalChipsRow(
+    title: CharSequence,
+    options: List<String>,
+    chosen: Int,
+    enabled: Boolean = true,
+    initialScrollX: Int = 0,
+    onScrollChanged: ((Int) -> Unit)? = null,
+    onPick: (Int) -> Unit,
+): View =
+    LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        val hPad = (16 * dp).roundToInt()
+        setPadding(0, (10 * dp).roundToInt(), 0, (12 * dp).roundToInt())
+        addView(
+            LinearLayout(context).apply {
+                setPaddingRelative(hPad, 0, hPad, (8 * dp).roundToInt())
+                addView(
+                    text(title, 15f, if (enabled) m3.onSurface else m3.onSurfaceVariant),
+                    LinearLayout.LayoutParams(0, -2, 1f),
+                )
+                options.getOrNull(chosen)?.let { addView(text(it, 13.5f, m3.onSurfaceVariant)) }
+            },
+        )
+        val strip =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPaddingRelative(hPad, 0, hPad, 0)
+                options.forEachIndexed { i, label ->
+                    val selected = i == chosen
+                    val bg =
+                        when {
+                            selected && enabled -> rounded(m3.raised, 12 * dp, m3.on, 2f * dp)
+                            else -> rounded(m3.well, 12 * dp, m3.outlineVariant, dp)
+                        }
+                    addView(
+                        text(
+                                label,
+                                13.5f,
+                                if (selected && enabled) m3.onSurface else m3.onSurfaceVariant,
+                                medium = selected,
+                            )
+                            .apply {
+                                gravity = Gravity.CENTER
+                                minimumHeight = (48 * dp).roundToInt()
+                                setPaddingRelative(
+                                    (12 * dp).roundToInt(),
+                                    (6 * dp).roundToInt(),
+                                    (12 * dp).roundToInt(),
+                                    (6 * dp).roundToInt(),
+                                )
+                                background = if (enabled) pressable(bg, 12 * dp) else bg
+                                isEnabled = enabled
+                                radioAccessibility(selected)
+                                setOnClickListener {
+                                    if (enabled) {
+                                        tick()
+                                        onPick(i)
+                                    }
+                                }
+                            },
+                        LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) marginStart = (8 * dp).roundToInt() },
+                    )
+                }
+            }
+        addView(
+            HorizontalScrollView(context).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(strip, FrameLayout.LayoutParams(-2, -2))
+                if (initialScrollX > 0) post { scrollTo(initialScrollX, 0) }
+                if (onScrollChanged != null) {
+                    setOnScrollChangeListener { _, x, _, _, _ -> onScrollChanged(x) }
+                }
+            },
+            LinearLayout.LayoutParams(-1, -2),
+        )
+    }
+
+data class VisualCardItem(val label: String, val drawable: Drawable)
+
+/**
+ * Pattern #06: Selectable visual schematic cards in a balanced [columns]-wide grid. Selected card gets a switch-green
+ * outline and raised face; labels wrap cleanly without clipping.
+ */
+fun SettingsActivity.visualCardGrid(
+    items: List<VisualCardItem>,
+    chosen: Int,
+    columns: Int = 3,
+    enabled: Boolean = true,
+    onPick: (Int) -> Unit,
+): View =
+    LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        val gap = (8 * dp).roundToInt()
+        items.chunked(columns).forEachIndexed { rowIndex, rowItems ->
+            val row =
+                LinearLayout(context).apply {
+                    isBaselineAligned = false
+                    for (c in 0 until columns) {
+                        val idx = rowIndex * columns + c
+                        val lp =
+                            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                                if (c > 0) marginStart = gap
+                            }
+                        if (c >= rowItems.size) {
+                            addView(View(context), lp)
+                            continue
+                        }
+                        val item = rowItems[c]
+                        val selected = idx == chosen
+                        val cardBg =
+                            if (selected && enabled) rounded(m3.raised, 14 * dp, m3.on, 2 * dp)
+                            else rounded(m3.well, 14 * dp, m3.outlineVariant, dp)
+                        val card =
+                            LinearLayout(context).apply {
+                                orientation = LinearLayout.VERTICAL
+                                gravity = Gravity.CENTER_HORIZONTAL
+                                setPadding(
+                                    (8 * dp).roundToInt(),
+                                    (10 * dp).roundToInt(),
+                                    (8 * dp).roundToInt(),
+                                    (8 * dp).roundToInt(),
+                                )
+                                background = if (enabled) pressable(cardBg, 14 * dp) else cardBg
+                                isEnabled = enabled
+                                contentDescription = item.label
+                                radioAccessibility(selected)
+                                addView(
+                                    ImageView(context).apply {
+                                        setImageDrawable(item.drawable)
+                                        scaleType = ImageView.ScaleType.FIT_CENTER
+                                        if (!enabled) alpha = 0.55f
+                                    },
+                                    LinearLayout.LayoutParams(
+                                        item.drawable.intrinsicWidth.coerceAtLeast((36 * dp).roundToInt()),
+                                        item.drawable.intrinsicHeight.coerceAtLeast((24 * dp).roundToInt()),
+                                    ),
+                                )
+                                addView(
+                                    text(
+                                            item.label,
+                                            12.5f,
+                                            if (selected && enabled) m3.onSurface else m3.onSurfaceVariant,
+                                            medium = selected,
+                                        )
+                                        .apply {
+                                            gravity = Gravity.CENTER
+                                            maxLines = 2
+                                            ellipsize = TextUtils.TruncateAt.END
+                                            setPadding(0, (6 * dp).roundToInt(), 0, 0)
+                                        },
+                                )
+                                setOnClickListener {
+                                    if (enabled) {
+                                        tick()
+                                        onPick(idx)
+                                    }
+                                }
+                            }
+                        addView(card, lp)
+                    }
+                }
+            addView(row, LinearLayout.LayoutParams(-1, -2).apply { if (rowIndex > 0) topMargin = gap })
+        }
+    }
+
+data class VisualRadioItem(val title: String, val summary: String? = null, val drawable: Drawable)
+
+/**
+ * Pattern #14: Normal single-column radio option list where every choice carries a drawn graphic on the right. Ideal
+ * for 4–13 visual choices or longer German/Russian option names.
+ */
+fun SettingsActivity.visualRadioList(
+    items: List<VisualRadioItem>,
+    chosen: Int,
+    onPick: (Int) -> Unit,
+): View {
+    val rows = items.mapIndexed { i, item ->
+        val selected = i == chosen
+        val dot =
+            View(this).apply {
+                background =
+                    canvasDrawable(20f, 20f) { c, w, h ->
+                        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+                        val r = minOf(w, h) / 2f - 1.5f * dp
+                        p.style = Paint.Style.STROKE
+                        p.strokeWidth = 2f * dp
+                        p.color = if (selected) m3.on else m3.outline
+                        c.drawCircle(w / 2f, h / 2f, r, p)
+                        if (selected) {
+                            p.style = Paint.Style.FILL
+                            p.color = m3.on
+                            c.drawCircle(w / 2f, h / 2f, r * 0.52f, p)
+                        }
+                    }
+            }
+        val graphic =
+            FrameLayout(this).apply {
+                background = rounded(m3.well, 9 * dp)
+                val p = (2 * dp).roundToInt()
+                setPadding(p, p, p, p)
+                addView(
+                    ImageView(context).apply {
+                        setImageDrawable(item.drawable)
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                    },
+                    FrameLayout.LayoutParams(-1, -1, Gravity.CENTER),
+                )
+                layoutParams = LinearLayout.LayoutParams((48 * dp).roundToInt(), (32 * dp).roundToInt())
+            }
+        LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = (52 * dp).roundToInt()
+            setPaddingRelative(
+                (14 * dp).roundToInt(),
+                (8 * dp).roundToInt(),
+                (14 * dp).roundToInt(),
+                (8 * dp).roundToInt(),
+            )
+            val rowBg = if (selected) rounded(m3.raised, 12 * dp) else null
+            background = pressable(rowBg, 12 * dp)
+            addView(
+                dot,
+                LinearLayout.LayoutParams((20 * dp).roundToInt(), (20 * dp).roundToInt()).apply {
+                    marginEnd = (12 * dp).roundToInt()
+                },
+            )
+            addView(
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(text(item.title, 15f, m3.onSurface, medium = selected))
+                    if (!item.summary.isNullOrEmpty()) {
+                        addView(text(item.summary, 13f, m3.onSurfaceVariant))
+                    }
+                },
+                LinearLayout.LayoutParams(0, -2, 1f),
+            )
+            addView(
+                graphic,
+                (graphic.layoutParams as LinearLayout.LayoutParams).apply { marginStart = (12 * dp).roundToInt() },
+            )
+            isSelected = selected
+            accessibilityDelegate =
+                object : View.AccessibilityDelegate() {
+                    override fun onInitializeAccessibilityNodeInfo(
+                        v: View,
+                        info: android.view.accessibility.AccessibilityNodeInfo,
+                    ) {
+                        super.onInitializeAccessibilityNodeInfo(v, info)
+                        info.className = android.widget.RadioButton::class.java.name
+                        info.isCheckable = true
+                        info.isChecked = selected
+                    }
+                }
+            setOnClickListener {
+                tick()
+                onPick(i)
+            }
+        }
+    }
+    return sheetPanel(rows)
+}
+
+/**
+ * Recessed-well + raised-key tab bar for 2-tab composite sheets (e.g. Grid | Padding, Size | Font & color).
+ * Deliberately styled differently from [segmentedControl] so two pill bars never look identical on one sheet.
+ */
+fun SettingsActivity.sheetTabs(tabs: List<String>, chosen: Int, onPick: (Int) -> Unit): View =
+    LinearLayout(this).apply {
+        background = if (m3.housing) well(14 * dp) else rounded(m3.well, 14 * dp)
+        val p = (4 * dp).roundToInt()
+        setPadding(p, p, p, p)
+        isBaselineAligned = false
+        tabs.forEachIndexed { i, label ->
+            val selected = i == chosen
+            val bg =
+                if (selected) {
+                    if (m3.housing) housingFace(m3.raised, 11 * dp) else rounded(m3.raised, 11 * dp)
+                } else null
+            addView(
+                text(label, 14f, if (selected) m3.onSurface else m3.onSurfaceVariant, medium = selected).apply {
+                    gravity = Gravity.CENTER
+                    minimumHeight = (48 * dp).roundToInt()
+                    setPadding(
+                        (8 * dp).roundToInt(),
+                        (4 * dp).roundToInt(),
+                        (8 * dp).roundToInt(),
+                        (4 * dp).roundToInt(),
+                    )
+                    background = pressable(bg, 11 * dp)
+                    isSelected = selected
+                    if (selected) elevation = 1.5f * dp
+                    accessibilityDelegate =
+                        object : View.AccessibilityDelegate() {
+                            override fun onInitializeAccessibilityNodeInfo(
+                                v: View,
+                                info: android.view.accessibility.AccessibilityNodeInfo,
+                            ) {
+                                super.onInitializeAccessibilityNodeInfo(v, info)
+                                info.isSelected = selected
+                            }
+                        }
+                    setOnClickListener {
+                        if (i != chosen) {
+                            tick()
+                            onPick(i)
+                        }
+                    }
+                },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f),
+            )
+        }
+    }
+
+/** Reusable SeekBar control inside composite sheets with tick marks and live value readout. */
+fun SettingsActivity.sheetSlider(
+    title: CharSequence,
+    valueText: String,
+    max: Int,
+    progress: Int,
+    enabled: Boolean = true,
+    onChange: (Int, TextView) -> Unit,
+): View {
+    val valView = text(valueText, 14f, m3.onSurfaceVariant)
+    val seek =
+        SeekBar(this).apply {
+            this.max = max
+            this.progress = progress.coerceIn(0, max)
+            isEnabled = enabled
+            contentDescription = title
+            val tint = ColorStateList.valueOf(if (enabled) m3.slider else m3.outlineVariant)
+            progressTintList = tint
+            thumbTintList = tint
+            tickMarkTintList = tint
+            if (max in 1..12) {
+                tickMark =
+                    GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setSize((4 * dp).roundToInt(), (4 * dp).roundToInt())
+                    }
+            }
+            if (Build.VERSION.SDK_INT >= 30) stateDescription = valueText
+            setOnSeekBarChangeListener(
+                object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(b: SeekBar, i: Int, user: Boolean) {
+                        if (user) {
+                            onChange(i, valView)
+                            if (Build.VERSION.SDK_INT >= 30) stateDescription = valView.text
+                        }
+                    }
+
+                    override fun onStartTrackingTouch(b: SeekBar) {}
+
+                    override fun onStopTrackingTouch(b: SeekBar) {}
+                },
+            )
+        }
+    return LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(0, (10 * dp).roundToInt(), 0, (4 * dp).roundToInt())
+        addView(
+            LinearLayout(context).apply {
+                setPaddingRelative((16 * dp).roundToInt(), 0, (16 * dp).roundToInt(), 0)
+                addView(
+                    text(title, 15f, if (enabled) m3.onSurface else m3.onSurfaceVariant),
+                    LinearLayout.LayoutParams(0, -2, 1f),
+                )
+                addView(valView)
+            },
+        )
+        addView(seek, LinearLayout.LayoutParams(-1, (40 * dp).roundToInt()))
+    }
+}
+
+/** Reusable Toggle row inside composite sheets with Switch accessibility and AA-safe disabled copy. */
+fun SettingsActivity.sheetToggle(
+    title: CharSequence,
+    summary: CharSequence? = null,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onToggle: (Boolean) -> Unit,
+): View {
+    val toggle = Toggle(this, checked)
+    return listItem(
+            null,
+            title,
+            summary,
+            trailing = toggle,
+            onClick =
+                if (enabled) {
+                    {
+                        toggle.checked = !toggle.checked
+                        toggle.tick()
+                        onToggle(toggle.checked)
+                    }
+                } else null,
+        )
+        .apply {
+            readAsSwitch(toggle)
+            if (!enabled) toggle.alpha = 0.45f
+        }
+}
+
+/** Pattern #11: Color row inside a composite sheet that opens Vulcan's shared [pickColor] sheet. */
+fun SettingsActivity.colorLinkRow(
+    c: Choice,
+    currentValue: String,
+    enabled: Boolean = true,
+    disabledSummary: String? = null,
+    onPicked: (String) -> Unit,
+): View {
+    val resolvedColor =
+        when {
+            currentValue == "system" ->
+                when (c.key) {
+                    "folderColor" -> m3.surfaceHigh
+                    "folderLabelColor" ->
+                        dev.vulcanlauncher.ui.softInk(
+                            if (looks.str("folderColor") == "system") m3.surfaceHigh else looks.color("folderColor"),
+                        )
+                    "dockColor",
+                    "searchColor" -> m3.surface
+                    else -> m3.primary
+                }
+            else -> runCatching { Color.parseColor(currentValue) }.getOrDefault(m3.raised)
+        }
+    val dot =
+        View(this).apply {
+            background =
+                GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(resolvedColor)
+                    setStroke(dp.roundToInt(), m3.outline)
+                }
+            layoutParams = LinearLayout.LayoutParams((26 * dp).roundToInt(), (26 * dp).roundToInt())
+        }
+    val summary =
+        when {
+            !enabled && disabledSummary != null -> disabledSummary
+            currentValue == "system" ->
+                if (m3.housing) getString(R.string.color_follows_theme) else getString(R.string.color_system)
+            else -> {
+                val idx = c.values.indexOf(currentValue)
+                if (idx >= 0) choiceName(c, idx) else currentValue
+            }
+        }
+    return listItem(
+        null,
+        getString(c.title),
+        summary,
+        trailing = dot,
+        onClick =
+            if (enabled) {
+                { pickColor(c, initial = currentValue, save = onPicked) }
+            } else null,
+    )
+}
+
+/** Rounded preview stage inside a composite sheet (either recessed well or dusk wallpaper gradient). */
+fun SettingsActivity.sheetPreviewStage(
+    content: View,
+    wallpaper: Boolean = false,
+    onClick: (() -> Unit)? = null,
+): View =
+    FrameLayout(this).apply {
+        val bg: Drawable =
+            if (wallpaper) {
+                GradientDrawable(
+                        GradientDrawable.Orientation.TL_BR,
+                        intArrayOf(0xFF33404E.toInt(), 0xFF242E38.toInt(), 0xFF1E232B.toInt()),
+                    )
+                    .apply { cornerRadius = 18 * dp }
+            } else {
+                if (m3.housing) well(18 * dp) else rounded(m3.well, 18 * dp)
+            }
+        background = if (onClick != null) pressable(bg, 18 * dp, Color.WHITE) else bg
+        val p = (12 * dp).roundToInt()
+        setPadding(p, p, p, p)
+        addView(content, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        if (onClick != null) setOnClickListener { onClick() }
+    }
+
+/** Grouped card container for rows inside a bottom sheet, with hairline dividers. */
+fun SettingsActivity.sheetPanel(rows: List<View>): View =
+    LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = if (m3.housing) housingFace(m3.raised, 18 * dp) else rounded(m3.surfaceContainer, 18 * dp)
+        clipToOutline = true
+        outlineProvider =
+            object : android.view.ViewOutlineProvider() {
+                override fun getOutline(v: View, o: android.graphics.Outline) =
+                    o.setRoundRect(0, 0, v.width, v.height, 18 * dp)
+            }
+        rows.forEachIndexed { i, row ->
+            if (i > 0) {
+                addView(
+                    View(context).apply { setBackgroundColor(m3.outlineVariant) },
+                    LinearLayout.LayoutParams(-1, maxOf(1, dp.roundToInt())).apply {
+                        marginStart = (16 * dp).roundToInt()
+                        marginEnd = (16 * dp).roundToInt()
+                    },
+                )
+            }
+            addView(row, LinearLayout.LayoutParams(-1, -2))
+        }
+    }
+
+/**
+ * Fixed-height container for multi-tab bottom sheets: measures every tab page (`measureAllChildren = true`) and toggles
+ * visibility, so switching tabs never resizes or shifts the sheet under the user's finger even when tabs differ in
+ * content height.
+ */
+fun SettingsActivity.sheetTabDeck(pages: List<View>, active: Int): FrameLayout =
+    FrameLayout(this).apply {
+        measureAllChildren = true
+        pages.forEachIndexed { i, page ->
+            val shown = i == active
+            page.visibility = if (shown) View.VISIBLE else View.INVISIBLE
+            page.importantForAccessibility =
+                if (shown) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            addView(page, FrameLayout.LayoutParams(-1, -2))
+        }
+    }
+
+/**
+ * Patterns #08 & #09: Opens a ScrollView-wrapped bottom sheet in thumb reach (landscape & large-font safe). Use
+ * [staged] = true (Cancel + OK) for multi-control sheets; [staged] = false (Done) for immediate pickers.
+ */
+fun SettingsActivity.compositeSheet(
+    title: Int,
+    content: View,
+    staged: Boolean = true,
+    onApply: (() -> Unit)? = null,
+): AlertDialog {
+    val scroller =
+        ScrollView(this).apply {
+            isVerticalScrollBarEnabled = true
+            val h = (16 * dp).roundToInt()
+            setPadding(h, (8 * dp).roundToInt(), h, (8 * dp).roundToInt())
+            clipToPadding = false
+            addView(content, FrameLayout.LayoutParams(-1, -2))
+        }
+    val builder = sheet().setTitle(title).setView(scroller)
+    if (staged) {
+        builder.setNegativeButton(R.string.cancel, null)
+        builder.setPositiveButton(R.string.ok) { _, _ -> onApply?.invoke() }
+    } else {
+        builder.setPositiveButton(R.string.done, null)
+    }
+    return builder.show()
+}

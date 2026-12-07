@@ -1116,6 +1116,10 @@ private fun sanitizeBackupData(raw: Map<String, String>): Map<String, String> {
     return out
 }
 
+/** Normalizes legacy setting values before [Choice.accepts] (e.g. pre-0.33 `folderNames` "on" → "bottom"). */
+fun normalizeSettingValue(key: String, value: String): String =
+    if (key == "folderNames" && value == "on") "bottom" else value
+
 /**
  * The preference files a format 1 backup restores to, and the "key=value" settings left out: its settings are held to
  * what a format 2 one accepts, so a hand-edited "pages": "100000" can't crash home on every start.
@@ -1131,7 +1135,15 @@ fun legacyBackupFiles(root: JSONObject): BackupFiles {
                     o.keys()
                         .asSequence()
                         .filter { !o.isNull(it) }
-                        .associateWith { o.get(it).toString() }
+                        .associateWith { key ->
+                            val raw =
+                                when (val v = o.get(key)) {
+                                    true -> "on"
+                                    false -> "off"
+                                    else -> v.toString()
+                                }
+                            if (name == "looks") normalizeSettingValue(key, raw) else raw
+                        }
                         .filter { (k, v) ->
                             (name != "looks" || choiceOf(k)?.accepts(v) != false).also { if (!it) rejected += "$k=$v" }
                         }
@@ -1183,11 +1195,14 @@ fun readableBackupFiles(root: JSONObject, cls: (pkg: String, user: Long) -> Stri
         for (k in s.keys()) {
             if (s.isNull(k)) continue
             val v =
-                when (val raw = s.get(k)) {
-                    true -> "on"
-                    false -> "off"
-                    else -> raw.toString()
-                }
+                normalizeSettingValue(
+                    k,
+                    when (val raw = s.get(k)) {
+                        true -> "on"
+                        false -> "off"
+                        else -> raw.toString()
+                    },
+                )
             if (choiceOf(k)?.accepts(v) != false) looks[k] = v else rejected += "$k=$v"
         }
     }
