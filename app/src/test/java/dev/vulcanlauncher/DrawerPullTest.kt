@@ -6,6 +6,7 @@ import dev.vulcanlauncher.drawer.drawerPageIndicatorStyle
 import dev.vulcanlauncher.drawer.layoutTabChips
 import dev.vulcanlauncher.drawer.swipeDuration
 import dev.vulcanlauncher.drawer.swipedTab
+import dev.vulcanlauncher.home.indicatorSpacing
 import dev.vulcanlauncher.home.releasePage
 import dev.vulcanlauncher.home.rubberBand
 import dev.vulcanlauncher.home.snapDuration
@@ -95,15 +96,43 @@ class SwipedTabTest {
         org.junit.Assert.assertNull(swipedTab(keys, "", false, wrap = false))
         org.junit.Assert.assertEquals("work", swipedTab(keys, "", true, wrap = false))
     }
+}
 
+class DrawerPageIndicatorTest {
     @Test
-    fun drawerPageIndicatorFollowsHomeSettingWithSignalFallback() {
+    fun styleFollowsHomeSettingWithSignalFallback() {
         assertEquals("plain", drawerPageIndicatorStyle("plain"))
         assertEquals("signal", drawerPageIndicatorStyle("signal"))
         assertEquals("dots", drawerPageIndicatorStyle("dots"))
         assertEquals("line", drawerPageIndicatorStyle("line"))
         assertEquals("signal", drawerPageIndicatorStyle("none"))
         assertEquals("signal", drawerPageIndicatorStyle(""))
+    }
+
+    @Test
+    fun spacingStaysNominalOnFewPagesAndClampsMonotonicallyOnMany() {
+        val d = 3f // 360 dp phone = 1080 px; avail = 328 dp = 984 px
+        val w = 360 * d
+
+        // 2 and 10 pages fit comfortably at default spacing.
+        for (n in listOf(2, 10)) {
+            val s = indicatorSpacing(w, n, d)
+            assertEquals(24 * d, s.lineSeg, 0.01f)
+            assertEquals(14 * d, s.dotStep, 0.01f)
+            assertEquals(6 * d, s.pillGap, 0.01f)
+        }
+
+        // 20, 30 and 60 pages shrink monotonically without overflowing or jumping back up.
+        val s20 = indicatorSpacing(w, 20, d)
+        val s30 = indicatorSpacing(w, 30, d)
+        val s60 = indicatorSpacing(w, 60, d)
+        assertTrue(s20.lineSeg * 20 <= w - 32 * d + 0.01f)
+        assertTrue(s30.lineSeg < s20.lineSeg)
+        assertTrue(s30.dotStep * 29 <= w - 32 * d + 0.01f)
+        assertTrue(s30.pillGap in 0f..(6 * d))
+        assertTrue(s60.lineSeg < s30.lineSeg)
+        assertTrue(s60.dotStep < s30.dotStep)
+        assertEquals(0f, s60.pillGap, 0.01f)
     }
 }
 

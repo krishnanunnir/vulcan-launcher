@@ -688,7 +688,7 @@ class Drawer(private val a: MainActivity) {
                 if (style == DrawerStyle.PAGES) addView(frequentRow, LinearLayout.LayoutParams(-1, -2))
                 addView(privateBar, LinearLayout.LayoutParams(-1, -2).apply { setMargins(pad, 0, pad / 2, 0) })
                 if (!fromBottom) addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
-                if (pageIndicator != null) addView(pageIndicator, LinearLayout.LayoutParams(-1, (22 * a.dp).toInt()))
+                if (pageIndicator != null) addView(pageIndicator, LinearLayout.LayoutParams(-1, (18 * a.dp).toInt()))
                 if (bottomBar) {
                     addView(extResultsRow, LinearLayout.LayoutParams(-1, -2))
                     addView(bar, barParams)
@@ -733,7 +733,9 @@ class Drawer(private val a: MainActivity) {
         when {
             root.hits(searchBar, x, y) || root.hits(frequentRow, x, y) -> PullFrom.BAR
             // Within the list area: the pager keeps its height under the keyboard and runs past it.
-            style == DrawerStyle.PAGES && root.hits(content, x, y) && root.hits(pager, x, y) -> PullFrom.LIST
+            style == DrawerStyle.PAGES &&
+                (root.hits(content, x, y) && root.hits(pager, x, y) ||
+                    pageIndicator?.let { root.hits(it, x, y) } == true) -> PullFrom.LIST
             root.hits(grid, x, y) && !grid.canScrollVertically(-1) -> PullFrom.LIST
             else -> PullFrom.NONE
         }
@@ -832,6 +834,16 @@ class Drawer(private val a: MainActivity) {
     init {
         if (style == DrawerStyle.PAGES) {
             pager.onScroll = { pageIndicator?.position = it }
+            // Pass touches on the indicator strip to the pager so swipes starting near the bottom turn pages too.
+            pageIndicator?.setOnTouchListener { v, e ->
+                val at = IntArray(2).also(v::getLocationInWindow)
+                val pages = IntArray(2).also(pager::getLocationInWindow)
+                val ev =
+                    MotionEvent.obtain(e).apply {
+                        offsetLocation((at[0] - pages[0]).toFloat(), (at[1] - pages[1]).toFloat())
+                    }
+                pager.dispatchTouchEvent(ev).also { ev.recycle() }
+            }
         }
         peek.apply {
             lay()
@@ -1612,10 +1624,8 @@ class Drawer(private val a: MainActivity) {
             grid.visibility = if (list) View.VISIBLE else View.GONE
             pager.visibility = if (list) View.GONE else View.VISIBLE
         }
-        if (list) {
-            pageIndicator?.visibility = View.GONE
-            adapter.notifyDataSetChanged()
-        } else buildPages()
+        pageIndicator?.suppressed = list
+        if (list) adapter.notifyDataSetChanged() else buildPages()
     }
 
     private fun buildPages() {

@@ -7,6 +7,19 @@ import android.graphics.RectF
 import android.view.View
 import dev.vulcanlauncher.ui.blend
 
+internal data class IndicatorSpacing(val lineSeg: Float, val dotStep: Float, val pillGap: Float)
+
+/** Clamps indicator geometry to [width] (with 16 dp side inset) so many-page drawers never clip or jump. */
+internal fun indicatorSpacing(width: Float, count: Int, d: Float): IndicatorSpacing {
+    val avail = (width - 32 * d).coerceAtLeast(0f)
+    val n = maxOf(2, count)
+    val lineSeg = minOf(24 * d, if (avail > 0f) avail / n else 24 * d)
+    val dotStep = minOf(14 * d, if (avail > 0f) avail / (n - 1) else 14 * d)
+    val baseTotal = 6 * d * n + 12 * d
+    val pillGap = if (avail > 0f) ((avail - baseTotal) / (n - 1)).coerceIn(0f, 6 * d) else 6 * d
+    return IndicatorSpacing(lineSeg, dotStep, pillGap)
+}
+
 /** Page indicator under the home pages or horizontal drawer pages: signal dots, dots or a sliding line. */
 class Indicator(
     context: Context,
@@ -17,16 +30,35 @@ class Indicator(
     private val shadow: Boolean = true,
     private val collapseWhenSingle: Boolean = true,
 ) : View(context) {
+    /** Temporarily hides and collapses the indicator (e.g. while drawer search replaces the pager). */
+    var suppressed = false
+        set(v) {
+            if (field != v) {
+                field = v
+                updateVisibility()
+            }
+        }
+
     /** Pages shown; with one there's nothing to show, collapsing when [collapseWhenSingle] else keeping its slot. */
     var count = count
         set(v) {
             field = v
-            visibility = if (v > 1) VISIBLE else if (collapseWhenSingle) GONE else INVISIBLE
+            updateVisibility()
             invalidate()
         }
 
+    private fun updateVisibility() {
+        visibility =
+            when {
+                suppressed -> GONE
+                count > 1 -> VISIBLE
+                collapseWhenSingle -> GONE
+                else -> INVISIBLE
+            }
+    }
+
     init {
-        visibility = if (count > 1) VISIBLE else if (collapseWhenSingle) GONE else INVISIBLE
+        updateVisibility()
     }
 
     var position = 0f
@@ -42,9 +74,9 @@ class Indicator(
     override fun onDraw(canvas: Canvas) {
         if (count < 2) return
         val cy = height / 2f
-        val avail = (width - 32 * d).coerceAtLeast(0f)
+        val spacing = indicatorSpacing(width.toFloat(), count, d)
         if (style == "line") {
-            val seg = minOf(24 * d, if (avail > 0f) avail / count else 24 * d)
+            val seg = spacing.lineSeg
             val left = (width - seg * count) / 2
             paint.color = color and 0x55FFFFFF
             canvas.drawRoundRect(rect.apply { set(left, cy - d, left + seg * count, cy + d) }, d, d, paint)
@@ -61,7 +93,7 @@ class Indicator(
             // A row of equal dots like a speaker grille; the current page's dot lights up: in full label colour, or in
             // the signal colour. A soft shadow under each keeps them crisp on any wallpaper, as it does for the labels.
             val r = 3 * d
-            val step = minOf(14 * d, if (avail > 0f) avail / (count - 1) else 14 * d)
+            val step = spacing.dotStep
             val left = width / 2f - step * (count - 1) / 2
             if (shadow) paint.setShadowLayer(2 * d, 0f, 0.75f * d, 0x4D000000)
             for (i in 0 until count) {
@@ -76,8 +108,7 @@ class Indicator(
         // M3-style dots: the current page stretches into a pill.
         val dot = 6 * d
         val activeExtra = 12 * d
-        val baseTotal = dot * count + activeExtra
-        val gap = minOf(6 * d, if (avail > baseTotal) (avail - baseTotal) / (count - 1) else 2 * d)
+        val gap = spacing.pillGap
         val widths = List(count) { i -> dot + activeExtra * (1 - kotlin.math.abs(position - i)).coerceIn(0f, 1f) }
         var x = (width - widths.sum() - gap * (count - 1)) / 2
         for (i in 0 until count) {
