@@ -54,6 +54,8 @@
     <string name="padding_sides">Esquerda &amp; direita</string>
     <string name="padding_top">Superior</string>
     <string name="padding_bottom">Inferior</string>
+	<string name="padding_value" translatable="false">%1$d × %2$d dp</string>
+    <string name="padding_value_ends" translatable="false">%1$d × %2$d / %3$d dp</string>
     <string name="set_widgetRadius">Raio dos cantos do widget</string>
     <string name="set_widgetPadding">Preenchimento do widget</string>
     <string name="set_autoAdd">Adicionar ícones de novos aplicativos à tela inicial</string>
@@ -190,7 +192,7 @@
     <string name="set_nowMedia">Controles de mídia</string>
     <string name="set_nowMedia_info">Usa o acesso às notificações</string>
     <string name="set_nowCalendar">Próximos eventos</string>
-    <string name="set_nowCalendar_info">Solicita permissão para acessar os contatos</string>
+    <string name="set_nowCalendar_info">Solicita permissão para usar o calendário</string>
     <string name="set_nowContacts">Contatos favoritos</string>
     <string name="set_nowContacts_info">Solicita permissão de contatos</string>
     <string name="set_nowApps">Aplicativos usados com frequência</string>
@@ -530,6 +532,7 @@
     <string name="now_add_card">Adicionar um cartão</string>
     <string name="now_card_apps">Aplicativos</string>
     <string name="now_card_widget">Widget</string>
+	<string name="now_card_height" translatable="false">%1$d dp</string>
     <string name="now_frequent">Usados com frequência</string>
     <string name="now_now">Now</string>
     <string name="charging">Carregando · %1$d%%</string>
@@ -624,6 +627,7 @@
     <string name="backup_too_large">O arquivo é grande demais para ser um backup</string>
     <string name="auto_backup_not_saved">Não foi possível salvar o backup automático</string>
     <string name="restore_not_saved">Não foi possível salvar a configuração restaurada</string>
+	<string name="app_name" translatable="false">Vulcan</string>
     <string name="badge_service_label">Emblemas do Vulcan</string>
     <string name="action_service_label">Ações do Vulcan</string>
     <plurals name="filter_icons">
@@ -913,7 +917,6 @@
     <string name="set_two_line_labels_info">Quebrar nomes de aplicativos mais longos em uma segunda linha</string>
     <string name="labels_off_unused">Não utilizado quando os rótulos estão desativados</string>
     <string name="sheet_home_search_bar">Barra de pesquisa da tela inicial</string>
-    u
     <string name="search_bar_off_unused">Não usado enquanto a barra de pesquisa estiver desativada</string>
     <string name="indicator_tap_preview">Toque na prévia para avançar pelas páginas · Página %1$d de 3</string>
     <string name="indicator_plain_info">Pontos iguais; a página ativa acende</string>
@@ -1079,7 +1082,7 @@
     <string name="action_picker_none_assigned">Nenhuma ação atribuída</string>
     <string name="action_picker_assigned">Atribuído: %1$s</string>
     <string name="action_tab_launcher">Launcher</string>
-    <string name="action_tab_system">Atribuído</string>
+    <string name="action_tab_system">Sistema</string>
     <string name="action_tab_apps">Aplicativos</string>
     <string name="action_open_app_info">Abrir qualquer app instalado</string>
     <string name="action_shortcut_info">Discagem direta, Nova aba, Escrever, etc.</string>
