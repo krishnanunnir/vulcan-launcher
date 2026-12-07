@@ -145,7 +145,7 @@
   }
   .stage-hint b { color: var(--ink); font-weight: 600; }
 
-  /* Native Android Card rendering (faithful to ExtensionCardView.kt & CardHost.kt) */
+  /* Native Android Card rendering (faithful to CardView.kt & CardHost.kt) */
   .vc-card {
     width: 100%; border-radius: 22px; display: flex; flex-direction: column; justify-content: center;
     overflow: hidden; font-family: Roboto, system-ui, sans-serif;
@@ -341,10 +341,6 @@
     <div class="editor-head">
       <span class="status-pill ok" id="statusPill">Valid · 0 B</span>
       <div class="editor-head-right">
-        <div class="seg" role="group" aria-label="JSON view" id="jsonModeSeg">
-          <button data-mode="dsl" aria-pressed="true">Card JSON</button>
-          <button data-mode="ext" aria-pressed="false">Extension payload</button>
-        </div>
         <button class="btn sm ghost" id="formatBtn" title="Pretty-print JSON">Format</button>
       </div>
     </div>
@@ -399,7 +395,7 @@
 "use strict";
 
 /* ============================================================================
- * 1. Constants, Symbols & Starters (1:1 parity with Cards.kt & Extensions.kt)
+ * 1. Constants, Symbols & Starters (1:1 parity with Cards.kt & CardBlocks.kt)
  * ==========================================================================*/
 const CARD_MAX_DSL_BYTES = 8 * 1024;
 const CARD_MAX_PARAMS = 8;
@@ -832,7 +828,7 @@ const BLOCK_SNIPPETS = {
 };
 
 /* ============================================================================
- * 2. Pure Vulcan Card Engine (faithful port of Cards.kt & Extensions.kt)
+ * 2. Pure Vulcan Card Engine (faithful port of Cards.kt & CardBlocks.kt)
  * ==========================================================================*/
 function utf8Bytes(str) { return new TextEncoder().encode(str).length; }
 function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
@@ -1875,14 +1871,6 @@ function syncColorChips() {
 function renderStatus() {
   const pill = $("#statusPill");
   const errEl = $("#errorBanner");
-  if (state.jsonMode === "ext") {
-    const payload = evaluateDslCard(state.card, currentEnv(), state.overrides);
-    const bytes = utf8Bytes(JSON.stringify(payload));
-    pill.className = "status-pill ok";
-    pill.textContent = `Extension payload · ${bytes.toLocaleString()} B / 32 KB`;
-    errEl.hidden = true;
-    return;
-  }
   if (state.parseError) {
     pill.className = "status-pill err";
     pill.textContent = "Invalid JSON";
@@ -1900,18 +1888,7 @@ function renderStatus() {
 }
 
 function syncEditorText() {
-  const ed = $("#jsonEditor");
-  if (state.jsonMode === "dsl") {
-    ed.readOnly = false;
-    ed.value = JSON.stringify(state.card, null, 2);
-    $("#formatBtn").hidden = false;
-    $("#helperBar").hidden = false;
-  } else {
-    ed.readOnly = true;
-    ed.value = JSON.stringify(evaluateDslCard(state.card, currentEnv(), state.overrides), null, 2);
-    $("#formatBtn").hidden = true;
-    $("#helperBar").hidden = true;
-  }
+  $("#jsonEditor").value = JSON.stringify(state.card, null, 2);
   renderStatus();
 }
 
@@ -2005,9 +1982,7 @@ function loadHashCard() {
   } catch { toast("Invalid card in link"); }
 }
 
-function syncModeSeg() {
-  document.querySelectorAll("#jsonModeSeg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === state.jsonMode)));
-}
+function syncModeSeg() {}
 function syncStageSegs() {
   document.querySelectorAll("#surfaceSeg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.surface === state.surface)));
   document.querySelectorAll("#modeSeg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.dark === String(state.dark))));
@@ -2085,10 +2060,6 @@ $("#colReset").addEventListener("click", () => {
   saveDraft();
   renderPreview();
   toast("Using Vulcan theme colors");
-});
-$("#jsonModeSeg").addEventListener("click", e => {
-  const b = e.target.closest("button[data-mode]"); if (!b) return;
-  state.jsonMode = b.dataset.mode; syncModeSeg(); syncEditorText();
 });
 $("#formatBtn").addEventListener("click", () => {
   if (state.parseError) return toast("Fix JSON syntax first");

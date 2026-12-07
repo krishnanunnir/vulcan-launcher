@@ -60,7 +60,6 @@ import dev.vulcanlauncher.model.name
 import dev.vulcanlauncher.settings.CARDS_PAGE
 import dev.vulcanlauncher.settings.COLORS
 import dev.vulcanlauncher.settings.CONTRIBUTORS_PAGE
-import dev.vulcanlauncher.settings.EXTENSIONS_PAGE
 import dev.vulcanlauncher.settings.ICON_PACK_PAGE
 import dev.vulcanlauncher.settings.badgesPage
 import dev.vulcanlauncher.settings.cardsPage
@@ -73,7 +72,6 @@ import dev.vulcanlauncher.settings.drawerGridIconsRow
 import dev.vulcanlauncher.settings.drawerSearchRow
 import dev.vulcanlauncher.settings.drawerSortRow
 import dev.vulcanlauncher.settings.drawerStyleOpacityRow
-import dev.vulcanlauncher.settings.extensionsPage
 import dev.vulcanlauncher.settings.folderGridRow
 import dev.vulcanlauncher.settings.folderIconRow
 import dev.vulcanlauncher.settings.folderLabelsRow
@@ -285,7 +283,6 @@ class SettingsActivity : VulcanActivity() {
 
     /** After a restore, an import or a reset: home starts again from what was stored, and settings closes. */
     fun restartHome() {
-        dev.vulcanlauncher.home.ExtensionsRuntime.anyEnabled = null
         MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.recreate()
         finish()
     }
@@ -346,7 +343,6 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
         BACKUP -> backupPage(list)
         PERMISSIONS -> permissionsPage(list)
         CARDS_PAGE -> cardsPage(list)
-        EXTENSIONS_PAGE -> extensionsPage(list)
         TABS_GROUP -> tabsPage(list)
         DRAWER_FOLDERS -> foldersPage(list)
         CONTRIBUTORS_PAGE -> contributorsPage(list)
@@ -380,7 +376,6 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
                         BACKUP -> R.string.backup_restore
                         PERMISSIONS -> R.string.permissions
                         CARDS_PAGE -> R.string.cards
-                        EXTENSIONS_PAGE -> R.string.extensions
                         CONTRIBUTORS_PAGE -> R.string.contributors
                         else -> GROUP_TITLES.getValue(page)
                     },
@@ -617,14 +612,6 @@ private fun SettingsActivity.settingsHome(page: LinearLayout): (String) -> Unit 
                 tonalIcon = true,
             ) {
                 showPage(CARDS_PAGE)
-            },
-            listItem(
-                symbol("sparkle", m3.onPrimaryContainer),
-                getString(R.string.extensions),
-                getString(R.string.extensions_info),
-                tonalIcon = true,
-            ) {
-                showPage(EXTENSIONS_PAGE)
             },
             listItem(
                 symbol("home", m3.onPrimaryContainer),

@@ -17,7 +17,6 @@ import dev.vulcanlauncher.GroupChild
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.home.CellLayout
-import dev.vulcanlauncher.home.ExtSearchHit
 import dev.vulcanlauncher.home.GlyphIcon
 import dev.vulcanlauncher.home.HomeRoot
 import dev.vulcanlauncher.home.HomeShows
@@ -298,7 +297,6 @@ class Drawer(private val a: MainActivity) {
     private val badgeStyle = a.badgeStyle()
     private val showBadges = badgeStyle.style.shows
     private var entries = listOf<Entry>()
-    private var extHits = listOf<ExtSearchHit>()
     private var tab = ""
     private var showHidden = false
     private var found: DrawerSearch? = null
@@ -360,12 +358,6 @@ class Drawer(private val a: MainActivity) {
     private val empty =
         a.text("", 15f, a.m3.onSurfaceVariant).apply {
             gravity = Gravity.CENTER
-            visibility = View.GONE
-        }
-    /** Full-width Spotlight-style cards for extension search results (hidden whenever the query is empty). */
-    private val extResultsRow =
-        LinearLayout(a).apply {
-            orientation = LinearLayout.VERTICAL
             visibility = View.GONE
         }
     /** Glass style: a tint over the blurred home screen and a frosted search bar with a hairline edge. */
@@ -435,19 +427,7 @@ class Drawer(private val a: MainActivity) {
             setOnEditorActionListener { _, _, event ->
                 if (event != null && event.action != android.view.KeyEvent.ACTION_DOWN)
                     return@setOnEditorActionListener true
-                if (search.text.isNotBlank()) {
-                    // Installed apps and folders always beat extensions; prefixed extension hits beat store/web
-                    // fallback.
-                    val realApp = entries.firstOrNull {
-                        it is Entry.AppE || it is Entry.FolderE || it is Entry.ContactE
-                    }
-                    val prefixed = extHits.firstOrNull { it.viaPrefix }
-                    when {
-                        realApp != null -> open(realApp, null)
-                        prefixed != null -> prefixed.run()
-                        else -> entries.firstOrNull()?.let { open(it, null) }
-                    }
-                }
+                if (search.text.isNotBlank()) entries.firstOrNull()?.let { open(it, null) }
                 true
             }
             // Housing: a caret in the legend ink, so the search glyph stays the only signal.
@@ -657,10 +637,7 @@ class Drawer(private val a: MainActivity) {
                     LinearLayout.LayoutParams(-1, ((if (bottomBar) 48 else 56) * a.dp).toInt()).apply {
                         setMargins(pad, pad / 2, pad, pad / 2)
                     }
-                if (!bottomBar) {
-                    addView(bar, barParams)
-                    addView(extResultsRow, LinearLayout.LayoutParams(-1, -2))
-                }
+                if (!bottomBar) addView(bar, barParams)
                 tabs.setPaddingRelative(
                     pad,
                     if (bottomBar || fromBottom) pad / 2 else 0,
@@ -689,10 +666,7 @@ class Drawer(private val a: MainActivity) {
                 addView(privateBar, LinearLayout.LayoutParams(-1, -2).apply { setMargins(pad, 0, pad / 2, 0) })
                 if (!fromBottom) addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
                 if (pageIndicator != null) addView(pageIndicator, LinearLayout.LayoutParams(-1, (18 * a.dp).toInt()))
-                if (bottomBar) {
-                    addView(extResultsRow, LinearLayout.LayoutParams(-1, -2))
-                    addView(bar, barParams)
-                }
+                if (bottomBar) addView(bar, barParams)
                 // setProgress fades this sheet and each of its parts. Drawn as overlapping, every faded part would
                 // render into its
                 // own offscreen buffer (the sheet alone 10 MB at 1080×2340) that the GPU cache then holds for a minute
@@ -1211,60 +1185,17 @@ class Drawer(private val a: MainActivity) {
                 val web =
                     (if (apps.isEmpty()) s.storeHit(q) else emptyList()) +
                         if (a.looks.on("webSearch")) listOf(Entry.WebE(q)) else emptyList()
-                // Apps show at once; shortcuts, contacts and extensions join them when their workers finish, if no key
-                // came since. Unprefixed extension hits stay inside `entries` below apps to prevent tap-hijacking and
-                // spoofing; explicitly prefixed hits render in `extResultsRow` when no installed app matched.
-                buildExtResults(emptyList())
+                // Apps show at once; shortcuts and contacts join them when the worker finishes, if no key came since.
                 val alive = a.lifetime.token()
-                val hasMatchedApp = apps.any { it is Entry.AppE }
-                var localHits = emptyList<Entry>()
-                var localPeople = emptyList<Entry>()
-                var unprefixedExtEntries = emptyList<Entry>()
-                fun publishEntries() {
-                    if (!alive()) return
-                    entries = apps + localHits + settings + localPeople + unprefixedExtEntries + web
-                    if (entries.any { it !is Entry.WebE } || extHits.isNotEmpty()) empty.visibility = View.GONE
+                s.later(q, lists.shownInSearch, iconStyle.sizePx) { hits, people ->
+                    if (!alive() || (hits.isEmpty() && people.isEmpty())) return@later
+                    entries = apps + hits + settings + people + web
+                    if (entries.any { it !is Entry.WebE }) empty.visibility = View.GONE
                     showEntries()
                 }
-                s.later(
-                    q,
-                    lists.shownInSearch,
-                    iconStyle.sizePx,
-                    done = { hits, people ->
-                        if (!alive() || (hits.isEmpty() && people.isEmpty())) return@later
-                        localHits = hits
-                        localPeople = people
-                        publishEntries()
-                    },
-                    doneExt = { ext ->
-                        if (!alive() || ext.isEmpty()) return@later
-                        val (prefixed, rest) = ext.partition { it.viaPrefix && !hasMatchedApp }
-                        if (prefixed.isNotEmpty()) {
-                            buildExtResults(prefixed)
-                            empty.visibility = View.GONE
-                        }
-                        if (rest.isNotEmpty()) {
-                            // Always put extension label first so grid truncation can never hide attribution and
-                            // let an extension impersonate a built-in app or Settings entry.
-                            unprefixedExtEntries = rest.map { h ->
-                                val lbl =
-                                    if (h.subtitle.isEmpty()) "${h.extLabel}: ${h.title}"
-                                    else "${h.extLabel}: ${h.title} · ${h.subtitle}"
-                                Entry.ActionE(
-                                    lbl,
-                                    GlyphIcon(a.m3.primaryContainer, a.m3.onPrimaryContainer, symbol = h.symbol),
-                                ) {
-                                    h.run()
-                                }
-                            }
-                            publishEntries()
-                        }
-                    },
-                )
                 apps + settings + web
             } else {
                 found?.cancel()
-                buildExtResults(emptyList())
                 entriesOf(tab)
             }
         // As Nova: the row sits above the tabs and stays whichever tab is open.
@@ -1274,8 +1205,7 @@ class Drawer(private val a: MainActivity) {
         // No index for a list that fits on one screen: there's nothing to jump to.
         index.visibility = if (q.isEmpty() && entries.size > cols * rows) View.VISIBLE else View.GONE
         empty.text = a.getString(R.string.no_apps_match, q)
-        empty.visibility =
-            if (q.isNotEmpty() && extHits.isEmpty() && entries.none { it !is Entry.WebE }) View.VISIBLE else View.GONE
+        empty.visibility = if (q.isNotEmpty() && entries.none { it !is Entry.WebE }) View.VISIBLE else View.GONE
         // The user's tabs with Work at its place among them, hidden tabs counted so hiding one doesn't move Work.
         rebuildTabs = { buildTabs(groups, lists.tabOrder, lists.privateTab, q.isEmpty()) }
         rebuildTabs()
@@ -1485,95 +1415,6 @@ class Drawer(private val a: MainActivity) {
         }
         // Keep the selected chip visible when a swipe lands beyond the visible rows.
         tabs.chipToReveal = tabs.getChildAt(tabKeys.indexOf(tab))
-    }
-
-    private fun buildExtResults(hits: List<ExtSearchHit>) {
-        extHits = hits
-        extResultsRow.removeAllViews()
-        if (hits.isEmpty()) {
-            extResultsRow.visibility = View.GONE
-            return
-        }
-        val pad = (16 * a.dp).toInt()
-        val card =
-            LinearLayout(a).apply {
-                orientation = LinearLayout.VERTICAL
-                background = a.rounded(a.m3.surfaceContainer, 20 * a.dp)
-                clipToOutline = true
-            }
-        val shown = hits.take(4)
-        // Always attribute the card clearly to its source extension(s) to prevent spoofing.
-        val attribution = shown.map { it.extLabel }.distinct().joinToString(" · ")
-        card.addView(
-            a.text(attribution, 11f, a.m3.onSurfaceVariant, medium = true).apply {
-                isAllCaps = true
-                letterSpacing = 0.10f
-                maxLines = 1
-                setPadding(pad, (10 * a.dp).toInt(), pad, (2 * a.dp).toInt())
-            },
-        )
-        for ((i, hit) in shown.withIndex()) {
-            if (i > 0) {
-                card.addView(
-                    View(a).apply { setBackgroundColor(a.m3.outlineVariant) },
-                    LinearLayout.LayoutParams(-1, maxOf(1, (0.5f * a.dp).toInt())).apply {
-                        marginStart = (60 * a.dp).toInt()
-                    },
-                )
-            }
-            card.addView(
-                LinearLayout(a).apply {
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(pad, (10 * a.dp).toInt(), pad, (10 * a.dp).toInt())
-                    background = a.pressable(null, 0f)
-                    setOnClickListener { hit.run() }
-                    val iconSz = (36 * a.dp).toInt()
-                    addView(
-                        android.widget.ImageView(a).apply {
-                            setImageDrawable(
-                                GlyphIcon(a.m3.primaryContainer, a.m3.onPrimaryContainer, symbol = hit.symbol),
-                            )
-                        },
-                        LinearLayout.LayoutParams(iconSz, iconSz).apply { marginEnd = (12 * a.dp).toInt() },
-                    )
-                    addView(
-                        LinearLayout(a).apply {
-                            orientation = LinearLayout.VERTICAL
-                            addView(
-                                a.text(hit.title, 15f, a.m3.onSurface, medium = true).apply {
-                                    maxLines = 1
-                                    ellipsize = android.text.TextUtils.TruncateAt.END
-                                },
-                            )
-                            if (hit.subtitle.isNotEmpty()) {
-                                addView(
-                                    a.text(hit.subtitle, 13f, a.m3.onSurfaceVariant).apply {
-                                        maxLines = 1
-                                        ellipsize = android.text.TextUtils.TruncateAt.END
-                                    },
-                                )
-                            }
-                        },
-                        LinearLayout.LayoutParams(0, -2, 1f),
-                    )
-                    if (hit.value.isNotEmpty()) {
-                        addView(
-                            a.text(hit.value, 15f, a.m3.primary, medium = true).apply {
-                                maxLines = 1
-                                setPaddingRelative((10 * a.dp).toInt(), 0, 0, 0)
-                            },
-                        )
-                    }
-                },
-            )
-        }
-        extResultsRow.addView(
-            card,
-            LinearLayout.LayoutParams(-1, -2).apply {
-                setMargins(pad, (4 * a.dp).toInt(), pad, (8 * a.dp).toInt())
-            },
-        )
-        extResultsRow.visibility = View.VISIBLE
     }
 
     private var lastFrequentKeys: List<String>? = null

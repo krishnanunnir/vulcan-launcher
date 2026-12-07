@@ -683,15 +683,14 @@ class WidgetFlow(private val a: MainActivity) {
         if (
             !item.isClock &&
                 !item.isWidgetSlot &&
-                !item.isExtCard &&
                 !item.isLocalCard &&
                 item.widgetIds.none { a.awm.getAppWidgetInfo(it) != null }
         )
             return
         // As Nova, every widget resizes both ways and down to a single cell, whatever its resizeMode and minResize
         // say (#74, #115): the grid's half cells are finer than a widget declares, and the user sees what still fits.
-        val minW = if (item.isClock || item.isExtCard || item.isLocalCard) minOf(2 * a.sub, item.w) else 1
-        val minH = if (item.isClock || item.isExtCard || item.isLocalCard) minOf(a.sub, item.h) else 1
+        val minW = if (item.isClock || item.isLocalCard) minOf(2 * a.sub, item.w) else 1
+        val minH = if (item.isClock || item.isLocalCard) minOf(a.sub, item.h) else 1
         if (a.touchExploring) resizeByList(cell, item, v, minW, minH) else a.showResize(cell, item, v, minW, minH)
     }
 

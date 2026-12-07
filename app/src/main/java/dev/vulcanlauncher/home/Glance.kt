@@ -250,9 +250,6 @@ private fun MainActivity.glanceStatus(): Pair<String, (() -> Unit)?>? {
                     }
                 }
         }
-    extensions.fetchGlance()?.let {
-        return it
-    }
     val b = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null
     val level =
         b.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) * 100 /

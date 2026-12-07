@@ -1,6 +1,5 @@
 package dev.vulcanlauncher.home
 
-import android.app.PendingIntent
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -14,22 +13,15 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.widget.Chronometer
-import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import dev.vulcanlauncher.MainActivity
-import dev.vulcanlauncher.R
 import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.model.CardBlock
 import dev.vulcanlauncher.model.CardColors
-import dev.vulcanlauncher.model.ExtCap
+import dev.vulcanlauncher.model.CardPayload
 import dev.vulcanlauncher.model.ExtTone
-import dev.vulcanlauncher.model.Item
-import dev.vulcanlauncher.model.isCapEnabled
-import dev.vulcanlauncher.settings.EXTENSIONS_PAGE
-import dev.vulcanlauncher.showSettings
 import dev.vulcanlauncher.ui.onColor
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
@@ -38,10 +30,9 @@ import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tonalButton
 import kotlin.math.cos
 import kotlin.math.min
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** Surface style for a placed Home extension or local card. */
+/** Surface style for a placed Home card. */
 private data class CardInk(
     val floating: Boolean,
     val primaryText: Int,
@@ -137,36 +128,19 @@ private fun VulcanActivity.toneStroke(tone: ExtTone, ink: CardInk): Int =
     }
 
 /**
- * Builds the native appliance block body for an extension or local DSL card (shared between Now page cards, Home placed
- * cards, and live Settings previews). When [onAction] is provided, row and chip taps dispatch there instead of calling
- * `extensions.runTap`.
+ * Builds the native appliance block body for an offline Vulcan Card (shared between Home placed cards and live Settings
+ * previews).
  */
-fun VulcanActivity.buildExtCardBody(
-    ec: CachedExtCard,
+fun VulcanActivity.buildCardBody(
+    p: CardPayload,
     surface: String = "card",
     compact: Boolean = false,
     snug: Boolean = false,
     showSubtitle: Boolean = true,
-    onInlineRefresh: () -> Unit = {},
-    onAction: ((actionId: String, copyText: String, inline: Boolean, pi: PendingIntent?) -> Unit)? = null,
+    onAction: (actionId: String, copyText: String) -> Unit = { _, _ -> },
 ): LinearLayout {
-    val p = ec.payload
     val ink = cardInk(surface, p.colors)
     val pad = ((if (compact || snug) 10 else 16) * dp).toInt()
-    val dispatch: (String, String, Boolean, PendingIntent?) -> Unit =
-        onAction
-            ?: { actionId, copyText, inline, pi ->
-                (this as? MainActivity)
-                    ?.extensions
-                    ?.runTap(
-                        ec.pkg,
-                        pi,
-                        actionId,
-                        copyText,
-                        inline = inline,
-                        onInlineRefresh = onInlineRefresh,
-                    )
-            }
     fun TextView.styled() = apply { if (ink.shadow) setShadowLayer(4 * dp, 0f, dp, 0x77000000) }
 
     val singleVisual =
@@ -193,8 +167,8 @@ fun VulcanActivity.buildExtCardBody(
                     is CardBlock.Columns -> renderColumnsBlock(block, ink, compact || snug)
                     is CardBlock.Sparkline -> renderSparklineBlock(block, ink, compact, snug)
                     is CardBlock.Dots -> renderDotsBlock(block, ink, compact)
-                    is CardBlock.Rows -> renderRowsBlock(ec, block, ink, compact || snug, dispatch)
-                    is CardBlock.Chips -> renderChipsBlock(ec, block, dispatch)
+                    is CardBlock.Rows -> renderRowsBlock(block, ink, compact || snug, onAction)
+                    is CardBlock.Chips -> renderChipsBlock(block, onAction)
                     is CardBlock.Ring -> renderRingBlock(block, ink)
                     is CardBlock.Clock -> renderClockBlock(block, ink)
                 }
@@ -800,11 +774,10 @@ private fun VulcanActivity.renderDotsBlock(b: CardBlock.Dots, ink: CardInk, comp
 }
 
 private fun VulcanActivity.renderRowsBlock(
-    ec: CachedExtCard,
     b: CardBlock.Rows,
     ink: CardInk,
     compact: Boolean,
-    dispatch: (actionId: String, copyText: String, inline: Boolean, pi: PendingIntent?) -> Unit,
+    dispatch: (actionId: String, copyText: String) -> Unit,
 ): View {
     fun TextView.styled() = apply { if (ink.shadow) setShadowLayer(4 * dp, 0f, dp, 0x77000000) }
     val pad = ((if (compact) 4 else 6) * dp).toInt()
@@ -812,8 +785,7 @@ private fun VulcanActivity.renderRowsBlock(
         orientation = LinearLayout.VERTICAL
         val shown = if (compact) b.items.take(2) else b.items
         for (r in shown) {
-            val rowPi = ec.rowTaps[r.sourceIndex]
-            val tappable = rowPi != null || r.actionId.isNotEmpty() || r.copyText.isNotEmpty()
+            val tappable = r.actionId.isNotEmpty() || r.copyText.isNotEmpty()
             addView(
                 LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
@@ -822,7 +794,7 @@ private fun VulcanActivity.renderRowsBlock(
                     setPadding(0, pad, 0, pad)
                     if (tappable) {
                         background = pressable(null, 8 * dp)
-                        setOnClickListener { dispatch(r.actionId, r.copyText, r.inlineAction, rowPi) }
+                        setOnClickListener { dispatch(r.actionId, r.copyText) }
                     }
                     addView(
                         LinearLayout(context).apply {
@@ -881,17 +853,15 @@ private fun VulcanActivity.renderRowsBlock(
 }
 
 private fun VulcanActivity.renderChipsBlock(
-    ec: CachedExtCard,
     b: CardBlock.Chips,
-    dispatch: (actionId: String, copyText: String, inline: Boolean, pi: PendingIntent?) -> Unit,
+    dispatch: (actionId: String, copyText: String) -> Unit,
 ): View {
     val chipRow =
         LinearLayout(this).apply {
             for ((i, ch) in b.items.withIndex()) {
-                val chipPi = ec.chipTaps[ch.sourceIndex]
                 val btn =
                     tonalButton(ch.label) {
-                            dispatch(ch.actionId, ch.copyText, ch.inlineAction, chipPi)
+                            dispatch(ch.actionId, ch.copyText)
                         }
                         .apply {
                             ch.symbol?.let { sym ->
@@ -931,151 +901,4 @@ private fun VulcanActivity.progressPillView(pct: Int, ink: CardInk): View {
         }
         layoutParams = LinearLayout.LayoutParams(-1, barH).apply { topMargin = (7 * dp).toInt() }
     }
-}
-
-/**
- * Builds a placed Home-screen extension card view wrapped in [WidgetFrame] so long-press always drags/resizes/removes
- * cleanly even over tappable rows or chips. NEVER calls PackageManager or disk I/O on the UI thread, and NEVER returns
- * null.
- */
-fun MainActivity.homeExtCardView(item: Item): View {
-    val surface = item.surface.ifEmpty { "card" }
-    val compact = item.h <= sub
-    val snug = !compact && item.h <= 2 * sub
-    val padH = ((if (compact) 14 else 16) * dp).toInt()
-    val padV = ((if (compact || snug) 9 else 14) * dp).toInt()
-    val container =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(padH, padV, padH, padV)
-            background =
-                when (surface) {
-                    "floating" -> null
-                    "tint" ->
-                        rounded(
-                            (m3.surfaceContainer and 0x00FFFFFF) or 0xB0000000.toInt(),
-                            22 * dp,
-                            (m3.outlineVariant and 0x00FFFFFF) or 0x99000000.toInt(),
-                            dp,
-                        )
-                    else ->
-                        rounded(
-                            m3.surfaceContainer,
-                            22 * dp,
-                            (m3.outlineVariant and 0x00FFFFFF) or 0x55000000,
-                            dp,
-                        )
-                }
-            clipToOutline = surface != "floating"
-        }
-    bindExtCardContainer(container, item)
-    val inset = (5 * dp).toInt()
-    return WidgetFrame(this).apply {
-        addView(
-            container,
-            FrameLayout.LayoutParams(-1, -1).apply {
-                setMargins(inset, inset, inset, inset)
-            },
-        )
-    }
-}
-
-private fun MainActivity.bindExtCardContainer(container: LinearLayout, item: Item) {
-    container.removeAllViews()
-    container.setOnClickListener(null)
-    val surface = item.surface.ifEmpty { "card" }
-    val cardId = item.cls.ifEmpty { "default" }
-    val compact = item.h <= sub
-    val snug = !compact && item.h <= 2 * sub
-
-    val discovered = extensions.installedCached()
-    val ext = discovered?.firstOrNull { it.pkg == item.pkg }
-    val pref = extensions.pref(item.pkg)
-    val enabled = ext != null && isCapEnabled(ext, pref, ExtCap.CARD)
-    val cached = if (enabled) extensions.cachedCard(item.pkg, cardId, allowExpired = true) else null
-    val breaker = extensions.breakerStatus(item.pkg, ExtCap.CARD)
-
-    if (enabled && cached != null) {
-        container.background = cardSurfaceBackground(surface, cached.payload.colors)
-        val expired = cached.payload.expiresAt > 0L && cached.payload.expiresAt <= System.currentTimeMillis()
-        val body =
-            buildExtCardBody(
-                cached,
-                surface = surface,
-                compact = compact,
-                snug = snug,
-                showSubtitle = !compact && !snug,
-                onInlineRefresh = { refreshHomeExtCards(item.pkg) },
-            )
-        val singleVisual =
-            cached.payload.blocks.size == 1 &&
-                cached.payload.footer.isEmpty() &&
-                (cached.payload.blocks[0] is CardBlock.Ring || cached.payload.blocks[0] is CardBlock.Clock)
-        if (expired) {
-            body.alpha = 0.72f
-            if (singleVisual && body.childCount > 0) {
-                body.getChildAt(0).layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
-            }
-            body.addView(
-                text(getString(R.string.ext_card_stale), 11f, cardInk(surface).secondaryText).apply {
-                    setPadding(0, (4 * dp).toInt(), 0, 0)
-                },
-            )
-        }
-        container.addView(body, LinearLayout.LayoutParams(-1, if (singleVisual) -1 else -2))
-        if (cached.headerTap != null) {
-            container.setOnClickListener { extensions.runTap(item.pkg, cached.headerTap, "", "") }
-        }
-    } else {
-        val title = item.label.ifEmpty { ext?.label ?: item.pkg.substringAfterLast('.') }
-        val statusText =
-            when {
-                !pref.enabled -> getString(R.string.ext_card_disabled)
-                discovered == null -> getString(R.string.ext_card_loading)
-                ext == null -> getString(R.string.ext_card_not_installed)
-                breaker.autoPaused -> getString(R.string.ext_paused_title)
-                !enabled -> getString(R.string.ext_card_disabled)
-                else -> getString(R.string.ext_card_loading)
-            }
-        val ink = cardInk(surface)
-        container.addView(text(title, 14f, ink.primaryText, medium = true).apply { maxLines = 1 })
-        container.addView(
-            text(statusText, 12f, ink.secondaryText).apply {
-                maxLines = 2
-                setPadding(0, (4 * dp).toInt(), 0, 0)
-            },
-        )
-        container.setOnClickListener { showSettings(EXTENSIONS_PAGE) }
-    }
-}
-
-/** Updates placed Home extension card bodies in place inside their existing [WidgetFrame]s (never calls `render()`). */
-fun MainActivity.refreshHomeExtCards(pkg: String? = null) {
-    for (item in items) {
-        if (!item.isExtCard || (pkg != null && item.pkg != pkg)) continue
-        val frame = views[item] as? WidgetFrame ?: continue
-        val container = frame.getChildAt(0) as? LinearLayout ?: continue
-        bindExtCardContainer(container, item)
-    }
-}
-
-/** Collects geometry specs for all placed Home extension cards so `refreshCards()` passes real width/height dp. */
-fun MainActivity.placedExtCardSpecs(): List<Triple<String, String, Triple<Int, Int, String>>> {
-    val colW = (resources.displayMetrics.widthPixels / dp / maxOf(1, looks.cols * sub)).roundToInt()
-    val rowH = (resources.displayMetrics.heightPixels / dp * 0.65f / maxOf(1, looks.rows * sub)).roundToInt()
-    return items
-        .filter { it.isExtCard }
-        .take(dev.vulcanlauncher.model.EXT_MAX_PLACED_CARDS_TOTAL)
-        .map { i ->
-            Triple(
-                i.pkg,
-                i.cls.ifEmpty { "default" },
-                Triple(
-                    (i.w * colW).coerceIn(100, 600),
-                    (i.h * rowH).coerceIn(60, 600),
-                    i.surface.ifEmpty { "card" },
-                ),
-            )
-        }
 }

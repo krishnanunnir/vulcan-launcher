@@ -58,10 +58,6 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="market" />
         </intent>
-        <!-- Vulcan extensions (standalone APKs providing Glance, Now cards, or drawer search). -->
-        <intent>
-            <action android:name="dev.vulcanlauncher.EXTENSION" />
-        </intent>
     </queries>
 
     <application

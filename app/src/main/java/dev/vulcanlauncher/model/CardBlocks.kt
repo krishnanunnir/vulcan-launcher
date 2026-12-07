@@ -4,52 +4,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Vulcan Extensions protocol v1 (hardened): pure data types, strict decoders, text sanitization, allow-list trust
- * reconciliation, signing-cert pinning helpers, search prefix matching and per-(package, capability) circuit-breaker
- * state. Zero Android Views or Binder IPC here so every hostile-input case is unit-tested on the JVM.
+ * Pure JVM card block models, text/color/symbol sanitization, and bounded 24×24 SVG path parsing for offline Vulcan
+ * Cards. Zero Android Views or Binder IPC here so every hostile-input case is unit-tested on the JVM.
  */
-const val EXT_ACTION = "dev.vulcanlauncher.EXTENSION"
-const val EXT_ACTIVATE = "dev.vulcanlauncher.EXTENSION_ACTIVATE"
-const val EXT_PROTOCOL = 1
-
-const val EXT_METHOD_GLANCE = "glance"
-const val EXT_METHOD_CARD = "card"
-const val EXT_METHOD_NOW_CARD = "now_card"
-const val EXT_METHOD_SEARCH = "search"
-const val EXT_METHOD_ACTION = "action"
-
-const val EXT_KEY_JSON = "json"
-const val EXT_KEY_TAP = "tap"
-const val EXT_KEY_ROW_TAPS = "row_taps"
-const val EXT_KEY_CHIP_TAPS = "chip_taps"
-const val EXT_KEY_ITEM_TAPS = "item_taps"
-const val EXT_EXTRA_PROTOCOL = "protocol"
-const val EXT_EXTRA_DARK = "dark"
-const val EXT_EXTRA_PREFIXED = "prefixed"
-const val EXT_EXTRA_WIDTH_DP = "widthDp"
-const val EXT_EXTRA_HEIGHT_DP = "heightDp"
-const val EXT_EXTRA_SURFACE = "surface"
-
-const val EXT_META_PROTOCOL = "vulcan.protocol"
-const val EXT_META_AUTHORITY = "vulcan.authority"
-const val EXT_META_CAPABILITIES = "vulcan.capabilities"
-const val EXT_META_SUMMARY = "vulcan.summary"
-const val EXT_META_SEARCH_PREFIX = "vulcan.search_prefix"
-const val EXT_META_HAS_SETTINGS = "vulcan.has_settings"
-const val EXT_META_CARDS = "vulcan.cards"
-
-const val EXT_DATA_KEY = "extensions"
-const val EXT_NOTIFY_PATH = "vulcan"
-const val EXT_PUSH_MIN_INTERVAL_MS = 30_000L
-
-const val EXT_REVOKE_NETWORK = "network_added"
-const val EXT_REVOKE_CERT = "cert_changed"
-
-// Strict payload caps enforced before any decoded object reaches UI code.
 const val EXT_MAX_JSON_BYTES = 32 * 1024
-const val EXT_MAX_SUMMARY_CHARS = 100
-const val EXT_MAX_PREFIX_CHARS = 12
-const val EXT_MAX_GLANCE_CHARS = 48
 const val EXT_MAX_TITLE_CHARS = 40
 const val EXT_MAX_SUBTITLE_CHARS = 120
 const val EXT_MAX_FOOTER_CHARS = 40
@@ -64,26 +22,12 @@ const val EXT_MAX_SPARKLINE_POINTS = 24
 const val EXT_MAX_DOTS = 14
 const val EXT_MAX_CHIPS = 3
 const val EXT_MAX_CHIP_CHARS = 20
-const val EXT_MAX_SEARCH_RESULTS = 5
-const val EXT_MAX_TOTAL_SEARCH_RESULTS = 12
 const val EXT_MAX_ACTION_ID_CHARS = 128
 const val EXT_MAX_COPY_CHARS = 256
-const val EXT_MAX_QUERY_CHARS = 128
-const val EXT_MAX_PLACED_CARDS_PER_EXT = 4
-const val EXT_MAX_PLACED_CARDS_TOTAL = 12
 const val EXT_MAX_SVG_PATH_CHARS = 512
 const val EXT_MAX_SVG_PATH_OPS = 64
 
-// Per-hook IPC wall-clock timeouts.
-const val EXT_TIMEOUT_GLANCE_MS = 500L
-const val EXT_TIMEOUT_CARD_MS = 600L
-const val EXT_TIMEOUT_SEARCH_MS = 450L
-/** Longer budget when the user explicitly triggers a search prefix (e.g. "w tokyo") for live network lookups. */
-const val EXT_TIMEOUT_SEARCH_PREFIXED_MS = 2_500L
-
-const val EXT_FAILURES_TO_PAUSE = 5
-
-/** Built-in Vulcan Symbol names that extensions may request. Anything outside this set is ignored. */
+/** Built-in Vulcan Symbol names that cards may request. Anything outside this set (or valid svg:/svgf:) is ignored. */
 val EXT_SYMBOLS =
     setOf(
         "sun",
@@ -121,24 +65,7 @@ val EXT_SYMBOLS =
         "next",
     )
 
-enum class ExtCap(val key: String) {
-    GLANCE("glance"),
-    CARD("card"),
-    SEARCH("search");
-
-    companion object {
-        fun of(key: String): ExtCap? =
-            when (key) {
-                "glance" -> GLANCE
-                "card",
-                "now_card" -> CARD
-                "search" -> SEARCH
-                else -> null
-            }
-    }
-}
-
-/** Semantic tone roles mapped to Vulcan's own Palette (never raw hex colors). */
+/** Semantic tone roles mapped to Vulcan's own Palette. */
 enum class ExtTone(val key: String) {
     NEUTRAL("neutral"),
     ACCENT("accent"),
@@ -149,48 +76,6 @@ enum class ExtTone(val key: String) {
         fun of(raw: String?): ExtTone = entries.firstOrNull { it.key == raw?.trim()?.lowercase() } ?: NEUTRAL
     }
 }
-
-/** One static card offered by an extension (declared in `vulcan.cards` metadata so the picker opens in 0 ms). */
-data class ExtCardSpec(val id: String, val label: String, val defaultW: Int = 4, val defaultH: Int = 2)
-
-/** Discovered manifest metadata for one installed extension APK. */
-data class ExtMeta(
-    val pkg: String,
-    val activity: String,
-    val label: String,
-    val summary: String,
-    val authority: String,
-    val caps: Set<ExtCap>,
-    val defaultPrefix: String,
-    val hasSettings: Boolean,
-    val hasInternet: Boolean,
-    val certSha256: String = "",
-    val cards: List<ExtCardSpec> = emptyList(),
-)
-
-/**
- * Per-extension user grants persisted in `store.data["extensions"]`. Never exported in backups (`PASSING_STATE`),
- * preserved across full restores, and allow-list based (`grantedCaps`) so an update declaring a new hook stays off
- * until explicitly approved.
- */
-data class ExtPref(
-    val enabled: Boolean = false,
-    /** Explicit allow-list of capabilities the user approved. */
-    val grantedCaps: Set<ExtCap> = emptySet(),
-    /** Whether the extension effectively held INTERNET permission when enabled. */
-    val trustedInternet: Boolean = false,
-    /** Sorted SHA-256 hex digest of the APK's signing certificate(s) when enabled. */
-    val certSha256: String = "",
-    /** Non-empty when Vulcan auto-disabled this extension due to a trust change (persisted across recreates). */
-    val revokedReason: String = "",
-    /** Explicit opt-in for all-queries search. Ignored (always prefix-only) if the extension holds INTERNET. */
-    val allowAllQueries: Boolean = false,
-    /** Custom search trigger prefix; empty falls back to [ExtMeta.defaultPrefix]. */
-    val searchPrefix: String = "",
-)
-
-/** Decoded `glance` payload. */
-data class GlancePayload(val text: String, val expiresAt: Long = 0L)
 
 /** One mini-column inside a `columns` block. */
 data class StatCol(val label: String, val value: String, val symbol: String? = null)
@@ -219,7 +104,7 @@ data class CardChip(
     val sourceIndex: Int = 0,
 )
 
-/** Composable native appliance blocks rendered identically on Home cards and Now page cards. */
+/** Composable native appliance blocks rendered on Home cards and live Settings previews. */
 sealed class CardBlock {
     data class Hero(
         val value: String,
@@ -276,7 +161,7 @@ sealed class CardBlock {
 /** Optional custom `#RRGGBB` color overrides declared on a card (`"colors": {"bg", "text", "accent"}`). */
 data class CardColors(val bg: Int? = null, val text: Int? = null, val accent: Int? = null)
 
-/** Decoded card payload for Home and Now page. */
+/** Evaluated card payload ready for native rendering on Home and in Settings previews. */
 data class CardPayload(
     val title: String,
     val subtitle: String = "",
@@ -284,36 +169,7 @@ data class CardPayload(
     val footer: String = "",
     val expiresAt: Long = 0L,
     val colors: CardColors? = null,
-) {
-    /** All row indices referenced in this card (for pairing `"row_taps"` PendingIntents). */
-    fun rowSourceIndices(): List<Int> =
-        blocks.filterIsInstance<CardBlock.Rows>().flatMap { b -> b.items.map { it.sourceIndex } }
-
-    /** All chip indices referenced in this card (for pairing `"chip_taps"` PendingIntents). */
-    fun chipSourceIndices(): List<Int> =
-        blocks.filterIsInstance<CardBlock.Chips>().flatMap { b -> b.items.map { it.sourceIndex } }
-}
-
-/** One item inside a decoded `search` payload. */
-data class SearchPayload(
-    val title: String,
-    val subtitle: String = "",
-    val value: String = "",
-    val symbol: String? = null,
-    val actionId: String = "",
-    val copyText: String = "",
-    val sourceIndex: Int = 0,
 )
-
-/** Result of matching a drawer query against a search extension's prefix rules. */
-data class SearchMatch(val query: String, val viaPrefix: Boolean)
-
-/** Outcome of decoding an untrusted JSON payload: distinguishes valid-but-empty from malformed/oversized. */
-sealed class DecodeResult<out T> {
-    data class Ok<T>(val value: T) : DecodeResult<T>()
-
-    data class Invalid(val reason: String) : DecodeResult<Nothing>()
-}
 
 /**
  * Strips ISO control characters, Unicode BiDi override/isolate marks, invisible filler glyphs (U+2800, U+3164, etc.)
@@ -420,28 +276,6 @@ fun sanitizeText(raw: String?, maxChars: Int): String {
     while (end > 0 && (sb[end - 1] == ' ' || sb[end - 1] == '\u200C' || sb[end - 1] == '\u200D')) end--
     return if (end == sb.length) sb.toString() else sb.substring(0, end)
 }
-
-/**
- * Sanitizes a search trigger prefix to 0..12 lowercase ASCII alphanumerics that MUST start with an ASCII letter
- * (`^[a-z][a-z0-9]{0,11}$`) so numeric prefixes can never hijack calculator/unit quick answers ("5 km in mi").
- */
-fun sanitizePrefix(raw: String?): String {
-    if (raw.isNullOrBlank()) return ""
-    val sb = StringBuilder(EXT_MAX_PREFIX_CHARS)
-    for (ch in raw.lowercase()) {
-        if (sb.isEmpty()) {
-            if (ch in 'a'..'z') sb.append(ch)
-        } else if (ch in 'a'..'z' || ch in '0'..'9') {
-            sb.append(ch)
-            if (sb.length == EXT_MAX_PREFIX_CHARS) break
-        }
-    }
-    return sb.toString()
-}
-
-/** Derives a safe letter-initial fallback prefix from an extension label. */
-fun fallbackPrefix(label: String): String =
-    sanitizePrefix(label.trim().substringBefore(' ').ifEmpty { label }).ifEmpty { "ext" }
 
 /** Pure JVM representation of one normalized drawing op inside a `24×24` custom SVG symbol path. */
 sealed class SvgOp {
@@ -795,36 +629,11 @@ fun sanitizeHexColor(raw: String?): Int? {
     return (0xFF shl 24) or (rgb and 0x00FFFFFF)
 }
 
-fun parseCapabilities(raw: String?): Set<ExtCap> {
-    if (raw.isNullOrBlank()) return emptySet()
-    val out = LinkedHashSet<ExtCap>()
-    for (part in raw.split(',')) {
-        ExtCap.of(part.trim().lowercase())?.let(out::add)
-    }
-    return out
-}
+/** Outcome of decoding a card JSON payload: distinguishes valid-but-empty from malformed/oversized. */
+sealed class DecodeResult<out T> {
+    data class Ok<T>(val value: T) : DecodeResult<T>()
 
-/**
- * Parses static `vulcan.cards` metadata: `"id:Label:WxH,id2:Label 2:2x1"`. Returns a default single card spec when
- * omitted so extensions don't have to declare it for a single card.
- */
-fun parseCardSpecs(raw: String?, defaultLabel: String): List<ExtCardSpec> {
-    val fallback = listOf(ExtCardSpec("default", sanitizeText(defaultLabel, EXT_MAX_TITLE_CHARS).ifEmpty { "Card" }))
-    if (raw.isNullOrBlank()) return fallback
-    val out = ArrayList<ExtCardSpec>(4)
-    val seen = HashSet<String>()
-    for (entry in raw.split(',')) {
-        if (out.size >= EXT_MAX_PLACED_CARDS_PER_EXT) break
-        val parts = entry.trim().split(':')
-        val id = sanitizePrefix(parts.getOrNull(0))
-        if (id.isEmpty() || !seen.add(id)) continue
-        val label = sanitizeText(parts.getOrNull(1), EXT_MAX_TITLE_CHARS).ifEmpty { id }
-        val sizeParts = parts.getOrNull(2)?.lowercase()?.split('x')
-        val w = sizeParts?.getOrNull(0)?.toIntOrNull()?.coerceIn(2, 6) ?: 4
-        val h = sizeParts?.getOrNull(1)?.toIntOrNull()?.coerceIn(1, 6) ?: 2
-        out += ExtCardSpec(id, label, w, h)
-    }
-    return out.ifEmpty { fallback }
+    data class Invalid(val reason: String) : DecodeResult<Nothing>()
 }
 
 private fun parseJsonObject(json: String?): DecodeResult<JSONObject> {
@@ -839,20 +648,6 @@ private fun JSONObject.safeString(key: String, maxChars: Int): String =
     if (isNull(key)) "" else sanitizeText(opt(key) as? String, maxChars)
 
 private fun JSONObject.safeLong(key: String): Long = if (isNull(key)) 0L else (opt(key) as? Number)?.toLong() ?: 0L
-
-/** Decodes a `glance` response. Valid empty or expired payloads return `Ok(null)` (not a failure). */
-fun decodeGlanceJson(json: String?, nowMs: Long): DecodeResult<GlancePayload?> {
-    val obj =
-        when (val parsed = parseJsonObject(json)) {
-            is DecodeResult.Ok -> parsed.value
-            is DecodeResult.Invalid -> return parsed
-        }
-    val expiresAt = obj.safeLong("expiresAt").coerceAtLeast(0L)
-    if (expiresAt > 0L && expiresAt <= nowMs) return DecodeResult.Ok(null)
-    val text = obj.safeString("text", EXT_MAX_GLANCE_CHARS)
-    if (text.isEmpty()) return DecodeResult.Ok(null)
-    return DecodeResult.Ok(GlancePayload(text = text, expiresAt = expiresAt))
-}
 
 private fun decodeRowsArray(arr: JSONArray?): List<CardRow> {
     if (arr == null) return emptyList()
@@ -1003,11 +798,7 @@ private fun decodeBlock(o: JSONObject): CardBlock? =
         else -> null
     }
 
-/**
- * Decodes a `card` / `now_card` response. Supports both the rich 6-block `"blocks": [...]` schema and simple top-level
- * `"rows"` / `"chips"`. If [allowExpired] is true (used for placed Home cards so offline/airplane mode doesn't blank
- * out a placed card), expired cards are still returned for dimmed stale display.
- */
+/** Decodes an evaluated card JSON payload into bounded [CardPayload] blocks for native rendering. */
 fun decodeCardJson(
     json: String?,
     fallbackTitle: String,
@@ -1055,228 +846,4 @@ fun decodeCardJson(
             colors = colors,
         ),
     )
-}
-
-/** Decodes a `search` response. Returns at most [EXT_MAX_SEARCH_RESULTS] sanitized items. */
-fun decodeSearchJson(json: String?): DecodeResult<List<SearchPayload>> {
-    val obj =
-        when (val parsed = parseJsonObject(json)) {
-            is DecodeResult.Ok -> parsed.value
-            is DecodeResult.Invalid -> return parsed
-        }
-    val arr = obj.optJSONArray("results") ?: return DecodeResult.Ok(emptyList())
-    val out = ArrayList<SearchPayload>(minOf(arr.length(), EXT_MAX_SEARCH_RESULTS))
-    val scanLimit = minOf(arr.length(), EXT_MAX_SEARCH_RESULTS * 4)
-    for (i in 0 until scanLimit) {
-        if (out.size >= EXT_MAX_SEARCH_RESULTS) break
-        val item = arr.optJSONObject(i) ?: continue
-        val title = item.safeString("title", EXT_MAX_ROW_TITLE_CHARS)
-        if (title.isEmpty()) continue
-        out +=
-            SearchPayload(
-                title = title,
-                subtitle = item.safeString("subtitle", EXT_MAX_SUBTITLE_CHARS),
-                value = item.safeString("value", EXT_MAX_ROW_VALUE_CHARS),
-                symbol = sanitizeSymbol(item.opt("symbol") as? String),
-                actionId = item.safeString("actionId", EXT_MAX_ACTION_ID_CHARS),
-                copyText = item.safeString("copyText", EXT_MAX_COPY_CHARS),
-                sourceIndex = i,
-            )
-    }
-    return DecodeResult.Ok(out)
-}
-
-/**
- * Decides whether a drawer query [rawQuery] should be sent to a search extension with [prefix] and [prefixOnly].
- * Returns [SearchMatch] with the cleaned query and whether it matched via explicit prefix, or null if skipped.
- */
-fun matchSearchQueryDetailed(rawQuery: String, prefix: String, prefixOnly: Boolean): SearchMatch? {
-    val q = sanitizeText(rawQuery, EXT_MAX_QUERY_CHARS)
-    if (q.isEmpty()) return null
-    val p = sanitizePrefix(prefix)
-    if (p.isNotEmpty()) {
-        val lower = q.lowercase()
-        if (lower.startsWith("$p ")) {
-            val rest = q.substring(p.length + 1).trim()
-            return rest.takeIf { it.isNotEmpty() }?.let { SearchMatch(it, viaPrefix = true) }
-        }
-    }
-    if (prefixOnly) return null
-    return q.takeIf { it.length >= 2 }?.let { SearchMatch(it, viaPrefix = false) }
-}
-
-fun matchSearchQuery(rawQuery: String, prefix: String, prefixOnly: Boolean): String? =
-    matchSearchQueryDetailed(rawQuery, prefix, prefixOnly)?.query
-
-/**
- * Prefix-only is the default for EVERY search extension. Extensions holding INTERNET can never opt into all-queries
- * streaming; no-internet extensions require explicit opt-in via [ExtPref.allowAllQueries].
- */
-fun effectivePrefixOnly(meta: ExtMeta, pref: ExtPref): Boolean = meta.hasInternet || !pref.allowAllQueries
-
-/** Effective search trigger prefix: custom override, else declared default, else letter-initial fallback. */
-fun effectiveSearchPrefix(meta: ExtMeta, pref: ExtPref): String =
-    sanitizePrefix(pref.searchPrefix).ifEmpty { meta.defaultPrefix }.ifEmpty { fallbackPrefix(meta.label) }
-
-/** Whether [cap] is currently active for [ext] given allow-list [pref], cert pin, and network trust state. */
-fun isCapEnabled(ext: ExtMeta, pref: ExtPref, cap: ExtCap): Boolean =
-    pref.enabled &&
-        cap in ext.caps &&
-        cap in pref.grantedCaps &&
-        (pref.trustedInternet || !ext.hasInternet) &&
-        (pref.certSha256.isEmpty() || ext.certSha256 == pref.certSha256)
-
-/**
- * Combines one or more 64-char SHA-256 certificate hex digests into a single deterministic 64-char pin. Single-signer
- * APKs keep their direct digest; multi-signer / APK Signature Scheme v3 rotated APKs hash the sorted comma-joined list
- * so the pin never exceeds 64 chars or trips truncation in [extPrefsFromJson].
- */
-fun combineCertDigests(digests: List<String>): String {
-    val clean = digests.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.sorted()
-    if (clean.isEmpty()) return ""
-    if (clean.size == 1) return clean[0]
-    val md = java.security.MessageDigest.getInstance("SHA-256")
-    return md.digest(clean.joinToString(",").toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
-}
-
-/**
- * Trust-on-first-enable check: auto-disables an enabled extension if:
- * 1. Its signing certificate changed (e.g. uninstalled and replaced with a differently signed APK), OR
- * 2. It previously had no internet permission and a later update added INTERNET. Persists [ExtPref.revokedReason] so
- *    the warning survives activity recreation.
- */
-fun reconcileTrust(meta: ExtMeta, pref: ExtPref): Pair<ExtPref, String?> {
-    if (!pref.enabled) return pref to null
-    if (pref.certSha256.isNotEmpty() && meta.certSha256 != pref.certSha256) {
-        return pref.copy(enabled = false, revokedReason = EXT_REVOKE_CERT) to EXT_REVOKE_CERT
-    }
-    if (!pref.trustedInternet && meta.hasInternet) {
-        return pref.copy(enabled = false, revokedReason = EXT_REVOKE_NETWORK) to EXT_REVOKE_NETWORK
-    }
-    return pref to null
-}
-
-/** Persists per-extension grants as a JSON object keyed by package name. */
-fun extPrefsToJson(prefs: Map<String, ExtPref>): String {
-    val root = JSONObject()
-    for ((pkg, p) in prefs) {
-        if (pkg.isBlank()) continue
-        root.put(
-            pkg,
-            JSONObject().apply {
-                put("enabled", p.enabled)
-                put("grantedCaps", JSONArray().apply { p.grantedCaps.forEach { put(it.key) } })
-                put("trustedInternet", p.trustedInternet)
-                if (p.certSha256.isNotEmpty()) put("certSha256", p.certSha256)
-                if (p.revokedReason.isNotEmpty()) put("revokedReason", p.revokedReason)
-                if (p.allowAllQueries) put("allowAllQueries", true)
-                if (p.searchPrefix.isNotEmpty()) put("searchPrefix", sanitizePrefix(p.searchPrefix))
-            },
-        )
-    }
-    return root.toString()
-}
-
-/** Decodes per-extension grants, dropping any corrupted entries cleanly. */
-fun extPrefsFromJson(raw: String?): Map<String, ExtPref> {
-    if (raw.isNullOrBlank()) return emptyMap()
-    val root = runCatching { JSONObject(raw) }.getOrNull() ?: return emptyMap()
-    val out = LinkedHashMap<String, ExtPref>()
-    val keys = root.keys()
-    while (keys.hasNext()) {
-        val pkg = keys.next()
-        if (pkg.isBlank()) continue
-        val obj = root.optJSONObject(pkg) ?: continue
-        val granted = LinkedHashSet<ExtCap>()
-        obj.optJSONArray("grantedCaps")?.let { arr ->
-            for (i in 0 until arr.length()) ExtCap.of(arr.optString(i))?.let(granted::add)
-        }
-        out[pkg] =
-            ExtPref(
-                enabled = obj.optBoolean("enabled", false),
-                grantedCaps = granted,
-                trustedInternet = obj.optBoolean("trustedInternet", false),
-                certSha256 = sanitizeText(obj.opt("certSha256") as? String, 128),
-                revokedReason = sanitizeText(obj.opt("revokedReason") as? String, 32),
-                allowAllQueries = obj.optBoolean("allowAllQueries", false),
-                searchPrefix = sanitizePrefix(obj.opt("searchPrefix") as? String),
-            )
-    }
-    return out
-}
-
-/** Snapshot of one `(pkg, cap)` slot's circuit-breaker health. */
-data class BreakerStatus(
-    val failures: Int = 0,
-    val cooldownUntilMs: Long = 0L,
-    val autoPaused: Boolean = false,
-    val lastReason: String = "",
-) {
-    fun inCooldown(nowMs: Long) = !autoPaused && cooldownUntilMs > nowMs
-}
-
-/**
- * Per-`(package, capability)` circuit breaker with exponential backoff and automatic pause after
- * [EXT_FAILURES_TO_PAUSE] consecutive failures. Isolates failures per hook so a slow Search never trips Glance or Home
- * cards. Thread-safe and deterministic (takes [nowMs] explicitly for unit testing).
- */
-class CircuitBreaker {
-    private val states = HashMap<String, BreakerStatus>()
-
-    private fun key(pkg: String, cap: ExtCap) = "$pkg:${cap.key}"
-
-    @Synchronized
-    fun allow(pkg: String, cap: ExtCap, nowMs: Long): Boolean {
-        val s = states[key(pkg, cap)] ?: return true
-        if (s.autoPaused) return false
-        return nowMs >= s.cooldownUntilMs
-    }
-
-    @Synchronized
-    fun recordSuccess(pkg: String, cap: ExtCap) {
-        states.remove(key(pkg, cap))
-    }
-
-    @Synchronized
-    fun recordFailure(pkg: String, cap: ExtCap, reason: String, nowMs: Long): BreakerStatus {
-        val k = key(pkg, cap)
-        val prev = states[k] ?: BreakerStatus()
-        val count = prev.failures + 1
-        val paused = count >= EXT_FAILURES_TO_PAUSE
-        val cooldownMs =
-            when (count) {
-                1 -> 5_000L
-                2 -> 30_000L
-                3 -> 120_000L
-                4 -> 600_000L
-                else -> 0L
-            }
-        val next =
-            BreakerStatus(
-                failures = count,
-                cooldownUntilMs = if (paused) Long.MAX_VALUE else nowMs + cooldownMs,
-                autoPaused = paused,
-                lastReason = sanitizeText(reason, 40),
-            )
-        states[k] = next
-        return next
-    }
-
-    @Synchronized
-    fun reset(pkg: String) {
-        for (c in ExtCap.entries) states.remove(key(pkg, c))
-    }
-
-    @Synchronized fun status(pkg: String, cap: ExtCap): BreakerStatus = states[key(pkg, cap)] ?: BreakerStatus()
-
-    /** Worst health status across all capabilities of [pkg], for Settings → Extensions display. */
-    @Synchronized
-    fun worstStatus(pkg: String): BreakerStatus {
-        var worst = BreakerStatus()
-        for (c in ExtCap.entries) {
-            val s = states[key(pkg, c)] ?: continue
-            if (s.autoPaused && !worst.autoPaused || s.failures > worst.failures) worst = s
-        }
-        return worst
-    }
 }

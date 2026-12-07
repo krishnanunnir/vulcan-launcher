@@ -166,17 +166,8 @@ class HomeMenus(private val a: MainActivity) {
                         a.rebuild()
                     }
                 }
-                if (item.isExtCard) {
-                    tile("palette", a.getString(R.string.ext_card_surface)) { pickExtCardSurface(item) }
-                    val ext = a.extensions.installedCached()?.firstOrNull { it.pkg == item.pkg }
-                    if (ext?.hasSettings == true) {
-                        tile("settings", a.getString(R.string.ext_configure)) {
-                            a.extensions.openSettings(ext, cardId = item.cls)
-                        }
-                    }
-                }
                 if (item.isLocalCard) {
-                    tile("palette", a.getString(R.string.ext_card_surface)) { pickExtCardSurface(item) }
+                    tile("palette", a.getString(R.string.ext_card_surface)) { pickCardSurface(item) }
                     val tpl = a.cards.findCard(item.cls)
                     if (tpl != null && tpl.params.isNotEmpty()) {
                         tile("settings", a.getString(R.string.cards_edit_params)) { a.editLocalCardParams(item) }
@@ -662,92 +653,50 @@ class HomeMenus(private val a: MainActivity) {
         a.addItem(Item(0, 0, 0, a.looks.cols * a.sub, a.sub, action = "clock"))
     }
 
-    /**
-     * Unified Home card picker: shows all offline Vulcan Cards (built-in + imported native JSON DSL cards) plus cards
-     * offered by any currently enabled Extensions.
-     */
+    /** Unified Home card picker: shows all offline Vulcan Cards (built-in + imported native JSON DSL cards). */
     private fun addCardMenu() {
         val localCards = a.cards.allCards()
-        val extChoices = a.extensions.placeableCards()
-        val labels = ArrayList<String>(localCards.size + extChoices.size + 1)
+        val labels = ArrayList<String>(localCards.size + 1)
         val cardTag = a.getString(R.string.cards_badge_dsl)
         for (c in localCards) {
             labels += "${c.name} · $cardTag (${c.defaultW}×${c.defaultH})"
-        }
-        for ((ext, spec) in extChoices) {
-            labels += "${ext.label} · ${spec.label} (${spec.defaultW}×${spec.defaultH})"
         }
         labels += a.getString(R.string.cards_import_paste)
         a.sheet()
             .setTitle(R.string.cards_add_home)
             .setItems(labels.toTypedArray()) { _, which ->
-                when {
-                    which < localCards.size -> {
-                        val c = localCards[which]
-                        val placed = a.items.count { it.isLocalCard }
-                        if (placed >= dev.vulcanlauncher.model.CARD_MAX_PLACED_TOTAL) {
-                            a.toast(R.string.cards_limit)
-                            return@setItems
-                        }
-                        val instanceId = "${c.id}_${java.util.UUID.randomUUID().toString().take(8)}"
-                        val item =
-                            Item(
-                                page = 0,
-                                x = 0,
-                                y = 0,
-                                w = minOf(c.defaultW, a.looks.cols) * a.sub,
-                                h = minOf(c.defaultH, a.looks.rows) * a.sub,
-                                cls = c.id,
-                                shortcutId = instanceId,
-                                action = dev.vulcanlauncher.model.LOCAL_CARD_ACTION,
-                                label = c.name,
-                                surface = "card",
-                            )
-                        a.addItem(item)
-                        a.cards.onHomeResumed()
+                if (which < localCards.size) {
+                    val c = localCards[which]
+                    val placed = a.items.count { it.isLocalCard }
+                    if (placed >= dev.vulcanlauncher.model.CARD_MAX_PLACED_TOTAL) {
+                        a.toast(R.string.cards_limit)
+                        return@setItems
                     }
-                    which < localCards.size + extChoices.size -> {
-                        val (ext, spec) = extChoices[which - localCards.size]
-                        val totalPlaced = a.items.count { it.isExtCard }
-                        val extPlaced = a.items.count { it.isExtCard && it.pkg == ext.pkg }
-                        if (
-                            totalPlaced >= dev.vulcanlauncher.model.EXT_MAX_PLACED_CARDS_TOTAL ||
-                                extPlaced >= dev.vulcanlauncher.model.EXT_MAX_PLACED_CARDS_PER_EXT
-                        ) {
-                            a.toast(R.string.ext_card_limit)
-                            return@setItems
-                        }
-                        val item =
-                            Item(
-                                page = 0,
-                                x = 0,
-                                y = 0,
-                                w = minOf(spec.defaultW, a.looks.cols) * a.sub,
-                                h = minOf(spec.defaultH, a.looks.rows) * a.sub,
-                                pkg = ext.pkg,
-                                cls = spec.id,
-                                user = a.repo.serial(android.os.Process.myUserHandle()),
-                                action = dev.vulcanlauncher.model.EXT_CARD_ACTION,
-                                label = "${ext.label} · ${spec.label}",
-                                surface = "card",
-                            )
-                        a.addItem(item)
-                        a.extensions.refreshCards(
-                            force = true,
-                            onlyPkg = ext.pkg,
-                            extraCards = a.placedExtCardSpecs(),
-                        ) {
-                            a.refreshHomeExtCards(ext.pkg)
-                        }
-                    }
-                    else -> a.showSettings(dev.vulcanlauncher.settings.CARDS_PAGE)
+                    val instanceId = "${c.id}_${java.util.UUID.randomUUID().toString().take(8)}"
+                    val item =
+                        Item(
+                            page = 0,
+                            x = 0,
+                            y = 0,
+                            w = minOf(c.defaultW, a.looks.cols) * a.sub,
+                            h = minOf(c.defaultH, a.looks.rows) * a.sub,
+                            cls = c.id,
+                            shortcutId = instanceId,
+                            action = dev.vulcanlauncher.model.LOCAL_CARD_ACTION,
+                            label = c.name,
+                            surface = "card",
+                        )
+                    a.addItem(item)
+                    a.cards.onHomeResumed()
+                } else {
+                    a.showSettings(dev.vulcanlauncher.settings.CARDS_PAGE)
                 }
             }
             .show()
     }
 
-    /** Picks the surface style (`card`, `tint`, or `floating`) for a placed Home card or extension card. */
-    private fun pickExtCardSurface(item: Item) {
+    /** Picks the surface style (`card`, `tint`, or `floating`) for a placed Home card. */
+    private fun pickCardSurface(item: Item) {
         val values = listOf("card", "tint", "floating")
         val names =
             arrayOf(
@@ -763,15 +712,7 @@ class HomeMenus(private val a: MainActivity) {
                 val idx = a.items.indexOf(item)
                 if (idx >= 0) {
                     a.replace(idx, item.copy(surface = values[which]))
-                    if (item.isExtCard) {
-                        a.extensions.refreshCards(
-                            force = true,
-                            onlyPkg = item.pkg,
-                            extraCards = a.placedExtCardSpecs(),
-                        ) {
-                            a.refreshHomeExtCards(item.pkg)
-                        }
-                    } else if (item.isLocalCard) {
+                    if (item.isLocalCard) {
                         a.refreshLocalCards()
                     }
                 }

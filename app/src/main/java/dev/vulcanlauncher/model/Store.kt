@@ -27,9 +27,6 @@ fun dockIndex(page: Int) = -1 - page
 /** [Item.action] of an imported widget's spot. */
 const val WIDGET_SLOT = "widgetSlot"
 
-/** [Item.action] of a placed Home-screen extension card (`pkg` = extension package, `cls` = card id). */
-const val EXT_CARD_ACTION = "extcard"
-
 /** [Item.action] of a placed Home-screen offline Vulcan Card (`cls` = template id, `shortcutId` = instance id). */
 const val LOCAL_CARD_ACTION = "card"
 
@@ -63,14 +60,11 @@ data class Item(
     val isClock
         get() = action == "clock"
 
-    val isExtCard
-        get() = action == EXT_CARD_ACTION && pkg.isNotEmpty()
-
     val isLocalCard
         get() = action == LOCAL_CARD_ACTION && cls.isNotEmpty()
 
     val isAction
-        get() = action.isNotEmpty() && action != "activity" && !isClock && !isWidgetSlot && !isExtCard && !isLocalCard
+        get() = action.isNotEmpty() && action != "activity" && !isClock && !isWidgetSlot && !isLocalCard
 
     /** An imported widget's spot, waiting for a new widget from provider [pkg]/[cls] (see BackupImport). */
     val isWidgetSlot
@@ -78,7 +72,7 @@ data class Item(
 
     /** Keeps its own size when moved, and never goes in the dock or a folder. */
     val isBlock
-        get() = isWidget || isClock || isWidgetSlot || isExtCard || isLocalCard
+        get() = isWidget || isClock || isWidgetSlot || isLocalCard
 
     /** A plain app icon: can be merged into folders. */
     val isApp
@@ -368,7 +362,7 @@ fun takeFromFolder(items: List<Item>, page: Int, x: Int, y: Int, child: Item): L
 }
 
 private fun goneApp(i: Item, gone: (Item) -> Boolean) =
-    i.pkg.isNotEmpty() && !i.isWidget && !i.isWidgetSlot && !i.isExtCard && !i.folder && gone(i)
+    i.pkg.isNotEmpty() && !i.isWidget && !i.isWidgetSlot && !i.folder && gone(i)
 
 /** How many icons [removeApps] would take out, folder entries included: what a restore reports as left out. */
 fun missingApps(items: List<Item>, gone: (Item) -> Boolean) = items.sumOf { f ->
@@ -721,9 +715,8 @@ class Store(private val context: Context) {
         // What's about to be replaced stays restorable from Settings. It throws, and nothing is replaced, if it can't
         // be saved.
         if (replacedLayout) rotateAutoBackup()
-        // Preserve device-local clockHiddenByUs and extension grants across full restore (never imported from backups).
+        // Preserve device-local clockHiddenByUs across full restore (never imported from backups).
         val clockHidden = context.getSharedPreferences("looks", Context.MODE_PRIVATE).getString("clockHiddenByUs", null)
-        val savedExts = context.getSharedPreferences("data", Context.MODE_PRIVATE).getString(EXT_DATA_KEY, null)
         for ((name, values) in files) {
             if (name == "data") {
                 val cardsFile = java.io.File(context.filesDir, CARDS_FILE_NAME)
@@ -741,7 +734,6 @@ class Store(private val context: Context) {
                     if (replacedLayout) clear()
                     if (replacedLayout && name == "looks" && clockHidden != null)
                         putString("clockHiddenByUs", clockHidden)
-                    if (replacedLayout && name == "data" && savedExts != null) putString(EXT_DATA_KEY, savedExts)
                     // data keeps its flags as booleans; the backup has them as "true"/"false"
                     values.forEach { (k, v) ->
                         if (restoredKey(name, k) && !(name == "data" && k == CARD_DATA_KEY)) {
@@ -841,7 +833,6 @@ val PASSING_STATE =
         "widgetToNow",
         RESTORING_WIDGETS,
         REPIN_SHORTCUTS,
-        EXT_DATA_KEY,
     )
 
 /** data keys whose stored string value is JSON (not plain user text like allTabName). */

@@ -69,6 +69,21 @@ import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** Shared low-priority single-thread daemon worker for card storage/calendar queries and `.json` file imports. */
+object CardBgWorker {
+    private val exec =
+        java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+            Thread(r, "vulcan-cards-bg").apply {
+                isDaemon = true
+                priority = Thread.NORM_PRIORITY - 1
+            }
+        }
+
+    fun execute(block: () -> Unit) {
+        exec.execute(block)
+    }
+}
+
 /**
  * File-backed storage for user-imported Vulcan Card templates (`filesDir/vulcan-cards.json`), keeping card definitions
  * out of `SharedPreferences("data")` so unrelated prefs edits never rewrite card JSON and Settings → Cards works even
@@ -441,7 +456,7 @@ class CardHost(private val a: MainActivity) {
         }
         calendarLoading = true
         val scheduled = runCatching {
-            ExtensionsRuntime.executeOrch {
+            CardBgWorker.execute {
                 try {
                     val nowMs = System.currentTimeMillis()
                     val endOfDay =
@@ -536,7 +551,7 @@ class CardHost(private val a: MainActivity) {
         if (storageLoaded && now - lastStorageRefreshMs < 60_000L) return
         storageLoading = true
         val scheduled = runCatching {
-            ExtensionsRuntime.executeOrch {
+            CardBgWorker.execute {
                 try {
                     val stat = runCatching { StatFs(Environment.getDataDirectory().path) }.getOrNull()
                     if (stat != null) {
@@ -978,25 +993,14 @@ private fun MainActivity.bindLocalCardContainer(container: LinearLayout, item: I
     container.setPadding(padH, padV, padH, padV)
 
     if (payload != null) {
-        val ec =
-            CachedExtCard(
-                "vulcan.card",
-                template.id,
-                template.name,
-                payload,
-                night,
-                null,
-                emptyMap(),
-                emptyMap(),
-            )
         val body =
-            buildExtCardBody(
-                ec,
+            buildCardBody(
+                payload,
                 surface = surface,
                 compact = compact,
                 snug = snug,
                 showSubtitle = !compact && !snug,
-                onAction = { actionId, copyText, _, _ ->
+                onAction = { actionId, copyText ->
                     when {
                         actionId.isNotEmpty() -> cards.runCardAction(actionId)
                         copyText.isNotEmpty() -> cards.runCardAction("copy:$copyText")

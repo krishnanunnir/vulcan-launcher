@@ -12,10 +12,9 @@ import android.widget.LinearLayout
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
-import dev.vulcanlauncher.home.CachedExtCard
+import dev.vulcanlauncher.home.CardBgWorker
 import dev.vulcanlauncher.home.CardStore
-import dev.vulcanlauncher.home.ExtensionsRuntime
-import dev.vulcanlauncher.home.buildExtCardBody
+import dev.vulcanlauncher.home.buildCardBody
 import dev.vulcanlauncher.home.cardSurfaceBackground
 import dev.vulcanlauncher.home.refreshLocalCards
 import dev.vulcanlauncher.model.BUILTIN_CARDS
@@ -228,25 +227,14 @@ private fun SettingsActivity.cardShowcaseTile(
             val padV = ((if (singleDial) 10 else 12) * dp).toInt()
             setPadding(padH, padV, padH, padV)
             if (payload != null) {
-                val ec =
-                    CachedExtCard(
-                        "vulcan.card",
-                        card.id,
-                        card.name,
-                        payload,
-                        m3.dark,
-                        null,
-                        emptyMap(),
-                        emptyMap(),
-                    )
                 val body =
-                    buildExtCardBody(
-                        ec,
+                    buildCardBody(
+                        payload,
                         surface = "card",
                         compact = card.defaultH <= 1,
                         snug = card.defaultH == 2 && !singleDial,
                         showSubtitle = false,
-                        onAction = { _, _, _, _ -> },
+                        onAction = { _, _ -> },
                     )
                 val lp =
                     if (singleDial) LinearLayout.LayoutParams(-1, (132 * dp).toInt())
@@ -488,7 +476,7 @@ private fun SettingsActivity.openPasteCardDialog(onImported: () -> Unit) {
 /** Reads an imported `.json` card document from [uri] off the UI thread (capped at 8 KB UTF-8) and shows a preview. */
 fun SettingsActivity.importCardFromUri(uri: Uri) {
     val resolver = applicationContext.contentResolver
-    ExtensionsRuntime.executeOrch {
+    CardBgWorker.execute {
         val result = runCatching {
             resolver.openInputStream(uri)?.use { stream ->
                 val buf = ByteArray(CARD_MAX_DSL_BYTES + 1)

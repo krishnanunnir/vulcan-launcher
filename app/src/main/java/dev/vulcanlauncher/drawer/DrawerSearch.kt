@@ -4,7 +4,6 @@ import android.content.Intent
 import android.provider.Settings
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
-import dev.vulcanlauncher.home.ExtSearchHit
 import dev.vulcanlauncher.home.GlyphIcon
 import dev.vulcanlauncher.home.granted
 import dev.vulcanlauncher.home.startShortcut
@@ -50,46 +49,28 @@ private val SETTINGS_PAGES =
 /** One worker for the whole process: a drawer is built again on every rebuild, and a thread each would outlive it. */
 private val searchWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
 
-/** Separate daemon worker for extension search so slow extensions can never delay local shortcuts or contacts. */
-private val extSearchWorker =
-    java.util.concurrent.Executors.newSingleThreadExecutor { r ->
-        Thread(r, "vulcan-ext-search").apply {
-            isDaemon = true
-            priority = Thread.NORM_PRIORITY - 1
-        }
-    }
-
 /** What drawer search finds besides apps: contacts, a sum or a timer, app shortcuts and Android's settings pages. */
 internal class DrawerSearch(private val a: MainActivity) {
     /** Bumped on every query: work for an older one is skipped, and its results are dropped. */
     @Volatile private var asked = 0
 
-    private val debounceHandler = android.os.Handler(android.os.Looper.getMainLooper())
-    private var pendingExt: Runnable? = null
-
     /** Drops what [later] has under way; the next results come from a new query. */
     fun cancel() {
         asked++
-        pendingExt?.let(debounceHandler::removeCallbacks)
-        pendingExt = null
     }
 
     /**
      * The slow sources (shortcuts, contacts and their icons: binder calls, a provider query and decoding) off the UI
      * thread, so each key only waits for the apps. [done] gets shortcut hits and contacts on the UI thread, unless
-     * another key came first. Extension search debounces cleanly on the main looper (no serial worker sleeps) and
-     * reports via [doneExt] so a slow extension never holds up local results.
+     * another key came first.
      */
     fun later(
         q: String,
         shown: Set<Pair<String, android.os.UserHandle>>,
         iconPx: Int,
         done: (List<Drawer.Entry>, List<Drawer.Entry>) -> Unit,
-        doneExt: (List<ExtSearchHit>) -> Unit = {},
     ) {
         val mine = ++asked
-        pendingExt?.let(debounceHandler::removeCallbacks)
-        pendingExt = null
         searchWorker.execute {
             if (asked != mine) return@execute // typed on meanwhile: this query's answer would be dropped anyway
             val hits = runCatching { shortcutHits(q, shown, iconPx) }.getOrDefault(emptyList())
@@ -97,19 +78,6 @@ internal class DrawerSearch(private val a: MainActivity) {
             val people = contacts(q) + if (asked == mine) events(q) else emptyList()
             a.runOnUiThread { if (asked == mine) done(hits, people) }
         }
-        if (!a.extensions.hasAnyEnabled()) return
-        val fire = Runnable {
-            pendingExt = null
-            if (asked != mine) return@Runnable
-            extSearchWorker.execute {
-                if (asked != mine) return@execute
-                val extHits = runCatching { a.extensions.search(q) }.getOrDefault(emptyList())
-                if (asked != mine || extHits.isEmpty()) return@execute
-                a.runOnUiThread { if (asked == mine) doneExt(extHits) }
-            }
-        }
-        pendingExt = fire
-        debounceHandler.postDelayed(fire, 120)
     }
 
     /** Up to four matching contacts, when contact search is on and the user granted access. Off the UI thread. */

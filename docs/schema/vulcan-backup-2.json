@@ -405,7 +405,7 @@
         "description": "Action run when the icon is swiped up."
       },
       "surface": {
-        "description": "Visual surface of a placed Home card or extension card: card, tint, or floating.",
+        "description": "Visual surface of a placed Home card: card, tint, or floating.",
         "enum": [
           "",
           "card",
@@ -427,7 +427,7 @@
         "minimum": 0
       },
       "action": {
-        "description": "An action icon's code (see reference.actions), clock for the clock item, card for a placed local Vulcan Card (with cls holding the card ID and shortcutId holding the instance ID), or extcard for a placed extension card.",
+        "description": "An action icon's code (see reference.actions), clock for the clock item, or card for a placed local Vulcan Card (with cls holding the card ID and shortcutId holding the instance ID).",
         "type": "string"
       },
       "page": {
