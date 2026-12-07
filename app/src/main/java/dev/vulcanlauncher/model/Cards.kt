@@ -22,10 +22,27 @@ const val CARD_MAX_TOKENS_PER_CARD = 64
 const val CARD_MAX_PLACED_TOTAL = 12
 
 private const val CARD_LINK_PREFIX = "https://vulcanlauncher.dev/design/#c="
-private val CARD_LINK_REGEX = Regex("https://vulcanlauncher\\.dev/design/?#c=([A-Za-z0-9_-]+)")
+private val CARD_LINK_REGEX = Regex("https://vulcanlauncher\\.dev/(?:design|cards)/?#c=([A-Za-z0-9_-]+)")
 private val MONTH_SHORTS = arrayOf("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
 private val MONTH_NAMES = arrayOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+private val MONTH_FULL_NAMES =
+    arrayOf(
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    )
 private val WEEKDAY_SHORTS = arrayOf("", "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
+private val WEEKDAY_NAMES = arrayOf("", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
+private val ISO_DATE_REGEX = Regex("^\\d{4}-\\d{2}-\\d{2}$")
 
 enum class CardRefresh(val wire: String) {
     STATIC("static"),
@@ -72,6 +89,9 @@ data class CardTemplate(
     val builtIn: Boolean = false,
 )
 
+/** Persisted state for one local countdown / Pomodoro timer driven natively by `Hero.chronometerTargetMs`. */
+data class CardTimerState(val targetMs: Long = 0L, val remainingMs: Long = 0L, val running: Boolean = false)
+
 /** Local offline snapshot of device/calendar/telemetry values fed into cards (zero INTERNET / zero extra perms). */
 data class LocalCardEnv(
     val nowMs: Long = System.currentTimeMillis(),
@@ -80,6 +100,7 @@ data class LocalCardEnv(
     val batteryFull: Boolean = false,
     val batteryTempC: Float = 25.0f,
     val batteryVolts: Float = 4.20f,
+    val batteryHistory: List<Float> = emptyList(),
     val ramUsedGb: Float = 2.0f,
     val ramTotalGb: Float = 4.0f,
     val ramPct: Int = 50,
@@ -91,6 +112,17 @@ data class LocalCardEnv(
     val deviceModel: String = "Android",
     val androidRelease: String = "15",
     val counters: Map<String, Int> = emptyMap(),
+    val counterStreaks: Map<String, Int> = emptyMap(),
+    val counterWeeks: Map<String, List<Int>> = emptyMap(),
+    val timers: Map<String, CardTimerState> = emptyMap(),
+    val nextAlarmMs: Long = 0L,
+    val mediaTitle: String = "",
+    val mediaArtist: String = "",
+    val mediaPlaying: Boolean = false,
+    val nextEventTitle: String = "",
+    val nextEventBeginMs: Long = 0L,
+    val eventsTodayCount: Int = 0,
+    val notifCount: Int = 0,
 )
 
 data class WorldTzPreset(val code: String, val label: String, val tzId: String)
@@ -188,7 +220,7 @@ private fun parseCardParams(obj: JSONObject?): List<CardParam> {
     return out
 }
 
-/** Validates an allow-listed local card tap action (`counter:`, `copy:`, `vulcan:`). */
+/** Validates an allow-listed local card tap action (`counter:`, `timer:`, `media:`, `copy:`, `vulcan:`). */
 fun sanitizeCardAction(raw: String?): String {
     val s = sanitizeText(raw, EXT_MAX_COPY_CHARS)
     if (s.isEmpty()) return ""
@@ -196,6 +228,13 @@ fun sanitizeCardAction(raw: String?): String {
         s.startsWith("counter:") -> s
         s.startsWith("copy:") -> s
         s.startsWith("vulcan:") -> s
+        s.startsWith("timer:") -> {
+            val parts = s.removePrefix("timer:").split(':')
+            val key = sanitizeCardId(parts.getOrNull(0))
+            val op = parts.getOrNull(1).orEmpty()
+            if (key.isNotEmpty() && (op == "toggle" || op == "reset")) s else ""
+        }
+        s == "media:toggle" || s == "media:next" || s == "media:prev" -> s
         else -> ""
     }
 }
@@ -297,22 +336,111 @@ fun sanitizeCardParamsJson(raw: String?): String? {
     return if (out.length() > 0) out.toString() else null
 }
 
-/** Validates and caps persisted `cardState` JSON (local counters, used on backup restore). */
+/** Validates and caps persisted `cardState` JSON (local counters, daily streaks & timers, used on backup restore). */
 fun sanitizeCardStateJson(raw: String?): String? {
     if (raw.isNullOrBlank()) return null
     val root = runCatching { JSONObject(raw) }.getOrNull() ?: return null
-    val counters = root.optJSONObject("counters") ?: return null
-    val cleanCounters = JSONObject()
-    val keys = counters.keys()
-    var count = 0
-    while (keys.hasNext() && count < 32) {
-        val rawK = keys.next()
-        val k = sanitizeCardId(rawK)
-        if (k.isEmpty()) continue
-        cleanCounters.put(k, counters.optInt(rawK, 0).coerceIn(0, 99_999))
-        count++
+    val out = JSONObject()
+    root.optJSONObject("counters")?.let { counters ->
+        val cleanCounters = JSONObject()
+        val keys = counters.keys()
+        var count = 0
+        while (keys.hasNext() && count < 32) {
+            val rawK = keys.next()
+            val k = sanitizeCardId(rawK)
+            if (k.isEmpty()) continue
+            cleanCounters.put(k, counters.optInt(rawK, 0).coerceIn(0, 99_999))
+            count++
+        }
+        if (cleanCounters.length() > 0) out.put("counters", cleanCounters)
     }
-    return if (cleanCounters.length() > 0) JSONObject().put("counters", cleanCounters).toString() else null
+    root.optJSONObject("counterDays")?.let { daysMap ->
+        val cleanDays = JSONObject()
+        val keys = daysMap.keys()
+        var count = 0
+        while (keys.hasNext() && count < 32) {
+            val rawK = keys.next()
+            val k = sanitizeCardId(rawK)
+            if (k.isEmpty()) continue
+            val dayObj = daysMap.optJSONObject(rawK) ?: continue
+            val cleanDayObj = JSONObject()
+            val dates = ArrayList<String>()
+            val dKeys = dayObj.keys()
+            while (dKeys.hasNext()) {
+                val dk = dKeys.next()
+                if (ISO_DATE_REGEX.matches(dk)) dates += dk
+            }
+            dates.sortDescending()
+            for (dk in dates.take(14)) {
+                cleanDayObj.put(dk, dayObj.optInt(dk, 0).coerceIn(0, 99_999))
+            }
+            if (cleanDayObj.length() > 0) {
+                cleanDays.put(k, cleanDayObj)
+                count++
+            }
+        }
+        if (cleanDays.length() > 0) out.put("counterDays", cleanDays)
+    }
+    root.optJSONObject("timers")?.let { timers ->
+        val cleanTimers = JSONObject()
+        val keys = timers.keys()
+        var count = 0
+        while (keys.hasNext() && count < 16) {
+            val rawK = keys.next()
+            val k = sanitizeCardId(rawK)
+            if (k.isEmpty()) continue
+            val tObj = timers.optJSONObject(rawK) ?: continue
+            cleanTimers.put(
+                k,
+                JSONObject()
+                    .put("targetMs", tObj.optLong("targetMs", 0L).coerceAtLeast(0L))
+                    .put("remainingMs", tObj.optLong("remainingMs", 0L).coerceIn(0L, 24 * 3_600_000L))
+                    .put("running", tObj.optBoolean("running", false)),
+            )
+            count++
+        }
+        if (cleanTimers.length() > 0) out.put("timers", cleanTimers)
+    }
+    return if (out.length() > 0) out.toString() else null
+}
+
+/** Computes a counter's consecutive-day streak and 7-day dot levels (`0..3`, oldest to today) from ISO date counts. */
+fun computeCounterHistory(dailyCounts: Map<String, Int>, nowMs: Long): Pair<Int, List<Int>> {
+    val cal = Calendar.getInstance().apply { timeInMillis = nowMs }
+    fun isoOf(c: Calendar): String =
+        String.format(
+            Locale.US,
+            "%04d-%02d-%02d",
+            c.get(Calendar.YEAR),
+            c.get(Calendar.MONTH) + 1,
+            c.get(Calendar.DAY_OF_MONTH),
+        )
+    // 7-day dot strip (6 days ago .. today).
+    val week = ArrayList<Int>(7)
+    for (offset in 6 downTo 0) {
+        val c = (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -offset) }
+        val v = dailyCounts[isoOf(c)] ?: 0
+        week +=
+            when {
+                v <= 0 -> 0
+                v == 1 -> 1
+                v <= 3 -> 2
+                else -> 3
+            }
+    }
+    // Consecutive-day streak ending today (or yesterday if today hasn't been logged yet).
+    var streak = 0
+    val cursor = cal.clone() as Calendar
+    if ((dailyCounts[isoOf(cursor)] ?: 0) <= 0) {
+        cursor.add(Calendar.DAY_OF_YEAR, -1)
+    }
+    for (i in 0 until 365) {
+        if ((dailyCounts[isoOf(cursor)] ?: 0) > 0) {
+            streak++
+            cursor.add(Calendar.DAY_OF_YEAR, -1)
+        } else break
+    }
+    return streak to week
 }
 
 /** Resolves effective param values (user overrides falling back to template defaults). */
@@ -402,13 +530,21 @@ private fun evalToken(
     val use24h = params["use24h"]?.lowercase(Locale.US) != "false"
     val useF = params["fahrenheit"]?.lowercase(Locale.US) == "true"
 
+    val dayOfWeek = cal.get(Calendar.DAY_OF_WEEK)
+    // Monday-first index (0 = Mon .. 6 = Sun) for consistent week progress and week.days dots.
+    val monIdx = (dayOfWeek + 5) % 7
+    val exactWeekPct = (((monIdx + dayFraction) / 7.0) * 100.0).coerceIn(0.0, 100.0)
+
     return when {
         expr == "date.year" -> year.toString()
         expr == "date.quarter" -> ((monthIdx / 3) + 1).toString()
         expr == "date.month" -> (monthIdx + 1).toString()
         expr == "date.month_short" -> MONTH_SHORTS.getOrElse(monthIdx) { "JAN" }
+        expr == "date.month_name" -> MONTH_FULL_NAMES.getOrElse(monthIdx) { "January" }
         expr == "date.day" -> dayOfMonth.toString()
-        expr == "date.weekday_short" -> WEEKDAY_SHORTS.getOrElse(cal.get(Calendar.DAY_OF_WEEK)) { "" }
+        expr == "date.weekday_short" -> WEEKDAY_SHORTS.getOrElse(dayOfWeek) { "" }
+        expr == "date.weekday" -> WEEKDAY_NAMES.getOrElse(dayOfWeek) { "" }
+        expr == "date.iso" -> String.format(Locale.US, "%04d-%02d-%02d", year, monthIdx + 1, dayOfMonth)
         expr == "date.week" -> cal.get(Calendar.WEEK_OF_YEAR).toString()
         expr == "date.weeks_in_year" -> cal.getActualMaximum(Calendar.WEEK_OF_YEAR).coerceAtLeast(52).toString()
         expr == "time.hour24" -> hour24.toString()
@@ -416,14 +552,25 @@ private fun evalToken(
         expr == "time.24h" -> format24h(cal)
         expr == "time.12h" -> format12h(cal)
         expr == "time.ampm" -> formatAmPm(cal)
+        expr == "time.greeting" ->
+            when (hour24) {
+                in 5..11 -> "Good morning"
+                in 12..16 -> "Good afternoon"
+                in 17..21 -> "Good evening"
+                else -> "Good night"
+            }
+        expr == "time.symbol" -> if (hour24 in 6..18) "sun" else "moon"
         expr == "year.day" -> dayOfYear.toString()
         expr == "year.days" -> daysInYear.toString()
         expr == "year.days_left" -> (daysInYear - dayOfYear).coerceAtLeast(0).toString()
         expr == "year.pct" -> exactYearPct.roundToInt().coerceIn(0, 100).toString()
         expr == "year.pct1" -> String.format(Locale.US, "%.1f", exactYearPct)
+        expr == "week.pct" -> exactWeekPct.roundToInt().coerceIn(0, 100).toString()
         expr == "month.pct" ->
             (((dayOfMonth - 1 + dayFraction) / daysInMonth) * 100.0).roundToInt().coerceIn(0, 100).toString()
+        expr == "month.days_left" -> (daysInMonth - dayOfMonth).coerceAtLeast(0).toString()
         expr == "day.pct" -> (dayFraction * 100.0).roundToInt().coerceIn(0, 100).toString()
+        expr == "day.hours_left" -> (23 - hour24).coerceAtLeast(0).toString()
         expr == "battery.pct" -> env.batteryPct.toString()
         expr == "battery.charging_bolt" -> if (env.batteryCharging) "⚡ " else ""
         expr == "battery.state" ->
@@ -461,11 +608,63 @@ private fun evalToken(
         expr == "device.uptime" -> env.uptimeShort
         expr == "device.model" -> env.deviceModel
         expr == "device.android" -> env.androidRelease
+        expr == "alarm.set" -> (env.nextAlarmMs > env.nowMs).toString()
+        expr == "alarm.time" -> evalTimeAt(env.nextAlarmMs, env.nowMs, use24h)
+        expr == "alarm.day" ->
+            if (env.nextAlarmMs > env.nowMs) {
+                val aCal = Calendar.getInstance().apply { timeInMillis = env.nextAlarmMs }
+                WEEKDAY_SHORTS.getOrElse(aCal.get(Calendar.DAY_OF_WEEK)) { "" }
+            } else ""
+        expr == "alarm.in" ->
+            if (env.nextAlarmMs > env.nowMs) formatRelativeDuration(env.nextAlarmMs - env.nowMs) else ""
+        expr == "next_event.has" -> env.nextEventTitle.isNotEmpty().toString()
+        expr == "next_event.title" -> env.nextEventTitle
+        expr == "next_event.time" ->
+            if (env.nextEventTitle.isNotEmpty() && env.nextEventBeginMs > 0L)
+                evalTimeAt(env.nextEventBeginMs, 0L, use24h)
+            else ""
+        expr == "next_event.in" ->
+            if (env.nextEventTitle.isNotEmpty() && env.nextEventBeginMs > 0L) {
+                val delta = env.nextEventBeginMs - env.nowMs
+                if (delta <= 60_000L) "Now" else "in ${formatRelativeDuration(delta)}"
+            } else ""
+        expr == "events.today_count" -> env.eventsTodayCount.coerceAtLeast(0).toString()
+        expr == "media.playing" -> env.mediaPlaying.toString()
+        expr == "media.title" -> env.mediaTitle
+        expr == "media.artist" -> env.mediaArtist
+        expr == "media.state" ->
+            when {
+                env.mediaTitle.isEmpty() && !env.mediaPlaying -> ""
+                env.mediaPlaying -> "PLAYING"
+                else -> "PAUSED"
+            }
+        expr == "notif.count" -> env.notifCount.coerceAtLeast(0).toString()
         expr.startsWith("tz.") -> evalTzToken(expr.removePrefix("tz."), env.nowMs, use24h, params)
         expr.startsWith("countdown.") ->
             evalCountdownToken(expr.removePrefix("countdown."), env.nowMs, daysInYear, params)
-        expr.startsWith("counter.") -> evalCounterToken(expr.removePrefix("counter."), env.counters)
+        expr.startsWith("since.") -> evalSinceToken(expr.removePrefix("since."), env.nowMs, params)
+        expr.startsWith("counter.") -> evalCounterToken(expr.removePrefix("counter."), env, params)
+        expr.startsWith("timer.") -> evalTimerToken(expr.removePrefix("timer."), env)
         else -> ""
+    }
+}
+
+private fun evalTimeAt(targetMs: Long, minMs: Long, use24h: Boolean): String {
+    if (targetMs <= minMs) return ""
+    val tCal = Calendar.getInstance().apply { timeInMillis = targetMs }
+    return if (use24h) format24h(tCal) else "${format12h(tCal)} ${formatAmPm(tCal)}"
+}
+
+private fun formatRelativeDuration(deltaMs: Long): String {
+    val totalMin = ((deltaMs + 59_999L) / 60_000L).coerceAtLeast(1L)
+    val days = totalMin / 1440L
+    val hours = (totalMin % 1440L) / 60L
+    val mins = totalMin % 60L
+    return when {
+        days > 0 -> "${days}d ${hours}h"
+        hours > 0 && mins > 0 -> "${hours}h ${mins}m"
+        hours > 0 -> "${hours}h"
+        else -> "${mins}m"
     }
 }
 
@@ -531,14 +730,94 @@ private fun evalCountdownToken(rest: String, nowMs: Long, daysInYear: Int, param
     }
 }
 
-private fun evalCounterToken(rest: String, counters: Map<String, Int>): String {
+private fun evalSinceToken(rest: String, nowMs: Long, params: Map<String, String>): String {
+    val lastDot = rest.lastIndexOf('.')
+    if (lastDot <= 0) return ""
+    val dateRaw = rest.substring(0, lastDot).trim()
+    val field = rest.substring(lastDot + 1).trim().lowercase(Locale.US)
+    val dateStr =
+        if (dateRaw.startsWith("@")) {
+            val pk = dateRaw.removePrefix("@")
+            params[pk] ?: params[sanitizeCardId(pk)].orEmpty()
+        } else dateRaw
+    val parts = dateStr.split('-')
+    if (parts.size != 3) return ""
+    val y = parts[0].toIntOrNull() ?: return ""
+    val m = (parts[1].toIntOrNull() ?: return "") - 1
+    val d = parts[2].toIntOrNull() ?: return ""
+    val start =
+        Calendar.getInstance().apply {
+            set(y, m, d, 0, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+    val elapsedMs = (nowMs - start.timeInMillis).coerceAtLeast(0L)
+    val days = (elapsedMs / 86_400_000L).toInt()
+    return when (field) {
+        "days" -> days.toString()
+        "weeks" -> (days / 7).toString()
+        "date" ->
+            "${MONTH_NAMES.getOrElse(start.get(Calendar.MONTH)) { "Jan" }} ${start.get(Calendar.DAY_OF_MONTH)}, ${start.get(Calendar.YEAR)}"
+        else -> ""
+    }
+}
+
+private fun evalCounterToken(rest: String, env: LocalCardEnv, params: Map<String, String>): String {
+    val lastDot = rest.lastIndexOf('.')
+    if (lastDot <= 0) return ""
+    val key = sanitizeCardId(rest.substring(0, lastDot))
+    val fieldRaw = rest.substring(lastDot + 1).trim()
+    val field = fieldRaw.lowercase(Locale.US)
+    val value = env.counters[key] ?: 0
+    return when {
+        field == "value" -> value.toString()
+        field == "streak" -> (env.counterStreaks[key] ?: 0).coerceAtLeast(0).toString()
+        field.startsWith("pct:") -> {
+            val goalSpec = fieldRaw.substringAfter(':').trim()
+            val goalStr =
+                if (goalSpec.startsWith("@")) {
+                    val pk = goalSpec.removePrefix("@")
+                    params[pk] ?: params[sanitizeCardId(pk)].orEmpty()
+                } else goalSpec
+            val goal = goalStr.toIntOrNull()?.takeIf { it > 0 } ?: return "0"
+            ((value * 100.0) / goal).roundToInt().coerceIn(0, 100).toString()
+        }
+        else -> ""
+    }
+}
+
+private fun evalTimerToken(rest: String, env: LocalCardEnv): String {
     val lastDot = rest.lastIndexOf('.')
     if (lastDot <= 0) return ""
     val key = sanitizeCardId(rest.substring(0, lastDot))
     val field = rest.substring(lastDot + 1).trim().lowercase(Locale.US)
-    val value = counters[key] ?: 0
+    val t = env.timers[key]
+    val active = t != null && t.running && t.targetMs > env.nowMs
+    val remMs =
+        when {
+            active -> (t!!.targetMs - env.nowMs).coerceAtLeast(0L)
+            t != null && !t.running && t.remainingMs > 0L -> t.remainingMs
+            else -> 0L
+        }
     return when (field) {
-        "value" -> value.toString()
+        "target_ms" -> if (active) t!!.targetMs.toString() else "0"
+        "running" -> active.toString()
+        "state" ->
+            when {
+                active -> "RUNNING"
+                t != null && !t.running && t.remainingMs > 0L -> "PAUSED"
+                else -> "IDLE"
+            }
+        "remaining" -> {
+            if (remMs <= 0L) "00:00"
+            else {
+                val totalSec = (remMs + 999L) / 1000L
+                val hrs = totalSec / 3600L
+                val mins = (totalSec % 3600L) / 60L
+                val secs = totalSec % 60L
+                if (hrs > 0L) String.format(Locale.US, "%d:%02d:%02d", hrs, mins, secs)
+                else String.format(Locale.US, "%02d:%02d", mins, secs)
+            }
+        }
         else -> ""
     }
 }
@@ -633,20 +912,32 @@ fun evaluateDslCard(
             "dots" -> {
                 val source = src.optNonNullString("source").trim().lowercase(Locale.US)
                 val vals = JSONArray()
-                if (source == "year.months") {
-                    val mIdx = cal.get(Calendar.MONTH)
-                    for (m in 0 until 12) vals.put(if (m < mIdx) 3 else if (m == mIdx) 2 else 0)
-                } else {
-                    src.optJSONArray("values")?.let { arr ->
-                        for (j in 0 until minOf(arr.length(), EXT_MAX_DOTS)) {
-                            val raw = arr.opt(j)
-                            vals.put(
-                                when (raw) {
-                                    is Boolean -> if (raw) 1 else 0
-                                    is Number -> raw.toInt()
-                                    else -> arr.optInt(j, 0)
-                                },
-                            )
+                when {
+                    source == "year.months" -> {
+                        val mIdx = cal.get(Calendar.MONTH)
+                        for (m in 0 until 12) vals.put(if (m < mIdx) 3 else if (m == mIdx) 2 else 0)
+                    }
+                    source == "week.days" -> {
+                        val monIdx = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7
+                        for (dIdx in 0 until 7) vals.put(if (dIdx < monIdx) 3 else if (dIdx == monIdx) 2 else 0)
+                    }
+                    source.startsWith("counter.") && source.endsWith(".week") -> {
+                        val key = sanitizeCardId(source.removePrefix("counter.").removeSuffix(".week"))
+                        val week = env.counterWeeks[key] ?: List(7) { 0 }
+                        for (v in week.take(7)) vals.put(v.coerceIn(0, 3))
+                    }
+                    else -> {
+                        src.optJSONArray("values")?.let { arr ->
+                            for (j in 0 until minOf(arr.length(), EXT_MAX_DOTS)) {
+                                val raw = arr.opt(j)
+                                vals.put(
+                                    when (raw) {
+                                        is Boolean -> if (raw) 1 else 0
+                                        is Number -> raw.toInt()
+                                        else -> arr.optInt(j, 0)
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -658,11 +949,15 @@ fun evaluateDslCard(
             "sparkline" -> {
                 val source = src.optNonNullString("source").trim().lowercase(Locale.US)
                 val vals = JSONArray()
-                if (source == "ram.history") {
-                    for (v in env.ramHistory) vals.put(v)
-                } else {
-                    src.optJSONArray("values")?.let { arr ->
-                        for (j in 0 until minOf(arr.length(), EXT_MAX_SPARKLINE_POINTS)) vals.put(arr.optDouble(j, 0.0))
+                when (source) {
+                    "ram.history" -> for (v in env.ramHistory) vals.put(v)
+                    "battery.history" -> for (v in env.batteryHistory) vals.put(v)
+                    else -> {
+                        src.optJSONArray("values")?.let { arr ->
+                            for (j in 0 until minOf(arr.length(), EXT_MAX_SPARKLINE_POINTS)) {
+                                vals.put(arr.optDouble(j, 0.0))
+                            }
+                        }
                     }
                 }
                 b.put("values", vals)
@@ -735,6 +1030,14 @@ fun evaluateDslCard(
                 if (sub.isNotEmpty()) put("subtitle", resolveCardTokens(sub, env, params))
                 val footer = root.optNonNullString("footer")
                 if (footer.isNotEmpty()) put("footer", resolveCardTokens(footer, env, params))
+                root.optJSONObject("colors")?.let { cObj ->
+                    val resolved = JSONObject()
+                    for (k in listOf("bg", "text", "accent")) {
+                        val raw = cObj.optNonNullString(k)
+                        if (raw.isNotEmpty()) resolved.put(k, resolveCardTokens(raw, env, params))
+                    }
+                    if (resolved.length() > 0) put("colors", resolved)
+                }
             }
     return (decodeCardJson(cardJson.toString(), template.name, env.nowMs) as? DecodeResult.Ok)?.value
 }

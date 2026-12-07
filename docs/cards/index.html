@@ -67,6 +67,7 @@
   .btn.sm { min-height: 28px; padding: 0 10px; font-size: 12.5px; border-radius: 7px; }
   .btn[aria-pressed="true"] { background: var(--ink); color: #FFFFFF; }
   .btn:disabled { opacity: .45; cursor: not-allowed; }
+  [hidden] { display: none !important; }
 
   /* Two-column workbench: Preview left, JSON right */
   main { display: grid; grid-template-columns: minmax(320px, 44%) minmax(0, 1fr); }
@@ -124,6 +125,20 @@
   }
   .seg button:hover { color: var(--ink); background: var(--stage); }
   .seg button[aria-pressed="true"] { background: var(--ink); color: #FFFFFF; font-weight: 600; }
+
+  .color-row {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px;
+  }
+  .c-chip {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 9px 0 6px;
+    border-radius: 999px; border: 1px solid var(--rule); background: var(--bg);
+    font-size: 12px; font-weight: 500; color: var(--ink-2); cursor: pointer;
+  }
+  .c-chip:hover { border-color: var(--ink-2); color: var(--ink); }
+  .c-chip.active { border-color: var(--ink); color: var(--ink); font-weight: 600; }
+  .c-chip input[type="color"] {
+    width: 16px; height: 16px; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 50%;
+  }
 
   .stage-hint {
     margin: 0; max-width: 38ch; text-align: center; font-size: 12.5px; color: var(--ink-2);
@@ -306,6 +321,19 @@
       </div>
     </div>
 
+    <div class="color-row" aria-label="Card color overrides">
+      <label class="c-chip" id="chipBg" title="Card background color (writes colors.bg in JSON)">
+        <input type="color" id="colBg" value="#DEDBD5"><span>Bg</span>
+      </label>
+      <label class="c-chip" id="chipText" title="Card text color (writes colors.text in JSON)">
+        <input type="color" id="colText" value="#2A2A28"><span>Text</span>
+      </label>
+      <label class="c-chip" id="chipAccent" title="Card accent color (writes colors.accent in JSON)">
+        <input type="color" id="colAccent" value="#B85410"><span>Accent</span>
+      </label>
+      <button type="button" class="btn sm ghost" id="colReset" hidden>Reset colors</button>
+    </div>
+
     <p class="stage-hint">Paste a <code>#c=</code> link or drop a <code>.json</code> file right into the editor. On your phone: <b>Settings → Cards → Paste URL</b>.</p>
   </section>
 
@@ -383,7 +411,9 @@ const STORAGE_KEY = "vulcan-cards-editor-v2";
 
 const MONTH_SHORTS = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
 const MONTH_NAMES = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const MONTH_FULL_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 const WEEKDAY_SHORTS = ["SUN","MON","TUE","WED","THU","FRI","SAT"];
+const WEEKDAY_NAMES = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 
 const WORLD_TZ_PRESETS = [
   { code: "BLR", label: "Bengaluru (IST)", tzId: "Asia/Kolkata" },
@@ -664,12 +694,18 @@ const STARTERS = [
       blocks: [
         {
           type: "hero",
-          label: "WATER TODAY",
+          label: "WATER TODAY · {counter.water.streak}D STREAK",
           value: "{counter.water.value} / {param.goal}",
-          detail: "{date.weekday_short} {date.day} {date.month_short} · Tap a chip to log",
+          detail: "{date.weekday} · {counter.water.pct:@goal}% of daily goal",
           badge: "HABIT",
           tone: "ok",
-          symbol: "droplet"
+          symbol: "droplet",
+          progress: "{counter.water.pct:@goal}"
+        },
+        {
+          type: "dots",
+          source: "counter.water.week",
+          labels: ["M","T","W","T","F","S","S"]
         },
         {
           type: "chips",
@@ -677,6 +713,75 @@ const STARTERS = [
             { label: "+1 glass", symbol: "droplet", actionId: "counter:water:+1", inline: true },
             { label: "Undo", symbol: "prev", actionId: "counter:water:-1", inline: true },
             { label: "Reset", symbol: "refresh", actionId: "counter:water:reset", inline: true }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    key: "focus-timer",
+    label: "Focus Timer (4×2)",
+    card: {
+      v: 1,
+      id: "focus-timer",
+      name: "Focus Timer",
+      size: "4x2",
+      refresh: "static",
+      colors: {
+        bg: "#1E1D1B",
+        text: "#F4F1EA",
+        accent: "#E8721C"
+      },
+      blocks: [
+        {
+          type: "hero",
+          label: "DEEP WORK",
+          value: "{timer.focus.remaining}",
+          detail: "{time.greeting} · Tap Start for a 25m sprint",
+          badge: "{timer.focus.state}",
+          tone: "accent",
+          chronometerTargetMs: "{timer.focus.target_ms}",
+          countDown: true
+        },
+        {
+          type: "chips",
+          items: [
+            { label: "Start / Pause", symbol: "play", actionId: "timer:focus:toggle:25", inline: true },
+            { label: "Reset", symbol: "refresh", actionId: "timer:focus:reset", inline: true }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    key: "now-playing",
+    label: "Now Playing (5×2)",
+    card: {
+      v: 1,
+      id: "now-playing",
+      name: "Now Playing",
+      size: "5x2",
+      refresh: "minute",
+      colors: {
+        bg: "#182026",
+        text: "#F2F6F8",
+        accent: "#5CC8FF"
+      },
+      blocks: [
+        {
+          type: "hero",
+          label: "NOW PLAYING",
+          value: "{media.title}",
+          detail: "{media.artist} · {next_event.title} ({next_event.in})",
+          badge: "{media.state}",
+          tone: "accent"
+        },
+        {
+          type: "chips",
+          items: [
+            { label: "Prev", symbol: "prev", actionId: "media:prev", inline: true },
+            { label: "Play / Pause", symbol: "pause", actionId: "media:toggle", inline: true },
+            { label: "Next", symbol: "next", actionId: "media:next", inline: true }
           ]
         }
       ]
@@ -751,9 +856,21 @@ function sanitizeText(raw, maxChars) {
   return hasVisible ? out.replace(/[ \u200C\u200D]+$/, "") : "";
 }
 function sanitizeSymbol(raw) { return typeof raw === "string" && EXT_SYMBOL_SET.has(raw.trim()) ? raw.trim() : null; }
+function sanitizeHexColor(raw) {
+  if (typeof raw !== "string") return null;
+  const s = raw.trim();
+  return /^#[0-9a-fA-F]{6}$/.test(s) ? s.toUpperCase() : null;
+}
 function sanitizeCardAction(raw) {
   const s = sanitizeText(raw, 256);
-  return (s.startsWith("counter:") || s.startsWith("copy:") || s.startsWith("vulcan:")) ? s : "";
+  if (!s) return "";
+  if (s.startsWith("counter:") || s.startsWith("copy:") || s.startsWith("vulcan:")) return s;
+  if (s.startsWith("timer:")) {
+    const parts = s.slice(6).split(":");
+    return sanitizeCardId(parts[0]) && (parts[1] === "toggle" || parts[1] === "reset") ? s : "";
+  }
+  if (s === "media:toggle" || s === "media:next" || s === "media:prev") return s;
+  return "";
 }
 function encodeCardLink(rawSource) {
   const bytes = new TextEncoder().encode(rawSource.trim());
@@ -843,6 +960,72 @@ function evalCountdownToken(rest, nowMs, daysInYear, params) {
   }
 }
 
+function evalTimeAt(targetMs, minMs, use24h) {
+  if (!targetMs || targetMs <= minMs) return "";
+  const t = new Date(targetMs);
+  return use24h ? format24h(t.getHours(), t.getMinutes()) : `${format12h(t.getHours(), t.getMinutes())} ${t.getHours() < 12 ? "AM" : "PM"}`;
+}
+function formatRelativeDuration(deltaMs) {
+  const totalMin = Math.max(1, Math.ceil(deltaMs / 60000));
+  const days = Math.floor(totalMin / 1440), hours = Math.floor((totalMin % 1440) / 60), mins = totalMin % 60;
+  if (days > 0) return `${days}d ${hours}h`;
+  if (hours > 0 && mins > 0) return `${hours}h ${mins}m`;
+  if (hours > 0) return `${hours}h`;
+  return `${mins}m`;
+}
+function evalSinceToken(rest, nowMs, params) {
+  const lastDot = rest.lastIndexOf(".");
+  if (lastDot <= 0) return "";
+  const dateRaw = rest.slice(0, lastDot).trim(), field = rest.slice(lastDot + 1).trim().toLowerCase();
+  const dateStr = dateRaw.startsWith("@")
+    ? (params[dateRaw.slice(1)] ?? params[sanitizeCardId(dateRaw.slice(1))] ?? "")
+    : dateRaw;
+  const parts = dateStr.split("-");
+  if (parts.length !== 3) return "";
+  const y = parseInt(parts[0], 10), m = parseInt(parts[1], 10) - 1, day = parseInt(parts[2], 10);
+  if (![y, m, day].every(Number.isFinite)) return "";
+  const start = new Date(y, m, day, 0, 0, 0, 0);
+  const days = Math.max(0, Math.floor((nowMs - start.getTime()) / 86400000));
+  if (field === "days") return String(days);
+  if (field === "weeks") return String(Math.floor(days / 7));
+  if (field === "date") return `${MONTH_NAMES[start.getMonth()] || "Jan"} ${start.getDate()}, ${start.getFullYear()}`;
+  return "";
+}
+function evalCounterToken(rest, env, params) {
+  const lastDot = rest.lastIndexOf(".");
+  if (lastDot <= 0) return "";
+  const key = sanitizeCardId(rest.slice(0, lastDot));
+  const fieldRaw = rest.slice(lastDot + 1).trim(), field = fieldRaw.toLowerCase();
+  const value = env.counters[key] || 0;
+  if (field === "value") return String(value);
+  if (field === "streak") return String(Math.max(0, env.counterStreaks?.[key] || 0));
+  if (field.startsWith("pct:")) {
+    const spec = fieldRaw.slice(4).trim();
+    const goalStr = spec.startsWith("@") ? (params[spec.slice(1)] ?? params[sanitizeCardId(spec.slice(1))] ?? "") : spec;
+    const goal = parseInt(goalStr, 10);
+    if (!Number.isFinite(goal) || goal <= 0) return "0";
+    return String(Math.max(0, Math.min(100, Math.round((value * 100) / goal))));
+  }
+  return "";
+}
+function evalTimerToken(rest, env) {
+  const lastDot = rest.lastIndexOf(".");
+  if (lastDot <= 0) return "";
+  const key = sanitizeCardId(rest.slice(0, lastDot)), field = rest.slice(lastDot + 1).trim().toLowerCase();
+  const t = env.timers?.[key];
+  const active = Boolean(t && t.running && t.targetMs > env.nowMs);
+  const remMs = active ? Math.max(0, t.targetMs - env.nowMs) : (t && !t.running && t.remainingMs > 0 ? t.remainingMs : 0);
+  if (field === "target_ms") return active ? String(t.targetMs) : "0";
+  if (field === "running") return String(active);
+  if (field === "state") return active ? "RUNNING" : (t && !t.running && t.remainingMs > 0 ? "PAUSED" : "IDLE");
+  if (field === "remaining") {
+    if (remMs <= 0) return "00:00";
+    const s = Math.ceil(remMs / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    return h > 0 ? `${h}:${pad2(m)}:${pad2(sec)}` : `${pad2(m)}:${pad2(sec)}`;
+  }
+  return "";
+}
+
 function evalToken(expr, d, env, params) {
   if (expr.startsWith("param.")) {
     const key = expr.slice(6);
@@ -854,6 +1037,8 @@ function evalToken(expr, d, env, params) {
   const hour24 = d.getHours(), minute = d.getMinutes();
   const dayFraction = (hour24 * 60 + minute) / 1440;
   const exactYearPct = Math.max(0, Math.min(100, ((dayOfYear - 1 + dayFraction) / daysInYear) * 100));
+  const monIdx = (d.getDay() + 6) % 7;
+  const exactWeekPct = Math.max(0, Math.min(100, ((monIdx + dayFraction) / 7) * 100));
   const use24h = String(params.use24h ?? "true").toLowerCase() !== "false";
   const useF = String(params.fahrenheit ?? "false").toLowerCase() === "true";
 
@@ -862,8 +1047,11 @@ function evalToken(expr, d, env, params) {
     case "date.quarter": return String(Math.floor(monthIdx / 3) + 1);
     case "date.month": return String(monthIdx + 1);
     case "date.month_short": return MONTH_SHORTS[monthIdx] || "JAN";
+    case "date.month_name": return MONTH_FULL_NAMES[monthIdx] || "January";
     case "date.day": return String(dayOfMonth);
     case "date.weekday_short": return WEEKDAY_SHORTS[d.getDay()] || "";
+    case "date.weekday": return WEEKDAY_NAMES[d.getDay()] || "";
+    case "date.iso": return `${year}-${pad2(monthIdx + 1)}-${pad2(dayOfMonth)}`;
     case "date.week": return String(getWeekOfYear(d));
     case "date.weeks_in_year": return "52";
     case "time.hour24": return String(hour24);
@@ -871,13 +1059,18 @@ function evalToken(expr, d, env, params) {
     case "time.24h": return format24h(hour24, minute);
     case "time.12h": return format12h(hour24, minute);
     case "time.ampm": return hour24 < 12 ? "AM" : "PM";
+    case "time.greeting": return hour24 >= 5 && hour24 <= 11 ? "Good morning" : hour24 <= 16 ? "Good afternoon" : hour24 <= 21 ? "Good evening" : "Good night";
+    case "time.symbol": return hour24 >= 6 && hour24 <= 18 ? "sun" : "moon";
     case "year.day": return String(dayOfYear);
     case "year.days": return String(daysInYear);
     case "year.days_left": return String(Math.max(0, daysInYear - dayOfYear));
     case "year.pct": return String(Math.max(0, Math.min(100, Math.round(exactYearPct))));
     case "year.pct1": return exactYearPct.toFixed(1);
+    case "week.pct": return String(Math.max(0, Math.min(100, Math.round(exactWeekPct))));
     case "month.pct": return String(Math.max(0, Math.min(100, Math.round(((dayOfMonth - 1 + dayFraction) / daysInMonth) * 100))));
+    case "month.days_left": return String(Math.max(0, daysInMonth - dayOfMonth));
     case "day.pct": return String(Math.max(0, Math.min(100, Math.round(dayFraction * 100))));
+    case "day.hours_left": return String(Math.max(0, 23 - hour24));
     case "battery.pct": return String(env.batteryPct);
     case "battery.charging_bolt": return env.batteryCharging ? "⚡ " : "";
     case "battery.state": return env.batteryFull ? "FULL" : env.batteryCharging ? "CHARGING" : env.batteryPct <= 20 ? "LOW" : "HEALTHY";
@@ -897,15 +1090,30 @@ function evalToken(expr, d, env, params) {
     case "device.uptime": return env.uptimeShort;
     case "device.model": return env.deviceModel;
     case "device.android": return env.androidRelease;
+    case "alarm.set": return String(Boolean(env.nextAlarmMs && env.nextAlarmMs > env.nowMs));
+    case "alarm.time": return evalTimeAt(env.nextAlarmMs, env.nowMs, use24h);
+    case "alarm.day": return env.nextAlarmMs > env.nowMs ? (WEEKDAY_SHORTS[new Date(env.nextAlarmMs).getDay()] || "") : "";
+    case "alarm.in": return env.nextAlarmMs > env.nowMs ? formatRelativeDuration(env.nextAlarmMs - env.nowMs) : "";
+    case "next_event.has": return String(Boolean(env.nextEventTitle));
+    case "next_event.title": return env.nextEventTitle || "";
+    case "next_event.time": return (env.nextEventTitle && env.nextEventBeginMs) ? evalTimeAt(env.nextEventBeginMs, 0, use24h) : "";
+    case "next_event.in": {
+      if (!env.nextEventTitle || !env.nextEventBeginMs) return "";
+      const delta = env.nextEventBeginMs - env.nowMs;
+      return delta <= 60000 ? "Now" : `in ${formatRelativeDuration(delta)}`;
+    }
+    case "events.today_count": return String(Math.max(0, env.eventsTodayCount || 0));
+    case "media.playing": return String(Boolean(env.mediaPlaying));
+    case "media.title": return env.mediaTitle || "";
+    case "media.artist": return env.mediaArtist || "";
+    case "media.state": return (!env.mediaTitle && !env.mediaPlaying) ? "" : (env.mediaPlaying ? "PLAYING" : "PAUSED");
+    case "notif.count": return String(Math.max(0, env.notifCount || 0));
   }
   if (expr.startsWith("tz.")) return evalTzToken(expr.slice(3), env.nowMs, use24h, params);
   if (expr.startsWith("countdown.")) return evalCountdownToken(expr.slice(10), env.nowMs, daysInYear, params);
-  if (expr.startsWith("counter.")) {
-    const rest = expr.slice(8), dot = rest.lastIndexOf(".");
-    if (dot > 0 && rest.slice(dot + 1).trim().toLowerCase() === "value") {
-      return String(env.counters[sanitizeCardId(rest.slice(0, dot))] || 0);
-    }
-  }
+  if (expr.startsWith("since.")) return evalSinceToken(expr.slice(6), env.nowMs, params);
+  if (expr.startsWith("counter.")) return evalCounterToken(expr.slice(8), env, params);
+  if (expr.startsWith("timer.")) return evalTimerToken(expr.slice(6), env);
   return "";
 }
 
@@ -1039,6 +1247,12 @@ function evaluateDslCard(card, env, overrides = {}) {
       if (source === "year.months") {
         const mIdx = d.getMonth();
         for (let m = 0; m < 12; m++) values.push(m < mIdx ? 3 : m === mIdx ? 2 : 0);
+      } else if (source === "week.days") {
+        const monIdx = (d.getDay() + 6) % 7;
+        for (let di = 0; di < 7; di++) values.push(di < monIdx ? 3 : di === monIdx ? 2 : 0);
+      } else if (source.startsWith("counter.") && source.endsWith(".week")) {
+        const key = sanitizeCardId(source.slice(8, -5));
+        values = (env.counterWeeks?.[key] || [0,0,0,0,0,0,0]).slice(0, 7).map(v => Math.max(0, Math.min(3, v)));
       } else if (Array.isArray(src.values)) {
         values = src.values.slice(0, EXT_MAX_DOTS).map(v => typeof v === "boolean" ? (v ? 1 : 0) : Math.max(0, Math.min(3, parseInt(v, 10) || 0)));
       }
@@ -1050,7 +1264,9 @@ function evaluateDslCard(card, env, overrides = {}) {
       const source = String(src.source || "").trim().toLowerCase();
       let values = source === "ram.history"
         ? env.ramHistory.slice(0, EXT_MAX_SPARKLINE_POINTS)
-        : (Array.isArray(src.values) ? src.values.slice(0, EXT_MAX_SPARKLINE_POINTS).map(Number).filter(Number.isFinite) : []);
+        : source === "battery.history"
+          ? (env.batteryHistory || []).slice(0, EXT_MAX_SPARKLINE_POINTS)
+          : (Array.isArray(src.values) ? src.values.slice(0, EXT_MAX_SPARKLINE_POINTS).map(Number).filter(Number.isFinite) : []);
       if (values.length >= 2) {
         outBlocks.push({
           type: "sparkline", values,
@@ -1102,18 +1318,39 @@ function evaluateDslCard(card, env, overrides = {}) {
     }
   }
 
-  return {
+  let colors = null;
+  if (card.colors && typeof card.colors === "object" && !Array.isArray(card.colors)) {
+    const bg = sanitizeHexColor(resolveCardTokens(card.colors.bg ?? "", env, params));
+    const text = sanitizeHexColor(resolveCardTokens(card.colors.text ?? "", env, params));
+    const accent = sanitizeHexColor(resolveCardTokens(card.colors.accent ?? "", env, params));
+    if (bg || text || accent) {
+      colors = {};
+      if (bg) colors.bg = bg;
+      if (text) colors.text = text;
+      if (accent) colors.accent = accent;
+    }
+  }
+
+  const out = {
     title: sanitizeText(resolveCardTokens(card.name || card.id || "Card", env, params), 40),
     subtitle: sanitizeText(resolveCardTokens(card.subtitle || "", env, params), 120),
     footer: sanitizeText(resolveCardTokens(card.footer || "", env, params), 40),
     blocks: outBlocks
   };
+  if (colors) out.colors = colors;
+  return out;
 }
 
 /* ============================================================================
  * 3. App State & Android Card Renderer
  * ==========================================================================*/
 const $ = s => document.querySelector(s);
+
+const MEDIA_TRACKS = [
+  ["Midnight City", "M83"],
+  ["Teardrop", "Massive Attack"],
+  ["Windowlicker", "Aphex Twin"]
+];
 
 const state = {
   card: JSON.parse(JSON.stringify(STARTERS[0].card)),
@@ -1122,17 +1359,25 @@ const state = {
   dark: false,
   jsonMode: "dsl",   // dsl | ext
   counters: { water: 5 },
+  timers: {},
+  mediaIdx: 0,
+  mediaPlaying: true,
   parseError: null
 };
 
 function currentEnv() {
+  const nowMs = Date.now();
+  const [mTitle, mArtist] = MEDIA_TRACKS[state.mediaIdx % MEDIA_TRACKS.length];
+  const waterVal = state.counters.water || 0;
+  const waterTodayLvl = waterVal <= 0 ? 0 : waterVal === 1 ? 1 : waterVal <= 3 ? 2 : 3;
   return {
-    nowMs: Date.now(),
+    nowMs,
     batteryPct: 84,
     batteryCharging: false,
     batteryFull: false,
     batteryTempC: 28.0,
     batteryVolts: 4.18,
+    batteryHistory: [96, 94, 93, 91, 90, 88, 87, 86, 85, 84],
     ramUsedGb: 4.6,
     ramTotalGb: 8.0,
     ramPct: 58,
@@ -1143,7 +1388,18 @@ function currentEnv() {
     uptimeShort: "2d 6h",
     deviceModel: "Pixel 9",
     androidRelease: "16",
-    counters: { ...state.counters }
+    counters: { ...state.counters },
+    counterStreaks: { water: waterVal > 0 ? 4 : 3 },
+    counterWeeks: { water: [2, 3, 0, 3, 3, 3, waterTodayLvl] },
+    timers: state.timers,
+    nextAlarmMs: nowMs + 8 * 3600000 + 35 * 60000,
+    mediaTitle: mTitle,
+    mediaArtist: mArtist,
+    mediaPlaying: state.mediaPlaying,
+    nextEventTitle: "Design Review",
+    nextEventBeginMs: nowMs + 25 * 60000,
+    eventsTodayCount: 3,
+    notifCount: 4
   };
 }
 
@@ -1176,12 +1432,26 @@ function inkOn(hex) {
 
 function renderCard(card, payload) {
   const pal = getPalette();
+  const c = payload?.colors || null;
   const { w, h } = parseCardSize(card.size);
   const compact = h <= 1, snug = !compact && h <= 2;
   const floating = state.surface === "floating";
-  const ink = floating
-    ? { floating: true, primaryText: "#FFFFFF", secondaryText: "rgba(255,255,255,0.8)", accent: pal.signalInk, signal: pal.signalInk, track: "rgba(255,255,255,0.22)", shadow: true }
-    : { floating: false, primaryText: pal.onSurface, secondaryText: pal.onSurfaceVariant, accent: pal.primary, signal: pal.signalInk, track: pal.surfaceHigh, shadow: false };
+
+  let ink;
+  if (floating) {
+    const fg = c?.text || "#FFFFFF";
+    const acc = c?.accent || pal.signalInk;
+    ink = { floating: true, primaryText: fg, secondaryText: hexToRgba(fg, 0.8), accent: acc, signal: acc, track: hexToRgba(fg, 0.22), shadow: true };
+  } else {
+    const customBg = c?.bg || null;
+    const primary = c?.text || (customBg ? inkOn(customBg) : pal.onSurface);
+    const hasCustomBase = Boolean(c?.text || customBg);
+    const secondary = hasCustomBase ? hexToRgba(primary, 0.72) : pal.onSurfaceVariant;
+    const track = hasCustomBase ? hexToRgba(primary, 0.16) : pal.surfaceHigh;
+    const acc = c?.accent || (hasCustomBase ? primary : pal.primary);
+    const sig = c?.accent || pal.signalInk;
+    ink = { floating: false, primaryText: primary, secondaryText: secondary, accent: acc, signal: sig, track, shadow: false };
+  }
 
   const singleVisual = payload && payload.blocks.length === 1 && !payload.footer &&
     (payload.blocks[0].type === "ring" || payload.blocks[0].type === "clock");
@@ -1200,6 +1470,11 @@ function renderCard(card, payload) {
 
   if (floating) {
     box.style.background = "transparent";
+  } else if (c?.bg) {
+    const lightBg = inkOn(c.bg) === "#15171A";
+    box.style.background = state.surface === "tint" ? hexToRgba(c.bg, 0.74) : c.bg;
+    box.style.border = `1px solid ${lightBg ? "rgba(0,0,0,0.14)" : "rgba(255,255,255,0.18)"}`;
+    if (state.surface === "tint") box.style.backdropFilter = "blur(10px)";
   } else if (state.surface === "tint") {
     box.style.background = hexToRgba(pal.surfaceContainer, 0.72);
     box.style.border = `1px solid ${hexToRgba(pal.outlineVariant, 0.6)}`;
@@ -1239,8 +1514,8 @@ function renderCard(card, payload) {
   const toneBgFg = tone => {
     if (tone === "ok") return [pal.on, inkOn(pal.on)];
     if (tone === "warn") return [pal.error, pal.onError];
-    if (tone === "accent") return [pal.signalInk, inkOn(pal.signalInk)];
-    return floating ? ["rgba(0,0,0,0.34)", "#FFFFFF"] : [pal.surfaceHigh, pal.onSurfaceVariant];
+    if (tone === "accent") return [ink.signal, inkOn(ink.signal)];
+    return floating ? ["rgba(0,0,0,0.34)", "#FFFFFF"] : [ink.track, ink.secondaryText];
   };
   const toneStroke = tone => tone === "ok" ? pal.on : tone === "warn" ? pal.error : tone === "accent" ? ink.signal : ink.primaryText;
 
@@ -1319,7 +1594,7 @@ function renderCard(card, payload) {
       el = document.createElement("div"); el.className = "vc-dots";
       const dotSz = compact ? 10 : 12;
       b.values.forEach((lvl, i) => {
-        const dCol = lvl <= 0 ? ink.track : lvl === 1 ? hexToRgba(pal.signalInk, 0.47) : lvl === 2 ? hexToRgba(pal.signalInk, 0.73) : pal.signalInk;
+        const dCol = lvl <= 0 ? ink.track : lvl === 1 ? hexToRgba(ink.signal, 0.47) : lvl === 2 ? hexToRgba(ink.signal, 0.73) : ink.signal;
         const item = document.createElement("div"); item.className = "vc-dot-item";
         const dot = document.createElement("div"); dot.style.width = dot.style.height = `${dotSz}px`; dot.style.borderRadius = "50%"; dot.style.background = dCol;
         item.append(dot);
@@ -1333,7 +1608,7 @@ function renderCard(card, payload) {
       const c = document.createElement("canvas");
       c.style.width = "100%"; c.style.height = `${chartH}px`; c.style.display = "block";
       c.dataset.canvasKind = "sparkline";
-      c._sparkData = { values: b.values, bars: b.bars, strokeColor: ink.accent, dotColor: pal.signalInk, floating, height: chartH };
+      c._sparkData = { values: b.values, bars: b.bars, strokeColor: ink.accent, dotColor: ink.signal, floating, height: chartH };
       el.append(c);
       if (!compact && !snug && (b.minLabel || b.maxLabel)) {
         const lbls = document.createElement("div"); lbls.className = "vc-spark-labels";
@@ -1500,6 +1775,39 @@ function runAction(raw) {
     renderPreview();
     if (state.jsonMode === "ext") syncEditorText();
     toast(`${key} → ${state.counters[key]}`);
+  } else if (act.startsWith("timer:")) {
+    const [, rawKey, op, minsRaw] = act.split(":");
+    const key = sanitizeCardId(rawKey);
+    if (!key) return;
+    const nowMs = Date.now();
+    if (op === "reset") {
+      delete state.timers[key];
+      toast(`Timer "${key}" reset`);
+    } else if (op === "toggle") {
+      const cur = state.timers[key];
+      const active = cur && cur.running && cur.targetMs > nowMs;
+      if (active) {
+        state.timers[key] = { targetMs: 0, remainingMs: Math.max(0, cur.targetMs - nowMs), running: false };
+        toast(`Timer "${key}" paused`);
+      } else if (cur && !cur.running && cur.remainingMs > 0) {
+        state.timers[key] = { targetMs: nowMs + cur.remainingMs, remainingMs: cur.remainingMs, running: true };
+        toast(`Timer "${key}" resumed`);
+      } else {
+        const mins = Math.max(1, Math.min(180, parseInt(minsRaw, 10) || 25));
+        const dur = mins * 60000;
+        state.timers[key] = { targetMs: nowMs + dur, remainingMs: dur, running: true };
+        toast(`Timer "${key}" started (${mins}m)`);
+      }
+    }
+    renderPreview();
+    if (state.jsonMode === "ext") syncEditorText();
+  } else if (act.startsWith("media:")) {
+    if (act === "media:toggle") state.mediaPlaying = !state.mediaPlaying;
+    else if (act === "media:next") { state.mediaIdx = (state.mediaIdx + 1) % MEDIA_TRACKS.length; state.mediaPlaying = true; }
+    else if (act === "media:prev") { state.mediaIdx = (state.mediaIdx + MEDIA_TRACKS.length - 1) % MEDIA_TRACKS.length; state.mediaPlaying = true; }
+    renderPreview();
+    if (state.jsonMode === "ext") syncEditorText();
+    toast(state.mediaPlaying ? `Playing ${MEDIA_TRACKS[state.mediaIdx][0]}` : "Paused");
   } else if (act.startsWith("copy:")) {
     navigator.clipboard?.writeText(act.slice(5)).catch(() => {});
     toast(`Copied: ${act.slice(5, 42)}`);
@@ -1525,7 +1833,21 @@ function renderPreview() {
   holder.replaceChildren(renderCard(state.card, payload));
   requestAnimationFrame(() => drawCanvases(holder));
 
+  syncColorChips();
   renderStatus();
+}
+
+function syncColorChips() {
+  const pal = getPalette();
+  const c = state.card && typeof state.card.colors === "object" && !Array.isArray(state.card.colors) ? state.card.colors : {};
+  const bg = sanitizeHexColor(c.bg), text = sanitizeHexColor(c.text), acc = sanitizeHexColor(c.accent);
+  $("#colBg").value = bg || pal.surfaceContainer;
+  $("#colText").value = text || pal.onSurface;
+  $("#colAccent").value = acc || pal.signalInk;
+  $("#chipBg").classList.toggle("active", Boolean(bg));
+  $("#chipText").classList.toggle("active", Boolean(text));
+  $("#chipAccent").classList.toggle("active", Boolean(acc));
+  $("#colReset").hidden = !(bg || text || acc);
 }
 
 function renderStatus() {
@@ -1601,29 +1923,31 @@ What I want: <describe your card here>
 
 Rules:
 - Reply with ONE valid JSON object only.
-- Top-level: "v": 1, "id" (^[a-z][a-z0-9_-]{0,31}$), "name", "size" ("WxH", W 2..6, H 1..6), "refresh" ("minute"|"battery"|"static"), optional "params" (max 8: text/toggle/date/int/choice/tz), "blocks" (1..6).
+- Top-level: "v": 1, "id" (^[a-z][a-z0-9_-]{0,31}$), "name", "size" ("WxH", W 2..6, H 1..6), "refresh" ("minute"|"battery"|"static"), optional "colors": { "bg": "#RRGGBB", "text": "#RRGGBB", "accent": "#RRGGBB" }, optional "params" (max 8: text/toggle/date/int/choice/tz), "blocks" (1..6).
 - Block types:
   - hero: { type, label, value, detail, badge, tone("neutral"|"accent"|"ok"|"warn"), symbol, progress(0..100), chronometerTargetMs, countDown, when }
   - ring: { type, value(0..100), label, text, subtext, tone, when }
   - clock: { type, hour, minute, label, day, showDate, when }
   - columns: { type, items(2..4): [{ label, value, symbol }], when }
-  - sparkline: { type, source("ram.history") or values(2..24), style("line"|"bars"), minLabel, maxLabel, when }
-  - dots: { type, source("year.months") or values(1..14 ints 0..3), labels, when }
+  - sparkline: { type, source("ram.history"|"battery.history") or values(2..24), style("line"|"bars"), minLabel, maxLabel, when }
+  - dots: { type, source("year.months"|"week.days"|"counter.<key>.week") or values(1..14 ints 0..3), labels, when }
   - rows: { type, items(1..6): [{ title, subtitle, value, symbol, lines(1..2), progress, actionId, copyText }], when }
   - chips: { type, items(1..3): [{ label, symbol, actionId, inline, copyText }], when }
 - Symbols: ${EXT_SYMBOLS.join(", ")}.
-- Tap actions: counter:<key>:+1|:-1|:reset, copy:<text>, vulcan:search|now|settings|notifications|quicksettings.
-- Tokens: date.{year,quarter,month,month_short,day,weekday_short,week,weeks_in_year}, time.{24h,12h,ampm,hour24,minute}, year.{day,days,days_left,pct,pct1}, month.pct, day.pct, battery.{pct,state,state_label,tone,charging_bolt,temp,temp_c,temp_f,volts}, ram.{pct,used_gb,total_gb,free_gb}, storage.{pct,free_gb,total_gb}, device.{uptime,model,android}, tz.<zone>.{code,24h,12h,time,symbol,offset}, countdown.<YYYY-MM-DD>.{days,pct,date,epoch_ms}, counter.<key>.value, param.<key>.
+- Tap actions: counter:<key>:+1|:-1|:reset, timer:<key>:toggle:<minutes>|reset, media:toggle|next|prev, copy:<text>, vulcan:search|now|settings|notifications|quicksettings.
+- Tokens: date.{year,quarter,month,month_short,month_name,day,weekday_short,weekday,iso,week,weeks_in_year}, time.{24h,12h,ampm,hour24,minute,greeting,symbol}, year.{day,days,days_left,pct,pct1}, week.pct, month.{pct,days_left}, day.{pct,hours_left}, battery.{pct,state,state_label,tone,charging_bolt,temp,temp_c,temp_f,volts}, ram.{pct,used_gb,total_gb,free_gb}, storage.{pct,free_gb,total_gb}, device.{uptime,model,android}, alarm.{set,time,day,in}, tz.<zone>.{code,24h,12h,time,symbol,offset}, countdown.<YYYY-MM-DD>.{days,pct,date,epoch_ms}, since.<YYYY-MM-DD>.{days,weeks,date}, counter.<key>.{value,streak,pct:<goal|@param>}, timer.<key>.{target_ms,running,state,remaining}, next_event.{has,title,time,in}, events.today_count, media.{playing,title,artist,state}, notif.count, param.<key>.
 
 Current card:
 ${JSON.stringify(state.card, null, 2)}`;
 }
 
 const TOKEN_GROUPS = [
-  { name: "Date & time", tokens: ["{date.year}","{date.quarter}","{date.month}","{date.month_short}","{date.day}","{date.weekday_short}","{date.week}","{date.weeks_in_year}","{time.24h}","{time.12h}","{time.ampm}","{year.day}","{year.days}","{year.days_left}","{year.pct}","{year.pct1}","{month.pct}","{day.pct}"] },
-  { name: "Battery & device", tokens: ["{battery.pct}","{battery.state}","{battery.state_label}","{battery.tone}","{battery.charging_bolt}","{battery.temp}","{battery.volts}","{ram.pct}","{ram.used_gb}","{ram.total_gb}","{storage.free_gb}","{storage.pct}","{device.uptime}"] },
-  { name: "World clocks, countdowns & counters", tokens: ["{tz.TYO.time}","{tz.LON.24h}","{tz.NYC.12h}","{tz.TYO.symbol}","{tz.TYO.code}","{countdown.2027-01-01.days}","{countdown.2027-01-01.pct}","{countdown.2027-01-01.date}","{counter.water.value}"] },
-  { name: "Tap actions", tokens: ["counter:water:+1","counter:water:-1","counter:water:reset","copy:{date.year}-{date.month}-{date.day}","vulcan:search","vulcan:now"] }
+  { name: "Date, time & progress", tokens: ["{date.year}","{date.quarter}","{date.month}","{date.month_short}","{date.month_name}","{date.day}","{date.weekday}","{date.weekday_short}","{date.iso}","{date.week}","{time.24h}","{time.12h}","{time.greeting}","{time.symbol}","{year.pct1}","{year.days_left}","{week.pct}","{month.pct}","{month.days_left}","{day.pct}","{day.hours_left}"] },
+  { name: "Alarm, countdowns, since & timers", tokens: ["{alarm.set}","{alarm.time}","{alarm.day}","{alarm.in}","{countdown.2027-01-01.days}","{countdown.2027-01-01.pct}","{countdown.2027-01-01.date}","{since.2026-01-01.days}","{since.2026-01-01.weeks}","{timer.focus.target_ms}","{timer.focus.running}","{timer.focus.state}","{timer.focus.remaining}"] },
+  { name: "Counters & habits", tokens: ["{counter.water.value}","{counter.water.pct:8}","{counter.water.streak}"] },
+  { name: "Calendar, media & notifications (optional)", tokens: ["{next_event.has}","{next_event.title}","{next_event.time}","{next_event.in}","{events.today_count}","{media.playing}","{media.title}","{media.artist}","{media.state}","{notif.count}"] },
+  { name: "Battery, device & world clocks", tokens: ["{battery.pct}","{battery.state}","{battery.tone}","{battery.charging_bolt}","{battery.temp}","{battery.volts}","{ram.pct}","{ram.used_gb}","{ram.total_gb}","{storage.free_gb}","{device.uptime}","{tz.TYO.time}","{tz.LON.24h}","{tz.NYC.12h}","{tz.TYO.symbol}","{tz.TYO.code}"] },
+  { name: "Tap actions", tokens: ["counter:water:+1","counter:water:-1","counter:water:reset","timer:focus:toggle:25","timer:focus:reset","media:toggle","media:next","media:prev","copy:{date.iso}","vulcan:search","vulcan:now"] }
 ];
 
 function toast(msg) {
@@ -1720,6 +2044,25 @@ $("#surfaceSeg").addEventListener("click", e => {
 $("#modeSeg").addEventListener("click", e => {
   const b = e.target.closest("button[data-dark]"); if (!b) return;
   state.dark = b.dataset.dark === "true"; syncStageSegs(); saveDraft(); renderPreview();
+});
+function setCardColor(key, hex) {
+  if (state.parseError) return toast("Fix JSON syntax first");
+  if (!state.card.colors || typeof state.card.colors !== "object" || Array.isArray(state.card.colors)) state.card.colors = {};
+  state.card.colors[key] = hex.toUpperCase();
+  syncEditorText();
+  saveDraft();
+  renderPreview();
+}
+$("#colBg").addEventListener("input", e => setCardColor("bg", e.target.value));
+$("#colText").addEventListener("input", e => setCardColor("text", e.target.value));
+$("#colAccent").addEventListener("input", e => setCardColor("accent", e.target.value));
+$("#colReset").addEventListener("click", () => {
+  if (state.parseError) return toast("Fix JSON syntax first");
+  delete state.card.colors;
+  syncEditorText();
+  saveDraft();
+  renderPreview();
+  toast("Using Vulcan theme colors");
 });
 $("#jsonModeSeg").addEventListener("click", e => {
   const b = e.target.closest("button[data-mode]"); if (!b) return;

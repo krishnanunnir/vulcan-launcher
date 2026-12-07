@@ -271,6 +271,9 @@ sealed class CardBlock {
     ) : CardBlock()
 }
 
+/** Optional custom `#RRGGBB` color overrides declared on a card (`"colors": {"bg", "text", "accent"}`). */
+data class CardColors(val bg: Int? = null, val text: Int? = null, val accent: Int? = null)
+
 /** Decoded card payload for Home and Now page. */
 data class CardPayload(
     val title: String,
@@ -278,6 +281,7 @@ data class CardPayload(
     val blocks: List<CardBlock> = emptyList(),
     val footer: String = "",
     val expiresAt: Long = 0L,
+    val colors: CardColors? = null,
 ) {
     /** All row indices referenced in this card (for pairing `"row_taps"` PendingIntents). */
     fun rowSourceIndices(): List<Int> =
@@ -438,6 +442,14 @@ fun fallbackPrefix(label: String): String =
     sanitizePrefix(label.trim().substringBefore(' ').ifEmpty { label }).ifEmpty { "ext" }
 
 fun sanitizeSymbol(raw: String?): String? = raw?.trim()?.takeIf { it in EXT_SYMBOLS }
+
+/** Parses an opaque `#RRGGBB` color into ARGB Int, or null if invalid. */
+fun sanitizeHexColor(raw: String?): Int? {
+    val s = raw?.trim() ?: return null
+    if (s.length != 7 || s[0] != '#') return null
+    val rgb = s.substring(1).toIntOrNull(16) ?: return null
+    return (0xFF shl 24) or (rgb and 0x00FFFFFF)
+}
 
 fun parseCapabilities(raw: String?): Set<ExtCap> {
     if (raw.isNullOrBlank()) return emptySet()
@@ -682,8 +694,22 @@ fun decodeCardJson(
         decodeChipsArray(obj.optJSONArray("chips")).takeIf { it.isNotEmpty() }?.let { blocks += CardBlock.Chips(it) }
     }
     if (subtitle.isEmpty() && blocks.isEmpty()) return DecodeResult.Ok(null)
+    val colors =
+        obj.optJSONObject("colors")?.let { cObj ->
+            val bg = sanitizeHexColor(cObj.opt("bg") as? String)
+            val text = sanitizeHexColor(cObj.opt("text") as? String)
+            val accent = sanitizeHexColor(cObj.opt("accent") as? String)
+            if (bg != null || text != null || accent != null) CardColors(bg, text, accent) else null
+        }
     return DecodeResult.Ok(
-        CardPayload(title = title, subtitle = subtitle, blocks = blocks, footer = footer, expiresAt = expiresAt),
+        CardPayload(
+            title = title,
+            subtitle = subtitle,
+            blocks = blocks,
+            footer = footer,
+            expiresAt = expiresAt,
+            colors = colors,
+        ),
     )
 }
 

@@ -16,6 +16,7 @@ import dev.vulcanlauncher.home.CachedExtCard
 import dev.vulcanlauncher.home.CardStore
 import dev.vulcanlauncher.home.ExtensionsRuntime
 import dev.vulcanlauncher.home.buildExtCardBody
+import dev.vulcanlauncher.home.cardSurfaceBackground
 import dev.vulcanlauncher.home.refreshLocalCards
 import dev.vulcanlauncher.model.BUILTIN_CARDS
 import dev.vulcanlauncher.model.CARD_MAX_DSL_BYTES
@@ -213,7 +214,8 @@ private fun SettingsActivity.cardShowcaseTile(
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             background =
-                if (m3.housing) well(18 * dp)
+                if (payload?.colors?.bg != null) cardSurfaceBackground("card", payload.colors, radiusDp = 18f)
+                else if (m3.housing) well(18 * dp)
                 else
                     rounded(
                         m3.surfaceContainer,

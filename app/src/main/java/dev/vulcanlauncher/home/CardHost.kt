@@ -1,17 +1,27 @@
 package dev.vulcanlauncher.home
 
+import android.Manifest
 import android.app.ActivityManager
+import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentName
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
 import android.os.SystemClock
+import android.provider.CalendarContract
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -19,6 +29,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import dev.vulcanlauncher.BadgeService
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.model.BUILTIN_CARDS
@@ -31,10 +42,12 @@ import dev.vulcanlauncher.model.CardBlock
 import dev.vulcanlauncher.model.CardParamType
 import dev.vulcanlauncher.model.CardRefresh
 import dev.vulcanlauncher.model.CardTemplate
+import dev.vulcanlauncher.model.CardTimerState
 import dev.vulcanlauncher.model.DecodeResult
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.LocalCardEnv
 import dev.vulcanlauncher.model.WORLD_TZ_PRESETS
+import dev.vulcanlauncher.model.computeCounterHistory
 import dev.vulcanlauncher.model.effectiveCardParams
 import dev.vulcanlauncher.model.encodeCardLink
 import dev.vulcanlauncher.model.evaluateDslCard
@@ -50,6 +63,8 @@ import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.text
 import java.io.File
+import java.util.Calendar
+import java.util.Locale
 import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONObject
@@ -145,6 +160,8 @@ class CardHost(private val a: MainActivity) {
     private var allByIdCache: Map<String, CardTemplate>? = null
     private var paramsCache: MutableMap<String, Map<String, String>>? = null
     private var countersCache: MutableMap<String, Int>? = null
+    private var counterDaysCache: MutableMap<String, MutableMap<String, Int>>? = null
+    private var timersCache: MutableMap<String, CardTimerState>? = null
 
     private var lastPassUptimeMs = 0L
     private var lastPassEnv: LocalCardEnv? = null
@@ -152,7 +169,8 @@ class CardHost(private val a: MainActivity) {
     private var lastBatterySignature: String? = null
 
     private val ramSamples = ArrayDeque<Float>(16)
-    private var lastRamSampleMinute = -1L
+    private val batterySamples = ArrayDeque<Float>(16)
+    private var lastSampleMinute = -1L
 
     @Volatile private var storageFreeGb = 0f
     @Volatile private var storageTotalGb = 0f
@@ -161,11 +179,20 @@ class CardHost(private val a: MainActivity) {
     @Volatile private var storageLoading = false
     @Volatile private var lastStorageRefreshMs = 0L
 
+    @Volatile private var nextEventTitle = ""
+    @Volatile private var nextEventBeginMs = 0L
+    @Volatile private var eventsTodayCount = 0
+    @Volatile private var calendarLoaded = false
+    @Volatile private var calendarLoading = false
+    @Volatile private var lastCalendarRefreshMs = 0L
+
     fun invalidateCache() {
         savedCache = null
         allByIdCache = null
         paramsCache = null
         countersCache = null
+        counterDaysCache = null
+        timersCache = null
         lastPassEnv = null
     }
 
@@ -261,11 +288,11 @@ class CardHost(private val a: MainActivity) {
         a.store.data.edit().putString(CARD_PARAMS_KEY, root.toString()).apply()
     }
 
-    private fun allCountersMap(): MutableMap<String, Int> {
-        countersCache?.let {
-            return it
-        }
+    private fun loadStateIfNeeded() {
+        if (countersCache != null && counterDaysCache != null && timersCache != null) return
         val counters = LinkedHashMap<String, Int>()
+        val counterDays = LinkedHashMap<String, MutableMap<String, Int>>()
+        val timers = LinkedHashMap<String, CardTimerState>()
         val raw = a.store.data.getString(CARD_STATE_KEY, null)
         if (!raw.isNullOrBlank()) {
             val stateObj = runCatching { JSONObject(raw) }.getOrNull()
@@ -276,24 +303,232 @@ class CardHost(private val a: MainActivity) {
                     counters[k] = cObj.optInt(k, 0).coerceIn(0, 99_999)
                 }
             }
+            stateObj?.optJSONObject("counterDays")?.let { dObj ->
+                val keys = dObj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val perDay = dObj.optJSONObject(k) ?: continue
+                    val map = LinkedHashMap<String, Int>()
+                    val dk = perDay.keys()
+                    while (dk.hasNext()) {
+                        val dateKey = dk.next()
+                        map[dateKey] = perDay.optInt(dateKey, 0).coerceIn(0, 99_999)
+                    }
+                    counterDays[k] = map
+                }
+            }
+            stateObj?.optJSONObject("timers")?.let { tObj ->
+                val keys = tObj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val entry = tObj.optJSONObject(k) ?: continue
+                    timers[k] =
+                        CardTimerState(
+                            targetMs = entry.optLong("targetMs", 0L).coerceAtLeast(0L),
+                            remainingMs = entry.optLong("remainingMs", 0L).coerceAtLeast(0L),
+                            running = entry.optBoolean("running", false),
+                        )
+                }
+            }
         }
         countersCache = counters
-        return counters
+        counterDaysCache = counterDays
+        timersCache = timers
+    }
+
+    private fun allCountersMap(): MutableMap<String, Int> {
+        loadStateIfNeeded()
+        return countersCache!!
+    }
+
+    private fun allCounterDaysMap(): MutableMap<String, MutableMap<String, Int>> {
+        loadStateIfNeeded()
+        return counterDaysCache!!
+    }
+
+    private fun allTimersMap(): MutableMap<String, CardTimerState> {
+        loadStateIfNeeded()
+        return timersCache!!
+    }
+
+    private fun persistCardState() {
+        val root = JSONObject()
+        val counters = allCountersMap()
+        if (counters.isNotEmpty()) {
+            val cObj = JSONObject()
+            for ((k, v) in counters) cObj.put(k, v)
+            root.put("counters", cObj)
+        }
+        val counterDays = allCounterDaysMap()
+        if (counterDays.isNotEmpty()) {
+            val dObj = JSONObject()
+            for ((k, dayMap) in counterDays) {
+                val perDay = JSONObject()
+                for (dk in dayMap.keys.sortedDescending().take(14)) {
+                    perDay.put(dk, dayMap[dk] ?: 0)
+                }
+                if (perDay.length() > 0) dObj.put(k, perDay)
+            }
+            if (dObj.length() > 0) root.put("counterDays", dObj)
+        }
+        val timers = allTimersMap()
+        if (timers.isNotEmpty()) {
+            val tObj = JSONObject()
+            for ((k, t) in timers) {
+                tObj.put(
+                    k,
+                    JSONObject()
+                        .put("targetMs", t.targetMs)
+                        .put("remainingMs", t.remainingMs)
+                        .put("running", t.running),
+                )
+            }
+            root.put("timers", tObj)
+        }
+        a.store.data.edit().putString(CARD_STATE_KEY, root.toString()).apply()
+    }
+
+    private fun todayIso(nowMs: Long): String {
+        val cal = Calendar.getInstance().apply { timeInMillis = nowMs }
+        return String.format(
+            Locale.US,
+            "%04d-%02d-%02d",
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH) + 1,
+            cal.get(Calendar.DAY_OF_MONTH),
+        )
     }
 
     /** Returns a cached pass [LocalCardEnv] (reused across all placed cards in one `render()` pass). */
-    fun passEnv(needsStorage: Boolean = false): LocalCardEnv {
+    fun passEnv(
+        needsStorage: Boolean = false,
+        needsCalendar: Boolean = false,
+        needsMedia: Boolean = false,
+        needsAlarm: Boolean = false,
+    ): LocalCardEnv {
         val uptime = SystemClock.uptimeMillis()
         val cached = lastPassEnv
         if (cached != null && uptime - lastPassUptimeMs < 400L) {
             if (needsStorage) maybeRefreshStorageAsync()
-            return cached
+            if (needsCalendar) maybeRefreshCalendarAsync()
+            if (!needsMedia || cached.mediaTitle.isNotEmpty() || cached.mediaPlaying) {
+                if (!needsAlarm || cached.nextAlarmMs > 0L) return cached
+            }
         }
-        return readLocalEnv(needsStorage = needsStorage).also {
-            lastPassEnv = it
-            lastPassUptimeMs = uptime
-        }
+        return readLocalEnv(
+                needsStorage = needsStorage,
+                needsCalendar = needsCalendar,
+                needsMedia = needsMedia,
+                needsAlarm = needsAlarm,
+            )
+            .also {
+                lastPassEnv = it
+                lastPassUptimeMs = uptime
+            }
     }
+
+    private fun maybeRefreshCalendarAsync() {
+        val now = SystemClock.uptimeMillis()
+        if (calendarLoading) return
+        if (calendarLoaded && now - lastCalendarRefreshMs < 60_000L) return
+        if (app.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
+            nextEventTitle = ""
+            nextEventBeginMs = 0L
+            eventsTodayCount = 0
+            calendarLoaded = true
+            lastCalendarRefreshMs = now
+            return
+        }
+        calendarLoading = true
+        val scheduled = runCatching {
+            ExtensionsRuntime.executeOrch {
+                try {
+                    val nowMs = System.currentTimeMillis()
+                    val endOfDay =
+                        Calendar.getInstance()
+                            .apply {
+                                timeInMillis = nowMs
+                                set(Calendar.HOUR_OF_DAY, 23)
+                                set(Calendar.MINUTE, 59)
+                                set(Calendar.SECOND, 59)
+                                set(Calendar.MILLISECOND, 999)
+                            }
+                            .timeInMillis
+                    val uri =
+                        CalendarContract.Instances.CONTENT_URI.buildUpon()
+                            .also {
+                                ContentUris.appendId(it, nowMs)
+                                ContentUris.appendId(it, nowMs + 7 * 86_400_000L)
+                            }
+                            .build()
+                    var firstTitle = ""
+                    var firstBegin = 0L
+                    var todayCount = 0
+                    runCatching {
+                        app.contentResolver
+                            .query(
+                                uri,
+                                arrayOf(
+                                    CalendarContract.Instances.TITLE,
+                                    CalendarContract.Instances.BEGIN,
+                                    CalendarContract.Instances.END,
+                                    CalendarContract.Instances.ALL_DAY,
+                                ),
+                                "${CalendarContract.Instances.VISIBLE}=1 AND ${CalendarContract.Instances.SELF_ATTENDEE_STATUS}!=${CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED}",
+                                null,
+                                "${CalendarContract.Instances.BEGIN} ASC",
+                            )
+                            ?.use { c ->
+                                var scanned = 0
+                                while (c.moveToNext() && scanned < 32) {
+                                    scanned++
+                                    val allDay = c.getInt(3) == 1
+                                    val begin = c.getLong(1)
+                                    val end = c.getLong(2)
+                                    if (end <= nowMs) continue
+                                    val title = sanitizeText(c.getString(0), 60)
+                                    if (title.isEmpty()) continue
+                                    if (firstTitle.isEmpty()) {
+                                        firstTitle = title
+                                        firstBegin = if (allDay) nowMs else begin
+                                    }
+                                    if (!allDay && begin <= endOfDay) todayCount++
+                                }
+                            }
+                    }
+                    val changed =
+                        !calendarLoaded ||
+                            firstTitle != nextEventTitle ||
+                            firstBegin != nextEventBeginMs ||
+                            todayCount != eventsTodayCount
+                    nextEventTitle = firstTitle
+                    nextEventBeginMs = firstBegin
+                    eventsTodayCount = todayCount
+                    calendarLoaded = true
+                    lastCalendarRefreshMs = SystemClock.uptimeMillis()
+                    if (changed) {
+                        a.later(0) {
+                            if (!a.isDestroyed && a.resumed) {
+                                lastPassEnv = null
+                                a.refreshLocalCards()
+                            }
+                        }
+                    }
+                } finally {
+                    calendarLoading = false
+                }
+            }
+        }
+            .isSuccess
+        if (!scheduled) calendarLoading = false
+    }
+
+    private fun activeMediaController(): MediaController? = runCatching {
+        app.getSystemService(MediaSessionManager::class.java)
+            ?.getActiveSessions(ComponentName(app, BadgeService::class.java))
+            ?.firstOrNull()
+    }
+        .getOrNull()
 
     private fun maybeRefreshStorageAsync() {
         val now = SystemClock.uptimeMillis()
@@ -338,7 +573,13 @@ class CardHost(private val a: MainActivity) {
         if (!scheduled) storageLoading = false
     }
 
-    fun readLocalEnv(batteryIntent: Intent? = null, needsStorage: Boolean = false): LocalCardEnv {
+    fun readLocalEnv(
+        batteryIntent: Intent? = null,
+        needsStorage: Boolean = false,
+        needsCalendar: Boolean = false,
+        needsMedia: Boolean = false,
+        needsAlarm: Boolean = false,
+    ): LocalCardEnv {
         val bat =
             batteryIntent
                 ?: runCatching { app.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }.getOrNull()
@@ -364,13 +605,45 @@ class CardHost(private val a: MainActivity) {
 
         val nowMs = System.currentTimeMillis()
         val curMin = nowMs / 60_000L
-        if (curMin != lastRamSampleMinute) {
-            lastRamSampleMinute = curMin
+        if (curMin != lastSampleMinute) {
+            lastSampleMinute = curMin
             if (ramSamples.size >= 16) ramSamples.removeFirst()
             ramSamples.addLast(ramPct.toFloat())
+            if (batterySamples.size >= 16) batterySamples.removeFirst()
+            batterySamples.addLast(batteryPct.toFloat())
         }
 
         if (needsStorage) maybeRefreshStorageAsync()
+        if (needsCalendar) maybeRefreshCalendarAsync()
+
+        val nextAlarmMs =
+            if (needsAlarm) {
+                runCatching { app.getSystemService(AlarmManager::class.java)?.nextAlarmClock?.triggerTime ?: 0L }
+                    .getOrDefault(0L)
+            } else 0L
+
+        var mediaTitle = ""
+        var mediaArtist = ""
+        var mediaPlaying = false
+        if (needsMedia) {
+            activeMediaController()?.let { c ->
+                val md = c.metadata
+                mediaTitle = sanitizeText(md?.getString(MediaMetadata.METADATA_KEY_TITLE), 60)
+                mediaArtist = sanitizeText(md?.getString(MediaMetadata.METADATA_KEY_ARTIST), 60)
+                mediaPlaying = c.playbackState?.state == PlaybackState.STATE_PLAYING
+            }
+        }
+
+        val notifCount = BadgeService.byPackage.values.sumOf { it.size }
+
+        val counterDays = allCounterDaysMap()
+        val streaks = LinkedHashMap<String, Int>(counterDays.size)
+        val weeks = LinkedHashMap<String, List<Int>>(counterDays.size)
+        for ((k, dayMap) in counterDays) {
+            val (streak, week) = computeCounterHistory(dayMap, nowMs)
+            streaks[k] = streak
+            weeks[k] = week
+        }
 
         val uptimeSec = SystemClock.elapsedRealtime() / 1000L
         val days = uptimeSec / 86_400L
@@ -390,6 +663,7 @@ class CardHost(private val a: MainActivity) {
             batteryFull = full,
             batteryTempC = tempC,
             batteryVolts = volts,
+            batteryHistory = batterySamples.toList(),
             ramUsedGb = ramUsedGb,
             ramTotalGb = ramTotalGb,
             ramPct = ramPct,
@@ -401,10 +675,21 @@ class CardHost(private val a: MainActivity) {
             deviceModel = Build.MODEL ?: "Android",
             androidRelease = Build.VERSION.RELEASE ?: "",
             counters = allCountersMap().toMap(),
+            counterStreaks = streaks,
+            counterWeeks = weeks,
+            timers = allTimersMap().toMap(),
+            nextAlarmMs = nextAlarmMs,
+            mediaTitle = mediaTitle,
+            mediaArtist = mediaArtist,
+            mediaPlaying = mediaPlaying,
+            nextEventTitle = nextEventTitle,
+            nextEventBeginMs = nextEventBeginMs,
+            eventsTodayCount = eventsTodayCount,
+            notifCount = notifCount,
         )
     }
 
-    /** Executes an allow-listed local card tap action (`counter:`, `copy:`, `vulcan:`). */
+    /** Executes an allow-listed local card tap action (`counter:`, `timer:`, `media:`, `copy:`, `vulcan:`). */
     fun runCardAction(rawAction: String) {
         val action = sanitizeCardAction(rawAction)
         if (action.isEmpty()) return
@@ -434,11 +719,66 @@ class CardHost(private val a: MainActivity) {
                         else -> (cur + (op.toIntOrNull() ?: 1)).coerceIn(0, 99_999)
                     }
                 counters[key] = next
-                val cObj = JSONObject()
-                for ((k, v) in counters) cObj.put(k, v)
-                a.store.data.edit().putString(CARD_STATE_KEY, JSONObject().put("counters", cObj).toString()).apply()
+                val dayMap = allCounterDaysMap().getOrPut(key) { LinkedHashMap() }
+                dayMap[todayIso(System.currentTimeMillis())] = next
+                persistCardState()
                 lastPassEnv = null
                 a.refreshLocalCards()
+            }
+            action.startsWith("timer:") -> {
+                val parts = action.removePrefix("timer:").split(':')
+                val key = sanitizeCardId(parts.getOrNull(0))
+                val op = parts.getOrNull(1).orEmpty()
+                if (key.isEmpty()) return
+                val timers = allTimersMap()
+                val nowMs = System.currentTimeMillis()
+                if (op == "reset") {
+                    timers.remove(key)
+                } else if (op == "toggle") {
+                    val cur = timers[key]
+                    val active = cur != null && cur.running && cur.targetMs > nowMs
+                    timers[key] =
+                        when {
+                            active ->
+                                CardTimerState(
+                                    targetMs = 0L,
+                                    remainingMs = (cur!!.targetMs - nowMs).coerceAtLeast(0L),
+                                    running = false,
+                                )
+                            cur != null && !cur.running && cur.remainingMs > 0L ->
+                                CardTimerState(
+                                    targetMs = nowMs + cur.remainingMs,
+                                    remainingMs = cur.remainingMs,
+                                    running = true,
+                                )
+                            else -> {
+                                val mins = (parts.getOrNull(2)?.toIntOrNull() ?: 25).coerceIn(1, 180)
+                                val dur = mins * 60_000L
+                                CardTimerState(targetMs = nowMs + dur, remainingMs = dur, running = true)
+                            }
+                        }
+                }
+                persistCardState()
+                lastPassEnv = null
+                a.refreshLocalCards()
+            }
+            action.startsWith("media:") -> {
+                val c = activeMediaController() ?: return
+                runCatching {
+                    when (action) {
+                        "media:toggle" ->
+                            if (c.playbackState?.state == PlaybackState.STATE_PLAYING) c.transportControls.pause()
+                            else c.transportControls.play()
+                        "media:next" -> c.transportControls.skipToNext()
+                        "media:prev" -> c.transportControls.skipToPrevious()
+                    }
+                }
+                a.later(250) {
+                    if (!a.isDestroyed && a.resumed) {
+                        lastPassEnv = null
+                        a.refreshLocalCards()
+                    }
+                }
             }
         }
     }
@@ -586,8 +926,14 @@ fun MainActivity.homeLocalCardView(item: Item): View {
             clipToOutline = surface != "floating"
         }
     val template = cards.findCard(item.cls)
-    val needsStorage = template?.rawSource?.contains("{storage.") == true
-    val env = cards.passEnv(needsStorage = needsStorage)
+    val src = template?.rawSource.orEmpty()
+    val env =
+        cards.passEnv(
+            needsStorage = src.contains("{storage."),
+            needsCalendar = src.contains("{next_event.") || src.contains("{events."),
+            needsMedia = src.contains("{media."),
+            needsAlarm = src.contains("{alarm."),
+        )
     bindLocalCardContainer(container, item, env)
     return WidgetFrame(this).apply {
         addView(
@@ -621,6 +967,7 @@ private fun MainActivity.bindLocalCardContainer(container: LinearLayout, item: I
     cards.markRenderedMinute(env.nowMs)
     val overrides = cards.paramOverrides(instanceKey)
     val payload = evaluateDslCard(template, env, overrides)
+    container.background = cardSurfaceBackground(surface, payload?.colors)
     val singleVisual =
         payload != null &&
             payload.blocks.size == 1 &&
@@ -677,8 +1024,15 @@ fun MainActivity.refreshLocalCards(onlyRefresh: CardRefresh? = null, batteryInte
         item.isLocalCard && (onlyRefresh == null || cards.findCard(item.cls)?.refresh == onlyRefresh)
     }
     if (targets.isEmpty()) return
-    val needsStorage = targets.any { cards.findCard(it.cls)?.rawSource?.contains("{storage.") == true }
-    val env = cards.readLocalEnv(batteryIntent = batteryIntent, needsStorage = needsStorage)
+    val sources = targets.mapNotNull { cards.findCard(it.cls)?.rawSource }
+    val env =
+        cards.readLocalEnv(
+            batteryIntent = batteryIntent,
+            needsStorage = sources.any { it.contains("{storage.") },
+            needsCalendar = sources.any { it.contains("{next_event.") || it.contains("{events.") },
+            needsMedia = sources.any { it.contains("{media.") },
+            needsAlarm = sources.any { it.contains("{alarm.") },
+        )
     for (item in targets) {
         val frame = views[item] as? WidgetFrame ?: continue
         val container = frame.getChildAt(0) as? LinearLayout ?: continue

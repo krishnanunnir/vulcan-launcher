@@ -68,9 +68,13 @@ class CardsTest {
         assertEquals("", sanitizeCardAction("intent://evil"))
         assertEquals("", sanitizeCardAction("https://phish.example"))
         assertEquals("", sanitizeCardAction("timer:pomodoro:start"))
+        assertEquals("", sanitizeCardAction("media:delete"))
         assertEquals("", sanitizeCardAction("app:com.example"))
         assertEquals("vulcan:search", sanitizeCardAction("vulcan:search"))
         assertEquals("counter:water:+1", sanitizeCardAction("counter:water:+1"))
+        assertEquals("timer:focus:toggle:25", sanitizeCardAction("timer:focus:toggle:25"))
+        assertEquals("timer:focus:reset", sanitizeCardAction("timer:focus:reset"))
+        assertEquals("media:toggle", sanitizeCardAction("media:toggle"))
     }
 
     @Test
@@ -229,5 +233,106 @@ class CardsTest {
         assertEquals(2, row.lines)
         val chip = (evaluated.blocks[3] as CardBlock.Chips).items.first()
         assertEquals("link", chip.symbol)
+    }
+
+    @Test
+    fun tier1AndTier2TokensTimersStreaksAndCustomColorsWork() {
+        val cal =
+            Calendar.getInstance().apply {
+                set(2026, Calendar.DECEMBER, 7, 14, 30, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+        val nowMs = cal.timeInMillis
+        val daily = mapOf("2026-12-07" to 6, "2026-12-06" to 4, "2026-12-05" to 1)
+        val (streak, week) = computeCounterHistory(daily, nowMs)
+        assertEquals(3, streak)
+        assertEquals(listOf(0, 0, 0, 0, 1, 3, 3), week)
+
+        val env =
+            LocalCardEnv(
+                nowMs = nowMs,
+                batteryHistory = listOf(92f, 88f, 84f),
+                counters = mapOf("water" to 6),
+                counterStreaks = mapOf("water" to streak),
+                counterWeeks = mapOf("water" to week),
+                timers =
+                    mapOf(
+                        "focus" to
+                            CardTimerState(targetMs = nowMs + 15 * 60_000L, remainingMs = 15 * 60_000L, running = true),
+                    ),
+                nextAlarmMs = nowMs + 8 * 3_600_000L + 30 * 60_000L,
+                mediaTitle = "Midnight City",
+                mediaArtist = "M83",
+                mediaPlaying = true,
+                nextEventTitle = "Design Review",
+                nextEventBeginMs = nowMs + 25 * 60_000L,
+                eventsTodayCount = 3,
+                notifCount = 4,
+            )
+        val params = mapOf("goal" to "8", "start" to "2026-11-30", "accent" to "#E8721C")
+
+        // Tier 1: calendar, greeting, alarm, since, counters, timers
+        assertEquals("December", resolveCardTokens("{date.month_name}", env, params))
+        assertEquals("Monday", resolveCardTokens("{date.weekday}", env, params))
+        assertEquals("2026-12-07", resolveCardTokens("{date.iso}", env, params))
+        assertEquals("Good afternoon", resolveCardTokens("{time.greeting}", env, params))
+        assertEquals("sun", resolveCardTokens("{time.symbol}", env, params))
+        assertEquals("24", resolveCardTokens("{month.days_left}", env, params))
+        assertEquals("9", resolveCardTokens("{day.hours_left}", env, params))
+        assertEquals("true", resolveCardTokens("{alarm.set}", env, params))
+        assertEquals("23:00", resolveCardTokens("{alarm.time}", env, params))
+        assertEquals("8h 30m", resolveCardTokens("{alarm.in}", env, params))
+        assertEquals("7", resolveCardTokens("{since.@start.days}", env, params))
+        assertEquals("1", resolveCardTokens("{since.@start.weeks}", env, params))
+        assertEquals("75", resolveCardTokens("{counter.water.pct:@goal}", env, params))
+        assertEquals("3", resolveCardTokens("{counter.water.streak}", env, params))
+        assertEquals("true", resolveCardTokens("{timer.focus.running}", env, params))
+        assertEquals("RUNNING", resolveCardTokens("{timer.focus.state}", env, params))
+        assertEquals("15:00", resolveCardTokens("{timer.focus.remaining}", env, params))
+
+        // Tier 2: calendar, media, notifications
+        assertEquals("true", resolveCardTokens("{next_event.has}", env, params))
+        assertEquals("Design Review", resolveCardTokens("{next_event.title}", env, params))
+        assertEquals("in 25m", resolveCardTokens("{next_event.in}", env, params))
+        assertEquals("3", resolveCardTokens("{events.today_count}", env, params))
+        assertEquals("true", resolveCardTokens("{media.playing}", env, params))
+        assertEquals("Midnight City", resolveCardTokens("{media.title}", env, params))
+        assertEquals("M83", resolveCardTokens("{media.artist}", env, params))
+        assertEquals("PLAYING", resolveCardTokens("{media.state}", env, params))
+        assertEquals("4", resolveCardTokens("{notif.count}", env, params))
+
+        // Custom colors + new dots & sparkline sources
+        val json =
+            """{
+                "v":1,"id":"colors-card","name":"Custom","size":"4x2",
+                "params":{"accent":{"type":"text","label":"Accent","default":"#E8721C"}},
+                "colors":{"bg":"#1C1B1A","text":"#F5F2EB","accent":"{param.accent}"},
+                "blocks":[
+                    {"type":"dots","source":"week.days"},
+                    {"type":"dots","source":"counter.water.week"},
+                    {"type":"sparkline","source":"battery.history","style":"line"}
+                ]
+            }"""
+        val tpl = (parseCardTemplate(json) as DecodeResult.Ok).value
+        val payload = evaluateDslCard(tpl, env)!!
+        assertNotNull(payload.colors)
+        assertEquals(0xFF1C1B1A.toInt(), payload.colors!!.bg)
+        assertEquals(0xFFF5F2EB.toInt(), payload.colors!!.text)
+        assertEquals(0xFFE8721C.toInt(), payload.colors!!.accent)
+        assertNull(sanitizeHexColor("not-a-color"))
+        assertNull(sanitizeHexColor("#12345678"))
+        assertEquals(7, (payload.blocks[0] as CardBlock.Dots).values.size)
+        assertEquals(week, (payload.blocks[1] as CardBlock.Dots).values)
+        assertEquals(listOf(92f, 88f, 84f), (payload.blocks[2] as CardBlock.Sparkline).values)
+
+        // State sanitization preserves counterDays and timers cleanly
+        val savedState =
+            sanitizeCardStateJson(
+                """{"counters":{"water":6},"counterDays":{"water":{"2026-12-07":6,"bad":9}},"timers":{"focus":{"targetMs":12345,"remainingMs":60000,"running":true}}}""",
+            )!!
+        val stateJson = JSONObject(savedState)
+        assertEquals(6, stateJson.getJSONObject("counterDays").getJSONObject("water").getInt("2026-12-07"))
+        assertFalse(stateJson.getJSONObject("counterDays").getJSONObject("water").has("bad"))
+        assertEquals(true, stateJson.getJSONObject("timers").getJSONObject("focus").getBoolean("running"))
     }
 }

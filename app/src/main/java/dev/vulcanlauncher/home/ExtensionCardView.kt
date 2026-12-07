@@ -23,6 +23,7 @@ import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.model.CardBlock
+import dev.vulcanlauncher.model.CardColors
 import dev.vulcanlauncher.model.ExtCap
 import dev.vulcanlauncher.model.ExtTone
 import dev.vulcanlauncher.model.Item
@@ -51,42 +52,80 @@ private data class CardInk(
     val shadow: Boolean,
 )
 
-private fun VulcanActivity.cardInk(surface: String): CardInk {
+/** Shared surface background drawable for Home & Settings cards, honoring optional `"colors": { "bg" }`. */
+fun VulcanActivity.cardSurfaceBackground(
+    surface: String,
+    colors: CardColors? = null,
+    radiusDp: Float = 22f,
+): android.graphics.drawable.Drawable? {
+    if (surface == "floating") return null
+    val customBg = colors?.bg
+    if (customBg != null) {
+        val lightBg = android.graphics.Color.luminance(customBg) > 0.5f
+        val border = if (lightBg) 0x26000000 else 0x33FFFFFF
+        val fill = if (surface == "tint") (customBg and 0x00FFFFFF) or 0xB8000000.toInt() else customBg
+        return rounded(fill, radiusDp * dp, border, dp)
+    }
+    return when (surface) {
+        "tint" ->
+            rounded(
+                (m3.surfaceContainer and 0x00FFFFFF) or 0xB0000000.toInt(),
+                radiusDp * dp,
+                (m3.outlineVariant and 0x00FFFFFF) or 0x99000000.toInt(),
+                dp,
+            )
+        else ->
+            rounded(
+                m3.surfaceContainer,
+                radiusDp * dp,
+                (m3.outlineVariant and 0x00FFFFFF) or 0x55000000,
+                dp,
+            )
+    }
+}
+
+private fun VulcanActivity.cardInk(surface: String, colors: CardColors? = null): CardInk {
     val floating = surface == "floating"
+    val customAccent = colors?.accent
     if (floating) {
-        val fg = looks.color("labelColor")
+        val fg = colors?.text ?: looks.color("labelColor")
         return CardInk(
             floating = true,
             primaryText = fg,
             secondaryText = (fg and 0x00FFFFFF) or 0xCC000000.toInt(),
-            accent = m3.signalInk,
-            signal = m3.signalInk,
+            accent = customAccent ?: m3.signalInk,
+            signal = customAccent ?: m3.signalInk,
             track = (fg and 0x00FFFFFF) or 0x33000000,
             shadow = looks.on("labelShadow"),
         )
     }
+    val customBg = colors?.bg
+    val primary = colors?.text ?: customBg?.let(::onColor) ?: m3.onSurface
+    val hasCustomBase = colors?.text != null || customBg != null
+    val secondary = if (hasCustomBase) (primary and 0x00FFFFFF) or 0xB8000000.toInt() else m3.onSurfaceVariant
+    val track = if (hasCustomBase) (primary and 0x00FFFFFF) or 0x29000000 else m3.surfaceHigh
     return CardInk(
         floating = false,
-        primaryText = m3.onSurface,
-        secondaryText = m3.onSurfaceVariant,
-        accent = m3.primary,
-        signal = m3.signalInk,
-        track = m3.surfaceHigh,
+        primaryText = primary,
+        secondaryText = secondary,
+        accent = customAccent ?: if (hasCustomBase) primary else m3.primary,
+        signal = customAccent ?: m3.signalInk,
+        track = track,
         shadow = false,
     )
 }
 
-private fun VulcanActivity.toneColors(tone: ExtTone, floating: Boolean): Pair<Int, Int> =
+private fun VulcanActivity.toneColors(tone: ExtTone, ink: CardInk): Pair<Int, Int> =
     when (tone) {
         ExtTone.OK -> m3.on to onColor(m3.on)
         ExtTone.WARN -> m3.error to m3.onError
-        ExtTone.ACCENT -> m3.signalInk to onColor(m3.signalInk)
+        ExtTone.ACCENT -> ink.signal to onColor(ink.signal)
         ExtTone.NEUTRAL ->
-            if (floating) {
-                val fg = looks.color("labelColor")
+            if (ink.floating) {
+                val fg = ink.primaryText
                 val lightText = android.graphics.Color.luminance(fg) > 0.5f
                 (if (lightText) 0x55000000 else 0x33FFFFFF) to fg
-            } else m3.surfaceHigh to m3.onSurfaceVariant
+            } else ink.track to ink.secondaryText
     }
 
 private fun VulcanActivity.toneStroke(tone: ExtTone, ink: CardInk): Int =
@@ -112,7 +151,7 @@ fun VulcanActivity.buildExtCardBody(
     onAction: ((actionId: String, copyText: String, inline: Boolean, pi: PendingIntent?) -> Unit)? = null,
 ): LinearLayout {
     val p = ec.payload
-    val ink = cardInk(surface)
+    val ink = cardInk(surface, p.colors)
     val pad = ((if (compact || snug) 10 else 16) * dp).toInt()
     val dispatch: (String, String, Boolean, PendingIntent?) -> Unit =
         onAction
@@ -241,7 +280,7 @@ private fun VulcanActivity.renderHeroBlock(b: CardBlock.Hero, ink: CardInk, comp
                 }
                 if (!isChrono) addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
                 if (b.badge.isNotEmpty()) {
-                    val (bg, fg) = toneColors(b.tone, ink.floating)
+                    val (bg, fg) = toneColors(b.tone, ink)
                     addView(
                         text(b.badge, 11f, fg, medium = true).apply {
                             letterSpacing = 0.08f
@@ -581,7 +620,7 @@ private fun VulcanActivity.renderSparklineBlock(
         orientation = LinearLayout.VERTICAL
         contentDescription = b.altText.ifEmpty { null }
         addView(
-            SparklineCanvas(context, b.values, b.bars, ink.accent, m3.signalInk, ink.floating, dp),
+            SparklineCanvas(context, b.values, b.bars, ink.accent, ink.signal, ink.floating, dp),
             LinearLayout.LayoutParams(-1, (chartH * dp).toInt()),
         )
         if (!compact && !snug && (b.minLabel.isNotEmpty() || b.maxLabel.isNotEmpty())) {
@@ -727,9 +766,9 @@ private fun VulcanActivity.renderDotsBlock(b: CardBlock.Dots, ink: CardInk, comp
             val dotColor =
                 when {
                     level <= 0 -> ink.track
-                    level == 1 -> (m3.signalInk and 0x00FFFFFF) or 0x77000000
-                    level == 2 -> (m3.signalInk and 0x00FFFFFF) or 0xBB000000.toInt()
-                    else -> m3.signalInk
+                    level == 1 -> (ink.signal and 0x00FFFFFF) or 0x77000000
+                    level == 2 -> (ink.signal and 0x00FFFFFF) or 0xBB000000.toInt()
+                    else -> ink.signal
                 }
             addView(
                 LinearLayout(context).apply {
@@ -958,6 +997,7 @@ private fun MainActivity.bindExtCardContainer(container: LinearLayout, item: Ite
     val breaker = extensions.breakerStatus(item.pkg, ExtCap.CARD)
 
     if (enabled && cached != null) {
+        container.background = cardSurfaceBackground(surface, cached.payload.colors)
         val expired = cached.payload.expiresAt > 0L && cached.payload.expiresAt <= System.currentTimeMillis()
         val body =
             buildExtCardBody(
