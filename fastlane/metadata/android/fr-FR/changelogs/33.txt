@@ -1,0 +1,9 @@
+- Réorganiser les applis : grille de glisser-déposer comme le tiroir
+- Dossiers du tiroir : garder ou non leurs applis dans la liste
+- Appui long sur Toutes les applis : renommer, recolorer ; onglets centrés
+- Dossiers triés avec les applis
+- Icônes stables pendant la recherche
+- Balayages à deux doigts : plus de pincements
+- Le dock ne disparaît plus après un double appui
+- Feuilles non coupées sur Android 17 ; dock corrigé sur Android 10
+- Corrections recherche, sauvegardes et paramètres

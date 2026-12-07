@@ -1,0 +1,6 @@
+Import depuis Lawnchair et Octopi, plus onglets du tiroir, applis masquées, gestes et forme d’icône de Nova.
+La recherche du tiroir trouve conversions, nombres, liens, réglages, événements et applis masquées.
+Le micro fonctionne sans Google.
+Les icônes personnalisées prennent la forme d’icône ; Toutes les applis a son propre nom et sa couleur.
+Corrigé : icônes glissées sur l’accueil, balayages pendant un glisser, interrupteur professionnel.
+Meilleur portugais, allemand et russe.
