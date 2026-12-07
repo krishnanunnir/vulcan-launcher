@@ -135,7 +135,7 @@ fun SettingsActivity.drawerStyleOpacityRow(): View {
                         )
                     }
                 } else {
-                    segmentedRow(
+                    wrappingChipsRow(
                         title = getString(themeChoice.title),
                         options = themeOptions,
                         chosen = themeIdx,
@@ -604,7 +604,7 @@ private fun SettingsActivity.drawDrawerMiniThumb(
             val by = bottom - 6.5f * dp
             r.set(gx, by, gx + gw, by + 4f * dp)
             c.drawRoundRect(r, 2f * dp, 2f * dp, paint)
-            paint.color = m3.signal
+            paint.color = tileColor
             c.drawCircle(gx + 3f * dp, by + 2f * dp, 1.1f * dp, paint)
         }
         DrawerStyle.GLASS -> {
@@ -637,7 +637,7 @@ private fun SettingsActivity.drawDrawerMiniThumb(
                 tileColor,
                 2f * dp,
             )
-            paint.color = m3.signal
+            paint.color = tileColor
             r.set(right - 3.5f * dp, top + 9f * dp, right - 2f * dp, top + 18f * dp)
             c.drawRoundRect(r, dp, dp, paint)
         }
@@ -893,7 +893,7 @@ private fun SettingsActivity.drawDrawerGridThumb(
         for (col in 0 until drawCols) {
             val cx = pad + (col + 0.5f) * cw
             val iconTop = if (labels) cellTop + (ch - iconSize - 2.2f * dp) * 0.5f else cellTop + (ch - iconSize) * 0.5f
-            paint.color = if (row == 0 && col == 0) m3.signal else withAlpha(m3.onSurfaceVariant, 0xC4)
+            paint.color = if (row == 0 && col == 0) m3.onSurface else withAlpha(m3.onSurfaceVariant, 0xA8)
             r.set(cx - iconSize / 2f, iconTop, cx + iconSize / 2f, iconTop + iconSize)
             val rad = (iconSize * 0.28f).coerceAtLeast(dp * 0.6f)
             c.drawRoundRect(r, rad, rad, paint)
@@ -940,10 +940,10 @@ private fun SettingsActivity.drawDrawerSearchSchematic(
     val tileRad = (if (small) 1.6f else 2.2f) * dp
 
     fun drawSearchPill(y: Float) {
-        paint.color = m3.signal
+        paint.color = if (small) m3.onSurface else m3.signal
         r.set(gx, y, gx + gw, y + barH)
         c.drawRoundRect(r, barH / 2f, barH / 2f, paint)
-        paint.color = withAlpha(0xFFFFFFFF.toInt(), 0xD8)
+        paint.color = if (small) withAlpha(m3.surface, 0xE6) else withAlpha(0xFFFFFFFF.toInt(), 0xD8)
         c.drawCircle(gx + barH * 0.55f, y + barH / 2f, barH * 0.24f, paint)
     }
 

@@ -8,7 +8,6 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -20,7 +19,6 @@ import dev.vulcanlauncher.home.readForReview
 import dev.vulcanlauncher.home.showImport
 import dev.vulcanlauncher.icons.SHAPES
 import dev.vulcanlauncher.icons.SHAPE_NAMES
-import dev.vulcanlauncher.icons.iconPacks
 import dev.vulcanlauncher.importer.ImportedBackup
 import dev.vulcanlauncher.importer.MAX_BACKUP_BYTES
 import dev.vulcanlauncher.importer.RESTORING_WIDGETS
@@ -32,7 +30,6 @@ import dev.vulcanlauncher.model.DEFAULT_PAGE_CHOICE
 import dev.vulcanlauncher.model.DOCK_GROUP
 import dev.vulcanlauncher.model.DRAWER
 import dev.vulcanlauncher.model.DRAWER_FOLDERS
-import dev.vulcanlauncher.model.DockBg
 import dev.vulcanlauncher.model.FOCUS_TARGET
 import dev.vulcanlauncher.model.FOLDERS
 import dev.vulcanlauncher.model.GESTURES
@@ -52,7 +49,6 @@ import dev.vulcanlauncher.model.SECTIONS
 import dev.vulcanlauncher.model.TABS_GROUP
 import dev.vulcanlauncher.model.actionName
 import dev.vulcanlauncher.model.choiceName
-import dev.vulcanlauncher.model.dockBg
 import dev.vulcanlauncher.model.editLayout
 import dev.vulcanlauncher.model.groupsFromJson
 import dev.vulcanlauncher.model.groupsToJson
@@ -61,7 +57,6 @@ import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.model.mergedGroups
 import dev.vulcanlauncher.model.missingApps
 import dev.vulcanlauncher.model.name
-import dev.vulcanlauncher.model.nightMode
 import dev.vulcanlauncher.settings.COLORS
 import dev.vulcanlauncher.settings.CONTRIBUTORS_PAGE
 import dev.vulcanlauncher.settings.ICON_PACK_PAGE
@@ -102,7 +97,6 @@ import dev.vulcanlauncher.settings.lookIconShapeRow
 import dev.vulcanlauncher.settings.lookNightModeRow
 import dev.vulcanlauncher.settings.nowPage
 import dev.vulcanlauncher.settings.pasteStyle
-import dev.vulcanlauncher.settings.pickColor
 import dev.vulcanlauncher.settings.pickTheme
 import dev.vulcanlauncher.settings.searchEngineRow
 import dev.vulcanlauncher.settings.shareStyle
@@ -116,7 +110,6 @@ import dev.vulcanlauncher.ui.housing
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.legend
 import dev.vulcanlauncher.ui.listItem
-import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.readAsSwitch
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
@@ -350,11 +343,23 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
         CONTRIBUTORS_PAGE -> contributorsPage(list)
         else -> settingsCategory(page, list)
     }
+    val maxW = (640 * dp).roundToInt()
+    val container =
+        object : android.widget.FrameLayout(this) {
+                override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                    val mode = MeasureSpec.getMode(widthMeasureSpec)
+                    val w = MeasureSpec.getSize(widthMeasureSpec)
+                    val clamped =
+                        if (mode != MeasureSpec.UNSPECIFIED && w > maxW) MeasureSpec.makeMeasureSpec(maxW, mode)
+                        else widthMeasureSpec
+                    super.onMeasure(clamped, heightMeasureSpec)
+                }
+            }
+            .apply { addView(list, android.widget.FrameLayout.LayoutParams(-1, -2)) }
     val scrollView =
         ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
-            val maxW = minOf(resources.displayMetrics.widthPixels, (640 * dp).toInt())
-            addView(list, android.widget.FrameLayout.LayoutParams(maxW, -2, Gravity.CENTER_HORIZONTAL))
+            addView(container, android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL))
         }
     val title =
         text(
@@ -716,16 +721,11 @@ private fun SettingsActivity.nameplate() =
             }
     }
 
-/**
- * Whether a setting has a row now. Schedule hours only where they're used: the schedule, and sunset to sunrise until a
- * location is known.
- */
-private fun SettingsActivity.shows(c: Choice) =
-    c.key != "glanceStyle" && (c.key != "nightStart" && c.key != "nightEnd" || looks.nightMode().usesHours)
+/** Every setting in [LOOKS] is searchable and available in its category or consolidated sheet. */
+private fun SettingsActivity.shows(c: Choice) = true
 
 private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout) {
-    val choices =
-        (if (group == LOOK) listOf(iconPackChoice()) else emptyList()) + LOOKS.filter { it.group == group && shows(it) }
+    val choices = LOOKS.filter { it.group == group && shows(it) }
     fun pickNamed(c: Choice) {
         val names = c.values.indices.map { choiceName(c, it) }
         val checked = c.values.indexOf(looks[c])
@@ -741,7 +741,6 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
             .setNegativeButton(R.string.cancel, null)
             .show()
     }
-    // Colours (but the theme colour) get the colour sheet, with a sample of the part.
     fun pick(c: Choice) =
         when {
             c.key == "accent" ->
@@ -749,27 +748,10 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
                     applyChoice(c, it)
                     changed()
                 }
-            "#FFFFFF" in c.values ->
-                pickColor(c) {
-                    applyChoice(c, it)
-                    changed()
-                }
             else -> pickNamed(c)
         }
     fun row(c: Choice): View =
         when {
-            // The housing dock has its own shadow; no background has none to cast.
-            c.key == "dockShadow" && !looks.dockBg().castsShadow ->
-                listItem(
-                        null,
-                        getString(c.title),
-                        getString(
-                            if (looks.dockBg() == DockBg.NONE) R.string.dock_shadow_no_bg
-                            else R.string.dock_shadow_housing,
-                        ),
-                        onClick = null,
-                    )
-                    .apply { alpha = 0.5f }
             c.values.toSet() == setOf("on", "off") -> {
                 if (c.key in listOf("dockBehindNav", "dockOverlay") && !looks.dockOn) {
                     sheetToggle(
@@ -794,26 +776,6 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
                 }
             }
             c.action -> gestureActionRow(c)
-            // Settings the chosen dock background doesn't use: shown dimmed and saying so, still pickable.
-            c.key == "dockAlpha" && !looks.dockBg().usesAlpha || c.key == "dockColor" && !looks.dockBg().usesColor ->
-                listItem(
-                        null,
-                        getString(c.title),
-                        if (looks.dockBg() == DockBg.NONE) getString(R.string.dock_shadow_no_bg)
-                        else getString(R.string.not_used_by_bg, valueName(LOOKS.first { it.key == "dockBg" })),
-                    ) {
-                        pick(c)
-                    }
-                    .apply { alpha = 0.5f }
-            // AMOLED Black is always dark, whatever the panel theme says.
-            c.key == "drawerTheme" && looks.str("accent") == "amoled" ->
-                listItem(null, getString(c.title), getString(R.string.panels_amoled)) { pick(c) }.apply { alpha = 0.5f }
-            // One page leaves nothing to choose between.
-            c.key == "defaultPage" && home.pageLayout.pages <= 1 ->
-                listItem(null, getString(c.title), getString(R.string.default_page_one), onClick = null).apply {
-                    alpha = 0.5f
-                }
-            c.values.size > 2 && c.values.all { it.toIntOrNull() != null } -> slider(c)
             else -> listItem(null, getString(c.title), valueName(c), trailing = swatch(c)) { pick(c) }
         }.apply { tag = c.key }
     val byKey = choices.associateBy { it.key }
@@ -873,11 +835,6 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
                 }
             "@tabs" -> tabsLink()
             "@folders" -> foldersLink()
-            // Not a setting: says how cards come and go, and how to move them.
-            "@nowCards" ->
-                text(getString(R.string.now_cards_info), 14f, m3.onSurfaceVariant).apply {
-                    setPaddingRelative((16 * dp).toInt(), (12 * dp).toInt(), (24 * dp).toInt(), (12 * dp).toInt())
-                }
             "@colors" ->
                 listItem(
                     null,
@@ -886,90 +843,13 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
                 ) {
                     showPage(COLORS)
                 }
-            else -> byKey[key]?.let(::row) // null: hidden for now (night hours, glanceStyle)
+            else -> byKey[key]?.let(::row)
         }?.apply { if (tag == null) tag = key }
     val sections = SECTIONS[group] ?: return panel(list, null, choices.map(::row))
     for ((title, keys) in sections) keys
         .mapNotNull(::link)
         .takeIf { it.isNotEmpty() }
         ?.let { panel(list, getString(title), it) }
-}
-
-/** A numeric setting as an inline M3 slider, one stop per value, saved when the thumb is let go. */
-private fun SettingsActivity.slider(c: Choice): View {
-    val value = text(valueName(c), 14f, m3.onSurfaceVariant)
-    val bar =
-        android.widget.SeekBar(this).apply {
-            max =
-                if (c.key == "defaultPage") (home.pageLayout.pages - 1).coerceIn(1, c.values.size - 1)
-                else c.values.size - 1
-            progress = c.values.indexOf(valueOf(c)).coerceAtLeast(0)
-            contentDescription = getString(c.title)
-            val tint = android.content.res.ColorStateList.valueOf(m3.slider)
-            progressTintList = tint
-            thumbTintList = tint
-            tickMarkTintList = tint
-            if (c.values.size <= 12)
-                tickMark =
-                    GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setSize((4 * dp).toInt(), (4 * dp).toInt())
-                    }
-            setOnSeekBarChangeListener(
-                object : android.widget.SeekBar.OnSeekBarChangeListener {
-                    var dragging = false
-
-                    override fun onProgressChanged(b: android.widget.SeekBar, i: Int, user: Boolean) {
-                        value.text = choiceName(c, i)
-                        if (android.os.Build.VERSION.SDK_INT >= 30) stateDescription = value.text
-                        // Keys and accessibility moves have no let go: save them as they come, keeping focus on the
-                        // rebuilt slider when refreshing the page.
-                        if (user && !dragging) {
-                            val hadFocus = b.isFocused
-                            applyChoice(c, c.values[i])
-                            val rebuilt = c.key == "pages" || c.key == "nightStart" || c.key == "nightEnd"
-                            if (c.key == "pages") refresh()
-                            else if (c.key == "nightStart" || c.key == "nightEnd") changed(c.reload)
-                            if (rebuilt && hadFocus) {
-                                val row = panel?.findViewWithTag<ViewGroup>(c.key)
-                                if (row != null) {
-                                    (0 until row.childCount)
-                                        .map(row::getChildAt)
-                                        .filterIsInstance<android.widget.SeekBar>()
-                                        .firstOrNull()
-                                        ?.requestFocus()
-                                }
-                            }
-                        }
-                    }
-
-                    override fun onStartTrackingTouch(b: android.widget.SeekBar) {
-                        dragging = true
-                    }
-
-                    override fun onStopTrackingTouch(b: android.widget.SeekBar) {
-                        dragging = false
-                        applyChoice(c, c.values[b.progress])
-                        // Default page's range and its "one page" row follow Pages; night hours can flip light/dark.
-                        if (c.key == "pages") refresh()
-                        else if (c.key == "nightStart" || c.key == "nightEnd") changed(c.reload)
-                    }
-                },
-            )
-            if (android.os.Build.VERSION.SDK_INT >= 30) stateDescription = value.text
-        }
-    return LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        background = pressable(null)
-        setPadding(0, (8 * dp).toInt(), 0, (4 * dp).toInt())
-        addView(
-            listItem(null, getString(c.title), trailing = value, onClick = null).apply {
-                minimumHeight = 0
-                setPadding(paddingLeft, 0, paddingRight, 0)
-            },
-        )
-        addView(bar, LinearLayout.LayoutParams(-1, (40 * dp).toInt()))
-    }
 }
 
 /** A colour setting's current colour as a small circle, or null for other settings. */
@@ -1000,18 +880,6 @@ internal fun SettingsActivity.swatch(c: Choice): View? {
             }
         layoutParams = LinearLayout.LayoutParams((24 * dp).toInt(), (24 * dp).toInt())
     }
-}
-
-private fun SettingsActivity.iconPackChoice(): Choice {
-    val packs = iconPacks(this)
-    return Choice(
-        LOOK,
-        "iconPack",
-        R.string.set_iconPack,
-        "",
-        listOf("") + packs.map { it.first },
-        shown = listOf(getString(R.string.iconPack_system)) + packs.map { it.second },
-    )
 }
 
 /** [c]'s value now: the page settings are home's layout's, the rest are in [Looks]. */

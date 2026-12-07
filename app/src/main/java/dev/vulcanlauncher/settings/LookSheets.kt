@@ -43,12 +43,15 @@ import dev.vulcanlauncher.model.nightMode
 import dev.vulcanlauncher.panel
 import dev.vulcanlauncher.showPage
 import dev.vulcanlauncher.ui.housingFace
+import dev.vulcanlauncher.ui.legend
 import dev.vulcanlauncher.ui.onColor
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tick
 import dev.vulcanlauncher.ui.well
+import java.lang.ref.WeakReference
+import java.util.Locale
 import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -56,12 +59,13 @@ import kotlin.math.roundToInt
 /**
  * Consolidated Look & feel rows & interactive pickers (docs/SETTINGS-PATTERNS.md).
  *
- * - [lookIconPackRow]: centered scrollable popup dialog (`iconPack+themedIcons+autogen`) with uniform 5-icon wallpaper
- *   preview cards for System icons, System themed (Android 13+), and every installed icon pack.
+ * - [lookIconPackRow] / [iconPackPage]: dedicated Icon pack subpage (`iconPack+themedIcons+autogen`) with uniform
+ *   5-icon wallpaper preview cards for System icons, System themed (Android 13+), and every installed icon pack loaded
+ *   off the main thread.
  * - [lookIconShapeRow]: 2-tab fixed-height [sheetTabDeck] (`shape+reshape+normalize+iconShadow`) showing a live
  *   Adaptive / Unthemed / Pack-styled wallpaper preview above all 15 shape silhouettes and Legacy & shadow controls.
- * - [lookNightModeRow]: 0-tab sheet (`nightMode+nightStart+nightEnd`) with Day/Night mini-cards, 24h timeline bar, 5
- *   icon mode cards, and locale-formatted schedule hour sliders.
+ * - [lookNightModeRow]: staged 0-tab sheet (`nightMode+nightStart+nightEnd`) with Day/Night mini-cards, 24h timeline
+ *   bar, 5 icon mode cards, and locale-formatted schedule hour sliders.
  * - [lookAppAnimRow]: 0-tab visual radio sheet (`launchAnim`) with drawn motion diagrams and live mini-stage replay.
  */
 const val ICON_PACK_PAGE = "IconPack"
@@ -140,14 +144,14 @@ private fun SettingsActivity.clippedDrawableView(
 ): ImageView =
     ImageView(this).apply {
         val px = (sizeDp * dp).roundToInt()
+        val copy = drawable?.constantState?.newDrawable(resources)?.mutate() ?: drawable
         setImageDrawable(
             canvasDrawable(sizeDp, sizeDp) { canvas, w, h ->
                 val rect = Rect(0, 0, w.roundToInt(), h.roundToInt())
                 val path = shapePath(shape, rect)
                 canvas.save()
                 canvas.clipPath(path)
-                if (drawable != null) {
-                    val copy = drawable.constantState?.newDrawable(resources)?.mutate() ?: drawable
+                if (copy != null) {
                     copy.setBounds(0, 0, w.roundToInt(), h.roundToInt())
                     copy.draw(canvas)
                 } else {
@@ -275,24 +279,23 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
     val themedChoice = choiceOf("themedIcons")!!
     val autogenChoice = choiceOf("autogen")!!
     val shape = looks.str("shape")
-    val samples = collectSampleApps(5)
+    val iconPx = (44 * dp).roundToInt()
 
+    var samples: List<SampleApp> = emptyList()
     var selectedPkg = looks.iconPack
-    var selectedThemed = selectedPkg.isEmpty() && looks.on("themedIcons") && Build.VERSION.SDK_INT >= 33
+    var themedOn = looks.on("themedIcons") && Build.VERSION.SDK_INT >= 33
     var autogenOn = looks.on("autogen")
 
     val loadedPacks = LinkedHashMap<String, IconPack?>()
+    val previewCache = LinkedHashMap<String, List<Pair<Drawable?, String>>>()
     val host = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     list.addView(host, LinearLayout.LayoutParams(-1, -2))
 
-    fun applySelection(pkg: String, themed: Boolean) {
-        selectedPkg = pkg
-        selectedThemed = themed
-        applyChoice(packChoice, pkg)
-        if (Build.VERSION.SDK_INT >= 33) {
-            applyChoice(themedChoice, if (themed) "on" else "off")
-        }
-    }
+    val hMargin = (16 * dp).roundToInt()
+    val cardGap = (10 * dp).roundToInt()
+    val builtinHolder = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    val packHolders = LinkedHashMap<String, FrameLayout>()
+    val optionsHolder = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
     fun radioIndicator(selected: Boolean): View =
         View(this).apply {
@@ -334,7 +337,8 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
             val pad = (12 * dp).roundToInt()
             setPadding(pad, pad, pad, pad)
             background = pressable(bg, 18 * dp)
-            isSelected = active
+            radioAccessibility(active)
+            contentDescription = "$title, $subtitle"
             setOnClickListener {
                 tick()
                 onTap()
@@ -431,21 +435,33 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
     }
 
     fun sectionLabel(titleRes: Int, first: Boolean = false): View =
-        text(getString(titleRes).uppercase(), 12f, m3.onSurfaceVariant, medium = true).apply {
-            letterSpacing = 0.08f
+        legend(getString(titleRes), 12f).apply {
             val h = (20 * dp).roundToInt()
             setPaddingRelative(h, ((if (first) 6 else 16) * dp).roundToInt(), h, (8 * dp).roundToInt())
         }
 
-    fun packIconsFor(pkg: String): List<Pair<Drawable?, String>> {
-        val loaded = loadedPacks[pkg]
+    fun placeholderIcons(withUncovered: Boolean): List<Pair<Drawable?, String>> =
+        if (withUncovered) {
+            List(4) { null to "" } + listOf(null to getString(R.string.iconPack_uncovered_short))
+        } else {
+            List(5) { null to "" }
+        }
+
+    fun buildPackPreviewIcons(
+        loaded: IconPack?,
+        curSamples: List<SampleApp>,
+        useAutogen: Boolean,
+        useThemed: Boolean,
+    ): List<Pair<Drawable?, String>> {
         if (loaded == null) {
-            return samples.take(4).map { null to it.label } +
-                listOf(null to getString(R.string.iconPack_uncovered_short))
+            return if (curSamples.isEmpty()) placeholderIcons(true)
+            else
+                curSamples.take(4).map { null to it.label } +
+                    listOf(null to getString(R.string.iconPack_uncovered_short))
         }
         val matched = ArrayList<Pair<Drawable?, String>>(4)
         var uncoveredSample: SampleApp? = null
-        for (s in samples) {
+        for (s in curSamples) {
             val resName = loaded.map["${s.app.pkg}/${s.app.cls}"]
             val dr = resName?.let { loaded.drawable(it) }
             if (dr != null && matched.size < 4) {
@@ -458,132 +474,221 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
             for (name in loaded.map.values) {
                 if (matched.size >= 4) break
                 val dr = loaded.drawable(name) ?: continue
-                matched += dr to name.substringAfterLast('_').replaceFirstChar { it.uppercase() }
+                matched += dr to ""
             }
         }
         while (matched.size < 4) {
-            val s = samples.getOrNull(matched.size)
+            val s = curSamples.getOrNull(matched.size)
             matched += (s?.raw) to (s?.label ?: "")
         }
-        val uncApp = uncoveredSample ?: samples.lastOrNull()
+        val uncApp = uncoveredSample ?: curSamples.lastOrNull()
         val uncDrawable =
             if (uncApp != null) {
-                if (autogenOn && loaded.back.isNotEmpty()) {
-                    autogenPreview(loaded, uncApp.raw, uncApp.app.pkg, (44 * dp).roundToInt())
-                } else uncApp.raw
+                val base = if (useThemed) themedVariant(uncApp.raw) else uncApp.raw
+                if (useAutogen && loaded.back.isNotEmpty()) {
+                    autogenPreview(loaded, base, uncApp.app.pkg, iconPx)
+                } else base
             } else null
         return matched + listOf(uncDrawable to getString(R.string.iconPack_uncovered_short))
     }
 
-    fun rebuild() {
-        host.removeAllViews()
-        val hMargin = (16 * dp).roundToInt()
-        val cardGap = (10 * dp).roundToInt()
-        val sysIcons = samples.map { it.raw as Drawable? to it.label }
+    lateinit var refreshBuiltins: () -> Unit
+    lateinit var refreshPackCard: (String, String) -> Unit
+    lateinit var refreshOptions: () -> Unit
 
-        // Section 1: Built-in
-        host.addView(sectionLabel(R.string.sec_icon_pack_builtin, first = true))
-        host.addView(
+    fun selectBuiltin(themed: Boolean) {
+        val prevPkg = selectedPkg
+        selectedPkg = ""
+        themedOn = themed
+        applyChoice(packChoice, "")
+        if (Build.VERSION.SDK_INT >= 33) applyChoice(themedChoice, if (themed) "on" else "off")
+        refreshBuiltins()
+        if (prevPkg.isNotEmpty()) {
+            installedPacks.firstOrNull { it.first == prevPkg }?.let { refreshPackCard(it.first, it.second) }
+        }
+        refreshOptions()
+    }
+
+    fun selectInstalledPack(pkg: String) {
+        val prevPkg = selectedPkg
+        selectedPkg = pkg
+        applyChoice(packChoice, pkg)
+        refreshBuiltins()
+        if (prevPkg.isNotEmpty() && prevPkg != pkg) {
+            installedPacks.firstOrNull { it.first == prevPkg }?.let { refreshPackCard(it.first, it.second) }
+        }
+        installedPacks.firstOrNull { it.first == pkg }?.let { refreshPackCard(it.first, it.second) }
+        refreshOptions()
+    }
+
+    refreshBuiltins = {
+        builtinHolder.removeAllViews()
+        val sysIcons =
+            if (samples.isEmpty()) placeholderIcons(false) else samples.map { it.raw as Drawable? to it.label }
+        builtinHolder.addView(
             packCard(
                 getString(R.string.iconPack_system),
                 getString(R.string.iconPack_system_info),
                 getString(R.string.iconPack_builtin_tag),
-                active = selectedPkg.isEmpty() && !selectedThemed,
+                active = selectedPkg.isEmpty() && !themedOn,
                 icons = sysIcons,
                 highlightLastAsUncovered = false,
             ) {
-                applySelection("", false)
-                rebuild()
+                selectBuiltin(false)
             },
             LinearLayout.LayoutParams(-1, -2).apply { setMargins(hMargin, 0, hMargin, 0) },
         )
-
         if (Build.VERSION.SDK_INT >= 33) {
-            val themedIcons = samples.map { themedVariant(it.raw) as Drawable? to it.label }
-            host.addView(
+            val themedIcons =
+                if (samples.isEmpty()) placeholderIcons(false)
+                else samples.map { themedVariant(it.raw) as Drawable? to it.label }
+            builtinHolder.addView(
                 packCard(
                     getString(R.string.iconPack_themed),
                     getString(R.string.iconPack_themed_info),
                     getString(R.string.iconPack_builtin_tag),
-                    active = selectedPkg.isEmpty() && selectedThemed,
+                    active = selectedPkg.isEmpty() && themedOn,
                     icons = themedIcons,
                     highlightLastAsUncovered = false,
                 ) {
-                    applySelection("", true)
-                    rebuild()
+                    selectBuiltin(true)
                 },
                 LinearLayout.LayoutParams(-1, -2).apply { setMargins(hMargin, cardGap, hMargin, 0) },
             )
         }
+    }
 
-        // Section 2: Installed packs
-        host.addView(sectionLabel(R.string.sec_icon_pack_installed))
-        if (installedPacks.isEmpty()) {
-            host.addView(
-                text(getString(R.string.iconPack_none_installed), 13.5f, m3.onSurfaceVariant).apply {
-                    background = rounded(m3.well, 16 * dp)
-                    val p = (14 * dp).roundToInt()
-                    setPadding(p, p, p, p)
+    refreshPackCard = { pkg, label ->
+        val slot = packHolders[pkg]
+        if (slot != null) {
+            slot.removeAllViews()
+            val icons = previewCache[pkg] ?: placeholderIcons(true)
+            slot.addView(
+                packCard(
+                    label,
+                    pkg,
+                    getString(R.string.iconPack_installed_tag),
+                    active = selectedPkg == pkg,
+                    icons = icons,
+                    highlightLastAsUncovered = true,
+                ) {
+                    selectInstalledPack(pkg)
                 },
-                LinearLayout.LayoutParams(-1, -2).apply { setMargins(hMargin, 0, hMargin, 0) },
-            )
-        } else {
-            installedPacks.forEachIndexed { idx, (pkg, label) ->
-                val active = selectedPkg == pkg
-                host.addView(
-                    packCard(
-                        label,
-                        pkg,
-                        getString(R.string.iconPack_installed_tag),
-                        active = active,
-                        icons = packIconsFor(pkg),
-                        highlightLastAsUncovered = true,
-                    ) {
-                        applySelection(pkg, false)
-                        rebuild()
-                    },
-                    LinearLayout.LayoutParams(-1, -2).apply {
-                        setMargins(hMargin, if (idx == 0) 0 else cardGap, hMargin, 0)
-                    },
-                )
-            }
-
-            // Section 3: Pack options (only shown when 3rd-party packs are installed)
-            val isCustom = selectedPkg.isNotEmpty()
-            panel(
-                host,
-                getString(R.string.sec_icon_pack_options),
-                listOf(
-                    sheetToggle(
-                        getString(R.string.iconPack_autogen_title),
-                        getString(
-                            if (isCustom) R.string.iconPack_autogen_info else R.string.iconPack_autogen_unused,
-                        ),
-                        checked = autogenOn,
-                        enabled = isCustom,
-                    ) { checked ->
-                        autogenOn = checked
-                        applyChoice(autogenChoice, if (checked) "on" else "off")
-                        rebuild()
-                    },
-                ),
+                FrameLayout.LayoutParams(-1, -2),
             )
         }
     }
 
-    rebuild()
-
-    // Load installed icon packs off the UI thread so the page opens instantaneously even with many packs.
-    if (installedPacks.isNotEmpty()) {
+    fun recomputePackPreviewsAsync() {
+        val actRef = WeakReference(this)
+        val curSamples = samples
+        val curAutogen = autogenOn
+        val curThemed = themedOn
+        val snapshot = loadedPacks.entries.map { it.key to it.value }
         PACK_LOADER.execute {
-            for ((pkg, _) in installedPacks) {
-                if (isDestroyed) return@execute
-                val pack = loadIconPack(applicationContext, pkg)
+            for ((pkg, loaded) in snapshot) {
+                val act = actRef.get() ?: return@execute
+                if (act.isDestroyed || !host.isAttachedToWindow) return@execute
+                val icons = act.run { buildPackPreviewIcons(loaded, curSamples, curAutogen, curThemed) }
+                val label = installedPacks.firstOrNull { it.first == pkg }?.second ?: pkg
                 MAIN_HANDLER.post {
-                    if (!isDestroyed && page == ICON_PACK_PAGE) {
-                        loadedPacks[pkg] = pack
-                        rebuild()
+                    val ui = actRef.get() ?: return@post
+                    if (!ui.isDestroyed && host.isAttachedToWindow) {
+                        previewCache[pkg] = icons
+                        refreshPackCard(pkg, label)
                     }
+                }
+            }
+        }
+    }
+
+    refreshOptions = {
+        optionsHolder.removeAllViews()
+        if (installedPacks.isNotEmpty()) {
+            val isCustom = selectedPkg.isNotEmpty()
+            val rows = mutableListOf<View>()
+            rows +=
+                sheetToggle(
+                    getString(R.string.iconPack_autogen_title),
+                    getString(if (isCustom) R.string.iconPack_autogen_info else R.string.iconPack_autogen_unused),
+                    checked = autogenOn,
+                    enabled = isCustom,
+                ) { checked ->
+                    autogenOn = checked
+                    applyChoice(autogenChoice, if (checked) "on" else "off")
+                    recomputePackPreviewsAsync()
+                }
+            if (Build.VERSION.SDK_INT >= 33) {
+                rows +=
+                    sheetToggle(
+                        getString(R.string.set_themedIcons),
+                        getString(if (isCustom) R.string.iconPack_themed_info else R.string.iconPack_autogen_unused),
+                        checked = themedOn,
+                        enabled = isCustom,
+                    ) { checked ->
+                        themedOn = checked
+                        applyChoice(themedChoice, if (checked) "on" else "off")
+                        recomputePackPreviewsAsync()
+                    }
+            }
+            panel(optionsHolder, getString(R.string.sec_icon_pack_options), rows)
+        }
+    }
+
+    host.addView(sectionLabel(R.string.sec_icon_pack_builtin, first = true))
+    host.addView(builtinHolder, LinearLayout.LayoutParams(-1, -2))
+    host.addView(sectionLabel(R.string.sec_icon_pack_installed))
+    if (installedPacks.isEmpty()) {
+        host.addView(
+            text(getString(R.string.iconPack_none_installed), 13.5f, m3.onSurfaceVariant).apply {
+                background = rounded(m3.well, 16 * dp)
+                val p = (14 * dp).roundToInt()
+                setPadding(p, p, p, p)
+            },
+            LinearLayout.LayoutParams(-1, -2).apply { setMargins(hMargin, 0, hMargin, 0) },
+        )
+    } else {
+        installedPacks.forEachIndexed { idx, (pkg, label) ->
+            val slot = FrameLayout(this)
+            packHolders[pkg] = slot
+            host.addView(
+                slot,
+                LinearLayout.LayoutParams(-1, -2).apply {
+                    setMargins(hMargin, if (idx == 0) 0 else cardGap, hMargin, 0)
+                },
+            )
+            refreshPackCard(pkg, label)
+        }
+        host.addView(optionsHolder, LinearLayout.LayoutParams(-1, -2))
+    }
+
+    refreshBuiltins()
+    refreshOptions()
+
+    // Load sample icons and installed icon packs off the UI thread so the page opens with zero main-thread disk I/O.
+    val actRef = WeakReference(this)
+    PACK_LOADER.execute {
+        val act = actRef.get() ?: return@execute
+        if (act.isDestroyed) return@execute
+        val loadedSamples = act.collectSampleApps(5)
+        MAIN_HANDLER.post {
+            val ui = actRef.get() ?: return@post
+            if (!ui.isDestroyed && host.isAttachedToWindow) {
+                samples = loadedSamples
+                refreshBuiltins()
+            }
+        }
+        for ((pkg, label) in installedPacks) {
+            val a = actRef.get() ?: return@execute
+            if (a.isDestroyed) return@execute
+            val pack = loadIconPack(a.applicationContext, pkg)
+            val icons = buildPackPreviewIcons(pack, loadedSamples, autogenOn, themedOn)
+            MAIN_HANDLER.post {
+                val ui = actRef.get() ?: return@post
+                if (!ui.isDestroyed && host.isAttachedToWindow) {
+                    loadedPacks[pkg] = pack
+                    previewCache[pkg] = icons
+                    refreshPackCard(pkg, label)
                 }
             }
         }
@@ -748,7 +853,7 @@ internal fun SettingsActivity.lookIconShapeRow(): View {
         val shortReshape =
             if (reshape == "unthemed") getString(R.string.reshape_unthemed_short)
             else lookChoiceLabel(reshapeChoice, reshape)
-        parts += getString(R.string.shape_summary_reshape, shortReshape.lowercase())
+        parts += getString(R.string.shape_summary_reshape, shortReshape.lowercase(Locale.getDefault()))
     }
     if (normalize) parts += getString(R.string.shape_summary_normalized)
     if (shadow) parts += getString(R.string.shape_summary_shadow)
@@ -786,7 +891,7 @@ private fun SettingsActivity.showIconShapeSheet() {
                         isBaselineAligned = false
                         rowShapes.forEachIndexed { colIdx, shapeKey ->
                             val selected = shapeKey == shape
-                            val label = lookChoiceLabel(shapeChoice, shapeKey).substringBefore(" ")
+                            val label = lookChoiceLabel(shapeChoice, shapeKey)
                             val bg =
                                 if (selected) rounded(m3.raised, 12 * dp, m3.on, 2f * dp)
                                 else rounded(m3.well, 12 * dp, m3.outlineVariant, dp)
@@ -794,6 +899,7 @@ private fun SettingsActivity.showIconShapeSheet() {
                                 LinearLayout(context).apply {
                                     orientation = LinearLayout.VERTICAL
                                     gravity = Gravity.CENTER_HORIZONTAL
+                                    minimumHeight = (54 * dp).roundToInt()
                                     setPadding(
                                         (3 * dp).roundToInt(),
                                         (7 * dp).roundToInt(),
@@ -801,7 +907,8 @@ private fun SettingsActivity.showIconShapeSheet() {
                                         (6 * dp).roundToInt(),
                                     )
                                     background = pressable(bg, 12 * dp)
-                                    isSelected = selected
+                                    radioAccessibility(selected)
+                                    contentDescription = label
                                     addView(
                                         ImageView(context).apply {
                                             setImageDrawable(
@@ -831,13 +938,13 @@ private fun SettingsActivity.showIconShapeSheet() {
                                     addView(
                                         text(
                                                 label,
-                                                10.5f,
+                                                10f,
                                                 if (selected) m3.onSurface else m3.onSurfaceVariant,
                                                 medium = selected,
                                             )
                                             .apply {
                                                 gravity = Gravity.CENTER
-                                                maxLines = 1
+                                                maxLines = 2
                                                 ellipsize = TextUtils.TruncateAt.END
                                                 setPadding(0, (4 * dp).roundToInt(), 0, 0)
                                             },
@@ -849,7 +956,7 @@ private fun SettingsActivity.showIconShapeSheet() {
                                 }
                             addView(
                                 card,
-                                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
                                     if (colIdx > 0) marginStart = gap
                                 },
                             )
@@ -1166,6 +1273,10 @@ private fun SettingsActivity.showNightModeSheet() {
             }
 
         // Top Day/Night preview + 24h timeline bar
+        val is24h = android.text.format.DateFormat.is24HourFormat(this)
+        val tickLabels =
+            if (is24h) listOf("0:00", "6:00", "12:00", "18:00", "24:00")
+            else listOf(0, 6, 12, 18, 0).map { lookChoiceLabel(startChoice, it.toString()).replace(":00", "") }
         val stageContent =
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -1173,7 +1284,7 @@ private fun SettingsActivity.showNightModeSheet() {
                     LinearLayout(context).apply {
                         val gap = (8 * dp).roundToInt()
                         addView(
-                            miniThemeCard(isDark = false, highlighted = mode == "off" || mode == "system"),
+                            miniThemeCard(isDark = false, highlighted = mode != "on"),
                             LinearLayout.LayoutParams(0, -2, 1f),
                         )
                         addView(
@@ -1188,7 +1299,7 @@ private fun SettingsActivity.showNightModeSheet() {
                 )
                 addView(
                     LinearLayout(context).apply {
-                        listOf("0:00", "6:00", "12:00", "18:00", "24:00").forEachIndexed { idx, tickLbl ->
+                        tickLabels.forEachIndexed { idx, tickLbl ->
                             addView(
                                 text(tickLbl, 10f, m3.onSurfaceVariant).apply {
                                     gravity =
@@ -1222,6 +1333,7 @@ private fun SettingsActivity.showNightModeSheet() {
                         LinearLayout(context).apply {
                             orientation = LinearLayout.VERTICAL
                             gravity = Gravity.CENTER_HORIZONTAL
+                            minimumHeight = (54 * dp).roundToInt()
                             setPadding(
                                 (3 * dp).roundToInt(),
                                 (9 * dp).roundToInt(),
@@ -1229,7 +1341,8 @@ private fun SettingsActivity.showNightModeSheet() {
                                 (8 * dp).roundToInt(),
                             )
                             background = pressable(bg, 13 * dp)
-                            isSelected = selected
+                            radioAccessibility(selected)
+                            contentDescription = lookChoiceLabel(modeChoice, m)
                             addView(
                                 ImageView(context).apply { setImageDrawable(nightModeGlyph(m, tint)) },
                                 LinearLayout.LayoutParams((20 * dp).roundToInt(), (20 * dp).roundToInt()),
@@ -1237,13 +1350,13 @@ private fun SettingsActivity.showNightModeSheet() {
                             addView(
                                 text(
                                         shortModeName(m),
-                                        11f,
+                                        10.5f,
                                         if (selected) m3.onSurface else m3.onSurfaceVariant,
                                         medium = selected,
                                     )
                                     .apply {
                                         gravity = Gravity.CENTER
-                                        maxLines = 1
+                                        maxLines = 2
                                         ellipsize = TextUtils.TruncateAt.END
                                         setPadding(0, (5 * dp).roundToInt(), 0, 0)
                                     },
@@ -1251,12 +1364,12 @@ private fun SettingsActivity.showNightModeSheet() {
                             setOnClickListener {
                                 tick()
                                 mode = m
-                                applyChoice(modeChoice, m)
-                                changed(modeChoice.reload)
                                 rebuild()
                             }
                         },
-                        LinearLayout.LayoutParams(0, -2, 1f).apply { if (idx > 0) marginStart = gap },
+                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                            if (idx > 0) marginStart = gap
+                        },
                     )
                 }
             }
@@ -1279,15 +1392,11 @@ private fun SettingsActivity.showNightModeSheet() {
                     startHour = i
                     valView.text = lookChoiceLabel(startChoice, i.toString())
                     timelineImg.setImageDrawable(timelineDrawable(mode, startHour, endHour))
-                    applyChoice(startChoice, i.toString())
-                    changed(startChoice.reload)
                 },
                 sheetSlider(getString(R.string.set_nightEnd), endVal, 23, endHour, enabled = isSched) { i, valView ->
                     endHour = i
                     valView.text = lookChoiceLabel(endChoice, i.toString())
                     timelineImg.setImageDrawable(timelineDrawable(mode, startHour, endHour))
-                    applyChoice(endChoice, i.toString())
-                    changed(endChoice.reload)
                 },
             )
         if (!isSched) {
@@ -1306,7 +1415,12 @@ private fun SettingsActivity.showNightModeSheet() {
     }
 
     rebuild()
-    compositeSheet(R.string.set_nightMode, root, staged = false)
+    compositeSheet(R.string.set_nightMode, root, staged = true) {
+        applyChoice(modeChoice, mode)
+        applyChoice(startChoice, startHour.toString())
+        applyChoice(endChoice, endHour.toString())
+        changed(modeChoice.reload)
+    }
 }
 
 // ---- 4. App animation (launchAnim) ----

@@ -45,6 +45,23 @@ import kotlin.math.roundToInt
  * [sheet] and shared [pickColor] sheet.
  */
 
+/** Applies a [android.widget.RadioButton] accessibility delegate with [selected] checked state. */
+internal fun View.radioAccessibility(selected: Boolean) {
+    isSelected = selected
+    accessibilityDelegate =
+        object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(
+                v: View,
+                info: android.view.accessibility.AccessibilityNodeInfo,
+            ) {
+                super.onInitializeAccessibilityNodeInfo(v, info)
+                info.className = android.widget.RadioButton::class.java.name
+                info.isCheckable = true
+                info.isChecked = selected
+            }
+        }
+}
+
 /** Applies an 8-bit [alpha] (0–255) to an ARGB [color] for Canvas schematic drawing. */
 internal fun withAlpha(color: Int, alpha: Int): Int = (color and 0x00FFFFFF) or (alpha.coerceIn(0, 255) shl 24)
 
@@ -133,8 +150,8 @@ fun SettingsActivity.stepperRow(
         text(glyph, 16f, if (canTap) m3.onSurface else m3.outline, medium = true).apply {
             gravity = Gravity.CENTER
             contentDescription = label
-            minWidth = (36 * dp).roundToInt()
-            minHeight = (36 * dp).roundToInt()
+            minWidth = (48 * dp).roundToInt()
+            minHeight = (48 * dp).roundToInt()
             background =
                 if (canTap)
                     pressable(if (m3.housing) housingFace(m3.raised, 9 * dp) else rounded(m3.raised, 9 * dp), 9 * dp)
@@ -194,7 +211,7 @@ fun SettingsActivity.segmentedControl(
                     )
                     .apply {
                         gravity = Gravity.CENTER
-                        minimumHeight = (40 * dp).roundToInt()
+                        minimumHeight = (48 * dp).roundToInt()
                         setPaddingRelative(
                             (8 * dp).roundToInt(),
                             (6 * dp).roundToInt(),
@@ -205,19 +222,7 @@ fun SettingsActivity.segmentedControl(
                             if (enabled) pressable(if (selected) rounded(fill, 20 * dp) else null, 20 * dp)
                             else if (selected) rounded(m3.surfaceHighest, 20 * dp) else null
                         isEnabled = enabled
-                        isSelected = selected
-                        accessibilityDelegate =
-                            object : View.AccessibilityDelegate() {
-                                override fun onInitializeAccessibilityNodeInfo(
-                                    v: View,
-                                    info: android.view.accessibility.AccessibilityNodeInfo,
-                                ) {
-                                    super.onInitializeAccessibilityNodeInfo(v, info)
-                                    info.className = android.widget.RadioButton::class.java.name
-                                    info.isCheckable = true
-                                    info.isChecked = selected
-                                }
-                            }
+                        radioAccessibility(selected)
                         setOnClickListener {
                             if (enabled && i != chosen) {
                                 tick()
@@ -225,7 +230,7 @@ fun SettingsActivity.segmentedControl(
                             }
                         }
                     },
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f),
             )
         }
     }
@@ -241,6 +246,7 @@ fun SettingsActivity.segmentedRow(
 ): View =
     LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
+        background = pressable(null)
         setPaddingRelative(
             (16 * dp).roundToInt(),
             (10 * dp).roundToInt(),
@@ -353,7 +359,7 @@ fun SettingsActivity.wrappingChipsRow(
                     )
                     .apply {
                         gravity = Gravity.CENTER
-                        minimumHeight = (38 * dp).roundToInt()
+                        minimumHeight = (48 * dp).roundToInt()
                         setPaddingRelative(
                             (13 * dp).roundToInt(),
                             (6 * dp).roundToInt(),
@@ -362,19 +368,7 @@ fun SettingsActivity.wrappingChipsRow(
                         )
                         background = if (enabled) pressable(bg, 12 * dp) else bg
                         isEnabled = enabled
-                        isSelected = selected
-                        accessibilityDelegate =
-                            object : View.AccessibilityDelegate() {
-                                override fun onInitializeAccessibilityNodeInfo(
-                                    v: View,
-                                    info: android.view.accessibility.AccessibilityNodeInfo,
-                                ) {
-                                    super.onInitializeAccessibilityNodeInfo(v, info)
-                                    info.className = android.widget.RadioButton::class.java.name
-                                    info.isCheckable = true
-                                    info.isChecked = selected
-                                }
-                            }
+                        radioAccessibility(selected)
                         setOnClickListener {
                             if (enabled) {
                                 tick()
@@ -392,13 +386,15 @@ fun SettingsActivity.wrappingChipsRow(
 
 /**
  * Compact single-row horizontally scrolling chip strip (e.g. 7 label fonts inside a sheet without wrapping to 3–4
- * rows).
+ * rows). Pass [initialScrollX] and [onScrollChanged] to preserve horizontal scroll across sheet rebuilds.
  */
 fun SettingsActivity.horizontalChipsRow(
     title: CharSequence,
     options: List<String>,
     chosen: Int,
     enabled: Boolean = true,
+    initialScrollX: Int = 0,
+    onScrollChanged: ((Int) -> Unit)? = null,
     onPick: (Int) -> Unit,
 ): View =
     LinearLayout(this).apply {
@@ -435,7 +431,7 @@ fun SettingsActivity.horizontalChipsRow(
                             )
                             .apply {
                                 gravity = Gravity.CENTER
-                                minimumHeight = (38 * dp).roundToInt()
+                                minimumHeight = (48 * dp).roundToInt()
                                 setPaddingRelative(
                                     (12 * dp).roundToInt(),
                                     (6 * dp).roundToInt(),
@@ -444,19 +440,7 @@ fun SettingsActivity.horizontalChipsRow(
                                 )
                                 background = if (enabled) pressable(bg, 12 * dp) else bg
                                 isEnabled = enabled
-                                isSelected = selected
-                                accessibilityDelegate =
-                                    object : View.AccessibilityDelegate() {
-                                        override fun onInitializeAccessibilityNodeInfo(
-                                            v: View,
-                                            info: android.view.accessibility.AccessibilityNodeInfo,
-                                        ) {
-                                            super.onInitializeAccessibilityNodeInfo(v, info)
-                                            info.className = android.widget.RadioButton::class.java.name
-                                            info.isCheckable = true
-                                            info.isChecked = selected
-                                        }
-                                    }
+                                radioAccessibility(selected)
                                 setOnClickListener {
                                     if (enabled) {
                                         tick()
@@ -472,6 +456,10 @@ fun SettingsActivity.horizontalChipsRow(
             HorizontalScrollView(context).apply {
                 isHorizontalScrollBarEnabled = false
                 addView(strip, FrameLayout.LayoutParams(-2, -2))
+                if (initialScrollX > 0) post { scrollTo(initialScrollX, 0) }
+                if (onScrollChanged != null) {
+                    setOnScrollChangeListener { _, x, _, _, _ -> onScrollChanged(x) }
+                }
             },
             LinearLayout.LayoutParams(-1, -2),
         )
@@ -524,7 +512,8 @@ fun SettingsActivity.visualCardGrid(
                                 )
                                 background = if (enabled) pressable(cardBg, 14 * dp) else cardBg
                                 isEnabled = enabled
-                                isSelected = selected
+                                contentDescription = item.label
+                                radioAccessibility(selected)
                                 addView(
                                     ImageView(context).apply {
                                         setImageDrawable(item.drawable)
@@ -550,18 +539,6 @@ fun SettingsActivity.visualCardGrid(
                                             setPadding(0, (6 * dp).roundToInt(), 0, 0)
                                         },
                                 )
-                                accessibilityDelegate =
-                                    object : View.AccessibilityDelegate() {
-                                        override fun onInitializeAccessibilityNodeInfo(
-                                            v: View,
-                                            info: android.view.accessibility.AccessibilityNodeInfo,
-                                        ) {
-                                            super.onInitializeAccessibilityNodeInfo(v, info)
-                                            info.className = android.widget.RadioButton::class.java.name
-                                            info.isCheckable = true
-                                            info.isChecked = selected
-                                        }
-                                    }
                                 setOnClickListener {
                                     if (enabled) {
                                         tick()
@@ -692,7 +669,7 @@ fun SettingsActivity.sheetTabs(tabs: List<String>, chosen: Int, onPick: (Int) ->
             addView(
                 text(label, 14f, if (selected) m3.onSurface else m3.onSurfaceVariant, medium = selected).apply {
                     gravity = Gravity.CENTER
-                    minimumHeight = (38 * dp).roundToInt()
+                    minimumHeight = (48 * dp).roundToInt()
                     setPadding(
                         (8 * dp).roundToInt(),
                         (4 * dp).roundToInt(),
@@ -719,7 +696,7 @@ fun SettingsActivity.sheetTabs(tabs: List<String>, chosen: Int, onPick: (Int) ->
                         }
                     }
                 },
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f),
             )
         }
     }
@@ -823,7 +800,17 @@ fun SettingsActivity.colorLinkRow(
 ): View {
     val resolvedColor =
         when {
-            currentValue == "system" -> m3.raised
+            currentValue == "system" ->
+                when (c.key) {
+                    "folderColor" -> m3.surfaceHigh
+                    "folderLabelColor" ->
+                        dev.vulcanlauncher.ui.softInk(
+                            if (looks.str("folderColor") == "system") m3.surfaceHigh else looks.color("folderColor"),
+                        )
+                    "dockColor",
+                    "searchColor" -> m3.surface
+                    else -> m3.primary
+                }
             else -> runCatching { Color.parseColor(currentValue) }.getOrDefault(m3.raised)
         }
     val dot =
@@ -853,7 +840,7 @@ fun SettingsActivity.colorLinkRow(
         trailing = dot,
         onClick =
             if (enabled) {
-                { pickColor(c, onPicked) }
+                { pickColor(c, initial = currentValue, save = onPicked) }
             } else null,
     )
 }

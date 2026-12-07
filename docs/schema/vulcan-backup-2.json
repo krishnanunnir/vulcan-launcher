@@ -358,7 +358,6 @@
         "type": "string"
       },
       "shortcutId": {"type": "string"},
-      "surface": {"enum": ["", "card", "tint", "floating"], "default": ""},
       "folder": {"type": "boolean"},
       "children": {
         "type": "array",

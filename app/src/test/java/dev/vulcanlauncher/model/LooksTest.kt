@@ -273,4 +273,14 @@ class LooksTest {
                 .toList()
         assertEquals(emptyList<String>(), found)
     }
+
+    @Test
+    fun gestureActionPickerCoversEveryAction() {
+        val listed =
+            dev.vulcanlauncher.settings.GESTURE_LAUNCHER_ACTIONS +
+                dev.vulcanlauncher.settings.GESTURE_SYSTEM_ACTIONS +
+                listOf("none")
+        assertEquals(ACTIONS.size, listed.size)
+        assertEquals(ACTIONS.toSet(), listed.toSet())
+    }
 }

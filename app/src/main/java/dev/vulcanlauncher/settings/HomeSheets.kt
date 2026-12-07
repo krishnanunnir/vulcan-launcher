@@ -633,8 +633,14 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
         var labelLines = curLabelLines
         var labelShadow = curLabelShadow
         var tab = 0
+        var fontScrollX = 0
 
-        val sampleNames = listOf("Camera", "Calendar", "Voice Recorder")
+        val sampleNames =
+            listOf(
+                getString(R.string.sample_app_camera),
+                getString(R.string.badge_sample_calendar),
+                getString(R.string.sample_app_recorder),
+            )
         val previewRow =
             LinearLayout(this).apply {
                 gravity = Gravity.CENTER
@@ -765,6 +771,8 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
                             fontOptions,
                             fontIdx,
                             enabled = labelsOn,
+                            initialScrollX = fontScrollX,
+                            onScrollChanged = { fontScrollX = it },
                         ) { i ->
                             labelFont = labelFontChoice.values[i]
                             renderPreview()
@@ -1736,7 +1744,7 @@ fun SettingsActivity.homeWidgetFrameRow(): View {
                     val cy = rect.centerY() - 2 * dp
                     canvas.drawText("11:08", cx, cy, clockPaint)
                     subPaint.color = m3.onSurfaceVariant
-                    canvas.drawText("Mon, 7 Dec", cx, cy + 16 * dp, subPaint)
+                    canvas.drawText(getString(R.string.sample_clock_date), cx, cy + 16 * dp, subPaint)
                     canvas.restore()
 
                     if (overlap) {
@@ -2191,7 +2199,7 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
             getString(R.string.dock_off_unused)
         } else {
             buildString {
-                append(getString(R.string.dock_icons_summary, curCols, curSize))
+                append(resources.getQuantityString(R.plurals.dock_icons_summary, curCols, curCols, curSize))
                 if (curPages > 1) {
                     append(" · ")
                     append(resources.getQuantityString(R.plurals.review_pages, curPages, curPages))
@@ -2280,7 +2288,17 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                                     textAlign = Paint.Align.CENTER
                                 }
                             private val sampleLabels =
-                                listOf("Phone", "Chat", "Web", "Cam", "Mail", "Maps", "Music", "Notes", "Clock")
+                                listOf(
+                                    getString(R.string.sample_app_phone),
+                                    getString(R.string.sample_app_chat),
+                                    getString(R.string.sample_app_web),
+                                    getString(R.string.sample_app_camera),
+                                    getString(R.string.badge_sample_mail),
+                                    getString(R.string.sample_app_maps),
+                                    getString(R.string.sample_app_music),
+                                    getString(R.string.folder_sample_notes),
+                                    getString(R.string.sample_app_clock),
+                                )
 
                             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                                 setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), (98 * dp).roundToInt())

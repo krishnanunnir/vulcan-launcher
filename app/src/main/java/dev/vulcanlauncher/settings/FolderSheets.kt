@@ -35,12 +35,11 @@ import kotlin.math.roundToInt
 /**
  * Consolidated Folders settings rows & interactive bottom sheets (docs/SETTINGS-PATTERNS.md).
  *
- * Clean Closed vs. Open split:
+ * Four focused rows cover all 15 folder settings with zero nested sub-dialogs (except shared [pickColor]):
  * - [folderIconRow]: closed folder on home screen (`folderPreview+folderBg+folderClip+folderFirstBig`).
- * - [folderWindowRow]: opened folder window & inner grid (`folderWindow+folderColor+folderAlpha+folderRadius+
- *   folderNames+folderCols+folderRows+folderLabelSize`).
- *
- * Both sheets use [sheetTabDeck] so switching tabs never resizes or shifts the sheet under the user's finger.
+ * - [folderWindowRow]: opened folder window (`folderWindow+folderColor+folderAlpha+folderRadius`).
+ * - [folderGridRow]: open folder grid layout (`folderCols+folderRows`).
+ * - [folderLabelsRow]: folder title & app labels (`folderNames+folderLabelSize+folderLabelFont+folderLabelColor`).
  */
 private val FOLDER_PALETTE =
     intArrayOf(
@@ -821,8 +820,8 @@ private fun SettingsActivity.choiceStepperRow(
         text(glyph, 16f, if (canTap) m3.onSurface else m3.outline, medium = true).apply {
             gravity = Gravity.CENTER
             contentDescription = desc
-            minWidth = (36 * dp).roundToInt()
-            minHeight = (36 * dp).roundToInt()
+            minWidth = (48 * dp).roundToInt()
+            minHeight = (48 * dp).roundToInt()
             background =
                 if (canTap)
                     pressable(if (m3.housing) housingFace(m3.raised, 9 * dp) else rounded(m3.raised, 9 * dp), 9 * dp)
@@ -976,9 +975,9 @@ fun SettingsActivity.folderGridRow(): View {
                         }
                     }
 
-                    // Signal-orange scrollbar cue when apps continue past visible rows
+                    // Subtle scrollbar cue when apps continue past visible rows
                     if (scrolls) {
-                        p.color = m3.signal
+                        p.color = withAlpha(ink, 0x7A)
                         val sbX = boxR - 7 * dp
                         val sbH = ((gb - gt) * visRows / totalRows.toFloat()).coerceIn(14 * dp, (gb - gt) * 0.72f)
                         r.set(sbX - 1.6f * dp, gt, sbX + 1.6f * dp, gt + sbH)
@@ -988,8 +987,8 @@ fun SettingsActivity.folderGridRow(): View {
             )
 
             previewHint.text =
-                if (scrolls) getString(R.string.folder_grid_preview_scrolls, cols, visRows)
-                else getString(R.string.folder_grid_preview_fits, cols, visRows)
+                if (scrolls) resources.getQuantityString(R.plurals.folder_grid_preview_scrolls, visRows, cols, visRows)
+                else resources.getQuantityString(R.plurals.folder_grid_preview_fits, visRows, cols, visRows)
         }
         updatePreview()
 
@@ -1001,10 +1000,16 @@ fun SettingsActivity.folderGridRow(): View {
             val rowsVal = rowsChoice.values[rowsIdx]
             val colHint =
                 if (colsVal == "auto") getString(R.string.folder_cols_auto_info)
-                else getString(R.string.folder_cols_fixed_info, colsVal)
+                else {
+                    val n = colsVal.toIntOrNull() ?: 3
+                    resources.getQuantityString(R.plurals.folder_cols_fixed_info, n, n)
+                }
             val rowHint =
                 if (rowsVal == "auto") getString(R.string.folder_rows_auto_info)
-                else getString(R.string.folder_rows_fixed_info, rowsVal)
+                else {
+                    val n = rowsVal.toIntOrNull() ?: 3
+                    resources.getQuantityString(R.plurals.folder_rows_fixed_info, n, n)
+                }
             controlsHolder.removeAllViews()
             controlsHolder.addView(
                 sheetPanel(
@@ -1194,15 +1199,61 @@ fun SettingsActivity.folderLabelsRow(): View {
         }
         updatePreview()
 
-        val controlsHolder = FrameLayout(this)
+        val titleHolder = FrameLayout(this)
+        val dependentHolder = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val titleOptions = namesChoice.values.indices.map { choiceName(namesChoice, it) }
         val sizeSliderValues = listOf("off", "home") + sizeChoice.values.filterNot { it == "off" || it == "home" }
         val fontLabels = fontChoice.values.map(::shortFontLabel)
+        var fontScrollX = 0
 
-        lateinit var rebuild: () -> Unit
-        rebuild = {
+        lateinit var rebuildTitle: () -> Unit
+        lateinit var rebuildDependent: () -> Unit
+
+        rebuildTitle = {
+            titleHolder.removeAllViews()
+            titleHolder.addView(
+                segmentedRow(
+                    getString(R.string.folder_open_title),
+                    titleOptions,
+                    namesChoice.values.indexOf(titlePos).coerceAtLeast(0),
+                ) { idx ->
+                    val wasVisible = titlePos != "off" || sizeVal != "off"
+                    titlePos = namesChoice.values[idx]
+                    updatePreview()
+                    rebuildTitle()
+                    val nowVisible = titlePos != "off" || sizeVal != "off"
+                    if (wasVisible != nowVisible) rebuildDependent()
+                },
+                FrameLayout.LayoutParams(-1, -2),
+            )
+        }
+
+        rebuildDependent = {
             val anyTextVisible = titlePos != "off" || sizeVal != "off"
-            val colorRow =
+            dependentHolder.removeAllViews()
+            dependentHolder.addView(
+                horizontalChipsRow(
+                    getString(fontChoice.title),
+                    fontLabels,
+                    fontChoice.values.indexOf(fontVal).coerceAtLeast(0),
+                    enabled = anyTextVisible,
+                    initialScrollX = fontScrollX,
+                    onScrollChanged = { fontScrollX = it },
+                ) { idx ->
+                    fontVal = fontChoice.values[idx]
+                    updatePreview()
+                    rebuildDependent()
+                },
+                LinearLayout.LayoutParams(-1, -2),
+            )
+            dependentHolder.addView(
+                View(this).apply { setBackgroundColor(m3.outlineVariant) },
+                LinearLayout.LayoutParams(-1, maxOf(1, dp.roundToInt())).apply {
+                    marginStart = (16 * dp).roundToInt()
+                    marginEnd = (16 * dp).roundToInt()
+                },
+            )
+            dependentHolder.addView(
                 colorLinkRow(
                     colorChoice,
                     colorVal,
@@ -1211,55 +1262,37 @@ fun SettingsActivity.folderLabelsRow(): View {
                 ) { picked ->
                     colorVal = picked
                     updatePreview()
-                    rebuild()
-                }
-            controlsHolder.removeAllViews()
-            controlsHolder.addView(
-                sheetPanel(
-                    listOf(
-                        segmentedRow(
-                            getString(R.string.folder_open_title),
-                            titleOptions,
-                            namesChoice.values.indexOf(titlePos).coerceAtLeast(0),
-                        ) { idx ->
-                            titlePos = namesChoice.values[idx]
-                            updatePreview()
-                            rebuild()
-                        },
-                        sheetSlider(
-                            getString(sizeChoice.title),
-                            shortSizeLabel(sizeVal),
-                            sizeSliderValues.lastIndex,
-                            sizeSliderValues.indexOf(sizeVal).coerceAtLeast(0),
-                        ) { idx, valView ->
-                            val wasVisible = titlePos != "off" || sizeVal != "off"
-                            sizeVal = sizeSliderValues[idx]
-                            valView.text = shortSizeLabel(sizeVal)
-                            updatePreview()
-                            val nowVisible = titlePos != "off" || sizeVal != "off"
-                            if (wasVisible != nowVisible) rebuild()
-                        },
-                        horizontalChipsRow(
-                            getString(fontChoice.title),
-                            fontLabels,
-                            fontChoice.values.indexOf(fontVal).coerceAtLeast(0),
-                            enabled = anyTextVisible,
-                        ) { idx ->
-                            fontVal = fontChoice.values[idx]
-                            updatePreview()
-                            rebuild()
-                        },
-                        colorRow,
-                    ),
-                ),
-                FrameLayout.LayoutParams(-1, -2),
+                    rebuildDependent()
+                },
+                LinearLayout.LayoutParams(-1, -2),
             )
         }
-        rebuild()
+
+        // Keep the SeekBar attached in its own stable slot so crossing Off never destroys an active drag.
+        val sizeSlider =
+            sheetSlider(
+                getString(sizeChoice.title),
+                shortSizeLabel(sizeVal),
+                sizeSliderValues.lastIndex,
+                sizeSliderValues.indexOf(sizeVal).coerceAtLeast(0),
+            ) { idx, valView ->
+                val wasVisible = titlePos != "off" || sizeVal != "off"
+                sizeVal = sizeSliderValues[idx]
+                valView.text = shortSizeLabel(sizeVal)
+                updatePreview()
+                val nowVisible = titlePos != "off" || sizeVal != "off"
+                if (wasVisible != nowVisible) rebuildDependent()
+            }
+
+        rebuildTitle()
+        rebuildDependent()
 
         compositeSheet(
             R.string.sheet_folder_labels,
-            folderSheetBody(sheetPreviewStage(previewBox, wallpaper = true), controlsHolder),
+            folderSheetBody(
+                sheetPreviewStage(previewBox, wallpaper = true),
+                sheetPanel(listOf(titleHolder, sizeSlider, dependentHolder)),
+            ),
             staged = true,
         ) {
             applyChoice(namesChoice, titlePos)

@@ -19,6 +19,8 @@ class StyleLinkTest {
             )
         assertEquals(mapOf("accent" to "#abcdef", "labels" to "off", "cols" to "6"), readStyleLink("  $url\n"))
         assertEquals(mapOf("labels" to "on"), readStyleLink(link("""{"labels":"on"}""")))
+        assertEquals(mapOf("folderNames" to "bottom"), readStyleLink(link("""{"folderNames":"on"}""")))
+        assertEquals(mapOf("folderNames" to "bottom"), readStyleLink(link("""{"folderNames":true}""")))
         assertEquals(emptyMap<String, String>(), readStyleLink(link("""{"dockColor":"#00FFFFFF"}""")))
     }
 

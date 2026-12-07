@@ -864,15 +864,15 @@ fun MainActivity.openFolderWindow(
             ellipsize = android.text.TextUtils.TruncateAt.END
             // Inset by the ⋮ button's width on both sides, so the name stays centred.
             val side = if (more != null) (48 * dp).toInt() else 0
-            if (titlePos == "top") setPadding(side, (4 * dp).toInt(), side, (12 * dp).toInt())
-            else setPadding(side, (12 * dp).toInt(), side, (4 * dp).toInt())
+            setPadding(side, (4 * dp).toInt(), side, (4 * dp).toInt())
             // Folder title None hides it here (#87), and its ⋮ with it (#93). Long-press Edit still renames.
             if (!showTitle) visibility = View.GONE
         }
-    // As Nova: the folder's own menu (⋮) sits at the end of its name.
+    // As Nova: the folder's own menu (⋮) sits at the end of its name, vertically aligned with the title.
     val footer =
         FrameLayout(this).apply {
-            addView(name, FrameLayout.LayoutParams(-1, -2))
+            if (showTitle) minimumHeight = (48 * dp).toInt()
+            addView(name, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL))
             if (more != null && showTitle)
                 addView(
                     iconButton("more", getString(R.string.more_options), if (tinted) ink else m3.onSurfaceVariant) {
@@ -881,7 +881,7 @@ fun MainActivity.openFolderWindow(
                     FrameLayout.LayoutParams(
                         (48 * dp).toInt(),
                         (48 * dp).toInt(),
-                        Gravity.END or if (titlePos == "top") Gravity.TOP else Gravity.BOTTOM,
+                        Gravity.END or Gravity.CENTER_VERTICAL,
                     ),
                 )
         }

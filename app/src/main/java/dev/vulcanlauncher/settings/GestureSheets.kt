@@ -42,7 +42,7 @@ import kotlin.math.roundToInt
  * - [openGestureActionSheet]: fixed-height 3-tab bottom sheet (`Launcher | System | Apps`) using [sheetTabDeck] with
  *   auto-tabbing to the current binding, 1-tap action selection, and a header Clear button.
  */
-private val LAUNCHER_ACTIONS =
+internal val GESTURE_LAUNCHER_ACTIONS =
     listOf(
         "drawer",
         "now",
@@ -56,7 +56,7 @@ private val LAUNCHER_ACTIONS =
         "locklayout",
     )
 
-private val SYSTEM_ACTIONS =
+internal val GESTURE_SYSTEM_ACTIONS =
     listOf(
         "notifications",
         "quicksettings",
@@ -112,7 +112,7 @@ fun SettingsActivity.gestureActionRow(c: Choice): View {
     val code = looks[c]
     val assigned = code != "none"
     val (title, sub) = gestureTitleAndSub(c)
-    val glyphColor = if (assigned) m3.signal else m3.onSurfaceVariant
+    val glyphColor = if (assigned) m3.onPrimaryContainer else m3.onSurfaceVariant
 
     val glyphView =
         ImageView(this).apply {
@@ -121,7 +121,7 @@ fun SettingsActivity.gestureActionRow(c: Choice): View {
             val p = (8 * dp).roundToInt()
             setPadding(p, p, p, p)
             background =
-                if (assigned) rounded(withAlpha(m3.signal, 34), 10 * dp)
+                if (assigned) rounded(m3.primaryContainer, 10 * dp)
                 else if (m3.housing) well(10 * dp) else rounded(m3.well, 10 * dp)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
@@ -142,7 +142,7 @@ fun SettingsActivity.gestureActionRow(c: Choice): View {
                 )
                 addView(
                     ImageView(context).apply {
-                        setImageDrawable(symbol(actionSymbolName(code), m3.signal))
+                        setImageDrawable(symbol(actionSymbolName(code), m3.onSurfaceVariant))
                         scaleType = ImageView.ScaleType.FIT_CENTER
                         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     },
@@ -201,7 +201,7 @@ private fun SettingsActivity.openGestureActionSheet(c: Choice) {
     val (title, _) = gestureTitleAndSub(c)
     val initialTab =
         when {
-            current in SYSTEM_ACTIONS -> 1
+            current in GESTURE_SYSTEM_ACTIONS -> 1
             current.startsWith("app:") || current.startsWith("shortcut:") || current.startsWith("page:") -> 2
             else -> 0
         }
@@ -221,12 +221,14 @@ private fun SettingsActivity.openGestureActionSheet(c: Choice) {
             val assigned = current != "none"
             addView(
                 ImageView(context).apply {
-                    setImageDrawable(gestureGlyphDrawable(c.key, if (assigned) m3.signal else m3.onSurfaceVariant))
+                    setImageDrawable(
+                        gestureGlyphDrawable(c.key, if (assigned) m3.onPrimaryContainer else m3.onSurfaceVariant),
+                    )
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     val p = (8 * dp).roundToInt()
                     setPadding(p, p, p, p)
                     background =
-                        if (assigned) rounded(withAlpha(m3.signal, 34), 10 * dp)
+                        if (assigned) rounded(m3.primaryContainer, 10 * dp)
                         else if (m3.housing) well(10 * dp) else rounded(m3.well, 10 * dp)
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 },
@@ -250,11 +252,12 @@ private fun SettingsActivity.openGestureActionSheet(c: Choice) {
                 addView(
                     text(getString(R.string.action_picker_clear), 13f, m3.onSurface, medium = true).apply {
                         gravity = Gravity.CENTER
-                        minimumHeight = (36 * dp).roundToInt()
+                        minWidth = (48 * dp).roundToInt()
+                        minimumHeight = (48 * dp).roundToInt()
                         setPaddingRelative(
-                            (13 * dp).roundToInt(),
+                            (14 * dp).roundToInt(),
                             (6 * dp).roundToInt(),
-                            (13 * dp).roundToInt(),
+                            (14 * dp).roundToInt(),
                             (6 * dp).roundToInt(),
                         )
                         val bg =
@@ -293,24 +296,25 @@ private fun SettingsActivity.openGestureActionSheet(c: Choice) {
                                         (8 * dp).roundToInt(),
                                     )
                                     val bg =
-                                        if (selected) rounded(m3.raised, 14 * dp, m3.signal, 1.5f * dp)
+                                        if (selected) rounded(m3.raised, 14 * dp, m3.on, 2f * dp)
                                         else if (m3.housing) housingFace(m3.surfaceContainer, 14 * dp)
                                         else rounded(m3.surfaceContainer, 14 * dp, m3.outlineVariant, dp)
                                     background = pressable(bg, 14 * dp)
-                                    isSelected = selected
+                                    radioAccessibility(selected)
+                                    contentDescription = getString(labelRes)
                                     addView(
                                         ImageView(context).apply {
                                             setImageDrawable(
                                                 symbol(
                                                     actionSymbolName(code),
-                                                    if (selected) m3.signal else m3.onSurfaceVariant,
+                                                    if (selected) m3.onSurface else m3.onSurfaceVariant,
                                                 ),
                                             )
                                             scaleType = ImageView.ScaleType.FIT_CENTER
                                             val p = (5 * dp).roundToInt()
                                             setPadding(p, p, p, p)
                                             background =
-                                                if (selected) rounded(withAlpha(m3.signal, 34), 8 * dp)
+                                                if (selected) rounded(m3.primaryContainer, 8 * dp)
                                                 else rounded(m3.well, 8 * dp)
                                             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                                         },
@@ -403,7 +407,7 @@ private fun SettingsActivity.openGestureActionSheet(c: Choice) {
             ),
         )
 
-    val pages = listOf(actionGrid(LAUNCHER_ACTIONS), actionGrid(SYSTEM_ACTIONS), appsPage)
+    val pages = listOf(actionGrid(GESTURE_LAUNCHER_ACTIONS), actionGrid(GESTURE_SYSTEM_ACTIONS), appsPage)
     val tabLabels =
         listOf(
             getString(R.string.action_tab_launcher),

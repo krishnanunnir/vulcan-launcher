@@ -891,7 +891,19 @@
     <string name="status_bar_no_clock">No clock</string>
     <string name="sheet_dock_icons">Icons &amp; layout</string>
     <string name="dock_off_unused">Not used while dock is off</string>
-    <string name="dock_icons_summary">%1$d icons · %2$d dp</string>
+    <plurals name="dock_icons_summary">
+        <item quantity="one">%1$d icon · %2$d dp</item>
+        <item quantity="other">%1$d icons · %2$d dp</item>
+    </plurals>
+    <string name="sample_app_camera">Camera</string>
+    <string name="sample_app_recorder">Voice Recorder</string>
+    <string name="sample_app_phone">Phone</string>
+    <string name="sample_app_chat">Chat</string>
+    <string name="sample_app_web">Web</string>
+    <string name="sample_app_maps">Maps</string>
+    <string name="sample_app_music">Music</string>
+    <string name="sample_app_clock">Clock</string>
+    <string name="sample_clock_date">Mon, 7 Dec</string>
     <string name="sheet_drawer_style">Drawer style &amp; opacity</string>
     <string name="sheet_drawer_grid">Grid &amp; icons</string>
     <string name="sheet_drawer_search">Drawer search</string>
@@ -914,7 +926,6 @@
     <string name="sec_folder_appearance">Appearance</string>
     <string name="sec_folder_interaction">Interaction</string>
     <string name="sheet_tab_background">Background</string>
-    <string name="sheet_tab_style">Style</string>
     <string name="folder_sample_name">Work</string>
     <string name="folderbg_icon_short">Icon shape</string>
     <string name="folder_clipped_short">Clipped</string>
@@ -923,24 +934,32 @@
     <string name="folder_clip_none_unused">Not used when background is None</string>
     <string name="folder_clip_platform_unused">Not used with Platform background</string>
     <string name="folder_radius_summary">%1$d dp corners</string>
-    <string name="folder_labels_off_short">Labels off</string>
     <string name="folder_title_hidden_short">Title hidden</string>
-    <string name="folder_layout_auto">Auto layout</string>
     <string name="folder_radius_fullscreen_unused">Not used in Fullscreen</string>
     <string name="folder_open_title">Folder title</string>
-    <string name="folder_open_title_info">Show name above folder apps</string>
     <string name="sheet_folder_grid">Columns &amp; rows</string>
     <string name="folder_grid_auto_summary">Auto · Fits folder contents</string>
     <string name="folder_grid_custom_summary">%1$s cols · %2$s rows</string>
-    <string name="folder_grid_preview_scrolls">9 sample apps · %1$d col × %2$d visible rows · scrolls for rest</string>
-    <string name="folder_grid_preview_fits">9 sample apps · %1$d col × %2$d visible rows · fits all cleanly</string>
+    <plurals name="folder_grid_preview_scrolls">
+        <item quantity="one">9 sample apps · %1$d col × %2$d visible row · scrolls for rest</item>
+        <item quantity="other">9 sample apps · %1$d col × %2$d visible rows · scrolls for rest</item>
+    </plurals>
+    <plurals name="folder_grid_preview_fits">
+        <item quantity="one">9 sample apps · %1$d col × %2$d visible row · fits all cleanly</item>
+        <item quantity="other">9 sample apps · %1$d col × %2$d visible rows · fits all cleanly</item>
+    </plurals>
     <string name="folder_cols_auto_info">Auto sizes to contents</string>
-    <string name="folder_cols_fixed_info">Fixed %1$s columns across</string>
+    <plurals name="folder_cols_fixed_info">
+        <item quantity="one">Fixed %1$d column across</item>
+        <item quantity="other">Fixed %1$d columns across</item>
+    </plurals>
     <string name="folder_rows_auto_info">Auto shows all without scrolling</string>
-    <string name="folder_rows_fixed_info">Scrolls after %1$s rows</string>
+    <plurals name="folder_rows_fixed_info">
+        <item quantity="one">Scrolls after %1$d row</item>
+        <item quantity="other">Scrolls after %1$d rows</item>
+    </plurals>
     <string name="sheet_folder_labels">Labels</string>
     <string name="folder_sample_notes">Notes</string>
-    <string name="sec_badge_appearance">Appearance</string>
     <string name="badges_numeric_short">Numeric</string>
     <string name="badges_dynamic_short">Dynamic</string>
     <string name="badge_sample_messages">Messages</string>
@@ -975,18 +994,7 @@
     <string name="shape_preview_adaptive">Adaptive</string>
     <string name="shape_preview_unthemed">Unthemed</string>
     <string name="shape_preview_styled">Pack-styled</string>
-    <string name="shape_preview_always">Always %1$s</string>
-    <string name="shape_preview_plate">Reshaped plate</string>
-    <string name="shape_preview_forced">Forced plate</string>
-    <string name="shape_preview_original">Original shape</string>
-    <string name="shape_preview_keeps_pack">Keeps pack shape</string>
-    <string name="shape_hint_off">Adaptive takes %1$s · Unthemed &amp; Pack-styled keep original shapes</string>
-    <string name="shape_hint_unthemed">Unthemed gets %1$s plate · Pack-styled keeps its pack shape</string>
-    <string name="shape_hint_always">All icons — including Pack-styled — framed in %1$s</string>
     <string name="reshape_unthemed_short">Unthemed</string>
-    <string name="reshape_explainer">Unthemed frames legacy icons while letting icon packs keep custom shapes. Always frames pack-styled icons too.</string>
-    <string name="normalize_info">Matches visual weight across icons</string>
-    <string name="iconShadow_info">Subtle drop shadow under icons</string>
     <string name="shape_summary_reshape">Reshape %1$s</string>
     <string name="shape_summary_normalized">Normalized</string>
     <string name="shape_summary_shadow">Shadow</string>

@@ -242,7 +242,7 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
                                     )
                                     .apply {
                                         gravity = Gravity.CENTER
-                                        minimumHeight = (34 * dp).roundToInt()
+                                        minimumHeight = (48 * dp).roundToInt()
                                         setPadding(
                                             (8 * dp).roundToInt(),
                                             (4 * dp).roundToInt(),
@@ -251,19 +251,7 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
                                         )
                                         background = if (enabled) pressable(bg, 11 * dp) else bg
                                         isEnabled = enabled
-                                        isSelected = selected
-                                        accessibilityDelegate =
-                                            object : View.AccessibilityDelegate() {
-                                                override fun onInitializeAccessibilityNodeInfo(
-                                                    v: View,
-                                                    info: android.view.accessibility.AccessibilityNodeInfo,
-                                                ) {
-                                                    super.onInitializeAccessibilityNodeInfo(v, info)
-                                                    info.className = android.widget.RadioButton::class.java.name
-                                                    info.isCheckable = true
-                                                    info.isChecked = selected
-                                                }
-                                            }
+                                        radioAccessibility(selected)
                                         setOnClickListener {
                                             if (enabled) {
                                                 tick()
@@ -382,7 +370,8 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
             val allowBtn =
                 text(getString(R.string.perm_allow), 13f, onColor(tabFill()), medium = true).apply {
                     gravity = Gravity.CENTER
-                    minimumHeight = (36 * dp).roundToInt()
+                    minimumHeight = (48 * dp).roundToInt()
+                    minWidth = (48 * dp).roundToInt()
                     setPadding(
                         (14 * dp).roundToInt(),
                         (6 * dp).roundToInt(),
