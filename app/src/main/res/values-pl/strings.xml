@@ -105,13 +105,13 @@
     <string name="set_showKeyboard">Pokaż klawiaturę po otwarciu</string>
     <string name="set_pullToSearch">Przeciągnij w dół, aby wyszukać</string>
     <string name="set_pullToSearch_info">Zamiast zamykania</string>
-    <string name="set_rememberPosition">Zapamiętaj kartę i pozycję przewijania</string>
+    <string name="set_rememberPosition">Zapamiętaj zakładkę i pozycję przewijania</string>
     <string name="set_closeAfterLaunch">Zamknij po uruchomieniu aplikacji</string>
     <string name="set_fastScroll">Szybki pasek przewijania</string>
     <string name="set_fillFromBottom">Wypełniaj od dołu</string>
-    <string name="set_fillFromBottom_info">Aplikacje i karty zaczynają się od dołu ekranu, tuż pod kciukiem</string>
+    <string name="set_fillFromBottom_info">Aplikacje i zakładki zaczynają się u dołu ekranu, w zasięgu kciuka</string>
     <string name="set_foldersFirst">Foldery jako pierwsze</string>
-    <string name="set_keepInAll">Zachowaj pogrupowane aplikacje w głównej karcie</string>
+    <string name="set_keepInAll">Pokazuj również aplikacje znajdujące się w innych zakładkach</string>
     <string name="set_webSearch">Oferuj wyszukiwanie w sieci w szufladzie</string>
     <string name="set_webSearch_info">Otwiera Twoją przeglądarkę</string>
     <string name="set_searchEngine">Wyszukiwanie w sieci za pomocą</string>
@@ -441,12 +441,12 @@
     <string name="icon">Ikona</string>
     <string name="icon_pack_unreadable">Nie można odczytać tego pakietu ikon</string>
     <string name="hide_apps">Ukryj aplikacje</string>
-    <string name="new_tab">Nowa karta</string>
+    <string name="new_tab">Nowa zakładka</string>
     <string name="new_folder">Nowy folder</string>
     <string name="group_exists">Grupa o tej nazwie już istnieje</string>
     <string name="tab_color">Kolor</string>
     <string name="choose_apps">Wybierz aplikacje</string>
-    <string name="convert_to_tab">Przekształć w kartę</string>
+    <string name="convert_to_tab">Przekształć w zakładkę</string>
     <string name="convert_to_folder">Przekształć w folder</string>
     <string name="delete">Usuń</string>
     <string name="add_to_group">Dodaj do grupy</string>
@@ -553,9 +553,9 @@
     <string name="no_apps_match">Brak aplikacji pasujących do „%1$s”</string>
     <string name="tab_all">Wszystkie aplikacje</string>
     <string name="drag_to_reorder">Przeciągnij, aby zmienić kolejność</string>
-    <string name="tab_all_hide">Ukryj tę kartę</string>
-    <string name="tab_all_hide_info">Aplikacje spoza innych kart nadal można wyszukać</string>
-    <string name="tab_all_needs_tab">Najpierw dodaj kartę: szuflada wymaga co najmniej jednej karty</string>
+    <string name="tab_all_hide">Ukryj tę zakładkę</string>
+    <string name="tab_all_hide_info">Aplikacje spoza innych zakładek nadal można znaleźć przez wyszukiwarkę</string>
+    <string name="tab_all_needs_tab">Najpierw dodaj zakładkę: szuflada wymaga co najmniej jednej zakładki</string>
     <string name="move_apps_title">Przenieść je tutaj?</string>
     <plurals name="move_apps_message">
          <item quantity="one">%1$d z tych aplikacji znajduje się też w innej grupie.</item>
@@ -581,7 +581,7 @@
     <string name="search_call">Zadzwoń do: %1$s</string>
     <string name="search_message">Napisz do: %1$s</string>
     <string name="search_open">Otwórz %1$s</string>
-    <string name="search_tab">Karta %1$s</string>
+    <string name="search_tab">Zakładka %1$s</string>
     <string name="search_vulcan_setting">%1$s (ustawienie)</string>
     <string name="search_event">%1$s, %2$s</string>
     <string name="search_store">Szukaj „%2$s” w: %1$s</string>
@@ -788,7 +788,7 @@
     <string name="review_kept">Twój pakiet ikon, motyw i inne ustawienia Vulcana zostają bez zmian.</string>
     <string name="review_newer">Ta kopia zapasowa pochodzi z nowszej wersji %1$s, niż zna Vulcan. Sprawdź podgląd przed importem.</string>
     <string name="review_row_renamed">Aplikacje z nową nazwą</string>
-    <plurals name="review_tabs"><item quantity="one">%1$d karta</item><item quantity="few">%1$d karty</item><item quantity="many">%1$d kart</item><item quantity="other">%1$d karty</item></plurals>
+    <plurals name="review_tabs"><item quantity="one">%1$d zakładka</item><item quantity="few">%1$d zakładki</item><item quantity="many">%1$d zakładek</item><item quantity="other">%1$d zakładki</item></plurals>
     <plurals name="review_gestures"><item quantity="one">%1$d gest</item><item quantity="few">%1$d gesty</item><item quantity="many">%1$d gestów</item><item quantity="other">%1$d gestu</item></plurals>
     <string name="review_comes_over">Przenoszone</string>
     <string name="review_stays_behind">Zostaje</string>
@@ -833,15 +833,15 @@
     <string name="widgets_always">Zawsze zezwalaj aplikacji Vulcan</string>
     <string name="widgets_continue">Kontynuuj</string>
     <string name="widgets_skip">Pomiń na razie</string>
-        <!-- Szuflada aplikacji › Karty i foldery -->
-    <string name="group_tabs">Karty</string>
+    <!-- App drawer › Tabs and Folders -->
+    <string name="group_tabs">Zakładki</string>
     <string name="group_drawer_folders">Foldery</string>
-    <string name="set_tabBar">Pasek kart</string>
+    <string name="set_tabBar">Pasek zakładek</string>
     <string name="tab_bar_scroll">Przewijany</string>
     <string name="tab_bar_wrap">Zawijany</string>
     <string name="names_and_more">%1$s i jeszcze %2$d</string>
-    <string name="tabs_in_bar">Na pasku kart</string>
-    <string name="tabs_hint">Dotknij karty, aby zmienić jej nazwę lub kolor. Przeciągnij ją, aby przenieść, lub przesuń w lewo, aby ją usunąć.</string>
+    <string name="tabs_in_bar">Na pasku zakładek</string>
+    <string name="tabs_hint">Dotknij zakładki, aby zmienić jej nazwę lub kolor. Przeciągnij ją, aby zmienić kolejność; przesuń w lewo, aby usunąć.</string>
     <string name="tab_hidden">Ukryte</string>
     <string name="tab_show">Pokaż: %s</string>
     <string name="tab_hide">Ukryj: %s</string>
@@ -870,10 +870,10 @@
     <string name="done">Gotowe</string>
     <string name="delete_group_title">Usunąć „%s”?</string>
     <plurals name="delete_tab_message">
-        <item quantity="one">Zostanie usunięta tylko karta. Znajdująca się w niej %d aplikacja pozostanie w szufladzie.</item>
-        <item quantity="few">Zostanie usunięta tylko karta. Znajdujące się w niej %d aplikacje pozostaną w szufladzie.</item>
-        <item quantity="many">Zostanie usunięta tylko karta. Znajdujących się w niej %d aplikacji pozostanie w szufladzie.</item>
-        <item quantity="other">Zostanie usunięta tylko karta. Znajdujące się w niej %d aplikacji pozostanie w szufladzie.</item>
+        <item quantity="one">Zostanie usunięta tylko zakładka. Znajdująca się w niej %d aplikacja pozostanie w szufladzie.</item>
+        <item quantity="few">Zostanie usunięta tylko zakładka. Znajdujące się w niej %d aplikacje pozostaną w szufladzie.</item>
+        <item quantity="many">Zostanie usunięta tylko zakładka. Znajdujących się w niej %d aplikacji pozostanie w szufladzie.</item>
+        <item quantity="other">Zostanie usunięta tylko zakładka. Znajdujące się w niej %d aplikacji pozostanie w szufladzie.</item>
     </plurals>
     <plurals name="delete_folder_message">
         <item quantity="one">Zostanie usunięty tylko folder. Znajdująca się w nim %d aplikacja wróci do szuflady.</item>
@@ -893,6 +893,55 @@
         <item quantity="many">%1$d z %2$d ekranów</item>
         <item quantity="other">%1$d z %2$d ekranu</item>
     </plurals>
+
+    <!-- Cards (offline native JSON DSL cards — zero WebViews, zero APKs) -->
+    <string name="cards">Karty</string>
+    <string name="cards_info">Karty JSON offline dla ekranu głównego</string>
+    <string name="cards_intro">Karty Vulcan to lekkie karty JSON działające offline, renderowane przy użyciu natywnych bloków Vulcan. Bez dodatkowych aplikacji, komponentów WebView i dostępu do internetu.</string>
+    <string name="cards_builtin">Karty startowe</string>
+    <string name="cards_custom">Zaimportowane karty</string>
+    <string name="cards_custom_empty">Brak zaimportowanych kart</string>
+    <string name="cards_custom_empty_info">Zaimportuj plik karty .json lub wklej adres URL udostępniania.</string>
+    <string name="cards_import_file">Importuj plik .json</string>
+    <string name="cards_import_file_short">Importuj .json</string>
+    <string name="cards_import_file_info">Wybierz kartę utworzoną na laptopie</string>
+    <string name="cards_import_paste">Wklej URL lub kod JSON</string>
+    <string name="cards_import_paste_short">Wklej URL</string>
+    <string name="cards_import_paste_info">Wklej link udostępniania lub kod JSON vulcan-card-1</string>
+    <string name="cards_add_short">Dodaj</string>
+    <string name="cards_add_card_a11y">Dodaj %1$s do ekranu głównego</string>
+    <string name="cards_delete_confirm_title">Usunąć %1$s?</string>
+    <string name="cards_delete_confirm_msg">Kopie umieszczone już na ekranie głównym przestaną wyświetlać tę kartę.</string>
+    <string name="cards_paste_hint">Wklej adres URL karty lub kod źródłowy JSON</string>
+    <string name="cards_import">Importuj</string>
+    <string name="cards_imported">Zaimportowano kartę: %1$s</string>
+    <string name="cards_import_invalid">Nieprawidłowa karta: %1$s</string>
+    <string name="cards_preview_title">Zaimportować %1$s?</string>
+    <string name="cards_preview_meta">ID: %1$s · %2$d×%3$d · odświeżanie: %4$s · %5$s</string>
+    <string name="cards_preview_no_actions">Akcje dotknięcia: brak</string>
+    <string name="cards_preview_actions">Akcje dotknięcia: %1$s</string>
+    <string name="cards_preview_replaces">Uwaga: zastąpi istniejącą kartę „%1$s” na ekranie głównym.</string>
+    <string name="cards_preview_cap_warning">Osiągnięto limit zapisanych kart: zaimportowanie usunie kartę „%1$s”.</string>
+    <plurals name="cards_options_count">
+        <item quantity="one">%1$d opcja</item>
+        <item quantity="few">%1$d opcje</item>
+        <item quantity="many">%1$d opcji</item>
+        <item quantity="other">%1$d opcji</item>
+    </plurals>
+    <string name="cards_add_home">Dodaj kartę</string>
+    <string name="cards_edit_params">Dostosuj</string>
+    <string name="cards_share_link">Udostępnij link</string>
+    <string name="cards_share_copied">Skopiowano link do karty</string>
+    <string name="cards_share_too_large">Karta jest zbyt duża, aby utworzyć link</string>
+    <string name="cards_delete">Usuń kartę</string>
+    <string name="cards_missing">Usunięto kartę</string>
+    <string name="cards_badge_dsl">Karta natywna</string>
+    <string name="cards_limit">Osiągnięto limit kart</string>
+    <string name="ext_card_surface">Styl karty</string>
+    <string name="ext_surface_card">Karta</string>
+    <string name="ext_surface_tint">Półprzezroczysty</string>
+    <string name="ext_surface_floating">Pływający</string>
+    
     <!-- Consolidated Settings rows & sheets (Home, Dock, App drawer) -->
     <string name="stepper_decrease">Zmniejsz: %1$s</string>
     <string name="stepper_increase">Zwiększ: %1$s</string>
@@ -947,7 +996,7 @@
     <string name="drawer_search_off_unused">Nieużywane, gdy pasek wyszukiwania jest wyłączony</string>
     <string name="pages_default_summary">Strona %1$d z %2$d</string>
     <string name="set_wallpaperScroll_info">Przesuwaj szerokie tapety podczas przełączania stron</string>
-    <string name="set_rememberPosition_info">Otwieraj szufladę na ostatniej karcie i pozycji przewijania</string>
+    <string name="set_rememberPosition_info">Otwieraj szufladę na ostatniej zakładce i pozycji przewijania</string>
     <string name="set_closeAfterLaunch_info">Wróć do ekranu głównego po uruchomieniu aplikacji</string>
     <string name="status_bar_show_toggle">Pokaż pasek stanu</string>
     <string name="status_bar_dark_toggle">Ciemne ikony paska stanu</string>
@@ -1084,5 +1133,4 @@
     <string name="action_open_app_info">Uruchom dowolną zainstalowaną aplikację</string>
     <string name="action_shortcut_info">Bezpośrednie połączenie, Nowa karta, Nowa wiadomość itp.</string>
     <string name="action_jump_page_info">Przejdź bezpośrednio do wybranej strony ekranu głównego</string>
-
 </resources>
