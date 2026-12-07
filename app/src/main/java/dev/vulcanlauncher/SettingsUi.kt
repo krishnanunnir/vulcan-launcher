@@ -81,8 +81,10 @@ import dev.vulcanlauncher.settings.folderLabelsRow
 import dev.vulcanlauncher.settings.folderWindowRow
 import dev.vulcanlauncher.settings.foldersLink
 import dev.vulcanlauncher.settings.foldersPage
+import dev.vulcanlauncher.settings.gestureActionRow
 import dev.vulcanlauncher.settings.hideAppsMenu
 import dev.vulcanlauncher.settings.homeDefaultPageRow
+import dev.vulcanlauncher.settings.homeFirstRow
 import dev.vulcanlauncher.settings.homeGridPaddingRow
 import dev.vulcanlauncher.settings.homeIconsLabelsRow
 import dev.vulcanlauncher.settings.homeIndicatorRow
@@ -98,9 +100,11 @@ import dev.vulcanlauncher.settings.lookAppAnimRow
 import dev.vulcanlauncher.settings.lookIconPackRow
 import dev.vulcanlauncher.settings.lookIconShapeRow
 import dev.vulcanlauncher.settings.lookNightModeRow
+import dev.vulcanlauncher.settings.nowPage
 import dev.vulcanlauncher.settings.pasteStyle
 import dev.vulcanlauncher.settings.pickColor
 import dev.vulcanlauncher.settings.pickTheme
+import dev.vulcanlauncher.settings.searchEngineRow
 import dev.vulcanlauncher.settings.shareStyle
 import dev.vulcanlauncher.settings.sheetToggle
 import dev.vulcanlauncher.settings.tabsLink
@@ -336,6 +340,7 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
     when (page) {
         "" -> search = settingsHome(list)
         BADGES -> badgesPage(list)
+        NOW -> nowPage(list)
         COLORS -> colorsPage(list)
         ICON_PACK_PAGE -> iconPackPage(list)
         BACKUP -> backupPage(list)
@@ -783,18 +788,12 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
                         ) {
                             toggle.checked = !toggle.checked
                             applyChoice(c, if (toggle.checked) "on" else "off")
-                            if (c.key == "dock") refresh()
+                            if (c.key == "dock" || c.key == "webSearch") refresh()
                         }
                         .apply { readAsSwitch(toggle) }
                 }
             }
-            c.action ->
-                listItem(null, getString(c.title), valueName(c)) {
-                    pickAction(getString(c.title)) {
-                        looks[c] = it
-                        changed(c.reload)
-                    }
-                }
+            c.action -> gestureActionRow(c)
             // Settings the chosen dock background doesn't use: shown dimmed and saying so, still pickable.
             c.key == "dockAlpha" && !looks.dockBg().usesAlpha || c.key == "dockColor" && !looks.dockBg().usesColor ->
                 listItem(
@@ -860,6 +859,9 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
             "shape+reshape+normalize+iconShadow" -> lookIconShapeRow()
             "nightMode+nightStart+nightEnd" -> lookNightModeRow()
             "launchAnim" -> lookAppAnimRow()
+            // Consolidated Search & Gestures rows (SearchNowSheets.kt, GestureSheets.kt)
+            "searchEngine" -> searchEngineRow()
+            "homeFirst" -> homeFirstRow()
             "@hidden" ->
                 listItem(
                     symbol("hide", m3.onPrimaryContainer),

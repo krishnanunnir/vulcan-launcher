@@ -746,7 +746,7 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
             ),
         SEARCH_GROUP to
             listOf(
-                R.string.sec_results to
+                R.string.sec_on_device to
                     listOf(
                         "searchShortcuts",
                         "searchSettings",
@@ -754,9 +754,8 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                         "contactSearch",
                         "calendarSearch",
                         "hiddenSearch",
-                        "webSearch",
-                        "searchEngine",
                     ),
+                R.string.sec_web_search to listOf("webSearch", "searchEngine"),
             ),
         LOOK to
             listOf(
@@ -767,13 +766,17 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
             ),
         NOW to
             listOf(
-                R.string.sec_general to listOf("nowPage", "nowClock"),
-                R.string.sec_cards to listOf("nowMedia", "nowCalendar", "nowContacts", "nowApps", "@nowCards"),
+                R.string.sec_general to listOf("nowPage"),
+                R.string.sec_cards to
+                    listOf("nowClock", "nowMedia", "nowCalendar", "nowContacts", "nowApps", "@nowCards"),
             ),
         GESTURES to
             listOf(
                 R.string.sec_buttons to listOf("homeButton", "homeFirst"),
-                R.string.sec_gestures to GESTURE_KEYS,
+                R.string.sec_swipes to
+                    listOf("g_swipeUp", "g_swipeDown", "g_swipeLeft", "g_swipeRight", "g_swipeUp2", "g_swipeDown2"),
+                R.string.sec_taps to listOf("g_doubleTap", "g_doubleTapUp", "g_doubleTapDown"),
+                R.string.sec_pinch_rotate to listOf("g_pinchIn", "g_pinchOut", "g_rotateCw", "g_rotateCcw"),
             ),
     )
 

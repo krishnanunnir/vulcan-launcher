@@ -1008,4 +1008,31 @@
     <string name="launchAnim_slideleft_info">Slides in from the right edge</string>
     <string name="launchAnim_none_info">Instant cut with zero motion</string>
 
+    <!-- Search, Now page & Gestures consolidated UI -->
+    <string name="sec_on_device">On-device</string>
+    <string name="sec_web_search">Web search</string>
+    <string name="search_engine_unused">Turn on web search to choose an engine</string>
+    <string name="now_page_on_info">Swipe right from the first page, or assign to a gesture</string>
+    <string name="now_cards_unused">Turn on Now page to choose cards</string>
+    <string name="sec_swipes">Swipes</string>
+    <string name="sec_taps">Taps</string>
+    <string name="sec_pinch_rotate">Pinch &amp; rotate</string>
+    <string name="home_first_title">Default page first</string>
+    <string name="home_first_info">Second press runs %1$s</string>
+    <string name="home_first_unused">Only used when Home button runs another action</string>
+    <string name="gesture_swipeleft_short">Swipe left</string>
+    <string name="gesture_swipeleft_sub">From last page</string>
+    <string name="gesture_swiperight_short">Swipe right</string>
+    <string name="gesture_swiperight_sub">From first page</string>
+    <string name="gesture_rotatecw_short">Rotate clockwise</string>
+    <string name="gesture_rotateccw_short">Rotate counterclockwise</string>
+    <string name="action_picker_clear">Clear</string>
+    <string name="action_picker_none_assigned">No action assigned</string>
+    <string name="action_picker_assigned">Assigned: %1$s</string>
+    <string name="action_tab_launcher">Launcher</string>
+    <string name="action_tab_system">System</string>
+    <string name="action_tab_apps">Apps</string>
+    <string name="action_open_app_info">Launch any installed app</string>
+    <string name="action_shortcut_info">Direct dial, New tab, Compose, etc.</string>
+    <string name="action_jump_page_info">Switch straight to a specific home page</string>
 </resources>
