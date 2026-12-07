@@ -229,7 +229,7 @@ class HomeMenus(private val a: MainActivity) {
         } else {
             // A greyed app (#173): its info page is where it is turned back on.
             (item ?: (payload as? FolderChild)?.child)
-                ?.takeIf { !it.folder && it.pkg.isNotEmpty() }
+                ?.takeIf { !it.folder && !it.isBlock && it.pkg.isNotEmpty() }
                 ?.let { i -> a.repo.appInfo(i)?.let { i to it } }
                 ?.let { (i, info) ->
                     tile("info", a.getString(R.string.app_info)) {

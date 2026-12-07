@@ -262,4 +262,25 @@ class ExtensionsTest {
         assertEquals(31, clock.day)
         assertTrue(clock.showDate)
     }
+
+    @Test
+    fun removeAppsAndMissingAppsPreservePlacedExtensionCards() {
+        val extCard =
+            Item(
+                page = 0,
+                x = 0,
+                y = 0,
+                w = 4,
+                h = 2,
+                pkg = "com.example.weather",
+                cls = "forecast",
+                action = EXT_CARD_ACTION,
+                label = "Weather",
+            )
+        val normalApp = Item(page = 0, x = 0, y = 2, pkg = "com.example.gone", cls = "Main")
+        assertEquals(1, missingApps(listOf(extCard, normalApp)) { true })
+        val kept = removeApps(listOf(extCard, normalApp)) { true }
+        assertEquals(1, kept.size)
+        assertEquals(extCard, kept.first())
+    }
 }

@@ -368,7 +368,7 @@ fun takeFromFolder(items: List<Item>, page: Int, x: Int, y: Int, child: Item): L
 }
 
 private fun goneApp(i: Item, gone: (Item) -> Boolean) =
-    i.pkg.isNotEmpty() && !i.isWidget && !i.isWidgetSlot && !i.folder && gone(i)
+    i.pkg.isNotEmpty() && !i.isWidget && !i.isWidgetSlot && !i.isExtCard && !i.folder && gone(i)
 
 /** How many icons [removeApps] would take out, folder entries included: what a restore reports as left out. */
 fun missingApps(items: List<Item>, gone: (Item) -> Boolean) = items.sumOf { f ->
@@ -729,7 +729,7 @@ class Store(private val context: Context) {
                 val cardsFile = java.io.File(context.filesDir, CARDS_FILE_NAME)
                 val restoredCards = values[CARD_DATA_KEY]?.let(::sanitizeCardsJson)
                 if (restoredCards != null) {
-                    runCatching { cardsFile.writeText(restoredCards, Charsets.UTF_8) }
+                    runCatching { cardsFile.writeAtomically(restoredCards) }
                 } else if (replacedLayout) {
                     runCatching { cardsFile.delete() }
                 }

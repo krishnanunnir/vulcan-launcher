@@ -29,6 +29,7 @@ import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.isCapEnabled
 import dev.vulcanlauncher.settings.EXTENSIONS_PAGE
 import dev.vulcanlauncher.showSettings
+import dev.vulcanlauncher.ui.onColor
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.symbol
@@ -77,9 +78,9 @@ private fun VulcanActivity.cardInk(surface: String): CardInk {
 
 private fun VulcanActivity.toneColors(tone: ExtTone, floating: Boolean): Pair<Int, Int> =
     when (tone) {
-        ExtTone.OK -> m3.on to m3.onPrimary
-        ExtTone.WARN -> m3.error to m3.onPrimary
-        ExtTone.ACCENT -> m3.signalInk to m3.onPrimary
+        ExtTone.OK -> m3.on to onColor(m3.on)
+        ExtTone.WARN -> m3.error to m3.onError
+        ExtTone.ACCENT -> m3.signalInk to onColor(m3.signalInk)
         ExtTone.NEUTRAL ->
             if (floating) {
                 val fg = looks.color("labelColor")
@@ -650,8 +651,13 @@ private class SparklineCanvas(
 
     override fun onDraw(canvas: Canvas) {
         if (values.size < 2 || width <= 0 || height <= 0) return
-        val min = values.min()
-        val max = values.max()
+        var min = Float.POSITIVE_INFINITY
+        var max = Float.NEGATIVE_INFINITY
+        for (i in values.indices) {
+            val v = values[i]
+            if (v < min) min = v
+            if (v > max) max = v
+        }
         val span = (max - min).takeIf { it > 1e-4f } ?: 1f
         val padY = 5f * dp
         val padX = 4f * dp
@@ -665,7 +671,8 @@ private class SparklineCanvas(
             val rad = barW / 2f
             val bottom = height - padY / 2f
             val availH = (bottom - padY).coerceAtLeast(4f * dp)
-            for ((i, v) in values.withIndex()) {
+            for (i in values.indices) {
+                val v = values[i]
                 val frac = ((v - base) / barSpan).coerceIn(0.22f, 1f)
                 val cx = padX + slot * (i + 0.5f)
                 val top = bottom - availH * frac
@@ -683,7 +690,8 @@ private class SparklineCanvas(
         val step = w / (values.size - 1)
         var lastX = padX
         var lastY = padY + h * 0.5f
-        for ((i, v) in values.withIndex()) {
+        for (i in values.indices) {
+            val v = values[i]
             val x = padX + step * i
             val y = padY + h * (1f - (v - min) / span)
             if (i == 0) {
@@ -844,8 +852,16 @@ private fun VulcanActivity.renderChipsBlock(
                 val chipPi = ec.chipTaps[ch.sourceIndex]
                 val btn =
                     tonalButton(ch.label) {
-                        dispatch(ch.actionId, ch.copyText, ch.inlineAction, chipPi)
-                    }
+                            dispatch(ch.actionId, ch.copyText, ch.inlineAction, chipPi)
+                        }
+                        .apply {
+                            ch.symbol?.let { sym ->
+                                val d = symbol(sym, m3.onSecondaryContainer, 16f)
+                                d.setBounds(0, 0, d.intrinsicWidth, d.intrinsicHeight)
+                                compoundDrawablePadding = (6 * dp).toInt()
+                                setCompoundDrawablesRelative(d, null, null, null)
+                            }
+                        }
                 addView(
                     btn,
                     LinearLayout.LayoutParams(-2, -2).apply {
@@ -952,17 +968,21 @@ private fun MainActivity.bindExtCardContainer(container: LinearLayout, item: Ite
                 showSubtitle = !compact && !snug,
                 onInlineRefresh = { refreshHomeExtCards(item.pkg) },
             )
+        val singleVisual =
+            cached.payload.blocks.size == 1 &&
+                cached.payload.footer.isEmpty() &&
+                (cached.payload.blocks[0] is CardBlock.Ring || cached.payload.blocks[0] is CardBlock.Clock)
         if (expired) {
             body.alpha = 0.72f
+            if (singleVisual && body.childCount > 0) {
+                body.getChildAt(0).layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+            }
             body.addView(
                 text(getString(R.string.ext_card_stale), 11f, cardInk(surface).secondaryText).apply {
                     setPadding(0, (4 * dp).toInt(), 0, 0)
                 },
             )
         }
-        val singleVisual =
-            cached.payload.blocks.size == 1 &&
-                (cached.payload.blocks[0] is CardBlock.Ring || cached.payload.blocks[0] is CardBlock.Clock)
         container.addView(body, LinearLayout.LayoutParams(-1, if (singleVisual) -1 else -2))
         if (cached.headerTap != null) {
             container.setOnClickListener { extensions.runTap(item.pkg, cached.headerTap, "", "") }
@@ -971,7 +991,8 @@ private fun MainActivity.bindExtCardContainer(container: LinearLayout, item: Ite
         val title = item.label.ifEmpty { ext?.label ?: item.pkg.substringAfterLast('.') }
         val statusText =
             when {
-                discovered == null && pref.enabled -> getString(R.string.ext_card_loading)
+                !pref.enabled -> getString(R.string.ext_card_disabled)
+                discovered == null -> getString(R.string.ext_card_loading)
                 ext == null -> getString(R.string.ext_card_not_installed)
                 breaker.autoPaused -> getString(R.string.ext_paused_title)
                 !enabled -> getString(R.string.ext_card_disabled)

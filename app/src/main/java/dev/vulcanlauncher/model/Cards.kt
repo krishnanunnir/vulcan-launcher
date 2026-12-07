@@ -125,7 +125,9 @@ fun sanitizeCardId(raw: String?): String {
 fun parseCardTemplate(rawInput: String?, builtIn: Boolean = false): DecodeResult<CardTemplate> {
     if (rawInput.isNullOrBlank()) return DecodeResult.Invalid("empty_card")
     val trimmed = rawInput.trim()
-    val source = decodeCardLink(trimmed) ?: trimmed
+    // Only decode a #c= share link when input is not already JSON, so a link inside a JSON field (e.g. copyText)
+    // can never hijack or replace the outer card on import or load.
+    val source = if (trimmed.startsWith("{")) trimmed else (decodeCardLink(trimmed) ?: trimmed)
     val bytes = source.toByteArray(Charsets.UTF_8).size
     if (bytes > CARD_MAX_DSL_BYTES) return DecodeResult.Invalid("dsl_too_large")
     if (!source.startsWith("{")) return DecodeResult.Invalid("malformed_json")
@@ -198,10 +200,17 @@ fun sanitizeCardAction(raw: String?): String {
     }
 }
 
-/** Summarizes all declared tap/row/chip actions in [template] for import confirmation previews. */
+/**
+ * Summarizes all declared tap/row/chip actions in [template] (including default param expansion) for import previews.
+ */
 fun cardDeclaredActions(template: CardTemplate): List<String> {
     val out = LinkedHashSet<String>()
-    if (template.tapAction.isNotEmpty()) out += template.tapAction
+    val defaultParams = effectiveCardParams(template, emptyMap())
+    val previewEnv = LocalCardEnv()
+    if (template.tapAction.isNotEmpty()) {
+        val resolved = sanitizeCardAction(resolveCardTokens(template.tapAction, previewEnv, defaultParams))
+        out += resolved.ifEmpty { template.tapAction }
+    }
     val root = runCatching { JSONObject(template.rawSource) }.getOrNull() ?: return out.toList()
     val blocks = root.optJSONArray("blocks") ?: return out.toList()
     for (i in 0 until minOf(blocks.length(), EXT_MAX_BLOCKS)) {
@@ -209,9 +218,14 @@ fun cardDeclaredActions(template: CardTemplate): List<String> {
         val items = b.optJSONArray("items") ?: continue
         for (j in 0 until minOf(items.length(), EXT_MAX_ROWS)) {
             val it = items.optJSONObject(j) ?: continue
-            val act = sanitizeCardAction(it.optString("actionId"))
-            if (act.isNotEmpty()) out += act
-            val copy = sanitizeText(it.optString("copyText"), 48)
+            val rawAct = it.optNonNullString("actionId")
+            val validAct = sanitizeCardAction(rawAct)
+            if (validAct.isNotEmpty()) {
+                val resolved = sanitizeCardAction(resolveCardTokens(validAct, previewEnv, defaultParams))
+                out += resolved.ifEmpty { validAct }
+            }
+            val rawCopy = it.optNonNullString("copyText")
+            val copy = sanitizeText(resolveCardTokens(rawCopy, previewEnv, defaultParams), 48)
             if (copy.isNotEmpty()) out += "copy:$copy"
         }
     }
@@ -455,12 +469,18 @@ private fun evalToken(
     }
 }
 
+private fun JSONObject.optNonNullString(key: String): String = if (has(key) && !isNull(key)) optString(key, "") else ""
+
 private fun evalTzToken(rest: String, nowMs: Long, use24h: Boolean, params: Map<String, String>): String {
     val lastDot = rest.lastIndexOf('.')
     if (lastDot <= 0) return ""
     val zoneRaw = rest.substring(0, lastDot).trim()
     val field = rest.substring(lastDot + 1).trim().lowercase(Locale.US)
-    val zoneSpec = if (zoneRaw.startsWith("@")) params[zoneRaw.removePrefix("@")].orEmpty() else zoneRaw
+    val zoneSpec =
+        if (zoneRaw.startsWith("@")) {
+            val pk = zoneRaw.removePrefix("@")
+            params[pk] ?: params[sanitizeCardId(pk)].orEmpty()
+        } else zoneRaw
     val preset = TZ_BY_CODE[zoneSpec.uppercase(Locale.US)] ?: TZ_BY_ID[zoneSpec]
     val tz = TimeZone.getTimeZone(preset?.tzId ?: zoneSpec.ifEmpty { "UTC" })
     val zCal = Calendar.getInstance(tz).apply { timeInMillis = nowMs }
@@ -484,7 +504,11 @@ private fun evalCountdownToken(rest: String, nowMs: Long, daysInYear: Int, param
     if (lastDot <= 0) return ""
     val dateRaw = rest.substring(0, lastDot).trim()
     val field = rest.substring(lastDot + 1).trim().lowercase(Locale.US)
-    val dateStr = if (dateRaw.startsWith("@")) params[dateRaw.removePrefix("@")].orEmpty() else dateRaw
+    val dateStr =
+        if (dateRaw.startsWith("@")) {
+            val pk = dateRaw.removePrefix("@")
+            params[pk] ?: params[sanitizeCardId(pk)].orEmpty()
+        } else dateRaw
     val parts = dateStr.split('-')
     if (parts.size != 3) return ""
     val y = parts[0].toIntOrNull() ?: return ""
@@ -532,29 +556,44 @@ fun evaluateDslCard(
     val outBlocks = JSONArray()
     for (i in 0 until minOf(rawBlocks.length(), EXT_MAX_BLOCKS)) {
         val src = rawBlocks.optJSONObject(i) ?: continue
-        val whenExpr = src.optString("when").trim()
+        val whenExpr = src.optNonNullString("when").trim()
         if (whenExpr.isNotEmpty()) {
             val evaluated = resolveCardTokens(whenExpr, env, params).trim().lowercase(Locale.US)
             if (evaluated.isEmpty() || evaluated == "false" || evaluated == "0") continue
         }
         val b = JSONObject()
-        val type = src.optString("type").trim().lowercase(Locale.US)
+        val type = src.optNonNullString("type").trim().lowercase(Locale.US)
         b.put("type", type)
         when (type) {
             "hero" -> {
                 for (k in listOf("label", "value", "detail", "badge", "tone", "symbol")) {
-                    if (src.has(k)) b.put(k, resolveCardTokens(src.optString(k), env, params))
+                    val v = src.optNonNullString(k)
+                    if (v.isNotEmpty()) b.put(k, resolveCardTokens(v, env, params))
                 }
-                if (src.has("progress")) {
+                if (src.has("progress") && !src.isNull("progress")) {
                     val p = resolveCardTokens(src.opt("progress")?.toString().orEmpty(), env, params).toIntOrNull()
                     if (p != null) b.put("progress", p.coerceIn(0, 100))
+                }
+                if (src.has("chronometerTargetMs") && !src.isNull("chronometerTargetMs")) {
+                    val targetMs =
+                        resolveCardTokens(src.opt("chronometerTargetMs")?.toString().orEmpty(), env, params)
+                            .toLongOrNull()
+                    if (targetMs != null && targetMs > 0L) b.put("chronometerTargetMs", targetMs)
+                }
+                if (src.has("countDown") && !src.isNull("countDown")) {
+                    val cd =
+                        resolveCardTokens(src.opt("countDown")?.toString().orEmpty(), env, params)
+                            .trim()
+                            .lowercase(Locale.US)
+                    b.put("countDown", cd != "false" && cd != "0" && cd.isNotEmpty())
                 }
             }
             "ring" -> {
                 val v = resolveCardTokens(src.opt("value")?.toString().orEmpty(), env, params).toIntOrNull() ?: 0
                 b.put("value", v.coerceIn(0, 100))
                 for (k in listOf("label", "text", "subtext", "tone")) {
-                    if (src.has(k)) b.put(k, resolveCardTokens(src.optString(k), env, params))
+                    val s = src.optNonNullString(k)
+                    if (s.isNotEmpty()) b.put(k, resolveCardTokens(s, env, params))
                 }
             }
             "clock" -> {
@@ -562,12 +601,13 @@ fun evaluateDslCard(
                 val m = resolveCardTokens(src.opt("minute")?.toString().orEmpty(), env, params).toIntOrNull() ?: 0
                 b.put("hour", h.mod(24))
                 b.put("minute", m.mod(60))
-                if (src.has("label")) b.put("label", resolveCardTokens(src.optString("label"), env, params))
-                if (src.has("day")) {
+                val lbl = src.optNonNullString("label")
+                if (lbl.isNotEmpty()) b.put("label", resolveCardTokens(lbl, env, params))
+                if (src.has("day") && !src.isNull("day")) {
                     val d = resolveCardTokens(src.opt("day")?.toString().orEmpty(), env, params).toIntOrNull() ?: 0
                     b.put("day", d.coerceIn(0, 31))
                 }
-                if (src.has("showDate")) {
+                if (src.has("showDate") && !src.isNull("showDate")) {
                     val sd =
                         resolveCardTokens(src.opt("showDate")?.toString().orEmpty(), env, params)
                             .trim()
@@ -582,7 +622,8 @@ fun evaluateDslCard(
                         val c = arr.optJSONObject(j) ?: continue
                         val oc = JSONObject()
                         for (k in listOf("label", "value", "symbol")) {
-                            if (c.has(k)) oc.put(k, resolveCardTokens(c.optString(k), env, params))
+                            val s = c.optNonNullString(k)
+                            if (s.isNotEmpty()) oc.put(k, resolveCardTokens(s, env, params))
                         }
                         items.put(oc)
                     }
@@ -590,22 +631,32 @@ fun evaluateDslCard(
                 b.put("items", items)
             }
             "dots" -> {
-                val source = src.optString("source").trim().lowercase(Locale.US)
+                val source = src.optNonNullString("source").trim().lowercase(Locale.US)
                 val vals = JSONArray()
                 if (source == "year.months") {
                     val mIdx = cal.get(Calendar.MONTH)
                     for (m in 0 until 12) vals.put(if (m < mIdx) 3 else if (m == mIdx) 2 else 0)
                 } else {
                     src.optJSONArray("values")?.let { arr ->
-                        for (j in 0 until minOf(arr.length(), EXT_MAX_DOTS)) vals.put(arr.optInt(j, 0))
+                        for (j in 0 until minOf(arr.length(), EXT_MAX_DOTS)) {
+                            val raw = arr.opt(j)
+                            vals.put(
+                                when (raw) {
+                                    is Boolean -> if (raw) 1 else 0
+                                    is Number -> raw.toInt()
+                                    else -> arr.optInt(j, 0)
+                                },
+                            )
+                        }
                     }
                 }
                 b.put("values", vals)
                 src.optJSONArray("labels")?.let { b.put("labels", it) }
-                if (src.has("altText")) b.put("altText", resolveCardTokens(src.optString("altText"), env, params))
+                val alt = src.optNonNullString("altText")
+                if (alt.isNotEmpty()) b.put("altText", resolveCardTokens(alt, env, params))
             }
             "sparkline" -> {
-                val source = src.optString("source").trim().lowercase(Locale.US)
+                val source = src.optNonNullString("source").trim().lowercase(Locale.US)
                 val vals = JSONArray()
                 if (source == "ram.history") {
                     for (v in env.ramHistory) vals.put(v)
@@ -616,7 +667,8 @@ fun evaluateDslCard(
                 }
                 b.put("values", vals)
                 for (k in listOf("style", "minLabel", "maxLabel", "altText")) {
-                    if (src.has(k)) b.put(k, resolveCardTokens(src.optString(k), env, params))
+                    val s = src.optNonNullString(k)
+                    if (s.isNotEmpty()) b.put(k, resolveCardTokens(s, env, params))
                 }
             }
             "rows" -> {
@@ -625,12 +677,23 @@ fun evaluateDslCard(
                     for (j in 0 until minOf(arr.length(), EXT_MAX_ROWS)) {
                         val r = arr.optJSONObject(j) ?: continue
                         val orow = JSONObject()
-                        for (k in listOf("title", "subtitle", "value", "symbol", "copyText", "actionId")) {
-                            if (r.has(k)) orow.put(k, resolveCardTokens(r.optString(k), env, params))
+                        for (k in listOf("title", "subtitle", "value", "symbol", "copyText")) {
+                            val s = r.optNonNullString(k)
+                            if (s.isNotEmpty()) orow.put(k, resolveCardTokens(s, env, params))
+                        }
+                        // Require allow-listed action prefix BEFORE token expansion so tokens cannot smuggle actions
+                        // past cardDeclaredActions().
+                        val rawAct = sanitizeCardAction(r.optNonNullString("actionId"))
+                        if (rawAct.isNotEmpty()) {
+                            val resolvedAct = sanitizeCardAction(resolveCardTokens(rawAct, env, params))
+                            if (resolvedAct.isNotEmpty()) orow.put("actionId", resolvedAct)
                         }
                         if (r.optBoolean("inline", false)) orow.put("inline", true)
-                        if (r.has("progress")) {
-                            resolveCardTokens(r.opt("progress").toString(), env, params).toIntOrNull()?.let {
+                        if (r.has("lines") && !r.isNull("lines")) {
+                            orow.put("lines", r.optInt("lines", 1).coerceIn(1, 2))
+                        }
+                        if (r.has("progress") && !r.isNull("progress")) {
+                            resolveCardTokens(r.opt("progress")?.toString().orEmpty(), env, params).toIntOrNull()?.let {
                                 orow.put("progress", it.coerceIn(0, 100))
                             }
                         }
@@ -645,8 +708,14 @@ fun evaluateDslCard(
                     for (j in 0 until minOf(arr.length(), EXT_MAX_CHIPS)) {
                         val c = arr.optJSONObject(j) ?: continue
                         val oc = JSONObject()
-                        for (k in listOf("label", "copyText", "actionId")) {
-                            if (c.has(k)) oc.put(k, resolveCardTokens(c.optString(k), env, params))
+                        for (k in listOf("label", "symbol", "copyText")) {
+                            val s = c.optNonNullString(k)
+                            if (s.isNotEmpty()) oc.put(k, resolveCardTokens(s, env, params))
+                        }
+                        val rawAct = sanitizeCardAction(c.optNonNullString("actionId"))
+                        if (rawAct.isNotEmpty()) {
+                            val resolvedAct = sanitizeCardAction(resolveCardTokens(rawAct, env, params))
+                            if (resolvedAct.isNotEmpty()) oc.put("actionId", resolvedAct)
                         }
                         if (c.optBoolean("inline", false)) oc.put("inline", true)
                         items.put(oc)
@@ -659,10 +728,13 @@ fun evaluateDslCard(
     }
     val cardJson =
         JSONObject()
-            .put("title", resolveCardTokens(root.optString("name", template.name), env, params))
+            .put("title", resolveCardTokens(root.optNonNullString("name").ifEmpty { template.name }, env, params))
             .put("blocks", outBlocks)
             .apply {
-                if (root.has("footer")) put("footer", resolveCardTokens(root.optString("footer"), env, params))
+                val sub = root.optNonNullString("subtitle")
+                if (sub.isNotEmpty()) put("subtitle", resolveCardTokens(sub, env, params))
+                val footer = root.optNonNullString("footer")
+                if (footer.isNotEmpty()) put("footer", resolveCardTokens(footer, env, params))
             }
     return (decodeCardJson(cardJson.toString(), template.name, env.nowMs) as? DecodeResult.Ok)?.value
 }

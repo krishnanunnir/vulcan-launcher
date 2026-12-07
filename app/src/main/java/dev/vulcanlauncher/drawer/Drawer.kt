@@ -1202,10 +1202,12 @@ class Drawer(private val a: MainActivity) {
                             empty.visibility = View.GONE
                         }
                         if (rest.isNotEmpty()) {
+                            // Always put extension label first so grid truncation can never hide attribution and
+                            // let an extension impersonate a built-in app or Settings entry.
                             unprefixedExtEntries = rest.map { h ->
                                 val lbl =
-                                    if (h.subtitle.isEmpty()) "${h.title} · ${h.extLabel}"
-                                    else "${h.title} · ${h.subtitle} (${h.extLabel})"
+                                    if (h.subtitle.isEmpty()) "${h.extLabel}: ${h.title}"
+                                    else "${h.extLabel}: ${h.title} · ${h.subtitle}"
                                 Entry.ActionE(
                                     lbl,
                                     GlyphIcon(a.m3.primaryContainer, a.m3.onPrimaryContainer, symbol = h.symbol),

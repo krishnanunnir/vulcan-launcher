@@ -50,12 +50,14 @@ Optional `"tap"` `PendingIntent`.
 ### 2. `card` (Home & Now cards)
 `method = "card"`, `arg = cardId` (e.g. `"forecast"` or `"default"`), `extras = { protocol: 1, dark: Boolean, widthDp: Int, heightDp: Int, surface: "card"|"tint"|"floating" }`
 
-Supports up to **6 composable native appliance blocks** in `"blocks": [...]`:
+Supports up to **8 composable native appliance blocks** in `"blocks": [...]`:
 - `hero`: `value`, `label`, `detail`, `badge`, `tone` (`neutral`|`accent`|`ok`|`warn`), `symbol`, `progress` (`0..100`), optional `chronometerTargetMs` + `countDown` (native in-process 1 Hz `Chronometer`)
+- `ring`: `value` (`0..100`), `label`, `text`, `subtext`, `tone` (`neutral`|`accent`|`ok`|`warn`) — crisp vector dial ring
+- `clock`: `hour` (`0..23`), `minute` (`0..59`), optional `label`, `day` (`1..31`), `showDate` — native analog clock dial
 - `columns`: 2–4 `items` (`label`, `value`, `symbol`)
 - `sparkline`: 2–24 finite `values`, optional `style` (`"line"`|`"bars"`), `minLabel`, `maxLabel`, `altText`
 - `dots`: 1–14 `values` (`0..3` or boolean), optional `labels`, `altText`
-- `rows`: up to 6 `items` (`title`, `subtitle`, `value`, `symbol`, `lines` `1..3`, `progress` `0..100`, `actionId`, `inline`, `copyText`)
+- `rows`: up to 6 `items` (`title`, `subtitle`, `value`, `symbol`, `lines` `1..2`, `progress` `0..100`, `actionId`, `inline`, `copyText`)
 - `chips`: up to 3 `items` (`label`, `symbol`, `actionId`, `inline`, `copyText`)
 
 Optional `"tap"`, `"row_taps"`, and `"chip_taps"` `PendingIntent` bundles.
@@ -72,8 +74,8 @@ Optional `"tap"`, `"row_taps"`, and `"chip_taps"` `PendingIntent` bundles.
 All search extensions are **prefix-only by default**; extensions holding `INTERNET` are strictly prefix-only. Extensions without `INTERNET` may be opted into all-queries by the user, and unprefixed hits always render below installed apps.
 
 ### 4. Inline `action` & push updates
-- Inline `action`: `method = "action"`, `arg = actionId`. Refreshes Glance, Home cards, and Now in place without opening another app.
-- Push updates: call `contentResolver.notifyChange(Uri.parse("content://<authority>/vulcan"), null)`. Vulcan listens only while Home is resumed (marks dirty while paused), throttles to at most once every **2 s** per extension (leading + trailing), and refreshes only the notifying extension.
+- Inline `action`: `method = "action"`, `arg = actionId`. Refreshes Glance, Home cards, and Now in place without opening another app (a `null` reply is treated as success).
+- Push updates: call `contentResolver.notifyChange(Uri.parse("content://<authority>/vulcan"), null)`. Vulcan listens only while Home is resumed (marks dirty while paused), throttles to at most once every **30 s** per extension (leading + trailing), and refreshes only the notifying extension.
 
 ## Hardening summary
 

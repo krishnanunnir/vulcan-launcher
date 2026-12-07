@@ -14,6 +14,7 @@ import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.home.CachedExtCard
 import dev.vulcanlauncher.home.CardStore
+import dev.vulcanlauncher.home.ExtensionsRuntime
 import dev.vulcanlauncher.home.buildExtCardBody
 import dev.vulcanlauncher.home.refreshLocalCards
 import dev.vulcanlauncher.model.BUILTIN_CARDS
@@ -96,6 +97,7 @@ fun SettingsActivity.cardsPage(list: LinearLayout) {
 
     // Imported user cards (only shown when non-empty so the gallery starts immediately).
     val custom = CardStore.loadSaved(this)
+    val customIds = custom.mapTo(HashSet()) { it.id }
     if (custom.isNotEmpty()) {
         list.addView(
             legend(getString(R.string.cards_custom), 11.5f).apply {
@@ -105,13 +107,16 @@ fun SettingsActivity.cardsPage(list: LinearLayout) {
         addCardGallery(list, custom, previewEnv, deletable = true, onChanged = ::refresh)
     }
 
-    // Built-in starter showcase gallery.
-    list.addView(
-        legend(getString(R.string.cards_builtin), 11.5f).apply {
-            setPaddingRelative((24 * dp).toInt(), (16 * dp).toInt(), (24 * dp).toInt(), (10 * dp).toInt())
-        },
-    )
-    addCardGallery(list, BUILTIN_CARDS, previewEnv, deletable = false, onChanged = ::refresh)
+    // Built-in starter showcase gallery (skip starters overridden by a custom card of the same ID).
+    val starters = BUILTIN_CARDS.filter { it.id !in customIds }
+    if (starters.isNotEmpty()) {
+        list.addView(
+            legend(getString(R.string.cards_builtin), 11.5f).apply {
+                setPaddingRelative((24 * dp).toInt(), (16 * dp).toInt(), (24 * dp).toInt(), (10 * dp).toInt())
+            },
+        )
+        addCardGallery(list, starters, previewEnv, deletable = false, onChanged = ::refresh)
+    }
 }
 
 private fun SettingsActivity.importActionTile(icon: String, label: String, onClick: () -> Unit): LinearLayout =
@@ -164,11 +169,11 @@ private fun SettingsActivity.addCardGallery(
                 LinearLayout(this).apply {
                     addView(
                         cardShowcaseTile(c, env, compactTile = true, deletable = deletable, onChanged = onChanged),
-                        LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = (6 * dp).toInt() },
+                        LinearLayout.LayoutParams(0, -1, 1f).apply { marginEnd = (6 * dp).toInt() },
                     )
                     addView(
                         cardShowcaseTile(next, env, compactTile = true, deletable = deletable, onChanged = onChanged),
-                        LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = (6 * dp).toInt() },
+                        LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = (6 * dp).toInt() },
                     )
                 }
             list.addView(
@@ -255,25 +260,36 @@ private fun SettingsActivity.cardShowcaseTile(
     val addPill =
         text(getString(R.string.cards_add_short), 12.5f, m3.onPrimary, medium = true).apply {
             gravity = Gravity.CENTER
-            setPadding((14 * dp).toInt(), (7 * dp).toInt(), (14 * dp).toInt(), (7 * dp).toInt())
-            background = pressable(rounded(m3.primary, 16 * dp), 16 * dp, m3.onPrimary)
+            minHeight = (40 * dp).toInt()
+            contentDescription = getString(R.string.cards_add_card_a11y, card.name)
+            setPadding((14 * dp).toInt(), (8 * dp).toInt(), (14 * dp).toInt(), (8 * dp).toInt())
+            background = pressable(rounded(m3.primary, 20 * dp), 20 * dp, m3.onPrimary)
             setOnClickListener { placeCardOnHome(card) }
         }
 
     val shareBtn =
-        iconButton("link", getString(R.string.cards_share_link), m3.onSurfaceVariant) { shareCard(card) }
+        iconButton("link", "${getString(R.string.cards_share_link)}: ${card.name}", m3.onSurfaceVariant) {
+                shareCard(card)
+            }
             .apply {
-                layoutParams = LinearLayout.LayoutParams((36 * dp).toInt(), (36 * dp).toInt())
+                layoutParams = LinearLayout.LayoutParams((40 * dp).toInt(), (40 * dp).toInt())
             }
 
     val removeBtn =
         if (deletable) {
-            iconButton("close", getString(R.string.remove), m3.onSurfaceVariant) {
-                    CardStore.deleteCard(this@cardShowcaseTile, card.id)
-                    notifyHomeCardsChanged()
-                    onChanged()
+            iconButton("close", "${getString(R.string.remove)} ${card.name}", m3.onSurfaceVariant) {
+                    sheet()
+                        .setTitle(getString(R.string.cards_delete_confirm_title, card.name))
+                        .setMessage(R.string.cards_delete_confirm_msg)
+                        .setNegativeButton(R.string.cancel, null)
+                        .setPositiveButton(R.string.remove) { _, _ ->
+                            CardStore.deleteCard(this@cardShowcaseTile, card.id)
+                            notifyHomeCardsChanged()
+                            onChanged()
+                        }
+                        .show()
                 }
-                .apply { layoutParams = LinearLayout.LayoutParams((36 * dp).toInt(), (36 * dp).toInt()) }
+                .apply { layoutParams = LinearLayout.LayoutParams((40 * dp).toInt(), (40 * dp).toInt()) }
         } else null
 
     val footer =
@@ -375,7 +391,7 @@ private fun SettingsActivity.placeCardOnHome(card: CardTemplate) {
             surface = "card",
         )
     if (h.addItem(item, quiet = true)) {
-        h.cards.onHomeResumed()
+        if (h.resumed) h.cards.onHomeResumed() else h.stale = true
         toast(R.string.added_to_home)
     } else {
         toast(R.string.no_room)
@@ -385,8 +401,10 @@ private fun SettingsActivity.placeCardOnHome(card: CardTemplate) {
 private fun SettingsActivity.notifyHomeCardsChanged() {
     val h = MainActivity.running?.get()?.takeUnless { it.isDestroyed } ?: return
     h.cards.invalidateCache()
-    h.cards.onHomeResumed()
-    h.refreshLocalCards()
+    if (h.resumed) {
+        h.cards.onHomeResumed()
+        h.refreshLocalCards()
+    }
     h.stale = true
 }
 
@@ -431,7 +449,10 @@ private fun SettingsActivity.confirmAndSaveCard(rawInput: String, onImported: ()
         .setTitle(getString(R.string.cards_preview_title, card.name))
         .setMessage(lines.joinToString("\n\n"))
         .setPositiveButton(R.string.cards_import) { _, _ ->
-            CardStore.saveCard(this, card)
+            if (!CardStore.saveCard(this, card)) {
+                toast(R.string.cards_import_invalid, "write_error")
+                return@setPositiveButton
+            }
             notifyHomeCardsChanged()
             toast(R.string.cards_imported, card.name)
             onImported()
@@ -462,30 +483,36 @@ private fun SettingsActivity.openPasteCardDialog(onImported: () -> Unit) {
         .show()
 }
 
-/** Reads an imported `.json` card document from [uri] (capped at 8 KB UTF-8) and shows a confirmation preview. */
+/** Reads an imported `.json` card document from [uri] off the UI thread (capped at 8 KB UTF-8) and shows a preview. */
 fun SettingsActivity.importCardFromUri(uri: Uri) {
-    val text = runCatching {
-        contentResolver.openInputStream(uri)?.use { stream ->
-            val buf = ByteArray(CARD_MAX_DSL_BYTES + 1)
-            var total = 0
-            while (total < buf.size) {
-                val n = stream.read(buf, total, buf.size - total)
-                if (n <= 0) break
-                total += n
+    val resolver = applicationContext.contentResolver
+    ExtensionsRuntime.executeOrch {
+        val result = runCatching {
+            resolver.openInputStream(uri)?.use { stream ->
+                val buf = ByteArray(CARD_MAX_DSL_BYTES + 1)
+                var total = 0
+                while (total < buf.size) {
+                    val n = stream.read(buf, total, buf.size - total)
+                    if (n <= 0) break
+                    total += n
+                }
+                if (total > CARD_MAX_DSL_BYTES) throw IllegalArgumentException("file_too_large")
+                String(buf, 0, total, Charsets.UTF_8)
             }
-            if (total > CARD_MAX_DSL_BYTES) throw IllegalArgumentException("file_too_large")
-            String(buf, 0, total, Charsets.UTF_8)
         }
-    }
-        .getOrElse {
-            toast(R.string.cards_import_invalid, it.message ?: "read_error")
-            return
+        runOnUiThread {
+            if (isDestroyed) return@runOnUiThread
+            val text = result.getOrElse {
+                toast(R.string.cards_import_invalid, it.message ?: "read_error")
+                return@runOnUiThread
+            }
+            if (text == null) {
+                toast(R.string.cards_import_invalid, "empty")
+                return@runOnUiThread
+            }
+            confirmAndSaveCard(text) {
+                if (page == CARDS_PAGE) showPage(CARDS_PAGE, restoring = true)
+            }
         }
-    if (text == null) {
-        toast(R.string.cards_import_invalid, "empty")
-        return
-    }
-    confirmAndSaveCard(text) {
-        if (page == CARDS_PAGE) showPage(CARDS_PAGE, restoring = true)
     }
 }

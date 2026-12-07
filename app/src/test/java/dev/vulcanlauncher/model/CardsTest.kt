@@ -172,4 +172,62 @@ class CardsTest {
         assertEquals(99_999, counters.getInt("water"))
         assertEquals(2, counters.getInt("bad"))
     }
+
+    @Test
+    fun actionPreviewCannotBeBypassedByTokensAndEmbeddedLinksDoNotHijackJson() {
+        // Token-constructed action prefix (`{param.a}`) must be rejected during evaluation and never smuggled past
+        // preview.
+        val sneaky =
+            """{
+                "v":1,"id":"sneaky","name":"Sneaky",
+                "params":{"a":{"type":"text","label":"A","default":"vulcan:settings"}},
+                "blocks":[{"type":"rows","items":[{"title":"Tap","actionId":"{param.a}"}]}]
+            }"""
+        val parsed = (parseCardTemplate(sneaky) as DecodeResult.Ok).value
+        assertEquals(emptyList<String>(), cardDeclaredActions(parsed))
+        val evaluated = evaluateDslCard(parsed, LocalCardEnv())!!
+        val row = (evaluated.blocks.first() as CardBlock.Rows).items.first()
+        assertEquals("", row.actionId)
+
+        // Embedded #c= link inside JSON copyText must NOT hijack outer card parsing.
+        val innerLink = encodeCardLink(BUILTIN_CARDS.first().rawSource)!!
+        val outerJson =
+            """{"v":1,"id":"outer-card","name":"Outer","blocks":[{"type":"chips","items":[{"label":"Share","copyText":"$innerLink"}]}]}"""
+        val outerParsed = (parseCardTemplate(outerJson) as DecodeResult.Ok).value
+        assertEquals("outer-card", outerParsed.id)
+    }
+
+    @Test
+    fun evaluatorHandlesCamelCaseParamsChronometerBooleanDotsAndNullFields() {
+        val json =
+            """{
+                "v":1,"id":"rich-card","name":"Rich","subtitle":null,"footer":null,
+                "params":{
+                    "homeCity":{"type":"tz","label":"City","default":"Europe/London"},
+                    "targetDate":{"type":"date","label":"Date","default":"2027-01-01"}
+                },
+                "blocks":[
+                    {"type":"hero","label":"Countdown","value":"{tz.@homeCity.code}","detail":null,"chronometerTargetMs":"{countdown.@targetDate.epoch_ms}","countDown":true},
+                    {"type":"dots","values":[true,false,true]},
+                    {"type":"rows","items":[{"title":"Note","subtitle":null,"lines":2}]},
+                    {"type":"chips","items":[{"label":"Copy","symbol":"link","copyText":"hi"}]}
+                ]
+            }"""
+        val parsed = (parseCardTemplate(json) as DecodeResult.Ok).value
+        val evaluated = evaluateDslCard(parsed, LocalCardEnv(nowMs = 1_780_000_000_000L))!!
+        assertEquals("", evaluated.subtitle)
+        assertEquals("", evaluated.footer)
+        val hero = evaluated.blocks[0] as CardBlock.Hero
+        assertEquals("LON", hero.value)
+        assertEquals("", hero.detail)
+        assertTrue(hero.chronometerTargetMs > 0L)
+        assertTrue(hero.countDown)
+        val dots = evaluated.blocks[1] as CardBlock.Dots
+        assertEquals(listOf(1, 0, 1), dots.values)
+        val row = (evaluated.blocks[2] as CardBlock.Rows).items.first()
+        assertEquals("", row.subtitle)
+        assertEquals(2, row.lines)
+        val chip = (evaluated.blocks[3] as CardBlock.Chips).items.first()
+        assertEquals("link", chip.symbol)
+    }
 }

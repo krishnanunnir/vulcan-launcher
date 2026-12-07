@@ -44,6 +44,7 @@ import dev.vulcanlauncher.model.sanitizeCardAction
 import dev.vulcanlauncher.model.sanitizeCardId
 import dev.vulcanlauncher.model.sanitizeCardsJson
 import dev.vulcanlauncher.model.sanitizeText
+import dev.vulcanlauncher.model.writeAtomically
 import dev.vulcanlauncher.ui.Toggle
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.rounded
@@ -73,7 +74,7 @@ object CardStore {
             val prefs = context.applicationContext.getSharedPreferences("data", Context.MODE_PRIVATE)
             val legacy = prefs.getString(CARD_DATA_KEY, null) ?: return@synchronized null
             val cleaned = sanitizeCardsJson(legacy)
-            if (cleaned != null) runCatching { f.writeText(cleaned, Charsets.UTF_8) }
+            if (cleaned != null) runCatching { f.writeAtomically(cleaned) }
             prefs.edit().remove(CARD_DATA_KEY).apply()
             cleaned
         }
@@ -85,7 +86,7 @@ object CardStore {
             if (cleaned == null) {
                 runCatching { f.delete() }
             } else {
-                runCatching { f.writeText(cleaned, Charsets.UTF_8) }
+                runCatching { f.writeAtomically(cleaned) }
             }
         }
     }
@@ -106,15 +107,14 @@ object CardStore {
         return out
     }
 
-    fun saveCard(context: Context, card: CardTemplate) {
+    fun saveCard(context: Context, card: CardTemplate): Boolean =
         synchronized(lock) {
             val existing = loadSaved(context).filter { it.id != card.id }.take(CARD_MAX_SAVED - 1)
             val arr = JSONArray()
             arr.put(card.rawSource)
             for (c in existing) arr.put(c.rawSource)
-            runCatching { file(context).writeText(arr.toString(), Charsets.UTF_8) }
+            runCatching { file(context).writeAtomically(arr.toString()) }.isSuccess
         }
-    }
 
     fun deleteCard(context: Context, id: String) {
         synchronized(lock) {
@@ -124,7 +124,7 @@ object CardStore {
             } else {
                 val arr = JSONArray()
                 for (c in remaining) arr.put(c.rawSource)
-                runCatching { file(context).writeText(arr.toString(), Charsets.UTF_8) }
+                runCatching { file(context).writeAtomically(arr.toString()) }
             }
         }
     }
@@ -159,6 +159,7 @@ class CardHost(private val a: MainActivity) {
     @Volatile private var storagePct = 0
     @Volatile private var storageLoaded = false
     @Volatile private var storageLoading = false
+    @Volatile private var lastStorageRefreshMs = 0L
 
     fun invalidateCache() {
         savedCache = null
@@ -285,7 +286,7 @@ class CardHost(private val a: MainActivity) {
         val uptime = SystemClock.uptimeMillis()
         val cached = lastPassEnv
         if (cached != null && uptime - lastPassUptimeMs < 400L) {
-            if (needsStorage && !storageLoaded) refreshStorageAsync()
+            if (needsStorage) maybeRefreshStorageAsync()
             return cached
         }
         return readLocalEnv(needsStorage = needsStorage).also {
@@ -294,30 +295,47 @@ class CardHost(private val a: MainActivity) {
         }
     }
 
-    private fun refreshStorageAsync() {
+    private fun maybeRefreshStorageAsync() {
+        val now = SystemClock.uptimeMillis()
         if (storageLoading) return
+        if (storageLoaded && now - lastStorageRefreshMs < 60_000L) return
         storageLoading = true
-        ExtensionsRuntime.executeOrch {
-            try {
-                val stat = runCatching { StatFs(Environment.getDataDirectory().path) }.getOrNull()
-                if (stat != null) {
-                    val total = stat.totalBytes.coerceAtLeast(1L)
-                    val free = stat.availableBytes.coerceIn(0L, total)
-                    storagePct = (((total - free) * 100.0) / total).roundToInt().coerceIn(0, 100)
-                    storageFreeGb = (free / 1_000_000_000.0).toFloat()
-                    storageTotalGb = (total / 1_000_000_000.0).toFloat()
-                    storageLoaded = true
-                    a.root.post {
-                        if (!a.isDestroyed && a.resumed) {
-                            lastPassEnv = null
-                            a.refreshLocalCards()
+        val scheduled = runCatching {
+            ExtensionsRuntime.executeOrch {
+                try {
+                    val stat = runCatching { StatFs(Environment.getDataDirectory().path) }.getOrNull()
+                    if (stat != null) {
+                        val total = stat.totalBytes.coerceAtLeast(1L)
+                        val free = stat.availableBytes.coerceIn(0L, total)
+                        val nextPct = (((total - free) * 100.0) / total).roundToInt().coerceIn(0, 100)
+                        val nextFree = (free / 1_000_000_000.0).toFloat()
+                        val nextTotal = (total / 1_000_000_000.0).toFloat()
+                        val changed =
+                            !storageLoaded ||
+                                nextPct != storagePct ||
+                                kotlin.math.abs(nextFree - storageFreeGb) >= 0.05f ||
+                                kotlin.math.abs(nextTotal - storageTotalGb) >= 0.05f
+                        storagePct = nextPct
+                        storageFreeGb = nextFree
+                        storageTotalGb = nextTotal
+                        storageLoaded = true
+                        lastStorageRefreshMs = SystemClock.uptimeMillis()
+                        if (changed) {
+                            a.later(0) {
+                                if (!a.isDestroyed && a.resumed) {
+                                    lastPassEnv = null
+                                    a.refreshLocalCards()
+                                }
+                            }
                         }
                     }
+                } finally {
+                    storageLoading = false
                 }
-            } finally {
-                storageLoading = false
             }
         }
+            .isSuccess
+        if (!scheduled) storageLoading = false
     }
 
     fun readLocalEnv(batteryIntent: Intent? = null, needsStorage: Boolean = false): LocalCardEnv {
@@ -352,7 +370,7 @@ class CardHost(private val a: MainActivity) {
             ramSamples.addLast(ramPct.toFloat())
         }
 
-        if (needsStorage) refreshStorageAsync()
+        if (needsStorage) maybeRefreshStorageAsync()
 
         val uptimeSec = SystemClock.elapsedRealtime() / 1000L
         val days = uptimeSec / 86_400L
@@ -434,6 +452,10 @@ class CardHost(private val a: MainActivity) {
      * while Home is resumed, and immediately refreshes stale minute cards when returning to Home.
      */
     fun onHomeResumed() {
+        if (!a.resumed || a.isDestroyed) {
+            onHomePaused()
+            return
+        }
         var needsMinute = false
         var needsBattery = false
         for (item in a.items) {
@@ -602,6 +624,7 @@ private fun MainActivity.bindLocalCardContainer(container: LinearLayout, item: I
     val singleVisual =
         payload != null &&
             payload.blocks.size == 1 &&
+            payload.footer.isEmpty() &&
             (payload.blocks[0] is CardBlock.Ring || payload.blocks[0] is CardBlock.Clock)
     val padH = ((if (singleVisual) 8 else if (compact) 14 else 16) * dp).toInt()
     val padV = ((if (singleVisual) 8 else if (compact || snug) 9 else 14) * dp).toInt()

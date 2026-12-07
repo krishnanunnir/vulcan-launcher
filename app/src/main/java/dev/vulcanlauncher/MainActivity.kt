@@ -64,6 +64,7 @@ import dev.vulcanlauncher.home.nowCards
 import dev.vulcanlauncher.home.open
 import dev.vulcanlauncher.home.openFolder
 import dev.vulcanlauncher.home.pullNow
+import dev.vulcanlauncher.home.refreshLocalCards
 import dev.vulcanlauncher.home.refreshOverlay
 import dev.vulcanlauncher.home.refreshWelcome
 import dev.vulcanlauncher.home.reopenNow
@@ -1371,10 +1372,11 @@ class MainActivity : VulcanActivity() {
             }
         }
 
-    /** Midnight or a clock/time-zone change: date icons redraw with the new day. */
+    /** Midnight or a clock/time-zone change: date icons and local cards redraw with the new day/zone. */
     private val dateReceiver =
         object : android.content.BroadcastReceiver() {
             override fun onReceive(c: android.content.Context, i: Intent) {
+                if (!isDestroyed && resumed) refreshLocalCards()
                 val dated = repo.datedPackages
                 if (dated.isEmpty()) return
                 cutTouch()

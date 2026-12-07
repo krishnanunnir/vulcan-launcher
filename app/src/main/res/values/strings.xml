@@ -869,6 +869,9 @@
     <string name="cards_import_paste_short">Paste URL</string>
     <string name="cards_import_paste_info">Paste a share URL or vulcan-card-1 JSON</string>
     <string name="cards_add_short">Add</string>
+    <string name="cards_add_card_a11y">Add %1$s to Home</string>
+    <string name="cards_delete_confirm_title">Remove %1$s?</string>
+    <string name="cards_delete_confirm_msg">Copies already placed on Home will stop showing this card.</string>
     <string name="cards_paste_hint">Paste a card URL or JSON source</string>
     <string name="cards_import">Import</string>
     <string name="cards_imported">Imported card: %1$s</string>
@@ -916,6 +919,10 @@
     <string name="ext_cap_search_short">Search</string>
     <string name="ext_prefix_chip">Prefix: %1$s</string>
     <string name="ext_all_queries_short">All queries</string>
+    <string name="ext_all_queries_confirm_title">Allow %1$s on all searches?</string>
+    <string name="ext_all_queries_confirm_msg">This offline extension will receive every drawer search (2+ characters), even without its prefix.</string>
+    <string name="ext_disable_cards_title">Turn off %1$s cards?</string>
+    <string name="ext_disable_cards_msg">This turns off %1$s cards on both Now and Home. You can re-enable them in Settings → Extensions.</string>
     <string name="ext_active_count">%1$d of %2$d active</string>
     <string name="ext_revoked_title">Disabled after update</string>
     <string name="ext_revoked_info">This extension gained internet permission after you enabled it. Review and turn it back on if you still trust it.</string>

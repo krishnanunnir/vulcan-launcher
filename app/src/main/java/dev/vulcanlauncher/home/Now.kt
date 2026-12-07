@@ -594,10 +594,16 @@ private fun MainActivity.buildNow(): NowPanel {
         val meta = extensions.installedCached()?.firstOrNull { it.pkg == ec.pkg }
         val v =
             card(ec.payload.title.ifEmpty { ec.label }, body) {
-                // Remove only turns off the Card hook — Glance and Search stay untouched.
-                meta?.let {
-                    extensions.setCapEnabled(it, dev.vulcanlauncher.model.ExtCap.CARD, false)
-                    reopenNow()
+                meta?.let { ext ->
+                    dialog()
+                        .setTitle(getString(R.string.ext_disable_cards_title, ext.label))
+                        .setMessage(getString(R.string.ext_disable_cards_msg, ext.label))
+                        .setNegativeButton(R.string.cancel, null)
+                        .setPositiveButton(R.string.remove) { _, _ ->
+                            extensions.setCapEnabled(ext, dev.vulcanlauncher.model.ExtCap.CARD, false)
+                            reopenNow()
+                        }
+                        .show()
                 }
             }
         if (ec.headerTap != null) {
