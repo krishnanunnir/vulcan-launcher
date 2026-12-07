@@ -863,9 +863,12 @@
     <string name="cards_custom_empty">No imported cards yet</string>
     <string name="cards_custom_empty_info">Import a .json card file, or paste a #c= share link.</string>
     <string name="cards_import_file">Import .json file</string>
+    <string name="cards_import_file_short">Import .json</string>
     <string name="cards_import_file_info">Pick a card authored on your laptop</string>
     <string name="cards_import_paste">Paste #c= link or JSON card</string>
+    <string name="cards_import_paste_short">Paste #c= link</string>
     <string name="cards_import_paste_info">Paste a share link or vulcan-card-1 JSON</string>
+    <string name="cards_add_short">Add</string>
     <string name="cards_paste_hint">Paste https://vulcanlauncher.dev/design/#c=… or JSON card source</string>
     <string name="cards_import">Import</string>
     <string name="cards_imported">Imported card: %1$s</string>
@@ -903,10 +906,17 @@
     <string name="ext_enable_local_msg">This extension has no internet permission and will plug into %1$s. Search stays prefix-only unless you opt in.</string>
     <string name="ext_badge_no_internet">No internet permission</string>
     <string name="ext_badge_network">Has internet permission</string>
+    <string name="ext_pill_offline">Offline</string>
+    <string name="ext_pill_internet">Internet</string>
     <string name="ext_hooks_line">Hooks: %1$s</string>
     <string name="ext_cap_glance">Glance</string>
     <string name="ext_cap_cards">Home &amp; Now cards</string>
+    <string name="ext_cap_cards_short">Cards</string>
     <string name="ext_cap_search">Drawer search</string>
+    <string name="ext_cap_search_short">Search</string>
+    <string name="ext_prefix_chip">Prefix: %1$s</string>
+    <string name="ext_all_queries_short">All queries</string>
+    <string name="ext_active_count">%1$d of %2$d active</string>
     <string name="ext_revoked_title">Disabled after update</string>
     <string name="ext_revoked_info">This extension gained internet permission after you enabled it. Review and turn it back on if you still trust it.</string>
     <string name="ext_revoked_cert_title">Disabled — signing key changed</string>

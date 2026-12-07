@@ -21,6 +21,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
+import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.model.CardBlock
 import dev.vulcanlauncher.model.ExtCap
 import dev.vulcanlauncher.model.ExtTone
@@ -49,7 +50,7 @@ private data class CardInk(
     val shadow: Boolean,
 )
 
-private fun MainActivity.cardInk(surface: String): CardInk {
+private fun VulcanActivity.cardInk(surface: String): CardInk {
     val floating = surface == "floating"
     if (floating) {
         val fg = looks.color("labelColor")
@@ -74,7 +75,7 @@ private fun MainActivity.cardInk(surface: String): CardInk {
     )
 }
 
-private fun MainActivity.toneColors(tone: ExtTone, floating: Boolean): Pair<Int, Int> =
+private fun VulcanActivity.toneColors(tone: ExtTone, floating: Boolean): Pair<Int, Int> =
     when (tone) {
         ExtTone.OK -> m3.on to m3.onPrimary
         ExtTone.WARN -> m3.error to m3.onPrimary
@@ -87,7 +88,7 @@ private fun MainActivity.toneColors(tone: ExtTone, floating: Boolean): Pair<Int,
             } else m3.surfaceHigh to m3.onSurfaceVariant
     }
 
-private fun MainActivity.toneStroke(tone: ExtTone, ink: CardInk): Int =
+private fun VulcanActivity.toneStroke(tone: ExtTone, ink: CardInk): Int =
     when (tone) {
         ExtTone.OK -> m3.on
         ExtTone.WARN -> m3.error
@@ -96,11 +97,11 @@ private fun MainActivity.toneStroke(tone: ExtTone, ink: CardInk): Int =
     }
 
 /**
- * Builds the native appliance block body for an extension or local DSL card (shared between Now page cards and
- * Home-screen placed cards). When [onAction] is provided (used by local DSL cards), row and chip taps dispatch there
- * instead of calling `extensions.runTap`.
+ * Builds the native appliance block body for an extension or local DSL card (shared between Now page cards, Home placed
+ * cards, and live Settings previews). When [onAction] is provided, row and chip taps dispatch there instead of calling
+ * `extensions.runTap`.
  */
-fun MainActivity.buildExtCardBody(
+fun VulcanActivity.buildExtCardBody(
     ec: CachedExtCard,
     surface: String = "card",
     compact: Boolean = false,
@@ -115,7 +116,16 @@ fun MainActivity.buildExtCardBody(
     val dispatch: (String, String, Boolean, PendingIntent?) -> Unit =
         onAction
             ?: { actionId, copyText, inline, pi ->
-                extensions.runTap(ec.pkg, pi, actionId, copyText, inline = inline, onInlineRefresh = onInlineRefresh)
+                (this as? MainActivity)
+                    ?.extensions
+                    ?.runTap(
+                        ec.pkg,
+                        pi,
+                        actionId,
+                        copyText,
+                        inline = inline,
+                        onInlineRefresh = onInlineRefresh,
+                    )
             }
     fun TextView.styled() = apply { if (ink.shadow) setShadowLayer(4 * dp, 0f, dp, 0x77000000) }
 
@@ -165,7 +175,7 @@ fun MainActivity.buildExtCardBody(
     }
 }
 
-private fun MainActivity.renderHeroBlock(b: CardBlock.Hero, ink: CardInk, compact: Boolean): View {
+private fun VulcanActivity.renderHeroBlock(b: CardBlock.Hero, ink: CardInk, compact: Boolean): View {
     fun TextView.styled() = apply { if (ink.shadow) setShadowLayer(4 * dp, 0f, dp, 0x77000000) }
     return LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
@@ -262,12 +272,12 @@ private fun MainActivity.renderHeroBlock(b: CardBlock.Hero, ink: CardInk, compac
     }
 }
 
-private fun MainActivity.renderRingBlock(b: CardBlock.Ring, ink: CardInk): View =
+private fun VulcanActivity.renderRingBlock(b: CardBlock.Ring, ink: CardInk): View =
     RingCanvas(this, b, toneStroke(b.tone, ink), ink, dp).apply {
         contentDescription = listOf(b.label, b.text, b.subtext).filter { it.isNotEmpty() }.joinToString(" ")
     }
 
-private fun MainActivity.renderClockBlock(b: CardBlock.Clock, ink: CardInk): View =
+private fun VulcanActivity.renderClockBlock(b: CardBlock.Clock, ink: CardInk): View =
     AnalogClockCanvas(this, b, ink, dp).apply {
         contentDescription = String.format(java.util.Locale.US, "%02d:%02d", b.hour, b.minute)
     }
@@ -485,7 +495,7 @@ private class AnalogClockCanvas(
     }
 }
 
-private fun MainActivity.renderColumnsBlock(
+private fun VulcanActivity.renderColumnsBlock(
     b: CardBlock.Columns,
     ink: CardInk,
     compact: Boolean,
@@ -558,7 +568,7 @@ private fun MainActivity.renderColumnsBlock(
     }
 }
 
-private fun MainActivity.renderSparklineBlock(
+private fun VulcanActivity.renderSparklineBlock(
     b: CardBlock.Sparkline,
     ink: CardInk,
     compact: Boolean,
@@ -699,7 +709,7 @@ private class SparklineCanvas(
     }
 }
 
-private fun MainActivity.renderDotsBlock(b: CardBlock.Dots, ink: CardInk, compact: Boolean): View {
+private fun VulcanActivity.renderDotsBlock(b: CardBlock.Dots, ink: CardInk, compact: Boolean): View {
     fun TextView.styled() = apply { if (ink.shadow) setShadowLayer(4 * dp, 0f, dp, 0x77000000) }
     val dotSz = ((if (compact) 10 else 12) * dp).toInt()
     return LinearLayout(this).apply {
@@ -742,7 +752,7 @@ private fun MainActivity.renderDotsBlock(b: CardBlock.Dots, ink: CardInk, compac
     }
 }
 
-private fun MainActivity.renderRowsBlock(
+private fun VulcanActivity.renderRowsBlock(
     ec: CachedExtCard,
     b: CardBlock.Rows,
     ink: CardInk,
@@ -823,7 +833,7 @@ private fun MainActivity.renderRowsBlock(
     }
 }
 
-private fun MainActivity.renderChipsBlock(
+private fun VulcanActivity.renderChipsBlock(
     ec: CachedExtCard,
     b: CardBlock.Chips,
     dispatch: (actionId: String, copyText: String, inline: Boolean, pi: PendingIntent?) -> Unit,
@@ -850,7 +860,7 @@ private fun MainActivity.renderChipsBlock(
     }
 }
 
-private fun MainActivity.progressPillView(pct: Int, ink: CardInk): View {
+private fun VulcanActivity.progressPillView(pct: Int, ink: CardInk): View {
     val barH = (5 * dp).toInt()
     return LinearLayout(this).apply {
         background = rounded(ink.track, 3 * dp)
