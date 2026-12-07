@@ -2,15 +2,12 @@ package dev.vulcanlauncher
 
 import android.content.ComponentName
 import android.content.Intent
-import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
-import android.widget.BaseAdapter
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -22,10 +19,6 @@ import dev.vulcanlauncher.home.readForReview
 import dev.vulcanlauncher.home.showImport
 import dev.vulcanlauncher.icons.SHAPES
 import dev.vulcanlauncher.icons.SHAPE_NAMES
-import dev.vulcanlauncher.icons.badgeOutline
-import dev.vulcanlauncher.icons.iconPacks
-import dev.vulcanlauncher.icons.outlinePath
-import dev.vulcanlauncher.icons.shapePath
 import dev.vulcanlauncher.importer.ImportedBackup
 import dev.vulcanlauncher.importer.MAX_BACKUP_BYTES
 import dev.vulcanlauncher.importer.RESTORING_WIDGETS
@@ -37,7 +30,7 @@ import dev.vulcanlauncher.model.DEFAULT_PAGE_CHOICE
 import dev.vulcanlauncher.model.DOCK_GROUP
 import dev.vulcanlauncher.model.DRAWER
 import dev.vulcanlauncher.model.DRAWER_FOLDERS
-import dev.vulcanlauncher.model.DockBg
+import dev.vulcanlauncher.model.FOCUS_TARGET
 import dev.vulcanlauncher.model.FOLDERS
 import dev.vulcanlauncher.model.GESTURES
 import dev.vulcanlauncher.model.GESTURE_KEYS
@@ -47,7 +40,6 @@ import dev.vulcanlauncher.model.HOME
 import dev.vulcanlauncher.model.LOOK
 import dev.vulcanlauncher.model.LOOKS
 import dev.vulcanlauncher.model.NOW
-import dev.vulcanlauncher.model.PADDING_STEPS
 import dev.vulcanlauncher.model.PAGES_CHOICE
 import dev.vulcanlauncher.model.PAGE_CHOICES
 import dev.vulcanlauncher.model.PAGE_KEYS
@@ -56,9 +48,7 @@ import dev.vulcanlauncher.model.SEARCH_GROUP
 import dev.vulcanlauncher.model.SECTIONS
 import dev.vulcanlauncher.model.TABS_GROUP
 import dev.vulcanlauncher.model.actionName
-import dev.vulcanlauncher.model.badgeMode
 import dev.vulcanlauncher.model.choiceName
-import dev.vulcanlauncher.model.dockBg
 import dev.vulcanlauncher.model.editLayout
 import dev.vulcanlauncher.model.groupsFromJson
 import dev.vulcanlauncher.model.groupsToJson
@@ -67,19 +57,50 @@ import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.model.mergedGroups
 import dev.vulcanlauncher.model.missingApps
 import dev.vulcanlauncher.model.name
-import dev.vulcanlauncher.model.nightMode
-import dev.vulcanlauncher.model.paddingOf
 import dev.vulcanlauncher.settings.COLORS
 import dev.vulcanlauncher.settings.CONTRIBUTORS_PAGE
+import dev.vulcanlauncher.settings.ICON_PACK_PAGE
+import dev.vulcanlauncher.settings.badgesPage
 import dev.vulcanlauncher.settings.colorsPage
 import dev.vulcanlauncher.settings.contributorsPage
+import dev.vulcanlauncher.settings.dockBackgroundRow
+import dev.vulcanlauncher.settings.dockIconsLayoutRow
+import dev.vulcanlauncher.settings.drawerFastScrollRow
+import dev.vulcanlauncher.settings.drawerGridIconsRow
+import dev.vulcanlauncher.settings.drawerSearchRow
+import dev.vulcanlauncher.settings.drawerSortRow
+import dev.vulcanlauncher.settings.drawerStyleOpacityRow
+import dev.vulcanlauncher.settings.folderGridRow
+import dev.vulcanlauncher.settings.folderIconRow
+import dev.vulcanlauncher.settings.folderLabelsRow
+import dev.vulcanlauncher.settings.folderWindowRow
 import dev.vulcanlauncher.settings.foldersLink
 import dev.vulcanlauncher.settings.foldersPage
+import dev.vulcanlauncher.settings.gestureActionRow
 import dev.vulcanlauncher.settings.hideAppsMenu
+import dev.vulcanlauncher.settings.homeDefaultPageRow
+import dev.vulcanlauncher.settings.homeFirstRow
+import dev.vulcanlauncher.settings.homeGridPaddingRow
+import dev.vulcanlauncher.settings.homeIconsLabelsRow
+import dev.vulcanlauncher.settings.homeIndicatorRow
+import dev.vulcanlauncher.settings.homeOrientationRow
+import dev.vulcanlauncher.settings.homePagesRow
+import dev.vulcanlauncher.settings.homeSearchBarRow
+import dev.vulcanlauncher.settings.homeStatusBarRow
+import dev.vulcanlauncher.settings.homeTransitionRow
+import dev.vulcanlauncher.settings.homeWallpaperScrollRow
+import dev.vulcanlauncher.settings.homeWidgetFrameRow
+import dev.vulcanlauncher.settings.iconPackPage
+import dev.vulcanlauncher.settings.lookAppAnimRow
+import dev.vulcanlauncher.settings.lookIconPackRow
+import dev.vulcanlauncher.settings.lookIconShapeRow
+import dev.vulcanlauncher.settings.lookNightModeRow
+import dev.vulcanlauncher.settings.nowPage
 import dev.vulcanlauncher.settings.pasteStyle
-import dev.vulcanlauncher.settings.pickColor
 import dev.vulcanlauncher.settings.pickTheme
+import dev.vulcanlauncher.settings.searchEngineRow
 import dev.vulcanlauncher.settings.shareStyle
+import dev.vulcanlauncher.settings.sheetToggle
 import dev.vulcanlauncher.settings.tabsLink
 import dev.vulcanlauncher.settings.tabsPage
 import dev.vulcanlauncher.ui.PANEL_RADIUS
@@ -89,13 +110,10 @@ import dev.vulcanlauncher.ui.housing
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.legend
 import dev.vulcanlauncher.ui.listItem
-import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.readAsSwitch
-import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tonalButton
-import dev.vulcanlauncher.ui.well
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -123,7 +141,14 @@ const val BACKUP = "Backup"
 const val PERMISSIONS = "Permissions"
 
 /** Colors sits under Look & feel and Dock under Home screen, as in Nova; Tabs and Folders under App drawer. */
-private val PARENT = mapOf(COLORS to LOOK, DOCK_GROUP to HOME, TABS_GROUP to DRAWER, DRAWER_FOLDERS to DRAWER)
+private val PARENT =
+    mapOf(
+        COLORS to LOOK,
+        ICON_PACK_PAGE to LOOK,
+        DOCK_GROUP to HOME,
+        TABS_GROUP to DRAWER,
+        DRAWER_FOLDERS to DRAWER,
+    )
 
 private fun depth(page: String) =
     when (page) {
@@ -209,7 +234,8 @@ class SettingsActivity : VulcanActivity() {
         }
         // Back from the Android page that grants one: show its new state. (Not on the first resume: it was just built.)
         val searching = panel?.findViewWithTag<EditText>("settingsSearch")?.visibility == View.VISIBLE
-        if ((page == PERMISSIONS || (page == "" && !searching)) && panel?.isAttachedToWindow == true) refresh()
+        if ((page == PERMISSIONS || page == BADGES || (page == "" && !searching)) && panel?.isAttachedToWindow == true)
+            refresh()
     }
 
     override fun onSaveInstanceState(out: android.os.Bundle) {
@@ -306,7 +332,10 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
     var search: ((String) -> Unit)? = null
     when (page) {
         "" -> search = settingsHome(list)
+        BADGES -> badgesPage(list)
+        NOW -> nowPage(list)
         COLORS -> colorsPage(list)
+        ICON_PACK_PAGE -> iconPackPage(list)
         BACKUP -> backupPage(list)
         PERMISSIONS -> permissionsPage(list)
         TABS_GROUP -> tabsPage(list)
@@ -314,10 +343,23 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
         CONTRIBUTORS_PAGE -> contributorsPage(list)
         else -> settingsCategory(page, list)
     }
+    val maxW = (640 * dp).roundToInt()
+    val container =
+        object : android.widget.FrameLayout(this) {
+                override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                    val mode = MeasureSpec.getMode(widthMeasureSpec)
+                    val w = MeasureSpec.getSize(widthMeasureSpec)
+                    val clamped =
+                        if (mode != MeasureSpec.UNSPECIFIED && w > maxW) MeasureSpec.makeMeasureSpec(maxW, mode)
+                        else widthMeasureSpec
+                    super.onMeasure(clamped, heightMeasureSpec)
+                }
+            }
+            .apply { addView(list, android.widget.FrameLayout.LayoutParams(-1, -2)) }
     val scrollView =
         ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
-            addView(list)
+            addView(container, android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL))
         }
     val title =
         text(
@@ -325,6 +367,7 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
                     when (page) {
                         "" -> R.string.settings
                         COLORS -> R.string.custom_colors
+                        ICON_PACK_PAGE -> R.string.set_iconPack
                         BACKUP -> R.string.backup_restore
                         PERMISSIONS -> R.string.permissions
                         CONTRIBUTORS_PAGE -> R.string.contributors
@@ -336,6 +379,7 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
             .apply {
                 setPaddingRelative((8 * dp).toInt(), 0, 0, 0)
                 maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
             }
     // Settings home, as One UI: a search button in the bar turns the title into the search field.
     val field = search?.let { onQuery ->
@@ -424,7 +468,8 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
             object : android.view.ViewTreeObserver.OnPreDrawListener {
                 override fun onPreDraw(): Boolean {
                     scrollView.viewTreeObserver.removeOnPreDrawListener(this)
-                    val row = focus?.let { list.findViewWithTag<View>(it) }
+                    val target = focus?.let { FOCUS_TARGET[it] ?: it }
+                    val row = target?.let { list.findViewWithTag<View>(it) }
                     if (row == null) scrollView.scrollTo(0, scroll)
                     else {
                         val r = android.graphics.Rect().also(row::getDrawingRect)
@@ -484,12 +529,17 @@ private fun SettingsActivity.settingsHome(page: LinearLayout): (String) -> Unit 
         list.visibility = if (q.isBlank()) View.VISIBLE else View.GONE
         if (q.isNotBlank()) {
             val iconPack = Choice(LOOK, "iconPack", R.string.set_iconPack, "", listOf(""))
+            val words = q.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
             val hits =
                 (listOf(iconPack) + LOOKS + PAGE_CHOICES).filter { c ->
                     c.group in GROUP_TITLES &&
                         shows(c) &&
-                        listOf(c.title, c.info, GROUP_TITLES.getValue(c.group)).any {
-                            it != 0 && getString(it).contains(q.trim(), true)
+                        run {
+                            val haystack =
+                                listOf(c.title, c.info, GROUP_TITLES.getValue(c.group))
+                                    .filter { it != 0 }
+                                    .joinToString(" ") { getString(it) }
+                            words.all { w -> haystack.contains(w, ignoreCase = true) }
                         }
                 }
             if (hits.isEmpty())
@@ -524,24 +574,10 @@ private fun SettingsActivity.settingsHome(page: LinearLayout): (String) -> Unit 
                 showPage(name)
             }
         }
-    // As Nova 8.9.4's two tabs: what goes where, then how it looks.
     panel(
         list,
         getString(R.string.settings),
-        listOf(HOME, DRAWER, FOLDERS, SEARCH_GROUP, GESTURES, NOW, BADGES).map(::category),
-    )
-    panel(
-        list,
-        getString(R.string.panel_style),
-        listOf(LOOK).map(::category) +
-            listItem(
-                symbol("link", m3.onPrimaryContainer),
-                getString(R.string.share_style_link),
-                getString(R.string.share_style_info),
-                tonalIcon = true,
-            ) {
-                shareStyle()
-            },
+        listOf(HOME, DRAWER, FOLDERS, LOOK, SEARCH_GROUP, GESTURES, NOW, BADGES).map(::category),
     )
     panel(
         list,
@@ -685,16 +721,11 @@ private fun SettingsActivity.nameplate() =
             }
     }
 
-/**
- * Whether a setting has a row now. Schedule hours only where they're used: the schedule, and sunset to sunrise until a
- * location is known.
- */
-private fun SettingsActivity.shows(c: Choice) =
-    c.key != "nightStart" && c.key != "nightEnd" || looks.nightMode().usesHours
+/** Every setting in [LOOKS] is searchable and available in its category or consolidated sheet. */
+private fun SettingsActivity.shows(c: Choice) = true
 
 private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout) {
-    val choices =
-        (if (group == LOOK) listOf(iconPackChoice()) else emptyList()) + LOOKS.filter { it.group == group && shows(it) }
+    val choices = LOOKS.filter { it.group == group && shows(it) }
     fun pickNamed(c: Choice) {
         val names = c.values.indices.map { choiceName(c, it) }
         val checked = c.values.indexOf(looks[c])
@@ -704,42 +735,12 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
                 applyChoice(c, c.values[j])
                 changed(c.reload)
             }
-        val d =
-            sheet()
-                .setTitle(c.title)
-                .setSingleChoiceItems(names.toTypedArray(), checked, onPick)
-                .setNegativeButton(R.string.cancel, null)
-                .create()
-        // Badge and icon shapes are easier to pick from a sample than from a name (#82): wrap the sheet's own rows to
-        // keep their style.
-        if (c.key == "badgeShape" || c.key == "shape") {
-            val rows = d.listView.adapter
-            d.listView.adapter =
-                object : BaseAdapter() {
-                    override fun getCount() = rows.count
-
-                    override fun getItem(i: Int) = rows.getItem(i)
-
-                    override fun getItemId(i: Int) = rows.getItemId(i)
-
-                    override fun getView(i: Int, v: View?, parent: ViewGroup) =
-                        rows.getView(i, v, parent).also {
-                            (it as android.widget.TextView).apply { // the start drawable is the row's radio button
-                                val radio = compoundDrawablesRelative[0]
-                                setCompoundDrawablesRelative(
-                                    radio,
-                                    null,
-                                    if (c.key == "shape") shapeSample(c.values[i]) else badgeSample(c.values[i]),
-                                    null,
-                                )
-                            }
-                        }
-                }
-            d.listView.setItemChecked(checked, true)
-        }
-        d.show()
+        sheet()
+            .setTitle(c.title)
+            .setSingleChoiceItems(names.toTypedArray(), checked, onPick)
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
-    // Colours (but the theme colour) get the colour sheet, with a sample of the part.
     fun pick(c: Choice) =
         when {
             c.key == "accent" ->
@@ -747,76 +748,82 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
                     applyChoice(c, it)
                     changed()
                 }
-            "#FFFFFF" in c.values ->
-                pickColor(c) {
-                    applyChoice(c, it)
-                    changed()
-                }
             else -> pickNamed(c)
         }
     fun row(c: Choice): View =
         when {
-            // The housing dock has its own shadow; no background has none to cast.
-            c.key == "dockShadow" && !looks.dockBg().castsShadow ->
-                listItem(
-                        null,
-                        getString(c.title),
-                        getString(
-                            if (looks.dockBg() == DockBg.NONE) R.string.dock_shadow_no_bg
-                            else R.string.dock_shadow_housing,
-                        ),
-                        onClick = null,
-                    )
-                    .apply { alpha = 0.5f }
             c.values.toSet() == setOf("on", "off") -> {
-                val toggle = Toggle(this, looks[c] == "on")
-                listItem(null, getString(c.title), if (c.info != 0) getString(c.info) else null, trailing = toggle) {
-                        toggle.checked = !toggle.checked
-                        applyChoice(c, if (toggle.checked) "on" else "off")
-                    }
-                    .apply { readAsSwitch(toggle) }
-            }
-            c.action ->
-                listItem(null, getString(c.title), valueName(c)) {
-                    pickAction(getString(c.title)) {
-                        looks[c] = it
-                        changed(c.reload)
-                    }
-                }
-            // Settings the chosen dock background doesn't use: shown dimmed and saying so, still pickable.
-            c.key == "dockAlpha" && !looks.dockBg().usesAlpha || c.key == "dockColor" && !looks.dockBg().usesColor ->
-                listItem(
-                        null,
+                if (c.key in listOf("dockBehindNav", "dockOverlay") && !looks.dockOn) {
+                    sheetToggle(
                         getString(c.title),
-                        if (looks.dockBg() == DockBg.NONE) getString(R.string.dock_shadow_no_bg)
-                        else getString(R.string.not_used_by_bg, valueName(LOOKS.first { it.key == "dockBg" })),
-                    ) {
-                        pick(c)
-                    }
-                    .apply { alpha = 0.5f }
-            // Badge options while badges are off: dimmed and saying so, still pickable, as the dock's.
-            c.group == BADGES && c.key != "badges" && !looks.badgeMode().shows ->
-                listItem(null, getString(c.title), getString(R.string.badges_off_unused)) { pick(c) }
-                    .apply { alpha = 0.5f }
-            // AMOLED Black is always dark, whatever the panel theme says.
-            c.key == "drawerTheme" && looks.str("accent") == "amoled" ->
-                listItem(null, getString(c.title), getString(R.string.panels_amoled)) { pick(c) }.apply { alpha = 0.5f }
-            // One page leaves nothing to choose between.
-            c.key == "defaultPage" && home.pageLayout.pages <= 1 ->
-                listItem(null, getString(c.title), getString(R.string.default_page_one), onClick = null).apply {
-                    alpha = 0.5f
+                        getString(R.string.dock_off_unused),
+                        checked = looks[c] == "on",
+                        enabled = false,
+                    ) {}
+                } else {
+                    val toggle = Toggle(this, looks[c] == "on")
+                    listItem(
+                            null,
+                            getString(c.title),
+                            if (c.info != 0) getString(c.info) else null,
+                            trailing = toggle,
+                        ) {
+                            toggle.checked = !toggle.checked
+                            applyChoice(c, if (toggle.checked) "on" else "off")
+                            if (c.key == "dock" || c.key == "webSearch") refresh()
+                        }
+                        .apply { readAsSwitch(toggle) }
                 }
-            c.key == "pageMargin" -> paddingRow(c)
-            c.values.size > 2 && c.values.all { it.toIntOrNull() != null } -> slider(c)
+            }
+            c.action -> gestureActionRow(c)
             else -> listItem(null, getString(c.title), valueName(c), trailing = swatch(c)) { pick(c) }
         }.apply { tag = c.key }
     val byKey = choices.associateBy { it.key }
     fun link(key: String): View? =
         when (key) {
-            "@pages" -> row(PAGES_CHOICE)
-            "@defaultPage" -> row(DEFAULT_PAGE_CHOICE)
+            // Consolidated Home screen rows (HomeSheets.kt)
+            "cols+rows+subgrid+pageMargin" -> homeGridPaddingRow()
+            "iconSize+labels+labelSize+labelColor+labelFont+labelLines+labelShadow" -> homeIconsLabelsRow()
+            "searchBar+searchStyle+searchColor" -> homeSearchBarRow()
+            "@pages" -> homePagesRow().apply { tag = "pages" }
+            "@defaultPage" -> homeDefaultPageRow().apply { tag = "defaultPage" }
+            "indicator" -> homeIndicatorRow()
+            "scrollEffect" -> homeTransitionRow()
+            "wallpaperScroll" -> homeWallpaperScrollRow()
+            "widgetRadius+widgetPadding+widgetOverlap" -> homeWidgetFrameRow()
+            "statusBar+darkStatusIcons+hideClock" -> homeStatusBarRow()
+            "orientation" -> homeOrientationRow()
             "@dock" ->
-                listItem(null, getString(R.string.group_dock), getString(R.string.cat_dock)) { showPage(DOCK_GROUP) }
+                listItem(
+                    symbol("dock", m3.onPrimaryContainer),
+                    getString(R.string.group_dock),
+                    getString(R.string.cat_dock),
+                    tonalIcon = true,
+                ) {
+                    showPage(DOCK_GROUP)
+                }
+            // Consolidated Dock subpage rows (HomeSheets.kt)
+            "dockCols+dockPages+dockIconSize+dockLabels" -> dockIconsLayoutRow()
+            "dockBg+dockColor+dockAlpha+dockShadow" -> dockBackgroundRow()
+            // Consolidated App drawer rows (DrawerSheets.kt)
+            "drawerStyle+drawerAlpha+drawerTheme" -> drawerStyleOpacityRow()
+            "drawerCols+drawerRows+drawerIconSize+drawerLabels+drawerLabelSize" -> drawerGridIconsRow()
+            "drawerSearch+pullToSearch+showKeyboard" -> drawerSearchRow()
+            "drawerSort" -> drawerSortRow()
+            "fastScroll" -> drawerFastScrollRow()
+            // Consolidated Folders rows (FolderSheets.kt)
+            "folderPreview+folderBg+folderClip+folderFirstBig" -> folderIconRow()
+            "folderWindow+folderColor+folderAlpha+folderRadius" -> folderWindowRow()
+            "folderCols+folderRows" -> folderGridRow()
+            "folderNames+folderLabelSize+folderLabelFont+folderLabelColor" -> folderLabelsRow()
+            // Consolidated Look & feel rows (LookSheets.kt)
+            "iconPack+themedIcons+autogen" -> lookIconPackRow()
+            "shape+reshape+normalize+iconShadow" -> lookIconShapeRow()
+            "nightMode+nightStart+nightEnd" -> lookNightModeRow()
+            "launchAnim" -> lookAppAnimRow()
+            // Consolidated Search & Gestures rows (SearchNowSheets.kt, GestureSheets.kt)
+            "searchEngine" -> searchEngineRow()
+            "homeFirst" -> homeFirstRow()
             "@hidden" ->
                 listItem(
                     symbol("hide", m3.onPrimaryContainer),
@@ -828,11 +835,6 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
                 }
             "@tabs" -> tabsLink()
             "@folders" -> foldersLink()
-            // Not a setting: says how cards come and go, and how to move them.
-            "@nowCards" ->
-                text(getString(R.string.now_cards_info), 14f, m3.onSurfaceVariant).apply {
-                    setPaddingRelative((16 * dp).toInt(), (12 * dp).toInt(), (24 * dp).toInt(), (12 * dp).toInt())
-                }
             "@colors" ->
                 listItem(
                     null,
@@ -841,8 +843,8 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
                 ) {
                     showPage(COLORS)
                 }
-            else -> byKey[key]?.let(::row) // null: hidden for now (night hours)
-        }
+            else -> byKey[key]?.let(::row)
+        }?.apply { if (tag == null) tag = key }
     val sections = SECTIONS[group] ?: return panel(list, null, choices.map(::row))
     for ((title, keys) in sections) keys
         .mapNotNull(::link)
@@ -850,521 +852,8 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
         ?.let { panel(list, getString(title), it) }
 }
 
-/** A numeric setting as an inline M3 slider, one stop per value, saved when the thumb is let go. */
-/** [shape] as a filled 36 dp icon blank, for the icon shape sheet. */
-private fun SettingsActivity.shapeSample(shape: String): Drawable =
-    object : Drawable() {
-            private val paint =
-                android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = m3.outline }
-
-            override fun draw(canvas: android.graphics.Canvas) {
-                val b = bounds
-                val inset = b.width() / 9
-                canvas.drawPath(
-                    shapePath(
-                        shape,
-                        android.graphics.Rect(b.left + inset, b.top + inset, b.right - inset, b.bottom - inset),
-                    ),
-                    paint,
-                )
-            }
-
-            override fun setAlpha(alpha: Int) {}
-
-            override fun setColorFilter(cf: android.graphics.ColorFilter?) {}
-
-            @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
-        }
-        .apply {
-            val px = (36 * dp).toInt()
-            setBounds(0, 0, px, px)
-        }
-
-/** A small icon wearing a badge of [shape], in the badge colour and position. */
-private fun SettingsActivity.badgeSample(shape: String): Drawable {
-    val color = looks.color("badgeColor")
-    val pos = looks.str("badgePos")
-    val iconColor = m3.primaryContainer
-    val outline = badgeOutline(shape, pos)
-    return object : Drawable() {
-            private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-            private val r = android.graphics.Rect()
-
-            override fun draw(canvas: android.graphics.Canvas) {
-                val b = bounds
-                val s = b.width() * 0.8f
-                val br = s * 0.2f
-                val right = pos.endsWith("Right")
-                val top = pos.startsWith("top")
-                val l = if (right) b.left.toFloat() else b.right - s
-                val t = if (top) b.bottom - s else b.top.toFloat()
-                paint.color = iconColor
-                canvas.drawRoundRect(l, t, l + s, t + s, s * 0.25f, s * 0.25f, paint)
-                val cx = if (right) l + s - br * 0.45f else l + br * 0.45f
-                val cy = if (top) t + br * 0.45f else t + s - br * 0.45f
-                r.set((cx - br).toInt(), (cy - br).toInt(), (cx + br).toInt(), (cy + br).toInt())
-                paint.color = color
-                canvas.drawPath(outlinePath(outline, r), paint)
-            }
-
-            override fun setAlpha(alpha: Int) {}
-
-            override fun setColorFilter(cf: android.graphics.ColorFilter?) {}
-
-            @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
-        }
-        .apply {
-            val px = (36 * dp).toInt()
-            setBounds(0, 0, px, px)
-        }
-}
-
-private fun SettingsActivity.slider(c: Choice): View {
-    val value = text(valueName(c), 14f, m3.onSurfaceVariant)
-    val bar =
-        android.widget.SeekBar(this).apply {
-            max =
-                if (c.key == "defaultPage") (home.pageLayout.pages - 1).coerceIn(1, c.values.size - 1)
-                else c.values.size - 1
-            progress = c.values.indexOf(valueOf(c)).coerceAtLeast(0)
-            contentDescription = getString(c.title)
-            val tint = android.content.res.ColorStateList.valueOf(m3.slider)
-            progressTintList = tint
-            thumbTintList = tint
-            tickMarkTintList = tint
-            if (c.values.size <= 12)
-                tickMark =
-                    GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setSize((4 * dp).toInt(), (4 * dp).toInt())
-                    }
-            setOnSeekBarChangeListener(
-                object : android.widget.SeekBar.OnSeekBarChangeListener {
-                    var dragging = false
-
-                    override fun onProgressChanged(b: android.widget.SeekBar, i: Int, user: Boolean) {
-                        value.text = choiceName(c, i)
-                        if (android.os.Build.VERSION.SDK_INT >= 30) stateDescription = value.text
-                        // Keys and accessibility moves have no let go: save them as they come, keeping focus on the
-                        // rebuilt slider when refreshing the page.
-                        if (user && !dragging) {
-                            val hadFocus = b.isFocused
-                            applyChoice(c, c.values[i])
-                            val rebuilt = c.key == "pages" || c.key == "nightStart" || c.key == "nightEnd"
-                            if (c.key == "pages") refresh()
-                            else if (c.key == "nightStart" || c.key == "nightEnd") changed(c.reload)
-                            if (rebuilt && hadFocus) {
-                                val row = panel?.findViewWithTag<ViewGroup>(c.key)
-                                if (row != null) {
-                                    (0 until row.childCount)
-                                        .map(row::getChildAt)
-                                        .filterIsInstance<android.widget.SeekBar>()
-                                        .firstOrNull()
-                                        ?.requestFocus()
-                                }
-                            }
-                        }
-                    }
-
-                    override fun onStartTrackingTouch(b: android.widget.SeekBar) {
-                        dragging = true
-                    }
-
-                    override fun onStopTrackingTouch(b: android.widget.SeekBar) {
-                        dragging = false
-                        applyChoice(c, c.values[b.progress])
-                        // Default page's range and its "one page" row follow Pages; night hours can flip light/dark.
-                        if (c.key == "pages") refresh()
-                        else if (c.key == "nightStart" || c.key == "nightEnd") changed(c.reload)
-                    }
-                },
-            )
-            if (android.os.Build.VERSION.SDK_INT >= 30) stateDescription = value.text
-        }
-    return LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        background = pressable(null)
-        setPadding(0, (8 * dp).toInt(), 0, (4 * dp).toInt())
-        addView(
-            listItem(null, getString(c.title), trailing = value, onClick = null).apply {
-                minimumHeight = 0
-                setPadding(paddingLeft, 0, paddingRight, 0)
-            },
-        )
-        addView(bar, LinearLayout.LayoutParams(-1, (40 * dp).toInt()))
-    }
-}
-
-/**
- * Page padding (#96), as Nova's Padding: a row saying "24 × 16 dp" that opens a dialog with a phone over three sliders,
- * Left & right, Top and Bottom. The phone draws the home grid as it is set (columns, rows, dock) and moves it in as a
- * slider moves, the space it gives up tinted in the signal colour, so the change is seen before OK saves it.
- */
-private fun SettingsActivity.paddingRow(c: Choice): View {
-    fun name(v: String) =
-        paddingOf(v).let { (x, t, b) ->
-            if (x == 0 && t == 0 && b == 0) getString(R.string.none)
-            else if (t == b) getString(R.string.padding_value, x, t)
-            else getString(R.string.padding_value_ends, x, t, b)
-        }
-    return listItem(null, getString(c.title), name(looks[c])) {
-        var (px, pt, pb) = paddingOf(looks[c])
-        val steps = PADDING_STEPS
-        val preview =
-            PaddingPreview(
-                    this,
-                    looks.cols,
-                    looks.rows,
-                    looks.dockCols,
-                    looks.dockOn,
-                    looks.str("shape"),
-                    looks.on("labels"),
-                    looks.str("searchBar"),
-                )
-                .apply { set(px, pt, pb, animate = false) }
-        fun bar(title: Int, start: Int, onMove: (Int) -> Unit): View {
-            val value = text("$start dp", 14f, m3.onSurfaceVariant)
-            val seek =
-                android.widget.SeekBar(this).apply {
-                    max = steps.size - 1
-                    progress = steps.indexOf(start).coerceAtLeast(0)
-                    contentDescription = getString(title)
-                    val tint = android.content.res.ColorStateList.valueOf(m3.slider)
-                    progressTintList = tint
-                    thumbTintList = tint
-                    tickMarkTintList = tint
-                    tickMark =
-                        GradientDrawable().apply {
-                            shape = GradientDrawable.OVAL
-                            setSize((4 * dp).toInt(), (4 * dp).toInt())
-                        }
-                    if (android.os.Build.VERSION.SDK_INT >= 30) stateDescription = value.text
-                    setOnSeekBarChangeListener(
-                        object : android.widget.SeekBar.OnSeekBarChangeListener {
-                            override fun onProgressChanged(b: android.widget.SeekBar, i: Int, user: Boolean) {
-                                value.text = "${steps[i]} dp"
-                                if (android.os.Build.VERSION.SDK_INT >= 30) stateDescription = value.text
-                                if (user) onMove(steps[i])
-                            }
-
-                            override fun onStartTrackingTouch(b: android.widget.SeekBar) {}
-
-                            override fun onStopTrackingTouch(b: android.widget.SeekBar) {}
-                        },
-                    )
-                }
-            return LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(
-                    LinearLayout(context).apply {
-                        setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0)
-                        addView(text(getString(title), 14f, m3.onSurface), LinearLayout.LayoutParams(0, -2, 1f))
-                        addView(value)
-                    },
-                )
-                addView(seek, LinearLayout.LayoutParams(-1, (40 * dp).toInt()))
-            }
-        }
-        val box =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), 0)
-                // The phone in a recessed well, large enough to read the grid; the sliders under it, as Nova's.
-                addView(
-                    android.widget.FrameLayout(context).apply {
-                        background = rounded(m3.well, 20 * dp)
-                        setPadding(0, (12 * dp).toInt(), 0, (16 * dp).toInt())
-                        addView(
-                            preview,
-                            android.widget.FrameLayout.LayoutParams(
-                                preview.width(),
-                                preview.height(),
-                                Gravity.CENTER_HORIZONTAL,
-                            ),
-                        )
-                    },
-                    LinearLayout.LayoutParams(-1, -2).apply {
-                        setMargins((8 * dp).toInt(), 0, (8 * dp).toInt(), (20 * dp).toInt())
-                    },
-                )
-                addView(
-                    bar(R.string.padding_sides, px) {
-                        px = it
-                        preview.set(px, pt, pb)
-                    },
-                )
-                addView(
-                    bar(R.string.padding_top, pt) {
-                        pt = it
-                        preview.set(px, pt, pb)
-                    },
-                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = (8 * dp).toInt() },
-                )
-                addView(
-                    bar(R.string.padding_bottom, pb) {
-                        pb = it
-                        preview.set(px, pt, pb)
-                    },
-                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = (8 * dp).toInt() },
-                )
-            }
-        dialog()
-            .setTitle(c.title)
-            .setView(box)
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.ok) { _, _ ->
-                applyChoice(c, "${px}x${pt}x$pb")
-                changed()
-            }
-            .show()
-    }
-}
-
-/**
- * [paddingRow]'s phone, drawn as a spec sheet: the screen's own shape with its camera and status bar, the home grid
- * ([cols] x [rows] icons in the icon shape, label lines under them) inset by the padding, the space given up hatched in
- * the signal colour, and the dock under it, which padding leaves alone. Dimension callouts outside the body name each
- * side's padding. Eases to each new value.
- */
-private class PaddingPreview(
-    private val a: SettingsActivity,
-    private val cols: Int,
-    private val rows: Int,
-    private val dockCols: Int,
-    private val dock: Boolean,
-    shape: String,
-    private val labels: Boolean,
-    private val search: String,
-) : View(a) {
-    private val dp = a.resources.displayMetrics.density
-    private val screenW = a.resources.displayMetrics.widthPixels / dp
-    private val screenH = a.resources.displayMetrics.heightPixels / dp
-    // The phone, and the gutters either side of it and above it for the callouts.
-    private val phoneW = 132 * dp
-    private val phoneH = phoneW * screenH / screenW
-    private val side = 44 * dp
-    private val above = 8 * dp
-    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-    private val type =
-        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = 11 * a.resources.displayMetrics.scaledDensity
-            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-        }
-    private val r = android.graphics.RectF()
-    // The icon shape once, 100 px square; each icon scales it.
-    private val icon = shapePath(shape, android.graphics.Rect(0, 0, 100, 100))
-    private var x = 0f
-    private var yt = 0f
-    private var yb = 0f
-    private var anim: android.animation.ValueAnimator? = null
-
-    init {
-        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-    }
-
-    override fun onDetachedFromWindow() {
-        anim?.cancel()
-        anim = null
-        super.onDetachedFromWindow()
-    }
-
-    fun width() = (phoneW + 2 * side).toInt()
-
-    fun height() = (phoneH + above + 2 * dp).toInt()
-
-    fun set(px: Int, pt: Int, pb: Int, animate: Boolean = true) {
-        anim?.cancel()
-        if (!animate) {
-            x = px.toFloat()
-            yt = pt.toFloat()
-            yb = pb.toFloat()
-            invalidate()
-            return
-        }
-        val x0 = x
-        val t0 = yt
-        val b0 = yb
-        anim =
-            android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 220
-                interpolator = android.view.animation.DecelerateInterpolator(1.5f)
-                addUpdateListener {
-                    val f = it.animatedValue as Float
-                    x = x0 + (px - x0) * f
-                    yt = t0 + (pt - t0) * f
-                    yb = b0 + (pb - b0) * f
-                    invalidate()
-                }
-                start()
-            }
-    }
-
-    private fun alpha(c: Int, a: Int) = c and 0xFFFFFF or (a shl 24)
-
-    private fun drawIcon(canvas: android.graphics.Canvas, cx: Float, cy: Float, size: Float, color: Int) {
-        paint.color = color
-        canvas.save()
-        canvas.translate(cx - size / 2, cy - size / 2)
-        canvas.scale(size / 100f, size / 100f)
-        canvas.drawPath(icon, paint)
-        canvas.restore()
-    }
-
-    override fun onDraw(canvas: android.graphics.Canvas) {
-        val m3 = a.m3
-        val s = phoneW / screenW // px per screen dp
-        val edge = 1.5f * dp
-        val corner = 16 * dp
-        val pl = side
-        val pt = above
-        val pr = pl + phoneW
-        val pb = pt + phoneH
-        paint.style = android.graphics.Paint.Style.FILL
-
-        // The body: the panel colour, a touch lighter at the top, as lit from above.
-        paint.shader =
-            android.graphics.LinearGradient(
-                0f,
-                pt,
-                0f,
-                pb,
-                m3.raised,
-                m3.surfaceHigh,
-                android.graphics.Shader.TileMode.CLAMP,
-            )
-        r.set(pl, pt, pr, pb)
-        canvas.drawRoundRect(r, corner, corner, paint)
-        paint.shader = null
-
-        // Status bar: the time on the left, the camera in the middle, two dots on the right.
-        val sy = pt + 9 * dp
-        paint.color = alpha(m3.onSurfaceVariant, 0x99)
-        r.set(pl + 10 * dp, sy - dp, pl + 22 * dp, sy + dp)
-        canvas.drawRoundRect(r, dp, dp, paint)
-        canvas.drawCircle(pr - 12 * dp, sy, 1.6f * dp, paint)
-        canvas.drawCircle(pr - 17 * dp, sy, 1.6f * dp, paint)
-        paint.color = m3.onSurface
-        canvas.drawCircle((pl + pr) / 2, sy, 2.4f * dp, paint)
-
-        // Where the pages sit: under the status bar, over the dock (or the navigation bar without one).
-        // The search bar takes a 56 dp row: over or under the pages, or over or under the dock's icons.
-        val bar = 56 * s
-        val dockSearch = dock && search in listOf("dockAbove", "dockBelow")
-        val top = pt + 28 * s + (if (search == "top") bar else 0f)
-        val dockTop = pb - (if (dock) 112 else 28) * s - (if (dockSearch) bar else 0f)
-        val bottom = dockTop - (if (search == "bottom") bar else 0f)
-        val il = pl + x * s
-        val ir = pr - x * s
-        val it = top + yt * s
-        val ib = bottom - yb * s
-
-        // The space the padding gives up: a light wash, hatched at 45 degrees, in the signal colour.
-        if (x > 0.5f || yt > 0.5f || yb > 0.5f) {
-            canvas.save()
-            canvas.clipRect(pl, top, pr, bottom)
-            canvas.clipOutRect(il, it, ir, ib)
-            paint.color = alpha(m3.signal, 0x24)
-            canvas.drawRect(pl, top, pr, bottom, paint)
-            paint.style = android.graphics.Paint.Style.STROKE
-            paint.strokeWidth = dp
-            paint.color = alpha(m3.signal, 0x8C)
-            val step = 5 * dp
-            var d = -(bottom - top)
-            while (d < phoneW) {
-                canvas.drawLine(pl + d, bottom, pl + d + (bottom - top), top, paint)
-                d += step
-            }
-            canvas.restore()
-            // The page's new edge, in the signal itself.
-            paint.color = m3.signal
-            paint.strokeWidth = 1.2f * dp
-            r.set(il, it, ir, ib)
-            canvas.drawRoundRect(r, 4 * dp, 4 * dp, paint)
-            paint.style = android.graphics.Paint.Style.FILL
-        }
-
-        // The grid: an icon in the icon shape per column and row, a label line under each.
-        if (cols > 0 && rows > 0 && ir > il && ib > it) {
-            val cw = (ir - il) / cols
-            val ch = (ib - it) / rows
-            val size = minOf(cw, ch * (if (labels) 0.72f else 1f)) * 0.62f
-            for (i in 0 until cols) for (j in 0 until rows) {
-                val cx = il + cw * (i + 0.5f)
-                val cy = it + ch * (j + 0.5f) - (if (labels) size * 0.18f else 0f)
-                drawIcon(canvas, cx, cy, size, alpha(m3.onSurfaceVariant, if ((i + j) % 3 == 0) 0x73 else 0x52))
-                if (labels) {
-                    paint.color = alpha(m3.onSurfaceVariant, 0x40)
-                    r.set(cx - size * 0.38f, cy + size * 0.66f, cx + size * 0.38f, cy + size * 0.66f + 1.2f * dp)
-                    canvas.drawRoundRect(r, dp, dp, paint)
-                }
-            }
-        }
-
-        // The dock, untouched by the padding: a row of icons across the full width, then the gesture bar.
-        if (dock) {
-            val dw = (phoneW - 2 * edge) / dockCols
-            val dc = minOf(dw, 64 * s) * 0.66f
-            val dy = pb - 64 * s - (if (search == "dockBelow") bar else 0f)
-            for (i in 0 until dockCols) drawIcon(
-                canvas,
-                pl + edge + dw * (i + 0.5f),
-                dy,
-                dc,
-                alpha(m3.onSurfaceVariant, 0xB3),
-            )
-        }
-        // The search bar, a pill in its row; like the dock, the padding leaves it alone.
-        val sy2 =
-            when (search) {
-                "top" -> top - bar / 2
-                "bottom" -> bottom + bar / 2
-                "dockAbove" -> if (dock) dockTop + bar / 2 else null
-                "dockBelow" -> if (dock) pb - 28 * s - bar / 2 else null
-                else -> null
-            }
-        if (sy2 != null) {
-            paint.color = alpha(m3.onSurfaceVariant, 0x52)
-            r.set(pl + 16 * s, sy2 - 18 * s, pr - 16 * s, sy2 + 18 * s)
-            canvas.drawRoundRect(r, 18 * s, 18 * s, paint)
-        }
-        paint.color = alpha(m3.onSurface, 0x66)
-        r.set((pl + pr) / 2 - 14 * dp, pb - 6 * dp, (pl + pr) / 2 + 14 * dp, pb - 4.5f * dp)
-        canvas.drawRoundRect(r, dp, dp, paint)
-
-        // The outline last, over the corners.
-        paint.style = android.graphics.Paint.Style.STROKE
-        paint.strokeWidth = edge
-        paint.color = m3.outline
-        r.set(pl + edge / 2, pt + edge / 2, pr - edge / 2, pb - edge / 2)
-        canvas.drawRoundRect(r, corner, corner, paint)
-
-        // Callouts, as on a drawing: Left & right beside the left edge at mid height, Top and Bottom beside the right
-        // edge, each at its own band. A leader runs from the number to the band it names; each fades in from 0.
-        fun callout(value: Float, left: Boolean, ly: Float) {
-            val shown = (value / 8f).coerceIn(0f, 1f)
-            if (shown == 0f) return
-            val text = "${kotlin.math.round(value).toInt()} dp"
-            type.color = alpha(m3.signalInk, (shown * 255).toInt())
-            type.textAlign = if (left) android.graphics.Paint.Align.RIGHT else android.graphics.Paint.Align.LEFT
-            val tx = if (left) pl - 10 * dp else pr + 10 * dp
-            canvas.drawText(text, tx, ly - (type.ascent() + type.descent()) / 2, type)
-            paint.style = android.graphics.Paint.Style.STROKE
-            paint.strokeWidth = dp
-            paint.color = alpha(m3.signal, (shown * 255).toInt())
-            val from = if (left) pl - 7 * dp else pr + 7 * dp
-            val to = if (left) pl + value * s / 2 else pr - 6 * dp
-            canvas.drawLine(from, ly, to, ly, paint)
-            paint.style = android.graphics.Paint.Style.FILL
-            canvas.drawCircle(to, ly, 1.6f * dp, paint)
-        }
-        callout(x, true, (top + bottom) / 2)
-        callout(yt, false, top + yt * s / 2)
-        callout(yb, false, bottom - yb * s / 2)
-    }
-}
-
 /** A colour setting's current colour as a small circle, or null for other settings. */
-private fun SettingsActivity.swatch(c: Choice): View? {
+internal fun SettingsActivity.swatch(c: Choice): View? {
     if (!c.values.any { it.startsWith("#") }) return null
     return View(this).apply {
         background =
@@ -1393,27 +882,15 @@ private fun SettingsActivity.swatch(c: Choice): View? {
     }
 }
 
-private fun SettingsActivity.iconPackChoice(): Choice {
-    val packs = iconPacks(this)
-    return Choice(
-        LOOK,
-        "iconPack",
-        R.string.set_iconPack,
-        "",
-        listOf("") + packs.map { it.first },
-        shown = listOf(getString(R.string.iconPack_system)) + packs.map { it.second },
-    )
-}
-
 /** [c]'s value now: the page settings are home's layout's, the rest are in [Looks]. */
-private fun SettingsActivity.valueOf(c: Choice) =
+internal fun SettingsActivity.valueOf(c: Choice) =
     when (c) {
         PAGES_CHOICE -> home.pageLayout.pages.toString()
         DEFAULT_PAGE_CHOICE -> home.pageLayout.defaultPage.toString()
         else -> looks[c]
     }
 
-private fun SettingsActivity.valueName(c: Choice) =
+internal fun SettingsActivity.valueName(c: Choice) =
     when {
         c.action -> actionName(looks[c], home.repo::appLabel)
         // Under the Appliance look, "system" on a housing-coloured part draws in the housing colour.
@@ -1431,7 +908,7 @@ private fun SettingsActivity.valueName(c: Choice) =
  * Saves a setting, asking for a permission it needs first; home is built again when it shows if [Choice.reload] needs
  * it.
  */
-private fun SettingsActivity.applyChoice(c: Choice, value: String) {
+internal fun SettingsActivity.applyChoice(c: Choice, value: String) {
     val h = MainActivity.running?.get()?.takeUnless { it.isDestroyed }
     if (h == null) {
         finish()
@@ -1497,6 +974,7 @@ private fun SettingsActivity.backupPage(list: LinearLayout) {
                 }
                     .onFailure { toast(R.string.no_app_handles) }
             },
+            row("link", R.string.share_style_link, getString(R.string.share_style_info)) { shareStyle() },
         ),
     )
     val autos = store.autoBackups.filter { it.exists() }

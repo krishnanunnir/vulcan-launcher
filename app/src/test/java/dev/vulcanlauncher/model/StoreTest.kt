@@ -363,6 +363,29 @@ class StoreTest {
     }
 
     @Test
+    fun legacyFolderNamesOnAndTrueMigrateToBottomInBackups() {
+        val v2Str = """{"format":"vulcan-backup-2","settings":{"folderNames":"on"},"home":{"items":[]}}"""
+        val (f2s, r2s) = readableBackupFiles(org.json.JSONObject(v2Str)) { _, _ -> null }
+        assertEquals(emptyList<String>(), r2s)
+        assertEquals("bottom", f2s["looks"]!!["folderNames"])
+
+        val v2Bool = """{"format":"vulcan-backup-2","settings":{"folderNames":true}}"""
+        val (f2b, r2b) = readableBackupFiles(org.json.JSONObject(v2Bool)) { _, _ -> null }
+        assertEquals(emptyList<String>(), r2b)
+        assertEquals("bottom", f2b["looks"]!!["folderNames"])
+
+        val v1Str = """{"looks":{"folderNames":"on"}}"""
+        val (f1s, r1s) = legacyBackupFiles(org.json.JSONObject(v1Str))
+        assertEquals(emptyList<String>(), r1s)
+        assertEquals("bottom", f1s["looks"]!!["folderNames"])
+
+        val v1Bool = """{"looks":{"folderNames":true}}"""
+        val (f1b, r1b) = legacyBackupFiles(org.json.JSONObject(v1Bool))
+        assertEquals(emptyList<String>(), r1b)
+        assertEquals("bottom", f1b["looks"]!!["folderNames"])
+    }
+
+    @Test
     fun settingsOnlyDesignerFileDoesNotSupplyLayoutOrDrawerData() {
         val style = org.json.JSONObject("""{"format":"vulcan-backup-2","settings":{"labels":false,"cols":"100"}}""")
         val (files, rejected) = readableBackupFiles(style) { _, _ -> error("A style has no apps") }

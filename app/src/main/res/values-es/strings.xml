@@ -59,7 +59,7 @@
     <string name="set_darkStatusIcons">Iconos oscuros en la barra de notificaciones</string>
     <string name="set_orientation">Orientación de la pantalla</string>
     <string name="orientation_portrait">Vertical</string>
-    <string name="orientation_auto">Girar con el teléfono</string>
+    <string name="orientation_auto">Auto</string>
     <string name="orientation_landscape">Horizontal</string>
     <string name="set_dock">Dock</string>
     <string name="set_dockCols">Iconos del dock</string>

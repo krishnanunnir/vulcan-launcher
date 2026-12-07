@@ -259,26 +259,32 @@ private fun SettingsActivity.editColor(key: String, title: Int) {
     }
 }
 
+/** The open folder window's effective background colour when rendering folder previews. */
+private fun SettingsActivity.folderSurfaceColor(): Int =
+    if (looks.str("folderColor") == "system") m3.surfaceHigh else looks.color("folderColor")
+
 /** What a part colour setting draws in while it follows the theme ("system"), as home draws it. */
 private fun SettingsActivity.partTheme(key: String) =
     when (key) {
         "folderColor" -> m3.surfaceHigh
+        "folderLabelColor" -> softInk(folderSurfaceColor())
         else -> m3.surface // dock and search bar
     }
 
 /**
  * Picks a part's colour (folders, dock, search bar, labels, badges) in the same sheet as the theme's colours, over a
  * sample of that part. "From the theme" (or "Default" for parts the theme doesn't colour) saves the setting's default
- * back.
+ * back. Pass [initial] from staged sheets so reopening the picker reflects the uncommitted colour.
  */
-fun SettingsActivity.pickColor(c: Choice, save: (String) -> Unit) {
+fun SettingsActivity.pickColor(c: Choice, initial: String = looks[c], save: (String) -> Unit) {
     val themed = "system" in c.values
     val auto = if (themed) partTheme(c.key) else Color.parseColor(c.default)
+    val startColor = if (initial == "system") auto else runCatching { Color.parseColor(initial) }.getOrDefault(auto)
     val (sample, paint) = partSample(c.key)
     colorSheet(
         c.title,
-        if (looks[c] == "system") auto else looks.color(c.key),
-        looks[c] == c.default,
+        startColor,
+        initial == c.default,
         auto,
         if (themed) R.string.color_from_theme else R.string.color_default,
         sample,
@@ -390,6 +396,29 @@ private fun SettingsActivity.partSample(key: String): Pair<View, (Int) -> Unit> 
                             }
                     }
                 }
+            }
+            "folderLabelColor" -> {
+                val names = icons.map { text(getString(R.string.app_name), 12f).apply { gravity = Gravity.CENTER } }
+                val window =
+                    LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(pad, pad, pad, pad)
+                        background = rounded(folderSurfaceColor() or 0xFF000000.toInt(), 20 * dp)
+                        addView(
+                            row(
+                                icons.zip(names).map { (ic, n) ->
+                                    LinearLayout(context).apply {
+                                        orientation = LinearLayout.VERTICAL
+                                        gravity = Gravity.CENTER_HORIZONTAL
+                                        addView(icon(ic, 34))
+                                        addView(n)
+                                    }
+                                },
+                            ),
+                        )
+                    }
+                wall.addView(window, LinearLayout.LayoutParams(-2, -2));
+                { c -> names.forEach { it.setTextColor(c) } }
             }
             else -> { // labelColor: icons with their names under them
                 val names = icons.map { text(getString(R.string.app_name), 12f).apply { gravity = Gravity.CENTER } }

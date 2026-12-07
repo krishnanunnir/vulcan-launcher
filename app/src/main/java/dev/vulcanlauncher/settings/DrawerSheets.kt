@@ -1,0 +1,1277 @@
+package dev.vulcanlauncher.settings
+
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.drawable.Drawable
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import dev.vulcanlauncher.R
+import dev.vulcanlauncher.SettingsActivity
+import dev.vulcanlauncher.applyChoice
+import dev.vulcanlauncher.model.DrawerSort
+import dev.vulcanlauncher.model.DrawerStyle
+import dev.vulcanlauncher.model.choiceName
+import dev.vulcanlauncher.model.choiceOf
+import dev.vulcanlauncher.model.drawerOrdering
+import dev.vulcanlauncher.model.drawerStyle
+import dev.vulcanlauncher.ui.pressable
+import dev.vulcanlauncher.ui.rounded
+import dev.vulcanlauncher.ui.symbol
+import dev.vulcanlauncher.ui.text
+import dev.vulcanlauncher.ui.tick
+import dev.vulcanlauncher.ui.well
+import kotlin.math.roundToInt
+
+/**
+ * Consolidated App drawer settings rows & composite sheets:
+ * - Drawer style, background opacity & panel theme
+ * - Grid columns/rows, icon size, labels & label size
+ * - Drawer search position, pull-to-search & auto keyboard
+ * - Sort apps inline chips + contextual Arrange apps action under Manual
+ * - Fast scrollbar toggle (AA-readable disabled note under Horizontal pages)
+ */
+
+/** Style, background opacity, and panel theme consolidated into one visual row + live wallpaper sheet. */
+fun SettingsActivity.drawerStyleOpacityRow(): View {
+    val styleChoice = choiceOf("drawerStyle")!!
+    val alphaChoice = choiceOf("drawerAlpha")!!
+    val themeChoice = choiceOf("drawerTheme")!!
+
+    val currentStyle = looks.drawerStyle()
+    val currentAlpha = looks.int("drawerAlpha")
+    val currentTheme = looks.str("drawerTheme")
+    val isAmoled = looks.str("accent") == "amoled"
+
+    val styleIdxNow = styleChoice.values.indexOf(currentStyle.key).coerceAtLeast(0)
+    val themeIdxNow = themeChoice.values.indexOf(currentTheme).coerceAtLeast(0)
+
+    val summary = buildList {
+        add(choiceName(styleChoice, styleIdxNow))
+        if (!currentStyle.hasFixedOpacity()) {
+            add("$currentAlpha%")
+        }
+        if (!isAmoled && currentTheme != "auto") {
+            add(choiceName(themeChoice, themeIdxNow))
+        }
+    }
+        .joinToString(" · ")
+
+    val thumb =
+        canvasDrawable(44f, 34f) { c, w, h ->
+            drawDrawerMiniThumb(c, w, h, currentStyle, currentAlpha, resolvedPanelDark(currentTheme, isAmoled))
+        }
+
+    return thumbRow(getString(R.string.sheet_drawer_style), summary, thumb) {
+        var style = currentStyle
+        var alphaIdx = alphaChoice.values.indexOf(looks[alphaChoice]).coerceAtLeast(0)
+        var themeIdx = themeIdxNow
+
+        val preview =
+            DrawerStylePreviewView(this) {
+                Triple(
+                    style,
+                    alphaChoice.values[alphaIdx].toIntOrNull() ?: 100,
+                    resolvedPanelDark(themeChoice.values[themeIdx], isAmoled),
+                )
+            }
+
+        val styleSlot = FrameLayout(this)
+        val controlsSlot = FrameLayout(this)
+        val themeOptions = themeChoice.values.indices.map { choiceName(themeChoice, it) }
+
+        fun rebuildControls() {
+            controlsSlot.removeAllViews()
+            val fixedOpacity = style.hasFixedOpacity()
+            val opacitySlider =
+                sheetSlider(
+                    title = getString(alphaChoice.title),
+                    valueText =
+                        if (fixedOpacity) getString(R.string.drawer_opacity_fixed)
+                        else choiceName(alphaChoice, alphaIdx),
+                    max = alphaChoice.values.lastIndex,
+                    progress = alphaIdx,
+                    enabled = !fixedOpacity,
+                ) { i, valView ->
+                    alphaIdx = i
+                    valView.text = choiceName(alphaChoice, i)
+                    preview.invalidate()
+                }
+
+            val themeRow: View =
+                if (isAmoled) {
+                    LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        addView(
+                            segmentedRow(
+                                    title = getString(themeChoice.title),
+                                    options = themeOptions,
+                                    chosen = themeChoice.values.indexOf("dark").coerceAtLeast(0),
+                                    enabled = false,
+                                ) {}
+                                .apply {
+                                    setPaddingRelative(
+                                        paddingStart,
+                                        paddingTop,
+                                        paddingEnd,
+                                        (4 * dp).roundToInt(),
+                                    )
+                                },
+                        )
+                        addView(
+                            text(getString(R.string.panels_amoled), 13f, m3.onSurfaceVariant).apply {
+                                setPaddingRelative(
+                                    (16 * dp).roundToInt(),
+                                    0,
+                                    (16 * dp).roundToInt(),
+                                    (12 * dp).roundToInt(),
+                                )
+                            },
+                        )
+                    }
+                } else {
+                    wrappingChipsRow(
+                        title = getString(themeChoice.title),
+                        options = themeOptions,
+                        chosen = themeIdx,
+                        enabled = true,
+                    ) { i ->
+                        themeIdx = i
+                        rebuildControls()
+                        preview.invalidate()
+                    }
+                }
+
+            controlsSlot.addView(sheetPanel(listOf(opacitySlider, themeRow)), FrameLayout.LayoutParams(-1, -2))
+        }
+
+        fun rebuildStyleGrid() {
+            styleSlot.removeAllViews()
+            val items =
+                styleChoice.values.mapIndexed { i, key ->
+                    val itemStyle = DrawerStyle.of(key)
+                    VisualCardItem(
+                        label = choiceName(styleChoice, i),
+                        drawable = drawerStyleCardDrawable(itemStyle),
+                    )
+                }
+            val chosenIdx = styleChoice.values.indexOf(style.key).coerceAtLeast(0)
+            styleSlot.addView(
+                visualCardGrid(items, chosenIdx, columns = 3) { i ->
+                    style = DrawerStyle.of(styleChoice.values[i])
+                    rebuildStyleGrid()
+                    rebuildControls()
+                    preview.invalidate()
+                },
+                FrameLayout.LayoutParams(-1, -2),
+            )
+        }
+
+        rebuildStyleGrid()
+        rebuildControls()
+
+        val body =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(sheetPreviewStage(preview, wallpaper = true), LinearLayout.LayoutParams(-1, -2))
+                addView(
+                    styleSlot,
+                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = (14 * dp).roundToInt() },
+                )
+                addView(
+                    controlsSlot,
+                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = (14 * dp).roundToInt() },
+                )
+            }
+
+        compositeSheet(R.string.sheet_drawer_style, body, staged = true) {
+            applyChoice(styleChoice, style.key)
+            applyChoice(alphaChoice, alphaChoice.values[alphaIdx])
+            if (!isAmoled) {
+                applyChoice(themeChoice, themeChoice.values[themeIdx])
+            }
+            changed()
+        }
+    }
+}
+
+/** Drawer grid columns/rows, icon size, labels toggle, and label size consolidated into one row + live sheet. */
+fun SettingsActivity.drawerGridIconsRow(): View {
+    val colsChoice = choiceOf("drawerCols")!!
+    val rowsChoice = choiceOf("drawerRows")!!
+    val iconChoice = choiceOf("drawerIconSize")!!
+    val labelsChoice = choiceOf("drawerLabels")!!
+    val labelSizeChoice = choiceOf("drawerLabelSize")!!
+
+    val currentCols = looks.int("drawerCols")
+    val currentRows = looks.int("drawerRows")
+    val currentIconSize = looks.int("drawerIconSize")
+    val currentLabels = looks.on("drawerLabels")
+    val currentLabelSizeVal = looks[labelSizeChoice]
+    val homeLabelSp = looks.int("labelSize")
+
+    val summary = buildList {
+        add("$currentCols × $currentRows")
+        add("$currentIconSize dp")
+        if (!currentLabels) {
+            add("${getString(R.string.set_drawerLabels)}: ${getString(R.string.off)}")
+        } else if (currentLabelSizeVal != "home") {
+            val idx = labelSizeChoice.values.indexOf(currentLabelSizeVal)
+            add(if (idx >= 0) choiceName(labelSizeChoice, idx) else "$currentLabelSizeVal sp")
+        }
+    }
+        .joinToString(" · ")
+
+    val thumb =
+        canvasDrawable(44f, 34f) { c, w, h ->
+            drawDrawerGridThumb(c, w, h, currentCols, currentRows, currentLabels)
+        }
+
+    return thumbRow(getString(R.string.sheet_drawer_grid), summary, thumb) {
+        var colsIdx = colsChoice.values.indexOf(looks[colsChoice]).coerceAtLeast(0)
+        var rowsIdx = rowsChoice.values.indexOf(looks[rowsChoice]).coerceAtLeast(0)
+        var iconIdx = iconChoice.values.indexOf(looks[iconChoice]).coerceAtLeast(0)
+        var labelsOn = currentLabels
+        var labelSizeIdx = labelSizeChoice.values.indexOf(currentLabelSizeVal).coerceAtLeast(0)
+
+        fun labelSizeReadout(i: Int): String {
+            val v = labelSizeChoice.values[i]
+            return if (v == "home") getString(R.string.drawer_label_same_as_home) else choiceName(labelSizeChoice, i)
+        }
+
+        val preview =
+            DrawerGridPreviewView(this) {
+                val cols = colsChoice.values[colsIdx].toIntOrNull() ?: currentCols
+                val rows = rowsChoice.values[rowsIdx].toIntOrNull() ?: currentRows
+                val iconDp = iconChoice.values[iconIdx].toIntOrNull() ?: currentIconSize
+                val rawLabel = labelSizeChoice.values[labelSizeIdx]
+                val labelSp = rawLabel.toIntOrNull() ?: homeLabelSp
+                DrawerGridSpec(cols, rows, iconDp, labelsOn, labelSp)
+            }
+
+        val labelSizeSlot = FrameLayout(this)
+
+        fun rebuildLabelSizeRow() {
+            labelSizeSlot.removeAllViews()
+            labelSizeSlot.addView(
+                sheetSlider(
+                    title = getString(labelSizeChoice.title),
+                    valueText = if (labelsOn) labelSizeReadout(labelSizeIdx) else getString(R.string.labels_off_unused),
+                    max = labelSizeChoice.values.lastIndex,
+                    progress = labelSizeIdx,
+                    enabled = labelsOn,
+                ) { i, valView ->
+                    labelSizeIdx = i
+                    valView.text = labelSizeReadout(i)
+                    preview.invalidate()
+                },
+                FrameLayout.LayoutParams(-1, -2),
+            )
+        }
+
+        rebuildLabelSizeRow()
+
+        val colsSlider =
+            sheetSlider(
+                title = getString(colsChoice.title),
+                valueText = choiceName(colsChoice, colsIdx),
+                max = colsChoice.values.lastIndex,
+                progress = colsIdx,
+            ) { i, valView ->
+                colsIdx = i
+                valView.text = choiceName(colsChoice, i)
+                preview.invalidate()
+            }
+
+        val rowsSlider =
+            sheetSlider(
+                title = getString(rowsChoice.title),
+                valueText = choiceName(rowsChoice, rowsIdx),
+                max = rowsChoice.values.lastIndex,
+                progress = rowsIdx,
+            ) { i, valView ->
+                rowsIdx = i
+                valView.text = choiceName(rowsChoice, i)
+                preview.invalidate()
+            }
+
+        val iconSlider =
+            sheetSlider(
+                title = getString(iconChoice.title),
+                valueText = choiceName(iconChoice, iconIdx),
+                max = iconChoice.values.lastIndex,
+                progress = iconIdx,
+            ) { i, valView ->
+                iconIdx = i
+                valView.text = choiceName(iconChoice, i)
+                preview.invalidate()
+            }
+
+        val labelsToggle =
+            sheetToggle(
+                title = getString(labelsChoice.title),
+                checked = labelsOn,
+            ) { on ->
+                labelsOn = on
+                rebuildLabelSizeRow()
+                preview.invalidate()
+            }
+
+        val body =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(sheetPreviewStage(preview, wallpaper = false), LinearLayout.LayoutParams(-1, -2))
+                addView(
+                    sheetPanel(listOf(colsSlider, rowsSlider, iconSlider, labelsToggle, labelSizeSlot)),
+                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = (14 * dp).roundToInt() },
+                )
+            }
+
+        compositeSheet(R.string.sheet_drawer_grid, body, staged = true) {
+            applyChoice(colsChoice, colsChoice.values[colsIdx])
+            applyChoice(rowsChoice, rowsChoice.values[rowsIdx])
+            applyChoice(iconChoice, iconChoice.values[iconIdx])
+            applyChoice(labelsChoice, if (labelsOn) "on" else "off")
+            applyChoice(labelSizeChoice, labelSizeChoice.values[labelSizeIdx])
+            changed()
+        }
+    }
+}
+
+/** Drawer search bar position, pull-down-to-search, and auto keyboard consolidated into one visual row + sheet. */
+fun SettingsActivity.drawerSearchRow(): View {
+    val searchChoice = choiceOf("drawerSearch")!!
+    val pullChoice = choiceOf("pullToSearch")!!
+    val keyboardChoice = choiceOf("showKeyboard")!!
+
+    val currentSearch = looks.str("drawerSearch")
+    val currentPull = looks.on("pullToSearch")
+    val currentKeyboard = looks.on("showKeyboard")
+    val currentStyle = looks.drawerStyle()
+
+    val searchIdxNow = searchChoice.values.indexOf(currentSearch).coerceAtLeast(0)
+
+    val summary = buildList {
+        add(choiceName(searchChoice, searchIdxNow))
+        if (currentPull) add(getString(pullChoice.title))
+        if (currentKeyboard && currentSearch != "off") add(getString(keyboardChoice.title))
+    }
+        .joinToString(" · ")
+
+    val resolvedPos = resolveDrawerSearchPosition(currentSearch, currentStyle)
+    val thumb =
+        canvasDrawable(44f, 34f) { c, w, h ->
+            drawDrawerSearchSchematic(c, w, h, resolvedPos, small = true)
+        }
+
+    return thumbRow(getString(R.string.sheet_drawer_search), summary, thumb) {
+        var searchIdx = searchIdxNow
+        var pullOn = currentPull
+        var keyboardOn = currentKeyboard
+
+        val cardsSlot = FrameLayout(this)
+        val togglesSlot = FrameLayout(this)
+
+        fun rebuildToggles() {
+            togglesSlot.removeAllViews()
+            val searchOff = searchChoice.values[searchIdx] == "off"
+            val pullToggle =
+                sheetToggle(
+                    title = getString(pullChoice.title),
+                    summary = if (pullChoice.info != 0) getString(pullChoice.info) else null,
+                    checked = pullOn,
+                ) { on ->
+                    pullOn = on
+                }
+            val keyboardToggle =
+                sheetToggle(
+                    title = getString(keyboardChoice.title),
+                    summary = if (searchOff) getString(R.string.drawer_search_off_unused) else null,
+                    checked = keyboardOn,
+                    enabled = !searchOff,
+                ) { on ->
+                    keyboardOn = on
+                }
+            togglesSlot.addView(sheetPanel(listOf(pullToggle, keyboardToggle)), FrameLayout.LayoutParams(-1, -2))
+        }
+
+        fun rebuildCards() {
+            cardsSlot.removeAllViews()
+            val items =
+                searchChoice.values.mapIndexed { i, value ->
+                    val pos = resolveDrawerSearchPosition(value, currentStyle)
+                    VisualCardItem(
+                        label = choiceName(searchChoice, i),
+                        drawable =
+                            canvasDrawable(62f, 44f) { c, w, h ->
+                                drawDrawerSearchSchematic(c, w, h, pos, small = false)
+                            },
+                    )
+                }
+            cardsSlot.addView(
+                visualCardGrid(items, searchIdx, columns = 2) { i ->
+                    searchIdx = i
+                    rebuildCards()
+                    rebuildToggles()
+                },
+                FrameLayout.LayoutParams(-1, -2),
+            )
+        }
+
+        rebuildCards()
+        rebuildToggles()
+
+        val body =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(cardsSlot, LinearLayout.LayoutParams(-1, -2))
+                addView(
+                    togglesSlot,
+                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = (14 * dp).roundToInt() },
+                )
+            }
+
+        compositeSheet(R.string.sheet_drawer_search, body, staged = true) {
+            applyChoice(searchChoice, searchChoice.values[searchIdx])
+            applyChoice(pullChoice, if (pullOn) "on" else "off")
+            applyChoice(keyboardChoice, if (keyboardOn) "on" else "off")
+            changed()
+        }
+    }
+}
+
+/** Sort apps inline wrapping chips + contextual Arrange apps tonal action row when Manual sort is active. */
+fun SettingsActivity.drawerSortRow(): View {
+    val sortChoice = choiceOf("drawerSort")!!
+    val currentSort = looks.drawerOrdering().sort
+    val chosen = sortChoice.values.indexOf(currentSort.key).coerceAtLeast(0)
+    val options = sortChoice.values.indices.map { choiceName(sortChoice, it) }
+
+    val footer: View? =
+        if (currentSort == DrawerSort.MANUAL) {
+            val bg = if (m3.housing) well(12 * dp) else rounded(m3.surfaceHigh, 12 * dp, m3.outlineVariant, dp)
+            LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = (52 * dp).roundToInt()
+                val hPad = (12 * dp).roundToInt()
+                val vPad = (8 * dp).roundToInt()
+                setPaddingRelative(hPad, vPad, hPad, vPad)
+                background = pressable(bg, 12 * dp)
+                addView(
+                    ImageView(context).apply {
+                        setImageDrawable(symbol("drag", m3.onSurface))
+                        scaleType = ImageView.ScaleType.CENTER
+                    },
+                    LinearLayout.LayoutParams((24 * dp).roundToInt(), (24 * dp).roundToInt()).apply {
+                        marginEnd = (12 * dp).roundToInt()
+                    },
+                )
+                addView(
+                    LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        addView(text(getString(R.string.arrange_apps), 14.5f, m3.onSurface, medium = true))
+                        addView(text(getString(R.string.drawer_arrange_manual_hint), 13f, m3.onSurfaceVariant))
+                    },
+                    LinearLayout.LayoutParams(0, -2, 1f),
+                )
+                setOnClickListener {
+                    tick()
+                    arrangeTab("", home.drawer.tabOrderKeys(""))
+                }
+            }
+        } else null
+
+    return wrappingChipsRow(
+        title = getString(sortChoice.title),
+        options = options,
+        chosen = chosen,
+        footer = footer,
+    ) { i ->
+        applyChoice(sortChoice, sortChoice.values[i])
+        changed()
+    }
+}
+
+/** Fast scrollbar toggle; explains clearly why it is inactive under Horizontal pages without dimming text. */
+fun SettingsActivity.drawerFastScrollRow(): View {
+    val c = choiceOf("fastScroll")!!
+    val inPages = looks.drawerStyle() == DrawerStyle.PAGES
+    return sheetToggle(
+        title = getString(c.title),
+        summary =
+            when {
+                inPages -> getString(R.string.drawer_fast_scroll_pages)
+                c.info != 0 -> getString(c.info)
+                else -> null
+            },
+        checked = looks.on("fastScroll"),
+        enabled = !inPages,
+    ) { on ->
+        applyChoice(c, if (on) "on" else "off")
+    }
+}
+
+// ---- Private drawing helpers & live preview views ----
+
+private fun DrawerStyle.hasFixedOpacity(): Boolean = this == DrawerStyle.GLASS || this == DrawerStyle.HOUSING
+
+private fun SettingsActivity.resolvedPanelDark(theme: String, amoled: Boolean): Boolean =
+    when {
+        amoled -> true
+        theme == "dark" -> true
+        theme == "light" -> false
+        else -> m3.dark
+    }
+
+private fun resolveDrawerSearchPosition(search: String, style: DrawerStyle): String =
+    when (search) {
+        "style" -> if (style == DrawerStyle.GLASS || style == DrawerStyle.HOUSING) "bottom" else "top"
+        else -> search
+    }
+
+/** Mini 44×34 dp row thumbnail showing the active drawer style schematic. */
+private fun SettingsActivity.drawDrawerMiniThumb(
+    c: Canvas,
+    w: Float,
+    h: Float,
+    style: DrawerStyle,
+    alphaPercent: Int,
+    dark: Boolean,
+) {
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    val r = RectF()
+    val pad = 2f * dp
+    val corner = 6f * dp
+    val left = pad
+    val top = pad
+    val right = w - pad
+    val bottom = h - pad
+    val innerW = right - left
+    val innerH = bottom - top
+
+    // Subtle dusk wallpaper underlayer so Glass & low-opacity styles read clearly.
+    paint.style = Paint.Style.FILL
+    paint.shader =
+        LinearGradient(
+            left,
+            top,
+            right,
+            bottom,
+            0xFF394959.toInt(),
+            0xFF1F2730.toInt(),
+            Shader.TileMode.CLAMP,
+        )
+    r.set(left, top, right, bottom)
+    c.drawRoundRect(r, corner, corner, paint)
+    paint.shader = null
+
+    val panelTop = if (style == DrawerStyle.HOUSING) top + innerH * 0.14f else top
+    val panelBase =
+        when (style) {
+            DrawerStyle.HOUSING -> if (dark) 0xFF2B2B28.toInt() else 0xFFE8E5DF.toInt()
+            DrawerStyle.GLASS -> if (dark) 0x9920262E.toInt() else 0xB8F3F5F8.toInt()
+            DrawerStyle.GRID,
+            DrawerStyle.LIST,
+            DrawerStyle.PAGES -> {
+                val base = if (dark) 0xFF1E1E20.toInt() else 0xFFF5F4F0.toInt()
+                withAlpha(base, (alphaPercent * 255f / 100f).roundToInt())
+            }
+        }
+    paint.color = panelBase
+    r.set(left, panelTop, right, bottom)
+    c.drawRoundRect(r, corner, corner, paint)
+
+    val lightPanel =
+        when (style) {
+            DrawerStyle.HOUSING -> !dark
+            DrawerStyle.GLASS -> !dark
+            else -> !dark && alphaPercent >= 40
+        }
+    val tileColor = if (lightPanel) 0xCC4B4A46.toInt() else 0xCCE5E3DD.toInt()
+    val barColor = if (lightPanel) 0x4D2A2A28 else 0x4DFFFFFF
+
+    val gx = left + 4f * dp
+    val gw = innerW - 8f * dp
+    when (style) {
+        DrawerStyle.HOUSING -> {
+            drawMiniGridCells(c, paint, r, gx, panelTop + 3.5f * dp, gw, innerH * 0.50f, 3, 2, tileColor, 2f * dp)
+            paint.color = if (dark) 0xFF1E1E1C.toInt() else 0xFFD2CFC8.toInt()
+            val by = bottom - 6.5f * dp
+            r.set(gx, by, gx + gw, by + 4f * dp)
+            c.drawRoundRect(r, 2f * dp, 2f * dp, paint)
+            paint.color = tileColor
+            c.drawCircle(gx + 3f * dp, by + 2f * dp, 1.1f * dp, paint)
+        }
+        DrawerStyle.GLASS -> {
+            drawMiniGridCells(c, paint, r, gx, top + 4f * dp, gw, innerH * 0.54f, 3, 2, tileColor, 2f * dp)
+            paint.color = if (dark) 0x44FFFFFF else 0xAAFFFFFF.toInt()
+            val by = bottom - 6.5f * dp
+            r.set(gx, by, gx + gw, by + 4f * dp)
+            c.drawRoundRect(r, 2f * dp, 2f * dp, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 0.8f * dp
+            paint.color = if (dark) 0x55FFFFFF else 0xAAFFFFFF.toInt()
+            r.set(left + 0.5f * dp, top + 0.5f * dp, right - 0.5f * dp, bottom - 0.5f * dp)
+            c.drawRoundRect(r, corner, corner, paint)
+            paint.style = Paint.Style.FILL
+        }
+        DrawerStyle.GRID -> {
+            paint.color = barColor
+            r.set(gx, top + 3f * dp, gx + gw - 3f * dp, top + 6.5f * dp)
+            c.drawRoundRect(r, 1.8f * dp, 1.8f * dp, paint)
+            drawMiniGridCells(
+                c,
+                paint,
+                r,
+                gx,
+                top + 9f * dp,
+                gw - 3.5f * dp,
+                innerH - 12f * dp,
+                3,
+                2,
+                tileColor,
+                2f * dp,
+            )
+            paint.color = tileColor
+            r.set(right - 3.5f * dp, top + 9f * dp, right - 2f * dp, top + 18f * dp)
+            c.drawRoundRect(r, dp, dp, paint)
+        }
+        DrawerStyle.LIST -> {
+            paint.color = barColor
+            r.set(gx, top + 3f * dp, gx + gw, top + 6.5f * dp)
+            c.drawRoundRect(r, 1.8f * dp, 1.8f * dp, paint)
+            val rowH = (innerH - 11f * dp) / 3f
+            for (row in 0 until 3) {
+                val ry = top + 9f * dp + row * rowH
+                paint.color = tileColor
+                r.set(gx, ry, gx + 4.5f * dp, ry + 4.5f * dp)
+                c.drawRoundRect(r, 1.4f * dp, 1.4f * dp, paint)
+                paint.color = withAlpha(tileColor, 0xB0)
+                r.set(gx + 7f * dp, ry + 1.2f * dp, gx + gw - 2f * dp, ry + 3.2f * dp)
+                c.drawRoundRect(r, dp, dp, paint)
+            }
+        }
+        DrawerStyle.PAGES -> {
+            paint.color = barColor
+            r.set(gx, top + 3f * dp, gx + gw, top + 6.5f * dp)
+            c.drawRoundRect(r, 1.8f * dp, 1.8f * dp, paint)
+            drawMiniGridCells(c, paint, r, gx, top + 8.5f * dp, gw, innerH - 15.5f * dp, 3, 2, tileColor, 2f * dp)
+            val dotY = bottom - 3.2f * dp
+            val cx = (left + right) / 2f
+            for (d in -1..1) {
+                paint.color = if (d == 0) m3.signal else withAlpha(tileColor, 0x70)
+                c.drawCircle(cx + d * 4.5f * dp, dotY, if (d == 0) 1.5f * dp else 1.1f * dp, paint)
+            }
+        }
+    }
+}
+
+/** Phone schematic card graphic for Pattern #06 visualCardGrid inside Drawer style sheet. */
+private fun SettingsActivity.drawerStyleCardDrawable(style: DrawerStyle): Drawable =
+    canvasDrawable(46f, 58f) { c, w, h ->
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val r = RectF()
+        val pad = 2f * dp
+        val corner = 8f * dp
+        val left = pad
+        val top = pad
+        val right = w - pad
+        val bottom = h - pad
+        val innerW = right - left
+        val innerH = bottom - top
+
+        // Phone bezel backdrop
+        paint.style = Paint.Style.FILL
+        paint.color = m3.surfaceContainer
+        r.set(left, top, right, bottom)
+        c.drawRoundRect(r, corner, corner, paint)
+
+        when (style) {
+            DrawerStyle.HOUSING -> {
+                // Wallpaper sliver at top
+                paint.color = 0xFF33404E.toInt()
+                r.set(left, top, right, top + innerH * 0.26f)
+                c.drawRoundRect(r, corner, corner, paint)
+                // Raised warm housing drawer sheet
+                val st = top + innerH * 0.14f
+                paint.color = if (m3.dark) 0xFF32322E.toInt() else 0xFFE9E7E2.toInt()
+                r.set(left, st, right, bottom)
+                c.drawRoundRect(r, corner, corner, paint)
+                drawMiniGridCells(
+                    c,
+                    paint,
+                    r,
+                    left + 5f * dp,
+                    st + 5f * dp,
+                    innerW - 10f * dp,
+                    bottom - st - 18f * dp,
+                    3,
+                    3,
+                    if (m3.dark) 0xFF4B4B45.toInt() else 0xFFF7F6F2.toInt(),
+                    2.4f * dp,
+                )
+                // Recessed bottom search well
+                paint.color = if (m3.dark) 0xFF20201E.toInt() else 0xFFD2CFC8.toInt()
+                r.set(left + 5f * dp, bottom - 10f * dp, right - 5f * dp, bottom - 4f * dp)
+                c.drawRoundRect(r, 3f * dp, 3f * dp, paint)
+                paint.color = m3.signal
+                c.drawCircle(left + 8.5f * dp, bottom - 7f * dp, 1.3f * dp, paint)
+            }
+            DrawerStyle.GLASS -> {
+                paint.shader =
+                    LinearGradient(
+                        left,
+                        top,
+                        right,
+                        bottom,
+                        0xFF3D5166.toInt(),
+                        0xFF1F2731.toInt(),
+                        Shader.TileMode.CLAMP,
+                    )
+                r.set(left, top, right, bottom)
+                c.drawRoundRect(r, corner, corner, paint)
+                paint.shader = null
+
+                paint.color = 0x33FFFFFF
+                r.set(left + 1.5f * dp, top + 1.5f * dp, right - 1.5f * dp, bottom - 1.5f * dp)
+                c.drawRoundRect(r, corner - dp, corner - dp, paint)
+
+                drawMiniGridCells(
+                    c,
+                    paint,
+                    r,
+                    left + 5f * dp,
+                    top + 6f * dp,
+                    innerW - 10f * dp,
+                    innerH - 21f * dp,
+                    3,
+                    3,
+                    0xDDF2F5F8.toInt(),
+                    2.4f * dp,
+                )
+                // Frosted bottom search pill
+                paint.color = 0x55FFFFFF
+                r.set(left + 5f * dp, bottom - 10.5f * dp, right - 5f * dp, bottom - 4.5f * dp)
+                c.drawRoundRect(r, 3f * dp, 3f * dp, paint)
+            }
+            DrawerStyle.GRID -> {
+                paint.color = m3.surfaceHighest
+                r.set(left + 5f * dp, top + 5f * dp, right - 5f * dp, top + 10.5f * dp)
+                c.drawRoundRect(r, 2.8f * dp, 2.8f * dp, paint)
+                drawMiniGridCells(
+                    c,
+                    paint,
+                    r,
+                    left + 5f * dp,
+                    top + 14f * dp,
+                    innerW - 13f * dp,
+                    innerH - 19f * dp,
+                    3,
+                    3,
+                    withAlpha(m3.onSurfaceVariant, 0xB8),
+                    2.4f * dp,
+                )
+                // Vertical scrollbar track + thumb
+                paint.color = m3.outlineVariant
+                r.set(right - 5f * dp, top + 14f * dp, right - 3.5f * dp, bottom - 5f * dp)
+                c.drawRoundRect(r, dp, dp, paint)
+                paint.color = m3.signal
+                r.set(right - 5f * dp, top + 17f * dp, right - 3.5f * dp, top + 28f * dp)
+                c.drawRoundRect(r, dp, dp, paint)
+            }
+            DrawerStyle.LIST -> {
+                paint.color = m3.surfaceHighest
+                r.set(left + 5f * dp, top + 5f * dp, right - 5f * dp, top + 10.5f * dp)
+                c.drawRoundRect(r, 2.8f * dp, 2.8f * dp, paint)
+                val startY = top + 14.5f * dp
+                val step = (bottom - startY - 4f * dp) / 4f
+                for (row in 0 until 4) {
+                    val y = startY + row * step
+                    paint.color = withAlpha(m3.onSurfaceVariant, 0xC4)
+                    r.set(left + 5f * dp, y, left + 11.5f * dp, y + 6.5f * dp)
+                    c.drawRoundRect(r, 1.8f * dp, 1.8f * dp, paint)
+                    paint.color = withAlpha(m3.onSurfaceVariant, 0x99)
+                    r.set(left + 14f * dp, y + 1.2f * dp, right - 6f * dp, y + 3.2f * dp)
+                    c.drawRoundRect(r, dp, dp, paint)
+                    paint.color = withAlpha(m3.onSurfaceVariant, 0x55)
+                    r.set(left + 14f * dp, y + 4.4f * dp, right - 12f * dp, y + 5.8f * dp)
+                    c.drawRoundRect(r, dp, dp, paint)
+                }
+            }
+            DrawerStyle.PAGES -> {
+                paint.color = m3.surfaceHighest
+                r.set(left + 5f * dp, top + 5f * dp, right - 5f * dp, top + 10.5f * dp)
+                c.drawRoundRect(r, 2.8f * dp, 2.8f * dp, paint)
+                drawMiniGridCells(
+                    c,
+                    paint,
+                    r,
+                    left + 5f * dp,
+                    top + 14.5f * dp,
+                    innerW - 10f * dp,
+                    innerH - 25f * dp,
+                    3,
+                    3,
+                    withAlpha(m3.onSurfaceVariant, 0xB8),
+                    2.4f * dp,
+                )
+                val dotY = bottom - 6f * dp
+                val cx = (left + right) / 2f
+                for (d in -1..1) {
+                    paint.color = if (d == 0) m3.signal else m3.outline
+                    c.drawCircle(cx + d * 5.5f * dp, dotY, if (d == 0) 2f * dp else 1.3f * dp, paint)
+                }
+            }
+        }
+
+        // Subtle phone outline
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = dp
+        paint.color = m3.outlineVariant
+        r.set(left, top, right, bottom)
+        c.drawRoundRect(r, corner, corner, paint)
+    }
+
+/** Draws a tidy cols × rows grid of rounded icon squares inside a rectangle. */
+private fun drawMiniGridCells(
+    c: Canvas,
+    paint: Paint,
+    r: RectF,
+    x: Float,
+    y: Float,
+    w: Float,
+    h: Float,
+    cols: Int,
+    rows: Int,
+    color: Int,
+    radius: Float,
+) {
+    if (cols <= 0 || rows <= 0 || w <= 0f || h <= 0f) return
+    val cw = w / cols
+    val ch = h / rows
+    val size = minOf(cw, ch) * 0.64f
+    paint.style = Paint.Style.FILL
+    paint.color = color
+    for (row in 0 until rows) {
+        val cy = y + (row + 0.5f) * ch
+        for (col in 0 until cols) {
+            val cx = x + (col + 0.5f) * cw
+            r.set(cx - size / 2f, cy - size / 2f, cx + size / 2f, cy + size / 2f)
+            c.drawRoundRect(r, radius.coerceAtMost(size * 0.35f), radius.coerceAtMost(size * 0.35f), paint)
+        }
+    }
+}
+
+/** Mini 44×34 dp grid thumbnail reflecting current drawer columns, rows, and labels toggle. */
+private fun SettingsActivity.drawDrawerGridThumb(
+    c: Canvas,
+    w: Float,
+    h: Float,
+    cols: Int,
+    rows: Int,
+    labels: Boolean,
+) {
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    val r = RectF()
+    val pad = 3.5f * dp
+    val availW = w - pad * 2f
+    val availH = h - pad * 2f
+    val drawCols = cols.coerceIn(3, 5)
+    val drawRows = rows.coerceIn(3, 4)
+    val cw = availW / drawCols
+    val ch = availH / drawRows
+    val iconSize = minOf(cw * 0.66f, ch * if (labels) 0.56f else 0.72f).coerceAtLeast(3f * dp)
+
+    paint.style = Paint.Style.FILL
+    for (row in 0 until drawRows) {
+        val cellTop = pad + row * ch
+        for (col in 0 until drawCols) {
+            val cx = pad + (col + 0.5f) * cw
+            val iconTop = if (labels) cellTop + (ch - iconSize - 2.2f * dp) * 0.5f else cellTop + (ch - iconSize) * 0.5f
+            paint.color = if (row == 0 && col == 0) m3.onSurface else withAlpha(m3.onSurfaceVariant, 0xA8)
+            r.set(cx - iconSize / 2f, iconTop, cx + iconSize / 2f, iconTop + iconSize)
+            val rad = (iconSize * 0.28f).coerceAtLeast(dp * 0.6f)
+            c.drawRoundRect(r, rad, rad, paint)
+            if (labels) {
+                paint.color = withAlpha(m3.onSurfaceVariant, 0x6E)
+                val lw = (iconSize * 0.92f).coerceAtMost(cw * 0.78f)
+                val ly = iconTop + iconSize + 1.1f * dp
+                r.set(cx - lw / 2f, ly, cx + lw / 2f, ly + 1.1f * dp)
+                c.drawRoundRect(r, 0.5f * dp, 0.5f * dp, paint)
+            }
+        }
+    }
+}
+
+/** Mini drawer schematic showing the signal-orange search bar in its resolved position (top / bottom / off). */
+private fun SettingsActivity.drawDrawerSearchSchematic(
+    c: Canvas,
+    w: Float,
+    h: Float,
+    resolvedPos: String,
+    small: Boolean,
+) {
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    val r = RectF()
+    val pad = (if (small) 2f else 3f) * dp
+    val corner = (if (small) 5.5f else 7.5f) * dp
+    val left = pad
+    val top = pad
+    val right = w - pad
+    val bottom = h - pad
+    val innerW = right - left
+    val innerH = bottom - top
+
+    paint.style = Paint.Style.FILL
+    paint.color = if (small) m3.surfaceContainer else m3.surface
+    r.set(left, top, right, bottom)
+    c.drawRoundRect(r, corner, corner, paint)
+
+    val gx = left + (if (small) 4f else 6f) * dp
+    val gw = innerW - (if (small) 8f else 12f) * dp
+    val barH = (if (small) 5f else 7f) * dp
+    val gap = (if (small) 2.5f else 3.5f) * dp
+    val tileColor = withAlpha(m3.onSurfaceVariant, 0xA8)
+    val tileRad = (if (small) 1.6f else 2.2f) * dp
+
+    fun drawSearchPill(y: Float) {
+        paint.color = if (small) m3.onSurface else m3.signal
+        r.set(gx, y, gx + gw, y + barH)
+        c.drawRoundRect(r, barH / 2f, barH / 2f, paint)
+        paint.color = if (small) withAlpha(m3.surface, 0xE6) else withAlpha(0xFFFFFFFF.toInt(), 0xD8)
+        c.drawCircle(gx + barH * 0.55f, y + barH / 2f, barH * 0.24f, paint)
+    }
+
+    when (resolvedPos) {
+        "top" -> {
+            val by = top + gap
+            drawSearchPill(by)
+            val gridTop = by + barH + gap
+            drawMiniGridCells(c, paint, r, gx, gridTop, gw, bottom - gridTop - gap, 4, 2, tileColor, tileRad)
+        }
+        "bottom" -> {
+            val by = bottom - gap - barH
+            drawMiniGridCells(c, paint, r, gx, top + gap, gw, by - top - gap * 2f, 4, 2, tileColor, tileRad)
+            drawSearchPill(by)
+        }
+        else -> {
+            drawMiniGridCells(c, paint, r, gx, top + gap, gw, innerH - gap * 2f, 4, 3, tileColor, tileRad)
+        }
+    }
+
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = dp
+    paint.color = m3.outlineVariant
+    r.set(left, top, right, bottom)
+    c.drawRoundRect(r, corner, corner, paint)
+}
+
+/** Live wallpaper mini-drawer preview inside [drawerStyleOpacityRow] sheet. */
+private class DrawerStylePreviewView(
+    private val a: SettingsActivity,
+    private val state: () -> Triple<DrawerStyle, Int, Boolean>,
+) : View(a) {
+    private val dp = a.resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val r = RectF()
+    private val clipPath = android.graphics.Path()
+
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val w = MeasureSpec.getSize(widthMeasureSpec).coerceAtLeast((180 * dp).roundToInt())
+        setMeasuredDimension(w, a.scaledPreviewHeight(fraction = 0.17f, minDp = 76f, maxDp = 124f))
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val (style, alphaPercent, dark) = state()
+        val cardW = minOf(width.toFloat() - 8 * dp, 196 * dp)
+        val cardH = height.toFloat() - 4 * dp
+        val left = (width - cardW) / 2f
+        val top = (height - cardH) / 2f
+        val right = left + cardW
+        val bottom = top + cardH
+        val corner = 14 * dp
+
+        // Ambient wallpaper pattern behind the drawer so opacity & glass changes are unmistakably visible.
+        canvas.save()
+        paint.style = Paint.Style.FILL
+        paint.shader =
+            LinearGradient(
+                left,
+                top,
+                right,
+                bottom,
+                0xFF3E5266.toInt(),
+                0xFF1D242E.toInt(),
+                Shader.TileMode.CLAMP,
+            )
+        r.set(left, top, right, bottom)
+        canvas.drawRoundRect(r, corner, corner, paint)
+        paint.shader = null
+
+        clipPath.reset()
+        clipPath.addRoundRect(r, corner, corner, android.graphics.Path.Direction.CW)
+        canvas.clipPath(clipPath)
+
+        // Two soft wallpaper color blooms to reveal transparency & frost clearly.
+        paint.color = 0x55E07A3A
+        canvas.drawCircle(left + cardW * 0.24f, top + cardH * 0.30f, cardH * 0.42f, paint)
+        paint.color = 0x445BA3C9
+        canvas.drawCircle(left + cardW * 0.78f, top + cardH * 0.72f, cardH * 0.46f, paint)
+
+        // Drawer surface layer
+        val panelTop = if (style == DrawerStyle.HOUSING) top + 12 * dp else top
+        val panelFill =
+            when (style) {
+                DrawerStyle.HOUSING -> if (dark) 0xFF2A2A28.toInt() else 0xFFE9E7E2.toInt()
+                DrawerStyle.GLASS -> if (dark) 0x8F1C222A.toInt() else 0x9EF4F6FA.toInt()
+                DrawerStyle.GRID,
+                DrawerStyle.LIST,
+                DrawerStyle.PAGES -> {
+                    val solid = if (dark) 0xFF1A1A1D.toInt() else 0xFFF7F6F3.toInt()
+                    withAlpha(solid, (alphaPercent * 255f / 100f).roundToInt())
+                }
+            }
+        paint.color = panelFill
+        r.set(left, panelTop, right, bottom)
+        canvas.drawRoundRect(r, if (style == DrawerStyle.HOUSING) 12 * dp else corner, corner, paint)
+
+        val lightSurface =
+            when (style) {
+                DrawerStyle.HOUSING -> !dark
+                DrawerStyle.GLASS -> !dark
+                else -> !dark && alphaPercent >= 40
+            }
+        val tileColor =
+            when {
+                style == DrawerStyle.HOUSING && !dark -> 0xFFFCFBF8.toInt()
+                style == DrawerStyle.HOUSING && dark -> 0xFF3A3A36.toInt()
+                lightSurface -> 0xCC3C3B38.toInt()
+                else -> 0xDDEEECE8.toInt()
+            }
+        val labelColor = if (lightSurface) 0x773C3B38 else 0x88FFFFFF.toInt()
+        val searchFill =
+            when (style) {
+                DrawerStyle.HOUSING -> if (dark) 0xFF1E1E1C.toInt() else 0xFFD5D2CB.toInt()
+                DrawerStyle.GLASS -> if (dark) 0x33FFFFFF else 0x99FFFFFF.toInt()
+                else -> if (lightSurface) 0x24000000 else 0x26FFFFFF
+            }
+
+        val padX = 12 * dp
+        val contentW = cardW - padX * 2f
+
+        fun drawSearchBar(y: Float) {
+            val bh = 14 * dp
+            paint.color = searchFill
+            r.set(left + padX, y, right - padX, y + bh)
+            canvas.drawRoundRect(r, bh / 2f, bh / 2f, paint)
+            paint.color = a.m3.signal
+            canvas.drawCircle(left + padX + 7 * dp, y + bh / 2f, 2.5f * dp, paint)
+            paint.color = labelColor
+            r.set(left + padX + 14 * dp, y + bh / 2f - 1.5f * dp, left + padX + 54 * dp, y + bh / 2f + 1.5f * dp)
+            canvas.drawRoundRect(r, 1.5f * dp, 1.5f * dp, paint)
+        }
+
+        fun drawLabeledIcons(gx: Float, gy: Float, gw: Float, gh: Float, cols: Int, rows: Int) {
+            val cw = gw / cols
+            val ch = gh / rows
+            val iconSize = minOf(cw * 0.56f, ch * 0.54f)
+            for (row in 0 until rows) {
+                val cellTop = gy + row * ch
+                for (col in 0 until cols) {
+                    val cx = gx + (col + 0.5f) * cw
+                    val itop = cellTop + (ch - iconSize - 6 * dp) / 2f
+                    paint.color = if (row == 0 && col == 0) a.m3.signal else tileColor
+                    r.set(cx - iconSize / 2f, itop, cx + iconSize / 2f, itop + iconSize)
+                    canvas.drawRoundRect(r, iconSize * 0.28f, iconSize * 0.28f, paint)
+                    paint.color = labelColor
+                    val lw = iconSize * 0.9f
+                    r.set(cx - lw / 2f, itop + iconSize + 3 * dp, cx + lw / 2f, itop + iconSize + 5.2f * dp)
+                    canvas.drawRoundRect(r, dp, dp, paint)
+                }
+            }
+        }
+
+        when (style) {
+            DrawerStyle.HOUSING -> {
+                // Top grip bevel on housing sheet
+                paint.color = if (dark) 0x33FFFFFF else 0x66FFFFFF
+                r.set(
+                    (left + right) / 2f - 14 * dp,
+                    panelTop + 4 * dp,
+                    (left + right) / 2f + 14 * dp,
+                    panelTop + 6 * dp,
+                )
+                canvas.drawRoundRect(r, dp, dp, paint)
+                drawLabeledIcons(left + padX, panelTop + 10 * dp, contentW, bottom - panelTop - 32 * dp, 4, 2)
+                drawSearchBar(bottom - 20 * dp)
+            }
+            DrawerStyle.GLASS -> {
+                drawLabeledIcons(left + padX, top + 10 * dp, contentW, cardH - 34 * dp, 4, 2)
+                drawSearchBar(bottom - 20 * dp)
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 1.2f * dp
+                paint.color = if (dark) 0x44FFFFFF else 0xAAFFFFFF.toInt()
+                r.set(left + 0.6f * dp, top + 0.6f * dp, right - 0.6f * dp, bottom - 0.6f * dp)
+                canvas.drawRoundRect(r, corner, corner, paint)
+                paint.style = Paint.Style.FILL
+            }
+            DrawerStyle.GRID -> {
+                drawSearchBar(top + 8 * dp)
+                drawLabeledIcons(left + padX, top + 27 * dp, contentW - 8 * dp, cardH - 33 * dp, 4, 2)
+                // Right scrollbar
+                paint.color = if (lightSurface) 0x26000000 else 0x33FFFFFF
+                r.set(right - 7 * dp, top + 28 * dp, right - 4.5f * dp, bottom - 8 * dp)
+                canvas.drawRoundRect(r, 1.5f * dp, 1.5f * dp, paint)
+                paint.color = a.m3.signal
+                r.set(right - 7 * dp, top + 32 * dp, right - 4.5f * dp, top + 54 * dp)
+                canvas.drawRoundRect(r, 1.5f * dp, 1.5f * dp, paint)
+            }
+            DrawerStyle.LIST -> {
+                drawSearchBar(top + 8 * dp)
+                val listTop = top + 28 * dp
+                val rowH = (bottom - listTop - 6 * dp) / 4f
+                for (row in 0 until 4) {
+                    val y = listTop + row * rowH
+                    val iconS = minOf(rowH * 0.72f, 14 * dp)
+                    paint.color = if (row == 0) a.m3.signal else tileColor
+                    r.set(left + padX, y + (rowH - iconS) / 2f, left + padX + iconS, y + (rowH + iconS) / 2f)
+                    canvas.drawRoundRect(r, iconS * 0.28f, iconS * 0.28f, paint)
+                    paint.color = tileColor
+                    val barLen = contentW * (if (row % 2 == 0) 0.56f else 0.42f)
+                    r.set(
+                        left + padX + iconS + 8 * dp,
+                        y + rowH * 0.36f,
+                        left + padX + iconS + 8 * dp + barLen,
+                        y + rowH * 0.62f,
+                    )
+                    canvas.drawRoundRect(r, 2 * dp, 2 * dp, paint)
+                }
+            }
+            DrawerStyle.PAGES -> {
+                drawSearchBar(top + 8 * dp)
+                drawLabeledIcons(left + padX, top + 26 * dp, contentW, cardH - 42 * dp, 4, 2)
+                val dotY = bottom - 9 * dp
+                val cx = (left + right) / 2f
+                for (d in -1..1) {
+                    paint.color = if (d == 0) a.m3.signal else labelColor
+                    canvas.drawCircle(cx + d * 8 * dp, dotY, if (d == 0) 3 * dp else 2 * dp, paint)
+                }
+            }
+        }
+
+        canvas.restore()
+
+        // Outer border
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = dp
+        paint.color = 0x44FFFFFF
+        r.set(left, top, right, bottom)
+        canvas.drawRoundRect(r, corner, corner, paint)
+    }
+}
+
+private data class DrawerGridSpec(
+    val cols: Int,
+    val rows: Int,
+    val iconDp: Int,
+    val labels: Boolean,
+    val labelSp: Int,
+)
+
+/** Live miniature drawer grid preview inside [drawerGridIconsRow] sheet. */
+private class DrawerGridPreviewView(
+    private val a: SettingsActivity,
+    private val spec: () -> DrawerGridSpec,
+) : View(a) {
+    private val dp = a.resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val r = RectF()
+
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val w = MeasureSpec.getSize(widthMeasureSpec).coerceAtLeast((180 * dp).roundToInt())
+        setMeasuredDimension(w, a.scaledPreviewHeight(fraction = 0.18f, minDp = 76f, maxDp = 132f))
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val (cols, rows, iconDp, labels, labelSp) = spec()
+        val m3 = a.m3
+        val frameW = minOf(width.toFloat() - 8 * dp, 200 * dp)
+        val frameH = height.toFloat() - 4 * dp
+        val left = (width - frameW) / 2f
+        val top = (height - frameH) / 2f
+        val right = left + frameW
+        val bottom = top + frameH
+        val corner = 12 * dp
+
+        paint.style = Paint.Style.FILL
+        paint.color = m3.surface
+        r.set(left, top, right, bottom)
+        canvas.drawRoundRect(r, corner, corner, paint)
+
+        val padX = 8 * dp
+        val padY = 8 * dp
+        val gx = left + padX
+        val gy = top + padY
+        val gw = frameW - padX * 2f
+        val gh = frameH - padY * 2f
+
+        val cw = gw / cols.coerceAtLeast(1)
+        val ch = gh / rows.coerceAtLeast(1)
+
+        // Map iconDp (32..72) to a clear 0.42..0.82 fraction of cell fit.
+        val iconScale = 0.42f + ((iconDp - 32f) / 40f).coerceIn(0f, 1f) * 0.40f
+        // Map labelSp (8..24) to label bar height & width fraction.
+        val labelFrac = ((labelSp - 8f) / 16f).coerceIn(0f, 1f)
+        val labelH = if (labels) (1.6f + labelFrac * 2.4f) * dp else 0f
+        val labelGap = if (labels) (1.2f + labelFrac * 1.0f) * dp else 0f
+
+        val availForIconH = (ch - labelH - labelGap).coerceAtLeast(ch * 0.45f)
+        val iconSize = (minOf(cw, availForIconH) * iconScale).coerceAtLeast(2.4f * dp)
+        val iconRad = (iconSize * 0.28f).coerceAtLeast(dp * 0.8f)
+
+        for (row in 0 until rows) {
+            val cellTop = gy + row * ch
+            for (col in 0 until cols) {
+                val cx = gx + (col + 0.5f) * cw
+                val totalH = iconSize + if (labels) labelGap + labelH else 0f
+                val iconTop = cellTop + (ch - totalH) / 2f
+
+                paint.color =
+                    when {
+                        row == 0 && col == 0 -> m3.signal
+                        (row + col) % 3 == 0 -> withAlpha(m3.onSurface, 0xCC)
+                        else -> withAlpha(m3.onSurfaceVariant, 0xB8)
+                    }
+                r.set(cx - iconSize / 2f, iconTop, cx + iconSize / 2f, iconTop + iconSize)
+                canvas.drawRoundRect(r, iconRad, iconRad, paint)
+
+                if (labels && ch >= 9 * dp) {
+                    paint.color = withAlpha(m3.onSurfaceVariant, 0x8C)
+                    val lw = (cw * (0.50f + labelFrac * 0.34f)).coerceAtMost(cw - 2 * dp).coerceAtLeast(3 * dp)
+                    val ly = iconTop + iconSize + labelGap
+                    r.set(cx - lw / 2f, ly, cx + lw / 2f, (ly + labelH).coerceAtMost(cellTop + ch - 0.5f * dp))
+                    canvas.drawRoundRect(r, labelH / 2f, labelH / 2f, paint)
+                }
+            }
+        }
+
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = dp
+        paint.color = m3.outlineVariant
+        r.set(left, top, right, bottom)
+        canvas.drawRoundRect(r, corner, corner, paint)
+    }
+}
