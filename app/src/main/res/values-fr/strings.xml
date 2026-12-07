@@ -64,7 +64,7 @@
     <string name="set_darkStatusIcons">Icônes sombres dans la barre de notifications</string>
     <string name="set_orientation">Orientation de l’écran</string>
     <string name="orientation_portrait">Portrait</string>
-    <string name="orientation_auto">Rotation avec le téléphone</string>
+    <string name="orientation_auto">Auto</string>
     <string name="orientation_landscape">Paysage</string>
     <string name="set_dock">Dock</string>
     <string name="set_dockCols">Icônes du dock</string>

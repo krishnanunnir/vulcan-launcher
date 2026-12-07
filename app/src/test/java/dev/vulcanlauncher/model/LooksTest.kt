@@ -106,7 +106,7 @@ class LooksTest {
     @Test
     fun sectionsCoverEverySetting() {
         for ((group, sections) in SECTIONS) {
-            val listed = sections.flatMap { it.second }.filterNot { it.startsWith("@") }
+            val listed = sections.flatMap { it.second }.flatMap { it.split('+') }.filterNot { it.startsWith("@") }
             assertEquals(group, listed.size, listed.toSet().size)
             val keys =
                 LOOKS.filter { it.group == group }.map { it.key } +
@@ -169,8 +169,9 @@ class LooksTest {
 
     private companion object {
         const val SETTINGS_BUDGET =
-            123 // 123 for the search result switches (#135), the owner's yes 2026-11-27; 120 for Widget padding (#121),
-        // the owner's yes 2026-11-24; 118 since Pages and Default page are the layout's (2026-11-27)
+            125 // 125 for folderLabelFont & folderLabelColor, the owner's yes 2026-12-07; 123 for the search result
+        // switches (#135), the owner's yes 2026-11-27; 120 for Widget padding (#121), the owner's yes 2026-11-24;
+        // 118 since Pages and Default page are the layout's (2026-11-27)
         const val MAX_SECTION_ROWS = 8
     }
 

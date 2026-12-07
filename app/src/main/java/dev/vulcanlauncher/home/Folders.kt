@@ -678,10 +678,13 @@ fun MainActivity.openFolderWindow(
     val anchor = icon?.takeIf { it.isLaidOut }?.let(homeMenus::screenRect)
     val full = looks.str("folderWindow") == "fullscreen"
     val base = style("")
-    // Folder background color paints the window as well as the icon (#87); its text turns dark on a light colour.
+    // Folder background color paints the window as well as the icon (#87); its text turns dark on a light colour unless
+    // a custom folder label color is chosen.
     val tinted = looks.str("folderColor") != "system"
     val windowColor = looks.color("folderColor") or 0xFF000000.toInt()
-    val ink = if (!tinted) panelText else softInk(windowColor)
+    val autoInk = if (!tinted) panelText else softInk(windowColor)
+    val ink = if (looks.str("folderLabelColor") == "system") autoInk else looks.color("folderLabelColor")
+    val folderFont = looks.str("folderLabelFont").let { if (it == "home") base.font else it }
     // Label size "off" hides the names under a folder's icons (#94).
     val style =
         IconStyle(
@@ -691,7 +694,7 @@ fun MainActivity.openFolderWindow(
             ink,
             false,
             base.iconShadow,
-            font = base.font,
+            font = folderFont,
             lines = base.lines,
         )
     // Within the screen, less the window's margins and padding (16 dp each side).
@@ -834,12 +837,21 @@ fun MainActivity.openFolderWindow(
             }
             true
         }
+    val titlePos =
+        when (looks.str("folderNames")) {
+            "off" -> "off"
+            "top" -> "top"
+            else -> "bottom"
+        }
+    val showTitle = titlePos != "off"
     val name: TextView =
         (if (onRename != null) EditText(this) else TextView(this)).apply {
             text = title
             textSize = 16f
             gravity = Gravity.CENTER
             setTextColor(ink)
+            if (folderFont != "system")
+                typeface = android.graphics.Typeface.create(folderFont, android.graphics.Typeface.NORMAL)
             background = null
             setSingleLine()
             // A folder name: the keyboard starts capitalised, and unnamed folders show a subtle prompt (#186).
@@ -852,21 +864,25 @@ fun MainActivity.openFolderWindow(
             ellipsize = android.text.TextUtils.TruncateAt.END
             // Inset by the ⋮ button's width on both sides, so the name stays centred.
             val side = if (more != null) (48 * dp).toInt() else 0
-            setPadding(side, (12 * dp).toInt(), side, (4 * dp).toInt())
-            // Show folder name off hides it here, as in Nova and Supernova (#87), and its ⋮ with it (#93). Long-press
-            // Edit still renames.
-            if (!looks.on("folderNames")) visibility = View.GONE
+            if (titlePos == "top") setPadding(side, (4 * dp).toInt(), side, (12 * dp).toInt())
+            else setPadding(side, (12 * dp).toInt(), side, (4 * dp).toInt())
+            // Folder title None hides it here (#87), and its ⋮ with it (#93). Long-press Edit still renames.
+            if (!showTitle) visibility = View.GONE
         }
     // As Nova: the folder's own menu (⋮) sits at the end of its name.
     val footer =
         FrameLayout(this).apply {
             addView(name, FrameLayout.LayoutParams(-1, -2))
-            if (more != null && looks.on("folderNames"))
+            if (more != null && showTitle)
                 addView(
                     iconButton("more", getString(R.string.more_options), if (tinted) ink else m3.onSurfaceVariant) {
                         more(it)
                     },
-                    FrameLayout.LayoutParams((48 * dp).toInt(), (48 * dp).toInt(), Gravity.END or Gravity.BOTTOM),
+                    FrameLayout.LayoutParams(
+                        (48 * dp).toInt(),
+                        (48 * dp).toInt(),
+                        Gravity.END or if (titlePos == "top") Gravity.TOP else Gravity.BOTTOM,
+                    ),
                 )
         }
     lateinit var grid: View
@@ -885,6 +901,7 @@ fun MainActivity.openFolderWindow(
             if (full) gravity = Gravity.CENTER_VERTICAL
             val p = (16 * dp).toInt()
             setPadding(p, p + if (full) insets.top else 0, p, p + if (full) insets.bottom else 0)
+            if (titlePos == "top") addView(footer)
             addView(
                 ScrollView(context).apply {
                     addView(cell, FrameLayout.LayoutParams(cols * cellW, rows * cellH))
@@ -896,8 +913,7 @@ fun MainActivity.openFolderWindow(
                     )
                     .apply { gravity = Gravity.CENTER_HORIZONTAL },
             )
-            // The name sits under the icons, as in Launcher3.
-            addView(footer)
+            if (titlePos != "top") addView(footer)
         }
     val w = cols * cellW + (32 * dp).toInt()
     val margin = (16 * dp).toInt()
