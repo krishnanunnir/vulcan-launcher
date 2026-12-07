@@ -7,6 +7,8 @@ import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
+import dev.vulcanlauncher.model.SvgOp
+import dev.vulcanlauncher.model.parseSvgPathOps
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -24,7 +26,29 @@ class Symbol(private val name: String, private val color: Int, private val size:
     private var opacity = 255
     private val tmpRect = RectF()
     private val tmpPath = Path()
+    private val customFilled = name.startsWith("svgf:")
+    private val customPath: Path? =
+        when {
+            name.startsWith("svg:") -> buildSvgPath(name.removePrefix("svg:"))
+            name.startsWith("svgf:") -> buildSvgPath(name.removePrefix("svgf:"))
+            else -> null
+        }
     private lateinit var c: Canvas
+
+    private fun buildSvgPath(d: String): Path? {
+        val ops = parseSvgPathOps(d) ?: return null
+        return Path().apply {
+            for (op in ops) {
+                when (op) {
+                    is SvgOp.Move -> moveTo(op.x, op.y)
+                    is SvgOp.Line -> lineTo(op.x, op.y)
+                    is SvgOp.Cubic -> cubicTo(op.x1, op.y1, op.x2, op.y2, op.x, op.y)
+                    is SvgOp.Quad -> quadTo(op.x1, op.y1, op.x, op.y)
+                    SvgOp.Close -> close()
+                }
+            }
+        }
+    }
 
     override fun getIntrinsicWidth() = size
 
@@ -100,6 +124,13 @@ class Symbol(private val name: String, private val color: Int, private val size:
         paint.alpha = (color ushr 24) * opacity / 255
         // The back arrow points the way back: right in right-to-left languages.
         if (name == "back" && layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL) canvas.scale(-1f, 1f, 12f, 12f)
+        customPath?.let { p ->
+            canvas.clipRect(0f, 0f, 24f, 24f)
+            if (customFilled) fill() else stroke()
+            canvas.drawPath(p, paint)
+            canvas.restore()
+            return
+        }
         when (name) {
             "add" -> {
                 line(12f, 5f, 12f, 19f)

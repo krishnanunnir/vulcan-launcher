@@ -381,8 +381,13 @@
 </dialog>
 
 <dialog id="symDlg" aria-labelledby="symTitle">
-  <h3 id="symTitle">Insert a symbol</h3>
-  <p>33 built-in vector symbols rendered natively by Vulcan. Click to insert its name.</p>
+  <h3 id="symTitle">Insert a symbol or custom SVG path</h3>
+  <p>Pick one of the 33 built-in Vulcan symbols, or paste any 24×24 <code>&lt;svg&gt;</code> / <code>d="..."</code> path to convert it for buttons, rows, or heroes.</p>
+  <div style="display:flex;gap:6px;margin-bottom:12px">
+    <input id="svgPaste" type="text" placeholder='Paste <svg>…</svg> or path d="M12 2L..."' style="flex:1;min-height:34px;padding:0 10px;border-radius:8px;border:1px solid var(--rule);font:12.5px var(--mono)">
+    <button type="button" class="btn sm" id="svgUseOutline" title="Insert as outlined svg: path">Outlined</button>
+    <button type="button" class="btn sm" id="svgUseFill" title="Insert as filled svgf: path">Filled</button>
+  </div>
   <div class="sym-grid" id="symGrid"></div>
   <div class="dlg-foot"><button class="btn" id="symClose">Close</button></div>
 </dialog>
@@ -443,6 +448,12 @@ const EXT_SYMBOL_SET = new Set(EXT_SYMBOLS);
 function symbolSvg(name, color = "currentColor", size = 20) {
   const s = `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">`;
   const f = inner => s + inner + "</svg>";
+  if (typeof name === "string" && name.startsWith("svg:")) {
+    return f(`<path d="${esc(name.slice(4).trim())}"/>`);
+  }
+  if (typeof name === "string" && name.startsWith("svgf:")) {
+    return f(`<path d="${esc(name.slice(5).trim())}" fill="${color}" stroke="none"/>`);
+  }
   switch (name) {
     case "sun": {
       let rays = "";
@@ -855,7 +866,18 @@ function sanitizeText(raw, maxChars) {
   }
   return hasVisible ? out.replace(/[ \u200C\u200D]+$/, "") : "";
 }
-function sanitizeSymbol(raw) { return typeof raw === "string" && EXT_SYMBOL_SET.has(raw.trim()) ? raw.trim() : null; }
+const SVG_PATH_CHARS = /^[MmLlHhVvCcSsQqTtAaZz0-9.,+\-\s]+$/;
+function sanitizeSymbol(raw) {
+  if (typeof raw !== "string") return null;
+  const s = raw.trim();
+  if (EXT_SYMBOL_SET.has(s)) return s;
+  if (s.startsWith("svg:") || s.startsWith("svgf:")) {
+    const idx = s.indexOf(":");
+    const body = s.slice(idx + 1).trim();
+    if (body.length > 0 && body.length <= 512 && SVG_PATH_CHARS.test(body)) return `${s.slice(0, idx)}:${body}`;
+  }
+  return null;
+}
 function sanitizeHexColor(raw) {
   if (typeof raw !== "string") return null;
   const s = raw.trim();
@@ -1933,7 +1955,7 @@ Rules:
   - dots: { type, source("year.months"|"week.days"|"counter.<key>.week") or values(1..14 ints 0..3), labels, when }
   - rows: { type, items(1..6): [{ title, subtitle, value, symbol, lines(1..2), progress, actionId, copyText }], when }
   - chips: { type, items(1..3): [{ label, symbol, actionId, inline, copyText }], when }
-- Symbols: ${EXT_SYMBOLS.join(", ")}.
+- Symbols: ${EXT_SYMBOLS.join(", ")}, OR custom 24×24 SVG path data: "svg:<d>" (2px outlined) / "svgf:<d>" (filled, max 512 chars, e.g. "svg:M12 2L15 9L22 10L17 15L18 22L12 18.5L6 22L7 15L2 10L9 9Z"). Works on hero, columns, rows, and chip buttons.
 - Tap actions: counter:<key>:+1|:-1|:reset, timer:<key>:toggle:<minutes>|reset, media:toggle|next|prev, copy:<text>, vulcan:search|now|settings|notifications|quicksettings.
 - Tokens: date.{year,quarter,month,month_short,month_name,day,weekday_short,weekday,iso,week,weeks_in_year}, time.{24h,12h,ampm,hour24,minute,greeting,symbol}, year.{day,days,days_left,pct,pct1}, week.pct, month.{pct,days_left}, day.{pct,hours_left}, battery.{pct,state,state_label,tone,charging_bolt,temp,temp_c,temp_f,volts}, ram.{pct,used_gb,total_gb,free_gb}, storage.{pct,free_gb,total_gb}, device.{uptime,model,android}, alarm.{set,time,day,in}, tz.<zone>.{code,24h,12h,time,symbol,offset}, countdown.<YYYY-MM-DD>.{days,pct,date,epoch_ms}, since.<YYYY-MM-DD>.{days,weeks,date}, counter.<key>.{value,streak,pct:<goal|@param>}, timer.<key>.{target_ms,running,state,remaining}, next_event.{has,title,time,in}, events.today_count, media.{playing,title,artist,state}, notif.count, param.<key>.
 
@@ -2119,6 +2141,25 @@ $("#symbolsBtn").addEventListener("click", () => {
     grid.append(btn);
   });
   $("#symDlg").showModal();
+});
+function extractSvgPath(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  const matches = [...s.matchAll(/\bd\s*=\s*["']([^"']+)["']/gi)].map(m => m[1].trim());
+  const d = matches.length ? matches.join(" ") : s.replace(/^svgf?:/i, "").trim();
+  return d.length > 0 && d.length <= 512 && SVG_PATH_CHARS.test(d) ? d : "";
+}
+$("#svgUseOutline").addEventListener("click", () => {
+  const d = extractSvgPath($("#svgPaste").value);
+  if (!d) return toast("Paste a valid 24×24 SVG or path d string (max 512 chars)");
+  $("#symDlg").close();
+  insertAtCursor("svg:" + d);
+});
+$("#svgUseFill").addEventListener("click", () => {
+  const d = extractSvgPath($("#svgPaste").value);
+  if (!d) return toast("Paste a valid 24×24 SVG or path d string (max 512 chars)");
+  $("#symDlg").close();
+  insertAtCursor("svgf:" + d);
 });
 $("#symClose").addEventListener("click", () => $("#symDlg").close());
 

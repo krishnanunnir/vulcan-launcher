@@ -335,4 +335,28 @@ class CardsTest {
         assertFalse(stateJson.getJSONObject("counterDays").getJSONObject("water").has("bad"))
         assertEquals(true, stateJson.getJSONObject("timers").getJSONObject("focus").getBoolean("running"))
     }
+
+    @Test
+    fun customSvgSymbolsParseSafelyForButtonsAndBlocks() {
+        val outlined = "svg:M12 2L15 9L22 10L17 15L18 22L12 18.5L6 22L7 15L2 10L9 9Z"
+        val filled = "svgf:M12 3a9 9 0 1 0 9 9h-9z"
+        assertEquals(outlined, sanitizeSymbol(outlined))
+        assertEquals(filled, sanitizeSymbol(filled))
+        assertTrue(parseSvgPathOps("M12 3a9 9 0 1 0 9 9h-9z")!!.isNotEmpty())
+        assertTrue(parseSvgPathOps("M0 0 A1e38 1e38 0 1 1 20 20")!!.isNotEmpty())
+
+        // Reject malformed, empty, HTML/script, and oversized paths.
+        assertNull(sanitizeSymbol("svg:"))
+        assertNull(sanitizeSymbol("svg:<script>alert(1)</script>"))
+        assertNull(sanitizeSymbol("svg:M0 0 " + "L1 1 ".repeat(100)))
+        assertNull(sanitizeSymbol("svg:M1 1 X2 2"))
+
+        // Works end-to-end inside a card chip button.
+        val json =
+            """{"v":1,"id":"svg-btn","name":"SVG","blocks":[{"type":"chips","items":[{"label":"Custom","symbol":"$outlined","actionId":"vulcan:search"}]}]}"""
+        val tpl = (parseCardTemplate(json) as DecodeResult.Ok).value
+        val payload = evaluateDslCard(tpl, LocalCardEnv())!!
+        val chip = (payload.blocks.single() as CardBlock.Chips).items.single()
+        assertEquals(outlined, chip.symbol)
+    }
 }
