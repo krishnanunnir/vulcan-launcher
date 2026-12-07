@@ -45,5 +45,8 @@ tools/check.sh
 - Mark deliberate shortcuts with a `// ponytail:` comment that names the limit and the upgrade path.
 - Pure logic (geometry, parsing, settings mapping) goes in top-level functions with a JUnit test in `app/src/test`. View code isn't unit-tested.
 - When finishing a user-visible feature, update `README.md` (features), `docs/GUIDE.md` (how to, won't do), or `docs/PERMISSIONS.md` (permissions) if it changes them.
+- **Branching & release isolation:** Never mix unreleased features and bug fixes on the same branch or land app changes straight to `main` ahead of a release.
+  - **Patch releases (`kind=minor`):** Collect all patchable changes (bug fixes, translations, small safe fixes) for the next patch release in a **single branch and PR** off `main` named with the upcoming version number (e.g. `release/0.35.1`), merged to `main` when ready to ship that patch release.
+  - **Major-release features (`kind=major`):** Keep each feature on its own `feat/<name>` branch off `main` and off `main` until cutting the target major release (e.g. `0.36`, optionally assembling multiple features in `release/<major>` first). Never bury unrelated bug fixes in a `feat/*` branch — put fixes in the upcoming patch branch/PR instead, and rebase/merge `main` into `feat/*` once shipped.
 - **Git & worktree hygiene:** Check `git worktree list` before committing or pushing so you never confuse a feature checkout with `main`. Stage files explicitly (never `git add -A`, as untracked scratch folders may exist), and clean up merged feature branches and temporary worktrees.
 - `minSdk 26`, `targetSdk 36`, Java/Kotlin target 17.
