@@ -21,6 +21,7 @@ import dev.vulcanlauncher.home.ExtSearchHit
 import dev.vulcanlauncher.home.GlyphIcon
 import dev.vulcanlauncher.home.HomeRoot
 import dev.vulcanlauncher.home.HomeShows
+import dev.vulcanlauncher.home.Indicator
 import dev.vulcanlauncher.home.PullFrom
 import dev.vulcanlauncher.home.Workspace
 import dev.vulcanlauncher.home.closeOverlay
@@ -238,6 +239,13 @@ fun swipedTab(keys: List<String>, current: String, forward: Boolean, wrap: Boole
     return if (wrap) keys[i.mod(keys.size)] else keys.getOrNull(i)
 }
 
+/**
+ * Page indicator style for horizontal drawer pages: follows the Home page indicator setting, falling back to signal
+ * dots when Home's indicator is turned off so paged drawers always keep a visual cue.
+ */
+internal fun drawerPageIndicatorStyle(homeIndicator: String): String =
+    if (homeIndicator == "none" || homeIndicator.isBlank()) "signal" else homeIndicator
+
 /** Tag on a drawer view that shows an app, so GridView can hand it back for another app. */
 private const val APP_VIEW = "app"
 
@@ -387,6 +395,21 @@ class Drawer(private val a: MainActivity) {
     private val index = LetterIndex()
     private val searchIcon = android.widget.ImageView(a).apply { setImageDrawable(a.symbol("search")) }
     private val pager = Workspace(a)
+    /**
+     * Bottom page indicator for horizontal drawer pages; follows Home's indicator style with signal dots as fallback.
+     */
+    private val pageIndicator: Indicator? =
+        if (style == DrawerStyle.PAGES)
+            Indicator(
+                a,
+                0,
+                drawerPageIndicatorStyle(a.looks.str("indicator")),
+                a.panelText,
+                a.m3.signalInk,
+                shadow = false,
+                collapseWhenSingle = false,
+            )
+        else null
     private val search: EditText =
         EditText(a).apply {
             hint = a.getString(R.string.search_apps)
@@ -665,6 +688,7 @@ class Drawer(private val a: MainActivity) {
                 if (style == DrawerStyle.PAGES) addView(frequentRow, LinearLayout.LayoutParams(-1, -2))
                 addView(privateBar, LinearLayout.LayoutParams(-1, -2).apply { setMargins(pad, 0, pad / 2, 0) })
                 if (!fromBottom) addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+                if (pageIndicator != null) addView(pageIndicator, LinearLayout.LayoutParams(-1, (18 * a.dp).toInt()))
                 if (bottomBar) {
                     addView(extResultsRow, LinearLayout.LayoutParams(-1, -2))
                     addView(bar, barParams)
@@ -709,7 +733,9 @@ class Drawer(private val a: MainActivity) {
         when {
             root.hits(searchBar, x, y) || root.hits(frequentRow, x, y) -> PullFrom.BAR
             // Within the list area: the pager keeps its height under the keyboard and runs past it.
-            style == DrawerStyle.PAGES && root.hits(content, x, y) && root.hits(pager, x, y) -> PullFrom.LIST
+            style == DrawerStyle.PAGES &&
+                (root.hits(content, x, y) && root.hits(pager, x, y) ||
+                    pageIndicator?.let { root.hits(it, x, y) } == true) -> PullFrom.LIST
             root.hits(grid, x, y) && !grid.canScrollVertically(-1) -> PullFrom.LIST
             else -> PullFrom.NONE
         }
@@ -806,6 +832,19 @@ class Drawer(private val a: MainActivity) {
     }
 
     init {
+        if (style == DrawerStyle.PAGES) {
+            pager.onScroll = { pageIndicator?.position = it }
+            // Pass touches on the indicator strip to the pager so swipes starting near the bottom turn pages too.
+            pageIndicator?.setOnTouchListener { v, e ->
+                val at = IntArray(2).also(v::getLocationInWindow)
+                val pages = IntArray(2).also(pager::getLocationInWindow)
+                val ev =
+                    MotionEvent.obtain(e).apply {
+                        offsetLocation((at[0] - pages[0]).toFloat(), (at[1] - pages[1]).toFloat())
+                    }
+                pager.dispatchTouchEvent(ev).also { ev.recycle() }
+            }
+        }
         peek.apply {
             lay()
             adapter = peekAdapter
@@ -874,7 +913,10 @@ class Drawer(private val a: MainActivity) {
      */
     private fun forgetPosition() {
         tab = homeTab
-        if (style == DrawerStyle.PAGES) pager.snapTo(0, animate = false)
+        if (style == DrawerStyle.PAGES) {
+            pager.snapTo(0, animate = false)
+            pageIndicator?.position = 0f
+        }
         forgetScroll = true
         grid.requestLayout()
     }
@@ -1582,6 +1624,7 @@ class Drawer(private val a: MainActivity) {
             grid.visibility = if (list) View.VISIBLE else View.GONE
             pager.visibility = if (list) View.GONE else View.VISIBLE
         }
+        pageIndicator?.suppressed = list
         if (list) adapter.notifyDataSetChanged() else buildPages()
     }
 
@@ -1612,6 +1655,8 @@ class Drawer(private val a: MainActivity) {
             }
         val target = page.coerceIn(0, pager.childCount - 1)
         pager.snapTo(target, animate = false)
+        pageIndicator?.count = pager.childCount
+        pageIndicator?.position = target.toFloat()
     }
 
     /** [recycled]: a view GridView no longer shows; an app's view is rebound instead of built again. */
