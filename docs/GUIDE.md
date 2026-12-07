@@ -79,7 +79,7 @@ Nova Launcher changed owners in 2022 and again in 2026, and picked up ads, track
 
 ## What it won't do
 
-Anything that needs the network: weather, news, Google Discover, web search suggestions, cloud backup, self-update. Searching the web hands your query to your browser instead. Importing from a launcher other than Nova, Lawnchair or Octopi isn't possible either: a launcher's layout is private to it, so Vulcan can only read the backup files those three save.
+Anything that needs the network: weather, news, Google Discover, web search suggestions, cloud backup, self-update. Searching the web hands your query to your browser instead. Optional add-ons (weather, feeds, custom search providers) can plug in as separate extension apps via **Settings → Extensions** ([EXTENSIONS.md](EXTENSIONS.md)), where each extension stays isolated with its own permissions and Vulcan itself stays offline. Importing from a launcher other than Nova, Lawnchair or Octopi isn't possible either: a launcher's layout is private to it, so Vulcan can only read the backup files those three save.
 
 ## Known limitations
 

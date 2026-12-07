@@ -144,7 +144,12 @@ fun MainActivity.showUndo(item: Item, finalize: () -> Unit) {
             if (!addItem(if (isDock(item.page)) item.copy(w = sub, h = sub) else item, quiet = true)) {
                 finalize()
                 toast(R.string.no_room)
+            } else if (item.isLocalCard) {
+                cards.onHomeResumed()
             }
-        } else editItems { it += item }
+        } else {
+            editItems { it += item }
+            if (item.isLocalCard) cards.onHomeResumed()
+        }
     }
 }

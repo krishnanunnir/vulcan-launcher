@@ -57,10 +57,13 @@ import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.model.mergedGroups
 import dev.vulcanlauncher.model.missingApps
 import dev.vulcanlauncher.model.name
+import dev.vulcanlauncher.settings.CARDS_PAGE
 import dev.vulcanlauncher.settings.COLORS
 import dev.vulcanlauncher.settings.CONTRIBUTORS_PAGE
+import dev.vulcanlauncher.settings.EXTENSIONS_PAGE
 import dev.vulcanlauncher.settings.ICON_PACK_PAGE
 import dev.vulcanlauncher.settings.badgesPage
+import dev.vulcanlauncher.settings.cardsPage
 import dev.vulcanlauncher.settings.colorsPage
 import dev.vulcanlauncher.settings.contributorsPage
 import dev.vulcanlauncher.settings.dockBackgroundRow
@@ -70,6 +73,7 @@ import dev.vulcanlauncher.settings.drawerGridIconsRow
 import dev.vulcanlauncher.settings.drawerSearchRow
 import dev.vulcanlauncher.settings.drawerSortRow
 import dev.vulcanlauncher.settings.drawerStyleOpacityRow
+import dev.vulcanlauncher.settings.extensionsPage
 import dev.vulcanlauncher.settings.folderGridRow
 import dev.vulcanlauncher.settings.folderIconRow
 import dev.vulcanlauncher.settings.folderLabelsRow
@@ -91,6 +95,7 @@ import dev.vulcanlauncher.settings.homeTransitionRow
 import dev.vulcanlauncher.settings.homeWallpaperScrollRow
 import dev.vulcanlauncher.settings.homeWidgetFrameRow
 import dev.vulcanlauncher.settings.iconPackPage
+import dev.vulcanlauncher.settings.importCardFromUri
 import dev.vulcanlauncher.settings.lookAppAnimRow
 import dev.vulcanlauncher.settings.lookIconPackRow
 import dev.vulcanlauncher.settings.lookIconShapeRow
@@ -280,6 +285,7 @@ class SettingsActivity : VulcanActivity() {
 
     /** After a restore, an import or a reset: home starts again from what was stored, and settings closes. */
     fun restartHome() {
+        dev.vulcanlauncher.home.ExtensionsRuntime.anyEnabled = null
         MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.recreate()
         finish()
     }
@@ -313,6 +319,7 @@ class SettingsActivity : VulcanActivity() {
                     h.showImport(it)
                     finish()
                 }
+            MainActivity.REQ_IMPORT_CARD -> importCardFromUri(uri)
         }
     }
 }
@@ -338,6 +345,8 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
         ICON_PACK_PAGE -> iconPackPage(list)
         BACKUP -> backupPage(list)
         PERMISSIONS -> permissionsPage(list)
+        CARDS_PAGE -> cardsPage(list)
+        EXTENSIONS_PAGE -> extensionsPage(list)
         TABS_GROUP -> tabsPage(list)
         DRAWER_FOLDERS -> foldersPage(list)
         CONTRIBUTORS_PAGE -> contributorsPage(list)
@@ -370,6 +379,8 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
                         ICON_PACK_PAGE -> R.string.set_iconPack
                         BACKUP -> R.string.backup_restore
                         PERMISSIONS -> R.string.permissions
+                        CARDS_PAGE -> R.string.cards
+                        EXTENSIONS_PAGE -> R.string.extensions
                         CONTRIBUTORS_PAGE -> R.string.contributors
                         else -> GROUP_TITLES.getValue(page)
                     },
@@ -598,6 +609,22 @@ private fun SettingsActivity.settingsHome(page: LinearLayout): (String) -> Unit 
                 tonalIcon = true,
             ) {
                 showPage(PERMISSIONS)
+            },
+            listItem(
+                symbol("widgets", m3.onPrimaryContainer),
+                getString(R.string.cards),
+                getString(R.string.cards_info),
+                tonalIcon = true,
+            ) {
+                showPage(CARDS_PAGE)
+            },
+            listItem(
+                symbol("sparkle", m3.onPrimaryContainer),
+                getString(R.string.extensions),
+                getString(R.string.extensions_info),
+                tonalIcon = true,
+            ) {
+                showPage(EXTENSIONS_PAGE)
             },
             listItem(
                 symbol("home", m3.onPrimaryContainer),

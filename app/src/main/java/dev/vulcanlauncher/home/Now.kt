@@ -153,12 +153,24 @@ class NowAhead(private val a: MainActivity) {
     private var ready: Pair<Long, NowPanel>? = null
     private val builder = Runnable { build() }
 
-    fun prepare() {
+    private fun scheduleBuild() {
         ready = null
         a.root.removeCallbacks(builder)
-        // Only prebuild while home is resumed and swipe-right actually pulls the Now page (otherwise no touch gesture
-        // needs it ahead of time, saving ~100 detached views and widget frames at idle).
-        if (a.resumed && a.looks.on("nowPage") && a.looks.str("g_swipeRight") == "now") a.root.postDelayed(builder, 800)
+        if (a.resumed && a.looks.on("nowPage") && a.looks.str("g_swipeRight") == "now") {
+            a.root.postDelayed(builder, 800)
+        }
+    }
+
+    fun prepare() {
+        scheduleBuild()
+        // Only refresh extensions if at least one is enabled, and rebuild panel without re-entering refreshCards().
+        if (
+            a.resumed && a.looks.on("nowPage") && a.looks.str("g_swipeRight") == "now" && a.extensions.hasAnyEnabled()
+        ) {
+            a.extensions.refreshCards(extraCards = a.placedExtCardSpecs()) {
+                if (a.overlay?.kind != OverlayKind.NOW) scheduleBuild()
+            }
+        }
     }
 
     /** Drops any prebuilt panel and cancels a pending build (called on rebuild/destroy). */
@@ -192,6 +204,12 @@ fun MainActivity.showNow(slide: Boolean = true) {
     // Slides in from the left, the way the swipe right that opened it points; a live pull (pullNow) moves it itself.
     panel.progress = 0f
     if (slide) panel.settle(true)
+    if (extensions.hasAnyEnabled()) {
+        val alive = lifetime.token()
+        extensions.refreshCards(extraCards = placedExtCardSpecs()) {
+            if (alive() && overlay?.kind == OverlayKind.NOW) reopenNow()
+        }
+    }
 }
 
 @SuppressLint("SetTextI18n", "ClickableViewAccessibility")
@@ -568,13 +586,42 @@ private fun MainActivity.buildNow(): NowPanel {
         return card(c.label.ifEmpty { shownApps[0].second.first.toString() }, rows, remove)
     }
 
-    val order = nowOrder(store.data.getString(NOW_ORDER, null), cards.map(::nowCardId))
+    // Extension cards cached in memory (refreshed off the UI thread, never blocking buildNow).
+    val extCards = extensions.cachedNowCards()
+    fun extCardView(ec: CachedExtCard): View {
+        val refreshHere: () -> Unit = { if (overlay?.kind == OverlayKind.NOW) reopenNow() }
+        val body = buildExtCardBody(ec, surface = "card", compact = false, onInlineRefresh = refreshHere)
+        val meta = extensions.installedCached()?.firstOrNull { it.pkg == ec.pkg }
+        val v =
+            card(ec.payload.title.ifEmpty { ec.label }, body) {
+                meta?.let { ext ->
+                    dialog()
+                        .setTitle(getString(R.string.ext_disable_cards_title, ext.label))
+                        .setMessage(getString(R.string.ext_disable_cards_msg, ext.label))
+                        .setNegativeButton(R.string.cancel, null)
+                        .setPositiveButton(R.string.remove) { _, _ ->
+                            extensions.setCapEnabled(ext, dev.vulcanlauncher.model.ExtCap.CARD, false)
+                            reopenNow()
+                        }
+                        .show()
+                }
+            }
+        if (ec.headerTap != null) {
+            (v as LinearLayout).getChildAt(0).setOnClickListener { extensions.runTap(ec.pkg, ec.headerTap, "", "") }
+        } else if (meta?.hasSettings == true) {
+            (v as LinearLayout).getChildAt(0).setOnClickListener { extensions.openSettings(meta) }
+        }
+        return v
+    }
+
+    val order = nowOrder(store.data.getString(NOW_ORDER, null), cards.map(::nowCardId) + extCards.map { "e:${it.pkg}" })
     val shown = order.mapNotNull { id ->
-        when (id) {
-            "media" -> media()
-            "calendar" -> calendar()
-            "contacts" -> contacts()
-            "apps" -> apps()
+        when {
+            id == "media" -> media()
+            id == "calendar" -> calendar()
+            id == "contacts" -> contacts()
+            id == "apps" -> apps()
+            id.startsWith("e:") -> extCards.firstOrNull { "e:${it.pkg}" == id }?.let(::extCardView)
             else -> cards.firstOrNull { nowCardId(it) == id }?.let(::custom)
         }?.let { id to it }
     }
