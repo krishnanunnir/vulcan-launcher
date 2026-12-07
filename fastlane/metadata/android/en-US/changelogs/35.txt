@@ -1,0 +1,4 @@
+- Introducing offline Home Cards: analog clocks, battery rings, year progress, focus timers, habit counters, and media controls — or build your own at vulcanlauncher.dev/cards
+- Settings redesigned from scratch: easier to find and much more intuitive
+- Widget picker search, horizontal drawer page indicator, 12 drawer columns, and cleaner folders
+- Faster startup, lower memory use, updated translations, and bug fixes
