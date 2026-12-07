@@ -30,9 +30,11 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import dev.vulcanlauncher.drawer.Drawer
 import dev.vulcanlauncher.home.Badges
+import dev.vulcanlauncher.home.CardHost
 import dev.vulcanlauncher.home.CellLayout
 import dev.vulcanlauncher.home.Depth
 import dev.vulcanlauncher.home.DragController
+import dev.vulcanlauncher.home.ExtensionsHost
 import dev.vulcanlauncher.home.FolderFx
 import dev.vulcanlauncher.home.Glance
 import dev.vulcanlauncher.home.GlyphIcon
@@ -55,11 +57,15 @@ import dev.vulcanlauncher.home.firstFreeSpot
 import dev.vulcanlauncher.home.fitItems
 import dev.vulcanlauncher.home.folderIcon
 import dev.vulcanlauncher.home.granted
+import dev.vulcanlauncher.home.homeExtCardView
+import dev.vulcanlauncher.home.homeLocalCardView
 import dev.vulcanlauncher.home.markWelcome
 import dev.vulcanlauncher.home.nowCards
 import dev.vulcanlauncher.home.open
 import dev.vulcanlauncher.home.openFolder
+import dev.vulcanlauncher.home.placedExtCardSpecs
 import dev.vulcanlauncher.home.pullNow
+import dev.vulcanlauncher.home.refreshHomeExtCards
 import dev.vulcanlauncher.home.refreshOverlay
 import dev.vulcanlauncher.home.refreshWelcome
 import dev.vulcanlauncher.home.reopenNow
@@ -157,6 +163,7 @@ class MainActivity : VulcanActivity() {
         const val REQ_PERMISSION = 9
         const val REQ_HOME = 10
         const val REQ_ACTION_SHORTCUT = 11
+        const val REQ_IMPORT_CARD = 12
         const val REQ_VOICE = 12
         /** The live launcher activity, for the on-device check (androidTest/DeviceCheck). */
         var running: java.lang.ref.WeakReference<MainActivity>? = null
@@ -326,6 +333,8 @@ class MainActivity : VulcanActivity() {
     val nowAhead = NowAhead(this)
     val glance = Glance(this)
     val badges = Badges(this)
+    val extensions = ExtensionsHost(this)
+    val cards = CardHost(this)
     /** Notifications come in bursts (a busy chat): the glance line and the Now page follow once the burst settles. */
     private var notifyQueued = false
     private val notified = Runnable {
@@ -940,6 +949,8 @@ class MainActivity : VulcanActivity() {
         widgetFlow.undoWidgetIds.clear()
         chrome.cancel()
         nowAhead.clear()
+        extensions.destroy()
+        cards.destroy()
         if (window.decorView.viewTreeObserver.isAlive)
             window.decorView.viewTreeObserver.removeOnGlobalLayoutListener(coverDockListener)
         onPickedImage = null
@@ -1045,6 +1056,11 @@ class MainActivity : VulcanActivity() {
         refreshWelcome()
         setClockHidden(true)
         glance.update()
+        extensions.onHomeResumed()
+        cards.onHomeResumed()
+        if (items.any { it.isExtCard }) {
+            extensions.refreshCards(extraCards = placedExtCardSpecs()) { refreshHomeExtCards() }
+        }
         // PinActivity may have added an item while we were in the background or recreating; skip only when the stored
         // layout revision hasn't changed since we last loaded or saved it.
         if (loadedRevision != Store.layoutRevision.get()) reloadItems()
@@ -1088,6 +1104,7 @@ class MainActivity : VulcanActivity() {
     override fun onPause() {
         super.onPause()
         resumed = false
+        cards.onHomePaused()
         setClockHidden(false)
         cutTouch()
     }
@@ -1336,6 +1353,7 @@ class MainActivity : VulcanActivity() {
                 if (homeAffected) cutTouch()
                 if (pkgs.isNotEmpty()) {
                     repo.loadApps(pkgs)
+                    extensions.invalidateDiscovery()
                     drawer.invalidate()
                 }
                 if (homeAffected) render()
@@ -1535,6 +1553,8 @@ class MainActivity : VulcanActivity() {
             return if (item.children.isEmpty()) widgetFlow.widgetView(item) else widgetFlow.stackView(item)
         if (item.isWidgetSlot) return widgetFlow.widgetSlotView(item)
         if (item.isClock) return clockView()
+        if (item.isExtCard) return homeExtCardView(item)
+        if (item.isLocalCard) return homeLocalCardView(item)
         val (label, icon) = resolve(item) ?: return null
         val key =
             if (item.folder) item.children.joinToString("|") { repo.badgeKey(it.pkg, it.user) }

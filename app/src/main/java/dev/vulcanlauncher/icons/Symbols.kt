@@ -379,6 +379,94 @@ class Symbol(private val name: String, private val color: Int, private val size:
                 c.drawOval(RectF(8f, 3f, 16f, 21f), paint.apply { style = Paint.Style.STROKE })
                 line(3f, 12f, 21f, 12f)
             }
+            "cloud" -> {
+                path {
+                    moveTo(6.5f, 18f)
+                    lineTo(17.5f, 18f)
+                    arcTo(RectF(14f, 11f, 21f, 18f), 90f, -180f)
+                    arcTo(RectF(7f, 6.5f, 16.5f, 16f), 0f, -165f)
+                    arcTo(RectF(3f, 10.5f, 10f, 18f), 255f, -165f)
+                    close()
+                }
+            }
+            "partly_cloudy" -> {
+                arc(10.5f, 4.5f, 17.5f, 11.5f, 200f, 190f)
+                line(14f, 2f, 14f, 3.2f)
+                line(19.5f, 4.5f, 18.6f, 5.4f)
+                line(21f, 9f, 19.5f, 9f)
+                path {
+                    moveTo(6f, 19f)
+                    lineTo(16.5f, 19f)
+                    arcTo(RectF(13f, 12.5f, 19.5f, 19f), 90f, -180f)
+                    arcTo(RectF(6.5f, 9f, 15f, 17.5f), 0f, -165f)
+                    arcTo(RectF(3f, 12.5f, 9.5f, 19f), 255f, -165f)
+                    close()
+                }
+            }
+            "rain" -> {
+                path {
+                    moveTo(6.5f, 14.5f)
+                    lineTo(17.5f, 14.5f)
+                    arcTo(RectF(14f, 8.5f, 20.5f, 14.5f), 90f, -180f)
+                    arcTo(RectF(7f, 4.5f, 16f, 13.5f), 0f, -165f)
+                    arcTo(RectF(3.5f, 8.5f, 9.5f, 14.5f), 255f, -165f)
+                    close()
+                }
+                line(8f, 17.5f, 7f, 20.5f)
+                line(12.5f, 17.5f, 11.5f, 20.5f)
+                line(17f, 17.5f, 16f, 20.5f)
+            }
+            "storm" -> {
+                path {
+                    moveTo(6.5f, 14f)
+                    lineTo(17.5f, 14f)
+                    arcTo(RectF(14f, 8f, 20.5f, 14f), 90f, -180f)
+                    arcTo(RectF(7f, 4f, 16f, 13f), 0f, -165f)
+                    arcTo(RectF(3.5f, 8f, 9.5f, 14f), 255f, -165f)
+                    close()
+                }
+                poly(13f, 14.5f, 10f, 18.5f, 12.5f, 18.5f, 11f, 22f)
+            }
+            "snow" -> {
+                line(12f, 4f, 12f, 20f)
+                line(5f, 8f, 19f, 16f)
+                line(19f, 8f, 5f, 16f)
+            }
+            "moon" -> {
+                path {
+                    moveTo(19f, 14.5f)
+                    arcTo(RectF(4.5f, 4.5f, 19.5f, 19.5f), 25f, 240f)
+                    quadTo(12f, 14f, 19f, 14.5f)
+                    close()
+                }
+            }
+            "wind" -> {
+                line(3f, 9f, 15.5f, 9f)
+                arc(13f, 5f, 18f, 9f, 270f, 180f)
+                line(3f, 13.5f, 18.5f, 13.5f)
+                arc(16f, 13.5f, 21f, 18f, 270f, 180f)
+                line(3f, 17.5f, 11f, 17.5f)
+            }
+            "droplet" -> {
+                path {
+                    moveTo(12f, 3.5f)
+                    cubicTo(12f, 3.5f, 6f, 10.5f, 6f, 14.5f)
+                    arcTo(RectF(6f, 8.5f, 18f, 20.5f), 180f, -180f)
+                    cubicTo(18f, 10.5f, 12f, 3.5f, 12f, 3.5f)
+                    close()
+                }
+            }
+            "flame" -> {
+                path {
+                    moveTo(12f, 3.5f)
+                    cubicTo(16f, 7.5f, 18f, 11f, 18f, 14.5f)
+                    arcTo(RectF(6f, 8.5f, 18f, 20.5f), 0f, 180f)
+                    cubicTo(6f, 11f, 8f, 8.5f, 10f, 7f)
+                    quadTo(9.5f, 10f, 11.5f, 11f)
+                    quadTo(11f, 7f, 12f, 3.5f)
+                    close()
+                }
+            }
             else -> dot(12f, 12f, 4f)
         }
         canvas.restore()

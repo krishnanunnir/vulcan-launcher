@@ -405,6 +405,15 @@
         ],
         "description": "Action run when the icon is swiped up."
       },
+      "surface": {
+        "description": "Visual surface of a placed Home card or extension card: card, tint, or floating.",
+        "enum": [
+          "",
+          "card",
+          "tint",
+          "floating"
+        ]
+      },
       "w": {
         "default": 1,
         "type": "integer",
@@ -4550,6 +4559,14 @@
         "nowCustom": {
           "type": "array",
           "items": {"$ref": "#/$defs/item"}
+        },
+        "cards": {
+          "description": "User-imported portable Vulcan Card templates (HTML snapshot or JSON DSL).",
+          "type": "array"
+        },
+        "cardParams": {
+          "description": "Per-instance parameter overrides for placed Vulcan Cards.",
+          "type": "object"
         }
       }
     },

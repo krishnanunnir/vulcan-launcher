@@ -27,6 +27,14 @@ fun dockIndex(page: Int) = -1 - page
 /** [Item.action] of an imported widget's spot. */
 const val WIDGET_SLOT = "widgetSlot"
 
+/** [Item.action] of a placed Home-screen extension card (`pkg` = extension package, `cls` = card id). */
+const val EXT_CARD_ACTION = "extcard"
+
+/** [Item.action] of a placed Home-screen offline Vulcan Card (`cls` = template id, `shortcutId` = instance id). */
+const val LOCAL_CARD_ACTION = "card"
+
+val EXT_CARD_SURFACES = setOf("", "card", "tint", "floating")
+
 data class Item(
     val page: Int,
     val x: Int,
@@ -44,18 +52,25 @@ data class Item(
     val label: String = "",
     val icon: String = "",
     val swipe: String = "",
+    val surface: String = "",
 ) {
     val isWidget
         get() = widgetId != -1
 
     val isShortcut
-        get() = shortcutId.isNotEmpty()
+        get() = shortcutId.isNotEmpty() && !isLocalCard
 
     val isClock
         get() = action == "clock"
 
+    val isExtCard
+        get() = action == EXT_CARD_ACTION && pkg.isNotEmpty()
+
+    val isLocalCard
+        get() = action == LOCAL_CARD_ACTION && cls.isNotEmpty()
+
     val isAction
-        get() = action.isNotEmpty() && action != "activity" && !isClock && !isWidgetSlot
+        get() = action.isNotEmpty() && action != "activity" && !isClock && !isWidgetSlot && !isExtCard && !isLocalCard
 
     /** An imported widget's spot, waiting for a new widget from provider [pkg]/[cls] (see BackupImport). */
     val isWidgetSlot
@@ -63,7 +78,7 @@ data class Item(
 
     /** Keeps its own size when moved, and never goes in the dock or a folder. */
     val isBlock
-        get() = isWidget || isClock || isWidgetSlot
+        get() = isWidget || isClock || isWidgetSlot || isExtCard || isLocalCard
 
     /** A plain app icon: can be merged into folders. */
     val isApp
@@ -133,6 +148,7 @@ fun Item.toJson(): JSONObject =
         .put("label", label)
         .put("icon", icon)
         .put("swipe", swipe)
+        .put("surface", surface)
         .put("children", JSONArray().apply { children.forEach { put(it.toJson()) } })
 
 /**
@@ -162,6 +178,7 @@ fun wellFormed(i: Item): Item? {
         y = if (off) MAX_CELL else i.y,
         w = i.w.coerceIn(1, MAX_CELL),
         h = i.h.coerceIn(1, MAX_CELL),
+        surface = if (i.surface in EXT_CARD_SURFACES) i.surface else "",
         children = kids,
     )
 }
@@ -190,6 +207,7 @@ private fun itemFromJson(o: JSONObject): Item =
         o.str("label"),
         o.str("icon"),
         o.str("swipe"),
+        o.str("surface"),
     )
 
 /** The items of [a], each [wellFormed]: one that can't be read is dropped, not the whole list. */
@@ -694,14 +712,16 @@ class Store(private val context: Context) {
         // What's about to be replaced stays restorable from Settings. It throws, and nothing is replaced, if it can't
         // be saved.
         if (replacedLayout) rotateAutoBackup()
-        // Preserve device-local clockHiddenByUs across full restore so Vulcan still knows to unhide the clock.
+        // Preserve device-local clockHiddenByUs and extension grants across full restore (never imported from backups).
         val clockHidden = context.getSharedPreferences("looks", Context.MODE_PRIVATE).getString("clockHiddenByUs", null)
+        val savedExts = context.getSharedPreferences("data", Context.MODE_PRIVATE).getString(EXT_DATA_KEY, null)
         for ((name, values) in files) context
             .getSharedPreferences(name, Context.MODE_PRIVATE)
             .edit()
             .apply {
                 if (replacedLayout) clear()
                 if (replacedLayout && name == "looks" && clockHidden != null) putString("clockHiddenByUs", clockHidden)
+                if (replacedLayout && name == "data" && savedExts != null) putString(EXT_DATA_KEY, savedExts)
                 // data keeps its flags as booleans; the backup has them as "true"/"false"
                 values.forEach { (k, v) ->
                     if (restoredKey(name, k)) {
@@ -799,10 +819,23 @@ val PASSING_STATE =
         "widgetToNow",
         RESTORING_WIDGETS,
         REPIN_SHORTCUTS,
+        EXT_DATA_KEY,
+        CARD_STATE_KEY,
     )
 
 /** data keys whose stored string value is JSON (not plain user text like allTabName). */
-private val JSON_DATA_KEYS = setOf("hidden", "favourites", "groups", "custom", "launches", "drawerOrder", "nowCustom")
+private val JSON_DATA_KEYS =
+    setOf(
+        "hidden",
+        "favourites",
+        "groups",
+        "custom",
+        "launches",
+        "drawerOrder",
+        "nowCustom",
+        CARD_DATA_KEY,
+        CARD_PARAMS_KEY,
+    )
 
 /** data keys read with getBoolean, which throws on text: on every start, for a hand-edited "hideWorkTab": "on". */
 val DATA_FLAGS =

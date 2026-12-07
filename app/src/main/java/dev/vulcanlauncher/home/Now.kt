@@ -158,7 +158,12 @@ class NowAhead(private val a: MainActivity) {
         a.root.removeCallbacks(builder)
         // Only prebuild while home is resumed and swipe-right actually pulls the Now page (otherwise no touch gesture
         // needs it ahead of time, saving ~100 detached views and widget frames at idle).
-        if (a.resumed && a.looks.on("nowPage") && a.looks.str("g_swipeRight") == "now") a.root.postDelayed(builder, 800)
+        if (a.resumed && a.looks.on("nowPage") && a.looks.str("g_swipeRight") == "now") {
+            a.root.postDelayed(builder, 800)
+            a.extensions.refreshCards(extraCards = a.placedExtCardSpecs()) {
+                if (a.overlay?.kind != OverlayKind.NOW) prepare()
+            }
+        }
     }
 
     /** Drops any prebuilt panel and cancels a pending build (called on rebuild/destroy). */
@@ -192,6 +197,10 @@ fun MainActivity.showNow(slide: Boolean = true) {
     // Slides in from the left, the way the swipe right that opened it points; a live pull (pullNow) moves it itself.
     panel.progress = 0f
     if (slide) panel.settle(true)
+    val alive = lifetime.token()
+    extensions.refreshCards(extraCards = placedExtCardSpecs()) {
+        if (alive() && overlay?.kind == OverlayKind.NOW) reopenNow()
+    }
 }
 
 @SuppressLint("SetTextI18n", "ClickableViewAccessibility")
@@ -568,13 +577,36 @@ private fun MainActivity.buildNow(): NowPanel {
         return card(c.label.ifEmpty { shownApps[0].second.first.toString() }, rows, remove)
     }
 
-    val order = nowOrder(store.data.getString(NOW_ORDER, null), cards.map(::nowCardId))
+    // Extension cards cached in memory (refreshed off the UI thread, never blocking buildNow).
+    val extCards = extensions.cachedNowCards()
+    fun extCardView(ec: CachedExtCard): View {
+        val refreshHere: () -> Unit = { if (overlay?.kind == OverlayKind.NOW) reopenNow() }
+        val body = buildExtCardBody(ec, surface = "card", compact = false, onInlineRefresh = refreshHere)
+        val meta = extensions.installed().firstOrNull { it.pkg == ec.pkg }
+        val v =
+            card(ec.payload.title.ifEmpty { ec.label }, body) {
+                // Remove only turns off the Card hook — Glance and Search stay untouched.
+                meta?.let {
+                    extensions.setCapEnabled(it, dev.vulcanlauncher.model.ExtCap.CARD, false)
+                    reopenNow()
+                }
+            }
+        if (ec.headerTap != null) {
+            (v as LinearLayout).getChildAt(0).setOnClickListener { extensions.runTap(ec.pkg, ec.headerTap, "", "") }
+        } else if (meta?.hasSettings == true) {
+            (v as LinearLayout).getChildAt(0).setOnClickListener { extensions.openSettings(meta) }
+        }
+        return v
+    }
+
+    val order = nowOrder(store.data.getString(NOW_ORDER, null), cards.map(::nowCardId) + extCards.map { "e:${it.pkg}" })
     val shown = order.mapNotNull { id ->
-        when (id) {
-            "media" -> media()
-            "calendar" -> calendar()
-            "contacts" -> contacts()
-            "apps" -> apps()
+        when {
+            id == "media" -> media()
+            id == "calendar" -> calendar()
+            id == "contacts" -> contacts()
+            id == "apps" -> apps()
+            id.startsWith("e:") -> extCards.firstOrNull { "e:${it.pkg}" == id }?.let(::extCardView)
             else -> cards.firstOrNull { nowCardId(it) == id }?.let(::custom)
         }?.let { id to it }
     }
