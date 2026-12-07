@@ -861,15 +861,15 @@
     <string name="cards_builtin">Starter cards</string>
     <string name="cards_custom">Imported cards</string>
     <string name="cards_custom_empty">No imported cards yet</string>
-    <string name="cards_custom_empty_info">Import a .json card file, or paste a #c= share link.</string>
+    <string name="cards_custom_empty_info">Import a .json card file, or paste a share URL.</string>
     <string name="cards_import_file">Import .json file</string>
     <string name="cards_import_file_short">Import .json</string>
     <string name="cards_import_file_info">Pick a card authored on your laptop</string>
-    <string name="cards_import_paste">Paste #c= link or JSON card</string>
-    <string name="cards_import_paste_short">Paste #c= link</string>
-    <string name="cards_import_paste_info">Paste a share link or vulcan-card-1 JSON</string>
+    <string name="cards_import_paste">Paste URL or JSON</string>
+    <string name="cards_import_paste_short">Paste URL</string>
+    <string name="cards_import_paste_info">Paste a share URL or vulcan-card-1 JSON</string>
     <string name="cards_add_short">Add</string>
-    <string name="cards_paste_hint">Paste https://vulcanlauncher.dev/design/#c=… or JSON card source</string>
+    <string name="cards_paste_hint">Paste a card URL or JSON source</string>
     <string name="cards_import">Import</string>
     <string name="cards_imported">Imported card: %1$s</string>
     <string name="cards_import_invalid">Invalid card: %1$s</string>
@@ -885,7 +885,7 @@
     </plurals>
     <string name="cards_add_home">Add card</string>
     <string name="cards_edit_params">Customize</string>
-    <string name="cards_share_link">Share #c= link</string>
+    <string name="cards_share_link">Share link</string>
     <string name="cards_share_copied">Card link copied</string>
     <string name="cards_share_too_large">Card is too large for a link</string>
     <string name="cards_delete">Delete card</string>
