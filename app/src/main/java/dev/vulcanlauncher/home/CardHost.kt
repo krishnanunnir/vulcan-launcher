@@ -1007,7 +1007,7 @@ private fun MainActivity.bindLocalCardContainer(container: LinearLayout, item: I
                     }
                 },
             )
-        container.addView(body, LinearLayout.LayoutParams(-1, if (singleVisual) -1 else -2))
+        container.addView(body, LinearLayout.LayoutParams(-1, -1))
     }
 
     if (template.tapAction.isNotEmpty()) {

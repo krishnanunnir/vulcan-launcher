@@ -184,11 +184,29 @@ abstract class VulcanActivity : Activity() {
                         ?.decorView
                         ?.addOnAttachStateChangeListener(
                             object : View.OnAttachStateChangeListener {
-                                override fun onViewAttachedToWindow(v: View) = dialogScrim(true)
+                                override fun onViewAttachedToWindow(v: View) {
+                                    dialogScrim(true)
+                                    if (sheet) {
+                                        for (prev in sheets) {
+                                            if (prev !== d) {
+                                                prev.window?.decorView?.animate()?.alpha(0f)?.setDuration(100)?.start()
+                                            }
+                                        }
+                                        if (d !in sheets) sheets += d
+                                        v.alpha = 1f
+                                    }
+                                }
 
                                 // Posted: a dialog opened from this one is already showing by then, but not attached
                                 // yet.
                                 override fun onViewDetachedFromWindow(v: View) {
+                                    if (sheet) {
+                                        sheets.remove(d)
+                                        sheets.lastOrNull()?.window?.decorView?.let { under ->
+                                            under.animate().cancel()
+                                            under.animate().alpha(1f).setDuration(120).start()
+                                        }
+                                    }
                                     root.post {
                                         dialogs.removeAll { !it.isShowing }
                                         if (dialogs.isEmpty()) dialogScrim(false)
@@ -202,8 +220,12 @@ abstract class VulcanActivity : Activity() {
     /** Open dialogs; full-screen ones built without [dialog] add and remove themselves. */
     val dialogs = mutableSetOf<android.app.Dialog>()
 
+    /** Open bottom sheets in stack order; an underlying sheet fades out while a nested sheet sits above it. */
+    private val sheets = ArrayList<AlertDialog>()
+
     /** Rotation or a theme change rebuilds the activity: its dialogs close with it, or their windows leak. */
     override fun onDestroy() {
+        sheets.clear()
         dialogs.toList().forEach { it.dismiss() }
         super.onDestroy()
     }

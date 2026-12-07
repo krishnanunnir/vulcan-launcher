@@ -348,6 +348,7 @@ fun SettingsActivity.wrappingChipsRow(
             val bg =
                 when {
                     selected && enabled -> rounded(m3.raised, 12 * dp, m3.on, 2f * dp)
+                    selected -> rounded(m3.surfaceHighest, 12 * dp, m3.outline, dp)
                     else -> rounded(m3.well, 12 * dp, m3.outlineVariant, dp)
                 }
             val chip =
@@ -911,6 +912,22 @@ fun SettingsActivity.sheetTabDeck(pages: List<View>, active: Int): FrameLayout =
             addView(page, FrameLayout.LayoutParams(-1, -2))
         }
     }
+
+/**
+ * Styles a gated row inside a settings [panel] as a recessed inset well so it keeps the parent card's outer rim and
+ * clean visual containment on AMOLED Black and every other theme.
+ */
+internal fun SettingsActivity.applyGatedRowStyle(row: View) {
+    val ps = row.paddingStart
+    val pt = row.paddingTop
+    val pe = row.paddingEnd
+    val pb = row.paddingBottom
+    val hInset = (8 * dp).roundToInt()
+    val vInset = (4 * dp).roundToInt()
+    val face = if (m3.housing) well(16 * dp) else rounded(m3.well, 16 * dp, m3.outlineVariant, dp)
+    row.background = android.graphics.drawable.InsetDrawable(face, hInset, vInset, hInset, vInset)
+    row.setPaddingRelative(ps, pt + vInset, pe, pb + vInset)
+}
 
 /**
  * Patterns #08 & #09: Opens a ScrollView-wrapped bottom sheet in thumb reach (landscape & large-font safe). Use

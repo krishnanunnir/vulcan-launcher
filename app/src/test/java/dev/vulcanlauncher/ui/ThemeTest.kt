@@ -53,6 +53,8 @@ class ThemeTest {
             val p = amoledPalette(seedPalette(seed, dark))
             check(p, "amoled ${Integer.toHexString(seed)}", true)
             assertEquals(0xFF000000.toInt(), p.surface) // always black, whatever the night setting
+            assertTrue("amoled well distinct from black surface", lum(p.well) > lum(p.surface))
+            assertTrue("amoled well recessed below container", lum(p.well) < lum(p.surfaceContainer))
         }
     }
 

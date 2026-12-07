@@ -105,35 +105,13 @@ fun SettingsActivity.drawerStyleOpacityRow(): View {
 
             val themeRow: View =
                 if (isAmoled) {
-                    LinearLayout(this).apply {
-                        orientation = LinearLayout.VERTICAL
-                        addView(
-                            segmentedRow(
-                                    title = getString(themeChoice.title),
-                                    options = themeOptions,
-                                    chosen = themeChoice.values.indexOf("dark").coerceAtLeast(0),
-                                    enabled = false,
-                                ) {}
-                                .apply {
-                                    setPaddingRelative(
-                                        paddingStart,
-                                        paddingTop,
-                                        paddingEnd,
-                                        (4 * dp).roundToInt(),
-                                    )
-                                },
-                        )
-                        addView(
-                            text(getString(R.string.panels_amoled), 13f, m3.onSurfaceVariant).apply {
-                                setPaddingRelative(
-                                    (16 * dp).roundToInt(),
-                                    0,
-                                    (16 * dp).roundToInt(),
-                                    (12 * dp).roundToInt(),
-                                )
-                            },
-                        )
-                    }
+                    wrappingChipsRow(
+                        title = getString(themeChoice.title),
+                        options = themeOptions,
+                        chosen = themeChoice.values.indexOf("dark").coerceAtLeast(0),
+                        enabled = false,
+                        footer = text(getString(R.string.panels_amoled), 13f, m3.onSurfaceVariant),
+                    ) {}
                 } else {
                     wrappingChipsRow(
                         title = getString(themeChoice.title),
@@ -181,11 +159,11 @@ fun SettingsActivity.drawerStyleOpacityRow(): View {
                 addView(sheetPreviewStage(preview, wallpaper = true), LinearLayout.LayoutParams(-1, -2))
                 addView(
                     styleSlot,
-                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = (14 * dp).roundToInt() },
+                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10 * dp).roundToInt() },
                 )
                 addView(
                     controlsSlot,
-                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = (14 * dp).roundToInt() },
+                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10 * dp).roundToInt() },
                 )
             }
 
@@ -673,7 +651,7 @@ private fun SettingsActivity.drawDrawerMiniThumb(
 
 /** Phone schematic card graphic for Pattern #06 visualCardGrid inside Drawer style sheet. */
 private fun SettingsActivity.drawerStyleCardDrawable(style: DrawerStyle): Drawable =
-    canvasDrawable(46f, 58f) { c, w, h ->
+    canvasDrawable(40f, 48f) { c, w, h ->
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val r = RectF()
         val pad = 2f * dp
@@ -987,7 +965,7 @@ private class DrawerStylePreviewView(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec).coerceAtLeast((180 * dp).roundToInt())
-        setMeasuredDimension(w, a.scaledPreviewHeight(fraction = 0.17f, minDp = 76f, maxDp = 124f))
+        setMeasuredDimension(w, a.scaledPreviewHeight(fraction = 0.14f, minDp = 72f, maxDp = 104f))
     }
 
     override fun onDraw(canvas: Canvas) {

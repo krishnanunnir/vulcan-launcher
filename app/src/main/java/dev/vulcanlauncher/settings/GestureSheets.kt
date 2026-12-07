@@ -103,7 +103,7 @@ fun SettingsActivity.homeFirstRow(): View {
             applyChoice(c, if (on) "on" else "off")
         }
         .apply {
-            if (!active) setBackgroundColor(m3.well)
+            if (!active) applyGatedRowStyle(this)
             tag = c.key
         }
 }

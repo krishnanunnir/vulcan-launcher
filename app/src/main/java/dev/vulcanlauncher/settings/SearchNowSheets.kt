@@ -40,7 +40,7 @@ fun SettingsActivity.searchEngineRow(): View {
             changed(c.reload)
         }
         .apply {
-            if (!webOn) setBackgroundColor(m3.well)
+            if (!webOn) applyGatedRowStyle(this)
             tag = c.key
         }
 }
@@ -89,7 +89,9 @@ fun SettingsActivity.nowPage(list: LinearLayout) {
         list.addView(
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = if (m3.housing) well(PANEL_RADIUS * dp) else rounded(m3.well, PANEL_RADIUS * dp)
+                background =
+                    if (m3.housing) well(PANEL_RADIUS * dp)
+                    else rounded(m3.well, PANEL_RADIUS * dp, m3.outlineVariant, dp)
                 clipToOutline = true
                 setPadding(0, (4 * dp).roundToInt(), 0, (4 * dp).roundToInt())
                 addView(

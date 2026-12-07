@@ -58,6 +58,10 @@ class AppRepo(
     private val ui = android.os.Handler(android.os.Looper.getMainLooper())
     private lateinit var icons: Icons
 
+    /** Currently active parsed icon pack, if any (reused by Icon pack settings to avoid duplicate APK parses). */
+    val activeIconPack: dev.vulcanlauncher.icons.IconPack?
+        get() = if (::icons.isInitialized) icons.pack else null
+
     /**
      * New settings: [icons] draws from now on. Follow with [loadApps]. Only a change that shapes icons
      * ([Icons.signature]) drops the ones held: any other setting keeps them, so home isn't drawn from disk again

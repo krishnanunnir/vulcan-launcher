@@ -307,10 +307,18 @@ private fun systemPalette(c: Context, dark: Boolean, ov: Map<String, Int>): Pale
 
 /**
  * AMOLED Black: always dark, the background pure black and cards a few tones above it, accents from [base] (the
- * wallpaper's colours). Dark surfaces sit at tones 4–22; shifting the neutral ramp down 6 puts the surface at 0.
+ * wallpaper's colours). Dark surfaces sit at tones 6–22; shifting them down 6 puts the surface at 0, while recessed
+ * wells stay at tone 4 so gated controls and inset slots remain distinct from the pure-black background.
  */
 fun amoledPalette(base: Palette, neutral: (Int) -> Int = { tone(0xFF808080.toInt(), it, 0f, 0f) }) =
-    Palette(true, base.ramps[0], base.ramps[1], { neutral((it - 6).coerceAtLeast(0)) }, base.ramps[3], ov = base.ov)
+    Palette(
+        true,
+        base.ramps[0],
+        base.ramps[1],
+        { t -> neutral(if (t == 4) 4 else (t - 6).coerceAtLeast(0)) },
+        base.ramps[3],
+        ov = base.ov,
+    )
 
 /**
  * "appliance" is the default look; "system" means the wallpaper's colours: the system palette on Android 12+, else a

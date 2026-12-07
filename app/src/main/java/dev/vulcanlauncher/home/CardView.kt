@@ -12,6 +12,7 @@ import android.os.SystemClock
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Chronometer
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
@@ -128,8 +129,89 @@ private fun VulcanActivity.toneStroke(tone: ExtTone, ink: CardInk): Int =
     }
 
 /**
+ * Vertical block stack that measures children in order and omits any trailing block that does not fully fit inside a
+ * bounded height (always keeping the first child). Centers the kept blocks vertically inside an exact Home cell so
+ * placed cards never slice a lower block to a few pixels, while unbounded previews still show every block.
+ */
+private class FitBlocksLayout(context: Context) : ViewGroup(context) {
+    private var shownCount = 0
+    private var contentHeight = 0
+
+    override fun generateDefaultLayoutParams(): LayoutParams =
+        MarginLayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+
+    override fun generateLayoutParams(p: LayoutParams): LayoutParams =
+        if (p is MarginLayoutParams) MarginLayoutParams(p) else MarginLayoutParams(p)
+
+    override fun checkLayoutParams(p: LayoutParams?): Boolean = p is MarginLayoutParams
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val w = MeasureSpec.getSize(widthMeasureSpec)
+        val innerW = (w - paddingLeft - paddingRight).coerceAtLeast(0)
+        val hMode = MeasureSpec.getMode(heightMeasureSpec)
+        val maxH =
+            if (hMode == MeasureSpec.UNSPECIFIED) Int.MAX_VALUE
+            else (MeasureSpec.getSize(heightMeasureSpec) - paddingTop - paddingBottom).coerceAtLeast(0)
+
+        val childWSpec = MeasureSpec.makeMeasureSpec(innerW, MeasureSpec.EXACTLY)
+        val childHSpec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+
+        var usedH = 0
+        var count = 0
+        for (i in 0 until childCount) {
+            val c = getChildAt(i)
+            if (c.visibility == GONE) continue
+            val lp = c.layoutParams as? MarginLayoutParams
+            val topM = if (count == 0) 0 else (lp?.topMargin ?: 0)
+            val botM = lp?.bottomMargin ?: 0
+            c.measure(childWSpec, childHSpec)
+            val needed = topM + c.measuredHeight + botM
+            if (count == 0 || usedH + needed <= maxH) {
+                usedH += needed
+                count++
+            } else {
+                break
+            }
+        }
+        shownCount = count
+        contentHeight = usedH
+        val desiredH = paddingTop + usedH + paddingBottom
+        val finalH =
+            if (hMode == MeasureSpec.EXACTLY) MeasureSpec.getSize(heightMeasureSpec)
+            else resolveSize(desiredH, heightMeasureSpec)
+        setMeasuredDimension(w, finalH)
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val innerH = (b - t) - paddingTop - paddingBottom
+        var y = paddingTop + ((innerH - contentHeight) / 2).coerceAtLeast(0)
+        var placed = 0
+        for (i in 0 until childCount) {
+            val c = getChildAt(i)
+            if (c.visibility == GONE) continue
+            if (placed < shownCount) {
+                val lp = c.layoutParams as? MarginLayoutParams
+                val topM = if (placed == 0) 0 else (lp?.topMargin ?: 0)
+                val botM = lp?.bottomMargin ?: 0
+                y += topM
+                c.layout(paddingLeft, y, paddingLeft + c.measuredWidth, y + c.measuredHeight)
+                y += c.measuredHeight + botM
+                placed++
+            } else {
+                c.layout(0, 0, 0, 0)
+            }
+        }
+    }
+
+    override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
+        if (child.width <= 0 || child.height <= 0) return false
+        return super.drawChild(canvas, child, drawingTime)
+    }
+}
+
+/**
  * Builds the native appliance block body for an offline Vulcan Card (shared between Home placed cards and live Settings
- * previews).
+ * previews). Multi-block cards use [FitBlocksLayout] so bounded Home cells never slice a trailing block.
  */
 fun VulcanActivity.buildCardBody(
     p: CardPayload,
@@ -138,17 +220,24 @@ fun VulcanActivity.buildCardBody(
     snug: Boolean = false,
     showSubtitle: Boolean = true,
     onAction: (actionId: String, copyText: String) -> Unit = { _, _ -> },
-): LinearLayout {
+): ViewGroup {
     val ink = cardInk(surface, p.colors)
-    val pad = ((if (compact || snug) 10 else 16) * dp).toInt()
+    val pad = ((if (compact || snug) 8 else 16) * dp).toInt()
     fun TextView.styled() = apply { if (ink.shadow) setShadowLayer(4 * dp, 0f, dp, 0x77000000) }
 
     val singleVisual =
         p.blocks.size == 1 && (p.blocks[0] is CardBlock.Ring || p.blocks[0] is CardBlock.Clock) && p.footer.isEmpty()
 
-    return LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        if (singleVisual) gravity = Gravity.CENTER
+    val root: ViewGroup =
+        if (singleVisual) {
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+            }
+        } else {
+            FitBlocksLayout(this)
+        }
+    return root.apply {
         if (showSubtitle && p.subtitle.isNotEmpty() && !compact && !singleVisual) {
             addView(
                 text(p.subtitle, 13f, ink.secondaryText).styled().apply {
@@ -160,7 +249,7 @@ fun VulcanActivity.buildCardBody(
         }
         val blocksToDraw = if (compact) p.blocks.take(2) else p.blocks
         for ((idx, block) in blocksToDraw.withIndex()) {
-            val topGap = if (idx == 0) 0 else ((if (compact || snug) 5 else 10) * dp).toInt()
+            val topGap = if (idx == 0) 0 else ((if (compact || snug) 4 else 10) * dp).toInt()
             val v: View =
                 when (block) {
                     is CardBlock.Hero -> renderHeroBlock(block, ink, compact || snug)
@@ -174,7 +263,7 @@ fun VulcanActivity.buildCardBody(
                 }
             val lp =
                 if (singleVisual) LinearLayout.LayoutParams(-1, -1)
-                else LinearLayout.LayoutParams(-1, -2).apply { topMargin = topGap }
+                else ViewGroup.MarginLayoutParams(-1, -2).apply { topMargin = topGap }
             addView(v, lp)
         }
         if (p.footer.isNotEmpty() && !compact && !snug) {

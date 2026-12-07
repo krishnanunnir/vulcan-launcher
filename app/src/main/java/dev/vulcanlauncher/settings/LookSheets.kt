@@ -360,7 +360,7 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
                             )
                             addView(
                                 text(subtitle, 12.5f, m3.onSurfaceVariant).apply {
-                                    maxLines = 1
+                                    maxLines = 2
                                     ellipsize = TextUtils.TruncateAt.END
                                 },
                             )
@@ -641,7 +641,7 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
     if (installedPacks.isEmpty()) {
         host.addView(
             text(getString(R.string.iconPack_none_installed), 13.5f, m3.onSurfaceVariant).apply {
-                background = rounded(m3.well, 16 * dp)
+                background = if (m3.housing) well(16 * dp) else rounded(m3.well, 16 * dp, m3.outlineVariant, dp)
                 val p = (14 * dp).roundToInt()
                 setPadding(p, p, p, p)
             },
@@ -681,7 +681,8 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
         for ((pkg, label) in installedPacks) {
             val a = actRef.get() ?: return@execute
             if (a.isDestroyed) return@execute
-            val pack = loadIconPack(a.applicationContext, pkg)
+            val activePack = runCatching { a.home.repo.activeIconPack }.getOrNull()
+            val pack = if (activePack?.pkg == pkg) activePack else loadIconPack(a, pkg)
             val icons = buildPackPreviewIcons(pack, loadedSamples, autogenOn, themedOn)
             MAIN_HANDLER.post {
                 val ui = actRef.get() ?: return@post
