@@ -555,7 +555,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="persona_card_footer">Einer der Menschen hinter deinem Startbildschirm.</string>
     <string name="cat_finance">Finanzen</string>
     <string name="cat_health">Gesundheit &amp; Fitness</string>
-    <string name="cat_search">Suchleisten-Design, Web- und Kontaktsuche</string>
+    <string name="cat_search">Websuche, Kontakte, App-Verknüpfungen und Schnellantworten</string>
     <string name="cat_shopping">Einkaufen &amp; Essen</string>
     <string name="cat_tools">Werkzeuge</string>
     <string name="contributors">Mitwirkende</string>
@@ -936,4 +936,8 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="sec_folder_interaction">Interaktion</string>
     <string name="sheet_folder_grid">Spalten und Zeilen</string>
     <string name="sheet_folder_labels">Beschriftungen</string>
+    <string name="search_bar_off_unused">Wird bei deaktivierter Suchleiste nicht verwendet</string>
+    <string name="search_engine_unused">Aktiviere die Websuche, um eine Suchmaschine auszuwählen</string>
+    <string name="search_widgets">Widgets suchen</string>
+    <string name="sec_web_search">Websuche</string>
 </resources>

@@ -563,7 +563,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="persona_card_footer">Один из тех, кто стоит за вашим главным экраном.</string>
     <string name="cat_finance">Финансы</string>
     <string name="cat_health">Здоровье и фитнес</string>
-    <string name="cat_search">Оформление панели поиска, результаты веб-поиска и контактов</string>
+    <string name="cat_search">Веб-поиск, контакты, ярлыки и быстрые ответы</string>
     <string name="cat_shopping">Покупки и еда</string>
     <string name="cat_tools">Инструменты</string>
     <string name="contributors">Участники</string>
@@ -985,4 +985,8 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="sec_folder_interaction">Взаимодействие</string>
     <string name="sheet_folder_grid">Столбцы и строки</string>
     <string name="sheet_folder_labels">Подписи</string>
+    <string name="search_bar_off_unused">Не используется, когда строка поиска отключена</string>
+    <string name="search_engine_unused">Включите веб-поиск, чтобы выбрать поисковую систему</string>
+    <string name="search_widgets">Поиск виджетов</string>
+    <string name="sec_web_search">Веб-поиск</string>
 </resources>
