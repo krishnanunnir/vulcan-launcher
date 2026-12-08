@@ -532,7 +532,7 @@ private fun MainActivity.reveal(
 
 /** Opens a home-screen folder; its name is editable in the window. */
 fun MainActivity.openFolder(item: Item) {
-    drawer.hide()
+    drawerOrNull?.hide()
     var folder = item
     var reordered = false
     openFolderWindow(
@@ -951,7 +951,7 @@ fun MainActivity.openFolderWindow(
                             later(400) {
                                 leave = null
                                 closeOverlay()
-                                drawer.hide(animate = false)
+                                drawerOrNull?.hide(animate = false)
                                 drag.liftDrag()
                             }
                 }

@@ -247,13 +247,23 @@ class SettingsActivity : VulcanActivity() {
 
     override fun startActivity(intent: Intent?, options: android.os.Bundle?) {
         leavingForChild = true
-        super.startActivity(intent, options)
+        try {
+            super.startActivity(intent, options)
+        } catch (t: Throwable) {
+            leavingForChild = false
+            throw t
+        }
     }
 
     @Deprecated("Plain Activity result API is fine without androidx")
     override fun startActivityForResult(intent: Intent?, requestCode: Int, options: android.os.Bundle?) {
         leavingForChild = true
-        super.startActivityForResult(intent, requestCode, options)
+        try {
+            super.startActivityForResult(intent, requestCode, options)
+        } catch (t: Throwable) {
+            leavingForChild = false
+            throw t
+        }
     }
 
     override fun onUserLeaveHint() {

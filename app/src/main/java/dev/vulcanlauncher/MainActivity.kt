@@ -493,8 +493,9 @@ class MainActivity : VulcanActivity() {
                 }
             }
         }
-        // Defer broadcast and LauncherApps callback Binder registrations past frame 1.
-        root.post {
+        // Defer broadcast and LauncherApps callback Binder registrations past frame 1 on decorView (which outlives
+        // any root swap if first onResume triggers rebuild()).
+        window.decorView.post {
             registerListeners()
             // Just imported: put the widgets back (not when a restore was already under way and this is its restart).
             // While the welcome shows, its widgets step starts this instead, after saying what Android will ask.
@@ -551,6 +552,7 @@ class MainActivity : VulcanActivity() {
      * again.
      */
     fun rebuild() {
+        registerListeners()
         val page = workspace.current
         teardown()
         build(page)
@@ -624,23 +626,26 @@ class MainActivity : VulcanActivity() {
     ) {
         loadItems(prefetchedApps)
         val startPage = (initialPage ?: pageLayout.defaultPage).coerceIn(0, pageLayout.pages - 1)
-        // Warm only the visible start page and dock page 0 icons off the UI thread while window styling and views
-        // build (~8 ms): overlaps GrallocUploadThread EGL init and PNG decoding with zero extra RAM.
+        // Warm only the visible start page and dock page 0 icons (reversed so worker and forward render() don't
+        // collide on the same first items, plus folder previews) while window styling and views build (~8 ms).
         val visibleApps =
             items
-                .filter {
-                    (it.page == startPage || (isDock(it.page) && dockIndex(it.page) == 0)) &&
-                        !it.isWidget &&
-                        !it.isWidgetSlot &&
-                        !it.isClock &&
-                        !it.isLocalCard &&
-                        !it.folder &&
-                        !it.isAction &&
-                        !it.isShortcut &&
-                        it.action != "activity" &&
-                        it.icon.isEmpty()
+                .asSequence()
+                .filter { it.page == startPage || (isDock(it.page) && dockIndex(it.page) == 0) }
+                .flatMap { item ->
+                    when {
+                        item.folder && item.icon.isEmpty() ->
+                            item.children.asSequence().take(6).filter { it.isApp && it.icon.isEmpty() }
+                        item.folder && item.icon == "first" ->
+                            item.children.asSequence().take(1).filter { it.isApp && it.icon.isEmpty() }
+                        item.isApp && item.icon.isEmpty() -> sequenceOf(item)
+                        else -> emptySequence()
+                    }
                 }
                 .mapNotNull { repo.apps[it.appKey] }
+                .distinctBy { it.key }
+                .toList()
+                .asReversed()
         if (visibleApps.isNotEmpty()) repo.prefetchIcons(visibleApps)
         styleWindow()
 
@@ -1104,25 +1109,29 @@ class MainActivity : VulcanActivity() {
      * `IconView`s keep strong references to their own visible icons, so returning to home stays instant while
      * background RAM drops to the bare minimum. The disk cache stays the fallback.
      */
-    private fun trimHidden(all: Boolean) {
+    private fun trimHidden(all: Boolean, dropShadows: Boolean = all) {
         if (!::repo.isInitialized) return
         var released = repo.trim(all = all)
         if (::icons.isInitialized && icons.trim(all = true)) released = true
-        dev.vulcanlauncher.icons.IconImage.clearShadows()
+        // Shadows are tiny (~6 KB ALPHA_8 each): keep them across ordinary app switches so returning home has no
+        // shadow pop-in, and clear under higher memory pressure.
+        if (dropShadows) dev.vulcanlauncher.icons.IconImage.clearShadows()
         cards.invalidateCache()
         badges.clear()
         nowAhead.clear()
         if (drawerOrNull?.let { !it.visible && it.trimMemory(releaseViews = true) } == true) released = true
         if (released) {
             mainHandler.removeCallbacks(backgroundGc)
-            mainHandler.postDelayed(backgroundGc, 600L)
+            // Delay past the newly launched app's cold start (~2.5 s) so GC never competes with app startup.
+            mainHandler.postDelayed(backgroundGc, 2500L)
         }
     }
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         // Not set in an activity that handed off to home in onCreate.
-        if (level >= TRIM_MEMORY_UI_HIDDEN) trimHidden(all = level >= TRIM_MEMORY_COMPLETE)
+        if (level >= TRIM_MEMORY_UI_HIDDEN)
+            trimHidden(all = level >= TRIM_MEMORY_COMPLETE, dropShadows = level >= TRIM_MEMORY_BACKGROUND)
     }
 
     /** Between onResume and onPause: home is what the user sees. */
@@ -1146,7 +1155,7 @@ class MainActivity : VulcanActivity() {
         glance.update()
         if (!firstResume) cards.onHomeResumed()
         else
-            root.post {
+            window.decorView.post {
                 if (!isDestroyed) {
                     (root as? HomeRoot)?.checkDefaultHome()
                     if (resumed) cards.onHomeResumed()

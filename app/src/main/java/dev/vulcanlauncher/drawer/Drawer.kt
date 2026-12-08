@@ -866,7 +866,7 @@ class Drawer(private val a: MainActivity) {
                     restoreScroll = -1
                     // The end the list is stacked from: the paged style's results under a bottom bar start there too.
                     a.afterLayout(v) { setSelection(if (isStackFromBottom) this@Drawer.adapter.count - 1 else 0) }
-                } else if (restoreScroll >= 0 && entries.isNotEmpty()) {
+                } else if (restoreScroll >= 0 && entries.isNotEmpty() && search.text.isEmpty()) {
                     val pos = restoreScroll.coerceIn(0, maxOf(0, this@Drawer.adapter.count - 1))
                     restoreScroll = -1
                     a.afterLayout(v) { setSelection(pos) }
@@ -928,6 +928,7 @@ class Drawer(private val a: MainActivity) {
 
     /** Opens with [text] searched: what a speech-to-text app heard for the mic (#128). */
     fun searchFor(text: String) {
+        restoreScroll = -1
         show(false)
         if (barOff) searchBar.visibility = View.VISIBLE
         search.setText(text)
@@ -1551,8 +1552,8 @@ class Drawer(private val a: MainActivity) {
     /** [recycled]: a view GridView no longer shows; an app's view is rebound instead of built again. */
     /** The grid is moving: an icon missing from memory is decoded off the UI thread, not in the middle of a frame. */
     private var scrolling = false
-    /** The app each recycled cell shows now, so a late icon lands only where it still belongs. */
-    private val bound = java.util.WeakHashMap<IconView, App>()
+    /** The app each recycled cell shows now, so a late icon lands only where it still belongs (read off-thread). */
+    private val bound = java.util.Collections.synchronizedMap(java.util.WeakHashMap<IconView, App>())
     private val blank = android.graphics.drawable.ColorDrawable(0)
 
     private fun entryView(e: Entry, recycled: View? = null, style: IconStyle = iconStyle): IconView =

@@ -938,14 +938,15 @@ class AppCache(
     private val labelsDirty = java.util.concurrent.atomic.AtomicBoolean(false)
 
     private val coldMisses = java.util.concurrent.atomic.AtomicInteger(0)
-    private val gcPending = java.util.concurrent.atomic.AtomicBoolean(false)
     private val ui = android.os.Handler(android.os.Looper.getMainLooper())
     private val settleColdMisses = Runnable {
-        gcPending.set(false)
         coldMisses.set(0)
         onColdMissSettled?.invoke()
         writer.execute { Runtime.getRuntime().gc() }
     }
+
+    /** Cancels any pending post-cold-miss trim/GC callback when this cache is replaced or destroyed. */
+    fun cancel() = ui.removeCallbacks(settleColdMisses)
 
     private fun name(key: String) = key.replace('/', '#')
 
@@ -1025,7 +1026,10 @@ class AppCache(
         // this call, not when borrowed from Icons.customs).
         val b = make()
         val misses = coldMisses.incrementAndGet()
-        if (gcPending.compareAndSet(false, true)) ui.postDelayed(settleColdMisses, 1500L)
+        // True debounce: push back the pack-release + GC deadline on every cold miss so scrolling an uncached pack
+        // doesn't drop and re-parse appfilter.xml every 1.5 s.
+        ui.removeCallbacks(settleColdMisses)
+        ui.postDelayed(settleColdMisses, 1500L)
         if (HARDWARE_ICONS) {
             val hw = b.copy(Bitmap.Config.HARDWARE, false)
             if (hw != null) {
@@ -1157,7 +1161,9 @@ class Icons(private val context: Context, private val looks: Looks) {
     val pack: IconPack?
         get() {
             if (packPkg.isEmpty()) return null
-            if (packLoaded) return cachedPack
+            cachedPack?.let {
+                return it
+            }
             return synchronized(this) {
                 if (!packLoaded) {
                     cachedPack = loadIconPack(context, packPkg)
@@ -1242,7 +1248,7 @@ class Icons(private val context: Context, private val looks: Looks) {
                     )
             }
         if (themed == null && p != null && looks.on("autogen") && p.back.isNotEmpty())
-            autogen(icon, pkg)?.let {
+            autogen(icon, pkg, p)?.let {
                 return it
             }
         return finished(icon, fromPack = themed != null)
@@ -1357,9 +1363,22 @@ class Icons(private val context: Context, private val looks: Looks) {
      */
     private val customs = android.util.LruCache<String, Drawable>(32)
 
+    /** Releases parsed icon packs without evicting active custom icons (used when cold misses settle). */
+    fun dropPacks(): Boolean {
+        var dropped = false
+        synchronized(this) {
+            if (cachedPack != null) dropped = true
+            cachedPack = null
+            packLoaded = false
+        }
+        if (parsedPacks.size() > 0) dropped = true
+        parsedPacks.evictAll()
+        return dropped
+    }
+
     /**
-     * Releases cached custom icons and parsed icon packs under memory pressure or after cold misses settle. Returns
-     * true if any cached icon or parsed pack was dropped.
+     * Releases cached custom icons and parsed icon packs under memory pressure or when hidden. Returns true if any
+     * cached icon or parsed pack was dropped.
      */
     fun trim(all: Boolean): Boolean {
         var dropped = customs.size() > 0
@@ -1433,8 +1452,7 @@ class Icons(private val context: Context, private val looks: Looks) {
         .getOrNull()
 
     /** ADW-style theming for apps the pack doesn't list: back plate, masked and scaled icon, overlay. */
-    private fun autogen(icon: Drawable, pkg: String): Drawable? {
-        val p = pack ?: return null
+    private fun autogen(icon: Drawable, pkg: String, p: IconPack): Drawable? {
         // abs of the remainder, not of the hash: abs(Int.MIN_VALUE) stays negative; this keeps every other app's pick.
         val back = p.drawable(p.back[abs(pkg.hashCode() % p.back.size)]) ?: return null
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)

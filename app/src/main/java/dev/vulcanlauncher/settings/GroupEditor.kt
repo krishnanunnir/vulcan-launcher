@@ -385,7 +385,7 @@ fun VulcanActivity.arrangeTab(tab: String, shown: List<String>) {
             )
         else {
             store.putStrings("drawerOrder", arranged(store.strings("drawerOrder").toList(), order))
-            home.drawer.refresh()
+            home.drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
         }
     }
 }
@@ -399,7 +399,7 @@ fun VulcanActivity.chooseFavourites() {
             // Preserve unshown keys (e.g. locked Private Space apps) that arrangeApps filters out.
             val merged = keys + keep.filter { it !in keys && it !in home.repo.apps }
             store.putStrings("favourites", merged)
-            home.drawer.refresh()
+            home.drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
         }
         val favCols = drawerGridCols(looks, resources.displayMetrics)
         if (keep.size > 1) arrangeApps(getString(R.string.favourites), keep, columns = favCols, onSave = ::save)
@@ -410,7 +410,7 @@ fun VulcanActivity.chooseFavourites() {
 fun VulcanActivity.hideAppsMenu() =
     appSwitches(getString(R.string.hide_apps), home.repo.spaces.hidden) {
         home.repo.spaces.setHidden(it)
-        home.drawer.refresh()
+        home.drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
     }
 
 // ---- Drawer groups (tabs and folders) ----
@@ -433,7 +433,7 @@ fun VulcanActivity.saveGroups(saved: List<Group>, renamed: Pair<String, String>?
         .apply { if (newOrder != order) putString("drawerOrder", org.json.JSONArray(newOrder).toString()) }
         .apply { if (groups.none { it.type == GroupType.TAB && !it.hidden }) remove(ALL_HIDDEN) }
         .apply()
-    home.drawer.refresh()
+    home.drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
     (this as? SettingsActivity)?.takeIf { it.page == TABS_GROUP || it.page == DRAWER_FOLDERS }?.refresh()
 }
 
@@ -796,7 +796,7 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
                     if (allShown && !hasVisibleTab) toast(getString(R.string.tab_all_needs_tab))
                     else {
                         store.data.edit().putBoolean(ALL_HIDDEN, allShown).apply()
-                        home.drawer.refresh()
+                        home.drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
                         refresh()
                     }
                 },
@@ -827,7 +827,7 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
                 workShown,
                 {
                     store.data.edit().putBoolean(WORK_HIDDEN, workShown).apply()
-                    home.drawer.refresh()
+                    home.drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
                     refresh()
                 },
                 null,

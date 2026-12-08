@@ -77,7 +77,9 @@ class AppRepo(
             val same = ::icons.isInitialized && this.icons.signature == icons.signature
             this.icons = icons
             if (same) return@synchronized
-            appCache = AppCache(context, icons.signature) { icons.trim(all = true) }
+            if (::appCache.isInitialized) appCache.cancel()
+            appCache =
+                AppCache(context, icons.signature) { synchronized(this@AppRepo) { this@AppRepo.icons }.dropPacks() }
             generation++
             restyled = true
         }
@@ -147,6 +149,7 @@ class AppRepo(
         dateIconsVerify = null
         keepOnlyTask?.let(ui::removeCallbacks)
         keepOnlyTask = null
+        if (::appCache.isInitialized) appCache.cancel()
         onDateIconsChanged = null
     }
 
@@ -208,15 +211,14 @@ class AppRepo(
         val byProfile: Map<UserHandle, Pair<Long, List<LauncherActivityInfo>>>,
     )
 
-    /** Starts fetching launchable activities off the UI thread; pass the returned Future into [loadApps]. */
-    fun prefetchApps(): java.util.concurrent.Future<PrefetchedApps> = prefetchApps(launcherApps, um)
-
     /** [changed]: the only packages whose icons may have changed; null drops every cached icon. */
     fun loadApps(
         changed: Collection<String>? = null,
         prefetched: java.util.concurrent.Future<PrefetchedApps>? = null,
     ) {
-        val pre = prefetched?.let { runCatching { it.get() }.getOrNull() }
+        val pre = prefetched?.let {
+            runCatching { it.get(150L, java.util.concurrent.TimeUnit.MILLISECONDS) }.getOrNull()
+        }
         val profiles = pre?.profiles ?: launcherApps.profiles
         spaces.load(profiles)
         // A locked Private Space shows none of its apps, anywhere.
@@ -524,7 +526,9 @@ class AppRepo(
                 val profiles = launcherApps.profiles
                 val map = HashMap<UserHandle, Pair<Long, List<LauncherActivityInfo>>>(profiles.size)
                 for (user in profiles) {
-                    map[user] = um.getSerialNumberForUser(user) to launcherApps.getActivityList(null, user)
+                    runCatching { launcherApps.getActivityList(null, user) }
+                        .getOrNull()
+                        ?.let { list -> map[user] = um.getSerialNumberForUser(user) to list }
                 }
                 PrefetchedApps(profiles, map)
             }
