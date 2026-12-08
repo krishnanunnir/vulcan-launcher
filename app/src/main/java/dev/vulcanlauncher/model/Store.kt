@@ -27,11 +27,6 @@ fun dockIndex(page: Int) = -1 - page
 /** [Item.action] of an imported widget's spot. */
 const val WIDGET_SLOT = "widgetSlot"
 
-/** [Item.action] of a placed Home-screen offline Vulcan Card (`cls` = template id, `shortcutId` = instance id). */
-const val LOCAL_CARD_ACTION = "card"
-
-val EXT_CARD_SURFACES = setOf("", "card", "tint", "floating")
-
 data class Item(
     val page: Int,
     val x: Int,
@@ -49,22 +44,18 @@ data class Item(
     val label: String = "",
     val icon: String = "",
     val swipe: String = "",
-    val surface: String = "",
 ) {
     val isWidget
         get() = widgetId != -1
 
     val isShortcut
-        get() = shortcutId.isNotEmpty() && action != LOCAL_CARD_ACTION
+        get() = shortcutId.isNotEmpty()
 
     val isClock
         get() = action == "clock"
 
-    val isLocalCard
-        get() = action == LOCAL_CARD_ACTION && cls.isNotEmpty()
-
     val isAction
-        get() = action.isNotEmpty() && action != "activity" && !isClock && !isWidgetSlot && !isLocalCard
+        get() = action.isNotEmpty() && action != "activity" && !isClock && !isWidgetSlot
 
     /** An imported widget's spot, waiting for a new widget from provider [pkg]/[cls] (see BackupImport). */
     val isWidgetSlot
@@ -72,7 +63,7 @@ data class Item(
 
     /** Keeps its own size when moved, and never goes in the dock or a folder. */
     val isBlock
-        get() = isWidget || isClock || isWidgetSlot || isLocalCard
+        get() = isWidget || isClock || isWidgetSlot
 
     /** A plain app icon: can be merged into folders. */
     val isApp
@@ -142,7 +133,6 @@ fun Item.toJson(): JSONObject =
         .put("label", label)
         .put("icon", icon)
         .put("swipe", swipe)
-        .put("surface", surface)
         .put("children", JSONArray().apply { children.forEach { put(it.toJson()) } })
 
 /**
@@ -163,6 +153,8 @@ class Decoded<T>(val value: T?, val dropped: List<String> = emptyList(), val rep
  * move to the first free one. A page is held within ±[MAX_CELL]. Children too, and a folder left with none is null.
  */
 fun wellFormed(i: Item): Item? {
+    // Drop legacy v0.35 Vulcan Card items cleanly on upgrade or backup restore.
+    if (i.action == "card") return null
     val kids = i.children.mapNotNull(::wellFormed)
     if (i.folder && kids.isEmpty()) return null
     val off = i.x !in 0..MAX_CELL || i.y !in 0..MAX_CELL || i.w < 1 || i.h < 1
@@ -172,7 +164,6 @@ fun wellFormed(i: Item): Item? {
         y = if (off) MAX_CELL else i.y,
         w = i.w.coerceIn(1, MAX_CELL),
         h = i.h.coerceIn(1, MAX_CELL),
-        surface = if (i.surface in EXT_CARD_SURFACES) i.surface else "",
         children = kids,
     )
 }
@@ -201,7 +192,6 @@ private fun itemFromJson(o: JSONObject): Item =
         o.str("label"),
         o.str("icon"),
         o.str("swipe"),
-        o.str("surface"),
     )
 
 /** The items of [a], each [wellFormed]: one that can't be read is dropped, not the whole list. */
@@ -662,24 +652,15 @@ class Store(private val context: Context) {
         val items = stored.items.map(::annotateWidget)
         // A backup keeps the launch counts where they always were, in data, and notes each Now widget card's provider
         // so a restore onto another phone can tell its own widget IDs from foreign ones.
-        val savedCardsRaw = runCatching {
-            java.io.File(context.filesDir, CARDS_FILE_NAME).takeIf { it.isFile }?.readText(Charsets.UTF_8)
-        }
-            .getOrNull()
-            ?.let(::sanitizeCardsJson)
         val data =
             (data.all
-                    .filterKeys { it !in PASSING_STATE && it != CARD_DATA_KEY }
+                    .filterKeys { it !in PASSING_STATE && it !in LEGACY_CARD_DATA_KEYS }
                     .mapValues { (k, v) ->
                         val raw = v.toString()
                         if (k == "nowCustom")
                             runCatching { itemsToJson(itemsFromJson(raw).map(::annotateWidget)) }.getOrDefault(raw)
                         else raw
-                    } +
-                    listOfNotNull(
-                        usage.getString("launches", null)?.let { "launches" to it },
-                        savedCardsRaw?.let { CARD_DATA_KEY to it },
-                    ))
+                    } + listOfNotNull(usage.getString("launches", null)?.let { "launches" to it }))
                 .toSortedMap()
         return readableBackup(
                 looks,
@@ -718,15 +699,6 @@ class Store(private val context: Context) {
         // Preserve device-local clockHiddenByUs across full restore (never imported from backups).
         val clockHidden = context.getSharedPreferences("looks", Context.MODE_PRIVATE).getString("clockHiddenByUs", null)
         for ((name, values) in files) {
-            if (name == "data") {
-                val cardsFile = java.io.File(context.filesDir, CARDS_FILE_NAME)
-                val restoredCards = values[CARD_DATA_KEY]?.let(::sanitizeCardsJson)
-                if (restoredCards != null) {
-                    runCatching { cardsFile.writeAtomically(restoredCards) }
-                } else if (replacedLayout) {
-                    runCatching { cardsFile.delete() }
-                }
-            }
             context
                 .getSharedPreferences(name, Context.MODE_PRIVATE)
                 .edit()
@@ -736,7 +708,7 @@ class Store(private val context: Context) {
                         putString("clockHiddenByUs", clockHidden)
                     // data keeps its flags as booleans; the backup has them as "true"/"false"
                     values.forEach { (k, v) ->
-                        if (restoredKey(name, k) && !(name == "data" && k == CARD_DATA_KEY)) {
+                        if (restoredKey(name, k)) {
                             if (name == "data") putData(k, dataValue(k, v)) else putString(k, v)
                         }
                     }
@@ -771,7 +743,7 @@ class Store(private val context: Context) {
                     }
                     .commit()
             }
-            runCatching { java.io.File(context.filesDir, CARDS_FILE_NAME).delete() }
+            runCatching { File(context.filesDir, "vulcan-cards.json").delete() }
             layoutRevision.incrementAndGet()
         }
 
@@ -835,20 +807,11 @@ val PASSING_STATE =
         REPIN_SHORTCUTS,
     )
 
+/** Legacy v0.35 Vulcan Card keys ignored on export and restore now that Cards live in a separate app. */
+private val LEGACY_CARD_DATA_KEYS = setOf("cards", "cardParams", "cardState")
+
 /** data keys whose stored string value is JSON (not plain user text like allTabName). */
-private val JSON_DATA_KEYS =
-    setOf(
-        "hidden",
-        "favourites",
-        "groups",
-        "custom",
-        "launches",
-        "drawerOrder",
-        "nowCustom",
-        CARD_DATA_KEY,
-        CARD_PARAMS_KEY,
-        CARD_STATE_KEY,
-    )
+private val JSON_DATA_KEYS = setOf("hidden", "favourites", "groups", "custom", "launches", "drawerOrder", "nowCustom")
 
 /** data keys read with getBoolean, which throws on text: on every start, for a hand-edited "hideWorkTab": "on". */
 val DATA_FLAGS =
@@ -892,7 +855,8 @@ val DEVICE_KEYS = setOf("lat", "lon", "clockHiddenByUs")
  * to the phone that wrote it, and a hand-edited one could crash every start; [DEVICE_KEYS] belong to this phone.
  */
 fun restoredKey(file: String, key: String) =
-    !(file == "data" && key in PASSING_STATE) && !(file == "looks" && key in DEVICE_KEYS)
+    !(file == "data" && (key in PASSING_STATE || key in LEGACY_CARD_DATA_KEYS)) &&
+        !(file == "looks" && key in DEVICE_KEYS)
 
 /**
  * data's values ([all]) stored as the wrong type, each as [dataValue] types it (null: removed). A flag kept as text (a
@@ -1094,19 +1058,6 @@ fun layoutFile(items: List<Item>, sub: Int, pages: Int, defaultPage: Int) =
 /** The setting [key] is, the page settings included (they are stored with the layout, not in `looks`). */
 fun choiceOf(key: String) = LOOKS_BY_KEY[key] ?: PAGE_CHOICES.firstOrNull { it.key == key }
 
-private fun sanitizeBackupData(raw: Map<String, String>): Map<String, String> {
-    val out = LinkedHashMap<String, String>(raw.size)
-    for ((k, v) in raw) {
-        when (k) {
-            CARD_DATA_KEY -> sanitizeCardsJson(v)?.let { out[k] = it }
-            CARD_PARAMS_KEY -> sanitizeCardParamsJson(v)?.let { out[k] = it }
-            CARD_STATE_KEY -> sanitizeCardStateJson(v)?.let { out[k] = it }
-            else -> out[k] = v
-        }
-    }
-    return out
-}
-
 /** Normalizes legacy setting values before [Choice.accepts] (e.g. pre-0.33 `folderNames` "on" → "bottom"). */
 fun normalizeSettingValue(key: String, value: String): String =
     if (key == "folderNames" && value == "on") "bottom" else value
@@ -1138,7 +1089,7 @@ fun legacyBackupFiles(root: JSONObject): BackupFiles {
                         .filter { (k, v) ->
                             (name != "looks" || choiceOf(k)?.accepts(v) != false).also { if (!it) rejected += "$k=$v" }
                         }
-                if (name == "data") sanitizeBackupData(rawMap) else rawMap
+                if (name == "data") rawMap.filterKeys { it !in LEGACY_CARD_DATA_KEYS } else rawMap
             }
     // Its layout is read now, as load would read it, and stored as this build writes one; a newer or unreadable one is
     // refused.
@@ -1214,11 +1165,12 @@ fun readableBackupFiles(root: JSONObject, cls: (pkg: String, user: Long) -> Stri
     // Subgrid factors are 1 and 2: any other (a hand edit) is the settings' own.
     val sub = home.optInt("sub").takeIf { it == 1 || it == 2 } ?: if (looks["subgrid"] == "on") 2 else 1
     val data =
-        sanitizeBackupData(
-            root.optJSONObject("data")?.let { d ->
-                d.keys().asSequence().filter { !d.isNull(it) }.associateWith { d.get(it).toString() }
-            } ?: emptyMap(),
-        )
+        root.optJSONObject("data")?.let { d ->
+            d.keys()
+                .asSequence()
+                .filter { !d.isNull(it) && it !in LEGACY_CARD_DATA_KEYS }
+                .associateWith { d.get(it).toString() }
+        } ?: emptyMap()
     // home's page settings win over settings' (a backup from before layout version 3 has only those), each read as the
     // layout decoder reads them: out of range is held to it, missing is one page, the first.
     fun page(k: String) = home.opt(k)?.takeIf { it != JSONObject.NULL }?.toString() ?: looks[k]

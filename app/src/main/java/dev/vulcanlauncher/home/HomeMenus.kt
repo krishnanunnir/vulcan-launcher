@@ -166,16 +166,6 @@ class HomeMenus(private val a: MainActivity) {
                         a.rebuild()
                     }
                 }
-                if (item.isLocalCard) {
-                    tile("palette", a.getString(R.string.ext_card_surface)) { pickCardSurface(item) }
-                    val tpl = a.cards.findCard(item.cls)
-                    if (tpl != null && tpl.params.isNotEmpty()) {
-                        tile("settings", a.getString(R.string.cards_edit_params)) { a.editLocalCardParams(item) }
-                    }
-                    if (tpl != null) {
-                        tile("link", a.getString(R.string.cards_share_link)) { a.cards.shareCardLink(tpl) }
-                    }
-                }
                 tile("close", a.getString(R.string.remove)) {
                     a.removeItem(item)
                     a.render()
@@ -600,12 +590,6 @@ class HomeMenus(private val a: MainActivity) {
                             addClock()
                         },
                     )
-                    add(
-                        Triple("sparkle", a.getString(R.string.cards)) {
-                            closeMenu()
-                            addCardMenu()
-                        },
-                    )
                 }
                 add(
                     Triple(
@@ -651,74 +635,6 @@ class HomeMenus(private val a: MainActivity) {
     /** As a clock widget: one row across the page, sized and moved like one. */
     private fun addClock() {
         a.addItem(Item(0, 0, 0, a.looks.cols * a.sub, a.sub, action = "clock"))
-    }
-
-    /** Unified Home card picker: shows all offline Vulcan Cards (built-in + imported native JSON DSL cards). */
-    private fun addCardMenu() {
-        val localCards = a.cards.allCards()
-        val labels = ArrayList<String>(localCards.size + 1)
-        val cardTag = a.getString(R.string.cards_badge_dsl)
-        for (c in localCards) {
-            labels += "${c.name} · $cardTag (${c.defaultW}×${c.defaultH})"
-        }
-        labels += a.getString(R.string.cards_import_paste)
-        a.sheet()
-            .setTitle(R.string.cards_add_home)
-            .setItems(labels.toTypedArray()) { _, which ->
-                if (which < localCards.size) {
-                    val c = localCards[which]
-                    val placed = a.items.count { it.isLocalCard }
-                    if (placed >= dev.vulcanlauncher.model.CARD_MAX_PLACED_TOTAL) {
-                        a.toast(R.string.cards_limit)
-                        return@setItems
-                    }
-                    val instanceId = "${c.id}_${java.util.UUID.randomUUID().toString().take(8)}"
-                    val item =
-                        Item(
-                            page = 0,
-                            x = 0,
-                            y = 0,
-                            w = minOf(c.defaultW, a.looks.cols) * a.sub,
-                            h = minOf(c.defaultH, a.looks.rows) * a.sub,
-                            cls = c.id,
-                            shortcutId = instanceId,
-                            action = dev.vulcanlauncher.model.LOCAL_CARD_ACTION,
-                            label = c.name,
-                            surface = "card",
-                        )
-                    a.addItem(item)
-                    a.cards.onHomeResumed()
-                } else {
-                    a.showSettings(dev.vulcanlauncher.settings.CARDS_PAGE)
-                }
-            }
-            .show()
-    }
-
-    /** Picks the surface style (`card`, `tint`, or `floating`) for a placed Home card. */
-    private fun pickCardSurface(item: Item) {
-        val values = listOf("card", "tint", "floating")
-        val names =
-            arrayOf(
-                a.getString(R.string.ext_surface_card),
-                a.getString(R.string.ext_surface_tint),
-                a.getString(R.string.ext_surface_floating),
-            )
-        val current = values.indexOf(item.surface.ifEmpty { "card" }).coerceAtLeast(0)
-        a.sheet()
-            .setTitle(R.string.ext_card_surface)
-            .setSingleChoiceItems(names, current) { d, which ->
-                d.dismiss()
-                val idx = a.items.indexOf(item)
-                if (idx >= 0) {
-                    a.replace(idx, item.copy(surface = values[which]))
-                    if (item.isLocalCard) {
-                        a.refreshLocalCards()
-                    }
-                }
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
     }
 
     fun homeMenu() {

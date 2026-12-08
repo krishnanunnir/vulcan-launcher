@@ -30,7 +30,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import dev.vulcanlauncher.drawer.Drawer
 import dev.vulcanlauncher.home.Badges
-import dev.vulcanlauncher.home.CardHost
 import dev.vulcanlauncher.home.CellLayout
 import dev.vulcanlauncher.home.Depth
 import dev.vulcanlauncher.home.DragController
@@ -56,13 +55,11 @@ import dev.vulcanlauncher.home.firstFreeSpot
 import dev.vulcanlauncher.home.fitItems
 import dev.vulcanlauncher.home.folderIcon
 import dev.vulcanlauncher.home.granted
-import dev.vulcanlauncher.home.homeLocalCardView
 import dev.vulcanlauncher.home.markWelcome
 import dev.vulcanlauncher.home.nowCards
 import dev.vulcanlauncher.home.open
 import dev.vulcanlauncher.home.openFolder
 import dev.vulcanlauncher.home.pullNow
-import dev.vulcanlauncher.home.refreshLocalCards
 import dev.vulcanlauncher.home.refreshOverlay
 import dev.vulcanlauncher.home.refreshWelcome
 import dev.vulcanlauncher.home.reopenNow
@@ -161,7 +158,6 @@ class MainActivity : VulcanActivity() {
         const val REQ_HOME = 10
         const val REQ_ACTION_SHORTCUT = 11
         const val REQ_VOICE = 12
-        const val REQ_IMPORT_CARD = 13
         /** The live launcher activity, for the on-device check (androidTest/DeviceCheck). */
         var running: java.lang.ref.WeakReference<MainActivity>? = null
         private val autoBackupWorker =
@@ -365,7 +361,6 @@ class MainActivity : VulcanActivity() {
     val nowAhead = NowAhead(this)
     val glance = Glance(this)
     val badges = Badges(this)
-    val cards = CardHost(this)
     /** Notifications come in bursts (a busy chat): the glance line and the Now page follow once the burst settles. */
     private var notifyQueued = false
     private val notified = Runnable {
@@ -1017,7 +1012,6 @@ class MainActivity : VulcanActivity() {
         widgetFlow.undoWidgetIds.clear()
         chrome.cancel()
         nowAhead.clear()
-        cards.destroy()
         if (window.decorView.viewTreeObserver.isAlive)
             window.decorView.viewTreeObserver.removeOnGlobalLayoutListener(coverDockListener)
         onPickedImage = null
@@ -1116,7 +1110,6 @@ class MainActivity : VulcanActivity() {
         // Shadows are tiny (~6 KB ALPHA_8 each): keep them across ordinary app switches so returning home has no
         // shadow pop-in, and clear under higher memory pressure.
         if (dropShadows) dev.vulcanlauncher.icons.IconImage.clearShadows()
-        cards.invalidateCache()
         badges.clear()
         nowAhead.clear()
         if (drawerOrNull?.let { !it.visible && it.trimMemory(releaseViews = true) } == true) released = true
@@ -1154,14 +1147,7 @@ class MainActivity : VulcanActivity() {
         refreshWelcome()
         setClockHidden(true)
         glance.update()
-        if (!firstResume) cards.onHomeResumed()
-        else
-            window.decorView.post {
-                if (!isDestroyed) {
-                    (root as? HomeRoot)?.checkDefaultHome()
-                    if (resumed) cards.onHomeResumed()
-                }
-            }
+        if (firstResume) window.decorView.post { if (!isDestroyed) (root as? HomeRoot)?.checkDefaultHome() }
         // PinActivity may have added an item while we were in the background or recreating; skip only when the stored
         // layout revision hasn't changed since we last loaded or saved it.
         if (loadedRevision != Store.layoutRevision.get()) reloadItems()
@@ -1205,7 +1191,6 @@ class MainActivity : VulcanActivity() {
     override fun onPause() {
         super.onPause()
         resumed = false
-        cards.onHomePaused()
         setClockHidden(false)
         cutTouch()
     }
@@ -1475,11 +1460,10 @@ class MainActivity : VulcanActivity() {
             }
         }
 
-    /** Midnight or a clock/time-zone change: date icons and local cards redraw with the new day/zone. */
+    /** Midnight or a clock/time-zone change: date icons redraw with the new day/zone. */
     private val dateReceiver =
         object : android.content.BroadcastReceiver() {
             override fun onReceive(c: android.content.Context, i: Intent) {
-                if (!isDestroyed && resumed) refreshLocalCards()
                 val dated = repo.datedPackages
                 if (dated.isEmpty()) return
                 cutTouch()
@@ -1702,7 +1686,6 @@ class MainActivity : VulcanActivity() {
             return if (item.children.isEmpty()) widgetFlow.widgetView(item) else widgetFlow.stackView(item)
         if (item.isWidgetSlot) return widgetFlow.widgetSlotView(item)
         if (item.isClock) return clockView()
-        if (item.isLocalCard) return homeLocalCardView(item)
         val (label, icon) = resolve(item) ?: return null
         val key =
             if (item.folder) item.children.joinToString("|") { repo.badgeKey(it.pkg, it.user) }
@@ -1778,11 +1761,9 @@ class MainActivity : VulcanActivity() {
     fun removeItem(item: Item) {
         if (item !in items) return // a second tap on Remove while the menu fades
         editItems(redraw = false) { it.remove(item) }
-        if (item.isLocalCard) cards.onHomeResumed()
         showUndo(item) {
             item.widgetIds.forEach(host::deleteAppWidgetId)
             if (item.isShortcut) syncPins(item.pkg, item.user)
-            if (item.isLocalCard && item.shortcutId.isNotEmpty()) cards.removeParamOverrides(item.shortcutId)
         }
     }
 

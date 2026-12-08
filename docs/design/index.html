@@ -55,9 +55,6 @@
   .brand { display: flex; }
   .brand img { width: 30px; height: 30px; border-radius: 8px; display: block; }
   h1 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -.01em; }
-  .nav-sep { width: 1px; height: 18px; background: var(--rule); }
-  .nav-link { font-size: 14px; font-weight: 500; color: var(--ink-2); text-decoration: none; padding: 6px 10px; border-radius: 999px; transition: background .2s, color .2s; }
-  .nav-link:hover { background: var(--card); color: var(--ink); }
   .tools { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-left: auto; }
   .btn { display: inline-flex; min-height: 38px; justify-content: center; align-items: center; gap: 7px; background: var(--card); border: 0; border-radius: 999px; padding: 0 15px; font-weight: 500; cursor: pointer; white-space: nowrap; transition: background .2s; }
   .btn:hover { background: var(--card-2); }
@@ -233,7 +230,6 @@
     .stage { position: static; }
   }
   @media (max-width: 560px) {
-    .nav-sep, .nav-link { display: none; }
     .tools { width: 100%; justify-content: space-between; margin-left: 0; }
     .tools .btn { padding-inline: 10px; }
     .tools .primary { margin-left: 0; padding-inline: 14px; }
@@ -294,8 +290,6 @@
 <header class="topbar">
   <a class="brand" href="../"><img src="../icon.png" alt="Vulcan home"></a>
   <h1>Vulcan designer</h1>
-  <span class="nav-sep" aria-hidden="true"></span>
-  <a class="nav-link" href="../cards/">Card maker</a>
   <div class="tools">
     <button class="btn ghost" id="openBtn" title="Start from a backup made on your phone"><span class="ms" aria-hidden="true">folder_open</span>Open backup</button>
     <input type="file" id="open" accept=".json,application/json" hidden>
@@ -364,7 +358,6 @@
 <div class="toast" id="toast" role="status"></div>
 <script>
 "use strict";
-if (/^#c=/.test(location.hash)) location.replace("../cards/" + location.hash);
 const SCHEMA_URL = "../schema/vulcan-backup-2.json";
 const PUBLIC_SCHEMA = "https://vulcanlauncher.dev/schema/vulcan-backup-2.json";
 const STORAGE_KEY = "vulcan-designer";

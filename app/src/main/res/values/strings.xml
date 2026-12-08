@@ -854,52 +854,6 @@
         <item quantity="other">%1$d of %2$d screens</item>
     </plurals>
 
-    <!-- Cards (offline native JSON DSL cards — zero WebViews, zero APKs) -->
-    <string name="cards">Cards</string>
-    <string name="cards_info">Offline JSON cards for Home</string>
-    <string name="cards_intro">Vulcan Cards are lightweight offline JSON cards rendered with Vulcan\'s native blocks. Zero extra apps, zero WebViews, and zero internet access.</string>
-    <string name="cards_builtin">Starter cards</string>
-    <string name="cards_custom">Imported cards</string>
-    <string name="cards_custom_empty">No imported cards yet</string>
-    <string name="cards_custom_empty_info">Import a .json card file, or paste a share URL.</string>
-    <string name="cards_import_file">Import .json file</string>
-    <string name="cards_import_file_short">Import .json</string>
-    <string name="cards_import_file_info">Pick a card authored on your laptop</string>
-    <string name="cards_import_paste">Paste URL or JSON</string>
-    <string name="cards_import_paste_short">Paste URL</string>
-    <string name="cards_import_paste_info">Paste a share URL or vulcan-card-1 JSON</string>
-    <string name="cards_add_short">Add</string>
-    <string name="cards_add_card_a11y">Add %1$s to Home</string>
-    <string name="cards_delete_confirm_title">Remove %1$s?</string>
-    <string name="cards_delete_confirm_msg">Copies already placed on Home will stop showing this card.</string>
-    <string name="cards_paste_hint">Paste a card URL or JSON source</string>
-    <string name="cards_import">Import</string>
-    <string name="cards_imported">Imported card: %1$s</string>
-    <string name="cards_import_invalid">Invalid card: %1$s</string>
-    <string name="cards_preview_title">Import %1$s?</string>
-    <string name="cards_preview_meta">ID: %1$s · %2$d×%3$d · refresh: %4$s · %5$s</string>
-    <string name="cards_preview_no_actions">Tap actions: none</string>
-    <string name="cards_preview_actions">Tap actions: %1$s</string>
-    <string name="cards_preview_replaces">Warning: replaces existing card \"%1$s\" on Home.</string>
-    <string name="cards_preview_cap_warning">Saved card limit reached: importing will remove \"%1$s\".</string>
-    <plurals name="cards_options_count">
-        <item quantity="one">%1$d option</item>
-        <item quantity="other">%1$d options</item>
-    </plurals>
-    <string name="cards_add_home">Add card</string>
-    <string name="cards_edit_params">Customize</string>
-    <string name="cards_share_link">Share link</string>
-    <string name="cards_share_copied">Card link copied</string>
-    <string name="cards_share_too_large">Card is too large for a link</string>
-    <string name="cards_delete">Delete card</string>
-    <string name="cards_missing">Card removed</string>
-    <string name="cards_badge_dsl">Native Card</string>
-    <string name="cards_limit">Card limit reached</string>
-    <string name="ext_card_surface">Card style</string>
-    <string name="ext_surface_card">Card</string>
-    <string name="ext_surface_tint">Translucent</string>
-    <string name="ext_surface_floating">Floating</string>
-
     <!-- Consolidated Settings rows & sheets (Home, Dock, App drawer) -->
     <string name="stepper_decrease">Decrease %1$s</string>
     <string name="stepper_increase">Increase %1$s</string>
