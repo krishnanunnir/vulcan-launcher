@@ -162,7 +162,7 @@ fun MainActivity.editItem(
                     it.put("icon", "")
                     store.putObj("custom", repo.customs)
                     repo.loadApps(listOf(item.pkg))
-                    drawer.refresh()
+                    drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
                 }
         replace(
             item.copy(
@@ -188,7 +188,7 @@ fun MainActivity.editApp(app: App) {
         repo.customs.put(app.key, JSONObject().put("label", l).put("icon", ic))
         store.putObj("custom", repo.customs)
         repo.loadApps(listOf(app.pkg))
-        drawer.refresh()
+        drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
         render()
     }
 }

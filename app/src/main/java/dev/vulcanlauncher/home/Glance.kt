@@ -131,7 +131,21 @@ val MainActivity.clocks
 /**
  * One worker for the glance line's lookups (a media-session and a calendar query), which are binder and provider calls.
  */
-private val glanceWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
+private val glanceWorker =
+    java.util.concurrent
+        .ThreadPoolExecutor(
+            1,
+            1,
+            10L,
+            java.util.concurrent.TimeUnit.SECONDS,
+            java.util.concurrent.LinkedBlockingQueue(),
+        ) { r ->
+            Thread(r, "vulcan-glance").apply {
+                isDaemon = true
+                priority = Thread.NORM_PRIORITY - 1
+            }
+        }
+        .apply { allowCoreThreadTimeOut(true) }
 
 /** The clock's status line (the glance). Home keeps one, as `glance`. */
 class Glance(private val a: MainActivity) {

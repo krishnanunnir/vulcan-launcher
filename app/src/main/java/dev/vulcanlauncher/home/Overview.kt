@@ -52,7 +52,8 @@ private class PageDrag(val index: Int, private val source: View, color: Int) : V
  */
 @SuppressLint("SetTextI18n")
 fun MainActivity.showOverview(enter: Boolean = true, pop: Int = -1) {
-    drawer.hide(animate = false)
+    flushDeferredRender()
+    drawerOrNull?.hide(animate = false)
     // A reopen replaces it at once; only leaving fades it out.
     if (!enter) closeOverlay(animate = false)
     // Three tiles per row, each with 6 dp margins on both sides.

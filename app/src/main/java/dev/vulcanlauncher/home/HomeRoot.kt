@@ -18,7 +18,8 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
     private val env =
         object : HomeTouchEnv {
             override fun shows() =
-                if (a.overlays.panel != null || a.overlays.menu != null) HomeShows.OVERLAY else a.drawer.touchState
+                if (a.overlays.panel != null || a.overlays.menu != null) HomeShows.OVERLAY
+                else a.drawerOrNull?.touchState ?: HomeShows.HOME
 
             override fun overlayOpen() = a.overlays.panel != null || a.overlays.menu != null
 
@@ -170,7 +171,11 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
     private val exclude =
         android.view.ViewTreeObserver.OnPreDrawListener {
             if (android.os.Build.VERSION.SDK_INT >= 29) {
-                val normal = a.overlays.panel == null && a.overlays.menu == null && !a.drawer.visible && !a.welcoming
+                val normal =
+                    a.overlays.panel == null &&
+                        a.overlays.menu == null &&
+                        a.drawerOrNull?.visible != true &&
+                        !a.welcoming
                 if (
                     normal != lastExclNormal ||
                         defaultHome != lastExclDefault ||

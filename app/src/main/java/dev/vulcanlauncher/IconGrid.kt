@@ -24,9 +24,36 @@ class IconGridActivity : VulcanActivity() {
     override val home
         get() = checkNotNull(MainActivity.running?.get())
 
-    private val loader = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val loader =
+        java.util.concurrent
+            .ThreadPoolExecutor(
+                1,
+                1,
+                5L,
+                java.util.concurrent.TimeUnit.SECONDS,
+                java.util.concurrent.LinkedBlockingQueue(),
+            ) { r ->
+                Thread(r, "vulcan-icongrid").apply { isDaemon = true }
+            }
+            .apply { allowCoreThreadTimeOut(true) }
     /** Who asked for this pick; a later grid has its own. */
     private var picked: ((String) -> Unit)? = null
+    private var userLeft = false
+
+    override fun onResume() {
+        super.onResume()
+        userLeft = false
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        userLeft = true
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (userLeft && !isChangingConfigurations) finish()
+    }
 
     override fun onCreate(state: android.os.Bundle?) {
         super.onCreate(state)

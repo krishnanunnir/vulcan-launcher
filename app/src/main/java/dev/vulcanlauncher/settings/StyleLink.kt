@@ -166,7 +166,7 @@ fun SettingsActivity.pasteStyle() {
                     if (changes["nightMode"] == "sun") add(android.Manifest.permission.ACCESS_COARSE_LOCATION)
                 }
                     .filterNot(::granted)
-                if (perms.isNotEmpty()) requestPermissions(perms.toTypedArray(), MainActivity.REQ_PERMISSION)
+                if (perms.isNotEmpty()) requestPermissionsSafely(perms.toTypedArray(), MainActivity.REQ_PERMISSION)
                 if (changes["hideClock"] == "on" && !granted(android.Manifest.permission.WRITE_SECURE_SETTINGS))
                     dialog()
                         .setTitle(R.string.setup_needed)

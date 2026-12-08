@@ -52,7 +52,6 @@ import dev.vulcanlauncher.ui.tick
 import dev.vulcanlauncher.ui.well
 import java.lang.ref.WeakReference
 import java.util.Locale
-import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -70,7 +69,21 @@ import kotlin.math.roundToInt
  */
 const val ICON_PACK_PAGE = "IconPack"
 
-private val PACK_LOADER = Executors.newSingleThreadExecutor()
+private val PACK_LOADER =
+    java.util.concurrent
+        .ThreadPoolExecutor(
+            1,
+            1,
+            10L,
+            java.util.concurrent.TimeUnit.SECONDS,
+            java.util.concurrent.LinkedBlockingQueue(),
+        ) { r ->
+            Thread(r, "vulcan-pack-preview").apply {
+                isDaemon = true
+                priority = Thread.NORM_PRIORITY - 1
+            }
+        }
+        .apply { allowCoreThreadTimeOut(true) }
 private val MAIN_HANDLER = Handler(Looper.getMainLooper())
 
 private val SYSTEM_SWATCH_COLORS =

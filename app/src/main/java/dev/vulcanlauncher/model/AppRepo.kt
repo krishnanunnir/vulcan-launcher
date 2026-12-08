@@ -29,15 +29,18 @@ class App(val info: LauncherActivityInfo, val serial: Long, labelOf: (App) -> St
 }
 
 /**
- * How many finished icons (about 110 kB each) the in-memory cache holds: roughly a thirty-second of the heap, between
- * 64 and 112 icons (about 7 to 12 MB), which is two to three drawer screens. The drawer prefetches the next screen off
- * the UI thread and the disk cache serves the rest, so more than that only held memory (30 MB after one scroll through
- * 600 apps).
+ * How many finished icons (~144 kB each at 480 dpi) the in-memory cache holds: roughly a forty-eighth of the heap,
+ * between 36 and 64 icons (~5 to 9 MB), which covers one to two drawer screens. The drawer prefetches the next screen
+ * off the UI thread and the disk cache serves the rest, so holding more only pinned unswappable GPU memory.
  */
-fun iconCacheCapacity(maxMemoryBytes: Long): Int = ((maxMemoryBytes / 32) / (110 * 1024)).coerceIn(64, 112).toInt()
+fun iconCacheCapacity(maxMemoryBytes: Long): Int = ((maxMemoryBytes / 48) / (144 * 1024)).coerceIn(36, 64).toInt()
 
-/** Icons kept in memory while home is hidden: a full drawer screen plus home/dock, so coming back draws fast. */
-const val ICONS_KEPT_HIDDEN = 48
+/**
+ * Icons kept in [iconCache] while home is hidden: 0, because visible home and dock `IconView`s already hold strong
+ * references to their own drawables. Dropping drawer icons from the cache frees GPU `AHardwareBuffer` memory in the
+ * background while returning to home stays instant.
+ */
+const val ICONS_KEPT_HIDDEN = 0
 
 /**
  * The installed apps of every profile, with their labels, icons and shortcuts. Owns the icon caches. [context] is the
@@ -58,9 +61,11 @@ class AppRepo(
     private val ui = android.os.Handler(android.os.Looper.getMainLooper())
     private lateinit var icons: Icons
 
-    /** Currently active parsed icon pack, if any (reused by Icon pack settings to avoid duplicate APK parses). */
+    /**
+     * Currently loaded parsed icon pack, if already in memory (reused by Icon pack settings without forcing a parse).
+     */
     val activeIconPack: dev.vulcanlauncher.icons.IconPack?
-        get() = if (::icons.isInitialized) icons.pack else null
+        get() = if (::icons.isInitialized) icons.loadedPack else null
 
     /**
      * New settings: [icons] draws from now on. Follow with [loadApps]. Only a change that shapes icons
@@ -72,7 +77,9 @@ class AppRepo(
             val same = ::icons.isInitialized && this.icons.signature == icons.signature
             this.icons = icons
             if (same) return@synchronized
-            appCache = AppCache(context, icons.signature)
+            if (::appCache.isInitialized) appCache.cancel()
+            appCache =
+                AppCache(context, icons.signature) { synchronized(this@AppRepo) { this@AppRepo.icons }.dropPacks() }
             generation++
             restyled = true
         }
@@ -83,11 +90,13 @@ class AppRepo(
     private var generation = 0
 
     /**
-     * Memory pressure: drops every icon held in memory ([all]) or all but the [ICONS_KEPT_HIDDEN] used last. The disk
-     * cache stays.
+     * Memory pressure: drops every icon held in memory ([all]) or all but the [ICONS_KEPT_HIDDEN] used last. Returns
+     * true if any icon was evicted. The disk cache stays.
      */
-    fun trim(all: Boolean) {
+    fun trim(all: Boolean): Boolean {
+        val had = iconCache.size()
         if (all) iconCache.evictAll() else iconCache.trimToSize(ICONS_KEPT_HIDDEN)
+        return iconCache.size() < had
     }
 
     /** The launcher activities of [pkg] in profile [user]. */
@@ -129,6 +138,7 @@ class AppRepo(
     private val dateIconsFile = java.io.File(java.io.File(context.cacheDir, "apps"), "date-icons.bin")
     private var dateIconsLoaded = false
     private var dateIconsVerify: Runnable? = null
+    private var keepOnlyTask: Runnable? = null
     @Volatile private var destroyed = false
     /** Called on the UI thread when deferred date-icon verification discovers a changed calendar app. */
     var onDateIconsChanged: (() -> Unit)? = null
@@ -137,6 +147,9 @@ class AppRepo(
         destroyed = true
         dateIconsVerify?.let(ui::removeCallbacks)
         dateIconsVerify = null
+        keepOnlyTask?.let(ui::removeCallbacks)
+        keepOnlyTask = null
+        if (::appCache.isInitialized) appCache.cancel()
         onDateIconsChanged = null
     }
 
@@ -192,17 +205,33 @@ class AppRepo(
         }
     }
 
+    /** Raw per-profile activity list fetched off the UI thread so cold-start Binder IPC overlaps with setup. */
+    class PrefetchedApps(
+        val profiles: List<UserHandle>,
+        val byProfile: Map<UserHandle, Pair<Long, List<LauncherActivityInfo>>>,
+    )
+
     /** [changed]: the only packages whose icons may have changed; null drops every cached icon. */
-    fun loadApps(changed: Collection<String>? = null) {
-        val profiles = launcherApps.profiles
+    fun loadApps(
+        changed: Collection<String>? = null,
+        prefetched: java.util.concurrent.Future<PrefetchedApps>? = null,
+    ) {
+        val pre = prefetched?.let {
+            runCatching { it.get(500L, java.util.concurrent.TimeUnit.MILLISECONDS) }
+                .onFailure { _ -> it.cancel(false) }
+                .getOrNull()
+        }
+        val profiles = pre?.profiles ?: launcherApps.profiles
         spaces.load(profiles)
         // A locked Private Space shows none of its apps, anywhere.
         apps =
             profiles
                 .filter { it != spaces.privateUser || !spaces.privateLocked }
                 .flatMap { user ->
-                    val s = serial(user)
-                    launcherApps.getActivityList(null, user).map { App(it, s, appCache::label) }
+                    val pair = pre?.byProfile?.get(user)
+                    val s = pair?.first ?: serial(user)
+                    val list = pair?.second ?: launcherApps.getActivityList(null, user)
+                    list.map { App(it, s, appCache::label) }
                 } // one binder call per profile, not per app
                 .filter { it.pkg != context.packageName }
                 .associateBy { it.key }
@@ -274,7 +303,15 @@ class AppRepo(
             // Held icons stay good unless their style or a custom icon (a restored backup) changed.
             if (restyled || customs.toString() != customsWere) iconCache.evictAll()
             restyled = false
-            appCache.keepOnly(apps.keys)
+            // Defer disk-cache pruning past startup so cold start doesn't spawn the cache writer thread or scan
+            // cacheDir/apps/ while home is decoding visible icons.
+            keepOnlyTask?.let(ui::removeCallbacks)
+            val task = Runnable {
+                keepOnlyTask = null
+                if (!destroyed) appCache.keepOnly(apps.keys.toSet())
+            }
+            keepOnlyTask = task
+            ui.postDelayed(task, 4000L)
         } else {
             val changedSet = if (changed is Set<String>) changed else changed.toSet()
             iconCache.snapshot().keys.filter { it.substringBefore('/') in changedSet }.forEach(iconCache::remove)
@@ -433,12 +470,16 @@ class AppRepo(
     }
         .getOrNull()
 
-    /** Warms the icons of [apps] on a worker thread, so scrolling the drawer does not decode them on the UI thread. */
+    /** Returns [a]'s icon from memory without decoding, applying work-profile greying if paused, or null on a miss. */
+    fun cachedIcon(a: App): Drawable? =
+        iconCache.get(a.key)?.let { d ->
+            if (spaces.state(a.info.user) != SpaceState.OFF) d else greyed(d.constantState!!.newDrawable(resources))
+        }
+
     /** [a]'s icon if it's in memory; else null, and [ready] gets it on the UI thread once loaded off it. */
     fun iconLater(a: App, stillNeeded: () -> Boolean = { true }, ready: (Drawable) -> Unit): Drawable? =
-        if (iconCache.get(a.key) != null) icon(a)
-        else
-            null.also {
+        cachedIcon(a)
+            ?: null.also {
                 iconLoader.execute {
                     if (!stillNeeded()) return@execute
                     val d = icon(a)
@@ -453,29 +494,48 @@ class AppRepo(
         val missing = ArrayList<App>()
         for (app in apps) if (iconCache.get(app.key) == null) missing.add(app)
         if (missing.isEmpty()) return
-        // Split across the pool so two cores decode/upload icons in parallel while scrolling.
-        if (missing.size <= 4) {
-            iconLoader.execute { for (app in missing) if (iconCache.get(app.key) == null) icon(app) }
-        } else {
-            val mid = missing.size / 2
-            iconLoader.execute { for (i in 0 until mid) if (iconCache.get(missing[i].key) == null) icon(missing[i]) }
-            iconLoader.execute {
-                for (i in mid until missing.size) if (iconCache.get(missing[i].key) == null) icon(missing[i])
-            }
-        }
+        iconLoader.execute { for (app in missing) if (iconCache.get(app.key) == null) icon(app) }
     }
 
     companion object {
         private val greyFilter =
             android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) })
 
-        /** Shared across MainActivity recreations so recreating home doesn't leak worker threads. */
+        /**
+         * Shared expiring single-thread worker for off-thread icon decodes. A single expiring thread avoids holding
+         * multiple permanent native allocator/gralloc thread arenas when idle while still decoding drawer icons off the
+         * UI thread during scroll.
+         */
         private val iconLoader =
-            java.util.concurrent.Executors.newFixedThreadPool(2) { r ->
-                Thread(r, "vulcan-icons").apply {
-                    isDaemon = true
-                    priority = Thread.NORM_PRIORITY - 1
+            java.util.concurrent
+                .ThreadPoolExecutor(
+                    1,
+                    1,
+                    10L,
+                    java.util.concurrent.TimeUnit.SECONDS,
+                    java.util.concurrent.LinkedBlockingQueue(),
+                ) { r ->
+                    Thread(r, "vulcan-icons").apply {
+                        isDaemon = true
+                        priority = Thread.NORM_PRIORITY - 1
+                    }
                 }
+                .apply { allowCoreThreadTimeOut(true) }
+
+        /**
+         * Kicks off per-profile `getActivityList` off the UI thread before `Store` / `Looks` / `AppRepo` are even
+         * constructed, so cold start overlaps the PackageManagerService Binder round-trip with preference loading.
+         */
+        fun prefetchApps(launcherApps: LauncherApps, um: UserManager): java.util.concurrent.Future<PrefetchedApps> =
+            iconLoader.submit<PrefetchedApps> {
+                val profiles = launcherApps.profiles
+                val map = HashMap<UserHandle, Pair<Long, List<LauncherActivityInfo>>>(profiles.size)
+                for (user in profiles) {
+                    runCatching { launcherApps.getActivityList(null, user) }
+                        .getOrNull()
+                        ?.let { list -> map[user] = um.getSerialNumberForUser(user) to list }
+                }
+                PrefetchedApps(profiles, map)
             }
     }
 

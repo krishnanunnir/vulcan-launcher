@@ -7,8 +7,6 @@ import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
-import dev.vulcanlauncher.model.SvgOp
-import dev.vulcanlauncher.model.parseSvgPathOps
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -26,29 +24,7 @@ class Symbol(private val name: String, private val color: Int, private val size:
     private var opacity = 255
     private val tmpRect = RectF()
     private val tmpPath = Path()
-    private val customFilled = name.startsWith("svgf:")
-    private val customPath: Path? =
-        when {
-            name.startsWith("svg:") -> buildSvgPath(name.removePrefix("svg:"))
-            name.startsWith("svgf:") -> buildSvgPath(name.removePrefix("svgf:"))
-            else -> null
-        }
     private lateinit var c: Canvas
-
-    private fun buildSvgPath(d: String): Path? {
-        val ops = parseSvgPathOps(d) ?: return null
-        return Path().apply {
-            for (op in ops) {
-                when (op) {
-                    is SvgOp.Move -> moveTo(op.x, op.y)
-                    is SvgOp.Line -> lineTo(op.x, op.y)
-                    is SvgOp.Cubic -> cubicTo(op.x1, op.y1, op.x2, op.y2, op.x, op.y)
-                    is SvgOp.Quad -> quadTo(op.x1, op.y1, op.x, op.y)
-                    SvgOp.Close -> close()
-                }
-            }
-        }
-    }
 
     override fun getIntrinsicWidth() = size
 
@@ -124,13 +100,6 @@ class Symbol(private val name: String, private val color: Int, private val size:
         paint.alpha = (color ushr 24) * opacity / 255
         // The back arrow points the way back: right in right-to-left languages.
         if (name == "back" && layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL) canvas.scale(-1f, 1f, 12f, 12f)
-        customPath?.let { p ->
-            canvas.clipRect(0f, 0f, 24f, 24f)
-            if (customFilled) fill() else stroke()
-            canvas.drawPath(p, paint)
-            canvas.restore()
-            return
-        }
         when (name) {
             "add" -> {
                 line(12f, 5f, 12f, 19f)
@@ -409,94 +378,6 @@ class Symbol(private val name: String, private val color: Int, private val size:
                 circle(12f, 12f, 9f)
                 c.drawOval(RectF(8f, 3f, 16f, 21f), paint.apply { style = Paint.Style.STROKE })
                 line(3f, 12f, 21f, 12f)
-            }
-            "cloud" -> {
-                path {
-                    moveTo(6.5f, 18f)
-                    lineTo(17.5f, 18f)
-                    arcTo(RectF(14f, 11f, 21f, 18f), 90f, -180f)
-                    arcTo(RectF(7f, 6.5f, 16.5f, 16f), 0f, -165f)
-                    arcTo(RectF(3f, 10.5f, 10f, 18f), 255f, -165f)
-                    close()
-                }
-            }
-            "partly_cloudy" -> {
-                arc(10.5f, 4.5f, 17.5f, 11.5f, 200f, 190f)
-                line(14f, 2f, 14f, 3.2f)
-                line(19.5f, 4.5f, 18.6f, 5.4f)
-                line(21f, 9f, 19.5f, 9f)
-                path {
-                    moveTo(6f, 19f)
-                    lineTo(16.5f, 19f)
-                    arcTo(RectF(13f, 12.5f, 19.5f, 19f), 90f, -180f)
-                    arcTo(RectF(6.5f, 9f, 15f, 17.5f), 0f, -165f)
-                    arcTo(RectF(3f, 12.5f, 9.5f, 19f), 255f, -165f)
-                    close()
-                }
-            }
-            "rain" -> {
-                path {
-                    moveTo(6.5f, 14.5f)
-                    lineTo(17.5f, 14.5f)
-                    arcTo(RectF(14f, 8.5f, 20.5f, 14.5f), 90f, -180f)
-                    arcTo(RectF(7f, 4.5f, 16f, 13.5f), 0f, -165f)
-                    arcTo(RectF(3.5f, 8.5f, 9.5f, 14.5f), 255f, -165f)
-                    close()
-                }
-                line(8f, 17.5f, 7f, 20.5f)
-                line(12.5f, 17.5f, 11.5f, 20.5f)
-                line(17f, 17.5f, 16f, 20.5f)
-            }
-            "storm" -> {
-                path {
-                    moveTo(6.5f, 14f)
-                    lineTo(17.5f, 14f)
-                    arcTo(RectF(14f, 8f, 20.5f, 14f), 90f, -180f)
-                    arcTo(RectF(7f, 4f, 16f, 13f), 0f, -165f)
-                    arcTo(RectF(3.5f, 8f, 9.5f, 14f), 255f, -165f)
-                    close()
-                }
-                poly(13f, 14.5f, 10f, 18.5f, 12.5f, 18.5f, 11f, 22f)
-            }
-            "snow" -> {
-                line(12f, 4f, 12f, 20f)
-                line(5f, 8f, 19f, 16f)
-                line(19f, 8f, 5f, 16f)
-            }
-            "moon" -> {
-                path {
-                    moveTo(19f, 14.5f)
-                    arcTo(RectF(4.5f, 4.5f, 19.5f, 19.5f), 25f, 240f)
-                    quadTo(12f, 14f, 19f, 14.5f)
-                    close()
-                }
-            }
-            "wind" -> {
-                line(3f, 9f, 15.5f, 9f)
-                arc(13f, 5f, 18f, 9f, 270f, 180f)
-                line(3f, 13.5f, 18.5f, 13.5f)
-                arc(16f, 13.5f, 21f, 18f, 270f, 180f)
-                line(3f, 17.5f, 11f, 17.5f)
-            }
-            "droplet" -> {
-                path {
-                    moveTo(12f, 3.5f)
-                    cubicTo(12f, 3.5f, 6f, 10.5f, 6f, 14.5f)
-                    arcTo(RectF(6f, 8.5f, 18f, 20.5f), 180f, -180f)
-                    cubicTo(18f, 10.5f, 12f, 3.5f, 12f, 3.5f)
-                    close()
-                }
-            }
-            "flame" -> {
-                path {
-                    moveTo(12f, 3.5f)
-                    cubicTo(16f, 7.5f, 18f, 11f, 18f, 14.5f)
-                    arcTo(RectF(6f, 8.5f, 18f, 20.5f), 0f, 180f)
-                    cubicTo(6f, 11f, 8f, 8.5f, 10f, 7f)
-                    quadTo(9.5f, 10f, 11.5f, 11f)
-                    quadTo(11f, 7f, 12f, 3.5f)
-                    close()
-                }
             }
             else -> dot(12f, 12f, 4f)
         }

@@ -404,15 +404,6 @@
         ],
         "description": "Action run when the icon is swiped up."
       },
-      "surface": {
-        "description": "Visual surface of a placed Home card: card, tint, or floating.",
-        "enum": [
-          "",
-          "card",
-          "tint",
-          "floating"
-        ]
-      },
       "w": {
         "default": 1,
         "type": "integer",
@@ -427,7 +418,7 @@
         "minimum": 0
       },
       "action": {
-        "description": "An action icon's code (see reference.actions), clock for the clock item, or card for a placed local Vulcan Card (with cls holding the card ID and shortcutId holding the instance ID).",
+        "description": "An action icon's code (see reference.actions), or clock for the clock item.",
         "type": "string"
       },
       "page": {
@@ -4625,29 +4616,6 @@
         "nowCustom": {
           "type": "array",
           "items": {"$ref": "#/$defs/item"}
-        },
-        "cards": {
-          "description": "User-imported portable Vulcan Card JSON DSL templates.",
-          "type": "array",
-          "items": {"type": "string"}
-        },
-        "cardParams": {
-          "description": "Per-instance parameter overrides for placed Vulcan Cards.",
-          "type": "object",
-          "additionalProperties": {
-            "type": "object",
-            "additionalProperties": {"type": "string"}
-          }
-        },
-        "cardState": {
-          "description": "Local counter state for interactive Vulcan Cards.",
-          "type": "object",
-          "properties": {
-            "counters": {
-              "type": "object",
-              "additionalProperties": {"type": "integer"}
-            }
-          }
         }
       }
     },
