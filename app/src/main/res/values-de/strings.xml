@@ -983,4 +983,15 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="sec_icon_pack_builtin">Integrierte Pakete</string>
     <string name="sec_icon_pack_installed">Installierte Icon-Pakete</string>
     <string name="sec_icon_pack_options">Paketoptionen</string>
+    <string name="night_day_label">Tag</string>
+    <string name="night_dark_label">Nacht</string>
+    <string name="night_on_short">Immer an</string>
+    <string name="night_system_short">System</string>
+    <string name="night_sun_short">Sonne</string>
+    <string name="night_sunrise">Sonnenaufgang</string>
+    <string name="night_sunset">Sonnenuntergang</string>
+    <string name="night_schedule_summary">%1$s · %2$s – %3$s</string>
+    <string name="night_schedule_unused">Die Zeitangaben für Beginn und Ende werden nur verwendet, wenn der Nachtmodus auf „Zeitplan“ eingestellt ist.</string>
+    <string name="night_sun_note">Der ungefähre Standort des Geräts wird verwendet, um die lokalen Sonnenuntergangs- und Sonnenaufgangszeiten zu bestimmen.</string>
+    <string name="sec_colors_night">Farben und Nachtmodus</string>
 </resources>

@@ -1032,4 +1032,15 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="sec_icon_pack_builtin">Встроенные</string>
     <string name="sec_icon_pack_installed">Установленные наборы</string>
     <string name="sec_icon_pack_options">Параметры набора</string>
+    <string name="night_day_label">День</string>
+    <string name="night_dark_label">Ночь</string>
+    <string name="night_on_short">Всегда</string>
+    <string name="night_system_short">Система</string>
+    <string name="night_sun_short">По солнцу</string>
+    <string name="night_sunrise">Восход</string>
+    <string name="night_sunset">Закат</string>
+    <string name="night_schedule_summary">%1$s · %2$s – %3$s</string>
+    <string name="night_schedule_unused">Время начала и окончания используется только при выборе режима «По расписанию».</string>
+    <string name="night_sun_note">Для определения местного времени заката и рассвета используется приблизительное местоположение устройства.</string>
+    <string name="sec_colors_night">Цвета и ночной режим</string>
 </resources>
