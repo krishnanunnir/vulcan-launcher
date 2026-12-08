@@ -1071,4 +1071,13 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="sheet_tab_size">Размер</string>
     <string name="tab_icon_legacy_shadow">Значки старого типа и тень</string>
     <string name="tab_icon_shape">Форма</string>
+    <string name="sample_app_camera">Камера</string>
+    <string name="sample_app_chat">Чат</string>
+    <string name="sample_app_clock">Часы</string>
+    <string name="sample_app_maps">Карты</string>
+    <string name="sample_app_music">Музыка</string>
+    <string name="sample_app_phone">Телефон</string>
+    <string name="sample_app_recorder">Диктофон</string>
+    <string name="sample_app_web">Браузер</string>
+    <string name="sample_clock_date">Пн, 7 дек.</string>
 </resources>
