@@ -889,4 +889,15 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="status_bar_wall_dark">Dunkles Hintergrundbild</string>
     <string name="status_bar_wall_light">Helles Hintergrundbild</string>
     <string name="widget_frame_summary">Eckenradius: %1$d dp · Innenabstand: %2$d%%</string>
+    <string name="drawer_arrange_manual_hint">Ziehe Apps in die gewünschte Reihenfolge</string>
+    <string name="drawer_fast_scroll_pages">Im Modus „Horizontale Seiten“ nicht verwendet</string>
+    <string name="drawer_label_same_as_home">Wie auf dem Startbildschirm</string>
+    <string name="drawer_opacity_fixed">Durch den Stil festgelegt</string>
+    <string name="drawer_search_off_unused">Wird bei deaktivierter Suchleiste nicht verwendet</string>
+    <string name="sec_drawer_appearance">Aussehen und Layout</string>
+    <string name="sec_drawer_browsing">Navigation und Sortierung</string>
+    <string name="sec_drawer_groups">Gruppen und Apps</string>
+    <string name="sheet_drawer_grid">Raster und Symbole</string>
+    <string name="sheet_drawer_search">Suche in der App-Übersicht</string>
+    <string name="sheet_drawer_style">Stil und Transparenz der App-Übersicht</string>
 </resources>
