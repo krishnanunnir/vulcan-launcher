@@ -105,7 +105,7 @@ fun MainActivity.showWelcome() {
 fun MainActivity.showImport(picked: ImportedBackup) {
     root.findViewWithTag<View>(WELCOME)?.let(root::removeView)
     // An open drawer under the review would take its search's keyboard back over it.
-    if (drawer.visible) drawer.hide(animate = false)
+    if (drawerOrNull?.visible == true) drawerOrNull?.hide(animate = false)
     addWelcome(WelcomeView(this, picked))
 }
 

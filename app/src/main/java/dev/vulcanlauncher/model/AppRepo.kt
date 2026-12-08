@@ -136,6 +136,7 @@ class AppRepo(
     private val dateIconsFile = java.io.File(java.io.File(context.cacheDir, "apps"), "date-icons.bin")
     private var dateIconsLoaded = false
     private var dateIconsVerify: Runnable? = null
+    private var keepOnlyTask: Runnable? = null
     @Volatile private var destroyed = false
     /** Called on the UI thread when deferred date-icon verification discovers a changed calendar app. */
     var onDateIconsChanged: (() -> Unit)? = null
@@ -144,6 +145,8 @@ class AppRepo(
         destroyed = true
         dateIconsVerify?.let(ui::removeCallbacks)
         dateIconsVerify = null
+        keepOnlyTask?.let(ui::removeCallbacks)
+        keepOnlyTask = null
         onDateIconsChanged = null
     }
 
@@ -199,17 +202,32 @@ class AppRepo(
         }
     }
 
+    /** Raw per-profile activity list fetched off the UI thread so cold-start Binder IPC overlaps with setup. */
+    class PrefetchedApps(
+        val profiles: List<UserHandle>,
+        val byProfile: Map<UserHandle, Pair<Long, List<LauncherActivityInfo>>>,
+    )
+
+    /** Starts fetching launchable activities off the UI thread; pass the returned Future into [loadApps]. */
+    fun prefetchApps(): java.util.concurrent.Future<PrefetchedApps> = prefetchApps(launcherApps, um)
+
     /** [changed]: the only packages whose icons may have changed; null drops every cached icon. */
-    fun loadApps(changed: Collection<String>? = null) {
-        val profiles = launcherApps.profiles
+    fun loadApps(
+        changed: Collection<String>? = null,
+        prefetched: java.util.concurrent.Future<PrefetchedApps>? = null,
+    ) {
+        val pre = prefetched?.let { runCatching { it.get() }.getOrNull() }
+        val profiles = pre?.profiles ?: launcherApps.profiles
         spaces.load(profiles)
         // A locked Private Space shows none of its apps, anywhere.
         apps =
             profiles
                 .filter { it != spaces.privateUser || !spaces.privateLocked }
                 .flatMap { user ->
-                    val s = serial(user)
-                    launcherApps.getActivityList(null, user).map { App(it, s, appCache::label) }
+                    val pair = pre?.byProfile?.get(user)
+                    val s = pair?.first ?: serial(user)
+                    val list = pair?.second ?: launcherApps.getActivityList(null, user)
+                    list.map { App(it, s, appCache::label) }
                 } // one binder call per profile, not per app
                 .filter { it.pkg != context.packageName }
                 .associateBy { it.key }
@@ -281,7 +299,16 @@ class AppRepo(
             // Held icons stay good unless their style or a custom icon (a restored backup) changed.
             if (restyled || customs.toString() != customsWere) iconCache.evictAll()
             restyled = false
-            appCache.keepOnly(apps.keys)
+            // Defer disk-cache pruning past startup so cold start doesn't spawn the cache writer thread or scan
+            // cacheDir/apps/ while home is decoding visible icons.
+            keepOnlyTask?.let(ui::removeCallbacks)
+            val keys = apps.keys.toSet()
+            val task = Runnable {
+                keepOnlyTask = null
+                if (!destroyed) appCache.keepOnly(keys)
+            }
+            keepOnlyTask = task
+            ui.postDelayed(task, 4000L)
         } else {
             val changedSet = if (changed is Set<String>) changed else changed.toSet()
             iconCache.snapshot().keys.filter { it.substringBefore('/') in changedSet }.forEach(iconCache::remove)
@@ -487,6 +514,20 @@ class AppRepo(
                     }
                 }
                 .apply { allowCoreThreadTimeOut(true) }
+
+        /**
+         * Kicks off per-profile `getActivityList` off the UI thread before `Store` / `Looks` / `AppRepo` are even
+         * constructed, so cold start overlaps the PackageManagerService Binder round-trip with preference loading.
+         */
+        fun prefetchApps(launcherApps: LauncherApps, um: UserManager): java.util.concurrent.Future<PrefetchedApps> =
+            iconLoader.submit<PrefetchedApps> {
+                val profiles = launcherApps.profiles
+                val map = HashMap<UserHandle, Pair<Long, List<LauncherActivityInfo>>>(profiles.size)
+                for (user in profiles) {
+                    map[user] = um.getSerialNumberForUser(user) to launcherApps.getActivityList(null, user)
+                }
+                PrefetchedApps(profiles, map)
+            }
     }
 
     /** Main activity of [pkg] in profile [user], for apps a backup names by package only. */

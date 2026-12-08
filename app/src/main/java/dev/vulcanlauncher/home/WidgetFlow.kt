@@ -92,7 +92,12 @@ class WidgetFlow(private val a: MainActivity) {
         val f = a.looks.int("widgetPadding") / 100f
         hv.setPadding((d.left * f).toInt(), (d.top * f).toInt(), (d.right * f).toInt(), (d.bottom * f).toInt())
         hv.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
-            if (r - l != or - ol || b - t != ob - ot) reportSize(hv, d)
+            if (r - l != or - ol || b - t != ob - ot) {
+                // On initial layout (0 -> size), AppWidgetHostView already inflated its cached RemoteViews for the
+                // saved size; posting reportSize avoids a redundant ~5 ms RemoteViews#applyActions during frame 1.
+                if (ol == 0 && or == 0 && ot == 0 && ob == 0) hv.post { if (hv.isAttachedToWindow) reportSize(hv, d) }
+                else reportSize(hv, d)
+            }
         }
         roundCorners(hv, a.looks.int("widgetRadius") * a.dp)
         return WidgetFrame(a).apply { addView(hv) }.also { widgetFrames[item.widgetId] = it }

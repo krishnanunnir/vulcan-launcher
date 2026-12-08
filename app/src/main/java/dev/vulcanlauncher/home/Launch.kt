@@ -54,7 +54,7 @@ fun MainActivity.launch(a: App, v: View?) {
         .isSuccess
     if (!ok) return
     store.countLaunch(a.key)
-    if (drawer.visible && looks.on("closeAfterLaunch")) drawer.hide()
+    if (drawerOrNull?.visible == true && looks.on("closeAfterLaunch")) drawerOrNull?.hide()
 }
 
 /**

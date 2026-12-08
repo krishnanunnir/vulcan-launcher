@@ -502,7 +502,7 @@ class HomeMenus(private val a: MainActivity) {
         val hidden = a.repo.spaces.hidden
         if (!hidden.remove(key)) hidden += key
         a.repo.spaces.setHidden(hidden)
-        a.drawer.refresh()
+        a.drawerOrNull?.refresh()
     }
 
     // ---- Home menu, widgets and shortcuts ----
