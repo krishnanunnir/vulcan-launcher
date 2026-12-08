@@ -940,4 +940,22 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="search_engine_unused">Aktiviere die Websuche, um eine Suchmaschine auszuwählen</string>
     <string name="search_widgets">Widgets suchen</string>
     <string name="sec_web_search">Websuche</string>
+    <string name="action_jump_page_info">Direkt zu einer bestimmten Startbildschirmseite wechseln</string>
+    <string name="action_open_app_info">Jede installierte App starten</string>
+    <string name="action_picker_assigned">Zugewiesen: %1$s</string>
+    <string name="action_picker_clear">Zurücksetzen</string>
+    <string name="action_picker_none_assigned">Keine Aktion zugewiesen</string>
+    <string name="action_shortcut_info">Direktwahl, neuer Tab, Nachricht verfassen usw.</string>
+    <string name="action_tab_apps">Apps</string>
+    <string name="action_tab_launcher">Launcher</string>
+    <string name="action_tab_system">System</string>
+    <string name="gesture_rotateccw_short">Gegen den Uhrzeigersinn drehen</string>
+    <string name="gesture_rotatecw_short">Im Uhrzeigersinn drehen</string>
+    <string name="gesture_swipeleft_short">Nach links wischen</string>
+    <string name="gesture_swipeleft_sub">Von der letzten Seite</string>
+    <string name="gesture_swiperight_short">Nach rechts wischen</string>
+    <string name="gesture_swiperight_sub">Von der ersten Seite</string>
+    <string name="sec_pinch_rotate">Zoomen und Drehen</string>
+    <string name="sec_swipes">Wischgesten</string>
+    <string name="sec_taps">Tippen</string>
 </resources>
