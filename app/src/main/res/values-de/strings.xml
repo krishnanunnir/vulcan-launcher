@@ -1010,4 +1010,16 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="shape_summary_reshape">Formänderung: %1$s</string>
     <string name="shape_summary_normalized">Normalisiert</string>
     <string name="shape_summary_shadow">Schatten</string>
+    <string name="sec_layout_appearance">Layout und Darstellung</string>
+    <string name="sec_behavior_orientation">Verhalten und Ausrichtung</string>
+    <string name="sec_on_device">Auf dem Gerät</string>
+    <string name="sheet_home_search_bar">Suchleiste auf dem Startbildschirm</string>
+    <string name="sheet_icons_labels">Symbole und Beschriftungen</string>
+    <string name="sheet_tab_background">Hintergrund</string>
+    <string name="sheet_tab_font_color">Schrift und Farbe</string>
+    <string name="sheet_tab_grid">Raster</string>
+    <string name="sheet_tab_padding">Abstände</string>
+    <string name="sheet_tab_size">Größe</string>
+    <string name="tab_icon_legacy_shadow">Ältere Symbole und Schatten</string>
+    <string name="tab_icon_shape">Form</string>
 </resources>

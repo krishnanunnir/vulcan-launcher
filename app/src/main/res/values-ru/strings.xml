@@ -1059,4 +1059,16 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="shape_summary_reshape">Изменение формы: %1$s</string>
     <string name="shape_summary_normalized">Нормализованы</string>
     <string name="shape_summary_shadow">Тень</string>
+    <string name="sec_layout_appearance">Макет и внешний вид</string>
+    <string name="sec_behavior_orientation">Поведение и ориентация</string>
+    <string name="sec_on_device">На устройстве</string>
+    <string name="sheet_home_search_bar">Строка поиска на главном экране</string>
+    <string name="sheet_icons_labels">Значки и подписи</string>
+    <string name="sheet_tab_background">Фон</string>
+    <string name="sheet_tab_font_color">Шрифт и цвет</string>
+    <string name="sheet_tab_grid">Сетка</string>
+    <string name="sheet_tab_padding">Отступы</string>
+    <string name="sheet_tab_size">Размер</string>
+    <string name="tab_icon_legacy_shadow">Значки старого типа и тень</string>
+    <string name="tab_icon_shape">Форма</string>
 </resources>
