@@ -1,0 +1,5 @@
+- Cuts background memory use by ~40% and idle memory by ~13%, fixing the v0.35 memory increase (#198)
+- Cuts cold-start time nearly in half with async icon shadows, lazy drawer setup, and deferred off-screen loading
+- Smoother app drawer opening and scrolling with off-thread icon decoding
+- Cuts APK size by ~29% (~940 KB to ~667 KB) via compressed translation assets
+- Offline Home Cards have been removed from the launcher and moved to a standalone app
