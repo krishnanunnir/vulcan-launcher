@@ -958,4 +958,13 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="sec_pinch_rotate">Zoomen und Drehen</string>
     <string name="sec_swipes">Wischgesten</string>
     <string name="sec_taps">Tippen</string>
+    <string name="badges_numeric_short">Numerisch</string>
+    <string name="badges_dynamic_short">Dynamisch</string>
+    <string name="badge_sample_messages">Nachrichten</string>
+    <string name="badge_sample_mail">E-Mail</string>
+    <string name="badge_sample_calendar">Kalender</string>
+    <string name="badges_preview_off">Benachrichtigungs-Badges sind deaktiviert – App-Symbole bleiben ohne Markierungen</string>
+    <string name="badges_preview_dynamic">Zeigt das Benachrichtigungsbild, sofern verfügbar; andernfalls wird eine Farbe verwendet</string>
+    <string name="badges_perm_title">Zugriff auf Benachrichtigungen erforderlich</string>
+    <string name="badges_perm_info">Erlaube Vulcan, die Anzahl ungelesener Benachrichtigungen für Badges abzurufen</string>
 </resources>

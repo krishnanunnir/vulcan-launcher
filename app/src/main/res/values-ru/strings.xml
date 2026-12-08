@@ -1007,4 +1007,13 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="sec_pinch_rotate">Сведение, разведение и поворот</string>
     <string name="sec_swipes">Свайпы</string>
     <string name="sec_taps">Касания</string>
+    <string name="badges_numeric_short">Числовой</string>
+    <string name="badges_dynamic_short">Динамический</string>
+    <string name="badge_sample_messages">Сообщения</string>
+    <string name="badge_sample_mail">Почта</string>
+    <string name="badge_sample_calendar">Календарь</string>
+    <string name="badges_preview_off">Значки уведомлений отключены — на значках приложений нет отметок</string>
+    <string name="badges_preview_dynamic">Показывает изображение из уведомления, если оно доступно; иначе используется цвет</string>
+    <string name="badges_perm_title">Требуется доступ к уведомлениям</string>
+    <string name="badges_perm_info">Разрешите Vulcan получать количество непрочитанных уведомлений для значков</string>
 </resources>
