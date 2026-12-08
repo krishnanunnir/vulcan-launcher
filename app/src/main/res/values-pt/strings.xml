@@ -850,52 +850,6 @@
         <item quantity="other">%1$d de %2$d telas</item>
     </plurals>
 
-    	<!-- Cards (offline native JSON DSL cards — zero WebViews, zero APKs) -->
-    <string name="cards">Cartões</string>
-    <string name="cards_info">Cartões JSON offline para a tela inicial</string>
-    <string name="cards_intro">Cartões Vulcan são cartões JSON leves e offline renderizados com os blocos nativos do Vulcan. Sem apps extras, sem WebViews e sem acesso à internet.</string>
-    <string name="cards_builtin">Cartões iniciais</string>
-    <string name="cards_custom">Cartões importados</string>
-    <string name="cards_custom_empty">Nenhum cartão importado ainda</string>
-    <string name="cards_custom_empty_info">Importe um arquivo .json de cartão ou cole um URL de compartilhamento</string>
-    <string name="cards_import_file">Importar arquivo .json</string>
-    <string name="cards_import_file_short">Importar .json</string>
-    <string name="cards_import_file_info">Escolha um cartão criado no seu computador</string>
-    <string name="cards_import_paste">Colar URL ou JSON</string>
-    <string name="cards_import_paste_short">Colar URL</string>
-    <string name="cards_import_paste_info">Cole um URL de compartilhamento ou JSON vulcan-card-1</string>
-    <string name="cards_add_short">Adicionar</string>
-    <string name="cards_add_card_a11y">Adicionar %1$s à tela inicial</string>
-    <string name="cards_delete_confirm_title">Remover %1$s?</string>
-    <string name="cards_delete_confirm_msg">As cópias já adicionadas à tela inicial deixarão de exibir este cartão.</string>
-    <string name="cards_paste_hint">Cole o URL de um cartão ou o código-fonte JSON</string>
-    <string name="cards_import">Importar</string>
-    <string name="cards_imported">Cartão importado: %1$s</string>
-    <string name="cards_import_invalid">Cartão inválido: %1$s</string>
-    <string name="cards_preview_title">Importar %1$s?</string>
-    <string name="cards_preview_meta">ID: %1$s · %2$d×%3$d · atualizar: %4$s · %5$s</string>
-    <string name="cards_preview_no_actions">Ações de toque: nenhuma</string>
-    <string name="cards_preview_actions">Ações de toque: %1$s</string>
-    <string name="cards_preview_replaces">Aviso: substitui o cartão existente \"%1$s\" na tela inicial.</string>
-    <string name="cards_preview_cap_warning">Limite de cartões salvos atingido: importar removerá \"%1$s\".</string>
-    <plurals name="cards_options_count">
-        <item quantity="one">%1$d opção</item>
-        <item quantity="other">%1$d opções</item>
-    </plurals>
-    <string name="cards_add_home">Adicionar cartão</string>
-    <string name="cards_edit_params">Personalizar</string>
-    <string name="cards_share_link">Compartilhar link</string>
-    <string name="cards_share_copied">Link do cartão copiado</string>
-    <string name="cards_share_too_large">O cartão é muito grande para um link.</string>
-    <string name="cards_delete">Excluir cartão</string>
-    <string name="cards_missing">Cartão removido</string>
-    <string name="cards_badge_dsl">Cartão nativo</string>
-    <string name="cards_limit">Limite de cartões atingido</string>
-    <string name="ext_card_surface">Estilo do cartão</string>
-    <string name="ext_surface_card">Cartão</string>
-    <string name="ext_surface_tint">Translúcido</string>
-    <string name="ext_surface_floating">Flutuante</string>
-
 	<!-- Consolidated Settings rows & sheets (Home, Dock, App drawer) -->
     <string name="stepper_decrease">Diminuir %1$s</string>
     <string name="stepper_increase">Aumentar %1$s</string>
