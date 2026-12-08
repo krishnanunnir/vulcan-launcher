@@ -1016,4 +1016,20 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="badges_preview_dynamic">Показывает изображение из уведомления, если оно доступно; иначе используется цвет</string>
     <string name="badges_perm_title">Требуется доступ к уведомлениям</string>
     <string name="badges_perm_info">Разрешите Vulcan получать количество непрочитанных уведомлений для значков</string>
+<string name="icon_first_app">Значок первого приложения</string>
+    <string name="iconPack_active_tag">Активный</string>
+    <string name="iconPack_autogen_short">Автооформление остальных</string>
+    <string name="iconPack_autogen_title">Оформлять значки вне набора</string>
+    <string name="iconPack_autogen_info">Оформляет значки приложений, которых нет в этом наборе</string>
+    <string name="iconPack_autogen_unused">Используется только при выборе стороннего набора значков</string>
+    <string name="iconPack_builtin_tag">Встроенный</string>
+    <string name="iconPack_installed_tag">Установленный</string>
+    <string name="iconPack_none_installed">Установите любой набор значков из магазина приложений — он появится здесь.</string>
+    <string name="iconPack_system_info">Встроенные значки приложений Android</string>
+    <string name="iconPack_themed">Тематические значки</string>
+    <string name="iconPack_themed_info">Монохромные значки, окрашенные в цвета обоев (Android 13+)</string>
+    <string name="iconPack_uncovered_short">Вне набора</string>
+    <string name="sec_icon_pack_builtin">Встроенные</string>
+    <string name="sec_icon_pack_installed">Установленные наборы</string>
+    <string name="sec_icon_pack_options">Параметры набора</string>
 </resources>

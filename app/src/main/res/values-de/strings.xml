@@ -967,4 +967,20 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="badges_preview_dynamic">Zeigt das Benachrichtigungsbild, sofern verfügbar; andernfalls wird eine Farbe verwendet</string>
     <string name="badges_perm_title">Zugriff auf Benachrichtigungen erforderlich</string>
     <string name="badges_perm_info">Erlaube Vulcan, die Anzahl ungelesener Benachrichtigungen für Badges abzurufen</string>
+    <string name="icon_first_app">Symbol der ersten App</string>
+    <string name="iconPack_active_tag">Aktiv</string>
+    <string name="iconPack_autogen_short">Übrige automatisch gestalten</string>
+    <string name="iconPack_autogen_title">Nicht enthaltene Symbole gestalten</string>
+    <string name="iconPack_autogen_info">Gestaltet die Symbole von Apps, die in diesem Paket nicht enthalten sind</string>
+    <string name="iconPack_autogen_unused">Wird nur verwendet, wenn ein benutzerdefiniertes Icon-Paket ausgewählt ist</string>
+    <string name="iconPack_builtin_tag">Integriert</string>
+    <string name="iconPack_installed_tag">Installiert</string>
+    <string name="iconPack_none_installed">Installiere ein Icon-Paket aus deinem App-Store. Es erscheint dann hier.</string>
+    <string name="iconPack_system_info">Integrierte Android-App-Symbole</string>
+    <string name="iconPack_themed">Thematische Symbole</string>
+    <string name="iconPack_themed_info">Monochrome Symbole, die an die Farben des Hintergrundbilds angepasst sind (Android 13+)</string>
+    <string name="iconPack_uncovered_short">Nicht enthalten</string>
+    <string name="sec_icon_pack_builtin">Integrierte Pakete</string>
+    <string name="sec_icon_pack_installed">Installierte Icon-Pakete</string>
+    <string name="sec_icon_pack_options">Paketoptionen</string>
 </resources>
