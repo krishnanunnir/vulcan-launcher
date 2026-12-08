@@ -1031,4 +1031,13 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="sample_app_recorder">Diktiergerät</string>
     <string name="sample_app_web">Browser</string>
     <string name="sample_clock_date">Mo., 7. Dez.</string>
+    <string name="now_page_on_info">Wische auf der ersten Seite nach rechts oder weise einer Geste das Öffnen der Jetzt-Seite zu</string>
+    <string name="now_cards_unused">Aktiviere die Jetzt-Seite, um Karten auszuwählen</string>
+    <string name="set_rememberPosition_info">Die App-Übersicht beim erneuten Öffnen mit dem zuletzt verwendeten Tab und der vorherigen Scrollposition öffnen</string>
+    <string name="set_closeAfterLaunch_info">Nach dem Öffnen einer App zum Startbildschirm zurückkehren</string>
+    <string name="labels_off_unused">Wird nicht verwendet, wenn Beschriftungen deaktiviert sind</string>
+    <string name="color_follows_theme">Folgt dem Design</string>
+    <string name="stepper_decrease">%1$s verringern</string>
+    <string name="stepper_increase">%1$s erhöhen</string>
+    <string name="widgets_no_match">Keine passenden Widgets</string>
 </resources>

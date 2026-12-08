@@ -1080,4 +1080,13 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="sample_app_recorder">Диктофон</string>
     <string name="sample_app_web">Браузер</string>
     <string name="sample_clock_date">Пн, 7 дек.</string>
+    <string name="now_page_on_info">Смахните вправо с первой страницы или назначьте открытие страницы «Сейчас» жесту</string>
+    <string name="now_cards_unused">Включите страницу «Сейчас», чтобы выбрать карточки</string>
+    <string name="set_rememberPosition_info">При повторном открытии меню приложений показывать последнюю вкладку и сохранять позицию прокрутки</string>
+    <string name="set_closeAfterLaunch_info">После открытия приложения возвращаться на главный экран</string>
+    <string name="labels_off_unused">Не используется, когда подписи отключены</string>
+    <string name="color_follows_theme">Как в теме</string>
+    <string name="stepper_decrease">Уменьшить %1$s</string>
+    <string name="stepper_increase">Увеличить %1$s</string>
+    <string name="widgets_no_match">Нет подходящих виджетов</string>
 </resources>
