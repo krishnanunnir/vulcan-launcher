@@ -20,6 +20,13 @@ import dev.vulcanlauncher.model.editLayout
  * free spot.
  */
 class PinActivity : Activity() {
+    private var l10n: L10n.Holder? = null
+
+    override fun getResources(): android.content.res.Resources {
+        val base = super.getResources()
+        return (l10n ?: L10n.Holder().also { l10n = it }).get(base)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val req = applicationContext.getSystemService(LauncherApps::class.java).getPinItemRequest(intent)

@@ -36,6 +36,13 @@ import java.util.Calendar
 
 /** What home (MainActivity) and the settings screen (SettingsActivity) share: settings, colours, dialogs. */
 abstract class VulcanActivity : Activity() {
+    private var l10n: L10n.Holder? = null
+
+    override fun getResources(): android.content.res.Resources {
+        val base = super.getResources()
+        return (l10n ?: L10n.Holder().also { l10n = it }).get(base)
+    }
+
     override fun onCreate(state: android.os.Bundle?) {
         super.onCreate(state)
         // Android 16 no longer dispatches onBackPressed for apps targeting API 36.
