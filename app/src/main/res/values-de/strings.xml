@@ -280,7 +280,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="reshape_always">Immer</string>
     <string name="reshape_icon">Symbol umformen</string>
     <string name="reshape_off">Aus</string>
-    <string name="reshape_unthemed">Nur ungethemt</string>
+    <string name="reshape_unthemed">Nur themenlose Symbole</string>
     <string name="resize">Größe ändern</string>
     <string name="resize_current">%1$s (aktuell)</string>
     <string name="restart">Launcher neu starten</string>
@@ -1002,4 +1002,12 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="launchAnim_slideup_info">Gleitet sanft vom unteren Bildschirmrand nach oben</string>
     <string name="launchAnim_slideleft_info">Gleitet vom rechten Bildschirmrand herein</string>
     <string name="launchAnim_none_info">Sofortiger Wechsel ohne Animation</string>
+    <string name="sheet_icon_shape_style">Form und Stil der Symbole</string>
+    <string name="shape_preview_adaptive">Adaptiv</string>
+    <string name="shape_preview_unthemed">Themenlos</string>
+    <string name="shape_preview_styled">Im Icon-Pack-Stil</string>
+    <string name="reshape_unthemed_short">nur themenlose Symbole</string>
+    <string name="shape_summary_reshape">Formänderung: %1$s</string>
+    <string name="shape_summary_normalized">Normalisiert</string>
+    <string name="shape_summary_shadow">Schatten</string>
 </resources>
