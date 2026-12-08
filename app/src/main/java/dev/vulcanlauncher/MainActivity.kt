@@ -1122,8 +1122,9 @@ class MainActivity : VulcanActivity() {
         if (drawerOrNull?.let { !it.visible && it.trimMemory(releaseViews = true) } == true) released = true
         if (released) {
             mainHandler.removeCallbacks(backgroundGc)
-            // Delay past the newly launched app's cold start (~2.5 s) so GC never competes with app startup.
-            mainHandler.postDelayed(backgroundGc, 2500L)
+            // Delay past the newly launched app's initial frames (~1 s) while still firing before the OS freezes
+            // the stopped process (~2 s on One UI / Android 17).
+            mainHandler.postDelayed(backgroundGc, 1000L)
         }
     }
 
