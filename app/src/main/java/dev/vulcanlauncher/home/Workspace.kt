@@ -218,11 +218,15 @@ class Workspace(context: Context) : ViewGroup(context) {
         val moving = l % w != 0
         // [w], not `width`: inside apply that's the page's own, 0 for a page not laid out yet (the overview's new one)
         // (#70).
+        // Plain horizontal scrolling ("simple") and overview gaps are pure translations that need no offscreen GPU FBO
+        // (each page hardware layer allocates a full-screen ~10 MB Scratch RenderTarget). Only use a hardware layer
+        // when a non-trivial transition effect is actively moving pages.
+        val useLayer = moving && gap == 0f && effect != "simple"
         for (i in 0 until childCount) getChildAt(i).apply {
             val o = (i * w - l) / w.toFloat()
             applyTransform(if (gap > 0f) IDENTITY_TRANSFORM else pageTransform(effect, o))
             if (gap > 0f) translationX = gap * o.coerceIn(-1f, 1f)
-            val type = if (moving && abs(o) < 1f) LAYER_TYPE_HARDWARE else LAYER_TYPE_NONE
+            val type = if (useLayer && abs(o) < 1f) LAYER_TYPE_HARDWARE else LAYER_TYPE_NONE
             if (layerType != type) setLayerType(type, null)
         }
         onScroll(l / width.toFloat())

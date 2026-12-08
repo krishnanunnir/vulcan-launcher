@@ -910,18 +910,26 @@ fun snapshot(w: Int, h: Int, draw: (Canvas) -> Unit): Bitmap {
 }
 
 /**
+ * Bump only when icon rendering changes in a way that invalidates cached PNGs on disk. Using a constant instead of
+ * Vulcan's APK mtime keeps the disk cache warm across ordinary app updates, avoiding a 15–30 MB `.apk mmap` burst from
+ * re-opening every installed app's APK on the first launch after an update.
+ */
+private const val ICON_CACHE_VERSION = 1
+
+/**
  * Each app's finished icon and label on disk, as Launcher3's IconCache keeps them. Asking the app itself opens its APK,
  * and its resource table stays mapped until a GC (Gmail's is 10 MB): with this, a start opens only apps that changed.
- * An entry holds while the app's APK, Vulcan's own and the system build match, and [looks] ([Icons.signature]) or the
- * locale.
+ * An entry holds while the app's APK, [ICON_CACHE_VERSION] and the system build match, and [looks] ([Icons.signature])
+ * or the locale.
  */
-class AppCache(context: Context, private val looks: String) {
+class AppCache(
+    context: Context,
+    private val looks: String,
+    private val onColdMissSettled: (() -> Unit)? = null,
+) {
     private val dir = File(context.cacheDir, "apps")
     private val labelsFile = File(dir, "labels.bin")
     private val locale = context.resources.configuration.locales.toLanguageTags()
-    // Vulcan's own APK too: an update that draws icons differently (#92) must not keep serving the old ones.
-    private val self by
-        lazy(LazyThreadSafetyMode.PUBLICATION) { File(context.applicationInfo.sourceDir).lastModified() }
     /** Cached APK modification timestamps so stamp() doesn't stat() every APK on every label and icon read. */
     private val mtimes = java.util.concurrent.ConcurrentHashMap<String, Long>()
     /** All app labels kept in one compact file on disk and loaded once, avoiding hundreds of file opens per start. */
@@ -930,6 +938,14 @@ class AppCache(context: Context, private val looks: String) {
     private val labelsDirty = java.util.concurrent.atomic.AtomicBoolean(false)
 
     private val coldMisses = java.util.concurrent.atomic.AtomicInteger(0)
+    private val gcPending = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val ui = android.os.Handler(android.os.Looper.getMainLooper())
+    private val settleColdMisses = Runnable {
+        gcPending.set(false)
+        coldMisses.set(0)
+        onColdMissSettled?.invoke()
+        writer.execute { Runtime.getRuntime().gc() }
+    }
 
     private fun name(key: String) = key.replace('/', '#')
 
@@ -940,7 +956,7 @@ class AppCache(context: Context, private val looks: String) {
 
     private fun stamp(a: App, extra: String) =
         a.info.applicationInfo.sourceDir.let {
-            "$it|${mtime(it)}|${android.os.Build.FINGERPRINT}|$self|$extra"
+            "$it|${mtime(it)}|${android.os.Build.FINGERPRINT}|v$ICON_CACHE_VERSION|$extra"
         }
 
     private fun loadLabels(): java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>> {
@@ -1009,6 +1025,7 @@ class AppCache(context: Context, private val looks: String) {
         // this call, not when borrowed from Icons.customs).
         val b = make()
         val misses = coldMisses.incrementAndGet()
+        if (gcPending.compareAndSet(false, true)) ui.postDelayed(settleColdMisses, 1500L)
         if (HARDWARE_ICONS) {
             val hw = b.copy(Bitmap.Config.HARDWARE, false)
             if (hw != null) {
@@ -1018,7 +1035,7 @@ class AppCache(context: Context, private val looks: String) {
                     } finally {
                         if (ownsBitmap) b.recycle()
                     }
-                    // Bulk cold misses (e.g. first open after update) map dozens of foreign APK resource tables via
+                    // Bulk cold misses (e.g. first open or pack switch) map dozens of foreign APK resource tables via
                     // WeakReferences in ResourcesManager; nudging GC off the UI thread unmaps them promptly.
                     if (misses >= 16 && coldMisses.compareAndSet(misses, 0)) Runtime.getRuntime().gc()
                 }
@@ -1092,7 +1109,21 @@ class AppCache(context: Context, private val looks: String) {
     }
 
     companion object {
-        private val writer = java.util.concurrent.Executors.newSingleThreadExecutor()
+        private val writer =
+            java.util.concurrent
+                .ThreadPoolExecutor(
+                    1,
+                    1,
+                    10L,
+                    java.util.concurrent.TimeUnit.SECONDS,
+                    java.util.concurrent.LinkedBlockingQueue(),
+                ) { r ->
+                    Thread(r, "vulcan-cache-io").apply {
+                        isDaemon = true
+                        priority = Thread.NORM_PRIORITY - 1
+                    }
+                }
+                .apply { allowCoreThreadTimeOut(true) }
         private val decodeBuf = ThreadLocal.withInitial { ByteArray(16 * 1024) }
     }
 }
@@ -1114,7 +1145,32 @@ fun imageIcon(custom: String): Pair<String, Boolean>? =
 /** App icons with the chosen icon pack, shape and legacy-icon options applied. Built once per activity. */
 class Icons(private val context: Context, private val looks: Looks) {
     private val outline = shapeOutline(looks.str("shape"))
-    val pack: IconPack? = looks.iconPack.takeIf { it.isNotEmpty() }?.let { loadIconPack(context, it) }
+    private val packPkg: String = looks.iconPack
+    @Volatile private var cachedPack: IconPack? = null
+    @Volatile private var packLoaded = false
+
+    /**
+     * Active icon pack, parsed lazily on first disk-cache miss and released on [trim]. Eagerly parsing large packs
+     * (Arcticons, Lawnicons) on cold start held ~12 MB Java heap, ~10 MB native resources and ~150 ms startup even when
+     * every icon was already cached on disk.
+     */
+    val pack: IconPack?
+        get() {
+            if (packPkg.isEmpty()) return null
+            if (packLoaded) return cachedPack
+            return synchronized(this) {
+                if (!packLoaded) {
+                    cachedPack = loadIconPack(context, packPkg)
+                    packLoaded = true
+                }
+                cachedPack
+            }
+        }
+
+    /** Returns the active pack only if it is already in memory, without triggering a cold XML parse. */
+    val loadedPack: IconPack?
+        get() = cachedPack
+
     /** The largest size any surface shows an icon at, in px: every icon is drawn once at this size (see [flat]). */
     private val size =
         (listOf("iconSize", "dockIconSize", "drawerIconSize").maxOf { looks.int(it) } *
@@ -1145,10 +1201,12 @@ class Icons(private val context: Context, private val looks: Looks) {
      */
     val signature: String =
         listOf(
-                looks.iconPack,
-                pack?.let {
-                    runCatching { context.packageManager.getPackageInfo(it.pkg, 0).lastUpdateTime }.getOrNull()
-                },
+                packPkg,
+                packPkg
+                    .takeIf { it.isNotEmpty() }
+                    ?.let {
+                        runCatching { context.packageManager.getPackageInfo(it, 0).lastUpdateTime }.getOrNull()
+                    },
                 looks.str("shape"),
                 looks.str("reshape"),
                 looks.on("normalize"),
@@ -1171,7 +1229,8 @@ class Icons(private val context: Context, private val looks: Looks) {
         custom(custom)?.let {
             return it
         }
-        val themed = pack?.map?.get("$pkg/$cls")?.let { pack.drawable(it) }
+        val p = pack
+        val themed = p?.map?.get("$pkg/$cls")?.let { p.drawable(it) }
         var icon = themed ?: base()
         // An icon pack's own icon wins; apps with no monochrome layer keep their colours.
         if (themed == null && themeColors != null && android.os.Build.VERSION.SDK_INT >= 33)
@@ -1182,7 +1241,7 @@ class Icons(private val context: Context, private val looks: Looks) {
                         mono.mutate().apply { setTint(themeColors.second) },
                     )
             }
-        if (themed == null && pack != null && looks.on("autogen") && pack.back.isNotEmpty())
+        if (themed == null && p != null && looks.on("autogen") && p.back.isNotEmpty())
             autogen(icon, pkg)?.let {
                 return it
             }
@@ -1298,10 +1357,23 @@ class Icons(private val context: Context, private val looks: Looks) {
      */
     private val customs = android.util.LruCache<String, Drawable>(32)
 
-    /** Releases cached custom icons and parsed icon packs under memory pressure. */
-    fun trim(all: Boolean) {
+    /**
+     * Releases cached custom icons and parsed icon packs under memory pressure or after cold misses settle. Returns
+     * true if any cached icon or parsed pack was dropped.
+     */
+    fun trim(all: Boolean): Boolean {
+        var dropped = customs.size() > 0
         customs.evictAll()
-        if (all) parsedPacks.evictAll()
+        synchronized(this) {
+            if (cachedPack != null) dropped = true
+            cachedPack = null
+            packLoaded = false
+        }
+        if (all) {
+            if (parsedPacks.size() > 0) dropped = true
+            parsedPacks.evictAll()
+        }
+        return dropped
     }
 
     fun custom(custom: String): Drawable? {
@@ -1335,7 +1407,7 @@ class Icons(private val context: Context, private val looks: Looks) {
             custom.startsWith("pack:") -> {
                 val (pkg, name) =
                     custom.removePrefix("pack:").split(":", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
-                (if (pkg == pack?.pkg) pack else loadIconPack(context, pkg))?.drawable(name)?.let {
+                (if (pkg == packPkg) pack else loadIconPack(context, pkg))?.drawable(name)?.let {
                     finished(it, fromPack = true)
                 }
             }

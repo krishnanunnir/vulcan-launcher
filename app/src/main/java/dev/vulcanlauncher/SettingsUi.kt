@@ -187,6 +187,8 @@ class SettingsActivity : VulcanActivity() {
     var scroll: ScrollView? = null
     /** Holds the page panels, inside the system bars. */
     lateinit var pages: android.widget.FrameLayout
+    private var leavingForChild = false
+    private var userLeft = false
 
     override fun onCreate(state: android.os.Bundle?) {
         super.onCreate(state)
@@ -230,6 +232,8 @@ class SettingsActivity : VulcanActivity() {
 
     override fun onResume() {
         super.onResume()
+        leavingForChild = false
+        userLeft = false
         val h = MainActivity.running?.get()
         if (h == null || h.isDestroyed) {
             finish()
@@ -239,6 +243,29 @@ class SettingsActivity : VulcanActivity() {
         val searching = panel?.findViewWithTag<EditText>("settingsSearch")?.visibility == View.VISIBLE
         if ((page == PERMISSIONS || page == BADGES || (page == "" && !searching)) && panel?.isAttachedToWindow == true)
             refresh()
+    }
+
+    override fun startActivity(intent: Intent?, options: android.os.Bundle?) {
+        leavingForChild = true
+        super.startActivity(intent, options)
+    }
+
+    @Deprecated("Plain Activity result API is fine without androidx")
+    override fun startActivityForResult(intent: Intent?, requestCode: Int, options: android.os.Bundle?) {
+        leavingForChild = true
+        super.startActivityForResult(intent, requestCode, options)
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (!leavingForChild) userLeft = true
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Settings is excluded from Recents: when the user leaves via Home/Recents instead of opening a picker or
+        // system sub-screen, finish it so its ViewRootImpl and view tree aren't retained alongside MainActivity.
+        if (userLeft && !leavingForChild && !isChangingConfigurations) finish()
     }
 
     override fun onSaveInstanceState(out: android.os.Bundle) {

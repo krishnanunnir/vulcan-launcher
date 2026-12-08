@@ -164,7 +164,21 @@ class MainActivity : VulcanActivity() {
         const val REQ_IMPORT_CARD = 13
         /** The live launcher activity, for the on-device check (androidTest/DeviceCheck). */
         var running: java.lang.ref.WeakReference<MainActivity>? = null
-        private val autoBackupWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
+        private val autoBackupWorker =
+            java.util.concurrent
+                .ThreadPoolExecutor(
+                    1,
+                    1,
+                    10L,
+                    java.util.concurrent.TimeUnit.SECONDS,
+                    java.util.concurrent.LinkedBlockingQueue(),
+                ) { r ->
+                    Thread(r, "vulcan-backup").apply {
+                        isDaemon = true
+                        priority = Thread.NORM_PRIORITY - 1
+                    }
+                }
+                .apply { allowCoreThreadTimeOut(true) }
     }
 
     override val home
@@ -568,7 +582,6 @@ class MainActivity : VulcanActivity() {
     private fun build(initialPage: Int? = null) {
         loadItems()
         val startPage = (initialPage ?: pageLayout.defaultPage).coerceIn(0, pageLayout.pages - 1)
-        preloadHomeIcons(startPage)
         styleWindow()
 
         val gesture = { g: String -> homeMenus.perform(looks.str("g_$g")) }
@@ -619,25 +632,6 @@ class MainActivity : VulcanActivity() {
         setContentView(root)
         render()
         showWelcome()
-    }
-
-    /**
-     * Kicks off off-thread decoding of [visiblePage] and dock icons in reverse order while [build] creates the home
-     * view hierarchy, overlapping I/O with view creation without colliding with [render]'s forward pass.
-     */
-    private fun preloadHomeIcons(visiblePage: Int) {
-        val apps = ArrayList<App>()
-        val seen = HashSet<String>()
-        fun addApp(item: Item) {
-            if (!item.isApp || item.icon.isNotEmpty()) return
-            val key = item.appKey
-            if (seen.add(key)) repo.apps[key]?.let(apps::add)
-        }
-        for (item in items) {
-            if (!isDock(item.page) && item.page != visiblePage) continue
-            if (item.folder) item.children.take(6).forEach(::addApp) else addApp(item)
-        }
-        if (apps.isNotEmpty()) repo.prefetchIcons(apps.asReversed())
     }
 
     /** The stored items, fitted to the grid the settings give. */
@@ -962,6 +956,7 @@ class MainActivity : VulcanActivity() {
         mainHandler.removeCallbacks(notified)
         mainHandler.removeCallbacks(sweepWidgets)
         mainHandler.removeCallbacks(listenAgain)
+        mainHandler.removeCallbacks(backgroundGc)
         homeMenus.torchWatch?.let {
             getSystemService(android.hardware.camera2.CameraManager::class.java).unregisterTorchCallback(it)
         }
@@ -969,6 +964,7 @@ class MainActivity : VulcanActivity() {
 
     override fun onStart() {
         super.onStart()
+        mainHandler.removeCallbacks(backgroundGc)
         if (stale) {
             stale = false
             rebuild()
@@ -1001,8 +997,10 @@ class MainActivity : VulcanActivity() {
         }
         if ((overlay?.view as? NowPanel)?.isClosing == true) closeOverlay(animate = false)
         chrome.reconcile(snapAnimations = true)
-        // Don't hold the prebuilt Now page (~100 detached views/widgets) while in the background; onResume rebuilds it.
-        nowAhead.clear()
+        // Don't hold the prebuilt Now page (~100 detached views/widgets), hidden drawer views, parsed icon packs or
+        // drawer GPU icons while in the background. Home and dock IconViews keep their own drawables so returning home
+        // stays instant.
+        trimHidden(all = false)
         // Daily automatic backup, kept privately on the device and offered in Backup & restore.
         // Once a day (not on every stop) so a reset or bad change can't overwrite the last good copy straight away.
         // Runs off the UI thread so disk reads, writes and fsync never stall onStop.
@@ -1016,24 +1014,37 @@ class MainActivity : VulcanActivity() {
     }
 
     /**
-     * Memory pressure: keep only the icons used last when home hides, and none under a complete trim. Emptying the
-     * cache on every hide meant the next drawer open decoded every icon again on the UI thread, which is what made
-     * scrolling lag until the icons were cached once more. The disk cache stays the fallback.
+     * Nudges ART off the UI thread once home has been hidden briefly after dropping icons or drawer views: with a tiny
+     * Java heap, ART otherwise skips GC and leaves unreachable hardware bitmaps and native views pinned in background.
      */
+    private val backgroundGc = Runnable {
+        if (!isDestroyed && !resumed) autoBackupWorker.execute { Runtime.getRuntime().gc() }
+    }
+
+    /**
+     * Releases transient caches and hidden drawer views when home stops or under memory pressure. Home and dock
+     * `IconView`s keep strong references to their own visible icons, so returning to home stays instant while
+     * background RAM drops to the bare minimum. The disk cache stays the fallback.
+     */
+    private fun trimHidden(all: Boolean) {
+        if (!::repo.isInitialized) return
+        var released = repo.trim(all = all)
+        if (::icons.isInitialized && icons.trim(all = true)) released = true
+        dev.vulcanlauncher.icons.IconImage.clearShadows()
+        cards.invalidateCache()
+        badges.clear()
+        nowAhead.clear()
+        if (::drawer.isInitialized && !drawer.visible && drawer.trimMemory(releaseViews = true)) released = true
+        if (released) {
+            mainHandler.removeCallbacks(backgroundGc)
+            mainHandler.postDelayed(backgroundGc, 600L)
+        }
+    }
+
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         // Not set in an activity that handed off to home in onCreate.
-        if (::repo.isInitialized && level >= TRIM_MEMORY_UI_HIDDEN) {
-            val all = level >= TRIM_MEMORY_COMPLETE
-            repo.trim(all = all)
-            if (::icons.isInitialized) icons.trim(all = all)
-            // Keep icon shadows across ordinary app switches (UI_HIDDEN=20) so returning home doesn't re-blur on the
-            // first frame; clear only under background memory pressure (BACKGROUND=40+).
-            if (level >= TRIM_MEMORY_BACKGROUND) dev.vulcanlauncher.icons.IconImage.clearShadows()
-            badges.clear()
-            nowAhead.clear()
-            if (::drawer.isInitialized && !drawer.visible) drawer.trimMemory()
-        }
+        if (level >= TRIM_MEMORY_UI_HIDDEN) trimHidden(all = level >= TRIM_MEMORY_COMPLETE)
     }
 
     /** Between onResume and onPause: home is what the user sees. */

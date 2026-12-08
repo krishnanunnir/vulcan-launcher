@@ -72,12 +72,20 @@ import org.json.JSONObject
 /** Shared low-priority single-thread daemon worker for card storage/calendar queries and `.json` file imports. */
 object CardBgWorker {
     private val exec =
-        java.util.concurrent.Executors.newSingleThreadExecutor { r ->
-            Thread(r, "vulcan-cards-bg").apply {
-                isDaemon = true
-                priority = Thread.NORM_PRIORITY - 1
+        java.util.concurrent
+            .ThreadPoolExecutor(
+                1,
+                1,
+                10L,
+                java.util.concurrent.TimeUnit.SECONDS,
+                java.util.concurrent.LinkedBlockingQueue(),
+            ) { r ->
+                Thread(r, "vulcan-cards-bg").apply {
+                    isDaemon = true
+                    priority = Thread.NORM_PRIORITY - 1
+                }
             }
-        }
+            .apply { allowCoreThreadTimeOut(true) }
 
     fun execute(block: () -> Unit) {
         exec.execute(block)

@@ -858,13 +858,18 @@ class Drawer(private val a: MainActivity) {
                     }
                 },
             )
-            // The reset from [forgetPosition], once the rows are laid out (and after that pass: a selection during
-            // layout warns).
+            // The reset from [forgetPosition] or restore after [trimMemory] released hidden views, once laid out (a
+            // selection during layout warns).
             addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
                 if (forgetScroll) {
                     forgetScroll = false
+                    restoreScroll = -1
                     // The end the list is stacked from: the paged style's results under a bottom bar start there too.
                     a.afterLayout(v) { setSelection(if (isStackFromBottom) this@Drawer.adapter.count - 1 else 0) }
+                } else if (restoreScroll >= 0 && entries.isNotEmpty()) {
+                    val pos = restoreScroll.coerceIn(0, maxOf(0, this@Drawer.adapter.count - 1))
+                    restoreScroll = -1
+                    a.afterLayout(v) { setSelection(pos) }
                 }
             }
             setOnItemClickListener { _, v, pos, _ -> this@Drawer.adapter.getItem(pos)?.let { open(it, v) } }
@@ -877,6 +882,8 @@ class Drawer(private val a: MainActivity) {
 
     /** [forgetPosition] waits for the list's next layout to send it to the top. */
     private var forgetScroll = false
+    /** Saved first visible position when [trimMemory] releases hidden drawer views with `rememberPosition` on. */
+    private var restoreScroll = -1
     private var keyboardOnOpen = false
 
     /**
@@ -957,16 +964,51 @@ class Drawer(private val a: MainActivity) {
         if (barOff) searchBar.visibility = View.GONE
     }
 
-    /** Drops transient drawer caches and secondary peek grid entries when hidden or under memory pressure. */
-    fun trimMemory() {
+    /**
+     * Drops transient drawer caches and secondary peek grid entries when hidden or under memory pressure. With
+     * [releaseViews], also clears the hidden grid/pager/frequent views so their `IconView`s don't pin drawer
+     * `AHardwareBuffer` icons in GPU memory while home is in the background. Returns true if views or entries were
+     * released.
+     */
+    fun trimMemory(releaseViews: Boolean = false): Boolean {
+        var released = false
         found?.forget()
         cachedBaseInputs = null
         cachedLists = null
-        if (peekEntries.isNotEmpty()) {
+        if (peekEntries.isNotEmpty() || (releaseViews && peek.adapter != null)) {
             peekEntries = emptyList()
             peekTab = null
-            peekAdapter.notifyDataSetChanged()
+            // Detaching the adapter clears AbsListView's RecycleBin scrap views so hidden IconViews don't pin icons.
+            if (releaseViews) peek.adapter = null else peekAdapter.notifyDataSetChanged()
+            released = true
         }
+        if (releaseViews && !visible) {
+            if (entries.isNotEmpty() && !forgetScroll && a.looks.on("rememberPosition")) {
+                restoreScroll = grid.firstVisiblePosition
+            }
+            if (entries.isNotEmpty() || grid.adapter != null) {
+                entries = emptyList()
+                grid.adapter = null
+                released = true
+            }
+            if (pager.childCount > 0) {
+                pager.removeAllViews()
+                released = true
+            }
+            if (frequentRow.childCount > 0) {
+                frequentRow.removeAllViews()
+                lastFrequentKeys = null
+                released = true
+            }
+            if (tabs.childCount > 0) {
+                tabs.removeAllViews()
+                released = true
+            }
+            entriesOf = { emptyList() }
+            bound.clear()
+            shown = null
+        }
+        return released
     }
 
     /** [animate] false for a drag leaving the drawer: it must be out of the way at once. */
@@ -1291,6 +1333,7 @@ class Drawer(private val a: MainActivity) {
             peekTab = next
             peekEntries = entriesOf(next)
             peek.isStackFromBottom = fromBottom
+            if (peek.adapter == null) peek.adapter = peekAdapter
             peekAdapter.notifyDataSetChanged()
             peek.setSelection(if (fromBottom) peekAdapter.count - 1 else 0)
             peek.visibility = View.VISIBLE
@@ -1466,7 +1509,12 @@ class Drawer(private val a: MainActivity) {
             pager.visibility = if (list) View.GONE else View.VISIBLE
         }
         pageIndicator?.suppressed = list
-        if (list) adapter.notifyDataSetChanged() else buildPages()
+        if (list) {
+            if (grid.adapter == null) grid.adapter = adapter
+            adapter.notifyDataSetChanged()
+        } else {
+            buildPages()
+        }
     }
 
     private fun buildPages() {
