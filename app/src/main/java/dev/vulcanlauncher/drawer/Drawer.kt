@@ -834,7 +834,6 @@ class Drawer(private val a: MainActivity) {
                 object : android.widget.AbsListView.OnScrollListener {
                     // As Launcher3: a finger scrolling the list puts the keyboard away (the query stays).
                     override fun onScrollStateChanged(v: android.widget.AbsListView, state: Int) {
-                        scrolling = state != android.widget.AbsListView.OnScrollListener.SCROLL_STATE_IDLE
                         // Only with the field focused: hiding is a call to the input method, on every scroll that
                         // starts.
                         if (
@@ -1258,9 +1257,9 @@ class Drawer(private val a: MainActivity) {
         else privateLockedView?.visibility = View.GONE
         privateBar.visibility = if (q.isEmpty() && tab == "private" && !locked) View.VISIBLE else View.GONE
         if (privateBar.visibility == View.VISIBLE) buildPrivateBar()
-        // Warm the first two screens off the UI thread; the rest is prefetched as the list scrolls (see Adapter).
-        prefetchRange(0, cols * rows * 2)
         showEntries()
+        // Warm the next off-screen screen off the UI thread after visible cells have queued their iconLater decodes.
+        prefetchRange(cols * rows, cols * rows)
         index.invalidate() // its letters are the new list's
         a.refreshOverlay() // an open drawer folder shows what the drawer now has
     }
@@ -1550,8 +1549,6 @@ class Drawer(private val a: MainActivity) {
     }
 
     /** [recycled]: a view GridView no longer shows; an app's view is rebound instead of built again. */
-    /** The grid is moving: an icon missing from memory is decoded off the UI thread, not in the middle of a frame. */
-    private var scrolling = false
     /** The app each recycled cell shows now, so a late icon lands only where it still belongs (read off-thread). */
     private val bound = java.util.Collections.synchronizedMap(java.util.WeakHashMap<IconView, App>())
     private val blank = android.graphics.drawable.ColorDrawable(0)
@@ -1560,15 +1557,10 @@ class Drawer(private val a: MainActivity) {
         when (e) {
             is Entry.AppE -> {
                 val badgeKey = a.repo.badgeKey(e.app.pkg, e.app.serial)
-                var view: IconView? = null
-                val icon =
-                    if (!scrolling) a.repo.icon(e.app)
-                    else
-                        a.repo.iconLater(e.app, stillNeeded = { view?.let { bound[it]?.key == e.app.key } != false }) {
-                            d ->
-                            view?.takeIf { bound[it]?.key == e.app.key }?.image?.icon = d
-                        } ?: blank
-                ((recycled as? IconView)
+                val cached = if (a.repo.isIconCached(e.app.key)) a.repo.icon(e.app) else null
+                val icon = cached ?: blank
+                val v =
+                    (recycled as? IconView)
                         ?.takeIf { it.tag == APP_VIEW }
                         ?.apply { bind(a.repo.label(e.app), icon, badgeKey) }
                         ?: IconView(a, a.repo.label(e.app), icon, style, badgeStyle, badgeKey).apply {
@@ -1576,12 +1568,17 @@ class Drawer(private val a: MainActivity) {
                             // Installed once at view creation; reads the currently bound app so recycling allocates
                             // nothing.
                             accessibleActions(this, { bound[this]?.let { app -> a.homeMenus.showPopup(this, app) } })
-                        })
-                    .also {
-                        view = it
-                        bound[it] = e.app
-                        if (showBadges) a.badges.show(it.image, badgeKey)
+                        }
+                bound[v] = e.app
+                if (showBadges) a.badges.show(v.image, badgeKey)
+                // Always decode cache misses off the UI thread so drawer open, tab switches and search never stall a
+                // frame decoding a full screen of icons after onStop() trimmed iconCache.
+                if (cached == null) {
+                    a.repo.iconLater(e.app, stillNeeded = { bound[v]?.key == e.app.key }) { d ->
+                        if (bound[v]?.key == e.app.key) v.image.icon = d
                     }
+                }
+                v
             }
             // As a folder on home: badged by the apps inside it (#118).
             is Entry.FolderE ->
@@ -1893,8 +1890,8 @@ class Drawer(private val a: MainActivity) {
         override fun isEnabled(pos: Int) = getItem(pos) != null
 
         override fun getView(pos: Int, convert: View?, parent: ViewGroup): View {
-            // Once per row, warm the next screen off the UI thread while this one is on show.
-            if (pos % cols == 0 && pos < entries.size) prefetchRange(pos, cols * rows)
+            // Once per row, warm upcoming rows off the UI thread without jumping ahead of the current row's decodes.
+            if (pos % cols == 0 && pos + cols < entries.size) prefetchRange(pos + cols, cols * rows)
             return (getItem(pos)
                     ?.let { entryView(it, convert) }
                     ?.apply {
