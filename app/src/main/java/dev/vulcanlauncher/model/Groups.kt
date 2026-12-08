@@ -38,6 +38,9 @@ data class Group(
     val keepInDrawer: Boolean = true,
 )
 
+/** Reads drawer tabs and folders directly from [Store] without instantiating [Drawer]. */
+fun Store.groups(): List<Group> = groupsFromJson(data.getString("groups", "[]")!!)
+
 /**
  * The groups in [s]. A restored or hand-edited file can hold anything: what isn't a group is skipped, never thrown.
  * Groups are found by name, so a blank name, a reserved tab key or a repeat (only checked when one is made in the app)

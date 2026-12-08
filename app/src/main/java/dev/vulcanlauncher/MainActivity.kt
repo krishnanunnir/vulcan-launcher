@@ -30,7 +30,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import dev.vulcanlauncher.drawer.Drawer
 import dev.vulcanlauncher.home.Badges
-import dev.vulcanlauncher.home.CardHost
 import dev.vulcanlauncher.home.CellLayout
 import dev.vulcanlauncher.home.Depth
 import dev.vulcanlauncher.home.DragController
@@ -56,13 +55,11 @@ import dev.vulcanlauncher.home.firstFreeSpot
 import dev.vulcanlauncher.home.fitItems
 import dev.vulcanlauncher.home.folderIcon
 import dev.vulcanlauncher.home.granted
-import dev.vulcanlauncher.home.homeLocalCardView
 import dev.vulcanlauncher.home.markWelcome
 import dev.vulcanlauncher.home.nowCards
 import dev.vulcanlauncher.home.open
 import dev.vulcanlauncher.home.openFolder
 import dev.vulcanlauncher.home.pullNow
-import dev.vulcanlauncher.home.refreshLocalCards
 import dev.vulcanlauncher.home.refreshOverlay
 import dev.vulcanlauncher.home.refreshWelcome
 import dev.vulcanlauncher.home.reopenNow
@@ -96,6 +93,7 @@ import dev.vulcanlauncher.model.checked
 import dev.vulcanlauncher.model.dockBg
 import dev.vulcanlauncher.model.dockIndex
 import dev.vulcanlauncher.model.folderSwipeOpens
+import dev.vulcanlauncher.model.groups
 import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.model.keepWidgets
 import dev.vulcanlauncher.model.name
@@ -161,10 +159,23 @@ class MainActivity : VulcanActivity() {
         const val REQ_HOME = 10
         const val REQ_ACTION_SHORTCUT = 11
         const val REQ_VOICE = 12
-        const val REQ_IMPORT_CARD = 13
         /** The live launcher activity, for the on-device check (androidTest/DeviceCheck). */
         var running: java.lang.ref.WeakReference<MainActivity>? = null
-        private val autoBackupWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
+        private val autoBackupWorker =
+            java.util.concurrent
+                .ThreadPoolExecutor(
+                    1,
+                    1,
+                    10L,
+                    java.util.concurrent.TimeUnit.SECONDS,
+                    java.util.concurrent.LinkedBlockingQueue(),
+                ) { r ->
+                    Thread(r, "vulcan-backup").apply {
+                        isDaemon = true
+                        priority = Thread.NORM_PRIORITY - 1
+                    }
+                }
+                .apply { allowCoreThreadTimeOut(true) }
     }
 
     override val home
@@ -240,8 +251,30 @@ class MainActivity : VulcanActivity() {
     var homeTaps = listOf<View>()
         private set
 
-    lateinit var drawer: Drawer
-        private set
+    private var _drawer: Drawer? = null
+    private var lastDrawerInsets: IntArray? = null
+
+    /** The drawer if already built for the current home, or null while home hasn't needed it yet. */
+    val drawerOrNull: Drawer?
+        get() = _drawer
+
+    /** Lazily built on first open/pull/settings access so cold start skips constructing ~25 hidden drawer views. */
+    val drawer: Drawer
+        get() = _drawer ?: ensureDrawer()
+
+    private fun ensureDrawer(): Drawer {
+        _drawer?.let {
+            return it
+        }
+        val d = Drawer(this)
+        _drawer = d
+        if (hasRoot && ::content.isInitialized) {
+            val idx = root.indexOfChild(content).let { if (it >= 0) it + 1 else root.childCount }
+            root.addView(d.root, idx.coerceAtMost(root.childCount))
+            lastDrawerInsets?.let { ins -> d.applyInsets(ins[0], ins[1], ins[2], ins[3], ins[4]) }
+        }
+        return d
+    }
 
     /** What is open over home: the folder window, desktop previews, resize frame or Now page, and a menu. */
     val overlays = OverlayHost(this)
@@ -305,8 +338,7 @@ class MainActivity : VulcanActivity() {
                 ::dockBox.isInitialized &&
                 ::dock.isInitialized &&
                 ::indicator.isInitialized &&
-                ::workspace.isInitialized &&
-                ::drawer.isInitialized
+                ::workspace.isInitialized
 
     /** Subgrid factor of the grid, set when home is built (onCreate, [rebuild]). */
     var sub = 1
@@ -330,7 +362,6 @@ class MainActivity : VulcanActivity() {
     val nowAhead = NowAhead(this)
     val glance = Glance(this)
     val badges = Badges(this)
-    val cards = CardHost(this)
     /** Notifications come in bursts (a busy chat): the glance line and the Now page follow once the burst settles. */
     private var notifyQueued = false
     private val notified = Runnable {
@@ -389,27 +420,29 @@ class MainActivity : VulcanActivity() {
             )
         }
         running = java.lang.ref.WeakReference(this)
+        // The application's LauncherApps, not this activity's: the system keeps its listener binder (and so its
+        // context)
+        // alive after unregisterCallback, which leaked every recreated activity (~20 MB each).
+        launcherApps = applicationContext.getSystemService(LauncherApps::class.java)
+        um = getSystemService(UserManager::class.java)
+        // Overlap PackageManagerService getActivityList Binder IPC with Store/Looks/widget host initialization.
+        val prefetchedApps = AppRepo.prefetchApps(launcherApps, um)
         store = Store(this)
+        repo = AppRepo(this, store, launcherApps, um)
         looks = Looks(this)
         looks.adoptDefaults(upgrade = !store.isNew)
         store.adoptPages() // an install from before 0.16 has just had its page count written to looks
         markWelcome()
         awm = AppWidgetManager.getInstance(this)
         host = AppWidgetHost(this, HOST_ID)
-        // The application's LauncherApps, not this activity's: the system keeps its listener binder (and so its
-        // context)
-        // alive after unregisterCallback, which leaked every recreated activity (~20 MB each).
-        launcherApps = applicationContext.getSystemService(LauncherApps::class.java)
-        um = getSystemService(UserManager::class.java)
-        repo = AppRepo(this, store, launcherApps, um)
         repo.onDateIconsChanged = {
             if (!isDestroyed) {
                 cutTouch()
-                drawer.invalidate()
+                drawerOrNull?.invalidate()
                 render()
             }
         }
-        build(savedInstanceState?.getInt("page", -1)?.takeIf { it >= 0 })
+        build(savedInstanceState?.getInt("page", -1)?.takeIf { it >= 0 }, prefetchedApps, deferOffscreen = true)
         // On the window, once: it outlives every root a rebuild puts in it, and coverDock reads the current views.
         window.decorView.viewTreeObserver.addOnGlobalLayoutListener(coverDockListener)
         store.data
@@ -441,6 +474,36 @@ class MainActivity : VulcanActivity() {
         // cells. Deferred past the first frame so cold start skips the AppWidgetService binder round-trip and JSON
         // parse of Now cards. Not tied to home's lifetime so an early rebuild can't drop it.
         mainHandler.postDelayed(sweepWidgets, 500L)
+        BadgeService.onChange = { pkgs ->
+            runOnUiThread {
+                if (pkgs.isNotEmpty()) {
+                    badges.update(pkgs)
+                    drawerOrNull?.refreshBadges()
+                }
+                // Also with no badge change: a player whose channel shows no dot still changes the glance line. Not
+                // pushed
+                // back by each one: a download's progress, posted several times a second, would hold the line still.
+                if (!notifyQueued) {
+                    notifyQueued = true
+                    mainHandler.postDelayed(notified, 500)
+                }
+            }
+        }
+        // Defer broadcast and LauncherApps callback Binder registrations past frame 1 on decorView (which outlives
+        // any root swap if first onResume triggers rebuild()).
+        window.decorView.post {
+            registerListeners()
+            // Just imported: put the widgets back (not when a restore was already under way and this is its restart).
+            // While the welcome shows, its widgets step starts this instead, after saying what Android will ask.
+            if (!isDestroyed && widgetFlow.pendingWidget == null && !welcoming) widgetFlow.restoreNextWidget()
+        }
+    }
+
+    private var receiversRegistered = false
+
+    private fun registerListeners() {
+        if (isDestroyed || receiversRegistered) return
+        receiversRegistered = true
         launcherApps.registerCallback(appsCallback)
         val dateFilter =
             android.content.IntentFilter(Intent.ACTION_DATE_CHANGED).apply {
@@ -476,24 +539,6 @@ class MainActivity : VulcanActivity() {
         if (android.os.Build.VERSION.SDK_INT >= 33)
             registerReceiver(profileReceiver, profileFilter, RECEIVER_NOT_EXPORTED)
         else registerReceiver(profileReceiver, profileFilter)
-        BadgeService.onChange = { pkgs ->
-            runOnUiThread {
-                if (pkgs.isNotEmpty()) {
-                    badges.update(pkgs)
-                    drawer.refreshBadges()
-                }
-                // Also with no badge change: a player whose channel shows no dot still changes the glance line. Not
-                // pushed
-                // back by each one: a download's progress, posted several times a second, would hold the line still.
-                if (!notifyQueued) {
-                    notifyQueued = true
-                    mainHandler.postDelayed(notified, 500)
-                }
-            }
-        }
-        // Just imported: put the widgets back (not when a restore was already under way and this is its restart).
-        // While the welcome shows, its widgets step starts this instead, after saying what Android will ask.
-        if (widgetFlow.pendingWidget == null && !welcoming) root.post { widgetFlow.restoreNextWidget() }
     }
 
     /**
@@ -503,6 +548,7 @@ class MainActivity : VulcanActivity() {
      * again.
      */
     fun rebuild() {
+        registerListeners()
         val page = workspace.current
         teardown()
         build(page)
@@ -522,7 +568,15 @@ class MainActivity : VulcanActivity() {
         overlays.closeAll()
         drag.reset()
         // Its open or close animator would go on writing the new home's alpha until it ended.
-        drawer.hide(animate = false)
+        drawerOrNull?.hide(animate = false)
+        _drawer = null
+        lastDrawerInsets = null
+        deferredItems = emptyList()
+        deferredRender?.let {
+            if (hasRoot) root.removeCallbacks(it)
+            cancelLater(it)
+        }
+        deferredRender = null
         depth.reset()
         chrome.reset()
         nowAhead.clear()
@@ -565,10 +619,34 @@ class MainActivity : VulcanActivity() {
 
     /** Everything the settings shape: palette, icons, layout and the views. At creation, and again in [rebuild]. */
     @Suppress("DEPRECATION")
-    private fun build(initialPage: Int? = null) {
-        loadItems()
+    private fun build(
+        initialPage: Int? = null,
+        prefetchedApps: java.util.concurrent.Future<dev.vulcanlauncher.model.AppRepo.PrefetchedApps>? = null,
+        deferOffscreen: Boolean = false,
+    ) {
+        loadItems(prefetchedApps)
         val startPage = (initialPage ?: pageLayout.defaultPage).coerceIn(0, pageLayout.pages - 1)
-        preloadHomeIcons(startPage)
+        // Warm only the visible start page and dock page 0 icons (reversed so worker and forward render() don't
+        // collide on the same first items, plus folder previews) while window styling and views build (~8 ms).
+        val visibleApps =
+            items
+                .asSequence()
+                .filter { it.page == startPage || (isDock(it.page) && dockIndex(it.page) == 0) }
+                .flatMap { item ->
+                    when {
+                        item.folder && item.icon.isEmpty() ->
+                            item.children.asSequence().take(6).filter { it.isApp && it.icon.isEmpty() }
+                        item.folder && item.icon == "first" ->
+                            item.children.asSequence().take(1).filter { it.isApp && it.icon.isEmpty() }
+                        item.isApp && item.icon.isEmpty() -> sequenceOf(item)
+                        else -> emptySequence()
+                    }
+                }
+                .mapNotNull { repo.apps[it.appKey] }
+                .distinctBy { it.key }
+                .toList()
+                .asReversed()
+        if (visibleApps.isNotEmpty()) repo.prefetchIcons(visibleApps)
         styleWindow()
 
         val gesture = { g: String -> homeMenus.perform(looks.str("g_$g")) }
@@ -586,6 +664,9 @@ class MainActivity : VulcanActivity() {
                 effect = looks.str("scrollEffect")
                 infinite = looks.on("infiniteScroll")
                 onScroll = {
+                    // Initial layout on a non-zero startPage scrolls straight to workspace.current; only flush on real
+                    // movement away from the landing page so frame 1 keeps off-screen items deferred.
+                    if (deferredItems.isNotEmpty() && it != workspace.current.toFloat()) flushDeferredRender()
                     indicator.position = it
                     wallpaperScroll(it)
                 }
@@ -611,43 +692,27 @@ class MainActivity : VulcanActivity() {
         content.forceHasOverlappingRendering(
             false,
         ) // faded as the drawer opens: no full-screen offscreen buffer (see Drawer.root)
-        drawer = Drawer(this)
+        _drawer = null
+        lastDrawerInsets = null
         // Likewise swipe right on the first page pulls the Now page in under the finger.
         if (looks.str("g_swipeRight") == "now") workspace.onEdgePull = ::pullNow
         drag.dropBar = dropBar()
         root = homeRoot()
         setContentView(root)
-        render()
+        render(deferOffscreen = deferOffscreen)
         showWelcome()
     }
 
-    /**
-     * Kicks off off-thread decoding of [visiblePage] and dock icons in reverse order while [build] creates the home
-     * view hierarchy, overlapping I/O with view creation without colliding with [render]'s forward pass.
-     */
-    private fun preloadHomeIcons(visiblePage: Int) {
-        val apps = ArrayList<App>()
-        val seen = HashSet<String>()
-        fun addApp(item: Item) {
-            if (!item.isApp || item.icon.isNotEmpty()) return
-            val key = item.appKey
-            if (seen.add(key)) repo.apps[key]?.let(apps::add)
-        }
-        for (item in items) {
-            if (!isDock(item.page) && item.page != visiblePage) continue
-            if (item.folder) item.children.take(6).forEach(::addApp) else addApp(item)
-        }
-        if (apps.isNotEmpty()) repo.prefetchIcons(apps.asReversed())
-    }
-
     /** The stored items, fitted to the grid the settings give. */
-    private fun loadItems() {
+    private fun loadItems(
+        prefetchedApps: java.util.concurrent.Future<dev.vulcanlauncher.model.AppRepo.PrefetchedApps>? = null,
+    ) {
         sub = looks.sub
         icons = Icons(this, looks)
         repo.restyle(icons)
         recolor()
         applyOrientation()
-        repo.loadApps()
+        repo.loadApps(prefetched = prefetchedApps)
         val rev = Store.layoutRevision.get()
         // Items of apps uninstalled while the launcher wasn't running (no callback came) would hold their cells unseen.
         var next =
@@ -713,6 +778,7 @@ class MainActivity : VulcanActivity() {
             Workspace(this).apply {
                 dockPages.forEach { addView(it) }
                 onGesture = gesture
+                onScroll = { if (deferredItems.isNotEmpty()) flushDeferredRender() }
             }
         dockBox =
             LinearLayout(this).apply {
@@ -878,7 +944,6 @@ class MainActivity : VulcanActivity() {
     private fun homeRoot(): FrameLayout {
         return HomeRoot(this).apply {
             addView(content)
-            addView(drawer.root)
             addView(drag.dropBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
             setOnApplyWindowInsetsListener { _, ins ->
                 // LAYOUT_STABLE keeps reporting the status bar while it's hidden: only stay clear of a notch then.
@@ -898,12 +963,21 @@ class MainActivity : VulcanActivity() {
                     else window.decorView.rootWindowInsets?.stableInsetBottom ?: ins.stableInsetBottom
                 content.setPadding(ins.systemWindowInsetLeft, top, ins.systemWindowInsetRight, if (behind) 0 else bars)
                 dockBox.setPadding(0, 0, 0, if (behind) bars else 0)
-                drawer.applyInsets(
+                val kb = maxOf(0, ins.systemWindowInsetBottom - bars)
+                lastDrawerInsets =
+                    intArrayOf(
+                        ins.systemWindowInsetLeft,
+                        top,
+                        ins.systemWindowInsetRight,
+                        ins.systemWindowInsetBottom,
+                        kb,
+                    )
+                drawerOrNull?.applyInsets(
                     ins.systemWindowInsetLeft,
                     top,
                     ins.systemWindowInsetRight,
                     ins.systemWindowInsetBottom,
-                    keyboard = maxOf(0, ins.systemWindowInsetBottom - bars),
+                    keyboard = kb,
                 )
                 drag.dropBar.setPadding(
                     drag.dropBar.paddingLeft,
@@ -945,14 +1019,16 @@ class MainActivity : VulcanActivity() {
         widgetFlow.undoWidgetIds.clear()
         chrome.cancel()
         nowAhead.clear()
-        cards.destroy()
         if (window.decorView.viewTreeObserver.isAlive)
             window.decorView.viewTreeObserver.removeOnGlobalLayoutListener(coverDockListener)
         onPickedImage = null
-        launcherApps.unregisterCallback(appsCallback)
+        if (receiversRegistered) {
+            receiversRegistered = false
+            launcherApps.unregisterCallback(appsCallback)
+            unregisterReceiver(dateReceiver)
+            unregisterReceiver(profileReceiver)
+        }
         appsCallback.cancel()
-        unregisterReceiver(dateReceiver)
-        unregisterReceiver(profileReceiver)
         // A copy left over from before Vulcan became the home app must not take the live one's badge updates away.
         if (running?.get() === this) {
             BadgeService.onChange = {}
@@ -962,6 +1038,7 @@ class MainActivity : VulcanActivity() {
         mainHandler.removeCallbacks(notified)
         mainHandler.removeCallbacks(sweepWidgets)
         mainHandler.removeCallbacks(listenAgain)
+        mainHandler.removeCallbacks(backgroundGc)
         homeMenus.torchWatch?.let {
             getSystemService(android.hardware.camera2.CameraManager::class.java).unregisterTorchCallback(it)
         }
@@ -969,6 +1046,7 @@ class MainActivity : VulcanActivity() {
 
     override fun onStart() {
         super.onStart()
+        mainHandler.removeCallbacks(backgroundGc)
         if (stale) {
             stale = false
             rebuild()
@@ -995,14 +1073,18 @@ class MainActivity : VulcanActivity() {
         // Stops the host id for the whole process: only the live copy may (see onDestroy).
         mainHandler.removeCallbacks(listenAgain)
         if (running?.get() === this) host.stopListening()
-        if (drawer.closeOnStop || drawer.closing) {
-            drawer.closeOnStop = false
-            drawer.hide(animate = false)
+        drawerOrNull?.let { d ->
+            if (d.closeOnStop || d.closing) {
+                d.closeOnStop = false
+                d.hide(animate = false)
+            }
         }
         if ((overlay?.view as? NowPanel)?.isClosing == true) closeOverlay(animate = false)
         chrome.reconcile(snapAnimations = true)
-        // Don't hold the prebuilt Now page (~100 detached views/widgets) while in the background; onResume rebuilds it.
-        nowAhead.clear()
+        // Don't hold the prebuilt Now page (~100 detached views/widgets), hidden drawer views, parsed icon packs or
+        // drawer GPU icons while in the background. Home and dock IconViews keep their own drawables so returning home
+        // stays instant.
+        trimHidden(all = false)
         // Daily automatic backup, kept privately on the device and offered in Backup & restore.
         // Once a day (not on every stop) so a reset or bad change can't overwrite the last good copy straight away.
         // Runs off the UI thread so disk reads, writes and fsync never stall onStop.
@@ -1016,42 +1098,66 @@ class MainActivity : VulcanActivity() {
     }
 
     /**
-     * Memory pressure: keep only the icons used last when home hides, and none under a complete trim. Emptying the
-     * cache on every hide meant the next drawer open decoded every icon again on the UI thread, which is what made
-     * scrolling lag until the icons were cached once more. The disk cache stays the fallback.
+     * Nudges ART off the UI thread once home has been hidden briefly after dropping icons or drawer views: with a tiny
+     * Java heap, ART otherwise skips GC and leaves unreachable hardware bitmaps and native views pinned in background.
      */
+    private val backgroundGc = Runnable {
+        if (!isDestroyed && !resumed && activeCount == 0) autoBackupWorker.execute { Runtime.getRuntime().gc() }
+    }
+
+    /**
+     * Releases transient caches and hidden drawer views when home stops or under memory pressure. Home and dock
+     * `IconView`s keep strong references to their own visible icons, so returning to home stays instant while
+     * background RAM drops to the bare minimum. The disk cache stays the fallback.
+     */
+    private fun trimHidden(all: Boolean, dropShadows: Boolean = all) {
+        if (!::repo.isInitialized) return
+        val inForeground = activeCount > 0
+        var released = repo.trim(all = all)
+        // Keep parsed icon packs warm while Settings or IconGrid is in the foreground; drop them once Vulcan leaves
+        // the foreground or under higher memory pressure.
+        if (::icons.isInitialized && icons.trim(all = all || !inForeground)) released = true
+        // Shadows are tiny (~6 KB ALPHA_8 each): keep them across ordinary app switches so returning home has no
+        // shadow pop-in, and clear under higher memory pressure.
+        if (dropShadows) dev.vulcanlauncher.icons.IconImage.clearShadows()
+        badges.clear()
+        nowAhead.clear()
+        if (drawerOrNull?.let { it.trimMemory(releaseViews = !it.visible) } == true) released = true
+        if (released && !inForeground) {
+            mainHandler.removeCallbacks(backgroundGc)
+            // Delay past the newly launched app's initial frames (~1 s) while still firing before the OS freezes
+            // the stopped process (~2 s on One UI / Android 17).
+            mainHandler.postDelayed(backgroundGc, 1000L)
+        }
+    }
+
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         // Not set in an activity that handed off to home in onCreate.
-        if (::repo.isInitialized && level >= TRIM_MEMORY_UI_HIDDEN) {
-            val all = level >= TRIM_MEMORY_COMPLETE
-            repo.trim(all = all)
-            if (::icons.isInitialized) icons.trim(all = all)
-            // Keep icon shadows across ordinary app switches (UI_HIDDEN=20) so returning home doesn't re-blur on the
-            // first frame; clear only under background memory pressure (BACKGROUND=40+).
-            if (level >= TRIM_MEMORY_BACKGROUND) dev.vulcanlauncher.icons.IconImage.clearShadows()
-            badges.clear()
-            nowAhead.clear()
-            if (::drawer.isInitialized && !drawer.visible) drawer.trimMemory()
-        }
+        if (level >= TRIM_MEMORY_UI_HIDDEN)
+            trimHidden(all = level >= TRIM_MEMORY_COMPLETE, dropShadows = level >= TRIM_MEMORY_BACKGROUND)
     }
 
     /** Between onResume and onPause: home is what the user sees. */
     var resumed = false
         private set
 
+    private var coldResumed = false
+
     override fun onResume() {
         super.onResume()
         resumed = true
         // A copy opened from another launcher before Vulcan became the default one.
         if (handOffToHome()) return
-        (root as? HomeRoot)?.checkDefaultHome()
+        val firstResume = !coldResumed
+        coldResumed = true
+        if (!firstResume) (root as? HomeRoot)?.checkDefaultHome()
         updateLocation()
         if (nightChanged()) rebuild()
         refreshWelcome()
         setClockHidden(true)
         glance.update()
-        cards.onHomeResumed()
+        if (firstResume) window.decorView.post { if (!isDestroyed) (root as? HomeRoot)?.checkDefaultHome() }
         // PinActivity may have added an item while we were in the background or recreating; skip only when the stored
         // layout revision hasn't changed since we last loaded or saved it.
         if (loadedRevision != Store.layoutRevision.get()) reloadItems()
@@ -1095,7 +1201,6 @@ class MainActivity : VulcanActivity() {
     override fun onPause() {
         super.onPause()
         resumed = false
-        cards.onHomePaused()
         setClockHidden(false)
         cutTouch()
     }
@@ -1172,8 +1277,7 @@ class MainActivity : VulcanActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (!::drawer.isInitialized)
-            return // handed off to home in onCreate; Android 11 still delivers that home intent here
+        if (!viewsReady) return // handed off to home in onCreate; Android 11 still delivers that home intent here
         // Without focus an app was in front: coming home only closes what was open, the action is for a second press.
         val onHome = hasWindowFocus()
         cutTouch()
@@ -1190,7 +1294,7 @@ class MainActivity : VulcanActivity() {
             welcoming -> {}
             homeMenus.menu != null -> homeMenus.closeMenu()
             overlay != null -> closeOverlay()
-            drawer.visible -> drawer.hide()
+            drawerOrNull?.visible == true -> drawerOrNull?.hide()
             onHome -> {
                 val action = looks.str("homeButton")
                 val main = pageLayout.defaultPage.coerceAtMost(pageLayout.pages - 1)
@@ -1217,7 +1321,7 @@ class MainActivity : VulcanActivity() {
             welcoming -> welcomeBack()
             homeMenus.menu != null -> homeMenus.closeMenu()
             overlay != null -> overlay?.onBack()
-            drawer.visible -> drawer.hide()
+            drawerOrNull?.visible == true -> drawerOrNull?.hide()
             else -> {
                 val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
                 val isDefault =
@@ -1344,7 +1448,7 @@ class MainActivity : VulcanActivity() {
                 if (homeAffected) cutTouch()
                 if (pkgs.isNotEmpty()) {
                     repo.loadApps(pkgs)
-                    drawer.invalidate()
+                    drawerOrNull?.invalidate()
                 }
                 if (homeAffected) render()
                 redraw = false
@@ -1366,16 +1470,15 @@ class MainActivity : VulcanActivity() {
             }
         }
 
-    /** Midnight or a clock/time-zone change: date icons and local cards redraw with the new day/zone. */
+    /** Midnight or a clock/time-zone change: date icons redraw with the new day/zone. */
     private val dateReceiver =
         object : android.content.BroadcastReceiver() {
             override fun onReceive(c: android.content.Context, i: Intent) {
-                if (!isDestroyed && resumed) refreshLocalCards()
                 val dated = repo.datedPackages
                 if (dated.isEmpty()) return
                 cutTouch()
                 repo.loadApps(dated)
-                drawer.invalidate()
+                drawerOrNull?.invalidate()
                 render()
             }
         }
@@ -1388,7 +1491,7 @@ class MainActivity : VulcanActivity() {
             override fun onReceive(c: android.content.Context, i: Intent) {
                 cutTouch()
                 repo.loadApps()
-                drawer.invalidate()
+                drawerOrNull?.invalidate()
                 render()
             }
         }
@@ -1443,11 +1546,63 @@ class MainActivity : VulcanActivity() {
             looks.str("badgeShape"),
         )
 
+    private var deferredItems: List<Item> = emptyList()
+    private var deferredRender: Runnable? = null
+
+    private fun mountItem(item: Item, home: IconStyle, dockStyle: IconStyle, badge: BadgeStyle) {
+        val cell =
+            (if (isDock(item.page)) dockPages.getOrNull(dockIndex(item.page)) else pages.getOrNull(item.page)) ?: return
+        if (item.x + item.w > cell.cols || item.y + item.h > cell.rows) return // no room after a grid change
+        val v = itemView(item, if (isDock(item.page)) dockStyle else home, badge) ?: return
+        v.layoutParams = CellLayout.CellParams(item.x, item.y, item.w, item.h)
+        v.setOnLongClickListener {
+            drag.startDrag(it, item)
+            true
+        }
+        accessibleActions(
+            v,
+            { homeMenus.showPopup(v, item) },
+            if (locked || isDock(item.page)) null
+            else {
+                { moveToPage(item) }
+            },
+        )
+        cell.addView(v)
+        views[item] = v
+        viewItems[v] = item
+    }
+
+    /** Populates any off-screen pages deferred past frame 1. Safe to call repeatedly; no-op once flushed. */
+    fun flushDeferredRender() {
+        val pending = deferredItems
+        deferredItems = emptyList()
+        deferredRender?.let {
+            if (hasRoot) root.removeCallbacks(it)
+            cancelLater(it)
+        }
+        deferredRender = null
+        if (pending.isEmpty() || isDestroyed) return
+        val home = style("")
+        val dockStyle = style("dock")
+        val badge = badgeStyle()
+        for (item in pending) mountItem(item, home, dockStyle, badge)
+        badges.update()
+        glance.update()
+        folderFx.settle()
+    }
+
     /**
      * Rebuilds every page from [items]. Apps that are missing are skipped, not deleted; ones Android still has show
-     * greyed (#173).
+     * greyed (#173). When [deferOffscreen] is true (initial build), non-visible pages mount right after frame 1 so
+     * off-screen widgets and icons don't stall cold start.
      */
-    fun render() {
+    fun render(deferOffscreen: Boolean = false) {
+        deferredItems = emptyList()
+        deferredRender?.let {
+            if (hasRoot) root.removeCallbacks(it)
+            cancelLater(it)
+        }
+        deferredRender = null
         (pages + dockPages).forEach { it.removeAllViews() }
         views.clear()
         viewItems.clear()
@@ -1455,28 +1610,25 @@ class MainActivity : VulcanActivity() {
         val home = style("")
         val dockStyle = style("dock")
         val badge = badgeStyle()
+        val visiblePage = workspace.current
+        val visibleDock = dock.current
+        val deferred = if (deferOffscreen) ArrayList<Item>() else null
         for (item in items) {
-            val cell =
-                (if (isDock(item.page)) dockPages.getOrNull(dockIndex(item.page)) else pages.getOrNull(item.page))
-                    ?: continue
-            if (item.x + item.w > cell.cols || item.y + item.h > cell.rows) continue // no room after a grid change
-            val v = itemView(item, if (isDock(item.page)) dockStyle else home, badge) ?: continue
-            v.layoutParams = CellLayout.CellParams(item.x, item.y, item.w, item.h)
-            v.setOnLongClickListener {
-                drag.startDrag(it, item)
-                true
+            if (
+                deferred != null &&
+                    if (isDock(item.page)) dockIndex(item.page) != visibleDock else item.page != visiblePage
+            ) {
+                deferred += item
+                continue
             }
-            accessibleActions(
-                v,
-                { homeMenus.showPopup(v, item) },
-                if (locked || isDock(item.page)) null
-                else {
-                    { moveToPage(item) }
-                },
-            )
-            cell.addView(v)
-            views[item] = v
-            viewItems[v] = item
+            mountItem(item, home, dockStyle, badge)
+        }
+        if (!deferred.isNullOrEmpty()) {
+            deferredItems = deferred
+            val r = Runnable(lifetime.bind(::flushDeferredRender))
+            deferredRender = r
+            // root isn't attached yet during build(): root.post queues until after frame 1's performTraversals.
+            if (hasRoot) root.post(r) else mainHandler.post(r)
         }
         widgetFlow.keepViews((items + nowCards()).flatMap { it.widgetIds }.toSet())
         badges.update()
@@ -1544,7 +1696,6 @@ class MainActivity : VulcanActivity() {
             return if (item.children.isEmpty()) widgetFlow.widgetView(item) else widgetFlow.stackView(item)
         if (item.isWidgetSlot) return widgetFlow.widgetSlotView(item)
         if (item.isClock) return clockView()
-        if (item.isLocalCard) return homeLocalCardView(item)
         val (label, icon) = resolve(item) ?: return null
         val key =
             if (item.folder) item.children.joinToString("|") { repo.badgeKey(it.pkg, it.user) }
@@ -1612,7 +1763,7 @@ class MainActivity : VulcanActivity() {
      */
     fun removeFromGroup(p: GroupChild) =
         saveGroups(
-            drawer.groups().mapNotNull { g ->
+            store.groups().mapNotNull { g ->
                 if (g.name != p.group) g else g.copy(apps = g.apps - p.app.key).takeIf { it.apps.isNotEmpty() }
             },
         )
@@ -1620,11 +1771,9 @@ class MainActivity : VulcanActivity() {
     fun removeItem(item: Item) {
         if (item !in items) return // a second tap on Remove while the menu fades
         editItems(redraw = false) { it.remove(item) }
-        if (item.isLocalCard) cards.onHomeResumed()
         showUndo(item) {
             item.widgetIds.forEach(host::deleteAppWidgetId)
             if (item.isShortcut) syncPins(item.pkg, item.user)
-            if (item.isLocalCard && item.shortcutId.isNotEmpty()) cards.removeParamOverrides(item.shortcutId)
         }
     }
 

@@ -123,6 +123,8 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
     private val badgeRect = android.graphics.Rect()
     private var badgePath: android.graphics.Path? = null // rebuilt only when the badge moves or resizes
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { color = 0x66000000 }
+    private val shadowDst = android.graphics.RectF()
     /**
      * Blank pixels above and below this image inside its IconView; a badge never draws past them onto a neighbour's
      * label.
@@ -139,36 +141,20 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
         val l = (width - s) / 2
         val t = (height - s) / 2
         if (shadow) {
-            // A software copy: the alpha of a hardware bitmap can't be read. Keyed per (icon, size) so two surfaces
-            // showing the same icon at different sizes don't thrash on every frame.
-            val bySize = shadows.getOrPut(icon) { HashMap(2) }
-            val bmp =
-                bySize[s]
-                    ?: rendered(s, s) {
-                            icon.setBounds(0, 0, s, s)
-                            icon.draw(it)
-                        }
-                        .let { r ->
-                            if (r.config == Bitmap.Config.HARDWARE)
-                                r.copy(Bitmap.Config.ARGB_8888, false).also { r.recycle() }
-                            else r
-                        }
-                        ?.let { b ->
-                            // Only the blurred alpha is kept: free the full-colour copy now instead of at some later
-                            // GC.
-                            val radius = (s / 24f).coerceAtLeast(0.5f)
-                            b.extractAlpha(
-                                    Paint().apply { maskFilter = BlurMaskFilter(radius, BlurMaskFilter.Blur.NORMAL) },
-                                    null,
-                                )
-                                .also {
-                                    bySize[s] = it
-                                    b.recycle()
-                                }
-                        }
-            if (bmp != null) {
-                paint.color = 0x66000000
-                canvas.drawBitmap(bmp, l.toFloat(), t + s / 30f, paint)
+            val entry =
+                shadows[icon]
+                    ?: if (!canvas.isHardwareAccelerated) {
+                        (makeShadow(icon) ?: NO_SHADOW).also { shadows[icon] = it }
+                    } else {
+                        scheduleShadow(icon, this)
+                        null
+                    }
+            if (entry != null && entry.bmp != null) {
+                val scale = s / SHADOW_PX.toFloat()
+                val left = l + entry.dx * scale
+                val top = t + s / 30f + entry.dy * scale
+                shadowDst.set(left, top, left + entry.bmp.width * scale, top + entry.bmp.height * scale)
+                canvas.drawBitmap(entry.bmp, null, shadowDst, shadowPaint)
             }
         }
         icon.setBounds(l, t, l + s, t + s)
@@ -228,15 +214,162 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
     }
 
     companion object {
+        private const val SHADOW_PX = 64
+
         /**
-         * Each icon's blurred shadow at the size it was last drawn, by the icon itself: icons are shared, so a drawer
-         * view recycled while scrolling finds its new icon's shadow made already. Dropped with the icon. UI thread
-         * only.
+         * Blurred ALPHA_8 shadow plus the offset returned by [Bitmap.extractAlpha] relative to the [SHADOW_PX] core.
          */
-        private val shadows = java.util.WeakHashMap<Drawable, MutableMap<Int, Bitmap>>()
+        private class ShadowBitmap(val bmp: Bitmap?, val dx: Int, val dy: Int)
+
+        private val NO_SHADOW = ShadowBitmap(null, 0, 0)
+
+        /**
+         * Each icon's downscaled blurred ALPHA_8 shadow (~6 KB, drawn bilinearly at any icon size): icons are shared
+         * across home/dock/drawer, so a recycled drawer view hits the cache immediately without recomputing. Dropped
+         * with the icon or in [clearShadows]. UI thread only.
+         */
+        private val shadows = java.util.WeakHashMap<Drawable, ShadowBitmap>()
+        private val shadowWaiters =
+            java.util.WeakHashMap<Drawable, MutableList<java.lang.ref.WeakReference<IconImage>>>()
+        private var shadowGeneration = 0
+        private val ui = android.os.Handler(android.os.Looper.getMainLooper())
+        private val shadowWorker =
+            java.util.concurrent
+                .ThreadPoolExecutor(
+                    1,
+                    1,
+                    5L,
+                    java.util.concurrent.TimeUnit.SECONDS,
+                    java.util.concurrent.LinkedBlockingQueue(),
+                ) { r ->
+                    Thread(r, "vulcan-shadow").apply {
+                        isDaemon = true
+                        priority = Thread.NORM_PRIORITY - 1
+                    }
+                }
+                .apply { allowCoreThreadTimeOut(true) }
+
+        /** Registers [view] as waiting for [icon]'s shadow and posts one background extraction after frame 1. */
+        private fun scheduleShadow(icon: Drawable, view: IconImage) {
+            val existing = shadowWaiters[icon]
+            if (existing != null) {
+                if (existing.none { it.get() === view }) existing += java.lang.ref.WeakReference(view)
+                return
+            }
+            val list = ArrayList<java.lang.ref.WeakReference<IconImage>>(2)
+            list += java.lang.ref.WeakReference(view)
+            shadowWaiters[icon] = list
+            val gen = shadowGeneration
+            // Post to the main looper (not view.post, which drops work if this first view detaches) so extraction
+            // starts after frame 1 finishes on RenderThread without stranding other attached views sharing [icon].
+            ui.post { if (gen == shadowGeneration) startShadow(icon, gen) }
+        }
+
+        private fun startShadow(icon: Drawable, gen: Int) {
+            if (gen != shadowGeneration || shadowWaiters[icon] == null) return // cleared before post ran
+            val srcBmp = (icon as? android.graphics.drawable.BitmapDrawable)?.bitmap?.takeIf { !it.isRecycled }
+            val clone = if (srcBmp == null) icon.constantState?.newDrawable()?.mutate() else null
+            // Drawables with no constantState (FolderIcon, GlyphIcon): snapshot into an isolated 64x64 bitmap on the
+            // UI thread (after frame 1) using snapshot() on API 35+ so hardware child icons render, then blur off it.
+            val snapped =
+                if (srcBmp == null && clone == null) {
+                    runCatching {
+                        snapshot(SHADOW_PX, SHADOW_PX) {
+                            icon.setBounds(0, 0, SHADOW_PX, SHADOW_PX)
+                            icon.draw(it)
+                        }
+                    }
+                        .getOrNull()
+                } else null
+            if (srcBmp == null && clone == null && snapped == null) {
+                shadowWaiters.remove(icon)
+                shadows[icon] = NO_SHADOW
+                return
+            }
+            shadowWorker.execute {
+                val entry =
+                    when {
+                        srcBmp != null -> makeShadowFromBitmap(srcBmp)
+                        snapped != null -> makeShadowFromBitmap(snapped, recycleInput = true)
+                        else -> makeShadow(clone!!)
+                    }
+                ui.post {
+                    if (gen != shadowGeneration) return@post
+                    val waiters = shadowWaiters.remove(icon)
+                    shadows[icon] = entry ?: NO_SHADOW
+                    if (entry != null && waiters != null) {
+                        for (ref in waiters) {
+                            ref.get()?.let { v -> if (v.isAttachedToWindow && v.icon === icon) v.invalidate() }
+                        }
+                    }
+                }
+            }
+        }
+
+        private fun makeShadowFromBitmap(src: Bitmap, recycleInput: Boolean = false): ShadowBitmap? = runCatching {
+            val sw =
+                if (src.config == Bitmap.Config.HARDWARE) src.copy(Bitmap.Config.ARGB_8888, false) ?: return null
+                else src
+            val scaled =
+                if (sw.width == SHADOW_PX && sw.height == SHADOW_PX) sw
+                else
+                    Bitmap.createBitmap(SHADOW_PX, SHADOW_PX, Bitmap.Config.ARGB_8888).also { dst ->
+                        Canvas(dst)
+                            .drawBitmap(
+                                sw,
+                                null,
+                                android.graphics.Rect(0, 0, SHADOW_PX, SHADOW_PX),
+                                Paint(Paint.FILTER_BITMAP_FLAG),
+                            )
+                    }
+            try {
+                val radius = (SHADOW_PX / 24f).coerceAtLeast(0.5f)
+                val offset = IntArray(2)
+                val alpha =
+                    scaled.extractAlpha(
+                        Paint().apply { maskFilter = BlurMaskFilter(radius, BlurMaskFilter.Blur.NORMAL) },
+                        offset,
+                    )
+                ShadowBitmap(alpha, offset[0], offset[1])
+            } finally {
+                if (scaled !== sw) scaled.recycle()
+                if (sw !== src) sw.recycle()
+                if (recycleInput && !src.isRecycled) src.recycle()
+            }
+        }
+            .getOrNull()
+            .also { if (it == null && recycleInput && !src.isRecycled) src.recycle() }
+
+        private fun makeShadow(icon: Drawable): ShadowBitmap? = runCatching {
+            (icon as? android.graphics.drawable.BitmapDrawable)
+                ?.bitmap
+                ?.takeIf { !it.isRecycled }
+                ?.let {
+                    return makeShadowFromBitmap(it)
+                }
+            // Drawables without constantState (e.g. FolderIcon holding hardware child bitmaps) need snapshot() on
+            // API 35+, because Picture-based rendered() drops hardware bitmaps on Android 17.
+            val r =
+                if (icon.constantState == null)
+                    snapshot(SHADOW_PX, SHADOW_PX) {
+                        icon.setBounds(0, 0, SHADOW_PX, SHADOW_PX)
+                        icon.draw(it)
+                    }
+                else
+                    rendered(SHADOW_PX, SHADOW_PX) {
+                        icon.setBounds(0, 0, SHADOW_PX, SHADOW_PX)
+                        icon.draw(it)
+                    }
+            makeShadowFromBitmap(r, recycleInput = true)
+        }
+            .getOrNull()
 
         /** Releases cached blurred shadow bitmaps under memory pressure. UI thread only. */
-        fun clearShadows() = shadows.clear()
+        fun clearShadows() {
+            shadowGeneration++
+            shadows.clear()
+            shadowWaiters.clear()
+        }
     }
 }
 

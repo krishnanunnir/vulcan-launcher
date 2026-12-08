@@ -21,7 +21,7 @@ tools/check.sh
 
 ## Hard rules
 
-- **Never add the `INTERNET` permission or any networking, analytics, ads, WebView, or crash-reporting library.** That's the project's reason to exist — including declarative offline `vulcan-card-1` Cards, which stay strictly offline with zero runtime dependencies.
+- **Never add the `INTERNET` permission or any networking, analytics, ads, WebView, or crash-reporting library.** That's the project's reason to exist.
 - Every permission must be listed and justified in the Permissions table in `docs/PERMISSIONS.md`. Prefer a permission the user explicitly turns on (accessibility, notification listener) over one granted silently.
 - **Keep the codebase clean-room.** Never copy code, resources, or assets from third-party launchers, and never commit third-party APKs or decompiled sources.
 - No runtime dependencies (no AndroidX, no Compose) unless a feature truly cannot be done with the platform API. Discuss it before adding one. Test-only dependencies are fine.

@@ -557,4 +557,39 @@ class StoreTest {
         assertFalse("allTabName" in files.getValue("data"))
         assertTrue(REPIN_SHORTCUTS in PASSING_STATE)
     }
+
+    @Test
+    fun legacyVulcanCardsAreDroppedCleanlyOnDecodeAndRestore() {
+        val backup =
+            org.json.JSONObject(
+                """{
+                    "format": "vulcan-backup-2",
+                    "settings": {"cols": "5"},
+                    "home": {
+                        "items": [
+                            {"page": 0, "x": 0, "y": 0, "w": 4, "h": 2, "cls": "year-progress", "shortcutId": "year-progress_12345678", "action": "card", "surface": "floating"},
+                            {"page": 0, "x": 0, "y": 2, "pkg": "com.example.app", "cls": "com.example.app.Main"}
+                        ]
+                    },
+                    "data": {
+                        "hidden": ["a/A/0"],
+                        "cards": ["{\"schema\":\"vulcan-card-1\"}"],
+                        "cardParams": {"year-progress_12345678": {"label": "2026"}},
+                        "cardState": {"counters": {"water": 3}}
+                    }
+                }""",
+            )
+        val (files, _) = readableBackupFiles(backup) { _, _ -> null }
+        val restored = itemsFromJson(files.getValue("layout").getValue("items"))
+        assertEquals(1, restored.size)
+        assertEquals("com.example.app", restored.single().pkg)
+        val data = files.getValue("data")
+        assertTrue("hidden" in data)
+        assertFalse("cards" in data)
+        assertFalse("cardParams" in data)
+        assertFalse("cardState" in data)
+        assertFalse(restoredKey("data", "cards"))
+        assertFalse(restoredKey("data", "cardParams"))
+        assertFalse(restoredKey("data", "cardState"))
+    }
 }

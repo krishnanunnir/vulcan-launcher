@@ -155,6 +155,7 @@ class DragController(private val a: MainActivity) {
         private set
 
     fun startDrag(v: View, payload: Any) {
+        a.flushDeferredRender()
         if (a.locked) {
             a.homeMenus.showPopup(v, payload)
             return
@@ -281,11 +282,11 @@ class DragController(private val a: MainActivity) {
             dragMoved = true
             // As Nova: a drag within a folder keeps home as it is until it leaves the folder (openFolderWindow's
             // leave).
-            if (!keepOverlay) liftDrag(shrink = a.drawer.visible || a.overlay != null)
+            if (!keepOverlay) liftDrag(shrink = a.drawerOrNull?.visible == true || a.overlay != null)
             a.root.tick()
             a.homeMenus.closeMenu()
             if (!keepOverlay) {
-                a.drawer.hide(animate = false)
+                a.drawerOrNull?.hide(animate = false)
                 a.closeOverlay()
             }
         }

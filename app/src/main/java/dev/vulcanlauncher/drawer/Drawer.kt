@@ -56,7 +56,7 @@ import dev.vulcanlauncher.model.drawerStyle
 import dev.vulcanlauncher.model.folderOrderKey
 import dev.vulcanlauncher.model.folderSortKey
 import dev.vulcanlauncher.model.frequentApps
-import dev.vulcanlauncher.model.groupsFromJson
+import dev.vulcanlauncher.model.groups
 import dev.vulcanlauncher.model.name
 import dev.vulcanlauncher.model.searchForm
 import dev.vulcanlauncher.model.searchGroups
@@ -834,7 +834,6 @@ class Drawer(private val a: MainActivity) {
                 object : android.widget.AbsListView.OnScrollListener {
                     // As Launcher3: a finger scrolling the list puts the keyboard away (the query stays).
                     override fun onScrollStateChanged(v: android.widget.AbsListView, state: Int) {
-                        scrolling = state != android.widget.AbsListView.OnScrollListener.SCROLL_STATE_IDLE
                         // Only with the field focused: hiding is a call to the input method, on every scroll that
                         // starts.
                         if (
@@ -858,13 +857,18 @@ class Drawer(private val a: MainActivity) {
                     }
                 },
             )
-            // The reset from [forgetPosition], once the rows are laid out (and after that pass: a selection during
-            // layout warns).
+            // The reset from [forgetPosition] or restore after [trimMemory] released hidden views, once laid out (a
+            // selection during layout warns).
             addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
                 if (forgetScroll) {
                     forgetScroll = false
+                    restoreScroll = -1
                     // The end the list is stacked from: the paged style's results under a bottom bar start there too.
                     a.afterLayout(v) { setSelection(if (isStackFromBottom) this@Drawer.adapter.count - 1 else 0) }
+                } else if (restoreScroll >= 0 && entries.isNotEmpty() && search.text.isEmpty()) {
+                    val pos = restoreScroll.coerceIn(0, maxOf(0, this@Drawer.adapter.count - 1))
+                    restoreScroll = -1
+                    a.afterLayout(v) { setSelection(pos) }
                 }
             }
             setOnItemClickListener { _, v, pos, _ -> this@Drawer.adapter.getItem(pos)?.let { open(it, v) } }
@@ -877,6 +881,8 @@ class Drawer(private val a: MainActivity) {
 
     /** [forgetPosition] waits for the list's next layout to send it to the top. */
     private var forgetScroll = false
+    /** Saved first visible position when [trimMemory] releases hidden drawer views with `rememberPosition` on. */
+    private var restoreScroll = -1
     private var keyboardOnOpen = false
 
     /**
@@ -921,6 +927,7 @@ class Drawer(private val a: MainActivity) {
 
     /** Opens with [text] searched: what a speech-to-text app heard for the mic (#128). */
     fun searchFor(text: String) {
+        restoreScroll = -1
         show(false)
         if (barOff) searchBar.visibility = View.VISIBLE
         search.setText(text)
@@ -957,16 +964,51 @@ class Drawer(private val a: MainActivity) {
         if (barOff) searchBar.visibility = View.GONE
     }
 
-    /** Drops transient drawer caches and secondary peek grid entries when hidden or under memory pressure. */
-    fun trimMemory() {
+    /**
+     * Drops transient drawer caches and secondary peek grid entries when hidden or under memory pressure. With
+     * [releaseViews], also clears the hidden grid/pager/frequent views so their `IconView`s don't pin drawer
+     * `AHardwareBuffer` icons in GPU memory while home is in the background. Returns true if views or entries were
+     * released.
+     */
+    fun trimMemory(releaseViews: Boolean = false): Boolean {
+        var released = false
         found?.forget()
         cachedBaseInputs = null
         cachedLists = null
-        if (peekEntries.isNotEmpty()) {
+        if (peekEntries.isNotEmpty() || (releaseViews && peek.adapter != null)) {
             peekEntries = emptyList()
             peekTab = null
-            peekAdapter.notifyDataSetChanged()
+            // Detaching the adapter clears AbsListView's RecycleBin scrap views so hidden IconViews don't pin icons.
+            if (releaseViews) peek.adapter = null else peekAdapter.notifyDataSetChanged()
+            released = true
         }
+        if (releaseViews && !visible) {
+            if (entries.isNotEmpty() && !forgetScroll && a.looks.on("rememberPosition")) {
+                restoreScroll = grid.firstVisiblePosition
+            }
+            if (entries.isNotEmpty() || grid.adapter != null) {
+                entries = emptyList()
+                grid.adapter = null
+                released = true
+            }
+            if (pager.childCount > 0) {
+                pager.removeAllViews()
+                released = true
+            }
+            if (frequentRow.childCount > 0) {
+                frequentRow.removeAllViews()
+                lastFrequentKeys = null
+                released = true
+            }
+            if (tabs.childCount > 0) {
+                tabs.removeAllViews()
+                released = true
+            }
+            entriesOf = { emptyList() }
+            bound.clear()
+            shown = null
+        }
+        return released
     }
 
     /** [animate] false for a drag leaving the drawer: it must be out of the way at once. */
@@ -981,7 +1023,7 @@ class Drawer(private val a: MainActivity) {
         }
     }
 
-    fun groups() = groupsFromJson(a.store.data.getString("groups", "[]")!!)
+    fun groups() = a.store.groups()
 
     /** What [Lists] reads; unchanged while typing search or switching tabs, so neither re-sorts or re-parses JSON. */
     private fun baseInputs() =
@@ -1215,9 +1257,10 @@ class Drawer(private val a: MainActivity) {
         else privateLockedView?.visibility = View.GONE
         privateBar.visibility = if (q.isEmpty() && tab == "private" && !locked) View.VISIBLE else View.GONE
         if (privateBar.visibility == View.VISIBLE) buildPrivateBar()
-        // Warm the first two screens off the UI thread; the rest is prefetched as the list scrolls (see Adapter).
-        prefetchRange(0, cols * rows * 2)
+        val prefetchStart = if (restoreScroll >= 0 && q.isEmpty() && !forgetScroll) restoreScroll else 0
         showEntries()
+        // Warm the next off-screen screen off the UI thread after visible cells have queued their iconLater decodes.
+        if (style != DrawerStyle.PAGES || q.isNotEmpty()) prefetchRange(prefetchStart + cols * rows, cols * rows)
         index.invalidate() // its letters are the new list's
         a.refreshOverlay() // an open drawer folder shows what the drawer now has
     }
@@ -1291,6 +1334,7 @@ class Drawer(private val a: MainActivity) {
             peekTab = next
             peekEntries = entriesOf(next)
             peek.isStackFromBottom = fromBottom
+            if (peek.adapter == null) peek.adapter = peekAdapter
             peekAdapter.notifyDataSetChanged()
             peek.setSelection(if (fromBottom) peekAdapter.count - 1 else 0)
             peek.visibility = View.VISIBLE
@@ -1466,60 +1510,75 @@ class Drawer(private val a: MainActivity) {
             pager.visibility = if (list) View.GONE else View.VISIBLE
         }
         pageIndicator?.suppressed = list
-        if (list) adapter.notifyDataSetChanged() else buildPages()
+        if (list) {
+            if (grid.adapter == null) grid.adapter = adapter
+            adapter.notifyDataSetChanged()
+            if (restoreScroll >= 0 && entries.isNotEmpty() && search.text.isEmpty() && !forgetScroll) {
+                val pos = restoreScroll.coerceIn(0, maxOf(0, adapter.count - 1))
+                restoreScroll = -1
+                grid.setSelection(pos)
+            }
+        } else {
+            buildPages()
+        }
     }
 
     private fun buildPages() {
         val page =
             pager.current // kept through a rebuild; forgetPosition() does the reset when positions aren't remembered
         pager.removeAllViews()
-        entries
-            .chunked(cols * rows)
-            .ifEmpty { listOf(emptyList()) }
-            .forEach { chunk ->
-                pager.addView(
-                    CellLayout(a, cols, rows, 0).apply {
-                        chunk.forEachIndexed { i, e ->
-                            addView(
-                                entryView(e).apply {
-                                    layoutParams = CellLayout.CellParams(i % cols, i / cols, 1, 1)
-                                    setOnClickListener { v -> open(e, v) }
-                                    setOnLongClickListener { v ->
-                                        longPress(e, v)
-                                        true
-                                    }
-                                },
-                            )
-                        }
-                    },
-                )
-            }
-        val target = page.coerceIn(0, pager.childCount - 1)
+        val chunks = entries.chunked(cols * rows).ifEmpty { listOf(emptyList()) }
+        val target = page.coerceIn(0, chunks.size - 1)
+        val deferredLoads = ArrayList<Pair<IconView, App>>()
+        chunks.forEachIndexed { pageIdx, chunk ->
+            pager.addView(
+                CellLayout(a, cols, rows, 0).apply {
+                    chunk.forEachIndexed { i, e ->
+                        addView(
+                            entryView(e, deferLoad = if (pageIdx == target) null else deferredLoads).apply {
+                                layoutParams = CellLayout.CellParams(i % cols, i / cols, 1, 1)
+                                setOnClickListener { v -> open(e, v) }
+                                setOnLongClickListener { v ->
+                                    longPress(e, v)
+                                    true
+                                }
+                            },
+                        )
+                    }
+                },
+            )
+        }
+        // Queue off-page decodes after the visible page's views so the visible page finishes decoding first.
+        for ((v, app) in deferredLoads) {
+            a.repo
+                .iconLater(app, stillNeeded = { bound[v]?.key == app.key }) { d ->
+                    if (bound[v]?.key == app.key) v.image.icon = d
+                }
+                ?.let { v.image.icon = it }
+        }
         pager.snapTo(target, animate = false)
         pageIndicator?.count = pager.childCount
         pageIndicator?.position = target.toFloat()
     }
 
     /** [recycled]: a view GridView no longer shows; an app's view is rebound instead of built again. */
-    /** The grid is moving: an icon missing from memory is decoded off the UI thread, not in the middle of a frame. */
-    private var scrolling = false
-    /** The app each recycled cell shows now, so a late icon lands only where it still belongs. */
-    private val bound = java.util.WeakHashMap<IconView, App>()
+    /** The app each recycled cell shows now, so a late icon lands only where it still belongs (read off-thread). */
+    private val bound = java.util.Collections.synchronizedMap(java.util.WeakHashMap<IconView, App>())
     private val blank = android.graphics.drawable.ColorDrawable(0)
 
-    private fun entryView(e: Entry, recycled: View? = null, style: IconStyle = iconStyle): IconView =
+    private fun entryView(
+        e: Entry,
+        recycled: View? = null,
+        style: IconStyle = iconStyle,
+        deferLoad: MutableList<Pair<IconView, App>>? = null,
+    ): IconView =
         when (e) {
             is Entry.AppE -> {
                 val badgeKey = a.repo.badgeKey(e.app.pkg, e.app.serial)
-                var view: IconView? = null
-                val icon =
-                    if (!scrolling) a.repo.icon(e.app)
-                    else
-                        a.repo.iconLater(e.app, stillNeeded = { view?.let { bound[it]?.key == e.app.key } != false }) {
-                            d ->
-                            view?.takeIf { bound[it]?.key == e.app.key }?.image?.icon = d
-                        } ?: blank
-                ((recycled as? IconView)
+                val cached = a.repo.cachedIcon(e.app)
+                val icon = cached ?: blank
+                val v =
+                    (recycled as? IconView)
                         ?.takeIf { it.tag == APP_VIEW }
                         ?.apply { bind(a.repo.label(e.app), icon, badgeKey) }
                         ?: IconView(a, a.repo.label(e.app), icon, style, badgeStyle, badgeKey).apply {
@@ -1527,12 +1586,24 @@ class Drawer(private val a: MainActivity) {
                             // Installed once at view creation; reads the currently bound app so recycling allocates
                             // nothing.
                             accessibleActions(this, { bound[this]?.let { app -> a.homeMenus.showPopup(this, app) } })
-                        })
-                    .also {
-                        view = it
-                        bound[it] = e.app
-                        if (showBadges) a.badges.show(it.image, badgeKey)
+                        }
+                bound[v] = e.app
+                if (showBadges) a.badges.show(v.image, badgeKey)
+                // Always decode cache misses off the UI thread so drawer open, tab switches and search never stall a
+                // frame decoding a full screen of icons after onStop() trimmed iconCache. Apply any synchronous hit
+                // returned by iconLater in case the background worker filled the cache in between.
+                if (cached == null) {
+                    if (deferLoad != null) {
+                        deferLoad += v to e.app
+                    } else {
+                        a.repo
+                            .iconLater(e.app, stillNeeded = { bound[v]?.key == e.app.key }) { d ->
+                                if (bound[v]?.key == e.app.key) v.image.icon = d
+                            }
+                            ?.let { v.image.icon = it }
                     }
+                }
+                v
             }
             // As a folder on home: badged by the apps inside it (#118).
             is Entry.FolderE ->
@@ -1844,8 +1915,8 @@ class Drawer(private val a: MainActivity) {
         override fun isEnabled(pos: Int) = getItem(pos) != null
 
         override fun getView(pos: Int, convert: View?, parent: ViewGroup): View {
-            // Once per row, warm the next screen off the UI thread while this one is on show.
-            if (pos % cols == 0 && pos < entries.size) prefetchRange(pos, cols * rows)
+            // Once per row, warm upcoming rows off the UI thread without jumping ahead of the current row's decodes.
+            if (pos % cols == 0 && pos + cols < entries.size) prefetchRange(pos + cols, cols * rows)
             return (getItem(pos)
                     ?.let { entryView(it, convert) }
                     ?.apply {

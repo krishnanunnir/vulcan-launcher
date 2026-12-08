@@ -183,7 +183,7 @@ class NowAhead(private val a: MainActivity) {
 }
 
 fun MainActivity.showNow(slide: Boolean = true) {
-    drawer.hide(animate = false)
+    drawerOrNull?.hide(animate = false)
     val panel = nowAhead.take() ?: buildNow()
     // No depth blur: home fades out behind the nearly opaque page anyway (NowPanel.progress).
     // Back slides it out the way it came.

@@ -57,12 +57,10 @@ import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.model.mergedGroups
 import dev.vulcanlauncher.model.missingApps
 import dev.vulcanlauncher.model.name
-import dev.vulcanlauncher.settings.CARDS_PAGE
 import dev.vulcanlauncher.settings.COLORS
 import dev.vulcanlauncher.settings.CONTRIBUTORS_PAGE
 import dev.vulcanlauncher.settings.ICON_PACK_PAGE
 import dev.vulcanlauncher.settings.badgesPage
-import dev.vulcanlauncher.settings.cardsPage
 import dev.vulcanlauncher.settings.colorsPage
 import dev.vulcanlauncher.settings.contributorsPage
 import dev.vulcanlauncher.settings.dockBackgroundRow
@@ -93,7 +91,6 @@ import dev.vulcanlauncher.settings.homeTransitionRow
 import dev.vulcanlauncher.settings.homeWallpaperScrollRow
 import dev.vulcanlauncher.settings.homeWidgetFrameRow
 import dev.vulcanlauncher.settings.iconPackPage
-import dev.vulcanlauncher.settings.importCardFromUri
 import dev.vulcanlauncher.settings.lookAppAnimRow
 import dev.vulcanlauncher.settings.lookIconPackRow
 import dev.vulcanlauncher.settings.lookIconShapeRow
@@ -187,6 +184,8 @@ class SettingsActivity : VulcanActivity() {
     var scroll: ScrollView? = null
     /** Holds the page panels, inside the system bars. */
     lateinit var pages: android.widget.FrameLayout
+    private var leavingForChild = false
+    private var userLeft = false
 
     override fun onCreate(state: android.os.Bundle?) {
         super.onCreate(state)
@@ -230,6 +229,8 @@ class SettingsActivity : VulcanActivity() {
 
     override fun onResume() {
         super.onResume()
+        leavingForChild = false
+        userLeft = false
         val h = MainActivity.running?.get()
         if (h == null || h.isDestroyed) {
             finish()
@@ -239,6 +240,52 @@ class SettingsActivity : VulcanActivity() {
         val searching = panel?.findViewWithTag<EditText>("settingsSearch")?.visibility == View.VISIBLE
         if ((page == PERMISSIONS || page == BADGES || (page == "" && !searching)) && panel?.isAttachedToWindow == true)
             refresh()
+    }
+
+    override fun startActivity(intent: Intent?, options: android.os.Bundle?) {
+        leavingForChild = true
+        try {
+            super.startActivity(intent, options)
+        } catch (t: Throwable) {
+            leavingForChild = false
+            throw t
+        }
+    }
+
+    @Deprecated("Plain Activity result API is fine without androidx")
+    override fun startActivityForResult(intent: Intent?, requestCode: Int, options: android.os.Bundle?) {
+        leavingForChild = true
+        try {
+            super.startActivityForResult(intent, requestCode, options)
+        } catch (t: Throwable) {
+            leavingForChild = false
+            throw t
+        }
+    }
+
+    /** Marks an outgoing runtime permission request so full-screen OEM permission sheets don't finish Settings. */
+    internal fun requestPermissionsSafely(permissions: Array<String>, requestCode: Int) {
+        leavingForChild = true
+        try {
+            requestPermissions(permissions, requestCode)
+        } catch (t: Throwable) {
+            leavingForChild = false
+            throw t
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (!leavingForChild) userLeft = true
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Settings is excluded from Recents: when the user leaves via Home/Recents instead of opening a picker or
+        // system sub-screen, finish it so its ViewRootImpl and view tree aren't retained alongside MainActivity.
+        // Keep Settings alive if a dialog/sheet (ColorEditor, GroupEditor, StyleLink) is open so brief switches
+        // (e.g. copying a hex color or style link) don't discard unsaved edits.
+        if (userLeft && !leavingForChild && !isChangingConfigurations && dialogs.isEmpty()) finish()
     }
 
     override fun onSaveInstanceState(out: android.os.Bundle) {
@@ -316,7 +363,6 @@ class SettingsActivity : VulcanActivity() {
                     h.showImport(it)
                     finish()
                 }
-            MainActivity.REQ_IMPORT_CARD -> importCardFromUri(uri)
         }
     }
 }
@@ -342,7 +388,6 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
         ICON_PACK_PAGE -> iconPackPage(list)
         BACKUP -> backupPage(list)
         PERMISSIONS -> permissionsPage(list)
-        CARDS_PAGE -> cardsPage(list)
         TABS_GROUP -> tabsPage(list)
         DRAWER_FOLDERS -> foldersPage(list)
         CONTRIBUTORS_PAGE -> contributorsPage(list)
@@ -375,7 +420,6 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
                         ICON_PACK_PAGE -> R.string.set_iconPack
                         BACKUP -> R.string.backup_restore
                         PERMISSIONS -> R.string.permissions
-                        CARDS_PAGE -> R.string.cards
                         CONTRIBUTORS_PAGE -> R.string.contributors
                         else -> GROUP_TITLES.getValue(page)
                     },
@@ -604,14 +648,6 @@ private fun SettingsActivity.settingsHome(page: LinearLayout): (String) -> Unit 
                 tonalIcon = true,
             ) {
                 showPage(PERMISSIONS)
-            },
-            listItem(
-                symbol("widgets", m3.onPrimaryContainer),
-                getString(R.string.cards),
-                getString(R.string.cards_info),
-                tonalIcon = true,
-            ) {
-                showPage(CARDS_PAGE)
             },
             listItem(
                 symbol("home", m3.onPrimaryContainer),
@@ -952,7 +988,7 @@ internal fun SettingsActivity.applyChoice(c: Choice, value: String) {
                 .setMessage(getString(R.string.hide_clock_help, packageName))
                 .setPositiveButton(R.string.ok, null)
                 .show()
-        perm != null && !granted(perm) -> requestPermissions(arrayOf(perm), MainActivity.REQ_PERMISSION)
+        perm != null && !granted(perm) -> requestPermissionsSafely(arrayOf(perm), MainActivity.REQ_PERMISSION)
     }
 }
 
