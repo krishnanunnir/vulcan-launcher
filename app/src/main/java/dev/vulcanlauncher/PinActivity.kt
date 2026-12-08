@@ -20,12 +20,9 @@ import dev.vulcanlauncher.model.editLayout
  * free spot.
  */
 class PinActivity : Activity() {
-    private var l10n: L10n.Holder? = null
+    private val l10n = L10n.Holder()
 
-    override fun getResources(): android.content.res.Resources {
-        val base = super.getResources()
-        return (l10n ?: L10n.Holder().also { l10n = it }).get(base)
-    }
+    override fun getResources(): android.content.res.Resources = l10n.get(super.getResources())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

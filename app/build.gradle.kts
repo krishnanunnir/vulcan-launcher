@@ -49,11 +49,15 @@ abstract class FilterL10nResTask : DefaultTask() {
 
         fun xmlEscape(s: String): String =
             buildString(s.length) {
-                for (c in s) when (c) {
-                    '&' -> append("&amp;")
-                    '<' -> append("&lt;")
-                    '>' -> append("&gt;")
-                    else -> append(c)
+                for (i in s.indices) {
+                    val c = s[i]
+                    when {
+                        c == '&' -> append("&amp;")
+                        c == '<' -> append("&lt;")
+                        c == '>' -> append("&gt;")
+                        c == '\'' && (i == 0 || s[i - 1] != '\\') -> append("\\'")
+                        else -> append(c)
+                    }
                 }
             }
 
@@ -207,38 +211,37 @@ abstract class CompileL10nAssetsTask : DefaultTask() {
             val f = File(dir, "strings.xml").takeIf { it.isFile } ?: continue
             val doc = dbf.newDocumentBuilder().parse(f)
 
-            val strings = ArrayList<Pair<Int, String>>()
+            val stringsMap = LinkedHashMap<Int, String>()
             val sNodes = doc.getElementsByTagName("string")
             for (i in 0 until sNodes.length) {
                 val n = sNodes.item(i)
                 val name = n.attributes.getNamedItem("name").nodeValue
                 val id = stringIds[name] ?: continue
-                strings += id to unescape(n.textContent)
+                stringsMap[id] = unescape(n.textContent)
             }
-            strings.sortBy { it.first }
+            val strings = stringsMap.entries.map { it.key to it.value }.sortedBy { it.first }
 
-            val plurals = ArrayList<Pair<Int, List<Pair<Int, String>>>>()
+            val pluralsMap = LinkedHashMap<Int, List<Pair<Int, String>>>()
             val pNodes = doc.getElementsByTagName("plurals")
             for (i in 0 until pNodes.length) {
                 val n = pNodes.item(i)
                 val name = n.attributes.getNamedItem("name").nodeValue
                 val id = pluralIds[name] ?: continue
-                val items = ArrayList<Pair<Int, String>>()
+                val itemsMap = LinkedHashMap<Int, String>()
                 val kids = n.childNodes
                 for (j in 0 until kids.length) {
                     val c = kids.item(j)
                     if (c.nodeName == "item") {
                         val qty = c.attributes.getNamedItem("quantity").nodeValue
                         val code = qtyCodes[qty] ?: 5
-                        items += code to unescape(c.textContent)
+                        itemsMap[code] = unescape(c.textContent)
                     }
                 }
-                if (items.isNotEmpty()) {
-                    items.sortBy { it.first }
-                    plurals += id to items
+                if (itemsMap.isNotEmpty()) {
+                    pluralsMap[id] = itemsMap.entries.map { it.key to it.value }.sortedBy { it.first }
                 }
             }
-            plurals.sortBy { it.first }
+            val plurals = pluralsMap.entries.map { it.key to it.value }.sortedBy { it.first }
 
             DataOutputStream(BufferedOutputStream(File(l10nDir, "$tag.l10n").outputStream())).use { d ->
                 d.writeByte('V'.code)

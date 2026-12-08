@@ -263,6 +263,17 @@ class SettingsActivity : VulcanActivity() {
         }
     }
 
+    /** Marks an outgoing runtime permission request so full-screen OEM permission sheets don't finish Settings. */
+    internal fun requestPermissionsSafely(permissions: Array<String>, requestCode: Int) {
+        leavingForChild = true
+        try {
+            requestPermissions(permissions, requestCode)
+        } catch (t: Throwable) {
+            leavingForChild = false
+            throw t
+        }
+    }
+
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         if (!leavingForChild) userLeft = true
@@ -272,7 +283,9 @@ class SettingsActivity : VulcanActivity() {
         super.onStop()
         // Settings is excluded from Recents: when the user leaves via Home/Recents instead of opening a picker or
         // system sub-screen, finish it so its ViewRootImpl and view tree aren't retained alongside MainActivity.
-        if (userLeft && !leavingForChild && !isChangingConfigurations) finish()
+        // Keep Settings alive if a dialog/sheet (ColorEditor, GroupEditor, StyleLink) is open so brief switches
+        // (e.g. copying a hex color or style link) don't discard unsaved edits.
+        if (userLeft && !leavingForChild && !isChangingConfigurations && dialogs.isEmpty()) finish()
     }
 
     override fun onSaveInstanceState(out: android.os.Bundle) {
@@ -975,7 +988,7 @@ internal fun SettingsActivity.applyChoice(c: Choice, value: String) {
                 .setMessage(getString(R.string.hide_clock_help, packageName))
                 .setPositiveButton(R.string.ok, null)
                 .show()
-        perm != null && !granted(perm) -> requestPermissions(arrayOf(perm), MainActivity.REQ_PERMISSION)
+        perm != null && !granted(perm) -> requestPermissionsSafely(arrayOf(perm), MainActivity.REQ_PERMISSION)
     }
 }
 

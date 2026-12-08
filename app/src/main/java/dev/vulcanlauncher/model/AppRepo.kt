@@ -217,7 +217,9 @@ class AppRepo(
         prefetched: java.util.concurrent.Future<PrefetchedApps>? = null,
     ) {
         val pre = prefetched?.let {
-            runCatching { it.get(150L, java.util.concurrent.TimeUnit.MILLISECONDS) }.getOrNull()
+            runCatching { it.get(500L, java.util.concurrent.TimeUnit.MILLISECONDS) }
+                .onFailure { _ -> it.cancel(false) }
+                .getOrNull()
         }
         val profiles = pre?.profiles ?: launcherApps.profiles
         spaces.load(profiles)
@@ -304,10 +306,9 @@ class AppRepo(
             // Defer disk-cache pruning past startup so cold start doesn't spawn the cache writer thread or scan
             // cacheDir/apps/ while home is decoding visible icons.
             keepOnlyTask?.let(ui::removeCallbacks)
-            val keys = apps.keys.toSet()
             val task = Runnable {
                 keepOnlyTask = null
-                if (!destroyed) appCache.keepOnly(keys)
+                if (!destroyed) appCache.keepOnly(apps.keys.toSet())
             }
             keepOnlyTask = task
             ui.postDelayed(task, 4000L)
@@ -469,12 +470,16 @@ class AppRepo(
     }
         .getOrNull()
 
-    /** Warms the icons of [apps] on a worker thread, so scrolling the drawer does not decode them on the UI thread. */
+    /** Returns [a]'s icon from memory without decoding, applying work-profile greying if paused, or null on a miss. */
+    fun cachedIcon(a: App): Drawable? =
+        iconCache.get(a.key)?.let { d ->
+            if (spaces.state(a.info.user) != SpaceState.OFF) d else greyed(d.constantState!!.newDrawable(resources))
+        }
+
     /** [a]'s icon if it's in memory; else null, and [ready] gets it on the UI thread once loaded off it. */
     fun iconLater(a: App, stillNeeded: () -> Boolean = { true }, ready: (Drawable) -> Unit): Drawable? =
-        if (iconCache.get(a.key) != null) icon(a)
-        else
-            null.also {
+        cachedIcon(a)
+            ?: null.also {
                 iconLoader.execute {
                     if (!stillNeeded()) return@execute
                     val d = icon(a)

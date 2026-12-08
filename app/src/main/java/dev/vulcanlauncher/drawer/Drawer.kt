@@ -56,7 +56,7 @@ import dev.vulcanlauncher.model.drawerStyle
 import dev.vulcanlauncher.model.folderOrderKey
 import dev.vulcanlauncher.model.folderSortKey
 import dev.vulcanlauncher.model.frequentApps
-import dev.vulcanlauncher.model.groupsFromJson
+import dev.vulcanlauncher.model.groups
 import dev.vulcanlauncher.model.name
 import dev.vulcanlauncher.model.searchForm
 import dev.vulcanlauncher.model.searchGroups
@@ -1023,7 +1023,7 @@ class Drawer(private val a: MainActivity) {
         }
     }
 
-    fun groups() = groupsFromJson(a.store.data.getString("groups", "[]")!!)
+    fun groups() = a.store.groups()
 
     /** What [Lists] reads; unchanged while typing search or switching tabs, so neither re-sorts or re-parses JSON. */
     private fun baseInputs() =
@@ -1257,9 +1257,10 @@ class Drawer(private val a: MainActivity) {
         else privateLockedView?.visibility = View.GONE
         privateBar.visibility = if (q.isEmpty() && tab == "private" && !locked) View.VISIBLE else View.GONE
         if (privateBar.visibility == View.VISIBLE) buildPrivateBar()
+        val prefetchStart = if (restoreScroll >= 0 && q.isEmpty() && !forgetScroll) restoreScroll else 0
         showEntries()
         // Warm the next off-screen screen off the UI thread after visible cells have queued their iconLater decodes.
-        prefetchRange(cols * rows, cols * rows)
+        if (style != DrawerStyle.PAGES || q.isNotEmpty()) prefetchRange(prefetchStart + cols * rows, cols * rows)
         index.invalidate() // its letters are the new list's
         a.refreshOverlay() // an open drawer folder shows what the drawer now has
     }
@@ -1512,6 +1513,11 @@ class Drawer(private val a: MainActivity) {
         if (list) {
             if (grid.adapter == null) grid.adapter = adapter
             adapter.notifyDataSetChanged()
+            if (restoreScroll >= 0 && entries.isNotEmpty() && search.text.isEmpty() && !forgetScroll) {
+                val pos = restoreScroll.coerceIn(0, maxOf(0, adapter.count - 1))
+                restoreScroll = -1
+                grid.setSelection(pos)
+            }
         } else {
             buildPages()
         }
@@ -1521,28 +1527,35 @@ class Drawer(private val a: MainActivity) {
         val page =
             pager.current // kept through a rebuild; forgetPosition() does the reset when positions aren't remembered
         pager.removeAllViews()
-        entries
-            .chunked(cols * rows)
-            .ifEmpty { listOf(emptyList()) }
-            .forEach { chunk ->
-                pager.addView(
-                    CellLayout(a, cols, rows, 0).apply {
-                        chunk.forEachIndexed { i, e ->
-                            addView(
-                                entryView(e).apply {
-                                    layoutParams = CellLayout.CellParams(i % cols, i / cols, 1, 1)
-                                    setOnClickListener { v -> open(e, v) }
-                                    setOnLongClickListener { v ->
-                                        longPress(e, v)
-                                        true
-                                    }
-                                },
-                            )
-                        }
-                    },
-                )
-            }
-        val target = page.coerceIn(0, pager.childCount - 1)
+        val chunks = entries.chunked(cols * rows).ifEmpty { listOf(emptyList()) }
+        val target = page.coerceIn(0, chunks.size - 1)
+        val deferredLoads = ArrayList<Pair<IconView, App>>()
+        chunks.forEachIndexed { pageIdx, chunk ->
+            pager.addView(
+                CellLayout(a, cols, rows, 0).apply {
+                    chunk.forEachIndexed { i, e ->
+                        addView(
+                            entryView(e, deferLoad = if (pageIdx == target) null else deferredLoads).apply {
+                                layoutParams = CellLayout.CellParams(i % cols, i / cols, 1, 1)
+                                setOnClickListener { v -> open(e, v) }
+                                setOnLongClickListener { v ->
+                                    longPress(e, v)
+                                    true
+                                }
+                            },
+                        )
+                    }
+                },
+            )
+        }
+        // Queue off-page decodes after the visible page's views so the visible page finishes decoding first.
+        for ((v, app) in deferredLoads) {
+            a.repo
+                .iconLater(app, stillNeeded = { bound[v]?.key == app.key }) { d ->
+                    if (bound[v]?.key == app.key) v.image.icon = d
+                }
+                ?.let { v.image.icon = it }
+        }
         pager.snapTo(target, animate = false)
         pageIndicator?.count = pager.childCount
         pageIndicator?.position = target.toFloat()
@@ -1553,11 +1566,16 @@ class Drawer(private val a: MainActivity) {
     private val bound = java.util.Collections.synchronizedMap(java.util.WeakHashMap<IconView, App>())
     private val blank = android.graphics.drawable.ColorDrawable(0)
 
-    private fun entryView(e: Entry, recycled: View? = null, style: IconStyle = iconStyle): IconView =
+    private fun entryView(
+        e: Entry,
+        recycled: View? = null,
+        style: IconStyle = iconStyle,
+        deferLoad: MutableList<Pair<IconView, App>>? = null,
+    ): IconView =
         when (e) {
             is Entry.AppE -> {
                 val badgeKey = a.repo.badgeKey(e.app.pkg, e.app.serial)
-                val cached = if (a.repo.isIconCached(e.app.key)) a.repo.icon(e.app) else null
+                val cached = a.repo.cachedIcon(e.app)
                 val icon = cached ?: blank
                 val v =
                     (recycled as? IconView)
@@ -1572,10 +1590,17 @@ class Drawer(private val a: MainActivity) {
                 bound[v] = e.app
                 if (showBadges) a.badges.show(v.image, badgeKey)
                 // Always decode cache misses off the UI thread so drawer open, tab switches and search never stall a
-                // frame decoding a full screen of icons after onStop() trimmed iconCache.
+                // frame decoding a full screen of icons after onStop() trimmed iconCache. Apply any synchronous hit
+                // returned by iconLater in case the background worker filled the cache in between.
                 if (cached == null) {
-                    a.repo.iconLater(e.app, stillNeeded = { bound[v]?.key == e.app.key }) { d ->
-                        if (bound[v]?.key == e.app.key) v.image.icon = d
+                    if (deferLoad != null) {
+                        deferLoad += v to e.app
+                    } else {
+                        a.repo
+                            .iconLater(e.app, stillNeeded = { bound[v]?.key == e.app.key }) { d ->
+                                if (bound[v]?.key == e.app.key) v.image.icon = d
+                            }
+                            ?.let { v.image.icon = it }
                     }
                 }
                 v

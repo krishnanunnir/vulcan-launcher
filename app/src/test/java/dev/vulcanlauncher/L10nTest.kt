@@ -109,5 +109,16 @@ class L10nTest {
         // Legacy Java ISO-639 language code normalizes to modern BCP-47 tag.
         val hebrew = L10n.resolveLocaleTags(listOf(Locale("iw", "IL")), available)
         assertEquals(listOf("he"), hebrew?.tags)
+
+        // Script + country and legacy Indonesian/Yiddish codes resolve properly.
+        val withExtras = available + setOf("en-gb", "zh-hans-cn", "zh-hans", "id", "yi")
+        assertEquals(listOf("en-gb"), L10n.resolveLocaleTags(listOf(Locale.UK, Locale.GERMAN), withExtras)?.tags)
+        assertNull(L10n.resolveLocaleTags(listOf(Locale.US, Locale.GERMAN), withExtras))
+        assertEquals(
+            listOf("zh-hans-cn", "zh-hans"),
+            L10n.resolveLocaleTags(listOf(Locale.forLanguageTag("zh-Hans-CN")), withExtras)?.tags,
+        )
+        assertEquals(listOf("id"), L10n.resolveLocaleTags(listOf(Locale("in", "ID")), withExtras)?.tags)
+        assertEquals(listOf("yi"), L10n.resolveLocaleTags(listOf(Locale("ji")), withExtras)?.tags)
     }
 }

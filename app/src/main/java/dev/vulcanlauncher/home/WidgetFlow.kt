@@ -95,7 +95,8 @@ class WidgetFlow(private val a: MainActivity) {
             if (r - l != or - ol || b - t != ob - ot) {
                 // On initial layout (0 -> size), AppWidgetHostView already inflated its cached RemoteViews for the
                 // saved size; posting reportSize avoids a redundant ~5 ms RemoteViews#applyActions during frame 1.
-                if (ol == 0 && or == 0 && ot == 0 && ob == 0) hv.post { if (hv.isAttachedToWindow) reportSize(hv, d) }
+                if (ol == 0 && or == 0 && ot == 0 && ob == 0)
+                    hv.post { if (hv.isAttachedToWindow && !a.isDestroyed) reportSize(hv, d) }
                 else reportSize(hv, d)
             }
         }

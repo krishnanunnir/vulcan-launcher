@@ -36,11 +36,18 @@ import java.util.Calendar
 
 /** What home (MainActivity) and the settings screen (SettingsActivity) share: settings, colours, dialogs. */
 abstract class VulcanActivity : Activity() {
-    private var l10n: L10n.Holder? = null
+    private val l10n = L10n.Holder()
 
-    override fun getResources(): android.content.res.Resources {
-        val base = super.getResources()
-        return (l10n ?: L10n.Holder().also { l10n = it }).get(base)
+    override fun getResources(): android.content.res.Resources = l10n.get(super.getResources())
+
+    override fun onResume() {
+        super.onResume()
+        activeCount++
+    }
+
+    override fun onPause() {
+        activeCount = (activeCount - 1).coerceAtLeast(0)
+        super.onPause()
     }
 
     override fun onCreate(state: android.os.Bundle?) {
@@ -400,4 +407,10 @@ abstract class VulcanActivity : Activity() {
 
     /** True when night mode would change now (the hour passed a boundary, the system theme flipped). */
     fun nightChanged() = computeNight() != night
+
+    companion object {
+        /** Count of resumed Vulcan activities; lets background trim/GC skip while Settings or IconGrid is open. */
+        var activeCount = 0
+            private set
+    }
 }

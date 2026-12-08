@@ -37,30 +37,46 @@ object L10n {
     private var cachedKey: String? = null
     private var cachedPack: L10nPack? = null
 
-    /** Per-activity cache so `getResources()` allocates nothing while configuration is unchanged. */
+    /** Thread-safe per-activity cache so `getResources()` allocates nothing while configuration is unchanged. */
     class Holder {
-        private var lastBase: Resources? = null
-        private var lastConfig: Configuration? = null
-        private var lastResult: Resources? = null
+        private class State(
+            val base: Resources,
+            val locales: android.os.LocaleList,
+            val config: Configuration,
+            val result: Resources,
+        )
+
+        @Volatile private var state: State? = null
 
         fun get(base: Resources): Resources {
             val cfg = base.configuration
-            if (base === lastBase && cfg == lastConfig) return lastResult ?: base
-            val wrapped = wrap(base)
-            lastBase = base
-            lastConfig = Configuration(cfg)
-            lastResult = wrapped
-            return wrapped
+            val locales = cfg.locales
+            val s = state
+            if (s != null && s.base === base && s.locales == locales && (s.result === base || s.config == cfg))
+                return s.result
+            return synchronized(this) {
+                val cur = state
+                if (
+                    cur != null &&
+                        cur.base === base &&
+                        cur.locales == locales &&
+                        (cur.result === base || cur.config == cfg)
+                )
+                    return@synchronized cur.result
+                val wrapped = wrap(base)
+                state = State(base, locales, Configuration(cfg), wrapped)
+                wrapped
+            }
         }
     }
 
     fun wrap(base: Resources): Resources {
         val locales = base.configuration.locales
         if (locales.size() == 0) return base
-        // Fast path: English (including debug en-XA pseudo-locale) lives in resources.arsc directly.
-        if (locales[0].language.equals("en", ignoreCase = true)) return base
         val tags = available(base)
         if (tags.isEmpty()) return base
+        // Fast path: English (including debug en-XA) lives in resources.arsc unless a specific en-* pack exists.
+        if (locales[0].language.equals("en", ignoreCase = true) && tags.none { it.startsWith("en-") }) return base
         val list = List(locales.size()) { locales[it] }
         val resolved = resolveLocaleTags(list, tags) ?: return base
         val pack = loadChain(base, resolved.tags, resolved.locale) ?: return base
@@ -71,12 +87,13 @@ object L10n {
         availableTags?.let {
             return it
         }
-        val loaded = runCatching {
-            base.assets.open("l10n/index").bufferedReader(Charsets.UTF_8).use { r ->
-                r.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val loaded =
+            runCatching {
+                base.assets.open("l10n/index").bufferedReader(Charsets.UTF_8).use { r ->
+                    r.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+                }
             }
-        }
-            .getOrDefault(emptySet())
+                .getOrNull() ?: return emptySet()
         availableTags = loaded
         return loaded
     }
@@ -113,7 +130,6 @@ object L10n {
         for (loc in locales) {
             val lang = normalizeLanguage(loc.language)
             if (lang.isEmpty()) continue
-            if (lang == "en") return null
             val country = loc.country.lowercase(Locale.ROOT)
             val script = loc.script.lowercase(Locale.ROOT)
             val chain = ArrayList<String>(3)
@@ -129,6 +145,8 @@ object L10n {
                 val t = "$lang-$country"
                 if (t in available) chain += t
             }
+            // Base English lives in resources.arsc; stop here if no regional English pack matched above.
+            if (lang == "en") return if (chain.isNotEmpty()) ResolvedLocale(chain, loc) else null
             if (lang in available) chain += lang
             if (chain.isNotEmpty()) return ResolvedLocale(chain, loc)
         }
@@ -268,6 +286,8 @@ class L10nPack(
  * Thin `Resources` delegator that intercepts string and plural lookups via [pack] and forwards every other call to
  * [base] so display metrics, configuration, drawables, colors, and raw resources stay 100% platform-managed.
  */
+// ponytail: uses the deprecated Resources(assets, metrics, config) constructor, which creates a separate ResourcesImpl
+// for Theme bindings; Android has no public non-deprecated Resources wrapper API without ResourcesLoader (API 30+).
 @Suppress("DEPRECATION")
 private class L10nResources(private val base: Resources, private val pack: L10nPack) :
     Resources(base.assets, base.displayMetrics, base.configuration) {

@@ -1291,7 +1291,8 @@ class Icons(private val context: Context, private val looks: Looks) {
     /**
      * A legacy icon as an adaptive one, so the shape clips it: an icon shape that loses none of its art fills the
      * shape, its edge stretched out ([legacyFill]); any other sits on a plate ([plateTint]). Returns the drawable plus
-     * any temporary full-size layer bitmap for the caller to recycle once flattened.
+     * any temporary full-size layer bitmap for the caller to recycle once flattened. Bump [ICON_CACHE_VERSION] if
+     * changes here (or in [shapeOutline], [normalized], or [autogen]) alter rendered output for existing icons.
      */
     private fun reshaped(icon: Drawable): Pair<Drawable, Bitmap?> {
         val n = 64

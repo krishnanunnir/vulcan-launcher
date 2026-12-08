@@ -93,6 +93,7 @@ import dev.vulcanlauncher.model.checked
 import dev.vulcanlauncher.model.dockBg
 import dev.vulcanlauncher.model.dockIndex
 import dev.vulcanlauncher.model.folderSwipeOpens
+import dev.vulcanlauncher.model.groups
 import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.model.keepWidgets
 import dev.vulcanlauncher.model.name
@@ -441,7 +442,7 @@ class MainActivity : VulcanActivity() {
                 render()
             }
         }
-        build(savedInstanceState?.getInt("page", -1)?.takeIf { it >= 0 }, prefetchedApps)
+        build(savedInstanceState?.getInt("page", -1)?.takeIf { it >= 0 }, prefetchedApps, deferOffscreen = true)
         // On the window, once: it outlives every root a rebuild puts in it, and coverDock reads the current views.
         window.decorView.viewTreeObserver.addOnGlobalLayoutListener(coverDockListener)
         store.data
@@ -571,7 +572,10 @@ class MainActivity : VulcanActivity() {
         _drawer = null
         lastDrawerInsets = null
         deferredItems = emptyList()
-        cancelLater(deferredRender)
+        deferredRender?.let {
+            if (hasRoot) root.removeCallbacks(it)
+            cancelLater(it)
+        }
         deferredRender = null
         depth.reset()
         chrome.reset()
@@ -618,6 +622,7 @@ class MainActivity : VulcanActivity() {
     private fun build(
         initialPage: Int? = null,
         prefetchedApps: java.util.concurrent.Future<dev.vulcanlauncher.model.AppRepo.PrefetchedApps>? = null,
+        deferOffscreen: Boolean = false,
     ) {
         loadItems(prefetchedApps)
         val startPage = (initialPage ?: pageLayout.defaultPage).coerceIn(0, pageLayout.pages - 1)
@@ -659,7 +664,9 @@ class MainActivity : VulcanActivity() {
                 effect = looks.str("scrollEffect")
                 infinite = looks.on("infiniteScroll")
                 onScroll = {
-                    if (deferredItems.isNotEmpty()) flushDeferredRender()
+                    // Initial layout on a non-zero startPage scrolls straight to workspace.current; only flush on real
+                    // movement away from the landing page so frame 1 keeps off-screen items deferred.
+                    if (deferredItems.isNotEmpty() && it != workspace.current.toFloat()) flushDeferredRender()
                     indicator.position = it
                     wallpaperScroll(it)
                 }
@@ -692,7 +699,7 @@ class MainActivity : VulcanActivity() {
         drag.dropBar = dropBar()
         root = homeRoot()
         setContentView(root)
-        render(deferOffscreen = true)
+        render(deferOffscreen = deferOffscreen)
         showWelcome()
     }
 
@@ -1095,7 +1102,7 @@ class MainActivity : VulcanActivity() {
      * Java heap, ART otherwise skips GC and leaves unreachable hardware bitmaps and native views pinned in background.
      */
     private val backgroundGc = Runnable {
-        if (!isDestroyed && !resumed) autoBackupWorker.execute { Runtime.getRuntime().gc() }
+        if (!isDestroyed && !resumed && activeCount == 0) autoBackupWorker.execute { Runtime.getRuntime().gc() }
     }
 
     /**
@@ -1105,15 +1112,18 @@ class MainActivity : VulcanActivity() {
      */
     private fun trimHidden(all: Boolean, dropShadows: Boolean = all) {
         if (!::repo.isInitialized) return
+        val inForeground = activeCount > 0
         var released = repo.trim(all = all)
-        if (::icons.isInitialized && icons.trim(all = true)) released = true
+        // Keep parsed icon packs warm while Settings or IconGrid is in the foreground; drop them once Vulcan leaves
+        // the foreground or under higher memory pressure.
+        if (::icons.isInitialized && icons.trim(all = all || !inForeground)) released = true
         // Shadows are tiny (~6 KB ALPHA_8 each): keep them across ordinary app switches so returning home has no
         // shadow pop-in, and clear under higher memory pressure.
         if (dropShadows) dev.vulcanlauncher.icons.IconImage.clearShadows()
         badges.clear()
         nowAhead.clear()
-        if (drawerOrNull?.let { !it.visible && it.trimMemory(releaseViews = true) } == true) released = true
-        if (released) {
+        if (drawerOrNull?.let { it.trimMemory(releaseViews = !it.visible) } == true) released = true
+        if (released && !inForeground) {
             mainHandler.removeCallbacks(backgroundGc)
             // Delay past the newly launched app's initial frames (~1 s) while still firing before the OS freezes
             // the stopped process (~2 s on One UI / Android 17).
@@ -1753,7 +1763,7 @@ class MainActivity : VulcanActivity() {
      */
     fun removeFromGroup(p: GroupChild) =
         saveGroups(
-            drawer.groups().mapNotNull { g ->
+            store.groups().mapNotNull { g ->
                 if (g.name != p.group) g else g.copy(apps = g.apps - p.app.key).takeIf { it.apps.isNotEmpty() }
             },
         )
