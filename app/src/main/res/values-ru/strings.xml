@@ -941,4 +941,48 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="sheet_drawer_grid">Сетка и значки</string>
     <string name="sheet_drawer_search">Поиск в меню приложений</string>
     <string name="sheet_drawer_style">Стиль и прозрачность меню приложений</string>
+    <string name="folder_clip_info">Обрезать значки в предпросмотре по форме папки</string>
+    <string name="folder_clip_none_unused">Не используется, если фон отключён</string>
+    <string name="folder_clip_platform_unused">Не используется с фоном «Платформа»</string>
+    <string name="folder_clipped_short">Обрезаны</string>
+    <string name="folder_cols_auto_info">Число столбцов подбирается по содержимому</string>
+    <plurals name="folder_cols_fixed_info">
+        <item quantity="one">Задано %1$d столбец по ширине</item>
+        <item quantity="few">Задано %1$d столбца по ширине</item>
+        <item quantity="many">Задано %1$d столбцов по ширине</item>
+        <item quantity="other">Задано %1$d столбца по ширине</item>
+    </plurals>
+    <string name="folder_first_big_info">Показывать значок первого приложения в качестве значка папки</string>
+    <string name="folder_grid_auto_summary">Авто · Подстраивается под содержимое папки</string>
+    <string name="folder_grid_custom_summary">Столбцы: %1$s · строки: %2$s</string>
+    <plurals name="folder_grid_preview_fits">
+        <item quantity="one">9 приложений в примере · столбцов: %1$d · видимая строка: %2$d · всё помещается</item>
+        <item quantity="few">9 приложений в примере · столбцов: %1$d · видимые строки: %2$d · всё помещается</item>
+        <item quantity="many">9 приложений в примере · столбцов: %1$d · видимых строк: %2$d · всё помещается</item>
+        <item quantity="other">9 приложений в примере · столбцов: %1$d · видимых строк: %2$d · всё помещается</item>
+    </plurals>
+    <plurals name="folder_grid_preview_scrolls">
+        <item quantity="one">9 приложений в примере · столбцов: %1$d · видимая строка: %2$d · остальные отображаются при прокрутке</item>
+        <item quantity="few">9 приложений в примере · столбцов: %1$d · видимые строки: %2$d · остальные отображаются при прокрутке</item>
+        <item quantity="many">9 приложений в примере · столбцов: %1$d · видимых строк: %2$d · остальные отображаются при прокрутке</item>
+        <item quantity="other">9 приложений в примере · столбцов: %1$d · видимых строк: %2$d · остальные отображаются при прокрутке</item>
+    </plurals>
+    <string name="folder_open_title">Название папки</string>
+    <string name="folder_radius_fullscreen_unused">Не используется в полноэкранном режиме</string>
+    <string name="folder_radius_summary">Радиус скругления: %1$d dp</string>
+    <string name="folder_rows_auto_info">Автоматически показывает все приложения без прокрутки</string>
+    <plurals name="folder_rows_fixed_info">
+        <item quantity="one">Прокрутка начинается после %1$d строки</item>
+        <item quantity="few">Прокрутка начинается после %1$d строк</item>
+        <item quantity="many">Прокрутка начинается после %1$d строк</item>
+        <item quantity="other">Прокрутка начинается после %1$d строк</item>
+    </plurals>
+    <string name="folder_sample_name">Работа</string>
+    <string name="folder_sample_notes">Заметки</string>
+    <string name="folder_title_hidden_short">Название скрыто</string>
+    <string name="folderbg_icon_short">Форма значка</string>
+    <string name="sec_folder_appearance">Внешний вид</string>
+    <string name="sec_folder_interaction">Взаимодействие</string>
+    <string name="sheet_folder_grid">Столбцы и строки</string>
+    <string name="sheet_folder_labels">Подписи</string>
 </resources>

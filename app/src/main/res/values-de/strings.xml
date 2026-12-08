@@ -900,4 +900,40 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="sheet_drawer_grid">Raster und Symbole</string>
     <string name="sheet_drawer_search">Suche in der App-Übersicht</string>
     <string name="sheet_drawer_style">Stil und Transparenz der App-Übersicht</string>
+    <string name="folder_clip_info">Vorschau-Symbole auf die Form des Ordners zuschneiden</string>
+    <string name="folder_clip_none_unused">Bei Hintergrund „Keine“ nicht verwendet</string>
+    <string name="folder_clip_platform_unused">Bei Hintergrund „Plattform“ nicht verwendet</string>
+    <string name="folder_clipped_short">Zugeschnitten</string>
+    <string name="folder_cols_auto_info">Passt die Spaltenzahl automatisch an den Inhalt an</string>
+    <plurals name="folder_cols_fixed_info">
+        <item quantity="one">Festgelegt: %1$d Spalte</item>
+        <item quantity="other">Festgelegt: %1$d Spalten</item>
+    </plurals>
+    <string name="folder_first_big_info">Erstes App-Symbol als Ordnersymbol anzeigen</string>
+    <string name="folder_grid_auto_summary">Auto · Passt sich dem Ordnerinhalt an</string>
+    <string name="folder_grid_custom_summary">Spalten: %1$s · Zeilen: %2$s</string>
+    <plurals name="folder_grid_preview_fits">
+        <item quantity="one">9 Beispiel-Apps · Spalten: %1$d · sichtbare Zeile: %2$d · alles passt hinein</item>
+        <item quantity="other">9 Beispiel-Apps · Spalten: %1$d · sichtbare Zeilen: %2$d · alles passt hinein</item>
+    </plurals>
+    <plurals name="folder_grid_preview_scrolls">
+        <item quantity="one">9 Beispiel-Apps · Spalten: %1$d · sichtbare Zeile: %2$d · weitere Apps werden durch Scrollen angezeigt</item>
+        <item quantity="other">9 Beispiel-Apps · Spalten: %1$d · sichtbare Zeilen: %2$d · weitere Apps werden durch Scrollen angezeigt</item>
+    </plurals>
+    <string name="folder_open_title">Ordnername</string>
+    <string name="folder_radius_fullscreen_unused">Im Vollbildmodus nicht verwendet</string>
+    <string name="folder_radius_summary">Eckenradius: %1$d dp</string>
+    <string name="folder_rows_auto_info">Zeigt automatisch alle Apps ohne Scrollen</string>
+    <plurals name="folder_rows_fixed_info">
+        <item quantity="one">Scrollen nach %1$d Zeile</item>
+        <item quantity="other">Scrollen nach %1$d Zeilen</item>
+    </plurals>
+    <string name="folder_sample_name">Arbeit</string>
+    <string name="folder_sample_notes">Notizen</string>
+    <string name="folder_title_hidden_short">Titel ausgeblendet</string>
+    <string name="folderbg_icon_short">Symbolform</string>
+    <string name="sec_folder_appearance">Aussehen</string>
+    <string name="sec_folder_interaction">Interaktion</string>
+    <string name="sheet_folder_grid">Spalten und Zeilen</string>
+    <string name="sheet_folder_labels">Beschriftungen</string>
 </resources>
