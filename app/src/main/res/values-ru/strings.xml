@@ -1043,4 +1043,12 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="night_schedule_unused">Время начала и окончания используется только при выборе режима «По расписанию».</string>
     <string name="night_sun_note">Для определения местного времени заката и рассвета используется приблизительное местоположение устройства.</string>
     <string name="sec_colors_night">Цвета и ночной режим</string>
+    <string name="sec_motion_blur">Движение и размытие</string>
+    <string name="launchAnim_system_info">Стандартная анимация запуска приложений Android</string>
+    <string name="launchAnim_zoom_info">Увеличение от нажатого значка приложения</string>
+    <string name="launchAnim_reveal_info">Круговое раскрытие, начинающееся от значка приложения</string>
+    <string name="launchAnim_fade_info">Плавное растворение при открытии приложения</string>
+    <string name="launchAnim_slideup_info">Плавно поднимается от нижнего края экрана</string>
+    <string name="launchAnim_slideleft_info">Появляется с правого края экрана</string>
+    <string name="launchAnim_none_info">Мгновенный переход без анимации</string>
 </resources>

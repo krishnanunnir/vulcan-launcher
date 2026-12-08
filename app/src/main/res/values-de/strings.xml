@@ -994,4 +994,12 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="night_schedule_unused">Die Zeitangaben für Beginn und Ende werden nur verwendet, wenn der Nachtmodus auf „Zeitplan“ eingestellt ist.</string>
     <string name="night_sun_note">Der ungefähre Standort des Geräts wird verwendet, um die lokalen Sonnenuntergangs- und Sonnenaufgangszeiten zu bestimmen.</string>
     <string name="sec_colors_night">Farben und Nachtmodus</string>
+    <string name="sec_motion_blur">Bewegung und Unschärfe</string>
+    <string name="launchAnim_system_info">Standardmäßige Android-App-Startanimation</string>
+    <string name="launchAnim_zoom_info">Vergrößert sich ausgehend vom angetippten App-Symbol</string>
+    <string name="launchAnim_reveal_info">Kreisförmiger Übergang, der sich vom App-Symbol aus ausbreitet</string>
+    <string name="launchAnim_fade_info">Sanfte Überblendung beim Öffnen der App</string>
+    <string name="launchAnim_slideup_info">Gleitet sanft vom unteren Bildschirmrand nach oben</string>
+    <string name="launchAnim_slideleft_info">Gleitet vom rechten Bildschirmrand herein</string>
+    <string name="launchAnim_none_info">Sofortiger Wechsel ohne Animation</string>
 </resources>
