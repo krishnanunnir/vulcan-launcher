@@ -1,0 +1,5 @@
+- Faster app drawer icon loading and warm returns, with lower memory use (#202, #198)
+- Dynamic-icon apps (like daily calendars) stay on home, folders, and dock (#200, #187)
+- Suspended apps grey out right away (#205); shortcuts follow icon shape and theme (#204)
+- Infinite dock scroll (#206), status bar wake fix (#177), drawer haptics (#183), folder drag fix (#186), Settings layout fix (#210)
+- Added Simplified Chinese; updated German, Russian, Portuguese, and Polish
