@@ -798,6 +798,7 @@ class MainActivity : VulcanActivity() {
         dock =
             Workspace(this).apply {
                 dockPages.forEach { addView(it) }
+                infinite = looks.on("infiniteScroll") && looks.dockPages > 1
                 onGesture = gesture
                 onScroll = { if (deferredItems.isNotEmpty()) flushDeferredRender() }
             }
