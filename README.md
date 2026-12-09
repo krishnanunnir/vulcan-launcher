@@ -53,6 +53,21 @@ Grids, gestures, icon packs, widgets and smart search, with no libraries and no 
 
 Galaxy S23, Android 17, 29 Nov 2026. Cold start is the median of 5 runs; memory and jank are one run each and vary by a few MB and a few percent between runs, so the jank gap is small: all four scroll smoothly. Method and charts: [vulcanlauncher.dev/benchmark.html](https://vulcanlauncher.dev/benchmark.html) ([source](docs/benchmark.html)). Re-run it with `tools/perf/release-check.sh`.
 
+### Release-over-release metrics
+
+We track user-felt metrics across releases so regressions stand out immediately. Memory and APK size are treated as ceilings (a few extra MB is fine when it keeps returning home and opening the drawer instant), not numbers to squeeze at the cost of responsiveness or visual polish.
+
+| Version | APK | Warm drawer open (p50 / p95) | Drawer scroll (p50 / p95) | Idle home PSS | Drawer PSS | Background `onStop` PSS (views) | `TRIM_MEMORY_BACKGROUND` PSS (views) |
+|---|---:|---|---|---:|---:|---|---|
+| 0.34 | 656.9 KB | 57 / 97 ms | 32 / 65 ms | 28.3 MB | 32.1 MB | 33.0 MB (144) | 29.2 MB (144) |
+| 0.34.1 | 683.0 KB | 53 / 89 ms | 34 / 53 ms | 28.7 MB | 32.5 MB | 33.1 MB (144) | 29.5 MB (144) |
+| 0.34.2 | 687.0 KB | 65 / 77 ms | 36 / 61 ms | 27.0 MB | 37.4 MB | 36.9 MB (132) | 33.3 MB (132) |
+| 0.35 | 918.1 KB | 36 / 48 ms | 36 / 65 ms | 35.4 MB | 37.1 MB | 37.0 MB (128) | 33.2 MB (128) |
+| 0.35.1 | 651.6 KB | 46 / 101 ms | 38 / 97 ms | 30.6 MB | 32.9 MB | 28.3 MB (57) | 28.7 MB (57) |
+| **0.35.2** | **653.9 KB** | **36 / 53 ms** | **38 / 65 ms** | **34.6 MB** | **37.1 MB** | **28.9 MB (128)** | **25.4 MB (57)** |
+
+Android 17 emulator (`vulcan-37-phone`, 4 GB RAM, signed release APKs), 9 Dec 2026; medians of 3 rounds per version via `tools/perf/user-metrics.py`. Emulator frame times are higher in absolute ms than physical hardware (software GL), so compare rows relative to each other. Re-run and compare with `ANDROID_SERIAL=<serial> tools/perf/user-metrics.py <label> --rounds 3 --apk <apk>`.
+
 ## Install
 
 Get it from [F-Droid](https://f-droid.org/packages/dev.vulcanlauncher/), [Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/krishnanunnir/vulcan-launcher) or as an [APK](https://github.com/krishnanunnir/vulcan-launcher/releases/latest/download/vulcan-launcher.apk) (Android 8+), then press **Home** and pick **Vulcan → Always**. Coming from another launcher? See the [guide](docs/GUIDE.md#coming-from-another-launcher).

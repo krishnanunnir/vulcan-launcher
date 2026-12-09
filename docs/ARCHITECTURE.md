@@ -84,7 +84,7 @@ Apps come from `LauncherApps` for every profile, so work-profile and Private Spa
 
 ## Performance and memory policy
 
-Treat RAM as a **ceiling**, not a race to zero. Optimize cold start and structural overhead aggressively, but protect warm returns, instant tab switches, and native visual feel:
+Treat RAM and APK size as **generous ceilings**, not a race to zero. Slightly higher RAM or APK size is acceptable whenever avoiding it would cause visible latency, blank icons, or user-facing bugs. Optimize cold start and structural overhead aggressively, but protect warm returns, instant tab switches, and native visual feel — and track each release in the `README.md` release-over-release table via `tools/perf/user-metrics.py`:
 
 1. **RAM-tiered budgets (`memoryBudget` in `AppRepo.kt`):** Cache capacity and retention scale automatically from `ActivityManager.getMemoryInfo().totalMem` and `isLowRamDevice` — no user memory toggle.
    - **Low (`isLowRamDevice` or `≤ 3.2 GB` usable):** 64 active / 28 on stop / 0 under background pressure; `OVER_SCROLL_NEVER`.
