@@ -82,6 +82,19 @@ Every touch on home has exactly one owner, fixed by the first claim (`Touch.kt`,
 
 Apps come from `LauncherApps` for every profile, so work-profile and Private Space apps are included. An app's key is package, class and user serial. A package callback reloads the list when apps change.
 
+## Performance and memory policy
+
+Treat RAM as a **ceiling**, not a race to zero. Optimize cold start and structural overhead aggressively, but protect warm returns, instant tab switches, and native visual feel:
+
+1. **RAM-tiered budgets (`memoryBudget` in `AppRepo.kt`):** Cache capacity and retention scale automatically from `ActivityManager.getMemoryInfo().totalMem` and `isLowRamDevice` — no user memory toggle.
+   - **Low (`isLowRamDevice` or `≤ 3.2 GB` usable):** 64 active / 28 on stop / 0 under background pressure; `OVER_SCROLL_NEVER`.
+   - **Mid (`≤ 6.2 GB` usable, 4–6 GB devices):** 128 active / 64 on stop / 28 under background pressure; native overscroll.
+   - **High (`> 6.2 GB` usable, 8 GB+ devices):** 220 active / 110 on stop / 48 under background pressure; native overscroll.
+2. **Separate `onStop()` from `onTrimMemory()`:** Ordinary app switches (`onStop()`) drop only cheap transient state (`nowAhead`, drawer search/peek caches) and trim `iconCache` to the tier's warm-return ceiling while keeping the drawer's laid-out views intact (`inputs() == shown` stays instant). Deeper eviction (`releaseViews = true`, icon-pack/shadow drop, background floor) waits for `onTrimMemory(TRIM_MEMORY_BACKGROUND)` (Android 14+ delivers only `UI_HIDDEN` and `BACKGROUND`). Never call `Runtime.getRuntime().gc()` on `onStop()` — let ART and Android's Cached App Freezer compact pages natively.
+3. **Two-lane priority icon engine:** Visible icon decodes run on a 2-thread expiring `PriorityBlockingQueue` (`ICON_PRIORITY_VISIBLE`, LIFO) ahead of 1-icon-per-task speculative prefetch (`ICON_PRIORITY_PREFETCH`, FIFO, paused during `SCROLL_STATE_FLING` and cancelled in O(1) via a drawer generation token + `WeakReference`). Heavy non-interactive work (`queryAllDateIcons`, cache file writes) runs on a separate low-priority expiring maintenance thread so Binder scans never stall visible icons.
+4. **Visual continuity on cold misses:** Uncached drawer icons show a shared icon-shape silhouette (`ShapePlaceholderDrawable`) and fade in over 110 ms once decoded; warm cache hits render synchronously with zero animation.
+5. **Release gate (all four metrics must hold):** Cold start `≤ 180 ms`, warm return / tab switch `0 ms` blank icons (`< 80 ms` cold drawer), scroll jank `≤ 2%`, and PSS under ceiling (`≤ 85 MB` idle home / `≤ 135 MB` drawer / `≤ 65 MB` after `TRIM_MEMORY_BACKGROUND` on reference hardware).
+
 ## Drag and drop
 
 This uses the framework's `View.startDragAndDrop`. The payload says what's moving: a home item, an app from the drawer, an item out of a folder, or an app shortcut from the long-press menu. A drag that barely moves is a long-press and opens the menu instead. Dropping an app-like payload on another merges them into a folder; otherwise the drop needs free cells, unless widget overlap is on.

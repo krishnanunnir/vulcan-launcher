@@ -95,6 +95,45 @@ fun accessibleActions(v: View, menu: () -> Unit, move: (() -> Unit)? = null) {
         }
 }
 
+/**
+ * Soft icon-shape silhouette shown during the rare async decode of an uncached icon, so labels never float over blank
+ * voids. Shared statelessly across cells with zero bitmap allocations.
+ */
+class ShapePlaceholderDrawable(private val shape: String, color: Int) : Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+    private var path: android.graphics.Path? = null
+    private var lastW = -1
+    private var lastH = -1
+
+    override fun draw(canvas: Canvas) {
+        val b = bounds
+        val w = b.width()
+        val h = b.height()
+        if (w <= 0 || h <= 0) return
+        if (path == null || w != lastW || h != lastH) {
+            lastW = w
+            lastH = h
+            path = shapePath(shape, android.graphics.Rect(0, 0, w, h))
+        }
+        val dx = b.left.toFloat()
+        val dy = b.top.toFloat()
+        if (dx == 0f && dy == 0f) {
+            canvas.drawPath(path!!, paint)
+        } else {
+            canvas.save()
+            canvas.translate(dx, dy)
+            canvas.drawPath(path!!, paint)
+            canvas.restore()
+        }
+    }
+
+    override fun setAlpha(alpha: Int) {}
+
+    override fun setColorFilter(filter: android.graphics.ColorFilter?) {}
+
+    @Deprecated("Required override") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+}
+
 /** The icon drawn with an optional drop shadow and notification badge. */
 class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, val badgeStyle: BadgeStyle) :
     View(context) {
@@ -104,6 +143,20 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
             field = v
             invalidate()
         }
+
+    /** Replaces a placeholder with a freshly decoded [d] using a brief fade so cold misses settle calmly. */
+    fun revealIcon(d: Drawable) {
+        val wasPlaceholder = icon is ShapePlaceholderDrawable
+        icon = d
+        if (wasPlaceholder && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            animate().cancel()
+            alpha = 0.25f
+            animate().alpha(1f).setDuration(110L).start()
+        } else if (alpha != 1f) {
+            animate().cancel()
+            alpha = 1f
+        }
+    }
 
     var badgeCount = 0
         set(v) {
@@ -140,7 +193,7 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
         if (s <= 0) return
         val l = (width - s) / 2
         val t = (height - s) / 2
-        if (shadow) {
+        if (shadow && icon !is ShapePlaceholderDrawable) {
             val entry =
                 shadows[icon]
                     ?: if (!canvas.isHardwareAccelerated) {
@@ -453,6 +506,7 @@ class IconView(
     /** Shows another app in this view, for lists that recycle their views. */
     fun bind(label: CharSequence, icon: Drawable, badgeKey: String) {
         image.animate().cancel()
+        if (image.alpha != 1f) image.alpha = 1f
         if (image.scaleX != 1f) image.scaleX = 1f
         if (image.scaleY != 1f) image.scaleY = 1f
         text?.let { if (it.text != label) it.text = label }

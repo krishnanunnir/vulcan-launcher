@@ -1038,7 +1038,6 @@ class MainActivity : VulcanActivity() {
         mainHandler.removeCallbacks(notified)
         mainHandler.removeCallbacks(sweepWidgets)
         mainHandler.removeCallbacks(listenAgain)
-        mainHandler.removeCallbacks(backgroundGc)
         homeMenus.torchWatch?.let {
             getSystemService(android.hardware.camera2.CameraManager::class.java).unregisterTorchCallback(it)
         }
@@ -1046,7 +1045,6 @@ class MainActivity : VulcanActivity() {
 
     override fun onStart() {
         super.onStart()
-        mainHandler.removeCallbacks(backgroundGc)
         if (stale) {
             stale = false
             rebuild()
@@ -1081,10 +1079,10 @@ class MainActivity : VulcanActivity() {
         }
         if ((overlay?.view as? NowPanel)?.isClosing == true) closeOverlay(animate = false)
         chrome.reconcile(snapAnimations = true)
-        // Don't hold the prebuilt Now page (~100 detached views/widgets), hidden drawer views, parsed icon packs or
-        // drawer GPU icons while in the background. Home and dock IconViews keep their own drawables so returning home
-        // stays instant.
-        trimHidden(all = false)
+        // On ordinary app switches, keep the drawer's laid-out views and the tier's warm icon working set so returning
+        // to home and opening the drawer stays instant; release only cheap transient state (Now preview, search cache,
+        // neighbor peek). Deeper eviction waits for onTrimMemory(TRIM_MEMORY_BACKGROUND).
+        trimForStop()
         // Daily automatic backup, kept privately on the device and offered in Backup & restore.
         // Once a day (not on every stop) so a reset or bad change can't overwrite the last good copy straight away.
         // Runs off the UI thread so disk reads, writes and fsync never stall onStop.
@@ -1097,37 +1095,38 @@ class MainActivity : VulcanActivity() {
         }
     }
 
-    /**
-     * Nudges ART off the UI thread once home has been hidden briefly after dropping icons or drawer views: with a tiny
-     * Java heap, ART otherwise skips GC and leaves unreachable hardware bitmaps and native views pinned in background.
-     */
-    private val backgroundGc = Runnable {
-        if (!isDestroyed && !resumed && activeCount == 0) autoBackupWorker.execute { Runtime.getRuntime().gc() }
+    /** Light cleanup on ordinary app switches (`onStop`): drops transient caches without tearing down warm views. */
+    private fun trimForStop() {
+        if (!::repo.isInitialized) return
+        repo.trimHidden()
+        nowAhead.clear()
+        drawerOrNull?.trimMemory(releaseViews = false)
     }
 
     /**
-     * Releases transient caches and hidden drawer views when home stops or under memory pressure. Home and dock
-     * `IconView`s keep strong references to their own visible icons, so returning to home stays instant while
-     * background RAM drops to the bare minimum. The disk cache stays the fallback.
+     * Deeper cleanup when Android signals real memory pressure via [onTrimMemory]. Handles Android 14+'s two active
+     * levels (`TRIM_MEMORY_UI_HIDDEN` and `TRIM_MEMORY_BACKGROUND`) plus legacy `TRIM_MEMORY_COMPLETE`. Never forces
+     * `Runtime.getRuntime().gc()`: ART and Android's Cached App Freezer reclaim and compact pages natively.
      */
-    private fun trimHidden(all: Boolean, dropShadows: Boolean = all) {
+    private fun trimForPressure(background: Boolean, complete: Boolean) {
         if (!::repo.isInitialized) return
         val inForeground = activeCount > 0
-        var released = repo.trim(all = all)
-        // Keep parsed icon packs warm while Settings or IconGrid is in the foreground; drop them once Vulcan leaves
-        // the foreground or under higher memory pressure.
-        if (::icons.isInitialized && icons.trim(all = all || !inForeground)) released = true
-        // Shadows are tiny (~6 KB ALPHA_8 each): keep them across ordinary app switches so returning home has no
-        // shadow pop-in, and clear under higher memory pressure.
-        if (dropShadows) dev.vulcanlauncher.icons.IconImage.clearShadows()
-        badges.clear()
+        when {
+            complete -> repo.evictAllIcons()
+            background -> repo.trimBackground()
+            else -> repo.trimHidden()
+        }
+        if (::icons.isInitialized) {
+            if (background || complete) icons.trim(all = complete || !inForeground)
+            else if (!inForeground) icons.dropPacks()
+        }
         nowAhead.clear()
-        if (drawerOrNull?.let { it.trimMemory(releaseViews = !it.visible) } == true) released = true
-        if (released && !inForeground) {
-            mainHandler.removeCallbacks(backgroundGc)
-            // Delay past the newly launched app's initial frames (~1 s) while still firing before the OS freezes
-            // the stopped process (~2 s on One UI / Android 17).
-            mainHandler.postDelayed(backgroundGc, 1000L)
+        if (background || complete) {
+            dev.vulcanlauncher.icons.IconImage.clearShadows()
+            badges.clear()
+            drawerOrNull?.let { it.trimMemory(releaseViews = !it.visible) }
+        } else {
+            drawerOrNull?.trimMemory(releaseViews = false)
         }
     }
 
@@ -1135,7 +1134,10 @@ class MainActivity : VulcanActivity() {
         super.onTrimMemory(level)
         // Not set in an activity that handed off to home in onCreate.
         if (level >= TRIM_MEMORY_UI_HIDDEN)
-            trimHidden(all = level >= TRIM_MEMORY_COMPLETE, dropShadows = level >= TRIM_MEMORY_BACKGROUND)
+            trimForPressure(
+                background = level >= TRIM_MEMORY_BACKGROUND,
+                complete = level >= TRIM_MEMORY_COMPLETE,
+            )
     }
 
     /** Between onResume and onPause: home is what the user sees. */
