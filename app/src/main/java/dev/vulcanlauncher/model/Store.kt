@@ -439,6 +439,8 @@ class Store(private val context: Context) {
     fun countLaunch(key: String) =
         launches().let { usage.edit().putString("launches", it.put(key, it.optInt(key) + 1).toString()).apply() }
 
+    fun saveLaunches(o: JSONObject) = usage.edit().putString("launches", o.toString()).apply()
+
     /** Changes whenever a launch is counted: the drawer's most used order depends on it. */
     val usageState: Any?
         get() = usage.getString("launches", null)

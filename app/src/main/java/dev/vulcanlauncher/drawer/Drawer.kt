@@ -31,6 +31,7 @@ import dev.vulcanlauncher.home.openFolderWindow
 import dev.vulcanlauncher.home.refreshOverlay
 import dev.vulcanlauncher.icons.IconStyle
 import dev.vulcanlauncher.icons.IconView
+import dev.vulcanlauncher.icons.ShapePlaceholderDrawable
 import dev.vulcanlauncher.icons.accessibleActions
 import dev.vulcanlauncher.model.ALL_HIDDEN
 import dev.vulcanlauncher.model.App
@@ -335,15 +336,18 @@ class Drawer(private val a: MainActivity) {
                 isFillViewport = true
                 addView(tabs, FrameLayout.LayoutParams(-2, -2))
             }
+    private val gridOverscroll =
+        if (a.repo.memoryBudget.overscroll || android.os.Build.VERSION.SDK_INT < 31) View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        else View.OVER_SCROLL_NEVER
     private val grid =
         GridView(a).apply {
             // No scrollbar (the letter index scrolls); rows fade out at the edges instead of being cut by the tabs,
-            // status bar or search bar. Disable StretchEffect overscroll: on Android 12+ it allocates a 6.4 MB
-            // offscreen GPU Scratch RenderTarget FBO on scroll that GL mtrack retains permanently even in background.
+            // status bar or search bar. Keep native StretchEffect overscroll on high-RAM tiers (and glow on API < 31,
+            // which uses no offscreen target); disable on API 31+ low/mid RAM to avoid the ~6.4 MB GL Scratch target.
             isVerticalScrollBarEnabled = false
             isVerticalFadingEdgeEnabled = true
             setFadingEdgeLength((32 * a.dp).toInt())
-            overScrollMode = View.OVER_SCROLL_NEVER
+            overScrollMode = gridOverscroll
         }
     private val peek =
         GridView(a).apply {
@@ -834,6 +838,16 @@ class Drawer(private val a: MainActivity) {
                 object : android.widget.AbsListView.OnScrollListener {
                     // As Launcher3: a finger scrolling the list puts the keyboard away (the query stays).
                     override fun onScrollStateChanged(v: android.widget.AbsListView, state: Int) {
+                        val wasFlinging = flinging
+                        flinging = state == android.widget.AbsListView.OnScrollListener.SCROLL_STATE_FLING
+                        if (wasFlinging && !flinging && visible && entries.isNotEmpty()) {
+                            val first = v.firstVisiblePosition
+                            val last = v.lastVisiblePosition
+                            val gen = prefetchGen
+                            if (scrollDir < 0 && first > 0) prefetchAhead(maxOf(0, first - cols * 3), gen)
+                            else if (last >= 0) prefetchAhead(last + 1, gen)
+                            else if (first >= 0) prefetchAhead(first + cols * rows, gen)
+                        }
                         // Only with the field focused: hiding is a call to the input method, on every scroll that
                         // starts.
                         if (
@@ -848,12 +862,19 @@ class Drawer(private val a: MainActivity) {
                     var lastFirst = -1
                     var lastSections: Array<String>? = null
 
-                    override fun onScroll(v: android.widget.AbsListView, first: Int, visible: Int, total: Int) {
+                    override fun onScroll(v: android.widget.AbsListView, first: Int, visibleCount: Int, total: Int) {
                         val secs = this@Drawer.adapter.getSections()
-                        if (index.dragging || (first == lastFirst && secs === lastSections)) return
+                        val moved = first != lastFirst || secs !== lastSections
+                        if (index.dragging || !moved) return
+                        if (lastFirst >= 0 && first != lastFirst) scrollDir = if (first > lastFirst) 1 else -1
                         lastFirst = first
                         lastSections = secs
                         index.current = this@Drawer.adapter.getSectionForPosition(first)
+                        if (!flinging && visibleCount > 0 && visible) {
+                            val gen = prefetchGen
+                            if (scrollDir >= 0) prefetchAhead(first + visibleCount, gen)
+                            else prefetchAhead(maxOf(0, first - cols * 3), gen)
+                        }
                     }
                 },
             )
@@ -872,8 +893,15 @@ class Drawer(private val a: MainActivity) {
                 }
             }
             setOnItemClickListener { _, v, pos, _ -> this@Drawer.adapter.getItem(pos)?.let { open(it, v) } }
+            // Suppress AbsListView's own long-press haptic (which OEM skins like One UI Core skip on ERM-motor
+            // devices) and fire LONG_PRESS directly on the item view to match home icons without double-buzzing (#183).
+            isHapticFeedbackEnabled = false
             setOnItemLongClickListener { _, v, pos, _ ->
-                this@Drawer.adapter.getItem(pos)?.let { longPress(it, v) }
+                val e = this@Drawer.adapter.getItem(pos)
+                if (e != null && settled && (e is Entry.AppE || e is Entry.FolderE)) {
+                    v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                    longPress(e, v)
+                }
                 true
             }
         }
@@ -884,6 +912,18 @@ class Drawer(private val a: MainActivity) {
     /** Saved first visible position when [trimMemory] releases hidden drawer views with `rememberPosition` on. */
     private var restoreScroll = -1
     private var keyboardOnOpen = false
+    /**
+     * Bumped ONLY when drawer views are rebuilt ([refresh]) or dropped ([trimMemory] with `releaseViews = true`).
+     * Closing the drawer does NOT bump [viewGen], so in-flight visible/off-page loads still land on kept views instead
+     * of leaving cells stuck on the placeholder when `inputs() == shown` skips [refresh] on the next open.
+     */
+    @Volatile private var viewGen = 0
+    /** Bumped on refresh, close, and memory trims so speculative off-screen prefetches cancel in O(1). */
+    @Volatile private var prefetchGen = 0
+    /** True during a fast fling; speculative prefetch pauses until the list settles so visible cells stay first. */
+    @Volatile private var flinging = false
+    /** Last scroll direction (+1 downward, -1 upward) so post-fling and scroll prefetches warm the right end. */
+    private var scrollDir = if (fromBottom) -1 else 1
 
     /**
      * 'Remember tab and scroll position' off: back to the home tab, and the list to the top (or the bottom,
@@ -942,6 +982,8 @@ class Drawer(private val a: MainActivity) {
 
     /** What every close resets, a pull down included: called from [DrawerMotion.gone]. */
     internal fun closed(release: Boolean = true) {
+        prefetchGen++
+        flinging = false
         found?.forget()
         showHidden = false
         // Here, once it's gone, not as the close starts: that rebuilt the list on the close's first frame, and the
@@ -983,6 +1025,9 @@ class Drawer(private val a: MainActivity) {
             released = true
         }
         if (releaseViews && !visible) {
+            viewGen++
+            prefetchGen++
+            flinging = false
             if (entries.isNotEmpty() && !forgetScroll && a.looks.on("rememberPosition")) {
                 restoreScroll = grid.firstVisiblePosition
             }
@@ -1102,10 +1147,10 @@ class Drawer(private val a: MainActivity) {
                     frequentApps(
                             a.store.strings("favourites").toList(),
                             a.repo.apps.keys.associateWith { launches.optInt(it) },
-                            { k -> a.repo.apps[k]?.let { spaces.shows(it, Surface.SUGGEST, hidden) } == true },
+                            { k -> a.repo.app(k)?.let { spaces.shows(it, Surface.SUGGEST, hidden) } == true },
                             gridCols,
                         )
-                        .mapNotNull { a.repo.apps[it] }
+                        .mapNotNull { a.repo.app(it) }
             }
 
         /** Every app in All apps' order, hidden ones too: search breaks ties by it. */
@@ -1178,6 +1223,9 @@ class Drawer(private val a: MainActivity) {
         }
 
     fun refresh() {
+        viewGen++
+        val pGen = ++prefetchGen
+        scrollDir = if (fromBottom) -1 else 1
         val base = baseInputs()
         val rawQ = search.text.toString()
         shown = base + listOf(tab, rawQ)
@@ -1259,25 +1307,40 @@ class Drawer(private val a: MainActivity) {
         if (privateBar.visibility == View.VISIBLE) buildPrivateBar()
         val prefetchStart = if (restoreScroll >= 0 && q.isEmpty() && !forgetScroll) restoreScroll else 0
         showEntries()
-        // Warm the next off-screen screen off the UI thread after visible cells have queued their iconLater decodes.
-        if (style != DrawerStyle.PAGES || q.isNotEmpty()) prefetchRange(prefetchStart + cols * rows, cols * rows)
+        // Queue a modest lookahead only *after* GridView lays out and queues visible cells, so off-screen prefetches
+        // never jump ahead of the visible viewport.
+        if (style != DrawerStyle.PAGES || q.isNotEmpty()) {
+            a.afterLayout(grid) {
+                if (prefetchGen == pGen && visible && !flinging) {
+                    val start =
+                        if (grid.isStackFromBottom) maxOf(0, grid.firstVisiblePosition - cols * 3)
+                        else (grid.lastVisiblePosition + 1).takeIf { it > 0 } ?: (prefetchStart + cols * rows)
+                    prefetchAhead(start, pGen)
+                }
+            }
+        }
         index.invalidate() // its letters are the new list's
         a.refreshOverlay() // an open drawer folder shows what the drawer now has
     }
 
-    /** Prefetches uncached app icons in [entries] from [start] up to [limit] entries without intermediate copies. */
-    private fun prefetchRange(start: Int, limit: Int) {
-        val end = minOf(start + limit, entries.size)
-        if (start >= end) return
+    /**
+     * Prefetches up to 3 upcoming rows at [start] at low priority, cancelling automatically when [gen] or fling
+     * changes.
+     */
+    private fun prefetchAhead(start: Int, gen: Int) {
+        val lead = if (fromBottom) adapter.count - entries.size else 0
+        val from = (start - lead).coerceAtLeast(0)
+        val end = minOf(from + cols * 3, entries.size)
+        if (from >= end) return
         var missing: ArrayList<App>? = null
-        for (i in start until end) {
+        for (i in from until end) {
             val e = entries[i] as? Entry.AppE ?: continue
             if (!a.repo.isIconCached(e.app.key)) {
                 if (missing == null) missing = ArrayList()
                 missing.add(e.app)
             }
         }
-        if (missing != null) a.repo.prefetchIcons(missing)
+        if (missing != null) a.repo.prefetchIcons(missing) { prefetchGen == gen && !flinging }
     }
 
     /** Something it shows changed: rebuilt now if open, else on the next open. */
@@ -1359,7 +1422,7 @@ class Drawer(private val a: MainActivity) {
         if (landed != null) {
             tab = landed
             rebuildTabs()
-            grid.tick()
+            root.tick()
         }
         val alive = a.lifetime.token()
         val animation =
@@ -1484,7 +1547,7 @@ class Drawer(private val a: MainActivity) {
                 for (i in 0 until gridCols) addView(
                     apps.getOrNull(i)?.let { app ->
                         val e = Entry.AppE(app)
-                        entryView(e, style = rowStyle).apply {
+                        entryView(e, style = rowStyle, persistAcrossTabs = true).apply {
                             setOnClickListener { v -> open(e, v) }
                             setOnLongClickListener { v ->
                                 longPress(e, v)
@@ -1548,11 +1611,15 @@ class Drawer(private val a: MainActivity) {
                 },
             )
         }
-        // Queue off-page decodes after the visible page's views so the visible page finishes decoding first.
+        val gen = viewGen
+        // Queue off-page decodes at prefetch priority after the visible page's views, using WeakReference + viewGen so
+        // a tab switch or view release cancels detached pages in O(1) without cancelling loads on kept pages at close.
         for ((v, app) in deferredLoads) {
+            val ref = java.lang.ref.WeakReference(v)
+            val needed = { viewGen == gen && ref.get()?.let { bound[it]?.key == app.key } == true }
             a.repo
-                .iconLater(app, stillNeeded = { bound[v]?.key == app.key }) { d ->
-                    if (bound[v]?.key == app.key) v.image.icon = d
+                .iconLater(app, stillNeeded = needed, prefetch = true) { d ->
+                    ref.get()?.takeIf { viewGen == gen && bound[it]?.key == app.key }?.image?.icon = d
                 }
                 ?.let { v.image.icon = it }
         }
@@ -1564,19 +1631,35 @@ class Drawer(private val a: MainActivity) {
     /** [recycled]: a view GridView no longer shows; an app's view is rebound instead of built again. */
     /** The app each recycled cell shows now, so a late icon lands only where it still belongs (read off-thread). */
     private val bound = java.util.Collections.synchronizedMap(java.util.WeakHashMap<IconView, App>())
-    private val blank = android.graphics.drawable.ColorDrawable(0)
+    private val placeholder =
+        ShapePlaceholderDrawable(
+            a.looks.str("shape"),
+            (a.panelText and 0xFFFFFF) or (if (a.m3.dark) 0x1E000000 else 0x16000000),
+        )
 
     private fun entryView(
         e: Entry,
         recycled: View? = null,
         style: IconStyle = iconStyle,
         deferLoad: MutableList<Pair<IconView, App>>? = null,
+        persistAcrossTabs: Boolean = false,
     ): IconView =
         when (e) {
             is Entry.AppE -> {
                 val badgeKey = a.repo.badgeKey(e.app.pkg, e.app.serial)
                 val cached = a.repo.cachedIcon(e.app)
-                val icon = cached ?: blank
+                // If this view already holds the same app's rendered drawable (evicted from cache while kept on
+                // screen),
+                // keep showing it instead of flashing back to the silhouette while the reload finishes.
+                val reused =
+                    if (cached != null) null
+                    else
+                        (recycled as? IconView)
+                            ?.takeIf { it.tag == APP_VIEW && bound[it]?.key == e.app.key }
+                            ?.image
+                            ?.icon
+                            ?.takeUnless { it is ShapePlaceholderDrawable }
+                val icon = cached ?: reused ?: placeholder
                 val v =
                     (recycled as? IconView)
                         ?.takeIf { it.tag == APP_VIEW }
@@ -1589,16 +1672,26 @@ class Drawer(private val a: MainActivity) {
                         }
                 bound[v] = e.app
                 if (showBadges) a.badges.show(v.image, badgeKey)
-                // Always decode cache misses off the UI thread so drawer open, tab switches and search never stall a
-                // frame decoding a full screen of icons after onStop() trimmed iconCache. Apply any synchronous hit
-                // returned by iconLater in case the background worker filled the cache in between.
+                // Always decode cache misses off the UI thread at visible priority so drawer open, tab switches and
+                // search never stall a frame. Apply any synchronous hit immediately; reveal async hits with a short
+                // fade only when the drawer is already settled open (avoids animating 25 icons during the open motion).
                 if (cached == null) {
                     if (deferLoad != null) {
                         deferLoad += v to e.app
                     } else {
+                        val gen = viewGen
+                        val ref = java.lang.ref.WeakReference(v)
+                        val needed = {
+                            (persistAcrossTabs || viewGen == gen) &&
+                                ref.get()?.let { bound[it]?.key == e.app.key } == true
+                        }
+                        val fadeIn = reused == null
                         a.repo
-                            .iconLater(e.app, stillNeeded = { bound[v]?.key == e.app.key }) { d ->
-                                if (bound[v]?.key == e.app.key) v.image.icon = d
+                            .iconLater(e.app, stillNeeded = needed) { d ->
+                                ref.get()
+                                    ?.takeIf { (persistAcrossTabs || viewGen == gen) && bound[it]?.key == e.app.key }
+                                    ?.image
+                                    ?.revealIcon(d, animate = fadeIn && motion.progress >= 1f)
                             }
                             ?.let { v.image.icon = it }
                     }
@@ -1641,7 +1734,7 @@ class Drawer(private val a: MainActivity) {
     private fun folderApps(g: Group) =
         a.repo.spaces.let { s ->
             val hidden = s.hidden
-            g.apps.mapNotNull { a.repo.apps[it] }.filter { s.shows(it, Surface.DRAWER, hidden, showHidden) }
+            g.apps.mapNotNull { a.repo.app(it) }.filter { s.shows(it, Surface.DRAWER, hidden, showHidden) }
         }
 
     private fun folderItems(g: Group) =
@@ -1856,7 +1949,18 @@ class Drawer(private val a: MainActivity) {
                     }
                     grid.setSelection(adapter.getPositionForSection(i))
                 }
-                else -> dragging = false
+                else -> {
+                    if (dragging) {
+                        dragging = false
+                        if (visible && entries.isNotEmpty()) {
+                            val gen = prefetchGen
+                            val start =
+                                if (grid.isStackFromBottom) maxOf(0, grid.firstVisiblePosition - cols * 3)
+                                else (grid.lastVisiblePosition + 1).coerceAtLeast(0)
+                            prefetchAhead(start, gen)
+                        }
+                    }
+                }
             }
             return true
         }
@@ -1915,8 +2019,6 @@ class Drawer(private val a: MainActivity) {
         override fun isEnabled(pos: Int) = getItem(pos) != null
 
         override fun getView(pos: Int, convert: View?, parent: ViewGroup): View {
-            // Once per row, warm upcoming rows off the UI thread without jumping ahead of the current row's decodes.
-            if (pos % cols == 0 && pos + cols < entries.size) prefetchRange(pos + cols, cols * rows)
             return (getItem(pos)
                     ?.let { entryView(it, convert) }
                     ?.apply {

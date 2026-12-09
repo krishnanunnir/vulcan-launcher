@@ -13,7 +13,6 @@ import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.Item
-import dev.vulcanlauncher.model.appKey
 import dev.vulcanlauncher.model.folderSwipeOpens
 
 // Starting what a home or drawer icon stands for: an app, a shortcut, an activity, an action or a folder.
@@ -34,8 +33,7 @@ fun MainActivity.open(item: Item, v: View?) {
             } catch (e: Exception) {
                 unavailableToast(item) ?: toast(R.string.cant_open_activity)
             }
-        else ->
-            repo.apps[item.appKey]?.let { launch(it, v) } ?: unavailableToast(item) ?: toast(R.string.app_not_installed)
+        else -> repo.app(item)?.let { launch(it, v) } ?: unavailableToast(item) ?: toast(R.string.app_not_installed)
     }
 }
 
@@ -44,16 +42,40 @@ private fun MainActivity.unavailableToast(item: Item) =
     repo.appInfo(item)?.let { toast(R.string.app_unavailable, it.loadLabel(packageManager)) }
 
 fun MainActivity.launch(a: App, v: View?) {
-    val ok = runCatching {
-        launcherApps.startMainActivity(a.info.componentName, a.info.user, bounds(v), launchOptions(v))
+    var target = a
+    val opts = launchOptions(v)
+    val rect = bounds(v)
+    var err: Throwable? = null
+    var ok = runCatching {
+        launcherApps.startMainActivity(target.info.componentName, target.info.user, rect, opts)
     }
-        .onFailure {
-            android.util.Log.w("Vulcan", "can't launch ${a.key}", it)
-            toast(R.string.cant_open, repo.label(a))
-        }
+        .onFailure { err = it }
         .isSuccess
-    if (!ok) return
-    store.countLaunch(a.key)
+    // If an app switched its dynamic <activity-alias> before onPackageChanged arrived (#200), resolve live and retry.
+    if (!ok) {
+        val fresh = runCatching {
+            repo.activities(a.pkg, a.info.user)
+        }
+            .getOrNull()
+            ?.singleOrNull()
+            ?.takeIf { it.cls != a.cls }
+        if (fresh != null) {
+            ok =
+                runCatching { launcherApps.startMainActivity(fresh.info.componentName, fresh.info.user, rect, opts) }
+                    .onFailure { err = it }
+                    .isSuccess
+            if (ok) {
+                target = fresh
+                refreshSwappedPackage(a.pkg)
+            }
+        }
+    }
+    if (!ok) {
+        android.util.Log.w("Vulcan", "can't launch ${a.key}", err)
+        toast(R.string.cant_open, repo.label(a))
+        return
+    }
+    store.countLaunch(target.key)
     if (drawerOrNull?.visible == true && looks.on("closeAfterLaunch")) drawerOrNull?.hide()
 }
 

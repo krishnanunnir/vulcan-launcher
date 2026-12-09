@@ -91,12 +91,11 @@ fun SettingsActivity.drawerStyleOpacityRow(): View {
             val opacitySlider =
                 sheetSlider(
                     title = getString(alphaChoice.title),
-                    valueText =
-                        if (fixedOpacity) getString(R.string.drawer_opacity_fixed)
-                        else choiceName(alphaChoice, alphaIdx),
+                    valueText = choiceName(alphaChoice, alphaIdx),
                     max = alphaChoice.values.lastIndex,
                     progress = alphaIdx,
                     enabled = !fixedOpacity,
+                    disabledSummary = getString(R.string.drawer_opacity_fixed),
                 ) { i, valView ->
                     alphaIdx = i
                     valView.text = choiceName(alphaChoice, i)
@@ -239,10 +238,11 @@ fun SettingsActivity.drawerGridIconsRow(): View {
             labelSizeSlot.addView(
                 sheetSlider(
                     title = getString(labelSizeChoice.title),
-                    valueText = if (labelsOn) labelSizeReadout(labelSizeIdx) else getString(R.string.labels_off_unused),
+                    valueText = labelSizeReadout(labelSizeIdx),
                     max = labelSizeChoice.values.lastIndex,
                     progress = labelSizeIdx,
                     enabled = labelsOn,
+                    disabledSummary = getString(R.string.labels_off_unused),
                 ) { i, valView ->
                     labelSizeIdx = i
                     valView.text = labelSizeReadout(i)

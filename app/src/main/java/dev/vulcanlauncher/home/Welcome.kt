@@ -113,10 +113,7 @@ private fun MainActivity.addWelcome(v: WelcomeView) {
     root.addView(v, FrameLayout.LayoutParams(-1, -1))
     v.requestApplyInsets() // added over a home already on screen (an import from Settings): insets aren't sent again
     // on their own
-    @Suppress("DEPRECATION") // light system icons over the charcoal
-    window.decorView.systemUiVisibility =
-        window.decorView.systemUiVisibility and
-            (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR).inv()
+    depth.applySystemBarAppearance(force = true, welcoming = true)
 }
 
 /**
@@ -789,10 +786,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
             .setInterpolator(ARRIVE)
             .withEndAction { (parent as? ViewGroup)?.removeView(this) }
             .start()
-        @Suppress("DEPRECATION") // home's own status bar icons again (build() sets them from the setting)
-        a.window.decorView.systemUiVisibility =
-            a.window.decorView.systemUiVisibility or
-                (if (a.looks.on("darkStatusIcons")) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else 0)
+        a.depth.applySystemBarAppearance(force = true, welcoming = false)
         a.chrome.reconcile()
     }
 }

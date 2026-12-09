@@ -26,7 +26,6 @@ import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.MAX_PAGES
-import dev.vulcanlauncher.model.appKey
 import dev.vulcanlauncher.model.editLayout
 import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.model.name
@@ -774,8 +773,8 @@ class DragController(private val a: MainActivity) {
         when (p) {
             is App -> p
             is GroupChild -> p.app
-            is Item -> if (p.isApp) a.repo.apps[p.appKey] else null
-            is FolderChild -> if (p.child.isApp) a.repo.apps[p.child.appKey] else null
+            is Item -> if (p.isApp) a.repo.app(p) else null
+            is FolderChild -> if (p.child.isApp) a.repo.app(p.child) else null
             else -> null
         }
 
@@ -803,7 +802,7 @@ class DragController(private val a: MainActivity) {
     fun groupItem(g: Group): Item? {
         val apps =
             g.apps
-                .mapNotNull { a.repo.apps[it] }
+                .mapNotNull { a.repo.app(it) }
                 .map { Item(0, 0, 0, a.sub, a.sub, pkg = it.pkg, cls = it.cls, user = it.serial) }
         // As everywhere on home: a folder of one is that app, and there's no empty folder.
         return when (apps.size) {

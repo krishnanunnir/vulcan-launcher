@@ -212,9 +212,9 @@ private fun VulcanActivity.drawerFolderIcon(g: Group): Drawable {
     val hidden = home.repo.spaces.hidden
     val apps =
         g.apps
-            .mapNotNull { home.repo.apps[it] }
+            .mapNotNull { home.repo.app(it) }
             .filter { home.repo.spaces.shows(it, Surface.DRAWER, hidden) }
-            .ifEmpty { g.apps.mapNotNull { home.repo.apps[it] } }
+            .ifEmpty { g.apps.mapNotNull { home.repo.app(it) } }
     val icons =
         apps.take(6).map { app ->
             home.repo.icon(app).let { d -> d.constantState?.newDrawable(resources)?.mutate() ?: d }
@@ -245,7 +245,7 @@ fun VulcanActivity.arrangeApps(
 ) {
     // A folder sorted in with the apps has a slot too, by its key in data.drawerOrder / Group.order (folderOrderKey).
     val folders = store.groups().filter { it.type == GroupType.FOLDER }.associateBy { folderOrderKey(it.name) }
-    var order = keys.filter { it in home.repo.apps || it in folders }
+    var order = keys.filter { home.repo.app(it) != null || it in folders }
     if (order.isEmpty()) {
         toast(R.string.arrange_empty)
         return
@@ -288,7 +288,7 @@ fun VulcanActivity.arrangeApps(
             }
 
     val views = order.map { k ->
-        val app = home.repo.apps[k]
+        val app = home.repo.app(k)
         val g = folders[k]
         var iv: IconView? = null
         val label: String
@@ -440,7 +440,7 @@ fun VulcanActivity.saveGroups(saved: List<Group>, renamed: Pair<String, String>?
 
 /** "Gmail, Drive, Calendar and 5 more": [keys]' names, as many as read well on one line. */
 private fun VulcanActivity.appNames(keys: List<String>, shown: Int = 3): String {
-    val names = keys.mapNotNull { home.repo.apps[it] }.map { home.repo.label(it) }
+    val names = keys.mapNotNull { home.repo.app(it) }.map { home.repo.label(it) }
     return if (names.size <= shown) names.joinToString()
     else getString(R.string.names_and_more, names.take(shown).joinToString(), names.size - shown)
 }
@@ -451,7 +451,7 @@ private fun VulcanActivity.appNames(keys: List<String>, shown: Int = 3): String 
 fun VulcanActivity.groupIcon(keys: List<String>): Drawable {
     val icons =
         keys
-            .mapNotNull { home.repo.apps[it] }
+            .mapNotNull { home.repo.app(it) }
             .take(4)
             .map { home.repo.icon(it).let { d -> d.constantState?.newDrawable(resources)?.mutate() ?: d } }
     val size = (40 * dp).toInt()
@@ -1424,7 +1424,7 @@ fun VulcanActivity.deleteGroup(g: Group) {
             setPadding(0, (16 * dp).toInt(), 0, 0)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             g.apps
-                .mapNotNull { home.repo.apps[it] }
+                .mapNotNull { home.repo.app(it) }
                 .take(6)
                 .forEach { app ->
                     addView(

@@ -35,7 +35,6 @@ import dev.vulcanlauncher.home.Depth
 import dev.vulcanlauncher.home.DragController
 import dev.vulcanlauncher.home.FolderFx
 import dev.vulcanlauncher.home.Glance
-import dev.vulcanlauncher.home.GlyphIcon
 import dev.vulcanlauncher.home.HomeChrome
 import dev.vulcanlauncher.home.HomeMenus
 import dev.vulcanlauncher.home.HomeRoot
@@ -87,7 +86,6 @@ import dev.vulcanlauncher.model.NightMode
 import dev.vulcanlauncher.model.PageLayout
 import dev.vulcanlauncher.model.Store
 import dev.vulcanlauncher.model.actionName
-import dev.vulcanlauncher.model.appKey
 import dev.vulcanlauncher.model.badgeMode
 import dev.vulcanlauncher.model.checked
 import dev.vulcanlauncher.model.dockBg
@@ -100,6 +98,7 @@ import dev.vulcanlauncher.model.name
 import dev.vulcanlauncher.model.nightMode
 import dev.vulcanlauncher.model.paddingOf
 import dev.vulcanlauncher.model.pinsByApp
+import dev.vulcanlauncher.model.rebindItems
 import dev.vulcanlauncher.model.removeApps
 import dev.vulcanlauncher.model.removePackage
 import dev.vulcanlauncher.model.savesNow
@@ -566,6 +565,7 @@ class MainActivity : VulcanActivity() {
     private fun teardown() {
         cutTouch()
         overlays.closeAll()
+        folderFx.clearOpenFolder()
         drag.reset()
         // Its open or close animator would go on writing the new home's alpha until it ended.
         drawerOrNull?.hide(animate = false)
@@ -642,7 +642,7 @@ class MainActivity : VulcanActivity() {
                         else -> emptySequence()
                     }
                 }
-                .mapNotNull { repo.apps[it.appKey] }
+                .mapNotNull { repo.app(it) }
                 .distinctBy { it.key }
                 .toList()
                 .asReversed()
@@ -703,6 +703,24 @@ class MainActivity : VulcanActivity() {
         showWelcome()
     }
 
+    /** Rebinds home/dock/folder items whose app swapped its dynamic `<activity-alias>` (#187, #200). */
+    fun rebindLayoutAliases(): Boolean {
+        if (loadedRevision != Store.layoutRevision.get()) reloadItems()
+        val (rebound, changed) = rebindItems(items, repo::resolveKey)
+        if (!changed) return false
+        editLayout(redraw = false, automatic = true) { it.copy(items = rebound) }
+        return true
+    }
+
+    /** Refreshes a package whose alias swapped before `onPackageChanged` arrived (#200). */
+    fun refreshSwappedPackage(pkg: String) {
+        cutTouch()
+        repo.loadApps(listOf(pkg))
+        rebindLayoutAliases()
+        drawerOrNull?.invalidate()
+        render()
+    }
+
     /** The stored items, fitted to the grid the settings give. */
     private fun loadItems(
         prefetchedApps: java.util.concurrent.Future<dev.vulcanlauncher.model.AppRepo.PrefetchedApps>? = null,
@@ -718,7 +736,10 @@ class MainActivity : VulcanActivity() {
         var next =
             fit(
                 if (store.isNew) PageLayout(defaultLayout(), 1, 0)
-                else store.load(sub).let { it.copy(items = removeApps(it.items, repo::uninstalled)) },
+                else
+                    store.load(sub).let {
+                        it.copy(items = rebindItems(removeApps(it.items, repo::uninstalled), repo::resolveKey).first)
+                    },
             )
         // Before 0.24 the clock was a strip fixed above the first page ("glance"); now it's an item on the first free
         // row.
@@ -746,8 +767,7 @@ class MainActivity : VulcanActivity() {
         window.decorView.systemUiVisibility =
             View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
                 View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
-                (if (looks.on("darkStatusIcons")) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else 0)
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
         // No grey scrim behind three-button navigation, and a hidden status bar gives its space (notch included) to
         // home.
         // After decorView: installing the decor resets these from the theme.
@@ -761,6 +781,7 @@ class MainActivity : VulcanActivity() {
                     layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                 }
         chrome.initBar(looks.str("statusBar") == "hide")
+        depth.applySystemBarAppearance(force = true)
     }
 
     /** The dock's pages and the box around them, with its background and its search bar. */
@@ -777,6 +798,7 @@ class MainActivity : VulcanActivity() {
         dock =
             Workspace(this).apply {
                 dockPages.forEach { addView(it) }
+                infinite = looks.on("infiniteScroll") && looks.dockPages > 1
                 onGesture = gesture
                 onScroll = { if (deferredItems.isNotEmpty()) flushDeferredRender() }
             }
@@ -1038,7 +1060,6 @@ class MainActivity : VulcanActivity() {
         mainHandler.removeCallbacks(notified)
         mainHandler.removeCallbacks(sweepWidgets)
         mainHandler.removeCallbacks(listenAgain)
-        mainHandler.removeCallbacks(backgroundGc)
         homeMenus.torchWatch?.let {
             getSystemService(android.hardware.camera2.CameraManager::class.java).unregisterTorchCallback(it)
         }
@@ -1046,7 +1067,6 @@ class MainActivity : VulcanActivity() {
 
     override fun onStart() {
         super.onStart()
-        mainHandler.removeCallbacks(backgroundGc)
         if (stale) {
             stale = false
             rebuild()
@@ -1081,10 +1101,10 @@ class MainActivity : VulcanActivity() {
         }
         if ((overlay?.view as? NowPanel)?.isClosing == true) closeOverlay(animate = false)
         chrome.reconcile(snapAnimations = true)
-        // Don't hold the prebuilt Now page (~100 detached views/widgets), hidden drawer views, parsed icon packs or
-        // drawer GPU icons while in the background. Home and dock IconViews keep their own drawables so returning home
-        // stays instant.
-        trimHidden(all = false)
+        // On ordinary app switches, keep the drawer's laid-out views and the tier's warm icon working set so returning
+        // to home and opening the drawer stays instant; release only cheap transient state (Now preview, search cache,
+        // neighbor peek). Deeper eviction waits for onTrimMemory(TRIM_MEMORY_BACKGROUND).
+        trimForStop()
         // Daily automatic backup, kept privately on the device and offered in Backup & restore.
         // Once a day (not on every stop) so a reset or bad change can't overwrite the last good copy straight away.
         // Runs off the UI thread so disk reads, writes and fsync never stall onStop.
@@ -1097,45 +1117,71 @@ class MainActivity : VulcanActivity() {
         }
     }
 
-    /**
-     * Nudges ART off the UI thread once home has been hidden briefly after dropping icons or drawer views: with a tiny
-     * Java heap, ART otherwise skips GC and leaves unreachable hardware bitmaps and native views pinned in background.
-     */
-    private val backgroundGc = Runnable {
-        if (!isDestroyed && !resumed && activeCount == 0) autoBackupWorker.execute { Runtime.getRuntime().gc() }
+    /** Light cleanup on ordinary app switches (`onStop`): drops transient caches without tearing down warm views. */
+    private fun trimForStop() {
+        if (!::repo.isInitialized) return
+        repo.trimHidden()
+        nowAhead.clear()
+        drawerOrNull?.trimMemory(releaseViews = false)
     }
 
     /**
-     * Releases transient caches and hidden drawer views when home stops or under memory pressure. Home and dock
-     * `IconView`s keep strong references to their own visible icons, so returning to home stays instant while
-     * background RAM drops to the bare minimum. The disk cache stays the fallback.
+     * Deeper cleanup when Android signals real memory pressure via [onTrimMemory]. Handles Android 14+'s two active
+     * levels (`TRIM_MEMORY_UI_HIDDEN` and `TRIM_MEMORY_BACKGROUND`), Android 8–13 foreground pressure
+     * (`TRIM_MEMORY_RUNNING_LOW` / `RUNNING_CRITICAL`), and legacy `TRIM_MEMORY_COMPLETE`. Never forces GC on ordinary
+     * `onStop()` switches; nudges GC off-thread only on real background pressure so unreachable `AHardwareBuffer`s
+     * actually reclaim when the OS asks for memory back.
      */
-    private fun trimHidden(all: Boolean, dropShadows: Boolean = all) {
+    private fun trimForPressure(background: Boolean, complete: Boolean) {
         if (!::repo.isInitialized) return
         val inForeground = activeCount > 0
-        var released = repo.trim(all = all)
-        // Keep parsed icon packs warm while Settings or IconGrid is in the foreground; drop them once Vulcan leaves
-        // the foreground or under higher memory pressure.
-        if (::icons.isInitialized && icons.trim(all = all || !inForeground)) released = true
-        // Shadows are tiny (~6 KB ALPHA_8 each): keep them across ordinary app switches so returning home has no
-        // shadow pop-in, and clear under higher memory pressure.
-        if (dropShadows) dev.vulcanlauncher.icons.IconImage.clearShadows()
-        badges.clear()
+        var released =
+            when {
+                complete -> repo.evictAllIcons()
+                background -> repo.trimBackground()
+                else -> repo.trimHidden()
+            }
+        if (::icons.isInitialized) {
+            val dropped =
+                if (background || complete) icons.trim(all = complete || !inForeground)
+                else if (!inForeground) icons.dropPacks() else false
+            if (dropped) released = true
+        }
         nowAhead.clear()
-        if (drawerOrNull?.let { it.trimMemory(releaseViews = !it.visible) } == true) released = true
-        if (released && !inForeground) {
-            mainHandler.removeCallbacks(backgroundGc)
-            // Delay past the newly launched app's initial frames (~1 s) while still firing before the OS freezes
-            // the stopped process (~2 s on One UI / Android 17).
-            mainHandler.postDelayed(backgroundGc, 1000L)
+        if (background || complete) {
+            dev.vulcanlauncher.icons.IconImage.clearShadows()
+            badges.clear()
+            if (drawerOrNull?.let { it.trimMemory(releaseViews = !it.visible) } == true) released = true
+            if (released && !inForeground) autoBackupWorker.execute { Runtime.getRuntime().gc() }
+        } else {
+            drawerOrNull?.trimMemory(releaseViews = false)
         }
     }
 
+    @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        // Not set in an activity that handed off to home in onCreate.
-        if (level >= TRIM_MEMORY_UI_HIDDEN)
-            trimHidden(all = level >= TRIM_MEMORY_COMPLETE, dropShadows = level >= TRIM_MEMORY_BACKGROUND)
+        if (!::repo.isInitialized) return // handed off to home in onCreate
+        when {
+            level >= TRIM_MEMORY_UI_HIDDEN ->
+                trimForPressure(
+                    background = level >= TRIM_MEMORY_BACKGROUND,
+                    complete = level >= TRIM_MEMORY_COMPLETE,
+                )
+            // Android 8–13 foreground pressure (not delivered on API 34+).
+            level >= TRIM_MEMORY_RUNNING_CRITICAL -> {
+                repo.evictAllIcons()
+                if (::icons.isInitialized && activeCount == 0) icons.dropPacks()
+                dev.vulcanlauncher.icons.IconImage.clearShadows()
+                badges.clear()
+                nowAhead.clear()
+            }
+            level >= TRIM_MEMORY_RUNNING_LOW -> {
+                repo.trimHidden()
+                if (::icons.isInitialized && activeCount == 0) icons.dropPacks()
+                nowAhead.clear()
+            }
+        }
     }
 
     /** Between onResume and onPause: home is what the user sees. */
@@ -1169,6 +1215,7 @@ class MainActivity : VulcanActivity() {
         // Calendar, media and the apps' launch counts may have changed while away; not while the page is open.
         if (overlay?.kind != OverlayKind.NOW) nowAhead.prepare()
         chrome.reconcile(snapAnimations = true)
+        depth.applySystemBarAppearance(force = true)
     }
 
     /** Takes [items] from the store, where PinActivity may have added something meanwhile. */
@@ -1208,7 +1255,11 @@ class MainActivity : VulcanActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!viewsReady) return
-        if (!hasFocus) cutTouch(cancelDrag = false) else chrome.reconcile(snapAnimations = true)
+        if (!hasFocus) cutTouch(cancelDrag = false)
+        else {
+            chrome.reconcile(snapAnimations = true)
+            depth.applySystemBarAppearance(force = true)
+        }
     }
 
     /** Persisted, so a launcher killed while showing (no onPause) still puts the clock back on its next start. */
@@ -1425,6 +1476,12 @@ class MainActivity : VulcanActivity() {
             override fun onPackagesUnavailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) =
                 reload(pkgs.toList(), homeOnly = true)
 
+            override fun onPackagesSuspended(pkgs: Array<out String>, user: UserHandle) =
+                reload(pkgs.toList(), homeOnly = true, iconsChanged = false)
+
+            override fun onPackagesUnsuspended(pkgs: Array<out String>, user: UserHandle) =
+                reload(pkgs.toList(), homeOnly = true, iconsChanged = false)
+
             // Apps republish their shortcuts often (messaging apps on every message): redraw only for one pinned on
             // home.
             override fun onShortcutsChanged(pkg: String, shortcuts: MutableList<ShortcutInfo>, user: UserHandle) {
@@ -1438,24 +1495,33 @@ class MainActivity : VulcanActivity() {
              * shortcuts): the apps are listed and home is drawn once for all that came within 100 ms, not once each.
              */
             private val changed = HashSet<String>()
+            private val stateOnly = HashSet<String>()
             private var redraw = false
             private var queued = false
             private val reloadNow = Runnable {
                 queued = false
                 if (isDestroyed) return@Runnable
-                val pkgs = changed.toList().also { changed.clear() }
-                val homeAffected = redraw || (items + items.flatMap { it.children }).any { it.pkg in pkgs }
+                val iconPkgs = changed.toList().also { changed.clear() }
+                val statePkgs = stateOnly.toList().also { stateOnly.clear() }
+                val allPkgs = if (statePkgs.isEmpty()) iconPkgs else iconPkgs + statePkgs
+                var homeAffected = redraw || (items + items.flatMap { it.children }).any { it.pkg in allPkgs }
                 if (homeAffected) cutTouch()
-                if (pkgs.isNotEmpty()) {
-                    repo.loadApps(pkgs)
+                if (allPkgs.isNotEmpty()) {
+                    // Suspend/unsuspend only flips FLAG_SUSPENDED; passing iconPkgs (empty for state-only batches)
+                    // avoids evicting cached icons or re-scanning date-icon metadata on Focus-mode toggles (#205).
+                    repo.loadApps(iconPkgs)
+                    if (rebindLayoutAliases()) {
+                        if (!homeAffected) cutTouch()
+                        homeAffected = true
+                    }
                     drawerOrNull?.invalidate()
                 }
                 if (homeAffected) render()
                 redraw = false
             }
 
-            private fun reload(pkgs: List<String>, homeOnly: Boolean = false) {
-                changed += pkgs
+            private fun reload(pkgs: List<String>, homeOnly: Boolean = false, iconsChanged: Boolean = true) {
+                if (iconsChanged) changed += pkgs else stateOnly += pkgs
                 if (!homeOnly) redraw = true
                 // Not pushed back by each new change: a steady stream still redraws every 100 ms.
                 if (!queued) {
@@ -1657,33 +1723,34 @@ class MainActivity : VulcanActivity() {
                     else actionName(item.action, repo::appLabel)
                 } to
                     (icons.custom(item.icon)
-                        ?: if (item.action == "settings") packageManager.getApplicationIcon(applicationInfo)
+                        ?: if (item.action == "settings")
+                            icons.shaped("settings") { packageManager.getApplicationIcon(applicationInfo) }
                         else
-                            GlyphIcon(
+                            icons.action(
                                 m3.primaryContainer,
                                 m3.onPrimaryContainer,
-                                symbol =
-                                    when {
-                                        item.action.startsWith("page:") -> "carousel"
-                                        item.action.startsWith("app:") -> "apps"
-                                        else -> ACTION_SYMBOLS[item.action] ?: "bolt"
-                                    },
+                                when {
+                                    item.action.startsWith("page:") -> "carousel"
+                                    item.action.startsWith("app:") -> "apps"
+                                    else -> ACTION_SYMBOLS[item.action] ?: "bolt"
+                                },
                             ))
             item.isShortcut ->
                 repo.pinnedShortcut(item).let { s ->
                     item.label.ifEmpty { s?.shortLabel?.toString() ?: "" } to
-                        (icons.custom(item.icon) ?: repo.shortcutFace(item, s) ?: packageManager.defaultActivityIcon)
+                        (repo.shortcutFace(item, s, item.icon) ?: packageManager.defaultActivityIcon)
                 }
             item.action == "activity" ->
                 runCatching { packageManager.getActivityInfo(ComponentName(item.pkg, item.cls), 0) }
                     .getOrNull()
                     ?.let {
                         item.label.ifEmpty { it.loadLabel(packageManager).toString() } to
-                            (icons.custom(item.icon) ?: it.loadIcon(packageManager))
+                            (icons.custom(item.icon)
+                                ?: icons.shaped("act:${item.pkg}/${item.cls}") { it.loadIcon(packageManager) })
                     } ?: unavailable(item, orUnavailable)
             else ->
-                repo.apps[item.appKey]?.let { a ->
-                    item.label.ifEmpty { repo.label(a) } to (icons.custom(item.icon) ?: repo.icon(a))
+                repo.app(item)?.let { a ->
+                    item.label.ifEmpty { repo.label(a) } to repo.icon(a, item.icon)
                 } ?: unavailable(item, orUnavailable)
         }
 

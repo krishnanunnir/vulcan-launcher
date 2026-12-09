@@ -53,6 +53,21 @@ Grids, gestures, icon packs, widgets and smart search, with no libraries and no 
 
 Galaxy S23, Android 17, 29 Nov 2026. Cold start is the median of 5 runs; memory and jank are one run each and vary by a few MB and a few percent between runs, so the jank gap is small: all four scroll smoothly. Method and charts: [vulcanlauncher.dev/benchmark.html](https://vulcanlauncher.dev/benchmark.html) ([source](docs/benchmark.html)). Re-run it with `tools/perf/release-check.sh`.
 
+### Release-over-release metrics
+
+We track user-felt metrics across releases so regressions stand out immediately. Memory and APK size are treated as ceilings (a few extra MB is fine when it keeps returning home and opening the drawer instant), not numbers to squeeze at the cost of responsiveness or visual polish.
+
+| Version | APK | Cold start | Cold drawer (p50 / p95) | Search (p50 / p95) | Scroll (p50 / p95) | Idle home PSS | Drawer PSS | Background `onStop` PSS (views) | `TRIM_MEMORY_BACKGROUND` PSS (views) |
+|---|---:|---:|---|---|---|---:|---:|---|---|
+| 0.34 | 656.9 KB | 1130 ms | 53 / 77 ms | 69 / 150 ms | 32 / 57 ms | 27.8 MB | 32.2 MB | 36.2 MB (162) | 32.7 MB (210) |
+| 0.34.1 | 683.0 KB | 1839 ms | 81 / 121 ms | 34 / 81 ms | 32 / 113 ms | 28.3 MB | 32.7 MB | 36.4 MB (162) | 33.0 MB (210) |
+| 0.34.2 | 687.0 KB | 266 ms | 65 / 85 ms | 53 / 150 ms | 48 / 69 ms | 27.1 MB | 37.3 MB | 38.6 MB (150) | 35.4 MB (198) |
+| 0.35 | 918.1 KB | 346 ms | 53 / 61 ms | 32 / 65 ms | 32 / 61 ms | 35.6 MB | 37.3 MB | 39.3 MB (146) | 36.0 MB (194) |
+| 0.35.1 | 651.6 KB | 271 ms | 48 / 57 ms | 40 / 85 ms | 32 / 53 ms | 26.5 MB | 32.5 MB | 30.3 MB (57) | 29.8 MB (57) |
+| **0.35.2** | **654.9 KB** | **237 ms** | **46 / 61 ms** | **36 / 81 ms** | **31 / 57 ms** | **26.8 MB** | **37.0 MB** | **31.3 MB (146)** | **26.6 MB (57)** |
+
+Android 17 emulator (`vulcan-37-phone`, 4 GB RAM / MID tier, software GL, signed release APKs), 9 Dec 2026; medians of 3 rounds per version via `tools/perf/user-metrics.py`. Emulator frame times are higher in absolute ms than physical hardware and report `Graphics: 0` (SwiftShader), so compare rows relative to each other and verify real `EGL/GL mtrack` on HIGH-tier hardware with `tools/perf/release-check.sh`. Re-run and compare with `ANDROID_SERIAL=<serial> tools/perf/user-metrics.py <label> --rounds 3 --apk <apk>`.
+
 ## Install
 
 Get it from [F-Droid](https://f-droid.org/packages/dev.vulcanlauncher/), [Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/krishnanunnir/vulcan-launcher) or as an [APK](https://github.com/krishnanunnir/vulcan-launcher/releases/latest/download/vulcan-launcher.apk) (Android 8+), then press **Home** and pick **Vulcan → Always**. Coming from another launcher? See the [guide](docs/GUIDE.md#coming-from-another-launcher).
