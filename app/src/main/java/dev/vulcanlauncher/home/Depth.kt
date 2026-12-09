@@ -32,33 +32,53 @@ class Depth(private val a: MainActivity) {
     private var lastRenderContent: View? = null
     private var lastBlurRadius = -1f
     private var lastBgBlurRadius = -1
+    private var lastBarAppearance = -1
 
-    fun set(p: Float, blur: Boolean = true) {
-        val clamped = p.coerceIn(0f, 1f)
-        value = clamped
-        // Dark status and navigation bar icons while a light panel covers home ("darkStatusIcons" is only for the
-        // status bar over a light wallpaper).
+    /**
+     * Applies light/dark system bar icon appearance via [android.view.WindowInsetsController] on API 30+ (and
+     * `systemUiVisibility` on API 26–29). Pass [force] = true on resume, focus regain, or rebuild so SystemUI never
+     * drifts after screen off/on (#177).
+     */
+    fun applySystemBarAppearance(force: Boolean = false, welcoming: Boolean = a.viewsReady && a.welcoming) {
+        val housing = a.looks.drawerStyle() == DrawerStyle.HOUSING
+        val light =
+            !welcoming && lightStatusIcons(value, a.m3.dark, a.overlay?.kind, housing, a.looks.on("darkStatusIcons"))
+        // The housing sheet leaves a dimmed strip under the status bar only: at the bottom it's light.
+        val lightNav = !welcoming && lightStatusIcons(value, a.m3.dark, a.overlay?.kind, false, false)
+        if (Build.VERSION.SDK_INT >= 30) {
+            val mask =
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                    android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            val appearance =
+                (if (light) android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS else 0) or
+                    (if (lightNav) android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS else 0)
+            if (force || appearance != lastBarAppearance) {
+                val controller = a.window.insetsController
+                if (controller != null) {
+                    lastBarAppearance = appearance
+                    controller.setSystemBarsAppearance(appearance, mask)
+                    return
+                }
+            } else return
+        }
         @Suppress("DEPRECATION")
         a.window.decorView.apply {
-            val housing = a.looks.drawerStyle() == DrawerStyle.HOUSING
-            val light =
-                lightStatusIcons(
-                    clamped,
-                    a.m3.dark,
-                    a.overlay?.kind,
-                    housing,
-                    a.looks.on("darkStatusIcons") && !a.welcoming,
-                )
-            // The housing sheet leaves a dimmed strip under the status bar only: at the bottom it's light.
-            val lightNav = lightStatusIcons(clamped, a.m3.dark, a.overlay?.kind, false, false)
             val bits = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
             val f =
                 systemUiVisibility and
                     bits.inv() or
                     (if (light) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else 0) or
                     (if (lightNav) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0)
-            if (f != systemUiVisibility) systemUiVisibility = f
+            if (force || f != systemUiVisibility) systemUiVisibility = f
         }
+    }
+
+    fun set(p: Float, blur: Boolean = true) {
+        val clamped = p.coerceIn(0f, 1f)
+        value = clamped
+        // Dark status and navigation bar icons while a light panel covers home ("darkStatusIcons" is only for the
+        // status bar over a light wallpaper).
+        applySystemBarAppearance()
         val s = 1 - 0.04f * clamped
         if (a.content.scaleX != s) a.content.scaleX = s
         if (a.content.scaleY != s) a.content.scaleY = s
@@ -95,6 +115,7 @@ class Depth(private val a: MainActivity) {
         lastRenderContent = null
         lastBlurRadius = -1f
         lastBgBlurRadius = -1
+        lastBarAppearance = -1
         if (a.viewsReady) set(0f, blur = true)
         else {
             value = 0f

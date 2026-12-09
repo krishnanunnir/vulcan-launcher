@@ -767,8 +767,7 @@ class MainActivity : VulcanActivity() {
         window.decorView.systemUiVisibility =
             View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
                 View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
-                (if (looks.on("darkStatusIcons")) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else 0)
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
         // No grey scrim behind three-button navigation, and a hidden status bar gives its space (notch included) to
         // home.
         // After decorView: installing the decor resets these from the theme.
@@ -782,6 +781,7 @@ class MainActivity : VulcanActivity() {
                     layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                 }
         chrome.initBar(looks.str("statusBar") == "hide")
+        depth.applySystemBarAppearance(force = true)
     }
 
     /** The dock's pages and the box around them, with its background and its search bar. */
@@ -1214,6 +1214,7 @@ class MainActivity : VulcanActivity() {
         // Calendar, media and the apps' launch counts may have changed while away; not while the page is open.
         if (overlay?.kind != OverlayKind.NOW) nowAhead.prepare()
         chrome.reconcile(snapAnimations = true)
+        depth.applySystemBarAppearance(force = true)
     }
 
     /** Takes [items] from the store, where PinActivity may have added something meanwhile. */
@@ -1253,7 +1254,11 @@ class MainActivity : VulcanActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!viewsReady) return
-        if (!hasFocus) cutTouch(cancelDrag = false) else chrome.reconcile(snapAnimations = true)
+        if (!hasFocus) cutTouch(cancelDrag = false)
+        else {
+            chrome.reconcile(snapAnimations = true)
+            depth.applySystemBarAppearance(force = true)
+        }
     }
 
     /** Persisted, so a launcher killed while showing (no onPause) still puts the clock back on its next start. */
