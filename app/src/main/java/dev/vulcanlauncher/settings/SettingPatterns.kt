@@ -709,9 +709,11 @@ fun SettingsActivity.sheetSlider(
     max: Int,
     progress: Int,
     enabled: Boolean = true,
+    disabledSummary: String? = null,
     onChange: (Int, TextView) -> Unit,
 ): View {
-    val valView = text(valueText, 14f, m3.onSurfaceVariant)
+    val showDisabledNote = !enabled && disabledSummary != null
+    val valView = text(if (showDisabledNote) "" else valueText, 14f, m3.onSurfaceVariant)
     val seek =
         SeekBar(this).apply {
             this.max = max
@@ -729,7 +731,7 @@ fun SettingsActivity.sheetSlider(
                         setSize((4 * dp).roundToInt(), (4 * dp).roundToInt())
                     }
             }
-            if (Build.VERSION.SDK_INT >= 30) stateDescription = valueText
+            if (Build.VERSION.SDK_INT >= 30) stateDescription = if (showDisabledNote) disabledSummary else valueText
             setOnSeekBarChangeListener(
                 object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(b: SeekBar, i: Int, user: Boolean) {
@@ -745,19 +747,27 @@ fun SettingsActivity.sheetSlider(
                 },
             )
         }
+    val hPad = (16 * dp).roundToInt()
     return LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(0, (10 * dp).roundToInt(), 0, (4 * dp).roundToInt())
         addView(
             LinearLayout(context).apply {
-                setPaddingRelative((16 * dp).roundToInt(), 0, (16 * dp).roundToInt(), 0)
+                setPaddingRelative(hPad, 0, hPad, 0)
                 addView(
                     text(title, 15f, if (enabled) m3.onSurface else m3.onSurfaceVariant),
                     LinearLayout.LayoutParams(0, -2, 1f),
                 )
-                addView(valView)
+                if (!showDisabledNote) addView(valView)
             },
         )
+        if (showDisabledNote) {
+            addView(
+                text(disabledSummary!!, 13f, m3.onSurfaceVariant).apply {
+                    setPaddingRelative(hPad, (2 * dp).roundToInt(), hPad, 0)
+                },
+            )
+        }
         addView(seek, LinearLayout.LayoutParams(-1, (40 * dp).roundToInt()))
     }
 }

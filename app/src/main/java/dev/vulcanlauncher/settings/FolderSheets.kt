@@ -763,10 +763,11 @@ fun SettingsActivity.folderWindowRow(): View {
                                 },
                                 sheetSlider(
                                     getString(radiusChoice.title),
-                                    if (isFull) getString(R.string.folder_radius_fullscreen_unused) else "$radius dp",
+                                    "$radius dp",
                                     radiusChoice.values.size - 1,
                                     radiusChoice.values.indexOf(radius.toString()).coerceAtLeast(0),
                                     enabled = !isFull,
+                                    disabledSummary = getString(R.string.folder_radius_fullscreen_unused),
                                 ) { i, valView ->
                                     radius = radiusChoice.values[i].toInt()
                                     valView.text = choiceName(radiusChoice, i)
