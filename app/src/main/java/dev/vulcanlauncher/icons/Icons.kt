@@ -1384,13 +1384,17 @@ class Icons(private val context: Context, private val looks: Looks) {
         return dropped
     }
 
+    /** Cached shaped/action icons, kept separate from user [customs] so neither evicts the other (#204). */
+    private val builtIcons = android.util.LruCache<String, Drawable>(32)
+
     /**
      * Releases cached custom icons and parsed icon packs under memory pressure or when hidden. Returns true if any
      * cached icon or parsed pack was dropped.
      */
     fun trim(all: Boolean): Boolean {
-        var dropped = customs.size() > 0
+        var dropped = customs.size() > 0 || builtIcons.size() > 0
         customs.evictAll()
+        builtIcons.evictAll()
         synchronized(this) {
             if (cachedPack != null) dropped = true
             cachedPack = null
@@ -1401,6 +1405,41 @@ class Icons(private val context: Context, private val looks: Looks) {
             parsedPacks.evictAll()
         }
         return dropped
+    }
+
+    /**
+     * Icon for a launcher action shortcut: an adaptive tile with [symbol] centred inside the 72/108 safe zone so it
+     * honours the chosen icon shape, system adaptive mask, and themed-icon palette (#204).
+     */
+    fun action(bg: Int, fg: Int, symbol: String): Drawable {
+        val colors = themeColors ?: (bg to fg)
+        val key = "action:${colors.first}:${colors.second}:$symbol"
+        builtIcons.get(key)?.let {
+            return it
+        }
+        val adaptive =
+            AdaptiveIconDrawable(ColorDrawable(colors.first), InsetDrawable(Symbol(symbol, colors.second, 0), 1f / 3f))
+        return drawn(adaptive).also { builtIcons.put(key, it) }
+    }
+
+    /**
+     * Shapes, themes (API 33+ monochrome), and caches [base] under [cacheKey] without triggering a synchronous
+     * cold-start icon-pack parse on `MainActivity.render()` (#204).
+     */
+    fun shaped(cacheKey: String, base: () -> Drawable): Drawable {
+        builtIcons.get(cacheKey)?.let {
+            return it
+        }
+        var icon = base()
+        if (themeColors != null && android.os.Build.VERSION.SDK_INT >= 33)
+            (icon as? AdaptiveIconDrawable)?.monochrome?.let { mono ->
+                icon =
+                    AdaptiveIconDrawable(
+                        ColorDrawable(themeColors.first),
+                        mono.mutate().apply { setTint(themeColors.second) },
+                    )
+            }
+        return finished(icon, fromPack = false).also { builtIcons.put(cacheKey, it) }
     }
 
     fun custom(custom: String): Drawable? {

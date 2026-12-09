@@ -35,7 +35,6 @@ import dev.vulcanlauncher.home.Depth
 import dev.vulcanlauncher.home.DragController
 import dev.vulcanlauncher.home.FolderFx
 import dev.vulcanlauncher.home.Glance
-import dev.vulcanlauncher.home.GlyphIcon
 import dev.vulcanlauncher.home.HomeChrome
 import dev.vulcanlauncher.home.HomeMenus
 import dev.vulcanlauncher.home.HomeRoot
@@ -1706,17 +1705,17 @@ class MainActivity : VulcanActivity() {
                     else actionName(item.action, repo::appLabel)
                 } to
                     (icons.custom(item.icon)
-                        ?: if (item.action == "settings") packageManager.getApplicationIcon(applicationInfo)
+                        ?: if (item.action == "settings")
+                            icons.shaped("settings") { packageManager.getApplicationIcon(applicationInfo) }
                         else
-                            GlyphIcon(
+                            icons.action(
                                 m3.primaryContainer,
                                 m3.onPrimaryContainer,
-                                symbol =
-                                    when {
-                                        item.action.startsWith("page:") -> "carousel"
-                                        item.action.startsWith("app:") -> "apps"
-                                        else -> ACTION_SYMBOLS[item.action] ?: "bolt"
-                                    },
+                                when {
+                                    item.action.startsWith("page:") -> "carousel"
+                                    item.action.startsWith("app:") -> "apps"
+                                    else -> ACTION_SYMBOLS[item.action] ?: "bolt"
+                                },
                             ))
             item.isShortcut ->
                 repo.pinnedShortcut(item).let { s ->
@@ -1728,7 +1727,8 @@ class MainActivity : VulcanActivity() {
                     .getOrNull()
                     ?.let {
                         item.label.ifEmpty { it.loadLabel(packageManager).toString() } to
-                            (icons.custom(item.icon) ?: it.loadIcon(packageManager))
+                            (icons.custom(item.icon)
+                                ?: icons.shaped("act:${item.pkg}/${item.cls}") { it.loadIcon(packageManager) })
                     } ?: unavailable(item, orUnavailable)
             else ->
                 repo.app(item)?.let { a ->
