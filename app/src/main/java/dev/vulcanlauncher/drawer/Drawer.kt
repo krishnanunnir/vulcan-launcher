@@ -893,8 +893,15 @@ class Drawer(private val a: MainActivity) {
                 }
             }
             setOnItemClickListener { _, v, pos, _ -> this@Drawer.adapter.getItem(pos)?.let { open(it, v) } }
+            // Suppress AbsListView's own long-press haptic (which OEM skins like One UI Core skip on ERM-motor
+            // devices) and fire LONG_PRESS directly on the item view to match home icons without double-buzzing (#183).
+            isHapticFeedbackEnabled = false
             setOnItemLongClickListener { _, v, pos, _ ->
-                this@Drawer.adapter.getItem(pos)?.let { longPress(it, v) }
+                val e = this@Drawer.adapter.getItem(pos)
+                if (e != null && settled && (e is Entry.AppE || e is Entry.FolderE)) {
+                    v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                    longPress(e, v)
+                }
                 true
             }
         }
@@ -1415,7 +1422,7 @@ class Drawer(private val a: MainActivity) {
         if (landed != null) {
             tab = landed
             rebuildTabs()
-            grid.tick()
+            root.tick()
         }
         val alive = a.lifetime.token()
         val animation =
