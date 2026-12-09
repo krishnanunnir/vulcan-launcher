@@ -894,54 +894,6 @@
         <item quantity="other">%1$d z %2$d ekranu</item>
     </plurals>
 
-    <!-- Cards (offline native JSON DSL cards — zero WebViews, zero APKs) -->
-    <string name="cards">Karty</string>
-    <string name="cards_info">Karty JSON offline dla ekranu głównego</string>
-    <string name="cards_intro">Karty Vulcan to lekkie karty JSON działające offline, renderowane przy użyciu natywnych bloków Vulcan. Bez dodatkowych aplikacji, komponentów WebView i dostępu do internetu.</string>
-    <string name="cards_builtin">Karty startowe</string>
-    <string name="cards_custom">Zaimportowane karty</string>
-    <string name="cards_custom_empty">Brak zaimportowanych kart</string>
-    <string name="cards_custom_empty_info">Zaimportuj plik karty .json lub wklej adres URL udostępniania.</string>
-    <string name="cards_import_file">Importuj plik .json</string>
-    <string name="cards_import_file_short">Importuj .json</string>
-    <string name="cards_import_file_info">Wybierz kartę utworzoną na laptopie</string>
-    <string name="cards_import_paste">Wklej URL lub kod JSON</string>
-    <string name="cards_import_paste_short">Wklej URL</string>
-    <string name="cards_import_paste_info">Wklej link udostępniania lub kod JSON vulcan-card-1</string>
-    <string name="cards_add_short">Dodaj</string>
-    <string name="cards_add_card_a11y">Dodaj %1$s do ekranu głównego</string>
-    <string name="cards_delete_confirm_title">Usunąć %1$s?</string>
-    <string name="cards_delete_confirm_msg">Kopie umieszczone już na ekranie głównym przestaną wyświetlać tę kartę.</string>
-    <string name="cards_paste_hint">Wklej adres URL karty lub kod źródłowy JSON</string>
-    <string name="cards_import">Importuj</string>
-    <string name="cards_imported">Zaimportowano kartę: %1$s</string>
-    <string name="cards_import_invalid">Nieprawidłowa karta: %1$s</string>
-    <string name="cards_preview_title">Zaimportować %1$s?</string>
-    <string name="cards_preview_meta">ID: %1$s · %2$d×%3$d · odświeżanie: %4$s · %5$s</string>
-    <string name="cards_preview_no_actions">Akcje dotknięcia: brak</string>
-    <string name="cards_preview_actions">Akcje dotknięcia: %1$s</string>
-    <string name="cards_preview_replaces">Uwaga: zastąpi istniejącą kartę „%1$s” na ekranie głównym.</string>
-    <string name="cards_preview_cap_warning">Osiągnięto limit zapisanych kart: zaimportowanie usunie kartę „%1$s”.</string>
-    <plurals name="cards_options_count">
-        <item quantity="one">%1$d opcja</item>
-        <item quantity="few">%1$d opcje</item>
-        <item quantity="many">%1$d opcji</item>
-        <item quantity="other">%1$d opcji</item>
-    </plurals>
-    <string name="cards_add_home">Dodaj kartę</string>
-    <string name="cards_edit_params">Dostosuj</string>
-    <string name="cards_share_link">Udostępnij link</string>
-    <string name="cards_share_copied">Skopiowano link do karty</string>
-    <string name="cards_share_too_large">Karta jest zbyt duża, aby utworzyć link</string>
-    <string name="cards_delete">Usuń kartę</string>
-    <string name="cards_missing">Usunięto kartę</string>
-    <string name="cards_badge_dsl">Karta natywna</string>
-    <string name="cards_limit">Osiągnięto limit kart</string>
-    <string name="ext_card_surface">Styl karty</string>
-    <string name="ext_surface_card">Karta</string>
-    <string name="ext_surface_tint">Półprzezroczysty</string>
-    <string name="ext_surface_floating">Pływający</string>
-    
     <!-- Consolidated Settings rows & sheets (Home, Dock, App drawer) -->
     <string name="stepper_decrease">Zmniejsz: %1$s</string>
     <string name="stepper_increase">Zwiększ: %1$s</string>

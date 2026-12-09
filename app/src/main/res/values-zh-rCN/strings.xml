@@ -830,51 +830,6 @@
         <item quantity="other">匹配 %1$d 个界面，共 %2$d 个</item>
     </plurals>
 
-    <!-- Cards (offline native JSON DSL cards — zero WebViews, zero APKs) -->
-    <string name="cards">卡片</string>
-    <string name="cards_info">用于主屏幕的离线 JSON 卡片</string>
-    <string name="cards_intro">Vulcan 卡片是使用 Vulcan 原生组件渲染的轻量离线 JSON 卡片。无需额外应用、不使用 WebView，也不访问网络。</string>
-    <string name="cards_builtin">入门卡片</string>
-    <string name="cards_custom">已导入的卡片</string>
-    <string name="cards_custom_empty">暂无已导入的卡片</string>
-    <string name="cards_custom_empty_info">导入 .json 卡片文件，或粘贴分享链接。</string>
-    <string name="cards_import_file">导入 .json 文件</string>
-    <string name="cards_import_file_short">导入 .json</string>
-    <string name="cards_import_file_info">选择在电脑上制作的卡片</string>
-    <string name="cards_import_paste">粘贴 URL 或 JSON</string>
-    <string name="cards_import_paste_short">粘贴 URL</string>
-    <string name="cards_import_paste_info">粘贴分享链接或 vulcan-card-1 JSON</string>
-    <string name="cards_add_short">添加</string>
-    <string name="cards_add_card_a11y">将 %1$s 添加到主屏幕</string>
-    <string name="cards_delete_confirm_title">要移除 %1$s 吗？</string>
-    <string name="cards_delete_confirm_msg">此卡片在主屏幕上的所有副本将不再显示。</string>
-    <string name="cards_paste_hint">粘贴卡片 URL 或 JSON 源码</string>
-    <string name="cards_import">导入</string>
-    <string name="cards_imported">已导入卡片：%1$s</string>
-    <string name="cards_import_invalid">无效的卡片：%1$s</string>
-    <string name="cards_preview_title">要导入 %1$s 吗？</string>
-    <string name="cards_preview_meta">ID：%1$s · %2$d×%3$d · 刷新：%4$s · %5$s</string>
-    <string name="cards_preview_no_actions">点按操作：无</string>
-    <string name="cards_preview_actions">点按操作：%1$s</string>
-    <string name="cards_preview_replaces">警告：将替换主屏幕上已有的“%1$s”卡片。</string>
-    <string name="cards_preview_cap_warning">已达到卡片保存上限：导入将移除“%1$s”。</string>
-    <plurals name="cards_options_count">
-        <item quantity="other">%1$d 个选项</item>
-    </plurals>
-    <string name="cards_add_home">添加卡片</string>
-    <string name="cards_edit_params">自定义</string>
-    <string name="cards_share_link">分享链接</string>
-    <string name="cards_share_copied">卡片链接已复制</string>
-    <string name="cards_share_too_large">卡片过大，无法生成链接</string>
-    <string name="cards_delete">删除卡片</string>
-    <string name="cards_missing">卡片已移除</string>
-    <string name="cards_badge_dsl">原生卡片</string>
-    <string name="cards_limit">已达到卡片数量上限</string>
-    <string name="ext_card_surface">卡片样式</string>
-    <string name="ext_surface_card">卡片</string>
-    <string name="ext_surface_tint">半透明</string>
-    <string name="ext_surface_floating">悬浮</string>
-
     <!-- Consolidated Settings rows & sheets (Home, Dock, App drawer) -->
     <string name="stepper_decrease">减小%1$s</string>
     <string name="stepper_increase">增大%1$s</string>
