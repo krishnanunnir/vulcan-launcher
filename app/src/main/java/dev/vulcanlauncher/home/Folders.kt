@@ -242,6 +242,35 @@ class FolderFx(private val a: MainActivity) {
     private var ringAnim: ValueAnimator? = null
     private var settling: Item? = null
     private var settleFrom = 1f
+    /** `(page, x, y)` of the currently open home folder whose tile stays hidden across [MainActivity.render] (#186). */
+    private var openFolderSpot: Triple<Int, Int, Int>? = null
+    private var openFolderToken = 0L
+
+    private fun openFolderTile(): View? {
+        val (p, x, y) = openFolderSpot ?: return null
+        return a.views.entries.firstOrNull { (it, _) -> it.folder && it.page == p && it.x == x && it.y == y }?.value
+    }
+
+    fun hideOpenFolder(spot: Triple<Int, Int, Int>): Long {
+        openFolderTile()?.alpha = 1f
+        openFolderSpot = spot
+        openFolderTile()?.alpha = 0f
+        return ++openFolderToken
+    }
+
+    /** Restores the hidden folder tile only if [token] is still the active open folder (#186). */
+    fun showOpenFolder(token: Long) {
+        if (openFolderToken != token) return
+        openFolderTile()?.alpha = 1f
+        openFolderSpot = null
+    }
+
+    /** Drops open-folder tracking on home teardown so a cancelled close animation never leaves a tile hidden. */
+    fun clearOpenFolder() {
+        openFolderToken++
+        openFolderTile()?.alpha = 1f
+        openFolderSpot = null
+    }
 
     /**
      * While a drag rests on an icon it can merge with, a folder-coloured disc grows behind that icon and the icon sinks
@@ -293,6 +322,7 @@ class FolderFx(private val a: MainActivity) {
 
     /** Called at the end of every render. */
     fun settle() {
+        openFolderTile()?.alpha = 0f
         val image = settling?.let { a.views[it] as? IconView }?.image
         settling = null
         image ?: return
@@ -565,6 +595,7 @@ fun MainActivity.openFolder(item: Item) {
                     folder.children
                 },
         icon = (views[item] as? IconView)?.image,
+        anchorSpot = Triple(item.page, item.x, item.y),
         more =
             if (locked) null
             else
@@ -671,6 +702,7 @@ fun MainActivity.openFolderWindow(
     onRename: ((String) -> Unit)?,
     reorder: ((from: Int, to: Int) -> List<Item>)? = null,
     icon: View? = null,
+    anchorSpot: Triple<Int, Int, Int>? = null,
     more: ((View) -> Unit)? = null,
     reload: (() -> List<Item>?)? = null,
     payload: (Int, Item) -> Any,
@@ -1001,6 +1033,13 @@ fun MainActivity.openFolderWindow(
         )
     // As Launcher3: the whole folder icon hides while open, its label too (it showed under the window).
     val tile = icon?.parent as? IconView ?: icon
+    var hideToken = 0L
+    fun hideTile() {
+        if (anchorSpot != null) hideToken = folderFx.hideOpenFolder(anchorSpot) else tile?.alpha = 0f
+    }
+    fun showTile() {
+        if (anchorSpot != null) folderFx.showOpenFolder(hideToken) else tile?.alpha = 1f
+    }
     // Kept, so a close during the open stops it first: two animators on the same views fought, and the open's end
     // dropped the shrinking card's outline.
     var opening: ValueAnimator? = null
@@ -1022,7 +1061,7 @@ fun MainActivity.openFolderWindow(
                             it.animatedValue as Float
                         } ?: 1f
                 reveal(card, cell, footer, anchor, slots, iconCorner, corner, open = false, at = at) {
-                    tile?.alpha = 1f
+                    showTile()
                     done()
                 }
             }
@@ -1039,7 +1078,7 @@ fun MainActivity.openFolderWindow(
                 cancelOpenReveal?.invoke()
                 cancelOpenReveal = null
                 opening?.cancel()
-                tile?.alpha = 1f
+                showTile()
             }
             if (name is EditText)
                 getSystemService(android.view.inputmethod.InputMethodManager::class.java)
@@ -1048,7 +1087,7 @@ fun MainActivity.openFolderWindow(
         },
     )
     if (spot != null && anchor != null) {
-        tile?.alpha = 0f
+        hideTile()
         cancelOpenReveal =
             reveal(card, cell, footer, anchor, slots, iconCorner, corner, open = true, started = { opening = it })
     } else if (!full) {

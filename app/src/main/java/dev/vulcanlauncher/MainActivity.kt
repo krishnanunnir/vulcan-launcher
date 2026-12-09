@@ -565,6 +565,7 @@ class MainActivity : VulcanActivity() {
     private fun teardown() {
         cutTouch()
         overlays.closeAll()
+        folderFx.clearOpenFolder()
         drag.reset()
         // Its open or close animator would go on writing the new home's alpha until it ended.
         drawerOrNull?.hide(animate = false)
