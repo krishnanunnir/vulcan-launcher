@@ -155,12 +155,16 @@ fun MainActivity.editItem(
         own,
     ) { l, ic, sw ->
         if (own.isNotEmpty() && ic == own)
-            repo.customs
-                .optJSONObject(item.appKey)
-                ?.takeIf { it.optString("icon").isNotEmpty() }
+            synchronized(repo.customs) {
+                    repo.customs
+                        .optJSONObject(item.appKey)
+                        ?.takeIf { it.optString("icon").isNotEmpty() }
+                        ?.also {
+                            it.put("icon", "")
+                            store.putObj("custom", repo.customs)
+                        }
+                }
                 ?.let {
-                    it.put("icon", "")
-                    store.putObj("custom", repo.customs)
                     repo.loadApps(listOf(item.pkg))
                     drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
                 }
@@ -185,8 +189,10 @@ fun MainActivity.editApp(app: App) {
         null,
         { ic -> icons.get(app.pkg, app.cls, ic) { app.info.getBadgedIcon(0) } },
     ) { l, ic, _ ->
-        repo.customs.put(app.key, JSONObject().put("label", l).put("icon", ic))
-        store.putObj("custom", repo.customs)
+        synchronized(repo.customs) {
+            repo.customs.put(app.key, JSONObject().put("label", l).put("icon", ic))
+            store.putObj("custom", repo.customs)
+        }
         repo.loadApps(listOf(app.pkg))
         drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
         render()

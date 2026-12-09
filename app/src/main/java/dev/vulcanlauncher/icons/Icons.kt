@@ -938,15 +938,20 @@ class AppCache(
     private val labelsDirty = java.util.concurrent.atomic.AtomicBoolean(false)
 
     private val coldMisses = java.util.concurrent.atomic.AtomicInteger(0)
+    @Volatile private var cancelled = false
     private val ui = android.os.Handler(android.os.Looper.getMainLooper())
     private val settleColdMisses = Runnable {
+        if (cancelled) return@Runnable
         coldMisses.set(0)
         onColdMissSettled?.invoke()
-        writer.execute { Runtime.getRuntime().gc() }
+        writer.execute { if (!cancelled) Runtime.getRuntime().gc() }
     }
 
     /** Cancels any pending post-cold-miss trim/GC callback when this cache is replaced or destroyed. */
-    fun cancel() = ui.removeCallbacks(settleColdMisses)
+    fun cancel() {
+        cancelled = true
+        ui.removeCallbacks(settleColdMisses)
+    }
 
     private fun name(key: String) = key.replace('/', '#')
 
@@ -1028,8 +1033,10 @@ class AppCache(
         val misses = coldMisses.incrementAndGet()
         // True debounce: push back the pack-release + GC deadline on every cold miss so scrolling an uncached pack
         // doesn't drop and re-parse appfilter.xml every 1.5 s.
-        ui.removeCallbacks(settleColdMisses)
-        ui.postDelayed(settleColdMisses, 1500L)
+        if (!cancelled) {
+            ui.removeCallbacks(settleColdMisses)
+            ui.postDelayed(settleColdMisses, 1500L)
+        }
         if (HARDWARE_ICONS) {
             val hw = b.copy(Bitmap.Config.HARDWARE, false)
             if (hw != null) {

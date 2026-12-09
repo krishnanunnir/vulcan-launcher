@@ -52,14 +52,19 @@ data class MemoryBudget(
 /**
  * Picks a [MemoryBudget] from total physical RAM ([totalMemBytes]) and `ActivityManager.isLowRamDevice`. Thresholds
  * account for kernel/modem DRAM carveouts (an 8 GB phone reports ~6.9–7.2 GB usable `totalMem`, a 4 GB phone ~3.6 GB).
+ *
+ * On Android 14+, `TRIM_MEMORY_BACKGROUND` is the only background pressure callback the OS delivers (`COMPLETE` is
+ * gone), and `releaseViews = true` already tears down hidden drawer views while home/dock `IconView`s keep strong
+ * references to their own drawables — so `iconCacheBackground = 0` frees all drawer GPU buffers on real pressure
+ * without slowing return to home.
  */
 fun memoryBudget(totalMemBytes: Long, lowRam: Boolean): MemoryBudget =
     when {
         lowRam || totalMemBytes <= 3_200_000_000L ->
             MemoryBudget(
                 tier = MemoryTier.LOW,
-                iconCacheActive = 64,
-                iconCacheHidden = 28,
+                iconCacheActive = 48,
+                iconCacheHidden = 16,
                 iconCacheBackground = 0,
                 overscroll = false,
             )
@@ -67,16 +72,16 @@ fun memoryBudget(totalMemBytes: Long, lowRam: Boolean): MemoryBudget =
             MemoryBudget(
                 tier = MemoryTier.MID,
                 iconCacheActive = 128,
-                iconCacheHidden = 64,
-                iconCacheBackground = 28,
-                overscroll = true,
+                iconCacheHidden = 48,
+                iconCacheBackground = 0,
+                overscroll = false,
             )
         else ->
             MemoryBudget(
                 tier = MemoryTier.HIGH,
-                iconCacheActive = 220,
-                iconCacheHidden = 110,
-                iconCacheBackground = 48,
+                iconCacheActive = 200,
+                iconCacheHidden = 64,
+                iconCacheBackground = 0,
                 overscroll = true,
             )
     }
@@ -211,6 +216,7 @@ class AppRepo(
 
     fun destroy() {
         destroyed = true
+        pendingPrefetch.clear()
         dateIconsVerify?.let(ui::removeCallbacks)
         dateIconsVerify = null
         keepOnlyTask?.let(ui::removeCallbacks)
@@ -556,12 +562,13 @@ class AppRepo(
     ): Drawable? =
         cachedIcon(a)
             ?: null.also {
+                if (destroyed) return@also
                 val prio = if (prefetch) ICON_PRIORITY_PREFETCH else ICON_PRIORITY_VISIBLE
                 iconLoader.execute(
                     IconTask(prio, taskSeq.incrementAndGet()) {
-                        if (!stillNeeded()) return@IconTask
+                        if (destroyed || !stillNeeded()) return@IconTask
                         val d = icon(a)
-                        ui.post { if (stillNeeded()) ready(d) }
+                        ui.post { if (!destroyed && stillNeeded()) ready(d) }
                     },
                 )
             }
@@ -573,7 +580,7 @@ class AppRepo(
      * icons and stale tab/scroll prefetches drop in O(1) via [stillNeeded]).
      */
     fun prefetchIcons(apps: Collection<App>, stillNeeded: () -> Boolean = { true }) {
-        if (apps.isEmpty()) return
+        if (destroyed || apps.isEmpty()) return
         for (app in apps) {
             if (iconCache.get(app.key) != null) continue
             val prev = pendingPrefetch[app.key]
@@ -582,7 +589,7 @@ class AppRepo(
             iconLoader.execute(
                 IconTask(ICON_PRIORITY_PREFETCH, taskSeq.incrementAndGet()) {
                     try {
-                        if (stillNeeded() && iconCache.get(app.key) == null) icon(app)
+                        if (!destroyed && stillNeeded() && iconCache.get(app.key) == null) icon(app)
                     } finally {
                         pendingPrefetch.remove(app.key, stillNeeded)
                     }
@@ -621,7 +628,7 @@ class AppRepo(
                 ) { r ->
                     Thread(r, "vulcan-icons-${iconThreadCount.incrementAndGet()}").apply {
                         isDaemon = true
-                        priority = Thread.NORM_PRIORITY
+                        priority = Thread.NORM_PRIORITY - 1
                     }
                 }
                 .apply { allowCoreThreadTimeOut(true) }

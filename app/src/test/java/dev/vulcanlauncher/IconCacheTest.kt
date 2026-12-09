@@ -15,8 +15,8 @@ class IconCacheTest {
     fun memoryBudgetTiersScaleWithDeviceRam() {
         val low = memoryBudget(2_000_000_000L, lowRam = false)
         assertEquals(MemoryTier.LOW, low.tier)
-        assertEquals(64, low.iconCacheActive)
-        assertEquals(28, low.iconCacheHidden)
+        assertEquals(48, low.iconCacheActive)
+        assertEquals(16, low.iconCacheHidden)
         assertEquals(0, low.iconCacheBackground)
         assertFalse(low.overscroll)
 
@@ -29,9 +29,9 @@ class IconCacheTest {
         val mid4 = memoryBudget(3_700_000_000L, lowRam = false)
         assertEquals(MemoryTier.MID, mid4.tier)
         assertEquals(128, mid4.iconCacheActive)
-        assertEquals(64, mid4.iconCacheHidden)
-        assertEquals(28, mid4.iconCacheBackground)
-        assertTrue(mid4.overscroll)
+        assertEquals(48, mid4.iconCacheHidden)
+        assertEquals(0, mid4.iconCacheBackground)
+        assertFalse(mid4.overscroll)
 
         val mid6 = memoryBudget(5_700_000_000L, lowRam = false)
         assertEquals(MemoryTier.MID, mid6.tier)
@@ -39,9 +39,9 @@ class IconCacheTest {
         // 8 GB+ phones (usable totalMem ~6.9 GB on Galaxy S23 after carveouts) land in HIGH.
         val high8 = memoryBudget(7_200_000_000L, lowRam = false)
         assertEquals(MemoryTier.HIGH, high8.tier)
-        assertEquals(220, high8.iconCacheActive)
-        assertEquals(110, high8.iconCacheHidden)
-        assertEquals(48, high8.iconCacheBackground)
+        assertEquals(200, high8.iconCacheActive)
+        assertEquals(64, high8.iconCacheHidden)
+        assertEquals(0, high8.iconCacheBackground)
         assertTrue(high8.overscroll)
     }
 

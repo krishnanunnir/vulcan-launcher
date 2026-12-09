@@ -105,6 +105,8 @@ def meminfo(serial):
         "java_kb": grab(r"Java Heap:\s+(\d+)"),
         "native_kb": grab(r"Native Heap:\s+(\d+)"),
         "graphics_kb": grab(r"Graphics:\s+(\d+)"),
+        "egl_mtrack_kb": grab(r"EGL mtrack\s+(\d+)"),
+        "gl_mtrack_kb": grab(r"GL mtrack\s+(\d+)"),
         "views": grab(r"Views:\s+(\d+)"),
     }
 
@@ -180,6 +182,9 @@ def measure(serial, label, rounds, apk_path):
     # Ensure unlocked, home active, welcome dismissed, disk cache warm
     sh(serial, "input keyevent KEYCODE_WAKEUP")
     sh(serial, "wm dismiss-keyguard")
+    win = sh(serial, "dumpsys window policy")
+    if "isStatusBarKeyguard=true" in win or "mShowingLockscreen=true" in win:
+        print("WARNING: device appears locked; UI metrics may be invalid", file=sys.stderr)
     key(serial, "HOME", wait=1.2)
     dismiss_welcome(serial)
     if ensure_drawer_open(serial, cx, h):
@@ -195,17 +200,19 @@ def measure(serial, label, rounds, apk_path):
         time.sleep(1.0)
         key(serial, "HOME", wait=2.5)
         logs = sh(serial, "logcat -d")
-        hits = re.findall(rf"Displayed {re.escape(PKG)}/\.MainActivity[^+]*\+(\d+)ms", logs)
+        hits = re.findall(rf"Displayed {re.escape(PKG)}/\.MainActivity[^+]*\+(?:(\d+)s)?(\d+)ms", logs)
         if hits:
-            cold_ms.append(int(hits[-1]))
+            sec, ms = hits[-1]
+            cold_ms.append((int(sec) * 1000 if sec else 0) + int(ms))
 
-    # 2. Idle home PSS
-    key(serial, "HOME", wait=4.0)
+    # 2. Idle home PSS (wait 12 s so 4 s deferred startup tasks & 10 s expiring icon threads settle)
+    key(serial, "HOME", wait=12.0)
     idle_mem = meminfo(serial)
 
     # 3. Cold drawer open
     sh(serial, f"dumpsys gfxinfo {PKG} reset")
-    ensure_drawer_open(serial, cx, h)
+    if not ensure_drawer_open(serial, cx, h):
+        raise RuntimeError("cold drawer open failed")
     cold_drawer_gfx = gfxinfo(serial)
     drawer_mem = meminfo(serial)
 
@@ -216,18 +223,24 @@ def measure(serial, label, rounds, apk_path):
     bg_stop_pss = []
     bg_stop_views = []
     bg_cpu_ms = []
+    bg_stop_mems = []
 
     for r in range(rounds):
-        # 4a. Drawer scroll (2 up/down pairs)
+        # 4a. Drawer scroll (only swipe down if drawer stays open; short emulator lists close on downward pull-at-top)
         if not drawer_open(serial):
             ensure_drawer_open(serial, cx, h)
         sh(serial, f"dumpsys gfxinfo {PKG} reset")
         for _ in range(2):
-            swipe(serial, cx, int(h * 0.75), cx, int(h * 0.30), ms=280, wait=0.5)
-            swipe(serial, cx, int(h * 0.38), cx, int(h * 0.72), ms=280, wait=0.5)
+            swipe(serial, cx, int(h * 0.78), cx, int(h * 0.25), ms=280, wait=0.45)
+            # Small return stroke; if the list didn't scroll far enough to stay open, reopen cleanly after sampling.
+            swipe(serial, cx, int(h * 0.45), cx, int(h * 0.65), ms=280, wait=0.45)
+            if not drawer_open(serial):
+                break
         scroll_samples.append(gfxinfo(serial))
 
-        # 4b. Search keystroke latency
+        # 4b. Search keystroke latency (always ensure drawer is open so search is actually measured)
+        if not drawer_open(serial):
+            ensure_drawer_open(serial, cx, h)
         pos = find_node(serial, "Search apps")
         if pos:
             tap(serial, pos[0], pos[1], wait=0.6)
@@ -243,36 +256,52 @@ def measure(serial, label, rounds, apk_path):
             key(serial, "BACK", wait=0.4)
             key(serial, "BACK", wait=0.4)
 
-        # 4c. Leave to Settings (onStop) -> sample bg PSS + Views + CPU ticks -> return -> warm drawer open
+        # 4c. Leave to Settings (onStop) -> sample bg CPU over 3 s (captures 1 s delayed work) + PSS/Views -> warm return
         key(serial, "HOME", wait=0.5)
         sh(serial, "am start -n com.android.settings/.Settings >/dev/null 2>&1")
-        time.sleep(2.5)
+        time.sleep(0.3)
         t0 = cpu_ticks(serial)
-        time.sleep(2.0)
+        time.sleep(3.0)
         t1 = cpu_ticks(serial)
         if t0 is not None and t1 is not None:
             # Linux USER_HZ is 100 -> 1 tick = 10 ms
             bg_cpu_ms.append((t1 - t0) * 10)
         bg_m = meminfo(serial)
+        bg_stop_mems.append(bg_m)
         bg_stop_pss.append(bg_m["pss_kb"])
         bg_stop_views.append(bg_m["views"])
 
         key(serial, "HOME", wait=0.8)
         sh(serial, f"dumpsys gfxinfo {PKG} reset")
         swipe(serial, cx, int(h * 0.68), cx, int(h * 0.22), ms=200, wait=1.0)
+        if not drawer_open(serial):
+            ensure_drawer_open(serial, cx, h)
         warm_return_samples.append(gfxinfo(serial))
 
     # 5. Real memory pressure: TRIM_MEMORY_BACKGROUND
     key(serial, "HOME", wait=0.4)
     sh(serial, "am start -n com.android.settings/.Settings >/dev/null 2>&1")
     time.sleep(1.5)
-    sh(serial, f"am send-trim-memory {PKG} BACKGROUND")
-    time.sleep(2.0)
+    trim_out = sh(serial, f"am send-trim-memory {PKG} BACKGROUND")
+    if "Error" in trim_out or "Exception" in trim_out:
+        print(f"WARNING: send-trim-memory failed: {trim_out.strip()}", file=sys.stderr)
+    time.sleep(2.5)
     trim_bg_mem = meminfo(serial)
     key(serial, "HOME", wait=0.5)
 
     def kb_to_mb(v):
         return round(v / 1024.0, 1) if v is not None else None
+
+    def mem_summary(m):
+        return {
+            "pss_mb": kb_to_mb(m["pss_kb"]),
+            "java_mb": kb_to_mb(m["java_kb"]),
+            "native_mb": kb_to_mb(m["native_kb"]),
+            "graphics_mb": kb_to_mb(m["graphics_kb"]),
+            "egl_mtrack_mb": kb_to_mb(m["egl_mtrack_kb"]),
+            "gl_mtrack_mb": kb_to_mb(m["gl_mtrack_kb"]),
+            "views": m["views"],
+        }
 
     result = {
         "label": label,
@@ -288,9 +317,15 @@ def measure(serial, label, rounds, apk_path):
         "drawer_open_pss_mb": kb_to_mb(drawer_mem["pss_kb"]),
         "bg_onstop_pss_mb": kb_to_mb(med(bg_stop_pss)),
         "bg_onstop_views": med(bg_stop_views),
-        "bg_cpu_ms_2s": med(bg_cpu_ms),
+        "bg_cpu_ms_3s": med(bg_cpu_ms),
         "trim_bg_pss_mb": kb_to_mb(trim_bg_mem["pss_kb"]),
         "trim_bg_views": trim_bg_mem["views"],
+        "mem_breakdown": {
+            "idle_home": mem_summary(idle_mem),
+            "drawer_open": mem_summary(drawer_mem),
+            "bg_onstop_last": mem_summary(bg_stop_mems[-1]) if bg_stop_mems else None,
+            "trim_bg": mem_summary(trim_bg_mem),
+        },
         "cold_drawer_p50_ms": cold_drawer_gfx["p50_ms"],
         "cold_drawer_p95_ms": cold_drawer_gfx["p95_ms"],
         "warm_return_p50_ms": med([s["p50_ms"] for s in warm_return_samples]),
@@ -318,20 +353,22 @@ def measure(serial, label, rounds, apk_path):
 
 def print_table(items):
     hdr = (
-        "| Label | Ver | APK KB | Cold ms | Warm p50/p95 ms (frames) | Scroll p50/p95 (leg.jank) | "
-        "Search p50/p95 | Idle MB | Drawer MB | Bg onStop MB (views, cpu) | TRIM_BG MB (views) |"
+        "| Label | Ver | APK KB | Cold ms | Cold drawer p50/p95 | Warm p50/p95 (frames) | "
+        "Scroll p50/p95 (leg.jank) | Search p50/p95 | Idle MB | Drawer MB | Bg onStop MB (views, cpu) | TRIM_BG MB (views) |"
     )
-    sep = "|---|---|---:|---:|---|---|---|---:|---:|---|---|"
+    sep = "|---|---|---:|---:|---|---|---|---|---:|---:|---|---|"
     print(hdr)
     print(sep)
     for d in items:
+        cpu = d.get("bg_cpu_ms_3s", d.get("bg_cpu_ms_2s"))
         print(
             f"| {d['label']} | {d['version']} | {d.get('apk_kb') or '-'} | {d['cold_start_ms_median']} | "
+            f"{d.get('cold_drawer_p50_ms')}/{d.get('cold_drawer_p95_ms')} | "
             f"{d['warm_return_p50_ms']}/{d['warm_return_p95_ms']} ({d['warm_return_frames']}) | "
             f"{d['scroll_p50_ms']}/{d['scroll_p95_ms']} ({d['scroll_legacy_jank_pct']}%) | "
             f"{d['search_p50_ms']}/{d['search_p95_ms']} | "
             f"{d['idle_home_pss_mb']} | {d['drawer_open_pss_mb']} | "
-            f"{d['bg_onstop_pss_mb']} ({d['bg_onstop_views']}, {d['bg_cpu_ms_2s']}ms) | "
+            f"{d['bg_onstop_pss_mb']} ({d['bg_onstop_views']}, {cpu}ms) | "
             f"{d['trim_bg_pss_mb']} ({d['trim_bg_views']}) |"
         )
 

@@ -97,7 +97,7 @@ fun accessibleActions(v: View, menu: () -> Unit, move: (() -> Unit)? = null) {
 
 /**
  * Soft icon-shape silhouette shown during the rare async decode of an uncached icon, so labels never float over blank
- * voids. Shared statelessly across cells with zero bitmap allocations.
+ * voids. Shared across drawer cells on the UI thread with zero bitmap allocations.
  */
 class ShapePlaceholderDrawable(private val shape: String, color: Int) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
@@ -144,16 +144,36 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
             invalidate()
         }
 
-    /** Replaces a placeholder with a freshly decoded [d] using a brief fade so cold misses settle calmly. */
-    fun revealIcon(d: Drawable) {
+    private var alphaAnim: android.animation.ObjectAnimator? = null
+
+    // Avoid allocating per-icon offscreen GPU saveLayers (and clipping badges outside view bounds) during alpha
+    // reveals.
+    override fun hasOverlappingRendering(): Boolean = false
+
+    /** Cancels any in-flight reveal fade and restores full opacity (used when recycling a cell). */
+    fun cancelReveal() {
+        alphaAnim?.cancel()
+        alphaAnim = null
+        if (alpha != 1f) alpha = 1f
+    }
+
+    /**
+     * Replaces a placeholder with a freshly decoded [d]. Uses a brief alpha reveal only when [animate] is true and the
+     * view is attached, via a dedicated [ObjectAnimator] so it never cancels press-scale animations.
+     */
+    fun revealIcon(d: Drawable, animate: Boolean = true) {
         val wasPlaceholder = icon is ShapePlaceholderDrawable
         icon = d
-        if (wasPlaceholder && android.animation.ValueAnimator.areAnimatorsEnabled()) {
-            animate().cancel()
+        alphaAnim?.cancel()
+        alphaAnim = null
+        if (animate && wasPlaceholder && isAttachedToWindow && android.animation.ValueAnimator.areAnimatorsEnabled()) {
             alpha = 0.25f
-            animate().alpha(1f).setDuration(110L).start()
+            alphaAnim =
+                android.animation.ObjectAnimator.ofFloat(this, ALPHA, 0.25f, 1f).apply {
+                    duration = 110L
+                    start()
+                }
         } else if (alpha != 1f) {
-            animate().cancel()
             alpha = 1f
         }
     }
@@ -506,7 +526,7 @@ class IconView(
     /** Shows another app in this view, for lists that recycle their views. */
     fun bind(label: CharSequence, icon: Drawable, badgeKey: String) {
         image.animate().cancel()
-        if (image.alpha != 1f) image.alpha = 1f
+        image.cancelReveal()
         if (image.scaleX != 1f) image.scaleX = 1f
         if (image.scaleY != 1f) image.scaleY = 1f
         text?.let { if (it.text != label) it.text = label }
