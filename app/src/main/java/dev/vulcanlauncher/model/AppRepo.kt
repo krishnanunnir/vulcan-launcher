@@ -510,7 +510,7 @@ class AppRepo(
             }
             keepOnlyTask = task
             ui.postDelayed(task, 4000L)
-        } else {
+        } else if (changed.isNotEmpty()) {
             val changedSet = if (changed is Set<String>) changed else changed.toSet()
             iconCache.snapshot().keys.filter { it.substringBefore('/') in changedSet }.forEach(iconCache::remove)
             appCache.forget(changedSet)
@@ -609,11 +609,15 @@ class AppRepo(
 
     fun label(a: App): String = customs.optJSONObject(a.key)?.optString("label")?.takeIf { it.isNotEmpty() } ?: a.title
 
-    /** A paused work profile's apps show greyed out, as in Launcher3 (#73). */
-    fun icon(a: App): Drawable =
-        baseIcon(a).let { d ->
-            if (spaces.state(a.info.user) != SpaceState.OFF) d else greyed(d.constantState!!.newDrawable(resources))
-        }
+    private fun isGreyed(a: App): Boolean =
+        spaces.state(a.info.user) == SpaceState.OFF ||
+            (a.info.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SUSPENDED != 0)
+
+    private fun maybeGreyed(a: App, d: Drawable): Drawable =
+        if (!isGreyed(a)) d else greyed(d.constantState?.newDrawable(resources) ?: d)
+
+    /** Paused work-profile apps (#73) and suspended apps (#205) show greyed out, as in Launcher3. */
+    fun icon(a: App, custom: String = ""): Drawable = maybeGreyed(a, icons.custom(custom) ?: baseIcon(a))
 
     private fun greyed(d: Drawable) =
         d.mutate().apply {
@@ -627,20 +631,32 @@ class AppRepo(
      */
     private val shortcutFaces = HashMap<String, Drawable.ConstantState>()
 
-    fun shortcutFace(item: Item, s: ShortcutInfo?): Drawable? {
+    fun shortcutFace(item: Item, s: ShortcutInfo?, custom: String = ""): Drawable? {
+        val u = userOf(item.user)
+        val grey =
+            spaces.state(u) == SpaceState.OFF ||
+                apps.values.any {
+                    it.pkg == item.pkg &&
+                        it.info.user == u &&
+                        it.info.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SUSPENDED != 0
+                }
+        fun applyGrey(d: Drawable) = if (grey) greyed(d.constantState?.newDrawable(resources) ?: d) else d
+        icons.custom(custom)?.let {
+            return applyGrey(it)
+        }
         val key = "${item.user}/${item.pkg}/${item.shortcutId}"
-        s?.let {
-                runCatching { launcherApps.getShortcutBadgedIconDrawable(it, resources.displayMetrics.densityDpi) }
-                    .getOrNull()
-            }
-            ?.let { d -> d.constantState?.let { shortcutFaces[key] = it } ?: return d }
+        val live = s?.let {
+            runCatching { launcherApps.getShortcutBadgedIconDrawable(it, resources.displayMetrics.densityDpi) }
+                .getOrNull()
+        }
+        if (live != null) {
+            live.constantState?.let { shortcutFaces[key] = it } ?: return applyGrey(live)
+        }
         // Not seen since Vulcan started (#103): its app's icon, as Launcher3 shows it, not Android's generic one.
         val d =
             shortcutFaces[key]?.newDrawable(resources)
-                ?: return userOf(item.user)
-                    .let { u -> apps.values.firstOrNull { it.pkg == item.pkg && it.info.user == u } }
-                    ?.let(::icon)
-        return if (spaces.state(userOf(item.user)) == SpaceState.OFF) greyed(d) else d
+                ?: return apps.values.firstOrNull { it.pkg == item.pkg && it.info.user == u }?.let(::icon)
+        return if (grey) greyed(d) else d
     }
 
     /**
@@ -707,11 +723,8 @@ class AppRepo(
     }
         .getOrNull()
 
-    /** Returns [a]'s icon from memory without decoding, applying work-profile greying if paused, or null on a miss. */
-    fun cachedIcon(a: App): Drawable? =
-        iconCache.get(a.key)?.let { d ->
-            if (spaces.state(a.info.user) != SpaceState.OFF) d else greyed(d.constantState!!.newDrawable(resources))
-        }
+    /** Returns [a]'s icon from memory without decoding, applying paused/suspended greying, or null on a miss. */
+    fun cachedIcon(a: App): Drawable? = iconCache.get(a.key)?.let { maybeGreyed(a, it) }
 
     private val pendingPrefetch = java.util.concurrent.ConcurrentHashMap<String, () -> Boolean>()
 

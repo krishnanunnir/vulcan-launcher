@@ -1475,6 +1475,12 @@ class MainActivity : VulcanActivity() {
             override fun onPackagesUnavailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) =
                 reload(pkgs.toList(), homeOnly = true)
 
+            override fun onPackagesSuspended(pkgs: Array<out String>, user: UserHandle) =
+                reload(pkgs.toList(), homeOnly = true, iconsChanged = false)
+
+            override fun onPackagesUnsuspended(pkgs: Array<out String>, user: UserHandle) =
+                reload(pkgs.toList(), homeOnly = true, iconsChanged = false)
+
             // Apps republish their shortcuts often (messaging apps on every message): redraw only for one pinned on
             // home.
             override fun onShortcutsChanged(pkg: String, shortcuts: MutableList<ShortcutInfo>, user: UserHandle) {
@@ -1488,16 +1494,21 @@ class MainActivity : VulcanActivity() {
              * shortcuts): the apps are listed and home is drawn once for all that came within 100 ms, not once each.
              */
             private val changed = HashSet<String>()
+            private val stateOnly = HashSet<String>()
             private var redraw = false
             private var queued = false
             private val reloadNow = Runnable {
                 queued = false
                 if (isDestroyed) return@Runnable
-                val pkgs = changed.toList().also { changed.clear() }
-                var homeAffected = redraw || (items + items.flatMap { it.children }).any { it.pkg in pkgs }
+                val iconPkgs = changed.toList().also { changed.clear() }
+                val statePkgs = stateOnly.toList().also { stateOnly.clear() }
+                val allPkgs = if (statePkgs.isEmpty()) iconPkgs else iconPkgs + statePkgs
+                var homeAffected = redraw || (items + items.flatMap { it.children }).any { it.pkg in allPkgs }
                 if (homeAffected) cutTouch()
-                if (pkgs.isNotEmpty()) {
-                    repo.loadApps(pkgs)
+                if (allPkgs.isNotEmpty()) {
+                    // Suspend/unsuspend only flips FLAG_SUSPENDED; passing iconPkgs (empty for state-only batches)
+                    // avoids evicting cached icons or re-scanning date-icon metadata on Focus-mode toggles (#205).
+                    repo.loadApps(iconPkgs)
                     if (rebindLayoutAliases()) {
                         if (!homeAffected) cutTouch()
                         homeAffected = true
@@ -1508,8 +1519,8 @@ class MainActivity : VulcanActivity() {
                 redraw = false
             }
 
-            private fun reload(pkgs: List<String>, homeOnly: Boolean = false) {
-                changed += pkgs
+            private fun reload(pkgs: List<String>, homeOnly: Boolean = false, iconsChanged: Boolean = true) {
+                if (iconsChanged) changed += pkgs else stateOnly += pkgs
                 if (!homeOnly) redraw = true
                 // Not pushed back by each new change: a steady stream still redraws every 100 ms.
                 if (!queued) {
@@ -1726,7 +1737,7 @@ class MainActivity : VulcanActivity() {
             item.isShortcut ->
                 repo.pinnedShortcut(item).let { s ->
                     item.label.ifEmpty { s?.shortLabel?.toString() ?: "" } to
-                        (icons.custom(item.icon) ?: repo.shortcutFace(item, s) ?: packageManager.defaultActivityIcon)
+                        (repo.shortcutFace(item, s, item.icon) ?: packageManager.defaultActivityIcon)
                 }
             item.action == "activity" ->
                 runCatching { packageManager.getActivityInfo(ComponentName(item.pkg, item.cls), 0) }
@@ -1738,7 +1749,7 @@ class MainActivity : VulcanActivity() {
                     } ?: unavailable(item, orUnavailable)
             else ->
                 repo.app(item)?.let { a ->
-                    item.label.ifEmpty { repo.label(a) } to (icons.custom(item.icon) ?: repo.icon(a))
+                    item.label.ifEmpty { repo.label(a) } to repo.icon(a, item.icon)
                 } ?: unavailable(item, orUnavailable)
         }
 
