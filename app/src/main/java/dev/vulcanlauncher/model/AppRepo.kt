@@ -16,6 +16,104 @@ import dev.vulcanlauncher.icons.HARDWARE_ICONS
 import dev.vulcanlauncher.icons.Icons
 import org.json.JSONObject
 
+/** Parses a stored app key (`"<pkg>/<cls>/<serial>"`) into `(pkg, cls, serial)`, or null if malformed. */
+fun parseAppKey(key: String): Triple<String, String, Long>? {
+    val first = key.indexOf('/')
+    if (first <= 0) return null
+    val second = key.indexOf('/', first + 1)
+    if (second <= first + 1 || second >= key.lastIndex) return null
+    if (key.indexOf('/', second + 1) >= 0) return null
+    val serial = key.substring(second + 1).toLongOrNull() ?: return null
+    return Triple(key.substring(0, first), key.substring(first + 1, second), serial)
+}
+
+/**
+ * Indexes items by `(pkg, serial)` keeping only packages with a single active launcher activity in that profile.
+ * Packages with multiple simultaneous launcher activities are omitted so alias fallback never guesses between them.
+ */
+fun <T> soleByPkgUser(items: Iterable<T>, keyOf: (T) -> String): Map<Pair<String, Long>, T> {
+    val seen = HashMap<Pair<String, Long>, T?>()
+    for (item in items) {
+        val (pkg, _, serial) = parseAppKey(keyOf(item)) ?: continue
+        val k = pkg to serial
+        seen[k] = if (k in seen) null else item
+    }
+    val out = HashMap<Pair<String, Long>, T>(seen.size)
+    for ((k, v) in seen) if (v != null) out[k] = v
+    return out
+}
+
+/**
+ * Resolves a stored app key against [activeKeys]: returns [key] if still active, or the sole active key for the same
+ * `(pkg, serial)` when an app swapped its dynamic `<activity-alias>` (#187, #200). Returns null if uninstalled or
+ * ambiguous (multiple active launcher activities in the same package/profile).
+ */
+fun resolveAppKey(key: String, activeKeys: Set<String>): String? {
+    if (key in activeKeys) return key
+    val (pkg, _, serial) = parseAppKey(key) ?: return null
+    return soleByPkgUser(activeKeys) { it }[pkg to serial]
+}
+
+/** Rebinds stale `<activity-alias>` classes on home/dock items and folder children using [resolve]. */
+fun rebindItems(items: List<Item>, resolve: (String) -> String?): Pair<List<Item>, Boolean> {
+    var changed = false
+    fun walk(item: Item): Item {
+        val nextChildren = if (item.children.isEmpty()) item.children else item.children.map(::walk)
+        var next = if (nextChildren !== item.children) item.copy(children = nextChildren) else item
+        if (next.isApp) {
+            val resolved = resolve(next.appKey)
+            val newCls = resolved?.let(::parseAppKey)?.second
+            if (newCls != null && newCls != next.cls) {
+                next = next.copy(cls = newCls)
+                changed = true
+            }
+        }
+        return next
+    }
+    val out = items.map(::walk)
+    return (if (changed) out else items) to changed
+}
+
+/** Rebinds stale `<activity-alias>` keys in a list (hidden, favourites, drawerOrder, group members/order). */
+fun rebindKeys(keys: List<String>, resolve: (String) -> String?): Pair<List<String>, Boolean> {
+    if (keys.isEmpty()) return keys to false
+    var changed = false
+    val seen = LinkedHashSet<String>(keys.size)
+    val out = ArrayList<String>(keys.size)
+    for (k in keys) {
+        val r = resolve(k) ?: k
+        if (r != k) changed = true
+        if (seen.add(r)) out += r else changed = true
+    }
+    return (if (changed) out else keys) to changed
+}
+
+/** Rebinds stale `<activity-alias>` keys across drawer tabs and folders (`Group.apps` and `Group.order`). */
+fun rebindGroups(groups: List<Group>, resolve: (String) -> String?): Pair<List<Group>, Boolean> {
+    if (groups.isEmpty()) return groups to false
+    var changed = false
+    val out = groups.map { g ->
+        val (apps, appsChanged) = rebindKeys(g.apps, resolve)
+        val (order, orderChanged) = rebindKeys(g.order, resolve)
+        if (appsChanged || orderChanged) {
+            changed = true
+            g.copy(apps = apps, order = order)
+        } else g
+    }
+    return (if (changed) out else groups) to changed
+}
+
+/** Maps stale keys in [keys] to their rebound keys, skipping targets that already exist in [keys]. */
+fun rebindKeyMap(keys: Set<String>, resolve: (String) -> String?): Map<String, String> {
+    if (keys.isEmpty()) return emptyMap()
+    val out = LinkedHashMap<String, String>()
+    for (k in keys) {
+        val r = resolve(k) ?: continue
+        if (r != k && r !in keys && r !in out.values) out[k] = r
+    }
+    return out
+}
+
 /** A launchable app from any profile (personal or work). [serial] is the profile's UserManager serial number. */
 class App(val info: LauncherActivityInfo, val serial: Long, labelOf: (App) -> String) {
     val pkg: String = info.componentName.packageName
@@ -182,6 +280,29 @@ class AppRepo(
     var apps = mapOf<String, App>()
         private set
 
+    /**
+     * Sole active launcher activity per `(pkg, serial)`, used to resolve stale `<activity-alias>` keys (#187, #200).
+     * Packages with multiple simultaneous launcher activities are omitted so lookups never guess between them.
+     */
+    @Volatile private var singleByPkgUser = mapOf<Pair<String, Long>, App>()
+
+    /**
+     * Resolves [key] to an active app key: exact match first, otherwise the sole active activity for the same package
+     * and profile. Returns null if uninstalled or ambiguous.
+     */
+    fun resolveKey(key: String): String? {
+        if (key in apps) return key
+        val (pkg, _, serial) = parseAppKey(key) ?: return null
+        return singleByPkgUser[pkg to serial]?.key
+    }
+
+    /** Looks up an active [App] by stored key, falling back to a single active alias in the same package/profile. */
+    fun app(key: String): App? =
+        apps[key] ?: parseAppKey(key)?.let { (pkg, _, serial) -> singleByPkgUser[pkg to serial] }
+
+    /** Looks up an active [App] for [item], falling back to a single active alias in the same package/profile. */
+    fun app(item: Item): App? = apps[item.appKey] ?: singleByPkgUser[item.pkg to item.user]
+
     @Volatile
     var customs = JSONObject()
         private set
@@ -296,7 +417,7 @@ class AppRepo(
         val profiles = pre?.profiles ?: launcherApps.profiles
         spaces.load(profiles)
         // A locked Private Space shows none of its apps, anywhere.
-        apps =
+        val loaded =
             profiles
                 .filter { it != spaces.privateUser || !spaces.privateLocked }
                 .flatMap { user ->
@@ -307,8 +428,13 @@ class AppRepo(
                 } // one binder call per profile, not per app
                 .filter { it.pkg != context.packageName }
                 .associateBy { it.key }
+        val singles = soleByPkgUser(loaded.values) { it.key }
+        val appeared = if (apps.isEmpty()) emptySet() else loaded.keys - apps.keys
+        apps = loaded
+        singleByPkgUser = singles
         val customsWere = customs.toString()
         customs = store.obj("custom")
+        rebindStoredData(appeared)
         // ponytail: personal profile only (PackageManager sees one user); a work-profile calendar keeps its static
         // icon.
         if (changed != null && changed.isNotEmpty() && dateIconsLoaded) {
@@ -389,6 +515,45 @@ class AppRepo(
             iconCache.snapshot().keys.filter { it.substringBefore('/') in changedSet }.forEach(iconCache::remove)
             appCache.forget(changedSet)
         }
+    }
+
+    /**
+     * Rewrites stored drawer groups, hidden/favourite/order lists, custom edits, and launch counts whose
+     * `<activity-alias>` changed (#187, #200). Writes nothing when no key changed. Hidden entries only follow a live
+     * swap whose target key just appeared in this load so removing a secondary activity never hides its sibling.
+     */
+    private fun rebindStoredData(appeared: Set<String>) {
+        val groups = store.groups()
+        val (nextGroups, groupsChanged) = rebindGroups(groups, ::resolveKey)
+        if (groupsChanged) store.data.edit().putString("groups", groupsToJson(nextGroups)).apply()
+        val hiddenResolve: (String) -> String? = { k -> resolveKey(k)?.takeIf { it == k || it in appeared } }
+        for (listKey in listOf("hidden", "favourites", "drawerOrder")) {
+            val current = store.strings(listKey).toList()
+            val (next, changed) = rebindKeys(current, if (listKey == "hidden") hiddenResolve else ::resolveKey)
+            if (changed) store.putStrings(listKey, next)
+        }
+        val customKeys = customs.keys().asSequence().toSet()
+        val customMoves = rebindKeyMap(customKeys, ::resolveKey)
+        if (customMoves.isNotEmpty()) {
+            val nextCustom = JSONObject(customs.toString())
+            for ((oldKey, newKey) in customMoves) {
+                nextCustom.put(newKey, nextCustom.remove(oldKey))
+            }
+            customs = nextCustom
+            store.putObj("custom", nextCustom)
+        }
+        val launches = store.launches()
+        val launchKeys = launches.keys().asSequence().toSet()
+        var launchesChanged = false
+        for (k in launchKeys) {
+            val r = resolveKey(k) ?: continue
+            if (r == k) continue
+            val count = launches.optInt(k)
+            launches.remove(k)
+            if (count > 0) launches.put(r, launches.optInt(r) + count)
+            launchesChanged = true
+        }
+        if (launchesChanged) store.saveLaunches(launches)
     }
 
     /**
@@ -693,7 +858,7 @@ class AppRepo(
     fun appLabel(key: String): String? =
         shortcutAction(key)?.let { (p, id, u) ->
             pinnedShortcut(Item(0, 0, 0, pkg = p, shortcutId = id, user = u))?.shortLabel?.toString()
-        } ?: apps[key]?.let(::label)
+        } ?: app(key)?.let(::label)
 
     fun shortcutsFor(a: App): List<ShortcutInfo> = runCatching {
         launcherApps

@@ -796,7 +796,7 @@ class HomeMenus(private val a: MainActivity) {
         when {
             action.startsWith("page:") -> a.workspace.snapTo(action.removePrefix("page:").toIntOrNull() ?: 0)
             action.startsWith("app:") ->
-                a.repo.apps[action.removePrefix("app:")]?.let { a.launch(it, null) }
+                a.repo.app(action.removePrefix("app:"))?.let { a.launch(it, null) }
                     ?: a.toast(R.string.app_not_installed)
             action.startsWith("shortcut:") ->
                 shortcutAction(action)?.let { (p, id, u) -> a.startShortcut(p, id, a.repo.userOf(u), null) }

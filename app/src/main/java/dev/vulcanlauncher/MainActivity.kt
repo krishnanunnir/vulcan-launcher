@@ -87,7 +87,6 @@ import dev.vulcanlauncher.model.NightMode
 import dev.vulcanlauncher.model.PageLayout
 import dev.vulcanlauncher.model.Store
 import dev.vulcanlauncher.model.actionName
-import dev.vulcanlauncher.model.appKey
 import dev.vulcanlauncher.model.badgeMode
 import dev.vulcanlauncher.model.checked
 import dev.vulcanlauncher.model.dockBg
@@ -100,6 +99,7 @@ import dev.vulcanlauncher.model.name
 import dev.vulcanlauncher.model.nightMode
 import dev.vulcanlauncher.model.paddingOf
 import dev.vulcanlauncher.model.pinsByApp
+import dev.vulcanlauncher.model.rebindItems
 import dev.vulcanlauncher.model.removeApps
 import dev.vulcanlauncher.model.removePackage
 import dev.vulcanlauncher.model.savesNow
@@ -642,7 +642,7 @@ class MainActivity : VulcanActivity() {
                         else -> emptySequence()
                     }
                 }
-                .mapNotNull { repo.apps[it.appKey] }
+                .mapNotNull { repo.app(it) }
                 .distinctBy { it.key }
                 .toList()
                 .asReversed()
@@ -703,6 +703,24 @@ class MainActivity : VulcanActivity() {
         showWelcome()
     }
 
+    /** Rebinds home/dock/folder items whose app swapped its dynamic `<activity-alias>` (#187, #200). */
+    fun rebindLayoutAliases(): Boolean {
+        if (loadedRevision != Store.layoutRevision.get()) reloadItems()
+        val (rebound, changed) = rebindItems(items, repo::resolveKey)
+        if (!changed) return false
+        editLayout(redraw = false, automatic = true) { it.copy(items = rebound) }
+        return true
+    }
+
+    /** Refreshes a package whose alias swapped before `onPackageChanged` arrived (#200). */
+    fun refreshSwappedPackage(pkg: String) {
+        cutTouch()
+        repo.loadApps(listOf(pkg))
+        rebindLayoutAliases()
+        drawerOrNull?.invalidate()
+        render()
+    }
+
     /** The stored items, fitted to the grid the settings give. */
     private fun loadItems(
         prefetchedApps: java.util.concurrent.Future<dev.vulcanlauncher.model.AppRepo.PrefetchedApps>? = null,
@@ -718,7 +736,10 @@ class MainActivity : VulcanActivity() {
         var next =
             fit(
                 if (store.isNew) PageLayout(defaultLayout(), 1, 0)
-                else store.load(sub).let { it.copy(items = removeApps(it.items, repo::uninstalled)) },
+                else
+                    store.load(sub).let {
+                        it.copy(items = rebindItems(removeApps(it.items, repo::uninstalled), repo::resolveKey).first)
+                    },
             )
         // Before 0.24 the clock was a strip fixed above the first page ("glance"); now it's an item on the first free
         // row.
@@ -1468,10 +1489,14 @@ class MainActivity : VulcanActivity() {
                 queued = false
                 if (isDestroyed) return@Runnable
                 val pkgs = changed.toList().also { changed.clear() }
-                val homeAffected = redraw || (items + items.flatMap { it.children }).any { it.pkg in pkgs }
+                var homeAffected = redraw || (items + items.flatMap { it.children }).any { it.pkg in pkgs }
                 if (homeAffected) cutTouch()
                 if (pkgs.isNotEmpty()) {
                     repo.loadApps(pkgs)
+                    if (rebindLayoutAliases()) {
+                        if (!homeAffected) cutTouch()
+                        homeAffected = true
+                    }
                     drawerOrNull?.invalidate()
                 }
                 if (homeAffected) render()
@@ -1706,7 +1731,7 @@ class MainActivity : VulcanActivity() {
                             (icons.custom(item.icon) ?: it.loadIcon(packageManager))
                     } ?: unavailable(item, orUnavailable)
             else ->
-                repo.apps[item.appKey]?.let { a ->
+                repo.app(item)?.let { a ->
                     item.label.ifEmpty { repo.label(a) } to (icons.custom(item.icon) ?: repo.icon(a))
                 } ?: unavailable(item, orUnavailable)
         }

@@ -616,7 +616,7 @@ private fun MainActivity.selectFolderApps(f: Item) {
     val keys = f.children.mapNotNull { c -> drag.appOf(c)?.key?.takeIf { c.isApp } }
     appSwitches(f.label.ifEmpty { getString(R.string.folder) }, keys) { chosen ->
         val kept = keptFolderChildren(f.children, chosen) { drag.appOf(it)?.key }
-        val added = chosen.filter { it !in keys }.mapNotNull { repo.apps[it]?.let(drag::asChild) }
+        val added = chosen.filter { it !in keys }.mapNotNull { repo.app(it)?.let(drag::asChild) }
         setFolderChildren(f, kept + added)
     }
 }

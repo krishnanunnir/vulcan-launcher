@@ -1140,10 +1140,10 @@ class Drawer(private val a: MainActivity) {
                     frequentApps(
                             a.store.strings("favourites").toList(),
                             a.repo.apps.keys.associateWith { launches.optInt(it) },
-                            { k -> a.repo.apps[k]?.let { spaces.shows(it, Surface.SUGGEST, hidden) } == true },
+                            { k -> a.repo.app(k)?.let { spaces.shows(it, Surface.SUGGEST, hidden) } == true },
                             gridCols,
                         )
-                        .mapNotNull { a.repo.apps[it] }
+                        .mapNotNull { a.repo.app(it) }
             }
 
         /** Every app in All apps' order, hidden ones too: search breaks ties by it. */
@@ -1727,7 +1727,7 @@ class Drawer(private val a: MainActivity) {
     private fun folderApps(g: Group) =
         a.repo.spaces.let { s ->
             val hidden = s.hidden
-            g.apps.mapNotNull { a.repo.apps[it] }.filter { s.shows(it, Surface.DRAWER, hidden, showHidden) }
+            g.apps.mapNotNull { a.repo.app(it) }.filter { s.shows(it, Surface.DRAWER, hidden, showHidden) }
         }
 
     private fun folderItems(g: Group) =
