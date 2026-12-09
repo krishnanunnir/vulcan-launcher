@@ -980,7 +980,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="folder_sample_name">Работа</string>
     <string name="folder_sample_notes">Заметки</string>
     <string name="folder_title_hidden_short">Название скрыто</string>
-    <string name="folderbg_icon_short">Форма значка</string>
+    <string name="folderbg_icon_short">Как у значков</string>
     <string name="sec_folder_appearance">Внешний вид</string>
     <string name="sec_folder_interaction">Взаимодействие</string>
     <string name="sheet_folder_grid">Столбцы и строки</string>
