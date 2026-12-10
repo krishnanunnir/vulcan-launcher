@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Android Launcher With No Internet Permission — Vulcan Audit</title>
+<meta name="description" content="Every Android permission Vulcan requests, why it is needed, when it is asked, and how to verify zero INTERNET permission on any release APK with aapt2.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://vulcanlauncher.dev/permissions">
+<meta property="og:site_name" content="Vulcan">
+<meta property="og:title" content="Android Launcher With No Internet Permission — Vulcan Audit">
+<meta property="og:description" content="Privacy as a property of the manifest: every permission Vulcan uses is documented, opt-in where possible, and verifiable with aapt2.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://vulcanlauncher.dev/permissions">
+<meta property="og:image" content="https://vulcanlauncher.dev/og-card.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Vulcan Android launcher permissions audit and offline privacy verification">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Android Launcher With No Internet Permission — Vulcan Audit">
+<meta name="twitter:description" content="Every Android permission Vulcan uses, when each is requested, and how to independently verify zero INTERNET permission.">
+<meta name="twitter:image" content="https://vulcanlauncher.dev/og-card.png">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "https://vulcanlauncher.dev/permissions#article",
+      "mainEntityOfPage": { "@type": "WebPage", "@id": "https://vulcanlauncher.dev/permissions" },
+      "headline": "Vulcan Privacy & Permissions Audit: An Offline Android Launcher with No Internet Permission",
+      "description": "Complete manifest audit of every Android permission Vulcan uses, opt-in feature controls, and how to verify zero INTERNET permission with aapt2.",
+      "datePublished": "2026-12-10",
+      "dateModified": "2026-12-10",
+      "inLanguage": "en",
+      "image": ["https://vulcanlauncher.dev/og-card.png"],
+      "author": { "@type": "Person", "name": "Krishnanunni R", "url": "https://github.com/krishnanunnir" },
+      "publisher": {
+        "@type": "Organization",
+        "@id": "https://vulcanlauncher.dev/#organization",
+        "name": "Vulcan",
+        "url": "https://vulcanlauncher.dev/",
+        "logo": { "@type": "ImageObject", "url": "https://vulcanlauncher.dev/icon.png", "width": 512, "height": 512 }
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://vulcanlauncher.dev/permissions#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "How can I verify Vulcan has no INTERNET permission?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Download any Vulcan release APK and run aapt2 dump permissions vulcan-launcher.apk, or inspect the Permissions list in F-Droid or Android Settings. android.permission.INTERNET is completely absent."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can Vulcan's accessibility service read my screen?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. The service is declared with canRetrieveWindowContent='false', stays off until you explicitly enable it, and is used solely to trigger system actions like screen lock, recent apps, notifications, quick settings, or the power menu."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Why does Vulcan optionally ask for approximate location?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Only if you choose 'Sunset to sunrise' night mode. Vulcan reads your phone's last known coarse location and calculates sunrise and sunset times locally on the device using math, with no network lookup."
+          }
+        }
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://vulcanlauncher.dev/" },
+        { "@type": "ListItem", "position": 2, "name": "Privacy & permissions", "item": "https://vulcanlauncher.dev/permissions" }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/"><img src="/icon.png" width="30" height="30" alt="">Vulcan</a>
+    <nav class="main-nav" aria-label="Primary">
+      <a href="/nova-alternative">Vs Nova</a>
+      <a href="/migrate">Migrate</a>
+      <a href="/guide">Guide</a>
+      <a href="/permissions" aria-current="page">Permissions</a>
+      <a href="/benchmark">Benchmark</a>
+      <a href="/design/">Designer</a>
+      <a href="https://github.com/krishnanunnir/vulcan-launcher">GitHub</a>
+    </nav>
+  </header>
+  <nav class="crumb" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="/">Home</a></li>
+      <li aria-current="page">Privacy &amp; permissions</li>
+    </ol>
+  </nav>
+</div>
+
+<main>
+  <div class="wrap page-hero">
+    <p class="kicker">Manifest-enforced privacy</p>
+    <h1>Privacy by manifest, not by promise.</h1>
+    <p class="lede">Vulcan does not declare Android's <code>INTERNET</code> permission. The operating system itself prevents the app from opening network connections, and optional permissions stay off until you turn on the feature that needs them.</p>
+    <div class="actions">
+      <a class="pill go" href="https://f-droid.org/packages/dev.vulcanlauncher/">Verify on F-Droid</a>
+      <a class="pill" href="/privacy">Formal privacy policy</a>
+      <a class="pill" href="/nova-alternative">Compare with Nova</a>
+    </div>
+  </div>
+
+  <section id="table">
+    <div class="wrap">
+      <h2>Every Android permission Vulcan can request</h2>
+      <p class="intro">Nothing outside this table exists in Vulcan's manifest, and there is no <code>INTERNET</code> or <code>ACCESS_NETWORK_STATE</code> permission.</p>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">What it's for</th>
+              <th scope="col">When it's used</th>
+              <th scope="col">Android permission</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Notification shade &amp; quick settings gesture</th>
+              <td>Always available (granted at install).</td>
+              <td><code>EXPAND_STATUS_BAR</code></td>
+            </tr>
+            <tr>
+              <th scope="row">Uninstall from app long-press menu</th>
+              <td>Always available (opens Android's own confirmation prompt).</td>
+              <td><code>REQUEST_DELETE_PACKAGES</code></td>
+            </tr>
+            <tr>
+              <th scope="row">Private Space tab (Android 15+)</th>
+              <td>Always available to the default home app; unlocking always asks for your screen lock.</td>
+              <td><code>ACCESS_HIDDEN_PROFILES</code></td>
+            </tr>
+            <tr>
+              <th scope="row">Timers &amp; alarms from drawer search</th>
+              <td>Always available (hands e.g. <code>timer 5m</code> to your clock app).</td>
+              <td><code>SET_ALARM</code></td>
+            </tr>
+            <tr>
+              <th scope="row">Notification dots, counts, previews &amp; media controls</th>
+              <td class="v">Off until enabled in Settings → Permissions. Held in memory only; never saved.</td>
+              <td><code>BIND_NOTIFICATION_LISTENER_SERVICE</code></td>
+            </tr>
+            <tr>
+              <th scope="row">Contact search &amp; favourite contacts card</th>
+              <td class="v">Asked only when you turn on contact search or the Now page card.</td>
+              <td><code>READ_CONTACTS</code></td>
+            </tr>
+            <tr>
+              <th scope="row">Upcoming calendar events</th>
+              <td class="v">Asked only when you turn on calendar search or the Now page card.</td>
+              <td><code>READ_CALENDAR</code></td>
+            </tr>
+            <tr>
+              <th scope="row">Sunset-to-sunrise night mode</th>
+              <td class="v">Asked only when you pick sunset-to-sunrise; sun times are calculated offline on-device.</td>
+              <td><code>ACCESS_COARSE_LOCATION</code></td>
+            </tr>
+            <tr>
+              <th scope="row">Screen lock, recent apps &amp; power menu gestures</th>
+              <td class="v">Off until enabled. Declared with <code>canRetrieveWindowContent="false"</code> — cannot read your screen.</td>
+              <td><code>BIND_ACCESSIBILITY_SERVICE</code></td>
+            </tr>
+            <tr>
+              <th scope="row">Hiding the status bar clock on home</th>
+              <td class="v">Never granted automatically; only if you explicitly run <code>adb shell pm grant dev.vulcanlauncher android.permission.WRITE_SECURE_SETTINGS</code>.</td>
+              <td><code>WRITE_SECURE_SETTINGS</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">App shortcuts only require Vulcan to be your chosen default home app. Manifest <code>&lt;queries&gt;</code> entries only let Vulcan discover installed apps, widget providers, icon packs, shortcut creators, and voice/web search targets.</p>
+    </div>
+  </section>
+
+  <section id="verify" class="well">
+    <div class="wrap prose">
+      <h2>Verify the APK yourself in 10 seconds</h2>
+      <p>You never have to take a privacy policy on faith. Download the latest release APK from GitHub or F-Droid and inspect its declared permissions with Android's <code>aapt2</code> tool:</p>
+      <pre><code>aapt2 dump permissions vulcan-launcher.apk</code></pre>
+      <p>Check the output: <code>android.permission.INTERNET</code> is not there. You can also inspect <a href="https://github.com/krishnanunnir/vulcan-launcher/blob/main/app/src/main/AndroidManifest.xml">AndroidManifest.xml on GitHub</a> or build the signed-reproducible APK yourself with the <a href="https://github.com/krishnanunnir/vulcan-launcher/blob/main/docs/BUILDING.md">build guide</a>.</p>
+    </div>
+  </section>
+
+  <section id="wont-do">
+    <div class="wrap">
+      <h2>What Vulcan refuses to build</h2>
+      <p class="intro">Staying offline is a product commitment, not a temporary phase. Vulcan will never ship features that require network access:</p>
+      <div class="card-grid">
+        <div class="card">
+          <h3>No feeds, ads, or analytics</h3>
+          <p>No Google Discover news feed, no sponsored app suggestions, no Firebase/Amplitude/Sentry crash reporters, and no server-driven ad networks.</p>
+        </div>
+        <div class="card">
+          <h3>No accounts or cloud sync</h3>
+          <p>No sign-in, no cloud backup server, no remote weather API, and no self-updater. Backups are plain JSON files saved wherever you choose; updates come from F-Droid or Obtainium.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq" class="well">
+    <div class="wrap">
+      <h2>Privacy &amp; permissions FAQ</h2>
+      <div class="faq">
+        <details open>
+          <summary>How can I verify Vulcan has no INTERNET permission?</summary>
+          <p>Run <code>aapt2 dump permissions vulcan-launcher.apk</code> on any release APK, check the Permissions section on F-Droid, or open Android Settings → Apps → Vulcan → Permissions. <code>INTERNET</code> is absent.</p>
+        </details>
+        <details>
+          <summary>Can Vulcan's accessibility service read my screen or keystrokes?</summary>
+          <p>No. It is declared with <code>canRetrieveWindowContent="false"</code>, stays disabled unless you turn it on for gestures like screen lock or power menu, and never records interactions.</p>
+        </details>
+        <details>
+          <summary>How does web search work if Vulcan has no internet access?</summary>
+          <p>When you tap web search in the drawer, Vulcan simply passes your query to Android's default browser or search app via a standard Android intent. Vulcan itself never makes a network request.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Keep reading</h2>
+      <div class="related-grid">
+        <a class="related-card" href="/privacy">
+          <b>Formal privacy policy</b>
+          <span>Full legal privacy policy for dev.vulcanlauncher, also readable offline inside the app.</span>
+        </a>
+        <a class="related-card" href="/nova-alternative">
+          <b>Vulcan vs Nova Launcher</b>
+          <span>Side-by-side comparison of Nova 8.9.4's telemetry and ads against Vulcan.</span>
+        </a>
+        <a class="related-card" href="/guide">
+          <b>Complete feature guide</b>
+          <span>Everything Vulcan does offline — grids, drawer, smart search, gestures, and Now page.</span>
+        </a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div class="footer-col">
+        <h3>Vulcan</h3>
+        <p style="margin:0;max-width:34ch;">Open-source Android home screen in 0.7&nbsp;MB. Zero third-party libraries, zero network permissions, MIT license.</p>
+      </div>
+      <div class="footer-col">
+        <h3>Guides &amp; Comparisons</h3>
+        <ul>
+          <li><a href="/nova-alternative">Vulcan vs Nova Launcher</a></li>
+          <li><a href="/migrate">Import from Nova, Lawnchair &amp; Octopi</a></li>
+          <li><a href="/guide">Complete feature guide</a></li>
+          <li><a href="/benchmark">Launcher benchmark</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>Privacy &amp; Tools</h3>
+        <ul>
+          <li><a href="/permissions">Permissions explained</a></li>
+          <li><a href="/privacy">Privacy policy</a></li>
+          <li><a href="/design/">Vulcan Designer</a></li>
+          <li><a href="/wallpapers">Free Android wallpapers</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>Community &amp; Source</h3>
+        <ul>
+          <li><a href="https://github.com/krishnanunnir/vulcan-launcher">Source on GitHub</a></li>
+          <li><a href="https://f-droid.org/packages/dev.vulcanlauncher/">F-Droid package</a></li>
+          <li><a href="https://discord.gg/SH4R7ERCVK">Discord</a></li>
+          <li><a href="https://github.com/krishnanunnir/vulcan-launcher/blob/main/docs/BUILDING.md">Build from source</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>Vulcan · MIT license. Not affiliated with Nova Launcher.</span>
+      <span><a href="/">Home</a> · <a href="/privacy">Privacy policy</a> · <a href="/sitemap.xml">Sitemap</a></span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

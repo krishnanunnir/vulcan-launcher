@@ -51,7 +51,7 @@ Grids, gestures, icon packs, widgets and smart search, with no libraries and no 
 | Memory, app drawer open | **122 MB** | 236 MB | 173 MB | 378 MB |
 | Janky frames, drawer scroll | **1.5%** | 4.0% | 2.4% | 2.1% |
 
-Galaxy S23, Android 17, 29 Nov 2026. Cold start is the median of 5 runs; memory and jank are one run each and vary by a few MB and a few percent between runs, so the jank gap is small: all four scroll smoothly. Method and charts: [vulcanlauncher.dev/benchmark.html](https://vulcanlauncher.dev/benchmark.html) ([source](docs/benchmark.html)). Re-run it with `tools/perf/release-check.sh`.
+Galaxy S23, Android 17, 29 Nov 2026. Cold start is the median of 5 runs; memory and jank are one run each and vary by a few MB and a few percent between runs, so the jank gap is small: all four scroll smoothly. Method and charts: [vulcanlauncher.dev/benchmark](https://vulcanlauncher.dev/benchmark) ([source](docs/benchmark.html)). Re-run it with `tools/perf/release-check.sh`.
 
 ### Release-over-release metrics
 
@@ -74,8 +74,9 @@ Get it from [F-Droid](https://f-droid.org/packages/dev.vulcanlauncher/), [Obtain
 
 ## Learn more
 
-- [Guide](docs/GUIDE.md): install options, importing from another launcher, sharing a style, AI-assisted layouts, what Vulcan won't do
-- [Privacy and permissions](docs/PERMISSIONS.md)
+- [Website](https://vulcanlauncher.dev/): overview, [Vulcan vs Nova](https://vulcanlauncher.dev/nova-alternative), [migration guide](https://vulcanlauncher.dev/migrate), [Vulcan Designer](https://vulcanlauncher.dev/design/), and [wallpapers](https://vulcanlauncher.dev/wallpapers)
+- [Guide](docs/GUIDE.md) ([web](https://vulcanlauncher.dev/guide)): install options, importing from another launcher, sharing a style, AI-assisted layouts, what Vulcan won't do
+- [Privacy and permissions](docs/PERMISSIONS.md) ([web](https://vulcanlauncher.dev/permissions)) and [privacy policy](https://vulcanlauncher.dev/privacy)
 - [Building from source](docs/BUILDING.md) and [architecture](docs/ARCHITECTURE.md)
 - [Translating](docs/TRANSLATING.md)
 - [Discord](https://discord.gg/SH4R7ERCVK): quick questions, help and home screen setups (bugs and ideas stay on GitHub)

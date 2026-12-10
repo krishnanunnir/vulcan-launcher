@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vulcan Guide — Features, Install, Search, Gestures &amp; AI</title>
+<meta name="description" content="Complete Vulcan Android launcher guide: F-Droid and Obtainium install, 12x12 grids, drawer tabs, smart search, 2-finger gestures, JSON backups, and AI layouts.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://vulcanlauncher.dev/guide">
+<meta property="og:site_name" content="Vulcan">
+<meta property="og:title" content="Vulcan Guide — Features, Install, Search, Gestures &amp; AI">
+<meta property="og:description" content="Everything Vulcan does in 0.7 MB offline: layouts, widget stacks, smart search, gestures, icon packs, notification badges, Now page, and JSON backups.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://vulcanlauncher.dev/guide">
+<meta property="og:image" content="https://vulcanlauncher.dev/og-card.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Complete guide to Vulcan open-source Android launcher">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Vulcan Guide — Features, Install, Search, Gestures &amp; AI">
+<meta name="twitter:description" content="Install Vulcan via F-Droid, Obtainium, or APK and explore grids, drawer tabs, smart search, gestures, and AI-assisted JSON layouts.">
+<meta name="twitter:image" content="https://vulcanlauncher.dev/og-card.png">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "https://vulcanlauncher.dev/guide#article",
+      "mainEntityOfPage": { "@type": "WebPage", "@id": "https://vulcanlauncher.dev/guide" },
+      "headline": "Vulcan Guide — Complete Features, Install Options, Smart Search, Gestures & AI Layouts",
+      "description": "Full guide to installing and using Vulcan, a 0.7 MB open-source Android launcher with no internet permission.",
+      "datePublished": "2026-12-10",
+      "dateModified": "2026-12-10",
+      "inLanguage": "en",
+      "image": ["https://vulcanlauncher.dev/og-card.png"],
+      "author": { "@type": "Person", "name": "Krishnanunni R", "url": "https://github.com/krishnanunnir" },
+      "publisher": {
+        "@type": "Organization",
+        "@id": "https://vulcanlauncher.dev/#organization",
+        "name": "Vulcan",
+        "url": "https://vulcanlauncher.dev/",
+        "logo": { "@type": "ImageObject", "url": "https://vulcanlauncher.dev/icon.png", "width": 512, "height": 512 }
+      }
+    },
+    {
+      "@type": "HowTo",
+      "@id": "https://vulcanlauncher.dev/guide#install-howto",
+      "name": "How to install Vulcan and set it as your default Android launcher",
+      "description": "Install Vulcan on Android 8 or newer using F-Droid, Obtainium, or a direct APK from GitHub Releases.",
+      "step": [
+        { "@type": "HowToStep", "position": 1, "name": "Install Vulcan", "text": "Install from F-Droid, add Vulcan to Obtainium for immediate GitHub Release updates, or download vulcan-launcher.apk from GitHub Releases and tap Install." },
+        { "@type": "HowToStep", "position": 2, "name": "Set Vulcan as default home app", "text": "Press the Home button and choose Vulcan -> Always. You can switch back anytime under Android Settings -> Apps -> Default apps -> Home app." },
+        { "@type": "HowToStep", "position": 3, "name": "Open Vulcan Settings or import a backup", "text": "Long-press an empty spot on the home screen to open Settings, or import a Nova, Lawnchair, or Octopi backup file." }
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://vulcanlauncher.dev/" },
+        { "@type": "ListItem", "position": 2, "name": "Guide", "item": "https://vulcanlauncher.dev/guide" }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/"><img src="/icon.png" width="30" height="30" alt="">Vulcan</a>
+    <nav class="main-nav" aria-label="Primary">
+      <a href="/nova-alternative">Vs Nova</a>
+      <a href="/migrate">Migrate</a>
+      <a href="/guide" aria-current="page">Guide</a>
+      <a href="/permissions">Permissions</a>
+      <a href="/benchmark">Benchmark</a>
+      <a href="/design/">Designer</a>
+      <a href="https://github.com/krishnanunnir/vulcan-launcher">GitHub</a>
+    </nav>
+  </header>
+  <nav class="crumb" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="/">Home</a></li>
+      <li aria-current="page">Guide</li>
+    </ol>
+  </nav>
+</div>
+
+<main>
+  <div class="wrap page-hero">
+    <p class="kicker">Documentation</p>
+    <h1>The complete Vulcan guide.</h1>
+    <p class="lede">Install options, full feature reference, offline smart search tricks, gestures, style sharing, AI-assisted JSON layouts, and known platform limitations.</p>
+    <ul class="toc" aria-label="On this page">
+      <li><a href="#install">Install</a></li>
+      <li><a href="#features">All features</a></li>
+      <li><a href="#search">Smart search</a></li>
+      <li><a href="#share-style">Share a style</a></li>
+      <li><a href="#ai-layouts">AI-assisted layouts</a></li>
+      <li><a href="#limitations">Known limitations</a></li>
+    </ul>
+  </div>
+
+  <section id="install" class="well">
+    <div class="wrap">
+      <h2>Install Vulcan (Android 8+)</h2>
+      <p class="intro">Pick one update source and stay with it: Android rejects updating an APK signed by one source (like F-Droid) with one signed by another (GitHub Releases). Back up your layout first if switching sources.</p>
+      <div class="card-grid three">
+        <div class="card">
+          <h3>F-Droid</h3>
+          <p>The easiest hands-off option. F-Droid builds Vulcan from public source and keeps it updated automatically (new versions can trail GitHub by a few days).</p>
+          <p><a href="https://f-droid.org/packages/dev.vulcanlauncher/">Open on F-Droid →</a></p>
+        </div>
+        <div class="card">
+          <h3>Obtainium</h3>
+          <p>Pulls signed release APKs straight from GitHub Releases the moment a version ships, with no app store intermediary.</p>
+          <p><a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/krishnanunnir/vulcan-launcher">Add to Obtainium →</a></p>
+        </div>
+        <div class="card">
+          <h3>Direct APK</h3>
+          <p>Download the 0.7&nbsp;MB APK from GitHub Releases, tap Install, press Home, and pick <strong>Vulcan → Always</strong>. Switch back anytime in Android Default apps.</p>
+          <p><a href="https://github.com/krishnanunnir/vulcan-launcher/releases/latest/download/vulcan-launcher.apk">Download latest APK →</a></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap prose">
+      <h2>Everything Vulcan does</h2>
+      <p class="intro">Calm by default, with full Nova-class depth in Settings whenever you want it. Long-press any empty spot on the home screen to open Settings.</p>
+      <dl class="features">
+        <div>
+          <dt>Home screen, dock &amp; widget stacks</dt>
+          <dd>Grids up to 12×12, up to 9 pages, page transitions (Cube, Card stack, Zoom fade), and a multi-page dock with optional Infinite scroll or hide toggle. Drop a widget onto another of the same size to stack them and swipe sideways to flip through. Resize widgets live as you drag handles, adjust widget padding down to zero, enable widget overlap, and lock the layout to prevent accidental edits.</dd>
+        </div>
+        <div>
+          <dt>App drawer with tabs, folders &amp; bottom fill</dt>
+          <dd>Display apps as a vertical grid, a list, or horizontal pages with an optional frequently used row and A–Z letter index. Turn on <strong>Fill from the bottom</strong> to keep both apps and tabs within thumb reach. Drag tabs and folders into place, rename or recolor tabs, hide any tab (including All apps and Work profile), use <strong>Suggest folders</strong> to preview automatic groupings, and pin favourites above tabs.</dd>
+        </div>
+        <div>
+          <dt>One- and two-finger gestures</dt>
+          <dd>Swipe, double-tap, pinch, two-finger swipe, two-finger rotate, or double-tap-and-swipe to launch apps, shortcuts (such as Direct dial or New browser tab), notifications, flashlight, recent apps, quick settings, power menu, screen lock, layout lock, or work profile pause. Every app icon and folder can also carry its own swipe-up action.</dd>
+        </div>
+        <div>
+          <dt>Look, icon packs &amp; scheduled night mode</dt>
+          <dd>Supports icon packs, Android 13+ themed one-color icons, custom icon shapes, per-app photos or pack icons, custom labels, folder preview layouts (Grid, Stack, Line, Fan, Radial), swipe-to-open folders (tap launches first app), app launch animations, and night mode following system or offline sunset-to-sunrise times.</dd>
+        </div>
+        <div>
+          <dt>Notification badges &amp; long-press menus</dt>
+          <dd>Show dots, unread counts, or the notification's own picture on app icons with customizable position, shape, size, and color. Long-press any app for dynamic shortcuts, active notifications, app info, or uninstall.</dd>
+        </div>
+        <div>
+          <dt>The Now page</dt>
+          <dd>Swipe right on the first home page for the date, media controls, upcoming calendar events, and favourite contacts. Add custom app rows or widget cards with <strong>Add a card</strong>; empty cards stay hidden automatically.</dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="search" class="well">
+    <div class="wrap">
+      <h2>Offline smart search tricks</h2>
+      <p class="intro">Everything in Vulcan's search bar runs locally on your phone with zero network calls. Turn any result category off in <strong>Settings → Search → Results</strong>.</p>
+      <div class="card-grid">
+        <div class="card">
+          <h3>Typo-tolerant &amp; initial matching</h3>
+          <p>Finds apps even when mistyped (<code>whtsapp</code>) or by initials (<code>gm</code> for Google Maps). Finds hidden apps too if you enable <strong>Include hidden apps</strong>.</p>
+        </div>
+        <div class="card">
+          <h3>Shortcuts, settings &amp; Vulcan options</h3>
+          <p>Jump straight to app shortcuts (<code>new tab</code>), Android system settings (<code>wifi</code>), drawer tabs and folders, or Vulcan's own settings (<code>icon pack</code>).</p>
+        </div>
+        <div class="card">
+          <h3>Calculator &amp; unit conversions</h3>
+          <p>Evaluate expressions like <code>12*3-4</code> (tap to copy) or convert units offline like <code>5 km in mi</code> and <code>70 f in c</code>.</p>
+        </div>
+        <div class="card">
+          <h3>Timers, alarms, contacts &amp; calendar</h3>
+          <p>Type <code>timer 5m</code> or <code>alarm 7:30pm</code> to hand off straight to your clock app, call or message typed phone numbers, or search contacts and upcoming events when enabled.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="share-style">
+    <div class="wrap prose">
+      <h2>Share a style via URL (100% offline)</h2>
+      <p>Go to <strong>Settings → Style → Share as a URL</strong> to copy a link containing only your style settings. Opening it in <a href="/design/">Vulcan Designer</a> renders a live browser preview you can tweak and re-share. To apply any style link on your phone, open <strong>Settings → Backup &amp; restore → Import from URL</strong>, paste the link, and review every setting before applying — your apps, folders, and widgets remain untouched.</p>
+    </div>
+  </section>
+
+  <section id="ai-layouts" class="well">
+    <div class="wrap">
+      <h2>Design your home screen with an AI assistant</h2>
+      <p class="intro">Every Vulcan backup is a self-documenting JSON file — complete with a <code>howTo</code> guide, allowed setting values, gesture actions, and your installed apps — so you can edit it by hand or with any AI assistant offline.</p>
+      <ol class="steps three">
+        <li><strong>Export JSON:</strong> open <strong>Settings → Backup &amp; restore → Back up to a file…</strong> and save your layout.</li>
+        <li><strong>Describe your setup:</strong> hand the file to any AI assistant (for example: <em>"make a calm two-page layout: messaging and maps in the dock, a Work folder, monochrome labels"</em>).</li>
+        <li><strong>Restore safely:</strong> load the edited file with <strong>Restore from a file…</strong>. Invalid values are skipped and named clearly, and your assistant never touches your phone.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="limitations">
+    <div class="wrap prose">
+      <h2>Known platform limitations</h2>
+      <p>A plain list of Android and launcher constraints so there are no surprises:</p>
+      <ul>
+        <li>Changing certain settings restarts the launcher screen briefly to apply cleanly.</li>
+        <li>App shortcuts only appear while Vulcan is set as the default home app (an Android rule).</li>
+        <li>Widgets whose setup activity hands off to a separate screen (such as some Samsung clock widgets) report cancelled immediately to third-party launchers.</li>
+        <li>A paused work profile greys out its apps; Android does not expose Private Space's "hide when locked" preference to launchers, so the Private tab stays visible.</li>
+        <li>Items outside a smaller grid stay hidden safely until the grid grows back.</li>
+        <li>In right-to-left languages, grids, menus, and settings mirror, while desktop pages remain left-to-right.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="well">
+    <div class="wrap">
+      <h2>Keep reading</h2>
+      <div class="related-grid">
+        <a class="related-card" href="/migrate">
+          <b>Import from Nova, Lawnchair &amp; Octopi</b>
+          <span>Move your existing Android home screen into Vulcan in two steps.</span>
+        </a>
+        <a class="related-card" href="/permissions">
+          <b>Privacy &amp; permissions audit</b>
+          <span>Every Android permission Vulcan uses and how to verify zero internet access.</span>
+        </a>
+        <a class="related-card" href="/wallpapers">
+          <b>Free Vulcan wallpapers</b>
+          <span>Preview and download all seven bespoke Android wallpapers made for Vulcan.</span>
+        </a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div class="footer-col">
+        <h3>Vulcan</h3>
+        <p style="margin:0;max-width:34ch;">Open-source Android home screen in 0.7&nbsp;MB. Zero third-party libraries, zero network permissions, MIT license.</p>
+      </div>
+      <div class="footer-col">
+        <h3>Guides &amp; Comparisons</h3>
+        <ul>
+          <li><a href="/nova-alternative">Vulcan vs Nova Launcher</a></li>
+          <li><a href="/migrate">Import from Nova, Lawnchair &amp; Octopi</a></li>
+          <li><a href="/guide">Complete feature guide</a></li>
+          <li><a href="/benchmark">Launcher benchmark</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>Privacy &amp; Tools</h3>
+        <ul>
+          <li><a href="/permissions">Permissions explained</a></li>
+          <li><a href="/privacy">Privacy policy</a></li>
+          <li><a href="/design/">Vulcan Designer</a></li>
+          <li><a href="/wallpapers">Free Android wallpapers</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>Community &amp; Source</h3>
+        <ul>
+          <li><a href="https://github.com/krishnanunnir/vulcan-launcher">Source on GitHub</a></li>
+          <li><a href="https://f-droid.org/packages/dev.vulcanlauncher/">F-Droid package</a></li>
+          <li><a href="https://discord.gg/SH4R7ERCVK">Discord</a></li>
+          <li><a href="https://github.com/krishnanunnir/vulcan-launcher/blob/main/docs/BUILDING.md">Build from source</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>Vulcan · MIT license. Not affiliated with Nova Launcher.</span>
+      <span><a href="/">Home</a> · <a href="/privacy">Privacy policy</a> · <a href="/sitemap.xml">Sitemap</a></span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

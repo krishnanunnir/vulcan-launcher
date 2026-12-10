@@ -1,4 +1,10 @@
 User-agent: *
 Allow: /
+# Query variants of /benchmark render single chart strips for README screenshots; /benchmark is canonical.
+Disallow: /*?chart=
+Disallow: /*&chart=
+Disallow: /*?theme=
+Disallow: /*&theme=
 
 Sitemap: https://vulcanlauncher.dev/sitemap.xml
+Host: vulcanlauncher.dev

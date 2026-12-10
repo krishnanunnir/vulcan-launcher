@@ -3,76 +3,307 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vulcan vs Nova, Lawnchair and Octopi — Launcher benchmark</title>
-<meta name="description" content="Vulcan, Nova, Lawnchair and Octopi measured on a Galaxy S23: cold start, memory and drawer scroll jank.">
-<link rel="canonical" href="https://vulcanlauncher.dev/benchmark.html">
-<meta property="og:title" content="Vulcan vs Nova, Lawnchair and Octopi — Launcher benchmark">
+<title>Vulcan vs Nova, Lawnchair &amp; Octopi — Launcher Benchmark</title>
+<meta name="description" content="Galaxy S23 Android launcher benchmark comparing Vulcan, Nova, Lawnchair, and Octopi on cold start speed, idle RAM, drawer RAM, and 120 Hz scroll jank.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://vulcanlauncher.dev/benchmark">
+<meta property="og:site_name" content="Vulcan">
+<meta property="og:title" content="Vulcan vs Nova, Lawnchair &amp; Octopi — Launcher Benchmark">
 <meta property="og:description" content="Galaxy S23 measurements: 144 ms cold start (4× faster than Nova), 69 MB idle RAM (vs 308 MB), and 1.5% drawer scroll jank.">
-<meta property="og:type" content="website">
-<meta property="og:url" content="https://vulcanlauncher.dev/benchmark.html">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://vulcanlauncher.dev/benchmark">
 <meta property="og:image" content="https://vulcanlauncher.dev/og-card.png">
+<meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Vulcan Android launcher benchmark charts comparing cold start, RAM, and scroll jank">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Vulcan vs Nova, Lawnchair and Octopi — Launcher benchmark">
+<meta name="twitter:title" content="Vulcan vs Nova, Lawnchair &amp; Octopi — Launcher Benchmark">
 <meta name="twitter:description" content="Galaxy S23 measurements: 144 ms cold start (4× faster than Nova) and 69 MB idle RAM (vs 308 MB).">
 <meta name="twitter:image" content="https://vulcanlauncher.dev/og-card.png">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "https://vulcanlauncher.dev/benchmark#article",
+      "mainEntityOfPage": { "@type": "WebPage", "@id": "https://vulcanlauncher.dev/benchmark" },
+      "headline": "Vulcan vs Nova, Lawnchair & Octopi — Android Launcher Benchmark",
+      "description": "Galaxy S23 measurements comparing Vulcan 0.33.1, Nova 9.0.2, Lawnchair 15 Beta 3, and Octopi 1.955 on cold start time, home screen RAM, drawer RAM, and 120 Hz scroll jank, plus Vulcan v0.34 to v0.35.2 release metrics.",
+      "datePublished": "2026-11-29",
+      "dateModified": "2026-12-10",
+      "inLanguage": "en",
+      "image": ["https://vulcanlauncher.dev/og-card.png"],
+      "author": { "@type": "Person", "name": "Krishnanunni R", "url": "https://github.com/krishnanunnir" },
+      "publisher": {
+        "@type": "Organization",
+        "@id": "https://vulcanlauncher.dev/#organization",
+        "name": "Vulcan",
+        "url": "https://vulcanlauncher.dev/",
+        "logo": { "@type": "ImageObject", "url": "https://vulcanlauncher.dev/icon.png", "width": 512, "height": 512 }
+      }
+    },
+    {
+      "@type": "Dataset",
+      "@id": "https://vulcanlauncher.dev/benchmark#dataset",
+      "name": "Android Launcher Performance Benchmark (Galaxy S23, Android 17)",
+      "description": "ADB benchmark measurements of cold start time (median of 5 runs), idle home screen total PSS memory, app drawer total PSS memory, and 120 Hz drawer scroll jank for Vulcan 0.33.1, Nova 9.0.2, Lawnchair 15 Beta 3, and Octopi 1.955 on a Galaxy S23 running Android 17.",
+      "url": "https://vulcanlauncher.dev/benchmark",
+      "license": "https://opensource.org/license/mit",
+      "dateModified": "2026-12-10",
+      "creator": { "@type": "Person", "name": "Krishnanunni R" },
+      "variableMeasured": [
+        "Cold start time (ms)",
+        "Idle home screen memory (MB total PSS)",
+        "App drawer memory (MB total PSS)",
+        "Drawer scroll jank (% janky frames at 120 Hz)"
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://vulcanlauncher.dev/" },
+        { "@type": "ListItem", "position": 2, "name": "Benchmark", "item": "https://vulcanlauncher.dev/benchmark" }
+      ]
+    }
+  ]
+}
+</script>
 <style>
-  :root { --bg:#FBFAF7; --card:#FFFFFF; --ink:#2A2A28; --muted:#7A7872; --line:#E9E7E2; --track:#F2F0EB; --vulcan:#E8721C; --other:#BDB9B0; }
-  * { box-sizing:border-box; margin:0; }
-  body { background:var(--bg); color:var(--ink); font:15px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif; padding:36px 16px; }
-  main { max-width:880px; margin:0 auto; }
-  header { display:flex; align-items:center; gap:14px; margin-bottom:6px; }
-  header img { width:44px; height:44px; }
-  h1 { font-size:26px; letter-spacing:-.01em; }
-  .sub { color:var(--muted); margin-bottom:26px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(380px, 1fr)); gap:18px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px 22px 18px; }
-  h2 { font-size:15px; font-weight:650; }
-  .hint { color:var(--muted); font-size:12.5px; margin:2px 0 16px; }
-  .row { display:grid; grid-template-columns:82px 1fr 64px; align-items:center; gap:10px; margin:9px 0; }
-  .name { font-size:13.5px; }
-  .track { background:var(--track); border-radius:6px; height:22px; overflow:hidden; }
-  .bar { height:100%; border-radius:6px; background:var(--other); }
-  .val { font-size:13.5px; font-variant-numeric:tabular-nums; text-align:right; color:var(--muted); }
-  .v .name, .v .val { font-weight:700; color:var(--ink); }
-  .v .bar { background:var(--vulcan); }
+  :root {
+    color-scheme: light;
+    --bg: #FFFFFF; --well: #F1EEE8; --card: #FFFFFF; --ink: #15171A; --muted: #555A61;
+    --line: #DDD9D0; --track: #F1EEE8; --vulcan: #E8721C; --other: #BDB9B0; --acc: #2B50E8;
+    --font: "Figtree", ui-sans-serif, system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.55 var(--font); -webkit-font-smoothing: antialiased; }
+  a { color: inherit; text-underline-offset: .2em; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  code { font: 500 .88em/1.4 var(--mono); background: var(--well); padding: 2px 6px; border-radius: 6px; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 28px; }
+
+  header.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 24px; min-height: 68px; border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 800; font-size: 19px; letter-spacing: -.02em; min-height: 44px; }
+  .brand img { width: 30px; height: 30px; border-radius: 8px; display: block; }
+  nav.main-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; font-size: 15px; font-weight: 500; }
+  nav.main-nav a { text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+  nav.main-nav a:hover, nav.main-nav a[aria-current="page"] { text-decoration: underline; }
+  nav.main-nav a[aria-current="page"] { font-weight: 700; }
+
+  nav.crumb { padding: 20px 0 0; font-size: 14px; color: var(--muted); }
+  nav.crumb ol { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; list-style: none; margin: 0; padding: 0; }
+  nav.crumb li + li::before { content: "/"; margin-right: 10px; opacity: .6; }
+  nav.crumb a { text-decoration: none; }
+  nav.crumb a:hover { text-decoration: underline; color: var(--ink); }
+  nav.crumb [aria-current="page"] { color: var(--ink); font-weight: 500; }
+
+  .hero { padding: 28px 0 32px; }
+  .hero-head { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+  .hero-head img { width: 42px; height: 42px; border-radius: 10px; display: block; }
+  h1 { margin: 0; font-size: clamp(30px, 4.4vw, 48px); font-weight: 800; letter-spacing: -.03em; line-height: 1.06; }
+  .sub { color: var(--muted); font-size: 18px; margin: 0; max-width: 62ch; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px 18px; }
+  .card h2 { margin: 0; font-size: 16px; font-weight: 700; }
+  .hint { color: var(--muted); font-size: 13px; margin: 2px 0 16px; }
+  .row { display: grid; grid-template-columns: 88px 1fr 68px; align-items: center; gap: 10px; margin: 9px 0; }
+  .name { font-size: 14px; }
+  .track { background: var(--track); border-radius: 6px; height: 22px; overflow: hidden; }
+  .bar { height: 100%; border-radius: 6px; background: var(--other); }
+  .val { font-size: 14px; font-variant-numeric: tabular-nums; text-align: right; color: var(--muted); }
+  .v .name, .v .val { font-weight: 700; color: var(--ink); }
+  .v .bar { background: var(--vulcan); }
+
+  .sec { padding: 48px 0; border-top: 1px solid var(--line); margin-top: 44px; }
+  .sec h2 { margin: 0 0 12px; font-size: clamp(24px, 3vw, 34px); font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
+  .sec p { color: var(--muted); margin: 0 0 18px; max-width: 72ch; }
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table.metrics { width: 100%; border-collapse: collapse; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+  table.metrics th, table.metrics td { text-align: left; padding: 11px 14px 11px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  table.metrics thead th { font-size: 13px; color: var(--muted); border-bottom: 1.5px solid var(--ink); }
+  table.metrics .num { text-align: right; }
+  table.metrics tr.latest td { font-weight: 700; color: var(--ink); }
+  .method { color: var(--muted); font-size: 14.5px; line-height: 1.65; margin-top: 20px; max-width: 76ch; }
+
+  .related-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 20px; }
+  .related-card { display: block; text-decoration: none; border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
+  .related-card:hover { border-color: var(--ink); }
+  .related-card b { display: block; font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+  .related-card span { display: block; font-size: 14.5px; color: var(--muted); }
+
+  footer.site-footer { border-top: 1px solid var(--line); padding: 32px 0 40px; margin-top: 48px; color: var(--muted); font-size: 14px; }
+  .footer-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; }
+
   /* README images (?chart=N, &theme=dark): GitHub's page colours, no card, larger type */
-  .one { padding:0; --card:#FFFFFF; background:var(--card); } .one header, .one .sub, .one footer, .one h2, .one .hint { display:none; }
-  .one .grid { display:block; } .one .card { border:none; border-radius:0; padding:14px 4px; }
-  .one .row { grid-template-columns:104px 1fr 84px; gap:14px; margin:0 0 12px; } .one .row:last-child { margin:0; }
-  .one .name, .one .val { font-size:17px; } .one .track { height:28px; border-radius:8px; } .one .bar { border-radius:8px; }
-  .dark { --card:#0D1117; --ink:#F0F6FC; --muted:#9198A1; --track:#151B23; --other:#3D444D; }
-  footer { color:var(--muted); font-size:12px; margin-top:20px; line-height:1.55; }
+  .one { padding: 0; --card: #FFFFFF; background: var(--card); }
+  .one .site-chrome, .one .hero, .one .sec, .one .method, .one footer.site-footer, .one h2, .one .hint { display: none !important; }
+  .one .wrap { max-width: none; padding: 0; }
+  .one .grid { display: block; }
+  .one .card { border: none; border-radius: 0; padding: 14px 4px; }
+  .one .card[hidden] { display: none; }
+  .one .row { grid-template-columns: 104px 1fr 84px; gap: 14px; margin: 0 0 12px; }
+  .one .row:last-child { margin: 0; }
+  .one .name, .one .val { font-size: 17px; }
+  .one .track { height: 28px; border-radius: 8px; }
+  .one .bar { border-radius: 8px; }
+  .dark { --card: #0D1117; --ink: #F0F6FC; --muted: #9198A1; --track: #151B23; --other: #3D444D; }
+
+  @media (max-width: 760px) {
+    .grid { grid-template-columns: 1fr; }
+    .related-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) { .wrap { padding-inline: 20px; } }
 </style>
 </head>
 <body>
-<main>
-  <header><img src="icon.svg" alt=""><h1>Vulcan vs other launchers</h1></header>
-  <p class="sub">Galaxy S23, Android 17, measured over adb on 29 Nov 2026. Shorter bars are better.</p>
-  <div class="grid" id="grid"></div>
-  <footer>Vulcan 0.33.1, Nova 9.0.2, Lawnchair 15 Beta 3, Octopi 1.955, each started as an app on the same phone. Cold start is the median of 5 runs (Android's “Displayed” time after a force-stop). Memory is total PSS from <code>dumpsys meminfo</code>. Jank is the share of janky frames while scrolling the app drawer (<code>dumpsys gfxinfo</code>, 120 Hz). One run per launcher; repeated runs vary by a few MB and a few percent. Nova shows video ads in its drawer.</footer>
+<div class="wrap site-chrome">
+  <header class="top">
+    <a class="brand" href="/"><img src="/icon.png" width="30" height="30" alt="">Vulcan</a>
+    <nav class="main-nav" aria-label="Primary">
+      <a href="/nova-alternative">Vs Nova</a>
+      <a href="/migrate">Migrate</a>
+      <a href="/guide">Guide</a>
+      <a href="/permissions">Permissions</a>
+      <a href="/benchmark" aria-current="page">Benchmark</a>
+      <a href="/design/">Designer</a>
+      <a href="https://github.com/krishnanunnir/vulcan-launcher">GitHub</a>
+    </nav>
+  </header>
+  <nav class="crumb" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="/">Home</a></li>
+      <li aria-current="page">Benchmark</li>
+    </ol>
+  </nav>
+</div>
+
+<main class="wrap">
+  <div class="hero">
+    <div class="hero-head">
+      <img src="/icon.svg" width="42" height="42" alt="">
+      <h1>Vulcan vs other Android launchers</h1>
+    </div>
+    <p class="sub">Galaxy S23, Android 17, measured over adb on 29 Nov 2026. Shorter bars are better.</p>
+  </div>
+
+  <div class="grid" id="grid">
+    <section class="card" data-chart="0">
+      <h2>Cold start</h2>
+      <p class="hint">median of 5 runs</p>
+      <div class="row v"><span class="name">Vulcan</span><div class="track"><div class="bar" style="width:25.5%"></div></div><span class="val">144 ms</span></div>
+      <div class="row"><span class="name">Octopi</span><div class="track"><div class="bar" style="width:27.8%"></div></div><span class="val">157 ms</span></div>
+      <div class="row"><span class="name">Lawnchair</span><div class="track"><div class="bar" style="width:82.7%"></div></div><span class="val">467 ms</span></div>
+      <div class="row"><span class="name">Nova</span><div class="track"><div class="bar" style="width:100.0%"></div></div><span class="val">565 ms</span></div>
+    </section>
+
+    <section class="card" data-chart="1">
+      <h2>Memory on the home screen</h2>
+      <p class="hint">idle, total PSS</p>
+      <div class="row v"><span class="name">Vulcan</span><div class="track"><div class="bar" style="width:18.4%"></div></div><span class="val">69 MB</span></div>
+      <div class="row"><span class="name">Lawnchair</span><div class="track"><div class="bar" style="width:38.3%"></div></div><span class="val">144 MB</span></div>
+      <div class="row"><span class="name">Nova</span><div class="track"><div class="bar" style="width:81.9%"></div></div><span class="val">308 MB</span></div>
+      <div class="row"><span class="name">Octopi</span><div class="track"><div class="bar" style="width:100.0%"></div></div><span class="val">376 MB</span></div>
+    </section>
+
+    <section class="card" data-chart="2">
+      <h2>Memory with the drawer open</h2>
+      <p class="hint">total PSS</p>
+      <div class="row v"><span class="name">Vulcan</span><div class="track"><div class="bar" style="width:32.3%"></div></div><span class="val">122 MB</span></div>
+      <div class="row"><span class="name">Lawnchair</span><div class="track"><div class="bar" style="width:45.8%"></div></div><span class="val">173 MB</span></div>
+      <div class="row"><span class="name">Octopi</span><div class="track"><div class="bar" style="width:62.4%"></div></div><span class="val">236 MB</span></div>
+      <div class="row"><span class="name">Nova</span><div class="track"><div class="bar" style="width:100.0%"></div></div><span class="val">378 MB</span></div>
+    </section>
+
+    <section class="card" data-chart="3">
+      <h2>Drawer scroll jank</h2>
+      <p class="hint">janky frames while scrolling</p>
+      <div class="row v"><span class="name">Vulcan</span><div class="track"><div class="bar" style="width:37.5%"></div></div><span class="val">1.5%</span></div>
+      <div class="row"><span class="name">Nova</span><div class="track"><div class="bar" style="width:52.5%"></div></div><span class="val">2.1%</span></div>
+      <div class="row"><span class="name">Lawnchair</span><div class="track"><div class="bar" style="width:60.0%"></div></div><span class="val">2.4%</span></div>
+      <div class="row"><span class="name">Octopi</span><div class="track"><div class="bar" style="width:100.0%"></div></div><span class="val">4.0%</span></div>
+    </section>
+  </div>
+
+  <p class="method"><strong>Methodology:</strong> Vulcan 0.33.1, Nova 9.0.2, Lawnchair 15 Beta 3, and Octopi 1.955, each started as an app on the same Galaxy S23 (Android 17, 29 Nov 2026). Cold start is the median of 5 runs (Android's "Displayed" time after a force-stop). Memory is total PSS from <code>dumpsys meminfo</code>. Jank is the share of janky frames while scrolling the app drawer (<code>dumpsys gfxinfo</code>, 120 Hz). One run per launcher for memory and jank; repeated runs vary by a few MB and a few percent, so all four scroll smoothly. Nova shows video ads in its drawer. Re-run locally with <code>tools/perf/release-check.sh</code>.</p>
+
+  <section class="sec" id="releases">
+    <h2>Release-over-release metrics</h2>
+    <p>Every Vulcan release is tracked on user-felt latency and memory so regressions show up before shipping. Memory and APK size are treated as ceilings rather than targets to squeeze at the cost of responsiveness.</p>
+    <div class="table-wrap">
+      <table class="metrics">
+        <thead>
+          <tr>
+            <th scope="col">Version</th>
+            <th scope="col" class="num">APK</th>
+            <th scope="col" class="num">Cold start</th>
+            <th scope="col">Cold drawer (p50 / p95)</th>
+            <th scope="col">Search (p50 / p95)</th>
+            <th scope="col">Scroll (p50 / p95)</th>
+            <th scope="col" class="num">Idle home PSS</th>
+            <th scope="col" class="num">Drawer PSS</th>
+            <th scope="col">TRIM_MEMORY_BACKGROUND</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>0.34</td><td class="num">656.9 KB</td><td class="num">1130 ms</td><td>53 / 77 ms</td><td>69 / 150 ms</td><td>32 / 57 ms</td><td class="num">27.8 MB</td><td class="num">32.2 MB</td><td>32.7 MB (210 views)</td></tr>
+          <tr><td>0.34.1</td><td class="num">683.0 KB</td><td class="num">1839 ms</td><td>81 / 121 ms</td><td>34 / 81 ms</td><td>32 / 113 ms</td><td class="num">28.3 MB</td><td class="num">32.7 MB</td><td>33.0 MB (210 views)</td></tr>
+          <tr><td>0.34.2</td><td class="num">687.0 KB</td><td class="num">266 ms</td><td>65 / 85 ms</td><td>53 / 150 ms</td><td>48 / 69 ms</td><td class="num">27.1 MB</td><td class="num">37.3 MB</td><td>35.4 MB (198 views)</td></tr>
+          <tr><td>0.35</td><td class="num">918.1 KB</td><td class="num">346 ms</td><td>53 / 61 ms</td><td>32 / 65 ms</td><td>32 / 61 ms</td><td class="num">35.6 MB</td><td class="num">37.3 MB</td><td>36.0 MB (194 views)</td></tr>
+          <tr><td>0.35.1</td><td class="num">651.6 KB</td><td class="num">271 ms</td><td>48 / 57 ms</td><td>40 / 85 ms</td><td>32 / 53 ms</td><td class="num">26.5 MB</td><td class="num">32.5 MB</td><td>29.8 MB (57 views)</td></tr>
+          <tr class="latest"><td>0.35.2</td><td class="num">654.9 KB</td><td class="num">237 ms</td><td>46 / 61 ms</td><td>36 / 81 ms</td><td>31 / 57 ms</td><td class="num">26.8 MB</td><td class="num">37.0 MB</td><td>26.6 MB (57 views)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="method">Measured on an Android 17 emulator (<code>vulcan-37-phone</code>, 4 GB RAM, software GL, signed release APKs) on 9 Dec 2026; medians of 3 rounds per version via <code>tools/perf/user-metrics.py</code>. Emulator frame times are higher in absolute ms than physical hardware, so compare rows relative to each other.</p>
+  </section>
+
+  <section class="sec">
+    <h2>Keep reading</h2>
+    <div class="related-grid">
+      <a class="related-card" href="/nova-alternative">
+        <b>Vulcan vs Nova Launcher</b>
+        <span>Static analysis of Nova 8.9.4's ads, trackers, and 8-hour activity log compared with Vulcan.</span>
+      </a>
+      <a class="related-card" href="/migrate">
+        <b>Import from Nova, Lawnchair or Octopi</b>
+        <span>Move your apps, folders, dock, widgets, drawer tabs, and gestures in two steps.</span>
+      </a>
+      <a class="related-card" href="/permissions">
+        <b>Privacy &amp; permissions audit</b>
+        <span>Every permission Vulcan can ask for and how to verify zero internet access yourself.</span>
+      </a>
+    </div>
+  </section>
 </main>
+
+<footer class="site-footer">
+  <div class="wrap footer-bottom">
+    <span>Vulcan · MIT license. Not affiliated with Nova Launcher, Lawnchair, or Octopi.</span>
+    <span><a href="/">Home</a> · <a href="/guide">Guide</a> · <a href="/design/">Designer</a> · <a href="/privacy">Privacy policy</a></span>
+  </div>
+</footer>
+
 <script>
-const charts = [
-  { title:"Cold start", hint:"median of 5 runs", unit:" ms", data:{ Vulcan:144, Nova:565, Lawnchair:467, Octopi:157 } },
-  { title:"Memory on the home screen", hint:"idle, total PSS", unit:" MB", data:{ Vulcan:69, Nova:308, Lawnchair:144, Octopi:376 } },
-  { title:"Memory with the drawer open", hint:"total PSS", unit:" MB", data:{ Vulcan:122, Nova:378, Lawnchair:173, Octopi:236 } },
-  { title:"Drawer scroll jank", hint:"janky frames while scrolling", unit:"%", data:{ Vulcan:1.5, Nova:2.1, Lawnchair:2.4, Octopi:4.0 } },
-];
-// ?chart=N renders only that card, for the README images (docs/screenshots/benchmark-N.png)
-const only = new URLSearchParams(location.search).get("chart");
-if (only !== null) document.body.classList.add("one");
-if (new URLSearchParams(location.search).get("theme") === "dark") document.body.classList.add("dark");
-const grid = document.getElementById("grid");
-for (const c of charts.filter((_, i) => only === null || i == only)) {
-  const max = Math.max(...Object.values(c.data));
-  const rows = Object.entries(c.data).sort((a, b) => a[1] - b[1]).map(([n, v]) =>
-    `<div class="row ${n === "Vulcan" ? "v" : ""}"><span class="name">${n}</span>` +
-    `<div class="track"><div class="bar" style="width:${(v / max * 100).toFixed(1)}%"></div></div>` +
-    `<span class="val">${c.unit === "%" ? v.toFixed(1) : v}${c.unit}</span></div>`).join("");
-  grid.insertAdjacentHTML("beforeend", `<section class="card"><h2>${c.title}</h2><p class="hint">${c.hint}</p>${rows}</section>`);
+const params = new URLSearchParams(location.search);
+const only = params.get("chart");
+if (only !== null) {
+  document.body.classList.add("one");
+  for (const card of document.querySelectorAll("#grid .card")) {
+    card.hidden = card.dataset.chart !== only;
+  }
 }
+if (params.get("theme") === "dark") document.body.classList.add("dark");
 </script>
 </body>
 </html>

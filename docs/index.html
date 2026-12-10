@@ -3,10 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vulcan — Open-source Android launcher under 1 MB (no internet permission)</title>
-<meta name="description" content="A full-featured open-source Android launcher in 0.7 MB. Grids, gestures, icon packs, widgets, smart search, and Nova backup import. No libraries, no internet access, no ads or trackers.">
+<title>Vulcan — Open-Source Android Launcher (0.7 MB, No Ads)</title>
+<meta name="description" content="Free open-source Android launcher in 0.7 MB with zero internet permission. Grids, gestures, icon packs, widgets, smart search &amp; Nova backup import.">
+<meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="https://vulcanlauncher.dev/">
-<meta property="og:title" content="Vulcan — A full Android launcher under 1 MB">
+<link rel="sitemap" type="application/xml" href="/sitemap.xml">
+<meta property="og:site_name" content="Vulcan">
+<meta property="og:title" content="Vulcan — Open-Source Android Launcher (0.7 MB, No Ads)">
 <meta property="og:description" content="0.7 MB APK, zero third-party libraries, zero network permissions, and Nova backup import. 4× faster cold start than Nova.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://vulcanlauncher.dev/">
@@ -16,17 +19,141 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Vulcan: a full Android launcher under 1 MB, showing Fresh install, Appliance, and AMOLED looks alongside key stats">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Vulcan — A full Android launcher under 1 MB">
+<meta name="twitter:title" content="Vulcan — Open-Source Android Launcher (0.7 MB, No Ads)">
 <meta name="twitter:description" content="0.7 MB APK, zero third-party libraries, zero network permissions, and Nova backup import.">
 <meta name="twitter:image" content="https://vulcanlauncher.dev/og-card.png">
 <meta name="twitter:image:alt" content="Vulcan: a full Android launcher under 1 MB, showing Fresh install, Appliance, and AMOLED looks alongside key stats">
-<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://vulcanlauncher.dev/#organization",
+      "name": "Vulcan",
+      "url": "https://vulcanlauncher.dev/",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://vulcanlauncher.dev/icon.png",
+        "width": 512,
+        "height": 512
+      },
+      "sameAs": [
+        "https://github.com/krishnanunnir/vulcan-launcher",
+        "https://f-droid.org/packages/dev.vulcanlauncher/"
+      ]
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://vulcanlauncher.dev/#website",
+      "url": "https://vulcanlauncher.dev/",
+      "name": "Vulcan",
+      "alternateName": "Vulcan Launcher",
+      "description": "Free open-source Android launcher in 0.7 MB with zero third-party libraries and no internet permission.",
+      "inLanguage": "en",
+      "publisher": { "@id": "https://vulcanlauncher.dev/#organization" }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://vulcanlauncher.dev/#app",
+      "name": "Vulcan",
+      "alternateName": "Vulcan Launcher",
+      "url": "https://vulcanlauncher.dev/",
+      "description": "A full-featured open-source Android home screen in 0.7 MB with grids up to 12x12, gestures, icon packs, stacked widgets, smart search, and backup import from Nova, Lawnchair, and Octopi. Zero third-party runtime libraries and no INTERNET permission.",
+      "applicationCategory": "UtilitiesApplication",
+      "applicationSubCategory": "Android Launcher",
+      "operatingSystem": "Android 8.0 or later",
+      "softwareVersion": "0.35.2",
+      "fileSize": "0.7 MB",
+      "isAccessibleForFree": true,
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "license": "https://opensource.org/license/mit",
+      "downloadUrl": "https://github.com/krishnanunnir/vulcan-launcher/releases/latest/download/vulcan-launcher.apk",
+      "installUrl": "https://f-droid.org/packages/dev.vulcanlauncher/",
+      "softwareHelp": "https://vulcanlauncher.dev/guide",
+      "permissions": "No INTERNET permission; optional notification, contacts, calendar, approximate location, and accessibility permissions stay off until enabled",
+      "screenshot": [
+        "https://vulcanlauncher.dev/screenshots/home.jpg",
+        "https://vulcanlauncher.dev/screenshots/drawer.jpg",
+        "https://vulcanlauncher.dev/screenshots/settings.jpg"
+      ],
+      "featureList": [
+        "Home grids up to 12 by 12 and up to 9 pages with transition effects",
+        "Resizable, stackable, and overlapping widgets",
+        "App drawer as vertical grid, list, or horizontal pages with tabs, folders, and hidden apps",
+        "Offline smart search with typo tolerance, initials, math, unit conversions, timers, and alarms",
+        "One- and two-finger gestures plus per-icon swipe-up actions",
+        "Icon packs, Material You themed icons, custom shapes, notification badges, and scheduled night mode",
+        "Backup import from Nova Launcher, Lawnchair, and Octopi",
+        "Zero INTERNET permission, zero ads, zero trackers, and zero third-party runtime libraries"
+      ],
+      "author": {
+        "@type": "Person",
+        "name": "Krishnanunni R",
+        "url": "https://github.com/krishnanunnir"
+      },
+      "publisher": { "@id": "https://vulcanlauncher.dev/#organization" }
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://vulcanlauncher.dev/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Does Vulcan really have no internet permission?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Vulcan does not declare android.permission.INTERNET in its manifest, so Android blocks the app from opening network connections. Anyone can verify this on any release APK with aapt2 dump permissions."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I import my Nova Launcher, Lawnchair, or Octopi setup?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Export a backup in Nova, Lawnchair, or Octopi, then open Vulcan Settings -> Backup & restore -> Import from another launcher. Your apps, folders, dock, grid size, most shortcuts and widgets, hidden and renamed apps, drawer tabs and folders, gestures, and icon shape transfer over."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How fast is Vulcan compared to Nova Launcher?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Measured on a Galaxy S23 (Android 17, 29 Nov 2026), Vulcan's cold start was 144 ms versus Nova's 565 ms (about 4x faster), and idle home-screen memory was 69 MB versus Nova's 308 MB."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Where can I download Vulcan and get updates?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Vulcan is available on F-Droid, through Obtainium (pulling directly from GitHub Releases), or as a standalone APK from GitHub Releases. It requires Android 8.0 or newer."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is Vulcan free and open source?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Vulcan is completely free with no paid tier, no ads, and no trackers. The full Kotlin source code is published on GitHub under the MIT license."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
 <style>
   /* The paint chart, shared with the designer: white card, ink, warm card grey; colour only comes from the six looks.
      The page's accent is the Fresh install chip, the look a new install starts with. */
@@ -54,7 +181,7 @@
   header.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 24px; min-height: 68px; }
   .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 800; font-size: 19px; letter-spacing: -.02em; min-height: 44px; }
   .brand img { width: 30px; height: 30px; border-radius: 8px; }
-  nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 26px; font-size: 16px; font-weight: 500; }
+  nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; font-size: 15.5px; font-weight: 500; }
   nav a { text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
   nav a:hover { text-decoration: underline; }
 
@@ -113,6 +240,7 @@
   .compare td { color: var(--ink-2); width: 46%; }
   .compare td.v { color: var(--ink); font-weight: 600; width: 32%; padding-right: 0; }
   .note { color: var(--ink-2); font-size: 15px; max-width: 70ch; margin: 20px 0 0; }
+  .more-link { display: inline-block; margin-top: 18px; font-weight: 600; color: var(--ink); }
 
   .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; counter-reset: s; padding: 0; margin: 0; list-style: none; }
   .steps li { padding: 24px 26px 28px; counter-increment: s; color: var(--ink-2); background: var(--paper); border-radius: 16px; }
@@ -129,6 +257,14 @@
   .features dt { font-weight: 600; }
   .features dd { margin: 0; color: var(--ink-2); }
 
+  .faq { display: grid; gap: 14px; max-width: 820px; }
+  .faq details { background: var(--paper); border-radius: 14px; padding: 18px 22px; }
+  .faq summary { cursor: pointer; font-weight: 700; font-size: 17px; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: "+"; font-size: 22px; font-weight: 400; line-height: 1; color: var(--ink-2); flex: none; }
+  .faq details[open] summary::after { content: "−"; }
+  .faq details p { margin: 12px 0 0; color: var(--ink-2); font-size: 16px; }
+
   .close { background: var(--acc); color: var(--on-acc); padding: 96px 0; border-top: 0; }
   .close h2 { font-size: clamp(38px, 5.8vw, 80px); line-height: .98; max-width: none; margin-bottom: 14px; }
   .close p { max-width: 46ch; margin: 0 0 30px; font-size: 19px; }
@@ -139,13 +275,19 @@
   .close .pill.paper { background: var(--paper); color: var(--ink); box-shadow: var(--key); }
   .close .pill.paper:hover { background: var(--card); }
 
-  footer.wrap { display: flex; flex-wrap: wrap; gap: 8px 28px; justify-content: space-between; padding-top: 28px; padding-bottom: 44px; color: var(--ink-2); font-size: 15px; }
-  footer a { display: inline-block; padding: 8px 0; }
+  footer.site-footer { padding: 52px 0 44px; color: var(--ink-2); font-size: 15px; border-top: 1px solid var(--rule); }
+  .footer-grid { display: grid; grid-template-columns: 1.4fr repeat(3, 1fr); gap: 32px; margin-bottom: 32px; }
+  .footer-col h3 { font-size: 14px; font-weight: 700; color: var(--ink); margin: 0 0 12px; }
+  .footer-col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .footer-col a { text-decoration: none; display: inline-block; padding: 2px 0; }
+  .footer-col a:hover { text-decoration: underline; color: var(--ink); }
+  .footer-bottom { display: flex; flex-wrap: wrap; gap: 8px 28px; justify-content: space-between; padding-top: 22px; border-top: 1px solid var(--rule); font-size: 14px; }
 
   @media (max-width: 960px) {
     /* The chart becomes a row to swipe; the next chip always shows at the edge. */
     .chart { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
     .chip { flex: 0 0 min(46vw, 230px); scroll-snap-align: start; }
+    .footer-grid { grid-template-columns: 1fr 1fr; }
   }
   @media (max-width: 1000px) { .hero { grid-template-columns: 1fr; } .hero .lede { margin-bottom: 26px; } }
   @media (max-width: 860px) { .privacy { grid-template-columns: 1fr; } }
@@ -161,10 +303,11 @@
     .compare td { padding: 4px 0 6px; }
     .compare td.v { padding-bottom: 18px; }
     .compare td::before { content: attr(data-label); display: block; font-size: 13px; font-weight: 600; color: var(--ink-2); margin-bottom: 2px; }
+    .footer-grid { grid-template-columns: 1fr; }
   }
   @media (max-width: 560px) {
     .wrap { padding-inline: 20px; }
-    nav .jump { display: none; } /* the page is one scroll on a phone; keep the two links that leave it */
+    nav .jump { display: none; }
     .row { grid-template-columns: 1fr; } .row .when { white-space: normal; }
     .actions .pill { flex: 1 1 100%; justify-content: center; }
     .shots img + img { margin-top: 40px; }
@@ -185,14 +328,14 @@
 <body>
 <div class="wrap">
   <header class="top">
-    <a class="brand" href="#"><img src="icon.png" width="30" height="30" alt="">Vulcan</a>
-    <nav>
-      <a class="jump" href="#size">Size</a>
-      <a href="benchmark.html">Benchmark</a>
-      <a class="jump" href="#compare">Vs Nova</a>
-      <a class="jump" href="#nova">From another launcher</a>
-      <a class="jump" href="#features">Features</a>
-      <a href="design/">Designer</a>
+    <a class="brand" href="/"><img src="/icon.png" width="30" height="30" alt="">Vulcan</a>
+    <nav aria-label="Primary">
+      <a href="/nova-alternative">Vs Nova</a>
+      <a href="/migrate">Migrate</a>
+      <a href="/guide">Guide</a>
+      <a class="jump" href="/permissions">Permissions</a>
+      <a href="/benchmark">Benchmark</a>
+      <a href="/design/">Designer</a>
       <a href="https://github.com/krishnanunnir/vulcan-launcher">GitHub</a>
     </nav>
   </header>
@@ -207,22 +350,22 @@
       <a class="pill go" href="https://github.com/krishnanunnir/vulcan-launcher/releases/latest/download/vulcan-launcher.apk">Download · 0.7 MB</a>
       <a class="pill" href="https://f-droid.org/packages/dev.vulcanlauncher/">Get it on F-Droid</a>
       <a class="pill" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/krishnanunnir/vulcan-launcher">Obtainium</a>
-      <a class="pill" href="design/">Design your home screen</a>
+      <a class="pill" href="/design/">Design your home screen</a>
     </div>
     </div>
   </div>
 
   <div class="chart" role="group" aria-label="Six starting looks">
-      <a class="chip" href="design/#look=Fresh%20install" style="--i:0;--chip:#2B50E8;--on-chip:#FFFFFF"><img src="screenshots/look-fresh-install.webp" width="540" height="1170" alt="Fresh install look: a cobalt dawn wallpaper, labelled icons and a search bar under the dock"><b>Fresh install</b><small>Vulcan defaults</small></a>
-      <a class="chip" href="design/#look=Appliance" style="--i:1;--chip:#E3DFD6;--on-chip:#15171A"><img src="screenshots/look-appliance.webp" width="540" height="1170" alt="Appliance look: a warm stone wallpaper and a dock in a framed panel"><b>Appliance</b><small>Framed panels</small></a>
-      <a class="chip" href="design/#look=Calm" style="--i:2;--chip:#9CBCAE;--on-chip:#15171A"><img src="screenshots/look-calm.webp" width="540" height="1170" alt="Calm look: a sage wallpaper with round icons and no labels"><b>Calm</b><small>Unlabelled icons</small></a>
-      <a class="chip" href="design/#look=Samsung-like" style="--i:3;--chip:#C7B6F2;--on-chip:#15171A"><img src="screenshots/look-samsung-like.webp" width="540" height="1170" alt="Samsung-like look: a lilac dusk wallpaper with squircle icons"><b>Samsung-like</b><small>Paged app drawer</small></a>
-      <a class="chip" href="design/#look=AMOLED" style="--i:4;--chip:#111315;--on-chip:#FFFFFF"><img src="screenshots/look-amoled.webp" width="540" height="1170" alt="AMOLED look: a black wallpaper with a crescent moon and monochrome icons"><b>AMOLED</b><small>Black panels</small></a>
-      <a class="chip" href="design/#look=Big%20and%20clear" style="--i:5;--chip:#E4572E;--on-chip:#15171A"><img src="screenshots/look-big-and-clear.webp" width="540" height="1170" alt="Big and clear look: a sunset wallpaper with large icons and large labels"><b>Big and clear</b><small>Large icons and text</small></a>
+      <a class="chip" href="/design/#look=Fresh%20install" style="--i:0;--chip:#2B50E8;--on-chip:#FFFFFF"><img src="/screenshots/look-fresh-install.webp" width="540" height="1170" fetchpriority="high" decoding="async" alt="Fresh install look: a cobalt dawn wallpaper, labelled icons and a search bar under the dock"><b>Fresh install</b><small>Vulcan defaults</small></a>
+      <a class="chip" href="/design/#look=Appliance" style="--i:1;--chip:#E3DFD6;--on-chip:#15171A"><img src="/screenshots/look-appliance.webp" width="540" height="1170" fetchpriority="high" decoding="async" alt="Appliance look: a warm stone wallpaper and a dock in a framed panel"><b>Appliance</b><small>Framed panels</small></a>
+      <a class="chip" href="/design/#look=Calm" style="--i:2;--chip:#9CBCAE;--on-chip:#15171A"><img src="/screenshots/look-calm.webp" width="540" height="1170" fetchpriority="high" decoding="async" alt="Calm look: a sage wallpaper with round icons and no labels"><b>Calm</b><small>Unlabelled icons</small></a>
+      <a class="chip" href="/design/#look=Samsung-like" style="--i:3;--chip:#C7B6F2;--on-chip:#15171A"><img src="/screenshots/look-samsung-like.webp" width="540" height="1170" decoding="async" alt="Samsung-like look: a lilac dusk wallpaper with squircle icons"><b>Samsung-like</b><small>Paged app drawer</small></a>
+      <a class="chip" href="/design/#look=AMOLED" style="--i:4;--chip:#111315;--on-chip:#FFFFFF"><img src="/screenshots/look-amoled.webp" width="540" height="1170" decoding="async" alt="AMOLED look: a black wallpaper with a crescent moon and monochrome icons"><b>AMOLED</b><small>Black panels</small></a>
+      <a class="chip" href="/design/#look=Big%20and%20clear" style="--i:5;--chip:#E4572E;--on-chip:#15171A"><img src="/screenshots/look-big-and-clear.webp" width="540" height="1170" decoding="async" alt="Big and clear look: a sunset wallpaper with large icons and large labels"><b>Big and clear</b><small>Large icons and text</small></a>
   </div>
   <div class="wrap chart-note">
     <span>Six starting looks, drawn by the designer. App icons are approximations.</span>
-    <a href="design/">Pick one and tune it in the designer</a>
+    <a href="/design/">Pick one and tune it in the designer</a>
   </div>
 
   <div class="wrap stats">
@@ -239,7 +382,7 @@
         <div><p>Nova Launcher 8.9.4 <span>37.1 MB</span></p><i></i></div>
         <div><p class="v">Vulcan <span>0.7 MB</span></p><i></i></div>
       </div>
-      <p class="note">On a Galaxy S23 (Android 17, 29 Nov 2026), Vulcan started about 4× faster than Nova (144&nbsp;ms vs 565&nbsp;ms) and used 69&nbsp;MB idle memory versus Nova's 308&nbsp;MB. <a href="benchmark.html">See the full benchmark</a>.</p>
+      <p class="note">On a Galaxy S23 (Android 17, 29 Nov 2026), Vulcan started about 4× faster than Nova (144&nbsp;ms vs 565&nbsp;ms) and used 69&nbsp;MB idle memory versus Nova's 308&nbsp;MB. <a href="/benchmark">See the full launcher benchmark</a>.</p>
     </div>
   </section>
 
@@ -248,6 +391,7 @@
       <div>
         <h2>Nothing it does can leave your phone.</h2>
         <p class="intro">Vulcan doesn't ask Android for internet access, so it has no way to send anything anywhere. There are no ads, analytics or crash reports. That's in the app's permission list, where anyone can check it.</p>
+        <p><a class="more-link" href="/permissions">See every Android permission Vulcan uses →</a></p>
       </div>
       <div class="panel">
           <div class="row"><b>Notification dots and counts</b><span class="when">Off until you turn it on</span>
@@ -282,7 +426,7 @@
             <tr><th scope="row">Source code</th><td data-label="Nova">Closed.</td><td data-label="Vulcan" class="v">Public on GitHub, MIT license.</td></tr>
           </tbody>
         </table>
-      <p class="note">The Nova column comes from reading the code of the Nova Launcher 8.9.4 app (October 2026) without running it, so it shows what the app contains, not what it sent from any one phone. <a href="https://github.com/krishnanunnir/vulcan-launcher/blob/main/docs/nova-reference.md">How this was checked</a>.</p>
+      <p class="note">The Nova column comes from reading the code of the Nova Launcher 8.9.4 app (October 2026) without running it, so it shows what the app contains, not what it sent from any one phone. <a href="/nova-alternative">Read the full Vulcan vs Nova breakdown</a> or inspect <a href="https://github.com/krishnanunnir/vulcan-launcher/blob/main/docs/nova-reference.md">how this was checked</a>.</p>
     </div>
   </section>
 
@@ -294,14 +438,15 @@
         <li>Save a backup in your old launcher: in Nova, <strong>Backup &amp; import settings → Backup</strong>; in Lawnchair, <strong>⋮ → Create backup</strong>; in Octopi, <strong>General → Backup settings</strong>.</li>
         <li>In Vulcan, long-press an empty spot, then tap <strong>Settings → Backup &amp; restore → Import from another launcher</strong> and pick that file.</li>
       </ol>
+      <p><a class="more-link" href="/migrate">Full migration guide &amp; what transfers →</a></p>
     </div>
   </section>
 
   <section id="features">
     <div class="wrap split">
       <div class="shots">
-        <img src="screenshots/drawer.jpg" width="540" height="1200" loading="lazy" alt="App drawer with an alphabetical app grid and search field">
-        <img src="screenshots/settings.jpg" width="540" height="1200" loading="lazy" alt="Settings with the Vulcan logo and version above the home screen, drawer, folder and search options">
+        <img src="/screenshots/drawer.jpg" width="540" height="1200" loading="lazy" decoding="async" alt="App drawer with an alphabetical app grid and search field">
+        <img src="/screenshots/settings.jpg" width="540" height="1200" loading="lazy" decoding="async" alt="Settings with the Vulcan logo and version above the home screen, drawer, folder and search options">
       </div>
       <div>
         <h2>Small, not minimal.</h2>
@@ -313,6 +458,36 @@
         <div><dt>Long-press an app</dt><dd>Its shortcuts, notifications, app info or uninstall.</dd></div>
         <div><dt>The Now page</dt><dd>Swipe right on the first page for the date, music controls, upcoming events and favourite contacts.</dd></div>
       </dl>
+      <p><a class="more-link" href="/guide">Read the complete feature guide →</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq" class="well">
+    <div class="wrap">
+      <h2>Common questions.</h2>
+      <p class="intro">Plain answers about permissions, switching from Nova, benchmarks, and updates.</p>
+      <div class="faq">
+        <details open>
+          <summary>Does Vulcan really have no internet permission?</summary>
+          <p>Yes. Vulcan does not declare <code>android.permission.INTERNET</code> in its manifest, so Android blocks the app from opening network connections. Anyone can verify this on any release APK with <code>aapt2 dump permissions</code>. See the <a href="/permissions">full permissions audit</a>.</p>
+        </details>
+        <details>
+          <summary>Can I import my Nova Launcher, Lawnchair, or Octopi setup?</summary>
+          <p>Yes. Save a backup in Nova, Lawnchair, or Octopi, then open Vulcan <strong>Settings → Backup &amp; restore → Import from another launcher</strong>. Apps, folders, dock, grid size, most shortcuts and widgets, hidden and renamed apps, drawer tabs and folders, gestures, and icon shape transfer over. See the <a href="/migrate">step-by-step migration guide</a>.</p>
+        </details>
+        <details>
+          <summary>How fast is Vulcan compared to Nova Launcher?</summary>
+          <p>Measured on a Galaxy S23 (Android 17, 29 Nov 2026), Vulcan's cold start was 144&nbsp;ms versus Nova's 565&nbsp;ms (about 4× faster), and idle home-screen memory was 69&nbsp;MB versus Nova's 308&nbsp;MB. See all four charts on the <a href="/benchmark">launcher benchmark page</a>.</p>
+        </details>
+        <details>
+          <summary>Where can I download Vulcan and get updates?</summary>
+          <p>Install from <a href="https://f-droid.org/packages/dev.vulcanlauncher/">F-Droid</a>, add Vulcan to <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/krishnanunnir/vulcan-launcher">Obtainium</a> for instant GitHub Release updates, or download the APK directly. Requires Android 8.0 or newer.</p>
+        </details>
+        <details>
+          <summary>Is Vulcan free and open source?</summary>
+          <p>Yes. Every feature is free with no paid tier, no ads, and no trackers. The full Kotlin source code is public on <a href="https://github.com/krishnanunnir/vulcan-launcher">GitHub</a> under the MIT license.</p>
+        </details>
       </div>
     </div>
   </section>
@@ -320,26 +495,57 @@
   <section class="close">
     <div class="wrap">
       <h2>Press Home. Pick Vulcan.</h2>
-      <p>Get it on F-Droid, Obtainium, or download the APK. The wallpapers below were made for Vulcan and are free to use.</p>
+      <p>Get it on F-Droid, Obtainium, or download the APK. Seven bespoke wallpapers were made for Vulcan and are free to use — <a href="/wallpapers">preview all wallpapers</a> or download below.</p>
       <div class="actions">
         <a class="pill paper" href="https://github.com/krishnanunnir/vulcan-launcher/releases/latest/download/vulcan-launcher.apk">Download · 0.7 MB</a>
         <a class="pill" href="https://f-droid.org/packages/dev.vulcanlauncher/">Get it on F-Droid</a>
         <a class="pill" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/krishnanunnir/vulcan-launcher">Get it on Obtainium</a>
-        <a class="pill" href="wallpaper-dusk.jpg" download>Dusk wallpaper</a>
-        <a class="pill" href="wallpaper-ridge.jpg" download>Ridge wallpaper</a>
-        <a class="pill" href="wallpaper-backwater.jpg" download>Backwater wallpaper</a>
-        <a class="pill" href="wallpaper-dunes.jpg" download>Dunes wallpaper</a>
-        <a class="pill" href="wallpaper-aurora.jpg" download>Aurora wallpaper</a>
-        <a class="pill" href="wallpaper-fluid.jpg" download>Fluid wallpaper</a>
-        <a class="pill" href="wallpaper-topo.jpg" download>Topo wallpaper</a>
+        <a class="pill" href="/wallpapers">Browse 7 free wallpapers</a>
       </div>
     </div>
   </section>
 </main>
 
-<footer class="wrap">
-  <span>Vulcan · MIT license. Not affiliated with Nova Launcher. · <a href="privacy.html">Privacy policy</a></span>
-  <span><a href="https://github.com/krishnanunnir/vulcan-launcher">Source on GitHub</a> · <a href="https://discord.gg/SH4R7ERCVK">Discord</a> · <a href="https://github.com/krishnanunnir/vulcan-launcher/blob/main/docs/BUILDING.md">Build it yourself</a></span>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div class="footer-col">
+        <h3>Vulcan</h3>
+        <p style="margin:0;max-width:34ch;">Open-source Android home screen in 0.7&nbsp;MB. Zero third-party libraries, zero network permissions, MIT license.</p>
+      </div>
+      <div class="footer-col">
+        <h3>Guides &amp; Comparisons</h3>
+        <ul>
+          <li><a href="/nova-alternative">Vulcan vs Nova Launcher</a></li>
+          <li><a href="/migrate">Import from Nova, Lawnchair &amp; Octopi</a></li>
+          <li><a href="/guide">Complete feature guide</a></li>
+          <li><a href="/benchmark">Launcher benchmark</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>Privacy &amp; Tools</h3>
+        <ul>
+          <li><a href="/permissions">Permissions explained</a></li>
+          <li><a href="/privacy">Privacy policy</a></li>
+          <li><a href="/design/">Vulcan Designer</a></li>
+          <li><a href="/wallpapers">Free Android wallpapers</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>Community &amp; Source</h3>
+        <ul>
+          <li><a href="https://github.com/krishnanunnir/vulcan-launcher">Source on GitHub</a></li>
+          <li><a href="https://f-droid.org/packages/dev.vulcanlauncher/">F-Droid package</a></li>
+          <li><a href="https://discord.gg/SH4R7ERCVK">Discord</a></li>
+          <li><a href="https://github.com/krishnanunnir/vulcan-launcher/blob/main/docs/BUILDING.md">Build from source</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>Vulcan · MIT license. Not affiliated with Nova Launcher.</span>
+      <span><a href="/privacy">Privacy policy</a> · <a href="/permissions">Permissions</a> · <a href="/sitemap.xml">Sitemap</a></span>
+    </div>
+  </div>
 </footer>
 </body>
 </html>

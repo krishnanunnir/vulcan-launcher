@@ -3,10 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vulcan Designer — Preview and share your Android home screen</title>
-<meta name="description" content="Tweak Vulcan's settings with a live preview, then import the style on your phone. Runs in your browser; nothing is uploaded.">
+<title>Vulcan Designer — Preview &amp; Share Android Home Screens</title>
+<meta name="description" content="Customize Vulcan's looks, grids, dock, icon shapes, and colors live in your browser, then import the style link offline on your Android phone.">
+<meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="https://vulcanlauncher.dev/design/">
-<meta property="og:title" content="Vulcan Designer — Preview and share your Android home screen">
+<meta property="og:site_name" content="Vulcan">
+<meta property="og:title" content="Vulcan Designer — Preview &amp; Share Android Home Screens">
 <meta property="og:description" content="Customize Vulcan's looks, grids, dock, and colors in your browser and share or import the style link offline.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://vulcanlauncher.dev/design/">
@@ -14,12 +16,47 @@
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Vulcan Designer: interactive preview for customizing an Android home screen">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Vulcan Designer — Preview and share your Android home screen">
+<meta name="twitter:title" content="Vulcan Designer — Preview &amp; Share Android Home Screens">
 <meta name="twitter:description" content="Customize Vulcan's looks, grids, dock, and colors in your browser and share or import the style link offline.">
 <meta name="twitter:image" content="https://vulcanlauncher.dev/og-card.png">
 <link rel="icon" href="../favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png" sizes="180x180">
+<meta name="theme-color" content="#FFFFFF">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebApplication",
+      "@id": "https://vulcanlauncher.dev/design/#app",
+      "url": "https://vulcanlauncher.dev/design/",
+      "name": "Vulcan Designer",
+      "description": "Interactive browser tool to customize Vulcan's Android home screen looks, grids, dock, icon shapes, and colors, export JSON backups, or share offline style links.",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "Any",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "publisher": {
+        "@type": "Organization",
+        "@id": "https://vulcanlauncher.dev/#organization",
+        "name": "Vulcan",
+        "url": "https://vulcanlauncher.dev/",
+        "logo": { "@type": "ImageObject", "url": "https://vulcanlauncher.dev/icon.png", "width": 512, "height": 512 }
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://vulcanlauncher.dev/" },
+        { "@type": "ListItem", "position": 2, "name": "Vulcan Designer", "item": "https://vulcanlauncher.dev/design/" }
+      ]
+    }
+  ]
+}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&family=Roboto:wght@300;400;500&family=Roboto+Condensed&family=Noto+Serif&display=swap" rel="stylesheet">
@@ -284,11 +321,18 @@
   .col { isolation: isolate; }
   .card { border-radius: 24px; padding: 16px 20px; margin: 0 16px 12px; }
   .card h4 { margin: 0 0 10px; font-size: 14px; font-weight: 500; }
+  .seo-guide { margin-top: 56px; padding-top: 32px; border-top: 1px solid var(--rule); color: var(--ink-2); }
+  .seo-guide h2 { margin: 0 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); }
+  .seo-guide h3 { margin: 22px 0 8px; font-size: 16px; font-weight: 700; color: var(--ink); }
+  .seo-guide p { margin: 0 0 12px; max-width: 68ch; line-height: 1.55; }
+  .seo-guide ul { margin: 0 0 16px; padding-left: 20px; display: grid; gap: 6px; max-width: 68ch; }
+  .seo-guide li b { color: var(--ink); font-weight: 600; }
+  .seo-guide-links { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 18px; font-weight: 500; color: var(--ink); }
 </style>
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" href="../"><img src="../icon.png" alt="Vulcan home"></a>
+  <a class="brand" href="../"><img src="../icon.png" width="30" height="30" alt="Vulcan home"></a>
   <h1>Vulcan designer</h1>
   <div class="tools">
     <button class="btn ghost" id="openBtn" title="Start from a backup made on your phone"><span class="ms" aria-hidden="true">folder_open</span>Open backup</button>
@@ -330,6 +374,29 @@
       <p class="how">To use a style on your phone, copy its link and open <b>Settings → Backup &amp; restore → Import from URL</b> in Vulcan. Files stay in your browser.</p>
       <div class="tabs" role="tablist" aria-label="Settings categories" id="tabs"></div>
       <div id="groups" role="tabpanel" tabindex="0"></div>
+      <section class="seo-guide" aria-labelledby="designer-guide-title">
+        <h2 id="designer-guide-title">How Vulcan Designer works</h2>
+        <p>Vulcan Designer lets you preview and customize an Android home screen, dock, app drawer, folder style, and Now page directly in your browser. Everything runs locally — no backup file, wallpaper, or setting ever leaves your device.</p>
+        <h3>Six starting looks</h3>
+        <ul>
+          <li><b>Fresh install:</b> Vulcan's default layout with cobalt accents, labelled icons, and a search bar under the dock.</li>
+          <li><b>Appliance:</b> Warm stone wallpaper paired with framed panels for the dock and drawer.</li>
+          <li><b>Calm:</b> Sage wallpaper with round icons and hidden labels for a quiet home screen.</li>
+          <li><b>Samsung-like:</b> Squircle icons and a horizontally paged app drawer.</li>
+          <li><b>AMOLED:</b> Pure black panels and monochrome icons tuned for OLED screens.</li>
+          <li><b>Big and clear:</b> High-legibility large icons and large text labels.</li>
+        </ul>
+        <h3>Apply styles offline on Android</h3>
+        <p>Tap <b>Share link</b> to encode only your changed settings into a URL hash, then paste it into Vulcan under <b>Settings → Backup &amp; restore → Import from URL</b>. Your apps, folders, and widgets stay untouched while the look updates offline. You can also open an exported Vulcan JSON backup to preview your real apps, or hand the prompt from <b>AI assistant</b> to any LLM to generate a custom palette and grid.</p>
+        <div class="seo-guide-links">
+          <a href="../">Vulcan home</a>
+          <a href="../guide">Feature guide</a>
+          <a href="../nova-alternative">Vs Nova Launcher</a>
+          <a href="../migrate">Import from Nova, Lawnchair or Octopi</a>
+          <a href="../wallpapers">Free wallpapers</a>
+          <a href="../permissions">Permissions</a>
+        </div>
+      </section>
     </div>
   </section>
 </main>
@@ -345,7 +412,7 @@
   </div>
 </dialog>
 <dialog id="doneDlg" closedby="any" aria-labelledby="done-title">
-  <img src="../icon.png" alt="">
+  <img src="../icon.png" width="48" height="48" alt="">
   <h3 id="done-title">Downloaded. Now load it on your phone</h3>
   <ol class="steps">
     <li><span>Get <b id="doneName"></b> onto your phone.</span></li>

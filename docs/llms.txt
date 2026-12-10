@@ -1,0 +1,26 @@
+# Vulcan
+
+> Vulcan (`dev.vulcanlauncher`) is a free, MIT-licensed, open-source Android home-screen launcher in a ~0.7 MB APK with zero third-party runtime libraries and no `INTERNET` permission.
+
+## Key Facts (Measured & Verifiable)
+- **Download size:** ~0.7 MB (v0.35.2 release APK: 654.9 KB).
+- **Network access:** None. `INTERNET` is not declared in `AndroidManifest.xml` (verifiable via `aapt2 dump permissions`). No ads, analytics, crash reporting, or cloud services.
+- **Dependencies:** Zero third-party runtime libraries; built directly on Android platform APIs (`minSdk 26` / Android 8+, `targetSdk 36`).
+- **Benchmark (Galaxy S23, Android 17, 29 Nov 2026):**
+  - Cold start (median of 5 runs): Vulcan 144 ms vs Octopi 157 ms vs Lawnchair 467 ms vs Nova 565 ms (~4x faster than Nova).
+  - Idle home-screen memory (total PSS): Vulcan 69 MB vs Lawnchair 144 MB vs Nova 308 MB vs Octopi 376 MB.
+  - App drawer memory (total PSS): Vulcan 122 MB vs Lawnchair 173 MB vs Octopi 236 MB vs Nova 378 MB.
+  - Drawer scroll jank (120 Hz): Vulcan 1.5% vs Nova 2.1% vs Lawnchair 2.4% vs Octopi 4.0%.
+- **Migration support:** Imports home screens, folders, dock, grid size, shortcuts, widgets, hidden/renamed apps, drawer tabs/folders, gestures, and icon shapes from Nova Launcher, Lawnchair, and Octopi backups.
+- **Distribution:** F-Droid (`https://f-droid.org/packages/dev.vulcanlauncher/`), Obtainium, and GitHub Releases (`https://github.com/krishnanunnir/vulcan-launcher/releases`).
+
+## Pages
+- [Home](https://vulcanlauncher.dev/): Overview, six built-in starting looks, size and privacy summary, Nova comparison, and downloads.
+- [Nova Launcher Alternative](https://vulcanlauncher.dev/nova-alternative): Static analysis of Nova Launcher 8.9.4 (ads, analytics, 8-hour activity log, Instabridge AI) vs Vulcan, feature parity, and switching guide.
+- [Import from Nova, Lawnchair, or Octopi](https://vulcanlauncher.dev/migrate): Step-by-step migration guide and full matrix of what transfers vs what stays behind.
+- [Full Feature Guide](https://vulcanlauncher.dev/guide): Installing, layouts, app drawer, smart search, gestures, looks, badges, Now page, JSON backups, AI-assisted layouts, and known limitations.
+- [Privacy & Permissions](https://vulcanlauncher.dev/permissions): Every Android permission Vulcan can request, when each is asked, and how to verify zero internet permission with `aapt2`.
+- [Launcher Benchmark](https://vulcanlauncher.dev/benchmark): Galaxy S23 cold-start, RAM, and scroll-jank comparison plus v0.34–v0.35.2 release-over-release metrics.
+- [Vulcan Designer](https://vulcanlauncher.dev/design/): Interactive offline browser tool to customize looks, grids, dock, and colors, export JSON backups, or copy offline import links.
+- [Free Wallpapers](https://vulcanlauncher.dev/wallpapers): Seven bespoke Android wallpapers made for Vulcan, free to download and use.
+- [Privacy Policy](https://vulcanlauncher.dev/privacy): Formal privacy policy for `dev.vulcanlauncher`.

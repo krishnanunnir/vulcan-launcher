@@ -1,19 +1,148 @@
-<!doctype html><html lang='en'><meta charset='utf-8'>
-<meta name='viewport' content='width=device-width, initial-scale=1'>
-<title>Vulcan Privacy Policy</title>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
-<style>body{margin:48px auto;padding:0 24px;max-width:66ch;background:#fff;color:#15171A;font:17px/1.65 Figtree,system-ui,sans-serif}h1{font-size:40px;font-weight:800;letter-spacing:-.03em;line-height:1.05}h2{font-size:22px;font-weight:800;letter-spacing:-.02em;margin-top:40px;padding-top:20px;border-top:1px solid #DDD9D0}a{color:inherit;text-underline-offset:.2em}p{white-space:pre-line}::selection{background:#2B50E8;color:#fff}:focus-visible{outline:2px solid #15171A;outline-offset:3px}</style><main>
-<h1>Vulcan Privacy Policy</h1><p>Updated: 7 November 2026</p>
-<p>Vulcan (dev.vulcanlauncher) is an Android home screen developed by Krishnanunni R and contributors. Privacy contact and support: krishnanunnir97@gmail.com.</p>
-<h2>No data is sent to us</h2><p>Vulcan has no INTERNET permission and contains no advertising, analytics, crash-reporting or tracking SDKs. We do not receive, sell or transmit your personal data. Vulcan has no account or cloud service.</p>
-<h2>Data used on your device</h2><p>Vulcan reads installed, launchable apps and Android profiles to display and open them. It stores your layout, settings, hidden apps, drawer groups, custom labels and icons, and counts of apps opened through Vulcan for local sorting and suggestions. These records stay in Android app-private storage.</p>
-<p>Optional contacts and calendar access lets Vulcan search contacts, show favourite contacts, and show upcoming events. Optional approximate location access reads a last-known location to calculate sunset and sunrise on the device. The coordinates are saved locally in settings. These permissions are requested when you enable the relevant feature and can be revoked in Android settings.</p>
-<p>Optional notification access reads active notifications, including their app, title and text, for badges, notification previews and media controls. Active notifications are held in memory rather than saved to a notification history. You can revoke this access in Android settings.</p>
-<h2>Accessibility service</h2><p>Vulcan uses the AccessibilityService API only to perform a system action you request through a gesture or shortcut: screen lock, recent apps, notifications, quick settings or the power menu. The service cannot retrieve screen content and does not record interactions or collect or share personal data. It is optional, disabled until you enable it, and can be disabled in Android Accessibility settings. Vulcan shows a separate disclosure before directing you to enable this service.</p>
-<h2>Files, backups and sharing</h2><p>You choose files through Android&#x27;s system picker to import launcher backups or custom icons. Vulcan saves configuration and up to three rotating automatic backups in app-private storage. If a layout cannot be read, it may retain the unreadable layout locally for recovery.</p>
-<p>Backups you export are readable JSON files and may include app names and identifiers, layout, settings and app launch counts. They never include the saved coordinates. They are saved only to the destination you choose in Android&#x27;s file picker. A cloud document provider you choose may upload the file under its own privacy policy. Anyone you give the file to can read it.</p>
-<p>When you share a contributor character card, the app you choose receives temporary read access to that card. When you ask for web or voice search, open a contact or app, set an alarm or timer, or choose a wallpaper provider or widget, Android passes the requested action and relevant information to that other app. That app&#x27;s privacy policy applies. Vulcan does not send these requests to its developer.</p>
-<h2>Retention and deletion</h2><p>Settings, layout, customizations, local launch counts and saved coordinates remain until you change or clear them. Revoking a permission stops future access but does not erase settings or files already saved. To remove all Vulcan app-private data, use Android Settings &gt; Apps &gt; Vulcan &gt; Storage &gt; Clear storage, or uninstall Vulcan. Android system backup and device-to-device transfer are disabled for Vulcan. Exported backups and cards saved or shared outside Vulcan must be deleted separately from their chosen destinations.</p>
-<h2>Security</h2><p>Vulcan relies on Android&#x27;s app sandbox for local data protection. App-private files are not exposed to other apps by Vulcan, apart from temporary access to a character card when you explicitly share it. Exported backups are not encrypted by Vulcan; choose their destination and recipients carefully.</p>
-<h2>Changes and questions</h2><p>This policy will be updated when Vulcan&#x27;s data handling changes. Contact krishnanunnir97@gmail.com for privacy questions or support. Source code and issue tracker: https://github.com/krishnanunnir/vulcan-launcher.</p>
-<p><a href='./'>Vulcan home</a></p></main></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vulcan Privacy Policy — No Internet Permission or Trackers</title>
+<meta name="description" content="Privacy policy for Vulcan (dev.vulcanlauncher). Zero INTERNET permission, no ads, no analytics, no accounts, and clear opt-in device permissions.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://vulcanlauncher.dev/privacy">
+<meta property="og:site_name" content="Vulcan">
+<meta property="og:title" content="Vulcan Privacy Policy — No Internet Permission or Trackers">
+<meta property="og:description" content="Vulcan has no INTERNET permission and contains no ads, analytics, crash-reporting, or tracking SDKs.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://vulcanlauncher.dev/privacy">
+<meta property="og:image" content="https://vulcanlauncher.dev/og-card.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Vulcan Privacy Policy — No Internet Permission or Trackers">
+<meta name="twitter:description" content="Vulcan has no INTERNET permission and contains no ads, analytics, or tracking SDKs.">
+<meta name="twitter:image" content="https://vulcanlauncher.dev/og-card.png">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://vulcanlauncher.dev/privacy#webpage",
+      "url": "https://vulcanlauncher.dev/privacy",
+      "name": "Vulcan Privacy Policy",
+      "description": "Privacy policy for Vulcan (dev.vulcanlauncher), an offline Android launcher with no INTERNET permission.",
+      "dateModified": "2026-11-07",
+      "inLanguage": "en",
+      "isPartOf": { "@id": "https://vulcanlauncher.dev/#website" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://vulcanlauncher.dev/" },
+        { "@type": "ListItem", "position": 2, "name": "Privacy policy", "item": "https://vulcanlauncher.dev/privacy" }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/"><img src="/icon.png" width="30" height="30" alt="">Vulcan</a>
+    <nav class="main-nav" aria-label="Primary">
+      <a href="/nova-alternative">Vs Nova</a>
+      <a href="/migrate">Migrate</a>
+      <a href="/guide">Guide</a>
+      <a href="/permissions">Permissions</a>
+      <a href="/benchmark">Benchmark</a>
+      <a href="/design/">Designer</a>
+      <a href="https://github.com/krishnanunnir/vulcan-launcher">GitHub</a>
+    </nav>
+  </header>
+  <nav class="crumb" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="/">Home</a></li>
+      <li aria-current="page">Privacy policy</li>
+    </ol>
+  </nav>
+</div>
+
+<main>
+  <div class="wrap page-hero">
+    <div class="prose">
+      <p class="kicker">Privacy policy</p>
+      <h1>Vulcan Privacy Policy</h1>
+      <p class="meta-line">Updated: 7 November 2026 · Package: <code>dev.vulcanlauncher</code> · See also the <a href="/permissions">full Android permissions breakdown</a>.</p>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap prose">
+      <p>Vulcan (<code>dev.vulcanlauncher</code>) is an Android home screen developed by Krishnanunni R and contributors. Privacy contact and support: <a href="mailto:krishnanunnir97@gmail.com">krishnanunnir97@gmail.com</a>.</p>
+
+      <h2>No data is sent to us</h2>
+      <p>Vulcan has no <code>INTERNET</code> permission and contains no advertising, analytics, crash-reporting or tracking SDKs. We do not receive, sell or transmit your personal data. Vulcan has no account or cloud service.</p>
+
+      <h2>Data used on your device</h2>
+      <p>Vulcan reads installed, launchable apps and Android profiles to display and open them. It stores your layout, settings, hidden apps, drawer groups, custom labels and icons, and counts of apps opened through Vulcan for local sorting and suggestions. These records stay in Android app-private storage.</p>
+      <p>Optional contacts and calendar access lets Vulcan search contacts, show favourite contacts, and show upcoming events. Optional approximate location access reads a last-known location to calculate sunset and sunrise on the device. The coordinates are saved locally in settings. These permissions are requested when you enable the relevant feature and can be revoked in Android settings.</p>
+      <p>Optional notification access reads active notifications, including their app, title and text, for badges, notification previews and media controls. Active notifications are held in memory rather than saved to a notification history. You can revoke this access in Android settings.</p>
+
+      <h2>Accessibility service</h2>
+      <p>Vulcan uses the AccessibilityService API only to perform a system action you request through a gesture or shortcut: screen lock, recent apps, notifications, quick settings or the power menu. The service cannot retrieve screen content and does not record interactions or collect or share personal data. It is optional, disabled until you enable it, and can be disabled in Android Accessibility settings. Vulcan shows a separate disclosure before directing you to enable this service.</p>
+
+      <h2>Files, backups and sharing</h2>
+      <p>You choose files through Android&#x27;s system picker to import launcher backups or custom icons. Vulcan saves configuration and up to three rotating automatic backups in app-private storage. If a layout cannot be read, it may retain the unreadable layout locally for recovery.</p>
+      <p>Backups you export are readable JSON files and may include app names and identifiers, layout, settings and app launch counts. They never include the saved coordinates. They are saved only to the destination you choose in Android&#x27;s file picker. A cloud document provider you choose may upload the file under its own privacy policy. Anyone you give the file to can read it.</p>
+      <p>When you share a contributor character card, the app you choose receives temporary read access to that card. When you ask for web or voice search, open a contact or app, set an alarm or timer, or choose a wallpaper provider or widget, Android passes the requested action and relevant information to that other app. That app&#x27;s privacy policy applies. Vulcan does not send these requests to its developer.</p>
+
+      <h2>Retention and deletion</h2>
+      <p>Settings, layout, customizations, local launch counts and saved coordinates remain until you change or clear them. Revoking a permission stops future access but does not erase settings or files already saved. To remove all Vulcan app-private data, use Android Settings &gt; Apps &gt; Vulcan &gt; Storage &gt; Clear storage, or uninstall Vulcan. Android system backup and device-to-device transfer are disabled for Vulcan. Exported backups and cards saved or shared outside Vulcan must be deleted separately from their chosen destinations.</p>
+
+      <h2>Security</h2>
+      <p>Vulcan relies on Android&#x27;s app sandbox for local data protection. App-private files are not exposed to other apps by Vulcan, apart from temporary access to a character card when you explicitly share it. Exported backups are not encrypted by Vulcan; choose their destination and recipients carefully.</p>
+
+      <h2>Changes and questions</h2>
+      <p>This policy will be updated when Vulcan&#x27;s data handling changes. Contact <a href="mailto:krishnanunnir97@gmail.com">krishnanunnir97@gmail.com</a> for privacy questions or support. Source code and issue tracker: <a href="https://github.com/krishnanunnir/vulcan-launcher">https://github.com/krishnanunnir/vulcan-launcher</a>.</p>
+    </div>
+  </section>
+
+  <section class="well">
+    <div class="wrap">
+      <h2>Related privacy resources</h2>
+      <div class="related-grid">
+        <a class="related-card" href="/permissions">
+          <b>Android permissions audit</b>
+          <span>Every permission Vulcan can request, when each is asked, and how to verify zero internet access with aapt2.</span>
+        </a>
+        <a class="related-card" href="/nova-alternative">
+          <b>Vulcan vs Nova Launcher</b>
+          <span>What Nova 8.9.4 collects and uploads compared with Vulcan's offline-only manifest.</span>
+        </a>
+        <a class="related-card" href="/">
+          <b>Vulcan home</b>
+          <span>Download the 0.7 MB open-source Android launcher from F-Droid, Obtainium, or GitHub.</span>
+        </a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-bottom">
+      <span>Vulcan · MIT license. Not affiliated with Nova Launcher.</span>
+      <span><a href="/">Home</a> · <a href="/permissions">Permissions</a> · <a href="/guide">Guide</a> · <a href="https://github.com/krishnanunnir/vulcan-launcher">GitHub</a></span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Import from Nova, Lawnchair &amp; Octopi into Vulcan</title>
+<meta name="description" content="Step-by-step guide to import your Android home screen, folders, dock, widgets, drawer tabs, and gestures from Nova, Lawnchair, or Octopi into Vulcan.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://vulcanlauncher.dev/migrate">
+<meta property="og:site_name" content="Vulcan">
+<meta property="og:title" content="Import from Nova, Lawnchair &amp; Octopi into Vulcan">
+<meta property="og:description" content="Bring your apps, folders, dock, grid size, widgets, drawer tabs, hidden apps, and gestures from Nova, Lawnchair, or Octopi into Vulcan.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://vulcanlauncher.dev/migrate">
+<meta property="og:image" content="https://vulcanlauncher.dev/og-card.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Guide to importing Nova, Lawnchair, and Octopi backups into Vulcan">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Import from Nova, Lawnchair &amp; Octopi into Vulcan">
+<meta name="twitter:description" content="Move your Android home screen layout, dock, widgets, drawer tabs, and gestures from Nova, Lawnchair, or Octopi into Vulcan.">
+<meta name="twitter:image" content="https://vulcanlauncher.dev/og-card.png">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "HowTo",
+      "@id": "https://vulcanlauncher.dev/migrate#howto",
+      "name": "How to import a Nova, Lawnchair, or Octopi backup into Vulcan",
+      "description": "Transfer your Android home screen apps, folders, dock, grid size, widgets, drawer tabs, hidden apps, gestures, and icon shape from Nova Launcher, Lawnchair, or Octopi into Vulcan.",
+      "totalTime": "PT2M",
+      "image": "https://vulcanlauncher.dev/og-card.png",
+      "step": [
+        {
+          "@type": "HowToStep",
+          "position": 1,
+          "name": "Export a backup from your current launcher",
+          "text": "In Nova, open Nova Settings -> Backup & import settings -> Backup. In Lawnchair, open Lawnchair settings -> three-dot menu -> Create backup with 'Layout and settings' ticked. In Octopi, open Octopi settings -> General -> Backup settings to save an OtpLauncher zip file."
+        },
+        {
+          "@type": "HowToStep",
+          "position": 2,
+          "name": "Open Vulcan's importer",
+          "text": "On first launch, tap Import from another launcher. Later, long-press an empty spot on the home screen and open Settings -> Backup & restore -> Import from another launcher."
+        },
+        {
+          "@type": "HowToStep",
+          "position": 3,
+          "name": "Review the preview and import",
+          "text": "Pick the backup file. Vulcan detects which launcher created it and previews everything that will come over before changing your home screen. Tap Import to apply; your previous Vulcan layout is kept as an automatic backup."
+        },
+        {
+          "@type": "HowToStep",
+          "position": 4,
+          "name": "Approve widget binding once",
+          "text": "Android prompts once to allow Vulcan to recreate your widgets in their saved positions. Widgets that have configuration screens ask for their options again, and any skipped widget stays as a 'Tap to add' placeholder."
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://vulcanlauncher.dev/migrate#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Will importing overwrite my existing Vulcan layout permanently?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. Vulcan previews what will come over before changing anything and keeps your previous layout as one of its rotating automatic backups."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Why does Android ask permission when widgets are imported?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Android ties widget bindings to the launcher package that created them, so a new launcher must ask Android once to recreate each widget in its saved spot."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can Vulcan import from Samsung One UI Home, Pixel Launcher, or Niagara?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. Android isolates each launcher's private layout data, so Vulcan can only import from launchers that export readable backup files: Nova Launcher, Lawnchair, and Octopi."
+          }
+        }
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://vulcanlauncher.dev/" },
+        { "@type": "ListItem", "position": 2, "name": "Import from Nova, Lawnchair & Octopi", "item": "https://vulcanlauncher.dev/migrate" }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/"><img src="/icon.png" width="30" height="30" alt="">Vulcan</a>
+    <nav class="main-nav" aria-label="Primary">
+      <a href="/nova-alternative">Vs Nova</a>
+      <a href="/migrate" aria-current="page">Migrate</a>
+      <a href="/guide">Guide</a>
+      <a href="/permissions">Permissions</a>
+      <a href="/benchmark">Benchmark</a>
+      <a href="/design/">Designer</a>
+      <a href="https://github.com/krishnanunnir/vulcan-launcher">GitHub</a>
+    </nav>
+  </header>
+  <nav class="crumb" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="/">Home</a></li>
+      <li aria-current="page">Migrate to Vulcan</li>
+    </ol>
+  </nav>
+</div>
+
+<main>
+  <div class="wrap page-hero">
+    <p class="kicker">Launcher migration guide</p>
+    <h1>Import your layout from Nova, Lawnchair, or Octopi.</h1>
+    <p class="lede">Bring your apps, folders, dock, grid size (including half-cell subgrid), widgets, drawer tabs, hidden and renamed apps, gestures, and icon shape into Vulcan — completely offline.</p>
+    <div class="actions">
+      <a class="pill go" href="https://github.com/krishnanunnir/vulcan-launcher/releases/latest/download/vulcan-launcher.apk">Download Vulcan · 0.7 MB</a>
+      <a class="pill" href="/nova-alternative">Compare Vulcan vs Nova</a>
+    </div>
+  </div>
+
+  <section id="export-steps">
+    <div class="wrap">
+      <h2>Step 1: Export a backup in your current launcher</h2>
+      <p class="intro">Save a backup file to your phone's storage using your current launcher's built-in backup screen.</p>
+      <div class="card-grid three">
+        <div class="card">
+          <h3>Nova Launcher</h3>
+          <p>Open <strong>Nova Settings → Backup &amp; import settings → Backup</strong> and save the <code>.novabackup</code> file anywhere in Downloads or Documents.</p>
+        </div>
+        <div class="card">
+          <h3>Lawnchair</h3>
+          <p>Open <strong>Lawnchair settings → ⋮ → Create backup</strong>, make sure <strong>Layout and settings</strong> is ticked, and save the backup archive.</p>
+        </div>
+        <div class="card">
+          <h3>Octopi Launcher</h3>
+          <p>Open <strong>Octopi settings → General → Backup settings</strong> and save the backup (an <code>OtpLauncher_….zip</code> file).</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="import-steps" class="well">
+    <div class="wrap">
+      <h2>Step 2: Import the file into Vulcan</h2>
+      <p class="intro">Vulcan detects the launcher format automatically and previews everything before making changes.</p>
+      <ol class="steps three">
+        <li><strong>Open the importer:</strong> on first launch, tap <strong>Import from another launcher</strong>. On an existing install, long-press an empty spot on the home screen and open <strong>Settings → Backup &amp; restore → Import from another launcher</strong>.</li>
+        <li><strong>Preview &amp; confirm:</strong> pick your backup file in Android's system file picker. Vulcan shows what will come over before changing your home screen. Tap <strong>Import</strong>; your old Vulcan layout is saved as an automatic backup.</li>
+        <li><strong>Restore widgets:</strong> Android asks once whether Vulcan may add widgets. Each widget is recreated in its original position. Widgets with setup screens (such as clocks or notes) ask for their options again, and any widget you skip remains as a <strong>Tap to add</strong> spot.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="what-transfers">
+    <div class="wrap">
+      <h2>What transfers vs what stays behind</h2>
+      <p class="intro">A transparent look at everything Vulcan imports and the few launcher-specific items that remain behind.</p>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Category</th>
+              <th scope="col">Transfers to Vulcan</th>
+              <th scope="col">Stays behind</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Home screen &amp; dock</th>
+              <td class="v">Apps, folders, dock items, desktop grid size (with half-cell subgrid where used), most shortcuts, and widgets (recreated in place).</td>
+              <td>The old launcher's own built-in widgets or special icons (for example Octopi's "open drawer" icon), apps no longer installed on the phone, and from Octopi: folders in the dock and widget stacks.</td>
+            </tr>
+            <tr>
+              <th scope="row">App drawer</th>
+              <td class="v">Hidden apps, renamed apps, drawer transparency, and from Nova: drawer tabs, drawer folders (joined to matching Vulcan tabs), drawer search, keyboard, and search bar placement.</td>
+              <td>Smart folders, Octopi drawer folders, and Lawnchair work-profile drawer settings.</td>
+            </tr>
+            <tr>
+              <th scope="row">Gestures &amp; look</th>
+              <td class="v">Gestures whenever Vulcan has a matching action, plus your icon shape.</td>
+              <td>Gestures with no Vulcan equivalent (such as Google Lens), icon packs, custom per-app icon images, themes, and wallpaper.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">After importing your layout, re-select your icon pack in <strong>Settings → Style → Look &amp; feel → Icon pack</strong>, or tune the entire look in <a href="/design/">Vulcan Designer</a>.</p>
+    </div>
+  </section>
+
+  <section id="faq" class="well">
+    <div class="wrap">
+      <h2>Migration FAQ</h2>
+      <div class="faq">
+        <details open>
+          <summary>Will importing overwrite my existing Vulcan layout permanently?</summary>
+          <p>No. Vulcan shows a preview first and keeps up to three rotating automatic backups in app-private storage, so you can revert if you don't like the result.</p>
+        </details>
+        <details>
+          <summary>Why do some widgets ask for configuration again?</summary>
+          <p>Android binds widget IDs to the launcher app that created them. Vulcan places every widget back at its exact grid coordinates and size, and Android prompts once to recreate them.</p>
+        </details>
+        <details>
+          <summary>Can I import from Pixel Launcher, Samsung One UI, or Niagara?</summary>
+          <p>No. Each launcher's home screen database is private to that app on Android, so Vulcan can only read backup files explicitly exported by Nova Launcher, Lawnchair, or Octopi.</p>
+        </details>
+        <details>
+          <summary>Can I back up my Vulcan setup and move it to a new phone?</summary>
+          <p>Yes. Use <strong>Settings → Backup &amp; restore → Back up to a file…</strong> to save a plain, readable JSON file, copy it to your new phone, and load it with <strong>Restore from a file…</strong>. See the <a href="/guide#ai-layouts">JSON backup guide</a>.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Keep reading</h2>
+      <div class="related-grid">
+        <a class="related-card" href="/nova-alternative">
+          <b>Vulcan vs Nova Launcher</b>
+          <span>See why Nova users switch: telemetry audit, ad SDK breakdown, and feature parity.</span>
+        </a>
+        <a class="related-card" href="/guide">
+          <b>Complete Vulcan guide</b>
+          <span>Master smart search, 2-finger gestures, stacked widgets, and AI-assisted JSON layouts.</span>
+        </a>
+        <a class="related-card" href="/design/">
+          <b>Vulcan Designer</b>
+          <span>Pick one of six starting looks or tune your imported backup visually in your browser.</span>
+        </a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div class="footer-col">
+        <h3>Vulcan</h3>
+        <p style="margin:0;max-width:34ch;">Open-source Android home screen in 0.7&nbsp;MB. Zero third-party libraries, zero network permissions, MIT license.</p>
+      </div>
+      <div class="footer-col">
+        <h3>Guides &amp; Comparisons</h3>
+        <ul>
+          <li><a href="/nova-alternative">Vulcan vs Nova Launcher</a></li>
+          <li><a href="/migrate">Import from Nova, Lawnchair &amp; Octopi</a></li>
+          <li><a href="/guide">Complete feature guide</a></li>
+          <li><a href="/benchmark">Launcher benchmark</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>Privacy &amp; Tools</h3>
+        <ul>
+          <li><a href="/permissions">Permissions explained</a></li>
+          <li><a href="/privacy">Privacy policy</a></li>
+          <li><a href="/design/">Vulcan Designer</a></li>
+          <li><a href="/wallpapers">Free Android wallpapers</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>Community &amp; Source</h3>
+        <ul>
+          <li><a href="https://github.com/krishnanunnir/vulcan-launcher">Source on GitHub</a></li>
+          <li><a href="https://f-droid.org/packages/dev.vulcanlauncher/">F-Droid package</a></li>
+          <li><a href="https://discord.gg/SH4R7ERCVK">Discord</a></li>
+          <li><a href="https://github.com/krishnanunnir/vulcan-launcher/blob/main/docs/BUILDING.md">Build from source</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>Vulcan · MIT license. Not affiliated with Nova Launcher, Lawnchair, or Octopi.</span>
+      <span><a href="/">Home</a> · <a href="/privacy">Privacy policy</a> · <a href="/sitemap.xml">Sitemap</a></span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
