@@ -21,9 +21,9 @@
 <meta name="twitter:title" content="Vulcan vs Nova, Lawnchair &amp; Octopi — Launcher Benchmark">
 <meta name="twitter:description" content="Galaxy S23 measurements: 144 ms cold start (4× faster than Nova) and 69 MB idle RAM (vs 308 MB).">
 <meta name="twitter:image" content="https://vulcanlauncher.dev/og-card.png">
-<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
-<link rel="icon" href="/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -33,13 +33,23 @@
   "@context": "https://schema.org",
   "@graph": [
     {
+      "@type": "WebPage",
+      "@id": "https://vulcanlauncher.dev/benchmark#webpage",
+      "url": "https://vulcanlauncher.dev/benchmark",
+      "name": "Vulcan vs Nova, Lawnchair & Octopi — Launcher Benchmark",
+      "inLanguage": "en",
+      "isPartOf": { "@id": "https://vulcanlauncher.dev/#website" },
+      "breadcrumb": { "@id": "https://vulcanlauncher.dev/benchmark#breadcrumb" },
+      "mainEntity": { "@id": "https://vulcanlauncher.dev/benchmark#article" }
+    },
+    {
       "@type": "TechArticle",
       "@id": "https://vulcanlauncher.dev/benchmark#article",
-      "mainEntityOfPage": { "@type": "WebPage", "@id": "https://vulcanlauncher.dev/benchmark" },
+      "mainEntityOfPage": { "@id": "https://vulcanlauncher.dev/benchmark#webpage" },
       "headline": "Vulcan vs Nova, Lawnchair & Octopi — Android Launcher Benchmark",
       "description": "Galaxy S23 measurements comparing Vulcan 0.33.1, Nova 9.0.2, Lawnchair 15 Beta 3, and Octopi 1.955 on cold start time, home screen RAM, drawer RAM, and 120 Hz scroll jank, plus Vulcan v0.34 to v0.35.2 release metrics.",
       "datePublished": "2026-11-29",
-      "dateModified": "2026-12-10",
+      "dateModified": "2026-12-09",
       "inLanguage": "en",
       "image": ["https://vulcanlauncher.dev/og-card.png"],
       "author": { "@type": "Person", "name": "Krishnanunni R", "url": "https://github.com/krishnanunnir" },
@@ -58,7 +68,7 @@
       "description": "ADB benchmark measurements of cold start time (median of 5 runs), idle home screen total PSS memory, app drawer total PSS memory, and 120 Hz drawer scroll jank for Vulcan 0.33.1, Nova 9.0.2, Lawnchair 15 Beta 3, and Octopi 1.955 on a Galaxy S23 running Android 17.",
       "url": "https://vulcanlauncher.dev/benchmark",
       "license": "https://opensource.org/license/mit",
-      "dateModified": "2026-12-10",
+      "dateModified": "2026-12-09",
       "creator": { "@type": "Person", "name": "Krishnanunni R" },
       "variableMeasured": [
         "Cold start time (ms)",
@@ -69,6 +79,7 @@
     },
     {
       "@type": "BreadcrumbList",
+      "@id": "https://vulcanlauncher.dev/benchmark#breadcrumb",
       "itemListElement": [
         { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://vulcanlauncher.dev/" },
         { "@type": "ListItem", "position": 2, "name": "Benchmark", "item": "https://vulcanlauncher.dev/benchmark" }
@@ -142,7 +153,7 @@
   .related-card b { display: block; font-size: 16px; font-weight: 700; margin-bottom: 4px; }
   .related-card span { display: block; font-size: 14.5px; color: var(--muted); }
 
-  footer.site-footer { border-top: 1px solid var(--line); padding: 32px 0 40px; margin-top: 48px; color: var(--muted); font-size: 14px; }
+  footer.site-footer { border-top: 1px solid var(--line); padding: 36px 0 40px; margin-top: 48px; color: var(--muted); font-size: 14px; }
   .footer-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; }
 
   /* README images (?chart=N, &theme=dark): GitHub's page colours, no card, larger type */
@@ -169,20 +180,20 @@
 <body>
 <div class="wrap site-chrome">
   <header class="top">
-    <a class="brand" href="/"><img src="/icon.png" width="30" height="30" alt="">Vulcan</a>
+    <a class="brand" href="./"><img src="icon.svg" width="30" height="30" alt="">Vulcan</a>
     <nav class="main-nav" aria-label="Primary">
-      <a href="/nova-alternative">Vs Nova</a>
-      <a href="/migrate">Migrate</a>
-      <a href="/guide">Guide</a>
-      <a href="/permissions">Permissions</a>
-      <a href="/benchmark" aria-current="page">Benchmark</a>
-      <a href="/design/">Designer</a>
-      <a href="https://github.com/krishnanunnir/vulcan-launcher">GitHub</a>
+      <a href="nova-alternative">Vs Nova</a>
+      <a href="migrate">Migrate</a>
+      <a href="guide">Guide</a>
+      <a href="permissions">Permissions</a>
+      <a href="benchmark" aria-current="page">Benchmark</a>
+      <a href="design/">Designer</a>
+      <a href="download">Download</a>
     </nav>
   </header>
   <nav class="crumb" aria-label="Breadcrumb">
     <ol>
-      <li><a href="/">Home</a></li>
+      <li><a href="./">Home</a></li>
       <li aria-current="page">Benchmark</li>
     </ol>
   </nav>
@@ -191,7 +202,7 @@
 <main class="wrap">
   <div class="hero">
     <div class="hero-head">
-      <img src="/icon.svg" width="42" height="42" alt="">
+      <img src="icon.svg" width="42" height="42" alt="">
       <h1>Vulcan vs other Android launchers</h1>
     </div>
     <p class="sub">Galaxy S23, Android 17, measured over adb on 29 Nov 2026. Shorter bars are better.</p>
@@ -271,17 +282,17 @@
   <section class="sec">
     <h2>Keep reading</h2>
     <div class="related-grid">
-      <a class="related-card" href="/nova-alternative">
+      <a class="related-card" href="nova-alternative">
         <b>Vulcan vs Nova Launcher</b>
         <span>Static analysis of Nova 8.9.4's ads, trackers, and 8-hour activity log compared with Vulcan.</span>
       </a>
-      <a class="related-card" href="/migrate">
+      <a class="related-card" href="migrate">
         <b>Import from Nova, Lawnchair or Octopi</b>
         <span>Move your apps, folders, dock, widgets, drawer tabs, and gestures in two steps.</span>
       </a>
-      <a class="related-card" href="/permissions">
-        <b>Privacy &amp; permissions audit</b>
-        <span>Every permission Vulcan can ask for and how to verify zero internet access yourself.</span>
+      <a class="related-card" href="changelog">
+        <b>Release changelog</b>
+        <span>Performance improvements and fixes across every Vulcan release.</span>
       </a>
     </div>
   </section>
@@ -290,7 +301,7 @@
 <footer class="site-footer">
   <div class="wrap footer-bottom">
     <span>Vulcan · MIT license. Not affiliated with Nova Launcher, Lawnchair, or Octopi.</span>
-    <span><a href="/">Home</a> · <a href="/guide">Guide</a> · <a href="/design/">Designer</a> · <a href="/privacy">Privacy policy</a></span>
+    <span><a href="./">Home</a> · <a href="guide">Guide</a> · <a href="design/">Designer</a> · <a href="wallpapers">Wallpapers</a> · <a href="download">Download</a> · <a href="privacy">Privacy policy</a></span>
   </div>
 </footer>
 

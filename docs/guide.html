@@ -21,22 +21,32 @@
 <meta name="twitter:title" content="Vulcan Guide — Features, Install, Search, Gestures &amp; AI">
 <meta name="twitter:description" content="Install Vulcan via F-Droid, Obtainium, or APK and explore grids, drawer tabs, smart search, gestures, and AI-assisted JSON layouts.">
 <meta name="twitter:image" content="https://vulcanlauncher.dev/og-card.png">
-<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
-<link rel="icon" href="/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="site.css?v=2">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@graph": [
     {
+      "@type": "WebPage",
+      "@id": "https://vulcanlauncher.dev/guide#webpage",
+      "url": "https://vulcanlauncher.dev/guide",
+      "name": "Vulcan Guide — Features, Install, Search, Gestures & AI",
+      "inLanguage": "en",
+      "isPartOf": { "@id": "https://vulcanlauncher.dev/#website" },
+      "breadcrumb": { "@id": "https://vulcanlauncher.dev/guide#breadcrumb" },
+      "mainEntity": { "@id": "https://vulcanlauncher.dev/guide#article" }
+    },
+    {
       "@type": "TechArticle",
       "@id": "https://vulcanlauncher.dev/guide#article",
-      "mainEntityOfPage": { "@type": "WebPage", "@id": "https://vulcanlauncher.dev/guide" },
+      "mainEntityOfPage": { "@id": "https://vulcanlauncher.dev/guide#webpage" },
       "headline": "Vulcan Guide — Complete Features, Install Options, Smart Search, Gestures & AI Layouts",
       "description": "Full guide to installing and using Vulcan, a 0.7 MB open-source Android launcher with no internet permission.",
       "datePublished": "2026-12-10",
@@ -65,6 +75,7 @@
     },
     {
       "@type": "BreadcrumbList",
+      "@id": "https://vulcanlauncher.dev/guide#breadcrumb",
       "itemListElement": [
         { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://vulcanlauncher.dev/" },
         { "@type": "ListItem", "position": 2, "name": "Guide", "item": "https://vulcanlauncher.dev/guide" }
@@ -77,20 +88,20 @@
 <body>
 <div class="wrap">
   <header class="top">
-    <a class="brand" href="/"><img src="/icon.png" width="30" height="30" alt="">Vulcan</a>
+    <a class="brand" href="./"><img src="icon.svg" width="30" height="30" alt="">Vulcan</a>
     <nav class="main-nav" aria-label="Primary">
-      <a href="/nova-alternative">Vs Nova</a>
-      <a href="/migrate">Migrate</a>
-      <a href="/guide" aria-current="page">Guide</a>
-      <a href="/permissions">Permissions</a>
-      <a href="/benchmark">Benchmark</a>
-      <a href="/design/">Designer</a>
-      <a href="https://github.com/krishnanunnir/vulcan-launcher">GitHub</a>
+      <a href="nova-alternative">Vs Nova</a>
+      <a href="migrate">Migrate</a>
+      <a href="guide" aria-current="page">Guide</a>
+      <a href="permissions">Permissions</a>
+      <a href="benchmark">Benchmark</a>
+      <a href="design/">Designer</a>
+      <a href="download">Download</a>
     </nav>
   </header>
   <nav class="crumb" aria-label="Breadcrumb">
     <ol>
-      <li><a href="/">Home</a></li>
+      <li><a href="./">Home</a></li>
       <li aria-current="page">Guide</li>
     </ol>
   </nav>
@@ -114,7 +125,7 @@
   <section id="install" class="well">
     <div class="wrap">
       <h2>Install Vulcan (Android 8+)</h2>
-      <p class="intro">Pick one update source and stay with it: Android rejects updating an APK signed by one source (like F-Droid) with one signed by another (GitHub Releases). Back up your layout first if switching sources.</p>
+      <p class="intro">Pick one update source and stay with it: Android rejects updating an APK signed by one source (like F-Droid) with one signed by another (GitHub Releases). Back up your layout first if switching sources, or check the <a href="download">signing-key verification page</a>.</p>
       <div class="card-grid three">
         <div class="card">
           <h3>F-Droid</h3>
@@ -129,7 +140,7 @@
         <div class="card">
           <h3>Direct APK</h3>
           <p>Download the 0.7&nbsp;MB APK from GitHub Releases, tap Install, press Home, and pick <strong>Vulcan → Always</strong>. Switch back anytime in Android Default apps.</p>
-          <p><a href="https://github.com/krishnanunnir/vulcan-launcher/releases/latest/download/vulcan-launcher.apk">Download latest APK →</a></p>
+          <p><a href="download">Download &amp; verify APK →</a></p>
         </div>
       </div>
     </div>
@@ -196,7 +207,7 @@
   <section id="share-style">
     <div class="wrap prose">
       <h2>Share a style via URL (100% offline)</h2>
-      <p>Go to <strong>Settings → Style → Share as a URL</strong> to copy a link containing only your style settings. Opening it in <a href="/design/">Vulcan Designer</a> renders a live browser preview you can tweak and re-share. To apply any style link on your phone, open <strong>Settings → Backup &amp; restore → Import from URL</strong>, paste the link, and review every setting before applying — your apps, folders, and widgets remain untouched.</p>
+      <p>Go to <strong>Settings → Style → Share as a URL</strong> to copy a link containing only your style settings. Opening it in <a href="design/">Vulcan Designer</a> renders a live browser preview you can tweak and re-share. To apply any style link on your phone, open <strong>Settings → Backup &amp; restore → Import from URL</strong>, paste the link, and review every setting before applying — your apps, folders, and widgets remain untouched.</p>
     </div>
   </section>
 
@@ -231,17 +242,17 @@
     <div class="wrap">
       <h2>Keep reading</h2>
       <div class="related-grid">
-        <a class="related-card" href="/migrate">
+        <a class="related-card" href="migrate">
           <b>Import from Nova, Lawnchair &amp; Octopi</b>
           <span>Move your existing Android home screen into Vulcan in two steps.</span>
         </a>
-        <a class="related-card" href="/permissions">
+        <a class="related-card" href="permissions">
           <b>Privacy &amp; permissions audit</b>
           <span>Every Android permission Vulcan uses and how to verify zero internet access.</span>
         </a>
-        <a class="related-card" href="/wallpapers">
-          <b>Free Vulcan wallpapers</b>
-          <span>Preview and download all seven bespoke Android wallpapers made for Vulcan.</span>
+        <a class="related-card" href="changelog">
+          <b>Release changelog</b>
+          <span>Read what shipped in every Vulcan release from v0.35.2 back through early versions.</span>
         </a>
       </div>
     </div>
@@ -256,36 +267,38 @@
         <p style="margin:0;max-width:34ch;">Open-source Android home screen in 0.7&nbsp;MB. Zero third-party libraries, zero network permissions, MIT license.</p>
       </div>
       <div class="footer-col">
-        <h3>Guides &amp; Comparisons</h3>
+        <h3>Nova &amp; Guides</h3>
         <ul>
-          <li><a href="/nova-alternative">Vulcan vs Nova Launcher</a></li>
-          <li><a href="/migrate">Import from Nova, Lawnchair &amp; Octopi</a></li>
-          <li><a href="/guide">Complete feature guide</a></li>
-          <li><a href="/benchmark">Launcher benchmark</a></li>
+          <li><a href="nova-alternative">Vulcan vs Nova Launcher</a></li>
+          <li><a href="nova-launcher-privacy">Nova 8.9.4 privacy analysis</a></li>
+          <li><a href="migrate">Import from Nova, Lawnchair &amp; Octopi</a></li>
+          <li><a href="guide">Complete feature guide</a></li>
+          <li><a href="benchmark">Launcher benchmark</a></li>
         </ul>
       </div>
       <div class="footer-col">
         <h3>Privacy &amp; Tools</h3>
         <ul>
-          <li><a href="/permissions">Permissions explained</a></li>
-          <li><a href="/privacy">Privacy policy</a></li>
-          <li><a href="/design/">Vulcan Designer</a></li>
-          <li><a href="/wallpapers">Free Android wallpapers</a></li>
+          <li><a href="permissions">Permissions explained</a></li>
+          <li><a href="privacy">Privacy policy</a></li>
+          <li><a href="design/">Vulcan Designer</a></li>
+          <li><a href="wallpapers">Free Android wallpapers</a></li>
         </ul>
       </div>
       <div class="footer-col">
-        <h3>Community &amp; Source</h3>
+        <h3>Download &amp; Source</h3>
         <ul>
+          <li><a href="download">Download &amp; APK verification</a></li>
+          <li><a href="changelog">Release changelog</a></li>
           <li><a href="https://github.com/krishnanunnir/vulcan-launcher">Source on GitHub</a></li>
           <li><a href="https://f-droid.org/packages/dev.vulcanlauncher/">F-Droid package</a></li>
           <li><a href="https://discord.gg/SH4R7ERCVK">Discord</a></li>
-          <li><a href="https://github.com/krishnanunnir/vulcan-launcher/blob/main/docs/BUILDING.md">Build from source</a></li>
         </ul>
       </div>
     </div>
     <div class="footer-bottom">
       <span>Vulcan · MIT license. Not affiliated with Nova Launcher.</span>
-      <span><a href="/">Home</a> · <a href="/privacy">Privacy policy</a> · <a href="/sitemap.xml">Sitemap</a></span>
+      <span><a href="./">Home</a> · <a href="privacy">Privacy policy</a> · <a href="changelog">Changelog</a> · <a href="sitemap.xml">Sitemap</a></span>
     </div>
   </div>
 </footer>

@@ -30,6 +30,16 @@
   "@context": "https://schema.org",
   "@graph": [
     {
+      "@type": "WebPage",
+      "@id": "https://vulcanlauncher.dev/design/#webpage",
+      "url": "https://vulcanlauncher.dev/design/",
+      "name": "Vulcan Designer — Preview & Share Android Home Screens",
+      "inLanguage": "en",
+      "isPartOf": { "@id": "https://vulcanlauncher.dev/#website" },
+      "breadcrumb": { "@id": "https://vulcanlauncher.dev/design/#breadcrumb" },
+      "mainEntity": { "@id": "https://vulcanlauncher.dev/design/#app" }
+    },
+    {
       "@type": "WebApplication",
       "@id": "https://vulcanlauncher.dev/design/#app",
       "url": "https://vulcanlauncher.dev/design/",
@@ -49,6 +59,7 @@
     },
     {
       "@type": "BreadcrumbList",
+      "@id": "https://vulcanlauncher.dev/design/#breadcrumb",
       "itemListElement": [
         { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://vulcanlauncher.dev/" },
         { "@type": "ListItem", "position": 2, "name": "Vulcan Designer", "item": "https://vulcanlauncher.dev/design/" }
@@ -332,7 +343,7 @@
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" href="../"><img src="../icon.png" width="30" height="30" alt="Vulcan home"></a>
+  <a class="brand" href="../"><img src="../icon.svg" width="30" height="30" alt="Vulcan home"></a>
   <h1>Vulcan designer</h1>
   <div class="tools">
     <button class="btn ghost" id="openBtn" title="Start from a backup made on your phone"><span class="ms" aria-hidden="true">folder_open</span>Open backup</button>
@@ -393,8 +404,11 @@
           <a href="../guide">Feature guide</a>
           <a href="../nova-alternative">Vs Nova Launcher</a>
           <a href="../migrate">Import from Nova, Lawnchair or Octopi</a>
+          <a href="../benchmark">Benchmark</a>
           <a href="../wallpapers">Free wallpapers</a>
           <a href="../permissions">Permissions</a>
+          <a href="../download">Download</a>
+          <a href="../privacy">Privacy policy</a>
         </div>
       </section>
     </div>

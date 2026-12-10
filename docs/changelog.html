@@ -1,0 +1,713 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vulcan Changelog — Release Notes &amp; Version History</title>
+<meta name="description" content="Release history for Vulcan open-source Android launcher (latest: v0.35.2, 2026-12-09). Every feature, speed improvement, and fix.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://vulcanlauncher.dev/changelog">
+<meta property="og:site_name" content="Vulcan">
+<meta property="og:title" content="Vulcan Changelog — Release Notes &amp; Version History">
+<meta property="og:description" content="Complete release notes for Vulcan open-source Android launcher, generated from release changelogs (latest: v0.35.2).">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://vulcanlauncher.dev/changelog">
+<meta property="og:image" content="https://vulcanlauncher.dev/og-card.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Vulcan Android launcher release notes and version history">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Vulcan Changelog — Release Notes &amp; Version History">
+<meta name="twitter:description" content="Release history for Vulcan open-source Android launcher, latest v0.35.2 (2026-12-09).">
+<meta name="twitter:image" content="https://vulcanlauncher.dev/og-card.png">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css?v=2">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://vulcanlauncher.dev/changelog#webpage",
+      "url": "https://vulcanlauncher.dev/changelog",
+      "name": "Vulcan Changelog \u2014 Release Notes & Version History",
+      "dateModified": "2026-12-09",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@id": "https://vulcanlauncher.dev/#website"
+      },
+      "breadcrumb": {
+        "@id": "https://vulcanlauncher.dev/changelog#breadcrumb"
+      },
+      "mainEntity": {
+        "@id": "https://vulcanlauncher.dev/changelog#list"
+      }
+    },
+    {
+      "@type": "ItemList",
+      "@id": "https://vulcanlauncher.dev/changelog#list",
+      "name": "Vulcan Releases",
+      "numberOfItems": 32,
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Vulcan 0.35.2 (2026-12-09)",
+          "url": "https://vulcanlauncher.dev/changelog#v0.35.2"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Vulcan 0.35.1 (2026-12-08)",
+          "url": "https://vulcanlauncher.dev/changelog#v0.35.1"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Vulcan 0.35 (2026-12-07)",
+          "url": "https://vulcanlauncher.dev/changelog#v0.35"
+        },
+        {
+          "@type": "ListItem",
+          "position": 4,
+          "name": "Vulcan 0.34.2 (2026-12-05)",
+          "url": "https://vulcanlauncher.dev/changelog#v0.34.2"
+        },
+        {
+          "@type": "ListItem",
+          "position": 5,
+          "name": "Vulcan 0.34.1 (2026-12-03)",
+          "url": "https://vulcanlauncher.dev/changelog#v0.34.1"
+        },
+        {
+          "@type": "ListItem",
+          "position": 6,
+          "name": "Vulcan 0.34 (2026-11-30)",
+          "url": "https://vulcanlauncher.dev/changelog#v0.34"
+        },
+        {
+          "@type": "ListItem",
+          "position": 7,
+          "name": "Vulcan 0.33.2 (2026-11-28)",
+          "url": "https://vulcanlauncher.dev/changelog#v0.33.2"
+        },
+        {
+          "@type": "ListItem",
+          "position": 8,
+          "name": "Vulcan 0.33.1 (2026-11-25)",
+          "url": "https://vulcanlauncher.dev/changelog#v0.33.1"
+        },
+        {
+          "@type": "ListItem",
+          "position": 9,
+          "name": "Vulcan 0.33 (2026-11-24)",
+          "url": "https://vulcanlauncher.dev/changelog#v0.33"
+        },
+        {
+          "@type": "ListItem",
+          "position": 10,
+          "name": "Vulcan 0.32 (2026-11-22)",
+          "url": "https://vulcanlauncher.dev/changelog#v0.32"
+        },
+        {
+          "@type": "ListItem",
+          "position": 11,
+          "name": "Vulcan 0.31.3 (2026-11-18)",
+          "url": "https://vulcanlauncher.dev/changelog#v0.31.3"
+        },
+        {
+          "@type": "ListItem",
+          "position": 12,
+          "name": "Vulcan 0.31.2 (2026-11-17)",
+          "url": "https://vulcanlauncher.dev/changelog#v0.31.2"
+        },
+        {
+          "@type": "ListItem",
+          "position": 13,
+          "name": "Vulcan 0.31.1 (2026-11-17)",
+          "url": "https://vulcanlauncher.dev/changelog#v0.31.1"
+        },
+        {
+          "@type": "ListItem",
+          "position": 14,
+          "name": "Vulcan 0.31 (2026-11-16)",
+          "url": "https://vulcanlauncher.dev/changelog#v0.31"
+        },
+        {
+          "@type": "ListItem",
+          "position": 15,
+          "name": "Vulcan 0.30.1 (2026-11-11)",
+          "url": "https://vulcanlauncher.dev/changelog#v0.30.1"
+        }
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://vulcanlauncher.dev/changelog#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://vulcanlauncher.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Changelog",
+          "item": "https://vulcanlauncher.dev/changelog"
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="./"><img src="icon.svg" width="30" height="30" alt="">Vulcan</a>
+    <nav class="main-nav" aria-label="Primary">
+      <a href="nova-alternative">Vs Nova</a>
+      <a href="migrate">Migrate</a>
+      <a href="guide">Guide</a>
+      <a href="permissions">Permissions</a>
+      <a href="benchmark">Benchmark</a>
+      <a href="design/">Designer</a>
+      <a href="download">Download</a>
+    </nav>
+  </header>
+  <nav class="crumb" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="./">Home</a></li>
+      <li aria-current="page">Changelog</li>
+    </ol>
+  </nav>
+</div>
+
+<main>
+  <div class="wrap page-hero">
+    <p class="kicker">Release history · 32 versions</p>
+    <h1>Vulcan changelog.</h1>
+    <p class="lede">Every feature, performance improvement, translation, and bug fix shipped in Vulcan — generated directly from the release changelogs.</p>
+    <div class="actions">
+      <a class="pill go" href="download">Download v0.35.2</a>
+      <a class="pill" href="benchmark#releases">Release-over-release metrics</a>
+    </div>
+    <p class="meta-line">Latest release: <strong>v0.35.2</strong> on <time datetime="2026-12-09">2026-12-09</time>.</p>
+  </div>
+
+  <section class="well">
+    <div class="wrap prose">
+      <article class="card" id="v0.35.2" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.35.2</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-12-09">2026-12-09</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.35.2">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>Faster app drawer icon loading and warm returns, with lower memory use (#202, #198)</li>
+          <li>Dynamic-icon apps (like daily calendars) stay on home, folders, and dock (#200, #187)</li>
+          <li>Suspended apps grey out right away (#205); shortcuts follow icon shape and theme (#204)</li>
+          <li>Infinite dock scroll (#206), status bar wake fix (#177), drawer haptics (#183), folder drag fix (#186), Settings layout fix (#210)</li>
+          <li>Added Simplified Chinese; updated German, Russian, Portuguese, and Polish</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.35.1" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.35.1</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-12-08">2026-12-08</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.35.1">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>Cuts background memory use by ~40% and idle memory by ~13%, fixing the v0.35 memory increase (#198)</li>
+          <li>Cuts cold-start time nearly in half with async icon shadows, lazy drawer setup, and deferred off-screen loading</li>
+          <li>Smoother app drawer opening and scrolling with off-thread icon decoding</li>
+          <li>Cuts APK size by ~29% (~940 KB to ~667 KB) via compressed translation assets</li>
+          <li>Offline Home Cards have been removed from the launcher and moved to a standalone app</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.35" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.35</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-12-07">2026-12-07</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.35">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>Introducing offline Home Cards: analog clocks, battery rings, year progress, focus timers, habit counters, and media controls — or build your own at vulcanlauncher.dev/cards</li>
+          <li>Settings redesigned from scratch: easier to find and much more intuitive</li>
+          <li>Widget picker search, horizontal drawer page indicator, 12 drawer columns, and cleaner folders</li>
+          <li>Faster startup, lower memory use, updated translations, and bug fixes</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.34.2" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.34.2</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-12-05">2026-12-05</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.34.2">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>Speed and memory work across the drawer, search and icons</li>
+          <li>Folder opacity now reaches the folder icon too</li>
+          <li>Two-line labels no longer touch the icons in the row below</li>
+          <li>An app that can&#x27;t open shows greyed, instead of an empty cell that refuses drops</li>
+          <li>Importing from Lawnchair brings its drawer folders</li>
+          <li>Restore says why a backup file is refused</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.34.1" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.34.1</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-12-03">2026-12-03</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.34.1">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>Arrange apps is a drag grid shaped like your drawer</li>
+          <li>Drawer folders: choose whether their apps also stay in the main list</li>
+          <li>Long-press All apps to rename or recolour it; tabs are centred</li>
+          <li>Folders sort with apps as the preview shows</li>
+          <li>Drawer icons keep their size while you search</li>
+          <li>Two-finger swipes no longer read as pinches</li>
+          <li>The dock no longer vanishes after a double-tap</li>
+          <li>Sheets no longer cut off on Android 17; dock fix on Android 10</li>
+          <li>Search, backup and settings fixes</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.34" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.34</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-11-30">2026-11-30</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.34">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>Delete the benchmark chart images the README no longer uses</li>
+          <li>Restyle the README performance section for GitHub&#x27;s light and dark themes</li>
+          <li>Split the README performance chart into one titled chart per metric</li>
+          <li>Add a Vulcan performance chart to the README</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.33.2" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.33.2</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-11-28">2026-11-28</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.33.2">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>Import from Lawnchair and Octopi, plus Nova&#x27;s drawer tabs, hidden apps, gestures and icon shape.</li>
+          <li>Drawer search finds unit conversions, numbers, links, settings, calendar events and hidden apps.</li>
+          <li>The mic works without Google.</li>
+          <li>Custom icons take the icon shape; the All apps tab gets its own name and colour.</li>
+          <li>Fixed: icons dragged home on Home, swipes firing while dragging, the work switch.</li>
+          <li>Better Portuguese, German and Russian.</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.33.1" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.33.1</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-11-25">2026-11-25</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.33.1">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>Widgets: resize redraws live, new Widget padding setting (0% for edge to edge), corner radius now rounds Glance widgets.</li>
+          <li>The dock stays put when another app hides the nav bar.</li>
+          <li>Smoother Now page swipe, icon long-press and leaving the icon picker with Home.</li>
+          <li>Safer backups: hand-edited files restore, location stays out.</li>
+          <li>Home items no longer stack or shrink after grid and dock changes.</li>
+          <li>Now in Portuguese; better German and Russian.</li>
+          <li>Fixed: many small bugs found in a full code review.</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.33" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.33</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-11-24">2026-11-24</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.33">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>Now in French; Polish, German, Russian and Spanish complete.</li>
+          <li>New: separate top and bottom page padding; any widget shrinks to one grid step.</li>
+          <li>Drawer folders show badges, update live and open the group editor.</li>
+          <li>Shortcuts get App info and notifications.</li>
+          <li>Old and photo icons reshaped as on Nova, with a per-icon switch.</li>
+          <li>A restore, import or reset saves a backup first.</li>
+          <li>Less memory for icons.</li>
+          <li>Fixed: crashes and lost layouts found in a full code review.</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.32" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.32</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-11-22">2026-11-22</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.32">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>New: Page padding, with a preview, for the sides and the ends.</li>
+          <li>New: resize Now page widget cards; hold one to remove it.</li>
+          <li>Now in Spanish; better German and Russian.</li>
+          <li>Dragging an icon on home no longer shrinks the page until you reach the top.</li>
+          <li>Old icons with see-through gaps show whole instead of cropped.</li>
+          <li>Rounded widget corners work on widgets with their own card.</li>
+          <li>Settings no longer drag home away when you go Home.</li>
+          <li>Fixed: home squashing under the keyboard; folders closing for the flashlight.</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.31.3" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.31.3</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-11-18">2026-11-18</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.31.3">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>Polish the last four days&#x27; changes</li>
+          <li>Keep shortcuts working after a restore and while work apps are paused</li>
+          <li>Edit apps inside home screen folders</li>
+          <li>Reshape plated and gradient legacy icons</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.31.2" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.31.2</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-11-17">2026-11-17</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.31.2">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>Smoother drawer search: no more stutter while typing.</li>
+          <li>No stutter going Home after changing settings.</li>
+          <li>Home closes open pickers, such as the icon pack grid.</li>
+          <li>Old-style icons fill the icon shape with their own colour.</li>
+          <li>Folder labels can be turned off; hidden folder names hide the ⋮ too.</li>
+          <li>Drawer rows go up to 12. Tabs wrap only with Infinite scroll.</li>
+          <li>Apps of a paused work profile are greyed out.</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.31.1" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.31.1</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-11-17">2026-11-17</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.31.1">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>Fix: choosing an icon from an icon pack no longer crashes the launcher.</li>
+          <li>Drawer rows fade at the edges; the selected tab is filled.</li>
+          <li>Pages and the Now page keep the wallpaper and hide home behind them.</li>
+          <li>Folders follow the icon shape on new installs.</li>
+          <li>Arrange apps by dragging. Icon shapes show previews.</li>
+          <li>Clearer locked Private tab, sheets, swatches and wording.</li>
+          <li>Night mode moves into Look &amp; feel.</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.31" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.31</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-11-16">2026-11-16</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.31">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>Widget stacks: drop a widget on one of the same size, swipe to flip.</li>
+          <li>Add your own Now page cards: a row of apps or a widget.</li>
+          <li>Gestures and icon swipes can open app shortcuts.</li>
+          <li>App drawer: separate Tabs and Folders pages, Wrap or Scroll tab bar.</li>
+          <li>One colour picker for every colour; new folder and badge shapes.</li>
+          <li>Search in the activity picker. Calendar icons show today&#x27;s date.</li>
+          <li>Fixes: badges, folder window colour and name, overlay dock, widget sizes, drawer scrolling and tab swipes.</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.30.1" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.30.1</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-11-11">2026-11-11</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.30.1">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>Give the designer button a soft glow</li>
+          <li>Add a designer call to action to the home page</li>
+          <li>Point site links at vulcanlauncher.dev</li>
+          <li>Site: designer page with live preview, looks, shuffle and undo</li>
+          <li>Drop the Now page calendar window and Calendars picker</li>
+          <li>Drawer tabs that follow the finger, drag to reorder, Now page cards</li>
+          <li>Fix effect crash, folder swipe, keyboard, widget resize, label alignment</li>
+          <li>Add 0.29 keys: icon_from_app, action_locklayout, action_work, action_open_folder, no_work_profile</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.30" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.30</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-11-09">2026-11-09</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.30">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>Prepared for Google Play with Android 16 support.</li>
+          <li>Updated Back navigation for the app drawer and settings.</li>
+          <li>Added an offline privacy policy in Settings &gt; About.</li>
+          <li>Clarified optional accessibility access before opening Android settings.</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.28" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.28</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-11-04">2026-11-04</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.28">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>Smarter drawer search: typo and initials matching, app shortcuts, Android settings, calculations, timers and alarms.</li>
+          <li>Optional themed icons on Android 13 and later.</li>
+          <li>Copy drawer folders to home. Smart folders categorize more apps and can be topped up.</li>
+          <li>Fix crashes from malformed restored backups and refresh open folders after removing an app.</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.27" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.27</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-11-04">2026-11-04</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.27">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>Uses far less memory. On a Galaxy S23: home 54 → 38 MB, drawer open 237 → 106 MB, in the background 135 → 60 MB.</li>
+          <li>Icons and labels are kept on disk, so Vulcan no longer loads every app to draw its icon.</li>
+          <li>Add to group is a checklist: tick or untick each group.</li>
+          <li>Rotating or switching dark mode in Settings no longer leaks dialogs.</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.26" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.26</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-11-03">2026-11-03</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.26">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>Hold-home preview no longer overlaps its buttons with the dock off.</li>
+          <li>Drawer tabs: Move left / Move right in a tab&#x27;s menu.</li>
+          <li>Swiping drawer tabs wraps from the last to the first.</li>
+          <li>No square flash behind a held drawer icon.</li>
+          <li>More space above Remove page in the Pages editor.</li>
+          <li>German and Russian translations for the color editor (thanks PierBez).</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.25" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.25</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-11-02">2026-11-02</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.25">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>Thanks SadieVane, HatsyRei and PierBez (see Settings → Contributors).</li>
+          <li>Drawer ignores taps until fully open; no stray app menus.</li>
+          <li>Swipe up on the search bar opens the drawer.</li>
+          <li>Icon picker shows every icon in a pack.</li>
+          <li>Number settings are sliders; Hide apps uses checkboxes.</li>
+          <li>Folder Columns and Rows; Launcher3-style reordering.</li>
+          <li>Bottom-up drawer fills from a full row.</li>
+          <li>Widgets grouped by app.</li>
+          <li>Swipeable hold-home overview; page removal fixed.</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.24" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.24</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-11-01">2026-11-01</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.24">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>The clock is a home item you can move, resize or remove.</li>
+          <li>Page swiping, dragging and icon pick-up feel like Launcher3.</li>
+          <li>Folders grow from their icon, open faster, fit small screens.</li>
+          <li>The Now page and the drawer follow your finger.</li>
+          <li>Drawer: fill from the bottom, swipe sideways to switch tabs.</li>
+          <li>Shorter long-press menu.</li>
+          <li>Settings is its own screen with search, no flicker.</li>
+          <li>Backup, Permissions and Drawer groups are full settings pages.</li>
+          <li>Hold a page in the overview to move or remove it.</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.23" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.23</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-10-31">2026-10-31</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.23">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>Folders open out of their icon and close back into it, on home and in the drawer.</li>
+          <li>Dragging an app onto another shows where a folder will be made.</li>
+          <li>Back from a drawer folder returns to the drawer.</li>
+          <li>The long-press menu opens as soon as the press registers.</li>
+          <li>Icon swipe-up actions trigger reliably.</li>
+          <li>A sideways swipe in the drawer no longer opens an app.</li>
+          <li>Full-screen folders are centred, widgets are grouped by app and app shortcuts show icons.</li>
+          <li>No dim flash when one dialog opens another.</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.22" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.22</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-10-31">2026-10-31</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.22">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>Frequently used apps in the drawer are set apart by a divider in every drawer style.</li>
+          <li>&quot;Item removed&quot; appears just above the navigation bar and goes away sooner.</li>
+          <li>Pickers and dialogs open already styled, without a brief white box.</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.21" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.21</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-10-30">2026-10-30</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.21">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>Fixed a crash when long-pressing apps in the drawer.</li>
+          <li>Changing a setting no longer makes the screen flicker.</li>
+          <li>A hidden status bar now gives its space to the home screen, with no black strip on phones with a notch.</li>
+          <li>Three-button navigation is fully transparent on the home screen.</li>
+          <li>Long settings titles wrap instead of being cut off.</li>
+          <li>Faster animations and smoother redraws.</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.20" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.20</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-10-30">2026-10-30</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.20">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>App drawer search bar: off, top or bottom (as Nova). When off, it shows only while you search.</li>
+          <li>Drawer rows set the row height in every grid style.</li>
+          <li>Label size 8 to 24 sp, with separate sizes for the drawer and folders.</li>
+          <li>New action: toggle flashlight. No extra permission.</li>
+          <li>Settings pages slide forward and back; choose Slide, Fade or None.</li>
+          <li>Refreshed edit dialog, full-screen icon picker, switches for hiding apps.</li>
+          <li>German and Russian translation updates.</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.19" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.19</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-10-29">2026-10-29</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.19">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>Custom colors: set the accent, background, text, cards, dock and search slots, and dividers on top of any theme.</li>
+          <li>Pick from wallpaper and hue swatches, hue/saturation/brightness sliders, or a hex code, with a live preview.</li>
+          <li>Warns before saving colours that make text hard to read.</li>
+          <li>Frequent apps row in every drawer style; settings rows show one-line titles.</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.18" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.18</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-10-28">2026-10-28</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.18">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>New sunset logo across the app, Settings, About, and launcher shortcut.</li>
+          <li>Improved logo balance in circular and themed icons.</li>
+          <li>Matching website, browser shortcut, and store artwork, with fresh emulator screenshots.</li>
+          <li>Updated German and Russian translations.</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.17" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.17</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-10-27">2026-10-27</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.17">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>App names sort in your language&#x27;s order (Ä with A, Cyrillic before Latin in Russian).</li>
+          <li>New AMOLED Black theme colour: wallpaper colours on pure black.</li>
+          <li>Private Space apps can go on the home screen; they disappear while the space is locked.</li>
+          <li>Install apps straight into Private Space from its drawer tab.</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.16" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.16</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-10-27">2026-10-27</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.16">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>New installs start like Nova: 5×6 grid, five-app dock with search below it, solid app drawer. Your current layout stays as it is.</li>
+          <li>Home button can run any action; first press goes to the default page.</li>
+          <li>Widget and folder corner radius settings; the undo bar can be turned off.</li>
+          <li>Cleaner search bar and page dots.</li>
+          <li>Smoother page swipes; folder pop-ups stay clear of the dock.</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.15" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.15</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-10-26">2026-10-26</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.15">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>A folder&#x27;s pop-up opens where the folder is, so its apps are under your thumb instead of mid-screen.</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.14" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.14</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-10-26">2026-10-26</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.14">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>Private Space (Android 15+): its apps get their own Private tab in the drawer, with a button to lock and unlock it.</li>
+        </ul>
+      </article>
+      <article class="card" id="v0.13" style="margin-bottom:18px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:10px;">
+          <h2 style="font-size:24px;margin:0;">Vulcan 0.13</h2>
+          <span style="font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums;"><time datetime="2026-10-23">2026-10-23</time> · <a href="https://github.com/krishnanunnir/vulcan-launcher/releases/tag/v0.13">GitHub release</a></span>
+        </div>
+        <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:6px;">
+          <li>Reorder icons inside a folder by dragging them.</li>
+          <li>The Now page can be turned off.</li>
+          <li>The widget list shows a preview of each widget.</li>
+          <li>Smoother page swipes.</li>
+          <li>Ready for translation: every word is in one resource file.</li>
+          <li>Backups explain themselves, so an AI assistant can design a layout.</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Keep reading</h2>
+      <div class="related-grid">
+        <a class="related-card" href="download">
+          <b>Download &amp; verify APK</b>
+          <span>Install v0.35.2 via F-Droid, Obtainium, or GitHub Releases.</span>
+        </a>
+        <a class="related-card" href="benchmark">
+          <b>Launcher benchmark</b>
+          <span>See cold start, memory, and scroll latency tracked across releases.</span>
+        </a>
+        <a class="related-card" href="guide">
+          <b>Complete feature guide</b>
+          <span>Explore smart search, gestures, widget stacking, and AI-assisted JSON backups.</span>
+        </a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div class="footer-col">
+        <h3>Vulcan</h3>
+        <p style="margin:0;max-width:34ch;">Open-source Android home screen in 0.7&nbsp;MB. Zero third-party libraries, zero network permissions, MIT license.</p>
+      </div>
+      <div class="footer-col">
+        <h3>Nova &amp; Guides</h3>
+        <ul>
+          <li><a href="nova-alternative">Vulcan vs Nova Launcher</a></li>
+          <li><a href="nova-launcher-privacy">Nova 8.9.4 privacy analysis</a></li>
+          <li><a href="migrate">Import from Nova, Lawnchair &amp; Octopi</a></li>
+          <li><a href="guide">Complete feature guide</a></li>
+          <li><a href="benchmark">Launcher benchmark</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>Privacy &amp; Tools</h3>
+        <ul>
+          <li><a href="permissions">Permissions explained</a></li>
+          <li><a href="privacy">Privacy policy</a></li>
+          <li><a href="design/">Vulcan Designer</a></li>
+          <li><a href="wallpapers">Free Android wallpapers</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>Download &amp; Source</h3>
+        <ul>
+          <li><a href="download">Download &amp; APK verification</a></li>
+          <li><a href="changelog">Release changelog</a></li>
+          <li><a href="https://github.com/krishnanunnir/vulcan-launcher">Source on GitHub</a></li>
+          <li><a href="https://f-droid.org/packages/dev.vulcanlauncher/">F-Droid package</a></li>
+          <li><a href="https://discord.gg/SH4R7ERCVK">Discord</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>Vulcan · MIT license. Not affiliated with Nova Launcher.</span>
+      <span><a href="./">Home</a> · <a href="privacy">Privacy policy</a> · <a href="changelog">Changelog</a> · <a href="sitemap.xml">Sitemap</a></span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

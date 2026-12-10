@@ -2,6 +2,18 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
 
+/*.md
+  X-Robots-Tag: noindex, follow
+
+/fdroid/*
+  X-Robots-Tag: noindex, follow
+
+/play-store/*
+  X-Robots-Tag: noindex, follow
+
+/schema/*
+  X-Robots-Tag: noindex, follow
+
 /sitemap.xml
   Cache-Control: public, max-age=3600
 
@@ -12,13 +24,10 @@
   Cache-Control: public, max-age=3600
 
 /site.css
-  Cache-Control: public, max-age=86400
+  Cache-Control: public, max-age=3600
 
 /screenshots/*
   Cache-Control: public, max-age=604800
 
 /wallpaper-*.jpg
   Cache-Control: public, max-age=604800
-
-/schema/*
-  X-Robots-Tag: noindex, follow

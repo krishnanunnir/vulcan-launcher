@@ -9,8 +9,20 @@
     <lastmod>2026-12-10</lastmod>
   </url>
   <url>
+    <loc>https://vulcanlauncher.dev/nova-launcher-privacy</loc>
+    <lastmod>2026-12-10</lastmod>
+  </url>
+  <url>
     <loc>https://vulcanlauncher.dev/migrate</loc>
     <lastmod>2026-12-10</lastmod>
+  </url>
+  <url>
+    <loc>https://vulcanlauncher.dev/download</loc>
+    <lastmod>2026-12-10</lastmod>
+  </url>
+  <url>
+    <loc>https://vulcanlauncher.dev/changelog</loc>
+    <lastmod>2026-12-09</lastmod>
   </url>
   <url>
     <loc>https://vulcanlauncher.dev/guide</loc>
@@ -22,11 +34,11 @@
   </url>
   <url>
     <loc>https://vulcanlauncher.dev/benchmark</loc>
-    <lastmod>2026-12-10</lastmod>
+    <lastmod>2026-12-09</lastmod>
   </url>
   <url>
     <loc>https://vulcanlauncher.dev/design/</loc>
-    <lastmod>2026-12-10</lastmod>
+    <lastmod>2026-12-05</lastmod>
   </url>
   <url>
     <loc>https://vulcanlauncher.dev/wallpapers</loc>
@@ -34,6 +46,6 @@
   </url>
   <url>
     <loc>https://vulcanlauncher.dev/privacy</loc>
-    <lastmod>2026-12-10</lastmod>
+    <lastmod>2026-11-07</lastmod>
   </url>
 </urlset>

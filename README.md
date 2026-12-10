@@ -74,7 +74,7 @@ Get it from [F-Droid](https://f-droid.org/packages/dev.vulcanlauncher/), [Obtain
 
 ## Learn more
 
-- [Website](https://vulcanlauncher.dev/): overview, [Vulcan vs Nova](https://vulcanlauncher.dev/nova-alternative), [migration guide](https://vulcanlauncher.dev/migrate), [Vulcan Designer](https://vulcanlauncher.dev/design/), and [wallpapers](https://vulcanlauncher.dev/wallpapers)
+- [Website](https://vulcanlauncher.dev/): overview, [Vulcan vs Nova](https://vulcanlauncher.dev/nova-alternative), [Nova 8.9.4 privacy analysis](https://vulcanlauncher.dev/nova-launcher-privacy), [migration guide](https://vulcanlauncher.dev/migrate), [download & APK verification](https://vulcanlauncher.dev/download), [changelog](https://vulcanlauncher.dev/changelog), [Vulcan Designer](https://vulcanlauncher.dev/design/), and [wallpapers](https://vulcanlauncher.dev/wallpapers)
 - [Guide](docs/GUIDE.md) ([web](https://vulcanlauncher.dev/guide)): install options, importing from another launcher, sharing a style, AI-assisted layouts, what Vulcan won't do
 - [Privacy and permissions](docs/PERMISSIONS.md) ([web](https://vulcanlauncher.dev/permissions)) and [privacy policy](https://vulcanlauncher.dev/privacy)
 - [Building from source](docs/BUILDING.md) and [architecture](docs/ARCHITECTURE.md)

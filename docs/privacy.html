@@ -20,14 +20,14 @@
 <meta name="twitter:title" content="Vulcan Privacy Policy — No Internet Permission or Trackers">
 <meta name="twitter:description" content="Vulcan has no INTERNET permission and contains no ads, analytics, or tracking SDKs.">
 <meta name="twitter:image" content="https://vulcanlauncher.dev/og-card.png">
-<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
-<link rel="icon" href="/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="site.css?v=2">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -40,10 +40,12 @@
       "description": "Privacy policy for Vulcan (dev.vulcanlauncher), an offline Android launcher with no INTERNET permission.",
       "dateModified": "2026-11-07",
       "inLanguage": "en",
-      "isPartOf": { "@id": "https://vulcanlauncher.dev/#website" }
+      "isPartOf": { "@id": "https://vulcanlauncher.dev/#website" },
+      "breadcrumb": { "@id": "https://vulcanlauncher.dev/privacy#breadcrumb" }
     },
     {
       "@type": "BreadcrumbList",
+      "@id": "https://vulcanlauncher.dev/privacy#breadcrumb",
       "itemListElement": [
         { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://vulcanlauncher.dev/" },
         { "@type": "ListItem", "position": 2, "name": "Privacy policy", "item": "https://vulcanlauncher.dev/privacy" }
@@ -56,20 +58,20 @@
 <body>
 <div class="wrap">
   <header class="top">
-    <a class="brand" href="/"><img src="/icon.png" width="30" height="30" alt="">Vulcan</a>
+    <a class="brand" href="./"><img src="icon.svg" width="30" height="30" alt="">Vulcan</a>
     <nav class="main-nav" aria-label="Primary">
-      <a href="/nova-alternative">Vs Nova</a>
-      <a href="/migrate">Migrate</a>
-      <a href="/guide">Guide</a>
-      <a href="/permissions">Permissions</a>
-      <a href="/benchmark">Benchmark</a>
-      <a href="/design/">Designer</a>
-      <a href="https://github.com/krishnanunnir/vulcan-launcher">GitHub</a>
+      <a href="nova-alternative">Vs Nova</a>
+      <a href="migrate">Migrate</a>
+      <a href="guide">Guide</a>
+      <a href="permissions">Permissions</a>
+      <a href="benchmark">Benchmark</a>
+      <a href="design/">Designer</a>
+      <a href="download">Download</a>
     </nav>
   </header>
   <nav class="crumb" aria-label="Breadcrumb">
     <ol>
-      <li><a href="/">Home</a></li>
+      <li><a href="./">Home</a></li>
       <li aria-current="page">Privacy policy</li>
     </ol>
   </nav>
@@ -80,7 +82,7 @@
     <div class="prose">
       <p class="kicker">Privacy policy</p>
       <h1>Vulcan Privacy Policy</h1>
-      <p class="meta-line">Updated: 7 November 2026 · Package: <code>dev.vulcanlauncher</code> · See also the <a href="/permissions">full Android permissions breakdown</a>.</p>
+      <p class="meta-line">Updated: 7 November 2026 · Package: <code>dev.vulcanlauncher</code> · See also the <a href="permissions">full Android permissions breakdown</a>.</p>
     </div>
   </div>
 
@@ -119,17 +121,17 @@
     <div class="wrap">
       <h2>Related privacy resources</h2>
       <div class="related-grid">
-        <a class="related-card" href="/permissions">
+        <a class="related-card" href="permissions">
           <b>Android permissions audit</b>
           <span>Every permission Vulcan can request, when each is asked, and how to verify zero internet access with aapt2.</span>
         </a>
-        <a class="related-card" href="/nova-alternative">
-          <b>Vulcan vs Nova Launcher</b>
-          <span>What Nova 8.9.4 collects and uploads compared with Vulcan's offline-only manifest.</span>
+        <a class="related-card" href="nova-launcher-privacy">
+          <b>Nova 8.9.4 static privacy analysis</b>
+          <span>What Nova Launcher's APK contains compared with Vulcan's offline-only manifest.</span>
         </a>
-        <a class="related-card" href="/">
-          <b>Vulcan home</b>
-          <span>Download the 0.7 MB open-source Android launcher from F-Droid, Obtainium, or GitHub.</span>
+        <a class="related-card" href="download">
+          <b>Download &amp; verify APK</b>
+          <span>F-Droid, Obtainium, direct APK download, and signing-key SHA-256 fingerprint.</span>
         </a>
       </div>
     </div>
@@ -140,7 +142,7 @@
   <div class="wrap">
     <div class="footer-bottom">
       <span>Vulcan · MIT license. Not affiliated with Nova Launcher.</span>
-      <span><a href="/">Home</a> · <a href="/permissions">Permissions</a> · <a href="/guide">Guide</a> · <a href="https://github.com/krishnanunnir/vulcan-launcher">GitHub</a></span>
+      <span><a href="./">Home</a> · <a href="permissions">Permissions</a> · <a href="guide">Guide</a> · <a href="download">Download</a> · <a href="https://github.com/krishnanunnir/vulcan-launcher">GitHub</a></span>
     </div>
   </div>
 </footer>

@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Static SEO & internal link audit for vulcanlauncher.dev (docs/).
+"""Static SEO, structured-data parity, and Core Web Vitals audit for vulcanlauncher.dev (docs/).
 
 Checks every HTML page in docs/ for:
 - Unique <title> (<= 65 chars) and unique <meta name="description"> (110-160 chars)
 - Self-referential canonical URL matching Cloudflare Pages clean URLs (no .html)
 - Complete Open Graph, Twitter Card, robots, favicon, and valid JSON-LD structured data
-- Single <h1> per page
-- Every <img> has alt, explicit width & height, and exists on disk
-- Every internal link resolves to a real page/asset without .html redirect hops
+- WebPage/CollectionPage node and BreadcrumbList @id on every indexable page
+- Exact 1:1 parity between visible FAQ <details> and FAQPage JSON-LD questions & answers
+- Single <h1> per page and at most one fetchpriority="high" image per page
+- Every <img> has alt, explicit width & height, exists on disk, and stays <= 300 KB
+- Every internal link resolves to a real page/asset without .html redirect hops or root-relative mirror breaks
 - sitemap.xml matches 100% of indexable HTML pages (no missing or dead URLs)
-- robots.txt references the canonical sitemap and blocks query-param duplicates
+- robots.txt references the canonical sitemap without obsolete directives
+- _headers emits X-Robots-Tag: noindex for raw .md, /fdroid/*, /play-store/*, and /schema/*
 """
 
 from html.parser import HTMLParser
@@ -23,6 +26,11 @@ SITE_ORIGIN = "https://vulcanlauncher.dev"
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 NOINDEX_FILES = {"404.html"}
+MAX_INLINE_IMG_BYTES = 300 * 1024
+
+
+def norm_ws(text: str) -> str:
+    return " ".join(text.replace("\xa0", " ").split()).strip()
 
 
 class PageInspector(HTMLParser):
@@ -39,6 +47,16 @@ class PageInspector(HTMLParser):
         self.images = []
         self.ids = set()
         self.h1_count = 0
+
+        # Track visible FAQ items inside .faq <details>
+        self.in_faq_div = False
+        self.faq_div_depth = 0
+        self.in_details = False
+        self.in_summary = False
+        self.in_faq_p = False
+        self.cur_q = []
+        self.cur_a = []
+        self.visible_faqs = []
 
     def handle_starttag(self, tag, attrs):
         d = dict(attrs)
@@ -60,22 +78,56 @@ class PageInspector(HTMLParser):
             self.in_jsonld = True
             self.jsonld_parts = []
 
+        if tag == "div":
+            classes = (d.get("class") or "").split()
+            if self.in_faq_div:
+                self.faq_div_depth += 1
+            elif "faq" in classes:
+                self.in_faq_div = True
+                self.faq_div_depth = 1
+        elif self.in_faq_div and tag == "details":
+            self.in_details = True
+            self.cur_q = []
+            self.cur_a = []
+        elif self.in_details and tag == "summary":
+            self.in_summary = True
+        elif self.in_details and tag == "p":
+            self.in_faq_p = True
+
     def handle_endtag(self, tag):
         if tag == "title":
             self.in_title = False
         elif tag == "script" and self.in_jsonld:
             self.in_jsonld = False
             self.jsonld_blocks.append("".join(self.jsonld_parts).strip())
+        elif tag == "div" and self.in_faq_div:
+            self.faq_div_depth -= 1
+            if self.faq_div_depth <= 0:
+                self.in_faq_div = False
+        elif self.in_details and tag == "summary":
+            self.in_summary = False
+        elif self.in_details and tag == "p":
+            self.in_faq_p = False
+        elif self.in_details and tag == "details":
+            self.in_details = False
+            q = norm_ws("".join(self.cur_q))
+            a = norm_ws("".join(self.cur_a))
+            if q:
+                self.visible_faqs.append((q, a))
 
     def handle_data(self, data):
         if self.in_title:
             self.title_parts.append(data)
         elif self.in_jsonld:
             self.jsonld_parts.append(data)
+        if self.in_summary:
+            self.cur_q.append(data)
+        elif self.in_faq_p:
+            self.cur_a.append(data)
 
     @property
     def title(self):
-        return " ".join("".join(self.title_parts).split())
+        return norm_ws("".join(self.title_parts))
 
 
 def file_to_canonical_path(rel: Path) -> str:
@@ -89,24 +141,23 @@ def file_to_canonical_path(rel: Path) -> str:
     return "/" + posix
 
 
-def resolve_internal_href(current_rel: Path, href: str) -> tuple[Path | None, str | None, bool]:
-    """Return (target_file, fragment, is_html_redirect_hop)."""
+def resolve_internal_href(current_rel: Path, href: str) -> tuple[Path | None, str | None, bool, bool]:
+    """Return (target_file, fragment, is_html_redirect_hop, is_root_relative)."""
     parsed = urlparse(href)
     if parsed.scheme in ("http", "https", "mailto", "tel") or href.startswith("//"):
-        return None, None, False
+        return None, None, False, False
     path = parsed.path
     frag = parsed.fragment or None
     if not path:
-        return DOCS / current_rel, frag, False
+        return DOCS / current_rel, frag, False, False
 
     html_hop = path.endswith(".html")
-    if path.startswith("/"):
+    is_root_rel = path.startswith("/")
+    if is_root_rel:
         clean = path.lstrip("/")
     else:
         base_dir = current_rel.parent
         clean = (base_dir / path).as_posix()
-        # Normalize .. segments safely
-        clean = Path(clean).as_posix()
         parts = []
         for part in clean.split("/"):
             if part in ("", "."):
@@ -130,7 +181,7 @@ def resolve_internal_href(current_rel: Path, href: str) -> tuple[Path | None, st
         if (DOCS / f"{clean}.html").is_file():
             candidates.append(DOCS / f"{clean}.html")
 
-    return (candidates[0] if candidates else None), frag, html_hop
+    return (candidates[0] if candidates else None), frag, html_hop, is_root_rel
 
 
 def main() -> int:
@@ -185,7 +236,13 @@ def main() -> int:
         if inspector.h1_count != 1:
             errors.append(f"{rel_str}: expected exactly 1 <h1>, found {inspector.h1_count}")
 
-        # Robots check
+        # Check stylesheets / icons don't use root-relative paths (keeps mirror safe)
+        for link in inspector.links:
+            href = link.get("href", "")
+            if href.startswith("/") and not href.startswith("//"):
+                errors.append(f"{rel_str}: <link> uses root-relative path {href!r} (use relative path)")
+
+        # Robots & metadata checks
         robots = meta_by_name.get("robots", "")
         if is_noindex:
             if "noindex" not in robots:
@@ -200,7 +257,6 @@ def main() -> int:
             if canonicals != [expected_canonical]:
                 errors.append(f"{rel_str}: canonical mismatch: got {canonicals}, expected {[expected_canonical]}")
 
-            # Open Graph & Twitter checks
             for prop in ("og:site_name", "og:title", "og:description", "og:type", "og:url", "og:image"):
                 if not meta_by_prop.get(prop):
                     errors.append(f"{rel_str}: missing {prop}")
@@ -215,27 +271,64 @@ def main() -> int:
                 if not meta_by_name.get(tw):
                     errors.append(f"{rel_str}: missing {tw}")
 
-            # JSON-LD checks
+            # JSON-LD + FAQ parity + graph hygiene
             if not inspector.jsonld_blocks:
                 errors.append(f"{rel_str}: missing JSON-LD structured data")
+            schema_faqs = []
+            has_webpage = False
             for idx, block in enumerate(inspector.jsonld_blocks):
                 try:
                     data = json.loads(block)
-                    if data.get("@context") != "https://schema.org":
-                        errors.append(f"{rel_str}: JSON-LD #{idx} missing @context https://schema.org")
                 except json.JSONDecodeError as exc:
                     errors.append(f"{rel_str}: invalid JSON-LD #{idx}: {exc}")
+                    continue
+                if data.get("@context") != "https://schema.org":
+                    errors.append(f"{rel_str}: JSON-LD #{idx} missing @context https://schema.org")
+                nodes = data.get("@graph", [data])
+                for node in nodes:
+                    ntype = node.get("@type")
+                    if ntype in ("WebPage", "CollectionPage"):
+                        has_webpage = True
+                    if ntype == "BreadcrumbList" and not node.get("@id"):
+                        errors.append(f"{rel_str}: BreadcrumbList missing @id")
+                    if ntype == "FAQPage":
+                        for item in node.get("mainEntity", []):
+                            q = norm_ws(item.get("name", ""))
+                            a = norm_ws(item.get("acceptedAnswer", {}).get("text", ""))
+                            schema_faqs.append((q, a))
+            if not has_webpage:
+                errors.append(f"{rel_str}: JSON-LD missing WebPage/CollectionPage node")
 
-        # Image checks
+            if schema_faqs or inspector.visible_faqs:
+                if schema_faqs != inspector.visible_faqs:
+                    errors.append(
+                        f"{rel_str}: FAQPage JSON-LD does not match visible .faq <details> 1:1\n"
+                        f"    schema : {[q for q, _ in schema_faqs]}\n"
+                        f"    visible: {[q for q, _ in inspector.visible_faqs]}"
+                    )
+
+        # Image checks (dimensions, alt, existence, size budget, single fetchpriority="high")
+        high_prio_count = 0
         for img in inspector.images:
             src = img.get("src", "")
+            if img.get("fetchpriority") == "high":
+                high_prio_count += 1
             if "alt" not in img:
                 errors.append(f"{rel_str}: <img> missing alt attribute: {src}")
             if not img.get("width") or not img.get("height"):
                 errors.append(f"{rel_str}: <img> missing width/height: {src}")
-            target, _, _ = resolve_internal_href(rel, src)
-            if not src.startswith(("http://", "https://", "data:")) and target is None:
-                errors.append(f"{rel_str}: broken <img> src: {src}")
+            if src.startswith("/") and not src.startswith("//"):
+                errors.append(f"{rel_str}: <img> uses root-relative src {src!r} (use relative path)")
+            target, _, _, _ = resolve_internal_href(rel, src)
+            if not src.startswith(("http://", "https://", "data:")):
+                if target is None:
+                    errors.append(f"{rel_str}: broken <img> src: {src}")
+                elif target.stat().st_size > MAX_INLINE_IMG_BYTES:
+                    errors.append(
+                        f"{rel_str}: <img> {src} is {target.stat().st_size // 1024} KB (> {MAX_INLINE_IMG_BYTES // 1024} KB budget; use a thumbnail)"
+                    )
+        if high_prio_count > 1:
+            errors.append(f"{rel_str}: found {high_prio_count} images with fetchpriority='high' (keep at most 1)")
 
     # Pass 2: verify every internal link & anchor fragment
     for html_file in html_files:
@@ -247,7 +340,9 @@ def main() -> int:
                 if href.startswith(SITE_ORIGIN) and ".html" in urlparse(href).path:
                     errors.append(f"{rel_str}: absolute internal link uses .html redirect hop: {href}")
                 continue
-            target, frag, html_hop = resolve_internal_href(rel, href)
+            target, frag, html_hop, is_root_rel = resolve_internal_href(rel, href)
+            if is_root_rel:
+                errors.append(f"{rel_str}: internal link uses root-relative path {href!r} (use relative path)")
             if html_hop:
                 errors.append(f"{rel_str}: internal link uses .html (causes 307 redirect): {href}")
             if target is None:
@@ -275,11 +370,9 @@ def main() -> int:
                 errors.append(f"sitemap.xml: redirecting .html URL found: {loc}")
             if not lastmod:
                 errors.append(f"sitemap.xml: missing <lastmod> for {loc}")
-        missing_in_sitemap = indexable_urls - sitemap_urls
-        extra_in_sitemap = sitemap_urls - indexable_urls
-        for u in sorted(missing_in_sitemap):
+        for u in sorted(indexable_urls - sitemap_urls):
             errors.append(f"sitemap.xml: missing indexable URL {u}")
-        for u in sorted(extra_in_sitemap):
+        for u in sorted(sitemap_urls - indexable_urls):
             errors.append(f"sitemap.xml: URL does not map to an indexable HTML file: {u}")
 
     # Verify robots.txt
@@ -290,8 +383,18 @@ def main() -> int:
         robots_txt = robots_path.read_text(encoding="utf-8")
         if f"Sitemap: {SITE_ORIGIN}/sitemap.xml" not in robots_txt:
             errors.append("robots.txt: missing canonical Sitemap line")
-        if "Disallow: /*?chart=" not in robots_txt:
-            errors.append("robots.txt: missing query-param crawl-budget disallow for ?chart=")
+        if "\nHost:" in robots_txt or robots_txt.startswith("Host:"):
+            errors.append("robots.txt: remove obsolete Host: directive")
+
+    # Verify _headers protects raw markdown/yaml/schema files from indexing
+    headers_path = DOCS / "_headers"
+    if not headers_path.is_file():
+        errors.append("docs/_headers missing")
+    else:
+        hdrs = headers_path.read_text(encoding="utf-8")
+        for pat in ("/*.md", "/fdroid/*", "/play-store/*", "/schema/*"):
+            if pat not in hdrs:
+                errors.append(f"docs/_headers: missing X-Robots-Tag noindex rule for {pat}")
 
     if errors:
         print(f"SEO audit FAILED with {len(errors)} issue(s):")

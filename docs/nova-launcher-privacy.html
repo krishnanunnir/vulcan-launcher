@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nova Launcher 8.9.4 Privacy Analysis — Static APK Audit</title>
+<meta name="description" content="Dated static APK analysis of Nova Launcher 8.9.4: 8-hour rawDataLog activity upload, unsalted MurmurHash3, 6 ad networks, 5 analytics SDKs, and Instabridge AI.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://vulcanlauncher.dev/nova-launcher-privacy">
+<meta property="og:site_name" content="Vulcan">
+<meta property="og:title" content="Nova Launcher 8.9.4 Privacy Analysis — Static APK Audit">
+<meta property="og:description" content="What static inspection of Nova Launcher 8.9.4 (SHA-256 verified, Oct 2026) found inside the APK: activity logging, ad mediation, analytics SDKs, and AI collectors.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://vulcanlauncher.dev/nova-launcher-privacy">
+<meta property="og:image" content="https://vulcanlauncher.dev/og-card.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Static privacy analysis of Nova Launcher 8.9.4 compared with Vulcan">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Nova Launcher 8.9.4 Privacy Analysis — Static APK Audit">
+<meta name="twitter:description" content="Dated static inspection of Nova Launcher 8.9.4: activity log endpoint, 6 ad networks, 5 analytics SDKs, and Instabridge AI collectors.">
+<meta name="twitter:image" content="https://vulcanlauncher.dev/og-card.png">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css?v=2">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://vulcanlauncher.dev/nova-launcher-privacy#webpage",
+      "url": "https://vulcanlauncher.dev/nova-launcher-privacy",
+      "name": "Nova Launcher 8.9.4 Privacy Analysis — Static APK Audit",
+      "inLanguage": "en",
+      "isPartOf": { "@id": "https://vulcanlauncher.dev/#website" },
+      "breadcrumb": { "@id": "https://vulcanlauncher.dev/nova-launcher-privacy#breadcrumb" },
+      "mainEntity": { "@id": "https://vulcanlauncher.dev/nova-launcher-privacy#article" }
+    },
+    {
+      "@type": "TechArticle",
+      "@id": "https://vulcanlauncher.dev/nova-launcher-privacy#article",
+      "mainEntityOfPage": { "@id": "https://vulcanlauncher.dev/nova-launcher-privacy#webpage" },
+      "headline": "Nova Launcher 8.9.4 Privacy Analysis: Static Inspection of Telemetry, Ads, and AI Collectors",
+      "description": "Methods-first static analysis of nova-launcher-89400-8-9-4.apk (SHA-256 cd97d8af43ce369fd12874a50077eba1c5f2157008eced681669b0669bcc8143) performed on 18 Oct 2026 using REA, JADX, and apktool.",
+      "datePublished": "2026-10-18",
+      "dateModified": "2026-12-10",
+      "inLanguage": "en",
+      "image": ["https://vulcanlauncher.dev/og-card.png"],
+      "author": { "@type": "Person", "name": "Krishnanunni R", "url": "https://github.com/krishnanunnir" },
+      "publisher": {
+        "@type": "Organization",
+        "@id": "https://vulcanlauncher.dev/#organization",
+        "name": "Vulcan",
+        "url": "https://vulcanlauncher.dev/",
+        "logo": { "@type": "ImageObject", "url": "https://vulcanlauncher.dev/icon.png", "width": 512, "height": 512 }
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://vulcanlauncher.dev/nova-launcher-privacy#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Was Nova Launcher executed or traffic-captured for this analysis?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. This report is strictly a static analysis of the APK using REA, JADX, and apktool. It documents code, endpoints, and SDKs present inside Nova Launcher 8.9.4 rather than packets captured from a live device."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does this report cover Nova Launcher 9.0.2 or later releases?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. The static inspection is a dated snapshot of Nova Launcher 8.9.4 from 18 October 2026. Later Nova versions such as 9.0.2 (used in the separate Galaxy S23 speed benchmark) have not been statically re-audited here and may differ."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Why did Vulcan's author perform this analysis?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "To document what Vulcan deliberately refuses to replicate (activity logging, ad mediation, analytics SDKs, and cloud context collectors) and to understand the .novabackup archive format so Nova users can migrate cleanly."
+          }
+        }
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://vulcanlauncher.dev/nova-launcher-privacy#breadcrumb",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://vulcanlauncher.dev/" },
+        { "@type": "ListItem", "position": 2, "name": "Vs Nova", "item": "https://vulcanlauncher.dev/nova-alternative" },
+        { "@type": "ListItem", "position": 3, "name": "Nova 8.9.4 privacy analysis", "item": "https://vulcanlauncher.dev/nova-launcher-privacy" }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="./"><img src="icon.svg" width="30" height="30" alt="">Vulcan</a>
+    <nav class="main-nav" aria-label="Primary">
+      <a href="nova-alternative" aria-current="page">Vs Nova</a>
+      <a href="migrate">Migrate</a>
+      <a href="guide">Guide</a>
+      <a href="permissions">Permissions</a>
+      <a href="benchmark">Benchmark</a>
+      <a href="design/">Designer</a>
+      <a href="download">Download</a>
+    </nav>
+  </header>
+  <nav class="crumb" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="./">Home</a></li>
+      <li><a href="nova-alternative">Vs Nova</a></li>
+      <li aria-current="page">Nova 8.9.4 privacy analysis</li>
+    </ol>
+  </nav>
+</div>
+
+<main>
+  <div class="wrap page-hero">
+    <p class="kicker">Dated static APK analysis · 18 Oct 2026</p>
+    <h1>What is inside Nova Launcher 8.9.4.</h1>
+    <p class="lede">A methods-first static inspection of <code>nova-launcher-89400-8-9-4.apk</code> documenting its activity logger, ad mediation networks, analytics SDKs, and Instabridge AI context collectors — without executing the app.</p>
+    <p class="meta-line"><strong>Last verified:</strong> 18 October 2026 against Nova Launcher 8.9.4 · <strong>Scope note:</strong> Newer Nova builds (including 9.0.2) have not been re-audited here and may differ.</p>
+  </div>
+
+  <section id="methodology" class="well">
+    <div class="wrap">
+      <h2>Artifact &amp; methodology</h2>
+      <p class="intro">Everything below comes from reading the static bytecode, manifest, and resources of a single signed APK snapshot. Nothing was executed on a phone or intercepted on the wire.</p>
+      <div class="table-wrap">
+        <table class="data-table">
+          <tbody>
+            <tr><th scope="row">APK file</th><td><code>nova-launcher-89400-8-9-4.apk</code> (37.1 MB)</td></tr>
+            <tr><th scope="row">Package name</th><td><code>com.teslacoilsw.launcher</code></td></tr>
+            <tr><th scope="row">Version</th><td>Nova Launcher 8.9.4 (versionCode 89400)</td></tr>
+            <tr><th scope="row">SHA-256</th><td><code>cd97d8af43ce369fd12874a50077eba1c5f2157008eced681669b0669bcc8143</code></td></tr>
+            <tr><th scope="row">Inspection date</th><td>18 October 2026</td></tr>
+            <tr><th scope="row">Tools used</th><td>REA, JADX, and apktool (static inspection only)</td></tr>
+            <tr><th scope="row">Source notes</th><td><a href="https://github.com/krishnanunnir/vulcan-launcher/blob/main/docs/nova-reference.md">docs/nova-reference.md on GitHub</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="findings">
+    <div class="wrap">
+      <h2>Four components found inside Nova 8.9.4</h2>
+      <p class="intro">Nova Launcher changed owners in 2022 (Branch) and again in January 2026 (Instabridge). Static inspection of 8.9.4 identified four distinct network-connected components.</p>
+      <div class="card-grid">
+        <div class="card">
+          <h3>1. Activity logger (8-hour upload)</h3>
+          <p><strong>What it records:</strong> Wi-Fi on/off state and connected network SSID, Bluetooth on/off state and device names and MAC addresses, every app or shortcut launched from the launcher, app usage, and package installs and removals.</p>
+          <p><strong>Destination &amp; cadence:</strong> Uploaded every 8 hours to <code>api.novalauncher.com/stats/rawDataLog</code>.</p>
+          <p><strong>Hashing &amp; opt-out:</strong> Identifiers are hashed with unsalted MurmurHash3, which is pseudonymous rather than anonymous. Execution is skipped only when an IP lookup places the user in Korea; no user toggle to disable it was found in the inspected code.</p>
+        </div>
+        <div class="card">
+          <h3>2. Six server-mediated ad networks</h3>
+          <p><strong>Included SDKs:</strong> Pangle, Vungle, Moloco, Fyber, Meta Audience Network, and Google AdMob.</p>
+          <p><strong>Control:</strong> Mediation order and selection are configured from Nova's server. Ads are suppressed for Prime users and for users who have limited ad tracking enabled on Android.</p>
+        </div>
+        <div class="card">
+          <h3>3. Five analytics &amp; attribution SDKs</h3>
+          <p><strong>Included SDKs:</strong> Firebase, Sentry, Amplitude, TikTok, and Branch.</p>
+          <p><strong>Why it matters:</strong> Even on a home screen, embedding five separate telemetry and attribution SDKs expands APK size (37.1 MB), cold-start work, and background network surface.</p>
+        </div>
+        <div class="card">
+          <h3>4. Instabridge AI context collectors</h3>
+          <p><strong>Collectors present:</strong> Contacts, calendar, location, installed apps, Wi-Fi, and Bluetooth context collectors synced to <code>ai.instabridge.com</code> when the user consents.</p>
+          <p><strong>Dormant collectors:</strong> SMS and call-log collector classes also exist in the bytecode, though the corresponding Android permissions were not declared in the 8.9.4 manifest.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="contrast" class="well">
+    <div class="wrap prose">
+      <h2>How Vulcan avoids every one of these by construction</h2>
+      <p>Vulcan is a clean-room Android launcher written in Kotlin with zero third-party runtime libraries. Instead of relying on opt-out toggles or privacy policy promises, Vulcan omits <code>android.permission.INTERNET</code> from <code>AndroidManifest.xml</code> completely. Android's OS sandbox blocks any network socket from ever opening.</p>
+      <p>You can inspect Vulcan's permissions directly on any release APK with <code>aapt2 dump permissions vulcan-launcher.apk</code> — see the <a href="permissions">permissions audit</a>, <a href="nova-alternative">feature &amp; speed comparison</a>, or <a href="migrate">.novabackup migration guide</a>.</p>
+      <div class="actions" style="margin-top:24px;">
+        <a class="pill go" href="nova-alternative">Compare Vulcan vs Nova</a>
+        <a class="pill" href="migrate">Import your .novabackup</a>
+        <a class="pill" href="download">Download &amp; verify Vulcan</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <h2>Methodology FAQ</h2>
+      <div class="faq">
+        <details open>
+          <summary>Was Nova Launcher executed or traffic-captured for this analysis?</summary>
+          <p>No. This report is strictly a static analysis of the APK using REA, JADX, and apktool. It documents code, endpoints, and SDKs present inside Nova Launcher 8.9.4 rather than packets captured from a live device.</p>
+        </details>
+        <details>
+          <summary>Does this report cover Nova Launcher 9.0.2 or later releases?</summary>
+          <p>No. The static inspection is a dated snapshot of Nova Launcher 8.9.4 from 18 October 2026. Later Nova versions such as 9.0.2 (used in the separate Galaxy S23 speed benchmark) have not been statically re-audited here and may differ.</p>
+        </details>
+        <details>
+          <summary>Why did Vulcan's author perform this analysis?</summary>
+          <p>To document what Vulcan deliberately refuses to replicate (activity logging, ad mediation, analytics SDKs, and cloud context collectors) and to understand the .novabackup archive format so Nova users can migrate cleanly.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="well">
+    <div class="wrap">
+      <h2>Keep reading</h2>
+      <div class="related-grid">
+        <a class="related-card" href="nova-alternative">
+          <b>Vulcan vs Nova Launcher</b>
+          <span>Full comparison of features, Galaxy S23 speed and RAM, and two-step switching.</span>
+        </a>
+        <a class="related-card" href="permissions">
+          <b>Vulcan permissions audit</b>
+          <span>Every Android permission Vulcan declares and how to verify zero INTERNET access with aapt2.</span>
+        </a>
+        <a class="related-card" href="migrate">
+          <b>Import your .novabackup</b>
+          <span>Bring your Nova desktop, dock, subgrid, widgets, drawer tabs, and gestures into Vulcan.</span>
+        </a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div class="footer-col">
+        <h3>Vulcan</h3>
+        <p style="margin:0;max-width:34ch;">Open-source Android home screen in 0.7&nbsp;MB. Zero third-party libraries, zero network permissions, MIT license.</p>
+      </div>
+      <div class="footer-col">
+        <h3>Nova &amp; Guides</h3>
+        <ul>
+          <li><a href="nova-alternative">Vulcan vs Nova Launcher</a></li>
+          <li><a href="nova-launcher-privacy">Nova 8.9.4 privacy analysis</a></li>
+          <li><a href="migrate">Import from Nova, Lawnchair &amp; Octopi</a></li>
+          <li><a href="guide">Complete feature guide</a></li>
+          <li><a href="benchmark">Launcher benchmark</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>Privacy &amp; Tools</h3>
+        <ul>
+          <li><a href="permissions">Permissions explained</a></li>
+          <li><a href="privacy">Privacy policy</a></li>
+          <li><a href="design/">Vulcan Designer</a></li>
+          <li><a href="wallpapers">Free Android wallpapers</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>Download &amp; Source</h3>
+        <ul>
+          <li><a href="download">Download &amp; APK verification</a></li>
+          <li><a href="changelog">Release changelog</a></li>
+          <li><a href="https://github.com/krishnanunnir/vulcan-launcher">Source on GitHub</a></li>
+          <li><a href="https://f-droid.org/packages/dev.vulcanlauncher/">F-Droid package</a></li>
+          <li><a href="https://discord.gg/SH4R7ERCVK">Discord</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>Vulcan · MIT license. Not affiliated with Nova Launcher.</span>
+      <span><a href="./">Home</a> · <a href="privacy">Privacy policy</a> · <a href="changelog">Changelog</a> · <a href="sitemap.xml">Sitemap</a></span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

@@ -21,22 +21,32 @@
 <meta name="twitter:title" content="Android Launcher With No Internet Permission — Vulcan Audit">
 <meta name="twitter:description" content="Every Android permission Vulcan uses, when each is requested, and how to independently verify zero INTERNET permission.">
 <meta name="twitter:image" content="https://vulcanlauncher.dev/og-card.png">
-<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
-<link rel="icon" href="/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="site.css?v=2">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@graph": [
     {
+      "@type": "WebPage",
+      "@id": "https://vulcanlauncher.dev/permissions#webpage",
+      "url": "https://vulcanlauncher.dev/permissions",
+      "name": "Android Launcher With No Internet Permission — Vulcan Audit",
+      "inLanguage": "en",
+      "isPartOf": { "@id": "https://vulcanlauncher.dev/#website" },
+      "breadcrumb": { "@id": "https://vulcanlauncher.dev/permissions#breadcrumb" },
+      "mainEntity": { "@id": "https://vulcanlauncher.dev/permissions#article" }
+    },
+    {
       "@type": "TechArticle",
       "@id": "https://vulcanlauncher.dev/permissions#article",
-      "mainEntityOfPage": { "@type": "WebPage", "@id": "https://vulcanlauncher.dev/permissions" },
+      "mainEntityOfPage": { "@id": "https://vulcanlauncher.dev/permissions#webpage" },
       "headline": "Vulcan Privacy & Permissions Audit: An Offline Android Launcher with No Internet Permission",
       "description": "Complete manifest audit of every Android permission Vulcan uses, opt-in feature controls, and how to verify zero INTERNET permission with aapt2.",
       "datePublished": "2026-12-10",
@@ -61,15 +71,23 @@
           "name": "How can I verify Vulcan has no INTERNET permission?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Download any Vulcan release APK and run aapt2 dump permissions vulcan-launcher.apk, or inspect the Permissions list in F-Droid or Android Settings. android.permission.INTERNET is completely absent."
+            "text": "Run aapt2 dump permissions vulcan-launcher.apk on any release APK, check the Permissions section on F-Droid, or open Android Settings → Apps → Vulcan → Permissions. INTERNET is absent."
           }
         },
         {
           "@type": "Question",
-          "name": "Can Vulcan's accessibility service read my screen?",
+          "name": "Can Vulcan's accessibility service read my screen or keystrokes?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "No. The service is declared with canRetrieveWindowContent='false', stays off until you explicitly enable it, and is used solely to trigger system actions like screen lock, recent apps, notifications, quick settings, or the power menu."
+            "text": "No. It is declared with canRetrieveWindowContent=\"false\", stays disabled unless you turn it on for gestures like screen lock or power menu, and never records interactions."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How does web search work if Vulcan has no internet access?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "When you tap web search in the drawer, Vulcan simply passes your query to Android's default browser or search app via a standard Android intent. Vulcan itself never makes a network request."
           }
         },
         {
@@ -77,13 +95,14 @@
           "name": "Why does Vulcan optionally ask for approximate location?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Only if you choose 'Sunset to sunrise' night mode. Vulcan reads your phone's last known coarse location and calculates sunrise and sunset times locally on the device using math, with no network lookup."
+            "text": "Only if you choose Sunset to sunrise night mode. Vulcan reads your phone's last-known coarse location and calculates sunrise and sunset times locally on the device using math, with no network lookup."
           }
         }
       ]
     },
     {
       "@type": "BreadcrumbList",
+      "@id": "https://vulcanlauncher.dev/permissions#breadcrumb",
       "itemListElement": [
         { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://vulcanlauncher.dev/" },
         { "@type": "ListItem", "position": 2, "name": "Privacy & permissions", "item": "https://vulcanlauncher.dev/permissions" }
@@ -96,20 +115,20 @@
 <body>
 <div class="wrap">
   <header class="top">
-    <a class="brand" href="/"><img src="/icon.png" width="30" height="30" alt="">Vulcan</a>
+    <a class="brand" href="./"><img src="icon.svg" width="30" height="30" alt="">Vulcan</a>
     <nav class="main-nav" aria-label="Primary">
-      <a href="/nova-alternative">Vs Nova</a>
-      <a href="/migrate">Migrate</a>
-      <a href="/guide">Guide</a>
-      <a href="/permissions" aria-current="page">Permissions</a>
-      <a href="/benchmark">Benchmark</a>
-      <a href="/design/">Designer</a>
-      <a href="https://github.com/krishnanunnir/vulcan-launcher">GitHub</a>
+      <a href="nova-alternative">Vs Nova</a>
+      <a href="migrate">Migrate</a>
+      <a href="guide">Guide</a>
+      <a href="permissions" aria-current="page">Permissions</a>
+      <a href="benchmark">Benchmark</a>
+      <a href="design/">Designer</a>
+      <a href="download">Download</a>
     </nav>
   </header>
   <nav class="crumb" aria-label="Breadcrumb">
     <ol>
-      <li><a href="/">Home</a></li>
+      <li><a href="./">Home</a></li>
       <li aria-current="page">Privacy &amp; permissions</li>
     </ol>
   </nav>
@@ -121,9 +140,9 @@
     <h1>Privacy by manifest, not by promise.</h1>
     <p class="lede">Vulcan does not declare Android's <code>INTERNET</code> permission. The operating system itself prevents the app from opening network connections, and optional permissions stay off until you turn on the feature that needs them.</p>
     <div class="actions">
-      <a class="pill go" href="https://f-droid.org/packages/dev.vulcanlauncher/">Verify on F-Droid</a>
-      <a class="pill" href="/privacy">Formal privacy policy</a>
-      <a class="pill" href="/nova-alternative">Compare with Nova</a>
+      <a class="pill go" href="download">Download &amp; verify APK</a>
+      <a class="pill" href="privacy">Formal privacy policy</a>
+      <a class="pill" href="nova-launcher-privacy">Compare with Nova 8.9.4</a>
     </div>
   </div>
 
@@ -203,7 +222,7 @@
       <h2>Verify the APK yourself in 10 seconds</h2>
       <p>You never have to take a privacy policy on faith. Download the latest release APK from GitHub or F-Droid and inspect its declared permissions with Android's <code>aapt2</code> tool:</p>
       <pre><code>aapt2 dump permissions vulcan-launcher.apk</code></pre>
-      <p>Check the output: <code>android.permission.INTERNET</code> is not there. You can also inspect <a href="https://github.com/krishnanunnir/vulcan-launcher/blob/main/app/src/main/AndroidManifest.xml">AndroidManifest.xml on GitHub</a> or build the signed-reproducible APK yourself with the <a href="https://github.com/krishnanunnir/vulcan-launcher/blob/main/docs/BUILDING.md">build guide</a>.</p>
+      <p>Check the output: <code>android.permission.INTERNET</code> is not there. You can also inspect <a href="https://github.com/krishnanunnir/vulcan-launcher/blob/main/app/src/main/AndroidManifest.xml">AndroidManifest.xml on GitHub</a> or check the signing-key fingerprint on the <a href="download">download and verification page</a>.</p>
     </div>
   </section>
 
@@ -240,6 +259,10 @@
           <summary>How does web search work if Vulcan has no internet access?</summary>
           <p>When you tap web search in the drawer, Vulcan simply passes your query to Android's default browser or search app via a standard Android intent. Vulcan itself never makes a network request.</p>
         </details>
+        <details>
+          <summary>Why does Vulcan optionally ask for approximate location?</summary>
+          <p>Only if you choose Sunset to sunrise night mode. Vulcan reads your phone's last-known coarse location and calculates sunrise and sunset times locally on the device using math, with no network lookup.</p>
+        </details>
       </div>
     </div>
   </section>
@@ -248,15 +271,15 @@
     <div class="wrap">
       <h2>Keep reading</h2>
       <div class="related-grid">
-        <a class="related-card" href="/privacy">
+        <a class="related-card" href="privacy">
           <b>Formal privacy policy</b>
           <span>Full legal privacy policy for dev.vulcanlauncher, also readable offline inside the app.</span>
         </a>
-        <a class="related-card" href="/nova-alternative">
-          <b>Vulcan vs Nova Launcher</b>
-          <span>Side-by-side comparison of Nova 8.9.4's telemetry and ads against Vulcan.</span>
+        <a class="related-card" href="nova-launcher-privacy">
+          <b>Nova 8.9.4 static privacy analysis</b>
+          <span>Full breakdown of Nova Launcher's activity logger, ad SDKs, and analytics compared with Vulcan.</span>
         </a>
-        <a class="related-card" href="/guide">
+        <a class="related-card" href="guide">
           <b>Complete feature guide</b>
           <span>Everything Vulcan does offline — grids, drawer, smart search, gestures, and Now page.</span>
         </a>
@@ -273,36 +296,38 @@
         <p style="margin:0;max-width:34ch;">Open-source Android home screen in 0.7&nbsp;MB. Zero third-party libraries, zero network permissions, MIT license.</p>
       </div>
       <div class="footer-col">
-        <h3>Guides &amp; Comparisons</h3>
+        <h3>Nova &amp; Guides</h3>
         <ul>
-          <li><a href="/nova-alternative">Vulcan vs Nova Launcher</a></li>
-          <li><a href="/migrate">Import from Nova, Lawnchair &amp; Octopi</a></li>
-          <li><a href="/guide">Complete feature guide</a></li>
-          <li><a href="/benchmark">Launcher benchmark</a></li>
+          <li><a href="nova-alternative">Vulcan vs Nova Launcher</a></li>
+          <li><a href="nova-launcher-privacy">Nova 8.9.4 privacy analysis</a></li>
+          <li><a href="migrate">Import from Nova, Lawnchair &amp; Octopi</a></li>
+          <li><a href="guide">Complete feature guide</a></li>
+          <li><a href="benchmark">Launcher benchmark</a></li>
         </ul>
       </div>
       <div class="footer-col">
         <h3>Privacy &amp; Tools</h3>
         <ul>
-          <li><a href="/permissions">Permissions explained</a></li>
-          <li><a href="/privacy">Privacy policy</a></li>
-          <li><a href="/design/">Vulcan Designer</a></li>
-          <li><a href="/wallpapers">Free Android wallpapers</a></li>
+          <li><a href="permissions">Permissions explained</a></li>
+          <li><a href="privacy">Privacy policy</a></li>
+          <li><a href="design/">Vulcan Designer</a></li>
+          <li><a href="wallpapers">Free Android wallpapers</a></li>
         </ul>
       </div>
       <div class="footer-col">
-        <h3>Community &amp; Source</h3>
+        <h3>Download &amp; Source</h3>
         <ul>
+          <li><a href="download">Download &amp; APK verification</a></li>
+          <li><a href="changelog">Release changelog</a></li>
           <li><a href="https://github.com/krishnanunnir/vulcan-launcher">Source on GitHub</a></li>
           <li><a href="https://f-droid.org/packages/dev.vulcanlauncher/">F-Droid package</a></li>
           <li><a href="https://discord.gg/SH4R7ERCVK">Discord</a></li>
-          <li><a href="https://github.com/krishnanunnir/vulcan-launcher/blob/main/docs/BUILDING.md">Build from source</a></li>
         </ul>
       </div>
     </div>
     <div class="footer-bottom">
       <span>Vulcan · MIT license. Not affiliated with Nova Launcher.</span>
-      <span><a href="/">Home</a> · <a href="/privacy">Privacy policy</a> · <a href="/sitemap.xml">Sitemap</a></span>
+      <span><a href="./">Home</a> · <a href="privacy">Privacy policy</a> · <a href="changelog">Changelog</a> · <a href="sitemap.xml">Sitemap</a></span>
     </div>
   </div>
 </footer>

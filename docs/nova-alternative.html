@@ -21,22 +21,32 @@
 <meta name="twitter:title" content="Vulcan vs Nova Launcher — Open-Source Alternative (No Ads)">
 <meta name="twitter:description" content="Compare Nova Launcher 8.9.4's telemetry, ads, and RAM usage against Vulcan's 0.7 MB offline open-source Android launcher.">
 <meta name="twitter:image" content="https://vulcanlauncher.dev/og-card.png">
-<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
-<link rel="icon" href="/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="site.css?v=2">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@graph": [
     {
+      "@type": "WebPage",
+      "@id": "https://vulcanlauncher.dev/nova-alternative#webpage",
+      "url": "https://vulcanlauncher.dev/nova-alternative",
+      "name": "Vulcan vs Nova Launcher — Open-Source Alternative (No Ads)",
+      "inLanguage": "en",
+      "isPartOf": { "@id": "https://vulcanlauncher.dev/#website" },
+      "breadcrumb": { "@id": "https://vulcanlauncher.dev/nova-alternative#breadcrumb" },
+      "mainEntity": { "@id": "https://vulcanlauncher.dev/nova-alternative#article" }
+    },
+    {
       "@type": "TechArticle",
       "@id": "https://vulcanlauncher.dev/nova-alternative#article",
-      "mainEntityOfPage": { "@type": "WebPage", "@id": "https://vulcanlauncher.dev/nova-alternative" },
+      "mainEntityOfPage": { "@id": "https://vulcanlauncher.dev/nova-alternative#webpage" },
       "headline": "Vulcan vs Nova Launcher — Open-Source Alternative with No Ads or Trackers",
       "description": "Factual comparison of Nova Launcher 8.9.4 and Vulcan: static analysis of ads, analytics SDKs, and activity logging, plus Galaxy S23 speed and RAM benchmarks and .novabackup import.",
       "datePublished": "2026-12-10",
@@ -61,15 +71,7 @@
           "name": "Can Vulcan import a .novabackup file directly?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. Export a backup in Nova Settings -> Backup & import settings -> Backup, then open Vulcan Settings -> Backup & restore -> Import from another launcher and pick the .novabackup file. Your desktop icons, folders, dock, grid size (including subgrid), widgets, drawer tabs and folders, hidden and renamed apps, gestures, and icon shape transfer over."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What data does Nova Launcher 8.9.4 contain code to collect?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Static analysis of Nova Launcher 8.9.4 (October 2026, SHA-256 cd97d8af43ce369fd12874a50077eba1c5f2157008eced681669b0669bcc8143) found an activity logger recording Wi-Fi SSIDs, Bluetooth device names and MAC addresses, app launches, app usage, and package installs/removals uploaded every 8 hours, alongside Firebase, Sentry, Amplitude, TikTok, and Branch SDKs, six ad networks, and Instabridge AI context collectors."
+            "text": "Yes. Save a backup in Nova and pick it in Vulcan under Settings → Backup & restore → Import from another launcher. Desktop icons, folders, dock, grid size (including subgrid), widgets, drawer tabs and folders, hidden/renamed apps, gestures, and icon shape transfer over."
           }
         },
         {
@@ -77,21 +79,30 @@
           "name": "Does Vulcan cost money or lock features behind a Prime tier?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "No. Every feature in Vulcan — including gestures, drawer tabs and folders, notification badges, icon swipe-up actions, and custom icon shapes — is free and MIT-licensed open source."
+            "text": "No. Every feature — gestures, drawer tabs and folders, icon swipe-up actions, notification badges, and custom icon shapes — is free and open source under the MIT license."
           }
         },
         {
           "@type": "Question",
-          "name": "Which Nova features does Vulcan not replicate?",
+          "name": "How can I be sure Vulcan doesn't collect data like Nova?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Vulcan does not include features that require internet access, such as Google Discover feeds, web search suggestions, cloud backups, or built-in weather feeds. Web searches hand your query directly to your default browser."
+            "text": "Vulcan does not request Android's INTERNET permission, so the OS prevents it from opening any socket or HTTP connection. You can verify this yourself using aapt2 dump permissions — see the permissions audit or the standalone Nova 8.9.4 static privacy analysis."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I preview my layout before installing?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Try the six built-in looks or tweak grid sizes, dock styles, icon shapes, and colors live in Vulcan Designer in your browser, then import the style link offline on your phone."
           }
         }
       ]
     },
     {
       "@type": "BreadcrumbList",
+      "@id": "https://vulcanlauncher.dev/nova-alternative#breadcrumb",
       "itemListElement": [
         { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://vulcanlauncher.dev/" },
         { "@type": "ListItem", "position": 2, "name": "Vulcan vs Nova Launcher", "item": "https://vulcanlauncher.dev/nova-alternative" }
@@ -104,20 +115,20 @@
 <body>
 <div class="wrap">
   <header class="top">
-    <a class="brand" href="/"><img src="/icon.png" width="30" height="30" alt="">Vulcan</a>
+    <a class="brand" href="./"><img src="icon.svg" width="30" height="30" alt="">Vulcan</a>
     <nav class="main-nav" aria-label="Primary">
-      <a href="/nova-alternative" aria-current="page">Vs Nova</a>
-      <a href="/migrate">Migrate</a>
-      <a href="/guide">Guide</a>
-      <a href="/permissions">Permissions</a>
-      <a href="/benchmark">Benchmark</a>
-      <a href="/design/">Designer</a>
-      <a href="https://github.com/krishnanunnir/vulcan-launcher">GitHub</a>
+      <a href="nova-alternative" aria-current="page">Vs Nova</a>
+      <a href="migrate">Migrate</a>
+      <a href="guide">Guide</a>
+      <a href="permissions">Permissions</a>
+      <a href="benchmark">Benchmark</a>
+      <a href="design/">Designer</a>
+      <a href="download">Download</a>
     </nav>
   </header>
   <nav class="crumb" aria-label="Breadcrumb">
     <ol>
-      <li><a href="/">Home</a></li>
+      <li><a href="./">Home</a></li>
       <li aria-current="page">Vulcan vs Nova Launcher</li>
     </ol>
   </nav>
@@ -130,8 +141,8 @@
     <p class="lede">Vulcan was built from scratch in Kotlin so people leaving Nova Launcher can keep grids, subgrid positioning, gestures, icon packs, drawer tabs, and stacked widgets — and import their <code>.novabackup</code> file directly — without anything leaving the phone.</p>
     <div class="actions">
       <a class="pill go" href="https://github.com/krishnanunnir/vulcan-launcher/releases/latest/download/vulcan-launcher.apk">Download Vulcan · 0.7 MB</a>
-      <a class="pill" href="/migrate">Import your .novabackup</a>
-      <a class="pill" href="https://f-droid.org/packages/dev.vulcanlauncher/">Get it on F-Droid</a>
+      <a class="pill" href="migrate">Import your .novabackup</a>
+      <a class="pill" href="nova-launcher-privacy">Read Nova 8.9.4 privacy analysis</a>
     </div>
     <p class="meta-line">Measured against Nova 8.9.4 (static APK inspection, Oct 2026) and Nova 9.0.2 (Galaxy S23 benchmark, 29 Nov 2026).</p>
   </div>
@@ -196,7 +207,7 @@
           </tbody>
         </table>
       </div>
-      <p class="note"><strong>Method:</strong> Static inspection of <code>nova-launcher-89400-8-9-4.apk</code> (package <code>com.teslacoilsw.launcher</code>, SHA-256 <code>cd97d8af43ce369fd12874a50077eba1c5f2157008eced681669b0669bcc8143</code>) on 18 Oct 2026 using REA, JADX, and apktool without running the app. It documents what the APK contains; later Nova releases may differ. Full technical notes live in <a href="https://github.com/krishnanunnir/vulcan-launcher/blob/main/docs/nova-reference.md">docs/nova-reference.md</a>.</p>
+      <p class="note"><strong>Method:</strong> Static inspection of <code>nova-launcher-89400-8-9-4.apk</code> (package <code>com.teslacoilsw.launcher</code>, SHA-256 <code>cd97d8af43ce369fd12874a50077eba1c5f2157008eced681669b0669bcc8143</code>) on 18 Oct 2026 using REA, JADX, and apktool without running the app. Read the <a href="nova-launcher-privacy">full dated static privacy report</a>.</p>
     </div>
   </section>
 
@@ -223,7 +234,7 @@
           </tbody>
         </table>
       </div>
-      <p class="note">See full charts and release-over-release latency tracking on the <a href="/benchmark">launcher benchmark page</a>.</p>
+      <p class="note">See full charts and release-over-release latency tracking on the <a href="benchmark">launcher benchmark page</a>.</p>
     </div>
   </section>
 
@@ -249,7 +260,7 @@
           <p>Third-party icon packs, Android 13+ Material You themed icons, custom shapes, per-app icon and label edits, folder preview styles (Grid, Stack, Line, Fan, Radial), notification dots/counts/pictures, and scheduled night mode.</p>
         </div>
       </div>
-      <p class="note"><strong>What Vulcan deliberately omits:</strong> anything that requires network access — Google Discover feeds, web autocomplete, weather widgets, and cloud backup. Web queries open directly in your browser. See the <a href="/guide">full feature guide</a>.</p>
+      <p class="note"><strong>What Vulcan deliberately omits:</strong> anything that requires network access — Google Discover feeds, web autocomplete, weather widgets, and cloud backup. Web queries open directly in your browser. See the <a href="guide">full feature guide</a>.</p>
     </div>
   </section>
 
@@ -262,7 +273,7 @@
         <li><strong>Import in Vulcan:</strong> long-press an empty spot on the home screen, open <strong>Settings → Backup &amp; restore → Import from another launcher</strong>, and pick the file.</li>
         <li><strong>Confirm widgets:</strong> Vulcan previews everything that will come over before applying, saves an automatic backup of your previous layout, and asks Android once to recreate your widgets.</li>
       </ol>
-      <p class="note"><a href="/migrate">Read the complete migration guide</a> for the full list of what transfers from Nova, Lawnchair, and Octopi.</p>
+      <p class="note"><a href="migrate">Read the complete migration guide</a> for the full list of what transfers from Nova, Lawnchair, and Octopi.</p>
     </div>
   </section>
 
@@ -280,11 +291,11 @@
         </details>
         <details>
           <summary>How can I be sure Vulcan doesn't collect data like Nova?</summary>
-          <p>Vulcan does not request Android's <code>INTERNET</code> permission, so the OS prevents it from opening any socket or HTTP connection. You can verify this yourself using <code>aapt2 dump permissions</code> — see the <a href="/permissions">permissions audit</a>.</p>
+          <p>Vulcan does not request Android's <code>INTERNET</code> permission, so the OS prevents it from opening any socket or HTTP connection. You can verify this yourself using <code>aapt2 dump permissions</code> — see the <a href="permissions">permissions audit</a> or the standalone <a href="nova-launcher-privacy">Nova 8.9.4 static privacy analysis</a>.</p>
         </details>
         <details>
           <summary>Can I preview my layout before installing?</summary>
-          <p>Yes. Try the six built-in looks or tweak grid sizes, dock styles, icon shapes, and colors live in <a href="/design/">Vulcan Designer</a> in your browser, then import the style link offline on your phone.</p>
+          <p>Yes. Try the six built-in looks or tweak grid sizes, dock styles, icon shapes, and colors live in <a href="design/">Vulcan Designer</a> in your browser, then import the style link offline on your phone.</p>
         </details>
       </div>
     </div>
@@ -294,15 +305,15 @@
     <div class="wrap">
       <h2>Keep reading</h2>
       <div class="related-grid">
-        <a class="related-card" href="/migrate">
+        <a class="related-card" href="nova-launcher-privacy">
+          <b>Nova 8.9.4 static privacy analysis</b>
+          <span>Full technical methodology, APK SHA-256, activity log endpoint, ad networks, and analytics SDKs.</span>
+        </a>
+        <a class="related-card" href="migrate">
           <b>Import from Nova, Lawnchair &amp; Octopi</b>
           <span>Detailed step-by-step guide and exact list of what transfers vs what stays behind.</span>
         </a>
-        <a class="related-card" href="/permissions">
-          <b>Privacy &amp; permissions audit</b>
-          <span>Every optional and install-time Android permission Vulcan uses, explained in plain language.</span>
-        </a>
-        <a class="related-card" href="/benchmark">
+        <a class="related-card" href="benchmark">
           <b>Launcher benchmark</b>
           <span>Full Galaxy S23 cold start, RAM, and 120 Hz scroll jank charts.</span>
         </a>
@@ -316,8 +327,8 @@
       <p>Install Vulcan from F-Droid, Obtainium, or GitHub Releases (Android 8+), then import your <code>.novabackup</code> in seconds.</p>
       <div class="actions">
         <a class="pill paper" href="https://github.com/krishnanunnir/vulcan-launcher/releases/latest/download/vulcan-launcher.apk">Download · 0.7 MB</a>
-        <a class="pill" href="https://f-droid.org/packages/dev.vulcanlauncher/">Get it on F-Droid</a>
-        <a class="pill" href="/design/">Open Vulcan Designer</a>
+        <a class="pill" href="download">Install &amp; verify APK</a>
+        <a class="pill" href="design/">Open Vulcan Designer</a>
       </div>
     </div>
   </section>
@@ -331,36 +342,38 @@
         <p style="margin:0;max-width:34ch;">Open-source Android home screen in 0.7&nbsp;MB. Zero third-party libraries, zero network permissions, MIT license.</p>
       </div>
       <div class="footer-col">
-        <h3>Guides &amp; Comparisons</h3>
+        <h3>Nova &amp; Guides</h3>
         <ul>
-          <li><a href="/nova-alternative">Vulcan vs Nova Launcher</a></li>
-          <li><a href="/migrate">Import from Nova, Lawnchair &amp; Octopi</a></li>
-          <li><a href="/guide">Complete feature guide</a></li>
-          <li><a href="/benchmark">Launcher benchmark</a></li>
+          <li><a href="nova-alternative">Vulcan vs Nova Launcher</a></li>
+          <li><a href="nova-launcher-privacy">Nova 8.9.4 privacy analysis</a></li>
+          <li><a href="migrate">Import from Nova, Lawnchair &amp; Octopi</a></li>
+          <li><a href="guide">Complete feature guide</a></li>
+          <li><a href="benchmark">Launcher benchmark</a></li>
         </ul>
       </div>
       <div class="footer-col">
         <h3>Privacy &amp; Tools</h3>
         <ul>
-          <li><a href="/permissions">Permissions explained</a></li>
-          <li><a href="/privacy">Privacy policy</a></li>
-          <li><a href="/design/">Vulcan Designer</a></li>
-          <li><a href="/wallpapers">Free Android wallpapers</a></li>
+          <li><a href="permissions">Permissions explained</a></li>
+          <li><a href="privacy">Privacy policy</a></li>
+          <li><a href="design/">Vulcan Designer</a></li>
+          <li><a href="wallpapers">Free Android wallpapers</a></li>
         </ul>
       </div>
       <div class="footer-col">
-        <h3>Community &amp; Source</h3>
+        <h3>Download &amp; Source</h3>
         <ul>
+          <li><a href="download">Download &amp; APK verification</a></li>
+          <li><a href="changelog">Release changelog</a></li>
           <li><a href="https://github.com/krishnanunnir/vulcan-launcher">Source on GitHub</a></li>
           <li><a href="https://f-droid.org/packages/dev.vulcanlauncher/">F-Droid package</a></li>
           <li><a href="https://discord.gg/SH4R7ERCVK">Discord</a></li>
-          <li><a href="https://github.com/krishnanunnir/vulcan-launcher/blob/main/docs/BUILDING.md">Build from source</a></li>
         </ul>
       </div>
     </div>
     <div class="footer-bottom">
       <span>Vulcan · MIT license. Not affiliated with Nova Launcher.</span>
-      <span><a href="/">Home</a> · <a href="/privacy">Privacy policy</a> · <a href="/sitemap.xml">Sitemap</a></span>
+      <span><a href="./">Home</a> · <a href="privacy">Privacy policy</a> · <a href="changelog">Changelog</a> · <a href="sitemap.xml">Sitemap</a></span>
     </div>
   </div>
 </footer>
