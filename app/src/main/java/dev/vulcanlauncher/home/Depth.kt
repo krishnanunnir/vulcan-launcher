@@ -33,9 +33,9 @@ class Depth(private val a: MainActivity) {
     private var lastBarAppearance = -1
 
     /**
-     * Applies light/dark system bar icon appearance via [android.view.WindowInsetsController] on API 30+ (and
-     * `systemUiVisibility` on API 26–29). Pass [force] = true on resume, focus regain, or rebuild so SystemUI never
-     * drifts after screen off/on (#177).
+     * Applies light/dark system bar icon appearance via both `decorView.systemUiVisibility` (matching AndroidX
+     * `WindowInsetsControllerCompat.Impl30` so legacy `DecorView` flags never disagree with `WindowInsetsController`
+     * after lockscreen wake or OEM status-bar updates, #177) and [android.view.WindowInsetsController] on API 30+.
      */
     fun applySystemBarAppearance(force: Boolean = false, welcoming: Boolean = a.viewsReady && a.welcoming) {
         val housing = a.looks.drawerStyle() == DrawerStyle.HOUSING
@@ -43,22 +43,9 @@ class Depth(private val a: MainActivity) {
             !welcoming && lightStatusIcons(value, a.m3.dark, a.overlay?.kind, housing, a.looks.on("darkStatusIcons"))
         // The housing sheet leaves a dimmed strip under the status bar only: at the bottom it's light.
         val lightNav = !welcoming && lightStatusIcons(value, a.m3.dark, a.overlay?.kind, false, false)
-        if (Build.VERSION.SDK_INT >= 30) {
-            val mask =
-                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                    android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            val appearance =
-                (if (light) android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS else 0) or
-                    (if (lightNav) android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS else 0)
-            if (force || appearance != lastBarAppearance) {
-                val controller = a.window.insetsController
-                if (controller != null) {
-                    lastBarAppearance = appearance
-                    controller.setSystemBarsAppearance(appearance, mask)
-                    return
-                }
-            } else return
-        }
+        val appearance = (if (light) 1 else 0) or (if (lightNav) 2 else 0)
+        if (!force && appearance == lastBarAppearance) return
+        lastBarAppearance = appearance
         @Suppress("DEPRECATION")
         a.window.decorView.apply {
             val bits = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
@@ -67,7 +54,16 @@ class Depth(private val a: MainActivity) {
                     bits.inv() or
                     (if (light) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else 0) or
                     (if (lightNav) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0)
-            if (force || f != systemUiVisibility) systemUiVisibility = f
+            if (f != systemUiVisibility) systemUiVisibility = f
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            val mask =
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                    android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            val icAppearance =
+                (if (light) android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS else 0) or
+                    (if (lightNav) android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS else 0)
+            a.window.insetsController?.setSystemBarsAppearance(icAppearance, mask)
         }
     }
 
