@@ -1011,17 +1011,19 @@ class AppCache(context: Context, private val looks: String) {
     fun icon(a: App, custom: String, make: () -> Bitmap): Bitmap {
         val f = File(dir, name(a.key) + ".png")
         val s = stamp(a, "$looks|$custom")
-        read(f, s) { stream ->
-                val opts =
-                    BitmapFactory.Options().apply {
-                        inTempStorage = decodeBuf.get()
-                        if (HARDWARE_ICONS) inPreferredConfig = Bitmap.Config.HARDWARE
-                    }
-                BitmapFactory.decodeStream(stream, null, opts)
-            }
-            ?.let {
-                return it
-            }
+        if (!forgotten.containsKey(a.pkg)) {
+            read(f, s) { stream ->
+                    val opts =
+                        BitmapFactory.Options().apply {
+                            inTempStorage = decodeBuf.get()
+                            if (HARDWARE_ICONS) inPreferredConfig = Bitmap.Config.HARDWARE
+                        }
+                    BitmapFactory.decodeStream(stream, null, opts)
+                }
+                ?.let {
+                    return it
+                }
+        }
         // PNG encoding takes a few ms an icon; nothing draws into the bitmap again, so it's encoded off the UI thread.
         // With HARDWARE_ICONS, copy to GPU memory now and recycle the software copy once written (only when owned by
         // this call, not when borrowed from Icons.customs).
@@ -1040,19 +1042,29 @@ class AppCache(context: Context, private val looks: String) {
         return result
     }
 
+    /** Packages with pending async disk deletion so an immediate UI redraw never reads a stale PNG (#187). */
+    private val forgetSeq = java.util.concurrent.atomic.AtomicLong(0L)
+    private val forgotten = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
     /** Drops the entries of [pkgs]: an app can change its icon or label without an update. */
     fun forget(pkgs: Collection<String>) {
         mtimes.clear()
         val copy = pkgs.toSet()
+        val seq = forgetSeq.incrementAndGet()
+        for (pkg in copy) forgotten[pkg] = seq
         var removed = false
         for (k in labels.keys.toList()) {
             if (k.substringBefore('/') in copy && labels.remove(k) != null) removed = true
         }
         if (removed) flushLabelsSoon()
         writer.execute {
-            dir.listFiles()?.forEach { f ->
-                val n = f.name
-                if (n != "labels.bin" && n != "date-icons.bin" && n.substringBefore('#') in copy) f.delete()
+            try {
+                dir.listFiles()?.forEach { f ->
+                    val n = f.name
+                    if (n != "labels.bin" && n != "date-icons.bin" && n.substringBefore('#') in copy) f.delete()
+                }
+            } finally {
+                for (pkg in copy) forgotten.remove(pkg, seq)
             }
         }
     }
