@@ -1,0 +1,10 @@
+Vulcan es un lanzador (launcher) de Android completo y personalizable en solo 0,7 MB. Sin bibliotecas de terceros, sin anuncios, sin rastreadores y sin permiso de internet: una alternativa rápida y privada a Nova Launcher.
+
+Organiza tus aplicaciones y widgets, ordena el cajón de apps y adapta cada detalle a tu fondo de pantalla. Todo funciona en tu dispositivo sin cuentas.
+
+<ul><li><b>Tu diseño:</b> cuadrículas de hasta 12×12, hasta 9 páginas, transiciones, posicionamiento de subcuadrícula, dock multipágina ocultable y widgets redimensionables, apilables o superpuestos.</li><li><b>Cajón organizado:</b> cuadrícula vertical, lista o páginas horizontales con búsqueda, pestañas, carpetas, favoritos fijados, apps frecuentes, índice A–Z y apps ocultas.</li><li><b>Búsqueda sin conexión:</b> tolerante a errores tipográficos o por iniciales, accesos directos, ajustes de Android, contactos/calendario opcionales, calculadora y conversor de unidades.</li><li><b>Gestos:</b> deslizar, doble toque, pellizco, gestos con dos dedos y acción al deslizar hacia arriba en cada icono.</li><li><b>Iconos y estilo:</b> paquetes de iconos, iconos temáticos Material You (Android 13+), formas personalizadas, etiquetas propias, vista previa de carpetas, colores y modo noche programado.</li><li><b>Insignias de notificación:</b> puntos, contadores o vistas previas en los iconos.</li><li><b>Página Ahora sin conexión:</b> controles multimedia, próximos eventos del calendario y contactos favoritos.</li><li><b>Importa tu configuración:</b> importa copias de seguridad de Nova, Lawnchair u Octopi y exporta respaldos locales en JSON legible.</li></ul>
+
+<b>Privacidad y accesibilidad</b>
+Vulcan no solicita permiso de internet ni incluye SDKs de seguimiento. Todos los permisos adicionales son opcionales y locales. El servicio de accesibilidad se usa solo para acciones del sistema que tú actives mediante gestos (bloquear pantalla, apps recientes, notificaciones, ajustes rápidos y menú de encendido) y no lee el contenido de la pantalla.
+
+Requiere Android 8 o superior. Código abierto bajo licencia MIT con compilaciones reproducibles en F-Droid. Soporte: krishnanunnir97@gmail.com

@@ -1,1 +1,1 @@
-Un écran d’accueil complet, sans internet, pub ni traceur
+Lanceur Android de 0,7 Mo — icônes, widgets, sans pub ni accès internet.

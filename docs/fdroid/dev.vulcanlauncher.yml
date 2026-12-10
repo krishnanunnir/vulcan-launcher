@@ -1,13 +1,16 @@
 Categories:
   - Launcher
+  - Theming
 License: MIT
 AuthorName: Krishnanunni R
+AuthorWebSite: https://vulcanlauncher.dev/
 WebSite: https://vulcanlauncher.dev/
 SourceCode: https://github.com/krishnanunnir/vulcan-launcher
 IssueTracker: https://github.com/krishnanunnir/vulcan-launcher/issues
+Translation: https://github.com/krishnanunnir/vulcan-launcher/blob/main/docs/TRANSLATING.md
 Changelog: https://github.com/krishnanunnir/vulcan-launcher/releases
 
-AutoName: Vulcan
+AutoName: Vulcan Launcher
 
 RepoType: git
 Repo: https://github.com/krishnanunnir/vulcan-launcher.git

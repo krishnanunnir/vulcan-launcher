@@ -1,0 +1,10 @@
+Vulcan é um launcher completo e personalizável para Android em apenas 0,7 MB. Sem bibliotecas de terceiros, sem anúncios, sem rastreadores e sem permissão de internet — uma alternativa rápida e privada ao Nova Launcher.
+
+Organize apps e widgets, estruture sua gaveta e ajuste cada detalhe ao seu papel de parede. Tudo funciona localmente no aparelho, sem precisar de conta.
+
+<ul><li><b>Seu layout:</b> grades de até 12×12, até 9 páginas, transições, posicionamento em subgrade, dock multipágina ocultável e widgets redimensionáveis, empilháveis ou sobrepostos.</li><li><b>Gaveta organizada:</b> grade vertical, lista ou páginas com busca, abas, pastas, favoritos fixados, apps frequentes, índice A–Z e apps ocultos.</li><li><b>Busca offline instantânea:</b> tolerante a erros de digitação ou iniciais, atalhos, configurações do Android, contatos e agenda opcionais, calculadora e conversor de unidades.</li><li><b>Gestos:</b> deslize, toque duplo, pinça, gestos com dois dedos e ação ao deslizar para cima em ícones individuais.</li><li><b>Ícones e estilo:</b> pacotes de ícones, ícones temáticos Material You (Android 13+), formas personalizadas, nomes e ícones próprios, estilos de pastas, cores e modo noturno agendado.</li><li><b>Selos de notificação:</b> pontos, contadores ou prévias nos ícones.</li><li><b>Página Agora offline:</b> controles de mídia, próximos eventos da agenda e contatos favoritos.</li><li><b>Traga seu layout:</b> importe backups do Nova, Lawnchair ou Octopi e salve sua configuração em JSON legível.</li></ul>
+
+<b>Privacidade e serviço de acessibilidade</b>
+O Vulcan não possui permissão de internet nem SDKs de rastreamento. Permissões extras são opcionais e usadas apenas localmente. O AccessibilityService é usado apenas para ações do sistema acionadas por gestos (bloquear tela, apps recentes, notificações, configurações rápidas e menu de energia) e não lê o conteúdo da tela.
+
+Requer Android 8 ou superior. Código aberto sob licença MIT com compilações reproduzíveis no F-Droid. Suporte: krishnanunnir97@gmail.com

@@ -1,0 +1,10 @@
+Vulcan to pełny, konfigurowalny launcher dla Androida zajmujący 0,7 MB. Zero zewnętrznych bibliotek, bez reklam, trackerów i uprawnienia dostępu do internetu — szybka, prywatna alternatywa dla Nova Launcher.
+
+Ułóż aplikacje i widżety, uporządkuj szufladę aplikacji i dopasuj wygląd do tapety. Wszystko działa lokalnie na telefonie, bez konta.
+
+<ul><li><b>Twój układ:</b> siatki do 12×12, do 9 stron, przejścia, półsiatka, ukrywany dock z własnymi stronami oraz widżety, które można skalować, układać w stosy lub nakładać.</li><li><b>Uporządkowana szuflada:</b> siatka, lista lub strony z wyszukiwarką, kartami, folderami, przypiętymi ulubionymi, często używanymi aplikacjami, indeksem A–Z i ukrywaniem aplikacji.</li><li><b>Wyszukiwanie offline:</b> odporne na literówki i inicjały, skróty aplikacji, ustawienia Androida, opcjonalne kontakty/kalendarz, kalkulator i przelicznik jednostek.</li><li><b>Gesty:</b> przesunięcia, podwójne stuknięcie, uszczypnięcie, gesty dwoma palcami oraz akcja przesunięcia w górę na każdej ikonie.</li><li><b>Ikony i styl:</b> pakiety ikon, ikony Material You (Android 13+), własne kształty ikon, etykiety, podglądy folderów, kolory i harmonogram trybu nocnego.</li><li><b>Znaczniki powiadomień:</b> kropki, liczniki lub podglądy powiadomień na ikonach.</li><li><b>Strona Teraz offline:</b> sterowanie multimediami, nadchodzące wydarzenia i ulubione kontakty.</li><li><b>Import i kopie:</b> importuj układ z kopii Nova, Lawnchair lub Octopi i eksportuj konfigurację do czytelnego pliku JSON.</li></ul>
+
+<b>Prywatność i ułatwienia dostępu</b>
+Vulcan nie ma uprawnienia dostępu do internetu ani narzędzi śledzących. Dodatkowe uprawnienia są opcjonalne i działają wyłącznie lokalnie. Usługa AccessibilityService służy wyłącznie do akcji systemowych wywoływanych gestami (blokada ekranu, ostatnie aplikacje, powiadomienia, szybkie ustawienia, menu zasilania) i nie odczytuje zawartości ekranu.
+
+Wymaga Androida 8 lub nowszego. Open source na licencji MIT, powtarzalne kompilacje na F-Droid. Kontakt: krishnanunnir97@gmail.com

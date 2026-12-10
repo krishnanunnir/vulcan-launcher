@@ -5,7 +5,7 @@ Requires Pillow. Does not publish anything or read signing credentials.
 """
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 METADATA = ROOT / "fastlane/metadata/android/en-US"
@@ -19,45 +19,27 @@ def main():
     opaque.paste(icon, mask=icon.getchannel("A"))
     opaque.save(IMAGES / "play-icon.png")
 
-    # Small native vector-style composition, drawn at 2x and downsampled.
-    scale = 2
-    graphic = Image.new("RGB", (1024 * scale, 500 * scale), "#E9E7E2")
-    d = ImageDraw.Draw(graphic)
-    regular = Path("/System/Library/Fonts/Supplemental/Arial.ttf")
-    bold = Path("/System/Library/Fonts/Supplemental/Arial Bold.ttf")
-    def text(x, y, value, size, color="#2A2A28", strong=False):
-        font = ImageFont.truetype(str(bold if strong else regular), size * scale)
-        d.text((x * scale, y * scale), value, fill=color, font=font)
-    def box(bounds, radius, fill, outline=None):
-        pixels = tuple(int(v * scale) for v in bounds)
-        if radius == 24:
-            d.ellipse(pixels, fill=fill)
-        else:
-            d.rounded_rectangle(pixels, radius * scale, fill=fill, outline=outline)
-    text(64, 74, "Vulcan", 64, strong=True)
-    text(67, 166, "Your home screen.", 31)
-    text(67, 209, "Your way.", 31)
-    d.line((68 * scale, 298 * scale, 115 * scale, 298 * scale), fill="#E8721C", width=5 * scale)
-    text(67, 328, "No ads. No trackers.", 23)
-    text(67, 363, "No internet permission.", 23)
-    # A simplified launcher grid conveys customization without simulating a screenshot.
-    box((626, 48, 936, 452), 28, "#2A2A28")
-    box((646, 69, 916, 431), 16, "#363632")
-    for row in range(3):
-        for col in range(3):
-            x, y = 675 + col * 80, 104 + row * 86
-            box((x, y, x + 49, y + 49), 12 if col != 1 else 24,
-                ("#E8721C", "#DEDBD5", "#A9A69F")[(col + row) % 3])
-            d.line((x * scale, (y + 59) * scale, (x + 49) * scale, (y + 59) * scale),
-                   fill="#A9A69F", width=2 * scale)
-    box((668, 370, 894, 406), 18, "#595752")
-    graphic.resize((1024, 500), Image.Resampling.LANCZOS).save(IMAGES / "featureGraphic.png")
+    # Keep the committed 1024x500 featureGraphic.png intact instead of overwriting it with a placeholder.
+    with Image.open(IMAGES / "featureGraphic.png") as fg:
+        assert fg.size == (1024, 500) and fg.mode == "RGB", (
+            f"featureGraphic.png must be 1024x500 RGB (no alpha), got {fg.size} {fg.mode}"
+        )
 
     limits = {"title.txt": 30, "short_description.txt": 80, "full_description.txt": 4000}
-    for name, limit in limits.items():
-        value = (METADATA / name).read_text().strip()
-        assert len(value) <= limit, f"{name}: {len(value)} > {limit}"
-        print(f"{name}: {len(value)}/{limit} characters")
+    for locale_dir in sorted((ROOT / "fastlane/metadata/android").iterdir()):
+        if not locale_dir.is_dir():
+            continue
+        for name, limit in limits.items():
+            path = locale_dir / name
+            if not path.exists():
+                continue
+            value = path.read_text(encoding="utf-8").strip()
+            assert len(value) <= limit, f"{locale_dir.name}/{name}: {len(value)} > {limit}"
+            assert "<ul>\n" not in value and "</li>\n" not in value, (
+                f"{locale_dir.name}/{name}: newline inside <ul> causes fdroidserver to inject <br>"
+            )
+            if locale_dir.name == "en-US":
+                print(f"{name}: {len(value)}/{limit} characters")
     assert opaque.size == (512, 512)
     for name, expected in (("play-icon.png", (512, 512)), ("featureGraphic.png", (1024, 500))):
         with Image.open(IMAGES / name) as image:

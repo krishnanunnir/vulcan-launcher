@@ -1,23 +1,13 @@
-<p>Vulcan is a full, customizable Android launcher in 0.7 MB. It has no third-party libraries and no ads, trackers, analytics or internet permission.</p>
+Vulcan is a full, customizable Android launcher in 0.7 MB. It ships with zero third-party libraries and has no internet permission, no ads, no trackers and no analytics — built as a private, fast alternative to Nova Launcher.
 
-<p>Arrange apps and widgets, organize your drawer, and choose a look that fits your wallpaper. Vulcan works entirely on your device and needs no account.</p>
+Arrange apps and widgets, organize your drawer, and tune every detail to match your wallpaper. Everything runs locally on your phone and needs no account.
 
-<ul>
-<li><b>Your layout:</b> home grids up to 12 by 12, up to 9 pages, page transition effects, subgrid positioning, a dock with pages of its own that you can hide, and widgets you can resize, stack or overlap. Lock your layout to prevent accidental edits.</li>
-<li><b>Your apps, organized:</b> an alphabetical drawer as a vertical grid, a list or horizontal pages, with search, an optional letter index, tabs, folders, a frequently used row and hidden apps.</li>
-<li><b>Useful search:</b> find apps with typo-tolerant matching or initials, app shortcuts, Android settings and, if you allow it, contacts. Calculate sums, convert units and hand timers and alarms to your clock app.</li>
-<li><b>Gestures:</b> swipe, double-tap, pinch, or swipe and rotate with two fingers to open apps, notifications, the drawer and other actions. Give individual app icons a swipe-up action.</li>
-<li><b>Your style:</b> icon packs, themed icons on Android 13+, icon shapes, custom labels and icons, folder styles and previews, app launch animations, colours and scheduled night mode.</li>
-<li><b>Notification badges:</b> optional dots, counts or the notification's own picture on app icons.</li>
-<li><b>Now page:</b> optional music controls, upcoming calendar events and favourite contacts.</li>
-<li><b>Bring your layout:</b> import apps, folders, dock, widgets and grid settings, plus your app drawer, gestures and icon shape, from a Nova, Lawnchair or Octopi backup file.</li>
-<li><b>Local backups:</b> export and restore your setup using a readable JSON file.</li>
-</ul>
+<ul><li><b>Your layout:</b> home grids up to 12×12, up to 9 pages, page transitions, subgrid positioning, a dock with pages of its own that you can hide, and widgets you can resize, stack or overlap. Lock your layout to prevent accidental edits.</li><li><b>Your apps, organized:</b> vertical grid, list or paged app drawer with search, tabs, drawer folders, pinned favourites, a frequently used row, an A–Z index and hidden apps.</li><li><b>Instant offline search:</b> typo-tolerant app search, initials, app shortcuts, Android settings and optional contacts or calendar events. Calculate sums, convert units and set timers or alarms locally.</li><li><b>Gestures:</b> swipe, double-tap, pinch, or two-finger swipe and rotate to launch apps, notifications, search or system actions. Assign swipe-up actions to individual app icons.</li><li><b>Custom icons &amp; style:</b> full icon pack support, Material You themed icons (Android 13+), custom icon shapes, per-app icons and labels, folder previews, launch animations, custom colours and scheduled night mode.</li><li><b>Notification badges:</b> optional dots, counts or notification previews on app icons.</li><li><b>Offline Now page:</b> optional clock, local media controls, upcoming calendar events, favourite contacts and offline cards.</li><li><b>Bring your layout:</b> import apps, folders, dock, widgets, grid, drawer groups, gestures and icon shape from a Nova, Lawnchair or Octopi backup.</li><li><b>Local backups:</b> export and restore your complete setup as a readable JSON file.</li></ul>
 
-<p><b>Privacy and optional access</b><br>Vulcan has no internet permission or tracking SDKs. Contacts, calendar and approximate location are optional and used locally for the features you enable. Notification access is optional for badges, previews and media controls. Backups go to the destination you choose. External apps handle web and voice search when requested.</p>
+<b>Privacy and optional access</b>
+Vulcan has no internet permission and no tracking SDKs. Contacts, calendar and approximate location are optional and used locally only for features you enable. Notification access is optional for badges and media controls. Backups go to the location you choose. External apps handle web and voice search when requested.
 
-<p><b>Accessibility service</b><br>Vulcan uses the AccessibilityService API only for system actions you trigger through gestures or shortcuts: locking the screen, recent apps, notifications, quick settings and the power menu. It cannot retrieve screen content and does not record interactions or collect or share personal data. This access is optional and can be disabled in Android settings.</p>
+<b>Accessibility service</b>
+Vulcan uses the AccessibilityService API only for system actions you trigger through gestures or shortcuts: locking the screen, recent apps, notifications, quick settings and the power menu. It cannot retrieve screen content and does not record interactions or collect or share personal data. This access is optional and can be disabled in Android settings.
 
-<p>Requires Android 8 or newer. Choose Vulcan in Android Settings &gt; Apps &gt; Default apps &gt; Home app. Switch back to another launcher at any time.</p>
-
-<p>Open source under the MIT license. Support: krishnanunnir97@gmail.com</p>
+Requires Android 8 or newer. Select Vulcan in Android Settings &gt; Apps &gt; Default apps &gt; Home app. Open source under the MIT license, with reproducible F-Droid builds. Support: krishnanunnir97@gmail.com

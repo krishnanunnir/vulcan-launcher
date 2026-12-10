@@ -1,23 +1,13 @@
-<p>Faites de votre écran d’accueil Android celui qui vous ressemble avec Vulcan : un lanceur personnalisable, sans pub, sans traceur, sans analyse et sans autorisation d’accès à internet.</p>
+Vulcan est un lanceur Android complet et personnalisable de 0,7 Mo. Sans bibliothèque tierce, sans pub, sans traceur, sans analyse et sans autorisation internet — une alternative rapide et privée à Nova Launcher.
 
-<p>Organisez vos applis et vos widgets, rangez votre tiroir d’applis et choisissez une apparence qui s’accorde à votre fond d’écran. Vulcan fonctionne entièrement sur votre appareil et ne demande aucun compte.</p>
+Organisez vos applis et widgets, rangez votre tiroir et accordez chaque détail à votre fond d’écran. Tout fonctionne localement, sans compte.
 
-<ul>
-<li><b>Votre disposition :</b> grilles d’accueil jusqu’à 12 × 12, jusqu’à 9 pages, effets de transition entre les pages, positionnement en demi-cellule, un dock avec ses propres pages que vous pouvez masquer, et des widgets à redimensionner, empiler ou faire se chevaucher. Verrouillez votre disposition pour éviter les modifications accidentelles.</li>
-<li><b>Vos applis, bien rangées :</b> un tiroir alphabétique en grille verticale, en liste ou en pages horizontales, avec recherche, un index alphabétique facultatif, des onglets, des dossiers, une rangée des applis fréquentes et des applis masquées.</li>
-<li><b>Une recherche utile :</b> trouvez vos applis malgré les fautes de frappe ou par leurs initiales, ainsi que les raccourcis d’applis, les paramètres Android et, si vous l’autorisez, vos contacts. Calculez des sommes, convertissez des unités et confiez minuteurs et alarmes à votre appli d’horloge.</li>
-<li><b>Gestes :</b> balayez, double-touchez, pincez, ou balayez et tournez à deux doigts pour ouvrir des applis, les notifications, le tiroir et d’autres actions. Attribuez une action par glissement vers le haut aux icônes de vos applis.</li>
-<li><b>Votre style :</b> packs d’icônes, icônes thématiques sur Android 13 et versions ultérieures, formes d’icônes, étiquettes et icônes personnalisées, styles et aperçus de dossiers, animations d’ouverture des applis, couleurs et mode nuit programmé.</li>
-<li><b>Pastilles de notification :</b> en option, des points, des compteurs ou l’image de la notification sur les icônes d’applis.</li>
-<li><b>Page Maintenant :</b> commandes de musique, prochains événements du calendrier et contacts favoris, en option.</li>
-<li><b>Importez votre disposition :</b> récupérez applis, dossiers, dock, widgets et réglages de grille, ainsi que votre tiroir d’applis, vos gestes et la forme des icônes, depuis une sauvegarde Nova, Lawnchair ou Octopi.</li>
-<li><b>Sauvegardes locales :</b> exportez et restaurez votre configuration dans un fichier JSON lisible.</li>
-</ul>
+<ul><li><b>Votre disposition :</b> grilles jusqu’à 12 × 12, jusqu’à 9 pages, transitions, positionnement en demi-cellule, dock multipage masquable et widgets redimensionnables, empilables ou superposables.</li><li><b>Tiroir organisé :</b> grille verticale, liste ou pages horizontales avec recherche, onglets, dossiers, favoris épinglés, applis fréquentes, index A–Z et applis masquées.</li><li><b>Recherche hors ligne :</b> tolérante aux fautes de frappe ou par initiales, raccourcis, paramètres Android, contacts et événements facultatifs, calculatrice et convertisseur d’unités.</li><li><b>Gestes :</b> balayage, double appui, pincement, gestes à deux doigts et glissement vers le haut sur chaque icône.</li><li><b>Icônes et style :</b> packs d’icônes, icônes thématiques Material You (Android 13+), formes d’icônes, libellés personnalisés, aperçus de dossiers, couleurs et mode nuit programmé.</li><li><b>Pastilles de notification :</b> points, compteurs ou aperçus sur les icônes.</li><li><b>Page Maintenant hors ligne :</b> commandes média, prochains événements du calendrier et contacts favoris.</li><li><b>Importez votre disposition :</b> récupérez votre configuration depuis une sauvegarde Nova, Lawnchair ou Octopi, ou sauvegardez en JSON lisible.</li></ul>
 
-<p><b>Confidentialité et accès facultatifs</b><br>Vulcan n’a ni autorisation d’accès à internet ni SDK de suivi. Les contacts, le calendrier et la position approximative sont facultatifs et utilisés localement pour les fonctions que vous activez. L’accès aux notifications est facultatif et sert aux pastilles, aux aperçus et aux commandes de médias. Les sauvegardes vont à l’emplacement que vous choisissez. Des applis externes gèrent la recherche web et vocale lorsque vous les sollicitez.</p>
+<b>Confidentialité et accès facultatifs</b>
+Vulcan n’a aucune autorisation internet ni SDK de suivi. Les contacts, le calendrier, la position approximative et l’accès aux notifications sont facultatifs et utilisés uniquement en local.
 
-<p><b>Service d’accessibilité</b><br>Vulcan utilise l’API AccessibilityService uniquement pour les actions système que vous déclenchez par des gestes ou des raccourcis : verrouiller l’écran, applis récentes, notifications, réglages rapides et menu d’alimentation. Il ne peut pas lire le contenu de l’écran et n’enregistre pas les interactions, ne collecte ni ne partage aucune donnée personnelle. Cet accès est facultatif et peut être désactivé dans les paramètres Android.</p>
+<b>Service d’accessibilité</b>
+Vulcan utilise AccessibilityService uniquement pour les actions système déclenchées par vos gestes ou raccourcis (verrouiller l’écran, applis récentes, notifications, réglages rapides, menu d’alimentation). Il ne lit pas le contenu de l’écran et ne collecte aucune donnée.
 
-<p>Nécessite Android 8 ou une version ultérieure. Choisissez Vulcan dans Paramètres Android &gt; Applications &gt; Applications par défaut &gt; Application d’accueil. Vous pouvez revenir à un autre lanceur à tout moment.</p>
-
-<p>Logiciel libre sous licence MIT. Assistance : krishnanunnir97@gmail.com</p>
+Nécessite Android 8 ou ultérieur. Logiciel libre sous licence MIT, compilation reproductible sur F-Droid. Assistance : krishnanunnir97@gmail.com

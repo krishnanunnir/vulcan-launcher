@@ -1,0 +1,10 @@
+Vulcan ist ein vollwertiger, anpassbarer Android-Launcher in nur 0,7 MB. Ohne Drittanbieter-Bibliotheken, ohne Werbung, ohne Tracker und ohne Internetberechtigung — eine schnelle, private Alternative zum Nova Launcher.
+
+Ordne Apps und Widgets, strukturiere deinen App-Drawer und stimme jedes Detail auf dein Hintergrundbild ab. Alles läuft lokal auf deinem Gerät und braucht kein Konto.
+
+<ul><li><b>Dein Layout:</b> Raster bis 12×12, bis zu 9 Seiten, Übergänge, Halbraster-Positionierung, ausblendbares Dock mit eigenen Seiten sowie skalierbare, stapelbare und überlappende Widgets.</li><li><b>Strukturierter Drawer:</b> Raster, Liste oder Seiten mit Suche, Tabs, Drawer-Ordnern, Favoriten, häufig genutzten Apps, A–Z-Index und ausgeblendeten Apps.</li><li><b>Offline-Suche:</b> Tippfehler-tolerante Suche, Initialen, App-Verknüpfungen, Android-Einstellungen, optionale Kontakte/Termine, Taschenrechner und Einheitenumrechner.</li><li><b>Gesten:</b> Wischen, Doppeltippen, Pinch, Zwei-Finger-Gesten und eigene Wisch-Aktionen pro App-Symbol.</li><li><b>Icon-Packs &amp; Stil:</b> Icon-Packs, Material-You-Symbole (Android 13+), benutzerdefinierte Symbolformen, eigene Namen/Symbole, Ordnerstile, Farben und zeitgesteuerter Nachtmodus.</li><li><b>Benachrichtigungspunkte:</b> Punkte, Zähler oder Vorschauen auf App-Symbolen.</li><li><b>Offline-Now-Seite:</b> Mediensteuerung, anstehende Kalendertermine und Lieblingskontakte ganz ohne Cloud.</li><li><b>Import &amp; Backup:</b> Übernimm dein Layout aus Nova-, Lawnchair- oder Octopi-Backups und sichere alles als lesbare JSON-Datei.</li></ul>
+
+<b>Datenschutz &amp; Bedienungshilfen</b>
+Vulcan besitzt keine Internetberechtigung und keine Tracking-SDKs. Kontakte, Kalender, Standort und Benachrichtigungszugriff sind optional und bleiben lokal. Die Bedienungshilfe (AccessibilityService) dient ausschließlich benutzerdefinierten Systemaktionen (Sperren, Letzte Apps, Benachrichtigungen, Schnelleinstellungen, Ein/Aus-Menü) ohne Bildschirminhalte auszulesen.
+
+Ab Android 8. Open Source unter MIT-Lizenz mit reproduzierbaren F-Droid-Builds. Kontakt: krishnanunnir97@gmail.com
