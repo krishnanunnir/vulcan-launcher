@@ -11,9 +11,55 @@ import dev.vulcanlauncher.model.Item
 
 // What a fresh install puts on home.
 
+/**
+ * Matches a resolved intent handler (`handlerPkg`, `handlerCls`, `handlerTargetCls`) against launchable [candidates],
+ * preferring exact component/target activity matches over arbitrary package matches. Prevents multi-activity packages
+ * like `com.android.contacts` (which exposes both Contacts and Phone/Dialer on Vivo/iQOO/MIUI) from picking the
+ * Contacts tab for `ACTION_DIAL` (#179).
+ */
+internal fun <T> pickDefaultActivity(
+    candidates: List<T>,
+    handlerPkg: String,
+    handlerCls: String?,
+    handlerTargetCls: String? = null,
+    pkgOf: (T) -> String,
+    clsOf: (T) -> String,
+    preferDialer: Boolean = false,
+): T? {
+    val inPkg = candidates.filter { pkgOf(it) == handlerPkg }
+    if (inPkg.isEmpty()) return null
+    if (inPkg.size == 1) return inPkg[0]
+    if (!handlerCls.isNullOrEmpty()) {
+        inPkg
+            .firstOrNull { clsOf(it) == handlerCls }
+            ?.let {
+                return it
+            }
+    }
+    if (!handlerTargetCls.isNullOrEmpty()) {
+        inPkg
+            .firstOrNull { clsOf(it) == handlerTargetCls }
+            ?.let {
+                return it
+            }
+    }
+    if (preferDialer) {
+        inPkg
+            .firstOrNull {
+                val simple = clsOf(it).substringAfterLast('.').lowercase()
+                ("dial" in simple || "phone" in simple) && "contact" !in simple && "people" !in simple
+            }
+            ?.let {
+                return it
+            }
+    }
+    return inPkg[0]
+}
+
 /** A fresh install's layout, as Nova sets it up: a five-app dock, mail and photos above it, settings top right. */
 fun MainActivity.defaultLayout(): MutableList<Item> {
     val me = repo.serial(Process.myUserHandle())
+    val ownApps = repo.apps.values.filter { it.serial == me }
     fun role(category: String) = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, category)
     fun apps(vararg intents: Intent) =
         intents
@@ -23,8 +69,17 @@ fun MainActivity.defaultLayout(): MutableList<Item> {
                 val handlers =
                     listOfNotNull(packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)) +
                         packageManager.queryIntentActivities(intent, 0)
+                val dialer = intent.action == Intent.ACTION_DIAL
                 handlers.firstNotNullOfOrNull { r ->
-                    repo.apps.values.firstOrNull { it.pkg == r.activityInfo.packageName && it.serial == me }
+                    pickDefaultActivity(
+                        ownApps,
+                        r.activityInfo.packageName,
+                        r.activityInfo.name,
+                        r.activityInfo.targetActivity,
+                        pkgOf = { it.pkg },
+                        clsOf = { it.cls },
+                        preferDialer = dialer,
+                    )
                 }
             }
             .distinctBy { it.key }
