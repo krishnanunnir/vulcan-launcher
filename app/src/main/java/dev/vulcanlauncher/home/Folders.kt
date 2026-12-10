@@ -721,7 +721,7 @@ fun MainActivity.openFolderWindow(
     anchorSpot: Triple<Int, Int, Int>? = null,
     more: ((View) -> Unit)? = null,
     reload: (() -> List<Item>?)? = null,
-    payload: (Int, Item) -> Any,
+    payload: (Int, Item) -> Any?,
 ) {
     val anchor = icon?.takeIf { it.isLaidOut }?.let(homeMenus::screenRect)
     val full = looks.str("folderWindow") == "fullscreen"
@@ -783,7 +783,7 @@ fun MainActivity.openFolderWindow(
                             }
                         }
                         setOnLongClickListener { v ->
-                            drag.startDrag(v, payload(i, c))
+                            payload(i, c)?.let { drag.startDrag(v, it) }
                             true
                         }
                     },
