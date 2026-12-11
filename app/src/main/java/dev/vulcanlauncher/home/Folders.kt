@@ -92,15 +92,15 @@ fun folderPreview(style: String, n: Int, firstBig: Boolean): List<Slot> {
         // One or two icons sit on the middle row; three form a triangle (two on top, one centred below, #186).
         else ->
             when (n) {
-                1 -> listOf(Slot(0.5f, 0.5f, 0.38f))
-                2 -> listOf(Slot(0.3f, 0.5f, 0.38f), Slot(0.7f, 0.5f, 0.38f))
-                3 -> listOf(Slot(0.3f, 0.3f, 0.38f), Slot(0.7f, 0.3f, 0.38f), Slot(0.5f, 0.7f, 0.38f))
+                1 -> listOf(Slot(0.5f, 0.5f, 0.42f))
+                2 -> listOf(Slot(0.29f, 0.5f, 0.41f), Slot(0.71f, 0.5f, 0.41f))
+                3 -> listOf(Slot(0.29f, 0.29f, 0.41f), Slot(0.71f, 0.29f, 0.41f), Slot(0.5f, 0.71f, 0.41f))
                 else ->
                     listOf(
-                            Slot(0.3f, 0.3f, 0.38f),
-                            Slot(0.7f, 0.3f, 0.38f),
-                            Slot(0.3f, 0.7f, 0.38f),
-                            Slot(0.7f, 0.7f, 0.38f),
+                            Slot(0.29f, 0.29f, 0.41f),
+                            Slot(0.71f, 0.29f, 0.41f),
+                            Slot(0.29f, 0.71f, 0.41f),
+                            Slot(0.71f, 0.71f, 0.41f),
                         )
                         .take(n)
             }
@@ -157,6 +157,12 @@ class FolderIcon(
             paint.strokeWidth = w / 24
             paint.color = color or 0xFF000000.toInt()
             canvas.drawCircle(b.centerX(), b.centerY(), w / 2 - w / 48, paint)
+        } else if (bg != "none" && bg != "platform") {
+            // Subtle crisp hairline rim so folder plates read cleanly over any wallpaper (#186).
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = maxOf(1f, w / 48f)
+            paint.color = 0x4DFFFFFF
+            canvas.drawPath(shape, paint)
         }
         canvas.save()
         if (clip && bg != "none" && bg != "platform") canvas.clipPath(shape)
@@ -679,12 +685,20 @@ fun MainActivity.setFolderChildren(old: Item, children: List<Item>) {
 fun spanAround(center: Int, size: Int, min: Int, max: Int) = (center - size / 2).coerceIn(min, maxOf(min, max - size))
 
 /**
- * A folder window's columns and cell width for [n] items. Sized to its contents, as in Launcher3: 2 items 2×1, 4 are
- * 2×2, 6 are 3×2, up to four columns, or [want] columns when set. Cells narrow from [cellW] to fit [avail] px; a column
- * goes only when they'd be under [minW].
+ * A folder window's columns and cell width for [n] items. Sized to its contents: 2 items 2×1, 4 are 2×2, 6 are 3×2, 16
+ * are 4×4, and larger folders expand up to 5 columns in portrait (6 in landscape) when width allows (#197), or [want]
+ * columns when set. Cells narrow from [cellW] to fit [avail] px; a column goes only when they'd be under [minW].
  */
-fun folderGrid(n: Int, cellW: Int, minW: Int, avail: Int, want: Int? = null): Pair<Int, Int> {
-    val cols = (want ?: ceil(sqrt(n.toDouble())).toInt().coerceIn(1, 4)).coerceAtMost(maxOf(1, avail / minW))
+fun folderGrid(
+    n: Int,
+    cellW: Int,
+    minW: Int,
+    avail: Int,
+    want: Int? = null,
+    landscape: Boolean = false,
+): Pair<Int, Int> {
+    val maxAuto = if (landscape) 6 else 5
+    val cols = (want ?: ceil(sqrt(n.toDouble())).toInt().coerceIn(1, maxAuto)).coerceAtMost(maxOf(1, avail / minW))
     return cols to minOf(cellW, avail / cols)
 }
 
@@ -737,6 +751,7 @@ fun MainActivity.openFolderWindow(
             base.sizePx + (8 * dp).toInt(),
             root.width - (64 * dp).toInt(),
             looks.str("folderCols").toIntOrNull(),
+            landscape = landscape,
         )
     val rows = maxOf(1, ceil(children.size / cols.toDouble()).toInt())
     val cellH = base.sizePx + ((if (style.labels) 44 else 16) * dp).toInt()

@@ -4261,12 +4261,14 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "controls": "Bottom tabs, top-to-bottom list",
+            "on": "Bottom tabs, fill from bottom"
           },
           "anyOf": [
             {"enum": [
-              "on",
-              "off"
+              "off",
+              "controls",
+              "on"
             ]},
             {"type": "boolean"}
           ],

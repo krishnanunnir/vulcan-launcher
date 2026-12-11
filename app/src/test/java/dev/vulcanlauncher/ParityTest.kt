@@ -237,7 +237,7 @@ class ParityTest {
         }
         assertEquals(4, folderPreview("grid", 9, false).size)
         assertEquals(
-            listOf(0.3f to 0.3f, 0.7f to 0.3f, 0.5f to 0.7f),
+            listOf(0.29f to 0.29f, 0.71f to 0.29f, 0.5f to 0.71f),
             folderPreview("grid", 3, false).map { it.cx to it.cy },
         )
         assertEquals(0.56f, folderPreview("grid", 3, true)[0].size)
@@ -346,6 +346,10 @@ class ParityTest {
         assertEquals(1 to 50, folderGrid(3, 100, 60, 50)) // never fewer than one
         assertEquals(6 to 100, folderGrid(4, 100, 60, 1000, want = 6)) // set columns win over the content-sized grid
         assertEquals(3 to 66, folderGrid(4, 100, 60, 200, want = 6)) // but still fit the screen
+        // Larger folders auto-expand cleanly to 5×5 in portrait and 6×6 in landscape when screen width allows (#197).
+        assertEquals(5 to 100, folderGrid(25, 100, 60, 1000))
+        assertEquals(6 to 100, folderGrid(36, 100, 60, 1000, landscape = true))
+        assertEquals(4 to 62, folderGrid(25, 100, 60, 250)) // narrow screen still drops columns rather than squashing
     }
 
     @Test

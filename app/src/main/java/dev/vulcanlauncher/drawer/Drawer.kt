@@ -99,6 +99,29 @@ internal data class TabChipBounds(val left: Int, val top: Int, val right: Int, v
 internal data class TabStripLayout(val width: Int, val height: Int, val chips: List<TabChipBounds>)
 
 /**
+ * Responsive typography and spacing for the drawer's tab strip across phones and tablets (#214): keeps breathing room
+ * under the top search bar and scales tab labels up on tablet screens (`smallestWidthDp >= 600`) without adding a
+ * setting.
+ */
+data class DrawerTabMetrics(val textSp: Float, val chipHeightDp: Int, val topPadDp: Int, val horizPadDp: Int)
+
+fun drawerTabMetrics(smallestWidthDp: Int, drawerLabelSp: Float): DrawerTabMetrics =
+    if (smallestWidthDp >= 600)
+        DrawerTabMetrics(
+            textSp = maxOf(16f, (drawerLabelSp + 3f).coerceAtMost(18f)),
+            chipHeightDp = 38,
+            topPadDp = 10,
+            horizPadDp = 20,
+        )
+    else
+        DrawerTabMetrics(
+            textSp = maxOf(14f, (drawerLabelSp + 2f).coerceAtMost(16f)),
+            chipHeightDp = 32,
+            topPadDp = 8,
+            horizPadDp = 16,
+        )
+
+/**
  * Places tab chips of fixed [chipWidths]: centered inside [availableWidth] when they fit on a line (in both Scroll and
  * Wrap modes), start-aligned and scrollable when a single row overflows in Scroll mode, and each wrapped line centered
  * in Wrap mode.
@@ -317,7 +340,12 @@ class Drawer(private val a: MainActivity) {
     private var homeTab = ""
     /** Tab bar "wrap": square M3 chips over as many rows as they need. Housing keeps its raised keys either way. */
     private val wrapTabs = a.looks.str("tabBar") == "wrap"
-    private val tabs = DrawerTabs(a, (8 * a.dp).toInt(), (32 * a.dp).toInt(), wrapTabs)
+    private val tabMetrics =
+        drawerTabMetrics(
+            a.resources.configuration.smallestScreenWidthDp,
+            a.looks.labelSize("drawerLabelSize"),
+        )
+    private val tabs = DrawerTabs(a, (8 * a.dp).toInt(), (tabMetrics.chipHeightDp * a.dp).toInt(), wrapTabs)
     private val tabScroll: FrameLayout =
         if (wrapTabs)
             object : android.widget.ScrollView(a) {
@@ -380,9 +408,11 @@ class Drawer(private val a: MainActivity) {
     /** As Nova's "None": no search bar, except while searching (pull to search, show keyboard). */
     private val barOff = searchPlace == "off"
     /**
-     * One-handed: apps fill from the bottom up and the tabs sit under them, near the thumb. Not for horizontal pages.
+     * One-handed bottom controls (`controls` or `on`): tabs and frequent row sit below the app list, near the thumb.
+     * [stackFromBottom] (`on` only) also fills the app list from the bottom up (#180). Neither applies to paged style.
      */
-    private val fromBottom = a.looks.on("fillFromBottom") && style != DrawerStyle.PAGES
+    private val bottomControls = a.looks.str("fillFromBottom") != "off" && style != DrawerStyle.PAGES
+    private val stackFromBottom = a.looks.str("fillFromBottom") == "on" && style != DrawerStyle.PAGES
     /** As Nova: the grid's height holds this many rows; the icons shrink to fit if they must. */
     private val rows = drawerGridRows(a.looks, screen)
     /** A row's height, which neither the keyboard nor a search moves (DrawerCells.kt). */
@@ -645,7 +675,7 @@ class Drawer(private val a: MainActivity) {
                 if (!bottomBar) addView(bar, barParams)
                 tabs.setPaddingRelative(
                     pad,
-                    if (bottomBar || fromBottom) pad / 2 else 0,
+                    if (bottomBar || bottomControls) pad / 2 else (tabMetrics.topPadDp * a.dp).toInt(),
                     pad,
                     (8 * a.dp).toInt(),
                 )
@@ -663,13 +693,13 @@ class Drawer(private val a: MainActivity) {
                     FrameLayout.LayoutParams(-1, -2, Gravity.CENTER).apply { setMargins(pad * 2, 0, pad * 2, 0) },
                 )
                 if (letterIndex) content.addView(index, FrameLayout.LayoutParams((28 * a.dp).toInt(), -1, Gravity.END))
-                if (fromBottom) addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+                if (bottomControls) addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
                 // Nova: above the tabs, except horizontal pages, where it sits under them. A divider closes it off.
                 if (style != DrawerStyle.PAGES) addView(frequentRow, LinearLayout.LayoutParams(-1, -2))
                 addView(tabScroll, LinearLayout.LayoutParams(-1, -2))
                 if (style == DrawerStyle.PAGES) addView(frequentRow, LinearLayout.LayoutParams(-1, -2))
                 addView(privateBar, LinearLayout.LayoutParams(-1, -2).apply { setMargins(pad, 0, pad / 2, 0) })
-                if (!fromBottom) addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+                if (!bottomControls) addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
                 if (pageIndicator != null) addView(pageIndicator, LinearLayout.LayoutParams(-1, (18 * a.dp).toInt()))
                 if (bottomBar) addView(bar, barParams)
                 // setProgress fades this sheet and each of its parts. Drawn as overlapping, every faded part would
@@ -924,7 +954,7 @@ class Drawer(private val a: MainActivity) {
     /** True during a fast fling; speculative prefetch pauses until the list settles so visible cells stay first. */
     @Volatile private var flinging = false
     /** Last scroll direction (+1 downward, -1 upward) so post-fling and scroll prefetches warm the right end. */
-    private var scrollDir = if (fromBottom) -1 else 1
+    private var scrollDir = if (stackFromBottom) -1 else 1
 
     /**
      * 'Remember tab and scroll position' off: back to the home tab, and the list to the top (or the bottom,
@@ -1225,7 +1255,7 @@ class Drawer(private val a: MainActivity) {
     fun refresh() {
         viewGen++
         val pGen = ++prefetchGen
-        scrollDir = if (fromBottom) -1 else 1
+        scrollDir = if (stackFromBottom) -1 else 1
         val base = baseInputs()
         val rawQ = search.text.toString()
         shown = base + listOf(tab, rawQ)
@@ -1291,7 +1321,7 @@ class Drawer(private val a: MainActivity) {
         // As Nova: the row sits above the tabs and stays whichever tab is open.
         buildFrequent(if (q.isEmpty()) lists.frequentList else emptyList())
         // Glass and housing: search results sit just above the bottom search bar, under the thumb.
-        grid.isStackFromBottom = fromBottom || bottomBar && q.isNotEmpty()
+        grid.isStackFromBottom = stackFromBottom || bottomBar && q.isNotEmpty()
         // No index for a list that fits on one screen: there's nothing to jump to.
         index.visibility = if (q.isEmpty() && entries.size > cols * rows) View.VISIBLE else View.GONE
         empty.text = a.getString(R.string.no_apps_match, q)
@@ -1328,7 +1358,7 @@ class Drawer(private val a: MainActivity) {
      * changes.
      */
     private fun prefetchAhead(start: Int, gen: Int) {
-        val lead = if (fromBottom) adapter.count - entries.size else 0
+        val lead = if (stackFromBottom) adapter.count - entries.size else 0
         val from = (start - lead).coerceAtLeast(0)
         val end = minOf(from + cols * 3, entries.size)
         if (from >= end) return
@@ -1396,10 +1426,10 @@ class Drawer(private val a: MainActivity) {
         if (next != peekTab) {
             peekTab = next
             peekEntries = entriesOf(next)
-            peek.isStackFromBottom = fromBottom
+            peek.isStackFromBottom = stackFromBottom
             if (peek.adapter == null) peek.adapter = peekAdapter
             peekAdapter.notifyDataSetChanged()
-            peek.setSelection(if (fromBottom) peekAdapter.count - 1 else 0)
+            peek.setSelection(if (stackFromBottom) peekAdapter.count - 1 else 0)
             peek.visibility = View.VISIBLE
         }
         grid.translationX = offset
@@ -1441,7 +1471,7 @@ class Drawer(private val a: MainActivity) {
                             if (!alive()) return
                             if (landed != null) {
                                 refresh()
-                                grid.setSelection(if (fromBottom) adapter.count - 1 else 0)
+                                grid.setSelection(if (stackFromBottom) adapter.count - 1 else 0)
                             }
                             grid.translationX = 0f
                             peek.visibility = View.GONE
@@ -1481,12 +1511,12 @@ class Drawer(private val a: MainActivity) {
                     ?.let(android.graphics.Color::parseColor)
             val ink = onColor(own ?: a.tabFill())
             tabs.addView(
-                a.text(title, 14f, if (on) ink else a.m3.onSurfaceVariant, medium = true).apply {
+                a.text(title, tabMetrics.textSp, if (on) ink else a.m3.onSurfaceVariant, medium = true).apply {
                     gravity = Gravity.CENTER
                     isSelected = on
                     setSingleLine()
                     ellipsize = android.text.TextUtils.TruncateAt.END
-                    val p = (16 * a.dp).toInt()
+                    val p = (tabMetrics.horizPadDp * a.dp).toInt()
                     setPaddingRelative(p, 0, p, 0)
                     background =
                         a.pressable(
@@ -2010,7 +2040,7 @@ class Drawer(private val a: MainActivity) {
 
         /** Fill from bottom pads before the apps, so the short row is the top one and the bottom row is full (#33). */
         private val lead
-            get() = if (fromBottom) count - entries.size else 0
+            get() = if (stackFromBottom) count - entries.size else 0
 
         override fun getItem(pos: Int) = entries.getOrNull(pos - lead)
 

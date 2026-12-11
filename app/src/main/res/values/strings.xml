@@ -1061,4 +1061,9 @@
 
     <!-- ColorEditor alpha slider (#168) -->
     <string name="color_opacity">Opacity</string>
+
+    <!-- Bottom drawer modes (#180) -->
+    <string name="fillFromBottom_off">Off</string>
+    <string name="fillFromBottom_controls">Bottom tabs, top-to-bottom list</string>
+    <string name="fillFromBottom_on">Bottom tabs, fill from bottom</string>
 </resources>
