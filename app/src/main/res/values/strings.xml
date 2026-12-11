@@ -1058,4 +1058,7 @@
     <string name="search_bar_replace">Replace with widget</string>
     <string name="search_bar_restore">Restore Vulcan search</string>
     <string name="search_bar_home_menu">Home screen menu</string>
+
+    <!-- ColorEditor alpha slider (#168) -->
+    <string name="color_opacity">Opacity</string>
 </resources>

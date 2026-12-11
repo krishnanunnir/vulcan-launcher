@@ -41,6 +41,23 @@ const val COLORS = "Colors"
 
 fun hex(c: Int) = String.format("#%06X", c and 0xFFFFFF)
 
+/** Formats [c] as `#RRGGBB` when opaque (or when [allowAlpha] is false), and `#AARRGGBB` when translucent (#168). */
+fun hexArgb(c: Int, allowAlpha: Boolean = false): String {
+    val a = (c ushr 24) and 0xFF
+    return if (allowAlpha && a < 0xFF) String.format("#%08X", c) else hex(c)
+}
+
+/**
+ * Parses a `#RRGGBB` or `#AARRGGBB` hex string (with or without `#`). When [allowAlpha] is false, returns an opaque
+ * ARGB int; when true, preserves the 2-digit alpha prefix (or `0xFF` for 6-digit hex).
+ */
+fun parseHexColor(raw: String, allowAlpha: Boolean = false): Int? {
+    val m = Regex("#?([0-9a-fA-F]{6}|[0-9a-fA-F]{8})").matchEntire(raw.trim()) ?: return null
+    val digits = m.groupValues[1]
+    val v = digits.toLong(16).toInt()
+    return if (allowAlpha && digits.length == 8) v else v or 0xFF000000.toInt()
+}
+
 /** The custom colours page: a row per role showing its colour now, and a reset for all of them. */
 fun SettingsActivity.colorsPage(list: LinearLayout) {
     val set = looks.colors()
@@ -278,6 +295,7 @@ private fun SettingsActivity.partTheme(key: String) =
  */
 fun SettingsActivity.pickColor(c: Choice, initial: String = looks[c], save: (String) -> Unit) {
     val themed = "system" in c.values
+    val allowAlpha = c.key == "searchColor"
     val auto = if (themed) partTheme(c.key) else Color.parseColor(c.default)
     val startColor = if (initial == "system") auto else runCatching { Color.parseColor(initial) }.getOrDefault(auto)
     val (sample, paint) = partSample(c.key)
@@ -289,8 +307,12 @@ fun SettingsActivity.pickColor(c: Choice, initial: String = looks[c], save: (Str
         if (themed) R.string.color_from_theme else R.string.color_default,
         sample,
         paint,
+        allowAlpha = allowAlpha,
     ) { picked ->
-        save(if (picked == null || !themed && hex(picked) == hex(auto)) c.default else hex(picked))
+        save(
+            if (picked == null || (!themed && hexArgb(picked, allowAlpha) == hexArgb(auto, allowAlpha))) c.default
+            else hexArgb(picked, allowAlpha),
+        )
     }
 }
 
@@ -353,7 +375,7 @@ private fun SettingsActivity.partSample(key: String): Pair<View, (Int) -> Unit> 
                 wall.addView(pill, LinearLayout.LayoutParams(-1, (48 * dp).toInt()));
                 { c ->
                     pill.background = rounded(c, 24 * dp)
-                    pill.setTextColor(ink(c))
+                    pill.setTextColor(if (Color.alpha(c) < 80) Color.WHITE else ink(c))
                 }
             }
             "badgeColor" -> {
@@ -453,11 +475,13 @@ private fun VulcanActivity.colorSheet(
     autoName: Int,
     sample: View,
     paint: (Int) -> Unit,
+    allowAlpha: Boolean = false,
     save: (Int?) -> Unit,
 ) {
     val pad = (20 * dp).toInt()
     val hsv = FloatArray(3).also { Color.colorToHSV(start, it) }
-    var color = start
+    var alpha = if (allowAlpha) Color.alpha(start) else 255
+    var color = if (allowAlpha) start else start or 0xFF000000.toInt()
     var follow = following
     var updating = false
     var saveButton: android.widget.Button? = null
@@ -476,7 +500,7 @@ private fun VulcanActivity.colorSheet(
             setTextColor(m3.onSurface)
             setHintTextColor(m3.onSurfaceVariant)
             textSize = 14f
-            hint = "#RRGGBB"
+            hint = if (allowAlpha) "#AARRGGBB" else "#RRGGBB"
             typeface = android.graphics.Typeface.MONOSPACE
             inputType =
                 android.text.InputType.TYPE_CLASS_TEXT or
@@ -512,6 +536,16 @@ private fun VulcanActivity.colorSheet(
             GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0, 0)).apply { cornerRadius = 4 * dp }
     }
     lateinit var update: (Int?, Boolean) -> Unit
+    val alphaSlider =
+        if (allowAlpha)
+            Slider(
+                R.string.color_opacity,
+                100,
+                "%",
+                { (alpha * 100f / 255f).roundToInt() },
+                { alpha = (it * 255f / 100f).roundToInt().coerceIn(0, 255) },
+            )
+        else null
     val sliders =
         listOf(
             Slider(R.string.hsv_hue, 359, "°", { hsv[0].roundToInt() % 360 }, { hsv[0] = it.toFloat() }),
@@ -526,11 +560,12 @@ private fun VulcanActivity.colorSheet(
      */
     update = { c, fromField ->
         if (c != null) {
-            color = c
-            Color.colorToHSV(c, hsv)
-        } else color = Color.HSVToColor(hsv)
+            alpha = if (allowAlpha) Color.alpha(c) else 255
+            color = (c and 0xFFFFFF) or (alpha shl 24)
+            Color.colorToHSV(color, hsv)
+        } else color = Color.HSVToColor(alpha, hsv)
         updating = true
-        for (s in sliders) {
+        for (s in sliders + listOfNotNull(alphaSlider)) {
             s.bar.progress = s.get()
             s.label.text = "${getString(s.name)}  ${s.get()}${s.unit}"
         }
@@ -540,8 +575,9 @@ private fun VulcanActivity.colorSheet(
                 Color.HSVToColor(floatArrayOf(hsv[0], 1f, hsv[2])),
             )
         sliders[2].track.colors = intArrayOf(Color.BLACK, Color.HSVToColor(floatArrayOf(hsv[0], hsv[1], 1f)))
-        if (!fromField) field.setText(hex(color))
-        fieldDot.setColor(color or 0xFF000000.toInt())
+        alphaSlider?.track?.colors = intArrayOf(color and 0x00FFFFFF, color or 0xFF000000.toInt())
+        if (!fromField) field.setText(hexArgb(color, allowAlpha))
+        fieldDot.setColor(color)
         // The picked swatch: a ring in ink a gap away from it, and a check in the colour's own readable ink.
         for ((v, sc) in rings) {
             val on = !follow && hex(sc) == hex(color)
@@ -601,7 +637,7 @@ private fun VulcanActivity.colorSheet(
                         contentDescription = hex(sc)
                         setOnClickListener {
                             follow = false
-                            update(sc, false)
+                            update((sc and 0xFFFFFF) or (alpha shl 24), false)
                         }
                         rings += this to sc
                     },
@@ -612,60 +648,62 @@ private fun VulcanActivity.colorSheet(
         },
     )
 
+    fun LinearLayout.addSliderRow(s: Slider) {
+        addView(s.label.apply { setPadding(0, pad / 2, 0, 0) })
+        s.bar.progressDrawable =
+            android.graphics.drawable.LayerDrawable(arrayOf(s.track)).apply {
+                setLayerGravity(0, Gravity.CENTER_VERTICAL or Gravity.FILL_HORIZONTAL)
+                setLayerHeight(0, (8 * dp).toInt())
+            }
+        s.bar.thumbTintList = android.content.res.ColorStateList.valueOf(m3.onSurface)
+        s.bar.setOnSeekBarChangeListener(
+            object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(b: android.widget.SeekBar, v: Int, user: Boolean) {
+                    if (!updating) {
+                        s.set(v)
+                        follow = false
+                        update(null, false)
+                    }
+                }
+
+                override fun onStartTrackingTouch(b: android.widget.SeekBar) {}
+
+                override fun onStopTrackingTouch(b: android.widget.SeekBar) {}
+            },
+        )
+        fun step(sign: Int, label: Int) =
+            text(if (sign < 0) "−" else "+", 22f).apply {
+                gravity = Gravity.CENTER
+                background = pressable(null, 20 * dp)
+                contentDescription = getString(label, getString(s.name))
+                setOnClickListener {
+                    s.set((s.get() + sign).coerceIn(0, s.limit))
+                    follow = false
+                    update(null, false)
+                }
+            }
+        addView(
+            LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(
+                    step(-1, R.string.step_less),
+                    LinearLayout.LayoutParams((40 * dp).toInt(), (40 * dp).toInt()),
+                )
+                addView(s.bar, LinearLayout.LayoutParams(0, (40 * dp).toInt(), 1f))
+                addView(
+                    step(1, R.string.step_more),
+                    LinearLayout.LayoutParams((40 * dp).toInt(), (40 * dp).toInt()),
+                )
+            },
+        )
+    }
+
     // Exact color: folded away, as most picks are a swatch.
     val exact =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
-            for (s in sliders) {
-                addView(s.label.apply { setPadding(0, pad / 2, 0, 0) })
-                s.bar.progressDrawable =
-                    android.graphics.drawable.LayerDrawable(arrayOf(s.track)).apply {
-                        setLayerGravity(0, Gravity.CENTER_VERTICAL or Gravity.FILL_HORIZONTAL)
-                        setLayerHeight(0, (8 * dp).toInt())
-                    }
-                s.bar.thumbTintList = android.content.res.ColorStateList.valueOf(m3.onSurface)
-                s.bar.setOnSeekBarChangeListener(
-                    object : android.widget.SeekBar.OnSeekBarChangeListener {
-                        override fun onProgressChanged(b: android.widget.SeekBar, v: Int, user: Boolean) {
-                            if (!updating) {
-                                s.set(v)
-                                follow = false
-                                update(null, false)
-                            }
-                        }
-
-                        override fun onStartTrackingTouch(b: android.widget.SeekBar) {}
-
-                        override fun onStopTrackingTouch(b: android.widget.SeekBar) {}
-                    },
-                )
-                fun step(sign: Int, label: Int) =
-                    text(if (sign < 0) "−" else "+", 22f).apply {
-                        gravity = Gravity.CENTER
-                        background = pressable(null, 20 * dp)
-                        contentDescription = getString(label, getString(s.name))
-                        setOnClickListener {
-                            s.set((s.get() + sign).coerceIn(0, s.limit))
-                            follow = false
-                            update(null, false)
-                        }
-                    }
-                addView(
-                    LinearLayout(context).apply {
-                        gravity = Gravity.CENTER_VERTICAL
-                        addView(
-                            step(-1, R.string.step_less),
-                            LinearLayout.LayoutParams((40 * dp).toInt(), (40 * dp).toInt()),
-                        )
-                        addView(s.bar, LinearLayout.LayoutParams(0, (40 * dp).toInt(), 1f))
-                        addView(
-                            step(1, R.string.step_more),
-                            LinearLayout.LayoutParams((40 * dp).toInt(), (40 * dp).toInt()),
-                        )
-                    },
-                )
-            }
+            for (s in sliders) addSliderRow(s)
         }
     val exactHeader =
         text(getString(R.string.exact_color) + "  ⌄", 15f).apply {
@@ -694,6 +732,7 @@ private fun VulcanActivity.colorSheet(
                 LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = pad / 2 },
             )
             addView(grid)
+            alphaSlider?.let { addSliderRow(it) }
             addView(exactHeader, LinearLayout.LayoutParams(-1, -2).apply { topMargin = pad / 2 })
             addView(exact)
         }
@@ -705,15 +744,12 @@ private fun VulcanActivity.colorSheet(
 
             override fun afterTextChanged(s: Editable) {
                 if (updating) return
-                val c =
-                    Regex("#?([0-9a-fA-F]{6}|[0-9a-fA-F]{8})").matchEntire(s.trim())?.let {
-                        Color.parseColor("#" + it.groupValues[1].takeLast(6))
-                    }
+                val c = parseHexColor(s.toString(), allowAlpha)
                 if (c == null) {
                     saveButton?.isEnabled = false
                     return
                 } // save only what the field shows
-                if (hex(c) != hex(color)) {
+                if (hexArgb(c, allowAlpha) != hexArgb(color, allowAlpha)) {
                     follow = false
                     update(c, true)
                 } else saveButton?.isEnabled = true
