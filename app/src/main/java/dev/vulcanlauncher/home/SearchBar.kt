@@ -20,12 +20,21 @@ import dev.vulcanlauncher.ui.well
  * printed on it, and the mic as a key sunk in a round well. Tap opens drawer search, the mic starts voice search.
  */
 fun MainActivity.searchBar(): View {
+    val height = 52 * dp
+    widgetFlow.searchBarWidgetView()?.let { hosted ->
+        return FrameLayout(this).apply {
+            val p = (16 * dp).toInt()
+            val v = (4 * dp).toInt()
+            setPadding(p, v, p, v)
+            clipToPadding = false
+            addView(hosted, FrameLayout.LayoutParams(-1, height.toInt()))
+        }
+    }
     val system = looks.str("searchColor") == "system"
     val color = themed("searchColor", m3.surface)
     val light = Color.red(color) * 0.299 + Color.green(color) * 0.587 + Color.blue(color) * 0.114 > 150
     val ink = if (system) m3.onSurface else if (light) 0xFF2A2A28.toInt() else Color.WHITE
     val ink2 = if (system) m3.onSurfaceVariant else ink and 0xFFFFFF or 0xB3000000.toInt()
-    val height = 52 * dp
     val radius =
         when (looks.str("searchStyle")) {
             "rect" -> 0f
@@ -64,7 +73,7 @@ fun MainActivity.searchBar(): View {
             )
             setOnClickListener { homeMenus.perform("search") }
             setOnLongClickListener {
-                homeMenus.homeMenu()
+                searchBarMenu()
                 true
             }
         }
@@ -76,6 +85,23 @@ fun MainActivity.searchBar(): View {
         clipToPadding = false
         addView(pill, FrameLayout.LayoutParams(-1, height.toInt()))
     }
+}
+
+/**
+ * Long-press menu for the persistent home search bar: swap in any search widget, restore Vulcan's, or open home menu.
+ */
+internal fun MainActivity.searchBarMenu() {
+    val hasWidget = widgetFlow.searchBarWidgetId > 0
+    val items =
+        buildList<Pair<String, () -> Unit>> {
+            add(getString(R.string.search_bar_replace) to { widgetFlow.pickWidget(target = WidgetTarget.SEARCH_BAR) })
+            if (hasWidget) add(getString(R.string.search_bar_restore) to { widgetFlow.setSearchBarWidget(-1) })
+            add(getString(R.string.search_bar_home_menu) to { homeMenus.homeMenu() })
+        }
+    sheet()
+        .setTitle(R.string.set_searchBar)
+        .setItems(items.map { it.first }.toTypedArray()) { _, i -> items[i].second() }
+        .show()
 }
 
 /**

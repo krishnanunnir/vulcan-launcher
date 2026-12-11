@@ -1053,4 +1053,9 @@
     <string name="folder_tab">Drawer tab</string>
     <string name="folder_tab_default">Default (%1$s)</string>
     <string name="folder_in_tab">%1$s · %2$s</string>
+
+    <!-- Pluggable search bar widget (#185) -->
+    <string name="search_bar_replace">Replace with widget</string>
+    <string name="search_bar_restore">Restore Vulcan search</string>
+    <string name="search_bar_home_menu">Home screen menu</string>
 </resources>

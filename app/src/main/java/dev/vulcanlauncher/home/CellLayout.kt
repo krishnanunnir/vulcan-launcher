@@ -56,17 +56,20 @@ fun fitItems(
     fun free(i: Item) =
         fits(i) && placed.none { it.page == i.page && overlaps(i.x, i.y, i.w, i.h, it.x, it.y, it.w, it.h) }
     for (item in items.filterNot(::stays)) {
-        val w = (if (isDock(item.page)) sub else item.w).coerceAtMost(cols)
-        val h = (if (isDock(item.page)) sub else item.h).coerceAtMost(rows)
+        val homeW = (if (isDock(item.page)) item.w * sub else item.w).coerceIn(1, cols)
+        val homeH = (if (isDock(item.page)) sub else item.h).coerceIn(1, rows)
+        val dockW = item.w.coerceIn(1, maxOf(1, dockCols))
         val dockSpots =
-            if (isDock(item.page) && item.w == 1)
-                (0 until dockPages).flatMap { p -> (0 until dockCols).map { item.copy(page = -1 - p, x = it, y = 0) } }
+            if (isDock(item.page) && dockCols > 0)
+                (0 until dockPages).flatMap { p ->
+                    (0..dockCols - dockW).map { item.copy(page = -1 - p, x = it, y = 0, w = dockW, h = 1) }
+                }
             else emptyList()
         val pageOrder = (listOf(item.page) + (0 until pages)).filter { it in 0 until pages }.distinct()
         val homeSpots =
             pageOrder.asSequence().flatMap { p ->
                 (0 until rows).asSequence().flatMap { y ->
-                    (0 until cols).asSequence().map { x -> item.copy(page = p, x = x, y = y, w = w, h = h) }
+                    (0 until cols).asSequence().map { x -> item.copy(page = p, x = x, y = y, w = homeW, h = homeH) }
                 }
             }
         placed += (dockSpots.asSequence() + homeSpots).firstOrNull(::free) ?: item

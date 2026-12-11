@@ -87,8 +87,16 @@ class ResizeFrame(
     private val rtl
         get() = cell.layoutDirection == LAYOUT_DIRECTION_RTL
 
-    private fun handles(rc: RectF) =
-        listOf(rc.left to rc.centerY(), rc.centerX() to rc.top, rc.right to rc.centerY(), rc.centerX() to rc.bottom)
+    /** In a 1-row dock, only the left and right resize handles apply (#146). */
+    private fun handles(rc: RectF): List<Pair<Int, Pair<Float, Float>>> =
+        if (cell.rows <= 1) listOf(0 to (rc.left to rc.centerY()), 2 to (rc.right to rc.centerY()))
+        else
+            listOf(
+                0 to (rc.left to rc.centerY()),
+                1 to (rc.centerX() to rc.top),
+                2 to (rc.right to rc.centerY()),
+                3 to (rc.centerX() to rc.bottom),
+            )
 
     override fun onDraw(canvas: Canvas) {
         val rc = rect()
@@ -96,14 +104,15 @@ class ResizeFrame(
         paint.color = a.accent
         canvas.drawRoundRect(rc, 8 * a.dp, 8 * a.dp, paint)
         paint.style = Paint.Style.FILL
-        handles(rc).forEach { (x, y) -> canvas.drawCircle(x, y, 9 * a.dp, paint) }
+        handles(rc).forEach { (_, p) -> canvas.drawCircle(p.first, p.second, 9 * a.dp, paint) }
         // A handle by the screen's edge is the frame's, not the back gesture's (#127). Here, not onLayout: resizing
         // moves
         // the handles without a layout. Set only on change, so no work on most frames.
         if (android.os.Build.VERSION.SDK_INT >= 29) {
             val reach = (32 * a.dp).toInt()
             val rects =
-                handles(rc).map { (x, y) ->
+                handles(rc).map { (_, p) ->
+                    val (x, y) = p
                     android.graphics.Rect(
                         x.toInt() - reach,
                         y.toInt() - reach,
@@ -121,10 +130,8 @@ class ResizeFrame(
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 edge =
-                    handles(rc)
-                        .withIndex()
-                        .firstOrNull { (_, p) -> hypot(ev.x - p.first, ev.y - p.second) < 32 * a.dp }
-                        ?.index ?: -1
+                    handles(rc).firstOrNull { (_, p) -> hypot(ev.x - p.first, ev.y - p.second) < 32 * a.dp }?.first
+                        ?: -1
                 if (edge < 0 && !rc.contains(ev.x, ev.y)) a.closeOverlay()
             }
             MotionEvent.ACTION_MOVE ->

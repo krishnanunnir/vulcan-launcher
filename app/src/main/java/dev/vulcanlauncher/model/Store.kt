@@ -805,6 +805,8 @@ val PASSING_STATE =
         "pendingWidget",
         "pendingSlot",
         "widgetToNow",
+        "widgetTarget",
+        "searchWidgetId",
         RESTORING_WIDGETS,
         REPIN_SHORTCUTS,
         dev.vulcanlauncher.L10n.PREF_LANGUAGE,
@@ -821,7 +823,7 @@ val DATA_FLAGS =
     setOf(WELCOME, WELCOME_IMPORT, RESTORING_WIDGETS, REPIN_SHORTCUTS, ALL_HIDDEN, WORK_HIDDEN, "widgetToNow")
 
 /** data keys read with getInt, which throws on text too. */
-val DATA_INTS = setOf(WORK_AT)
+val DATA_INTS = setOf(WORK_AT, "searchWidgetId")
 
 /**
  * Value [v] of data key [key], as stored or as a backup has it (always text), in the type its reader takes: a flag

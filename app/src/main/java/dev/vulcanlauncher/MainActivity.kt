@@ -381,15 +381,14 @@ class MainActivity : VulcanActivity() {
                         cutTouch()
                         editLayout(automatic = true) { l -> l.copy(items = keepWidgets(l.items) { it in ids }) }
                     }
+                    val searchId = widgetFlow.searchBarWidgetId
+                    if (searchId > 0 && searchId !in ids) {
+                        store.data.edit().remove(dev.vulcanlauncher.home.SEARCH_WIDGET_ID).apply()
+                        rebuild()
+                    }
                     // Widget IDs no item holds (the process died mid-flow, a pin failed, an undo bar was cut short)
-                    // still get updates from their providers: free them. Check stored items too (PinActivity may have
-                    // pinned while paused) and any widget waiting on an active Undo snackbar.
-                    val held =
-                        items.flatMap { it.widgetIds } +
-                            store.load(sub).items.flatMap { it.widgetIds } +
-                            nowCards().flatMap { it.widgetIds } +
-                            widgetFlow.undoWidgetIds +
-                            listOfNotNull(widgetFlow.pendingWidget?.first)
+                    // still get updates from their providers: free them.
+                    val held = widgetFlow.heldWidgetIds()
                     ids.filter { it !in held }.forEach(host::deleteAppWidgetId)
                 }
     }
@@ -1696,7 +1695,10 @@ class MainActivity : VulcanActivity() {
             // root isn't attached yet during build(): root.post queues until after frame 1's performTraversals.
             if (hasRoot) root.post(r) else mainHandler.post(r)
         }
-        widgetFlow.keepViews((items + nowCards()).flatMap { it.widgetIds }.toSet())
+        widgetFlow.keepViews(
+            (items + nowCards()).flatMap { it.widgetIds }.toSet() +
+                setOfNotNull(widgetFlow.searchBarWidgetId.takeIf { it > 0 }),
+        )
         badges.update()
         glance.update()
         folderFx.settle()
