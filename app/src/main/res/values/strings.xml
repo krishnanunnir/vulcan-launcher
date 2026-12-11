@@ -1048,4 +1048,9 @@
     <!-- Language picker (#213) -->
     <string name="language">Language</string>
     <string name="language_system">System default</string>
+
+    <!-- Drawer folders nested in tabs (#208) -->
+    <string name="folder_tab">Drawer tab</string>
+    <string name="folder_tab_default">Default (%1$s)</string>
+    <string name="folder_in_tab">%1$s · %2$s</string>
 </resources>

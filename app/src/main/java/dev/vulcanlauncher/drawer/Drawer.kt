@@ -66,6 +66,7 @@ import dev.vulcanlauncher.model.sectionAt
 import dev.vulcanlauncher.model.setDrawerSort
 import dev.vulcanlauncher.model.shows
 import dev.vulcanlauncher.model.tabApps
+import dev.vulcanlauncher.model.tabFolders
 import dev.vulcanlauncher.model.workAt
 import dev.vulcanlauncher.model.workTabShown
 import dev.vulcanlauncher.settings.WORK_SLOT
@@ -1188,19 +1189,18 @@ class Drawer(private val a: MainActivity) {
         private fun build(t: String): List<Entry> {
             val ranks = drawerRanks(groups, t, order)
             val apps =
-                tabApps(keys, groups, t, unlisted, keepInAll, work, workTab, private).map {
+                tabApps(keys, groups, t, unlisted, keepInAll, work, workTab, private, homeTab).map {
                     Entry.AppE(a.repo.apps.getValue(it)) to ranked(it, ranks)
                 }
+            val visibleTabs = tabOrder.toSet()
             val folders =
-                if (t != homeTab) emptyList()
+                if (t == "private") emptyList()
                 else
-                    groups
-                        .filter { it.type == GroupType.FOLDER }
-                        .map { g ->
-                            val members = g.apps.filter { it !in unlisted }.mapNotNull { facts[it] }
-                            Entry.FolderE(g) to
-                                folderSortKey(g.name, members, ranks[folderOrderKey(g.name)] ?: Int.MAX_VALUE)
-                        }
+                    tabFolders(groups, t, homeTab, visibleTabs).map { g ->
+                        val members = g.apps.filter { it !in unlisted }.mapNotNull { facts[it] }
+                        Entry.FolderE(g) to
+                            folderSortKey(g.name, members, ranks[folderOrderKey(g.name)] ?: Int.MAX_VALUE)
+                    }
             return drawerList(apps, folders, o)
         }
     }
