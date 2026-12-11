@@ -30,11 +30,11 @@ Grids, gestures, icon packs, widgets and smart search, with no libraries and no 
 
 ## Features
 
-- **Your layout:** grids up to 12×12, up to 9 pages with transition effects, widgets you can resize, stack or overlap, a dock with pages of its own that you can hide, and a layout lock.
-- **App drawer:** a vertical grid, a list or horizontal pages, with search, tabs, folders, favourites, a frequently used row and hidden apps.
+- **Your layout:** grids up to 12×12, up to 9 pages with transition effects, widgets you can resize, stack, overlap or place in the dock, a replaceable home search bar, a multi-page dock with a default page, and a layout lock.
+- **App drawer:** a vertical grid, a list or horizontal pages, with search, tabs, nested drawer folders, favourites, a frequently used row and hidden apps.
 - **Smarter search:** forgives typos, matches initials, finds shortcuts, settings and contacts, does sums and unit conversions, sets timers and alarms.
-- **Gestures:** swipe, double-tap, pinch, or swipe and rotate with two fingers to open apps, shortcuts, notifications, the flashlight or the screen lock.
-- **Your look:** icon packs, themed icons, shapes, custom icons and labels, folder previews, app launch animations, night mode on a schedule.
+- **Gestures:** swipe, double-tap, pinch, or swipe and rotate with two fingers to open apps, websites, shortcuts, Private Space, notifications, the flashlight or the screen lock.
+- **Your look:** icon packs, themed icons, shapes, custom icons and labels, folder previews, app launch animations, per-app language picker, night mode on a schedule.
 - **Notification badges:** dots, counts or the notification's own picture on app icons.
 - **Now page:** date, music, upcoming events, favourite contacts and cards of your own.
 - **Import and backups:** bring your home screen, app drawer, gestures and icon shape across from Nova, Lawnchair or Octopi, and back up or share your whole setup.
