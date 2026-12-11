@@ -54,6 +54,7 @@ internal val GESTURE_LAUNCHER_ACTIONS =
         "widgets",
         "wallpaper",
         "locklayout",
+        "private",
     )
 
 internal val GESTURE_SYSTEM_ACTIONS =
@@ -84,6 +85,7 @@ private fun actionSymbolName(code: String): String =
         code.startsWith("page:") -> "carousel"
         code.startsWith("app:") -> "apps"
         code.startsWith("shortcut:") -> "link"
+        code.startsWith("url:") -> "globe"
         else -> ACTION_SYMBOLS[code] ?: "close"
     }
 
@@ -202,7 +204,10 @@ private fun SettingsActivity.openGestureActionSheet(c: Choice) {
     val initialTab =
         when {
             current in GESTURE_SYSTEM_ACTIONS -> 1
-            current.startsWith("app:") || current.startsWith("shortcut:") || current.startsWith("page:") -> 2
+            current.startsWith("app:") ||
+                current.startsWith("shortcut:") ||
+                current.startsWith("page:") ||
+                current.startsWith("url:") -> 2
             else -> 0
         }
     var activeTab = initialTab
@@ -374,6 +379,18 @@ private fun SettingsActivity.openGestureActionSheet(c: Choice) {
                     dialog?.dismiss()
                     pickApp(getString(R.string.open_app)) {
                         looks[c] = "app:${it.key}"
+                        changed(c.reload)
+                    }
+                },
+                listItem(
+                    symbol("globe", m3.onPrimaryContainer),
+                    getString(R.string.open_website_item),
+                    getString(R.string.open_website_info),
+                    tonalIcon = true,
+                ) {
+                    dialog?.dismiss()
+                    askWebsiteUrl {
+                        looks[c] = it
                         changed(c.reload)
                     }
                 },

@@ -1066,4 +1066,14 @@
     <string name="fillFromBottom_off">Off</string>
     <string name="fillFromBottom_controls">Bottom tabs, top-to-bottom list</string>
     <string name="fillFromBottom_on">Bottom tabs, fill from bottom</string>
+
+    <!-- Default dock page (#203) & Action URIs (#165, #149) -->
+    <string name="set_defaultDockPage">Default dock page</string>
+    <string name="action_private">Private Space</string>
+    <string name="private_not_set_up">Private Space is not set up on this device</string>
+    <string name="action_open_url">Open %1$s</string>
+    <string name="open_website_item">Open website…</string>
+    <string name="open_website_info">Open a web address in your browser</string>
+    <string name="open_website_hint">https://example.com</string>
+    <string name="open_website_invalid">Enter a valid http:// or https:// web address</string>
 </resources>

@@ -54,7 +54,7 @@ class SchemaTest {
                 (0 until anyOf.length()).mapNotNull { anyOf.getJSONObject(it).optString("pattern").ifEmpty { null } }
             assertEquals(
                 c.key,
-                setOf("^page:[0-8]$", "^app:[^/]+/[^/]+/\\d+$", "^shortcut:[^/]+/.+/\\d+$"),
+                setOf("^page:[0-8]$", "^app:[^/]+/[^/]+/\\d+$", "^shortcut:[^/]+/.+/\\d+$", "^url:https?://\\S+$"),
                 patterns.toSet(),
             )
         }

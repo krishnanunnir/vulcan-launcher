@@ -996,6 +996,20 @@ class Drawer(private val a: MainActivity) {
         motion.settle(open = true)
     }
 
+    /** Opens the drawer directly onto [targetTab] (e.g. `"private"` from a gesture or action shortcut, #149). */
+    fun showTab(targetTab: String) {
+        restoreScroll = -1
+        tab = targetTab
+        search.setText("")
+        prepare()
+        if (tab != targetTab) {
+            tab = targetTab
+            refresh()
+        }
+        keyboardOnOpen = false
+        motion.settle(open = true)
+    }
+
     /** Opens with [text] searched: what a speech-to-text app heard for the mic (#128). */
     fun searchFor(text: String) {
         restoreScroll = -1

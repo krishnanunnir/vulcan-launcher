@@ -2270,6 +2270,10 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                 {
                     var dockCols = curCols
                     var dockPages = curPages
+                    var defaultDock =
+                        store.data
+                            .getInt(dev.vulcanlauncher.model.DEFAULT_DOCK_PAGE, 0)
+                            .coerceIn(0, maxOf(0, curPages - 1))
                     var dockIconSize = curSize
                     var dockLabels = curLabels
 
@@ -2344,7 +2348,7 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                                     val step = 10 * dp
                                     val left = w / 2f - step * (dockPages - 1) / 2f
                                     for (i in 0 until dockPages) {
-                                        p.color = if (i == 0) m3.signal else withAlpha(Color.WHITE, 0x66)
+                                        p.color = if (i == defaultDock) m3.signal else withAlpha(Color.WHITE, 0x66)
                                         canvas.drawCircle(left + i * step, top - 8 * dp, 2.5f * dp, p)
                                     }
                                 }
@@ -2355,10 +2359,11 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
 
                     lateinit var rebuildSteppers: () -> Unit
                     rebuildSteppers = {
+                        defaultDock = defaultDock.coerceIn(0, maxOf(0, dockPages - 1))
                         steppersHolder.removeAllViews()
-                        steppersHolder.addView(
-                            sheetPanel(
-                                listOf(
+                        val rows =
+                            buildList<View> {
+                                add(
                                     stepperRow(
                                         getString(colsChoice.title),
                                         null,
@@ -2370,6 +2375,8 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                                         preview.invalidate()
                                         rebuildSteppers()
                                     },
+                                )
+                                add(
                                     stepperRow(
                                         getString(pagesChoice.title),
                                         null,
@@ -2378,13 +2385,28 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                                         max = pagesChoice.values.last().toInt(),
                                     ) { v ->
                                         dockPages = v
+                                        defaultDock = defaultDock.coerceIn(0, maxOf(0, dockPages - 1))
                                         preview.invalidate()
                                         rebuildSteppers()
                                     },
-                                ),
-                            ),
-                            FrameLayout.LayoutParams(-1, -2),
-                        )
+                                )
+                                if (dockPages > 1) {
+                                    add(
+                                        stepperRow(
+                                            getString(R.string.set_defaultDockPage),
+                                            null,
+                                            value = defaultDock + 1,
+                                            min = 1,
+                                            max = dockPages,
+                                        ) { v ->
+                                            defaultDock = v - 1
+                                            preview.invalidate()
+                                            rebuildSteppers()
+                                        },
+                                    )
+                                }
+                            }
+                        steppersHolder.addView(sheetPanel(rows), FrameLayout.LayoutParams(-1, -2))
                     }
                     rebuildSteppers()
 
@@ -2420,6 +2442,14 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                         applyChoice(pagesChoice, dockPages.toString())
                         applyChoice(sizeChoice, dockIconSize.toString())
                         applyChoice(labelsChoice, if (dockLabels) "on" else "off")
+                        store.data
+                            .edit()
+                            .putInt(
+                                dev.vulcanlauncher.model.DEFAULT_DOCK_PAGE,
+                                defaultDock.coerceIn(0, maxOf(0, dockPages - 1)),
+                            )
+                            .apply()
+                        dev.vulcanlauncher.MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.stale = true
                         changed()
                     }
                 }

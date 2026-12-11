@@ -798,6 +798,7 @@ class MainActivity : VulcanActivity() {
             Workspace(this).apply {
                 dockPages.forEach { addView(it) }
                 infinite = looks.on("infiniteScroll") && looks.dockPages > 1
+                snapTo(defaultDockPage(), animate = false)
                 onGesture = gesture
                 onScroll = { if (deferredItems.isNotEmpty()) flushDeferredRender() }
             }
@@ -1348,11 +1349,24 @@ class MainActivity : VulcanActivity() {
             onHome -> {
                 val action = looks.str("homeButton")
                 val main = pageLayout.defaultPage.coerceAtMost(pageLayout.pages - 1)
-                if (looks.on("homeFirst") && workspace.current != main) workspace.snapTo(main)
-                else homeMenus.perform(action)
+                val dockDefault = defaultDockPage()
+                val offHome = workspace.current != main
+                val offDock = looks.dockOn && looks.dockPages > 1 && dock.current != dockDefault
+                if (looks.on("homeFirst") && (offHome || offDock)) goDefaultPages() else homeMenus.perform(action)
             }
         }
         chrome.reconcile()
+    }
+
+    /** 0-based default dock page, clamped to the current dock page count (#203). */
+    fun defaultDockPage(): Int =
+        store.data.getInt(dev.vulcanlauncher.model.DEFAULT_DOCK_PAGE, 0).coerceIn(0, maxOf(0, looks.dockPages - 1))
+
+    /** Snaps both the home workspace and multi-page dock back to their default pages (#203). */
+    fun goDefaultPages() {
+        val main = pageLayout.defaultPage.coerceAtMost(pageLayout.pages - 1)
+        workspace.snapTo(main)
+        if (looks.dockOn && looks.dockPages > 1) dock.snapTo(defaultDockPage())
     }
 
     /**
@@ -1734,6 +1748,7 @@ class MainActivity : VulcanActivity() {
                                 when {
                                     item.action.startsWith("page:") -> "carousel"
                                     item.action.startsWith("app:") -> "apps"
+                                    item.action.startsWith("url:") -> "globe"
                                     else -> ACTION_SYMBOLS[item.action] ?: "bolt"
                                 },
                             ))

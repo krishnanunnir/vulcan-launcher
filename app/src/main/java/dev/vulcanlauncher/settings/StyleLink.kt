@@ -42,6 +42,7 @@ fun styleLink(value: (Choice) -> String): String {
 private fun Choice.shareable(value: String) =
     !value.startsWith("app:") &&
         !value.startsWith("shortcut:") &&
+        !value.startsWith("url:") &&
         (!value.startsWith("#") || value.length == 7) &&
         accepts(value)
 

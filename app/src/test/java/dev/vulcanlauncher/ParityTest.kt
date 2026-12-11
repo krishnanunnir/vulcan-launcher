@@ -34,6 +34,7 @@ import dev.vulcanlauncher.model.Profile
 import dev.vulcanlauncher.model.SortKey
 import dev.vulcanlauncher.model.SpaceState
 import dev.vulcanlauncher.model.Surface
+import dev.vulcanlauncher.model.accepts
 import dev.vulcanlauncher.model.actionName
 import dev.vulcanlauncher.model.drawerComparator
 import dev.vulcanlauncher.model.folderSwipeOpens
@@ -44,6 +45,7 @@ import dev.vulcanlauncher.model.isNight
 import dev.vulcanlauncher.model.itemsFromJson
 import dev.vulcanlauncher.model.itemsToJson
 import dev.vulcanlauncher.model.labelOrder
+import dev.vulcanlauncher.model.normalizeUrlInput
 import dev.vulcanlauncher.model.pinsByApp
 import dev.vulcanlauncher.model.profileOf
 import dev.vulcanlauncher.model.shortcutAction
@@ -51,6 +53,8 @@ import dev.vulcanlauncher.model.shortcutCode
 import dev.vulcanlauncher.model.shows
 import dev.vulcanlauncher.model.spaceState
 import dev.vulcanlauncher.model.tabApps
+import dev.vulcanlauncher.model.urlAction
+import dev.vulcanlauncher.model.urlLabel
 import dev.vulcanlauncher.model.workSwitch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -350,6 +354,25 @@ class ParityTest {
         assertEquals(5 to 100, folderGrid(25, 100, 60, 1000))
         assertEquals(6 to 100, folderGrid(36, 100, 60, 1000, landscape = true))
         assertEquals(4 to 62, folderGrid(25, 100, 60, 250)) // narrow screen still drops columns rather than squashing
+    }
+
+    @Test
+    fun urlAndPrivateActionsValidateAndFormatCleanly() {
+        assertEquals("https://vulcanlauncher.dev", normalizeUrlInput("vulcanlauncher.dev"))
+        assertEquals("http://example.org/docs", normalizeUrlInput("http://example.org/docs"))
+        assertEquals(null, normalizeUrlInput("javascript:alert(1)"))
+        assertEquals(null, normalizeUrlInput("file:///etc/passwd"))
+        assertEquals(null, normalizeUrlInput("https://bad host.com"))
+        assertEquals(null, normalizeUrlInput("   "))
+
+        assertEquals("https://vulcanlauncher.dev", urlAction("url:https://vulcanlauncher.dev"))
+        assertEquals(null, urlAction("url:intent://scan"))
+        assertEquals("vulcanlauncher.dev/guide", urlLabel("https://www.vulcanlauncher.dev/guide/"))
+
+        val swipeUp = LOOKS.first { it.key == "g_swipeUp" }
+        assertTrue(swipeUp.accepts("private"))
+        assertTrue(swipeUp.accepts("url:https://vulcanlauncher.dev"))
+        assertTrue(!swipeUp.accepts("url:javascript:alert(1)"))
     }
 
     @Test

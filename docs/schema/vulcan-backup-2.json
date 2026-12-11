@@ -62,7 +62,9 @@
           "title": "Status bar"
         },
         {
-          "keys": ["autoAdd"],
+          "keys": [
+            "autoAdd"
+          ],
           "title": "New apps"
         },
         {
@@ -234,7 +236,9 @@
           "title": "Icons"
         },
         {
-          "keys": ["accent"],
+          "keys": [
+            "accent"
+          ],
           "title": "Colors"
         },
         {
@@ -266,31 +270,35 @@
     },
     {
       "title": "Notification badges",
-      "sections": [{
-        "keys": [
-          "badges",
-          "badgePos",
-          "badgeShape",
-          "badgeSize",
-          "badgeColor"
-        ],
-        "title": ""
-      }],
+      "sections": [
+        {
+          "keys": [
+            "badges",
+            "badgePos",
+            "badgeShape",
+            "badgeSize",
+            "badgeColor"
+          ],
+          "title": ""
+        }
+      ],
       "group": "Notification badges"
     },
     {
       "title": "Now page",
-      "sections": [{
-        "keys": [
-          "nowPage",
-          "nowClock",
-          "nowMedia",
-          "nowCalendar",
-          "nowContacts",
-          "nowApps"
-        ],
-        "title": ""
-      }],
+      "sections": [
+        {
+          "keys": [
+            "nowPage",
+            "nowClock",
+            "nowMedia",
+            "nowCalendar",
+            "nowContacts",
+            "nowApps"
+          ],
+          "title": ""
+        }
+      ],
       "group": "Now page"
     },
     {
@@ -325,117 +333,131 @@
       "group": "Gestures & inputs"
     }
   ],
-  "$defs": {"item": {
-    "additionalProperties": false,
-    "type": "object",
-    "required": [
-      "page",
-      "x",
-      "y"
-    ],
-    "properties": {
-      "widgetId": {
-        "description": "Kept from exports; widgets can't be made from a file.",
-        "type": "integer"
-      },
-      "h": {
-        "description": "Height in grid cells; on a Now page widget card (data nowCustom), in 8dp steps, 1 for the widget's own height.",
-        "default": 1,
-        "type": "integer",
-        "minimum": 1
-      },
-      "icon": {
-        "description": "Empty for the app's own icon, or pack:<icon pack package>:<drawable name>.",
-        "type": "string"
-      },
-      "cls": {
-        "description": "The activity; leave out for the app's main one.",
-        "type": "string"
-      },
-      "label": {"type": "string"},
-      "pkg": {
-        "description": "A package from reference.installedApps.",
-        "type": "string"
-      },
-      "shortcutId": {"type": "string"},
-      "folder": {"type": "boolean"},
-      "children": {
-        "type": "array",
-        "items": {"$ref": "#/$defs/item"}
-      },
-      "swipe": {
-        "anyOf": [
-          {"enum": [
-            "none",
-            "drawer",
-            "now",
-            "notifications",
-            "quicksettings",
-            "togglebar",
-            "recents",
-            "defaultpage",
-            "previews",
-            "toggledock",
-            "search",
-            "voice",
-            "assistant",
-            "lock",
-            "power",
-            "settings",
-            "widgets",
-            "wallpaper",
-            "torch",
-            "locklayout",
-            "work",
-            "folder"
-          ]},
-          {
-            "pattern": "^page:[0-8]$",
-            "type": "string"
-          },
-          {
-            "pattern": "^app:[^/]+/[^/]+/\\d+$",
-            "type": "string"
-          },
-          {
-            "pattern": "^shortcut:[^/]+/.+/\\d+$",
-            "type": "string"
+  "$defs": {
+    "item": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "page",
+        "x",
+        "y"
+      ],
+      "properties": {
+        "widgetId": {
+          "description": "Kept from exports; widgets can't be made from a file.",
+          "type": "integer"
+        },
+        "h": {
+          "description": "Height in grid cells; on a Now page widget card (data nowCustom), in 8dp steps, 1 for the widget's own height.",
+          "default": 1,
+          "type": "integer",
+          "minimum": 1
+        },
+        "icon": {
+          "description": "Empty for the app's own icon, or pack:<icon pack package>:<drawable name>.",
+          "type": "string"
+        },
+        "cls": {
+          "description": "The activity; leave out for the app's main one.",
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "pkg": {
+          "description": "A package from reference.installedApps.",
+          "type": "string"
+        },
+        "shortcutId": {
+          "type": "string"
+        },
+        "folder": {
+          "type": "boolean"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/item"
           }
-        ],
-        "description": "Action run when the icon is swiped up."
-      },
-      "w": {
-        "default": 1,
-        "type": "integer",
-        "minimum": 1
-      },
-      "x": {
-        "type": "integer",
-        "minimum": 0
-      },
-      "y": {
-        "type": "integer",
-        "minimum": 0
-      },
-      "action": {
-        "description": "An action icon's code (see reference.actions), or clock for the clock item.",
-        "type": "string"
-      },
-      "page": {
-        "description": "0 is the first home page; the dock is -1 (a second dock page -2, a third -3). 0 inside a folder.",
-        "type": "integer",
-        "minimum": -3
-      },
-      "user": {
-        "description": "A work profile serial from reference.installedApps; 0 or left out for the main profile.",
-        "type": "integer"
+        },
+        "swipe": {
+          "anyOf": [
+            {
+              "enum": [
+                "none",
+                "drawer",
+                "now",
+                "notifications",
+                "quicksettings",
+                "togglebar",
+                "recents",
+                "defaultpage",
+                "previews",
+                "toggledock",
+                "search",
+                "voice",
+                "assistant",
+                "lock",
+                "power",
+                "settings",
+                "widgets",
+                "wallpaper",
+                "torch",
+                "locklayout",
+                "work",
+                "folder"
+              ]
+            },
+            {
+              "pattern": "^page:[0-8]$",
+              "type": "string"
+            },
+            {
+              "pattern": "^app:[^/]+/[^/]+/\\d+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^shortcut:[^/]+/.+/\\d+$",
+              "type": "string"
+            }
+          ],
+          "description": "Action run when the icon is swiped up."
+        },
+        "w": {
+          "default": 1,
+          "type": "integer",
+          "minimum": 1
+        },
+        "x": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "action": {
+          "description": "An action icon's code (see reference.actions), or clock for the clock item.",
+          "type": "string"
+        },
+        "page": {
+          "description": "0 is the first home page; the dock is -1 (a second dock page -2, a third -3). 0 inside a folder.",
+          "type": "integer",
+          "minimum": -3
+        },
+        "user": {
+          "description": "A work profile serial from reference.installedApps; 0 or left out for the main profile.",
+          "type": "integer"
+        }
       }
     }
-  }},
+  },
   "description": "A Vulcan setup. Edit it by hand or with an AI assistant, then load it on the phone: long-press the home screen, Settings, Backup & restore, Restore from a file. $schema points to a JSON Schema for this file: check an edited file against it before loading it. A file with settings but no home or data is a style: restoring it changes the settings and keeps the layout, drawer tabs and hidden apps. settings: one value per key. reference.settings lists every key, what it does, its default and the values it takes. A colour setting also takes any #RRGGBB or #AARRGGBB. A value that isn't allowed is skipped and the setting keeps its default. home.pages: how many home pages there are (1 to 9); home.defaultPage: the one the Home button goes to, 0 for the first. settings repeats both for older versions of Vulcan; home's win. home.items: everything on the home pages and the dock. page 0 is the first home page; the dock is page -1 (a second dock page is -2). x and y count cells from the top left; w and h are the size in cells (default 1). The grid is settings.cols by settings.rows; the dock is one row of settings.dockCols. When home.sub is 2, home positions and sizes count half cells. Don't overlap items; one that falls off the grid moves to the first free cell. An app: {\"page\":0,\"x\":1,\"y\":3,\"pkg\":\"<package>\"} with pkg from reference.installedApps. cls picks one of its activities: leave it out for the main one, but give it when installedApps lists the package more than once (Google has search and voice search). Optional: label (replaces the name), swipe (an action code run when the icon is swiped up), user (a work profile number from installedApps). A folder: {\"page\":0,\"x\":0,\"y\":0,\"folder\":true,\"label\":\"Social\",\"children\":[apps, each with page, x and y set to 0]}. An action icon: {\"page\":0,\"x\":2,\"y\":0,\"action\":\"<action code>\",\"label\":\"Lock\"}. Action codes (gestures, swipe, action icons): see reference.actions, plus page:N (jump to page N, 0-based) and app:<pkg>/<cls>/<user> (open an app). icon (on apps, folders, action icons and in data.custom): empty for the app's own icon, or \"pack:<icon pack package>:<drawable name>\" for an installed icon pack. data.hidden: app keys (<pkg>/<cls>/<user>) left out of the drawer. data.groups: drawer tabs and folders, [{\"name\":\"Social\",\"type\":\"tab\" or \"folder\",\"apps\":[app keys],\"color\":\"#RRGGBB\" (optional, a tab's own colour)}]. data.custom: an app's name and icon everywhere it has no home-screen override, {\"<app key>\":{\"label\":\"Mail\",\"icon\":\"\"}}. data.launches: launch counts, for sorting by most used. data.drawerOrder: app keys in the order arranged by hand (the manual sort; a tab keeps its own in its apps list). data.favourites: app keys pinned above the drawer's tabs, in order. Widgets can't be made from this file; add them on the phone.",
   "title": "Vulcan Launcher backup",
   "type": "object",
-  "required": ["format"],
+  "required": [
+    "format"
+  ],
   "properties": {
     "reference": {
       "description": "Written by the phone for whoever edits the file; ignored on restore.",
@@ -486,11 +508,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Home screen. Values: on (On), off (Off).",
           "title": "Lock layout"
@@ -502,11 +528,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Dock. Values: on (On), off (Off).",
           "title": "Background shadow"
@@ -534,32 +564,36 @@
             "recents": "Recent apps",
             "power": "Power menu",
             "notifications": "Expand notifications",
-            "toggledock": "Toggle dock"
+            "toggledock": "Toggle dock",
+            "private": "Private Space"
           },
           "anyOf": [
-            {"enum": [
-              "none",
-              "drawer",
-              "now",
-              "notifications",
-              "quicksettings",
-              "togglebar",
-              "recents",
-              "defaultpage",
-              "previews",
-              "toggledock",
-              "search",
-              "voice",
-              "assistant",
-              "lock",
-              "power",
-              "settings",
-              "widgets",
-              "wallpaper",
-              "torch",
-              "locklayout",
-              "work"
-            ]},
+            {
+              "enum": [
+                "none",
+                "drawer",
+                "now",
+                "notifications",
+                "quicksettings",
+                "togglebar",
+                "recents",
+                "defaultpage",
+                "previews",
+                "toggledock",
+                "search",
+                "voice",
+                "assistant",
+                "lock",
+                "power",
+                "settings",
+                "widgets",
+                "wallpaper",
+                "torch",
+                "locklayout",
+                "work",
+                "private"
+              ]
+            },
             {
               "pattern": "^page:[0-8]$",
               "type": "string"
@@ -570,6 +604,10 @@
             },
             {
               "pattern": "^shortcut:[^/]+/.+/\\d+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^url:https?://\\S+$",
               "type": "string"
             }
           ],
@@ -583,11 +621,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Home screen. Values: on (On), off (Off).",
           "title": "Add icons of new apps to home screen"
@@ -615,32 +657,36 @@
             "recents": "Recent apps",
             "power": "Power menu",
             "notifications": "Expand notifications",
-            "toggledock": "Toggle dock"
+            "toggledock": "Toggle dock",
+            "private": "Private Space"
           },
           "anyOf": [
-            {"enum": [
-              "none",
-              "drawer",
-              "now",
-              "notifications",
-              "quicksettings",
-              "togglebar",
-              "recents",
-              "defaultpage",
-              "previews",
-              "toggledock",
-              "search",
-              "voice",
-              "assistant",
-              "lock",
-              "power",
-              "settings",
-              "widgets",
-              "wallpaper",
-              "torch",
-              "locklayout",
-              "work"
-            ]},
+            {
+              "enum": [
+                "none",
+                "drawer",
+                "now",
+                "notifications",
+                "quicksettings",
+                "togglebar",
+                "recents",
+                "defaultpage",
+                "previews",
+                "toggledock",
+                "search",
+                "voice",
+                "assistant",
+                "lock",
+                "power",
+                "settings",
+                "widgets",
+                "wallpaper",
+                "torch",
+                "locklayout",
+                "work",
+                "private"
+              ]
+            },
             {
               "pattern": "^page:[0-8]$",
               "type": "string"
@@ -651,6 +697,10 @@
             },
             {
               "pattern": "^shortcut:[^/]+/.+/\\d+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^url:https?://\\S+$",
               "type": "string"
             }
           ],
@@ -680,32 +730,36 @@
             "recents": "Recent apps",
             "power": "Power menu",
             "notifications": "Expand notifications",
-            "toggledock": "Toggle dock"
+            "toggledock": "Toggle dock",
+            "private": "Private Space"
           },
           "anyOf": [
-            {"enum": [
-              "none",
-              "drawer",
-              "now",
-              "notifications",
-              "quicksettings",
-              "togglebar",
-              "recents",
-              "defaultpage",
-              "previews",
-              "toggledock",
-              "search",
-              "voice",
-              "assistant",
-              "lock",
-              "power",
-              "settings",
-              "widgets",
-              "wallpaper",
-              "torch",
-              "locklayout",
-              "work"
-            ]},
+            {
+              "enum": [
+                "none",
+                "drawer",
+                "now",
+                "notifications",
+                "quicksettings",
+                "togglebar",
+                "recents",
+                "defaultpage",
+                "previews",
+                "toggledock",
+                "search",
+                "voice",
+                "assistant",
+                "lock",
+                "power",
+                "settings",
+                "widgets",
+                "wallpaper",
+                "torch",
+                "locklayout",
+                "work",
+                "private"
+              ]
+            },
             {
               "pattern": "^page:[0-8]$",
               "type": "string"
@@ -716,6 +770,10 @@
             },
             {
               "pattern": "^shortcut:[^/]+/.+/\\d+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^url:https?://\\S+$",
               "type": "string"
             }
           ],
@@ -741,22 +799,24 @@
             "#8E24AA": "Purple"
           },
           "anyOf": [
-            {"enum": [
-              "system",
-              "#FFFFFF",
-              "#000000",
-              "#9E9E9E",
-              "#212121",
-              "#E53935",
-              "#FB8C00",
-              "#FDD835",
-              "#43A047",
-              "#00897B",
-              "#1E88E5",
-              "#3949AB",
-              "#8E24AA",
-              "#D81B60"
-            ]},
+            {
+              "enum": [
+                "system",
+                "#FFFFFF",
+                "#000000",
+                "#9E9E9E",
+                "#212121",
+                "#E53935",
+                "#FB8C00",
+                "#FDD835",
+                "#43A047",
+                "#00897B",
+                "#1E88E5",
+                "#3949AB",
+                "#8E24AA",
+                "#D81B60"
+              ]
+            },
             {
               "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
               "type": "string"
@@ -772,11 +832,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Now page. Asks for calendar permission Values: on (On), off (Off).",
           "title": "Upcoming events"
@@ -788,11 +852,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Look & feel. Values: on (On), off (Off).",
           "title": "Normalize icon size"
@@ -835,11 +903,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Search. Asks for contacts permission Values: on (On), off (Off).",
           "title": "Search contacts"
@@ -851,11 +923,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Search. Such as New tab or Compose Values: on (On), off (Off).",
           "title": "App shortcuts"
@@ -867,11 +943,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Search. Such as Wi-Fi or Battery Values: on (On), off (Off).",
           "title": "Android settings"
@@ -883,11 +963,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Search. Sums, units, timers, alarms, phone numbers and links Values: on (On), off (Off).",
           "title": "Quick answers"
@@ -899,11 +983,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Search. Coming events. Asks for calendar permission Values: on (On), off (Off).",
           "title": "Search calendar"
@@ -915,11 +1003,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Search. Find hidden apps by name. They stay out of the A to Z list. Values: on (On), off (Off).",
           "title": "Include hidden apps"
@@ -931,11 +1023,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Look & feel. One-colour icons in your wallpaper's colours, for apps that have one (Android 13+) Values: on (On), off (Off).",
           "title": "Themed icons"
@@ -947,11 +1043,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Dock. Values: on (On), off (Off).",
           "title": "Dock"
@@ -1001,11 +1101,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "App drawer. Values: on (On), off (Off).",
           "title": "Labels"
@@ -1017,11 +1121,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Look & feel. Values: on (On), off (Off).",
           "title": "Wiggle icons during drag and drop"
@@ -1116,11 +1224,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Drawer tabs. Values: on (On), off (Off).",
           "title": "Also show apps that are in other tabs"
@@ -1147,11 +1259,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Look & feel. Values: on (On), off (Off).",
           "title": "Show undo bar after removing an item"
@@ -1210,11 +1326,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Home screen. Half-cell steps Values: on (On), off (Off).",
           "title": "Subgrid positioning"
@@ -1226,11 +1346,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Home screen. Values: on (On), off (Off).",
           "title": "Labels"
@@ -1289,32 +1413,36 @@
             "recents": "Recent apps",
             "power": "Power menu",
             "notifications": "Expand notifications",
-            "toggledock": "Toggle dock"
+            "toggledock": "Toggle dock",
+            "private": "Private Space"
           },
           "anyOf": [
-            {"enum": [
-              "none",
-              "drawer",
-              "now",
-              "notifications",
-              "quicksettings",
-              "togglebar",
-              "recents",
-              "defaultpage",
-              "previews",
-              "toggledock",
-              "search",
-              "voice",
-              "assistant",
-              "lock",
-              "power",
-              "settings",
-              "widgets",
-              "wallpaper",
-              "torch",
-              "locklayout",
-              "work"
-            ]},
+            {
+              "enum": [
+                "none",
+                "drawer",
+                "now",
+                "notifications",
+                "quicksettings",
+                "togglebar",
+                "recents",
+                "defaultpage",
+                "previews",
+                "toggledock",
+                "search",
+                "voice",
+                "assistant",
+                "lock",
+                "power",
+                "settings",
+                "widgets",
+                "wallpaper",
+                "torch",
+                "locklayout",
+                "work",
+                "private"
+              ]
+            },
             {
               "pattern": "^page:[0-8]$",
               "type": "string"
@@ -1325,6 +1453,10 @@
             },
             {
               "pattern": "^shortcut:[^/]+/.+/\\d+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^url:https?://\\S+$",
               "type": "string"
             }
           ],
@@ -1354,32 +1486,36 @@
             "recents": "Recent apps",
             "power": "Power menu",
             "notifications": "Expand notifications",
-            "toggledock": "Toggle dock"
+            "toggledock": "Toggle dock",
+            "private": "Private Space"
           },
           "anyOf": [
-            {"enum": [
-              "none",
-              "drawer",
-              "now",
-              "notifications",
-              "quicksettings",
-              "togglebar",
-              "recents",
-              "defaultpage",
-              "previews",
-              "toggledock",
-              "search",
-              "voice",
-              "assistant",
-              "lock",
-              "power",
-              "settings",
-              "widgets",
-              "wallpaper",
-              "torch",
-              "locklayout",
-              "work"
-            ]},
+            {
+              "enum": [
+                "none",
+                "drawer",
+                "now",
+                "notifications",
+                "quicksettings",
+                "togglebar",
+                "recents",
+                "defaultpage",
+                "previews",
+                "toggledock",
+                "search",
+                "voice",
+                "assistant",
+                "lock",
+                "power",
+                "settings",
+                "widgets",
+                "wallpaper",
+                "torch",
+                "locklayout",
+                "work",
+                "private"
+              ]
+            },
             {
               "pattern": "^page:[0-8]$",
               "type": "string"
@@ -1390,6 +1526,10 @@
             },
             {
               "pattern": "^shortcut:[^/]+/.+/\\d+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^url:https?://\\S+$",
               "type": "string"
             }
           ],
@@ -1403,11 +1543,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Search. Opens your browser Values: on (On), off (Off).",
           "title": "Offer a web search in the drawer"
@@ -1419,11 +1563,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Home screen. Values: on (On), off (Off).",
           "title": "Label shadow"
@@ -1456,11 +1604,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "App drawer. Values: on (On), off (Off).",
           "title": "Show keyboard when opened"
@@ -1472,11 +1624,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Look & feel. Values: on (On), off (Off).",
           "title": "Theme icons the icon pack doesn't cover"
@@ -1545,11 +1701,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Folders. Values: on (On), off (Off).",
           "title": "Prioritize first icon"
@@ -1561,11 +1721,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Folders. Values: on (On), off (Off).",
           "title": "Clip to background"
@@ -1577,11 +1741,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "App drawer. Instead of closing Values: on (On), off (Off).",
           "title": "Pull down to search"
@@ -1593,11 +1761,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Look & feel. Needs Android 12+ Values: on (On), off (Off).",
           "title": "Blur the home screen behind panels"
@@ -1609,11 +1781,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Now page. Values: on (On), off (Off).",
           "title": "Date and time"
@@ -1682,11 +1858,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Dock. Values: on (On), off (Off).",
           "title": "Draw behind navigation bar"
@@ -1698,11 +1878,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Look & feel. Values: on (On), off (Off).",
           "title": "Icon shadow"
@@ -1759,11 +1943,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "App drawer. Values: on (On), off (Off).",
           "title": "Remember tab and scroll position"
@@ -1817,21 +2005,23 @@
             "#8E24AA": "Purple"
           },
           "anyOf": [
-            {"enum": [
-              "#FFFFFF",
-              "#000000",
-              "#9E9E9E",
-              "#212121",
-              "#E53935",
-              "#FB8C00",
-              "#FDD835",
-              "#43A047",
-              "#00897B",
-              "#1E88E5",
-              "#3949AB",
-              "#8E24AA",
-              "#D81B60"
-            ]},
+            {
+              "enum": [
+                "#FFFFFF",
+                "#000000",
+                "#9E9E9E",
+                "#212121",
+                "#E53935",
+                "#FB8C00",
+                "#FDD835",
+                "#43A047",
+                "#00897B",
+                "#1E88E5",
+                "#3949AB",
+                "#8E24AA",
+                "#D81B60"
+              ]
+            },
             {
               "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
               "type": "string"
@@ -1880,32 +2070,36 @@
             "recents": "Recent apps",
             "power": "Power menu",
             "notifications": "Expand notifications",
-            "toggledock": "Toggle dock"
+            "toggledock": "Toggle dock",
+            "private": "Private Space"
           },
           "anyOf": [
-            {"enum": [
-              "none",
-              "drawer",
-              "now",
-              "notifications",
-              "quicksettings",
-              "togglebar",
-              "recents",
-              "defaultpage",
-              "previews",
-              "toggledock",
-              "search",
-              "voice",
-              "assistant",
-              "lock",
-              "power",
-              "settings",
-              "widgets",
-              "wallpaper",
-              "torch",
-              "locklayout",
-              "work"
-            ]},
+            {
+              "enum": [
+                "none",
+                "drawer",
+                "now",
+                "notifications",
+                "quicksettings",
+                "togglebar",
+                "recents",
+                "defaultpage",
+                "previews",
+                "toggledock",
+                "search",
+                "voice",
+                "assistant",
+                "lock",
+                "power",
+                "settings",
+                "widgets",
+                "wallpaper",
+                "torch",
+                "locklayout",
+                "work",
+                "private"
+              ]
+            },
             {
               "pattern": "^page:[0-8]$",
               "type": "string"
@@ -1917,6 +2111,10 @@
             {
               "pattern": "^shortcut:[^/]+/.+/\\d+$",
               "type": "string"
+            },
+            {
+              "pattern": "^url:https?://\\S+$",
+              "type": "string"
             }
           ],
           "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps).",
@@ -1925,13 +2123,13 @@
         "drawerSort": {
           "default": "az",
           "x-names": {
-            "az": "Title (A\u2013Z)",
+            "az": "Title (A–Z)",
             "installed": "Newest first",
             "used": "Most used",
             "manual": "Manual",
-            "za": "Title (Z\u2013A)"
+            "za": "Title (Z–A)"
           },
-          "description": "App drawer. Values: az (Title (A\u2013Z)), za (Title (Z\u2013A)), installed (Newest first), used (Most used), manual (Manual).",
+          "description": "App drawer. Values: az (Title (A–Z)), za (Title (Z–A)), installed (Newest first), used (Most used), manual (Manual).",
           "title": "Sort apps",
           "enum": [
             "az",
@@ -1948,11 +2146,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Now page. Values: on (On), off (Off).",
           "title": "Frequently used apps"
@@ -1964,11 +2166,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Look & feel. Values: on (On), off (Off).",
           "title": "App shortcuts in long-press menu"
@@ -1980,11 +2186,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Dock. Home grid continues behind the dock Values: on (On), off (Off).",
           "title": "Display as overlay"
@@ -2072,32 +2282,36 @@
             "recents": "Recent apps",
             "power": "Power menu",
             "notifications": "Expand notifications",
-            "toggledock": "Toggle dock"
+            "toggledock": "Toggle dock",
+            "private": "Private Space"
           },
           "anyOf": [
-            {"enum": [
-              "none",
-              "drawer",
-              "now",
-              "notifications",
-              "quicksettings",
-              "togglebar",
-              "recents",
-              "defaultpage",
-              "previews",
-              "toggledock",
-              "search",
-              "voice",
-              "assistant",
-              "lock",
-              "power",
-              "settings",
-              "widgets",
-              "wallpaper",
-              "torch",
-              "locklayout",
-              "work"
-            ]},
+            {
+              "enum": [
+                "none",
+                "drawer",
+                "now",
+                "notifications",
+                "quicksettings",
+                "togglebar",
+                "recents",
+                "defaultpage",
+                "previews",
+                "toggledock",
+                "search",
+                "voice",
+                "assistant",
+                "lock",
+                "power",
+                "settings",
+                "widgets",
+                "wallpaper",
+                "torch",
+                "locklayout",
+                "work",
+                "private"
+              ]
+            },
             {
               "pattern": "^page:[0-8]$",
               "type": "string"
@@ -2108,6 +2322,10 @@
             },
             {
               "pattern": "^shortcut:[^/]+/.+/\\d+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^url:https?://\\S+$",
               "type": "string"
             }
           ],
@@ -2136,11 +2354,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Dock. Values: on (On), off (Off).",
           "title": "Swipe indicator arrow above the dock"
@@ -2199,11 +2421,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Look & feel. Values: on (On), off (Off).",
           "title": "Notifications in long-press menu"
@@ -2231,32 +2457,36 @@
             "recents": "Recent apps",
             "power": "Power menu",
             "notifications": "Expand notifications",
-            "toggledock": "Toggle dock"
+            "toggledock": "Toggle dock",
+            "private": "Private Space"
           },
           "anyOf": [
-            {"enum": [
-              "none",
-              "drawer",
-              "now",
-              "notifications",
-              "quicksettings",
-              "togglebar",
-              "recents",
-              "defaultpage",
-              "previews",
-              "toggledock",
-              "search",
-              "voice",
-              "assistant",
-              "lock",
-              "power",
-              "settings",
-              "widgets",
-              "wallpaper",
-              "torch",
-              "locklayout",
-              "work"
-            ]},
+            {
+              "enum": [
+                "none",
+                "drawer",
+                "now",
+                "notifications",
+                "quicksettings",
+                "togglebar",
+                "recents",
+                "defaultpage",
+                "previews",
+                "toggledock",
+                "search",
+                "voice",
+                "assistant",
+                "lock",
+                "power",
+                "settings",
+                "widgets",
+                "wallpaper",
+                "torch",
+                "locklayout",
+                "work",
+                "private"
+              ]
+            },
             {
               "pattern": "^page:[0-8]$",
               "type": "string"
@@ -2267,6 +2497,10 @@
             },
             {
               "pattern": "^shortcut:[^/]+/.+/\\d+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^url:https?://\\S+$",
               "type": "string"
             }
           ],
@@ -2280,11 +2514,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Now page. Off: the Now page action does nothing Values: on (On), off (Off).",
           "title": "Now page"
@@ -2312,32 +2550,36 @@
             "recents": "Recent apps",
             "power": "Power menu",
             "notifications": "Expand notifications",
-            "toggledock": "Toggle dock"
+            "toggledock": "Toggle dock",
+            "private": "Private Space"
           },
           "anyOf": [
-            {"enum": [
-              "none",
-              "drawer",
-              "now",
-              "notifications",
-              "quicksettings",
-              "togglebar",
-              "recents",
-              "defaultpage",
-              "previews",
-              "toggledock",
-              "search",
-              "voice",
-              "assistant",
-              "lock",
-              "power",
-              "settings",
-              "widgets",
-              "wallpaper",
-              "torch",
-              "locklayout",
-              "work"
-            ]},
+            {
+              "enum": [
+                "none",
+                "drawer",
+                "now",
+                "notifications",
+                "quicksettings",
+                "togglebar",
+                "recents",
+                "defaultpage",
+                "previews",
+                "toggledock",
+                "search",
+                "voice",
+                "assistant",
+                "lock",
+                "power",
+                "settings",
+                "widgets",
+                "wallpaper",
+                "torch",
+                "locklayout",
+                "work",
+                "private"
+              ]
+            },
             {
               "pattern": "^page:[0-8]$",
               "type": "string"
@@ -2348,6 +2590,10 @@
             },
             {
               "pattern": "^shortcut:[^/]+/.+/\\d+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^url:https?://\\S+$",
               "type": "string"
             }
           ],
@@ -2377,32 +2623,36 @@
             "recents": "Recent apps",
             "power": "Power menu",
             "notifications": "Expand notifications",
-            "toggledock": "Toggle dock"
+            "toggledock": "Toggle dock",
+            "private": "Private Space"
           },
           "anyOf": [
-            {"enum": [
-              "none",
-              "drawer",
-              "now",
-              "notifications",
-              "quicksettings",
-              "togglebar",
-              "recents",
-              "defaultpage",
-              "previews",
-              "toggledock",
-              "search",
-              "voice",
-              "assistant",
-              "lock",
-              "power",
-              "settings",
-              "widgets",
-              "wallpaper",
-              "torch",
-              "locklayout",
-              "work"
-            ]},
+            {
+              "enum": [
+                "none",
+                "drawer",
+                "now",
+                "notifications",
+                "quicksettings",
+                "togglebar",
+                "recents",
+                "defaultpage",
+                "previews",
+                "toggledock",
+                "search",
+                "voice",
+                "assistant",
+                "lock",
+                "power",
+                "settings",
+                "widgets",
+                "wallpaper",
+                "torch",
+                "locklayout",
+                "work",
+                "private"
+              ]
+            },
             {
               "pattern": "^page:[0-8]$",
               "type": "string"
@@ -2413,6 +2663,10 @@
             },
             {
               "pattern": "^shortcut:[^/]+/.+/\\d+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^url:https?://\\S+$",
               "type": "string"
             }
           ],
@@ -2442,32 +2696,36 @@
             "recents": "Recent apps",
             "power": "Power menu",
             "notifications": "Expand notifications",
-            "toggledock": "Toggle dock"
+            "toggledock": "Toggle dock",
+            "private": "Private Space"
           },
           "anyOf": [
-            {"enum": [
-              "none",
-              "drawer",
-              "now",
-              "notifications",
-              "quicksettings",
-              "togglebar",
-              "recents",
-              "defaultpage",
-              "previews",
-              "toggledock",
-              "search",
-              "voice",
-              "assistant",
-              "lock",
-              "power",
-              "settings",
-              "widgets",
-              "wallpaper",
-              "torch",
-              "locklayout",
-              "work"
-            ]},
+            {
+              "enum": [
+                "none",
+                "drawer",
+                "now",
+                "notifications",
+                "quicksettings",
+                "togglebar",
+                "recents",
+                "defaultpage",
+                "previews",
+                "toggledock",
+                "search",
+                "voice",
+                "assistant",
+                "lock",
+                "power",
+                "settings",
+                "widgets",
+                "wallpaper",
+                "torch",
+                "locklayout",
+                "work",
+                "private"
+              ]
+            },
             {
               "pattern": "^page:[0-8]$",
               "type": "string"
@@ -2478,6 +2736,10 @@
             },
             {
               "pattern": "^shortcut:[^/]+/.+/\\d+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^url:https?://\\S+$",
               "type": "string"
             }
           ],
@@ -2526,11 +2788,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Home screen. Values: on (On), off (Off).",
           "title": "Dark notification bar icons"
@@ -2554,22 +2820,24 @@
             "#8E24AA": "Purple"
           },
           "anyOf": [
-            {"enum": [
-              "system",
-              "#FFFFFF",
-              "#000000",
-              "#9E9E9E",
-              "#212121",
-              "#E53935",
-              "#FB8C00",
-              "#FDD835",
-              "#43A047",
-              "#00897B",
-              "#1E88E5",
-              "#3949AB",
-              "#8E24AA",
-              "#D81B60"
-            ]},
+            {
+              "enum": [
+                "system",
+                "#FFFFFF",
+                "#000000",
+                "#9E9E9E",
+                "#212121",
+                "#E53935",
+                "#FB8C00",
+                "#FDD835",
+                "#43A047",
+                "#00897B",
+                "#1E88E5",
+                "#3949AB",
+                "#8E24AA",
+                "#D81B60"
+              ]
+            },
             {
               "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
               "type": "string"
@@ -2622,22 +2890,24 @@
             "#8E24AA": "Purple"
           },
           "anyOf": [
-            {"enum": [
-              "system",
-              "#FFFFFF",
-              "#000000",
-              "#9E9E9E",
-              "#212121",
-              "#E53935",
-              "#FB8C00",
-              "#FDD835",
-              "#43A047",
-              "#00897B",
-              "#1E88E5",
-              "#3949AB",
-              "#8E24AA",
-              "#D81B60"
-            ]},
+            {
+              "enum": [
+                "system",
+                "#FFFFFF",
+                "#000000",
+                "#9E9E9E",
+                "#212121",
+                "#E53935",
+                "#FB8C00",
+                "#FDD835",
+                "#43A047",
+                "#00897B",
+                "#1E88E5",
+                "#3949AB",
+                "#8E24AA",
+                "#D81B60"
+              ]
+            },
             {
               "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
               "type": "string"
@@ -2669,32 +2939,36 @@
             "recents": "Recent apps",
             "power": "Power menu",
             "notifications": "Expand notifications",
-            "toggledock": "Toggle dock"
+            "toggledock": "Toggle dock",
+            "private": "Private Space"
           },
           "anyOf": [
-            {"enum": [
-              "none",
-              "drawer",
-              "now",
-              "notifications",
-              "quicksettings",
-              "togglebar",
-              "recents",
-              "defaultpage",
-              "previews",
-              "toggledock",
-              "search",
-              "voice",
-              "assistant",
-              "lock",
-              "power",
-              "settings",
-              "widgets",
-              "wallpaper",
-              "torch",
-              "locklayout",
-              "work"
-            ]},
+            {
+              "enum": [
+                "none",
+                "drawer",
+                "now",
+                "notifications",
+                "quicksettings",
+                "togglebar",
+                "recents",
+                "defaultpage",
+                "previews",
+                "toggledock",
+                "search",
+                "voice",
+                "assistant",
+                "lock",
+                "power",
+                "settings",
+                "widgets",
+                "wallpaper",
+                "torch",
+                "locklayout",
+                "work",
+                "private"
+              ]
+            },
             {
               "pattern": "^page:[0-8]$",
               "type": "string"
@@ -2705,6 +2979,10 @@
             },
             {
               "pattern": "^shortcut:[^/]+/.+/\\d+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^url:https?://\\S+$",
               "type": "string"
             }
           ],
@@ -2718,11 +2996,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Folders. Tap launches the first item Values: on (On), off (Off).",
           "title": "Swipe to open"
@@ -2734,11 +3016,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "App drawer. Values: on (On), off (Off).",
           "title": "Close after launching an app"
@@ -2773,11 +3059,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Home screen. Values: on (On), off (Off).",
           "title": "Infinite scroll"
@@ -2789,11 +3079,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Drawer folders. Values: on (On), off (Off).",
           "title": "Folders first"
@@ -2839,11 +3133,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Home screen. On the home screen. Needs a one-time adb grant Values: on (On), off (Off).",
           "title": "Hide the status bar clock"
@@ -2855,11 +3153,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "App drawer. Values: on (On), off (Off).",
           "title": "Fast scrollbar"
@@ -2871,11 +3173,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Now page. Uses notification access Values: on (On), off (Off).",
           "title": "Media controls"
@@ -2887,11 +3193,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Now page. Asks for contacts permission Values: on (On), off (Off).",
           "title": "Favourite contacts"
@@ -2903,11 +3213,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Home screen. Values: on (On), off (Off).",
           "title": "Widget overlap when placing"
@@ -3866,11 +4180,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "App drawer. Values: on (On), off (Off).",
           "title": "Frequently used apps row"
@@ -3882,11 +4200,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Gestures & inputs. Values: on (On), off (Off).",
           "title": "First press goes to the default page, second runs the action"
@@ -3914,32 +4236,36 @@
             "recents": "Recent apps",
             "power": "Power menu",
             "notifications": "Expand notifications",
-            "toggledock": "Toggle dock"
+            "toggledock": "Toggle dock",
+            "private": "Private Space"
           },
           "anyOf": [
-            {"enum": [
-              "none",
-              "drawer",
-              "now",
-              "notifications",
-              "quicksettings",
-              "togglebar",
-              "recents",
-              "defaultpage",
-              "previews",
-              "toggledock",
-              "search",
-              "voice",
-              "assistant",
-              "lock",
-              "power",
-              "settings",
-              "widgets",
-              "wallpaper",
-              "torch",
-              "locklayout",
-              "work"
-            ]},
+            {
+              "enum": [
+                "none",
+                "drawer",
+                "now",
+                "notifications",
+                "quicksettings",
+                "togglebar",
+                "recents",
+                "defaultpage",
+                "previews",
+                "toggledock",
+                "search",
+                "voice",
+                "assistant",
+                "lock",
+                "power",
+                "settings",
+                "widgets",
+                "wallpaper",
+                "torch",
+                "locklayout",
+                "work",
+                "private"
+              ]
+            },
             {
               "pattern": "^page:[0-8]$",
               "type": "string"
@@ -3950,6 +4276,10 @@
             },
             {
               "pattern": "^shortcut:[^/]+/.+/\\d+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^url:https?://\\S+$",
               "type": "string"
             }
           ],
@@ -4018,22 +4348,24 @@
             "#8E24AA": "Purple"
           },
           "anyOf": [
-            {"enum": [
-              "system",
-              "#FFFFFF",
-              "#000000",
-              "#9E9E9E",
-              "#212121",
-              "#E53935",
-              "#FB8C00",
-              "#FDD835",
-              "#43A047",
-              "#00897B",
-              "#1E88E5",
-              "#3949AB",
-              "#8E24AA",
-              "#D81B60"
-            ]},
+            {
+              "enum": [
+                "system",
+                "#FFFFFF",
+                "#000000",
+                "#9E9E9E",
+                "#212121",
+                "#E53935",
+                "#FB8C00",
+                "#FDD835",
+                "#43A047",
+                "#00897B",
+                "#1E88E5",
+                "#3949AB",
+                "#8E24AA",
+                "#D81B60"
+              ]
+            },
             {
               "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
               "type": "string"
@@ -4215,32 +4547,36 @@
             "recents": "Recent apps",
             "power": "Power menu",
             "notifications": "Expand notifications",
-            "toggledock": "Toggle dock"
+            "toggledock": "Toggle dock",
+            "private": "Private Space"
           },
           "anyOf": [
-            {"enum": [
-              "none",
-              "drawer",
-              "now",
-              "notifications",
-              "quicksettings",
-              "togglebar",
-              "recents",
-              "defaultpage",
-              "previews",
-              "toggledock",
-              "search",
-              "voice",
-              "assistant",
-              "lock",
-              "power",
-              "settings",
-              "widgets",
-              "wallpaper",
-              "torch",
-              "locklayout",
-              "work"
-            ]},
+            {
+              "enum": [
+                "none",
+                "drawer",
+                "now",
+                "notifications",
+                "quicksettings",
+                "togglebar",
+                "recents",
+                "defaultpage",
+                "previews",
+                "toggledock",
+                "search",
+                "voice",
+                "assistant",
+                "lock",
+                "power",
+                "settings",
+                "widgets",
+                "wallpaper",
+                "torch",
+                "locklayout",
+                "work",
+                "private"
+              ]
+            },
             {
               "pattern": "^page:[0-8]$",
               "type": "string"
@@ -4251,6 +4587,10 @@
             },
             {
               "pattern": "^shortcut:[^/]+/.+/\\d+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^url:https?://\\S+$",
               "type": "string"
             }
           ],
@@ -4265,12 +4605,16 @@
             "on": "Bottom tabs, fill from bottom"
           },
           "anyOf": [
-            {"enum": [
-              "off",
-              "controls",
-              "on"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "off",
+                "controls",
+                "on"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "App drawer. Apps and tabs start at the bottom of the screen, under your thumb Values: on (On), off (Off).",
           "title": "Fill from the bottom"
@@ -4336,24 +4680,26 @@
             "#8E24AA": "Purple"
           },
           "anyOf": [
-            {"enum": [
-              "appliance",
-              "system",
-              "amoled",
-              "#FFFFFF",
-              "#000000",
-              "#9E9E9E",
-              "#212121",
-              "#E53935",
-              "#FB8C00",
-              "#FDD835",
-              "#43A047",
-              "#00897B",
-              "#1E88E5",
-              "#3949AB",
-              "#8E24AA",
-              "#D81B60"
-            ]},
+            {
+              "enum": [
+                "appliance",
+                "system",
+                "amoled",
+                "#FFFFFF",
+                "#000000",
+                "#9E9E9E",
+                "#212121",
+                "#E53935",
+                "#FB8C00",
+                "#FDD835",
+                "#43A047",
+                "#00897B",
+                "#1E88E5",
+                "#3949AB",
+                "#8E24AA",
+                "#D81B60"
+              ]
+            },
             {
               "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
               "type": "string"
@@ -4380,21 +4726,23 @@
             "#8E24AA": "Purple"
           },
           "anyOf": [
-            {"enum": [
-              "#FFFFFF",
-              "#000000",
-              "#9E9E9E",
-              "#212121",
-              "#E53935",
-              "#FB8C00",
-              "#FDD835",
-              "#43A047",
-              "#00897B",
-              "#1E88E5",
-              "#3949AB",
-              "#8E24AA",
-              "#D81B60"
-            ]},
+            {
+              "enum": [
+                "#FFFFFF",
+                "#000000",
+                "#9E9E9E",
+                "#212121",
+                "#E53935",
+                "#FB8C00",
+                "#FDD835",
+                "#43A047",
+                "#00897B",
+                "#1E88E5",
+                "#3949AB",
+                "#8E24AA",
+                "#D81B60"
+              ]
+            },
             {
               "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
               "type": "string"
@@ -4427,11 +4775,15 @@
             "on": "On"
           },
           "anyOf": [
-            {"enum": [
-              "on",
-              "off"
-            ]},
-            {"type": "boolean"}
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
           ],
           "description": "Dock. Values: on (On), off (Off).",
           "title": "Labels"
@@ -4531,7 +4883,9 @@
         }
       }
     },
-    "$schema": {"type": "string"},
+    "$schema": {
+      "type": "string"
+    },
     "data": {
       "type": "object",
       "properties": {
@@ -4553,8 +4907,12 @@
           "additionalProperties": {
             "type": "object",
             "properties": {
-              "icon": {"type": "string"},
-              "label": {"type": "string"}
+              "icon": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              }
             }
           },
           "type": "object"
@@ -4572,9 +4930,15 @@
                 "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
                 "type": "string"
               },
-              "hidden": {"type": "boolean"},
-              "keepInDrawer": {"type": "boolean"},
-              "name": {"type": "string"},
+              "hidden": {
+                "type": "boolean"
+              },
+              "keepInDrawer": {
+                "type": "boolean"
+              },
+              "name": {
+                "type": "string"
+              },
               "order": {
                 "type": "array",
                 "items": {
@@ -4582,10 +4946,12 @@
                   "type": "string"
                 }
               },
-              "type": {"enum": [
-                "tab",
-                "folder"
-              ]},
+              "type": {
+                "enum": [
+                  "tab",
+                  "folder"
+                ]
+              },
               "apps": {
                 "type": "array",
                 "items": {
@@ -4604,28 +4970,44 @@
           }
         },
         "launches": {
-          "additionalProperties": {"type": "integer"},
+          "additionalProperties": {
+            "type": "integer"
+          },
           "type": "object"
         },
-        "allTabName": {"type": "string"},
+        "allTabName": {
+          "type": "string"
+        },
         "allTabColor": {
           "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
           "type": "string"
         },
-        "hideAllTab": {"type": "string"},
-        "hideWorkTab": {"type": "string"},
-        "workTabAt": {"type": "string"},
+        "hideAllTab": {
+          "type": "string"
+        },
+        "hideWorkTab": {
+          "type": "string"
+        },
+        "workTabAt": {
+          "type": "string"
+        },
         "nowCustom": {
           "type": "array",
-          "items": {"$ref": "#/$defs/item"}
+          "items": {
+            "$ref": "#/$defs/item"
+          }
         }
       }
     },
     "howTo": {
       "type": "array",
-      "items": {"type": "string"}
+      "items": {
+        "type": "string"
+      }
     },
-    "format": {"const": "vulcan-backup-2"},
+    "format": {
+      "const": "vulcan-backup-2"
+    },
     "home": {
       "additionalProperties": false,
       "type": "object",
@@ -4651,7 +5033,9 @@
         },
         "items": {
           "type": "array",
-          "items": {"$ref": "#/$defs/item"}
+          "items": {
+            "$ref": "#/$defs/item"
+          }
         }
       }
     }
