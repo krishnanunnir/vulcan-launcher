@@ -1101,10 +1101,10 @@ class MainActivity : VulcanActivity() {
         }
         if ((overlay?.view as? NowPanel)?.isClosing == true) closeOverlay(animate = false)
         chrome.reconcile(snapAnimations = true)
-        // On ordinary app switches, keep the drawer's laid-out views and the tier's warm icon working set so returning
-        // to home and opening the drawer stays instant; release only cheap transient state (Now preview, search cache,
-        // neighbor peek). Deeper eviction waits for onTrimMemory(TRIM_MEMORY_BACKGROUND).
-        trimForStop()
+        // An ordinary app switch keeps every icon, the icon pack and the drawer as they are, so coming back and opening
+        // the drawer decodes nothing (#218); the Now page is built afresh on resume anyway. Eviction waits for
+        // onTrimMemory(TRIM_MEMORY_BACKGROUND).
+        nowAhead.clear()
         // Daily automatic backup, kept privately on the device and offered in Backup & restore.
         // Once a day (not on every stop) so a reset or bad change can't overwrite the last good copy straight away.
         // Runs off the UI thread so disk reads, writes and fsync never stall onStop.
@@ -1117,45 +1117,21 @@ class MainActivity : VulcanActivity() {
         }
     }
 
-    /** Light cleanup on ordinary app switches (`onStop`): drops transient caches without tearing down warm views. */
-    private fun trimForStop() {
-        if (!::repo.isInitialized) return
-        repo.trimHidden()
-        nowAhead.clear()
-        drawerOrNull?.trimMemory(releaseViews = false)
-    }
-
     /**
-     * Deeper cleanup when Android signals real memory pressure via [onTrimMemory]. Handles Android 14+'s two active
-     * levels (`TRIM_MEMORY_UI_HIDDEN` and `TRIM_MEMORY_BACKGROUND`), Android 8–13 foreground pressure
-     * (`TRIM_MEMORY_RUNNING_LOW` / `RUNNING_CRITICAL`), and legacy `TRIM_MEMORY_COMPLETE`. Never forces GC on ordinary
-     * `onStop()` switches; nudges GC off-thread only on real background pressure so unreachable `AHardwareBuffer`s
-     * actually reclaim when the OS asks for memory back.
+     * Cleanup when Android signals real memory pressure (`TRIM_MEMORY_BACKGROUND`, legacy `TRIM_MEMORY_COMPLETE`):
+     * every icon, the parsed packs and hidden drawer views go. Nudges GC off-thread only while backgrounded so
+     * unreachable `AHardwareBuffer`s actually reclaim when the OS asks for memory back.
      */
-    private fun trimForPressure(background: Boolean, complete: Boolean) {
+    private fun trimForPressure(complete: Boolean) {
         if (!::repo.isInitialized) return
         val inForeground = activeCount > 0
-        var released =
-            when {
-                complete -> repo.evictAllIcons()
-                background -> repo.trimBackground()
-                else -> repo.trimHidden()
-            }
-        if (::icons.isInitialized) {
-            val dropped =
-                if (background || complete) icons.trim(all = complete || !inForeground)
-                else if (!inForeground) icons.dropPacks() else false
-            if (dropped) released = true
-        }
+        var released = repo.evictAllIcons()
+        if (::icons.isInitialized && icons.trim(all = complete || !inForeground)) released = true
         nowAhead.clear()
-        if (background || complete) {
-            dev.vulcanlauncher.icons.IconImage.clearShadows()
-            badges.clear()
-            if (drawerOrNull?.let { it.trimMemory(releaseViews = !it.visible) } == true) released = true
-            if (released && !inForeground) autoBackupWorker.execute { Runtime.getRuntime().gc() }
-        } else {
-            drawerOrNull?.trimMemory(releaseViews = false)
-        }
+        dev.vulcanlauncher.icons.IconImage.clearShadows()
+        badges.clear()
+        if (drawerOrNull?.let { it.trimMemory(releaseViews = !it.visible) } == true) released = true
+        if (released && !inForeground) autoBackupWorker.execute { Runtime.getRuntime().gc() }
     }
 
     @Suppress("DEPRECATION")
@@ -1163,11 +1139,9 @@ class MainActivity : VulcanActivity() {
         super.onTrimMemory(level)
         if (!::repo.isInitialized) return // handed off to home in onCreate
         when {
-            level >= TRIM_MEMORY_UI_HIDDEN ->
-                trimForPressure(
-                    background = level >= TRIM_MEMORY_BACKGROUND,
-                    complete = level >= TRIM_MEMORY_COMPLETE,
-                )
+            level >= TRIM_MEMORY_BACKGROUND -> trimForPressure(complete = level >= TRIM_MEMORY_COMPLETE)
+            // Every app switch: nothing to drop, see onStop (#218).
+            level >= TRIM_MEMORY_UI_HIDDEN -> Unit
             // Android 8–13 foreground pressure (not delivered on API 34+).
             level >= TRIM_MEMORY_RUNNING_CRITICAL -> {
                 repo.evictAllIcons()
@@ -1177,7 +1151,6 @@ class MainActivity : VulcanActivity() {
                 nowAhead.clear()
             }
             level >= TRIM_MEMORY_RUNNING_LOW -> {
-                repo.trimHidden()
                 if (::icons.isInitialized && activeCount == 0) icons.dropPacks()
                 nowAhead.clear()
             }

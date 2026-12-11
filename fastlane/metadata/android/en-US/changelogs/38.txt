@@ -1,0 +1,1 @@
+- Smoother app drawer with many apps or a large icon pack: icons stay ready after you switch apps, so going back home and scrolling no longer stutters (#218)

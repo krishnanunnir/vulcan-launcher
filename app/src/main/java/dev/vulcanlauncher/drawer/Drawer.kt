@@ -999,7 +999,7 @@ class Drawer(private val a: MainActivity) {
         }
         if (release) {
             // Release transient drawer search/tab caches when closed back to idle home; keep the icon cache warm so
-            // reopening doesn't decode on the UI thread (onTrimMemory trims icons when home hides or under pressure).
+            // reopening doesn't decode on the UI thread (only onTrimMemory's real memory pressure evicts icons).
             trimMemory()
         }
         // The focus goes before the text does on the way out, so the focus listener leaves the bar showing.

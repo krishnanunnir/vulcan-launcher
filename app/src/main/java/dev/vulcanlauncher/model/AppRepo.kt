@@ -136,50 +136,36 @@ enum class MemoryTier {
 /**
  * Memory and visual-continuity budget derived from the device's physical RAM ([memoryBudget]).
  *
- * Treated as a ceiling rather than a race to zero: keeping one to two drawer screens warm across ordinary app switches
- * costs ~4–16 MB of GPU/RAM while making returning to home and opening the drawer instant.
+ * Treated as a ceiling rather than a race to zero: every app's icon stays decoded across app switches (~100 kB of GPU
+ * memory each), so returning to home and scrolling the drawer never decodes again (#218).
  */
-data class MemoryBudget(
-    val tier: MemoryTier,
-    val iconCacheActive: Int,
-    val iconCacheHidden: Int,
-    val iconCacheBackground: Int,
-    val overscroll: Boolean,
-)
+data class MemoryBudget(val tier: MemoryTier, val iconCacheActive: Int, val overscroll: Boolean)
 
 /**
  * Picks a [MemoryBudget] from total physical RAM ([totalMemBytes]) and `ActivityManager.isLowRamDevice`. Thresholds
  * account for kernel/modem DRAM carveouts (an 8 GB phone reports ~6.9–7.2 GB usable `totalMem`, a 4 GB phone ~3.6 GB).
  *
- * On Android 14+, `TRIM_MEMORY_BACKGROUND` is the only background pressure callback the OS delivers (`COMPLETE` is
- * gone), and `releaseViews = true` already tears down hidden drawer views while home/dock `IconView`s keep strong
- * references to their own drawables — so `iconCacheBackground = 0` frees all drawer GPU buffers on real pressure
- * without slowing return to home.
+ * The icon cache is emptied only on real memory pressure (`TRIM_MEMORY_BACKGROUND`), never on an ordinary app switch: a
+ * cache smaller than the app list re-decoded icons on every return to home and every scroll back (#218).
  */
 fun memoryBudget(totalMemBytes: Long, lowRam: Boolean): MemoryBudget =
     when {
         lowRam || totalMemBytes <= 3_200_000_000L ->
             MemoryBudget(
                 tier = MemoryTier.LOW,
-                iconCacheActive = 48,
-                iconCacheHidden = 16,
-                iconCacheBackground = 0,
+                iconCacheActive = 128,
                 overscroll = false,
             )
         totalMemBytes <= 6_200_000_000L ->
             MemoryBudget(
                 tier = MemoryTier.MID,
-                iconCacheActive = 128,
-                iconCacheHidden = 48,
-                iconCacheBackground = 0,
+                iconCacheActive = 1000,
                 overscroll = false,
             )
         else ->
             MemoryBudget(
                 tier = MemoryTier.HIGH,
-                iconCacheActive = 200,
-                iconCacheHidden = 64,
-                iconCacheBackground = 0,
+                iconCacheActive = 1000,
                 overscroll = true,
             )
     }
@@ -233,9 +219,7 @@ class AppRepo(
             val same = ::icons.isInitialized && this.icons.signature == icons.signature
             this.icons = icons
             if (same) return@synchronized
-            if (::appCache.isInitialized) appCache.cancel()
-            appCache =
-                AppCache(context, icons.signature) { synchronized(this@AppRepo) { this@AppRepo.icons }.dropPacks() }
+            appCache = AppCache(context, icons.signature)
             generation++
             restyled = true
         }
@@ -253,20 +237,8 @@ class AppRepo(
     /** Counts [restyle]s: an icon the worker thread began in the old style must not land in the new style's cache. */
     private var generation = 0
 
-    /** Trims [iconCache] to the warm-return ceiling for ordinary app switches (`onStop` / `TRIM_MEMORY_UI_HIDDEN`). */
-    fun trimHidden(): Boolean = trimTo(memoryBudget.iconCacheHidden)
-
-    /** Trims [iconCache] to the lower background floor when the OS signals real memory pressure. */
-    fun trimBackground(): Boolean = trimTo(memoryBudget.iconCacheBackground)
-
-    /** Evicts every icon from [iconCache] (critical/complete memory pressure). */
-    fun evictAllIcons(): Boolean = trimTo(0)
-
-    private fun trimTo(limit: Int): Boolean {
-        val had = iconCache.size()
-        if (limit <= 0) iconCache.evictAll() else iconCache.trimToSize(limit)
-        return iconCache.size() < had
-    }
+    /** Evicts every icon from [iconCache]: real memory pressure only, never an ordinary app switch (#218). */
+    fun evictAllIcons(): Boolean = (iconCache.size() > 0).also { iconCache.evictAll() }
 
     /** The launcher activities of [pkg] in profile [user]. */
     fun activities(pkg: String, user: UserHandle) =
@@ -342,7 +314,6 @@ class AppRepo(
         dateIconsVerify = null
         keepOnlyTask?.let(ui::removeCallbacks)
         keepOnlyTask = null
-        if (::appCache.isInitialized) appCache.cancel()
         onDateIconsChanged = null
     }
 
