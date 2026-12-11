@@ -807,6 +807,7 @@ val PASSING_STATE =
         "widgetToNow",
         RESTORING_WIDGETS,
         REPIN_SHORTCUTS,
+        dev.vulcanlauncher.L10n.PREF_LANGUAGE,
     )
 
 /** Legacy v0.35 Vulcan Card keys ignored on export and restore now that Cards live in a separate app. */

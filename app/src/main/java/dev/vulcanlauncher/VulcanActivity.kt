@@ -37,8 +37,14 @@ import java.util.Calendar
 /** What home (MainActivity) and the settings screen (SettingsActivity) share: settings, colours, dialogs. */
 abstract class VulcanActivity : Activity() {
     private val l10n = L10n.Holder()
+    private var localeOverride: String? = null
 
-    override fun getResources(): android.content.res.Resources = l10n.get(super.getResources())
+    override fun attachBaseContext(newBase: android.content.Context) {
+        localeOverride = L10n.legacyOverride(newBase)
+        super.attachBaseContext(L10n.applyLocaleContext(newBase))
+    }
+
+    override fun getResources(): android.content.res.Resources = l10n.get(super.getResources(), localeOverride)
 
     override fun onResume() {
         super.onResume()

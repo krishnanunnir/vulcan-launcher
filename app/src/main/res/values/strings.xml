@@ -1044,4 +1044,8 @@
     <string name="action_open_app_info">Launch any installed app</string>
     <string name="action_shortcut_info">Direct dial, New tab, Compose, etc.</string>
     <string name="action_jump_page_info">Switch straight to a specific home page</string>
+
+    <!-- Language picker (#213) -->
+    <string name="language">Language</string>
+    <string name="language_system">System default</string>
 </resources>

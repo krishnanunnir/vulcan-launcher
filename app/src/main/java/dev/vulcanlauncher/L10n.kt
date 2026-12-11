@@ -1,5 +1,7 @@
 package dev.vulcanlauncher
 
+import android.app.LocaleManager
+import android.content.Context
 import android.content.res.AssetFileDescriptor
 import android.content.res.ColorStateList
 import android.content.res.Configuration
@@ -11,6 +13,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.icu.text.PluralRules
 import android.os.Build
+import android.os.LocaleList
 import android.util.AttributeSet
 import android.util.DisplayMetrics
 import android.util.TypedValue
@@ -31,8 +34,12 @@ import java.util.Locale
 object L10n {
     private const val MAGIC = 'V'.code
     private const val VERSION = 1
+    /** Stored in `data` SharedPreferences on API < 33; API 33+ uses Android's `LocaleManager`. */
+    const val PREF_LANGUAGE = "appLanguage"
 
     @Volatile private var availableTags: Set<String>? = null
+    @Volatile private var legacyTagLoaded = false
+    @Volatile private var legacyTag: String? = null
     private val packLock = Any()
     private var cachedKey: String? = null
     private var cachedPack: L10nPack? = null
@@ -41,18 +48,25 @@ object L10n {
     class Holder {
         private class State(
             val base: Resources,
-            val locales: android.os.LocaleList,
+            val locales: LocaleList,
+            val overrideTag: String?,
             val config: Configuration,
             val result: Resources,
         )
 
         @Volatile private var state: State? = null
 
-        fun get(base: Resources): Resources {
+        fun get(base: Resources, overrideTag: String? = null): Resources {
             val cfg = base.configuration
             val locales = cfg.locales
             val s = state
-            if (s != null && s.base === base && s.locales == locales && (s.result === base || s.config == cfg))
+            if (
+                s != null &&
+                    s.base === base &&
+                    s.locales == locales &&
+                    s.overrideTag == overrideTag &&
+                    (s.result === base || s.config == cfg)
+            )
                 return s.result
             return synchronized(this) {
                 val cur = state
@@ -60,27 +74,134 @@ object L10n {
                     cur != null &&
                         cur.base === base &&
                         cur.locales == locales &&
+                        cur.overrideTag == overrideTag &&
                         (cur.result === base || cur.config == cfg)
                 )
                     return@synchronized cur.result
-                val wrapped = wrap(base)
-                state = State(base, locales, Configuration(cfg), wrapped)
+                val wrapped = wrap(base, overrideTag)
+                state = State(base, locales, overrideTag, Configuration(cfg), wrapped)
                 wrapped
             }
         }
     }
 
-    fun wrap(base: Resources): Resources {
-        val locales = base.configuration.locales
-        if (locales.size() == 0) return base
+    fun wrap(base: Resources, overrideTag: String? = null): Resources {
+        val locales =
+            if (!overrideTag.isNullOrBlank()) listOf(Locale.forLanguageTag(overrideTag))
+            else {
+                val list = base.configuration.locales
+                if (list.size() == 0) return base
+                List(list.size()) { list[it] }
+            }
         val tags = available(base)
         if (tags.isEmpty()) return base
         // Fast path: English (including debug en-XA) lives in resources.arsc unless a specific en-* pack exists.
         if (locales[0].language.equals("en", ignoreCase = true) && tags.none { it.startsWith("en-") }) return base
-        val list = List(locales.size()) { locales[it] }
-        val resolved = resolveLocaleTags(list, tags) ?: return base
+        val resolved = resolveLocaleTags(locales, tags) ?: return base
         val pack = loadChain(base, resolved.tags, resolved.locale) ?: return base
         return L10nResources(base, pack)
+    }
+
+    /**
+     * On API < 33, wraps [base] in a configuration context for the chosen language without mutating
+     * `Locale.setDefault()` (which would accidentally change hosted widgets' date/clock locales). API 33+ uses platform
+     * `LocaleManager` directly.
+     */
+    fun applyLocaleContext(base: Context): Context {
+        if (Build.VERSION.SDK_INT >= 33) return base
+        val tag = legacyOverride(base) ?: return base
+        val loc = Locale.forLanguageTag(tag)
+        val cfg =
+            Configuration(base.resources.configuration).apply {
+                setLocales(LocaleList(loc))
+                setLayoutDirection(loc)
+            }
+        return base.createConfigurationContext(cfg)
+    }
+
+    /** Legacy (API < 33) override tag, or null on API 33+ where `LocaleManager` updates `Configuration.locales`. */
+    fun legacyOverride(context: Context): String? {
+        if (Build.VERSION.SDK_INT >= 33) return null
+        if (!legacyTagLoaded) {
+            legacyTag =
+                context
+                    .getSharedPreferences("data", Context.MODE_PRIVATE)
+                    .getString(PREF_LANGUAGE, null)
+                    ?.trim()
+                    ?.ifEmpty { null }
+            legacyTagLoaded = true
+        }
+        return legacyTag
+    }
+
+    /** Currently selected per-app language BCP-47 tag, or null when following the system language. */
+    fun currentLanguageTag(context: Context): String? {
+        if (Build.VERSION.SDK_INT >= 33) {
+            val locales = context.getSystemService(LocaleManager::class.java)?.applicationLocales
+            val first = locales?.takeUnless { it.isEmpty }?.get(0) ?: return null
+            return normalizeBcp47(first.toLanguageTag())
+        }
+        return legacyOverride(context)?.let(::normalizeBcp47)
+    }
+
+    /** Sets the per-app language to [tag] (BCP-47) or null to follow the system language. */
+    fun setLanguage(context: Context, tag: String?) {
+        val clean = tag?.trim()?.ifEmpty { null }?.let(::normalizeBcp47)
+        if (Build.VERSION.SDK_INT >= 33) {
+            val lm = context.getSystemService(LocaleManager::class.java) ?: return
+            lm.applicationLocales =
+                if (clean == null) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(clean)
+            return
+        }
+        legacyTag = clean
+        legacyTagLoaded = true
+        context
+            .getSharedPreferences("data", Context.MODE_PRIVATE)
+            .edit()
+            .apply { if (clean == null) remove(PREF_LANGUAGE) else putString(PREF_LANGUAGE, clean) }
+            .apply()
+    }
+
+    /** Every bundled language tag ("en" first, then sorted BCP-47 tags from `assets/l10n/index`). */
+    fun availableLanguages(base: Resources): List<String> = availableLanguages(available(base))
+
+    fun availableLanguages(tags: Set<String>): List<String> =
+        (listOf("en") + tags.map(::normalizeBcp47).filterNot { it.equals("en", ignoreCase = true) }.sorted()).distinct()
+
+    /** Normalizes lowercase asset tags (`zh-cn`, `pt-br`, `sr-latn`) into standard BCP-47 casing (`zh-CN`, `pt-BR`). */
+    fun normalizeBcp47(tag: String): String {
+        val parts = tag.trim().replace('_', '-').split('-').filter { it.isNotEmpty() }
+        if (parts.isEmpty()) return ""
+        val out = ArrayList<String>(parts.size)
+        out += normalizeLanguage(parts[0])
+        for (i in 1 until parts.size) {
+            val p = parts[i]
+            out +=
+                when {
+                    p.length == 4 && p.all(Char::isLetter) ->
+                        p.lowercase(Locale.ROOT).replaceFirstChar { it.uppercaseChar() }
+                    p.length == 2 && p.all(Char::isLetter) -> p.uppercase(Locale.ROOT)
+                    else -> p
+                }
+        }
+        return out.joinToString("-")
+    }
+
+    /** Native display name for a language tag in that language itself (so users can always find their own language). */
+    fun nativeLanguageName(tag: String): String {
+        val locale = Locale.forLanguageTag(normalizeBcp47(tag))
+        val raw = locale.getDisplayName(locale).ifBlank { tag }
+        return raw.replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
+    }
+
+    /** Matches [tag] against [languages] by exact BCP-47 tag or language code fallback (e.g. `en-GB` → `en`). */
+    fun matchLanguageIndex(tag: String?, languages: List<String>): Int {
+        if (tag.isNullOrBlank()) return -1
+        val norm = normalizeBcp47(tag)
+        val exact = languages.indexOfFirst { it.equals(norm, ignoreCase = true) }
+        if (exact >= 0) return exact
+        val lang = normalizeLanguage(Locale.forLanguageTag(norm).language)
+        return languages.indexOfFirst { normalizeLanguage(Locale.forLanguageTag(it).language) == lang }
     }
 
     private fun available(base: Resources): Set<String> {
