@@ -61,6 +61,14 @@ class PagingTest {
     }
 
     @Test
+    fun wrappingReleaseUsesTheAdjacentSlotAndCanReverse() {
+        assertEquals(-1, releasePage(0, -0.55f, 0f, 500f))
+        assertEquals(4, releasePage(3, 3.55f, 0f, 500f))
+        assertEquals(0, releasePage(0, -0.55f, -900f, 500f))
+        assertEquals(3, releasePage(3, 3.55f, 900f, 500f))
+    }
+
+    @Test
     fun snapTakesLongerWhenSlower() {
         assertEquals(750L, snapDuration(500, 1000, 100f, 250f, 1500f)) // slow release: fixed 750 ms
         assertTrue(

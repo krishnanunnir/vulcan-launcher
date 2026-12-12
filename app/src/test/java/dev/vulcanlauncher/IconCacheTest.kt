@@ -15,9 +15,7 @@ class IconCacheTest {
     fun memoryBudgetTiersScaleWithDeviceRam() {
         val low = memoryBudget(2_000_000_000L, lowRam = false)
         assertEquals(MemoryTier.LOW, low.tier)
-        assertEquals(48, low.iconCacheActive)
-        assertEquals(16, low.iconCacheHidden)
-        assertEquals(0, low.iconCacheBackground)
+        assertEquals(128, low.iconCacheActive)
         assertFalse(low.overscroll)
 
         // isLowRamDevice always forces the low tier regardless of reported totalMem.
@@ -28,9 +26,8 @@ class IconCacheTest {
         // 4 GB / 6 GB phones (usable totalMem ~3.6-5.7 GB) land in MID.
         val mid4 = memoryBudget(3_700_000_000L, lowRam = false)
         assertEquals(MemoryTier.MID, mid4.tier)
-        assertEquals(128, mid4.iconCacheActive)
-        assertEquals(48, mid4.iconCacheHidden)
-        assertEquals(0, mid4.iconCacheBackground)
+        // Every app's icon stays decoded, so a return to home or a scroll back never decodes again (#218).
+        assertEquals(1000, mid4.iconCacheActive)
         assertFalse(mid4.overscroll)
 
         val mid6 = memoryBudget(5_700_000_000L, lowRam = false)
@@ -39,9 +36,7 @@ class IconCacheTest {
         // 8 GB+ phones (usable totalMem ~6.9 GB on Galaxy S23 after carveouts) land in HIGH.
         val high8 = memoryBudget(7_200_000_000L, lowRam = false)
         assertEquals(MemoryTier.HIGH, high8.tier)
-        assertEquals(200, high8.iconCacheActive)
-        assertEquals(64, high8.iconCacheHidden)
-        assertEquals(0, high8.iconCacheBackground)
+        assertEquals(1000, high8.iconCacheActive)
         assertTrue(high8.overscroll)
     }
 
