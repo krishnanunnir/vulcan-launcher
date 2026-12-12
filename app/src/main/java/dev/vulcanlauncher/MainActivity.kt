@@ -376,10 +376,13 @@ class MainActivity : VulcanActivity() {
                 .onFailure { android.util.Log.w("Vulcan", "can't list widget IDs", it) }
                 .getOrNull()
                 ?.let { ids ->
-                    val kept = keepWidgets(items) { it in ids }
+                    // An ID with no widget bound to it (a pin before 0.36 accepted without binding) draws nothing and
+                    // only holds its cells.
+                    val live = { id: Int -> id in ids && awm.getAppWidgetInfo(id) != null }
+                    val kept = keepWidgets(items, live)
                     if (kept != items) {
                         cutTouch()
-                        editLayout(automatic = true) { l -> l.copy(items = keepWidgets(l.items) { it in ids }) }
+                        editLayout(automatic = true) { l -> l.copy(items = keepWidgets(l.items, live)) }
                     }
                     val searchId = widgetFlow.searchBarWidgetId
                     if (searchId > 0 && searchId !in ids) {
@@ -1862,16 +1865,15 @@ class MainActivity : VulcanActivity() {
         )
     }
 
-    /** Puts an item on the first free spot, starting at the current page. */
+    /** Puts an item on the first free spot, starting at the current page; on a new last page when they are all full. */
     fun addItem(item: Item, quiet: Boolean = false): Boolean {
-        val home = items.filter { !isDock(it.page) }
-        val spot =
-            firstFreeSpot(home, pageLayout.pages, looks.cols * sub, looks.rows * sub, item.w, item.h, workspace.current)
-        if (spot == null) {
+        val room = pageLayout.roomFor(item.w, item.h, looks.cols * sub, looks.rows * sub, workspace.current)
+        if (room == null) {
             if (!quiet) toast(R.string.no_room)
             return false
         }
-        editItems { it += item.copy(page = spot.page, x = spot.x, y = spot.y) }
+        val (roomy, spot) = room
+        editLayout { roomy.copy(items = roomy.items + item.copy(page = spot.page, x = spot.x, y = spot.y)) }
         if (!quiet) toast(R.string.added_to_home)
         return true
     }
