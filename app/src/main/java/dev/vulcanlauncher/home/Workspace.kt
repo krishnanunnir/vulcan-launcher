@@ -88,6 +88,24 @@ class Workspace(context: Context) : ViewGroup(context) {
     var effect = "simple"
     var infinite = false
 
+    private val wraps
+        get() = infinite && childCount > 1
+
+    // At the seam the last child is on the left of child zero. Draw the right-hand page last for overlapping effects.
+    init {
+        isChildrenDrawingOrderEnabled = true
+    }
+
+    @Suppress("DEPRECATION")
+    override fun getChildDrawingOrder(childCount: Int, drawingPosition: Int): Int {
+        if (!wraps || scrollX in 0..(childCount - 1) * width) return drawingPosition
+        return when (drawingPosition) {
+            0 -> childCount - 1
+            childCount - 1 -> 0
+            else -> drawingPosition
+        }
+    }
+
     /**
      * Shrunk (the hold-home overview, a drag): px between pages, so the neighbours peek in apart from the current one.
      * The transition effect is off meanwhile, as in Launcher3's spring-loaded workspace.
@@ -181,30 +199,44 @@ class Workspace(context: Context) : ViewGroup(context) {
         val mt = marginTop.coerceAtMost(height / 4)
         val mb = marginBottom.coerceAtMost(height / 4)
         for (i in 0 until childCount) getChildAt(i).layout(i * width + mx, mt, (i + 1) * width - mx, height - mb)
-        scrollTo(current * width, 0)
+        if (changed) anim?.cancel()
+        if (changed || (mode != HORIZONTAL && anim?.isRunning != true)) scrollTo(current * width, 0)
         // A page added while shrunk (the overview's "+") takes its place in the gap once it's laid out.
         if (gap > 0f) onScrollChanged(scrollX, 0, scrollX, 0)
     }
 
     /** [velocity]: the finger's speed (px/s) on release; the page leaves at that speed and slows to a stop. */
     fun snapTo(page: Int, animate: Boolean = true, velocity: Float = 0f) {
-        val target =
-            when {
-                infinite && childCount > 1 && page >= childCount -> 0
-                infinite && childCount > 1 && page < 0 -> childCount - 1
-                else -> page.coerceIn(0, maxOf(0, childCount - 1))
+        val last = maxOf(0, childCount - 1)
+        val slot = if (wraps) page.coerceIn(-1, childCount) else page.coerceIn(0, last)
+        current =
+            when (slot) {
+                -1 -> last
+                childCount -> 0
+                else -> slot
             }
-        current = target
         anim?.cancel()
-        if (!animate || width == 0 || scrollX == current * width) {
-            scrollTo(current * width, 0)
+        val end = current * width
+        // Keep an interrupted wrap on its short path when the next touch settles on the same page.
+        val destination =
+            when {
+                wraps && scrollX < 0 && current == last -> -width
+                wraps && scrollX > last * width && current == 0 -> childCount * width
+                else -> slot * width
+            }
+        if (!animate || width == 0 || scrollX == destination) {
+            scrollTo(end, 0)
             return
         }
         anim =
-            ValueAnimator.ofInt(scrollX, current * width).apply {
-                duration = snapDuration(abs(current * width - scrollX), width, velocity, minFling, minSnapV)
+            ValueAnimator.ofInt(scrollX, destination).apply {
+                duration = snapDuration(abs(destination - scrollX), width, velocity, minFling, minSnapV)
                 interpolator = SCROLL
-                addUpdateListener { scrollTo(it.animatedValue as Int, 0) }
+                // The real and translated pages coincide here. A cancelled animator never commits a stale destination.
+                addUpdateListener {
+                    val x = it.animatedValue as Int
+                    scrollTo(if (x == destination) end else x, 0)
+                }
                 start()
             }
     }
@@ -223,9 +255,17 @@ class Workspace(context: Context) : ViewGroup(context) {
         // when a non-trivial transition effect is actively moving pages.
         val useLayer = moving && gap == 0f && effect != "simple"
         for (i in 0 until childCount) getChildAt(i).apply {
-            val o = (i * w - l) / w.toFloat()
+            // Borrow the opposite page for one width without duplicating widgets or changing child order.
+            val shift =
+                when {
+                    wraps && l < 0 && i == childCount - 1 -> -childCount * w
+                    wraps && l > (childCount - 1) * w && i == 0 -> childCount * w
+                    else -> 0
+                }
+            val o = (i * w + shift - l) / w.toFloat()
             applyTransform(if (gap > 0f) IDENTITY_TRANSFORM else pageTransform(effect, o))
             if (gap > 0f) translationX = gap * o.coerceIn(-1f, 1f)
+            if (shift != 0) translationX += shift
             val type = if (useLayer && abs(o) < 1f) LAYER_TYPE_HARDWARE else LAYER_TYPE_NONE
             if (layerType != type) setLayerType(type, null)
         }
@@ -299,7 +339,12 @@ class Workspace(context: Context) : ViewGroup(context) {
                     else if (dx > pageSlop && dx > dy) {
                         // The page starts moving from where the finger is now, not jumping the slop it took to decide.
                         mode = HORIZONTAL
-                        fromPage = current
+                        fromPage =
+                            when {
+                                wraps && scrollX < 0 -> 0
+                                wraps && scrollX > (childCount - 1) * width -> childCount - 1
+                                else -> current
+                            }
                         startScroll += (x - downX).toInt()
                         parent?.requestDisallowInterceptTouchEvent(true)
                     }
@@ -322,7 +367,8 @@ class Workspace(context: Context) : ViewGroup(context) {
         // gesture (#129).
         val up = ev.actionMasked == MotionEvent.ACTION_UP
         home.cancelLater(hold)
-        if (onPageTap != null)
+        if (!up && wraps && mode == HORIZONTAL && scrollX !in 0..last * width) snapTo(fromPage)
+        else if (onPageTap != null)
             when {
                 mode == HORIZONTAL ->
                     snapTo(releasePage(fromPage, scrollX / maxOf(1, width).toFloat(), vx, flingV), velocity = vx)
@@ -430,6 +476,7 @@ class Workspace(context: Context) : ViewGroup(context) {
                 scrollTo(0, 0)
             } else
                 when {
+                    wraps -> scrollTo(x.coerceIn(-width, max + width), 0)
                     infinite -> scrollTo(inside, 0)
                     stretch -> {
                         scrollTo(inside, 0)

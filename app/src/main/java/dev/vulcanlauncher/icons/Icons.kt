@@ -922,11 +922,7 @@ private const val ICON_CACHE_VERSION = 1
  * An entry holds while the app's APK, [ICON_CACHE_VERSION] and the system build match, and [looks] ([Icons.signature])
  * or the locale.
  */
-class AppCache(
-    context: Context,
-    private val looks: String,
-    private val onColdMissSettled: (() -> Unit)? = null,
-) {
+class AppCache(context: Context, private val looks: String) {
     private val dir = File(context.cacheDir, "apps")
     private val labelsFile = File(dir, "labels.bin")
     private val locale = context.resources.configuration.locales.toLanguageTags()
@@ -936,22 +932,6 @@ class AppCache(
     private val labels: java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>> by
         lazy(LazyThreadSafetyMode.SYNCHRONIZED) { loadLabels() }
     private val labelsDirty = java.util.concurrent.atomic.AtomicBoolean(false)
-
-    private val coldMisses = java.util.concurrent.atomic.AtomicInteger(0)
-    @Volatile private var cancelled = false
-    private val ui = android.os.Handler(android.os.Looper.getMainLooper())
-    private val settleColdMisses = Runnable {
-        if (cancelled) return@Runnable
-        coldMisses.set(0)
-        onColdMissSettled?.invoke()
-        writer.execute { if (!cancelled) Runtime.getRuntime().gc() }
-    }
-
-    /** Cancels any pending post-cold-miss trim/GC callback when this cache is replaced or destroyed. */
-    fun cancel() {
-        cancelled = true
-        ui.removeCallbacks(settleColdMisses)
-    }
 
     private fun name(key: String) = key.replace('/', '#')
 
@@ -1029,14 +1009,9 @@ class AppCache(
         // PNG encoding takes a few ms an icon; nothing draws into the bitmap again, so it's encoded off the UI thread.
         // With HARDWARE_ICONS, copy to GPU memory now and recycle the software copy once written (only when owned by
         // this call, not when borrowed from Icons.customs).
+        // The parsed pack stays until real memory pressure: dropping it after a pause re-parsed a large appfilter.xml
+        // (Delta's is 2.5 MB) on the next miss, and forced GCs here paused every thread mid-scroll (#218).
         val b = make()
-        val misses = coldMisses.incrementAndGet()
-        // True debounce: push back the pack-release + GC deadline on every cold miss so scrolling an uncached pack
-        // doesn't drop and re-parse appfilter.xml every 1.5 s.
-        if (!cancelled) {
-            ui.removeCallbacks(settleColdMisses)
-            ui.postDelayed(settleColdMisses, 1500L)
-        }
         if (HARDWARE_ICONS) {
             val hw = b.copy(Bitmap.Config.HARDWARE, false)
             if (hw != null) {
@@ -1046,17 +1021,11 @@ class AppCache(
                     } finally {
                         if (ownsBitmap) b.recycle()
                     }
-                    // Bulk cold misses (e.g. first open or pack switch) map dozens of foreign APK resource tables via
-                    // WeakReferences in ResourcesManager; nudging GC off the UI thread unmaps them promptly.
-                    if (misses >= 16 && coldMisses.compareAndSet(misses, 0)) Runtime.getRuntime().gc()
                 }
                 return hw
             }
         }
-        writer.execute {
-            write(f, s) { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            if (misses >= 16 && coldMisses.compareAndSet(misses, 0)) Runtime.getRuntime().gc()
-        }
+        writer.execute { write(f, s) { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         return b
     }
 
