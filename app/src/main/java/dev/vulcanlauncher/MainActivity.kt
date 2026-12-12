@@ -1484,6 +1484,10 @@ class MainActivity : VulcanActivity() {
                 if (isDestroyed) return@Runnable
                 val iconPkgs = changed.toList().also { changed.clear() }
                 val statePkgs = stateOnly.toList().also { stateOnly.clear() }
+                // The icon pack itself was updated, removed or put back: build home again, as after choosing it, so
+                // every icon re-resolves against the pack as it is now (its version is part of Icons.signature) instead
+                // of the map parsed from the old one, which is otherwise held until memory pressure.
+                if (looks.iconPack.let { it.isNotEmpty() && it in iconPkgs }) stale = true
                 val allPkgs = if (statePkgs.isEmpty()) iconPkgs else iconPkgs + statePkgs
                 var homeAffected = redraw || (items + items.flatMap { it.children }).any { it.pkg in allPkgs }
                 if (homeAffected) cutTouch()
