@@ -1,1 +1,7 @@
-- Smoother app drawer with many apps or a large icon pack: icons stay ready after you switch apps, so going back home and scrolling no longer stutters (#218)
+- Pick Vulcan's language in Settings, separately from the phone's
+- Folders inside drawer tabs, widgets in the dock, and any search widget in place of the search bar
+- See-through search bar, a bottom-tabs drawer, bigger folder previews
+- Default dock page, plus "open a website" and Private Space actions
+- Smoother drawer with many apps; infinite scroll follows your finger
+- Widgets added from other apps now appear, on a new page if home is full
+- Updated Italian
