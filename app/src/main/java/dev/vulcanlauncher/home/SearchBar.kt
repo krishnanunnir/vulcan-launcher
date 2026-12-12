@@ -114,7 +114,13 @@ internal fun MainActivity.searchBarMenu() {
     val items =
         buildList<Pair<String, () -> Unit>> {
             add(getString(R.string.search_bar_replace) to { widgetFlow.pickWidget(target = WidgetTarget.SEARCH_BAR) })
-            if (hasWidget) add(getString(R.string.search_bar_restore) to { widgetFlow.setSearchBarWidget(-1) })
+            if (hasWidget)
+                add(
+                    getString(R.string.search_bar_restore) to
+                        {
+                            if (locked) toast(R.string.layout_locked) else widgetFlow.setSearchBarWidget(-1)
+                        },
+                )
             add(getString(R.string.search_bar_home_menu) to { homeMenus.homeMenu() })
         }
     sheet()
