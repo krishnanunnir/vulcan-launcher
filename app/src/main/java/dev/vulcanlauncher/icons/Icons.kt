@@ -992,7 +992,7 @@ class AppCache(context: Context, private val looks: String) {
         }
     }
 
-    fun icon(a: App, custom: String, ownsBitmap: Boolean = true, make: () -> Bitmap): Bitmap {
+    fun icon(a: App, custom: String, make: () -> Bitmap): Bitmap {
         val f = File(dir, name(a.key) + ".png")
         val s = stamp(a, "$looks|$custom")
         read(f, s) { stream ->
@@ -1012,21 +1012,16 @@ class AppCache(context: Context, private val looks: String) {
         // The parsed pack stays until real memory pressure: dropping it after a pause re-parsed a large appfilter.xml
         // (Delta's is 2.5 MB) on the next miss, and forced GCs here paused every thread mid-scroll (#218).
         val b = make()
-        if (HARDWARE_ICONS) {
-            val hw = b.copy(Bitmap.Config.HARDWARE, false)
-            if (hw != null) {
-                writer.execute {
-                    try {
-                        write(f, s) { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                    } finally {
-                        if (ownsBitmap) b.recycle()
-                    }
-                }
-                return hw
+        val result = if (HARDWARE_ICONS) b.copy(Bitmap.Config.HARDWARE, false) ?: b else b
+        val recycleSource = custom.isEmpty() && result !== b
+        writer.execute {
+            try {
+                write(f, s) { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            } finally {
+                if (recycleSource) b.recycle()
             }
         }
-        writer.execute { write(f, s) { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
-        return b
+        return result
     }
 
     /** Drops the entries of [pkgs]: an app can change its icon or label without an update. */
@@ -1154,7 +1149,7 @@ class Icons(private val context: Context, private val looks: Looks) {
         get() = cachedPack
 
     /** The largest size any surface shows an icon at, in px: every icon is drawn once at this size (see [flat]). */
-    private val size =
+    internal val size =
         (listOf("iconSize", "dockIconSize", "drawerIconSize").maxOf { looks.int(it) } *
                 context.resources.displayMetrics.density)
             .toInt()

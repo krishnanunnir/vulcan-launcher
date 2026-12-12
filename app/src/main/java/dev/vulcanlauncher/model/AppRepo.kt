@@ -133,45 +133,27 @@ enum class MemoryTier {
     HIGH,
 }
 
-/**
- * Memory and visual-continuity budget derived from the device's physical RAM ([memoryBudget]).
- *
- * Treated as a ceiling rather than a race to zero: every app's icon stays decoded across app switches (~100 kB of GPU
- * memory each), so returning to home and scrolling the drawer never decodes again (#218).
- */
-data class MemoryBudget(val tier: MemoryTier, val iconCacheActive: Int, val overscroll: Boolean)
+/** Budget for retained app bitmaps. Views, shadows and the icon pack have separate lifetimes. */
+data class MemoryBudget(val tier: MemoryTier, val iconBytes: Int, val overscroll: Boolean)
 
-/**
- * Picks a [MemoryBudget] from total physical RAM ([totalMemBytes]) and `ActivityManager.isLowRamDevice`. Thresholds
- * account for kernel/modem DRAM carveouts (an 8 GB phone reports ~6.9–7.2 GB usable `totalMem`, a 4 GB phone ~3.6 GB).
- *
- * The icon cache is emptied only on real memory pressure (`TRIM_MEMORY_BACKGROUND`), never on an ordinary app switch: a
- * cache smaller than the app list re-decoded icons on every return to home and every scroll back (#218).
- */
-fun memoryBudget(totalMemBytes: Long, lowRam: Boolean): MemoryBudget =
-    when {
-        lowRam || totalMemBytes <= 3_200_000_000L ->
-            MemoryBudget(
-                tier = MemoryTier.LOW,
-                iconCacheActive = 128,
-                overscroll = false,
-            )
-        totalMemBytes <= 6_200_000_000L ->
-            MemoryBudget(
-                tier = MemoryTier.MID,
-                iconCacheActive = 1000,
-                overscroll = false,
-            )
-        else ->
-            MemoryBudget(
-                tier = MemoryTier.HIGH,
-                iconCacheActive = 1000,
-                overscroll = true,
-            )
-    }
+private const val MIB = 1024 * 1024
+
+/** About 1% of usable RAM, bounded on both small and large devices. Keep the existing stretch-effect policy. */
+fun memoryBudget(totalMemBytes: Long, lowRam: Boolean): MemoryBudget {
+    val tier =
+        when {
+            lowRam || totalMemBytes <= 3_200_000_000L -> MemoryTier.LOW
+            totalMemBytes <= 6_200_000_000L -> MemoryTier.MID
+            else -> MemoryTier.HIGH
+        }
+    val maxMiB = if (lowRam) 24 else 96
+    val bytes = (totalMemBytes / 100).coerceIn(12L * MIB, maxMiB.toLong() * MIB)
+    return MemoryBudget(tier, bytes.toInt(), tier == MemoryTier.HIGH)
+}
 
 internal const val ICON_PRIORITY_VISIBLE = 0
 internal const val ICON_PRIORITY_PREFETCH = 1
+internal const val ICON_PRIORITY_WARM = 2
 
 /**
  * Ordering for [AppRepo]'s icon decode queue: visible cells always preempt speculative prefetch; visible tasks run LIFO
@@ -234,11 +216,22 @@ class AppRepo(
 
     /** [restyle] changed how icons look, and [loadApps] hasn't dropped the old ones yet. */
     private var restyled = false
-    /** Counts [restyle]s: an icon the worker thread began in the old style must not land in the new style's cache. */
-    private var generation = 0
+    /** Invalidation and publication share the same lock. Never hold it across disk I/O or rendering. */
+    @Volatile private var generation = 0L
 
-    /** Evicts every icon from [iconCache]: real memory pressure only, never an ordinary app switch (#218). */
-    fun evictAllIcons(): Boolean = (iconCache.size() > 0).also { iconCache.evictAll() }
+    fun evictAllIcons() =
+        synchronized(this) {
+            generation++
+            iconCache.evictAll()
+        }
+
+    private fun invalidatePackages(packages: Set<String>) {
+        synchronized(this) {
+            generation++
+            iconCache.snapshot().keys.filter { it.substringBefore('/') in packages }.forEach(iconCache::remove)
+        }
+        appCache.forget(packages)
+    }
 
     /** The launcher activities of [pkg] in profile [user]. */
     fun activities(pkg: String, user: UserHandle) =
@@ -280,7 +273,10 @@ class AppRepo(
         private set
 
     /** Bounded and thread-safe (LruCache locks internally), so prefetch can fill it off the UI thread. */
-    private val iconCache = android.util.LruCache<String, Drawable>(memoryBudget.iconCacheActive)
+    private val iconCache =
+        object : android.util.LruCache<String, BitmapDrawable>(memoryBudget.iconBytes) {
+            override fun sizeOf(key: String, value: BitmapDrawable): Int = value.bitmap.allocationByteCount
+        }
     /** Icons and labels kept on disk across starts, so loading them doesn't open every app's APK. Set with [icons]. */
     private lateinit var appCache: AppCache
 
@@ -375,7 +371,7 @@ class AppRepo(
         val byProfile: Map<UserHandle, Pair<Long, List<LauncherActivityInfo>>>,
     )
 
-    /** [changed]: the only packages whose icons may have changed; null drops every cached icon. */
+    /** [changed]: the only packages whose icons may have changed; null reconciles settings and restored edits. */
     fun loadApps(
         changed: Collection<String>? = null,
         prefetched: java.util.concurrent.Future<PrefetchedApps>? = null,
@@ -446,13 +442,7 @@ class AppRepo(
                             dateIcons = fresh
                             dateIconsVersion++
                             if (diffPkgs.isNotEmpty()) {
-                                synchronized(this) { generation++ }
-                                iconCache
-                                    .snapshot()
-                                    .keys
-                                    .filter { it.substringBefore('/') in diffPkgs }
-                                    .forEach(iconCache::remove)
-                                appCache.forget(diffPkgs)
+                                invalidatePackages(diffPkgs)
                                 onDateIconsChanged?.invoke()
                             }
                             writeDateIconsCache(fresh)
@@ -470,7 +460,7 @@ class AppRepo(
         }
         if (changed == null) {
             // Held icons stay good unless their style or a custom icon (a restored backup) changed.
-            if (restyled || customs.toString() != customsWere) iconCache.evictAll()
+            if (restyled || customs.toString() != customsWere) evictAllIcons()
             restyled = false
             // Defer disk-cache pruning past startup so cold start doesn't spawn the cache writer thread or scan
             // cacheDir/apps/ while home is decoding visible icons.
@@ -483,8 +473,7 @@ class AppRepo(
             ui.postDelayed(task, 4000L)
         } else if (changed.isNotEmpty()) {
             val changedSet = if (changed is Set<String>) changed else changed.toSet()
-            iconCache.snapshot().keys.filter { it.substringBefore('/') in changedSet }.forEach(iconCache::remove)
-            appCache.forget(changedSet)
+            invalidatePackages(changedSet)
         }
     }
 
@@ -588,7 +577,7 @@ class AppRepo(
         if (!isGreyed(a)) d else greyed(d.constantState?.newDrawable(resources) ?: d)
 
     /** Paused work-profile apps (#73) and suspended apps (#205) show greyed out, as in Launcher3. */
-    fun icon(a: App, custom: String = ""): Drawable = maybeGreyed(a, icons.custom(custom) ?: baseIcon(a))
+    fun icon(a: App, custom: String = ""): Drawable = maybeGreyed(a, icons.custom(custom) ?: checkNotNull(loadIcon(a)))
 
     private fun greyed(d: Drawable) =
         d.mutate().apply {
@@ -640,38 +629,82 @@ class AppRepo(
             b.copy(android.graphics.Bitmap.Config.HARDWARE, false) ?: b
         else b
 
-    private fun baseIcon(a: App): Drawable =
-        iconCache.get(a.key)
-            ?: run {
-                val custom = synchronized(customs) { customs.optJSONObject(a.key)?.optString("icon") } ?: ""
-                // Icons.get always ends in a flat bitmap. Decoded outside any lock: prefetch runs this on a worker
-                // thread
-                // while the UI thread may decode the same icon, so a duplicate decode is merged by the put below.
-                val dated = dateIcons["${a.pkg}/${a.cls}"]?.takeIf { a.info.user == Process.myUserHandle() }
-                val day =
-                    if (dated != null) java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH) else 0
-                // A date icon's disk entry also holds the day it shows, so tomorrow draws afresh.
-                val (gen, icons, appCache) = synchronized(this) { Triple(generation, icons, appCache) }
-                val d =
-                    BitmapDrawable(
-                        resources,
-                        hardware(
-                            appCache.icon(
-                                a,
-                                if (dated == null) custom else "$custom|day$day",
-                                ownsBitmap = custom.isEmpty(),
-                            ) {
-                                (icons.get(a.pkg, a.cls, custom) {
-                                        dated?.takeIf { it != 0 }?.let { dateIcon(a, it, day) }
-                                            ?: a.info.getBadgedIcon(0)
-                                    } as BitmapDrawable)
-                                    .bitmap
-                            },
-                        ),
-                    )
-                if (gen == synchronized(this) { generation }) iconCache.put(a.key, d)
-                d
+    /**
+     * [a]'s icon from memory, else from disk, else drawn afresh. One bitmap an app at the largest size any surface
+     * shows, as Launcher3 keeps them. [expected]: a worker's generation; null when it has moved on.
+     */
+    private fun loadIcon(a: App, expected: Long? = null): Drawable? {
+        iconCache.get(a.key)?.let {
+            return it
+        }
+        val (gen, icons, appCache) =
+            synchronized(this) {
+                if (expected != null && expected != generation) return null
+                Triple(generation, icons, appCache)
             }
+        // `adb shell setprop log.tag.VulcanIcons DEBUG` counts decodes, and shows any left on the UI thread.
+        if (android.util.Log.isLoggable("VulcanIcons", android.util.Log.DEBUG))
+            android.util.Log.d("VulcanIcons", "${if (expected == null) "ui" else "bg"} ${a.key}")
+        val custom = synchronized(customs) { customs.optJSONObject(a.key)?.optString("icon") } ?: ""
+        val dated = dateIcons["${a.pkg}/${a.cls}"]?.takeIf { a.info.user == Process.myUserHandle() }
+        val day = if (dated != null) java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH) else 0
+        // A date icon's disk entry also holds the day it shows, so tomorrow draws afresh.
+        val d =
+            BitmapDrawable(
+                resources,
+                hardware(
+                    appCache.icon(a, if (dated == null) custom else "$custom|day$day") {
+                        (icons.get(a.pkg, a.cls, custom) {
+                                dated?.takeIf { it != 0 }?.let { dateIcon(a, it, day) } ?: a.info.getBadgedIcon(0)
+                            } as BitmapDrawable)
+                            .bitmap
+                    },
+                ),
+            )
+        return synchronized(this) {
+            if (gen != generation || destroyed) return@synchronized if (expected == null) d else null
+            iconCache.get(a.key) ?: d.also { iconCache.put(a.key, it) }
+        }
+    }
+
+    // Only workers wait for another worker decoding the same app. Home rendering never waits on a worker lock.
+    private fun workerIcon(app: App, gen: Long): Drawable? = synchronized(app) { loadIcon(app, gen) }
+
+    @Volatile private var warmSeq = 0
+
+    /**
+     * Loads every app's icon behind visible cells and scroll lookahead, one at a time, drawing those not on disk: as
+     * Launcher3 has every icon in memory before a list shows, so a scroll decodes nothing (#218). Call on the UI thread
+     * whenever the cache may have emptied (a start, a restyle, memory pressure); a call with all held costs one pass.
+     * With more apps than the budget holds it fills what fits and the rest load as they scroll in.
+     */
+    fun warm(stillNeeded: () -> Boolean) {
+        val gen = generation
+        val list = apps
+        val seq = ++warmSeq
+        val remaining = list.values.iterator()
+        // Stop short of full: hardware row padding can make an allocation larger than its pixels, and a put past the
+        // limit would evict an icon loaded a moment ago.
+        val minBytes = icons.size * icons.size * 5
+        fun active() = !destroyed && generation == gen && apps === list && warmSeq == seq && stillNeeded()
+        fun next() {
+            if (!active() || !remaining.hasNext() || iconCache.maxSize() - iconCache.size() < minBytes) return
+            iconLoader.execute(
+                IconTask(ICON_PRIORITY_WARM, taskSeq.incrementAndGet()) {
+                    if (!active()) return@IconTask
+                    while (remaining.hasNext()) {
+                        val app = remaining.next()
+                        if (!isIconCached(app.key)) {
+                            workerIcon(app, gen)
+                            break
+                        }
+                    }
+                    next()
+                },
+            )
+        }
+        ui.postDelayed({ next() }, 250L)
+    }
 
     /**
      * Launcher activities that draw today's date ("<pkg>.dynamic_icons" meta-data: 31 drawables), to their array; 0 for
@@ -716,8 +749,15 @@ class AppRepo(
                 iconLoader.execute(
                     IconTask(prio, taskSeq.incrementAndGet()) {
                         if (destroyed || !stillNeeded()) return@IconTask
-                        val d = icon(a)
-                        ui.post { if (!destroyed && stillNeeded()) ready(d) }
+                        val gen = generation
+                        val current = apps[a.key] ?: return@IconTask
+                        val d = workerIcon(current, gen)
+                        ui.post {
+                            if (destroyed || !stillNeeded()) return@post
+                            val latest = apps[a.key] ?: return@post
+                            if (gen == generation && d != null) ready(maybeGreyed(latest, d))
+                            else iconLater(latest, stillNeeded, prefetch, ready)?.let(ready)
+                        }
                     },
                 )
             }
@@ -730,6 +770,7 @@ class AppRepo(
      */
     fun prefetchIcons(apps: Collection<App>, stillNeeded: () -> Boolean = { true }) {
         if (destroyed || apps.isEmpty()) return
+        val gen = generation
         for (app in apps) {
             if (iconCache.get(app.key) != null) continue
             val prev = pendingPrefetch[app.key]
@@ -738,7 +779,7 @@ class AppRepo(
             iconLoader.execute(
                 IconTask(ICON_PRIORITY_PREFETCH, taskSeq.incrementAndGet()) {
                     try {
-                        if (!destroyed && stillNeeded() && iconCache.get(app.key) == null) icon(app)
+                        if (!destroyed && gen == generation && stillNeeded()) workerIcon(app, gen)
                     } finally {
                         pendingPrefetch.remove(app.key, stillNeeded)
                     }
