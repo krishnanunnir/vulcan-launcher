@@ -41,6 +41,12 @@ class StyleLinkTest {
     }
 
     @Test
+    fun seeThroughSearchColorIsShared() {
+        val url = styleLink { if (it.key == "searchColor") "#80212121" else it.default }
+        assertEquals(mapOf("searchColor" to "#80212121"), readStyleLink(url))
+    }
+
+    @Test
     fun rejectsWrongSitesAndMalformedPayloads() {
         val valid = link("""{"labels":"off"}""")
         for (url in

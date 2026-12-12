@@ -13,6 +13,7 @@ import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.model.Choice
 import dev.vulcanlauncher.model.allTabName
+import dev.vulcanlauncher.model.takesAlpha
 import dev.vulcanlauncher.panel
 import dev.vulcanlauncher.ui.COLOR_ROLES
 import dev.vulcanlauncher.ui.Palette
@@ -295,7 +296,7 @@ private fun SettingsActivity.partTheme(key: String) =
  */
 fun SettingsActivity.pickColor(c: Choice, initial: String = looks[c], save: (String) -> Unit) {
     val themed = "system" in c.values
-    val allowAlpha = c.key == "searchColor"
+    val allowAlpha = c.takesAlpha
     val auto = if (themed) partTheme(c.key) else Color.parseColor(c.default)
     val startColor = if (initial == "system") auto else runCatching { Color.parseColor(initial) }.getOrDefault(auto)
     val (sample, paint) = partSample(c.key)
