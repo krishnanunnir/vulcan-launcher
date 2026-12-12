@@ -33,6 +33,7 @@ import dev.vulcanlauncher.model.Outcome
 import dev.vulcanlauncher.model.labelOrder
 import dev.vulcanlauncher.model.name
 import dev.vulcanlauncher.model.shortcutAction
+import dev.vulcanlauncher.model.urlAction
 import dev.vulcanlauncher.settings.addToGroup
 import dev.vulcanlauncher.settings.editApp
 import dev.vulcanlauncher.settings.editGroup
@@ -800,9 +801,22 @@ class HomeMenus(private val a: MainActivity) {
                     ?: a.toast(R.string.app_not_installed)
             action.startsWith("shortcut:") ->
                 shortcutAction(action)?.let { (p, id, u) -> a.startShortcut(p, id, a.repo.userOf(u), null) }
+            action.startsWith("url:") ->
+                urlAction(action)?.let { url ->
+                    runCatching {
+                        a.startActivity(
+                            Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                        .onFailure { a.toast(R.string.no_app_handles) }
+                }
             else ->
                 when (action) {
                     "drawer" -> a.drawer.show(false)
+                    "private" ->
+                        if (a.repo.spaces.privateUser == null) a.toast(R.string.private_not_set_up)
+                        else a.drawer.showTab("private")
                     "now" -> if (a.looks.on("nowPage")) a.showNow()
                     "search" -> a.drawer.show(true)
                     "notifications" ->
@@ -816,7 +830,7 @@ class HomeMenus(private val a: MainActivity) {
                             global(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
                         else a.toast(R.string.lock_needs_9)
                     "power" -> global(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG)
-                    "defaultpage" -> a.workspace.snapTo(a.pageLayout.defaultPage)
+                    "defaultpage" -> a.goDefaultPages()
                     "previews" -> a.showOverview()
                     // Keep an enabled dock's space when the gesture hides it so the home grid doesn't move (#84).
                     "toggledock" -> a.chrome.toggleDock()

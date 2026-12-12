@@ -11,6 +11,7 @@ import dev.vulcanlauncher.R
 import dev.vulcanlauncher.ui.blend
 import dev.vulcanlauncher.ui.housing
 import dev.vulcanlauncher.ui.pressable
+import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.well
@@ -20,12 +21,29 @@ import dev.vulcanlauncher.ui.well
  * printed on it, and the mic as a key sunk in a round well. Tap opens drawer search, the mic starts voice search.
  */
 fun MainActivity.searchBar(): View {
+    val height = 52 * dp
+    widgetFlow.searchBarWidgetView()?.let { hosted ->
+        return FrameLayout(this).apply {
+            val p = (16 * dp).toInt()
+            val v = (4 * dp).toInt()
+            setPadding(p, v, p, v)
+            clipToPadding = false
+            addView(hosted, FrameLayout.LayoutParams(-1, height.toInt()))
+        }
+    }
     val system = looks.str("searchColor") == "system"
     val color = themed("searchColor", m3.surface)
+    val alpha = Color.alpha(color)
+    val translucent = !system && alpha < 255
     val light = Color.red(color) * 0.299 + Color.green(color) * 0.587 + Color.blue(color) * 0.114 > 150
-    val ink = if (system) m3.onSurface else if (light) 0xFF2A2A28.toInt() else Color.WHITE
+    val ink =
+        when {
+            system -> m3.onSurface
+            alpha < 80 -> Color.WHITE
+            light -> 0xFF2A2A28.toInt()
+            else -> Color.WHITE
+        }
     val ink2 = if (system) m3.onSurfaceVariant else ink and 0xFFFFFF or 0xB3000000.toInt()
-    val height = 52 * dp
     val radius =
         when (looks.str("searchStyle")) {
             "rect" -> 0f
@@ -36,8 +54,13 @@ fun MainActivity.searchBar(): View {
     val pill =
         LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            housing(this, radius, color)
-            elevation = 6 * dp
+            if (translucent) {
+                background = rounded(color, radius, if (alpha < 40) 0x33FFFFFF else 0, dp)
+                elevation = 0f
+            } else {
+                housing(this, radius, color)
+                elevation = 6 * dp
+            }
             background = pressable(background, radius, ink)
             setPadding((18 * dp).toInt(), 0, (6 * dp).toInt(), 0)
             addView(
@@ -56,7 +79,12 @@ fun MainActivity.searchBar(): View {
                     setImageDrawable(symbol("mic", ink, 20f))
                     contentDescription = getString(R.string.voice_search)
                     scaleType = ImageView.ScaleType.CENTER
-                    val wellColor = if (system) m3.well else blend(color, Color.BLACK, if (light) 0.07f else 0.3f)
+                    val wellColor =
+                        when {
+                            system -> m3.well
+                            translucent -> (ink and 0xFFFFFF) or ((maxOf(alpha / 6, 28)) shl 24)
+                            else -> blend(color, Color.BLACK, if (light) 0.07f else 0.3f)
+                        }
                     background = pressable(well(minOf(radius, key / 2), wellColor), minOf(radius, key / 2), ink)
                     setOnClickListener { homeMenus.perform("voice") }
                 },
@@ -64,7 +92,7 @@ fun MainActivity.searchBar(): View {
             )
             setOnClickListener { homeMenus.perform("search") }
             setOnLongClickListener {
-                homeMenus.homeMenu()
+                searchBarMenu()
                 true
             }
         }
@@ -76,6 +104,23 @@ fun MainActivity.searchBar(): View {
         clipToPadding = false
         addView(pill, FrameLayout.LayoutParams(-1, height.toInt()))
     }
+}
+
+/**
+ * Long-press menu for the persistent home search bar: swap in any search widget, restore Vulcan's, or open home menu.
+ */
+internal fun MainActivity.searchBarMenu() {
+    val hasWidget = widgetFlow.searchBarWidgetId > 0
+    val items =
+        buildList<Pair<String, () -> Unit>> {
+            add(getString(R.string.search_bar_replace) to { widgetFlow.pickWidget(target = WidgetTarget.SEARCH_BAR) })
+            if (hasWidget) add(getString(R.string.search_bar_restore) to { widgetFlow.setSearchBarWidget(-1) })
+            add(getString(R.string.search_bar_home_menu) to { homeMenus.homeMenu() })
+        }
+    sheet()
+        .setTitle(R.string.set_searchBar)
+        .setItems(items.map { it.first }.toTypedArray()) { _, i -> items[i].second() }
+        .show()
 }
 
 /**

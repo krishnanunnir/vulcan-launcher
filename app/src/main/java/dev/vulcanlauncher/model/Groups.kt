@@ -26,7 +26,9 @@ enum class GroupType(val key: String) {
  * its apps. [order]: a tab's arranged order for the manual sort, its app keys and the places of the folders it shows
  * ([folderOrderKey]), empty until arranged; [apps] stays the tab's members. [keepInDrawer]: for a folder, whether its
  * apps also stay loose in the main drawer list (`true` by default, as before the setting existed; `false` moves them
- * into the folder only). Saved only when `false`, so folders saved before it load as `true`.
+ * into the folder only). Saved only when `false`, so folders saved before it load as `true`. [tab]: for a folder, the
+ * drawer tab that holds it (null for the home tab — All apps, or the first visible tab when All apps is hidden — or a
+ * custom tab's name / `"work"`). Saved only when set.
  */
 data class Group(
     val name: String,
@@ -36,6 +38,7 @@ data class Group(
     val hidden: Boolean = false,
     val order: List<String> = emptyList(),
     val keepInDrawer: Boolean = true,
+    val tab: String? = null,
 )
 
 /** Reads drawer tabs and folders directly from [Store] without instantiating [Drawer]. */
@@ -57,6 +60,7 @@ fun groupsFromJson(s: String): List<Group> =
                 val color = tabColor(o.opt("color") as? String)
                 val order = o.optJSONArray("order") ?: JSONArray()
                 val keepInDrawer = o.optBoolean("keepInDrawer", true)
+                val tab = if (type == GroupType.FOLDER) (o.opt("tab") as? String)?.trim()?.ifEmpty { null } else null
                 Group(
                     name,
                     type,
@@ -65,6 +69,7 @@ fun groupsFromJson(s: String): List<Group> =
                     o.optBoolean("hidden"),
                     (0 until order.length()).mapNotNull { i -> order.opt(i) as? String },
                     keepInDrawer,
+                    tab,
                 )
             }
             .fold(ArrayList<Group>()) { out, g ->
@@ -85,6 +90,7 @@ fun groupsToJson(groups: List<Group>) =
                         if (it.hidden) put("hidden", true)
                         if (it.order.isNotEmpty()) put("order", JSONArray(it.order))
                         if (!it.keepInDrawer) put("keepInDrawer", false)
+                        if (it.type == GroupType.FOLDER && !it.tab.isNullOrBlank()) put("tab", it.tab)
                     },
                 )
             }
@@ -92,10 +98,44 @@ fun groupsToJson(groups: List<Group>) =
         .toString()
 
 /**
+ * Drawer folders shown on [tab]. A folder with a [Group.tab] sits in that tab while it's in [visibleTabs]; when
+ * unassigned or its tab is hidden, it falls back to [homeTab] so it is never stranded (#208).
+ */
+fun tabFolders(groups: List<Group>, tab: String, homeTab: String, visibleTabs: Set<String>): List<Group> =
+    groups.filter { g ->
+        g.type == GroupType.FOLDER && (g.tab?.takeIf { it in visibleTabs } ?: homeTab) == tab
+    }
+
+/**
+ * Keeps folder [Group.tab] references consistent when tabs are renamed, deleted, or converted to folders: a [renamed]
+ * tab moves its folders with it; a folder pointing at a deleted tab clears back to null (home tab). `"work"` is kept as
+ * a built-in tab key.
+ */
+fun normalizeFolderTabs(groups: List<Group>, renamed: Pair<String, String>? = null): List<Group> {
+    val tabNames = groups.filter { it.type == GroupType.TAB }.map { it.name }.toSet()
+    val (oldName, newName) = renamed ?: ("" to "")
+    return groups.map { g ->
+        if (g.type != GroupType.FOLDER) {
+            if (g.tab != null) g.copy(tab = null) else g
+        } else {
+            val target =
+                when {
+                    g.tab == null -> null
+                    oldName.isNotEmpty() && oldName != newName && g.tab == oldName -> newName
+                    else -> g.tab
+                }
+            val valid = target?.takeIf { it == "work" || it in tabNames }
+            if (valid == g.tab) g else g.copy(tab = valid)
+        }
+    }
+}
+
+/**
  * App keys shown in a drawer tab, in [ordered] order (the order itself is [drawerList]'s). [tab] is "" (all apps),
  * "work", "private", or a tab group's name. [hidden]: the keys to leave out everywhere ([unlisted]). The main tab also
  * leaves out work apps when they have their own tab, Private Space apps (always in their own tab), apps in other tabs
- * unless [keepInAll], and apps in folders unless the folder keeps them in the drawer ([Group.keepInDrawer]).
+ * unless [keepInAll], and apps in folders unless the folder keeps them in the drawer ([Group.keepInDrawer]). Folders
+ * nested in a custom or Work tab likewise hide their apps from that tab's loose list when [Group.keepInDrawer] is off.
  */
 fun tabApps(
     ordered: List<String>,
@@ -106,28 +146,39 @@ fun tabApps(
     work: Set<String>,
     workTab: Boolean,
     private: Set<String> = emptySet(),
+    homeTab: String = "",
 ): List<String> {
     val shown = ordered.filter { it !in hidden }
+    val visibleTabs =
+        groups.filter { it.type == GroupType.TAB && !it.hidden }.map { it.name }.toSet() +
+            if (workTab) setOf("work") else emptySet()
+    fun hiddenByFolders(folders: List<Group>): Set<String> {
+        val kept = folders.filter { it.keepInDrawer }.flatMap { it.apps }.toSet()
+        return folders.filterNot { it.keepInDrawer }.flatMap { it.apps }.toSet() - kept
+    }
     return when (tab) {
         "" -> {
             val inTabs =
-                if (keepInAll) emptySet() else groups.filter { it.type == GroupType.TAB }.flatMap { it.apps }.toSet()
-            val shownByFolder =
-                groups.filter { it.type == GroupType.FOLDER && it.keepInDrawer }.flatMap { it.apps }.toSet()
-            val inFolders =
-                groups.filter { it.type == GroupType.FOLDER && !it.keepInDrawer }.flatMap { it.apps }.toSet() -
-                    shownByFolder
-            val grouped = inTabs + inFolders
+                if (keepInAll) emptySet()
+                else groups.filter { it.type == GroupType.TAB && !it.hidden }.flatMap { it.apps }.toSet()
+            // Moving a folder to a tab must preserve its own "Only in folder" rule in All Apps.
+            val foldersForAll = groups.filter { it.type == GroupType.FOLDER }
+            val grouped = inTabs + hiddenByFolders(foldersForAll)
             shown.filter { it !in grouped && !(workTab && it in work) && it !in private }
         }
-        "work" -> shown.filter { it in work }
+        "work" -> {
+            val inFolders = hiddenByFolders(tabFolders(groups, "work", homeTab, visibleTabs))
+            shown.filter { it in work && it !in inFolders }
+        }
         "private" -> shown.filter { it in private }
-        else ->
+        else -> {
+            val inFolders = hiddenByFolders(tabFolders(groups, tab, homeTab, visibleTabs))
             groups
                 .firstOrNull { it.name == tab && it.type == GroupType.TAB }
                 ?.apps
                 ?.toSet()
-                ?.let { g -> shown.filter { it in g } } ?: emptyList()
+                ?.let { g -> shown.filter { it in g && it !in inFolders } } ?: emptyList()
+        }
     }
 }
 

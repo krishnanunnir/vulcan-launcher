@@ -771,12 +771,18 @@ fun Item.toReadable(): JSONObject {
     return o
 }
 
-/** Whether setting [this] can take [v]: one of its values, any #RRGGBB / #AARRGGBB colour, or a page or app action. */
+/**
+ * Whether setting [this] can take [v]: one of its values, any #RRGGBB / #AARRGGBB colour, or a page/app/shortcut/url
+ * action.
+ */
 fun Choice.accepts(v: String) =
     v in values ||
         (COLOR_VALUES[0] in values && Regex("#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})").matches(v)) ||
         (action &&
-            (Regex("page:[0-8]").matches(v) || Regex("app:[^/]+/[^/]+/\\d+").matches(v) || shortcutAction(v) != null))
+            (Regex("page:[0-8]").matches(v) ||
+                Regex("app:[^/]+/[^/]+/\\d+").matches(v) ||
+                shortcutAction(v) != null ||
+                urlAction(v) != null))
 
 val BACKUP_HOW_TO =
     listOf(
@@ -786,9 +792,9 @@ val BACKUP_HOW_TO =
         "home.items: everything on the home pages and the dock. page 0 is the first home page; the dock is page -1 (a second dock page is -2). x and y count cells from the top left; w and h are the size in cells (default 1). The grid is settings.cols by settings.rows; the dock is one row of settings.dockCols. When home.sub is 2, home positions and sizes count half cells. Don't overlap items; one that falls off the grid moves to the first free cell.",
         "An app: {\"page\":0,\"x\":1,\"y\":3,\"pkg\":\"<package>\"} with pkg from reference.installedApps. cls picks one of its activities: leave it out for the main one, but give it when installedApps lists the package more than once (Google has search and voice search). Optional: label (replaces the name), swipe (an action code run when the icon is swiped up), user (a work profile number from installedApps).",
         "A folder: {\"page\":0,\"x\":0,\"y\":0,\"folder\":true,\"label\":\"Social\",\"children\":[apps, each with page, x and y set to 0]}. An action icon: {\"page\":0,\"x\":2,\"y\":0,\"action\":\"<action code>\",\"label\":\"Lock\"}.",
-        "Action codes (gestures, swipe, action icons): see reference.actions, plus page:N (jump to page N, 0-based) and app:<pkg>/<cls>/<user> (open an app).",
+        "Action codes (gestures, swipe, action icons): see reference.actions, plus page:N (jump to page N, 0-based), app:<pkg>/<cls>/<user> (open an app) and url:https://... (open a website in your browser).",
         "icon (on apps, folders, action icons and in data.custom): empty for the app's own icon, \"pack:<icon pack package>:<drawable name>\" for an installed icon pack, or \"uri:<uri>\" for a photo (\"uriraw:<uri>\" draws it without the icon shape).",
-        "data.hidden: app keys (<pkg>/<cls>/<user>) left out of the drawer. data.groups: drawer tabs and folders, [{\"name\":\"Social\",\"type\":\"tab\" or \"folder\",\"apps\":[app keys],\"color\":\"#RRGGBB\" (optional, a tab's own colour),\"order\":[a tab's app keys and \"folder:<name>\" keys, as arranged by hand] (optional),\"keepInDrawer\":false (optional, show a folder's apps only inside the folder, not in the drawer list too)}]. data.custom: an app's name and icon everywhere it has no home-screen override, {\"<app key>\":{\"label\":\"Mail\",\"icon\":\"\"}}. data.launches: launch counts, for sorting by most used. data.drawerOrder: app keys, and \"folder:<name>\" for the drawer's folders, in the order arranged by hand (the manual sort; a tab keeps its own in its order). data.favourites: app keys pinned above the drawer's tabs, in order. data.allTabName and data.allTabColor: the All apps tab's own name and \"#RRGGBB\" colour.",
+        "data.hidden: app keys (<pkg>/<cls>/<user>) left out of the drawer. data.groups: drawer tabs and folders, [{\"name\":\"Social\",\"type\":\"tab\" or \"folder\",\"apps\":[app keys],\"color\":\"#RRGGBB\" (optional, a tab's own colour),\"order\":[a tab's app keys and \"folder:<name>\" keys, as arranged by hand] (optional),\"keepInDrawer\":false (optional, show a folder's apps only inside the folder, not in the drawer list too),\"tab\":\"Games\" (optional, for a folder: which drawer tab holds it)}]. data.custom: an app's name and icon everywhere it has no home-screen override, {\"<app key>\":{\"label\":\"Mail\",\"icon\":\"\"}}. data.launches: launch counts, for sorting by most used. data.drawerOrder: app keys, and \"folder:<name>\" for the drawer's folders, in the order arranged by hand (the manual sort; a tab keeps its own in its order). data.favourites: app keys pinned above the drawer's tabs, in order. data.allTabName and data.allTabColor: the All apps tab's own name and \"#RRGGBB\" colour.",
         "Widgets can't be made from this file; add them on the phone.",
     )
 
@@ -805,8 +811,11 @@ val PASSING_STATE =
         "pendingWidget",
         "pendingSlot",
         "widgetToNow",
+        "widgetTarget",
+        "searchWidgetId",
         RESTORING_WIDGETS,
         REPIN_SHORTCUTS,
+        dev.vulcanlauncher.L10n.PREF_LANGUAGE,
     )
 
 /** Legacy v0.35 Vulcan Card keys ignored on export and restore now that Cards live in a separate app. */
@@ -819,8 +828,11 @@ private val JSON_DATA_KEYS = setOf("hidden", "favourites", "groups", "custom", "
 val DATA_FLAGS =
     setOf(WELCOME, WELCOME_IMPORT, RESTORING_WIDGETS, REPIN_SHORTCUTS, ALL_HIDDEN, WORK_HIDDEN, "widgetToNow")
 
+/** data key: 0-based default dock page returned to on Home press (#203). */
+const val DEFAULT_DOCK_PAGE = "defaultDockPage"
+
 /** data keys read with getInt, which throws on text too. */
-val DATA_INTS = setOf(WORK_AT)
+val DATA_INTS = setOf(WORK_AT, "searchWidgetId", DEFAULT_DOCK_PAGE)
 
 /**
  * Value [v] of data key [key], as stored or as a backup has it (always text), in the type its reader takes: a flag

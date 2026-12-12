@@ -1,9 +1,14 @@
 package dev.vulcanlauncher
 
+import dev.vulcanlauncher.home.WidgetTarget
 import dev.vulcanlauncher.home.cellCount
+import dev.vulcanlauncher.home.dropSpan
 import dev.vulcanlauncher.home.filterWidgets
 import dev.vulcanlauncher.home.firstFreeSpot
+import dev.vulcanlauncher.home.fitItems
 import dev.vulcanlauncher.home.widgetSpan
+import dev.vulcanlauncher.model.DOCK
+import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.ui.blend
 import dev.vulcanlauncher.ui.withAlpha
 import org.junit.Assert.assertEquals
@@ -60,5 +65,23 @@ class WidgetSpanTest {
         // Matching only a widget label keeps just that widget under its app.
         assertEquals(listOf("Calendar" to listOf("Agenda")), run("agen"))
         assertEquals(emptyList<Pair<String, List<String>>>(), run("zzzzz"))
+    }
+
+    @Test
+    fun dockWidgetDropSpanAndFitItemsShrinkCleanly() {
+        // Home 4×2 subgrid widget (sub = 2 → 2×1 cells) drops into 5-col dock as 2×1.
+        val homeWidget = Item(0, 0, 0, w = 4, h = 2, widgetId = 10)
+        assertEquals(2 to 1, dropSpan(homeWidget, toDock = true, sub = 2, cols = 5, rows = 1))
+        // Dragging a 2-col dock widget back to home (sub = 2) restores 4×2 sub-cells.
+        val dockWidget = Item(DOCK, 0, 0, w = 2, h = 1, widgetId = 10)
+        assertEquals(4 to 2, dropSpan(dockWidget, toDock = false, sub = 2, cols = 10, rows = 12))
+        // Oversized dock widget shrinks inside dock when dockCols shrinks (5 → 3).
+        val wideDock = Item(DOCK, 2, 0, w = 3, h = 1, widgetId = 11)
+        val fitted = fitItems(listOf(wideDock), pages = 1, cols = 5, rows = 6, dockCols = 3, dockPages = 1)
+        assertEquals(Item(DOCK, 0, 0, w = 3, h = 1, widgetId = 11), fitted.single())
+        // WidgetTarget round-trips cleanly and falls back to HOME.
+        assertEquals(WidgetTarget.SEARCH_BAR, WidgetTarget.of("searchBar"))
+        assertEquals(WidgetTarget.NOW, WidgetTarget.of("now"))
+        assertEquals(WidgetTarget.HOME, WidgetTarget.of("unknown"))
     }
 }

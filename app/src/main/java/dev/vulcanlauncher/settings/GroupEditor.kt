@@ -60,6 +60,7 @@ import dev.vulcanlauncher.model.labelOrder
 import dev.vulcanlauncher.model.matchScore
 import dev.vulcanlauncher.model.name
 import dev.vulcanlauncher.model.nameTaken
+import dev.vulcanlauncher.model.normalizeFolderTabs
 import dev.vulcanlauncher.model.previewSlice
 import dev.vulcanlauncher.model.putData
 import dev.vulcanlauncher.model.setDrawerSort
@@ -421,7 +422,7 @@ fun VulcanActivity.hideAppsMenu() =
  * name) keeps its place, a deleted one's is dropped.
  */
 fun VulcanActivity.saveGroups(saved: List<Group>, renamed: Pair<String, String>? = null) {
-    val groups = tabsInOrder(saved, renamed)
+    val groups = normalizeFolderTabs(tabsInOrder(saved, renamed), renamed)
     fun tabs(l: List<Group>) = l.filter { it.type == GroupType.TAB }.map { it.name }
     val at = store.data.workAt()
     val newAt = workAtAfter(tabs(store.groups()), tabs(groups), at)
@@ -961,10 +962,12 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
 
     val rows = folders.map { g ->
         val count = resources.getQuantityString(R.plurals.group_apps, g.apps.size, g.apps.size)
+        val base = if (g.keepInDrawer) count else getString(R.string.folder_apps_only_folder, count)
+        val tabLabel = g.tab?.let { t -> if (t == "work") getString(R.string.tab_work) else t }
         listItem(
                 groupIcon(g.apps),
                 g.name,
-                if (g.keepInDrawer) count else getString(R.string.folder_apps_only_folder, count),
+                if (tabLabel != null) getString(R.string.folder_in_tab, base, tabLabel) else base,
                 appIcon = true,
             ) {
                 editGroup(g)
@@ -1110,6 +1113,7 @@ fun VulcanActivity.editGroup(g: Group) {
     val name = field(g.name, getString(R.string.name))
     var color = g.color
     var keepInDrawer = g.keepInDrawer
+    var folderTab = g.tab
     lateinit var d: android.app.AlertDialog
     /** The group's name now: the typed one once [keep] has saved it. */
     var now = g.name
@@ -1134,11 +1138,11 @@ fun VulcanActivity.editGroup(g: Group) {
                 }
                 else -> typed
             }
-        if (newName != cur.name || color != cur.color || keepInDrawer != cur.keepInDrawer)
+        if (newName != cur.name || color != cur.color || keepInDrawer != cur.keepInDrawer || folderTab != cur.tab)
             saveGroups(
                 groups.map {
                     if (it.name == now && it.type == g.type)
-                        it.copy(name = newName, color = color, keepInDrawer = keepInDrawer)
+                        it.copy(name = newName, color = color, keepInDrawer = keepInDrawer, tab = folderTab)
                     else it
                 },
                 renamed = cur.name to newName,
@@ -1177,6 +1181,33 @@ fun VulcanActivity.editGroup(g: Group) {
         },
     )
     if (g.type == GroupType.FOLDER) {
+        val allGroups = store.groups()
+        val hasWork = home.repo.apps.values.any { home.repo.spaces.isWork(it) } && workTabShown()
+        val tabChoices: List<Pair<String?, String>> = buildList {
+            add(null to getString(R.string.folder_tab_default, allTabName()))
+            allGroups.filter { it.type == GroupType.TAB }.forEach { t -> add(t.name to t.name) }
+            if (hasWork) add("work" to getString(R.string.tab_work))
+        }
+        if (tabChoices.size > 1) {
+            fun labelOf(t: String?) = tabChoices.firstOrNull { it.first == t }?.second ?: tabChoices.first().second
+            lateinit var tabRow: View
+            tabRow =
+                listItem(symbol("tabs"), getString(R.string.folder_tab), labelOf(folderTab)) {
+                    val chosen = tabChoices.indexOfFirst { it.first == folderTab }.coerceAtLeast(0)
+                    sheet()
+                        .setTitle(R.string.folder_tab)
+                        .setSingleChoiceItems(tabChoices.map { it.second }.toTypedArray(), chosen) { dlg, i ->
+                            dlg.dismiss()
+                            folderTab = tabChoices[i].first
+                            ((tabRow as? LinearLayout)?.getChildAt(1) as? LinearLayout)
+                                ?.getChildAt(1)
+                                ?.let { it as? android.widget.TextView }
+                                ?.text = labelOf(folderTab)
+                        }
+                        .show()
+                }
+            rows.addView(tabRow)
+        }
         val toggle = Toggle(this, keepInDrawer)
         rows.addView(
             listItem(
@@ -1250,7 +1281,7 @@ fun VulcanActivity.editGroup(g: Group) {
                                     order = emptyList(),
                                     keepInDrawer = false,
                                 )
-                            else it.copy(type = other, keepInDrawer = true)
+                            else it.copy(type = other, keepInDrawer = true, tab = null)
                         else it
                     },
                 )

@@ -35,6 +35,19 @@ import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import kotlin.math.ceil
 
+/** Where a widget being added will land once Android's bind and setup screens return (#146, #185). */
+enum class WidgetTarget(val key: String) {
+    HOME("home"),
+    NOW("now"),
+    SEARCH_BAR("searchBar");
+
+    companion object {
+        fun of(key: String?) = entries.firstOrNull { it.key == key } ?: HOME
+    }
+}
+
+const val SEARCH_WIDGET_ID = "searchWidgetId"
+
 /**
  * Home-screen widgets: their views and stacks, and the pick, bind, configure and place flow. Owns the state of a widget
  * mid-setup.
@@ -226,12 +239,85 @@ class WidgetFlow(private val a: MainActivity) {
         a.workspace.snapTo(spot.page)
     }
 
-    /** The widget being added goes on a Now page card, not home. */
-    // Stored, like pendingWidget: home is recreated under a setup screen by a rotation or a dark mode change.
-    private var widgetToNow: Boolean
-        get() = a.store.data.getBoolean("widgetToNow", false)
+    /** Widget ID currently replacing the built-in home search bar, or -1 when using Vulcan's pill (#185). */
+    val searchBarWidgetId: Int
+        get() = a.store.data.getInt(SEARCH_WIDGET_ID, -1)
+
+    /** Replaces the built-in home search bar with [id] (or restores Vulcan's pill for <= 0) and rebuilds home. */
+    fun setSearchBarWidget(id: Int) {
+        val old = searchBarWidgetId
+        if (old > 0 && old != id) {
+            widgetFrames.remove(old)
+            a.host.deleteAppWidgetId(old)
+        }
+        a.store.data.edit().apply { if (id > 0) putInt(SEARCH_WIDGET_ID, id) else remove(SEARCH_WIDGET_ID) }.apply()
+        a.rebuild()
+    }
+
+    /**
+     * Inflates or reuses the replacement search bar widget inside a zero-padding [WidgetFrame] so it sits flush in the
+     * persistent search bar slot without wasted vertical grid margin (#185). Returns null if unset or uninstalled.
+     */
+    fun searchBarWidgetView(): View? {
+        val id = searchBarWidgetId
+        if (id <= 0) return null
+        val info = a.awm.getAppWidgetInfo(id) ?: return null
+        widgetFrames[id]?.let {
+            (it.parent as? ViewGroup)?.removeView(it)
+            it.translationX = 0f
+            it.visibility = View.VISIBLE
+            return it
+        }
+        val hv: AppWidgetHostView =
+            runCatching { a.host.createView(a.applicationContext, id, info) }
+                .onFailure {
+                    android.util.Log.w("Vulcan", "search widget ${info.provider.flattenToShortString()}: no view", it)
+                }
+                .getOrNull() ?: return null
+        val d = AppWidgetHostView.getDefaultPaddingForWidget(a, info.provider, null)
+        hv.setPadding(0, 0, 0, 0)
+        hv.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
+            if (r - l != or - ol || b - t != ob - ot) {
+                if (ol == 0 && or == 0 && ot == 0 && ob == 0)
+                    hv.post { if (hv.isAttachedToWindow && !a.isDestroyed) reportSize(hv, d) }
+                else reportSize(hv, d)
+            }
+        }
+        roundCorners(hv, a.looks.int("widgetRadius") * a.dp)
+        return WidgetFrame(a)
+            .apply {
+                addView(hv)
+                setOnLongClickListener {
+                    a.searchBarMenu()
+                    true
+                }
+            }
+            .also { widgetFrames[id] = it }
+    }
+
+    /** Every widget ID referenced anywhere in Vulcan, used by both view caching and orphan cleanup. */
+    fun heldWidgetIds(): Set<Int> = buildSet {
+        a.items.forEach { addAll(it.widgetIds) }
+        a.store.load(a.sub).items.forEach { addAll(it.widgetIds) }
+        a.nowCards().forEach { addAll(it.widgetIds) }
+        addAll(undoWidgetIds)
+        pendingWidget?.first?.let(::add)
+        searchBarWidgetId.takeIf { it > 0 }?.let(::add)
+    }
+
+    /** Where the widget being added will land, persisted across activity restarts during bind/configure. */
+    private var widgetTarget: WidgetTarget
+        get() {
+            val saved = a.store.data.getString("widgetTarget", null)
+            return if (saved != null) WidgetTarget.of(saved)
+            else if (a.store.data.getBoolean("widgetToNow", false)) WidgetTarget.NOW else WidgetTarget.HOME
+        }
         set(v) {
-            a.store.data.edit().putBoolean("widgetToNow", v).apply()
+            a.store.data
+                .edit()
+                .putString("widgetTarget", v.key)
+                .putBoolean("widgetToNow", v == WidgetTarget.NOW)
+                .apply()
         }
 
     /**
@@ -258,14 +344,19 @@ class WidgetFlow(private val a: MainActivity) {
         return "${app.pkg} ${app.serial}" in known
     }
 
-    /** [pkg] and [user]: only that app's widgets. [toNow]: for a Now page card. */
-    fun pickWidget(pkg: String? = null, toNow: Boolean = false, user: android.os.UserHandle? = null) {
+    /** [pkg] and [user]: only that app's widgets. [target]: where the picked widget lands. */
+    fun pickWidget(
+        pkg: String? = null,
+        toNow: Boolean = false,
+        user: android.os.UserHandle? = null,
+        target: WidgetTarget = if (toNow) WidgetTarget.NOW else WidgetTarget.HOME,
+    ) {
         // Here, not in each menu: a gesture or an action shortcut can ask for it too. A Now card isn't the home layout.
-        if (a.locked && !toNow) {
+        if (a.locked && target != WidgetTarget.NOW) {
             a.toast(R.string.layout_locked)
             return
         }
-        widgetToNow = toNow
+        widgetTarget = target
         pendingSlot = null // a spot whose setup never reported back must not catch this widget
         val order = labelOrder()
         val page = a.pages[a.workspace.current]
@@ -538,7 +629,7 @@ class WidgetFlow(private val a: MainActivity) {
                     return
                 }
         pendingSlot = slot
-        widgetToNow = false // left set by a Now page picker that was backed out of
+        widgetTarget = WidgetTarget.HOME // left set by a Now or search-bar picker that was backed out of
         addWidget(info)
     }
 
@@ -642,11 +733,19 @@ class WidgetFlow(private val a: MainActivity) {
             return
         }
         pendingWidget = null
-        if (widgetToNow) {
-            widgetToNow = false
-            a.saveNowCards(a.nowCards() + Item(0, 0, 0, widgetId = id))
-            if (a.overlay?.kind == OverlayKind.NOW) a.reopenNow()
-            return
+        val target = widgetTarget
+        widgetTarget = WidgetTarget.HOME
+        when (target) {
+            WidgetTarget.NOW -> {
+                a.saveNowCards(a.nowCards() + Item(0, 0, 0, widgetId = id))
+                if (a.overlay?.kind == OverlayKind.NOW) a.reopenNow()
+                return
+            }
+            WidgetTarget.SEARCH_BAR -> {
+                setSearchBarWidget(id)
+                return
+            }
+            WidgetTarget.HOME -> {}
         }
         pendingSlot?.let { slot ->
             pendingSlot = null
@@ -702,17 +801,18 @@ class WidgetFlow(private val a: MainActivity) {
         minW: Int,
         minH: Int,
     ) {
+        val unit = if (isDock(item.page)) 1 else a.sub
         val sizes =
             widgetSizes(item.x, item.y, minW, minH, cell.cols, cell.rows)
                 .filter { (w, h) -> a.looks.on("widgetOverlap") || cell.isFree(item.x, item.y, w, h, ignore = v) }
                 // Subgrid: whole-cell steps only, or the list runs to a hundred entries.
-                .filter { (w, h) -> (w == item.w || w % a.sub == 0) && (h == item.h || h % a.sub == 0) }
+                .filter { (w, h) -> (w == item.w || w % unit == 0) && (h == item.h || h % unit == 0) }
         a.sheet()
             .setTitle(R.string.resize)
             .setItems(
                 sizes
                     .map { (w, h) ->
-                        "${cellCount(w, a.sub)} × ${cellCount(h, a.sub)}"
+                        "${cellCount(w, unit)} × ${cellCount(h, unit)}"
                             .let { if (w == item.w && h == item.h) a.getString(R.string.resize_current, it) else it }
                     }
                     .toTypedArray(),
@@ -752,6 +852,10 @@ class WidgetFlow(private val a: MainActivity) {
             }
         }
         if (keptCards.size != cards.size) a.saveNowCards(keptCards)
+        val searchId = searchBarWidgetId
+        if (searchId > 0 && (providerOf(searchId) == null || searchId in homeWidgetIds)) {
+            a.store.data.edit().remove(SEARCH_WIDGET_ID).apply()
+        }
     }
 }
 

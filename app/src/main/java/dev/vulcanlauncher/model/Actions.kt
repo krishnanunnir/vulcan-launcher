@@ -41,6 +41,7 @@ val ACTION_LIST =
         Action("torch", R.string.action_torch, "flashlight"),
         Action("locklayout", R.string.action_locklayout, "lock"),
         Action("work", R.string.action_work, "person"),
+        Action("private", R.string.action_private, "lock"),
     )
 val ACTIONS = ACTION_LIST.map { it.code }
 val ACTION_NAMES = ACTION_LIST.map { it.name }
@@ -61,6 +62,9 @@ fun actionName(code: String, text: (Int, Array<Any>) -> String, appLabel: (Strin
                 arrayOf(appLabel(code.removePrefix("app:")) ?: text(R.string.action_app_fallback, arrayOf())),
             )
         code.startsWith("shortcut:") -> appLabel(code) ?: text(R.string.app_shortcut, arrayOf())
+        code.startsWith("url:") ->
+            urlAction(code)?.let { text(R.string.action_open_url, arrayOf(urlLabel(it))) }
+                ?: text(R.string.open_website_item, arrayOf())
         else -> text(ACTION_NAMES.getOrElse(ACTIONS.indexOf(code)) { ACTION_NAMES[0] }, arrayOf())
     }
 
@@ -80,6 +84,49 @@ fun shortcutAction(code: String): Triple<String, String, Long>? {
     val user = s.substringAfterLast('/').toLongOrNull() ?: return null
     return if (pkg.isEmpty() || id.isEmpty()) null else Triple(pkg, id, user)
 }
+
+/**
+ * Validates and extracts the `http://` or `https://` URL from a `"url:<url>"` action code (#165). Rejects non-web
+ * schemes (`javascript:`, `file:`, `intent:`), whitespace, or missing hostnames.
+ */
+fun urlAction(code: String): String? {
+    if (!code.startsWith("url:")) return null
+    val raw = code.removePrefix("url:").trim()
+    if (raw.isEmpty() || raw.any(Char::isWhitespace)) return null
+    val lower = raw.lowercase(Locale.ROOT)
+    val rest =
+        when {
+            lower.startsWith("https://") -> raw.substring(8)
+            lower.startsWith("http://") -> raw.substring(7)
+            else -> return null
+        }
+    val authority = rest.substringBefore('/').substringBefore('?').substringBefore('#')
+    if (authority.isEmpty() || authority.startsWith('.') || authority.endsWith('.')) return null
+    val host =
+        if (authority.startsWith('[')) authority.substringBefore(']') + "]"
+        else {
+            val colon = authority.indexOf(':')
+            if (colon >= 0) {
+                val port = authority.substring(colon + 1)
+                if (port.isEmpty() || !port.all(Char::isDigit)) return null
+                authority.substring(0, colon)
+            } else authority
+        }
+    return if (host.isNotEmpty() && !host.startsWith('.') && !host.endsWith('.')) raw else null
+}
+
+/** Normalizes user-typed website input into a valid `http://` or `https://` URL, prepending `https://` if needed. */
+fun normalizeUrlInput(raw: String): String? {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty() || trimmed.any(Char::isWhitespace)) return null
+    val hasNonPortScheme = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:(?!\\d+(?:/|$))").containsMatchIn(trimmed)
+    val withScheme = if (hasNonPortScheme) trimmed else "https://$trimmed"
+    return urlAction("url:$withScheme")
+}
+
+/** Compact display label for a URL action (host + path without scheme or trailing slash). */
+fun urlLabel(url: String): String =
+    url.removePrefix("https://").removePrefix("http://").removePrefix("www.").trimEnd('/').ifEmpty { url }
 
 /**
  * Shortcut ids to keep pinned, by (package, user serial): those on home and in folders, and those an action opens

@@ -1,6 +1,8 @@
 package dev.vulcanlauncher.ui
 
 import dev.vulcanlauncher.settings.hex
+import dev.vulcanlauncher.settings.hexArgb
+import dev.vulcanlauncher.settings.parseHexColor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -98,6 +100,17 @@ class ThemeTest {
             Regex("""name="$style"[^>]*>\s*<item name="android:colorAccent">#(\w{6})<""").find(xml)!!.groupValues[1]
         assertEquals(hex(appliancePalette(false).on), "#" + accent("VulcanDialogAppliance"))
         assertEquals(hex(appliancePalette(true).on), "#" + accent("VulcanDialogApplianceDark"))
+    }
+
+    @Test
+    fun hexArgbAndParseHexColorHandleAlphaCleanly() {
+        assertEquals("#1E88E5", hexArgb(0xFF1E88E5.toInt(), allowAlpha = true))
+        assertEquals("#801E88E5", hexArgb(0x801E88E5.toInt(), allowAlpha = true))
+        assertEquals("#1E88E5", hexArgb(0x801E88E5.toInt(), allowAlpha = false))
+        assertEquals(0x801E88E5.toInt(), parseHexColor("#801e88e5", allowAlpha = true))
+        assertEquals(0xFF1E88E5.toInt(), parseHexColor("1e88e5", allowAlpha = true))
+        assertEquals(0xFF1E88E5.toInt(), parseHexColor("#801e88e5", allowAlpha = false))
+        assertEquals(null, parseHexColor("#12345", allowAlpha = true))
     }
 
     private fun check(p: Palette, name: String, dark: Boolean) {

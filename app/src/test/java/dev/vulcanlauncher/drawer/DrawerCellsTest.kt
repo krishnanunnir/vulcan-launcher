@@ -135,4 +135,14 @@ class DrawerCellsTest {
             assertEquals("$rule: $found", allowed, found.size)
         }
     }
+
+    @Test
+    fun drawerTabMetricsScaleForTabletsAndKeepTopMargin() {
+        val phone = drawerTabMetrics(smallestWidthDp = 411, drawerLabelSp = 12f)
+        assertEquals(DrawerTabMetrics(textSp = 14f, chipHeightDp = 32, topPadDp = 8, horizPadDp = 16), phone)
+        val tablet = drawerTabMetrics(smallestWidthDp = 600, drawerLabelSp = 12f)
+        assertEquals(DrawerTabMetrics(textSp = 16f, chipHeightDp = 38, topPadDp = 10, horizPadDp = 20), tablet)
+        assertTrue(tablet.textSp > phone.textSp && tablet.chipHeightDp > phone.chipHeightDp)
+        assertEquals(18f, drawerTabMetrics(smallestWidthDp = 800, drawerLabelSp = 18f).textSp, 0.01f)
+    }
 }

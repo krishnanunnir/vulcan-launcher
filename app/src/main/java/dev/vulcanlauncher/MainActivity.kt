@@ -381,15 +381,14 @@ class MainActivity : VulcanActivity() {
                         cutTouch()
                         editLayout(automatic = true) { l -> l.copy(items = keepWidgets(l.items) { it in ids }) }
                     }
+                    val searchId = widgetFlow.searchBarWidgetId
+                    if (searchId > 0 && searchId !in ids) {
+                        store.data.edit().remove(dev.vulcanlauncher.home.SEARCH_WIDGET_ID).apply()
+                        rebuild()
+                    }
                     // Widget IDs no item holds (the process died mid-flow, a pin failed, an undo bar was cut short)
-                    // still get updates from their providers: free them. Check stored items too (PinActivity may have
-                    // pinned while paused) and any widget waiting on an active Undo snackbar.
-                    val held =
-                        items.flatMap { it.widgetIds } +
-                            store.load(sub).items.flatMap { it.widgetIds } +
-                            nowCards().flatMap { it.widgetIds } +
-                            widgetFlow.undoWidgetIds +
-                            listOfNotNull(widgetFlow.pendingWidget?.first)
+                    // still get updates from their providers: free them.
+                    val held = widgetFlow.heldWidgetIds()
                     ids.filter { it !in held }.forEach(host::deleteAppWidgetId)
                 }
     }
@@ -799,6 +798,7 @@ class MainActivity : VulcanActivity() {
             Workspace(this).apply {
                 dockPages.forEach { addView(it) }
                 infinite = looks.on("infiniteScroll") && looks.dockPages > 1
+                snapTo(defaultDockPage(), animate = false)
                 onGesture = gesture
                 onScroll = { if (deferredItems.isNotEmpty()) flushDeferredRender() }
             }
@@ -1349,11 +1349,24 @@ class MainActivity : VulcanActivity() {
             onHome -> {
                 val action = looks.str("homeButton")
                 val main = pageLayout.defaultPage.coerceAtMost(pageLayout.pages - 1)
-                if (looks.on("homeFirst") && workspace.current != main) workspace.snapTo(main)
-                else homeMenus.perform(action)
+                val dockDefault = defaultDockPage()
+                val offHome = workspace.current != main
+                val offDock = looks.dockOn && looks.dockPages > 1 && dock.current != dockDefault
+                if (looks.on("homeFirst") && (offHome || offDock)) goDefaultPages() else homeMenus.perform(action)
             }
         }
         chrome.reconcile()
+    }
+
+    /** 0-based default dock page, clamped to the current dock page count (#203). */
+    fun defaultDockPage(): Int =
+        store.data.getInt(dev.vulcanlauncher.model.DEFAULT_DOCK_PAGE, 0).coerceIn(0, maxOf(0, looks.dockPages - 1))
+
+    /** Snaps both the home workspace and multi-page dock back to their default pages (#203). */
+    fun goDefaultPages() {
+        val main = pageLayout.defaultPage.coerceAtMost(pageLayout.pages - 1)
+        workspace.snapTo(main)
+        if (looks.dockOn && looks.dockPages > 1) dock.snapTo(defaultDockPage())
     }
 
     /**
@@ -1696,7 +1709,10 @@ class MainActivity : VulcanActivity() {
             // root isn't attached yet during build(): root.post queues until after frame 1's performTraversals.
             if (hasRoot) root.post(r) else mainHandler.post(r)
         }
-        widgetFlow.keepViews((items + nowCards()).flatMap { it.widgetIds }.toSet())
+        widgetFlow.keepViews(
+            (items + nowCards()).flatMap { it.widgetIds }.toSet() +
+                setOfNotNull(widgetFlow.searchBarWidgetId.takeIf { it > 0 }),
+        )
         badges.update()
         glance.update()
         folderFx.settle()
@@ -1732,6 +1748,7 @@ class MainActivity : VulcanActivity() {
                                 when {
                                     item.action.startsWith("page:") -> "carousel"
                                     item.action.startsWith("app:") -> "apps"
+                                    item.action.startsWith("url:") -> "globe"
                                     else -> ACTION_SYMBOLS[item.action] ?: "bolt"
                                 },
                             ))

@@ -22,9 +22,11 @@ import dev.vulcanlauncher.model.isNight
 import dev.vulcanlauncher.model.isNightSun
 import dev.vulcanlauncher.model.labelOrder
 import dev.vulcanlauncher.model.nightMode
+import dev.vulcanlauncher.model.normalizeUrlInput
 import dev.vulcanlauncher.model.shortcutCode
 import dev.vulcanlauncher.model.sunTimes
 import dev.vulcanlauncher.ui.Palette
+import dev.vulcanlauncher.ui.field
 import dev.vulcanlauncher.ui.housing
 import dev.vulcanlauncher.ui.onColor
 import dev.vulcanlauncher.ui.palette
@@ -37,8 +39,14 @@ import java.util.Calendar
 /** What home (MainActivity) and the settings screen (SettingsActivity) share: settings, colours, dialogs. */
 abstract class VulcanActivity : Activity() {
     private val l10n = L10n.Holder()
+    private var localeOverride: String? = null
 
-    override fun getResources(): android.content.res.Resources = l10n.get(super.getResources())
+    override fun attachBaseContext(newBase: android.content.Context) {
+        localeOverride = L10n.legacyOverride(newBase)
+        super.attachBaseContext(L10n.applyLocaleContext(newBase))
+    }
+
+    override fun getResources(): android.content.res.Resources = l10n.get(super.getResources(), localeOverride)
 
     override fun onResume() {
         super.onResume()
@@ -323,6 +331,7 @@ abstract class VulcanActivity : Activity() {
                 Triple("apps", R.string.open_app_item) {
                     pickApp(getString(R.string.open_app)) { onPicked("app:${it.key}") }
                 },
+                Triple("globe", R.string.open_website_item) { askWebsiteUrl(onPicked) },
                 if (shortcut) Triple("link", R.string.app_shortcut_item) { pickShortcut(onPicked) } else null,
                 if (folder) Triple("folder", R.string.action_open_folder) { onPicked("folder") } else null,
             )
@@ -330,6 +339,29 @@ abstract class VulcanActivity : Activity() {
             ACTIONS.zip(ACTION_NAMES).map { (a, n) -> ACTION_SYMBOLS[a]?.let { symbol(it) } to getString(n) } +
                 extra.map { symbol(it.first) to getString(it.second) }
         pickList(title, rows) { i -> if (i < ACTIONS.size) onPicked(ACTIONS[i]) else extra[i - ACTIONS.size].third() }
+    }
+
+    /** Prompts for a website URL to open in the default browser on swipe/gesture (#165). */
+    fun askWebsiteUrl(onPicked: (String) -> Unit) {
+        val input =
+            field("", getString(R.string.open_website_hint)).apply {
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            }
+        val box =
+            android.widget.FrameLayout(this).apply {
+                val p = (24 * dp).toInt()
+                setPadding(p, (12 * dp).toInt(), p, (4 * dp).toInt())
+                addView(input, android.widget.FrameLayout.LayoutParams(-1, -2))
+            }
+        sheet()
+            .setTitle(R.string.open_website_item)
+            .setView(box)
+            .setPositiveButton(R.string.save) { _, _ ->
+                val url = normalizeUrlInput(input.text.toString())
+                if (url == null) toast(R.string.open_website_invalid) else onPicked("url:$url")
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     /** Waiting for the shortcut screen [pickShortcut] opened. */

@@ -313,4 +313,43 @@ class DrawerOrderTest {
                 .toList()
         assertEquals(emptyList<String>(), found)
     }
+
+    @Test
+    fun drawerFoldersNestedInTabsRoundTripAndSurviveTabChanges() {
+        val games = Group("Games", GroupType.TAB, listOf("a", "b", "c"))
+        val arcade = Group("Arcade", GroupType.FOLDER, listOf("b"), keepInDrawer = false, tab = "Games")
+        val tools = Group("Tools", GroupType.FOLDER, listOf("d"), keepInDrawer = false, tab = null)
+        val initial = listOf(games, arcade, tools)
+
+        // JSON round-trip preserves folder tab assignment and omits it when unassigned.
+        val decoded = groupsFromJson(groupsToJson(initial))
+        assertEquals(initial, decoded)
+
+        // Arcade sits inside Games; Tools sits on homeTab ("").
+        val visible = setOf("Games")
+        assertEquals(listOf(tools), tabFolders(initial, "", "", visible))
+        assertEquals(listOf(arcade), tabFolders(initial, "Games", "", visible))
+
+        // Inside Games, Arcade's app "b" is hidden from the loose list when keepInDrawer is false.
+        assertEquals(
+            listOf("a", "c"),
+            tabApps(listOf("a", "b", "c", "d"), initial, "Games", emptySet(), false, emptySet(), false),
+        )
+
+        // Keeping tab apps in All Apps must not override a folder's own visibility rule (#189, #208).
+        val all = listOf("a", "b", "c", "d")
+        assertEquals(listOf("a", "c"), tabApps(all, initial, "", emptySet(), true, emptySet(), false))
+        val shared = initial + tools.copy(name = "Shared", apps = listOf("b"), keepInDrawer = true)
+        assertEquals(listOf("a", "b", "c"), tabApps(all, shared, "", emptySet(), true, emptySet(), false))
+
+        // Hiding Games temporarily falls Arcade back to homeTab without losing its tab preference.
+        val hiddenGames = listOf(games.copy(hidden = true), arcade, tools)
+        assertEquals(listOf(arcade, tools), tabFolders(hiddenGames, "", "", emptySet()))
+
+        // Renaming Games moves Arcade with it; deleting Games clears Arcade back to null (homeTab).
+        val renamed = normalizeFolderTabs(listOf(games.copy(name = "Play"), arcade, tools), "Games" to "Play")
+        assertEquals("Play", renamed.first { it.name == "Arcade" }.tab)
+        val deleted = normalizeFolderTabs(listOf(arcade, tools))
+        assertEquals(null, deleted.first { it.name == "Arcade" }.tab)
+    }
 }

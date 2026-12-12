@@ -819,10 +819,10 @@ class DragController(private val a: MainActivity) {
     private fun landing(cell: CellLayout, px: Float, py: Float, payload: Any?): Rect? {
         val moving = asItem(payload)
         if (moving == null && asChild(payload) == null) return null
-        if (isDock(cell.page) && moving?.isBlock == true) return null
-        val unit = if (isDock(cell.page)) 1 else a.sub
-        val w = if (moving?.isBlock == true) moving.w else unit
-        val h = if (moving?.isBlock == true) moving.h else unit
+        val toDock = isDock(cell.page)
+        // Clocks stay on home pages; widgets and widget slots can live in the 1-row dock (#146).
+        if (toDock && moving?.isClock == true) return null
+        val (w, h) = dropSpan(moving, toDock, a.sub, cell.cols, cell.rows)
         val (gx, gy) = cell.toGrid(px, py)
         val x = (gx - w / 2f + 0.5f).toInt().coerceIn(0, maxOf(0, cell.cols - w))
         val y = (gy - h / 2f + 0.5f).toInt().coerceIn(0, maxOf(0, cell.rows - h))
@@ -872,5 +872,21 @@ class DragController(private val a: MainActivity) {
         if (placed.isShortcut) a.syncPins(placed.pkg, placed.user)
         a.render()
         return true
+    }
+}
+
+/**
+ * Target grid span (width, height) when dropping [moving] onto a dock or home cell layout. Widgets crossing between
+ * home sub-cells and the 1-row dock convert cleanly between [sub]-cell units and whole dock columns (#146).
+ */
+fun dropSpan(moving: Item?, toDock: Boolean, sub: Int, cols: Int, rows: Int): Pair<Int, Int> {
+    val unit = if (toDock) 1 else sub
+    if (moving?.isBlock != true) return unit to unit
+    val fromDock = isDock(moving.page)
+    return when {
+        toDock && !fromDock -> ((moving.w + sub - 1) / sub).coerceIn(1, cols) to 1
+        toDock -> moving.w.coerceIn(1, cols) to 1
+        fromDock -> (moving.w * sub).coerceIn(1, cols) to sub.coerceIn(1, rows)
+        else -> moving.w.coerceIn(1, cols) to moving.h.coerceIn(1, rows)
     }
 }
