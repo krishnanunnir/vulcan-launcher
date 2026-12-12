@@ -231,7 +231,11 @@ class ReviewCheck(private val test: Instrumentation) {
     /** Its provider uninstalled while home runs: the search bar goes back to Vulcan's. */
     private fun removedProviderRestoresBar() {
         val sid = widget("com.google.android.gm")
-        ui { a.widgetFlow.setSearchBarWidget(sid) }
+        ui {
+            // A setup with the bar off has nowhere to hold the widget.
+            a.looks["searchBar"] = "dockAbove"
+            a.widgetFlow.setSearchBarWidget(sid)
+        }
         a = current()
         expect("search widget shown", all(a.root).any { it is AppWidgetHostView && it.appWidgetId == sid })
         shell("pm uninstall --user 0 com.google.android.gm")

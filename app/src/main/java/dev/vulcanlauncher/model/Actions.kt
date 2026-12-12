@@ -94,12 +94,14 @@ fun urlAction(code: String): String? {
     val raw = code.removePrefix("url:").trim()
     if (raw.isEmpty() || raw.any(Char::isWhitespace)) return null
     val lower = raw.lowercase(Locale.ROOT)
-    val rest =
+    // Android matches an intent's scheme by case, so "HTTPS://…" would find no browser: the scheme is kept lowercase.
+    val scheme =
         when {
-            lower.startsWith("https://") -> raw.substring(8)
-            lower.startsWith("http://") -> raw.substring(7)
+            lower.startsWith("https://") -> "https://"
+            lower.startsWith("http://") -> "http://"
             else -> return null
         }
+    val rest = raw.substring(scheme.length)
     val authority = rest.substringBefore('/').substringBefore('?').substringBefore('#')
     if (authority.isEmpty() || authority.startsWith('.') || authority.endsWith('.')) return null
     val host =
@@ -112,14 +114,14 @@ fun urlAction(code: String): String? {
                 authority.substring(0, colon)
             } else authority
         }
-    return if (host.isNotEmpty() && !host.startsWith('.') && !host.endsWith('.')) raw else null
+    return if (host.isNotEmpty() && !host.startsWith('.') && !host.endsWith('.')) scheme + rest else null
 }
 
 /** Normalizes user-typed website input into a valid `http://` or `https://` URL, prepending `https://` if needed. */
 fun normalizeUrlInput(raw: String): String? {
     val trimmed = raw.trim()
     if (trimmed.isEmpty() || trimmed.any(Char::isWhitespace)) return null
-    val hasNonPortScheme = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:(?!\\d+(?:/|$))").containsMatchIn(trimmed)
+    val hasNonPortScheme = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:(?!\\d+(?:[/?#]|$))").containsMatchIn(trimmed)
     val withScheme = if (hasNonPortScheme) trimmed else "https://$trimmed"
     return urlAction("url:$withScheme")
 }

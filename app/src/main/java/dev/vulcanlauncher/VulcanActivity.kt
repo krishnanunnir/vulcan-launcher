@@ -331,7 +331,7 @@ abstract class VulcanActivity : Activity() {
                 Triple("apps", R.string.open_app_item) {
                     pickApp(getString(R.string.open_app)) { onPicked("app:${it.key}") }
                 },
-                Triple("globe", R.string.open_website_item) { askWebsiteUrl(onPicked) },
+                Triple("globe", R.string.open_website_item) { askWebsiteUrl(onPicked = onPicked) },
                 if (shortcut) Triple("link", R.string.app_shortcut_item) { pickShortcut(onPicked) } else null,
                 if (folder) Triple("folder", R.string.action_open_folder) { onPicked("folder") } else null,
             )
@@ -341,11 +341,15 @@ abstract class VulcanActivity : Activity() {
         pickList(title, rows) { i -> if (i < ACTIONS.size) onPicked(ACTIONS[i]) else extra[i - ACTIONS.size].third() }
     }
 
-    /** Prompts for a website URL to open in the default browser on swipe/gesture (#165). */
-    fun askWebsiteUrl(onPicked: (String) -> Unit) {
+    /**
+     * Prompts for a website URL to open in the default browser on swipe/gesture (#165), starting from [current]. An
+     * address that can't be used stays in the field to be corrected.
+     */
+    fun askWebsiteUrl(current: String = "", onPicked: (String) -> Unit) {
         val input =
-            field("", getString(R.string.open_website_hint)).apply {
+            field(current, getString(R.string.open_website_hint)).apply {
                 inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+                setSelection(length())
             }
         val box =
             android.widget.FrameLayout(this).apply {
@@ -353,15 +357,21 @@ abstract class VulcanActivity : Activity() {
                 setPadding(p, (12 * dp).toInt(), p, (4 * dp).toInt())
                 addView(input, android.widget.FrameLayout.LayoutParams(-1, -2))
             }
-        sheet()
-            .setTitle(R.string.open_website_item)
-            .setView(box)
-            .setPositiveButton(R.string.save) { _, _ ->
-                val url = normalizeUrlInput(input.text.toString())
-                if (url == null) toast(R.string.open_website_invalid) else onPicked("url:$url")
+        val d =
+            sheet()
+                .setTitle(R.string.open_website_item)
+                .setView(box)
+                .setPositiveButton(R.string.save, null)
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val url = normalizeUrlInput(input.text.toString())
+            if (url == null) toast(R.string.open_website_invalid)
+            else {
+                d.dismiss()
+                onPicked("url:$url")
             }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+        }
     }
 
     /** Waiting for the shortcut screen [pickShortcut] opened. */

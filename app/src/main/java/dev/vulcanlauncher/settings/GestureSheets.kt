@@ -22,6 +22,7 @@ import dev.vulcanlauncher.model.ACTION_SYMBOLS
 import dev.vulcanlauncher.model.Choice
 import dev.vulcanlauncher.model.actionName
 import dev.vulcanlauncher.model.choiceOf
+import dev.vulcanlauncher.model.urlAction
 import dev.vulcanlauncher.ui.housingFace
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.pressable
@@ -389,7 +390,7 @@ private fun SettingsActivity.openGestureActionSheet(c: Choice) {
                     tonalIcon = true,
                 ) {
                     dialog?.dismiss()
-                    askWebsiteUrl {
+                    askWebsiteUrl(urlAction(current).orEmpty()) {
                         looks[c] = it
                         changed(c.reload)
                     }

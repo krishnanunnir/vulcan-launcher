@@ -82,11 +82,18 @@ class WidgetFlow(private val a: MainActivity) {
         widgetFrames.keys.retainAll(ids)
     }
 
-    @Suppress("DEPRECATION")
     fun widgetView(item: Item): View? {
         val info = a.awm.getAppWidgetInfo(item.widgetId) ?: return null
+        // Android's own widget padding, scaled by Widget padding (0–200%, as Lawnchair; #121). Changing it rebuilds
+        // home.
+        return hostFrame(item.widgetId, info, a.looks.int("widgetPadding") / 100f)
+    }
+
+    /** The frame holding widget [id]'s view, made once and reused; [pad] scales Android's own widget padding. */
+    @Suppress("DEPRECATION")
+    private fun hostFrame(id: Int, info: AppWidgetProviderInfo, pad: Float): WidgetFrame? {
         // A frame that was in a stack still sits in it, moved aside or hidden.
-        widgetFrames[item.widgetId]?.let {
+        widgetFrames[id]?.let {
             (it.parent as? ViewGroup)?.removeView(it)
             it.translationX = 0f
             it.visibility = View.VISIBLE
@@ -94,27 +101,25 @@ class WidgetFlow(private val a: MainActivity) {
         }
         // A widget whose view can't be made leaves its cells empty this time; it must not take home down.
         val hv: AppWidgetHostView =
-            runCatching { a.host.createView(a.applicationContext, item.widgetId, info) }
+            runCatching { a.host.createView(a.applicationContext, id, info) }
                 .onFailure {
                     android.util.Log.w("Vulcan", "widget ${info.provider.flattenToShortString()}: no view", it)
                 }
                 .getOrNull() ?: return null
-        // Android's own widget padding, scaled by Widget padding (0–200%, as Lawnchair; #121). Changing it rebuilds
-        // home.
         val d = AppWidgetHostView.getDefaultPaddingForWidget(a, info.provider, null)
-        val f = a.looks.int("widgetPadding") / 100f
-        hv.setPadding((d.left * f).toInt(), (d.top * f).toInt(), (d.right * f).toInt(), (d.bottom * f).toInt())
+        hv.setPadding((d.left * pad).toInt(), (d.top * pad).toInt(), (d.right * pad).toInt(), (d.bottom * pad).toInt())
         hv.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
             if (r - l != or - ol || b - t != ob - ot) {
                 // On initial layout (0 -> size), AppWidgetHostView already inflated its cached RemoteViews for the
                 // saved size; posting reportSize avoids a redundant ~5 ms RemoteViews#applyActions during frame 1.
+                // The frame outlives a rebuild, so this is checked against the view and not home's lifetime.
                 if (ol == 0 && or == 0 && ot == 0 && ob == 0)
                     hv.post { if (hv.isAttachedToWindow && !a.isDestroyed) reportSize(hv, d) }
                 else reportSize(hv, d)
             }
         }
         roundCorners(hv, a.looks.int("widgetRadius") * a.dp)
-        return WidgetFrame(a).apply { addView(hv) }.also { widgetFrames[item.widgetId] = it }
+        return WidgetFrame(a).apply { addView(hv) }.also { widgetFrames[id] = it }
     }
 
     /** Tells the widget the room it has inside its padding, in dp. [d]: Android's own widget padding. */
@@ -258,37 +263,12 @@ class WidgetFlow(private val a: MainActivity) {
         val id = searchBarWidgetId
         if (id <= 0) return null
         val info = a.awm.getAppWidgetInfo(id) ?: return null
-        widgetFrames[id]?.let {
-            (it.parent as? ViewGroup)?.removeView(it)
-            it.translationX = 0f
-            it.visibility = View.VISIBLE
-            return it
-        }
-        val hv: AppWidgetHostView =
-            runCatching { a.host.createView(a.applicationContext, id, info) }
-                .onFailure {
-                    android.util.Log.w("Vulcan", "search widget ${info.provider.flattenToShortString()}: no view", it)
-                }
-                .getOrNull() ?: return null
-        val d = AppWidgetHostView.getDefaultPaddingForWidget(a, info.provider, null)
-        hv.setPadding(0, 0, 0, 0)
-        hv.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
-            if (r - l != or - ol || b - t != ob - ot) {
-                if (ol == 0 && or == 0 && ot == 0 && ob == 0)
-                    hv.post { if (hv.isAttachedToWindow && !a.isDestroyed) reportSize(hv, d) }
-                else reportSize(hv, d)
+        return hostFrame(id, info, 0f)?.apply {
+            setOnLongClickListener {
+                a.searchBarMenu()
+                true
             }
         }
-        roundCorners(hv, a.looks.int("widgetRadius") * a.dp)
-        return WidgetFrame(a)
-            .apply {
-                addView(hv)
-                setOnLongClickListener {
-                    a.searchBarMenu()
-                    true
-                }
-            }
-            .also { widgetFrames[id] = it }
     }
 
     /** Every widget ID referenced anywhere in Vulcan, used by both view caching and orphan cleanup. */

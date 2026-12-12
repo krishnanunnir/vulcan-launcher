@@ -1332,7 +1332,8 @@ class MainActivity : VulcanActivity() {
                 val main = pageLayout.defaultPage.coerceAtMost(pageLayout.pages - 1)
                 val dockDefault = defaultDockPage()
                 val offHome = workspace.current != main
-                val offDock = looks.dockOn && looks.dockPages > 1 && dock.current != dockDefault
+                // A dock hidden by Toggle dock isn't seen to move, so it doesn't take the press.
+                val offDock = looks.dockOn && looks.dockPages > 1 && !chrome.dockToggled && dock.current != dockDefault
                 if (looks.on("homeFirst") && (offHome || offDock)) goDefaultPages() else homeMenus.perform(action)
             }
         }
@@ -1459,8 +1460,11 @@ class MainActivity : VulcanActivity() {
                     )
                 }
                 // The widget replacing the search bar went with it: Vulcan's bar comes back.
+                // The widget service may not have dropped the provider yet, so its package is checked too.
                 widgetFlow.searchBarWidgetId.let {
-                    if (it > 0 && awm.getAppWidgetInfo(it) == null) widgetFlow.setSearchBarWidget(-1)
+                    val info = if (it > 0) awm.getAppWidgetInfo(it) else return@let
+                    if (info == null || (info.provider.packageName == pkg && info.profile == user))
+                        widgetFlow.setSearchBarWidget(-1)
                 }
                 reload(listOf(pkg))
             }

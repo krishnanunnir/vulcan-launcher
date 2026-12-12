@@ -219,6 +219,7 @@ class AppRepo(
     /** Invalidation and publication share the same lock. Never hold it across disk I/O or rendering. */
     @Volatile private var generation = 0L
 
+    /** Also ends a [warm] pass: memory pressure calls this, so nothing loads again until home next comes forward. */
     fun evictAllIcons() =
         synchronized(this) {
             generation++
@@ -231,6 +232,7 @@ class AppRepo(
             iconCache.snapshot().keys.filter { it.substringBefore('/') in packages }.forEach(iconCache::remove)
         }
         appCache.forget(packages)
+        rewarm()
     }
 
     /** The launcher activities of [pkg] in profile [user]. */
@@ -475,6 +477,7 @@ class AppRepo(
             val changedSet = if (changed is Set<String>) changed else changed.toSet()
             invalidatePackages(changedSet)
         }
+        rewarm()
     }
 
     /**
@@ -671,14 +674,22 @@ class AppRepo(
     private fun workerIcon(app: App, gen: Long): Drawable? = synchronized(app) { loadIcon(app, gen) }
 
     @Volatile private var warmSeq = 0
+    @Volatile private var warmNeeded: (() -> Boolean)? = null
+
+    /** The list or the icons held changed under a [warm] pass, which stops it: start it again, from any thread. */
+    private fun rewarm() {
+        ui.post { warmNeeded?.let(::warm) }
+    }
 
     /**
      * Loads every app's icon behind visible cells and scroll lookahead, one at a time, drawing those not on disk: as
      * Launcher3 has every icon in memory before a list shows, so a scroll decodes nothing (#218). Call on the UI thread
-     * whenever the cache may have emptied (a start, a restyle, memory pressure); a call with all held costs one pass.
-     * With more apps than the budget holds it fills what fits and the rest load as they scroll in.
+     * when home comes to the front; a call with all held costs one pass. A reloaded app list or a changed package stops
+     * the pass and starts it again with the same [stillNeeded]; memory pressure ([evictAllIcons]) only stops it. With
+     * more apps than the budget holds it fills what fits and the rest load as they scroll in.
      */
     fun warm(stillNeeded: () -> Boolean) {
+        warmNeeded = stillNeeded
         val gen = generation
         val list = apps
         val seq = ++warmSeq
@@ -695,7 +706,9 @@ class AppRepo(
                     while (remaining.hasNext()) {
                         val app = remaining.next()
                         if (!isIconCached(app.key)) {
-                            workerIcon(app, gen)
+                            // One icon that can't be drawn doesn't end the pass.
+                            runCatching { workerIcon(app, gen) }
+                                .onFailure { android.util.Log.w("Vulcan", "icon ${app.key}: not drawn", it) }
                             break
                         }
                     }
@@ -797,7 +810,15 @@ class AppRepo(
 
         private class IconTask(private val priority: Int, private val seq: Long, private val body: () -> Unit) :
             Runnable, Comparable<IconTask> {
-            override fun run() = body()
+            // An icon that can't be drawn (a broken pack drawable, no memory for a huge bitmap) costs that icon, not
+            // the process: nothing else catches on these threads.
+            override fun run() {
+                try {
+                    body()
+                } catch (t: Throwable) {
+                    android.util.Log.w("Vulcan", "icon task failed", t)
+                }
+            }
 
             override fun compareTo(other: IconTask): Int = compareIconTasks(priority, seq, other.priority, other.seq)
         }

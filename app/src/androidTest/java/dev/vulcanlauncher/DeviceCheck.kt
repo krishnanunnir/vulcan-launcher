@@ -5,6 +5,7 @@ import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.BitmapDrawable
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.InputDevice
@@ -180,6 +181,12 @@ class DeviceCheck : Instrumentation() {
                 !fits || (repo.icon(app) as? BitmapDrawable)?.bitmap === held,
             )
         }
+        // An updated app while home is in front: its icon is dropped and the app list replaced, which ends the pass.
+        runOnMainSync { repo.loadApps(listOf(app.pkg)) }
+        val again = repo.apps.getValue(app.key)
+        val restarted = SystemClock.uptimeMillis() + 10_000
+        while (!repo.isIconCached(again.key) && SystemClock.uptimeMillis() < restarted) SystemClock.sleep(100)
+        runOnMainSync { expect("a reload starts the warm again", repo.isIconCached(again.key)) }
         finish(
             if (failures == 0) Activity.RESULT_OK else Activity.RESULT_CANCELED,
             Bundle().apply { putString("stream", log.toString()) },
@@ -224,6 +231,10 @@ class DeviceCheck : Instrumentation() {
     }
 
     override fun onStart() {
+        // These replace home, wipe settings or uninstall apps: never on a phone someone uses.
+        val emulator = Build.HARDWARE == "ranchu" || Build.HARDWARE == "goldfish"
+        if (mode in setOf("review", "issues", "openissues", "persona", "pages") && !emulator)
+            return finish(1, Bundle().apply { putString("stream", "-e check $mode runs on an emulator only\n") })
         if (mode == "iconbench") return iconBench()
         if (mode == "iconcache") return iconCacheCheck()
         if (mode == "openissues") return OpenIssueAuditCheck(this, issueCases).run()

@@ -366,6 +366,15 @@ class ParityTest {
         assertEquals(null, normalizeUrlInput("   "))
 
         assertEquals("https://vulcanlauncher.dev", urlAction("url:https://vulcanlauncher.dev"))
+        // Android matches a scheme by case: a mixed-case one is stored lowercase, the rest as typed.
+        assertEquals("https://Example.com/A", normalizeUrlInput("HTTPS://Example.com/A"))
+        assertEquals("http://example.com", urlAction("url:Http://example.com"))
+        assertEquals("example.com", urlLabel(urlAction("url:HTTPS://www.example.com/")!!))
+        // A port is not a scheme, whatever follows it.
+        assertEquals("https://example.com:8080/x", normalizeUrlInput("example.com:8080/x"))
+        assertEquals("https://example.com:8080?tab=1", normalizeUrlInput("example.com:8080?tab=1"))
+        assertEquals("https://localhost:3000#top", normalizeUrlInput("localhost:3000#top"))
+        assertEquals(null, normalizeUrlInput("mailto:someone@example.com"))
         assertEquals(null, urlAction("url:intent://scan"))
         assertEquals("vulcanlauncher.dev/guide", urlLabel("https://www.vulcanlauncher.dev/guide/"))
 

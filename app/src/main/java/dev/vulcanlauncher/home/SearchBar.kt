@@ -39,7 +39,8 @@ fun MainActivity.searchBar(): View {
     val ink =
         when {
             system -> m3.onSurface
-            alpha < 80 -> Color.WHITE
+            // Under half opacity the wallpaper shows more than the colour: white, as home's labels are.
+            alpha < 128 -> Color.WHITE
             light -> 0xFF2A2A28.toInt()
             else -> Color.WHITE
         }
@@ -110,7 +111,7 @@ fun MainActivity.searchBar(): View {
  * Long-press menu for the persistent home search bar: swap in any search widget, restore Vulcan's, or open home menu.
  */
 internal fun MainActivity.searchBarMenu() {
-    val hasWidget = widgetFlow.searchBarWidgetId > 0
+    val hasWidget = widgetFlow.searchBarWidgetId.let { it > 0 && awm.getAppWidgetInfo(it) != null }
     val items =
         buildList<Pair<String, () -> Unit>> {
             add(getString(R.string.search_bar_replace) to { widgetFlow.pickWidget(target = WidgetTarget.SEARCH_BAR) })
