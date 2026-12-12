@@ -19,7 +19,7 @@ It has no `INTERNET` permission, and the Permissions table in docs/PERMISSIONS.m
 - Used hundreds of times a day as the phone's home screen: one-handed, quick glances, launching apps, gestures, drag and drop.
 - Users arrive with a Nova, Lawnchair or Octopi backup and expect it to import cleanly.
 - Distributed through F-Droid, Obtainium and the APK on GitHub releases: open source, no proprietary dependencies, reproducible builds.
-- The website, vulcanlauncher.dev (source in `docs/`), carries the landing page, the privacy page, the benchmark and the style designer at `/design/`.
+- The website, vulcanlauncher.dev (source in `docs/`), carries the landing page, the privacy page and the style designer at `/design/`.
 - Runs on stock Android and OEM skins. Samsung One UI is the primary test device, and some platform features (cross-window blur) behave differently there.
 
 ## Capabilities and Constraints
@@ -35,7 +35,7 @@ It has no `INTERNET` permission, and the Permissions table in docs/PERMISSIONS.m
 
 ## Evidence on Hand
 - The "no INTERNET permission" claim can be checked with `aapt2 dump permissions` on any release APK.
-- Size, cold start, memory and jank figures against Nova, Lawnchair and Octopi are in `docs/benchmark.html` and the README table; `tools/perf/release-check.sh` re-runs them. Quote only measured numbers, with the device and date.
+- Performance figures are not published in the README or on the website. `tools/perf/release-check.sh` measures them for the release gate.
 - Don't invent user counts, testimonials or press.
 
 ## Product Principles

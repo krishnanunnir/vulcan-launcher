@@ -19,7 +19,7 @@
 <meta property="og:image:alt" content="Vulcan vs Nova Launcher comparison and privacy audit">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Vulcan vs Nova Launcher — Open-Source Alternative (No Ads)">
-<meta name="twitter:description" content="Compare Nova Launcher 8.9.4's telemetry, ads, and RAM usage against Vulcan's 0.7 MB offline open-source Android launcher.">
+<meta name="twitter:description" content="Compare Nova Launcher 8.9.4's telemetry and ads against Vulcan's 0.7 MB offline open-source Android launcher.">
 <meta name="twitter:image" content="https://vulcanlauncher.dev/og-card.png">
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -48,7 +48,7 @@
       "@id": "https://vulcanlauncher.dev/nova-alternative#article",
       "mainEntityOfPage": { "@id": "https://vulcanlauncher.dev/nova-alternative#webpage" },
       "headline": "Vulcan vs Nova Launcher — Open-Source Alternative with No Ads or Trackers",
-      "description": "Factual comparison of Nova Launcher 8.9.4 and Vulcan: static analysis of ads, analytics SDKs, and activity logging, plus Galaxy S23 speed and RAM benchmarks and .novabackup import.",
+      "description": "Factual comparison of Nova Launcher 8.9.4 and Vulcan: static analysis of ads, analytics SDKs, and activity logging, plus .novabackup import.",
       "datePublished": "2026-12-10",
       "dateModified": "2026-12-10",
       "inLanguage": "en",
@@ -121,7 +121,6 @@
       <a href="migrate">Migrate</a>
       <a href="guide">Guide</a>
       <a href="permissions">Permissions</a>
-      <a href="benchmark">Benchmark</a>
       <a href="design/">Designer</a>
       <a href="download">Download</a>
     </nav>
@@ -144,14 +143,12 @@
       <a class="pill" href="migrate">Import your .novabackup</a>
       <a class="pill" href="nova-launcher-privacy">Read Nova 8.9.4 privacy analysis</a>
     </div>
-    <p class="meta-line">Measured against Nova 8.9.4 (static APK inspection, Oct 2026) and Nova 9.0.2 (Galaxy S23 benchmark, 29 Nov 2026).</p>
+    <p class="meta-line">Measured against Nova 8.9.4 (static APK inspection, Oct 2026).</p>
   </div>
 
   <div class="wrap">
     <div class="stat-row">
       <div><b>53× smaller</b><strong>0.7 MB vs 37.1 MB</strong><span>Vulcan's entire APK is smaller than a single camera photo.</span></div>
-      <div><b>4× faster</b><strong>144 ms vs 565 ms</strong><span>Cold start median on a Galaxy S23 running Android 17.</span></div>
-      <div><b>4.5× less RAM</b><strong>69 MB vs 308 MB</strong><span>Idle home-screen total PSS memory on the same phone.</span></div>
     </div>
   </div>
 
@@ -208,33 +205,6 @@
         </table>
       </div>
       <p class="note"><strong>Method:</strong> Static inspection of <code>nova-launcher-89400-8-9-4.apk</code> (package <code>com.teslacoilsw.launcher</code>, SHA-256 <code>cd97d8af43ce369fd12874a50077eba1c5f2157008eced681669b0669bcc8143</code>) on 18 Oct 2026 using REA, JADX, and apktool without running the app. Read the <a href="nova-launcher-privacy">full dated static privacy report</a>.</p>
-    </div>
-  </section>
-
-  <section id="speed" class="well">
-    <div class="wrap">
-      <h2>Speed &amp; memory benchmark</h2>
-      <p class="intro">Measured over adb on the same Galaxy S23 (Android 17, 29 Nov 2026). Lower numbers are better across all four metrics.</p>
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th scope="col">Metric</th>
-              <th scope="col" class="num">Vulcan 0.33.1</th>
-              <th scope="col" class="num">Nova 9.0.2</th>
-              <th scope="col" class="num">Lawnchair 15 Beta 3</th>
-              <th scope="col" class="num">Octopi 1.955</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><th scope="row">Cold start (median of 5)</th><td class="v num">144 ms</td><td class="num">565 ms</td><td class="num">467 ms</td><td class="num">157 ms</td></tr>
-            <tr><th scope="row">Idle home RAM (total PSS)</th><td class="v num">69 MB</td><td class="num">308 MB</td><td class="num">144 MB</td><td class="num">376 MB</td></tr>
-            <tr><th scope="row">App drawer RAM (total PSS)</th><td class="v num">122 MB</td><td class="num">378 MB</td><td class="num">173 MB</td><td class="num">236 MB</td></tr>
-            <tr><th scope="row">Drawer scroll jank (120 Hz)</th><td class="v num">1.5%</td><td class="num">2.1%</td><td class="num">2.4%</td><td class="num">4.0%</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="note">See full charts and release-over-release latency tracking on the <a href="benchmark">launcher benchmark page</a>.</p>
     </div>
   </section>
 
@@ -313,10 +283,6 @@
           <b>Import from Nova, Lawnchair &amp; Octopi</b>
           <span>Detailed step-by-step guide and exact list of what transfers vs what stays behind.</span>
         </a>
-        <a class="related-card" href="benchmark">
-          <b>Launcher benchmark</b>
-          <span>Full Galaxy S23 cold start, RAM, and 120 Hz scroll jank charts.</span>
-        </a>
       </div>
     </div>
   </section>
@@ -348,7 +314,6 @@
           <li><a href="nova-launcher-privacy">Nova 8.9.4 privacy analysis</a></li>
           <li><a href="migrate">Import from Nova, Lawnchair &amp; Octopi</a></li>
           <li><a href="guide">Complete feature guide</a></li>
-          <li><a href="benchmark">Launcher benchmark</a></li>
         </ul>
       </div>
       <div class="footer-col">

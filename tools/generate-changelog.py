@@ -156,7 +156,6 @@ def main():
       <a href="migrate">Migrate</a>
       <a href="guide">Guide</a>
       <a href="permissions">Permissions</a>
-      <a href="benchmark">Benchmark</a>
       <a href="design/">Designer</a>
       <a href="download">Download</a>
     </nav>
@@ -176,7 +175,6 @@ def main():
     <p class="lede">Every feature, performance improvement, translation, and bug fix shipped in Vulcan — generated directly from the release changelogs.</p>
     <div class="actions">
       <a class="pill go" href="download">Download v{escape(latest['version'])}</a>
-      <a class="pill" href="benchmark#releases">Release-over-release metrics</a>
     </div>
     <p class="meta-line">Latest release: <strong>v{escape(latest['version'])}</strong> on <time datetime="{escape(latest['date'])}">{escape(latest['date'])}</time>.</p>
   </div>
@@ -194,10 +192,6 @@ def main():
         <a class="related-card" href="download">
           <b>Download &amp; verify APK</b>
           <span>Install v{escape(latest['version'])} via F-Droid, Obtainium, or GitHub Releases.</span>
-        </a>
-        <a class="related-card" href="benchmark">
-          <b>Launcher benchmark</b>
-          <span>See cold start, memory, and scroll latency tracked across releases.</span>
         </a>
         <a class="related-card" href="guide">
           <b>Complete feature guide</b>
@@ -222,7 +216,6 @@ def main():
           <li><a href="nova-launcher-privacy">Nova 8.9.4 privacy analysis</a></li>
           <li><a href="migrate">Import from Nova, Lawnchair &amp; Octopi</a></li>
           <li><a href="guide">Complete feature guide</a></li>
-          <li><a href="benchmark">Launcher benchmark</a></li>
         </ul>
       </div>
       <div class="footer-col">
