@@ -1458,6 +1458,10 @@ class MainActivity : VulcanActivity() {
                             },
                     )
                 }
+                // The widget replacing the search bar went with it: Vulcan's bar comes back.
+                widgetFlow.searchBarWidgetId.let {
+                    if (it > 0 && awm.getAppWidgetInfo(it) == null) widgetFlow.setSearchBarWidget(-1)
+                }
                 reload(listOf(pkg))
             }
 
