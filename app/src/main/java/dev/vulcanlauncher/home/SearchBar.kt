@@ -17,6 +17,11 @@ import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.well
 
 /**
+ * A search bar colour under this alpha (half) shows more wallpaper than colour: its text is white, as home's labels.
+ */
+const val SEARCH_SEE_THROUGH = 128
+
+/**
  * Search bar on the home screen, an Appliance part: a raised housing pill with a machined rim, the glyph and label
  * printed on it, and the mic as a key sunk in a round well. Tap opens drawer search, the mic starts voice search.
  */
@@ -39,8 +44,7 @@ fun MainActivity.searchBar(): View {
     val ink =
         when {
             system -> m3.onSurface
-            // Under half opacity the wallpaper shows more than the colour: white, as home's labels are.
-            alpha < 128 -> Color.WHITE
+            alpha < SEARCH_SEE_THROUGH -> Color.WHITE
             light -> 0xFF2A2A28.toInt()
             else -> Color.WHITE
         }

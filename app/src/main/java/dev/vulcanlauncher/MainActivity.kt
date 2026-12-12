@@ -1177,8 +1177,6 @@ class MainActivity : VulcanActivity() {
         val firstResume = !coldResumed
         coldResumed = true
         if (!firstResume) (root as? HomeRoot)?.checkDefaultHome()
-        // Every resume, not only the first: a restyle or memory pressure may have emptied the cache since.
-        afterLayout(root) { repo.warm { resumed } }
         updateLocation()
         if (nightChanged()) rebuild()
         refreshWelcome()
@@ -1197,6 +1195,9 @@ class MainActivity : VulcanActivity() {
         if (overlay?.kind != OverlayKind.NOW) nowAhead.prepare()
         chrome.reconcile(snapAnimations = true)
         depth.applySystemBarAppearance(force = true)
+        // Every resume, not only the first: a restyle or memory pressure may have emptied the cache since. Last, so a
+        // rebuild above can't drop it with the views it replaced.
+        afterLayout(root) { repo.warm { resumed } }
     }
 
     /** Takes [items] from the store, where PinActivity may have added something meanwhile. */
@@ -1332,8 +1333,9 @@ class MainActivity : VulcanActivity() {
                 val main = pageLayout.defaultPage.coerceAtMost(pageLayout.pages - 1)
                 val dockDefault = defaultDockPage()
                 val offHome = workspace.current != main
-                // A dock hidden by Toggle dock isn't seen to move, so it doesn't take the press.
-                val offDock = looks.dockOn && looks.dockPages > 1 && !chrome.dockToggled && dock.current != dockDefault
+                // A dock that isn't showing (Toggle dock flips the setting) isn't seen to move: it doesn't take the
+                // press.
+                val offDock = looks.dockOn != chrome.dockToggled && looks.dockPages > 1 && dock.current != dockDefault
                 if (looks.on("homeFirst") && (offHome || offDock)) goDefaultPages() else homeMenus.perform(action)
             }
         }

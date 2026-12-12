@@ -376,7 +376,9 @@ private fun SettingsActivity.partSample(key: String): Pair<View, (Int) -> Unit> 
                 wall.addView(pill, LinearLayout.LayoutParams(-1, (48 * dp).toInt()));
                 { c ->
                     pill.background = rounded(c, 24 * dp)
-                    pill.setTextColor(if (Color.alpha(c) < 80) Color.WHITE else ink(c))
+                    pill.setTextColor(
+                        if (Color.alpha(c) < dev.vulcanlauncher.home.SEARCH_SEE_THROUGH) Color.WHITE else ink(c),
+                    )
                 }
             }
             "badgeColor" -> {
