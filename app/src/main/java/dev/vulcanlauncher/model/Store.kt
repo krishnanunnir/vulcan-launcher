@@ -698,16 +698,16 @@ class Store(private val context: Context) {
         // What's about to be replaced stays restorable from Settings. It throws, and nothing is replaced, if it can't
         // be saved.
         if (replacedLayout) rotateAutoBackup()
-        // Preserve device-local clockHiddenByUs across full restore (never imported from backups).
-        val clockHidden = context.getSharedPreferences("looks", Context.MODE_PRIVATE).getString("clockHiddenByUs", null)
+        val kept = kept(KEPT_ON_RESTORE)
         for ((name, values) in files) {
             context
                 .getSharedPreferences(name, Context.MODE_PRIVATE)
                 .edit()
                 .apply {
-                    if (replacedLayout) clear()
-                    if (replacedLayout && name == "looks" && clockHidden != null)
-                        putString("clockHiddenByUs", clockHidden)
+                    if (replacedLayout) {
+                        clear()
+                        kept[name]?.forEach { (k, v) -> putData(k, v) }
+                    }
                     // data keeps its flags as booleans; the backup has them as "true"/"false"
                     values.forEach { (k, v) ->
                         if (restoredKey(name, k)) {
@@ -733,21 +733,25 @@ class Store(private val context: Context) {
         rotateAutoBackup()
     }
         .let { _ ->
-            val clockHidden =
-                context.getSharedPreferences("looks", Context.MODE_PRIVATE).getString("clockHiddenByUs", null)
+            val kept = kept(KEPT_ON_RESET)
             (FILES + "usage").forEach {
                 context
                     .getSharedPreferences(it, Context.MODE_PRIVATE)
                     .edit()
                     .apply {
                         clear()
-                        if (it == "looks" && clockHidden != null) putString("clockHiddenByUs", clockHidden)
+                        kept[it]?.forEach { (k, v) -> putData(k, v) }
                     }
                     .commit()
             }
             runCatching { File(context.filesDir, "vulcan-cards.json").delete() }
             layoutRevision.incrementAndGet()
         }
+
+    /** The current values of [keys] (preference file to its keys), as stored. */
+    private fun kept(keys: Map<String, Set<String>>) = keys.mapValues { (name, ks) ->
+        context.getSharedPreferences(name, Context.MODE_PRIVATE).all.filterKeys { it in ks }
+    }
 
     companion object {
         val FILES = listOf("layout", "looks", "data")
@@ -863,6 +867,16 @@ fun android.content.SharedPreferences.Editor.putData(key: String, v: Any?) {
  * backup.
  */
 val DEVICE_KEYS = setOf("lat", "lon", "clockHiddenByUs")
+
+/**
+ * What a reset leaves as it was: whether Vulcan hid the status-bar clock, and the app language on Android 12 and older
+ * (from 13 Android keeps it, outside Vulcan's files).
+ */
+val KEPT_ON_RESET = mapOf("looks" to setOf("clockHiddenByUs"), "data" to setOf(dev.vulcanlauncher.L10n.PREF_LANGUAGE))
+
+/** What a full restore leaves as it was: [KEPT_ON_RESET], and the widget replacing the search bar, bound here. */
+val KEPT_ON_RESTORE =
+    mapOf("looks" to setOf("clockHiddenByUs"), "data" to setOf(dev.vulcanlauncher.L10n.PREF_LANGUAGE, "searchWidgetId"))
 
 /**
  * Whether a restore writes [key] of preference file [file]. Passing state (a widget mid-setup, a welcome step) belongs
