@@ -1089,4 +1089,24 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="stepper_decrease">Уменьшить %1$s</string>
     <string name="stepper_increase">Увеличить %1$s</string>
     <string name="widgets_no_match">Нет подходящих виджетов</string>
+    <string name="language">Язык</string>
+    <string name="language_system">Системный язык</string>
+    <string name="folder_tab">Вкладка меню приложений</string>
+    <string name="folder_tab_default">По умолчанию (%1$s)</string>
+    <string name="folder_in_tab">%1$s · %2$s</string>
+    <string name="search_bar_replace">Заменить на виджет</string>
+    <string name="search_bar_restore">Восстановить поиск Vulcan</string>
+    <string name="search_bar_home_menu">Меню главного экрана</string>
+    <string name="color_opacity">Непрозрачность</string>
+    <string name="fillFromBottom_off">Выкл.</string>
+    <string name="fillFromBottom_controls">Вкладки внизу, список сверху вниз</string>
+    <string name="fillFromBottom_on">Вкладки внизу, список снизу вверх</string>
+    <string name="set_defaultDockPage">Страница дока по умолчанию</string>
+    <string name="action_private">Частное пространство</string>
+    <string name="private_not_set_up">Частное пространство не настроено на этом устройстве</string>
+    <string name="action_open_url">Открыть %1$s</string>
+    <string name="open_website_item">Открыть веб-сайт…</string>
+    <string name="open_website_info">Открыть веб-адрес в браузере</string>
+    <string name="open_website_hint">https://example.com</string>
+    <string name="open_website_invalid">Введите корректный веб-адрес, начинающийся с http:// или https://</string>
 </resources>
