@@ -228,7 +228,8 @@ class CellLayout(context: Context, val cols: Int, val rows: Int, val page: Int, 
 
     private val tmpRect = RectF()
 
-    private fun cellRect(x: Int, y: Int, w: Int, h: Int, inset: Float): RectF {
+    /** Where the [w]×[h] span at ([x], [y]) is drawn, in px from this view's corner. Shared: copy it to keep it. */
+    fun cellRect(x: Int, y: Int, w: Int, h: Int, inset: Float = 0f): RectF {
         if (transposed)
             tmpRect.set(
                 (y * cellH).toFloat(),
@@ -266,7 +267,7 @@ class CellLayout(context: Context, val cols: Int, val rows: Int, val page: Int, 
         get() = (if (transposed) width else height) / rows
 
     /** Right to left: column 0 is on the right. Not the transposed dock, which runs top to bottom. */
-    private val mirrored
+    val mirrored
         get() = !transposed && layoutDirection == LAYOUT_DIRECTION_RTL
 
     /** Left edge (px) of a [w]-column span starting at column [x]. */
