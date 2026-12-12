@@ -1128,19 +1128,15 @@ class MainActivity : VulcanActivity() {
 
     /**
      * Cleanup when Android signals real memory pressure (`TRIM_MEMORY_BACKGROUND`, legacy `TRIM_MEMORY_COMPLETE`):
-     * every icon, the parsed packs and hidden drawer views go. Nudges GC off-thread only while backgrounded so
-     * unreachable `AHardwareBuffer`s actually reclaim when the OS asks for memory back.
+     * release the retained bitmaps and hidden views. Let Android schedule collection.
      */
     private fun trimForPressure(complete: Boolean) {
-        if (!::repo.isInitialized) return
-        val inForeground = activeCount > 0
-        var released = repo.evictAllIcons()
-        if (::icons.isInitialized && icons.trim(all = complete || !inForeground)) released = true
+        repo.evictAllIcons()
+        if (::icons.isInitialized) icons.trim(all = complete || activeCount == 0)
         nowAhead.clear()
         dev.vulcanlauncher.icons.IconImage.clearShadows()
         badges.clear()
-        if (drawerOrNull?.let { it.trimMemory(releaseViews = !it.visible) } == true) released = true
-        if (released && !inForeground) autoBackupWorker.execute { Runtime.getRuntime().gc() }
+        drawerOrNull?.let { it.trimMemory(releaseViews = !it.visible) }
     }
 
     @Suppress("DEPRECATION")
@@ -1167,6 +1163,7 @@ class MainActivity : VulcanActivity() {
     }
 
     /** Between onResume and onPause: home is what the user sees. */
+    @Volatile
     var resumed = false
         private set
 
@@ -1180,6 +1177,8 @@ class MainActivity : VulcanActivity() {
         val firstResume = !coldResumed
         coldResumed = true
         if (!firstResume) (root as? HomeRoot)?.checkDefaultHome()
+        // Every resume, not only the first: a restyle or memory pressure may have emptied the cache since.
+        afterLayout(root) { repo.warm { resumed } }
         updateLocation()
         if (nightChanged()) rebuild()
         refreshWelcome()
