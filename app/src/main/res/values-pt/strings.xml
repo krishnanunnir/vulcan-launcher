@@ -55,7 +55,7 @@
     <string name="padding_top">Superior</string>
     <string name="padding_bottom">Inferior</string>
     <string name="set_widgetRadius">Raio dos cantos do widget</string>
-    <string name="set_widgetPadding">Preenchimento do widget</string>
+    <string name="set_widgetPadding">Espaçamento do widget</string>
     <string name="set_autoAdd">Adicionar ícones de novos aplicativos à tela inicial</string>
     <string name="set_hideClock">Ocultar relógio da barra de status</string>
     <string name="set_hideClock_info">Na tela inicial. Requer uma permissão única concedida por um computador</string>
@@ -67,9 +67,9 @@
     <string name="orientation_portrait">Retrato</string>
     <string name="orientation_auto">Auto</string>
     <string name="orientation_landscape">Paisagem</string>
-    <string name="set_dock">Doca</string>
-    <string name="set_dockCols">Ícones da doca</string>
-    <string name="set_dockPages">Páginas da doca</string>
+    <string name="set_dock">Dock</string>
+    <string name="set_dockCols">Ícones da dock</string>
+    <string name="set_dockPages">Páginas da dock</string>
     <string name="set_dockIconSize">Tamanho do ícone</string>
     <string name="set_dockLabels">Rótulos</string>
     <string name="set_dockBg">Plano de fundo</string>
@@ -82,10 +82,10 @@
     <string name="set_dockColor">Cor de fundo</string>
     <string name="set_dockAlpha">Opacidade do fundo</string>
     <string name="set_dockBehindNav">Desenhar atrás da barra de navegação</string>
-    <string name="set_swipeIndicator">Seta indicadora de deslize acima da doca</string>
+    <string name="set_swipeIndicator">Seta indicadora de deslize acima da dock</string>
     <string name="set_dockShadow">Sombra de fundo</string>
     <string name="set_dockOverlay">Exibir como sobreposição</string>
-    <string name="set_dockOverlay_info">A grade da tela inicial continua atrás da doca</string>
+    <string name="set_dockOverlay_info">A grade da tela inicial continua atrás da dock</string>
     <string name="set_drawerStyle">Estilo da gaveta de aplicativos</string>
     <string name="drawerStyle_housing">Grade em invólucro</string>
     <string name="drawerStyle_glass">Grade de vidro</string>
@@ -142,7 +142,7 @@
     <string name="set_folderNames">Mostrar nome da pasta</string>
     <string name="set_folderCols">Colunas</string>
     <string name="set_folderRows">Linhas</string>
-    <string name="folderGrid_auto">Automático</string>
+    <string name="folderGrid_auto">Auto</string>
     <string name="set_shape">Formato dos ícones</string>
     <string name="set_reshape">Remodelar ícones antigos</string>
     <string name="reshape_off">Desativado</string>
@@ -199,8 +199,8 @@
     <string name="searchBar_off">Desativada</string>
     <string name="searchBar_top">Parte superior da tela</string>
     <string name="searchBar_bottom">Parte inferior da tela</string>
-    <string name="searchBar_dockabove">Doca (acima dos ícones)</string>
-    <string name="searchBar_dockbelow">Doca (abaixo dos ícones)</string>
+    <string name="searchBar_dockabove">Dock (acima dos ícones)</string>
+    <string name="searchBar_dockbelow">Dock (abaixo dos ícones)</string>
     <string name="badges_off">Desativados</string>
     <string name="badges_dots">Pontos</string>
     <string name="badges_numeric">Pontos numéricos</string>
@@ -239,7 +239,7 @@
     <string name="a11y_folder_item">%1$s, pasta</string>
     <string name="favourites">Favoritos</string>
     <string name="in_groups">Em %1$s</string>
-    <string name="engine_browser">Aplicativo de pesquisa na web padrão</string>
+    <string name="engine_browser">Aplicativo padrão de busca na web</string>
     <string name="engine_google">Google</string>
     <string name="engine_duckduckgo">DuckDuckGo</string>
     <string name="engine_bing">Bing</string>
@@ -266,7 +266,7 @@
     <string name="shape_circle">Redondo</string>
     <string name="shape_square">Quadrado</string>
     <string name="shape_rounded">Quadrado arredondado</string>
-    <string name="shape_squircle">Superelipse</string>
+    <string name="shape_squircle">Quadrírculo</string>
     <string name="shape_teardrop">Gota</string>
     <string name="shape_pebble">Seixo</string>
     <string name="shape_flower">Flor</string>
@@ -286,7 +286,7 @@
     <string name="action_recents">Aplicativos recentes</string>
     <string name="action_defaultpage">Página padrão</string>
     <string name="action_previews">Pré-visualizações da área de trabalho</string>
-    <string name="action_toggledock">Alternar doca</string>
+    <string name="action_toggledock">Alternar dock</string>
     <string name="action_search">Pesquisar</string>
     <string name="action_voice">Pesquisa por voz</string>
     <string name="action_assistant">Assistente</string>
@@ -324,7 +324,7 @@
     <string name="on">Ativado</string>
     <string name="off">Desativado</string>
     <string name="group_home">Tela inicial</string>
-    <string name="group_dock">Doca</string>
+    <string name="group_dock">Dock</string>
     <string name="group_drawer">Gaveta de aplicativos</string>
     <string name="group_folders">Pastas</string>
     <string name="group_look">Aparência &amp; estilo</string>
@@ -340,7 +340,7 @@
     <string name="save">Salvar</string>
     <string name="back">Voltar</string>
     <string name="settings">Configurações</string>
-    <string name="cat_home">Grade, doca, rótulos, rolagem e widgets</string>
+    <string name="cat_home">Grade, dock, rótulos, rolagem e widgets</string>
     <string name="cat_dock">Ícones, páginas e plano de fundo</string>
     <string name="cat_drawer">Layout, ordenação, aplicativos ocultos e grupos</string>
     <string name="cat_folders">Pré-visualizações, fundos e janelas</string>
@@ -368,7 +368,7 @@
     <string name="sec_results">Resultados</string>
     <string name="sec_icons">Ícones</string>
     <string name="sec_animation">Animação</string>
-    <string name="sec_popups">Menus &amp; pop-ups</string>
+    <string name="sec_popups">Menus &amp; popups</string>
     <string name="sec_buttons">Ações dos botões</string>
     <string name="sec_gestures">Gestos</string>
     <string name="panel_launcher">Launcher</string>
@@ -416,8 +416,8 @@
     <string name="about_text">Uma tela inicial sem acesso à rede: sem anúncios, análises ou rastreamento. Tudo permanece neste dispositivo.</string>
     <string name="settings_search">Pesquisar configurações</string>
     <string name="settings_no_match">Nenhuma configuração correspondente</string>
-    <string name="dock_shadow_no_bg">Não usada sem um fundo na doca</string>
-    <string name="dock_shadow_housing">A doca Invólucro já tem sombra própria</string>
+    <string name="dock_shadow_no_bg">Não usada sem um fundo na dock</string>
+    <string name="dock_shadow_housing">A dock Invólucro já tem sombra própria</string>
     <string name="tab_private_fixed">Sempre após Todos os aplicativos</string>
     <string name="badges_off_unused">Não usado enquanto os emblemas estiverem desativados</string>
     <string name="not_used_by_bg">Não usado pelo fundo %1$s</string>
@@ -536,7 +536,7 @@
     <string name="charged">Carregado</string>
     <string name="search">Pesquisar</string>
     <string name="voice_search">Pesquisa por voz</string>
-    <string name="pages_hint">Toque para abrir · toque em ⌂ para tornar principal · segure e arraste para mover ou remover</string>
+    <string name="pages_hint">Toque para abrir · toque em ⌂ para definir como tela inicial · mantenha pressionado e arraste para mover ou remover</string>
     <string name="page_set_default">Definir como página padrão</string>
     <string name="page_remove">Remover página</string>
     <string name="page_add">Adicionar página</string>
@@ -653,7 +653,7 @@
     <string name="role_text">Texto</string>
     <string name="role_text2">Texto secundário</string>
     <string name="role_raised">Cartões e menus</string>
-    <string name="role_well">Doca e campos de pesquisa</string>
+    <string name="role_well">Dock e campos de pesquisa</string>
     <string name="role_divider">Divisores</string>
     <string name="color_from_theme">Do tema</string>
     <string name="exact_color">Cor exata</string>
@@ -750,7 +750,7 @@
     <string name="welcome_home_set">Definir como aplicativo de início</string>
     <string name="welcome_not_now">Agora não</string>
     <string name="welcome_setup_title">Traga sua tela inicial</string>
-    <string name="welcome_setup_body">Escolha um backup do %1$s e seus aplicativos, pastas, doca, grade e widgets serão importados.</string>
+    <string name="welcome_setup_body">Escolha um backup do %1$s e seus aplicativos, pastas, dock, grade e widgets serão importados.</string>
     <string name="welcome_import">Importar de outro launcher</string>
     <string name="welcome_restore">Restaurar um backup do Vulcan</string>
     <string name="welcome_fresh">Começar do zero</string>
@@ -776,14 +776,14 @@
     <string name="review_stays_behind">Não será importado</string>
     <string name="review_row_home">Tela inicial</string>
     <string name="review_where">%1$s, onde estavam</string>
-    <string name="review_row_dock">Doca</string>
+    <string name="review_row_dock">Dock</string>
     <string name="review_widgets_later">%1$d, assim que o Android permitir</string>
     <string name="review_row_grid">Grade</string>
     <string name="review_row_drawer">Gaveta de aplicativos</string>
     <string name="review_only_in">Funciona apenas no %1$s</string>
     <string name="review_not_installed">Não instalado neste telefone</string>
     <plurals name="review_icons"><item quantity="one">%1$d ícone</item><item quantity="other">%1$d ícones</item></plurals>
-    <plurals name="review_icons_pages"><item quantity="one">%1$d ícone em %2$d páginas da doca</item><item quantity="other">%1$d ícones em %2$d páginas da doca</item></plurals>
+    <plurals name="review_icons_pages"><item quantity="one">%1$d ícone em %2$d páginas da dock</item><item quantity="other">%1$d ícones em %2$d páginas da dock</item></plurals>
     <string name="review_row_widgets">Widgets</string>
     <plurals name="review_columns"><item quantity="one">%1$d coluna</item><item quantity="other">%1$d colunas</item></plurals>
     <plurals name="review_items_count"><item quantity="one">%1$d item</item><item quantity="other">%1$d itens</item></plurals>
@@ -857,9 +857,9 @@
     <string name="sec_drawer_appearance">Aparência &amp; layout</string>
     <string name="sec_drawer_browsing">Navegação &amp; organizar</string>
     <string name="sec_drawer_groups">Grupos &amp; aplicativos</string>
-    <string name="sheet_grid_padding">Grade &amp; preenchimento</string>
+    <string name="sheet_grid_padding">Grade &amp; espaçamento</string>
     <string name="sheet_tab_grid">Grade</string>
-    <string name="sheet_tab_padding">Preenchimento</string>
+    <string name="sheet_tab_padding">Espaçamento</string>
     <string name="sheet_icons_labels">Ícones &amp; rótulos</string>
     <string name="sheet_tab_size">Tamanho</string>
     <string name="sheet_tab_font_color">Fonte &amp; cor</string>
@@ -870,7 +870,7 @@
     <string name="search_bar_off_unused">Não usado enquanto a barra de pesquisa estiver desativada</string>
     <string name="indicator_tap_preview">Toque na prévia para avançar pelas páginas · Página %1$d de 3</string>
     <string name="indicator_plain_info">Pontos iguais; a página ativa acende</string>
-    <string name="indicator_signal_info">Ponto da página ativa na cor de destaque signal</string>
+    <string name="indicator_signal_info">Indicador de página ativa em cor de destaque</string>
     <string name="indicator_dots_info">O ponto ativo se estende em formato de pílula</string>
     <string name="indicator_line_info">Segmento deslizante ao longo de uma barra fina</string>
     <string name="indicator_none_info">Ocultar a linha do indicador de página</string>
@@ -913,7 +913,7 @@
     <string name="status_bar_dark_toggle">Ícones escuros na barra de status</string>
     <string name="indicator_hidden_preview">O indicador de página está oculto</string>
     <string name="widget_frame_summary">%1$d dp de cantos · %2$d%% de preenchimento</string>
-    <string name="grid_padding_suffix">Preenchimento de %1$s</string>
+    <string name="grid_padding_suffix">Espaçamento de %1$s</string>
     <string name="color_follows_theme">Segue o tema</string>
 
 	<!-- Consolidated Settings rows & sheets (Folders, Notification badges) -->
@@ -935,14 +935,14 @@
     <string name="folder_grid_auto_summary">Automático · Ajusta ao conteúdo da pasta</string>
     <string name="folder_grid_custom_summary">%1$s cols · %2$s linhas</string>
     <plurals name="folder_grid_preview_scrolls">
-        <item quantity="one">9 Aplicativos de exemplo · %1$d col × %2$d linha visível · Rolar para o restante</item>
-        <item quantity="other">9 Aplicativos de exemplo · %1$d col × %2$d linhas visíveis · Rolar para o restante</item>
+        <item quantity="one">9 Aplicativos de exemplo · %1$d col. × %2$d lin. visível · Rolar para o restante</item>
+        <item quantity="other">9 Aplicativos de exemplo · %1$d col. × %2$d lin. visíveis · Rolar para o restante</item>
     </plurals>
     <plurals name="folder_grid_preview_fits">
-        <item quantity="one">9 Aplicativos de exemplo · %1$d col × %2$d linha visível · Ajusta tudo perfeitamente</item>
-        <item quantity="other">9 Aplicativos de exemplo · %1$d col × %2$d linhas visíveis · Ajusta tudo perfeitamente</item>
+        <item quantity="one">9 Aplicativos de exemplo · %1$d col. × %2$d lin. visível · Ajusta tudo perfeitamente</item>
+        <item quantity="other">9 Aplicativos de exemplo · %1$d col. × %2$d lin. visíveis · Ajusta tudo perfeitamente</item>
     </plurals>
-    <string name="folder_cols_auto_info">Ajusta o tamanho ao conteúdo automaticamente</string>
+    <string name="folder_cols_auto_info">Se auto ajusta ao conteúdo</string>
     <plurals name="folder_cols_fixed_info">
         <item quantity="one">Fixo %1$d Coluna na largura</item>
         <item quantity="other">Fixo %1$d Colunas na largura</item>
@@ -1034,7 +1034,7 @@
     <string name="action_tab_launcher">Launcher</string>
     <string name="action_tab_system">Sistema</string>
     <string name="action_tab_apps">Aplicativos</string>
-    <string name="action_open_app_info">Abrir qualquer app instalado</string>
+    <string name="action_open_app_info">Abrir qualquer aplicativo instalado</string>
     <string name="action_shortcut_info">Discagem direta, Nova aba, Escrever, etc.</string>
     <string name="action_jump_page_info">Ir direto para uma página específica</string>
 </resources>
