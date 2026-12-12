@@ -667,8 +667,17 @@ class MainActivity : VulcanActivity() {
                     // Initial layout on a non-zero startPage scrolls straight to workspace.current; only flush on real
                     // movement away from the landing page so frame 1 keeps off-screen items deferred.
                     if (deferredItems.isNotEmpty() && it != workspace.current.toFloat()) flushDeferredRender()
-                    indicator.position = it
-                    wallpaperScroll(it)
+                    val last = (workspace.childCount - 1).coerceAtLeast(0)
+                    val wrapping = workspace.infinite && last > 0 && (it < 0f || it > last)
+                    if (wrapping) {
+                        // Keep the active dot on an endpoint while the wallpaper moves across its full range.
+                        val position = if (it < 0f) -it * last else (last + 1 - it) * last
+                        indicator.position = if (position > last / 2f) last.toFloat() else 0f
+                        wallpaperScroll(position)
+                    } else {
+                        indicator.position = it
+                        wallpaperScroll(it)
+                    }
                 }
                 snapTo(startPage, animate = false)
             }
