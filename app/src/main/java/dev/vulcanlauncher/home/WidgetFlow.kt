@@ -201,30 +201,26 @@ class WidgetFlow(private val a: MainActivity) {
         }
     }
 
-    /** The same-size widget a dragged widget is over: dropped there, they stack. */
+    /** The widget a dragged widget is over, the size it would land at there: dropped there, they stack. */
     fun stackTarget(cell: CellLayout, px: Float, py: Float, payload: Any?): Item? {
         val moving = payload as? Item
         if (!a.drag.dragMoved || moving == null || !moving.isWidget) return null
+        val (w, h) = dropSpan(moving, isDock(cell.page), a.sub, cell.cols, cell.rows)
         val (fx, fy) = cell.cellAt(px, py)
         return cell
             .viewAt(fx, fy)
             ?.let { a.viewItems[it] }
-            ?.takeIf { it != moving && it.isWidget && it.w == moving.w && it.h == moving.h }
+            ?.takeIf { it != moving && it.isWidget && it.w == w && it.h == h }
     }
 
     /** Takes the shown widget out of its stack to the first free spot (this page first), as a widget of its own. */
     fun unstack(item: Item) {
         val id = shownWidget(item)
-        val spot =
-            firstFreeSpot(
-                a.items.filter { !isDock(it.page) },
-                a.pageLayout.pages,
-                a.looks.cols * a.sub,
-                a.looks.rows * a.sub,
-                item.w,
-                item.h,
-                item.page,
-            )
+        val cols = a.looks.cols * a.sub
+        val rows = a.looks.rows * a.sub
+        // A dock stack counts whole dock columns: on home it takes sub-cells.
+        val (w, h) = dropSpan(item, toDock = false, a.sub, cols, rows)
+        val spot = firstFreeSpot(a.items.filter { !isDock(it.page) }, a.pageLayout.pages, cols, rows, w, h, item.page)
         if (spot == null) {
             a.toast(R.string.no_room)
             return
@@ -234,7 +230,7 @@ class WidgetFlow(private val a: MainActivity) {
         stackShown.remove(item.widgetId)
         a.editItems {
             it[i] = item.withWidgets(item.widgetIds - id)!!
-            it += Item(spot.page, spot.x, spot.y, item.w, item.h, widgetId = id)
+            it += Item(spot.page, spot.x, spot.y, w, h, widgetId = id)
         }
         a.workspace.snapTo(spot.page)
     }
