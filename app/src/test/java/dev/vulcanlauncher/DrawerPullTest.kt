@@ -10,6 +10,7 @@ import dev.vulcanlauncher.home.indicatorSpacing
 import dev.vulcanlauncher.home.releasePage
 import dev.vulcanlauncher.home.rubberBand
 import dev.vulcanlauncher.home.snapDuration
+import dev.vulcanlauncher.home.unwrap
 import dev.vulcanlauncher.model.DrawerSort
 import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.GroupType
@@ -66,6 +67,22 @@ class PagingTest {
         assertEquals(4, releasePage(3, 3.55f, 0f, 500f))
         assertEquals(0, releasePage(0, -0.55f, -900f, 500f))
         assertEquals(3, releasePage(3, 3.55f, 900f, 500f))
+    }
+
+    @Test
+    fun interruptedWrapIsReadNearWhereThePageGoes() {
+        // 4 pages of 1000 px. A wrap back from page 0 stopped at -999 (page 3 borrowed) heads for page 2 the short way.
+        assertEquals(3001, unwrap(-999, 2000, 4, 1000))
+        // A wrap on from page 3 stopped at 3999 (page 0 borrowed) heads for page 1 forward from just before 0.
+        assertEquals(-1, unwrap(3999, 1000, 4, 1000))
+        // Wrapping on in the same direction keeps the borrowed side.
+        assertEquals(-999, unwrap(-999, -1000, 4, 1000))
+        assertEquals(3999, unwrap(3999, 4000, 4, 1000))
+        // Settling back on the page it left, or anywhere inside the pages: unchanged.
+        assertEquals(-300, unwrap(-300, 0, 4, 1000))
+        assertEquals(1500, unwrap(1500, 3000, 4, 1000))
+        // 2 pages: the second swipe back from 1 (reached by wrapping back from 0) starts just past page 1, not at -999.
+        assertEquals(1001, unwrap(-999, 1000, 2, 1000))
     }
 
     @Test

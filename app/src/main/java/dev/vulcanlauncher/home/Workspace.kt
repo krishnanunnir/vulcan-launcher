@@ -43,6 +43,20 @@ fun releasePage(from: Int, pos: Float, vx: Float, flingV: Float): Int {
 }
 
 /**
+ * Infinite scroll: a scroll position [x] past either end shows the page borrowed from the other end, so the same view
+ * is also drawn one round ([n] pages of [w] px) away. Returns whichever of the two lies nearer [to], so a wrap
+ * interrupted before it settles is never left a round away from where the page goes next.
+ */
+fun unwrap(x: Int, to: Int, n: Int, w: Int): Int {
+    val round = n * w
+    return when {
+        x < 0 && abs(x + round - to) < abs(x - to) -> x + round
+        x > (n - 1) * w && abs(x - round - to) < abs(x - to) -> x - round
+        else -> x
+    }
+}
+
+/**
  * Launcher3's page-snap duration (ms) for [dist] px on [width]-px pages: 750 ms after a slow release, else timed from
  * the release [velocity] (px/s, at least [minSnapV]) over a distance eased toward half a page.
  */
@@ -217,13 +231,8 @@ class Workspace(context: Context) : ViewGroup(context) {
             }
         anim?.cancel()
         val end = current * width
-        // Keep an interrupted wrap on its short path when the next touch settles on the same page.
-        val destination =
-            when {
-                wraps && scrollX < 0 && current == last -> -width
-                wraps && scrollX > last * width && current == 0 -> childCount * width
-                else -> slot * width
-            }
+        val destination = slot * width
+        if (wraps) scrollTo(unwrap(scrollX, destination, childCount, width), 0)
         if (!animate || width == 0 || scrollX == destination) {
             scrollTo(end, 0)
             return
@@ -255,13 +264,7 @@ class Workspace(context: Context) : ViewGroup(context) {
         // when a non-trivial transition effect is actively moving pages.
         val useLayer = moving && gap == 0f && effect != "simple"
         for (i in 0 until childCount) getChildAt(i).apply {
-            // Borrow the opposite page for one width without duplicating widgets or changing child order.
-            val shift =
-                when {
-                    wraps && l < 0 && i == childCount - 1 -> -childCount * w
-                    wraps && l > (childCount - 1) * w && i == 0 -> childCount * w
-                    else -> 0
-                }
+            val shift = wrapShift(i, l, w)
             val o = (i * w + shift - l) / w.toFloat()
             applyTransform(if (gap > 0f) IDENTITY_TRANSFORM else pageTransform(effect, o))
             if (gap > 0f) translationX = gap * o.coerceIn(-1f, 1f)
@@ -272,11 +275,20 @@ class Workspace(context: Context) : ViewGroup(context) {
         onScroll(l / width.toFloat())
     }
 
+    /** Past either end, the page borrowed from the other end is drawn this many px from its own slot. */
+    private fun wrapShift(i: Int, l: Int, w: Int) =
+        when {
+            // Borrow the opposite page for one width without duplicating widgets or changing child order.
+            wraps && l < 0 && i == childCount - 1 -> -childCount * w
+            wraps && l > (childCount - 1) * w && i == 0 -> childCount * w
+            else -> 0
+        }
+
     /** The item of the current page under ([wx], [wy]) in this view's coordinates, and the point in the item's own. */
     private fun itemAt(wx: Float, wy: Float): Pair<View, FloatArray>? {
         val page = getChildAt(current) as? ViewGroup ?: return null
-        // Into the page's own coordinates: Page margins inset it in its slot (#96).
-        val x = wx - page.left + scrollX
+        // Into the page's own coordinates: Page margins inset it in its slot (#96); a borrowed page sits a round off.
+        val x = wx - page.left - wrapShift(current, scrollX, width) + scrollX
         val y = wy - page.top
         for (i in page.childCount - 1 downTo 0) {
             val c = page.getChildAt(i)
@@ -312,6 +324,12 @@ class Workspace(context: Context) : ViewGroup(context) {
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 anim?.cancel()
+                // A wrap stopped short is drawn at whichever end its mostly shown page really is, so the finger can
+                // take it on either way.
+                if (wraps && width > 0) {
+                    val near = (scrollX + width / 2).floorDiv(width).mod(childCount) * width
+                    scrollTo(unwrap(scrollX, near, childCount, width), 0)
+                }
                 downX = x
                 downY = y
                 startScroll = scrollX
