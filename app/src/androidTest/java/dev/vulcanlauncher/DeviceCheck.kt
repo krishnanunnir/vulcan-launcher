@@ -158,6 +158,7 @@ class DeviceCheck : Instrumentation() {
         if (mode == "touch") return TouchCheck(this).run()
         if (mode == "drawercells") return DrawerCellsCheck(this).run()
         if (mode == "wrap") return wrapCheck(launch())
+        if (mode == "drawerhot") return drawerHotPathCheck(launch())
         val looks = targetContext.getSharedPreferences("looks", Context.MODE_PRIVATE)
         val layout = targetContext.getSharedPreferences("layout", Context.MODE_PRIVATE)
         // The setup is copied to disk before the test touches it: a crash or a killed process skips the finally below,

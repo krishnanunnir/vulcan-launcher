@@ -223,9 +223,11 @@ fun MainActivity.folderTint() =
         0xFFFFFF or
         ((0xE6 * looks.int("folderAlpha") / 100) shl 24)
 
-fun MainActivity.folderIcon(children: List<Item>) =
+fun MainActivity.folderIcon(children: List<Item>) = folderFace(children.take(6).mapNotNull { resolve(it)?.second })
+
+internal fun MainActivity.folderFace(previews: List<Drawable>) =
     FolderIcon(
-        children.take(6).mapNotNull { resolve(it)?.second },
+        previews,
         looks.str("folderPreview"),
         looks.str("folderBg").let { if (it == "icon") "icon:" + looks.str("shape") else it },
         folderTint(),
