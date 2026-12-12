@@ -1037,4 +1037,36 @@
     <string name="action_open_app_info">Abrir qualquer aplicativo instalado</string>
     <string name="action_shortcut_info">Discagem direta, Nova aba, Escrever, etc.</string>
     <string name="action_jump_page_info">Ir direto para uma página específica</string>
+
+	<!-- Language picker (#213) -->
+    <string name="language">Idioma</string>
+    <string name="language_system">Padrão do sistema</string>
+
+	<!-- Drawer folders nested in tabs (#208) -->
+    <string name="folder_tab">Aba da gaveta</string>
+    <string name="folder_tab_default">Padrão (%1$s)</string>
+    <string name="folder_in_tab">%1$s · %2$s</string>
+
+	<!-- Pluggable search bar widget (#185) -->
+    <string name="search_bar_replace">Substitua pelo widget</string>
+    <string name="search_bar_restore">Restaurar a pesquisa do Vulcan</string>
+    <string name="search_bar_home_menu">Menu da tela inicial</string>
+
+	<!-- ColorEditor alpha slider (#168) -->
+    <string name="color_opacity">Opacidade</string>
+
+	<!-- Bottom drawer modes (#180) -->
+    <string name="fillFromBottom_off">Desligado</string>
+    <string name="fillFromBottom_controls">Abas inferiores, lista de cima para baixo</string>
+    <string name="fillFromBottom_on">Abas na parte inferior, preencher de baixo para cima</string>
+
+	<!-- Default dock page (#203) & Action URIs (#165, #149) -->
+    <string name="set_defaultDockPage">Página padrão da dock</string>
+    <string name="action_private">Espaço Privado</string>
+    <string name="private_not_set_up">O Espaço Privado não está configurado neste dispositivo</string>
+    <string name="action_open_url">Abrir %1$s</string>
+    <string name="open_website_item">Abrir site…</string>
+    <string name="open_website_info">Abra um endereço da web no seu navegador</string>
+    <string name="open_website_hint">https://example.com</string>
+    <string name="open_website_invalid">Insira um endereço web http:// ou https:// válido</string>
 </resources>
