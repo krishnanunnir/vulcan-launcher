@@ -138,6 +138,9 @@ data class MemoryBudget(val tier: MemoryTier, val iconBytes: Int, val overscroll
 
 private const val MIB = 1024 * 1024
 
+/** The logcat tag icon decodes are counted under. */
+private const val ICON_LOG = "VulcanIcons"
+
 /** About 1% of usable RAM, bounded on both small and large devices. Keep the existing stretch-effect policy. */
 fun memoryBudget(totalMemBytes: Long, lowRam: Boolean): MemoryBudget {
     val tier =
@@ -646,8 +649,8 @@ class AppRepo(
                 Triple(generation, icons, appCache)
             }
         // `adb shell setprop log.tag.VulcanIcons DEBUG` counts decodes, and shows any left on the UI thread.
-        if (android.util.Log.isLoggable("VulcanIcons", android.util.Log.DEBUG))
-            android.util.Log.d("VulcanIcons", "${if (expected == null) "ui" else "bg"} ${a.key}")
+        if (android.util.Log.isLoggable(ICON_LOG, android.util.Log.DEBUG))
+            android.util.Log.d(ICON_LOG, "${if (expected == null) "ui" else "bg"} ${a.key}")
         val custom = synchronized(customs) { customs.optJSONObject(a.key)?.optString("icon") } ?: ""
         val dated = dateIcons["${a.pkg}/${a.cls}"]?.takeIf { a.info.user == Process.myUserHandle() }
         val day = if (dated != null) java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH) else 0
