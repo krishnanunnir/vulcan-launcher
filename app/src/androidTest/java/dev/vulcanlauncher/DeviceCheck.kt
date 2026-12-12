@@ -25,7 +25,8 @@ import kotlin.math.sin
  * check import for the import check, -e check readable for the readable backup, -e check pages for the page overview,
  * -e check homestate for overlays across rebuilds, -e check touch for who owns each touch, -e check drawercells for the
  * drawer's cell size through a search) Disposable emulator only: -e check issues / openissues [-e cases '#33,#34']
- * (issue audits), -e check persona, -e check iconcache for app switches and pressure during disk warmup.
+ * (issue audits), -e check persona, -e check iconcache for app switches and pressure during disk warmup, -e check
+ * review for the 0.36 review fixes.
  */
 class DeviceCheck : Instrumentation() {
     private var mode = "gestures"
@@ -237,6 +238,7 @@ class DeviceCheck : Instrumentation() {
         if (mode == "drawercells") return DrawerCellsCheck(this).run()
         if (mode == "wrap") return wrapCheck(launch())
         if (mode == "drawerhot") return drawerHotPathCheck(launch())
+        if (mode == "review") return ReviewCheck(this).run().let { (code, out) -> finish(code, out) }
         val looks = targetContext.getSharedPreferences("looks", Context.MODE_PRIVATE)
         val layout = targetContext.getSharedPreferences("layout", Context.MODE_PRIVATE)
         // The setup is copied to disk before the test touches it: a crash or a killed process skips the finally below,
