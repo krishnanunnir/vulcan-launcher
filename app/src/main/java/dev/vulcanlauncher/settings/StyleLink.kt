@@ -16,6 +16,7 @@ import dev.vulcanlauncher.model.accepts
 import dev.vulcanlauncher.model.actionName
 import dev.vulcanlauncher.model.choiceName
 import dev.vulcanlauncher.model.normalizeSettingValue
+import dev.vulcanlauncher.model.takesAlpha
 import dev.vulcanlauncher.ui.field
 import dev.vulcanlauncher.ui.text
 import java.util.Base64
@@ -37,12 +38,14 @@ fun styleLink(value: (Choice) -> String): String {
 }
 
 /**
- * Only portable, recognised settings can be shared or applied. App and shortcut actions carry a device's profile ID.
+ * Only portable, recognised settings can be shared or applied. App and shortcut actions carry a device's profile ID. A
+ * colour is opaque #RRGGBB, unless the colour editor lets it be see-through.
  */
 private fun Choice.shareable(value: String) =
     !value.startsWith("app:") &&
         !value.startsWith("shortcut:") &&
-        (!value.startsWith("#") || value.length == 7) &&
+        !value.startsWith("url:") &&
+        (!value.startsWith("#") || value.length == 7 || (takesAlpha && value.length == 9)) &&
         accepts(value)
 
 /** Null means an unreadable link; an empty map is a readable link with no supported changes. Never fetches the URL. */

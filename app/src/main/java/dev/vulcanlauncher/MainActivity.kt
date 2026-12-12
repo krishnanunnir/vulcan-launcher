@@ -376,20 +376,22 @@ class MainActivity : VulcanActivity() {
                 .onFailure { android.util.Log.w("Vulcan", "can't list widget IDs", it) }
                 .getOrNull()
                 ?.let { ids ->
-                    val kept = keepWidgets(items) { it in ids }
+                    // An ID with no widget bound to it (a pin before 0.36 accepted without binding) draws nothing and
+                    // only holds its cells.
+                    val live = { id: Int -> id in ids && awm.getAppWidgetInfo(id) != null }
+                    val kept = keepWidgets(items, live)
                     if (kept != items) {
                         cutTouch()
-                        editLayout(automatic = true) { l -> l.copy(items = keepWidgets(l.items) { it in ids }) }
+                        editLayout(automatic = true) { l -> l.copy(items = keepWidgets(l.items, live)) }
+                    }
+                    val searchId = widgetFlow.searchBarWidgetId
+                    if (searchId > 0 && searchId !in ids) {
+                        store.data.edit().remove(dev.vulcanlauncher.home.SEARCH_WIDGET_ID).apply()
+                        rebuild()
                     }
                     // Widget IDs no item holds (the process died mid-flow, a pin failed, an undo bar was cut short)
-                    // still get updates from their providers: free them. Check stored items too (PinActivity may have
-                    // pinned while paused) and any widget waiting on an active Undo snackbar.
-                    val held =
-                        items.flatMap { it.widgetIds } +
-                            store.load(sub).items.flatMap { it.widgetIds } +
-                            nowCards().flatMap { it.widgetIds } +
-                            widgetFlow.undoWidgetIds +
-                            listOfNotNull(widgetFlow.pendingWidget?.first)
+                    // still get updates from their providers: free them.
+                    val held = widgetFlow.heldWidgetIds()
                     ids.filter { it !in held }.forEach(host::deleteAppWidgetId)
                 }
     }
@@ -667,8 +669,17 @@ class MainActivity : VulcanActivity() {
                     // Initial layout on a non-zero startPage scrolls straight to workspace.current; only flush on real
                     // movement away from the landing page so frame 1 keeps off-screen items deferred.
                     if (deferredItems.isNotEmpty() && it != workspace.current.toFloat()) flushDeferredRender()
-                    indicator.position = it
-                    wallpaperScroll(it)
+                    val last = (workspace.childCount - 1).coerceAtLeast(0)
+                    val wrapping = workspace.infinite && last > 0 && (it < 0f || it > last)
+                    if (wrapping) {
+                        // Keep the active dot on an endpoint while the wallpaper moves across its full range.
+                        val position = if (it < 0f) -it * last else (last + 1 - it) * last
+                        indicator.position = if (position > last / 2f) last.toFloat() else 0f
+                        wallpaperScroll(position)
+                    } else {
+                        indicator.position = it
+                        wallpaperScroll(it)
+                    }
                 }
                 snapTo(startPage, animate = false)
             }
@@ -799,6 +810,7 @@ class MainActivity : VulcanActivity() {
             Workspace(this).apply {
                 dockPages.forEach { addView(it) }
                 infinite = looks.on("infiniteScroll") && looks.dockPages > 1
+                snapTo(defaultDockPage(), animate = false)
                 onGesture = gesture
                 onScroll = { if (deferredItems.isNotEmpty()) flushDeferredRender() }
             }
@@ -1101,10 +1113,10 @@ class MainActivity : VulcanActivity() {
         }
         if ((overlay?.view as? NowPanel)?.isClosing == true) closeOverlay(animate = false)
         chrome.reconcile(snapAnimations = true)
-        // On ordinary app switches, keep the drawer's laid-out views and the tier's warm icon working set so returning
-        // to home and opening the drawer stays instant; release only cheap transient state (Now preview, search cache,
-        // neighbor peek). Deeper eviction waits for onTrimMemory(TRIM_MEMORY_BACKGROUND).
-        trimForStop()
+        // An ordinary app switch keeps every icon, the icon pack and the drawer as they are, so coming back and opening
+        // the drawer decodes nothing (#218); the Now page is built afresh on resume anyway. Eviction waits for
+        // onTrimMemory(TRIM_MEMORY_BACKGROUND).
+        nowAhead.clear()
         // Daily automatic backup, kept privately on the device and offered in Backup & restore.
         // Once a day (not on every stop) so a reset or bad change can't overwrite the last good copy straight away.
         // Runs off the UI thread so disk reads, writes and fsync never stall onStop.
@@ -1117,45 +1129,17 @@ class MainActivity : VulcanActivity() {
         }
     }
 
-    /** Light cleanup on ordinary app switches (`onStop`): drops transient caches without tearing down warm views. */
-    private fun trimForStop() {
-        if (!::repo.isInitialized) return
-        repo.trimHidden()
-        nowAhead.clear()
-        drawerOrNull?.trimMemory(releaseViews = false)
-    }
-
     /**
-     * Deeper cleanup when Android signals real memory pressure via [onTrimMemory]. Handles Android 14+'s two active
-     * levels (`TRIM_MEMORY_UI_HIDDEN` and `TRIM_MEMORY_BACKGROUND`), Android 8–13 foreground pressure
-     * (`TRIM_MEMORY_RUNNING_LOW` / `RUNNING_CRITICAL`), and legacy `TRIM_MEMORY_COMPLETE`. Never forces GC on ordinary
-     * `onStop()` switches; nudges GC off-thread only on real background pressure so unreachable `AHardwareBuffer`s
-     * actually reclaim when the OS asks for memory back.
+     * Cleanup when Android signals real memory pressure (`TRIM_MEMORY_BACKGROUND`, legacy `TRIM_MEMORY_COMPLETE`):
+     * release the retained bitmaps and hidden views. Let Android schedule collection.
      */
-    private fun trimForPressure(background: Boolean, complete: Boolean) {
-        if (!::repo.isInitialized) return
-        val inForeground = activeCount > 0
-        var released =
-            when {
-                complete -> repo.evictAllIcons()
-                background -> repo.trimBackground()
-                else -> repo.trimHidden()
-            }
-        if (::icons.isInitialized) {
-            val dropped =
-                if (background || complete) icons.trim(all = complete || !inForeground)
-                else if (!inForeground) icons.dropPacks() else false
-            if (dropped) released = true
-        }
+    private fun trimForPressure(complete: Boolean) {
+        repo.evictAllIcons()
+        if (::icons.isInitialized) icons.trim(all = complete || activeCount == 0)
         nowAhead.clear()
-        if (background || complete) {
-            dev.vulcanlauncher.icons.IconImage.clearShadows()
-            badges.clear()
-            if (drawerOrNull?.let { it.trimMemory(releaseViews = !it.visible) } == true) released = true
-            if (released && !inForeground) autoBackupWorker.execute { Runtime.getRuntime().gc() }
-        } else {
-            drawerOrNull?.trimMemory(releaseViews = false)
-        }
+        dev.vulcanlauncher.icons.IconImage.clearShadows()
+        badges.clear()
+        drawerOrNull?.let { it.trimMemory(releaseViews = !it.visible) }
     }
 
     @Suppress("DEPRECATION")
@@ -1163,11 +1147,9 @@ class MainActivity : VulcanActivity() {
         super.onTrimMemory(level)
         if (!::repo.isInitialized) return // handed off to home in onCreate
         when {
-            level >= TRIM_MEMORY_UI_HIDDEN ->
-                trimForPressure(
-                    background = level >= TRIM_MEMORY_BACKGROUND,
-                    complete = level >= TRIM_MEMORY_COMPLETE,
-                )
+            level >= TRIM_MEMORY_BACKGROUND -> trimForPressure(complete = level >= TRIM_MEMORY_COMPLETE)
+            // Every app switch: nothing to drop, see onStop (#218).
+            level >= TRIM_MEMORY_UI_HIDDEN -> Unit
             // Android 8–13 foreground pressure (not delivered on API 34+).
             level >= TRIM_MEMORY_RUNNING_CRITICAL -> {
                 repo.evictAllIcons()
@@ -1177,7 +1159,6 @@ class MainActivity : VulcanActivity() {
                 nowAhead.clear()
             }
             level >= TRIM_MEMORY_RUNNING_LOW -> {
-                repo.trimHidden()
                 if (::icons.isInitialized && activeCount == 0) icons.dropPacks()
                 nowAhead.clear()
             }
@@ -1185,6 +1166,7 @@ class MainActivity : VulcanActivity() {
     }
 
     /** Between onResume and onPause: home is what the user sees. */
+    @Volatile
     var resumed = false
         private set
 
@@ -1216,6 +1198,9 @@ class MainActivity : VulcanActivity() {
         if (overlay?.kind != OverlayKind.NOW) nowAhead.prepare()
         chrome.reconcile(snapAnimations = true)
         depth.applySystemBarAppearance(force = true)
+        // Every resume, not only the first: a restyle or memory pressure may have emptied the cache since. Last, so a
+        // rebuild above can't drop it with the views it replaced.
+        afterLayout(root) { repo.warm { resumed } }
     }
 
     /** Takes [items] from the store, where PinActivity may have added something meanwhile. */
@@ -1349,11 +1334,26 @@ class MainActivity : VulcanActivity() {
             onHome -> {
                 val action = looks.str("homeButton")
                 val main = pageLayout.defaultPage.coerceAtMost(pageLayout.pages - 1)
-                if (looks.on("homeFirst") && workspace.current != main) workspace.snapTo(main)
-                else homeMenus.perform(action)
+                val dockDefault = defaultDockPage()
+                val offHome = workspace.current != main
+                // A dock that isn't showing (Toggle dock flips the setting) isn't seen to move: it doesn't take the
+                // press.
+                val offDock = looks.dockOn != chrome.dockToggled && looks.dockPages > 1 && dock.current != dockDefault
+                if (looks.on("homeFirst") && (offHome || offDock)) goDefaultPages() else homeMenus.perform(action)
             }
         }
         chrome.reconcile()
+    }
+
+    /** 0-based default dock page, clamped to the current dock page count (#203). */
+    fun defaultDockPage(): Int =
+        store.data.getInt(dev.vulcanlauncher.model.DEFAULT_DOCK_PAGE, 0).coerceIn(0, maxOf(0, looks.dockPages - 1))
+
+    /** Snaps both the home workspace and multi-page dock back to their default pages (#203). */
+    fun goDefaultPages() {
+        val main = pageLayout.defaultPage.coerceAtMost(pageLayout.pages - 1)
+        workspace.snapTo(main)
+        if (looks.dockOn && looks.dockPages > 1) dock.snapTo(defaultDockPage())
     }
 
     /**
@@ -1464,6 +1464,13 @@ class MainActivity : VulcanActivity() {
                             },
                     )
                 }
+                // The widget replacing the search bar went with it: Vulcan's bar comes back.
+                // The widget service may not have dropped the provider yet, so its package is checked too.
+                widgetFlow.searchBarWidgetId.let {
+                    val info = if (it > 0) awm.getAppWidgetInfo(it) else return@let
+                    if (info == null || (info.provider.packageName == pkg && info.profile == user))
+                        widgetFlow.setSearchBarWidget(-1)
+                }
                 reload(listOf(pkg))
             }
 
@@ -1503,6 +1510,10 @@ class MainActivity : VulcanActivity() {
                 if (isDestroyed) return@Runnable
                 val iconPkgs = changed.toList().also { changed.clear() }
                 val statePkgs = stateOnly.toList().also { stateOnly.clear() }
+                // The icon pack itself was updated, removed or put back: build home again, as after choosing it, so
+                // every icon re-resolves against the pack as it is now (its version is part of Icons.signature) instead
+                // of the map parsed from the old one, which is otherwise held until memory pressure.
+                if (looks.iconPack.let { it.isNotEmpty() && it in iconPkgs }) stale = true
                 val allPkgs = if (statePkgs.isEmpty()) iconPkgs else iconPkgs + statePkgs
                 var homeAffected = redraw || (items + items.flatMap { it.children }).any { it.pkg in allPkgs }
                 if (homeAffected) cutTouch()
@@ -1696,7 +1707,10 @@ class MainActivity : VulcanActivity() {
             // root isn't attached yet during build(): root.post queues until after frame 1's performTraversals.
             if (hasRoot) root.post(r) else mainHandler.post(r)
         }
-        widgetFlow.keepViews((items + nowCards()).flatMap { it.widgetIds }.toSet())
+        widgetFlow.keepViews(
+            (items + nowCards()).flatMap { it.widgetIds }.toSet() +
+                setOfNotNull(widgetFlow.searchBarWidgetId.takeIf { it > 0 }),
+        )
         badges.update()
         glance.update()
         folderFx.settle()
@@ -1732,6 +1746,7 @@ class MainActivity : VulcanActivity() {
                                 when {
                                     item.action.startsWith("page:") -> "carousel"
                                     item.action.startsWith("app:") -> "apps"
+                                    item.action.startsWith("url:") -> "globe"
                                     else -> ACTION_SYMBOLS[item.action] ?: "bolt"
                                 },
                             ))
@@ -1850,16 +1865,15 @@ class MainActivity : VulcanActivity() {
         )
     }
 
-    /** Puts an item on the first free spot, starting at the current page. */
+    /** Puts an item on the first free spot, starting at the current page; on a new last page when they are all full. */
     fun addItem(item: Item, quiet: Boolean = false): Boolean {
-        val home = items.filter { !isDock(it.page) }
-        val spot =
-            firstFreeSpot(home, pageLayout.pages, looks.cols * sub, looks.rows * sub, item.w, item.h, workspace.current)
-        if (spot == null) {
+        val room = pageLayout.roomFor(item.w, item.h, looks.cols * sub, looks.rows * sub, workspace.current)
+        if (room == null) {
             if (!quiet) toast(R.string.no_room)
             return false
         }
-        editItems { it += item.copy(page = spot.page, x = spot.x, y = spot.y) }
+        val (roomy, spot) = room
+        editLayout { roomy.copy(items = roomy.items + item.copy(page = spot.page, x = spot.x, y = spot.y)) }
         if (!quiet) toast(R.string.added_to_home)
         return true
     }

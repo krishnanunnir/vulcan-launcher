@@ -61,7 +61,27 @@ abstract class FilterL10nResTask : DefaultTask() {
                 }
             }
 
+        fun bcp47LocaleTag(dirName: String): String? {
+            val m = localeDir.matchEntire(dirName) ?: return null
+            fun normLang(l: String) =
+                when (l.lowercase()) {
+                    "iw" -> "he"
+                    "in" -> "id"
+                    "ji" -> "yi"
+                    else -> l.lowercase()
+                }
+            val bcp = m.groupValues[3]
+            if (bcp.isNotEmpty()) {
+                val parts = bcp.split("+").filter { it.isNotEmpty() }
+                return (listOf(normLang(parts[0])) + parts.drop(1)).joinToString("-")
+            }
+            val lang = normLang(m.groupValues[1])
+            val region = m.groupValues[2].uppercase()
+            return if (region.isEmpty()) lang else "$lang-$region"
+        }
+
         val dbf = DocumentBuilderFactory.newInstance()
+        val localeTags = LinkedHashSet<String>().apply { add("en") }
         for (dir in src.listFiles().orEmpty().sortedBy { it.name }) {
             if (!dir.isDirectory) continue
             val isLocaleValues = localeDir.matches(dir.name)
@@ -70,6 +90,7 @@ abstract class FilterL10nResTask : DefaultTask() {
             for (f in dir.listFiles().orEmpty().sortedBy { it.name }) {
                 if (!f.isFile) continue
                 if (isLocaleValues && f.name == "strings.xml") {
+                    bcp47LocaleTag(dir.name)?.let { localeTags += it }
                     val doc = dbf.newDocumentBuilder().parse(f)
                     val strings = doc.getElementsByTagName("string")
                     val kept = ArrayList<Pair<String, String>>()
@@ -93,6 +114,17 @@ abstract class FilterL10nResTask : DefaultTask() {
             }
             if (destDir.listFiles().isNullOrEmpty()) destDir.delete()
         }
+
+        // Generate res/xml/locales_config.xml from the same values-* scan as assets/l10n/index so Android 13+
+        // per-app language settings stay automatically in sync with every bundled translation (#213).
+        val xmlDir = File(out, "xml").apply { mkdirs() }
+        val localeConfig = buildString {
+            append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n")
+            append("<locale-config xmlns:android=\"http://schemas.android.com/apk/res/android\">\n")
+            for (tag in localeTags) append("    <locale android:name=\"").append(tag).append("\" />\n")
+            append("</locale-config>\n")
+        }
+        File(xmlDir, "locales_config.xml").writeText(localeConfig, Charsets.UTF_8)
     }
 }
 
@@ -320,6 +352,11 @@ android {
     dependenciesInfo {
         includeInApk = false
         includeInBundle = false
+    }
+
+    // Keep all locales in Play App Bundles so the in-app and per-app language picker can switch to any language.
+    bundle {
+        language { enableSplit = false }
     }
 
     // Release signing comes from keystore.properties (git-ignored, outside the repo's history). Without it,

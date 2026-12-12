@@ -634,6 +634,14 @@ private fun SettingsActivity.settingsHome(page: LinearLayout): (String) -> Unit 
         getString(R.string.panel_launcher),
         listOf(
             listItem(
+                symbol("globe", m3.onPrimaryContainer),
+                getString(R.string.language),
+                L10n.currentLanguageTag(this)?.let(L10n::nativeLanguageName) ?: getString(R.string.language_system),
+                tonalIcon = true,
+            ) {
+                pickLanguage()
+            },
+            listItem(
                 symbol("archive", m3.onPrimaryContainer),
                 getString(R.string.backup_restore),
                 getString(R.string.backup_restore_info),
@@ -685,6 +693,26 @@ private fun SettingsActivity.settingsHome(page: LinearLayout): (String) -> Unit 
         ),
     )
     return search
+}
+
+private fun SettingsActivity.pickLanguage() {
+    val tags = L10n.availableLanguages(resources)
+    val current = L10n.currentLanguageTag(this)
+    val selected = if (current == null) 0 else (L10n.matchLanguageIndex(current, tags) + 1).coerceAtLeast(0)
+    val labels = (listOf(getString(R.string.language_system)) + tags.map(L10n::nativeLanguageName)).toTypedArray()
+    sheet()
+        .setTitle(R.string.language)
+        .setSingleChoiceItems(labels, selected) { d, which ->
+            d.dismiss()
+            val next = if (which == 0) null else tags[which - 1]
+            if (next == current) return@setSingleChoiceItems
+            L10n.setLanguage(this, next)
+            if (android.os.Build.VERSION.SDK_INT < 33) {
+                MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.recreate()
+                recreate()
+            }
+        }
+        .show()
 }
 
 private val SettingsActivity.versionName

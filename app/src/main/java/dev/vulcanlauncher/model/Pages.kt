@@ -1,5 +1,6 @@
 package dev.vulcanlauncher.model
 
+import dev.vulcanlauncher.home.firstFreeSpot
 import dev.vulcanlauncher.home.movePage
 import dev.vulcanlauncher.home.removePage
 import dev.vulcanlauncher.home.settlePages
@@ -48,6 +49,19 @@ data class PageLayout(val items: List<Item>, val pages: Int, val defaultPage: In
         // Never the default page: the Home button would land somewhere else, unasked.
         val (kept, n, gone) = settlePages(items, pages, from?.takeIf { it != default })
         return PageLayout(kept, n, if (gone < 0) default.coerceAtMost(n - 1) else shifted(gone, n)) to gone
+    }
+
+    /**
+     * Where a new [w]×[h] home item goes: the first free spot from [page] on, or the corner of a page added after the
+     * last when they are all full. Null when it fits no page or there are [MAX_PAGES] already. The layout returned has
+     * the page, not the item.
+     */
+    fun roomFor(w: Int, h: Int, cols: Int, rows: Int, page: Int = 0): Pair<PageLayout, Item>? {
+        firstFreeSpot(items, pages, cols, rows, w, h, page)?.let {
+            return this to it
+        }
+        if (pages >= MAX_PAGES || w > cols || h > rows) return null
+        return addPage() to Item(pages, 0, 0, w, h)
     }
 
     private fun shifted(removed: Int, n: Int) = (if (default > removed) default - 1 else default).coerceIn(0, n - 1)

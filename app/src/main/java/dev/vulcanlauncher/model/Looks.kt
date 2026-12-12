@@ -67,6 +67,10 @@ fun Choice.intOf(v: String?): Int {
     return if (bounds == null) n else n.coerceIn(bounds.first, bounds.last)
 }
 
+/** Whether this colour setting takes a see-through #AARRGGBB in the colour editor: only the search bar's. */
+val Choice.takesAlpha
+    get() = key == "searchColor"
+
 /** What value [i] is called on screen; [text] reads a string resource. */
 fun Choice.name(i: Int, text: (Int) -> String): String =
     names.getOrNull(i)?.takeIf { it != 0 }?.let(text) ?: shown.getOrElse(i) { "" }
@@ -451,7 +455,15 @@ val LOOKS =
         ),
         percent(DRAWER, "drawerAlpha", R.string.set_drawerAlpha, "100"),
         Choice(DRAWER, "drawerSort", R.string.set_drawerSort, "az", SORTS, SORT_NAMES),
-        onOff(DRAWER, "fillFromBottom", R.string.set_fillFromBottom, false, R.string.set_fillFromBottom_info),
+        Choice(
+            DRAWER,
+            "fillFromBottom",
+            R.string.set_fillFromBottom,
+            "off",
+            listOf("off", "controls", "on"),
+            listOf(R.string.fillFromBottom_off, R.string.fillFromBottom_controls, R.string.fillFromBottom_on),
+            info = R.string.set_fillFromBottom_info,
+        ),
         onOff(DRAWER, "frequent", R.string.set_frequent, true),
         onOff(DRAWER, "showKeyboard", R.string.set_showKeyboard, false),
         onOff(DRAWER, "pullToSearch", R.string.set_pullToSearch, false, R.string.set_pullToSearch_info),

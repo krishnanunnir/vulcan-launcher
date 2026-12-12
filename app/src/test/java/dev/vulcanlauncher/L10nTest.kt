@@ -121,4 +121,22 @@ class L10nTest {
         assertEquals(listOf("id"), L10n.resolveLocaleTags(listOf(Locale("in", "ID")), withExtras)?.tags)
         assertEquals(listOf("yi"), L10n.resolveLocaleTags(listOf(Locale("ji")), withExtras)?.tags)
     }
+
+    @Test
+    fun languageListNormalizationAndMatching() {
+        assertEquals("zh-CN", L10n.normalizeBcp47("zh-cn"))
+        assertEquals("pt-BR", L10n.normalizeBcp47("pt_br"))
+        assertEquals("sr-Latn", L10n.normalizeBcp47("sr-latn"))
+        assertEquals("he", L10n.normalizeBcp47("iw"))
+
+        val langs = L10n.availableLanguages(setOf("zh-cn", "de", "fr", "pt"))
+        assertEquals(listOf("en", "de", "fr", "pt", "zh-CN"), langs)
+
+        assertEquals(0, L10n.matchLanguageIndex("en-GB", langs))
+        assertEquals(1, L10n.matchLanguageIndex("de-AT", langs))
+        assertEquals(4, L10n.matchLanguageIndex("zh-CN", langs))
+        assertEquals(-1, L10n.matchLanguageIndex(null, langs))
+        assertEquals("English", L10n.nativeLanguageName("en"))
+        assertEquals("Deutsch", L10n.nativeLanguageName("de"))
+    }
 }

@@ -56,17 +56,20 @@ fun fitItems(
     fun free(i: Item) =
         fits(i) && placed.none { it.page == i.page && overlaps(i.x, i.y, i.w, i.h, it.x, it.y, it.w, it.h) }
     for (item in items.filterNot(::stays)) {
-        val w = (if (isDock(item.page)) sub else item.w).coerceAtMost(cols)
-        val h = (if (isDock(item.page)) sub else item.h).coerceAtMost(rows)
+        val homeW = (if (isDock(item.page)) item.w * sub else item.w).coerceIn(1, cols)
+        val homeH = (if (isDock(item.page)) sub else item.h).coerceIn(1, rows)
+        val dockW = item.w.coerceIn(1, maxOf(1, dockCols))
         val dockSpots =
-            if (isDock(item.page) && item.w == 1)
-                (0 until dockPages).flatMap { p -> (0 until dockCols).map { item.copy(page = -1 - p, x = it, y = 0) } }
+            if (isDock(item.page) && dockCols > 0)
+                (0 until dockPages).flatMap { p ->
+                    (0..dockCols - dockW).map { item.copy(page = -1 - p, x = it, y = 0, w = dockW, h = 1) }
+                }
             else emptyList()
         val pageOrder = (listOf(item.page) + (0 until pages)).filter { it in 0 until pages }.distinct()
         val homeSpots =
             pageOrder.asSequence().flatMap { p ->
                 (0 until rows).asSequence().flatMap { y ->
-                    (0 until cols).asSequence().map { x -> item.copy(page = p, x = x, y = y, w = w, h = h) }
+                    (0 until cols).asSequence().map { x -> item.copy(page = p, x = x, y = y, w = homeW, h = homeH) }
                 }
             }
         placed += (dockSpots.asSequence() + homeSpots).firstOrNull(::free) ?: item
@@ -225,7 +228,8 @@ class CellLayout(context: Context, val cols: Int, val rows: Int, val page: Int, 
 
     private val tmpRect = RectF()
 
-    private fun cellRect(x: Int, y: Int, w: Int, h: Int, inset: Float): RectF {
+    /** Where the [w]×[h] span at ([x], [y]) is drawn, in px from this view's corner. Shared: copy it to keep it. */
+    fun cellRect(x: Int, y: Int, w: Int, h: Int, inset: Float = 0f): RectF {
         if (transposed)
             tmpRect.set(
                 (y * cellH).toFloat(),
@@ -263,7 +267,7 @@ class CellLayout(context: Context, val cols: Int, val rows: Int, val page: Int, 
         get() = (if (transposed) width else height) / rows
 
     /** Right to left: column 0 is on the right. Not the transposed dock, which runs top to bottom. */
-    private val mirrored
+    val mirrored
         get() = !transposed && layoutDirection == LAYOUT_DIRECTION_RTL
 
     /** Left edge (px) of a [w]-column span starting at column [x]. */

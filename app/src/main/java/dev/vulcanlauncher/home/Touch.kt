@@ -145,6 +145,13 @@ class PointerTrack {
     }
 
     fun onEvent(ev: MotionEvent) {
+        // MOVE cannot change the active pointer. Read its coordinates directly instead of allocating three arrays.
+        if (ev.actionMasked == MotionEvent.ACTION_MOVE) {
+            val i = ev.findPointerIndex(id).coerceAtLeast(0)
+            x = ev.getX(i) + ox
+            y = ev.getY(i) + oy
+            return
+        }
         val n = ev.pointerCount
         onEvent(
             ev.actionMasked,

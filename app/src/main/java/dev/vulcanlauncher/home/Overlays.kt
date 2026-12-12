@@ -141,7 +141,9 @@ fun MainActivity.showUndo(item: Item, finalize: () -> Unit) {
             !validPage ||
                 items.any { it.page == item.page && overlaps(item.x, item.y, item.w, item.h, it.x, it.y, it.w, it.h) }
         if (occupied) {
-            if (!addItem(if (isDock(item.page)) item.copy(w = sub, h = sub) else item, quiet = true)) {
+            // A dock item counts whole dock columns: on home it takes sub-cells.
+            val (w, h) = dropSpan(item, toDock = false, sub, looks.cols * sub, looks.rows * sub)
+            if (!addItem(if (isDock(item.page)) item.copy(w = w, h = h) else item, quiet = true)) {
                 finalize()
                 toast(R.string.no_room)
             }

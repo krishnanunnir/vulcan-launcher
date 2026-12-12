@@ -1044,4 +1044,36 @@
     <string name="action_open_app_info">Launch any installed app</string>
     <string name="action_shortcut_info">Direct dial, New tab, Compose, etc.</string>
     <string name="action_jump_page_info">Switch straight to a specific home page</string>
+
+    <!-- Language picker (#213) -->
+    <string name="language">Language</string>
+    <string name="language_system">System default</string>
+
+    <!-- Drawer folders nested in tabs (#208) -->
+    <string name="folder_tab">Drawer tab</string>
+    <string name="folder_tab_default">Default (%1$s)</string>
+    <string name="folder_in_tab">%1$s · %2$s</string>
+
+    <!-- Pluggable search bar widget (#185) -->
+    <string name="search_bar_replace">Replace with widget</string>
+    <string name="search_bar_restore">Restore Vulcan search</string>
+    <string name="search_bar_home_menu">Home screen menu</string>
+
+    <!-- ColorEditor alpha slider (#168) -->
+    <string name="color_opacity">Opacity</string>
+
+    <!-- Bottom drawer modes (#180) -->
+    <string name="fillFromBottom_off">Off</string>
+    <string name="fillFromBottom_controls">Bottom tabs, top-to-bottom list</string>
+    <string name="fillFromBottom_on">Bottom tabs, fill from bottom</string>
+
+    <!-- Default dock page (#203) & Action URIs (#165, #149) -->
+    <string name="set_defaultDockPage">Default dock page</string>
+    <string name="action_private">Private Space</string>
+    <string name="private_not_set_up">Private Space is not set up on this device</string>
+    <string name="action_open_url">Open %1$s</string>
+    <string name="open_website_item">Open website…</string>
+    <string name="open_website_info">Open a web address in your browser</string>
+    <string name="open_website_hint">https://example.com</string>
+    <string name="open_website_invalid">Enter a valid http:// or https:// web address</string>
 </resources>

@@ -120,4 +120,20 @@ class PagesTest {
         assertEquals(MAX_CELL, PageLayout(listOf(a.copy(x = -5)), 1, 0).checked().items.single().x)
         assertEquals(three, three.checked())
     }
+
+    @Test
+    fun roomFor() {
+        // A 2×2 grid. A free spot on an existing page is taken, from the page asked for on.
+        val full = PageLayout(listOf(Item(0, 0, 0, 2, 2)), 2, 0)
+        assertEquals(full to Item(1, 0, 0, 1, 1), full.roomFor(1, 1, 2, 2))
+        // Every page full: a page is added after the last and the item goes in its corner.
+        val one = PageLayout(listOf(Item(0, 0, 0, 2, 2)), 1, 0)
+        assertEquals(one.addPage() to Item(1, 0, 0, 2, 1), one.roomFor(2, 1, 2, 2))
+        // No page past the cap, and none for an item larger than a page.
+        val most = PageLayout((0 until MAX_PAGES).map { Item(it, 0, 0, 2, 2) }, MAX_PAGES, 0)
+        assertEquals(null, most.roomFor(1, 1, 2, 2))
+        assertEquals(null, one.roomFor(3, 1, 2, 2))
+        // The dock's items take no home cells.
+        assertEquals(Item(0, 0, 0, 1, 1), PageLayout(listOf(Item(-1, 0, 0, 2, 2)), 1, 0).roomFor(1, 1, 2, 2)?.second)
+    }
 }

@@ -35,6 +35,19 @@ import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import kotlin.math.ceil
 
+/** Where a widget being added will land once Android's bind and setup screens return (#146, #185). */
+enum class WidgetTarget(val key: String) {
+    HOME("home"),
+    NOW("now"),
+    SEARCH_BAR("searchBar");
+
+    companion object {
+        fun of(key: String?) = entries.firstOrNull { it.key == key } ?: HOME
+    }
+}
+
+const val SEARCH_WIDGET_ID = "searchWidgetId"
+
 /**
  * Home-screen widgets: their views and stacks, and the pick, bind, configure and place flow. Owns the state of a widget
  * mid-setup.
@@ -69,11 +82,18 @@ class WidgetFlow(private val a: MainActivity) {
         widgetFrames.keys.retainAll(ids)
     }
 
-    @Suppress("DEPRECATION")
     fun widgetView(item: Item): View? {
         val info = a.awm.getAppWidgetInfo(item.widgetId) ?: return null
+        // Android's own widget padding, scaled by Widget padding (0–200%, as Lawnchair; #121). Changing it rebuilds
+        // home.
+        return hostFrame(item.widgetId, info, a.looks.int("widgetPadding") / 100f)
+    }
+
+    /** The frame holding widget [id]'s view, made once and reused; [pad] scales Android's own widget padding. */
+    @Suppress("DEPRECATION")
+    private fun hostFrame(id: Int, info: AppWidgetProviderInfo, pad: Float): WidgetFrame? {
         // A frame that was in a stack still sits in it, moved aside or hidden.
-        widgetFrames[item.widgetId]?.let {
+        widgetFrames[id]?.let {
             (it.parent as? ViewGroup)?.removeView(it)
             it.translationX = 0f
             it.visibility = View.VISIBLE
@@ -81,27 +101,25 @@ class WidgetFlow(private val a: MainActivity) {
         }
         // A widget whose view can't be made leaves its cells empty this time; it must not take home down.
         val hv: AppWidgetHostView =
-            runCatching { a.host.createView(a.applicationContext, item.widgetId, info) }
+            runCatching { a.host.createView(a.applicationContext, id, info) }
                 .onFailure {
                     android.util.Log.w("Vulcan", "widget ${info.provider.flattenToShortString()}: no view", it)
                 }
                 .getOrNull() ?: return null
-        // Android's own widget padding, scaled by Widget padding (0–200%, as Lawnchair; #121). Changing it rebuilds
-        // home.
         val d = AppWidgetHostView.getDefaultPaddingForWidget(a, info.provider, null)
-        val f = a.looks.int("widgetPadding") / 100f
-        hv.setPadding((d.left * f).toInt(), (d.top * f).toInt(), (d.right * f).toInt(), (d.bottom * f).toInt())
+        hv.setPadding((d.left * pad).toInt(), (d.top * pad).toInt(), (d.right * pad).toInt(), (d.bottom * pad).toInt())
         hv.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
             if (r - l != or - ol || b - t != ob - ot) {
                 // On initial layout (0 -> size), AppWidgetHostView already inflated its cached RemoteViews for the
                 // saved size; posting reportSize avoids a redundant ~5 ms RemoteViews#applyActions during frame 1.
+                // The frame outlives a rebuild, so this is checked against the view and not home's lifetime.
                 if (ol == 0 && or == 0 && ot == 0 && ob == 0)
                     hv.post { if (hv.isAttachedToWindow && !a.isDestroyed) reportSize(hv, d) }
                 else reportSize(hv, d)
             }
         }
         roundCorners(hv, a.looks.int("widgetRadius") * a.dp)
-        return WidgetFrame(a).apply { addView(hv) }.also { widgetFrames[item.widgetId] = it }
+        return WidgetFrame(a).apply { addView(hv) }.also { widgetFrames[id] = it }
     }
 
     /** Tells the widget the room it has inside its padding, in dp. [d]: Android's own widget padding. */
@@ -188,30 +206,26 @@ class WidgetFlow(private val a: MainActivity) {
         }
     }
 
-    /** The same-size widget a dragged widget is over: dropped there, they stack. */
+    /** The widget a dragged widget is over, the size it would land at there: dropped there, they stack. */
     fun stackTarget(cell: CellLayout, px: Float, py: Float, payload: Any?): Item? {
         val moving = payload as? Item
         if (!a.drag.dragMoved || moving == null || !moving.isWidget) return null
+        val (w, h) = dropSpan(moving, isDock(cell.page), a.sub, cell.cols, cell.rows)
         val (fx, fy) = cell.cellAt(px, py)
         return cell
             .viewAt(fx, fy)
             ?.let { a.viewItems[it] }
-            ?.takeIf { it != moving && it.isWidget && it.w == moving.w && it.h == moving.h }
+            ?.takeIf { it != moving && it.isWidget && it.w == w && it.h == h }
     }
 
     /** Takes the shown widget out of its stack to the first free spot (this page first), as a widget of its own. */
     fun unstack(item: Item) {
         val id = shownWidget(item)
-        val spot =
-            firstFreeSpot(
-                a.items.filter { !isDock(it.page) },
-                a.pageLayout.pages,
-                a.looks.cols * a.sub,
-                a.looks.rows * a.sub,
-                item.w,
-                item.h,
-                item.page,
-            )
+        val cols = a.looks.cols * a.sub
+        val rows = a.looks.rows * a.sub
+        // A dock stack counts whole dock columns: on home it takes sub-cells.
+        val (w, h) = dropSpan(item, toDock = false, a.sub, cols, rows)
+        val spot = firstFreeSpot(a.items.filter { !isDock(it.page) }, a.pageLayout.pages, cols, rows, w, h, item.page)
         if (spot == null) {
             a.toast(R.string.no_room)
             return
@@ -221,17 +235,65 @@ class WidgetFlow(private val a: MainActivity) {
         stackShown.remove(item.widgetId)
         a.editItems {
             it[i] = item.withWidgets(item.widgetIds - id)!!
-            it += Item(spot.page, spot.x, spot.y, item.w, item.h, widgetId = id)
+            it += Item(spot.page, spot.x, spot.y, w, h, widgetId = id)
         }
         a.workspace.snapTo(spot.page)
     }
 
-    /** The widget being added goes on a Now page card, not home. */
-    // Stored, like pendingWidget: home is recreated under a setup screen by a rotation or a dark mode change.
-    private var widgetToNow: Boolean
-        get() = a.store.data.getBoolean("widgetToNow", false)
+    /** Widget ID currently replacing the built-in home search bar, or -1 when using Vulcan's pill (#185). */
+    val searchBarWidgetId: Int
+        get() = a.store.data.getInt(SEARCH_WIDGET_ID, -1)
+
+    /** Replaces the built-in home search bar with [id] (or restores Vulcan's pill for <= 0) and rebuilds home. */
+    fun setSearchBarWidget(id: Int) {
+        val old = searchBarWidgetId
+        if (old > 0 && old != id) {
+            widgetFrames.remove(old)
+            a.host.deleteAppWidgetId(old)
+        }
+        a.store.data.edit().apply { if (id > 0) putInt(SEARCH_WIDGET_ID, id) else remove(SEARCH_WIDGET_ID) }.apply()
+        a.rebuild()
+    }
+
+    /**
+     * Inflates or reuses the replacement search bar widget inside a zero-padding [WidgetFrame] so it sits flush in the
+     * persistent search bar slot without wasted vertical grid margin (#185). Returns null if unset or uninstalled.
+     */
+    fun searchBarWidgetView(): View? {
+        val id = searchBarWidgetId
+        if (id <= 0) return null
+        val info = a.awm.getAppWidgetInfo(id) ?: return null
+        return hostFrame(id, info, 0f)?.apply {
+            setOnLongClickListener {
+                a.searchBarMenu()
+                true
+            }
+        }
+    }
+
+    /** Every widget ID referenced anywhere in Vulcan, used by both view caching and orphan cleanup. */
+    fun heldWidgetIds(): Set<Int> = buildSet {
+        a.items.forEach { addAll(it.widgetIds) }
+        a.store.load(a.sub).items.forEach { addAll(it.widgetIds) }
+        a.nowCards().forEach { addAll(it.widgetIds) }
+        addAll(undoWidgetIds)
+        pendingWidget?.first?.let(::add)
+        searchBarWidgetId.takeIf { it > 0 }?.let(::add)
+    }
+
+    /** Where the widget being added will land, persisted across activity restarts during bind/configure. */
+    private var widgetTarget: WidgetTarget
+        get() {
+            val saved = a.store.data.getString("widgetTarget", null)
+            return if (saved != null) WidgetTarget.of(saved)
+            else if (a.store.data.getBoolean("widgetToNow", false)) WidgetTarget.NOW else WidgetTarget.HOME
+        }
         set(v) {
-            a.store.data.edit().putBoolean("widgetToNow", v).apply()
+            a.store.data
+                .edit()
+                .putString("widgetTarget", v.key)
+                .putBoolean("widgetToNow", v == WidgetTarget.NOW)
+                .apply()
         }
 
     /**
@@ -258,14 +320,19 @@ class WidgetFlow(private val a: MainActivity) {
         return "${app.pkg} ${app.serial}" in known
     }
 
-    /** [pkg] and [user]: only that app's widgets. [toNow]: for a Now page card. */
-    fun pickWidget(pkg: String? = null, toNow: Boolean = false, user: android.os.UserHandle? = null) {
+    /** [pkg] and [user]: only that app's widgets. [target]: where the picked widget lands. */
+    fun pickWidget(
+        pkg: String? = null,
+        toNow: Boolean = false,
+        user: android.os.UserHandle? = null,
+        target: WidgetTarget = if (toNow) WidgetTarget.NOW else WidgetTarget.HOME,
+    ) {
         // Here, not in each menu: a gesture or an action shortcut can ask for it too. A Now card isn't the home layout.
-        if (a.locked && !toNow) {
+        if (a.locked && target != WidgetTarget.NOW) {
             a.toast(R.string.layout_locked)
             return
         }
-        widgetToNow = toNow
+        widgetTarget = target
         pendingSlot = null // a spot whose setup never reported back must not catch this widget
         val order = labelOrder()
         val page = a.pages[a.workspace.current]
@@ -538,7 +605,7 @@ class WidgetFlow(private val a: MainActivity) {
                     return
                 }
         pendingSlot = slot
-        widgetToNow = false // left set by a Now page picker that was backed out of
+        widgetTarget = WidgetTarget.HOME // left set by a Now or search-bar picker that was backed out of
         addWidget(info)
     }
 
@@ -642,11 +709,19 @@ class WidgetFlow(private val a: MainActivity) {
             return
         }
         pendingWidget = null
-        if (widgetToNow) {
-            widgetToNow = false
-            a.saveNowCards(a.nowCards() + Item(0, 0, 0, widgetId = id))
-            if (a.overlay?.kind == OverlayKind.NOW) a.reopenNow()
-            return
+        val target = widgetTarget
+        widgetTarget = WidgetTarget.HOME
+        when (target) {
+            WidgetTarget.NOW -> {
+                a.saveNowCards(a.nowCards() + Item(0, 0, 0, widgetId = id))
+                if (a.overlay?.kind == OverlayKind.NOW) a.reopenNow()
+                return
+            }
+            WidgetTarget.SEARCH_BAR -> {
+                setSearchBarWidget(id)
+                return
+            }
+            WidgetTarget.HOME -> {}
         }
         pendingSlot?.let { slot ->
             pendingSlot = null
@@ -702,17 +777,18 @@ class WidgetFlow(private val a: MainActivity) {
         minW: Int,
         minH: Int,
     ) {
+        val unit = if (isDock(item.page)) 1 else a.sub
         val sizes =
             widgetSizes(item.x, item.y, minW, minH, cell.cols, cell.rows)
                 .filter { (w, h) -> a.looks.on("widgetOverlap") || cell.isFree(item.x, item.y, w, h, ignore = v) }
                 // Subgrid: whole-cell steps only, or the list runs to a hundred entries.
-                .filter { (w, h) -> (w == item.w || w % a.sub == 0) && (h == item.h || h % a.sub == 0) }
+                .filter { (w, h) -> (w == item.w || w % unit == 0) && (h == item.h || h % unit == 0) }
         a.sheet()
             .setTitle(R.string.resize)
             .setItems(
                 sizes
                     .map { (w, h) ->
-                        "${cellCount(w, a.sub)} × ${cellCount(h, a.sub)}"
+                        "${cellCount(w, unit)} × ${cellCount(h, unit)}"
                             .let { if (w == item.w && h == item.h) a.getString(R.string.resize_current, it) else it }
                     }
                     .toTypedArray(),
@@ -752,6 +828,10 @@ class WidgetFlow(private val a: MainActivity) {
             }
         }
         if (keptCards.size != cards.size) a.saveNowCards(keptCards)
+        val searchId = searchBarWidgetId
+        if (searchId > 0 && (providerOf(searchId) == null || searchId in homeWidgetIds)) {
+            a.store.data.edit().remove(SEARCH_WIDGET_ID).apply()
+        }
     }
 }
 

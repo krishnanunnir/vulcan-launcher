@@ -2,6 +2,7 @@ package dev.vulcanlauncher
 
 import dev.vulcanlauncher.model.ICON_PRIORITY_PREFETCH
 import dev.vulcanlauncher.model.ICON_PRIORITY_VISIBLE
+import dev.vulcanlauncher.model.ICON_PRIORITY_WARM
 import dev.vulcanlauncher.model.MemoryTier
 import dev.vulcanlauncher.model.compareIconTasks
 import dev.vulcanlauncher.model.memoryBudget
@@ -15,9 +16,7 @@ class IconCacheTest {
     fun memoryBudgetTiersScaleWithDeviceRam() {
         val low = memoryBudget(2_000_000_000L, lowRam = false)
         assertEquals(MemoryTier.LOW, low.tier)
-        assertEquals(48, low.iconCacheActive)
-        assertEquals(16, low.iconCacheHidden)
-        assertEquals(0, low.iconCacheBackground)
+        assertEquals(20_000_000, low.iconBytes)
         assertFalse(low.overscroll)
 
         // isLowRamDevice always forces the low tier regardless of reported totalMem.
@@ -28,9 +27,9 @@ class IconCacheTest {
         // 4 GB / 6 GB phones (usable totalMem ~3.6-5.7 GB) land in MID.
         val mid4 = memoryBudget(3_700_000_000L, lowRam = false)
         assertEquals(MemoryTier.MID, mid4.tier)
-        assertEquals(128, mid4.iconCacheActive)
-        assertEquals(48, mid4.iconCacheHidden)
-        assertEquals(0, mid4.iconCacheBackground)
+        // The 214-app #218 workload fits even with 192px icons.
+        assertTrue(214 * 192 * 192 * 4 <= mid4.iconBytes)
+        assertEquals(37_000_000, mid4.iconBytes)
         assertFalse(mid4.overscroll)
 
         val mid6 = memoryBudget(5_700_000_000L, lowRam = false)
@@ -39,14 +38,21 @@ class IconCacheTest {
         // 8 GB+ phones (usable totalMem ~6.9 GB on Galaxy S23 after carveouts) land in HIGH.
         val high8 = memoryBudget(7_200_000_000L, lowRam = false)
         assertEquals(MemoryTier.HIGH, high8.tier)
-        assertEquals(200, high8.iconCacheActive)
-        assertEquals(64, high8.iconCacheHidden)
-        assertEquals(0, high8.iconCacheBackground)
+        assertEquals(72_000_000, high8.iconBytes)
         assertTrue(high8.overscroll)
     }
 
     @Test
+    fun budgetIsBoundedOnSmallAndLargeDevices() {
+        val mib = 1024 * 1024
+        assertEquals(12 * mib, memoryBudget(0, true).iconBytes)
+        assertEquals(24 * mib, memoryBudget(8_000_000_000L, true).iconBytes)
+        assertEquals(96 * mib, memoryBudget(16_000_000_000L, false).iconBytes)
+    }
+
+    @Test
     fun iconTaskPriorityOrdersVisibleAheadOfPrefetch() {
+        assertTrue(compareIconTasks(ICON_PRIORITY_PREFETCH, 10L, ICON_PRIORITY_WARM, 1L) < 0)
         // Visible always preempts prefetch, even when prefetch was queued earlier.
         assertTrue(compareIconTasks(ICON_PRIORITY_VISIBLE, 100L, ICON_PRIORITY_PREFETCH, 1L) < 0)
         assertTrue(compareIconTasks(ICON_PRIORITY_PREFETCH, 1L, ICON_PRIORITY_VISIBLE, 100L) > 0)

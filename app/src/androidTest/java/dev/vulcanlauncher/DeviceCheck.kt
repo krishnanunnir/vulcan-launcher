@@ -4,6 +4,8 @@ import android.app.Activity
 import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.BitmapDrawable
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.InputDevice
@@ -24,7 +26,8 @@ import kotlin.math.sin
  * check import for the import check, -e check readable for the readable backup, -e check pages for the page overview,
  * -e check homestate for overlays across rebuilds, -e check touch for who owns each touch, -e check drawercells for the
  * drawer's cell size through a search) Disposable emulator only: -e check issues / openissues [-e cases '#33,#34']
- * (issue audits), -e check persona.
+ * (issue audits), -e check persona, -e check iconcache for app switches and pressure during disk warmup, -e check
+ * review for the 0.36 review fixes.
  */
 class DeviceCheck : Instrumentation() {
     private var mode = "gestures"
@@ -146,7 +149,94 @@ class DeviceCheck : Instrumentation() {
     private val log = StringBuilder()
     private var failures = 0
 
+    /** An ordinary switch retains a decoded icon. Pressure also cancels a warm waiting to start (#198, #218). */
+    @Suppress("DEPRECATION")
+    private fun iconCacheCheck() {
+        a = launch()
+        val repo = a.repo
+        val app = repo.apps.values.first()
+        runOnMainSync {
+            repo.icon(app)
+            a.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
+            expect("app switch keeps icon", repo.isIconCached(app.key))
+            repo.warm { true }
+            a.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
+            expect("background pressure clears cache", repo.apps.keys.none(repo::isIconCached))
+        }
+        SystemClock.sleep(1000)
+        runOnMainSync {
+            expect("cancelled warm leaves cache empty", repo.apps.keys.none(repo::isIconCached))
+            repo.warm { true }
+        }
+        val px = maxOf(a.style("").sizePx, a.style("dock").sizePx, a.style("drawer").sizePx).toLong()
+        val fits = repo.apps.size * px * px * 5 <= repo.memoryBudget.iconBytes
+        val deadline = SystemClock.uptimeMillis() + 60_000
+        while (fits && !repo.apps.keys.all(repo::isIconCached) && SystemClock.uptimeMillis() < deadline) SystemClock
+            .sleep(100)
+        runOnMainSync {
+            expect("warm loads every app that fits", !fits || repo.apps.keys.all(repo::isIconCached))
+            val held = (repo.cachedIcon(app) as? BitmapDrawable)?.bitmap
+            expect(
+                "one bitmap serves every surface",
+                !fits || (repo.icon(app) as? BitmapDrawable)?.bitmap === held,
+            )
+        }
+        // An updated app while home is in front: its icon is dropped and the app list replaced, which ends the pass.
+        runOnMainSync { repo.loadApps(listOf(app.pkg)) }
+        val again = repo.apps.getValue(app.key)
+        val restarted = SystemClock.uptimeMillis() + 10_000
+        while (!repo.isIconCached(again.key) && SystemClock.uptimeMillis() < restarted) SystemClock.sleep(100)
+        runOnMainSync { expect("a reload starts the warm again", repo.isIconCached(again.key)) }
+        finish(
+            if (failures == 0) Activity.RESULT_OK else Activity.RESULT_CANCELED,
+            Bundle().apply { putString("stream", log.toString()) },
+        )
+    }
+
+    /** Repeat a deterministic drawer scan across builds, independent of fling speed and emulator rendering. */
+    private fun iconBench() {
+        a = launch()
+        val repo = a.repo
+        val apps = repo.apps.values.sortedBy { it.key }
+        // Reading each icon would reorder the LRU between passes. Sample its byte count directly.
+        val cache = field(repo, "iconCache") as android.util.LruCache<*, *>
+        runOnMainSync { repo.evictAllIcons() }
+        repeat(2) { pass ->
+            var misses = 0
+            val start = SystemClock.elapsedRealtime()
+            for (batch in apps.chunked(24)) {
+                val done = java.util.concurrent.CountDownLatch(batch.size)
+                runOnMainSync {
+                    for (app in batch) {
+                        val hit = repo.iconLater(app) { done.countDown() }
+                        if (hit == null) misses++ else done.countDown()
+                    }
+                }
+                if (!done.await(15, java.util.concurrent.TimeUnit.SECONDS)) {
+                    expect("all icon callbacks arrived", false)
+                    break
+                }
+            }
+            val bytes = cache.size()
+            val ms = SystemClock.elapsedRealtime() - start
+            log.append(
+                "pass=${pass + 1} apps=${apps.size} misses=$misses bytes=$bytes limit=${repo.memoryBudget.iconBytes} elapsedMs=$ms\n",
+            )
+            expect("retained icons fit budget", bytes in 1..repo.memoryBudget.iconBytes)
+        }
+        finish(
+            if (failures == 0) Activity.RESULT_OK else Activity.RESULT_CANCELED,
+            Bundle().apply { putString("stream", log.toString()) },
+        )
+    }
+
     override fun onStart() {
+        // These replace home, wipe settings or uninstall apps: never on a phone someone uses.
+        val emulator = Build.HARDWARE == "ranchu" || Build.HARDWARE == "goldfish"
+        if (mode in setOf("review", "issues", "openissues", "persona", "pages") && !emulator)
+            return finish(1, Bundle().apply { putString("stream", "-e check $mode runs on an emulator only\n") })
+        if (mode == "iconbench") return iconBench()
+        if (mode == "iconcache") return iconCacheCheck()
         if (mode == "openissues") return OpenIssueAuditCheck(this, issueCases).run()
         if (mode == "persona") return PersonaCheck(this).run()
         if (mode == "issues") return IssueReproCheck(this, issueCases).run()
@@ -157,6 +247,9 @@ class DeviceCheck : Instrumentation() {
         if (mode == "pull") return PullCheck(this).run()
         if (mode == "touch") return TouchCheck(this).run()
         if (mode == "drawercells") return DrawerCellsCheck(this).run()
+        if (mode == "wrap") return wrapCheck(launch())
+        if (mode == "drawerhot") return drawerHotPathCheck(launch())
+        if (mode == "review") return ReviewCheck(this).run().let { (code, out) -> finish(code, out) }
         val looks = targetContext.getSharedPreferences("looks", Context.MODE_PRIVATE)
         val layout = targetContext.getSharedPreferences("layout", Context.MODE_PRIVATE)
         // The setup is copied to disk before the test touches it: a crash or a killed process skips the finally below,

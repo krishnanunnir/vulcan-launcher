@@ -74,21 +74,24 @@ class ResizeFrame(
 
     private fun rect(): RectF {
         val (ox, oy) = cellOrigin()
-        val left = ox + cell.spanLeft(l, r - l)
-        return RectF(
-            left,
-            oy + t * cell.cellH.toFloat(),
-            left + (r - l) * cell.cellW.toFloat(),
-            oy + b * cell.cellH.toFloat(),
-        )
+        return RectF(cell.cellRect(l, t, r - l, b - t)).apply { offset(ox, oy) }
     }
 
-    /** Right to left, the handle drawn on the left moves the grid's end column, and the one on the right its start. */
-    private val rtl
-        get() = cell.layoutDirection == LAYOUT_DIRECTION_RTL
-
-    private fun handles(rc: RectF) =
-        listOf(rc.left to rc.centerY(), rc.centerX() to rc.top, rc.right to rc.centerY(), rc.centerX() to rc.bottom)
+    /**
+     * Edges 0 and 2 start and end the grid's x span, 1 and 3 its y span; the landscape dock is drawn on its side, x top
+     * to bottom. In a 1-row dock, only the x handles apply (#146).
+     */
+    private fun handles(rc: RectF): List<Pair<Int, Pair<Float, Float>>> {
+        val side = cell.transposed
+        val all =
+            listOf(
+                0 to if (side) rc.centerX() to rc.top else rc.left to rc.centerY(),
+                1 to if (side) rc.left to rc.centerY() else rc.centerX() to rc.top,
+                2 to if (side) rc.centerX() to rc.bottom else rc.right to rc.centerY(),
+                3 to if (side) rc.right to rc.centerY() else rc.centerX() to rc.bottom,
+            )
+        return if (cell.rows <= 1) all.filter { it.first % 2 == 0 } else all
+    }
 
     override fun onDraw(canvas: Canvas) {
         val rc = rect()
@@ -96,14 +99,15 @@ class ResizeFrame(
         paint.color = a.accent
         canvas.drawRoundRect(rc, 8 * a.dp, 8 * a.dp, paint)
         paint.style = Paint.Style.FILL
-        handles(rc).forEach { (x, y) -> canvas.drawCircle(x, y, 9 * a.dp, paint) }
+        handles(rc).forEach { (_, p) -> canvas.drawCircle(p.first, p.second, 9 * a.dp, paint) }
         // A handle by the screen's edge is the frame's, not the back gesture's (#127). Here, not onLayout: resizing
         // moves
         // the handles without a layout. Set only on change, so no work on most frames.
         if (android.os.Build.VERSION.SDK_INT >= 29) {
             val reach = (32 * a.dp).toInt()
             val rects =
-                handles(rc).map { (x, y) ->
+                handles(rc).map { (_, p) ->
+                    val (x, y) = p
                     android.graphics.Rect(
                         x.toInt() - reach,
                         y.toInt() - reach,
@@ -121,22 +125,22 @@ class ResizeFrame(
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 edge =
-                    handles(rc)
-                        .withIndex()
-                        .firstOrNull { (_, p) -> hypot(ev.x - p.first, ev.y - p.second) < 32 * a.dp }
-                        ?.index ?: -1
+                    handles(rc).firstOrNull { (_, p) -> hypot(ev.x - p.first, ev.y - p.second) < 32 * a.dp }?.first
+                        ?: -1
                 if (edge < 0 && !rc.contains(ev.x, ev.y)) a.closeOverlay()
             }
             MotionEvent.ACTION_MOVE ->
                 if (edge >= 0 && cell.cellW > 0 && cell.cellH > 0) {
                     val (ox, oy) = cellOrigin()
-                    val cx = cell.column(ev.x - ox).roundToInt()
-                    val cy = ((ev.y - oy) / cell.cellH).roundToInt()
+                    val (gx, gy) = cell.toGrid(ev.x - ox, ev.y - oy)
+                    val cx = gx.roundToInt()
+                    val cy = gy.roundToInt()
                     var nl = l
                     var nt = t
                     var nr = r
                     var nb = b
-                    when (if (rtl && edge % 2 == 0) 2 - edge else edge) {
+                    // Right to left, the handle drawn on the left moves the grid's end column, the right one its start.
+                    when (if (cell.mirrored && edge % 2 == 0) 2 - edge else edge) {
                         0 -> nl = cx.coerceIn(0, r - minW)
                         1 -> nt = cy.coerceIn(0, b - minH)
                         2 -> nr = cx.coerceIn(l + minW, cell.cols)
