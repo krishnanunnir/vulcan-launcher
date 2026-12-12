@@ -161,9 +161,8 @@ fun tabApps(
             val inTabs =
                 if (keepInAll) emptySet()
                 else groups.filter { it.type == GroupType.TAB && !it.hidden }.flatMap { it.apps }.toSet()
-            val foldersForAll =
-                if (keepInAll) tabFolders(groups, "", homeTab, visibleTabs)
-                else groups.filter { it.type == GroupType.FOLDER }
+            // Moving a folder to a tab must preserve its own "Only in folder" rule in All Apps.
+            val foldersForAll = groups.filter { it.type == GroupType.FOLDER }
             val grouped = inTabs + hiddenByFolders(foldersForAll)
             shown.filter { it !in grouped && !(workTab && it in work) && it !in private }
         }

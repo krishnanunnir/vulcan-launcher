@@ -336,6 +336,12 @@ class DrawerOrderTest {
             tabApps(listOf("a", "b", "c", "d"), initial, "Games", emptySet(), false, emptySet(), false),
         )
 
+        // Keeping tab apps in All Apps must not override a folder's own visibility rule (#189, #208).
+        val all = listOf("a", "b", "c", "d")
+        assertEquals(listOf("a", "c"), tabApps(all, initial, "", emptySet(), true, emptySet(), false))
+        val shared = initial + tools.copy(name = "Shared", apps = listOf("b"), keepInDrawer = true)
+        assertEquals(listOf("a", "b", "c"), tabApps(all, shared, "", emptySet(), true, emptySet(), false))
+
         // Hiding Games temporarily falls Arcade back to homeTab without losing its tab preference.
         val hiddenGames = listOf(games.copy(hidden = true), arcade, tools)
         assertEquals(listOf(arcade, tools), tabFolders(hiddenGames, "", "", emptySet()))
