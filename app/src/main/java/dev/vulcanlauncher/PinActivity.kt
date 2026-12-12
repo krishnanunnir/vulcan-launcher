@@ -21,8 +21,15 @@ import dev.vulcanlauncher.model.editLayout
  */
 class PinActivity : Activity() {
     private val l10n = L10n.Holder()
+    private var localeOverride: String? = null
 
-    override fun getResources(): android.content.res.Resources = l10n.get(super.getResources())
+    // As VulcanActivity: Android 12 and older keep the app language in Vulcan's own data.
+    override fun attachBaseContext(newBase: android.content.Context) {
+        localeOverride = L10n.legacyOverride(newBase)
+        super.attachBaseContext(L10n.applyLocaleContext(newBase))
+    }
+
+    override fun getResources(): android.content.res.Resources = l10n.get(super.getResources(), localeOverride)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
