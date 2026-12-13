@@ -64,7 +64,7 @@
     <string name="set_darkStatusIcons">Icone scure nella barra delle notifiche</string>
     <string name="set_orientation">Orientamento dello schermo</string>
     <string name="orientation_portrait">Verticale (ritratto)</string>
-    <string name="orientation_auto">Automatica</string>
+    <string name="orientation_auto">Automatico</string>
     <string name="orientation_landscape">Orizzontale (paesaggio)</string>
     <string name="set_dock">Dock</string>
     <string name="set_dockCols">Icone del dock</string>
@@ -248,7 +248,7 @@
     <string name="night_off">Disattivata</string>
     <string name="night_on">Sempre attiva</string>
     <string name="night_system">Segui le impostazioni di sistema</string>
-    <string name="night_schedule">Programma</string>
+    <string name="night_schedule">Programmata</string>
     <string name="night_sun">Dal tramonto all’alba (in base alla località)</string>
     <string name="preview_grid">Griglia</string>
     <string name="preview_stack">Mazzo</string>
@@ -899,12 +899,12 @@
     <string name="drawer_opacity_fixed">Conforme allo stile</string>
     <string name="drawer_fast_scroll_pages">Non in uso nelle pagine orizzontali</string>
     <string name="drawer_arrange_manual_hint">Trascina le app nell’ordine che preferisci</string>
-    <string name="drawer_label_same_as_home">Come la home</string>
+    <string name="drawer_label_same_as_home">Come la Home</string>
     <string name="drawer_search_off_unused">Non in uso quando la barra di ricerca è disabilitata</string>
     <string name="pages_default_summary">Pagina %1$d di %2$d</string>
     <string name="set_wallpaperScroll_info">Fai scorrere gli sfondi più ampi mentre passi da una pagina della Home all’altra</string>
     <string name="set_rememberPosition_info">Riapri il drawer nell’ultima scheda e scorri fino al punto indicato</string>
-    <string name="set_closeAfterLaunch_info">Ritorna alla schermata home quando apri un’app</string>
+    <string name="set_closeAfterLaunch_info">Ritorna alla schermata Home quando apri un’app</string>
     <string name="status_bar_show_toggle">Mostra la barra di stato</string>
     <string name="status_bar_dark_toggle">Icone scure della barra di stato</string>
     <string name="indicator_hidden_preview">L’indicatore di pagina è nascosto</string>
@@ -926,16 +926,16 @@
     <string name="folder_title_hidden_short">Nome nascosto</string>
     <string name="folder_radius_fullscreen_unused">Non in uso modalità schermo intero</string>
     <string name="folder_open_title">Nome della cartella</string>
-    <string name="sheet_folder_grid">Colonne &amp; righe</string>
+    <string name="sheet_folder_grid">Colonne e righe</string>
     <string name="folder_grid_auto_summary">Automatico · Adatta al contenuto della cartella</string>
     <string name="folder_grid_custom_summary">%1$s colonne · %2$s righe</string>
     <plurals name="folder_grid_preview_scrolls">
-        <item quantity="one">9 app di esempio · %1$d col × %2$d riga visibile · scorri per le restanti</item>
-        <item quantity="other">9 app di esempio · %1$d col × %2$d righe visibili · scorri per le restanti</item>
+        <item quantity="one">9 app di esempio · %1$d col. × %2$d riga visibile · scorri per le restanti</item>
+        <item quantity="other">9 app di esempio · %1$d col. × %2$d righe visibili · scorri per le restanti</item>
     </plurals>
     <plurals name="folder_grid_preview_fits">
-        <item quantity="one">9 app di esempio · %1$d col × %2$d riga visibile · adatta a tutto</item>
-        <item quantity="other">9 app di esempio · %1$d col × %2$d righe visibili · adatta a tutto</item>
+        <item quantity="one">9 app di esempio · %1$d col. × %2$d riga visibile · adatta a tutto</item>
+        <item quantity="other">9 app di esempio · %1$d col. × %2$d righe visibili · adatta a tutto</item>
     </plurals>
     <string name="folder_cols_auto_info">Adatta automaticamente al contenuto</string>
     <plurals name="folder_cols_fixed_info">
@@ -960,11 +960,11 @@
     <string name="badges_perm_info">Consenti a Vulcan di leggere il numero di elementi non letti per i badge</string>
 
     <!-- Look & feel consolidated sheets -->
-    <string name="sec_colors_night">Colori &amp; Modalità notturna</string>
-    <string name="sec_motion_blur">Movimento &amp; sfocato</string>
-    <string name="sheet_icon_shape_style">Forma dell’icona &amp; stile</string>
+    <string name="sec_colors_night">Colori e Modalità notturna</string>
+    <string name="sec_motion_blur">Movimento e sfocatura</string>
+    <string name="sheet_icon_shape_style">Forma dell’icona e stile</string>
     <string name="tab_icon_shape">Forma</string>
-    <string name="tab_icon_legacy_shadow">Legacy &amp; ombra</string>
+    <string name="tab_icon_legacy_shadow">Legacy e ombra</string>
     <string name="iconPack_system_info">Icone delle app integrate di Android</string>
     <string name="iconPack_themed">Tema di sistema</string>
     <string name="iconPack_themed_info">Icone monocromatiche dello sfondo (Android 13+)</string>
@@ -1032,4 +1032,36 @@
     <string name="action_open_app_info">Avvia qualsiasi app installata</string>
     <string name="action_shortcut_info">Chiamata diretta, Nuova scheda, Componi, ecc.</string>
     <string name="action_jump_page_info">Passa direttamente a una pagina specifica della schermata Home</string>
+    
+    <!-- Language picker (#213) -->
+    <string name="language">Lingua</string>
+    <string name="language_system">Predefinita del sistema</string>
+
+    <!-- Drawer folders nested in tabs (#208) -->
+    <string name="folder_tab">Scheda del drawer</string>
+    <string name="folder_tab_default">Predefinita (%1$s)</string>
+    <string name="folder_in_tab">%1$s · %2$s</string>
+
+    <!-- Pluggable search bar widget (#185) -->
+    <string name="search_bar_replace">Sostituisci con il widget</string>
+    <string name="search_bar_restore">Ripristina la ricerca di Vulcan</string>
+    <string name="search_bar_home_menu">Menu della schermata Home</string>
+
+    <!-- ColorEditor alpha slider (#168) -->
+    <string name="color_opacity">Opacità</string>
+
+    <!-- Bottom drawer modes (#180) -->
+    <string name="fillFromBottom_off">Disattivato</string>
+    <string name="fillFromBottom_controls">Schede in basso, elenco dall'alto verso il basso</string>
+    <string name="fillFromBottom_on">Schede in basso, riempimento dal basso</string>
+
+    <!-- Default dock page (#203) & Action URIs (#165, #149) -->
+    <string name="set_defaultDockPage">Pagina predefinita del dock</string>
+    <string name="action_private">Area privata</string>
+    <string name="private_not_set_up">L’area privata non è impostata su questo dispositivo</string>
+    <string name="action_open_url">Apri %1$s</string>
+    <string name="open_website_item">Apri sito web…</string>
+    <string name="open_website_info">Apri un indirizzo web nel tuo browser</string>
+    <string name="open_website_hint">https://esempio.com</string>
+    <string name="open_website_invalid">Inserisci un indirizzo web valido con http:// o https://</string>
 </resources>
