@@ -182,6 +182,17 @@ class BoundaryTest {
         }
 
     @Test
+    fun anIconPacksDateIconsAreReadBesideItsFixedOnes() {
+        val f =
+            appfilter(
+                """<resources><item component="ComponentInfo{g/g.C}" drawable="cal_31"/><calendar component="ComponentInfo{g/g.C}" prefix="cal_"/>
+            <calendar component="ComponentInfo{g/g.C}" prefix="other_"/><calendar component="ComponentInfo{h/h.C}"/><calendar prefix="x_"/></resources>""",
+            )
+        assertEquals(mapOf("g/g.C" to "cal_31"), f.map)
+        assertEquals(mapOf("g/g.C" to "cal_"), f.calendars)
+    }
+
+    @Test
     fun anIconPacksBadTagKeepsTheEntriesBeforeIt() { // 67eb179
         val f =
             appfilter(

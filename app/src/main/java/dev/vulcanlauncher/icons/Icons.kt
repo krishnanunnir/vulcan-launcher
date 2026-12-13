@@ -703,6 +703,12 @@ class ShapedIcon(private val icon: AdaptiveIconDrawable, private val outline: Li
     @Deprecated("Required override") override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
+/** [Icons.calendars] on disk, beside the icons [AppCache.keepOnly] prunes. */
+private const val PACK_CALENDARS = "pack-calendars.bin"
+
+/** Today's day of the month, the one a date icon shows. */
+fun today() = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH)
+
 /** Installed icon packs (the two common theme intent actions) as package → label. */
 fun iconPacks(context: Context): List<Pair<String, String>> {
     val pm = context.packageManager
@@ -713,11 +719,15 @@ fun iconPacks(context: Context): List<Pair<String, String>> {
         .sortedWith(compareBy(labelOrder()) { it.second })
 }
 
-/** An icon pack's appfilter: component → drawable name, plus the images it uses to theme apps it doesn't list. */
+/**
+ * An icon pack's appfilter: component → drawable name, plus the images it uses to theme apps it doesn't list.
+ * [calendars]: component → the prefix of 31 drawables, one a day ("calendar_" + 16 on the 16th).
+ */
 class IconPack(
     val pkg: String,
     val res: Resources,
     val map: Map<String, String>,
+    val calendars: Map<String, String>,
     val back: List<String>,
     val mask: String?,
     val upon: String?,
@@ -749,6 +759,7 @@ class IconPack(
 /** What an icon pack's appfilter.xml says: component → drawable name, and how to theme the apps it doesn't list. */
 class Appfilter(
     val map: MutableMap<String, String> = HashMap(),
+    val calendars: MutableMap<String, String> = HashMap(),
     val back: MutableList<String> = ArrayList(),
     var mask: String? = null,
     var upon: String? = null,
@@ -768,6 +779,11 @@ fun readAppfilter(p: XmlPullParser, into: Appfilter = Appfilter()): Appfilter = 
             "item" -> {
                 val c = parseComponent(p.getAttributeValue(null, "component") ?: continue) ?: continue
                 map.putIfAbsent(c, p.getAttributeValue(null, "drawable") ?: continue)
+            }
+            // A date icon: the pack's <item> for it shows one fixed day, for launchers that can't do this.
+            "calendar" -> {
+                val c = parseComponent(p.getAttributeValue(null, "component") ?: continue) ?: continue
+                calendars.putIfAbsent(c, p.getAttributeValue(null, "prefix") ?: continue)
             }
             "iconback" -> back += attrs()
             "iconmask" -> mask = attrs().firstOrNull()
@@ -829,7 +845,7 @@ fun loadIconPack(context: Context, pkg: String): IconPack? = runCatching {
     val res = context.packageManager.getResourcesForApplication(pkg)
     val filter = Appfilter()
     readPackXml(res, pkg, "appfilter") { readAppfilter(it, filter) }
-    IconPack(pkg, res, filter.map, filter.back, filter.mask, filter.upon, filter.scale).also {
+    IconPack(pkg, res, filter.map, filter.calendars, filter.back, filter.mask, filter.upon, filter.scale).also {
         parsedPacks.put(pkg, version to it)
     }
 }
@@ -1056,6 +1072,7 @@ class AppCache(context: Context, private val looks: String) {
                 if (
                     n != "labels.bin" &&
                         n != "date-icons.bin" &&
+                        n != PACK_CALENDARS &&
                         !n.endsWith(".tmp") &&
                         (n.endsWith(".label") || n.substringBeforeLast('.') !in names)
                 )
@@ -1144,6 +1161,44 @@ class Icons(private val context: Context, private val looks: Looks) {
             }
         }
 
+    private val packUpdated: Long? =
+        packPkg
+            .takeIf { it.isNotEmpty() }
+            ?.let { runCatching { context.packageManager.getPackageInfo(it, 0).lastUpdateTime }.getOrNull() }
+
+    /**
+     * The active pack's date icons (`<calendar>`), as [IconPack.calendars]. Kept on disk under the pack's version, so
+     * knowing which icons change at midnight doesn't parse the pack at every cold start.
+     */
+    val calendars: Map<String, String> by lazy {
+        if (packPkg.isEmpty()) return@lazy emptyMap()
+        val version = "$packPkg|$packUpdated"
+        val file = java.io.File(java.io.File(context.cacheDir, "apps"), PACK_CALENDARS)
+        runCatching {
+            java.io.DataInputStream(file.inputStream().buffered()).use { s ->
+                if (s.readUTF() == version)
+                    return@lazy HashMap<String, String>().apply {
+                        repeat(s.readInt()) { put(s.readUTF(), s.readUTF()) }
+                    }
+            }
+        }
+        val found = pack?.calendars ?: return@lazy emptyMap()
+        runCatching {
+            file.parentFile?.mkdirs()
+            val tmp = java.io.File(file.parentFile, "pack-calendars.${System.nanoTime()}.tmp")
+            java.io.DataOutputStream(tmp.outputStream().buffered()).use { out ->
+                out.writeUTF(version)
+                out.writeInt(found.size)
+                for ((k, v) in found) {
+                    out.writeUTF(k)
+                    out.writeUTF(v)
+                }
+            }
+            if (!tmp.renameTo(file)) tmp.delete()
+        }
+        found
+    }
+
     /** Returns the active pack only if it is already in memory, without triggering a cold XML parse. */
     val loadedPack: IconPack?
         get() = cachedPack
@@ -1179,11 +1234,7 @@ class Icons(private val context: Context, private val looks: Looks) {
     val signature: String =
         listOf(
                 packPkg,
-                packPkg
-                    .takeIf { it.isNotEmpty() }
-                    ?.let {
-                        runCatching { context.packageManager.getPackageInfo(it, 0).lastUpdateTime }.getOrNull()
-                    },
+                packUpdated,
                 looks.str("shape"),
                 looks.str("reshape"),
                 looks.on("normalize"),
@@ -1201,13 +1252,18 @@ class Icons(private val context: Context, private val looks: Looks) {
             )
             .joinToString("|")
 
-    /** [base] is the app's own icon; [custom] an "pack:<pkg>:<name>" or "uri:<uri>" override. */
-    fun get(pkg: String, cls: String, custom: String, base: () -> Drawable): Drawable {
+    /**
+     * [base] is the app's own icon; [custom] an "pack:<pkg>:<name>" or "uri:<uri>" override; [day] the day of the month
+     * a pack's date icon shows.
+     */
+    fun get(pkg: String, cls: String, custom: String, day: Int = today(), base: () -> Drawable): Drawable {
         custom(custom)?.let {
             return it
         }
         val p = pack
-        val themed = p?.map?.get("$pkg/$cls")?.let { p.drawable(it) }
+        val themed =
+            p?.calendars?.get("$pkg/$cls")?.let { p.drawable(it + day) }
+                ?: p?.map?.get("$pkg/$cls")?.let { p.drawable(it) }
         var icon = themed ?: base()
         // An icon pack's own icon wins; apps with no monochrome layer keep their colours.
         if (themed == null && themeColors != null && android.os.Build.VERSION.SDK_INT >= 33)
