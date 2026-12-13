@@ -43,7 +43,6 @@ import dev.vulcanlauncher.model.FolderPlace
 import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.Item
-import dev.vulcanlauncher.model.MemoryTier
 import dev.vulcanlauncher.model.SORT_NAMES
 import dev.vulcanlauncher.model.Section
 import dev.vulcanlauncher.model.SortKey
@@ -277,32 +276,6 @@ private const val APP_VIEW = "app"
 
 /** Material "emphasized" easing: quick start, long soft landing. */
 val EASE = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
-
-/**
- * Neighbouring tabs to warm at prefetch priority after the active tab settles (#202): next tab first, then previous
- * (respecting [infinite] wrap), excluding [current] and duplicates.
- */
-internal fun adjacentTabs(tabs: List<String>, current: String, infinite: Boolean): List<String> {
-    if (tabs.size < 2) return emptyList()
-    val idx = tabs.indexOf(current)
-    if (idx < 0) return emptyList()
-    val out = ArrayList<String>(2)
-    val next =
-        when {
-            idx + 1 < tabs.size -> tabs[idx + 1]
-            infinite -> tabs[0]
-            else -> null
-        }
-    val prev =
-        when {
-            idx - 1 >= 0 -> tabs[idx - 1]
-            infinite -> tabs[tabs.lastIndex]
-            else -> null
-        }
-    if (next != null && next != current) out += next
-    if (prev != null && prev != current && prev !in out) out += prev
-    return out
-}
 
 /** The app drawer overlay. Built once per activity; [refresh] rebuilds its contents. */
 class Drawer(private val a: MainActivity) {
@@ -1397,12 +1370,7 @@ class Drawer(private val a: MainActivity) {
                         if (grid.isStackFromBottom) maxOf(0, grid.firstVisiblePosition - cols * 3)
                         else (grid.lastVisiblePosition + 1).takeIf { it > 0 } ?: (prefetchStart + cols * rows)
                     prefetchAhead(start, pGen)
-                    if (q.isEmpty()) prefetchAdjacentTabs(pGen)
                 }
-            }
-        } else if (q.isEmpty()) {
-            a.afterLayout(pager) {
-                if (prefetchGen == pGen && visible && !flinging) prefetchAdjacentTabs(pGen)
             }
         }
         index.invalidate() // its letters are the new list's
@@ -1427,33 +1395,6 @@ class Drawer(private val a: MainActivity) {
             }
         }
         if (missing != null) a.repo.prefetchIcons(missing) { prefetchGen == gen && !flinging }
-    }
-
-    /**
-     * Warms the first screen of neighbouring drawer tabs at low prefetch priority so switching tabs shows icons
-     * immediately (#202). Skipped on LOW-RAM devices and capped to 1/4 of the active icon cache so it never evicts the
-     * current tab's icons.
-     */
-    private fun prefetchAdjacentTabs(gen: Int) {
-        val budget = a.repo.memoryBudget
-        if (budget.tier == MemoryTier.LOW || tabKeys.size < 2) return
-        val cap = minOf(cols * rows, a.repo.iconsIn(budget.iconBytes / 4))
-        if (cap <= 0) return
-        val neighbours = adjacentTabs(tabKeys, tab, a.looks.on("infiniteScroll"))
-        if (neighbours.isEmpty()) return
-        val missing = ArrayList<App>(cap)
-        val seen = HashSet<String>(cap)
-        for (other in neighbours) {
-            if (other == "private" && a.repo.spaces.privateLocked) continue
-            for (e in entriesOf(other)) {
-                val app = (e as? Entry.AppE)?.app ?: continue
-                if (a.repo.isIconCached(app.key) || !seen.add(app.key)) continue
-                missing.add(app)
-                if (missing.size >= cap) break
-            }
-            if (missing.size >= cap) break
-        }
-        if (missing.isNotEmpty()) a.repo.prefetchIcons(missing) { prefetchGen == gen && !flinging }
     }
 
     /** Something it shows changed: rebuilt now if open, else on the next open. */

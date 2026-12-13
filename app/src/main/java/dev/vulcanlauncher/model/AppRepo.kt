@@ -784,9 +784,6 @@ class AppRepo(
 
     fun isIconCached(key: String): Boolean = iconCache.get(key) != null
 
-    /** About how many icons fit in [bytes] of the icon cache, counting hardware row padding as the warm-up does. */
-    fun iconsIn(bytes: Int): Int = bytes / maxOf(1, icons.size * icons.size * 5)
-
     /**
      * Warms uncached icons of [apps] at [ICON_PRIORITY_PREFETCH] (1 task per icon so visible cells can preempt between
      * icons and stale tab/scroll prefetches drop in O(1) via [stillNeeded]).

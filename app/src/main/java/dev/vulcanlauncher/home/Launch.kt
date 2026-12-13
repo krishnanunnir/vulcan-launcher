@@ -7,7 +7,6 @@ import android.content.Intent
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
-import android.os.Process
 import android.os.UserHandle
 import android.view.View
 import dev.vulcanlauncher.MainActivity
@@ -42,37 +41,16 @@ fun MainActivity.open(item: Item, v: View?) {
 private fun MainActivity.unavailableToast(item: Item) =
     repo.appInfo(item)?.let { toast(R.string.app_unavailable, it.loadLabel(packageManager)) }
 
-/**
- * Standard Launcher3/Nova main-launcher intent for a personal-profile app (`ACTION_MAIN` + `CATEGORY_LAUNCHER` +
- * `NEW_TASK | RESET_TASK_IF_NEEDED`). Launching personal apps directly via `startActivity` matches stock/Nova behavior
- * on OEM dialers (#179) while cross-profile apps still route through `LauncherApps.startMainActivity`.
- */
-internal fun mainLaunchIntent(component: ComponentName, sourceBounds: Rect?): Intent =
-    Intent(Intent.ACTION_MAIN)
-        .addCategory(Intent.CATEGORY_LAUNCHER)
-        .setComponent(component)
-        .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-        .apply { if (sourceBounds != null) this.sourceBounds = sourceBounds }
-
 fun MainActivity.launch(a: App, v: View?) {
     var target = a
     val opts = launchOptions(v)
     val rect = bounds(v)
     var err: Throwable? = null
-    val myUser = Process.myUserHandle()
-    fun startApp(app: App): Boolean {
-        if (app.info.user == myUser) {
-            val direct = runCatching {
-                startActivity(mainLaunchIntent(app.info.componentName, rect), opts)
-            }
-                .onFailure { err = it }
-            if (direct.isSuccess) return true
-        }
-        return runCatching { launcherApps.startMainActivity(app.info.componentName, app.info.user, rect, opts) }
-            .onFailure { err = it }
-            .isSuccess
+    var ok = runCatching {
+        launcherApps.startMainActivity(target.info.componentName, target.info.user, rect, opts)
     }
-    var ok = startApp(target)
+        .onFailure { err = it }
+        .isSuccess
     // If an app switched its dynamic <activity-alias> before onPackageChanged arrived (#200), resolve live and retry.
     if (!ok) {
         val fresh = runCatching {
@@ -82,7 +60,10 @@ fun MainActivity.launch(a: App, v: View?) {
             ?.singleOrNull()
             ?.takeIf { it.cls != a.cls }
         if (fresh != null) {
-            ok = startApp(fresh)
+            ok =
+                runCatching { launcherApps.startMainActivity(fresh.info.componentName, fresh.info.user, rect, opts) }
+                    .onFailure { err = it }
+                    .isSuccess
             if (ok) {
                 target = fresh
                 refreshSwappedPackage(a.pkg)
