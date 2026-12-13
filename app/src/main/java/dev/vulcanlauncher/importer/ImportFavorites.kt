@@ -2,6 +2,7 @@ package dev.vulcanlauncher.importer
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDatabaseCorruptException
 import android.net.Uri
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.model.Group
@@ -158,8 +159,8 @@ fun novaIcon(source: String, icons: Map<Long, NovaIcon>, save: (ByteArray) -> St
 }
 
 /**
- * Page order for a backup without workspaceScreens (Nova 8): its home screens in use, in order, as Nova drops a page
- * left empty.
+ * Page order for a backup without workspaceScreens (Nova 8, Lawnchair): its home screens in use, in order, as both drop
+ * a page left empty.
  */
 fun usedScreenRanks(rows: List<ImportRow>): Map<Long, Int> =
     rows
@@ -283,30 +284,63 @@ private fun saveIcon(dir: File, png: ByteArray): String? = runCatching {
 
 /**
  * Lawnchair's app-drawer folders (#149): [folders] as (id, title) in their order, [items] as (folderId, "pkg/cls#user")
- * in theirs. [keepInDrawer] is Lawnchair's "Hide folder apps" turned off. Folders left with no apps go.
+ * in theirs, [serial] mapping the user (see [userSerial]). [keepInDrawer] is Lawnchair's "Hide folder apps" turned off.
+ * Folders left with no apps go.
  */
-fun lawnchairFolders(folders: List<Pair<Long, String>>, items: List<Pair<Long, String>>, keepInDrawer: Boolean) =
-    folders.mapNotNull { (id, title) ->
-        val apps = items.filter { it.first == id }.mapNotNull { lawnchairKey(it.second) }.distinct()
-        if (apps.isEmpty()) null else Group(title, GroupType.FOLDER, apps, keepInDrawer = keepInDrawer)
-    }
+fun lawnchairFolders(
+    folders: List<Pair<Long, String>>,
+    items: List<Pair<Long, String>>,
+    keepInDrawer: Boolean,
+    serial: (Long) -> Long?,
+) = folders.mapNotNull { (id, title) ->
+    val apps = items.filter { it.first == id }.mapNotNull { componentKey(it.second, serial) }.distinct()
+    if (apps.isEmpty()) null else Group(title, GroupType.FOLDER, apps, keepInDrawer = keepInDrawer)
+}
 
-/** [lawnchairFolders] from Lawnchair's `preferences` database [db]; none from one without them. */
-fun readLawnchairFolders(context: Context, db: ByteArray, keepInDrawer: Boolean): List<Group> =
+/**
+ * The icons picked from an icon pack in Lawnchair, [rows] as its IconOverride's (target "pkg/cls#user", pack package,
+ * drawable), as Vulcan icons by app key.
+ */
+fun lawnchairIcons(rows: List<Triple<String, String, String>>, serial: (Long) -> Long?): Map<String, String> =
+    rows
+        .mapNotNull { (target, pack, drawable) ->
+            if (pack.isEmpty() || drawable.isEmpty() || ':' in pack) null
+            else componentKey(target, serial)?.let { it to "pack:$pack:$drawable" }
+        }
+        .toMap()
+
+/**
+ * [lawnchairFolders] and [lawnchairIcons] from Lawnchair's `preferences` database [db]: none from one without those
+ * tables (an older Lawnchair). Throws for a damaged one.
+ */
+fun readLawnchairPrefsDb(
+    context: Context,
+    db: ByteArray,
+    keepInDrawer: Boolean,
+    serial: (Long) -> Long?,
+): Pair<List<Group>, Map<String, String>> =
     withDatabase(context, db) { sql ->
         fun <T> rows(query: String, row: (android.database.Cursor) -> T): List<T> = runCatching {
             sql.rawQuery("$query LIMIT $MAX_IMPORT_ROWS", null).use { c ->
                 buildList { while (c.moveToNext()) add(row(c)) }
             }
         }
-            .getOrDefault(emptyList())
+            .getOrElse { if (it is SQLiteDatabaseCorruptException) throw it else emptyList() }
         lawnchairFolders(
             rows("SELECT id, title FROM Folders ORDER BY rank, id") { it.getLong(0) to (it.getString(1) ?: "") },
             rows("SELECT folderId, item_info FROM FolderItems ORDER BY folderId, rank") {
                 it.getLong(0) to (it.getString(1) ?: "")
             },
             keepInDrawer,
-        )
+            serial,
+        ) to
+            lawnchairIcons(
+                // Only an icon as it is: a Calendar or Clock one is drawn by Lawnchair itself.
+                rows("SELECT target, packPackageName, drawableName FROM IconOverride WHERE type = 'Normal'") {
+                    Triple(it.getString(0) ?: "", it.getString(1) ?: "", it.getString(2) ?: "")
+                },
+                serial,
+            )
     }
 
 /** Nova's gesture settings by name, with the Vulcan setting each is. */

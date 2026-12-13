@@ -756,7 +756,6 @@
     <string name="review_title">Votre écran d’accueil %1$s</string>
     <string name="review_another">Choisir un autre fichier</string>
     <string name="import_is_vulcan">C’est une sauvegarde Vulcan : utilisez « Restaurer depuis un fichier ».</string>
-    <string name="import_unknown_shape">Sauvegarde %1$s illisible pour Vulcan, peut-être d’une version plus récente de %1$s</string>
     <string name="import_no_layout">Cette sauvegarde %1$s ne contient aucun écran d’accueil</string>
     <string name="import_nothing">Aucune appli de cette sauvegarde n’est sur ce téléphone</string>
     <string name="review_grid">%1$d × %2$d</string>

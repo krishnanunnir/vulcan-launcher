@@ -5,10 +5,13 @@ import android.net.Uri
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.Item
+import dev.vulcanlauncher.model.MAX_PAGES
 import dev.vulcanlauncher.model.WIDGET_SLOT
 import dev.vulcanlauncher.model.accepts
 import dev.vulcanlauncher.model.appKey
 import dev.vulcanlauncher.model.choiceOf
+import dev.vulcanlauncher.model.dockIndex
+import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.model.urlAction
 import dev.vulcanlauncher.model.wellFormed
 import java.io.ByteArrayOutputStream
@@ -115,7 +118,7 @@ const val REPIN_SHORTCUTS = "repinShortcuts"
 /**
  * Result of converting an imported layout: items, whether it uses half cells, how many rows couldn't be brought over
  * (the other launcher's own, or nothing in Vulcan to hold them), how many were left out as their app isn't on this
- * phone, and how many were shortcuts Vulcan can't open (a phone call).
+ * phone, how many were shortcuts Vulcan can't open (a phone call), and how many sat past the pages Vulcan has.
  */
 class ImportedLayout(
     val items: List<Item>,
@@ -123,6 +126,7 @@ class ImportedLayout(
     val skipped: Int,
     val missing: Int = 0,
     val shortcuts: Int = 0,
+    val noRoom: Int = 0,
 ) {
     val widgets
         get() = items.count { it.isWidgetSlot }
@@ -131,9 +135,15 @@ class ImportedLayout(
 /**
  * Converts imported rows to Vulcan items. [screenRank] maps screen _id → page index. Widgets become [widgetSlot]s:
  * their IDs belong to the other launcher's widget host, so new ones are made in their place. Dock positions past
- * [dockCols] go to later dock pages.
+ * [dockCols] go to later dock pages, up to [dockPages]; what lands past those or past [MAX_PAGES] is counted, not kept
+ * (home would never show it).
  */
-fun importToItems(rows: List<ImportRow>, screenRank: Map<Long, Int>, dockCols: Int): ImportedLayout {
+fun importToItems(
+    rows: List<ImportRow>,
+    screenRank: Map<Long, Int>,
+    dockCols: Int,
+    dockPages: Int = choiceOf("dockPages")!!.values.last().toInt(),
+): ImportedLayout {
     // Only a real half value: a missing position (NaN) is placed in the first free cell, not taken as a half one.
     fun Double.half() = isFinite() && this % 1 != 0.0
     val subgrid = rows.any {
@@ -142,6 +152,7 @@ fun importToItems(rows: List<ImportRow>, screenRank: Map<Long, Int>, dockCols: I
     val f = if (subgrid) 2 else 1
     var skipped = 0
     var shortcuts = 0
+    var noRoom = 0
     fun miss(r: ImportRow) = if (r.itemType == ITEM_SHORTCUT) shortcuts++ else skipped++
     fun leaf(r: ImportRow): Item? {
         val user = maxOf(0L, r.profileId)
@@ -221,10 +232,14 @@ fun importToItems(rows: List<ImportRow>, screenRank: Map<Long, Int>, dockCols: I
                     h = cell(r.spanY * f),
                 )
             }
+        if (if (isDock(item.page)) dockIndex(item.page) >= dockPages else item.page >= MAX_PAGES) {
+            noRoom++
+            continue
+        }
         // Held to what home can place, as a stored layout is (an off-grid cell moves to the first free one).
         wellFormed(item)?.let { out += it } ?: skipped++
     }
-    return ImportedLayout(out, subgrid, skipped, shortcuts = shortcuts)
+    return ImportedLayout(out, subgrid, skipped, shortcuts = shortcuts, noRoom = noRoom)
 }
 
 /** A cell or span from a backup row, in whole cells: NaN (which roundToInt throws on) is -1, off the grid. */
@@ -391,11 +406,11 @@ private fun wanted(name: String) = BACKUP_FORMATS.any { f ->
 }
 
 /**
- * Reads a picked file as a backup archive, within the caps: [MAX_BACKUP_BYTES] an entry, four times that for everything
- * unpacked (skipped entries included, as they're unpacked to move past them), [MAX_IMPORT_ROWS] entries. Throws an
- * [IOException] with [tooLarge] past them, and with [damaged] for a zip that breaks off or is corrupt (a download that
- * stopped early): Java's own text ("Unexpected end of ZLIB input stream") means nothing to the user. A file that isn't
- * a zip comes back empty.
+ * Reads a picked file as a backup archive, within the caps: [MAX_BACKUP_BYTES] an entry read, four times that for
+ * everything unpacked (skipped entries included, as they're unpacked to move past them, but not held to the cap an
+ * entry: a wallpaper photo can be bigger), [MAX_IMPORT_ROWS] entries. Throws an [IOException] with [tooLarge] past
+ * them, and with [damaged] for a zip that breaks off or is corrupt (a download that stopped early): Java's own text
+ * ("Unexpected end of ZLIB input stream") means nothing to the user. A file that isn't a zip comes back empty.
  */
 fun readArchive(input: InputStream, tooLarge: String, damaged: String): BackupArchive {
     val buffered = java.io.BufferedInputStream(input)
@@ -418,12 +433,12 @@ fun readArchive(input: InputStream, tooLarge: String, damaged: String): BackupAr
                 if (count == MAX_IMPORT_ROWS) throw IOException(tooLarge)
                 val e = zip.nextEntry ?: break
                 val name = e.name.substringAfterLast('/').substringAfterLast('\\')
-                fun copy(out: OutputStream) {
-                    left -= zip.copyAtMost(out, minOf(MAX_BACKUP_BYTES, left), tooLarge)
+                fun copy(out: OutputStream, max: Long) {
+                    left -= zip.copyAtMost(out, minOf(max, left), tooLarge)
                 }
                 if (!e.isDirectory && wanted(name) && name !in files)
-                    files[name] = ByteArrayOutputStream().also(::copy).toByteArray()
-                else copy(skip)
+                    files[name] = ByteArrayOutputStream().also { copy(it, MAX_BACKUP_BYTES) }.toByteArray()
+                else copy(skip, left)
             }
         }
     } catch (e: Exception) {
@@ -434,30 +449,40 @@ fun readArchive(input: InputStream, tooLarge: String, damaged: String): BackupAr
 }
 
 /**
- * A backup's drawer: its tabs and folders (empty ones left out), the apps it hid and the names it gave apps, by app
- * key. As read; the review keeps only the apps installed here ([installedOnly]).
+ * A backup's drawer: its tabs and folders (empty ones left out), the apps it hid, and the names and icons ("pack:<pack
+ * package>:<drawable>") it gave apps, by app key. As read; the review keeps only the apps installed here
+ * ([installedOnly]).
  */
 class ImportedDrawer(
     val groups: List<Group> = emptyList(),
     val hidden: Set<String> = emptySet(),
     val labels: Map<String, String> = emptyMap(),
+    val icons: Map<String, String> = emptyMap(),
 )
 
 /**
  * Only the apps installed here: a hidden flag or a name for an app this phone doesn't have would sit in the settings
  * forever and pile up import after import. Groups left with no apps go too. Apps already [named] in Vulcan keep that
- * name.
+ * name, those it already gave an icon ([iconed]) keep that icon, and an icon comes over only from a [packs] installed
+ * here.
  */
-fun ImportedDrawer.installedOnly(installed: Set<String>, named: Set<String> = emptySet()) =
+fun ImportedDrawer.installedOnly(
+    installed: Set<String>,
+    named: Set<String> = emptySet(),
+    iconed: Set<String> = emptySet(),
+    packs: Collection<String> = emptySet(),
+) =
     ImportedDrawer(
         groups.map { it.copy(apps = it.apps.filter(installed::contains)) }.filter { it.apps.isNotEmpty() },
         hidden.filterTo(mutableSetOf(), installed::contains),
         labels.filterKeys { it in installed && it !in named },
+        icons.filter { (k, v) -> k in installed && k !in iconed && v.split(':').getOrNull(1) in packs },
     )
 
 /**
  * What an import read: the layout, Vulcan settings, the launcher's name (R.string), whether it came from a newer
- * version than this reads, its drawer, and how many of its gestures do something Vulcan has no action for.
+ * version than this reads, its drawer, how many of its gestures do something Vulcan has no action for, whether it holds
+ * a wallpaper (which stays behind), and whether a part of it was damaged and passed over.
  */
 class ImportedBackup(
     val layout: ImportedLayout,
@@ -466,6 +491,8 @@ class ImportedBackup(
     val newer: Boolean = false,
     val drawer: ImportedDrawer = ImportedDrawer(),
     val gesturesLeft: Int = 0,
+    val wallpaper: Boolean = false,
+    val damaged: Boolean = false,
 )
 
 /**
@@ -544,6 +571,12 @@ fun readLauncherBackup(context: Context, uri: Uri): ImportedBackup {
     } catch (e: ImportProblem) {
         throw e
     } catch (e: Exception) {
-        throw ImportProblem(context.getString(R.string.import_unknown_shape, context.getString(format.name)))
+        // A corrupt database, or protoFields on an info.pb that isn't one (a number that doesn't parse isn't damage).
+        if (
+            e is android.database.sqlite.SQLiteDatabaseCorruptException ||
+                e is IllegalArgumentException && e !is NumberFormatException
+        )
+            throw ImportProblem(context.getString(R.string.import_damaged))
+        throw ImportProblem(context.getString(R.string.import_unreadable, context.getString(format.name)))
     }
 }

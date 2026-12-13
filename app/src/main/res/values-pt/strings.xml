@@ -761,7 +761,6 @@
     <string name="review_title">Sua tela inicial do %1$s</string>
     <string name="review_another">Escolher outro arquivo</string>
     <string name="import_is_vulcan">Esse é um backup do Vulcan: use Restaurar de um arquivo.</string>
-    <string name="import_unknown_shape">Parece um backup do %1$s que o Vulcan não consegue ler, talvez de uma versão mais recente do %1$s</string>
     <string name="import_no_layout">Este backup do %1$s não contém nenhuma tela inicial</string>
     <string name="import_nothing">Nenhum dos aplicativos deste backup está neste telefone</string>
     <string name="review_grid">%1$d × %2$d</string>

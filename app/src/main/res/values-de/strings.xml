@@ -648,7 +648,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="review_title">Dein %1$s-Startbildschirm</string>
     <string name="review_another">Andere Datei wählen</string>
     <string name="import_is_vulcan">Das ist eine Vulcan-Sicherung: Nutze „Aus Datei wiederherstellen“.</string>
-    <string name="import_unknown_shape">Sieht nach einer %1$s-Sicherung aus, die Vulcan nicht lesen kann, vielleicht von einer neueren %1$s-Version</string>
     <string name="import_no_layout">Diese %1$s-Sicherung enthält keinen Startbildschirm</string>
     <string name="import_nothing">Keine App aus dieser Sicherung ist auf diesem Telefon</string>
     <string name="review_grid">%1$d × %2$d</string>

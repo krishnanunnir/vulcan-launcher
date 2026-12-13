@@ -26,6 +26,8 @@ import dev.vulcanlauncher.importer.jsonTablesDrawer
 import dev.vulcanlauncher.importer.jsonTablesToRows
 import dev.vulcanlauncher.importer.lawnchairAction
 import dev.vulcanlauncher.importer.lawnchairFolders
+import dev.vulcanlauncher.importer.lawnchairIcons
+import dev.vulcanlauncher.importer.lawnchairNames
 import dev.vulcanlauncher.importer.lawnchairOwn
 import dev.vulcanlauncher.importer.novaAction
 import dev.vulcanlauncher.importer.novaDrawer
@@ -43,6 +45,7 @@ import dev.vulcanlauncher.importer.withoutMissingApps
 import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.MAX_CELL
+import dev.vulcanlauncher.model.MAX_PAGES
 import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.model.mergedGroups
 import java.io.ByteArrayInputStream
@@ -75,6 +78,9 @@ class LauncherImportTest {
             .toByteArray()
 
     private fun archive(bytes: ByteArray) = readArchive(ByteArrayInputStream(bytes), "too large", "damaged")
+
+    /** A phone with only the personal user: Lawnchair's user 0 is serial 0, any other user isn't here. */
+    private fun personalOnly(id: Long) = id.takeIf { it == 0L }
 
     private fun format(vararg names: String) = BACKUP_FORMATS.firstOrNull {
         it.matches(archive(zip(*names.map { it to ByteArray(1) }.toTypedArray())))
@@ -124,6 +130,17 @@ class LauncherImportTest {
             }
         assertEquals("too large", big.message)
         assertTrue(archive("  {\"format\":\"vulcan-backup-2\"}".toByteArray()).isJson)
+    }
+
+    @Test
+    fun aBigWallpaperIsPassedOverNotRefused() {
+        // Lawnchair saves the wallpaper as a full-size PNG, often before launcher.db; Vulcan never reads it.
+        val a =
+            archive(zip("wallpaper.png" to ByteArray((MAX_BACKUP_BYTES * 2).toInt()), "launcher.db" to byteArrayOf(7)))
+        assertEquals(setOf("launcher.db"), a.files.keys)
+        // Everything unpacked is still held to four times an entry's cap.
+        val bomb = zip("wallpaper.png" to ByteArray((MAX_BACKUP_BYTES * 4 + 1).toInt()))
+        assertEquals("too large", assertThrows(IOException::class.java) { archive(bomb) }.message)
     }
 
     @Test
@@ -212,7 +229,7 @@ class LauncherImportTest {
         novaLooks(emptyMap())
         gestureSettings(emptyMap(), NOVA_GESTURES) { null }
         infoPbSettings(ByteArray(0), "", null)
-        lawnchairOwn(null)
+        lawnchairOwn(null) { it }
         jsonTablesToRows(tables) { 0 }
     }
 
@@ -341,9 +358,9 @@ class LauncherImportTest {
                 ),
                 Group("Games", GroupType.FOLDER, listOf("com.g/com.g.G/0"), keepInDrawer = false),
             ),
-            lawnchairFolders(folders, items, keepInDrawer = false),
+            lawnchairFolders(folders, items, keepInDrawer = false, ::personalOnly),
         )
-        assertTrue(lawnchairFolders(folders, items, keepInDrawer = true).all { it.keepInDrawer })
+        assertTrue(lawnchairFolders(folders, items, keepInDrawer = true, ::personalOnly).all { it.keepInDrawer })
     }
 
     @Test
@@ -363,34 +380,150 @@ class LauncherImportTest {
                 ) +
                 entry("double_tap_gesture_handler", text("""{"type":"openShortcut"}""")) +
                 entry("drawer_columns", msg(3, varint(5)))
-        val (settings, left, drawer) = lawnchairOwn(ds)
+        val own = lawnchairOwn(ds, ::personalOnly)
         assertEquals(
             mapOf("shape" to "hexagon", "g_swipeDown" to "recents", "homeButton" to "app:com.k/com.k.Cam/0"),
-            settings,
+            own.settings,
         )
-        assertEquals(1, left)
-        assertEquals(setOf("com.c/com.c.Cal/0"), drawer.hidden) // the work app is dropped (see lawnchairKey)
+        assertEquals(1, own.left)
+        assertEquals(setOf("com.c/com.c.Cal/0"), own.hidden) // user 10 isn't on this phone
+        // Android user 10 is serial 12 here: its app comes over as that user's.
+        assertEquals(
+            setOf("com.c/com.c.Cal/0", "com.w/com.w.W/12"),
+            lawnchairOwn(ds) { mapOf(0L to 0L, 10L to 12L)[it] }.hidden,
+        )
         assertEquals(
             "roundedSquare is ours",
             "rounded",
-            lawnchairOwn(entry("icon_shape", text("roundedSquare"))).first["shape"],
+            lawnchairOwn(entry("icon_shape", text("roundedSquare")), ::personalOnly).settings["shape"],
         )
         assertEquals(
             mapOf("drawerAlpha" to "60"),
             infoPbSettings(ByteArray(0), """<float name="pref_drawerOpacity" value="0.6" />""", null),
         )
-        assertEquals("notifications", lawnchairAction("""{"type":"openNotificationdata"}"""))
-        assertTrue(lawnchairOwn(byteArrayOf(10, 99)).first.isEmpty())
+        assertEquals("notifications", lawnchairAction("""{"type":"openNotificationdata"}""", ::personalOnly))
+        lawnchairOwn(byteArrayOf(10, 99), ::personalOnly).let { assertTrue(it.settings.isEmpty() && it.damaged) }
         // An app hidden and then shown again leaves an empty set: nothing hidden, and the rest still reads.
         val emptied = entry("hidden_apps", msg(6, ByteArray(0))) + entry("icon_shape", text("hexagon"))
         assertEquals(
             listOf<Byte>(0x0A, 11) + "hidden_apps".toByteArray().toList() + listOf<Byte>(0x12, 2, 0x32, 0),
             msg(1, "hidden_apps".toByteArray()).toList() + msg(2, msg(6, ByteArray(0))).toList(),
         )
-        lawnchairOwn(emptied).let { (own, _, d) ->
-            assertEquals(mapOf("shape" to "hexagon"), own)
-            assertTrue(d.hidden.isEmpty())
+        lawnchairOwn(emptied, ::personalOnly).let {
+            assertEquals(mapOf("shape" to "hexagon"), it.settings)
+            assertTrue(it.hidden.isEmpty() && !it.damaged)
         }
+    }
+
+    private fun dsEntry(k: String, value: ByteArray) = msg(1, msg(1, k.toByteArray()) + msg(2, value))
+
+    private fun dsText(v: String) = msg(5, v.toByteArray())
+
+    private fun dsBool(v: Boolean) = int(1, if (v) 1 else 0)
+
+    @Test
+    fun lawnchairLooksComeOver() {
+        // As a Lawnchair 15 Beta 3 backup holds them: labels off on home and on in the dock, 3 folder columns, a pack.
+        val ds =
+            dsEntry("show_icon_labels_on_home_screen", dsBool(false)) +
+                dsEntry("enable_label_dock", dsBool(true)) +
+                dsEntry("folder_columns", int(3, 3)) +
+                dsEntry("drawer_columns", int(3, 6))
+        val prefs =
+            """<string name="pref_launcherTheme">dark</string><string name="pref_iconPackPackage">test.minipack</string>"""
+        assertEquals(
+            mapOf(
+                "drawerCols" to "6",
+                "folderCols" to "3",
+                "labels" to "off",
+                "dockLabels" to "on",
+                "iconPack" to "test.minipack",
+                "nightMode" to "on",
+            ),
+            infoPbSettings(ByteArray(0), prefs, ds),
+        )
+        // Lawnchair's own icons, a theme and folder width Vulcan doesn't have: left as Vulcan has them.
+        assertEquals(
+            emptyMap<String, String>(),
+            infoPbSettings(
+                ByteArray(0),
+                """<string name="pref_iconPackPackage"></string><string name="pref_launcherTheme">wallpaper</string>""",
+                dsEntry("folder_columns", int(3, 9)),
+            ),
+        )
+    }
+
+    @Test
+    fun lawnchairAppSwipesAndBack() {
+        val ds =
+            dsEntry("icon_swipe_gestures", dsBool(true)) +
+                dsEntry("stub.app41/android.app.Activity#0:SWIPE_UP", dsText("""{"type":"openNotifications"}""")) +
+                dsEntry("com.w/.W#10:SWIPE_UP", dsText("""{"type":"recents"}""")) +
+                dsEntry("com.n/.N#0:SWIPE_UP", dsText("""{"type":"noOp"}""")) +
+                dsEntry("com.s/.S#0:SWIPE_UP", dsText("""{"type":"openShortcut"}""")) +
+                dsEntry("back_press_gesture_handler", dsText("""{"type":"sleep"}"""))
+        val own = lawnchairOwn(ds) { mapOf(0L to 0L, 10L to 11L)[it] }
+        assertEquals(
+            mapOf("stub.app41/android.app.Activity/0" to "notifications", "com.w/com.w.W/11" to "recents"),
+            own.swipes,
+        )
+        assertEquals("the shortcut swipe and Back stay behind", 2, own.left)
+        // With "Icon swipe gestures" off Lawnchair ignores them, and so does the import; Back set to nothing isn't one.
+        val off =
+            dsEntry("com.s/.S#0:SWIPE_UP", dsText("""{"type":"recents"}""")) +
+                dsEntry("back_press_gesture_handler", dsText("""{"type":"noOp"}"""))
+        lawnchairOwn(off, ::personalOnly).let { assertTrue(it.swipes.isEmpty() && it.left == 0) }
+    }
+
+    @Test
+    fun lawnchairNamesAndIcons() {
+        // pref_appNameMap as Lawnchair 15 writes it: XML-escaped JSON with escaped slashes.
+        val xml =
+            """<string name="pref_appNameMap">{&quot;com.android.chrome\/com.google.android.apps.chrome.Main#0&quot;: &quot;Web Browser&quot;, &quot;com.google.android.gm\/com.google.android.gm.ConversationListActivityGmail#11&quot;: &quot;Work Mail&quot;, &quot;stub.app10\/android.app.Activity#0&quot;: &quot;Ten &lt;in&gt; \&quot;Folder\&quot;&quot;, &quot;com.b\/.B#0&quot;: &quot; &quot;, &quot;com.x\/.X#7&quot;: &quot;Gone&quot;}</string>"""
+        assertEquals(
+            mapOf(
+                "com.android.chrome/com.google.android.apps.chrome.Main/0" to "Web Browser",
+                "com.google.android.gm/com.google.android.gm.ConversationListActivityGmail/12" to "Work Mail",
+                "stub.app10/android.app.Activity/0" to "Ten <in> \"Folder\"",
+            ),
+            lawnchairNames(prefValues(xml)["pref_appNameMap"]) { mapOf(0L to 0L, 11L to 12L)[it] },
+        )
+        assertTrue(lawnchairNames("not json", ::personalOnly).isEmpty())
+        assertTrue(lawnchairNames(null, ::personalOnly).isEmpty())
+        assertEquals(
+            mapOf("com.android.chrome/com.google.android.apps.chrome.Main/0" to "pack:test.minipack:ic_star"),
+            lawnchairIcons(
+                listOf(
+                    Triple("com.android.chrome/com.google.android.apps.chrome.Main#0", "test.minipack", "ic_star"),
+                    Triple("com.w/.W#10", "test.minipack", "ic_moon"), // a user this phone doesn't have
+                    Triple("com.s/.S#0", "", "ic_system"), // Lawnchair's own icons, no pack
+                    Triple("junk", "test.minipack", "ic_x"),
+                ),
+                ::personalOnly,
+            ),
+        )
+        // An icon comes over for an app here, from a pack installed here, unless Vulcan already has one for it.
+        val icons = mapOf("a/A#0" to "pack:p.q:x", "b/B#0" to "pack:gone.pack:y", "c/C#0" to "pack:p.q:z")
+        assertEquals(
+            mapOf("a/A#0" to "pack:p.q:x"),
+            ImportedDrawer(icons = icons)
+                .installedOnly(icons.keys, iconed = setOf("c/C#0"), packs = listOf("p.q"))
+                .icons,
+        )
+    }
+
+    @Test
+    fun pagesPastWhatVulcanHasAreCountedNotHidden() {
+        // 12 home pages (Vulcan has MAX_PAGES), and a dock of 4 with a fifth icon Lawnchair hides.
+        val home = (0L until 12L).map { novaRow(it + 1, "x", app("com.a/.A"), -100, it, 0.0) }
+        val dock = (0..4).map { novaRow(100L + it, "d", app("com.d/.D"), -101, it.toLong(), it.toDouble()) }
+        val l = importToItems(home + dock, usedScreenRanks(home), 4, dockPages = 1)
+        assertEquals((0 until MAX_PAGES).toList(), l.items.filter { !isDock(it.page) }.map { it.page })
+        assertEquals(4, l.items.count { isDock(it.page) })
+        assertEquals(12 - MAX_PAGES + 1, l.noRoom)
+        assertEquals(0, l.skipped)
+        // Nova's paged dock keeps its later pages.
+        assertEquals(0, importToItems(dock, emptyMap(), 4).noRoom)
     }
 
     @Test
