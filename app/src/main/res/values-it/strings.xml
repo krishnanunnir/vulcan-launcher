@@ -902,7 +902,7 @@
     <string name="drawer_label_same_as_home">Come la home</string>
     <string name="drawer_search_off_unused">Non in uso quando la barra di ricerca è disabilitata</string>
     <string name="pages_default_summary">Pagina %1$d di %2$d</string>
-    <string name="set_wallpaperScroll_info">Fai scorrere gli sfondi più larghi mentre passi da una pagina della Home all’altra</string>
+    <string name="set_wallpaperScroll_info">Fai scorrere gli sfondi più ampi mentre passi da una pagina della Home all’altra</string>
     <string name="set_rememberPosition_info">Riapri il drawer nell’ultima scheda e scorri fino al punto indicato</string>
     <string name="set_closeAfterLaunch_info">Ritorna alla schermata home quando apri un’app</string>
     <string name="status_bar_show_toggle">Mostra la barra di stato</string>
@@ -989,7 +989,7 @@
     <string name="shape_summary_shadow">Ombra</string>
     <string name="night_day_label">Giorno</string>
     <string name="night_dark_label">Notte</string>
-    <string name="night_on_short">OAttiva</string>
+    <string name="night_on_short">Attiva</string>
     <string name="night_system_short">Sistema</string>
     <string name="night_sun_short">Sole</string>
     <string name="night_sunset">Tramonto</string>
@@ -1014,7 +1014,7 @@
     <string name="sec_swipes">Scorrimenti</string>
     <string name="sec_taps">Tocchi</string>
     <string name="sec_pinch_rotate">Pizzica e ruota</string>
-    <string name="home_first_title">Prima la pagina predefinit</string>
+    <string name="home_first_title">Prima la pagina predefinita</string>
     <string name="home_first_info">La seconda pressione esegue %1$s</string>
     <string name="home_first_unused">In uso soltanto quando al pulsante Home è assegnata un’altra azione</string>
     <string name="gesture_swipeleft_short">Scorri a sinistra</string>
@@ -1025,7 +1025,7 @@
     <string name="gesture_rotateccw_short">Ruota in senso antiorario</string>
     <string name="action_picker_clear">Cancella</string>
     <string name="action_picker_none_assigned">Nessuna azione assegnata</string>
-    <string name="action_picker_assigned">Asseganta: %1$s</string>
+    <string name="action_picker_assigned">Assegnata: %1$s</string>
     <string name="action_tab_launcher">Launcher</string>
     <string name="action_tab_system">Sistema</string>
     <string name="action_tab_apps">App</string>
