@@ -5,9 +5,9 @@ import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.home.SCROLL
 import dev.vulcanlauncher.home.drawerHomeProgress
 import dev.vulcanlauncher.home.glassTint
-import dev.vulcanlauncher.ui.glassBlur
 import dev.vulcanlauncher.ui.semBlur
 import dev.vulcanlauncher.ui.tick
+import dev.vulcanlauncher.ui.viewBlur
 import kotlin.math.abs
 
 /**
@@ -97,7 +97,7 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
         for (i in 0 until d.root.childCount) d.root.getChildAt(i).alpha = apps
         d.root.translationY = (1 - progress) * travel()
         val home = drawerHomeProgress(progress)
-        if (d.glass && a.glassBlur) {
+        if (d.glass && a.viewBlur) {
             val r = (40 * a.dp * home).toInt()
             if (r != lastBlur) {
                 lastBlur = r

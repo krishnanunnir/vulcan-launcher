@@ -81,7 +81,6 @@ import dev.vulcanlauncher.settings.tabFill
 import dev.vulcanlauncher.settings.withWorkSlot
 import dev.vulcanlauncher.showSettings
 import dev.vulcanlauncher.ui.divider
-import dev.vulcanlauncher.ui.glassBlur
 import dev.vulcanlauncher.ui.housingFace
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.listItem
@@ -92,6 +91,7 @@ import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tick
 import dev.vulcanlauncher.ui.tonalButton
+import dev.vulcanlauncher.ui.viewBlur
 import dev.vulcanlauncher.ui.well
 import kotlin.math.abs
 
@@ -643,10 +643,10 @@ class Drawer(private val a: MainActivity) {
             }
             .apply {
                 orientation = LinearLayout.VERTICAL
-                // Glass: a tint over the blurred home screen, lighter where the system really blurs what's behind.
+                // Glass: a tint over the blurred home screen, lighter where Samsung really blurs what's behind.
                 background =
                     if (housing) Sheet()
-                    else if (glass) android.graphics.drawable.ColorDrawable(a.glassTint(a.glassBlur))
+                    else if (glass) android.graphics.drawable.ColorDrawable(a.glassTint(a.viewBlur))
                     else a.panelBg(a.looks.int("drawerAlpha"), 0f, a.m3.surface)
                 visibility = View.GONE
                 setOnDragListener(a.drag.passDrag)

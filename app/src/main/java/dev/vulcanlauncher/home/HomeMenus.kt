@@ -46,6 +46,7 @@ import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tick
+import dev.vulcanlauncher.ui.viewBlur
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -301,7 +302,7 @@ class HomeMenus(private val a: MainActivity) {
         // As Nova: an arrow joins the menu to its anchor, in the menu's own glass (or housing) with its hairline edge.
         // Its base overlaps the panel by the edge's width, covering the edge there so the two read as one shape.
         // ponytail: on Samsung's blur the arrow is the glass tint without the blur behind it; close, not identical.
-        val glass = a.looks.on("blur")
+        val glass = a.viewBlur
         val fill = if (glass) a.frostTint() else a.m3.raised
         // The seam covers the glass's hairline, or the housing's 1 dp rim (housingFace).
         val aw = (20 * a.dp).toInt()

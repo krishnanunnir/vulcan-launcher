@@ -1,18 +1,9 @@
 package dev.vulcanlauncher.ui
 
-import android.os.Build
 import android.view.View
 import dev.vulcanlauncher.MainActivity
 
-/** Android's cross-window blur: Android 12+, the Blur setting on, and the system allowing it (not in battery saver). */
-val MainActivity.windowBlur
-    get() = Build.VERSION.SDK_INT >= 31 && looks.on("blur") && windowManager.isCrossWindowBlurEnabled
-
 private var semFailed = false
-
-/** True when panels get real frosted glass, from either Android's window blur or Samsung's view blur. */
-val MainActivity.glassBlur
-    get() = windowBlur || viewBlur
 
 /** Samsung's view blur: SemBlurInfo.Builder(mode), its setters and build(), and View.semSetBlurInfo. */
 private class SemBlur(
