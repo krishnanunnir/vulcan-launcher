@@ -10,8 +10,10 @@ import dev.vulcanlauncher.importer.Launcher3Format
 import dev.vulcanlauncher.importer.MAX_BACKUP_BYTES
 import dev.vulcanlauncher.importer.MAX_IMPORT_ROWS
 import dev.vulcanlauncher.importer.NOVA_GESTURES
+import dev.vulcanlauncher.importer.NovaExtra
 import dev.vulcanlauncher.importer.NovaFormat
 import dev.vulcanlauncher.importer.NovaGroup
+import dev.vulcanlauncher.importer.NovaIcon
 import dev.vulcanlauncher.importer.componentKey
 import dev.vulcanlauncher.importer.favoritesDb
 import dev.vulcanlauncher.importer.gestureSettings
@@ -27,11 +29,16 @@ import dev.vulcanlauncher.importer.lawnchairFolders
 import dev.vulcanlauncher.importer.lawnchairOwn
 import dev.vulcanlauncher.importer.novaAction
 import dev.vulcanlauncher.importer.novaDrawer
+import dev.vulcanlauncher.importer.novaIcon
+import dev.vulcanlauncher.importer.novaIconPack
 import dev.vulcanlauncher.importer.novaLooks
+import dev.vulcanlauncher.importer.novaRows
 import dev.vulcanlauncher.importer.octopiGestures
 import dev.vulcanlauncher.importer.prefValues
 import dev.vulcanlauncher.importer.protoFields
 import dev.vulcanlauncher.importer.readArchive
+import dev.vulcanlauncher.importer.shortcutItem
+import dev.vulcanlauncher.importer.usedScreenRanks
 import dev.vulcanlauncher.importer.withoutMissingApps
 import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.GroupType
@@ -67,7 +74,7 @@ class LauncherImportTest {
             }
             .toByteArray()
 
-    private fun archive(bytes: ByteArray) = readArchive(ByteArrayInputStream(bytes), "too large")
+    private fun archive(bytes: ByteArray) = readArchive(ByteArrayInputStream(bytes), "too large", "damaged")
 
     private fun format(vararg names: String) = BACKUP_FORMATS.firstOrNull {
         it.matches(archive(zip(*names.map { it to ByteArray(1) }.toTypedArray())))
@@ -107,6 +114,15 @@ class LauncherImportTest {
             archive(zip(*(0..MAX_IMPORT_ROWS).map { "$it.png" to ByteArray(0) }.toTypedArray()))
         }
         assertTrue(archive("%PDF-1.4 not a zip".toByteArray()).files.isEmpty())
+        // A download that stopped early: said plainly, not as "Unexpected end of ZLIB input stream".
+        val whole = zip("nova.db" to ByteArray(4000) { (it * 7).toByte() }, "nova.xml" to ByteArray(10))
+        val cut = assertThrows(IOException::class.java) { archive(whole.copyOf(whole.size / 2)) }
+        assertEquals("damaged", cut.message)
+        val big =
+            assertThrows(IOException::class.java) {
+                archive(zip("big.db" to ByteArray((MAX_BACKUP_BYTES + 1).toInt())))
+            }
+        assertEquals("too large", big.message)
         assertTrue(archive("  {\"format\":\"vulcan-backup-2\"}".toByteArray()).isJson)
     }
 
@@ -275,6 +291,7 @@ class LauncherImportTest {
                 NovaGroup(4, "Games", "FOLDER_APP_GROUP", 101, 262914),
                 NovaGroup(3, "Work stuff", "TAB_APP_GROUP", 2, 0xFF1E88E5.toInt()),
                 NovaGroup(5, "Empty", "TAB_APP_GROUP", 3, 262914),
+                NovaGroup(6, "Social", "FOLDER_APP_GROUP", 101, 262914, flags = 128), // Nova's own smart folder
             )
         val members =
             listOf(
@@ -283,6 +300,7 @@ class LauncherImportTest {
                 -1L to "com.h/com.h.H#-1",
                 -100L to "com.g/com.g.G#-1",
                 4L to "junk",
+                6L to "com.s/com.s.S#-1",
             )
         val drawer =
             novaDrawer(groups, members, listOf(Triple("com.r/com.r.R", -1L, "Mine"), Triple("com.s/com.s.S", -1L, "")))
@@ -627,7 +645,7 @@ class LauncherImportTest {
         assertThrows(IllegalArgumentException::class.java) { protoFields(byteArrayOf(0, 1)) }
         // UTF-8 BOM JSON is detected as a JSON archive.
         val bomJson = ("\uFEFF" + """{"Screen":[]}""").toByteArray()
-        assertTrue(readArchive(java.io.ByteArrayInputStream(bomJson), "big").isJson)
+        assertTrue(readArchive(java.io.ByteArrayInputStream(bomJson), "big", "damaged").isJson)
         // Widget slots preserve work-profile user serial.
         val workWidget = ImportRow(1, "", "#Intent;end", -100, 0, 0.0, 0.0, 2.0, 2.0, 4, 10L, 0, "com.w/com.w.Provider")
         assertEquals(10L, importToItems(listOf(workWidget), emptyMap(), 5).items.single().user)
@@ -637,5 +655,166 @@ class LauncherImportTest {
                 """{"actionTypeDoubleTap":"SCREEN_OFF","componentNameDoubleTap":"com.old/com.old.A"}""",
             )
         assertEquals(mapOf("g_doubleTap" to "lock") to 0, octopiGestures(staleGesture))
+    }
+
+    // Rows as a real Nova 8.9.4 nova.db holds them.
+    private fun novaRow(
+        id: Long,
+        title: String,
+        intent: String,
+        container: Long,
+        screen: Long,
+        x: Double,
+        type: Int = 0,
+        y: Double = 0.0,
+        w: Double = 1.0,
+        provider: String = "",
+    ) = ImportRow(id, title, intent, container, screen, x, y, w, 1.0, type, 0, 0, provider)
+
+    private fun app(cn: String) =
+        "#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=$cn;end"
+
+    private fun novaIntent(action: String) =
+        "#Intent;action=com.teslacoilsw.launcher.ACTION;launchFlags=0x10000000;component=com.teslacoilsw.launcher/.NovaShortcutHandler;S.LAUNCHER_ACTION=$action;end"
+
+    @Test
+    fun novaDockPagesKeepTheirSlots() {
+        // 6 slots on each of 3 dock pages: screen is the page, cellX the slot.
+        val rows =
+            listOf(
+                novaRow(1, "Phone", app("com.p/.P"), -101, 0, 0.0),
+                novaRow(2, "Mail", app("com.m/.M"), -101, 0, 4.0),
+                novaRow(3, "Stub 13", app("com.s/.S13"), -101, 1, 5.0),
+                novaRow(4, "Stub 14", app("com.s/.S14"), -101, 2, 0.0),
+                novaRow(5, "", "", -101, 2, 1.0, type = 4, w = 4.0, provider = "com.g/.Search"),
+            )
+        val (own, _) = novaRows(rows, emptyMap(), emptySet(), { "" }, 6)
+        val items = importToItems(own, emptyMap(), 6).items
+        assertEquals(
+            listOf(Triple(-1, 0, 1), Triple(-1, 4, 1), Triple(-2, 5, 1), Triple(-3, 0, 1), Triple(-3, 1, 4)),
+            items.map { Triple(it.page, it.x, it.w) },
+        )
+        // An older one-page dock has the slot in screen too: read as before.
+        val old = listOf(novaRow(1, "A", app("com.a/.A"), -101, 3, 3.0), novaRow(2, "B", app("com.b/.B"), -101, 6, 6.0))
+        val oldItems = importToItems(novaRows(old, emptyMap(), emptySet(), { "" }, 5).first, emptyMap(), 5).items
+        assertEquals(listOf(-1 to 3, -2 to 1), oldItems.map { it.page to it.x })
+    }
+
+    @Test
+    fun novaRowsBringNamesIconsSwipesAndActions() {
+        val settings =
+            "#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;package=com.android.settings;component=com.android.settings/com.android.settings.Settings;end"
+        val rows =
+            listOf(
+                novaRow(1, "Call", app("com.p/.P"), -100, 0, 0.0),
+                novaRow(2, "", app("com.m/.M"), -100, 0, 1.0), // a hidden label
+                novaRow(3, "Clock", app("com.c/.C"), -100, 0, 2.0),
+                novaRow(4, "Drive", app("com.d/.D"), -100, 0, 3.0),
+                novaRow(5, "Drawer", novaIntent("APP_DRAWER"), -100, 0, 4.0, type = 1),
+                novaRow(
+                    6,
+                    "Nova Settings",
+                    app("com.teslacoilsw.launcher/.preferences.SettingsActivity"),
+                    -101,
+                    0,
+                    0.0,
+                ),
+                novaRow(7, "Lens", novaIntent("GOOGLE_LENS"), -100, 1, 0.0, type = 1),
+                novaRow(8, "SwipeTest", "", -100, 1, 1.0, type = 2),
+                novaRow(9, "A", app("com.a/.A"), 8, 0, 0.0),
+                novaRow(10, "B", app("com.b/.B"), 8, 0, 1.0),
+            )
+        val extras =
+            mapOf(
+                1L to NovaExtra(flags = 2),
+                2L to NovaExtra(flags = 2),
+                3L to NovaExtra(up = novaIntent("APP_DRAWER"), down = settings),
+                4L to NovaExtra(flags = 1, iconSource = "icon:4"),
+                8L to NovaExtra(flags = 6, down = settings),
+            )
+        val (own, left) =
+            novaRows(rows, extras, setOf("com.c/com.c.C/0"), { if (it.isEmpty()) "" else "pack:p:$it" }, 5)
+        assertEquals(2, left) // the swipes down
+        val layout = importToItems(own, usedScreenRanks(own), 5)
+        val home = layout.items.filter { !it.folder }.associateBy { it.label.ifEmpty { it.pkg.ifEmpty { it.action } } }
+        assertEquals(setOf("Call", "com.m", "Clock", "com.d", "Drawer", "settings"), home.keys)
+        assertEquals("drawer", home.getValue("Clock").swipe) // renamed in the drawer only: Nova's home name stays
+        assertEquals("pack:p:icon:4", home.getValue("com.d").icon)
+        assertEquals("drawer", home.getValue("Drawer").action)
+        assertEquals(-1, home.getValue("settings").page)
+        assertEquals("folder", layout.items.single { it.folder }.swipe)
+        assertEquals(1, layout.skipped) // Lens: only Nova has it
+    }
+
+    @Test
+    fun shortcutsOpenWhatTheyPointAt() {
+        val web = shortcutItem("https://example.com/#Intent;action=android.intent.action.VIEW;end", 0, "Example")
+        assertEquals("url:https://example.com/", web?.action)
+        val wifi =
+            shortcutItem(
+                "#Intent;action=android.intent.action.MAIN;launchFlags=0x10200000;component=com.android.settings/.Settings\$WifiSettingsActivity;end",
+                0,
+                "Wi-Fi",
+            )
+        assertEquals(
+            Triple("activity", "com.android.settings.Settings\$WifiSettingsActivity", "Wi-Fi"),
+            wifi?.let { Triple(it.action, it.cls, it.label) },
+        )
+        assertEquals("", shortcutItem(app("com.a/.A"), 0, "A")?.action) // an app's own entry stays an app
+        assertEquals(null, shortcutItem("tel:5551234#Intent;action=android.intent.action.CALL;end", 0, "Mom"))
+        val call =
+            ImportRow(
+                1,
+                "Mom",
+                "tel:5551234#Intent;action=android.intent.action.CALL;end",
+                -100,
+                0,
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+                1,
+                0,
+                0,
+            )
+        val l = importToItems(listOf(call), emptyMap(), 5)
+        assertEquals(0 to 1, l.skipped to l.shortcuts) // said as a shortcut Vulcan can't open, not "only in Nova"
+    }
+
+    @Test
+    fun novaPagesInUseCloseTheGap() {
+        val rows = listOf(0L, 1L, 2L, 4L).map { novaRow(it + 1, "x", app("com.a/.A"), -100, it, 0.0) }
+        assertEquals(mapOf(0L to 0, 1L to 1, 2L to 2, 4L to 3), usedScreenRanks(rows))
+        assertEquals(listOf(0, 1, 2, 3), importToItems(rows, usedScreenRanks(rows), 5).items.map { it.page })
+    }
+
+    @Test
+    fun novaIconsFromPacksAndPictures() {
+        val icons =
+            mapOf(
+                1L to NovaIcon("android.resource://test.minipack/drawable/ic_heart", byteArrayOf(1)),
+                2L to NovaIcon("", byteArrayOf(9, 9)),
+                3L to NovaIcon("", null),
+            )
+        fun icon(id: Int) =
+            novaIcon("icontheme_content_table://com.teslacoilsw.launcher.settings/customIcons/$id", icons) {
+                "file:///icons/${it.size}.png"
+            }
+        assertEquals("pack:test.minipack:ic_heart", icon(1))
+        assertEquals("uri:file:///icons/2.png", icon(2))
+        assertEquals("", icon(3))
+        assertEquals("", icon(4))
+        assertEquals("", novaIcon("", icons) { "x" })
+    }
+
+    @Test
+    fun novaIconPackAndNightMode() {
+        assertEquals(
+            mapOf("iconPack" to "test.minipack", "nightMode" to "on"),
+            novaLooks(mapOf("theme_icon_pack" to "Mini Pack:GO:test.minipack:false", "night_mode" to "ALWAYS")),
+        )
+        assertEquals("a.b", novaIconPack("Odd: name:GO:a.b:false"))
+        assertEquals(null, novaIconPack("Nova:GO:com.teslacoilsw.launcher:false"))
+        assertEquals(null, novaIconPack(""))
     }
 }

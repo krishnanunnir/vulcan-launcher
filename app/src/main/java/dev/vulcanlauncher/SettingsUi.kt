@@ -19,6 +19,7 @@ import dev.vulcanlauncher.home.readForReview
 import dev.vulcanlauncher.home.showImport
 import dev.vulcanlauncher.icons.SHAPES
 import dev.vulcanlauncher.icons.SHAPE_NAMES
+import dev.vulcanlauncher.icons.iconPacks
 import dev.vulcanlauncher.importer.ImportedBackup
 import dev.vulcanlauncher.importer.MAX_BACKUP_BYTES
 import dev.vulcanlauncher.importer.RESTORING_WIDGETS
@@ -39,6 +40,8 @@ import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.HOME
 import dev.vulcanlauncher.model.LOOK
 import dev.vulcanlauncher.model.LOOKS
+import dev.vulcanlauncher.model.NIGHT_MODES
+import dev.vulcanlauncher.model.NIGHT_MODE_NAMES
 import dev.vulcanlauncher.model.NOW
 import dev.vulcanlauncher.model.PAGES_CHOICE
 import dev.vulcanlauncher.model.PAGE_CHOICES
@@ -1253,9 +1256,18 @@ fun VulcanActivity.importNote(backup: ImportedBackup): ImportNote {
             gestures
                 .takeIf { it > 0 }
                 ?.let { n -> ReviewRow(getString(R.string.sec_gestures), count(R.plurals.review_gestures, n, n)) },
+            s["iconPack"]?.let { pkg ->
+                ReviewRow(
+                    getString(R.string.set_iconPack),
+                    iconPacks(this).firstOrNull { it.first == pkg }?.second ?: pkg,
+                )
+            },
             SHAPES.indexOf(s["shape"])
                 .takeIf { it >= 0 }
                 ?.let { ReviewRow(getString(R.string.set_shape), getString(SHAPE_NAMES[it])) },
+            NIGHT_MODES.indexOf(s["nightMode"])
+                .takeIf { it >= 0 }
+                ?.let { ReviewRow(getString(R.string.set_nightMode), getString(NIGHT_MODE_NAMES[it])) },
         )
     val stays =
         listOfNotNull(
@@ -1267,6 +1279,11 @@ fun VulcanActivity.importNote(backup: ImportedBackup): ImportNote {
             layout.missing
                 .takeIf { it > 0 }
                 ?.let { n -> ReviewRow(count(R.plurals.review_apps, n, n), getString(R.string.review_not_installed)) },
+            layout.shortcuts
+                .takeIf { it > 0 }
+                ?.let { n ->
+                    ReviewRow(count(R.plurals.review_shortcuts, n, n), getString(R.string.review_shortcut_kind))
+                },
             backup.gesturesLeft
                 .takeIf { it > 0 }
                 ?.let { n ->
@@ -1277,7 +1294,7 @@ fun VulcanActivity.importNote(backup: ImportedBackup): ImportNote {
         if (backup.newer) getString(R.string.review_newer, name) else null,
         comes,
         stays,
-        getString(R.string.review_kept),
+        getString(if ("iconPack" in s || "nightMode" in s) R.string.review_kept_rest else R.string.review_kept),
     )
 }
 

@@ -27,6 +27,7 @@ import dev.vulcanlauncher.ReviewRow
 import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.applyImport
 import dev.vulcanlauncher.icons.Symbol
+import dev.vulcanlauncher.icons.iconPacks
 import dev.vulcanlauncher.importNote
 import dev.vulcanlauncher.importer.ImportedBackup
 import dev.vulcanlauncher.importer.ImportedLayout
@@ -127,7 +128,12 @@ fun MainActivity.readForReview(uri: android.net.Uri): ImportedBackup? {
             .onFailure { toast(getString(R.string.import_failed, it.message)) }
             .getOrNull() ?: return null
     val layout = b.layout
-    val (settings, gone) = withoutMissingApps(b.settings, repo.apps.keys)
+    val (withPack, gone) = withoutMissingApps(b.settings, repo.apps.keys)
+    // Another launcher's icon pack comes over only when it's installed here.
+    val settings =
+        withPack["iconPack"]?.let { pack ->
+            if (iconPacks(this).any { it.first == pack }) withPack else withPack - "iconPack"
+        } ?: withPack
     var missing = 0
     val kept =
         layout.items.mapNotNull {
@@ -152,7 +158,7 @@ fun MainActivity.readForReview(uri: android.net.Uri): ImportedBackup? {
             kept.isEmpty() -> getString(R.string.import_nothing)
             else ->
                 return ImportedBackup(
-                    ImportedLayout(kept, layout.subgrid, layout.skipped, missing),
+                    ImportedLayout(kept, layout.subgrid, layout.skipped, missing, layout.shortcuts),
                     settings,
                     b.name,
                     b.newer,

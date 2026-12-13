@@ -622,9 +622,10 @@
     <string name="list_or">%1$s or %2$s</string>
     <string name="not_vulcan_backup">Not a Vulcan backup</string>
     <string name="backup_empty">The file is empty. The backup may not have finished saving.</string>
-    <string name="backup_other_launcher">Another launcher\'s backup: use Import below.</string>
+    <string name="backup_other_launcher">Another launcher\'s backup: use Import from another launcher instead.</string>
     <string name="backup_newer">Made by a newer Vulcan. Update Vulcan to restore it.</string>
     <string name="backup_too_large">The file is too large to be a backup</string>
+    <string name="import_damaged">This file is damaged or incomplete. Copy it again.</string>
     <string name="auto_backup_not_saved">The automatic backup couldn’t be saved</string>
     <string name="restore_not_saved">The restored setup couldn’t be saved</string>
     <string name="app_name" translatable="false">Vulcan</string>
@@ -776,6 +777,7 @@
     <string name="review_grid_half">, half cells</string>
     <string name="review_grid_start">, starts on page %1$d</string>
     <string name="review_kept">Your icon pack, theme and other Vulcan settings stay as they are.</string>
+    <string name="review_kept_rest">Your other Vulcan settings stay as they are.</string>
     <string name="review_newer">This backup is from a newer %1$s than Vulcan knows. Check the preview before you import.</string>
     <string name="review_row_renamed">Renamed apps</string>
     <plurals name="review_tabs"><item quantity="one">%1$d tab</item><item quantity="other">%1$d tabs</item></plurals>
@@ -790,6 +792,8 @@
     <string name="review_row_drawer">App drawer</string>
     <string name="review_only_in">Only works in %1$s</string>
     <string name="review_not_installed">Not installed on this phone</string>
+    <plurals name="review_shortcuts"><item quantity="one">%1$d shortcut</item><item quantity="other">%1$d shortcuts</item></plurals>
+    <string name="review_shortcut_kind">Vulcan can\'t open this kind of shortcut</string>
     <plurals name="review_icons"><item quantity="one">%1$d icon</item><item quantity="other">%1$d icons</item></plurals>
     <plurals name="review_icons_pages"><item quantity="one">%1$d icon on %2$d dock pages</item><item quantity="other">%1$d icons on %2$d dock pages</item></plurals>
     <string name="review_row_widgets">Widgets</string>
