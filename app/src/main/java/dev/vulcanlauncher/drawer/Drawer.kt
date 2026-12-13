@@ -420,6 +420,13 @@ class Drawer(private val a: MainActivity) {
     private val rows = drawerGridRows(a.looks, screen)
     /** A row's height, which neither the keyboard nor a search moves (DrawerCells.kt). */
     private val cells = DrawerCells(style, rows)
+    /**
+     * The cells' area (px) as last laid out, inside the grid's side padding: 0 high until measured, and in the list
+     * style, whose rows wrap. Settings divides it by the columns and rows it's about to save, for its size hint.
+     */
+    val cellArea
+        get() = content.width - grid.paddingLeft - grid.paddingRight to rows * cells.rowHeight
+
     /** How much of the bottom inset is the keyboard's: see [applyInsets]. */
     private var keyboard = 0
     private val index = LetterIndex()

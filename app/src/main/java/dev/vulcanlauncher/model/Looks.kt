@@ -132,7 +132,7 @@ private fun onOff(
     )
 
 private fun sizes(group: String, key: String, title: Int, default: String = "48") =
-    Choice(group, key, title, default, range(32, 72, 4), shown = range(32, 72, 4).map { "$it dp" })
+    Choice(group, key, title, default, range(32, 96, 4), shown = range(32, 96, 4).map { "$it dp" })
 
 /** As Nova, each icon layout has its own label size; "home" follows the home screen's. */
 /** [off]: an "Off" value last, hiding the labels (folders, #94). */

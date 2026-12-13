@@ -57,15 +57,15 @@ fun badgeOutline(shape: String, pos: String): List<Pair<Float, Float>> {
 }
 
 /**
- * Icon size and label visibility for a [w]x[h] cell (px) holding an icon of [size] over a [labelH]-tall label: the icon
- * shrinks to fit, keeping an eighth of the cell as air; if that would halve it, the label goes first. Under a label the
- * air is given up before the label is, down to half the icon: without it a two-line label touched the icon in the row
- * below (#178).
+ * Icon size and label visibility for a [w]x[h] cell (px) holding an icon of [size] over a [labelH]-tall label, which
+ * sits a tenth of the icon below it: the icon shrinks to fit, keeping an eleventh of the cell as air (as much as Nova
+ * keeps); if that would halve it, the label goes first. Under a label a sixteenth of the cell stays as air, down to
+ * half the icon, so a two-line label doesn't touch the icon in the row below (#178).
  */
 fun fitIcon(size: Int, w: Int, h: Int, labelH: Int): Pair<Int, Boolean> {
-    val bare = minOf(size, w - w / 8, h - h / 8).coerceAtLeast(0)
-    val withLabel = minOf(size, w - w / 8, h - labelH)
-    val aired = minOf(withLabel, h - labelH - h / 8).coerceAtLeast(size / 2)
+    val bare = minOf(size, w - w / 11, h - h / 11).coerceAtLeast(0)
+    val withLabel = minOf(size, w - w / 11, (h - labelH) * 10 / 11)
+    val aired = minOf(withLabel, (h - labelH - h / 16) * 10 / 11).coerceAtLeast(size / 2)
     return if (labelH == 0) bare to true else if (withLabel >= size / 2) aired to true else bare to false
 }
 
@@ -479,8 +479,8 @@ class IconView(
                 // A little air between icon and label; touching labels look cramped.
                 // Side air too, so a label that fills its cell doesn't run into the next one.
                 val side = (3 * resources.displayMetrics.density).toInt()
-                if (style.horizontal) setPaddingRelative(style.sizePx / 3, 0, 0, 0)
-                else setPadding(side, style.sizePx / 10, side, 0)
+                // Under the icon, the gap above the label follows the icon's fitted size (see onMeasure).
+                if (style.horizontal) setPaddingRelative(style.sizePx / 3, 0, 0, 0) else setPadding(side, 0, side, 0)
                 if (style.shadow) setShadowLayer(4f, 0f, 1f, 0xAA000000.toInt())
                 setTextColor(style.labelColor)
                 importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -515,7 +515,7 @@ class IconView(
         super.onLayout(changed, l, t, r, b)
         val label = text?.takeIf { it.visibility == VISIBLE && orientation == VERTICAL }
         image.roomUp = image.top
-        image.roomDown = label?.paddingTop ?: (height - image.bottom)
+        image.roomDown = label?.let { it.top - image.bottom } ?: (height - image.bottom)
         // ponytail: only on home pages and the dock, and to the page's edge, not the screen's: a padded page moves an
         // edge badge in though there is room. Use the position on screen if drawer or folder icons ever reach the edge.
         val page = parent as? CellLayout // null while dragged or in a list: no edge to keep to
@@ -554,6 +554,7 @@ class IconView(
             text?.let {
                 val v = if (showLabel) VISIBLE else GONE
                 if (it.visibility != v) it.visibility = v
+                (it.layoutParams as LayoutParams).topMargin = s / 10
             }
             val lp = image.layoutParams
             if (lp.width != s) lp.width = s

@@ -878,6 +878,10 @@
     <string name="set_two_line_labels">Two-line labels</string>
     <string name="set_two_line_labels_info">Wrap longer app names onto a second line</string>
     <string name="labels_off_unused">Not used while labels are off</string>
+    <!-- Under an icon size slider, when the grid holds icons below the size picked: 68 dp, 5 columns × 7 rows. -->
+    <string name="icon_size_fits">Shows at %1$d dp on your %2$d × %3$d grid. Fewer columns or rows, or labels off, leave room for larger icons.</string>
+    <!-- The same for the dock: 74 dp, 5 columns. -->
+    <string name="dock_icon_size_fits">Shows at %1$d dp in your %2$d-column dock. Fewer columns leave room for larger icons.</string>
     <string name="sheet_home_search_bar">Home search bar</string>
     <string name="search_bar_off_unused">Not used while search bar is off</string>
     <string name="indicator_tap_preview">Tap preview to step across pages · Page %1$d of 3</string>
