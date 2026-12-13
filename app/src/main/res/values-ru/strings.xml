@@ -947,23 +947,23 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="folder_clipped_short">Обрезаны</string>
     <string name="folder_cols_auto_info">Число столбцов подбирается по содержимому</string>
     <plurals name="folder_cols_fixed_info">
-        <item quantity="one">Задано %1$d столбец по ширине</item>
-        <item quantity="few">Задано %1$d столбца по ширине</item>
-        <item quantity="many">Задано %1$d столбцов по ширине</item>
-        <item quantity="other">Задано %1$d столбца по ширине</item>
+        <item quantity="one">Фиксированное число столбцов: %1$d</item>
+        <item quantity="few">Фиксированное число столбцов: %1$d</item>
+        <item quantity="many">Фиксированное число столбцов: %1$d</item>
+        <item quantity="other">Фиксированное число столбцов: %1$d</item>
     </plurals>
     <string name="folder_first_big_info">Показывать значок первого приложения в качестве значка папки</string>
     <string name="folder_grid_auto_summary">Авто · Подстраивается под содержимое папки</string>
     <string name="folder_grid_custom_summary">Столбцы: %1$s · строки: %2$s</string>
     <plurals name="folder_grid_preview_fits">
-        <item quantity="one">9 приложений в примере · столбцов: %1$d · видимая строка: %2$d · всё помещается</item>
-        <item quantity="few">9 приложений в примере · столбцов: %1$d · видимые строки: %2$d · всё помещается</item>
+        <item quantity="one">9 приложений в примере · столбцов: %1$d · видимых строк: %2$d · всё помещается</item>
+        <item quantity="few">9 приложений в примере · столбцов: %1$d · видимых строк: %2$d · всё помещается</item>
         <item quantity="many">9 приложений в примере · столбцов: %1$d · видимых строк: %2$d · всё помещается</item>
         <item quantity="other">9 приложений в примере · столбцов: %1$d · видимых строк: %2$d · всё помещается</item>
     </plurals>
     <plurals name="folder_grid_preview_scrolls">
-        <item quantity="one">9 приложений в примере · столбцов: %1$d · видимая строка: %2$d · остальные отображаются при прокрутке</item>
-        <item quantity="few">9 приложений в примере · столбцов: %1$d · видимые строки: %2$d · остальные отображаются при прокрутке</item>
+        <item quantity="one">9 приложений в примере · столбцов: %1$d · видимых строк: %2$d · остальные отображаются при прокрутке</item>
+        <item quantity="few">9 приложений в примере · столбцов: %1$d · видимых строк: %2$d · остальные отображаются при прокрутке</item>
         <item quantity="many">9 приложений в примере · столбцов: %1$d · видимых строк: %2$d · остальные отображаются при прокрутке</item>
         <item quantity="other">9 приложений в примере · столбцов: %1$d · видимых строк: %2$d · остальные отображаются при прокрутке</item>
     </plurals>
