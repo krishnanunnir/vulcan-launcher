@@ -1057,8 +1057,8 @@
 
     <!-- Default dock page (#203) & Action URIs (#165, #149) -->
     <string name="set_defaultDockPage">Pagina predefinita del dock</string>
-    <string name="action_private">Area privata</string>
-    <string name="private_not_set_up">L’area privata non è impostata su questo dispositivo</string>
+    <string name="action_private">Spazio privato</string>
+    <string name="private_not_set_up">Lo spazio privato non è impostato su questo dispositivo</string>
     <string name="action_open_url">Apri %1$s</string>
     <string name="open_website_item">Apri sito web…</string>
     <string name="open_website_info">Apri un indirizzo web nel tuo browser</string>
