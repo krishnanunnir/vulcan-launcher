@@ -762,6 +762,7 @@
     <string name="review_title">Sua tela inicial do %1$s</string>
     <string name="review_another">Escolher outro arquivo</string>
     <string name="import_is_vulcan">Esse é um backup do Vulcan: use Restaurar de um arquivo.</string>
+	<string name="import_unreadable">O Vulcan não consegue ler este backup %1$s</string>
     <string name="import_no_layout">Este backup do %1$s não contém nenhuma tela inicial</string>
     <string name="import_nothing">Nenhum dos aplicativos deste backup está neste telefone</string>
     <string name="review_grid">%1$d × %2$d</string>
@@ -771,6 +772,12 @@
 	<string name="review_kept_rest">As suas outras configurações do Vulcan permanecem inalteradas.</string>
     <string name="review_newer">Este backup é de uma versão mais recente do %1$s do que o Vulcan reconhece. Confira a pré-visualização antes de importar.</string>
     <string name="review_row_renamed">Aplicativos renomeados</string>
+	<string name="review_row_icons">Ícones alterados</string>
+    <string name="review_labels_home">Início: %1$s</string>
+    <string name="review_labels_dock">Dock: %1$s</string>
+    <string name="review_no_room">Sem espaço para eles na tela inicial do Vulcan</string>
+    <string name="review_wallpaper">O Vulcan mantém o papel de parede do seu celular</string>
+    <string name="review_damaged">Parte deste backup está danificada, então parte dele ficará de fora. Confira a prévia antes de importar.</string>
     <plurals name="review_tabs"><item quantity="one">%1$d aba</item><item quantity="other">%1$d abas</item></plurals>
     <plurals name="review_gestures"><item quantity="one">%1$d gesto</item><item quantity="other">%1$d gestos</item></plurals>
     <string name="review_comes_over">Será importado</string>
