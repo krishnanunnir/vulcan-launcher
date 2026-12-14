@@ -1039,7 +1039,6 @@ class LauncherImportTest {
                 "folderScroll" to "horizontal",
                 "folderPreview" to "grid",
                 "folderClip" to "on",
-                "folderIconColor" to "window",
                 "dockBg" to "none",
                 "wallpaperScroll" to "on",
                 "indicator" to "line",
@@ -1123,7 +1122,6 @@ class LauncherImportTest {
                 "folderBg" to "circle",
                 "folderPreview" to "grid3",
                 "folderClip" to "off",
-                "folderIconColor" to "#FFFFFF",
                 "dockBg" to "rounded",
                 "dockBehindNav" to "on",
             ),
@@ -1139,7 +1137,6 @@ class LauncherImportTest {
         assertEquals(
             mapOf(
                 "folderPreview" to "radial",
-                "folderIconColor" to "window",
                 "dockBg" to "rect",
                 "dockBehindNav" to "off",
                 "dock" to "off",
@@ -1153,6 +1150,14 @@ class LauncherImportTest {
                 ),
             ),
         )
+    }
+
+    @Test
+    fun novaAutoClosingDockStays() {
+        // Nova wrote dock_enable=false when its auto-closing dock closed after a launch (nova-live snapshot 144).
+        assertEquals("on", novaLooks(mapOf("dock_enable" to "false", "dock_autoclose" to "true"))["dock"])
+        assertEquals("off", novaLooks(mapOf("dock_enable" to "false"))["dock"])
+        assertEquals("off", novaLooks(mapOf("drawer_user_reset" to "true"))["rememberPosition"])
     }
 
     @Test
@@ -1235,7 +1240,7 @@ class LauncherImportTest {
                 mapOf(
                     "drawer_predictive_apps" to "false",
                     "drawer_fastscroll" to "false",
-                    "drawer_remember_position" to "true",
+                    "drawer_user_reset" to "false", // Remember position, stored the other way round
                     "drawer_pull_to_search" to "true",
                     "drawer_folders_before_apps" to "false",
                     "drawer_isolate_tabs" to "true",
@@ -1256,6 +1261,11 @@ class LauncherImportTest {
             "app:com.android.vending/com.android.vending.AssetBrowserActivity/0",
             novaAction(nova("PLAY_STORE")),
         )
+        // As Nova 8.9.4 wrote a home button set to its page 2.
+        val page2 =
+            "Page 2\$#Intent;action=com.teslacoilsw.launcher.ACTION;launchFlags=0x10000000;component=com.teslacoilsw.launcher/.NovaShortcutHandler;S.LAUNCHER_ACTION=GOTO_SCREEN;i.PAGE_NUMBER=1;end"
+        assertEquals("page:1", novaAction(page2))
+        assertEquals(null, novaAction(nova("GOTO_SCREEN")))
         assertEquals(
             mapOf("homeFirst" to "off"),
             novaLooks(mapOf("home_button_action_default_page_only" to "false")),

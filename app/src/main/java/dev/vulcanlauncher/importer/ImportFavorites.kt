@@ -432,6 +432,9 @@ fun novaAction(value: String): String? {
     val intent =
         value.indexOf("#Intent;").let { if (it >= 0) value.substring(it) else value.substringAfter("$", value) }
     Regex(";S\\.LAUNCHER_ACTION=([A-Z_]+);").find(intent)?.let {
+        // Nova's "go to page" holds its page, 0-based like Vulcan's.
+        if (it.groupValues[1] == "GOTO_SCREEN")
+            return Regex(";i\\.PAGE_NUMBER=(\\d{1,2});").find(intent)?.let { p -> "page:${p.groupValues[1].toInt()}" }
         return NOVA_ACTIONS[it.groupValues[1]]
     }
     val raw = Regex(";component=([^;]+);").find(intent)?.groupValues?.get(1) ?: return null
@@ -515,7 +518,7 @@ val NOVA_DEFAULTS =
         "drawer_show_keyboard_by_default" to "true",
         "drawer_predictive_apps" to "true",
         "drawer_fastscroll" to "true",
-        "drawer_remember_position" to "false",
+        "drawer_user_reset" to "true",
         "drawer_pull_to_search" to "false",
         "drawer_folders_before_apps" to "true",
         "drawer_isolate_tabs" to "false",
@@ -553,7 +556,6 @@ private val NOVA_SWITCHES =
         "drawer_show_keyboard_by_default" to "showKeyboard",
         "drawer_predictive_apps" to "frequent",
         "drawer_fastscroll" to "fastScroll",
-        "drawer_remember_position" to "rememberPosition",
         "drawer_pull_to_search" to "pullToSearch",
         "drawer_folders_before_apps" to "foldersFirst",
         "drawer_isolate_tabs" to "isolateTabs",
@@ -655,6 +657,10 @@ fun novaLooks(values: Map<String, String>): Map<String, String> = buildMap {
             v("adaptive_icon_reshape")],
     )
     for ((theirs, ours) in NOVA_SWITCHES) set(ours, mapOf("true" to "on", "false" to "off")[v(theirs)])
+    // Stored the other way round: false is "Remember position" on.
+    set("rememberPosition", mapOf("false" to "on", "true" to "off")[v("drawer_user_reset")])
+    // An auto-closing dock writes dock_enable=false each time it closes after a launch; the dock is still there.
+    if (v("dock_autoclose") == "true") set("dock", "on")
     // Icon layout: home's sets the size the dock, drawer and folders take when they match it.
     val home = novaCells(v("desktop_cellspecs"))
     home?.let { c ->
@@ -701,7 +707,8 @@ fun novaLooks(values: Map<String, String>): Map<String, String> = buildMap {
             set("folderRows", f[6])
             set("folderScroll", f[8].lowercase())
         }
-    // background:preview:clip:colour:alpha:outline:…; colour #40302 is "match the folder window".
+    // background:preview:clip:colour:alpha:outline:…; Nova 8.9.4 keeps its colours in color_scheme_day instead, and its
+    // colour screens leave this one as it was.
     v("folder_icon_config")
         ?.split(':')
         ?.takeIf { it.size >= 4 }
@@ -726,11 +733,6 @@ fun novaLooks(values: Map<String, String>): Map<String, String> = buildMap {
                 },
             )
             set("folderClip", mapOf("true" to "on", "false" to "off")[f[2]])
-            set(
-                "folderIconColor",
-                if (f[3] == "#40302") "window"
-                else f[3].removePrefix("#").toLongOrNull(16)?.let { "#%06X".format(it and 0xFFFFFF) },
-            )
         }
     // enabled:{corners…}:padding:behindNav.
     v("dock_background")?.let { bg ->
