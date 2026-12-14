@@ -83,11 +83,15 @@ fun folderPreview(style: String, n: Int, firstBig: Boolean): List<Slot> {
         return listOf(Slot(0.5f, 0.42f, 0.56f)) +
             listOf(Slot(0.25f, 0.82f, 0.26f), Slot(0.5f, 0.82f, 0.26f), Slot(0.75f, 0.82f, 0.26f)).take(n - 1)
     return when (style) {
-        "grid3" ->
-            List(minOf(n, MAX_FOLDER_PREVIEW)) { i ->
-                val centers = floatArrayOf(0.24f, 0.50f, 0.76f)
-                Slot(centers[i % 3], centers[i / 3], 0.24f)
+        // The rows in use sit in the middle and a short last row is centred, as in the 2×2 preview (L4-08).
+        "grid3" -> {
+            val shown = minOf(n, MAX_FOLDER_PREVIEW)
+            val rows = (shown + 2) / 3
+            List(shown) { i ->
+                val inRow = if (i / 3 == rows - 1) shown - (rows - 1) * 3 else 3
+                Slot(0.5f + 0.26f * (i % 3 - (inRow - 1) / 2f), 0.5f + 0.26f * (i / 3 - (rows - 1) / 2f), 0.24f)
             }
+        }
         "stack" -> List(minOf(n, 3)) { Slot(0.42f + 0.08f * it, 0.42f + 0.08f * it, 0.56f) }
         "line" -> List(minOf(n, 3)) { Slot(0.2f + 0.3f * it, 0.5f, 0.28f) }
         "fan" ->
@@ -253,11 +257,20 @@ fun resolveFolderIconTint(
 /** Open folder icon size in dp: `"home"` (or unset/invalid) follows [homeIconDp]; otherwise clamped to 32..96 dp. */
 fun resolveFolderIconDp(setting: String, homeIconDp: Int): Int = setting.toIntOrNull()?.coerceIn(32, 96) ?: homeIconDp
 
-/** How many rows fit in a folder window page (or before vertical scroll). */
-fun folderPageRows(totalRows: Int, shownRows: Int?, full: Boolean, horizontal: Boolean): Int =
+/**
+ * How many rows fit in a folder window page (or before vertical scroll). A page can't scroll, so paged rows are capped
+ * at [fitRows], the rows the window's height holds (in landscape, five rows ran off the screen: L4-06).
+ */
+fun folderPageRows(
+    totalRows: Int,
+    shownRows: Int?,
+    full: Boolean,
+    horizontal: Boolean,
+    fitRows: Int = Int.MAX_VALUE,
+): Int =
     when {
+        horizontal -> minOf(shownRows ?: if (full) 5 else 4, maxOf(1, fitRows))
         shownRows != null -> shownRows
-        horizontal -> if (full) 5 else 4
         full -> maxOf(1, totalRows)
         else -> minOf(maxOf(1, totalRows), 4)
     }
@@ -812,7 +825,11 @@ fun MainActivity.openFolderWindow(
     val cellH = folderIconPx + ((if (style.labels) 44 else 16) * dp).toInt()
     // Rows shown before the grid scrolls or pages: four in the pop-up (five in fullscreen paged) unless set.
     val shownRows = looks.str("folderRows").toIntOrNull()
-    val pageRows = folderPageRows(rows, shownRows, full, horizontal)
+    // The window's padding, name, page dots and (as a pop-up) margins.
+    val chrome = (32 + 18 + (if (looks.str("folderNames") == "off") 0 else 48) + (if (full) 0 else 32)) * dp
+    val fitRows =
+        if (root.height > 0) ((root.height - insets.top - insets.bottom - chrome) / cellH).toInt() else Int.MAX_VALUE
+    val pageRows = folderPageRows(rows, shownRows, full, horizontal, fitRows)
     val visibleRows = minOf(rows, pageRows)
     val perPage = cols * pageRows
     val cell = if (horizontal) null else CellLayout(this, cols, rows, 0)
@@ -946,8 +963,13 @@ fun MainActivity.openFolderWindow(
                     stopShuffle()
                     stay()
                     // Released off the grid (on the name, say): the icons shuffled on the way go back to the saved
-                    // order.
-                    if (!e.result && gap >= 0 && gap != from && hostCell.isAttachedToWindow) fill(reorder(from, from))
+                    // order. Posted, as for DROP: refilling the pager while ENDED is still being dispatched to its
+                    // pages
+                    // throws ConcurrentModificationException (L4-01).
+                    if (!e.result && gap >= 0 && gap != from) {
+                        val list = reorder(from, from)
+                        later { if (hostCell.isAttachedToWindow) fill(list) }
+                    }
                     gap = -1
                     drag.dragEnded()
                 }

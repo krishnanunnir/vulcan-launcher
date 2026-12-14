@@ -5,6 +5,7 @@ import dev.vulcanlauncher.home.EFFECT_NAMES
 import dev.vulcanlauncher.home.MAX_FOLDER_PREVIEW
 import dev.vulcanlauncher.home.PREVIEWS
 import dev.vulcanlauncher.home.PageTransform
+import dev.vulcanlauncher.home.Slot
 import dev.vulcanlauncher.home.firstFreeSpot
 import dev.vulcanlauncher.home.fitItems
 import dev.vulcanlauncher.home.folderGrid
@@ -250,9 +251,20 @@ class ParityTest {
         assertEquals(4, folderPreview("grid", 9, false).size)
         assertEquals(9, folderPreview("grid3", 12, false).size)
         assertEquals(5, folderPreview("grid3", 5, false).size)
-        assertEquals(
-            listOf(0.24f to 0.24f, 0.50f to 0.24f, 0.76f to 0.24f, 0.24f to 0.50f),
-            folderPreview("grid3", 4, false).map { it.cx to it.cy },
+        fun near(want: List<Pair<Float, Float>>, got: List<Slot>) {
+            assertEquals(want.size, got.size)
+            want.zip(got).forEach { (w, g) ->
+                assertEquals(w.first, g.cx, 0.001f)
+                assertEquals(w.second, g.cy, 0.001f)
+            }
+        }
+        // 3×3: the rows in use are centred, and so is a short last row (L4-08).
+        near(listOf(0.5f to 0.5f), folderPreview("grid3", 1, false))
+        near(listOf(0.37f to 0.5f, 0.63f to 0.5f), folderPreview("grid3", 2, false))
+        near(listOf(0.24f to 0.37f, 0.5f to 0.37f, 0.76f to 0.37f, 0.5f to 0.63f), folderPreview("grid3", 4, false))
+        near(
+            List(9) { floatArrayOf(0.24f, 0.5f, 0.76f).let { c -> c[it % 3] to c[it / 3] } },
+            folderPreview("grid3", 9, false),
         )
         assertEquals(
             listOf(0.5f to 0.29f, 0.29f to 0.71f, 0.71f to 0.71f),
@@ -401,6 +413,11 @@ class ParityTest {
         assertEquals(5, folderPageRows(totalRows = 6, shownRows = null, full = true, horizontal = true))
         assertEquals(3, folderPageRows(totalRows = 6, shownRows = 3, full = false, horizontal = true))
         assertEquals(6, folderPageRows(totalRows = 6, shownRows = null, full = true, horizontal = false))
+        // A page can't scroll: paged rows stop at what the window holds (landscape, L4-06), and at least one shows.
+        assertEquals(2, folderPageRows(totalRows = 7, shownRows = null, full = true, horizontal = true, fitRows = 2))
+        assertEquals(2, folderPageRows(totalRows = 7, shownRows = 4, full = true, horizontal = true, fitRows = 2))
+        assertEquals(1, folderPageRows(totalRows = 7, shownRows = null, full = true, horizontal = true, fitRows = 0))
+        assertEquals(7, folderPageRows(totalRows = 7, shownRows = null, full = true, horizontal = false, fitRows = 2))
         assertEquals(2, folderPageCount(itemCount = 20, cols = 4, pageRows = 4))
         assertEquals(1, folderPageCount(itemCount = 0, cols = 3, pageRows = 4))
     }
