@@ -9,6 +9,7 @@ import dev.vulcanlauncher.importer.JsonTablesFormat
 import dev.vulcanlauncher.importer.Launcher3Format
 import dev.vulcanlauncher.importer.MAX_BACKUP_BYTES
 import dev.vulcanlauncher.importer.MAX_IMPORT_ROWS
+import dev.vulcanlauncher.importer.NOVA_DEFAULTS
 import dev.vulcanlauncher.importer.NOVA_GESTURES
 import dev.vulcanlauncher.importer.NovaExtra
 import dev.vulcanlauncher.importer.NovaFormat
@@ -30,6 +31,8 @@ import dev.vulcanlauncher.importer.lawnchairIcons
 import dev.vulcanlauncher.importer.lawnchairNames
 import dev.vulcanlauncher.importer.lawnchairOwn
 import dev.vulcanlauncher.importer.novaAction
+import dev.vulcanlauncher.importer.novaCells
+import dev.vulcanlauncher.importer.novaDefaultPage
 import dev.vulcanlauncher.importer.novaDrawer
 import dev.vulcanlauncher.importer.novaIcon
 import dev.vulcanlauncher.importer.novaIconPack
@@ -211,9 +214,12 @@ class LauncherImportTest {
                 "dockCols" to "5",
                 "drawerCols" to "4",
                 "drawerRows" to "6",
+                "subgrid" to "on",
             ),
             importedPrefs(xml),
         )
+        // Without the word, items stay on whole cells (T3-19).
+        assertEquals("off", importedPrefs("""<string name="desktop_grid">6x5</string>""")["subgrid"])
         // An older Nova's own keys win over nothing; junk in the grid is passed over.
         assertEquals(
             mapOf("cols" to "7"),
@@ -227,6 +233,7 @@ class LauncherImportTest {
         // call, so a mistyped key fails here, not at import. A new format's settings function goes here too.
         importedPrefs("")
         novaLooks(emptyMap())
+        novaLooks(NOVA_DEFAULTS) // reaches the settings an absent key leaves alone
         gestureSettings(emptyMap(), NOVA_GESTURES) { null }
         infoPbSettings(ByteArray(0), "", null)
         lawnchairOwn(null) { it }
@@ -293,11 +300,10 @@ class LauncherImportTest {
                 "drawerSearch" to "top",
                 "drawerStyle" to "grid",
                 "searchBar" to "dockBelow",
-                "drawerAlpha" to "50",
                 "showKeyboard" to "on",
             ),
             novaLooks(prefValues(xml)),
-        )
+        ) // drawer_transparency is a dead key (T3-01): the drawer keeps its own opacity
         assertEquals(
             mapOf("shape" to "rounded"),
             novaLooks(mapOf("adaptive_icon_shape" to "ROUNDED_SQUARE", "drawer_style" to "SIDEWAYS")),
@@ -320,8 +326,8 @@ class LauncherImportTest {
         val groups =
             listOf(
                 NovaGroup(1, "Apps", "TAB_APPS", 0, 262914),
-                NovaGroup(4, "Games", "FOLDER_APP_GROUP", 101, 262914),
-                NovaGroup(3, "Work stuff", "TAB_APP_GROUP", 2, 0xFF1E88E5.toInt()),
+                NovaGroup(4, "Games", "FOLDER_APP_GROUP", 101, 262914, hideApps = true),
+                NovaGroup(3, "Work stuff", "TAB_APP_GROUP", 2, 0xFF1E88E5.toInt(), hideApps = true),
                 NovaGroup(5, "Empty", "TAB_APP_GROUP", 3, 262914),
                 NovaGroup(6, "Social", "FOLDER_APP_GROUP", 101, 262914, flags = 128), // Nova's own smart folder
             )
@@ -339,9 +345,16 @@ class LauncherImportTest {
         assertEquals(
             listOf(
                 Group("Work stuff", GroupType.TAB, listOf("com.w/com.w.W/0"), "#1E88E5"),
-                Group("Games", GroupType.FOLDER, listOf("com.g/com.g.G/0")),
+                // A folder that hides its apps takes them out of the drawer's list (T3-03); a tab can't.
+                Group("Games", GroupType.FOLDER, listOf("com.g/com.g.G/0"), keepInDrawer = false),
             ),
             drawer.groups,
+        )
+        assertTrue(
+            novaDrawer(listOf(NovaGroup(4, "Mine", "FOLDER_APP_GROUP", 1, 262914)), listOf(4L to "a/.A#0"), emptyList())
+                .groups
+                .single()
+                .keepInDrawer,
         )
         assertEquals(setOf("com.h/com.h.H/0"), drawer.hidden)
         assertEquals(mapOf("com.r/com.r.R/0" to "Mine"), drawer.labels)
@@ -725,6 +738,13 @@ class LauncherImportTest {
         assertEquals(listOf(Group("Tab", GroupType.TAB, listOf("a/A#0"))), d.groups)
         assertEquals(setOf("a/A#0"), d.hidden)
         assertEquals(mapOf("a/A#0" to "Mail"), d.labels)
+        // A picked image comes over as Nova's copy of it (T3-16); a pack icon only from a pack installed here.
+        assertEquals(
+            mapOf("a/A#0" to "uri:file:///x.png"),
+            ImportedDrawer(icons = mapOf("a/A#0" to "uri:file:///x.png", "b/B#0" to "pack:gone.pack:b"))
+                .installedOnly(setOf("a/A#0", "b/B#0"))
+                .icons,
+        )
         assertTrue(
             "a name given in Vulcan stays",
             ImportedDrawer(labels = mapOf("a/A#0" to "Mail"))
@@ -962,7 +982,327 @@ class LauncherImportTest {
             novaLooks(mapOf("theme_icon_pack" to "Mini Pack:GO:test.minipack:false", "night_mode" to "ALWAYS")),
         )
         assertEquals("a.b", novaIconPack("Odd: name:GO:a.b:false"))
+        // With the id Nova adds once a pack has one (T3-20).
+        assertEquals("com.donnnno.arcticons", novaIconPack("Arcticons:GO:com.donnnno.arcticons:false:42"))
         assertEquals(null, novaIconPack("Nova:GO:com.teslacoilsw.launcher:false"))
         assertEquals(null, novaIconPack(""))
+    }
+
+    @Test
+    fun novaDefaultsAreWhatAFreshNovaShows() {
+        // A fresh Nova 8.9.4 after its quick-start stores none of these (T3-14), so an import sets what Nova showed.
+        assertEquals(
+            mapOf(
+                "nightMode" to "system",
+                "reshape" to "always",
+                "normalize" to "on",
+                "iconShadow" to "on",
+                "infiniteScroll" to "off",
+                "lockLayout" to "off",
+                "widgetOverlap" to "off",
+                "autoAdd" to "off",
+                "dock" to "on",
+                "dockInfinite" to "off",
+                "dockOverlay" to "off",
+                "showKeyboard" to "on",
+                "frequent" to "on",
+                "fastScroll" to "on",
+                "rememberPosition" to "off",
+                "pullToSearch" to "off",
+                "foldersFirst" to "on",
+                "isolateTabs" to "off",
+                "closeAfterLaunch" to "off",
+                "contactSearch" to "off",
+                "nowPage" to "on",
+                "popupNotifications" to "on",
+                "undoBar" to "on",
+                "homeFirst" to "on",
+                // Icon size 125 % of 48 dp, condensed 13 sp labels; the rest match home.
+                "iconSize" to "60",
+                "labels" to "on",
+                "labelSize" to "13",
+                "labelShadow" to "on",
+                "labelFont" to "sans-serif-condensed",
+                "labelLines" to "1",
+                "dockIconSize" to "60",
+                "dockLabels" to "off",
+                "drawerIconSize" to "60",
+                "drawerLabels" to "on",
+                "drawerLabelSize" to "home",
+                "folderIconSize" to "home",
+                "folderLabelSize" to "home",
+                "folderLabelFont" to "home",
+                "folderWindow" to "popup",
+                "folderRadius" to "24",
+                "folderNames" to "bottom",
+                "folderRows" to "3",
+                "folderScroll" to "horizontal",
+                "folderPreview" to "grid",
+                "folderClip" to "on",
+                "folderIconColor" to "window",
+                "dockBg" to "none",
+                "wallpaperScroll" to "on",
+                "indicator" to "line",
+                "widgetRadius" to "16",
+                "statusBar" to "show",
+                "hideClock" to "off",
+                "launchAnim" to "zoom",
+                "badges" to "off",
+                "badgePos" to "topRight",
+                "drawerSearch" to "top",
+                "drawerStyle" to "grid",
+                "searchBar" to "dockBelow",
+            ),
+            novaLooks(NOVA_DEFAULTS),
+        )
+        // Its home button opens search and a pinch out the recent apps.
+        assertEquals(
+            mapOf("homeButton" to "search", "g_pinchOut" to "recents") to 0,
+            gestureSettings(NOVA_DEFAULTS, NOVA_GESTURES, ::novaAction),
+        )
+        // A value the backup holds wins over the default.
+        assertEquals("off", novaLooks(NOVA_DEFAULTS + ("icon_normalization" to "false"))["normalize"])
+    }
+
+    @Test
+    fun novaIconLayoutFromCellspecs() {
+        // Values Nova 8.9.4 wrote as each was changed (T3-02).
+        val home = "1.0000004:true:14.4:262914:false:sans-serif-light:false:false"
+        assertEquals(
+            mapOf(
+                "iconSize" to "48",
+                "labels" to "on",
+                "labelSize" to "14",
+                "labelShadow" to "off",
+                "labelFont" to "sans-serif-light",
+                "labelLines" to "2",
+                "dockIconSize" to "60", // its own 126 %
+                "dockLabels" to "on",
+                "drawerIconSize" to "48", // matches home
+                "drawerLabels" to "off",
+                "drawerLabelSize" to "home",
+                "folderIconSize" to "60",
+                "folderLabelSize" to "18",
+                "folderLabelFont" to "home",
+            ),
+            novaLooks(
+                mapOf(
+                    "desktop_cellspecs" to home,
+                    "dock_cellspecs" to "1.26:true:13.0:262914:true:sans-serif-condensed:true:false",
+                    "drawer_cellspecs" to "1.25:false:14.4:262914:false:sans-serif-condensed:true:true",
+                    "folder_cellspecs" to "1.26:true:18.0:262914:true:sans-serif-light:false:false",
+                ),
+            ),
+        )
+        // Nova's "Normal" font is stored empty; 150 % is 72 dp, and 148 % the nearest 4 dp step to 71 dp.
+        assertEquals("system", novaCells("1.0:true:13.0:262914:true::true:false")!!.font)
+        assertEquals(72, novaCells("1.4999998:true:13.0:262914:true::true:false")!!.dp)
+        assertEquals(72, novaCells("1.4799998:true:13.0:262914:true::true:false")!!.dp)
+        assertEquals(96, novaCells("9:true:13.0:262914:true::true:false")!!.dp)
+        // A folder's hidden labels; junk is passed over.
+        assertEquals(
+            mapOf("folderIconSize" to "home", "folderLabelSize" to "off", "folderLabelFont" to "system"),
+            novaLooks(mapOf("folder_cellspecs" to "1.25:false:13.0:262914:false::true:true")),
+        )
+        for (bad in listOf("", "abc", "NaN:true:13:1:true:x:true:false", "1.25:true")) assertEquals(
+            null,
+            novaCells(bad),
+        )
+    }
+
+    @Test
+    fun novaFolderLookAndDock() {
+        // As Nova 8.9.4 wrote them (T3-05, T3-06).
+        assertEquals(
+            mapOf(
+                "folderWindow" to "fullscreen",
+                "folderRadius" to "28",
+                "folderNames" to "off",
+                "folderRows" to "2",
+                "folderScroll" to "vertical",
+                "folderBg" to "circle",
+                "folderPreview" to "grid3",
+                "folderClip" to "off",
+                "folderIconColor" to "#FFFFFF",
+                "dockBg" to "rounded",
+                "dockBehindNav" to "on",
+            ),
+            novaLooks(
+                mapOf(
+                    "folder_window_config" to "IMMERSIVE:255:#ffffffff:26:false:false:2:5:VERTICAL:false:true:true",
+                    "folder_icon_config" to "CIRCLE:GRID_9:false:#ffffffff:160:false:false",
+                    "dock_background" to
+                        "true:{{32:SQUIRCLE}:{5:ROUND}:{0:ROUND}:{0:ROUND}:false:{0.0:0.0:0.0:0.0:0.0:0.0:0.0:0.0}}:8:true",
+                ),
+            ),
+        )
+        assertEquals(
+            mapOf(
+                "folderPreview" to "radial",
+                "folderIconColor" to "window",
+                "dockBg" to "rect",
+                "dockBehindNav" to "off",
+                "dock" to "off",
+            ),
+            novaLooks(
+                mapOf(
+                    "folder_icon_config" to "NONE:RADIAL_5:junk:#40302",
+                    "dock_background" to
+                        "true:{{0:ROUND}:{0:ROUND}:{0:ROUND}:{0:ROUND}:true:{0.0:0.0:0.0:0.0:0.0:0.0:0.0:0.0}}:0:false",
+                    "dock_enable" to "false",
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun novaHomeSystemBarsBadgesAndNight() {
+        assertEquals(
+            mapOf(
+                "scrollEffect" to "cube",
+                "wallpaperScroll" to "reverse",
+                "indicator" to "plain",
+                "widgetRadius" to "16",
+                "orientation" to "auto",
+                "statusBar" to "hide",
+                "darkStatusIcons" to "on",
+                "hideClock" to "on",
+                "launchAnim" to "slideUp",
+                "badges" to "numeric",
+                "badgePos" to "bottomLeft",
+                "searchBar" to "top",
+                "nightMode" to "schedule",
+                "nightStart" to "23",
+                "nightEnd" to "7",
+            ),
+            novaLooks(
+                mapOf(
+                    "scroll_effect" to "CUBE",
+                    "wallpaper_scrolling" to "REVERSE",
+                    "desktop_scroll_indicator" to "DOT",
+                    "widget_corner_radius" to "17",
+                    "screen_orientation" to "UNSPECIFIED",
+                    "show_notification_bar" to "false",
+                    "notification_bar_dark_icons" to "ON",
+                    "notification_bar_hide_clock" to "ALL",
+                    "activity_animation" to "SLIDE_UP",
+                    "unread_count" to "true",
+                    "unread_count_provider" to "NUMERIC",
+                    "unread_count_position" to "BOTTOM_LEFT",
+                    "searchbar_placement" to "WIDGET", // T3-08
+                    // A 22:30 to 06:30 schedule, in minutes (T3-09), to the nearest hour.
+                    "night_mode" to "CUSTOM",
+                    "night_mode_custom_sunset" to "1350",
+                    "night_mode_custom_sunrise" to "390",
+                ),
+            ),
+        )
+        // What Vulcan has no value for stays as it is; an hour past 23:30 wraps to 0.
+        assertEquals(
+            mapOf("scrollEffect" to "simple", "badges" to "dots", "nightMode" to "schedule", "nightStart" to "0"),
+            novaLooks(
+                mapOf(
+                    "scroll_effect" to "NONE",
+                    "notification_bar_dark_icons" to "AUTO",
+                    "notification_bar_hide_clock" to "HOMEPAGE",
+                    "unread_count" to "true",
+                    "unread_count_provider" to "COUNTLESS",
+                    "unread_count_position" to "MIDDLE",
+                    "night_mode" to "CUSTOM",
+                    "night_mode_custom_sunset" to "1430",
+                    "night_mode_custom_sunrise" to "x",
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun novaDrawerSwitches() {
+        // T3-12: each a Nova switch the user turned from its default.
+        assertEquals(
+            mapOf(
+                "frequent" to "off",
+                "fastScroll" to "off",
+                "rememberPosition" to "on",
+                "pullToSearch" to "on",
+                "foldersFirst" to "off",
+                "isolateTabs" to "on",
+                "closeAfterLaunch" to "on",
+                "contactSearch" to "on",
+                "nowPage" to "off",
+            ),
+            novaLooks(
+                mapOf(
+                    "drawer_predictive_apps" to "false",
+                    "drawer_fastscroll" to "false",
+                    "drawer_remember_position" to "true",
+                    "drawer_pull_to_search" to "true",
+                    "drawer_folders_before_apps" to "false",
+                    "drawer_isolate_tabs" to "true",
+                    "drawer_autoclose" to "true",
+                    "branch_search_contacts" to "true",
+                    "nova_now" to "false",
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun novaActionsVulcanHasComeOver() {
+        // T3-15: no longer counted as staying behind.
+        assertEquals("search", novaAction(nova("TEXT_SEARCH")))
+        assertEquals("search", novaAction(nova("GOOGLE_SEARCH")))
+        assertEquals(
+            "app:com.android.vending/com.android.vending.AssetBrowserActivity/0",
+            novaAction(nova("PLAY_STORE")),
+        )
+        assertEquals(
+            mapOf("homeFirst" to "off"),
+            novaLooks(mapOf("home_button_action_default_page_only" to "false")),
+        )
+    }
+
+    @Test
+    fun novaOemShapesTakeTheNearest() {
+        // T3-13
+        for ((nova, ours) in
+            listOf(
+                "SAMSUNG_SQUIRCLE" to "squircle",
+                "SAMSUNG_SQUIRCLE_LEGACY" to "squircle",
+                "HUAWEI_SQUIRCLE" to "squircle",
+                "NEXUS_SQUARE" to "rounded",
+                "LG_SQUARE" to "rounded",
+                "FOLDER_PLATFORM" to "system",
+                "HEXAGON_90" to "hexagon",
+                "TAPERED" to "tapered",
+            )) assertEquals(nova, mapOf("shape" to ours), novaLooks(mapOf("adaptive_icon_shape" to nova)))
+    }
+
+    @Test
+    fun subgridWordAndUntitledFolders() {
+        // T3-19: "6x5 subgrid" puts home on the half-cell grid though every item sits on a whole cell, and an untitled
+        // folder takes the name it's given (the app's "Folder", translated).
+        val rows =
+            listOf(
+                novaRow(1, "Mail", app("com.m/.M"), -100, 0, 1.0, y = 2.0),
+                novaRow(2, "", "", -100, 0, 2.0, type = 2),
+                novaRow(3, "A", app("com.a/.A"), 2, 0, 0.0),
+            )
+        val l = importToItems(rows, emptyMap(), 5, subgrid = true, folderName = "Ordner")
+        assertTrue(l.subgrid)
+        assertEquals(2 to 4, l.items.first { !it.folder }.let { it.x to it.y })
+        assertEquals("Ordner", l.items.single { it.folder }.label)
+        assertFalse(importToItems(rows, emptyMap(), 5).subgrid)
+    }
+
+    @Test
+    fun novaDefaultPageFollowsItsItems() {
+        // Nova's pages 0, 2 and 5 hold items; its empty pages don't come over (T3-07).
+        val pages = mapOf(0L to 0, 2L to 1, 5L to 2)
+        assertEquals("defaultPage" to "1", novaDefaultPage("2", pages))
+        // An empty default page: the page that takes its place.
+        assertEquals("defaultPage" to "2", novaDefaultPage("3", pages))
+        assertEquals("defaultPage" to "0", novaDefaultPage("0", emptyMap()))
+        for (bad in listOf(null, "", "x", "-1")) assertEquals(null, novaDefaultPage(bad, pages))
     }
 }

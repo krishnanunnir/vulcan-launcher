@@ -138,19 +138,24 @@ class ImportedLayout(
  * Converts imported rows to Vulcan items. [screenRank] maps screen _id → page index. Widgets become [widgetSlot]s:
  * their IDs belong to the other launcher's widget host, so new ones are made in their place. Dock positions past
  * [dockCols] go to later dock pages, up to [dockPages]; what lands past those or past [MAX_PAGES] is counted, not kept
- * (home would never show it).
+ * (home would never show it). Home is on the half-cell grid when [subgrid] (the launcher had it on) or when an item
+ * sits on a half cell. A folder without a title is named [folderName].
  */
 fun importToItems(
     rows: List<ImportRow>,
     screenRank: Map<Long, Int>,
     dockCols: Int,
     dockPages: Int = choiceOf("dockPages")!!.values.last().toInt(),
+    subgrid: Boolean = false,
+    folderName: String = "Folder",
 ): ImportedLayout {
     // Only a real half value: a missing position (NaN) is placed in the first free cell, not taken as a half one.
     fun Double.half() = isFinite() && this % 1 != 0.0
-    val subgrid = rows.any {
-        it.container == -100L && (it.cellX.half() || it.cellY.half() || it.spanX.half() || it.spanY.half())
-    }
+    val subgrid =
+        subgrid ||
+            rows.any {
+                it.container == -100L && (it.cellX.half() || it.cellY.half() || it.spanX.half() || it.spanY.half())
+            }
     val f = if (subgrid) 2 else 1
     var skipped = 0
     var shortcuts = 0
@@ -192,8 +197,6 @@ fun importToItems(
                             .mapNotNull { k ->
                                 leaf(k).also { if (it == null) miss(k) }
                             }
-                    // ponytail: an untitled imported folder is named in English (this is pure code, no resources); Nova
-                    // always stores a title.
                     if (kids.isEmpty()) null
                     else
                         Item(
@@ -201,7 +204,7 @@ fun importToItems(
                             0,
                             0,
                             folder = true,
-                            label = r.title.ifEmpty { "Folder" },
+                            label = r.title.ifEmpty { folderName },
                             children = kids,
                             icon = r.icon,
                             swipe = r.swipe,
@@ -334,8 +337,8 @@ fun withoutMissingApps(settings: Map<String, String>, installed: Set<String>): P
 /** Vulcan settings from a favorites backup's preferences XML (only the grid and page settings carry over). */
 fun importedPrefs(xml: String): Map<String, String> {
     val values = prefValues(xml).toMutableMap()
-    // Nova 8 keeps a grid as one "ROWSxCOLS" ("6x5 subgrid") and the page count under another name; older Novas had a
-    // key each.
+    // Nova 8 keeps a grid as one "ROWSxCOLS" ("6x5 subgrid", the word when items may sit on half cells) and the page
+    // count under another name; older Novas had a key each.
     for ((grid, rows, cols) in
         listOf(
             Triple("desktop_grid", "desktop_grid_rows", "desktop_grid_cols"),
@@ -345,6 +348,11 @@ fun importedPrefs(xml: String): Map<String, String> {
         values[cols] = m.groupValues[2]
     }
     values["workspace_screen_count"]?.let { values["desktop_page_count"] = it }
+    val subgrid =
+        values["desktop_grid"]
+            ?.trim()
+            ?.takeIf { Regex("^\\d+x\\d+").containsMatchIn(it) }
+            ?.let { if (it.endsWith("subgrid")) "on" else "off" }
     val map =
         mapOf(
             "desktop_grid_cols" to "cols",
@@ -355,7 +363,8 @@ fun importedPrefs(xml: String): Map<String, String> {
             "drawer_app_grid_cols" to "drawerCols",
             "drawer_app_grid_rows" to "drawerRows",
         )
-    return map.mapNotNull { (theirs, ours) -> setting(ours, values[theirs]?.toIntOrNull()) }.toMap()
+    return map.mapNotNull { (theirs, ours) -> setting(ours, values[theirs]?.toIntOrNull()) }.toMap() +
+        listOfNotNull(choice("subgrid", subgrid))
 }
 
 /** More than any backup holds: a picked file is read on the main thread, so a bigger one (or a zip bomb) is refused. */
@@ -478,7 +487,9 @@ fun ImportedDrawer.installedOnly(
         groups.map { it.copy(apps = it.apps.filter(installed::contains)) }.filter { it.apps.isNotEmpty() },
         hidden.filterTo(mutableSetOf(), installed::contains),
         labels.filterKeys { it in installed && it !in named },
-        icons.filter { (k, v) -> k in installed && k !in iconed && v.split(':').getOrNull(1) in packs },
+        icons.filter { (k, v) ->
+            k in installed && k !in iconed && (v.startsWith("uri:") || v.split(':').getOrNull(1) in packs)
+        },
     )
 
 /**

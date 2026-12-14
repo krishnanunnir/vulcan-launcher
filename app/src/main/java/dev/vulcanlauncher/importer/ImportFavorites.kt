@@ -10,6 +10,7 @@ import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.appKey
 import java.io.File
 import java.security.MessageDigest
+import kotlin.math.roundToInt
 
 // A zip holding an SQLite database with a Launcher3-style `favorites` table (and, in older ones, `workspaceScreens` for
 // the page order). Nova's .novabackup (see docs/nova-reference.md) adds its preferences XML with the grid settings;
@@ -69,7 +70,10 @@ fun readFavorites(context: Context, db: ByteArray): Pair<List<ImportRow>, Map<Lo
         rows to ranks
     }
 
-/** A row of Nova's `drawer_groups`: [type] is its groupType, [color] its tabColor. */
+/**
+ * A row of Nova's `drawer_groups`: [type] is its groupType, [color] its tabColor, [hideApps] whether a folder's apps
+ * leave the drawer's list.
+ */
 class NovaGroup(
     val id: Long,
     val title: String,
@@ -77,6 +81,7 @@ class NovaGroup(
     val order: Int,
     val color: Int,
     val flags: Int = 0,
+    val hideApps: Boolean = false,
 )
 
 /** Nova's tabColor when the tab has none of its own. */
@@ -159,6 +164,17 @@ fun novaIcon(source: String, icons: Map<Long, NovaIcon>, save: (ByteArray) -> St
 }
 
 /**
+ * Nova's default page ([value], its page index) as Vulcan's `defaultPage`, [pages] being Nova's pages to Vulcan's. An
+ * empty page doesn't come over, so a default one becomes the page that takes its place.
+ */
+fun novaDefaultPage(value: String?, pages: Map<Long, Int>): Pair<String, String>? =
+    value
+        ?.trim()
+        ?.toLongOrNull()
+        ?.takeIf { it >= 0 }
+        ?.let { p -> setting("defaultPage", pages[p] ?: pages.count { it.key < p }) }
+
+/**
  * Page order for a backup without workspaceScreens (Nova 8, Lawnchair): its home screens in use, in order, as both drop
  * a page left empty.
  */
@@ -200,6 +216,7 @@ fun novaDrawer(
                 type,
                 keys,
                 if (type == GroupType.TAB && g.color != NOVA_NO_COLOR) "#%06X".format(g.color and 0xFFFFFF) else null,
+                keepInDrawer = !(type == GroupType.FOLDER && g.hideApps),
             )
         }
     val labels =
@@ -211,8 +228,16 @@ fun novaDrawer(
     return ImportedDrawer(made, apps[-1L].orEmpty().toSet(), labels)
 }
 
-/** What Nova's database holds beyond Launcher3's tables: its drawer, its own `favorites` columns by _id, its icons. */
-class NovaTables(val drawer: ImportedDrawer, val extras: Map<Long, NovaExtra>, val icons: Map<Long, NovaIcon>)
+/**
+ * What Nova's database holds beyond Launcher3's tables: its drawer, its own `favorites` columns by _id, its icons, and
+ * the custom icons set in its drawer ([drawerIcons], a customIconSource by app key).
+ */
+class NovaTables(
+    val drawer: ImportedDrawer,
+    val extras: Map<Long, NovaExtra>,
+    val icons: Map<Long, NovaIcon>,
+    val drawerIcons: Map<String, String> = emptyMap(),
+)
 
 /** More than any icon Nova saves (2 to 10 KB): a bigger image isn't kept. */
 private const val MAX_ICON_BYTES = 1 shl 20
@@ -233,6 +258,11 @@ fun readNovaTables(context: Context, db: ByteArray): NovaTables =
             getColumnIndex(n).let { if (it < 0 || isNull(it)) def else getInt(it) }
         fun android.database.Cursor.lng(n: String) =
             getColumnIndex(n).let { if (it < 0 || isNull(it)) 0L else getLong(it) }
+        // Each app's (componentName, profileId, title) with its customIconSource.
+        val apps =
+            rows("SELECT * FROM allapps") { c ->
+                Triple(c.str("componentName"), c.lng("profileId"), c.str("title")) to c.str("customIconSource")
+            }
         NovaTables(
             novaDrawer(
                 rows("SELECT * FROM drawer_groups") { c ->
@@ -243,10 +273,11 @@ fun readNovaTables(context: Context, db: ByteArray): NovaTables =
                         c.num("tabOrder"),
                         c.num("tabColor", NOVA_NO_COLOR),
                         c.num("flags"),
+                        c.num("hideApps") != 0,
                     )
                 },
                 rows("SELECT groupId, component FROM appgroups") { it.getLong(0) to it.s(1) },
-                rows("SELECT componentName, profileId, title FROM allapps") { Triple(it.s(0), it.getLong(1), it.s(2)) },
+                apps.map { it.first },
             ),
             rows("SELECT * FROM favorites") { c ->
                     c.lng("_id") to
@@ -260,6 +291,11 @@ fun readNovaTables(context: Context, db: ByteArray): NovaTables =
                 .toMap(),
             rows("SELECT _id, source, icon FROM customIcons") { c ->
                     c.getLong(0) to NovaIcon(c.s(1), c.getBlob(2)?.takeIf { it.size <= MAX_ICON_BYTES })
+                }
+                .toMap(),
+            apps
+                .mapNotNull { (app, source) ->
+                    source.takeIf { it.isNotBlank() }?.let { s -> componentKey("${app.first}#${app.second}")?.to(s) }
                 }
                 .toMap(),
         )
@@ -372,6 +408,9 @@ private val NOVA_ACTIONS =
         "APP_DRAWER" to "drawer",
         "APP_SEARCH" to "search",
         "GLOBAL_SEARCH" to "search",
+        "TEXT_SEARCH" to "search",
+        "GOOGLE_SEARCH" to "search",
+        "PLAY_STORE" to "app:com.android.vending/com.android.vending.AssetBrowserActivity/0",
         "ASSIST" to "assistant",
         "VOICE_SEARCH" to "voice",
         "EXPAND_STATUS_BAR" to "notifications",
@@ -409,69 +448,353 @@ private val NOVA_NIGHT =
         "NEVER" to "off",
         "ALWAYS" to "on",
         "SYSTEM" to "system",
+        "DEFAULT" to "system",
         "AUTO" to "sun",
         "CUSTOM" to "schedule",
     )
 
 /**
- * The icon pack's package from Nova's theme_icon_pack ("Label:GO:<package>:false"), null for Nova's own icons. Vulcan
- * keeps it only when that pack is installed (readForReview).
+ * The icon pack's package from Nova's theme_icon_pack ("Label:GO:<package>:false", and ":<id>" when it has one), null
+ * for Nova's own icons. Vulcan keeps it only when that pack is installed (readForReview).
  */
 fun novaIconPack(value: String?): String? =
     value
         ?.split(':')
-        ?.let { it.getOrNull(it.size - 2) }
-        ?.takeIf { it != NOVA_PKG && Regex("[A-Za-z]\\w*(\\.[A-Za-z_]\\w*)+").matches(it) }
-
-/** Nova's icon shapes by name, where Vulcan's name differs; the rest are Vulcan's lowercased. */
-private val NOVA_SHAPES = mapOf("DEFAULT" to "system", "NONE" to "system", "ROUNDED_SQUARE" to "rounded")
+        ?.drop(1)
+        ?.lastOrNull { Regex("[A-Za-z]\\w*(\\.[A-Za-z_]\\w*)+").matches(it) }
+        ?.takeIf { it != NOVA_PKG }
 
 /**
- * Vulcan look settings from Nova's preferences [values]: icon pack and shape, drawer search, style, opacity and
- * keyboard, the search bar, night mode.
+ * Nova's icon shapes by name, where Vulcan's name differs (or the nearest it has); the rest are Vulcan's lowercased.
  */
-fun novaLooks(values: Map<String, String>): Map<String, String> =
-    listOfNotNull(
-            novaIconPack(values["theme_icon_pack"])?.let { "iconPack" to it },
-            choice("nightMode", NOVA_NIGHT[values["night_mode"]]),
-            values["adaptive_icon_shape"]?.let { choice("shape", NOVA_SHAPES[it] ?: it.lowercase()) },
-            choice(
-                "reshape",
-                mapOf(
-                    "OFF" to "off",
-                    "ON" to "always",
-                    "ALWAYS" to "always",
-                    "LEGACY" to "unthemed",
-                    "AUTO" to "unthemed",
-                )[values["adaptive_icon_reshape"]],
-            ),
-            choice(
-                "drawerSearch",
-                mapOf("TOP" to "top", "BOTTOM" to "bottom", "NONE" to "off")[values["drawer_searchbar_position"]],
-            ),
-            choice(
-                "drawerStyle",
-                mapOf(
-                    "VERTICAL" to "grid",
-                    "HORIZONTAL" to "pages",
-                    "HORIZONTAL_PAGINATED" to "pages",
-                    "LIST" to "list",
-                    "VERTICAL_LIST" to "list",
-                )[values["drawer_style"]],
-            ),
-            choice(
-                "searchBar",
-                mapOf(
-                    "DOCK_ABOVE_ICONS" to "dockAbove",
-                    "DOCK_BELOW_ICONS" to "dockBelow",
-                    "PERSISTENT" to "top",
-                    "NONE" to "off",
-                )[values["searchbar_placement"]],
-            ),
-            choice("drawerAlpha", percentStep(values["drawer_transparency"]?.toDoubleOrNull()?.div(255))),
-            choice("showKeyboard", mapOf("true" to "on", "false" to "off")[values["drawer_show_keyboard_by_default"]]),
+private val NOVA_SHAPES =
+    mapOf(
+        "DEFAULT" to "system",
+        "NONE" to "system",
+        "FOLDER_PLATFORM" to "system",
+        "ROUNDED_SQUARE" to "rounded",
+        "NEXUS_SQUARE" to "rounded",
+        "LG_SQUARE" to "rounded",
+        "SAMSUNG_SQUIRCLE" to "squircle",
+        "SAMSUNG_SQUIRCLE_LEGACY" to "squircle",
+        "HUAWEI_SQUIRCLE" to "squircle",
+        "HEXAGON_90" to "hexagon",
+    )
+
+/**
+ * Nova's value of each setting it stores only once changed, so a backup without one had this (T3-14). Only the ones
+ * [novaLooks] or [NOVA_GESTURES] read: an absent key then sets what Nova showed, not whatever Vulcan had.
+ */
+val NOVA_DEFAULTS =
+    mapOf(
+        "adaptive_icon_reshape" to "ON",
+        "icon_normalization" to "true",
+        "icon_normalization_shadows" to "true",
+        "widget_corner_radius" to "16",
+        "desktop_scroll_indicator" to "LINE",
+        "wallpaper_scrolling" to "ON",
+        "desktop_infinite_scroll" to "false",
+        "desktop_lock" to "false",
+        "desktop_default_page" to "0",
+        "widget_overlap" to "false",
+        "auto_add_shortcuts" to "false",
+        // Icon size 125 %; the dock, drawer and folders match it.
+        "desktop_cellspecs" to "1.25:true:13.0:262914:true:sans-serif-condensed:true:false",
+        "dock_cellspecs" to "1.25:false:13.0:262914:true:sans-serif-condensed:true:true",
+        "drawer_cellspecs" to "1.25:true:13.0:262914:false:sans-serif-condensed:true:true",
+        "folder_cellspecs" to "1.25:true:13.0:262914:false:sans-serif-condensed:true:true",
+        "folder_window_config" to "WINDOW:255:#ffffffff:24:true:true:3:4:HORIZONTAL:true:false:true",
+        "folder_icon_config" to "NONE:GRID:true:#40302:160:true:false",
+        "dock_enable" to "true",
+        "dock_background" to "false",
+        "dock_infinite_scroll" to "false",
+        "dock_overlay" to "false",
+        "drawer_style" to "VERTICAL",
+        "drawer_searchbar_position" to "TOP",
+        "searchbar_placement" to "DOCK_BELOW_ICONS",
+        "drawer_show_keyboard_by_default" to "true",
+        "drawer_predictive_apps" to "true",
+        "drawer_fastscroll" to "true",
+        "drawer_remember_position" to "false",
+        "drawer_pull_to_search" to "false",
+        "drawer_folders_before_apps" to "true",
+        "drawer_isolate_tabs" to "false",
+        "drawer_autoclose" to "false",
+        "branch_search_contacts" to "false",
+        "nova_now" to "true",
+        "show_notification_bar" to "true",
+        "notification_bar_hide_clock" to "DISABLED",
+        "activity_animation" to "PSEUDO_PIE",
+        "popup_menu_include_notifications" to "true",
+        "show_undo_bar" to "true",
+        "unread_count" to "false",
+        "unread_count_provider" to "COUNTLESS",
+        "unread_count_position" to "TOP_RIGHT",
+        "night_mode" to "DEFAULT",
+        "night_mode_custom_sunrise" to "360",
+        "night_mode_custom_sunset" to "1320",
+        "home_button_intent" to "#Intent;S.LAUNCHER_ACTION=APP_SEARCH;end",
+        "home_button_action_default_page_only" to "true",
+        "gesture_pinch_out" to "#Intent;S.LAUNCHER_ACTION=SHOW_RECENT_APPS;end",
+    )
+
+/** Nova's on/off settings by name, with the Vulcan setting each is. */
+private val NOVA_SWITCHES =
+    mapOf(
+        "icon_normalization" to "normalize",
+        "icon_normalization_shadows" to "iconShadow",
+        "desktop_infinite_scroll" to "infiniteScroll",
+        "desktop_lock" to "lockLayout",
+        "widget_overlap" to "widgetOverlap",
+        "auto_add_shortcuts" to "autoAdd",
+        "dock_enable" to "dock",
+        "dock_infinite_scroll" to "dockInfinite",
+        "dock_overlay" to "dockOverlay",
+        "drawer_show_keyboard_by_default" to "showKeyboard",
+        "drawer_predictive_apps" to "frequent",
+        "drawer_fastscroll" to "fastScroll",
+        "drawer_remember_position" to "rememberPosition",
+        "drawer_pull_to_search" to "pullToSearch",
+        "drawer_folders_before_apps" to "foldersFirst",
+        "drawer_isolate_tabs" to "isolateTabs",
+        // Nova's App drawer › Advanced › "Automatically close".
+        "drawer_autoclose" to "closeAfterLaunch",
+        "branch_search_contacts" to "contactSearch",
+        "nova_now" to "nowPage",
+        "popup_menu_include_notifications" to "popupNotifications",
+        "show_undo_bar" to "undoBar",
+        "home_button_action_default_page_only" to "homeFirst",
+    )
+
+/** Nova's page effects by name, with Vulcan's; NONE (no effect) is the plain slide. */
+private val NOVA_EFFECTS =
+    mapOf(
+        "NONE" to "simple",
+        "SIMPLE" to "simple",
+        "CUBE" to "cube",
+        "CARDSTACK" to "cardStack",
+        "TABLET" to "tablet",
+        "REVOLVING_DOOR" to "revolvingDoor",
+        "FLIP" to "flip",
+        "FLIP_VERTICAL" to "flipVertical",
+        "IN_AND_OUT" to "inOut",
+        "ACCORDION" to "accordion",
+        "GLASS" to "glass",
+        "WIPE" to "wipe",
+        "ZOOMFADE" to "zoomFade",
+        "THROW" to "throw",
+    )
+
+/** Nova's app-open animations by name, with Vulcan's nearest. */
+private val NOVA_LAUNCH_ANIMS =
+    mapOf(
+        "SYSTEM" to "system",
+        "CIRCLE" to "reveal",
+        "MARSHMALLOW" to "reveal",
+        "PSEUDO_PIE" to "zoom",
+        "JELLYBEAN" to "zoom",
+        "ICS" to "fade",
+        "SLIDE_UP" to "slideUp",
+        "SLIDE" to "slideLeft",
+    )
+
+/** Nova's icon size unit: a cellspecs scale of 1 is this many dp. */
+private const val NOVA_ICON_DP = 48
+
+/**
+ * One of Nova's `desktop_`/`dock_`/`drawer_`/`folder_cellspecs` ("scale:labels:labelSp:colour:shadow:font:singleLine:
+ * matchDesktop"): the icon in dp (Vulcan's 4 dp steps), the label's size in whole sp and font ("" is the system's).
+ */
+class NovaCells(
+    val dp: Int,
+    val labels: Boolean,
+    val labelSp: Int,
+    val shadow: Boolean,
+    val font: String,
+    val oneLine: Boolean,
+    val matchDesktop: Boolean,
+)
+
+/** [NovaCells] from Nova's string, null for one that isn't. */
+fun novaCells(value: String?): NovaCells? {
+    val f = value?.split(':')?.takeIf { it.size >= 8 } ?: return null
+    val scale = f[0].toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 } ?: return null
+    return NovaCells(
+        ((scale * NOVA_ICON_DP / 4).roundToInt() * 4).coerceIn(32, 96),
+        f[1] == "true",
+        (f[2].toDoubleOrNull()?.takeIf { it.isFinite() } ?: 13.0).roundToInt().coerceIn(8, 24),
+        f[4] == "true",
+        f[5].ifEmpty { "system" },
+        f[6] == "true",
+        f[7] == "true",
+    )
+}
+
+/**
+ * Vulcan settings from Nova's preferences [values]: icons (pack, shape, size, normalising), labels, home, dock, drawer,
+ * folders, the search bar, system bars, badges and night mode. A key [values] doesn't hold leaves that setting as it
+ * is; [NovaFormat] fills in [NOVA_DEFAULTS] first.
+ */
+fun novaLooks(values: Map<String, String>): Map<String, String> = buildMap {
+    fun set(ours: String, v: String?) {
+        choice(ours, v)?.let { (k, x) -> put(k, x) }
+    }
+    fun onOff(b: Boolean) = if (b) "on" else "off"
+    fun v(theirs: String) = values[theirs]
+    novaIconPack(v("theme_icon_pack"))?.let { put("iconPack", it) }
+    set("nightMode", NOVA_NIGHT[v("night_mode")])
+    // A schedule is minutes after midnight in Nova, whole hours in Vulcan.
+    if (v("night_mode") == "CUSTOM") {
+        set("nightStart", v("night_mode_custom_sunset")?.toIntOrNull()?.let { "${((it + 30) / 60).mod(24)}" })
+        set("nightEnd", v("night_mode_custom_sunrise")?.toIntOrNull()?.let { "${((it + 30) / 60).mod(24)}" })
+    }
+    v("adaptive_icon_shape")?.let { set("shape", NOVA_SHAPES[it] ?: it.lowercase()) }
+    set(
+        "reshape",
+        mapOf("OFF" to "off", "ON" to "always", "ALWAYS" to "always", "LEGACY" to "unthemed", "AUTO" to "unthemed")[
+            v("adaptive_icon_reshape")],
+    )
+    for ((theirs, ours) in NOVA_SWITCHES) set(ours, mapOf("true" to "on", "false" to "off")[v(theirs)])
+    // Icon layout: home's sets the size the dock, drawer and folders take when they match it.
+    val home = novaCells(v("desktop_cellspecs"))
+    home?.let { c ->
+        set("iconSize", "${c.dp}")
+        set("labels", onOff(c.labels))
+        set("labelSize", "${c.labelSp}")
+        set("labelShadow", onOff(c.shadow))
+        set("labelFont", c.font)
+        set("labelLines", if (c.oneLine) "1" else "2")
+    }
+    fun size(c: NovaCells) = if (c.matchDesktop && home != null) home.dp else c.dp
+    novaCells(v("dock_cellspecs"))?.let { c ->
+        set("dockIconSize", "${size(c)}")
+        set("dockLabels", onOff(c.labels))
+    }
+    novaCells(v("drawer_cellspecs"))?.let { c ->
+        set("drawerIconSize", "${size(c)}")
+        set("drawerLabels", onOff(c.labels))
+        set("drawerLabelSize", if (c.labelSp == home?.labelSp) "home" else "${c.labelSp}")
+    }
+    novaCells(v("folder_cellspecs"))?.let { c ->
+        set("folderIconSize", if (c.matchDesktop) "home" else "${c.dp}")
+        set(
+            "folderLabelSize",
+            when {
+                !c.labels -> "off"
+                c.labelSp == home?.labelSp -> "home"
+                else -> "${c.labelSp}"
+            },
         )
-        .toMap()
+        set("folderLabelFont", if (c.font == home?.font) "home" else c.font)
+    }
+    // mode:alpha:colour:radius:card:showName:rows:cols:scroll:shadow:alignBottom:…; Nova keeps the colours elsewhere.
+    v("folder_window_config")
+        ?.split(':')
+        ?.takeIf { it.size >= 9 }
+        ?.let { f ->
+            set("folderWindow", mapOf("WINDOW" to "popup", "IMMERSIVE" to "fullscreen")[f[0]])
+            set("folderRadius", f[3].toIntOrNull()?.let { "${((it + 2) / 4 * 4).coerceIn(0, 32)}" })
+            // Nova shows the name under the icons, as Vulcan's "bottom".
+            set("folderNames", mapOf("true" to "bottom", "false" to "off")[f[5]])
+            // Rows shown before it scrolls. Nova's columns are a most the window shrinks from, which Vulcan's auto is;
+            // Vulcan's number is a fixed width.
+            set("folderRows", f[6])
+            set("folderScroll", f[8].lowercase())
+        }
+    // background:preview:clip:colour:alpha:outline:…; colour #40302 is "match the folder window".
+    v("folder_icon_config")
+        ?.split(':')
+        ?.takeIf { it.size >= 4 }
+        ?.let { f ->
+            set(
+                "folderBg",
+                mapOf(
+                    "DEFAULT" to "icon",
+                    "CIRCLE" to "circle",
+                    "SQUIRCLE" to "squircle",
+                    "SQUARE" to "square",
+                    "FOLDER_PLATFORM" to "platform",
+                )[f[0]],
+            )
+            set(
+                "folderPreview",
+                when {
+                    f[1] == "GRID_9" -> "grid3"
+                    f[1].startsWith("RADIAL") -> "radial"
+                    f[1].startsWith("FAN") -> "fan"
+                    else -> f[1].lowercase()
+                },
+            )
+            set("folderClip", mapOf("true" to "on", "false" to "off")[f[2]])
+            set(
+                "folderIconColor",
+                if (f[3] == "#40302") "window"
+                else f[3].removePrefix("#").toLongOrNull(16)?.let { "#%06X".format(it and 0xFFFFFF) },
+            )
+        }
+    // enabled:{corners…}:padding:behindNav.
+    v("dock_background")?.let { bg ->
+        val corners = Regex("\\{(\\d+):").findAll(bg).map { it.groupValues[1].toInt() }.toList()
+        set("dockBg", if (!bg.startsWith("true")) "none" else if (corners.any { it > 0 }) "rounded" else "rect")
+        if (bg.startsWith("true"))
+            set("dockBehindNav", mapOf("true" to "on", "false" to "off")[bg.substringAfterLast(':')])
+    }
+    set("scrollEffect", NOVA_EFFECTS[v("scroll_effect")])
+    set("wallpaperScroll", mapOf("ON" to "on", "DISABLED" to "off", "REVERSE" to "reverse")[v("wallpaper_scrolling")])
+    set(
+        "indicator",
+        mapOf("NONE" to "none", "CIRCLE" to "plain", "DOT" to "plain", "LINE" to "line")[v("desktop_scroll_indicator")],
+    )
+    // Nova's 2 dp steps to Vulcan's 4.
+    set("widgetRadius", v("widget_corner_radius")?.toIntOrNull()?.let { "${((it + 2) / 4 * 4).coerceIn(0, 32)}" })
+    set(
+        "orientation",
+        mapOf("NOSENSOR" to "portrait", "PORTRAIT" to "portrait", "UNSPECIFIED" to "auto", "LANDSCAPE" to "landscape")[
+            v("screen_orientation")],
+    )
+    set("statusBar", mapOf("true" to "show", "false" to "hide")[v("show_notification_bar")])
+    set("darkStatusIcons", mapOf("ON" to "on", "OFF" to "off")[v("notification_bar_dark_icons")])
+    // ponytail: "Main home page" only (HOMEPAGE) has no Vulcan value; it stays as Vulcan has it until hideClock gets
+    // one.
+    set("hideClock", mapOf("DISABLED" to "off", "DESKTOP" to "on", "ALL" to "on")[v("notification_bar_hide_clock")])
+    set("launchAnim", NOVA_LAUNCH_ANIMS[v("activity_animation")])
+    set(
+        "badges",
+        if (v("unread_count") != "true") v("unread_count")?.let { "off" }
+        else mapOf("NUMERIC" to "numeric", "DYNAMIC" to "dynamic")[v("unread_count_provider")] ?: "dots",
+    )
+    set(
+        "badgePos",
+        mapOf(
+            "TOP_LEFT" to "topLeft",
+            "TOP_RIGHT" to "topRight",
+            "BOTTOM_LEFT" to "bottomLeft",
+            "BOTTOM_RIGHT" to "bottomRight",
+        )[v("unread_count_position")],
+    )
+    set("drawerSearch", mapOf("TOP" to "top", "BOTTOM" to "bottom", "NONE" to "off")[v("drawer_searchbar_position")])
+    set(
+        "drawerStyle",
+        mapOf(
+            "VERTICAL" to "grid",
+            "HORIZONTAL" to "pages",
+            "HORIZONTAL_PAGINATED" to "pages",
+            "LIST" to "list",
+            "VERTICAL_LIST" to "list",
+        )[v("drawer_style")],
+    )
+    set(
+        "searchBar",
+        mapOf(
+            "DOCK_ABOVE_ICONS" to "dockAbove",
+            "DOCK_BELOW_ICONS" to "dockBelow",
+            "PERSISTENT" to "top",
+            // Nova's own search widget doesn't come over (it's Nova's); a bar at the top is the nearest.
+            "WIDGET" to "top",
+            "NONE" to "off",
+        )[v("searchbar_placement")],
+    )
+}
 
 /** The database a favorites backup's layout is in: launcher.db or backup.db by name, else the first one. */
 fun favoritesDb(archive: BackupArchive) =
@@ -511,7 +834,18 @@ open class FavoritesFormat(override val name: Int, private val prefs: List<Strin
         ranks: Map<Long, Int>,
         values: Map<String, String>,
         settings: Map<String, String>,
-    ) = ImportedBackup(importToItems(rows, ranks, settings["dockCols"]?.toInt() ?: 5), settings, name)
+    ) =
+        ImportedBackup(
+            importToItems(
+                rows,
+                ranks,
+                settings["dockCols"]?.toInt() ?: 5,
+                subgrid = settings["subgrid"] == "on",
+                folderName = context.getString(R.string.folder),
+            ),
+            settings,
+            name,
+        )
 }
 
 object NovaFormat :
@@ -535,12 +869,26 @@ object NovaFormat :
                 { novaIcon(it, nova.icons) { png -> saveIcon(dir, png) } },
                 dockCols,
             )
-        val (gestures, left) = gestureSettings(values, NOVA_GESTURES, ::novaAction)
+        // Nova stores a setting only once it's changed: one the backup doesn't hold is Nova's default.
+        val all = NOVA_DEFAULTS + values
+        val (gestures, left) = gestureSettings(all, NOVA_GESTURES, ::novaAction)
+        val d = nova.drawer
+        val drawerIcons =
+            nova.drawerIcons
+                .mapValues { (_, source) -> novaIcon(source, nova.icons) { png -> saveIcon(dir, png) } }
+                .filterValues { it.isNotEmpty() }
+        val pages = ranks.ifEmpty { usedScreenRanks(rows) }
         return ImportedBackup(
-            importToItems(own, ranks.ifEmpty { usedScreenRanks(rows) }, dockCols),
-            settings + novaLooks(values) + gestures,
+            importToItems(
+                own,
+                pages,
+                dockCols,
+                subgrid = settings["subgrid"] == "on",
+                folderName = context.getString(R.string.folder),
+            ),
+            settings + novaLooks(all) + gestures + listOfNotNull(novaDefaultPage(all["desktop_default_page"], pages)),
             name,
-            drawer = nova.drawer,
+            drawer = ImportedDrawer(d.groups, d.hidden, d.labels, drawerIcons),
             gesturesLeft = left + swipesLeft,
         )
     }
