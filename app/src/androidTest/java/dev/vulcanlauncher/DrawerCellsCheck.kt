@@ -130,6 +130,13 @@ class DrawerCellsCheck(private val test: Instrumentation) {
         ui { search.setText(letters[0]) }
         settle(1200)
         same("a query typed")
+        // Apps come one row at a time, then a key for the rest: open them all, so the results run past the screen.
+        ui {
+            val more = all(grid).filterIsInstance<TextView>().firstOrNull { it.text == a.getString(R.string.more_apps) }
+            if (more != null) grid.performItemClick(more, grid.getPositionForView(more), 0)
+        }
+        settle(600)
+        same("all the apps shown")
         val overflows = onUi { grid.isShown && (grid.canScrollVertically(1) || grid.canScrollVertically(-1)) }
         expect("$name: the results are a list longer than the screen", overflows)
         if (overflows) {

@@ -124,6 +124,38 @@ fun dockPaddingOf(v: String): Pair<Int, Int> {
     return n[0].coerceIn(0, DOCK_PAD_X_STEPS.last()) to n[1].coerceIn(0, DOCK_PAD_Y_STEPS.last())
 }
 
+/** The drawer's landscape grid: "auto" scales the portrait one; "6x3" is 6 columns by 3 rows. */
+val DRAWER_LAND_COLS = 3..12
+val DRAWER_LAND_ROWS = 2..12
+private val DRAWER_LAND_VALUES =
+    listOf("auto") + DRAWER_LAND_COLS.flatMap { c -> DRAWER_LAND_ROWS.map { r -> "${c}x$r" } }
+
+/** A landscape grid value as (columns, rows), or null for "auto" and anything else. */
+fun landGridOf(v: String): Pair<Int, Int>? {
+    val n = v.split('x').map { it.toIntOrNull() ?: return null }
+    return if (n.size == 2 && n[0] in DRAWER_LAND_COLS && n[1] in DRAWER_LAND_ROWS) n[0] to n[1] else null
+}
+
+/** The home search bar's logo, and the buttons a bar can hold at its end. */
+val SEARCH_LOGOS = listOf("search", "vulcan", "none")
+val SEARCH_BUTTONS = listOf("voice", "assistant", "drawer")
+
+/** "logo:button,button": a logo, then up to two different buttons in the order they show. */
+private val SEARCH_ICON_VALUES = SEARCH_LOGOS.flatMap { logo ->
+    (listOf(emptyList<String>()) +
+            SEARCH_BUTTONS.map { listOf(it) } +
+            SEARCH_BUTTONS.flatMap { b -> SEARCH_BUTTONS.filter { it != b }.map { listOf(b, it) } })
+        .map { "$logo:${it.joinToString(",")}" }
+}
+
+/** A search bar icons value as (logo, buttons); anything else is the default, a magnifier and the voice button. */
+fun searchIconsOf(v: String): Pair<String, List<String>> =
+    if (v in SEARCH_ICON_VALUES) v.substringBefore(':') to v.substringAfter(':').split(',').filter { it.isNotEmpty() }
+    else "search" to listOf("voice")
+
+/** [logo] and [buttons] as a search bar icons value; buttons past the second are dropped. */
+fun searchIconsValue(logo: String, buttons: List<String>) = "$logo:${buttons.distinct().take(2).joinToString(",")}"
+
 private fun onOff(
     group: String,
     key: String,
@@ -358,6 +390,8 @@ val LOOKS =
             listOf("rect", "rounded", "pill"),
             listOf(R.string.searchStyle_rect, R.string.searchStyle_rounded, R.string.searchStyle_pill),
         ),
+        // As Nova's search bar logo and its action slots (T1-10).
+        Choice(HOME, "searchIcons", R.string.set_searchIcons, "search:voice", SEARCH_ICON_VALUES),
         color(HOME, "searchColor", R.string.set_searchColor, "system", themed = true),
         // The clock item (long-press home → Clock). "style": a big clock with the Appliance look, the date alone
         // otherwise.
@@ -493,6 +527,8 @@ val LOOKS =
         Choice(DRAWER, "drawerCols", R.string.set_drawerCols, "4", range(3, 12)),
         // As Nova: rows size the cells in every grid style, not just pages.
         Choice(DRAWER, "drawerRows", R.string.set_drawerRows, "6", range(3, 12)),
+        // As Nova's landscape drawer grid (T2-TL-01).
+        Choice(DRAWER, "drawerGridLand", R.string.set_drawerGridLand, "auto", DRAWER_LAND_VALUES),
         sizes(DRAWER, "drawerIconSize", R.string.set_drawerIconSize, "60", home = true),
         onOff(DRAWER, "drawerLabels", R.string.set_drawerLabels, true),
         labelSize(DRAWER, "drawerLabelSize"),
@@ -505,6 +541,15 @@ val LOOKS =
             listOf(R.string.drawerTheme_auto, R.string.drawerTheme_dark, R.string.drawerTheme_light),
         ),
         percent(DRAWER, "drawerAlpha", R.string.set_drawerAlpha, "100"),
+        // As Nova's drawer animation (T1-16): how the drawer comes in when it opens.
+        Choice(
+            DRAWER,
+            "drawerAnim",
+            R.string.set_drawerAnim,
+            "slide",
+            listOf("slide", "zoom", "fade"),
+            listOf(R.string.drawerAnim_slide, R.string.drawerAnim_zoom, R.string.drawerAnim_fade),
+        ),
         Choice(DRAWER, "drawerSort", R.string.set_drawerSort, "az", SORTS, SORT_NAMES),
         Choice(
             DRAWER,
@@ -515,19 +560,37 @@ val LOOKS =
             listOf(R.string.fillFromBottom_off, R.string.fillFromBottom_controls, R.string.fillFromBottom_on),
             info = R.string.set_fillFromBottom_info,
         ),
-        onOff(DRAWER, "frequent", R.string.set_frequent, true),
+        // "shortcuts" adds the shortcuts used most under the apps, as Nova's suggested shortcuts (T1-07).
+        Choice(
+            DRAWER,
+            "frequent",
+            R.string.set_frequent,
+            "on",
+            listOf("off", "on", "shortcuts"),
+            listOf(R.string.off, R.string.frequent_apps, R.string.frequent_shortcuts),
+        ),
         onOff(DRAWER, "showKeyboard", R.string.set_showKeyboard, false),
         onOff(DRAWER, "pullToSearch", R.string.set_pullToSearch, false, R.string.set_pullToSearch_info),
         onOff(DRAWER, "rememberPosition", R.string.set_rememberPosition, false, R.string.set_rememberPosition_info),
         onOff(DRAWER, "closeAfterLaunch", R.string.set_closeAfterLaunch, true, R.string.set_closeAfterLaunch_info),
         onOff(DRAWER, "fastScroll", R.string.set_fastScroll, true),
+        // Its own, as Nova's: the drawer's tabs (and a lone tab's pages) wrap round, apart from home's pages
+        // (T2-DR-01).
+        onOff(DRAWER, "drawerInfinite", R.string.set_drawerInfinite, false, R.string.set_drawerInfinite_info),
         Choice(
             TABS_GROUP,
             "tabBar",
             R.string.set_tabBar,
             "wrap",
-            listOf("scroll", "wrap", "equal"),
-            listOf(R.string.tab_bar_scroll, R.string.tab_bar_wrap, R.string.tab_bar_equal),
+            // "underline": Nova's Classic tabs; "off": no bar, tabs change by swiping (Nova's tab bar None).
+            listOf("scroll", "wrap", "equal", "underline", "off"),
+            listOf(
+                R.string.tab_bar_scroll,
+                R.string.tab_bar_wrap,
+                R.string.tab_bar_equal,
+                R.string.tab_bar_underline,
+                R.string.tab_bar_off,
+            ),
         ),
         onOff(TABS_GROUP, "keepInAll", R.string.set_keepInAll, true),
         onOff(TABS_GROUP, "isolateTabs", R.string.set_isolateTabs, false, R.string.set_isolateTabs_info),
@@ -783,7 +846,7 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                     listOf(
                         "cols+rows+subgrid+pageMargin",
                         "iconSize+labels+labelSize+labelColor+labelFont+labelLines+labelShadow",
-                        "searchBar+searchStyle+searchColor",
+                        "searchBar+searchStyle+searchIcons+searchColor",
                         "@dock",
                     ),
                 R.string.sec_pages_scrolling to
@@ -812,10 +875,12 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                 R.string.sec_drawer_appearance to
                     listOf(
                         "drawerStyle+drawerAlpha+drawerTheme",
-                        "drawerCols+drawerRows+drawerIconSize+drawerLabels+drawerLabelSize",
+                        "drawerCols+drawerRows+drawerGridLand+drawerIconSize+drawerLabels+drawerLabelSize",
                         "drawerSearch+pullToSearch+showKeyboard",
+                        "drawerAnim",
                     ),
-                R.string.sec_drawer_browsing to listOf("drawerSort", "frequent", "fillFromBottom", "fastScroll"),
+                R.string.sec_drawer_browsing to
+                    listOf("drawerSort", "frequent", "fillFromBottom", "fastScroll", "drawerInfinite"),
                 R.string.sec_drawer_groups to listOf("@tabs", "@folders", "@hidden"),
                 R.string.sec_advanced to listOf("closeAfterLaunch", "rememberPosition"),
             ),
@@ -924,12 +989,13 @@ class Looks(context: Context) {
             e.putString("defaults032", "on")
             if (upgrade && !prefs.contains("folderBg")) e.putString("folderBg", "square")
         }
-        // 0.36.2: the dock wraps with its own setting; before, it followed Home's infinite scroll, so it keeps that
-        // (L4-03).
+        // 0.36.2: the dock and the drawer wrap with their own settings; before, they followed Home's infinite scroll,
+        // so they keep that (L4-03, T2-DR-01).
         if (!prefs.contains("defaults0362")) {
             e.putString("defaults0362", "on")
-            if (upgrade && !prefs.contains("dockInfinite") && prefs.getString("infiniteScroll", null) == "on")
-                e.putString("dockInfinite", "on")
+            val wrapped = upgrade && prefs.getString("infiniteScroll", null) == "on"
+            if (wrapped && !prefs.contains("dockInfinite")) e.putString("dockInfinite", "on")
+            if (wrapped && !prefs.contains("drawerInfinite")) e.putString("drawerInfinite", "on")
             // Dock icons now follow home's size by default; an install from before keeps the 64 dp it had.
             if (upgrade && !prefs.contains("dockIconSize")) e.putString("dockIconSize", "64")
         }

@@ -30,8 +30,8 @@ Grids, gestures, icon packs, widgets and smart search, with no libraries and no 
 
 ## Features
 
-- **Your layout:** grids up to 12×12, up to 9 pages with transition effects, widgets you can resize, stack, overlap or place in the dock, a replaceable home search bar, a multi-page dock with a default page, and a layout lock.
-- **App drawer:** a vertical grid, a list or horizontal pages, with search, tabs, nested drawer folders, favourites, a frequently used row and hidden apps.
+- **Your layout:** grids up to 12×12, up to 9 pages with transition effects, widgets you can resize, stack, overlap or place in the dock, a replaceable home search bar with your choice of logo and buttons, a multi-page dock with a default page, and a layout lock.
+- **App drawer:** a vertical grid, a list or horizontal pages, with search, tabs, nested drawer folders, favourites, a frequently used row (with your most used shortcuts, if you like), its own landscape grid and hidden apps.
 - **Smarter search:** forgives typos, matches initials, finds shortcuts, settings and contacts, does sums and unit conversions, sets timers and alarms.
 - **Gestures:** swipe, double-tap, pinch, or swipe and rotate with two fingers to open apps, websites, shortcuts, Private Space, notifications, the flashlight or the screen lock.
 - **Your look:** icon packs, themed icons, shapes, custom icons and labels, folder previews, app launch animations, per-app language picker, night mode on a schedule.

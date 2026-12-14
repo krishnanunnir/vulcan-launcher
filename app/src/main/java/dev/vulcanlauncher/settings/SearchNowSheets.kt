@@ -1,14 +1,18 @@
 package dev.vulcanlauncher.settings
 
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.applyChoice
 import dev.vulcanlauncher.model.choiceName
 import dev.vulcanlauncher.model.choiceOf
+import dev.vulcanlauncher.model.normalizeUrlInput
+import dev.vulcanlauncher.model.searchTemplate
 import dev.vulcanlauncher.panel
 import dev.vulcanlauncher.ui.PANEL_RADIUS
+import dev.vulcanlauncher.ui.field
 import dev.vulcanlauncher.ui.legend
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.text
@@ -26,8 +30,12 @@ import kotlin.math.roundToInt
 fun SettingsActivity.searchEngineRow(): View {
     val c = choiceOf("searchEngine")!!
     val webOn = looks.on("webSearch")
-    val options = c.values.indices.map { choiceName(c, it) }
-    val chosen = c.values.indexOf(looks[c]).coerceAtLeast(0)
+    // The last chip is a custom engine (Nova's custom search URL), named by its site once one is set.
+    val custom = searchTemplate(looks[c])
+    val options =
+        c.values.indices.map { choiceName(c, it) } +
+            (custom?.let { android.net.Uri.parse(it).host?.removePrefix("www.") } ?: getString(R.string.engine_custom))
+    val chosen = if (custom != null) c.values.size else c.values.indexOf(looks[c]).coerceAtLeast(0)
     val gateNote = if (!webOn) text(getString(R.string.search_engine_unused), 13f, m3.onSurfaceVariant) else null
     return wrappingChipsRow(
             title = getString(c.title),
@@ -36,13 +44,53 @@ fun SettingsActivity.searchEngineRow(): View {
             enabled = webOn,
             footer = gateNote,
         ) { i ->
-            applyChoice(c, c.values[i])
-            changed(c.reload)
+            if (i < c.values.size) {
+                applyChoice(c, c.values[i])
+                changed(c.reload)
+            } else
+                askSearchTemplate(custom.orEmpty()) {
+                    applyChoice(c, it)
+                    changed(c.reload)
+                }
         }
         .apply {
             if (!webOn) applyGatedRowStyle(this)
             tag = c.key
         }
+}
+
+/** Asks for a custom engine's web address, with %s where the query goes. One that can't be used stays to be fixed. */
+private fun SettingsActivity.askSearchTemplate(current: String, onPicked: (String) -> Unit) {
+    val input =
+        field(current, getString(R.string.engine_custom_hint)).apply {
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            setSelection(length())
+        }
+    val box =
+        FrameLayout(this).apply {
+            val p = (24 * dp).roundToInt()
+            setPadding(p, (12 * dp).roundToInt(), p, (4 * dp).roundToInt())
+            addView(input, FrameLayout.LayoutParams(-1, -2))
+            addView(
+                text(getString(R.string.engine_custom_info), 13f, m3.onSurfaceVariant),
+                FrameLayout.LayoutParams(-1, -2).apply { topMargin = (64 * dp).roundToInt() },
+            )
+        }
+    val d =
+        sheet()
+            .setTitle(R.string.engine_custom_title)
+            .setView(box)
+            .setPositiveButton(R.string.save, null)
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    d.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        val code = "url:" + normalizeUrlInput(input.text.toString())
+        if (searchTemplate(code) == null) toast(getString(R.string.engine_custom_invalid))
+        else {
+            d.dismiss()
+            onPicked(code)
+        }
+    }
 }
 
 private val NOW_CARD_KEYS = listOf("nowClock", "nowMedia", "nowCalendar", "nowContacts", "nowApps")

@@ -62,6 +62,8 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
 
     private var lastBlur = -1
     private var pullBase = 0f
+    /** How the drawer comes in (`drawerAnim`): "slide" up with the finger, "zoom" in from a little smaller, "fade". */
+    private val entrance = a.looks.str("drawerAnim")
 
     /**
      * Finger travel that fully opens or closes the drawer (Launcher3's phones: 300 dp; shorter here, so it's quicker).
@@ -96,15 +98,24 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
     /**
      * The drawer at [p], staged as Launcher3's swipe to all apps on phones but earlier: the sheet rises [travel] with
      * the finger, its background fading in over 5–30% and the apps over 25–60%, while home sinks back and is gone by
-     * 30%.
+     * 30%. Zoom grows it from 92% in place as it fades in; Fade only fades it.
      */
     private fun setProgress(p: Float) {
         progress = p.coerceIn(0f, 1f)
         d.root.visibility = View.VISIBLE
-        d.root.alpha = span(progress, 0.05f, 0.3f)
-        val apps = span(progress, 0.25f, 0.6f)
+        val slide = entrance != "zoom" && entrance != "fade"
+        d.root.alpha =
+            when {
+                slide -> span(progress, 0.05f, 0.3f)
+                entrance == "zoom" -> span(progress, 0f, 0.5f)
+                else -> progress
+            }
+        val apps = if (slide) span(progress, 0.25f, 0.6f) else 1f
         for (i in 0 until d.root.childCount) d.root.getChildAt(i).alpha = apps
-        d.root.translationY = (1 - progress) * travel()
+        d.root.translationY = if (slide) (1 - progress) * travel() else 0f
+        val scale = if (entrance == "zoom") 0.92f + 0.08f * progress else 1f
+        d.root.scaleX = scale
+        d.root.scaleY = scale
         val home = drawerHomeProgress(progress)
         if (d.glass && a.viewBlur) {
             val r = (40 * a.dp * home).toInt()
@@ -173,6 +184,8 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
         d.closed()
         d.endTabSwipe()
         d.root.alpha = 1f
+        d.root.scaleX = 1f
+        d.root.scaleY = 1f
         for (i in 0 until d.root.childCount) d.root.getChildAt(i).alpha = 1f
         // Every close ends here, whatever started it: the keyboard mustn't stay up over home (#73).
         // Before GONE, which takes the focus and leaves the keyboard behind.

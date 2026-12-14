@@ -29,20 +29,28 @@ import dev.vulcanlauncher.home.granted
 import dev.vulcanlauncher.icons.IconStyle
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.icons.shapePath
+import dev.vulcanlauncher.model.ACTION_SYMBOLS
 import dev.vulcanlauncher.model.DEFAULT_PAGE_CHOICE
 import dev.vulcanlauncher.model.DOCK_PAD_X_STEPS
 import dev.vulcanlauncher.model.DOCK_PAD_Y_STEPS
 import dev.vulcanlauncher.model.DockBg
 import dev.vulcanlauncher.model.PADDING_STEPS
 import dev.vulcanlauncher.model.PAGES_CHOICE
+import dev.vulcanlauncher.model.SEARCH_BUTTONS
+import dev.vulcanlauncher.model.SEARCH_LOGOS
+import dev.vulcanlauncher.model.actionName
 import dev.vulcanlauncher.model.choiceName
 import dev.vulcanlauncher.model.choiceOf
 import dev.vulcanlauncher.model.dockBg
 import dev.vulcanlauncher.model.dockPaddingOf
 import dev.vulcanlauncher.model.paddingOf
+import dev.vulcanlauncher.model.searchIconsOf
+import dev.vulcanlauncher.model.searchIconsValue
+import dev.vulcanlauncher.ui.SIGNAL
 import dev.vulcanlauncher.ui.blend
 import dev.vulcanlauncher.ui.onColor
 import dev.vulcanlauncher.ui.pressable
+import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tick
 import dev.vulcanlauncher.valueName
@@ -878,6 +886,7 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
 fun SettingsActivity.homeSearchBarRow(): View {
     val barChoice = choiceOf("searchBar")!!
     val styleChoice = choiceOf("searchStyle")!!
+    val iconsChoice = choiceOf("searchIcons")!!
     val colorChoice = choiceOf("searchColor")!!
 
     val curBar = looks[barChoice]
@@ -931,6 +940,7 @@ fun SettingsActivity.homeSearchBarRow(): View {
         var placement = curBar
         var style = curStyle
         var colorVal = curColor
+        var (logo, buttons) = searchIconsOf(looks[iconsChoice])
         val shape = shapePath(looks.str("shape"), Rect(0, 0, 100, 100))
 
         val preview =
@@ -1030,41 +1040,50 @@ fun SettingsActivity.homeSearchBarRow(): View {
                         p.color = withAlpha(ink, 0x24)
                         canvas.drawRoundRect(rect, rad, rad, p)
 
-                        // Search loupe glyph
+                        // The logo: a loupe, Vulcan's sun over its horizon, or nothing.
                         val cy = by + barH / 2f
                         val lx = padX + 14 * dp
                         p.color = ink
                         p.strokeWidth = 1.6f * dp
-                        canvas.drawCircle(lx, cy - 1 * dp, 4.5f * dp, p)
-                        canvas.drawLine(lx + 3.2f * dp, cy + 2.2f * dp, lx + 6.5f * dp, cy + 5.5f * dp, p)
+                        when (logo) {
+                            "search" -> {
+                                canvas.drawCircle(lx, cy - 1 * dp, 4.5f * dp, p)
+                                canvas.drawLine(lx + 3.2f * dp, cy + 2.2f * dp, lx + 6.5f * dp, cy + 5.5f * dp, p)
+                            }
+                            "vulcan" -> {
+                                p.style = Paint.Style.FILL
+                                p.color = SIGNAL
+                                canvas.drawArc(lx - 5 * dp, cy - 5 * dp, lx + 5 * dp, cy + 5 * dp, 180f, 180f, true, p)
+                                p.style = Paint.Style.STROKE
+                                p.color = ink
+                                p.strokeCap = Paint.Cap.ROUND
+                                canvas.drawLine(lx - 4.6f * dp, cy + 2.6f * dp, lx + 4.6f * dp, cy + 2.6f * dp, p)
+                                p.strokeCap = Paint.Cap.BUTT
+                            }
+                        }
 
                         // Search hint text
                         txt.color = ink2
                         canvas.drawText(
                             getString(R.string.search),
-                            padX + 28 * dp,
+                            padX + (if (logo == "none") 12 else 28) * dp,
                             cy - (txt.ascent() + txt.descent()) / 2f,
                             txt,
                         )
 
-                        // Mic pill indicator on trailing edge
-                        p.style = Paint.Style.FILL
-                        p.color = withAlpha(ink, 0x1A)
-                        val mx = w - padX - 14 * dp
-                        canvas.drawCircle(mx, cy, 9 * dp, p)
-                        p.color = ink
-                        canvas.drawRoundRect(
-                            mx - 2 * dp,
-                            cy - 4.5f * dp,
-                            mx + 2 * dp,
-                            cy + 1.5f * dp,
-                            2 * dp,
-                            2 * dp,
-                            p,
-                        )
+                        // The buttons at the trailing edge, in their order.
+                        buttons.forEachIndexed { i, b ->
+                            p.style = Paint.Style.FILL
+                            p.color = withAlpha(ink, 0x1A)
+                            val mx = w - padX - 14 * dp - (buttons.size - 1 - i) * 21 * dp
+                            canvas.drawCircle(mx, cy, 9 * dp, p)
+                            val g = (5.5f * dp).toInt()
+                            symbol(ACTION_SYMBOLS[b] ?: "bolt", ink, 11f).apply {
+                                setBounds(mx.toInt() - g, cy.toInt() - g, mx.toInt() + g, cy.toInt() + g)
+                                draw(canvas)
+                            }
+                        }
                         p.style = Paint.Style.STROKE
-                        p.strokeWidth = 1.3f * dp
-                        canvas.drawLine(mx, cy + 2.5f * dp, mx, cy + 5 * dp, p)
                     }
                 }
             }
@@ -1108,6 +1127,38 @@ fun SettingsActivity.homeSearchBarRow(): View {
                             rebuildControls()
                         },
                         styleRow,
+                        wrappingChipsRow(
+                            getString(R.string.search_logo),
+                            SEARCH_LOGOS.map {
+                                getString(
+                                    when (it) {
+                                        "search" -> R.string.search_logo_search
+                                        "vulcan" -> R.string.search_logo_vulcan
+                                        else -> R.string.none
+                                    },
+                                )
+                            },
+                            SEARCH_LOGOS.indexOf(logo),
+                            enabled = active,
+                        ) { i ->
+                            logo = SEARCH_LOGOS[i]
+                            preview.invalidate()
+                            rebuildControls()
+                        },
+                        // Up to two, in the order tapped: a third tap lets go of the first.
+                        wrappingChipsRow(
+                            getString(R.string.search_buttons),
+                            SEARCH_BUTTONS.map { actionName(it) },
+                            -1,
+                            enabled = active,
+                            footer = text(getString(R.string.search_buttons_info), 13f, m3.onSurfaceVariant),
+                            picked = buttons.map(SEARCH_BUTTONS::indexOf).toSet(),
+                        ) { i ->
+                            val b = SEARCH_BUTTONS[i]
+                            buttons = if (b in buttons) buttons - b else (buttons + b).takeLast(2)
+                            preview.invalidate()
+                            rebuildControls()
+                        },
                         colorLinkRow(
                             colorChoice,
                             colorVal,
@@ -1132,6 +1183,7 @@ fun SettingsActivity.homeSearchBarRow(): View {
         ) {
             applyChoice(barChoice, placement)
             applyChoice(styleChoice, style)
+            applyChoice(iconsChoice, searchIconsValue(logo, buttons))
             applyChoice(colorChoice, colorVal)
             changed()
         }

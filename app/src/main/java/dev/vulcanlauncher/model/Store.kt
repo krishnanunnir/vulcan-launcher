@@ -782,11 +782,12 @@ fun Item.toReadable(): JSONObject {
 }
 
 /**
- * Whether setting [this] can take [v]: one of its values, any #RRGGBB / #AARRGGBB colour, or a page/app/shortcut/url
- * action.
+ * Whether setting [this] can take [v]: one of its values, any #RRGGBB / #AARRGGBB colour, a page/app/shortcut/url
+ * action, or a custom search engine's address.
  */
 fun Choice.accepts(v: String) =
     v in values ||
+        (key == "searchEngine" && searchTemplate(v) != null) ||
         (COLOR_VALUES[0] in values && Regex("#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})").matches(v)) ||
         (action &&
             (Regex("page:[0-8]").matches(v) ||

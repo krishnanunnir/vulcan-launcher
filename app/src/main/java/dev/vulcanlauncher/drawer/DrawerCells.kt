@@ -3,6 +3,7 @@ package dev.vulcanlauncher.drawer
 import dev.vulcanlauncher.home.scaleSpan
 import dev.vulcanlauncher.model.DrawerStyle
 import dev.vulcanlauncher.model.Looks
+import dev.vulcanlauncher.model.landGridOf
 
 // The one owner of the drawer's cells: how many fit, and how tall a row is in every style. The height is the list
 // area's at rest (keyboard down, no search under way) split into rows, and neither the keyboard nor a search moves
@@ -10,13 +11,27 @@ import dev.vulcanlauncher.model.Looks
 // split whatever height was left, so its icons shrank and lost their labels); DrawerCellsTest fails the build if a
 // second copy comes back.
 
-/** Drawer grid columns for the screen's current orientation (scaled from portrait `drawerCols`). */
-fun drawerGridCols(looks: Looks, dm: android.util.DisplayMetrics): Int =
-    scaleSpan(looks.int("drawerCols"), minOf(dm.widthPixels, dm.heightPixels), dm.widthPixels)
+/**
+ * The drawer grid as (columns, rows) on a [w]×[h] screen: the portrait [cols]×[rows], scaled to the screen's shape, or
+ * on a landscape screen its own [land] grid when one is set ("6x3", `drawerGridLand`).
+ */
+fun drawerGrid(cols: Int, rows: Int, land: String, w: Int, h: Int): Pair<Int, Int> =
+    landGridOf(land)?.takeIf { w > h } ?: (scaleSpan(cols, minOf(w, h), w) to scaleSpan(rows, maxOf(w, h), h))
 
-/** Drawer grid rows for the screen's current orientation (scaled from portrait `drawerRows`). */
-fun drawerGridRows(looks: Looks, dm: android.util.DisplayMetrics): Int =
-    scaleSpan(looks.int("drawerRows"), maxOf(dm.widthPixels, dm.heightPixels), dm.heightPixels)
+private fun drawerGrid(looks: Looks, dm: android.util.DisplayMetrics) =
+    drawerGrid(
+        looks.int("drawerCols"),
+        looks.int("drawerRows"),
+        looks.str("drawerGridLand"),
+        dm.widthPixels,
+        dm.heightPixels,
+    )
+
+/** Drawer grid columns for the screen's current orientation. */
+fun drawerGridCols(looks: Looks, dm: android.util.DisplayMetrics): Int = drawerGrid(looks, dm).first
+
+/** Drawer grid rows for the screen's current orientation. */
+fun drawerGridRows(looks: Looks, dm: android.util.DisplayMetrics): Int = drawerGrid(looks, dm).second
 
 /**
  * A drawer row's height (px): 0 while it isn't known, and in the list style, whose rows wrap their content. [known] is

@@ -14,6 +14,17 @@ class DrawerCellsTest {
         drawerRowHeight(known, style, area, keyboard, searching, 6)
 
     @Test
+    fun landscapeGrid() {
+        // Automatic: the portrait 4 x 6 scaled to the screen's shape.
+        assertEquals(4 to 6, drawerGrid(4, 6, "auto", 1080, 2400))
+        assertEquals(9 to 3, drawerGrid(4, 6, "auto", 2400, 1080))
+        // Its own landscape grid shows only in landscape; a value it can't read is automatic.
+        assertEquals(6 to 3, drawerGrid(4, 6, "6x3", 2400, 1080))
+        assertEquals(4 to 6, drawerGrid(4, 6, "6x3", 1080, 2400))
+        assertEquals(9 to 3, drawerGrid(4, 6, "40x1", 2400, 1080))
+    }
+
+    @Test
     fun issue151_keyboardUpKeepsTheRow() {
         for (style in grids) {
             val rest = height(0, 1200, style = style)

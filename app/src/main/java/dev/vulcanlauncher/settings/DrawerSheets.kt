@@ -14,14 +14,17 @@ import android.widget.LinearLayout
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.applyChoice
-import dev.vulcanlauncher.home.scaleSpan
+import dev.vulcanlauncher.drawer.drawerGrid
 import dev.vulcanlauncher.icons.IconStyle
+import dev.vulcanlauncher.model.DRAWER_LAND_COLS
+import dev.vulcanlauncher.model.DRAWER_LAND_ROWS
 import dev.vulcanlauncher.model.DrawerSort
 import dev.vulcanlauncher.model.DrawerStyle
 import dev.vulcanlauncher.model.choiceName
 import dev.vulcanlauncher.model.choiceOf
 import dev.vulcanlauncher.model.drawerOrdering
 import dev.vulcanlauncher.model.drawerStyle
+import dev.vulcanlauncher.model.landGridOf
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.symbol
@@ -186,9 +189,11 @@ fun SettingsActivity.drawerGridIconsRow(): View {
     val iconChoice = choiceOf("drawerIconSize")!!
     val labelsChoice = choiceOf("drawerLabels")!!
     val labelSizeChoice = choiceOf("drawerLabelSize")!!
+    val landChoice = choiceOf("drawerGridLand")!!
 
     val currentCols = looks.int("drawerCols")
     val currentRows = looks.int("drawerRows")
+    val currentLand = landGridOf(looks[landChoice])
     val currentIconSize = looks.iconDp("drawerIconSize")
     val currentLabels = looks.on("drawerLabels")
     val currentLabelSizeVal = looks[labelSizeChoice]
@@ -196,6 +201,7 @@ fun SettingsActivity.drawerGridIconsRow(): View {
 
     val summary = buildList {
         add("$currentCols × $currentRows")
+        currentLand?.let { (c, r) -> add("${getString(R.string.drawer_grid_landscape)} $c × $r") }
         add("$currentIconSize dp")
         if (!currentLabels) {
             add("${getString(R.string.set_drawerLabels)}: ${getString(R.string.off)}")
@@ -217,6 +223,8 @@ fun SettingsActivity.drawerGridIconsRow(): View {
         var iconIdx = iconChoice.values.indexOf(looks[iconChoice]).coerceAtLeast(0)
         var labelsOn = currentLabels
         var labelSizeIdx = labelSizeChoice.values.indexOf(currentLabelSizeVal).coerceAtLeast(0)
+        var tab = 0
+        var landAuto = currentLand == null
 
         fun labelSizeReadout(i: Int): String {
             val v = labelSizeChoice.values[i]
@@ -239,11 +247,17 @@ fun SettingsActivity.drawerGridIconsRow(): View {
         val glass = looks.drawerStyle() == DrawerStyle.GLASS
         val sizeHint = sizeHint()
         var shown = 0
+        val long = maxOf(screen.widthPixels, screen.heightPixels)
+        val short = minOf(screen.widthPixels, screen.heightPixels)
+
+        // The landscape grid Automatic gives: the portrait one, scaled to the screen turned sideways.
+        fun autoLand() = spec().let { drawerGrid(it.cols, it.rows, "auto", long, short) }
+        var land = currentLand ?: autoLand()
 
         fun fitDrawer() {
             val s = spec()
-            val cols = scaleSpan(s.cols, minOf(screen.widthPixels, screen.heightPixels), screen.widthPixels)
-            val rows = scaleSpan(s.rows, maxOf(screen.widthPixels, screen.heightPixels), screen.heightPixels)
+            val landValue = if (landAuto) "auto" else "${land.first}x${land.second}"
+            val (cols, rows) = drawerGrid(s.cols, s.rows, landValue, screen.widthPixels, screen.heightPixels)
             // Glass draws its labels a size smaller (Drawer.iconStyle).
             val labelSp = s.labelSp - if (glass) 1f else 0f
             val style =
@@ -264,8 +278,13 @@ fun SettingsActivity.drawerGridIconsRow(): View {
 
         val preview =
             DrawerGridPreviewView(this) {
-                // The icons as large as the drawer shows them.
-                spec().let { if (shown > 0) it.copy(iconDp = minOf(shown, it.iconDp)) else it }
+                // The icons as large as the drawer shows them, on the grid of the tab that's open.
+                spec()
+                    .let { if (shown > 0) it.copy(iconDp = minOf(shown, it.iconDp)) else it }
+                    .let { s ->
+                        if (tab == 0) s
+                        else (if (landAuto) autoLand() else land).let { s.copy(cols = it.first, rows = it.second) }
+                    }
             }
 
         fun redraw() {
@@ -343,19 +362,89 @@ fun SettingsActivity.drawerGridIconsRow(): View {
                 redraw()
             }
 
+        // Landscape: Automatic (the portrait grid, scaled), or a grid of its own (Nova's landscape drawer grid).
+        val landSlot = FrameLayout(this)
+
+        fun rebuildLand() {
+            landSlot.removeAllViews()
+            val auto = autoLand()
+            if (landAuto) land = auto
+            val gridSlider = { title: Int, range: IntRange, value: Int, set: (Int) -> Unit ->
+                sheetSlider(
+                    title = getString(title),
+                    valueText = value.toString(),
+                    max = range.last - range.first,
+                    progress = (value - range.first).coerceIn(0, range.last - range.first),
+                    enabled = !landAuto,
+                ) { i, valView ->
+                    set(range.first + i)
+                    valView.text = (range.first + i).toString()
+                    preview.invalidate()
+                }
+            }
+            landSlot.addView(
+                sheetPanel(
+                    listOf(
+                        sheetToggle(
+                            title = getString(R.string.drawer_grid_land_auto),
+                            summary = getString(R.string.drawer_grid_land_auto_info, auto.first, auto.second),
+                            checked = landAuto,
+                        ) { on ->
+                            landAuto = on
+                            rebuildLand()
+                            preview.invalidate()
+                        },
+                        gridSlider(R.string.set_drawerCols, DRAWER_LAND_COLS, land.first) { land = it to land.second },
+                        gridSlider(R.string.set_drawerRows, DRAWER_LAND_ROWS, land.second) { land = land.first to it },
+                    ),
+                ),
+                FrameLayout.LayoutParams(-1, -2),
+            )
+        }
+        rebuildLand()
+
+        val deck = sheetTabDeck(listOf(sheetPanel(listOf(colsSlider, rowsSlider)), landSlot), tab)
+        val tabsHolder = FrameLayout(this)
+
+        fun rebuildTabs() {
+            tabsHolder.removeAllViews()
+            tabsHolder.addView(
+                sheetTabs(
+                    listOf(getString(R.string.drawer_grid_portrait), getString(R.string.drawer_grid_landscape)),
+                    tab,
+                ) {
+                    tab = it
+                    if (it == 1) rebuildLand()
+                    for (i in 0 until deck.childCount) deck.getChildAt(i).apply {
+                        visibility = if (i == it) View.VISIBLE else View.INVISIBLE
+                        importantForAccessibility =
+                            if (i == it) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                            else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    }
+                    rebuildTabs()
+                    preview.invalidate()
+                },
+                FrameLayout.LayoutParams(-1, -2),
+            )
+        }
+        rebuildTabs()
+
         val body =
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(sheetPreviewStage(preview, wallpaper = false), LinearLayout.LayoutParams(-1, -2))
+                addView(tabsHolder, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (14 * dp).roundToInt() })
+                addView(deck, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10 * dp).roundToInt() })
                 addView(
-                    sheetPanel(listOf(colsSlider, rowsSlider, iconSlider, labelsToggle, labelSizeSlot)),
-                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = (14 * dp).roundToInt() },
+                    sheetPanel(listOf(iconSlider, labelsToggle, labelSizeSlot)),
+                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10 * dp).roundToInt() },
                 )
             }
 
         compositeSheet(R.string.sheet_drawer_grid, body, staged = true) {
             applyChoice(colsChoice, colsChoice.values[colsIdx])
             applyChoice(rowsChoice, rowsChoice.values[rowsIdx])
+            applyChoice(landChoice, if (landAuto) "auto" else "${land.first}x${land.second}")
             applyChoice(iconChoice, iconChoice.values[iconIdx])
             applyChoice(labelsChoice, if (labelsOn) "on" else "off")
             applyChoice(labelSizeChoice, labelSizeChoice.values[labelSizeIdx])
@@ -514,6 +603,32 @@ fun SettingsActivity.drawerSortRow(): View {
         footer = footer,
     ) { i ->
         applyChoice(sortChoice, sortChoice.values[i])
+        changed()
+    }
+}
+
+/** How the drawer comes in: slides up, zooms or fades (Nova's drawer animation). */
+fun SettingsActivity.drawerAnimRow(): View {
+    val c = choiceOf("drawerAnim")!!
+    return segmentedRow(
+        title = getString(c.title),
+        options = c.values.indices.map { choiceName(c, it) },
+        chosen = c.values.indexOf(looks[c]).coerceAtLeast(0),
+    ) { i ->
+        applyChoice(c, c.values[i])
+        changed()
+    }
+}
+
+/** The frequently used row: off, apps, or apps with the shortcuts used most under them (Nova's suggested shortcuts). */
+fun SettingsActivity.drawerFrequentRow(): View {
+    val c = choiceOf("frequent")!!
+    return wrappingChipsRow(
+        title = getString(c.title),
+        options = c.values.indices.map { choiceName(c, it) },
+        chosen = c.values.indexOf(looks[c]).coerceAtLeast(0),
+    ) { i ->
+        applyChoice(c, c.values[i])
         changed()
     }
 }

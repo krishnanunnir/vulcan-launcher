@@ -39,6 +39,12 @@
     <string name="wallpaperScroll_reverse">Reverse</string>
     <string name="set_searchBar">Search bar</string>
     <string name="set_searchStyle">Search bar shape</string>
+    <string name="set_searchIcons">Search bar icons</string>
+    <string name="search_logo">Logo</string>
+    <string name="search_logo_search">Magnifier</string>
+    <string name="search_logo_vulcan">Vulcan</string>
+    <string name="search_buttons">Buttons</string>
+    <string name="search_buttons_info">Up to two, in the order you tap them</string>
     <string name="searchStyle_rect">Rectangle</string>
     <string name="searchStyle_rounded">Rounded</string>
     <string name="searchStyle_pill">Pill</string>
@@ -103,6 +109,17 @@
     <string name="drawerStyle_pages">Horizontal pages</string>
     <string name="set_drawerCols">Columns</string>
     <string name="set_drawerRows">Rows</string>
+    <string name="set_drawerGridLand">Landscape grid</string>
+    <string name="drawer_grid_portrait">Portrait</string>
+    <string name="drawer_grid_landscape">Landscape</string>
+    <string name="drawer_grid_land_auto">Automatic</string>
+    <string name="drawer_grid_land_auto_info">%1$d × %2$d, from the portrait grid</string>
+    <string name="set_drawerAnim">Open animation</string>
+    <string name="drawerAnim_slide">Slide up</string>
+    <string name="drawerAnim_zoom">Zoom</string>
+    <string name="drawerAnim_fade">Fade</string>
+    <string name="set_drawerInfinite">Infinite scroll</string>
+    <string name="set_drawerInfinite_info">Swipe past the last tab back to the first</string>
     <string name="set_drawerIconSize">Icon size</string>
     <string name="set_drawerLabels">Labels</string>
     <string name="set_drawerTheme">Panel theme (drawer, menus, settings)</string>
@@ -111,7 +128,9 @@
     <string name="drawerTheme_light">Light</string>
     <string name="set_drawerAlpha">Background opacity</string>
     <string name="set_drawerSort">Sort apps</string>
-    <string name="set_frequent">Frequently used apps row</string>
+    <string name="set_frequent">Frequently used</string>
+    <string name="frequent_apps">Apps</string>
+    <string name="frequent_shortcuts">Apps and shortcuts</string>
     <string name="set_showKeyboard">Show keyboard when opened</string>
     <string name="set_pullToSearch">Pull down to search</string>
     <string name="set_pullToSearch_info">Instead of closing</string>
@@ -256,6 +275,11 @@
     <string name="engine_startpage">Startpage</string>
     <string name="engine_ecosia">Ecosia</string>
     <string name="engine_brave">Brave Search</string>
+    <string name="engine_custom">Custom…</string>
+    <string name="engine_custom_title">Custom search engine</string>
+    <string name="engine_custom_hint" formatted="false">https://example.com/search?q=%s</string>
+    <string name="engine_custom_info" formatted="false">Put %s where the search words go.</string>
+    <string name="engine_custom_invalid" formatted="false">Enter an http:// or https:// address with %s in it</string>
     <string name="night_off">Off</string>
     <string name="night_on">Always on</string>
     <string name="night_system">Follow system</string>
@@ -521,6 +545,7 @@
     <string name="system_settings">System</string>
     <string name="tile_store">Store</string>
     <string name="dont_suggest">Don\'t suggest</string>
+    <string name="more_apps">More apps</string>
     <string name="not_suggested">%1$s won\'t be suggested</string>
     <string name="suggest_again">Suggest again</string>
     <string name="work_app">%1$s (work)</string>
@@ -1157,6 +1182,14 @@
     <string name="set_dockInfinite_info">Wrap past the last dock page back to the first</string>
     <string name="dock_infinite_single_page">Add a second dock page to wrap around</string>
     <string name="tab_bar_equal">Equal</string>
+    <string name="tab_bar_underline">Underline</string>
+    <string name="tab_bar_off">Hidden</string>
+    <string name="tab_bar_scroll_info">One row that scrolls sideways</string>
+    <string name="tab_bar_wrap_info">Every tab, on more rows when needed</string>
+    <string name="tab_bar_equal_info">Tabs share the width</string>
+    <string name="tab_bar_underline_info">Plain names, a line under the open tab</string>
+    <string name="tab_bar_off_info">Swipe sideways to change tabs</string>
+    <string name="isolate_tabs_bar_hidden">Off while the tab bar is hidden: swiping is the only way between tabs</string>
     <string name="set_isolateTabs">Isolate tabs</string>
     <string name="set_isolateTabs_info">Switch tabs only by tapping the tab bar, not by swiping sideways</string>
 </resources>

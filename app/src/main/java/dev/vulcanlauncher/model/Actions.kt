@@ -309,9 +309,12 @@ fun searchUrl(engine: String, q: String): String? {
         "startpage" -> "https://www.startpage.com/do/search?q=$e"
         "ecosia" -> "https://www.ecosia.org/search?q=$e"
         "brave" -> "https://search.brave.com/search?q=$e"
-        else -> null
+        else -> searchTemplate(engine)?.replace("%s", e)
     }
 }
+
+/** A custom engine, "url:<web address with %s for the query>", as its address; null when it isn't one. */
+fun searchTemplate(engine: String): String? = urlAction(engine)?.takeIf { "%s" in it }
 
 /** Is it night? A schedule from [start] to [end] (hours) may wrap past midnight. */
 fun isNight(mode: NightMode, hour: Int, start: Int, end: Int, systemNight: Boolean) =

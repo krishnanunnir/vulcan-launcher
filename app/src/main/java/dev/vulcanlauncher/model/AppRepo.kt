@@ -960,6 +960,26 @@ class AppRepo(
     }
         .getOrNull()
 
+    /** The shortcut a "shortcut:pkg/id/user" [code] opens, while its app still offers it; null otherwise. */
+    fun shortcutOf(code: String): ShortcutInfo? {
+        val (pkg, id, user) = shortcutAction(code) ?: return null
+        return runCatching {
+            launcherApps.getShortcuts(
+                LauncherApps.ShortcutQuery()
+                    .setPackage(pkg)
+                    .setShortcutIds(listOf(id))
+                    .setQueryFlags(
+                        LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
+                            LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
+                            LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED,
+                    ),
+                userOf(user),
+            )
+        }
+            .getOrNull()
+            ?.firstOrNull { it.isEnabled }
+    }
+
     fun shortcutIcon(s: ShortcutInfo): Drawable =
         runCatching { launcherApps.getShortcutIconDrawable(s, resources.displayMetrics.densityDpi) }.getOrNull()
             ?: packageManager.defaultActivityIcon
