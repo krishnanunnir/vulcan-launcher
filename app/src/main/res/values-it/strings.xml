@@ -1051,7 +1051,7 @@
 
     <!-- Bottom drawer modes (#180) -->
     <string name="fillFromBottom_off">Disattivato</string>
-    <string name="fillFromBottom_controls">Schede in basso, elenco dall'alto verso il basso</string>
+    <string name="fillFromBottom_controls">Schede in basso, elenco dall’alto verso il basso</string>
     <string name="fillFromBottom_on">Schede in basso, riempimento dal basso</string>
 
     <!-- Default dock page (#203) & Action URIs (#165, #149) -->

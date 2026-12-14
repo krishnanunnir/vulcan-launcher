@@ -3,7 +3,7 @@
     <string name="action_service_description">Laat Vulcan het scherm vergrendelen, recente apps, snelinstellingen en het energiemenu openen via gebaren. De scherminhoud wordt nooit uitgelezen.</string>
     <string name="set_cols">Kolommen</string>
     <string name="set_rows">Rijen</string>
-    <string name="set_pages">Pagina's</string>
+    <string name="set_pages">Pagina\'s</string>
     <string name="set_defaultPage">Standaardpagina</string>
     <string name="set_subgrid">Verfijnde positionering</string>
     <string name="set_subgrid_info">Stappen van een halve cel</string>
@@ -68,7 +68,7 @@
     <string name="orientation_landscape">Landschap</string>
     <string name="set_dock">Dock</string>
     <string name="set_dockCols">Pictogrammen dock</string>
-    <string name="set_dockPages">Pagina's dock</string>
+    <string name="set_dockPages">Pagina\'s dock</string>
     <string name="set_dockIconSize">Pictogramgrootte</string>
     <string name="set_dockLabels">Etiketten</string>
     <string name="set_dockBg">Achtergrond</string>
@@ -90,12 +90,12 @@
     <string name="drawerStyle_glass">Glazen raster</string>
     <string name="drawerStyle_grid">Verticaal raster</string>
     <string name="drawerStyle_list">Lijst</string>
-    <string name="drawerStyle_pages">Horizontale pagina's</string>
+    <string name="drawerStyle_pages">Horizontale pagina\'s</string>
     <string name="set_drawerCols">Kolommen</string>
     <string name="set_drawerRows">Rijen</string>
     <string name="set_drawerIconSize">Pictogramgrootte</string>
     <string name="set_drawerLabels">Etiketten</string>
-    <string name="set_drawerTheme">Paneelthema (app-overzicht, menu's, instellingen)</string>
+    <string name="set_drawerTheme">Paneelthema (app-overzicht, menu\'s, instellingen)</string>
     <string name="drawerTheme_auto">Volg de nachtmodus</string>
     <string name="drawerTheme_dark">Donker</string>
     <string name="drawerTheme_light">Licht</string>
@@ -340,7 +340,7 @@
     <string name="back">Rug</string>
     <string name="settings">Instellingen</string>
     <string name="cat_home">Raster, dock, labels, scrollen en widgets</string>
-    <string name="cat_dock">Pictogrammen, pagina's en achtergrond</string>
+    <string name="cat_dock">Pictogrammen, pagina\'s en achtergrond</string>
     <string name="cat_drawer">Indeling, sorteren, verborgen apps en groepen</string>
     <string name="cat_folders">Previews, achtergronden en vensters</string>
     <string name="cat_look">Pictogrammen, kleuren, nachtmodus en animatie</string>
@@ -367,7 +367,7 @@
     <string name="sec_results">Resultaten</string>
     <string name="sec_icons">Pictogrammen</string>
     <string name="sec_animation">Animatie</string>
-    <string name="sec_popups">Menu's en pop-ups</string>
+    <string name="sec_popups">Menu\'s en pop-ups</string>
     <string name="sec_buttons">Knopacties</string>
     <string name="sec_gestures">Gebaren</string>
     <string name="panel_launcher">Lanceerder</string>
@@ -485,7 +485,7 @@
     <string name="widgets">Widgets</string>
     <string name="shortcuts">Snelkoppelingen</string>
     <string name="wallpaper">Behang</string>
-    <string name="pages">Pagina's</string>
+    <string name="pages">Pagina\'s</string>
     <string name="unlock">Ontgrendelen</string>
     <string name="lock">Slot</string>
     <string name="home_more">Meer</string>
@@ -650,7 +650,7 @@
     <string name="role_surface">Achtergrond</string>
     <string name="role_text">Tekst</string>
     <string name="role_text2">Secundaire tekst</string>
-    <string name="role_raised">Kaarten en menu's</string>
+    <string name="role_raised">Kaarten en menu\'s</string>
     <string name="role_well">Dock- en zoekslots</string>
     <string name="role_divider">Verdelers</string>
     <string name="color_from_theme">Vanuit het thema</string>
@@ -759,7 +759,6 @@
     <string name="review_title">Uw %1$s startscherm</string>
     <string name="review_another">Kies een ander bestand</string>
     <string name="import_is_vulcan">Dat is een Vulcan-back-up: gebruik Herstellen vanuit een bestand.</string>
-    <string name="import_unknown_shape">Het lijkt op een %1$s back-up die Vulcan niet kan lezen, misschien van een nieuwere %1$s</string>
     <string name="import_no_layout">Deze %1$s-back-up heeft geen startscherm</string>
     <string name="import_nothing">Geen van de apps van deze back-up staat op deze telefoon</string>
     <string name="review_grid">%1$d × %2$d</string>
@@ -781,13 +780,13 @@
     <string name="review_only_in">Werkt alleen in %1$s</string>
     <string name="review_not_installed">Niet geïnstalleerd op deze telefoon</string>
     <plurals name="review_icons"><item quantity="one">%1$d-pictogram</item><item quantity="other">%1$d-pictogrammen</item></plurals>
-    <plurals name="review_icons_pages"><item quantity="one">Pictogram %1$d op dockpagina's %2$d</item><item quantity="other">%1$d-pictogrammen op %2$d dock-pagina's</item></plurals>
+    <plurals name="review_icons_pages"><item quantity="one">Pictogram %1$d op dockpagina\'s %2$d</item><item quantity="other">%1$d-pictogrammen op %2$d dock-pagina\'s</item></plurals>
     <string name="review_row_widgets">Widgets</string>
     <plurals name="review_columns"><item quantity="one">Kolom %1$d</item><item quantity="other">%1$d kolommen</item></plurals>
     <plurals name="review_items_count"><item quantity="one">%1$d artikel</item><item quantity="other">%1$d artikelen</item></plurals>
     <plurals name="review_apps"><item quantity="one">%1$d-app</item><item quantity="other">%1$d-apps</item></plurals>
     <plurals name="review_folders"><item quantity="one">map %1$d</item><item quantity="other">%1$d-mappen</item></plurals>
-    <plurals name="review_pages"><item quantity="one">%1$d pagina</item><item quantity="other">%1$d pagina's</item></plurals>
+    <plurals name="review_pages"><item quantity="one">%1$d pagina</item><item quantity="other">%1$d pagina\'s</item></plurals>
     <plurals name="widgets_title"><item quantity="one">Breng uw widget terug</item><item quantity="other">Breng uw %1$d-widgets terug</item></plurals>
     <string name="widgets_body">Android vraagt ​​één keer voordat Vulcan widgets kan tonen. Vink dit vakje aan en de rest komt vanzelf terug.</string>
     <string name="widgets_always">Sta Vulcan altijd toe</string>
@@ -848,7 +847,7 @@
     <string name="stepper_decrease">Verlaag %1$s</string>
     <string name="stepper_increase">Verhoog %1$s</string>
     <string name="sec_layout_appearance">Indeling &amp; uitstraling</string>
-    <string name="sec_pages_scrolling">Pagina's en scrollen</string>
+    <string name="sec_pages_scrolling">Pagina\'s en scrollen</string>
     <string name="sec_widgets_status">Widgets en statusbalk</string>
     <string name="sec_behavior_orientation">Gedrag &amp; oriëntatie</string>
     <string name="sec_dock_behavior">Gedrag</string>
@@ -866,7 +865,7 @@
     <string name="labels_off_unused">Wordt niet gebruikt zolang de labels uitgeschakeld zijn</string>
     <string name="sheet_home_search_bar">Zoekbalk voor thuis</string>
     <string name="search_bar_off_unused">Wordt niet gebruikt terwijl de zoekbalk is uitgeschakeld</string>
-    <string name="indicator_tap_preview">Tik op het voorbeeld om door pagina's te bladeren · Pagina %1$d van 3</string>
+    <string name="indicator_tap_preview">Tik op het voorbeeld om door pagina\'s te bladeren · Pagina %1$d van 3</string>
     <string name="indicator_plain_info">Gelijke punten; actieve pagina licht op</string>
     <string name="indicator_signal_info">Actieve paginapunt in signaalaccent</string>
     <string name="indicator_dots_info">Actieve stip strekt zich uit tot een pil</string>
@@ -899,12 +898,12 @@
     <string name="sheet_drawer_grid">Raster en pictogrammen</string>
     <string name="sheet_drawer_search">Lade zoeken</string>
     <string name="drawer_opacity_fixed">Op stijl opgelost</string>
-    <string name="drawer_fast_scroll_pages">Niet gebruikt op horizontale pagina's</string>
+    <string name="drawer_fast_scroll_pages">Niet gebruikt op horizontale pagina\'s</string>
     <string name="drawer_arrange_manual_hint">Sleep apps naar de gewenste volgorde</string>
     <string name="drawer_label_same_as_home">Hetzelfde als thuis</string>
     <string name="drawer_search_off_unused">Wordt niet gebruikt terwijl de zoekbalk is uitgeschakeld</string>
     <string name="pages_default_summary">Pagina %1$d van %2$d</string>
-    <string name="set_wallpaperScroll_info">Paneer brede achtergronden terwijl u tussen startpagina's veegt</string>
+    <string name="set_wallpaperScroll_info">Paneer brede achtergronden terwijl u tussen startpagina\'s veegt</string>
     <string name="set_rememberPosition_info">Open het app-overzicht op het laatste tabblad opnieuw en blader naar de plek</string>
     <string name="set_closeAfterLaunch_info">Keer terug naar het startscherm wanneer u een app opent</string>
     <string name="status_bar_show_toggle">Statusbalk weergeven</string>
