@@ -992,11 +992,15 @@ class MainActivity : VulcanActivity() {
             val p = (12 * dp).toInt()
             setPadding(p, p, p, p)
             // As in Launcher3: Remove (Cancel from the drawer), App info for anything from an app, and Uninstall for
-            // apps that can be. Children are found by their place (DragController.startDrag).
+            // apps that can be. Children are found by their place (DragController.startDrag). Each as wide as its
+            // label; weighted, in a bar only as wide as they are, so all three shrink alike when they don't fit
+            // (large text, a narrow screen) instead of the last one being squeezed.
+            // ponytail: then their labels end in "…" beside the icons; icons alone when a label doesn't fit, as in
+            // Launcher3, would read better if large-text users ask.
             listOf("remove", "info", "uninstall").forEach {
                 addView(
                     drag.dropTarget(it),
-                    LinearLayout.LayoutParams(-2, (48 * dp).toInt()).apply { setMargins(p / 2, 0, p / 2, 0) },
+                    LinearLayout.LayoutParams(-2, (48 * dp).toInt(), 1f).apply { setMargins(p / 2, 0, p / 2, 0) },
                 )
             }
         }
@@ -1018,7 +1022,7 @@ class MainActivity : VulcanActivity() {
         return HomeRoot(this).apply {
             addView(content)
             solid.forEach { (v, g) -> addView(v, FrameLayout.LayoutParams(-1, 0, g)) }
-            addView(drag.dropBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+            addView(drag.dropBar, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
             setOnApplyWindowInsetsListener { _, ins ->
                 // LAYOUT_STABLE keeps reporting the status bar while it's hidden: only stay clear of a notch then.
                 val top =

@@ -1050,8 +1050,14 @@ private fun SettingsActivity.sendBackup() {
                     .putExtra(Intent.EXTRA_STREAM, uri)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     .apply { clipData = android.content.ClipData.newUri(contentResolver, name, uri) }
-            runCatching { startActivity(Intent.createChooser(send, getString(R.string.backup_send))) }
-                .onFailure { toast(R.string.no_app_handles) }
+            // Not Vulcan's own "Restore in Vulcan": it refuses Vulcan's providers, this one included.
+            val chooser =
+                Intent.createChooser(send, getString(R.string.backup_send))
+                    .putExtra(
+                        Intent.EXTRA_EXCLUDE_COMPONENTS,
+                        arrayOf(android.content.ComponentName(this, EntryActivity::class.java)),
+                    )
+            runCatching { startActivity(chooser) }.onFailure { toast(R.string.no_app_handles) }
         }
         .onFailure { toast(R.string.backup_failed, it.message) }
 }
