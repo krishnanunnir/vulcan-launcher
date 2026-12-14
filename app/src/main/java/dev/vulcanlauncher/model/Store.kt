@@ -44,6 +44,10 @@ data class Item(
     val label: String = "",
     val icon: String = "",
     val swipe: String = "",
+    /** A widget's own padding, in percent of Android's as Widget padding takes it; -1 follows that setting. */
+    val pad: Int = -1,
+    /** A widget's own colour (#RRGGBB), that Android 12+ redraws its dynamic colours from; "" keeps the phone's. */
+    val tint: String = "",
 ) {
     val isWidget
         get() = widgetId != -1
@@ -133,6 +137,8 @@ fun Item.toJson(): JSONObject =
         .put("label", label)
         .put("icon", icon)
         .put("swipe", swipe)
+        .put("pad", pad)
+        .put("tint", tint)
         .put("children", JSONArray().apply { children.forEach { put(it.toJson()) } })
 
 /**
@@ -165,6 +171,8 @@ fun wellFormed(i: Item): Item? {
         w = i.w.coerceIn(1, MAX_CELL),
         h = i.h.coerceIn(1, MAX_CELL),
         children = kids,
+        pad = if (i.pad in 0..200) i.pad else -1,
+        tint = i.tint.takeIf { Regex("#[0-9a-fA-F]{6}").matches(it) }.orEmpty(),
     )
 }
 
@@ -192,6 +200,8 @@ private fun itemFromJson(o: JSONObject): Item =
         o.str("label"),
         o.str("icon"),
         o.str("swipe"),
+        o.optInt("pad", -1),
+        o.str("tint"),
     )
 
 /** The items of [a], each [wellFormed]: one that can't be read is dropped, not the whole list. */

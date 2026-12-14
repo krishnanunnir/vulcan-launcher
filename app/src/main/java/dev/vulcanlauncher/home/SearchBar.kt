@@ -36,6 +36,28 @@ fun MainActivity.searchBar(): View {
             addView(hosted, FrameLayout.LayoutParams(-1, height.toInt()))
         }
     }
+    val pill =
+        searchPill(height).apply {
+            setOnLongClickListener {
+                searchBarMenu()
+                true
+            }
+        }
+    // Swipe up from the bar is home's (HomeTouch pulls the drawer up); a tap or hold stays the pill's.
+    return FrameLayout(this).apply {
+        val p = (16 * dp).toInt()
+        // Room under the pill for its shadow.
+        setPadding(p, p / 2, p, (10 * dp).toInt())
+        clipToPadding = false
+        addView(pill, FrameLayout.LayoutParams(-1, height.toInt()))
+    }
+}
+
+/**
+ * Vulcan's search pill, [height] tall, as Search bar's style and colour draw it: a tap opens the drawer's search, its
+ * mic voice search. Home's bar and the Now page's search card.
+ */
+fun MainActivity.searchPill(height: Float): LinearLayout {
     val system = looks.str("searchColor") == "system"
     val color = themed("searchColor", m3.surface)
     val alpha = Color.alpha(color)
@@ -56,58 +78,45 @@ fun MainActivity.searchBar(): View {
             else -> height / 2
         }
     val key = 40 * dp
-    val pill =
-        LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            if (translucent) {
-                background = rounded(color, radius, if (alpha < 40) 0x33FFFFFF else 0, dp)
-                elevation = 0f
-            } else {
-                housing(this, radius, color)
-                elevation = 6 * dp
-            }
-            background = pressable(background, radius, ink)
-            setPadding((18 * dp).toInt(), 0, (6 * dp).toInt(), 0)
-            addView(
-                ImageView(context).apply { setImageDrawable(symbol("search", ink, 22f)) },
-                LinearLayout.LayoutParams(-2, -2).apply { marginEnd = (14 * dp).toInt() },
-            )
-            addView(
-                text(getString(R.string.search), 15f, ink2).apply {
-                    setSingleLine()
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                },
-                LinearLayout.LayoutParams(0, -2, 1f),
-            )
-            addView(
-                ImageView(context).apply {
-                    setImageDrawable(symbol("mic", ink, 20f))
-                    contentDescription = getString(R.string.voice_search)
-                    scaleType = ImageView.ScaleType.CENTER
-                    val wellColor =
-                        when {
-                            system -> m3.well
-                            translucent -> (ink and 0xFFFFFF) or ((maxOf(alpha / 6, 28)) shl 24)
-                            else -> blend(color, Color.BLACK, if (light) 0.07f else 0.3f)
-                        }
-                    background = pressable(well(minOf(radius, key / 2), wellColor), minOf(radius, key / 2), ink)
-                    setOnClickListener { homeMenus.perform("voice") }
-                },
-                LinearLayout.LayoutParams(key.toInt(), key.toInt()),
-            )
-            setOnClickListener { homeMenus.perform("search") }
-            setOnLongClickListener {
-                searchBarMenu()
-                true
-            }
+    return LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        if (translucent) {
+            background = rounded(color, radius, if (alpha < 40) 0x33FFFFFF else 0, dp)
+            elevation = 0f
+        } else {
+            housing(this, radius, color)
+            elevation = 6 * dp
         }
-    // Swipe up from the bar is home's (HomeTouch pulls the drawer up); a tap or hold stays the pill's.
-    return FrameLayout(this).apply {
-        val p = (16 * dp).toInt()
-        // Room under the pill for its shadow.
-        setPadding(p, p / 2, p, (10 * dp).toInt())
-        clipToPadding = false
-        addView(pill, FrameLayout.LayoutParams(-1, height.toInt()))
+        background = pressable(background, radius, ink)
+        setPadding((18 * dp).toInt(), 0, (6 * dp).toInt(), 0)
+        addView(
+            ImageView(context).apply { setImageDrawable(symbol("search", ink, 22f)) },
+            LinearLayout.LayoutParams(-2, -2).apply { marginEnd = (14 * dp).toInt() },
+        )
+        addView(
+            text(getString(R.string.search), 15f, ink2).apply {
+                setSingleLine()
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            },
+            LinearLayout.LayoutParams(0, -2, 1f),
+        )
+        addView(
+            ImageView(context).apply {
+                setImageDrawable(symbol("mic", ink, 20f))
+                contentDescription = getString(R.string.voice_search)
+                scaleType = ImageView.ScaleType.CENTER
+                val wellColor =
+                    when {
+                        system -> m3.well
+                        translucent -> (ink and 0xFFFFFF) or ((maxOf(alpha / 6, 28)) shl 24)
+                        else -> blend(color, Color.BLACK, if (light) 0.07f else 0.3f)
+                    }
+                background = pressable(well(minOf(radius, key / 2), wellColor), minOf(radius, key / 2), ink)
+                setOnClickListener { homeMenus.perform("voice") }
+            },
+            LinearLayout.LayoutParams(key.toInt(), key.toInt()),
+        )
+        setOnClickListener { homeMenus.perform("search") }
     }
 }
 

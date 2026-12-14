@@ -2,6 +2,10 @@ package dev.vulcanlauncher.settings
 
 import dev.vulcanlauncher.home.NOW_CARDS
 import dev.vulcanlauncher.home.NOW_CARD_MIN
+import dev.vulcanlauncher.home.NOW_SEARCH
+import dev.vulcanlauncher.home.csv
+import dev.vulcanlauncher.home.movedBy
+import dev.vulcanlauncher.home.nowApps
 import dev.vulcanlauncher.home.nowCardId
 import dev.vulcanlauncher.home.nowCardSteps
 import dev.vulcanlauncher.home.nowOrder
@@ -92,6 +96,26 @@ class ReorderTest {
             listOf("apps", "calendar", "media", "contacts"),
             reorderWithin(NOW_CARDS, listOf("media", "contacts", "apps"), 2, 0),
         )
+    }
+
+    @Test
+    fun nowSearchCardAndPinnedApps() {
+        // The search bar card is one card, whatever else its item holds.
+        assertEquals(NOW_SEARCH, nowCardId(Item(0, 0, 0, action = NOW_SEARCH)))
+        assertEquals(listOf(NOW_SEARCH) + NOW_CARDS, nowOrder("$NOW_SEARCH,media", listOf(NOW_SEARCH)))
+        // Pinned apps lead in their order, frequent ones fill the rest, none twice and eight in all.
+        assertEquals(listOf("b", "a", "c"), nowApps(listOf("b", "a"), listOf("a", "c")))
+        assertEquals(8, nowApps(listOf("p"), List(20) { "f$it" }).size)
+        assertEquals(listOf("a", "b"), nowApps(emptyList(), listOf("a", "b")))
+        // Move left and right among the pins; past an end, or a key that isn't there, changes nothing.
+        val pins = listOf("a", "b", "c")
+        assertEquals(listOf("b", "a", "c"), movedBy(pins, "b", -1))
+        assertEquals(listOf("a", "c", "b"), movedBy(pins, "b", 1))
+        assertEquals(pins, movedBy(pins, "a", -1))
+        assertEquals(pins, movedBy(pins, "c", 1))
+        assertEquals(pins, movedBy(pins, "z", 1))
+        assertEquals(listOf("a", "b"), csv("a,,b"))
+        assertEquals(emptyList<String>(), csv(null))
     }
 
     @Test

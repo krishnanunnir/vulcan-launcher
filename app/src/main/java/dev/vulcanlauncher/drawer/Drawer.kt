@@ -86,10 +86,12 @@ import dev.vulcanlauncher.settings.tabFill
 import dev.vulcanlauncher.settings.withWorkSlot
 import dev.vulcanlauncher.showSettings
 import dev.vulcanlauncher.ui.divider
+import dev.vulcanlauncher.ui.holdBuzz
 import dev.vulcanlauncher.ui.housingFace
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.onColor
+import dev.vulcanlauncher.ui.onHold
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.symbol
@@ -1076,7 +1078,7 @@ class Drawer(private val a: MainActivity) {
             setOnItemLongClickListener { _, v, pos, _ ->
                 val e = this@Drawer.adapter.getItem(pos)
                 if (e != null && settled && (e is Entry.AppE || e is Entry.FolderE)) {
-                    v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                    v.holdBuzz()
                     longPress(e, v)
                 }
                 true
@@ -1767,10 +1769,7 @@ class Drawer(private val a: MainActivity) {
                         val e = Entry.AppE(app)
                         entryView(e, style = rowStyle, persistAcrossTabs = true).apply {
                             setOnClickListener { v -> open(e, v) }
-                            setOnLongClickListener { v ->
-                                longPress(e, v)
-                                true
-                            }
+                            onHold { v -> longPress(e, v) }
                         }
                     } ?: View(a),
                     LinearLayout.LayoutParams(0, if (i < apps.size) -2 else 0, 1f),
@@ -1821,10 +1820,7 @@ class Drawer(private val a: MainActivity) {
                             entryView(e, deferLoad = if (pageIdx == target) null else deferredLoads).apply {
                                 layoutParams = CellLayout.CellParams(i % cols, i / cols, 1, 1)
                                 setOnClickListener { v -> open(e, v) }
-                                setOnLongClickListener { v ->
-                                    longPress(e, v)
-                                    true
-                                }
+                                onHold { v -> longPress(e, v) }
                             },
                         )
                     }

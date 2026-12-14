@@ -26,6 +26,7 @@ import dev.vulcanlauncher.ui.palette
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.role
 import dev.vulcanlauncher.ui.rounded
+import dev.vulcanlauncher.ui.seedPalette
 import dev.vulcanlauncher.ui.softInk
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
@@ -940,6 +941,36 @@ fun VulcanActivity.pickTabColor(
         { c ->
             tab.background = rounded(c, 20 * dp)
             tab.setTextColor(onColor(c))
+        },
+    ) { c ->
+        done(c?.let(::hex))
+    }
+}
+
+/**
+ * Picks a widget's own colour ([current] "" for the phone's), over a sample in the colours a widget takes from it. Done
+ * gives the colour as #RRGGBB, or null for the phone's.
+ */
+fun VulcanActivity.pickWidgetColor(current: String, done: (String?) -> Unit) {
+    val pad = (16 * dp).toInt()
+    val sample =
+        text(getString(R.string.widget_color_sample), 15f).apply {
+            gravity = Gravity.CENTER
+            minHeight = (64 * dp).toInt()
+            setPadding(pad, pad, pad, pad)
+        }
+    val auto = m3.primary
+    colorSheet(
+        R.string.widget_color,
+        runCatching { Color.parseColor(current) }.getOrNull() ?: auto,
+        current.isEmpty(),
+        auto,
+        R.string.widget_color_phone,
+        sample,
+        { c ->
+            val p = seedPalette(c, m3.dark)
+            sample.background = rounded(p.primaryContainer, 20 * dp)
+            sample.setTextColor(p.onPrimaryContainer)
         },
     ) { c ->
         done(c?.let(::hex))

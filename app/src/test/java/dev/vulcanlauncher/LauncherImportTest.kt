@@ -266,6 +266,7 @@ class LauncherImportTest {
                 "gesture_swipe_up" to nova("APP_DRAWER"),
                 "gesture_pinch" to nova("SHOW_PREVIEWS"),
                 "home_button_intent" to nova("APP_SEARCH"),
+                "long_menu_intent" to nova("NOVA_NOW"),
                 "gesture_two_finger_scroll_up" to
                     "Nova Settings\$#Intent;action=android.intent.action.MAIN;launchFlags=0x30008000;component=com.teslacoilsw.launcher/.preferences.SettingsActivity;end",
                 "gesture_swipe_right" to
@@ -280,6 +281,7 @@ class LauncherImportTest {
                 "g_swipeUp" to "drawer",
                 "g_pinchIn" to "previews",
                 "homeButton" to "search",
+                "longMenu" to "now",
                 "g_swipeUp2" to "settings",
                 "g_swipeRight" to "app:com.google.android.apps.maps/com.google.android.maps.MapsActivity/0",
             ),
@@ -935,6 +937,21 @@ class LauncherImportTest {
     }
 
     @Test
+    fun novaFirstItemInFolderStaysOnFolders() {
+        val rows =
+            listOf(
+                novaRow(1, "Mail", "", -100, 0, 0.0, type = 2),
+                novaRow(2, "A", app("com.a/.A"), 1, 0, 0.0),
+                novaRow(3, "B", app("com.b/.B"), -100, 0, 1.0),
+            )
+        val first = NovaExtra(up = novaIntent("FIRST_ITEM_IN_FOLDER"))
+        val (own, left) = novaRows(rows, mapOf(1L to first, 3L to first), emptySet(), { "" }, 5)
+        assertEquals(1, left) // an app's swipe has no folder to open the first item of
+        assertEquals("first", own.single { it.id == 1L }.swipe)
+        assertEquals("", own.single { it.id == 3L }.swipe)
+    }
+
+    @Test
     fun shortcutsOpenWhatTheyPointAt() {
         val web = shortcutItem("https://example.com/#Intent;action=android.intent.action.VIEW;end", 0, "Example")
         assertEquals("url:https://example.com/", web?.action)
@@ -1036,6 +1053,7 @@ class LauncherImportTest {
                 "nowPage" to "on",
                 "popupNotifications" to "on",
                 "undoBar" to "on",
+                "haptics" to "on",
                 "homeFirst" to "on",
                 // Icon size 125 % of 48 dp, condensed 13 sp labels; the rest match home.
                 "iconSize" to "60",
@@ -1076,9 +1094,9 @@ class LauncherImportTest {
             ),
             novaLooks(NOVA_DEFAULTS),
         )
-        // Its home button opens search and a pinch out the recent apps.
+        // Its home button and a held Menu key open search, and a pinch out the recent apps.
         assertEquals(
-            mapOf("homeButton" to "search", "g_pinchOut" to "recents") to 0,
+            mapOf("homeButton" to "search", "longMenu" to "search", "g_pinchOut" to "recents") to 0,
             gestureSettings(NOVA_DEFAULTS, NOVA_GESTURES, ::novaAction),
         )
         // A value the backup holds wins over the default.

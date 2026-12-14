@@ -174,6 +174,21 @@ class HomeMenus(private val a: MainActivity) {
                     }
                 if (item.isWidget && item.children.isNotEmpty())
                     tile("widgets", a.getString(R.string.unstack)) { a.widgetFlow.unstack(item) }
+                if (item.isWidget) {
+                    tile("padding", a.getString(R.string.widget_padding)) { a.padWidget(item) }
+                    // Below Android 12 there's no way to recolour another app's widget.
+                    // shortcut: Android 17 refuses a launcher's widget colours ("no resources were overlaid"), so
+                    // Color is left off there; open it to 37 once a recoloured widget changes on it.
+                    if (android.os.Build.VERSION.SDK_INT in 31..36)
+                        tile("palette", a.getString(R.string.menu_color)) { a.tintWidget(item) }
+                }
+                // Only where it shows: overlap on, and another item sharing its cells.
+                if (a.looks.on("widgetOverlap"))
+                    drawnUnder(a.items, item)?.let { under ->
+                        tile("layers", a.getString(if (under) R.string.bring_to_front else R.string.send_to_back)) {
+                            a.restack(item, front = under)
+                        }
+                    }
                 if (item.isClock) {
                     val big = a.views[item]?.tag == true
                     tile("clock", a.getString(if (big) R.string.glanceStyle_date else R.string.glanceStyle_clock)) {
@@ -699,7 +714,10 @@ class HomeMenus(private val a: MainActivity) {
         a.addItem(Item(0, 0, 0, a.looks.cols * a.sub, a.sub, action = "clock"))
     }
 
-    fun homeMenu() {
+    /** Home's own menu at [at]: the finger, or the middle of the screen for the Menu key, which has no place. */
+    fun homeMenu(
+        at: Rect = Rect(a.lastDown.x.toInt(), a.lastDown.y.toInt(), a.lastDown.x.toInt(), a.lastDown.y.toInt()),
+    ) {
         val entries =
             listOf(
                     Triple("image", a.getString(R.string.wallpaper)) { perform("wallpaper") },
@@ -716,7 +734,6 @@ class HomeMenus(private val a: MainActivity) {
                     Triple("settings", a.getString(R.string.settings)) { a.showSettings() },
                 )
                 .filter { !a.locked || it.first !in listOf("widgets", "add", "clock") }
-        val at = Rect(a.lastDown.x.toInt(), a.lastDown.y.toInt(), a.lastDown.x.toInt(), a.lastDown.y.toInt())
         showMenu(at, narrow = entries.size <= 4) {
             addActions(entries, 4, lead = setOf("image", "widgets", "settings"))
         }

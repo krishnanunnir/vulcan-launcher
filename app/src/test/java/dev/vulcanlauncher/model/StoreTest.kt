@@ -106,6 +106,15 @@ class StoreTest {
     }
 
     @Test
+    fun widgetPaddingAndColourKeepAndRepair() {
+        val w = Item(0, 0, 0, 4, 2, widgetId = 7, pad = 25, tint = "#2F5E46")
+        assertEquals(w, itemsFromJson(itemsToJson(listOf(w))).single())
+        val odd = decodeItems(org.json.JSONArray(listOf(w.toJson().put("pad", 900).put("tint", "red"))))
+        assertEquals(Pair(-1, ""), odd.value!!.single().let { it.pad to it.tint })
+        assertEquals(listOf("item 0"), odd.repaired)
+    }
+
+    @Test
     fun explicitJsonNullFieldsDecodeAsEmptyStrings() {
         val json =
             """[{"page":0,"x":1,"y":2,"pkg":"com.example","cls":"com.example.Main","shortcutId":null,"action":null,"label":null,"icon":null,"swipe":null}]"""

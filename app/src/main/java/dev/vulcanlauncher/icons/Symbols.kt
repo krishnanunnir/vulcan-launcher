@@ -278,6 +278,25 @@ class Symbol(private val name: String, private val color: Int, private val size:
                 poly(4f, 10.5f, 12f, 4f, 20f, 10.5f, 20f, 20f, 4f, 20f, close = true)
                 poly(10f, 20f, 10f, 14.5f, 14f, 14.5f, 14f, 20f)
             }
+            "padding" -> {
+                rect(3.5f, 3.5f, 20.5f, 20.5f, 3f)
+                rect(8.5f, 8.5f, 15.5f, 15.5f, 1.5f)
+            }
+            "layers" -> {
+                rect(3.5f, 3.5f, 14.5f, 14.5f, 2f)
+                rect(9.5f, 9.5f, 20.5f, 20.5f, 2f)
+            }
+            "share" -> {
+                circle(17.5f, 5.5f, 2.5f)
+                circle(6.5f, 12f, 2.5f)
+                circle(17.5f, 18.5f, 2.5f)
+                line(8.7f, 10.7f, 15.3f, 6.8f)
+                line(8.7f, 13.3f, 15.3f, 17.2f)
+            }
+            "pin" -> {
+                poly(8f, 3.5f, 16f, 3.5f, 15f, 10f, 18f, 14f, 6f, 14f, 9f, 10f, close = true)
+                line(12f, 14f, 12f, 20.5f)
+            }
             "dock" -> {
                 rect(5.5f, 2.5f, 18.5f, 21.5f, 3f)
                 line(9f, 18f, 15f, 18f)

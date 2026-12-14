@@ -137,6 +137,7 @@ class ParityTest {
         assertEquals("${R.string.action_none}:", actionName("bogus", t))
         assertEquals(13, GESTURE_KEYS.size) // 13 home gestures
         assertEquals("${R.string.action_open_folder}:", actionName("folder", t))
+        assertEquals("${R.string.action_first_in_folder}:", actionName("first", t))
     }
 
     @Test

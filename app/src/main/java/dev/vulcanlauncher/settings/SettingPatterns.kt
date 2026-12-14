@@ -23,6 +23,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
+import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.model.Choice
 import dev.vulcanlauncher.model.choiceName
 import dev.vulcanlauncher.ui.Toggle
@@ -707,7 +708,7 @@ fun SettingsActivity.sheetTabs(tabs: List<String>, chosen: Int, onPick: (Int) ->
     }
 
 /** Reusable SeekBar control inside composite sheets with tick marks and live value readout. */
-fun SettingsActivity.sheetSlider(
+fun VulcanActivity.sheetSlider(
     title: CharSequence,
     valueText: String,
     max: Int,
@@ -783,7 +784,7 @@ fun SettingsActivity.sheetSlider(
 }
 
 /** Reusable Toggle row inside composite sheets with Switch accessibility and AA-safe disabled copy. */
-fun SettingsActivity.sheetToggle(
+fun VulcanActivity.sheetToggle(
     title: CharSequence,
     summary: CharSequence? = null,
     checked: Boolean,

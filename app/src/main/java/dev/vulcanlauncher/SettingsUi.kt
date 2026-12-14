@@ -17,6 +17,7 @@ import dev.vulcanlauncher.home.granted
 import dev.vulcanlauncher.home.nowCards
 import dev.vulcanlauncher.home.readForReview
 import dev.vulcanlauncher.home.showImport
+import dev.vulcanlauncher.home.showQuickStart
 import dev.vulcanlauncher.icons.SHAPES
 import dev.vulcanlauncher.icons.SHAPE_NAMES
 import dev.vulcanlauncher.icons.iconPacks
@@ -1151,6 +1152,11 @@ private fun SettingsActivity.backupPage(list: LinearLayout) {
                 pickFile(MainActivity.REQ_RESTORE)
             },
             row("link", R.string.apply_style_link, getString(R.string.apply_style_info)) { pasteStyle() },
+            // Nova's quick start sits here too: the first run's Make it yours, over home.
+            row("sparkle", R.string.quick_start, getString(R.string.quick_start_info)) {
+                home.showQuickStart()
+                finish()
+            },
         ) + autoRows,
     )
     panel(

@@ -42,6 +42,7 @@ import dev.vulcanlauncher.settings.appSwitches
 import dev.vulcanlauncher.ui.confirm
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.luminance
+import dev.vulcanlauncher.ui.onHold
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.softInk
 import dev.vulcanlauncher.ui.tick
@@ -1026,10 +1027,7 @@ fun MainActivity.openFolderWindow(
                         open(c, v)
                     }
                 }
-                setOnLongClickListener { v ->
-                    payload(i, c)?.let { drag.startDrag(v, it) }
-                    true
-                }
+                onHold { v -> payload(i, c)?.let { drag.startDrag(v, it) } }
             }
     }
     fill = { list: List<Item> ->

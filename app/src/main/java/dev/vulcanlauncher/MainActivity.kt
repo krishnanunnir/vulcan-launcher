@@ -22,6 +22,7 @@ import android.os.UserManager
 import android.provider.Settings
 import android.view.DragEvent
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
@@ -108,6 +109,7 @@ import dev.vulcanlauncher.settings.saveGroups
 import dev.vulcanlauncher.ui.blend
 import dev.vulcanlauncher.ui.housing
 import dev.vulcanlauncher.ui.housingFace
+import dev.vulcanlauncher.ui.onHold
 import dev.vulcanlauncher.ui.semBlur
 import dev.vulcanlauncher.ui.viewBlur
 import dev.vulcanlauncher.ui.well
@@ -1475,6 +1477,34 @@ class MainActivity : VulcanActivity() {
         chrome.reconcile()
     }
 
+    /** A keyboard's Menu key on home: a press opens the home menu, held it runs Long-press Menu. */
+    private fun menuKey(keyCode: Int) =
+        keyCode == KeyEvent.KEYCODE_MENU && viewsReady && !welcoming && overlay == null && drawerOrNull?.visible != true
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (!menuKey(keyCode)) return super.onKeyDown(keyCode, event)
+        event.startTracking()
+        return true
+    }
+
+    override fun onKeyLongPress(keyCode: Int, event: KeyEvent): Boolean {
+        if (!menuKey(keyCode)) return super.onKeyLongPress(keyCode, event)
+        cutTouch()
+        homeMenus.closeMenu()
+        homeMenus.perform(looks.str("longMenu"))
+        return true
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        // The up after a long press is marked FLAG_CANCELED_LONG_PRESS, which isCanceled doesn't report.
+        val press = event.isTracking && !event.isCanceled && event.flags and KeyEvent.FLAG_CANCELED_LONG_PRESS == 0
+        if (!menuKey(keyCode) || !press) return super.onKeyUp(keyCode, event)
+        cutTouch()
+        if (homeMenus.menu != null) homeMenus.closeMenu()
+        else homeMenus.homeMenu(android.graphics.Rect(root.width / 2, root.height / 2, root.width / 2, root.height / 2))
+        return true
+    }
+
     /** 0-based default dock page, clamped to the current dock page count (#203). */
     fun defaultDockPage(): Int =
         store.data.getInt(dev.vulcanlauncher.model.DEFAULT_DOCK_PAGE, 0).coerceIn(0, maxOf(0, looks.dockPages - 1))
@@ -1775,10 +1805,7 @@ class MainActivity : VulcanActivity() {
         if (item.x + item.w > cell.cols || item.y + item.h > cell.rows) return // no room after a grid change
         val v = itemView(item, if (isDock(item.page)) dockStyle else home, badge) ?: return
         v.layoutParams = CellLayout.CellParams(item.x, item.y, item.w, item.h)
-        v.setOnLongClickListener {
-            drag.startDrag(it, item)
-            true
-        }
+        v.onHold { drag.startDrag(it, item) }
         accessibleActions(
             v,
             { homeMenus.showPopup(v, item) },
@@ -1932,6 +1959,9 @@ class MainActivity : VulcanActivity() {
                 when {
                     item.folder && folderSwipeOpens(item.swipe, looks.on("folderSwipe")) -> {
                         { openFolder(item) }
+                    }
+                    item.folder && item.swipe == "first" -> {
+                        { item.children.firstOrNull()?.let { open(it, this) } }
                     }
                     // A folder's "none" only opts out of Swipe to open; like an app with no action, the swipe goes to
                     // home (#71).
