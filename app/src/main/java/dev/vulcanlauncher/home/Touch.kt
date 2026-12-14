@@ -190,8 +190,8 @@ interface HomeTouchEnv {
 
     fun lift()
 
-    /** The swipe action of the icon under the point, if it has one. */
-    fun swipeAt(x: Float, y: Float): (() -> Unit)?
+    /** The swipe-up action ([down]: swipe-down action) of the icon under the point, if it has one. */
+    fun swipeAt(x: Float, y: Float, down: Boolean): (() -> Unit)?
 
     /**
      * A widget under the point holds a list that can still scroll [dir] (1: its content up, for a finger moving up).
@@ -284,6 +284,7 @@ class HomeTouch(
         lastTapUp = Long.MIN_VALUE / 2 // set again by this touch's UP only if it is a tap
         overlayAtDown = false
         swipe = null
+        swipeDown = null
         pulling = false
         pullDone = false
         from = PullFrom.NONE
@@ -397,20 +398,28 @@ class HomeTouch(
         return true
     }
 
-    // Up from an icon with its own swipe action: that action, ahead of home's swipe up, even on a fast first move
-    // (#27).
+    // Up or down from an icon with its own action that way: that action, ahead of home's swipe, even on a fast first
+    // move (#27). A way the icon has no action for stays home's.
     private var swipe: (() -> Unit)? = null
+    private var swipeDown: (() -> Unit)? = null
     private val iconSwipe =
         Claimant(
             "icon swipe",
             {
-                swipe = if (shows == HomeShows.HOME) env.swipeAt(it.x, it.y) else null
-                swipe != null
+                val home = shows == HomeShows.HOME
+                swipe = if (home) env.swipeAt(it.x, it.y, false) else null
+                swipeDown = if (home) env.swipeAt(it.x, it.y, true) else null
+                swipe != null || swipeDown != null
             },
         ) { t ->
-            val up = downY - t.y
-            val go = t.action == MotionEvent.ACTION_MOVE && up > slop && abs(t.x - downX) < up
-            if (go) swipe?.invoke().also { swipe = null }
+            val dy = t.y - downY
+            val run = if (dy < 0) swipe else swipeDown
+            val go = t.action == MotionEvent.ACTION_MOVE && run != null && abs(dy) > slop && abs(t.x - downX) < abs(dy)
+            if (go) {
+                swipe = null
+                swipeDown = null
+                run?.invoke()
+            }
             go
         }
 

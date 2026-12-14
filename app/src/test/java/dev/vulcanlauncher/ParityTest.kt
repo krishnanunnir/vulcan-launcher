@@ -148,10 +148,10 @@ class ParityTest {
         val t = { id: Int, args: Array<Any> -> "$id:" + args.joinToString() }
         assertEquals("Mom", actionName(code, t) { if (it == code) "Mom" else null })
         assertEquals("${R.string.app_shortcut}:", actionName(code, t))
-        // Kept pinned: home's own, a folder's, an icon swipe's and a gesture's; never an unrelated app's.
+        // Kept pinned: home's own, a folder's, an icon swipe's (up or down) and a gesture's; never an unrelated app's.
         val items =
             listOf(
-                Item(0, 0, 0, pkg = "c", shortcutId = "home"),
+                Item(0, 0, 0, pkg = "c", shortcutId = "home", swipeDown = shortcutCode("c", "down", 0)),
                 Item(
                     0,
                     1,
@@ -173,7 +173,7 @@ class ParityTest {
                     shortcutCode("c", "home", 0),
                 ),
             )
-        assertEquals(setOf("home", "inFolder", "swipe", "gesture"), pins["c" to 0L]?.toSet())
+        assertEquals(setOf("home", "down", "inFolder", "swipe", "gesture"), pins["c" to 0L]?.toSet())
         assertEquals(listOf("work"), pins["c" to 10L])
         assertEquals(2, pins.size)
     }

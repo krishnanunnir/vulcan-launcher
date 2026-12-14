@@ -46,6 +46,8 @@ data class ImportRow(
     /** Its custom icon and swipe-up action, as [Item.icon] and [Item.swipe] hold them. */
     val icon: String = "",
     val swipe: String = "",
+    /** Its swipe-down action, as [Item.swipeDown] holds it. */
+    val swipeDown: String = "",
     /** The Vulcan action an app or shortcut row is (another launcher's own action, such as opening its drawer). */
     val action: String = "",
 )
@@ -182,7 +184,7 @@ fun importToItems(
                     }
                 else -> null
             }
-        return item?.copy(icon = r.icon, swipe = r.swipe)
+        return item?.copy(icon = r.icon, swipe = r.swipe, swipeDown = r.swipeDown)
     }
     val inFolder = rows.groupBy { it.container }
     val out = ArrayList<Item>()
@@ -208,6 +210,7 @@ fun importToItems(
                             children = kids,
                             icon = r.icon,
                             swipe = r.swipe,
+                            swipeDown = r.swipeDown,
                         )
                 }
                 ITEM_WIDGET,

@@ -138,7 +138,7 @@ fun urlLabel(url: String): String =
 fun pinsByApp(items: List<Item>, codes: Collection<String>): Map<Pair<String, Long>, List<String>> {
     val all = items + items.flatMap { it.children }
     val placed = all.filter { it.isShortcut }.map { Triple(it.pkg, it.shortcutId, it.user) }
-    val opened = (codes + all.flatMap { listOf(it.swipe, it.action) }).mapNotNull(::shortcutAction)
+    val opened = (codes + all.flatMap { listOf(it.swipe, it.swipeDown, it.action) }).mapNotNull(::shortcutAction)
     return (placed + opened).groupBy({ it.first to it.third }, { it.second }).mapValues { it.value.distinct() }
 }
 

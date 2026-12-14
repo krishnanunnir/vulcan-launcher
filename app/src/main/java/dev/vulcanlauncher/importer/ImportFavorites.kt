@@ -5,6 +5,8 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDatabaseCorruptException
 import android.net.Uri
 import dev.vulcanlauncher.R
+import dev.vulcanlauncher.icons.customCorners
+import dev.vulcanlauncher.icons.customShape
 import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.appKey
@@ -110,9 +112,9 @@ class NovaIcon(val source: String, val image: ByteArray?)
 
 /**
  * Nova's [rows] with what it keeps beyond Launcher3's columns ([extras] by _id), set the way Vulcan holds it: the names
- * the user gave, custom icons ([icon] turns a customIconSource into a Vulcan icon), swipe-up actions, folders that open
- * on a swipe, Nova's own action icons as Vulcan's actions, and dock pages. [renamed]: the apps renamed in Nova's
- * drawer. Returns the rows and how many icon swipes stay behind (Vulcan has no swipe down on an icon).
+ * the user gave, custom icons ([icon] turns a customIconSource into a Vulcan icon), swipe-up and swipe-down actions,
+ * folders that open on a swipe, Nova's own action icons as Vulcan's actions, and dock pages. [renamed]: the apps
+ * renamed in Nova's drawer. Returns the rows and how many icon swipes stay behind (an action Vulcan has no match for).
  */
 fun novaRows(
     rows: List<ImportRow>,
@@ -132,8 +134,9 @@ fun novaRows(
         // Nova's own icons ("App drawer", Nova Settings) become Vulcan's action; Nova's other things stay behind.
         val action = if (own) novaAction(r.intent)?.takeIf { it != "none" } else null
         val up = e.up.takeIf { it.isNotBlank() }?.let(::novaAction)
+        val down = e.down.takeIf { it.isNotBlank() }?.let(::novaAction)
         if (e.up.isNotBlank() && up == null) left++
-        if (e.down.isNotBlank()) left++
+        if (e.down.isNotBlank() && down == null) left++
         r.copy(
             itemType = if (own && action == null) ITEM_OWN else r.itemType,
             action = action.orEmpty(),
@@ -144,6 +147,7 @@ fun novaRows(
                         component?.let { (p, c) -> appKey(p, c, maxOf(0L, r.profileId)) } in renamed,
             icon = icon(e.iconSource),
             swipe = if (r.itemType == ITEM_FOLDER && e.flags and NOVA_SWIPE_FOLDER != 0) "folder" else up.orEmpty(),
+            swipeDown = down.orEmpty(),
             cellX = if (paged && r.container == -101L) r.screen * dockCols + r.cellX else r.cellX,
         )
     }
@@ -485,6 +489,21 @@ private val NOVA_SHAPES =
     )
 
 /**
+ * Nova's custom icon shape, "{SHAPE:{22:CROP}:{TR}:{BL}:{BR}:…}" (each corner 0–50, Nova's percentage ÷ 2, and ROUND,
+ * CROP or SQUIRCLE), as Vulcan's `custom:` shape, which goes round clockwise. Null when it isn't one.
+ */
+fun novaCustomShape(value: String): String? {
+    val style = mapOf("ROUND" to 'r', "SQUIRCLE" to 's', "CROP" to 'c')
+    val c =
+        Regex("\\{(\\d{1,2}):(ROUND|SQUIRCLE|CROP)}")
+            .findAll(value.substringAfter("{SHAPE:", ""))
+            .map { style.getValue(it.groupValues[2]) to it.groupValues[1].toInt() }
+            .toList()
+    if (c.size != 4) return null
+    return customShape(listOf(c[0], c[1], c[3], c[2])).takeIf { customCorners(it) != null }
+}
+
+/**
  * Nova's value of each setting it stores only once changed, so a backup without one had this (T3-14). Only the ones
  * [novaLooks] or [NOVA_GESTURES] read: an absent key then sets what Nova showed, not whatever Vulcan had.
  */
@@ -650,7 +669,7 @@ fun novaLooks(values: Map<String, String>): Map<String, String> = buildMap {
         set("nightStart", v("night_mode_custom_sunset")?.toIntOrNull()?.let { "${((it + 30) / 60).mod(24)}" })
         set("nightEnd", v("night_mode_custom_sunrise")?.toIntOrNull()?.let { "${((it + 30) / 60).mod(24)}" })
     }
-    v("adaptive_icon_shape")?.let { set("shape", NOVA_SHAPES[it] ?: it.lowercase()) }
+    v("adaptive_icon_shape")?.let { set("shape", novaCustomShape(it) ?: NOVA_SHAPES[it] ?: it.lowercase()) }
     set(
         "reshape",
         mapOf("OFF" to "off", "ON" to "always", "ALWAYS" to "always", "LEGACY" to "unthemed", "AUTO" to "unthemed")[

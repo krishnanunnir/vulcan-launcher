@@ -24,6 +24,7 @@ class TouchTest {
         var overlay = false
         var pending = false
         var iconSwipe: Pair<Float, Float>? = null // an icon with a swipe action, at (x, y) ± 50
+        var iconSwipeDown: Pair<Float, Float>? = null // an icon with a swipe-down action
         var scrolls: (Int) -> Boolean = { false }
         var pullsDrawer = true
         var pullFrom = PullFrom.NONE
@@ -48,14 +49,15 @@ class TouchTest {
             did += "lift"
         }
 
-        override fun swipeAt(x: Float, y: Float): (() -> Unit)? =
-            if (near(iconSwipe, x, y)) {
-                { did += "iconSwipe" }
+        override fun swipeAt(x: Float, y: Float, down: Boolean): (() -> Unit)? =
+            if (near(if (down) iconSwipeDown else iconSwipe, x, y)) {
+                { did += if (down) "iconSwipeDown" else "iconSwipe" }
             } else null
 
         override fun scrollsAt(x: Float, y: Float, dir: Int) = scrolls(dir)
 
-        override fun tapsHome(x: Float, y: Float) = items.none { near(it, x, y) } && !near(iconSwipe, x, y)
+        override fun tapsHome(x: Float, y: Float) =
+            items.none { near(it, x, y) } && !near(iconSwipe, x, y) && !near(iconSwipeDown, x, y)
 
         override fun pullsDrawer() = pullsDrawer
 
@@ -169,6 +171,44 @@ class TouchTest {
         home.iconSwipe = 300f to 1200f
         assertEquals("icon swipe", swipe(300f, 1200f, 5f, -900f, steps = 30))
         assertEquals(listOf("iconSwipe"), home.did)
+    }
+
+    @Test
+    fun iconSwipeDownBeatsHomeSwipeDownOnAFastFirstMove() {
+        home.iconSwipeDown = 300f to 1200f
+        assertEquals("icon swipe", swipe(300f, 1200f, 0f, 500f, steps = 1))
+        assertEquals(listOf("iconSwipeDown"), home.did)
+    }
+
+    @Test
+    fun anIconWithOnlyASwipeUpGivesItsSwipeDownToHome() {
+        home.iconSwipe = 300f to 1200f
+        assertEquals("home gestures", swipe(300f, 1200f, 0f, 400f))
+        assertEquals(listOf("swipeDown"), home.did)
+    }
+
+    @Test
+    fun anIconWithOnlyASwipeDownGivesItsSwipeUpToHome() {
+        home.iconSwipeDown = 300f to 1200f
+        assertEquals("drawer pull", swipe(300f, 1200f, 0f, -500f))
+        assertEquals(listOf("pullEnd"), home.did)
+    }
+
+    @Test
+    fun anIconWithBothSwipesRunsTheOneItWasSwipedFor() {
+        home.iconSwipe = 300f to 1200f
+        home.iconSwipeDown = 300f to 1200f
+        assertEquals("icon swipe", swipe(300f, 1200f, 0f, -400f))
+        assertEquals("icon swipe", swipe(300f, 1200f, 0f, 400f))
+        assertEquals(listOf("iconSwipe", "iconSwipeDown"), home.did)
+    }
+
+    @Test
+    fun aSidewaysSwipeFromAnIconWithSwipesIsNotTheIcons() {
+        home.iconSwipe = 300f to 1200f
+        home.iconSwipeDown = 300f to 1200f
+        assertNull(swipe(300f, 1200f, -400f, 60f))
+        assertEquals(emptyList<String>(), home.did)
     }
 
     @Test

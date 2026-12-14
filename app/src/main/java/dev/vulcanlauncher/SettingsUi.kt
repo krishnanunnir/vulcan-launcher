@@ -19,6 +19,7 @@ import dev.vulcanlauncher.home.readForReview
 import dev.vulcanlauncher.home.showImport
 import dev.vulcanlauncher.icons.SHAPES
 import dev.vulcanlauncher.icons.SHAPE_NAMES
+import dev.vulcanlauncher.icons.customCorners
 import dev.vulcanlauncher.icons.iconPacks
 import dev.vulcanlauncher.importer.ImportedBackup
 import dev.vulcanlauncher.importer.MAX_BACKUP_BYTES
@@ -1294,9 +1295,12 @@ fun VulcanActivity.importNote(backup: ImportedBackup): ImportNote {
                     iconPacks(this).firstOrNull { it.first == pkg }?.second ?: pkg,
                 )
             },
-            SHAPES.indexOf(s["shape"])
-                .takeIf { it >= 0 }
-                ?.let { ReviewRow(getString(R.string.set_shape), getString(SHAPE_NAMES[it])) },
+            s["shape"]
+                ?.let { v ->
+                    SHAPES.indexOf(v).takeIf { it >= 0 }?.let { getString(SHAPE_NAMES[it]) }
+                        ?: getString(R.string.shape_custom).takeIf { customCorners(v) != null }
+                }
+                ?.let { ReviewRow(getString(R.string.set_shape), it) },
             NIGHT_MODES.indexOf(s["nightMode"])
                 .takeIf { it >= 0 }
                 ?.let { ReviewRow(getString(R.string.set_nightMode), getString(NIGHT_MODE_NAMES[it])) },

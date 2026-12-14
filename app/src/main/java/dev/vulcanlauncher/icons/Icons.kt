@@ -97,24 +97,54 @@ fun shapeOutline(shape: String): List<Pair<Float, Float>>? {
             "hexagon" -> polygon(6)
             "heptagon" -> polygon(7)
             "octagon" -> polygon(8)
-            else -> return null
+            else -> cornered(customCorners(shape)?.map { (style, n) -> style to n / 100f } ?: return null)
         }
     shapeOutlines[shape] = out
     return out
 }
 
 /** Corner radii clockwise from top-left, as a fraction of the side. */
-private fun roundedSquare(tl: Float, tr: Float, br: Float, bl: Float): List<Pair<Float, Float>> {
-    val corners = listOf(Triple(tl, tl, tl), Triple(tr, 1 - tr, tr), Triple(br, 1 - br, 1 - br), Triple(bl, bl, 1 - bl))
-    return corners.flatMapIndexed { i, (r, cx, cy) ->
+private fun roundedSquare(tl: Float, tr: Float, br: Float, bl: Float) =
+    cornered(listOf('r' to tl, 'r' to tr, 'r' to br, 'r' to bl))
+
+/**
+ * A square whose corners, clockwise from top-left, are each round ('r'), squircle ('s': a superellipse quarter, as
+ * "squircle") or cut ('c') over a fraction of the side.
+ */
+private fun cornered(corners: List<Pair<Char, Float>>): List<Pair<Float, Float>> =
+    corners.flatMapIndexed { i, (style, r) ->
+        val (cx, cy) = listOf(r to r, 1 - r to r, 1 - r to 1 - r, r to 1 - r)[i]
         if (r == 0f) listOf(listOf(0f to 0f, 1f to 0f, 1f to 1f, 0f to 1f)[i])
         else
-            (0..16).map { s ->
+            (0..16 step if (style == 'c') 16 else 1).map { s ->
                 val a = PI + i * PI / 2 + s * PI / 2 / 16 // top-left arc starts pointing left
-                (cx + r * cos(a)).toFloat() to (cy + r * sin(a)).toFloat()
+                val e = if (style == 's') 0.5 else 1.0
+                (cx + r * sign(cos(a)) * abs(cos(a)).pow(e)).toFloat() to
+                    (cy + r * sign(sin(a)) * abs(sin(a)).pow(e)).toFloat()
             }
     }
+
+/** Corner styles of a custom shape: round, squircle, cut. */
+const val CORNER_STYLES = "rsc"
+
+private val CORNER = Regex("([rsc])(\\d{1,2})")
+
+/**
+ * The corners of a custom shape value, clockwise from top-left: style ([CORNER_STYLES]) and size in percent of the side
+ * (0–50), as in "custom:r30,r30,s20,c0". Null when [shape] isn't one.
+ */
+fun customCorners(shape: String): List<Pair<Char, Int>>? {
+    if (!shape.startsWith("custom:")) return null
+    val corners =
+        shape.removePrefix("custom:").split(",").map {
+            val m = CORNER.matchEntire(it) ?: return null
+            m.groupValues[1][0] to m.groupValues[2].toInt()
+        }
+    return corners.takeIf { it.size == 4 && it.all { (_, n) -> n <= 50 } }
 }
+
+/** The shape value of [corners] (see [customCorners]). */
+fun customShape(corners: List<Pair<Char, Int>>) = "custom:" + corners.joinToString(",") { (style, n) -> "$style$n" }
 
 /** Superellipse with exponent [top] for the upper half and [bottom] for the lower half. */
 private fun superellipse(top: Double, bottom: Double) =
