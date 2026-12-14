@@ -1040,4 +1040,24 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="stepper_decrease">%1$s verringern</string>
     <string name="stepper_increase">%1$s erhöhen</string>
     <string name="widgets_no_match">Keine passenden Widgets</string>
+    <string name="language">Sprache</string>
+    <string name="language_system">Systemsprache</string>
+    <string name="folder_tab">Tab der App-Übersicht</string>
+    <string name="folder_tab_default">Standard (%1$s)</string>
+    <string name="folder_in_tab">%1$s · %2$s</string>
+    <string name="search_bar_replace">Durch ein Widget ersetzen</string>
+    <string name="search_bar_restore">Vulcan-Suche wiederherstellen</string>
+    <string name="search_bar_home_menu">Startbildschirm-Menü</string>
+    <string name="color_opacity">Deckkraft</string>
+    <string name="fillFromBottom_off">Aus</string>
+    <string name="fillFromBottom_controls">Tabs unten, Liste von oben nach unten</string>
+    <string name="fillFromBottom_on">Tabs unten, Liste von unten nach oben</string>
+    <string name="set_defaultDockPage">Standardseite des Docks</string>
+    <string name="action_private">Privater Bereich</string>
+    <string name="private_not_set_up">Der private Bereich ist auf diesem Gerät nicht eingerichtet</string>
+    <string name="action_open_url">%1$s öffnen</string>
+    <string name="open_website_item">Website öffnen…</string>
+    <string name="open_website_info">Eine Webadresse im Browser öffnen</string>
+    <string name="open_website_hint">https://example.com</string>
+    <string name="open_website_invalid">Gib eine gültige Webadresse ein, die mit http:// oder https:// beginnt</string>
 </resources>
