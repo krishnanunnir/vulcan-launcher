@@ -78,7 +78,6 @@ import dev.vulcanlauncher.settings.editAllTab
 import dev.vulcanlauncher.settings.editGroup
 import dev.vulcanlauncher.settings.hideAppsMenu
 import dev.vulcanlauncher.settings.saveGroups
-import dev.vulcanlauncher.settings.tabFill
 import dev.vulcanlauncher.settings.withWorkSlot
 import dev.vulcanlauncher.showSettings
 import dev.vulcanlauncher.ui.divider
@@ -372,6 +371,10 @@ class Drawer(private val a: MainActivity) {
             Entry()
     }
 
+    /** The drawer's own palette: its background and accent in Custom colors, else everything's (T2-LF-03, T2-DR-08). */
+    internal val m3 = a.surfacePalette("drawer", "drawerAccent")
+    /** The selected tab's fill: the drawer's accent when it has one, else the legend ink. */
+    private val tabMark = if (a.looks.colors(a.darkPanels)["drawerAccent"] != null) m3.signal else m3.onSurface
     private val style = a.looks.drawerStyle()
     private val screen = a.resources.displayMetrics
     // Columns and rows are set for portrait; landscape gets more columns and fewer rows of the same-size cells.
@@ -385,7 +388,7 @@ class Drawer(private val a: MainActivity) {
                 it.sizePx,
                 it.labels || style == DrawerStyle.LIST,
                 if (quiet) it.labelSize - 1 else it.labelSize,
-                if (quiet) a.panelText and 0xFFFFFF or 0xD9000000.toInt() else a.panelText,
+                if (quiet) m3.onSurface and 0xFFFFFF or 0xD9000000.toInt() else m3.onSurface,
                 false,
                 it.iconShadow,
                 horizontal = style == DrawerStyle.LIST,
@@ -405,7 +408,7 @@ class Drawer(private val a: MainActivity) {
     private var showHidden = false
     private var found: DrawerSearch? = null
 
-    private fun searcher(): DrawerSearch = found ?: DrawerSearch(a).also { found = it }
+    private fun searcher(): DrawerSearch = found ?: DrawerSearch(a, m3).also { found = it }
 
     private val adapter = Adapter({ entries }, { grid })
     /** The neighbouring tab's apps, shown beside the list while a sideways swipe moves it. */
@@ -492,7 +495,7 @@ class Drawer(private val a: MainActivity) {
         }
     /** Shown when a search matches no app or contact. */
     private val empty =
-        a.text("", 15f, a.m3.onSurfaceVariant).apply {
+        a.text("", 15f, m3.onSurfaceVariant).apply {
             gravity = Gravity.CENTER
             visibility = View.GONE
         }
@@ -530,7 +533,8 @@ class Drawer(private val a: MainActivity) {
     /** How much of the bottom inset is the keyboard's: see [applyInsets]. */
     private var keyboard = 0
     private val index = LetterIndex()
-    private val searchIcon = android.widget.ImageView(a).apply { setImageDrawable(a.symbol("search")) }
+    private val searchIcon =
+        android.widget.ImageView(a).apply { setImageDrawable(a.symbol("search", m3.onSurfaceVariant)) }
     private val pager = Workspace(a)
     /** Page to land on after a tab change in horizontal pages mode (`0` = first, `Int.MAX_VALUE` = last). */
     private var pendingPage: Int? = null
@@ -543,8 +547,8 @@ class Drawer(private val a: MainActivity) {
                 a,
                 0,
                 drawerPageIndicatorStyle(a.looks.str("indicator")),
-                a.panelText,
-                a.m3.signalInk,
+                m3.onSurface,
+                m3.signalInk,
                 shadow = false,
                 collapseWhenSingle = false,
             )
@@ -554,8 +558,8 @@ class Drawer(private val a: MainActivity) {
             hint = a.getString(R.string.search_apps)
             textSize = if (style == DrawerStyle.GLASS || style == DrawerStyle.HOUSING) 15f else 16f
             setSingleLine()
-            setTextColor(a.m3.onSurface)
-            setHintTextColor(a.m3.onSurfaceVariant)
+            setTextColor(m3.onSurface)
+            setHintTextColor(m3.onSurfaceVariant)
             background = null
             setPadding(0, 0, 0, 0)
             imeOptions =
@@ -583,14 +587,14 @@ class Drawer(private val a: MainActivity) {
             if (housing && android.os.Build.VERSION.SDK_INT >= 29)
                 textCursorDrawable =
                     android.graphics.drawable.GradientDrawable().apply {
-                        setColor(a.m3.onSurface)
+                        setColor(m3.onSurface)
                         setSize((2 * a.dp).toInt(), (20 * a.dp).toInt())
                     }
             // Housing: the search glyph lights in the signal colour while the field is live.
             // While it's live it holds the screen's one signal, so the letter index gives its dot up.
             setOnFocusChangeListener { _, f ->
                 if (housing) {
-                    searchIcon.setImageDrawable(a.symbol("search", if (f) a.m3.signalInk else a.m3.onSurfaceVariant))
+                    searchIcon.setImageDrawable(a.symbol("search", if (f) m3.signalInk else m3.onSurfaceVariant))
                 }
                 index.invalidate()
                 if (!f && barOff && text.isBlank()) searchBar.visibility = View.GONE
@@ -627,12 +631,12 @@ class Drawer(private val a: MainActivity) {
                     visibility = View.GONE
                     addView(
                         android.widget.ImageView(a).apply {
-                            setImageDrawable(a.symbol("lock", a.m3.onSurfaceVariant, 48f))
+                            setImageDrawable(a.symbol("lock", m3.onSurfaceVariant, 48f))
                             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                         },
                     )
                     addView(
-                        a.text(a.getString(R.string.private_locked), 16f, a.m3.onSurface).apply {
+                        a.text(a.getString(R.string.private_locked), 16f, m3.onSurface).apply {
                             gravity = Gravity.CENTER
                         },
                         LinearLayout.LayoutParams(-2, -2).apply {
@@ -664,7 +668,7 @@ class Drawer(private val a: MainActivity) {
             a.text(
                 a.getString(if (locked) R.string.private_locked else R.string.private_space),
                 14f,
-                a.m3.onSurfaceVariant,
+                m3.onSurfaceVariant,
                 medium = true,
             ),
             LinearLayout.LayoutParams(0, -2, 1f),
@@ -682,7 +686,7 @@ class Drawer(private val a: MainActivity) {
             else null
         if (market != null)
             privateBar.addView(
-                a.iconButton("download", a.getString(R.string.private_install)) {
+                a.iconButton("download", a.getString(R.string.private_install), m3.onSurfaceVariant) {
                     runCatching {
                         val opts = dev.vulcanlauncher.home.balActivityOptions()
                         if (opts != null) a.startIntentSender(market, null, 0, 0, 0, opts)
@@ -695,6 +699,7 @@ class Drawer(private val a: MainActivity) {
             a.iconButton(
                 if (locked) "unlock" else "lock",
                 a.getString(if (locked) R.string.private_unlock else R.string.private_lock),
+                m3.onSurfaceVariant,
             ) {
                 a.repo.spaces.setPrivateLocked(!locked)
             },
@@ -750,8 +755,8 @@ class Drawer(private val a: MainActivity) {
                 // Glass: a tint over the blurred home screen, lighter where Samsung really blurs what's behind.
                 background =
                     if (housing) Sheet()
-                    else if (glass) android.graphics.drawable.ColorDrawable(a.glassTint(a.viewBlur))
-                    else a.panelBg(a.looks.int("drawerAlpha"), 0f, a.m3.surface)
+                    else if (glass) android.graphics.drawable.ColorDrawable(a.glassTint(a.viewBlur, m3.dark))
+                    else a.panelBg(a.looks.int("drawerAlpha"), 0f, m3.surface)
                 visibility = View.GONE
                 setOnDragListener(a.drag.passDrag)
                 isClickable = true
@@ -763,20 +768,21 @@ class Drawer(private val a: MainActivity) {
                     LinearLayout(a).apply {
                         gravity = Gravity.CENTER_VERTICAL
                         background =
-                            if (housing) a.well(24 * a.dp)
+                            if (housing) a.well(24 * a.dp, m3.well, m3.dark)
                             else if (glass)
                                 a.rounded(
-                                    if (a.m3.dark) 0x1FFFFFFF else 0x8CFFFFFF.toInt(),
+                                    if (m3.dark) 0x1FFFFFFF else 0x8CFFFFFF.toInt(),
                                     28 * a.dp,
-                                    if (a.m3.dark) 0x1AFFFFFF else 0x14000000,
+                                    if (m3.dark) 0x1AFFFFFF else 0x14000000,
                                     a.dp / 2,
                                 )
-                            else a.rounded(a.m3.surfaceHighest, 28 * a.dp)
+                            else a.rounded(m3.surfaceHighest, 28 * a.dp)
                         setPaddingRelative(pad, 0, (4 * a.dp).toInt(), 0)
                         addView(searchIcon, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = pad })
                         // The bar's full height, so the field TalkBack focuses is a 48 dp target too.
                         addView(search, LinearLayout.LayoutParams(0, -1, 1f))
-                        menuButton = a.iconButton("more", a.getString(R.string.more_options)) { menu() }
+                        menuButton =
+                            a.iconButton("more", a.getString(R.string.more_options), m3.onSurfaceVariant) { menu() }
                         addView(menuButton)
                         setOnClickListener { focusSearch() }
                         if (barOff) visibility = View.GONE
@@ -898,8 +904,8 @@ class Drawer(private val a: MainActivity) {
     private inner class Sheet : android.graphics.drawable.Drawable() {
         private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
         private val radius = 22 * a.dp
-        private val face = a.housingFace(a.m3.surface, radius)
-        private val grip = a.well(3 * a.dp)
+        private val face = a.housingFace(m3.surface, radius, m3.dark)
+        private val grip = a.well(3 * a.dp, m3.well, m3.dark)
         private var shadeTop = Float.NaN
 
         override fun draw(c: android.graphics.Canvas) {
@@ -1458,7 +1464,7 @@ class Drawer(private val a: MainActivity) {
                         else
                             Entry.ActionE(
                                 a.getString(R.string.search_tab, g.name),
-                                GlyphIcon(a.m3.primaryContainer, a.m3.onPrimaryContainer, symbol = "tabs"),
+                                GlyphIcon(m3.primaryContainer, m3.onPrimaryContainer, symbol = "tabs"),
                             ) {
                                 tab = g.name
                                 search.setText("")
@@ -1670,9 +1676,9 @@ class Drawer(private val a: MainActivity) {
                 (if (key == "") a.allTabColor()
                     else groups.firstOrNull { it.name == key && it.type == GroupType.TAB }?.color)
                     ?.let(android.graphics.Color::parseColor)
-            val ink = onColor(own ?: a.tabFill())
+            val ink = onColor(own ?: tabMark)
             tabs.addView(
-                a.text(title, tabMetrics.textSp, if (on) ink else a.m3.onSurfaceVariant, medium = true).apply {
+                a.text(title, tabMetrics.textSp, if (on) ink else m3.onSurfaceVariant, medium = true).apply {
                     gravity = Gravity.CENTER
                     isSelected = on
                     setSingleLine()
@@ -1685,12 +1691,12 @@ class Drawer(private val a: MainActivity) {
                             if (!on) null
                             else if (housing)
                                 a.rounded(
-                                    own ?: a.tabFill(),
+                                    own ?: tabMark,
                                     16 * a.dp,
-                                    if (a.m3.dark) 0x1FFFFFFF else 0x14000000,
+                                    if (m3.dark) 0x1FFFFFFF else 0x14000000,
                                     a.dp / 2,
                                 )
-                            else a.rounded(own ?: a.tabFill(), 8 * a.dp),
+                            else a.rounded(own ?: tabMark, 8 * a.dp),
                             if (housing) 16 * a.dp else 8 * a.dp,
                         )
                     background =
@@ -1756,7 +1762,7 @@ class Drawer(private val a: MainActivity) {
             },
         )
         // Every style: without it, the row reads as the first row of the list, its apps as duplicates.
-        frequentRow.addView(a.divider())
+        frequentRow.addView(a.divider(m3.outlineVariant))
     }
 
     /** Puts [entries] on show. The paged style has pages for its apps and a scrolling list for a query's results. */
@@ -1832,7 +1838,7 @@ class Drawer(private val a: MainActivity) {
     private val placeholder =
         ShapePlaceholderDrawable(
             a.looks.str("shape"),
-            (a.panelText and 0xFFFFFF) or (if (a.m3.dark) 0x1E000000 else 0x16000000),
+            (m3.onSurface and 0xFFFFFF) or (if (m3.dark) 0x1E000000 else 0x16000000),
         )
 
     private fun entryView(
@@ -1902,7 +1908,7 @@ class Drawer(private val a: MainActivity) {
                 IconView(
                     a,
                     a.getString(R.string.search_web_for, e.query),
-                    GlyphIcon(a.m3.primaryContainer, a.m3.onPrimaryContainer, symbol = "globe"),
+                    GlyphIcon(m3.primaryContainer, m3.onPrimaryContainer, symbol = "globe"),
                     iconStyle,
                     badgeStyle,
                     "",
@@ -1911,8 +1917,7 @@ class Drawer(private val a: MainActivity) {
                 IconView(
                     a,
                     e.name,
-                    e.photo
-                        ?: GlyphIcon(a.m3.primaryContainer, a.m3.onPrimaryContainer, text = e.name.take(1).uppercase()),
+                    e.photo ?: GlyphIcon(m3.primaryContainer, m3.onPrimaryContainer, text = e.name.take(1).uppercase()),
                     iconStyle,
                     badgeStyle,
                     "",
@@ -2144,10 +2149,10 @@ class Drawer(private val a: MainActivity) {
             val cx = width / 2f + (if (rtl) -3 else 3) * a.dp
             s.forEachIndexed { i, l ->
                 val cy = top + step * i + step / 2
-                paint.color = if (i == current) a.m3.onSurface else a.m3.onSurfaceVariant
+                paint.color = if (i == current) m3.onSurface else m3.onSurfaceVariant
                 c.drawText(l, cx, cy - (paint.ascent() + paint.descent()) / 2, paint)
                 if (i == current && !search.hasFocus()) {
-                    paint.color = a.m3.signalInk
+                    paint.color = m3.signalInk
                     c.drawCircle(cx + (if (rtl) 10 else -10) * a.dp, cy, 2.5f * a.dp, paint)
                 }
             }

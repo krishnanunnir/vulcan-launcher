@@ -11,13 +11,17 @@ import android.widget.LinearLayout
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.VulcanActivity
+import dev.vulcanlauncher.applyChoice
 import dev.vulcanlauncher.model.Choice
 import dev.vulcanlauncher.model.allTabName
+import dev.vulcanlauncher.model.choiceOf
 import dev.vulcanlauncher.model.takesAlpha
 import dev.vulcanlauncher.panel
 import dev.vulcanlauncher.ui.COLOR_ROLES
 import dev.vulcanlauncher.ui.Palette
+import dev.vulcanlauncher.ui.SURFACE_ROLES
 import dev.vulcanlauncher.ui.blend
+import dev.vulcanlauncher.ui.colorKey
 import dev.vulcanlauncher.ui.contrast
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.lowContrast
@@ -27,16 +31,18 @@ import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.role
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.softInk
+import dev.vulcanlauncher.ui.surfaceColors
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tone
 import dev.vulcanlauncher.ui.well
-import dev.vulcanlauncher.ui.with
 import kotlin.math.roundToInt
 
-// Custom colours: one row per colour role (COLOR_ROLES), each opening a picker (swatches, HSV sliders, hex field). A
-// colour is saved
-// in looks as "c_<role>" and laid over the theme's palette; removing it brings the theme's colour back.
+// Custom colours: one row per colour role (COLOR_ROLES, SURFACE_ROLES), each opening a picker (swatches, HSV sliders,
+// hex
+// field). A colour is saved in looks by colorKey, for the light look or the dark one, and laid over the theme's
+// palette;
+// removing it brings the theme's colour back.
 
 const val COLORS = "Colors"
 
@@ -59,36 +65,101 @@ fun parseHexColor(raw: String, allowAlpha: Boolean = false): Int? {
     return if (allowAlpha && digits.length == 8) v else v or 0xFF000000.toInt()
 }
 
-/** The custom colours page: a row per role showing its colour now, and a reset for all of them. */
-fun SettingsActivity.colorsPage(list: LinearLayout) {
-    val set = looks.colors()
-    val rows = COLOR_ROLES.map { (key, title) ->
+/** Which set the custom colours page shows, kept while it refreshes: true for Night. */
+private const val COLORS_NIGHT = "colorsNight"
+
+/** The colour parts set by their own settings, one value by day and by night, listed on the custom colours page. */
+private val PART_COLORS =
+    listOf(
+        "dockColor" to R.string.group_dock,
+        "folderColor" to R.string.sec_window,
+        "folderIconColor" to R.string.sec_folder_icon,
+        "searchColor" to R.string.sec_search_bar,
+        "labelColor" to R.string.sec_labels,
+        "indicatorColor" to R.string.set_indicator,
+        "badgeColor" to R.string.group_badges,
+    )
+
+/**
+ * The custom colours page: Day | Night tabs for the light and dark sets, opening on the look showing, each with a row
+ * per role (everywhere, then the surfaces) and a reset; then the part colours, the same by day and by night.
+ */
+fun SettingsActivity.colorsPage(list: LinearLayout, restoring: Boolean) {
+    if (!restoring) intent.removeExtra(COLORS_NIGHT)
+    val dark = intent.getBooleanExtra(COLORS_NIGHT, darkPanels)
+    val set = looks.colors(dark)
+    val shown = palette(this, dark, looks.str("accent"), set)
+    val pad = (16 * dp).toInt()
+    list.addView(
+        sheetTabs(
+            listOf(getString(R.string.night_day_label), getString(R.string.night_dark_label)),
+            if (dark) 1 else 0,
+        ) {
+            intent.putExtra(COLORS_NIGHT, it == 1)
+            refresh()
+        },
+        LinearLayout.LayoutParams(-1, -2).apply { setMargins(pad, pad / 2, pad, 0) },
+    )
+    list.addView(
+        text(
+                getString(if (dark) R.string.colors_night_info else R.string.colors_day_info),
+                14f,
+                m3.onSurfaceVariant,
+            )
+            .apply { setPadding(pad * 2, pad / 2, pad * 2, pad / 2) },
+    )
+    fun row(key: String, title: Int, now: Int, unset: Int) =
         listItem(
             null,
             getString(title),
-            set[key]?.let(::hex) ?: getString(R.string.color_from_theme),
-            trailing = dot(m3.role(key)),
+            set[key]?.let { c ->
+                if (SURFACE_ROLES.none { it.first == key } || key == "drawerAccent") hex(c)
+                else
+                    getString(
+                        if (onColor(c) == Color.WHITE) R.string.color_on_dark else R.string.color_on_light,
+                        hex(c),
+                    )
+            } ?: getString(unset),
+            trailing = dot(now),
         ) {
-            editColor(key, title)
+            editColor(key, title, dark)
         }
-    }
-    list.addView(
-        text(getString(R.string.custom_colors_info), 14f, m3.onSurfaceVariant).apply {
-            setPadding((32 * dp).toInt(), (8 * dp).toInt(), (32 * dp).toInt(), (8 * dp).toInt())
-        },
+    panel(
+        list,
+        getString(R.string.colors_everywhere),
+        COLOR_ROLES.map { (key, title) -> row(key, title, shown.role(key), R.string.color_from_theme) },
     )
     panel(
         list,
-        null,
-        rows +
+        getString(R.string.colors_surfaces),
+        SURFACE_ROLES.map { (key, title) ->
+            if (key == "drawerAccent") row(key, title, set[key] ?: shown.signal, R.string.same_as_accent)
+            else row(key, title, set[key] ?: shown.surface, R.string.color_from_theme)
+        } +
             listOfNotNull(
                 if (set.isEmpty()) null
                 else
-                    listItem(null, getString(R.string.reset_colors), null) {
-                        looks.remove(COLOR_ROLES.map { "c_${it.first}" })
+                    listItem(
+                        null,
+                        getString(if (dark) R.string.reset_night_colors else R.string.reset_day_colors),
+                        null,
+                    ) {
+                        looks.remove((COLOR_ROLES + SURFACE_ROLES).map { colorKey(it.first, dark) })
                         changed()
                     },
             ),
+    )
+    panel(
+        list,
+        getString(R.string.colors_parts),
+        PART_COLORS.map { (key, part) ->
+            val c = choiceOf(key)!!
+            // Named by the part: their own titles ("Background color", "Color") only make sense on their own sheets.
+            colorLinkRow(c, looks[c], title = getString(part)) {
+                applyChoice(c, it)
+                changed(c.reload)
+            }
+        },
     )
 }
 
@@ -113,10 +184,6 @@ private fun VulcanActivity.swatches(): List<List<Int>> {
         hues.map { h -> tones.map { tone(h, it, 1f, 1f) } } +
         listOf(listOf(100, 80, 60, 40, 20, 0).map { tone(0xFF808080.toInt(), it, 0f, 0f) })
 }
-
-/** The theme's colour for role [key], ignoring any custom colour set for it. */
-private fun SettingsActivity.themeRole(key: String) =
-    palette(this, darkPanels, looks.str("accent"), looks.colors() - key).role(key)
 
 /**
  * The scheme sample: a small home screen on a wallpaper washed with the accent, painted from a palette. App icons are
@@ -234,32 +301,59 @@ private fun VulcanActivity.schemePreview(): Pair<View, (Palette) -> Unit> {
 }
 
 /**
- * Picks [key]'s role colour, over a preview of the scheme with the colour in it. Saving checks that text stays readable
- * first.
+ * Picks role [key]'s colour in the light set, or the dark one ([dark]), over a preview of the scheme with the colour in
+ * it: for a surface, that surface's own palette, its text following its background. Saving checks that text stays
+ * readable first, except for a surface background, whose text follows it.
  */
-private fun SettingsActivity.editColor(key: String, title: Int) {
+private fun SettingsActivity.editColor(key: String, title: Int, dark: Boolean) {
     val (preview, paintScheme) = schemePreview()
-    val theme = themeRole(key)
+    val accent = looks.str("accent")
+    val set = looks.colors(dark)
+    val surface = SURFACE_ROLES.any { it.first == key }
+    val bg = if (key == "now") "now" else "drawer"
+    /** The look being edited with role [key] in colour [c], or as the theme has it with null. */
+    fun look(c: Int?): Palette {
+        val edited = if (c == null) set - key else set + (key to c)
+        val base = palette(this, dark, accent, edited)
+        if (!surface) return base
+        val day = if (dark) looks.colors(false) else edited
+        val night = if (dark) edited else looks.colors(true)
+        return surfaceColors(dark, day, night, bg, "drawerAccent".takeIf { bg == "drawer" })?.let(::ownPalette) ?: base
+    }
+    val themed = look(null)
+    val theme = if (key == "drawerAccent") themed.signal else if (surface) themed.surface else themed.role(key)
+    val sample =
+        if (!surface || key == "drawerAccent") preview
+        else
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(preview)
+                addView(
+                    text(getString(R.string.surface_text_follows), 13f, m3.onSurfaceVariant).apply {
+                        setPadding(0, (8 * dp).toInt(), 0, 0)
+                    },
+                )
+            }
     colorSheet(
         title,
-        m3.role(key),
-        key !in looks.colors(),
+        set[key] ?: theme,
+        key !in set,
         theme,
-        R.string.color_from_theme,
-        preview,
-        { paintScheme(m3.with(mapOf(key to it))) },
+        if (key == "drawerAccent") R.string.same_as_accent else R.string.color_from_theme,
+        sample,
+        { paintScheme(look(it)) },
     ) { c ->
         fun save(c: Int) {
-            looks["c_$key"] = hex(c)
+            looks[colorKey(key, dark)] = hex(c)
             changed()
         }
         // Following the theme, or picking its colour again: keep following it rather than pinning its current colour.
         if (c == null || hex(c) == hex(theme)) {
-            looks.remove(listOf("c_$key"))
+            looks.remove(listOf(colorKey(key, dark)))
             changed()
             return@colorSheet
         }
-        val low = m3.with(mapOf(key to c)).lowContrast()
+        val low = if (surface && key != "drawerAccent") null else look(c).lowContrast()
         if (low == null) save(c)
         else
             dialog()
@@ -287,6 +381,7 @@ private fun SettingsActivity.partTheme(key: String) =
         "folderColor" -> m3.surfaceHigh
         "folderIconColor" -> (folderSurfaceColor() and 0xFFFFFF) or ((0xE6 * looks.int("folderAlpha") / 100) shl 24)
         "folderLabelColor" -> softInk(folderSurfaceColor())
+        "indicatorColor" -> looks.color("labelColor")
         else -> m3.surface // dock and search bar
     }
 
@@ -312,6 +407,7 @@ fun SettingsActivity.pickColor(c: Choice, initial: String = looks[c], save: (Str
         auto,
         when {
             matchesWindow -> R.string.folderIconColor_window
+            c.key == "indicatorColor" -> R.string.indicatorColor_labels
             themed -> R.string.color_from_theme
             else -> R.string.color_default
         },
@@ -423,6 +519,26 @@ private fun SettingsActivity.partSample(key: String): Pair<View, (Int) -> Unit> 
                     pill.setTextColor(
                         if (Color.alpha(c) < dev.vulcanlauncher.home.SEARCH_SEE_THROUGH) Color.WHITE else ink(c),
                     )
+                }
+            }
+            "indicatorColor" -> {
+                // The page indicator's pills: this page's full, the others faded, as home draws them.
+                val pills = List(3) { View(this) }
+                wall.addView(
+                    row(
+                        pills.mapIndexed { i, v ->
+                            v.apply {
+                                layoutParams =
+                                    LinearLayout.LayoutParams(((if (i == 0) 18 else 6) * dp).toInt(), (6 * dp).toInt())
+                                        .apply { setMargins(pad / 4, 0, pad / 4, 0) }
+                            }
+                        },
+                    ),
+                );
+                { c ->
+                    pills.forEachIndexed { i, v ->
+                        v.background = rounded(if (i == 0) c else c and 0xFFFFFF or 0x80000000.toInt(), 3 * dp)
+                    }
                 }
             }
             "badgeColor" -> {
@@ -902,24 +1018,29 @@ fun VulcanActivity.pickTabColor(
 }
 
 /**
- * Theme color as four cards, each a small picture of that look: Appliance, the wallpaper's colours, AMOLED Black, and
- * your own colour, which opens the colour sheet to pick the colour the theme is built from. Saves "appliance",
- * "system", "amoled" or a hex, as before.
+ * Theme color as cards, each a small picture of that look: Appliance, the system colours, the wallpaper's (Android 12+;
+ * before, the system colours are the wallpaper's), AMOLED Black, and your own colour, which opens the colour sheet to
+ * pick the colour the theme is built from. Saves "appliance", "system", "wallpaper", "amoled" or a hex.
  */
 fun SettingsActivity.pickTheme(c: Choice, save: (String) -> Unit) {
     val pad = (12 * dp).toInt()
     val now = looks[c]
     val mine = now.takeIf { it.startsWith("#") }
+    // Android 12+ has system colours of its own, beside the wallpaper's; before, the system colours are the
+    // wallpaper's.
     val cards =
-        listOf(
+        listOfNotNull(
             "appliance" to R.string.theme_appliance,
-            "system" to R.string.theme_wallpaper,
+            "system" to if (android.os.Build.VERSION.SDK_INT >= 31) R.string.theme_system else R.string.theme_wallpaper,
+            ("wallpaper" to R.string.theme_wallpaper).takeIf {
+                android.os.Build.VERSION.SDK_INT >= 31 || now == it.first
+            },
             "amoled" to R.string.theme_amoled,
             (mine ?: "#1E88E5") to R.string.theme_yours,
         )
     lateinit var d: android.app.AlertDialog
     fun card(value: String, title: Int): View {
-        val p = palette(this, darkPanels, value, looks.colors())
+        val p = palette(this, darkPanels, value, looks.colors(darkPanels))
         val chosen = value == now || title == R.string.theme_yours && mine != null
         val picture =
             LinearLayout(this).apply {
@@ -974,7 +1095,7 @@ fun SettingsActivity.pickTheme(c: Choice, save: (String) -> Unit) {
                     wallpaper,
                     R.string.theme_wallpaper,
                     preview,
-                    { paintScheme(palette(this@pickTheme, darkPanels, hex(it), looks.colors())) },
+                    { paintScheme(palette(this@pickTheme, darkPanels, hex(it), looks.colors(darkPanels))) },
                 ) { picked ->
                     save(picked?.let(::hex) ?: "system")
                 }

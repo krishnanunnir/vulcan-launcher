@@ -317,9 +317,9 @@ fun VulcanActivity.pickList(
         )
 }
 
-fun VulcanActivity.divider() =
+fun VulcanActivity.divider(color: Int = m3.outlineVariant) =
     View(this).apply {
-        setBackgroundColor(m3.outlineVariant)
+        setBackgroundColor(color)
         layoutParams =
             LinearLayout.LayoutParams(-1, maxOf(1, dp.toInt())).apply {
                 setMargins(0, (8 * dp).toInt(), 0, (8 * dp).toInt())
@@ -336,16 +336,16 @@ fun VulcanActivity.legend(s: String, sp: Float = 11f, color: Int = m3.onSurfaceV
  * A machined housing face in [color]: a 1 dp rim that catches light along the top and falls into shade along the
  * bottom, the way a moulded edge does.
  */
-fun VulcanActivity.housingFace(color: Int, radius: Float): Drawable =
+fun VulcanActivity.housingFace(color: Int, radius: Float, dark: Boolean = m3.dark): Drawable =
     android.graphics.drawable
         .LayerDrawable(
             arrayOf(
                 GradientDrawable(
                         GradientDrawable.Orientation.TOP_BOTTOM,
                         intArrayOf(
-                            blend(color, Color.WHITE, if (m3.dark) 0.14f else 0.6f),
+                            blend(color, Color.WHITE, if (dark) 0.14f else 0.6f),
                             color,
-                            blend(color, Color.BLACK, if (m3.dark) 0.35f else 0.12f),
+                            blend(color, Color.BLACK, if (dark) 0.35f else 0.12f),
                         ),
                     )
                     .apply { cornerRadius = radius },
@@ -376,23 +376,23 @@ fun VulcanActivity.housing(v: View, radius: Float, color: Int = m3.raised) {
  * A recessed well: darker than the housing, in shade under its top edge and catching light on its lower lip, as if
  * pressed into the face around it.
  */
-fun VulcanActivity.well(radius: Float, color: Int = m3.well): Drawable =
+fun VulcanActivity.well(radius: Float, color: Int = m3.well, dark: Boolean = m3.dark): Drawable =
     android.graphics.drawable
         .LayerDrawable(
             arrayOf(
                 GradientDrawable(
                         GradientDrawable.Orientation.TOP_BOTTOM,
                         intArrayOf(
-                            blend(color, Color.BLACK, if (m3.dark) 0.45f else 0.18f),
+                            blend(color, Color.BLACK, if (dark) 0.45f else 0.18f),
                             color,
-                            blend(color, Color.WHITE, if (m3.dark) 0.08f else 0.5f),
+                            blend(color, Color.WHITE, if (dark) 0.08f else 0.5f),
                         ),
                     )
                     .apply { cornerRadius = radius },
                 rounded(color, maxOf(0f, radius - dp)),
                 GradientDrawable(
                         GradientDrawable.Orientation.TOP_BOTTOM,
-                        intArrayOf(if (m3.dark) 0x59000000 else 0x24000000, 0, 0),
+                        intArrayOf(if (dark) 0x59000000 else 0x24000000, 0, 0),
                     )
                     .apply { cornerRadius = radius },
             ),

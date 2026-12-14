@@ -36,6 +36,7 @@ import dev.vulcanlauncher.ui.palette
 import dev.vulcanlauncher.ui.pickList
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.styleDialog
+import dev.vulcanlauncher.ui.surfaceColors
 import dev.vulcanlauncher.ui.symbol
 import java.util.Calendar
 
@@ -186,7 +187,21 @@ abstract class VulcanActivity : Activity() {
     fun recolor() {
         wallpaperColorsChanged = false
         night = computeNight()
-        m3 = palette(this, darkPanels, looks.str("accent"), looks.colors())
+        m3 = palette(this, darkPanels, looks.str("accent"), looks.colors(darkPanels))
+    }
+
+    /**
+     * The palette of [surface] ("drawer", "now") with its accent role [accent]: its own when it has a background or
+     * accent of its own ([surfaceColors]), else [m3].
+     */
+    fun surfacePalette(surface: String, accent: String? = null): Palette =
+        surfaceColors(darkPanels, looks.colors(false), looks.colors(true), surface, accent)?.let(::ownPalette) ?: m3
+
+    /** A surface's own palette, from [surfaceColors]: whether it's dark, and its colours. */
+    fun ownPalette(own: Pair<Boolean, Map<String, Int>>): Palette {
+        val theme = looks.str("accent")
+        // AMOLED is black by definition; a light background of its own takes the wallpaper's colours instead.
+        return palette(this, own.first, if (theme == "amoled" && !own.first) "system" else theme, own.second)
     }
 
     /** TalkBack (or another touch explorer) is on: it can't drag handles, so resizing offers a list instead. */

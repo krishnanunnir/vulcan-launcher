@@ -639,7 +639,6 @@
         <item quantity="other">Sono state escluse %1$d icone: le relative app non sono installate. Ripristinale dopo averle installate.</item>
     </plurals>
     <string name="custom_colors">Colori personalizzati</string>
-    <string name="custom_colors_info">Ogni colore sostituisce quello del tema in tutti gli aspetti. Ripristina un colore per riavere quello predefinito del tema.</string>
     <plurals name="custom_colors_set">
         <item quantity="one">%1$d colore modificato</item>
         <item quantity="other">%1$d colori modificati</item>

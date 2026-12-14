@@ -641,7 +641,6 @@
         <item quantity="other">%1$d-pictogrammen zijn weggelaten: hun apps zijn niet geïnstalleerd. Voer de herstelbewerking opnieuw uit zodra de apps zijn geïnstalleerd.</item>
     </plurals>
     <string name="custom_colors">Aangepaste kleuren</string>
-    <string name="custom_colors_info">Elke kleur vervangt de themakleuren in elke look. Reset er één om het thema terug te krijgen.</string>
     <plurals name="custom_colors_set">
         <item quantity="one">%1$d kleur gewijzigd</item>
         <item quantity="other">%1$d kleuren gewijzigd</item>

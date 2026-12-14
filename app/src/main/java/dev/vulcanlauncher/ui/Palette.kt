@@ -153,7 +153,10 @@ fun softInk(bg: Int) = if (onColor(bg) == Color.WHITE) 0xFFF1F0F4.toInt() else 0
 /** WCAG contrast ratio; M3 pairs text roles with their containers at 4.5:1 or more. */
 fun contrast(a: Int, b: Int) = (maxOf(luminance(a), luminance(b)) + 0.05) / (minOf(luminance(a), luminance(b)) + 0.05)
 
-/** The colour roles a user can set, by [Palette.ov] key, with their names. Stored in looks as "c_<key>" = "#RRGGBB". */
+/**
+ * The colour roles a user can set everywhere, by [Palette.ov] key, with their names. Stored in looks by [colorKey], one
+ * set for the light look and one for the dark.
+ */
 val COLOR_ROLES =
     listOf(
         "accent" to R.string.role_accent,
@@ -164,6 +167,52 @@ val COLOR_ROLES =
         "well" to R.string.role_well,
         "outlineVariant" to R.string.role_divider,
     )
+
+/** Roles for one surface: its background, which gives it a palette of its own ([surfaceColors]), and its accent. */
+val SURFACE_ROLES =
+    listOf(
+        "drawer" to R.string.role_drawer,
+        "drawerAccent" to R.string.role_drawerAccent,
+        "now" to R.string.role_now,
+    )
+
+/** Where role [role]'s colour for the light look, or the dark one ([dark]), is stored in looks. */
+fun colorKey(role: String, dark: Boolean) = (if (dark) "cn_" else "c_") + role
+
+/**
+ * The one-time split of the custom colours into a light and a dark set (0.36.2): each colour set before it, used in
+ * both looks, is copied to the dark set, so nothing changes until it's edited. [stored] is the looks file.
+ */
+fun nightColorCopy(stored: Map<String, *>) =
+    (COLOR_ROLES + SURFACE_ROLES)
+        .mapNotNull { (k, _) ->
+            (stored[colorKey(k, false)] as? String)
+                ?.takeIf { colorKey(k, true) !in stored }
+                ?.let { colorKey(k, true) to it }
+        }
+        .toMap()
+
+/**
+ * Whether surface [bg] ("drawer", "now") is dark and the colours laid over its palette, or null when it has neither a
+ * background nor an accent ([accent]) of its own in the colours of the look showing ([darkNow]): it then takes the
+ * palette everything else has. A background picks light or dark by itself, with that look's colours ([day] or [night])
+ * and its text to match, so a light drawer stays light at night.
+ */
+fun surfaceColors(
+    darkNow: Boolean,
+    day: Map<String, Int>,
+    night: Map<String, Int>,
+    bg: String,
+    accent: String? = null,
+): Pair<Boolean, Map<String, Int>>? {
+    val now = if (darkNow) night else day
+    val back = now[bg]
+    val ink = accent?.let(now::get)
+    if (back == null && ink == null) return null
+    val dark = back?.let { onColor(it) == Color.WHITE } ?: darkNow
+    return dark to
+        ((if (dark) night else day) + listOfNotNull(back?.let { "surface" to it }, ink?.let { "accent" to it }))
+}
 
 /** This palette with [more] of the user's colours laid over it. */
 fun Palette.with(more: Map<String, Int>) = Palette(dark, ramps[0], ramps[1], ramps[2], ramps[3], housing, ov + more)

@@ -41,11 +41,14 @@ import dev.vulcanlauncher.model.choiceName
 import dev.vulcanlauncher.model.choiceOf
 import dev.vulcanlauncher.model.isSchedule
 import dev.vulcanlauncher.model.nightMode
+import dev.vulcanlauncher.model.scheduleMinutes
 import dev.vulcanlauncher.model.scheduleName
+import dev.vulcanlauncher.model.scheduleTime
 import dev.vulcanlauncher.panel
 import dev.vulcanlauncher.showPage
 import dev.vulcanlauncher.ui.housingFace
 import dev.vulcanlauncher.ui.legend
+import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.onColor
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
@@ -1200,11 +1203,9 @@ private fun SettingsActivity.showNightModeSheet() {
     val endChoice = choiceOf("nightEnd")!!
 
     var mode = looks.nightMode().key
-    // The stored times ("22:30" or "22") stay as they are unless a slider moves; the sliders pick whole hours.
+    // The stored times ("22:30", or "22" from before 0.36.2) stay as they are unless a new time is picked.
     var start = looks.str("nightStart")
     var end = looks.str("nightEnd")
-    var startHour = looks.minutes("nightStart") / 60
-    var endHour = looks.minutes("nightEnd") / 60
 
     val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
@@ -1248,7 +1249,7 @@ private fun SettingsActivity.showNightModeSheet() {
         }
     }
 
-    fun timelineDrawable(curMode: String, sHour: Int, eHour: Int): Drawable =
+    fun timelineDrawable(curMode: String, sMin: Int, eMin: Int): Drawable =
         canvasDrawable(300f, 12f) { canvas, w, h ->
             val p = Paint(Paint.ANTI_ALIAS_FLAG)
             p.color = if (m3.dark) 0xFF363632.toInt() else 0xFFDCDAD1.toInt()
@@ -1262,10 +1263,10 @@ private fun SettingsActivity.showNightModeSheet() {
                 "on" -> canvas.drawRect(0f, 0f, w, h, p)
                 "system" -> canvas.drawRect(w / 2f, 0f, w, h, p)
                 else -> {
-                    val s = if (curMode == "sun") 18 else sHour
-                    val e = if (curMode == "sun") 6 else eHour
-                    val sx = (s / 24f) * w
-                    val ex = (e / 24f) * w
+                    val s = if (curMode == "sun") 18 * 60 else sMin
+                    val e = if (curMode == "sun") 6 * 60 else eMin
+                    val sx = (s / 1440f) * w
+                    val ex = (e / 1440f) * w
                     if (s == e) {
                         // Zero-length schedule: isNight is never true, so draw no night span.
                     } else if (s > e) {
@@ -1285,7 +1286,9 @@ private fun SettingsActivity.showNightModeSheet() {
         val isSun = mode == "sun"
         val timelineImg =
             ImageView(this).apply {
-                setImageDrawable(timelineDrawable(mode, startHour, endHour))
+                setImageDrawable(
+                    timelineDrawable(mode, scheduleMinutes(start) ?: 20 * 60, scheduleMinutes(end) ?: 7 * 60),
+                )
                 scaleType = ImageView.ScaleType.FIT_XY
             }
 
@@ -1398,38 +1401,53 @@ private fun SettingsActivity.showNightModeSheet() {
             },
         )
 
-        // Schedule start / end sliders
-        val startVal = if (isSun) getString(R.string.night_sunset) else lookChoiceLabel(startChoice, start)
-        val endVal = if (isSun) getString(R.string.night_sunrise) else lookChoiceLabel(endChoice, end)
-        val sliderRows =
+        // Schedule start and end: Android's time picker, to the minute, in the phone's 12- or 24-hour clock.
+        fun timeRow(title: Int, choice: Choice, value: String, sun: Int, pick: (String) -> Unit) =
+            listItem(
+                    null,
+                    getString(title),
+                    if (isSun) getString(sun) else lookChoiceLabel(choice, value),
+                    onClick =
+                        if (isSched) {
+                            {
+                                val m = scheduleMinutes(value) ?: 0
+                                android.app
+                                    .TimePickerDialog(
+                                        this,
+                                        { _, h, min ->
+                                            pick(scheduleTime(h * 60 + min))
+                                            rebuild()
+                                        },
+                                        m / 60,
+                                        m % 60,
+                                        android.text.format.DateFormat.is24HourFormat(this),
+                                    )
+                                    .show()
+                            }
+                        } else null,
+                )
+                .apply { if (!isSched) alpha = 0.5f }
+        val timeRows =
             mutableListOf<View>(
-                sheetSlider(getString(R.string.set_nightStart), startVal, 23, startHour, enabled = isSched) { i, valView
-                    ->
-                    startHour = i
-                    start = i.toString()
-                    valView.text = lookChoiceLabel(startChoice, start)
-                    timelineImg.setImageDrawable(timelineDrawable(mode, startHour, endHour))
-                },
-                sheetSlider(getString(R.string.set_nightEnd), endVal, 23, endHour, enabled = isSched) { i, valView ->
-                    endHour = i
-                    end = i.toString()
-                    valView.text = lookChoiceLabel(endChoice, end)
-                    timelineImg.setImageDrawable(timelineDrawable(mode, startHour, endHour))
-                },
+                timeRow(R.string.set_nightStart, startChoice, start, R.string.night_sunset) { start = it },
+                timeRow(R.string.set_nightEnd, endChoice, end, R.string.night_sunrise) { end = it },
             )
-        if (!isSched) {
-            val noteRes = if (isSun) R.string.night_sun_note else R.string.night_schedule_unused
-            sliderRows +=
-                text(getString(noteRes), 12.5f, m3.onSurfaceVariant).apply {
-                    setPadding(
-                        (16 * dp).roundToInt(),
-                        (8 * dp).roundToInt(),
-                        (16 * dp).roundToInt(),
-                        (10 * dp).roundToInt(),
-                    )
-                }
-        }
-        root.addView(sheetPanel(sliderRows))
+        val noteRes =
+            when {
+                isSun -> R.string.night_sun_note
+                isSched -> R.string.night_surface_hint
+                else -> R.string.night_schedule_unused
+            }
+        timeRows +=
+            text(getString(noteRes), 12.5f, m3.onSurfaceVariant).apply {
+                setPadding(
+                    (16 * dp).roundToInt(),
+                    (8 * dp).roundToInt(),
+                    (16 * dp).roundToInt(),
+                    (10 * dp).roundToInt(),
+                )
+            }
+        root.addView(sheetPanel(timeRows))
     }
 
     rebuild()

@@ -181,11 +181,12 @@ class LooksTest {
     }
 
     private companion object {
-        // 131 for v0.36.2 Nova parity (folderScroll, folderIconSize, folderIconColor, dockPadding, dockInfinite,
-        // isolateTabs), the owner's yes 2026-12-14; 125 for folderLabelFont & folderLabelColor, the owner's yes
+        // 132 for indicatorColor (Nova parity T2-HO-01), the owner's yes 2026-12-14; 131 for v0.36.2 Nova parity
+        // (folderScroll, folderIconSize, folderIconColor, dockPadding, dockInfinite, isolateTabs), the owner's yes
+        // 2026-12-14; 125 for folderLabelFont & folderLabelColor, the owner's yes
         // 2026-12-07; 123 for the search result switches (#135), the owner's yes 2026-11-27; 120 for Widget padding
         // (#121), the owner's yes 2026-11-24; 118 since Pages and Default page are the layout's (2026-11-27)
-        const val SETTINGS_BUDGET = 131
+        const val SETTINGS_BUDGET = 132
         const val MAX_SECTION_ROWS = 8
     }
 

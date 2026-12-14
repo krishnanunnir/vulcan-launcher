@@ -37,6 +37,7 @@ import dev.vulcanlauncher.settings.Reorder
 import dev.vulcanlauncher.settings.appSwitches
 import dev.vulcanlauncher.settings.askName
 import dev.vulcanlauncher.settings.moveItem
+import dev.vulcanlauncher.ui.Palette
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
@@ -200,6 +201,8 @@ fun MainActivity.showNow(slide: Boolean = true) {
 
 @SuppressLint("SetTextI18n", "ClickableViewAccessibility")
 private fun MainActivity.buildNow(): NowPanel {
+    // The page's own palette when it has a background in Custom colors: its theme, light or dark (T2-NO-06).
+    val m3 = surfacePalette("now")
     val pad = (16 * dp).toInt()
     val list =
         LinearLayout(this).apply {
@@ -473,7 +476,7 @@ private fun MainActivity.buildNow(): NowPanel {
                     while (c.moveToNext() && row.childCount < 12) {
                         val look = ContactsContract.Contacts.getLookupUri(c.getLong(0), c.getString(1))
                         row.addView(
-                            contactView(c.getString(2) ?: "", c.getString(3)) {
+                            contactView(m3, c.getString(2) ?: "", c.getString(3)) {
                                 runCatching { startActivity(Intent(Intent.ACTION_VIEW, look)) }
                             },
                         )
@@ -497,7 +500,7 @@ private fun MainActivity.buildNow(): NowPanel {
         return card(
             getString(R.string.now_frequent),
             LinearLayout(this).apply {
-                val st = style("").let { IconStyle(it.sizePx * 3 / 4, false, it.labelSize, panelText, false, false) }
+                val st = style("").let { IconStyle(it.sizePx * 3 / 4, false, it.labelSize, m3.onSurface, false, false) }
                 top.forEach { app ->
                     addView(
                         IconView(
@@ -541,7 +544,7 @@ private fun MainActivity.buildNow(): NowPanel {
         val shownApps = c.children.mapNotNull { child -> resolve(child)?.let { child to it } }
         if (shownApps.isEmpty()) return null
         // Labels scaled with the icons: at full size, six to a row ran into each other.
-        val st = style("").let { IconStyle(it.sizePx * 3 / 4, true, it.labelSize * 3 / 4, panelText, false, false) }
+        val st = style("").let { IconStyle(it.sizePx * 3 / 4, true, it.labelSize * 3 / 4, m3.onSurface, false, false) }
         val rows =
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -942,7 +945,7 @@ class NowPanel(private val a: MainActivity) : FrameLayout(a) {
     }
 }
 
-private fun MainActivity.contactView(name: String, photo: String?, onClick: () -> Unit) =
+private fun MainActivity.contactView(m3: Palette, name: String, photo: String?, onClick: () -> Unit) =
     LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL

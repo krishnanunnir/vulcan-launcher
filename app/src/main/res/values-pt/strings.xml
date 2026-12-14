@@ -643,7 +643,6 @@
         <item quantity="other">%1$d ícones foram deixados de fora: os aplicativos não estão instalados. Restaure novamente quando estiverem.</item>
     </plurals>
     <string name="custom_colors">Cores personalizadas</string>
-    <string name="custom_colors_info">Cada cor substitui a cor do tema em todos os visuais. Redefina uma para recuperar a do tema.</string>
     <plurals name="custom_colors_set">
         <item quantity="one">%1$d cor alterada</item>
         <item quantity="other">%1$d cores alteradas</item>

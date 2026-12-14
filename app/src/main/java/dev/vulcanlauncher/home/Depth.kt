@@ -126,9 +126,9 @@ class Depth(private val a: MainActivity) {
  * The glass tint. [blurred] says whether what's behind is really blurred: then the tint is light, otherwise dense so
  * text stays readable over a sharp wallpaper.
  */
-fun MainActivity.glassTint(blurred: Boolean): Int =
+fun MainActivity.glassTint(blurred: Boolean, dark: Boolean = m3.dark): Int =
     when {
-        m3.dark -> if (blurred) 0x8C141416 else 0xE6161618
+        dark -> if (blurred) 0x8C141416 else 0xE6161618
         else -> if (blurred) 0xA6F5F5F7 else 0xEBF7F7F9
     }.toInt()
 

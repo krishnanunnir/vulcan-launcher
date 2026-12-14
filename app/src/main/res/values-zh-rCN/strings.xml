@@ -636,7 +636,6 @@
         <item quantity="other">已跳过 %1$d 个图标：对应应用尚未安装。安装后请再次恢复备份。</item>
     </plurals>
     <string name="custom_colors">自定义颜色</string>
-    <string name="custom_colors_info">自定义颜色会在所有外观方案中替换对应的主题色。重置某种颜色即可恢复对应的主题色。</string>
     <plurals name="custom_colors_set">
         <item quantity="other">已更改 %1$d 种颜色</item>
     </plurals>

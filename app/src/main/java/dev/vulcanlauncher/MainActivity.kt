@@ -654,7 +654,16 @@ class MainActivity : VulcanActivity() {
 
         val gesture = { g: String -> homeMenus.perform(looks.str("g_$g")) }
         pages = List(pageLayout.pages) { drag.newPage(it) }
-        indicator = Indicator(this, pageLayout.pages, looks.str("indicator"), looks.color("labelColor"), m3.signal)
+        // A colour of its own draws the whole indicator in it; else it's the labels' with the accent for this page.
+        val own = looks.str("indicatorColor").takeIf { it != "system" }?.let { looks.color("indicatorColor") }
+        indicator =
+            Indicator(
+                this,
+                pageLayout.pages,
+                looks.str("indicator"),
+                own ?: looks.color("labelColor"),
+                own ?: m3.signal,
+            )
         workspace =
             Workspace(this).apply {
                 paddingOf(looks.str("pageMargin")).let { (x, t, b) ->

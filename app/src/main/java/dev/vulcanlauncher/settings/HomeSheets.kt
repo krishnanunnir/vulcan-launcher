@@ -1245,15 +1245,31 @@ private fun drawIndicatorStrip(
 
 fun SettingsActivity.homeIndicatorRow(): View {
     val c = choiceOf("indicator")!!
+    val colorChoice = choiceOf("indicatorColor")!!
     val curStyle = looks[c]
     val brightInk = 0xFFF2F4F7.toInt()
+    // Set, the indicator's own colour draws all of it, the current page brighter; else it's ink with the accent.
+    fun ownColor() = looks[colorChoice].takeIf { it != "system" }?.let { looks.color(colorChoice.key) }
 
     fun indicatorGraphic(style: String, wDp: Float, hDp: Float): Drawable =
         canvasDrawable(wDp, hDp) { canvas, w, h ->
             val p = Paint(Paint.ANTI_ALIAS_FLAG)
             val rect = RectF()
             drawDuskBg(canvas, w, h, 7 * dp, p)
-            drawIndicatorStrip(canvas, w / 2f, h / 2f, style, 1f, 3, brightInk, m3.signal, dp * 0.85f, p, rect)
+            val own = ownColor()
+            drawIndicatorStrip(
+                canvas,
+                w / 2f,
+                h / 2f,
+                style,
+                1f,
+                3,
+                own ?: brightInk,
+                own ?: m3.signal,
+                dp * 0.85f,
+                p,
+                rect,
+            )
         }
 
     fun indicatorInfo(key: String): String =
@@ -1331,6 +1347,7 @@ fun SettingsActivity.homeIndicatorRow(): View {
                     }
                     // Indicator strip
                     if (selectedStyle != "none") {
+                        val own = ownColor()
                         drawIndicatorStrip(
                             canvas,
                             w / 2f,
@@ -1338,8 +1355,8 @@ fun SettingsActivity.homeIndicatorRow(): View {
                             selectedStyle,
                             pos,
                             3,
-                            brightInk,
-                            m3.signal,
+                            own ?: brightInk,
+                            own ?: m3.signal,
                             dp,
                             p,
                             rect,
@@ -1424,7 +1441,25 @@ fun SettingsActivity.homeIndicatorRow(): View {
                 }
             }
 
-        compositeSheet(R.string.set_indicator, sheetBody(stage, radioHolder), staged = false)
+        val colorHolder = FrameLayout(this)
+        fun colorRow() {
+            colorHolder.removeAllViews()
+            colorHolder.addView(
+                colorLinkRow(colorChoice, looks[colorChoice]) { picked ->
+                    applyChoice(colorChoice, picked)
+                    stageCanvas.invalidate()
+                    rebuildList()
+                    colorRow()
+                    changed()
+                },
+            )
+        }
+        colorRow()
+        compositeSheet(
+            R.string.set_indicator,
+            sheetBody(stage, radioHolder, sheetPanel(listOf(colorHolder))),
+            staged = false,
+        )
     }
 }
 

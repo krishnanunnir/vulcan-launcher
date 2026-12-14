@@ -391,7 +391,7 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
         "" -> search = settingsHome(list)
         BADGES -> badgesPage(list)
         NOW -> nowPage(list)
-        COLORS -> colorsPage(list)
+        COLORS -> colorsPage(list, restoring)
         ICON_PACK_PAGE -> iconPackPage(list)
         BACKUP -> backupPage(list)
         PERMISSIONS -> permissionsPage(list)
@@ -879,7 +879,7 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
             "searchBar+searchStyle+searchColor" -> homeSearchBarRow()
             "@pages" -> homePagesRow().apply { tag = "pages" }
             "@defaultPage" -> homeDefaultPageRow().apply { tag = "defaultPage" }
-            "indicator" -> homeIndicatorRow()
+            "indicator+indicatorColor" -> homeIndicatorRow()
             "scrollEffect" -> homeTransitionRow()
             "wallpaperScroll" -> homeWallpaperScrollRow()
             "widgetRadius+widgetPadding+widgetOverlap" -> homeWidgetFrameRow()
@@ -931,7 +931,11 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
                 listItem(
                     null,
                     getString(R.string.custom_colors),
-                    resources.getQuantityString(R.plurals.custom_colors_set, looks.colors().size, looks.colors().size),
+                    looks.colors(false).size.let { day ->
+                        val night = looks.colors(true).size
+                        if (day + night == 0) resources.getQuantityString(R.plurals.custom_colors_set, 0, 0)
+                        else getString(R.string.custom_colors_day_night, day, night)
+                    },
                 ) {
                     showPage(COLORS)
                 }

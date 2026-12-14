@@ -594,7 +594,6 @@
         <item quantity="many">%1$d carpetas creadas</item>
     </plurals>
     <string name="custom_colors">Colores personalizados</string>
-    <string name="custom_colors_info">Cada color sustituye al del tema en todos los estilos. Restablece uno para recuperar el del tema.</string>
     <plurals name="custom_colors_set">
         <item quantity="one">%1$d color cambiado</item>
         <item quantity="other">%1$d colores cambiados</item>

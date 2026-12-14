@@ -68,6 +68,8 @@ import dev.vulcanlauncher.model.urlAction
 import dev.vulcanlauncher.model.urlLabel
 import dev.vulcanlauncher.model.workSwitch
 import dev.vulcanlauncher.ui.followsWallpaper
+import dev.vulcanlauncher.ui.nightColorCopy
+import dev.vulcanlauncher.ui.surfaceColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -208,6 +210,42 @@ class ParityTest {
         assertTrue(isNight(NightMode.SCHEDULE, at(22, 30), at(22, 30), at(6, 15), false))
         assertTrue(isNight(NightMode.SCHEDULE, at(6, 14), at(22, 30), at(6, 15), false))
         assertFalse(isNight(NightMode.SCHEDULE, at(6, 15), at(22, 30), at(6, 15), false))
+    }
+
+    /** The one set of custom colours from before 0.36.2 becomes both the day set and the night set, once. */
+    @Test
+    fun nightColorsStartAsTheDayColors() {
+        assertEquals(
+            mapOf("cn_surface" to "#FFFFFF", "cn_drawer" to "#ECEAE4"),
+            nightColorCopy(
+                mapOf(
+                    "c_surface" to "#FFFFFF",
+                    "c_drawer" to "#ECEAE4",
+                    "c_accent" to "#3F6B8A",
+                    "cn_accent" to "#112233",
+                ),
+            ),
+        )
+        assertEquals(emptyMap<String, String>(), nightColorCopy(mapOf("cols" to "5")))
+    }
+
+    /** A surface's own background sets its look, light or dark, and which set of colours it takes. */
+    @Test
+    fun surfacesTakeTheLookOfTheirBackground() {
+        val day = mapOf("accent" to 0xFF3F6B8A.toInt(), "now" to 0xFF1F2630.toInt())
+        val night = mapOf("onSurface" to 0xFFEEEEEE.toInt(), "drawer" to 0xFFECEAE4.toInt())
+        // Nothing of its own: the surface takes everything's palette.
+        assertNull(surfaceColors(false, day, night, "drawer", "drawerAccent"))
+        // A light night drawer is light, with the day colours and its background.
+        assertEquals(false to day + ("surface" to 0xFFECEAE4.toInt()), surfaceColors(true, day, night, "drawer"))
+        // A dark Now page by day is dark, with the night colours.
+        assertEquals(true to night + ("surface" to 0xFF1F2630.toInt()), surfaceColors(false, day, night, "now"))
+        // An accent alone keeps the look showing.
+        val accented = mapOf("drawerAccent" to 0xFFFFD54F.toInt())
+        assertEquals(
+            false to accented + ("accent" to 0xFFFFD54F.toInt()),
+            surfaceColors(false, accented, night, "drawer", "drawerAccent"),
+        )
     }
 
     /** Home recolours with a new wallpaper only for a theme built from the wallpaper's own colours. */
