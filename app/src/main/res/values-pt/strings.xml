@@ -619,9 +619,10 @@
     <string name="list_or">%1$s ou %2$s</string>
     <string name="not_vulcan_backup">Não é um backup do Vulcan</string>
     <string name="backup_empty">O arquivo está vazio. O backup pode não ter terminado de salvar.</string>
-    <string name="backup_other_launcher">Backup de outro launcher: use Importar abaixo.</string>
+    <string name="backup_other_launcher">Backup de outro launcher: use a opção Importar de outro launcher.</string>
     <string name="backup_newer">Criado por uma versão mais recente do Vulcan. Atualize o Vulcan para restaurá-lo.</string>
     <string name="backup_too_large">O arquivo é grande demais para ser um backup</string>
+	<string name="import_damaged">Este arquivo está danificado ou incompleto. Copie-o novamente.</string>
     <string name="auto_backup_not_saved">Não foi possível salvar o backup automático</string>
     <string name="restore_not_saved">Não foi possível salvar a configuração restaurada</string>
     <string name="badge_service_label">Emblemas do Vulcan</string>
@@ -767,6 +768,7 @@
     <string name="review_grid_half">, meias células</string>
     <string name="review_grid_start">, começa na página %1$d</string>
     <string name="review_kept">Seu pacote de ícones, tema e outras configurações do Vulcan permanecem como estão.</string>
+	<string name="review_kept_rest">As suas outras configurações do Vulcan permanecem inalteradas.</string>
     <string name="review_newer">Este backup é de uma versão mais recente do %1$s do que o Vulcan reconhece. Confira a pré-visualização antes de importar.</string>
     <string name="review_row_renamed">Aplicativos renomeados</string>
     <plurals name="review_tabs"><item quantity="one">%1$d aba</item><item quantity="other">%1$d abas</item></plurals>
@@ -781,6 +783,8 @@
     <string name="review_row_drawer">Gaveta de aplicativos</string>
     <string name="review_only_in">Funciona apenas no %1$s</string>
     <string name="review_not_installed">Não instalado neste telefone</string>
+	<plurals name="review_shortcuts"><item quantity="one">%1$d atalho</item><item quantity="other">%1$d atalhos</item></plurals>
+    <string name="review_shortcut_kind">O Vulcan não pode abrir este tipo de atalho</string>
     <plurals name="review_icons"><item quantity="one">%1$d ícone</item><item quantity="other">%1$d ícones</item></plurals>
     <plurals name="review_icons_pages"><item quantity="one">%1$d ícone em %2$d páginas da dock</item><item quantity="other">%1$d ícones em %2$d páginas da dock</item></plurals>
     <string name="review_row_widgets">Widgets</string>
@@ -865,6 +869,10 @@
     <string name="set_two_line_labels">Rótulos em duas linhas</string>
     <string name="set_two_line_labels_info">Quebrar nomes de aplicativos mais longos em uma segunda linha</string>
     <string name="labels_off_unused">Não utilizado quando os rótulos estão desativados</string>
+	<!-- Under an icon size slider, when the grid holds icons below the size picked: 68 dp, 5 columns × 7 rows. -->
+    <string name="icon_size_fits">Exibido em %1$d dp na sua grade %2$d × %3$d. Menos colunas ou linhas, ou rótulos desativados, deixam espaço para ícones maiores.</string>
+    <!-- The same for the dock: 74 dp, 5 columns. -->
+    <string name="dock_icon_size_fits">Exibido em %1$d dp na sua dock de %2$d colunas. Menos colunas deixam espaço para ícones maiores.</string>
     <string name="sheet_home_search_bar">Barra de pesquisa da tela inicial</string>
     <string name="search_bar_off_unused">Não usado enquanto a barra de pesquisa estiver desativada</string>
     <string name="indicator_tap_preview">Toque na prévia para avançar pelas páginas · Página %1$d de 3</string>
