@@ -1,6 +1,7 @@
 package dev.vulcanlauncher.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 /** Every page edit keeps the items, the page count and the default page in step (PageLayout). */
@@ -135,5 +136,42 @@ class PagesTest {
         assertEquals(null, one.roomFor(3, 1, 2, 2))
         // The dock's items take no home cells.
         assertEquals(Item(0, 0, 0, 1, 1), PageLayout(listOf(Item(-1, 0, 0, 2, 2)), 1, 0).roomFor(1, 1, 2, 2)?.second)
+    }
+
+    @Test
+    fun customIconsGoBackToTheDefault() {
+        val app = Item(0, 0, 0, pkg = "a", icon = "pack:x/y", label = "Mine")
+        val folder = Item(0, 1, 0, folder = true, icon = "first", children = listOf(app, Item(0, 0, 0, pkg = "b")))
+        val plain = Item(0, 2, 0, pkg = "c")
+        val (reset, n) = withoutCustomIcons(listOf(app, folder, plain))
+        assertEquals(3, n)
+        assertEquals(
+            listOf(
+                app.copy(icon = ""),
+                folder.copy(icon = "", children = listOf(app.copy(icon = ""), folder.children[1])),
+                plain,
+            ),
+            reset,
+        )
+        // Names stay, and an untouched item is the same item.
+        assertEquals("Mine", reset[0].label)
+        assertSame(plain, reset[2])
+    }
+
+    @Test
+    fun withAllFillsFromThePageAndAddsPages() {
+        // A 2×2 grid with one cell taken on page 1 of 2: four apps fill page 1, then wrap to page 0.
+        val start = PageLayout(listOf(Item(1, 0, 0, 1, 1)), 2, 0)
+        val (four, n) = start.withAll((1..4).map { Item(0, 0, 0, 1, 1, pkg = "p$it") }, 2, 2, page = 1)
+        assertEquals(4, n)
+        assertEquals(
+            listOf(Triple(1, 1, 0), Triple(1, 0, 1), Triple(1, 1, 1), Triple(0, 0, 0)),
+            four.items.drop(1).map { Triple(it.page, it.x, it.y) },
+        )
+        // Every page full: new pages at the end, up to the cap; what's past it is left out.
+        val full = PageLayout((0 until MAX_PAGES - 1).map { Item(it, 0, 0, 2, 2) }, MAX_PAGES - 1, 0)
+        val (more, fitted) = full.withAll((1..6).map { Item(0, 0, 0, 1, 1, pkg = "q$it") }, 2, 2)
+        assertEquals(4, fitted)
+        assertEquals(MAX_PAGES, more.pages)
     }
 }

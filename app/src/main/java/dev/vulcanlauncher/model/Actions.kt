@@ -42,6 +42,7 @@ val ACTION_LIST =
         Action("locklayout", R.string.action_locklayout, "lock"),
         Action("work", R.string.action_work, "person"),
         Action("private", R.string.action_private, "lock"),
+        Action("homesettings", R.string.default_home, "home"),
     )
 val ACTIONS = ACTION_LIST.map { it.code }
 val ACTION_NAMES = ACTION_LIST.map { it.name }

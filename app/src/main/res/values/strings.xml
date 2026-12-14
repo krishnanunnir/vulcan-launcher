@@ -123,7 +123,7 @@
     <string name="set_foldersFirst">Folders first</string>
     <string name="set_keepInAll">Also show apps that are in other tabs</string>
     <string name="set_webSearch">Offer a web search in the drawer</string>
-    <string name="set_webSearch_info">Opens your browser</string>
+    <string name="set_webSearch_info">Opens your browser, maps, video or store app</string>
     <string name="set_searchEngine">Web search with</string>
     <string name="set_contactSearch">Search contacts</string>
     <string name="set_contactSearch_info">Asks for contacts permission</string>
@@ -513,6 +513,16 @@
     <string name="shortcut_requires_home">Set Vulcan as your default home app to add app shortcuts.</string>
     <string name="activity">Activity</string>
     <string name="add_to_home">Add to home screen</string>
+    <string name="add_apps">Apps</string>
+    <plurals name="apps_added">
+        <item quantity="one">Added %d app</item>
+        <item quantity="other">Added %d apps</item>
+    </plurals>
+    <string name="system_settings">System</string>
+    <string name="tile_store">Store</string>
+    <string name="dont_suggest">Don\'t suggest</string>
+    <string name="not_suggested">%1$s won\'t be suggested</string>
+    <string name="suggest_again">Suggest again</string>
     <string name="work_app">%1$s (work)</string>
     <string name="jump_to_page_item">Jump to page…</string>
     <string name="open_app_item">Open app…</string>
@@ -559,7 +569,7 @@
     <string name="item_removed">Item removed</string>
     <string name="undo">Undo</string>
     <string name="search_apps">Search apps</string>
-    <string name="search_widgets">Search widgets</string>
+    <string name="search_widgets">Search widgets and shortcuts</string>
     <string name="widgets_no_match">No matching widgets</string>
     <string name="search_list">Search</string>
     <string name="more_options">More options</string>
@@ -599,6 +609,7 @@
     <string name="search_event">%1$s, %2$s</string>
     <string name="search_store">Search %1$s for “%2$s”</string>
     <string name="search_store_any">app store</string>
+    <string name="search_maps_any">maps app</string>
     <string name="copied">Copied</string>
     <string name="no_clock_app">No clock app can do that</string>
     <string name="page_wifi">Wi-Fi settings</string>
@@ -708,6 +719,10 @@
     <string name="backup_panel_reset">Start over</string>
     <string name="backup_to_file">Save a backup</string>
     <string name="backup_to_file_info">Your layout and every setting, in one file you choose</string>
+    <!-- The name under Vulcan's icon in Android's "Open with" list and share sheet, for a backup file. -->
+    <string name="open_backup_label">Restore in Vulcan</string>
+    <string name="backup_send">Send a backup</string>
+    <string name="backup_send_info">Your layout and every setting, sent to an app you choose</string>
     <string name="restore_from_file">Restore from a file</string>
     <string name="restore_from_file_info">Replaces your layout and settings with the ones in a backup file</string>
     <string name="restore_auto">Automatic backup</string>
@@ -757,6 +772,10 @@
     <plurals name="widget_count">
         <item quantity="one">%1$d widget</item>
         <item quantity="other">%1$d widgets</item>
+    </plurals>
+    <plurals name="shortcut_count">
+        <item quantity="one">%1$d shortcut</item>
+        <item quantity="other">%1$d shortcuts</item>
     </plurals>
     <!-- First run -->
     <string name="welcome_tagline">A home screen with no internet access. Nothing it does can leave your phone.</string>
@@ -1012,6 +1031,17 @@
     <string name="sec_colors_night">Colors &amp; night mode</string>
     <string name="sec_motion_blur">Motion &amp; blur</string>
     <string name="sheet_icon_shape_style">Icon shape &amp; style</string>
+    <string name="reset_icons">Undo custom icons</string>
+    <plurals name="reset_icons_info">
+        <item quantity="one">%d icon you picked</item>
+        <item quantity="other">%d icons you picked</item>
+    </plurals>
+    <plurals name="reset_icons_title">
+        <item quantity="one">Undo %d custom icon?</item>
+        <item quantity="other">Undo %d custom icons?</item>
+    </plurals>
+    <string name="reset_icons_body">Each one goes back to your icon pack\'s icon, or the app\'s own. Names and other edits stay.</string>
+    <string name="reset_icons_ok">Undo icons</string>
     <string name="tab_icon_shape">Shape</string>
     <string name="tab_icon_legacy_shadow">Legacy &amp; shadow</string>
     <string name="iconPack_system_info">Built-in Android app icons</string>

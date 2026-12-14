@@ -441,9 +441,15 @@ class Store(private val context: Context) {
 
     fun saveLaunches(o: JSONObject) = usage.edit().putString("launches", o.toString()).apply()
 
-    /** Changes whenever a launch is counted: the drawer's most used order depends on it. */
+    /** Apps kept out of the drawer's frequent row ("Don't suggest"), by key; next to the counts it overrides. */
+    fun unsuggested(): Set<String> = usage.getStringSet("unsuggested", null)?.toSet().orEmpty()
+
+    fun suggest(key: String, on: Boolean) =
+        usage.edit().putStringSet("unsuggested", if (on) unsuggested() - key else unsuggested() + key).apply()
+
+    /** Changes whenever a launch is counted or an app kept out: the most used order and frequent row depend on it. */
     val usageState: Any?
-        get() = usage.getString("launches", null)
+        get() = usage.getString("launches", null) to unsuggested()
 
     /** Nothing saved yet: first run, or after a reset. */
     val isNew

@@ -64,6 +64,18 @@ data class PageLayout(val items: List<Item>, val pages: Int, val defaultPage: In
         return addPage() to Item(pages, 0, 0, w, h)
     }
 
+    /** [new] items placed one after another, each where [roomFor] puts it, and how many fitted. */
+    fun withAll(new: List<Item>, cols: Int, rows: Int, page: Int = 0): Pair<PageLayout, Int> {
+        var layout = this
+        var placed = 0
+        for (item in new) {
+            val (roomy, spot) = layout.roomFor(item.w, item.h, cols, rows, page) ?: break
+            layout = roomy.copy(items = roomy.items + item.copy(page = spot.page, x = spot.x, y = spot.y))
+            placed++
+        }
+        return layout to placed
+    }
+
     private fun shifted(removed: Int, n: Int) = (if (default > removed) default - 1 else default).coerceIn(0, n - 1)
 }
 
@@ -91,6 +103,17 @@ fun PageLayout.checked(): PageLayout {
  * write.
  */
 fun Store.editLayout(sub: Int, edit: (PageLayout) -> PageLayout) = save(edit(load(sub)).checked(), sub)
+
+/** [items] with every icon picked in Edit back to its default, folders' apps too, and how many there were. */
+fun withoutCustomIcons(items: List<Item>): Pair<List<Item>, Int> {
+    var n = 0
+    fun reset(i: Item): Item {
+        if (i.icon.isNotEmpty()) n++
+        val kids = i.children.map(::reset)
+        return if (i.icon.isEmpty() && kids == i.children) i else i.copy(icon = "", children = kids)
+    }
+    return items.map(::reset) to n
+}
 
 /**
  * Whether an [MainActivity.editLayout] stores its result: a user's edit always; an [automatic] one only over a layout

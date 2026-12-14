@@ -585,7 +585,8 @@
             "power": "Power menu",
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
-            "private": "Private Space"
+            "private": "Private Space",
+            "homesettings": "Default home app"
           },
           "anyOf": [
             {
@@ -611,7 +612,8 @@
                 "torch",
                 "locklayout",
                 "work",
-                "private"
+                "private",
+                "homesettings"
               ]
             },
             {
@@ -631,7 +633,7 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Two finger swipe down"
         },
         "autoAdd": {
@@ -678,7 +680,8 @@
             "power": "Power menu",
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
-            "private": "Private Space"
+            "private": "Private Space",
+            "homesettings": "Default home app"
           },
           "anyOf": [
             {
@@ -704,7 +707,8 @@
                 "torch",
                 "locklayout",
                 "work",
-                "private"
+                "private",
+                "homesettings"
               ]
             },
             {
@@ -724,7 +728,7 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Swipe up"
         },
         "g_doubleTap": {
@@ -751,7 +755,8 @@
             "power": "Power menu",
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
-            "private": "Private Space"
+            "private": "Private Space",
+            "homesettings": "Default home app"
           },
           "anyOf": [
             {
@@ -777,7 +782,8 @@
                 "torch",
                 "locklayout",
                 "work",
-                "private"
+                "private",
+                "homesettings"
               ]
             },
             {
@@ -797,7 +803,7 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Double tap"
         },
         "dockColor": {
@@ -1468,7 +1474,8 @@
             "power": "Power menu",
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
-            "private": "Private Space"
+            "private": "Private Space",
+            "homesettings": "Default home app"
           },
           "anyOf": [
             {
@@ -1494,7 +1501,8 @@
                 "torch",
                 "locklayout",
                 "work",
-                "private"
+                "private",
+                "homesettings"
               ]
             },
             {
@@ -1514,7 +1522,7 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Two finger rotation (counterclockwise)"
         },
         "g_pinchOut": {
@@ -1541,7 +1549,8 @@
             "power": "Power menu",
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
-            "private": "Private Space"
+            "private": "Private Space",
+            "homesettings": "Default home app"
           },
           "anyOf": [
             {
@@ -1567,7 +1576,8 @@
                 "torch",
                 "locklayout",
                 "work",
-                "private"
+                "private",
+                "homesettings"
               ]
             },
             {
@@ -1587,7 +1597,7 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Pinch out"
         },
         "webSearch": {
@@ -2131,7 +2141,8 @@
             "power": "Power menu",
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
-            "private": "Private Space"
+            "private": "Private Space",
+            "homesettings": "Default home app"
           },
           "anyOf": [
             {
@@ -2157,7 +2168,8 @@
                 "torch",
                 "locklayout",
                 "work",
-                "private"
+                "private",
+                "homesettings"
               ]
             },
             {
@@ -2177,7 +2189,7 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Swipe left (last page)"
         },
         "drawerSort": {
@@ -2344,7 +2356,8 @@
             "power": "Power menu",
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
-            "private": "Private Space"
+            "private": "Private Space",
+            "homesettings": "Default home app"
           },
           "anyOf": [
             {
@@ -2370,7 +2383,8 @@
                 "torch",
                 "locklayout",
                 "work",
-                "private"
+                "private",
+                "homesettings"
               ]
             },
             {
@@ -2390,7 +2404,7 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Double tap + swipe down"
         },
         "glanceStyle": {
@@ -2703,7 +2717,8 @@
             "power": "Power menu",
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
-            "private": "Private Space"
+            "private": "Private Space",
+            "homesettings": "Default home app"
           },
           "anyOf": [
             {
@@ -2729,7 +2744,8 @@
                 "torch",
                 "locklayout",
                 "work",
-                "private"
+                "private",
+                "homesettings"
               ]
             },
             {
@@ -2749,7 +2765,7 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Two finger rotation (clockwise)"
         },
         "nowPage": {
@@ -2796,7 +2812,8 @@
             "power": "Power menu",
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
-            "private": "Private Space"
+            "private": "Private Space",
+            "homesettings": "Default home app"
           },
           "anyOf": [
             {
@@ -2822,7 +2839,8 @@
                 "torch",
                 "locklayout",
                 "work",
-                "private"
+                "private",
+                "homesettings"
               ]
             },
             {
@@ -2842,7 +2860,7 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Home button"
         },
         "g_swipeUp2": {
@@ -2869,7 +2887,8 @@
             "power": "Power menu",
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
-            "private": "Private Space"
+            "private": "Private Space",
+            "homesettings": "Default home app"
           },
           "anyOf": [
             {
@@ -2895,7 +2914,8 @@
                 "torch",
                 "locklayout",
                 "work",
-                "private"
+                "private",
+                "homesettings"
               ]
             },
             {
@@ -2915,7 +2935,7 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Two finger swipe up"
         },
         "g_swipeRight": {
@@ -2942,7 +2962,8 @@
             "power": "Power menu",
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
-            "private": "Private Space"
+            "private": "Private Space",
+            "homesettings": "Default home app"
           },
           "anyOf": [
             {
@@ -2968,7 +2989,8 @@
                 "torch",
                 "locklayout",
                 "work",
-                "private"
+                "private",
+                "homesettings"
               ]
             },
             {
@@ -2988,7 +3010,7 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Swipe right (first page)"
         },
         "pages": {
@@ -3189,7 +3211,8 @@
             "power": "Power menu",
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
-            "private": "Private Space"
+            "private": "Private Space",
+            "homesettings": "Default home app"
           },
           "anyOf": [
             {
@@ -3215,7 +3238,8 @@
                 "torch",
                 "locklayout",
                 "work",
-                "private"
+                "private",
+                "homesettings"
               ]
             },
             {
@@ -3235,7 +3259,7 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Pinch in"
         },
         "folderSwipe": {
@@ -4504,7 +4528,8 @@
             "power": "Power menu",
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
-            "private": "Private Space"
+            "private": "Private Space",
+            "homesettings": "Default home app"
           },
           "anyOf": [
             {
@@ -4530,7 +4555,8 @@
                 "torch",
                 "locklayout",
                 "work",
-                "private"
+                "private",
+                "homesettings"
               ]
             },
             {
@@ -4550,7 +4576,7 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Swipe down"
         },
         "labelSize": {
@@ -4826,7 +4852,8 @@
             "power": "Power menu",
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
-            "private": "Private Space"
+            "private": "Private Space",
+            "homesettings": "Default home app"
           },
           "anyOf": [
             {
@@ -4852,7 +4879,8 @@
                 "torch",
                 "locklayout",
                 "work",
-                "private"
+                "private",
+                "homesettings"
               ]
             },
             {
@@ -4872,7 +4900,7 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Double tap + swipe up"
         },
         "fillFromBottom": {

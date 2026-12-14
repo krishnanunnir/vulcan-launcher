@@ -1,0 +1,77 @@
+package dev.vulcanlauncher
+
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.content.Context
+import android.database.Cursor
+import android.database.MatrixCursor
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import android.provider.OpenableColumns
+import java.io.File
+import java.io.FileNotFoundException
+
+/**
+ * "Send a backup": read-only and unexported, as [PersonaCardProvider]. Android grants the chosen app read access to the
+ * one backup file it was sent; each send replaces it, and home clears it when it starts.
+ */
+class BackupProvider : ContentProvider() {
+    companion object {
+        private val NAME = Regex("vulcan-backup-\\d{8}-\\d{4}\\.json")
+
+        private fun dir(context: Context) = File(context.cacheDir, "backup-send")
+
+        /** Writes [bytes] as [name] (a `vulcan-backup-yyyyMMdd-HHmm.json`), in place of the last one sent. */
+        internal fun save(context: Context, name: String, bytes: ByteArray): Uri {
+            require(NAME.matches(name))
+            clear(context)
+            File(dir(context).apply { mkdirs() }, name).writeBytes(bytes)
+            return Uri.Builder().scheme("content").authority("${context.packageName}.backups").appendPath(name).build()
+        }
+
+        internal fun clear(context: Context) {
+            dir(context).listFiles()?.forEach { it.delete() }
+        }
+    }
+
+    override fun onCreate() = true
+
+    private fun file(uri: Uri): File? {
+        val ctx = context ?: return null
+        val name = uri.lastPathSegment.orEmpty()
+        if (uri.authority != "${ctx.packageName}.backups" || uri.pathSegments.size != 1 || !NAME.matches(name))
+            return null
+        return File(dir(ctx), name).takeIf { it.isFile }
+    }
+
+    override fun getType(uri: Uri): String? = if (file(uri) != null) "application/json" else null
+
+    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+        if (mode != "r") throw FileNotFoundException("Read only")
+        val f = file(uri) ?: throw FileNotFoundException()
+        return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY)
+    }
+
+    override fun query(
+        uri: Uri,
+        projection: Array<out String>?,
+        selection: String?,
+        selectionArgs: Array<out String>?,
+        sortOrder: String?,
+    ): Cursor {
+        val columns =
+            (projection ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE))
+                .filter { it == OpenableColumns.DISPLAY_NAME || it == OpenableColumns.SIZE }
+                .toTypedArray()
+        val f = file(uri) ?: return MatrixCursor(columns)
+        return MatrixCursor(columns).apply {
+            addRow(columns.map { if (it == OpenableColumns.DISPLAY_NAME) f.name else f.length() })
+        }
+    }
+
+    override fun insert(uri: Uri, values: ContentValues?): Uri? = throw UnsupportedOperationException()
+
+    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
+
+    override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
+}

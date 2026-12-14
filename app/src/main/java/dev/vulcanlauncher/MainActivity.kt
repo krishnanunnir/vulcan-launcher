@@ -430,6 +430,9 @@ class MainActivity : VulcanActivity() {
         // Overlap PackageManagerService getActivityList Binder IPC with Store/Looks/widget host initialization.
         val prefetchedApps = AppRepo.prefetchApps(launcherApps, um)
         store = Store(this)
+        // The last backup sent to another app: it has read it by now.
+        val app = applicationContext
+        autoBackupWorker.execute { runCatching { BackupProvider.clear(app) } }
         repo = AppRepo(this, store, launcherApps, um)
         looks = Looks(this)
         looks.adoptDefaults(upgrade = !store.isNew)
@@ -980,7 +983,7 @@ class MainActivity : VulcanActivity() {
         }
     }
 
-    /** Remove and Uninstall, shown at the top while an item is dragged. */
+    /** Remove, App info and Uninstall, shown at the top while an item is dragged. */
     private fun dropBar(): LinearLayout {
         return LinearLayout(this).apply {
             visibility = View.GONE
@@ -988,9 +991,9 @@ class MainActivity : VulcanActivity() {
             alpha = 0f
             val p = (12 * dp).toInt()
             setPadding(p, p, p, p)
-            // As in Launcher3: Remove (Cancel from the drawer), and Uninstall for apps that can be. App info is in the
-            // menu.
-            listOf("remove", "uninstall").forEach {
+            // As in Launcher3: Remove (Cancel from the drawer), App info for anything from an app, and Uninstall for
+            // apps that can be. Children are found by their place (DragController.startDrag).
+            listOf("remove", "info", "uninstall").forEach {
                 addView(
                     drag.dropTarget(it),
                     LinearLayout.LayoutParams(-2, (48 * dp).toInt()).apply { setMargins(p / 2, 0, p / 2, 0) },
@@ -1242,6 +1245,8 @@ class MainActivity : VulcanActivity() {
         // Every resume, not only the first: a restyle or memory pressure may have emptied the cache since. Last, so a
         // rebuild above can't drop it with the views it replaced.
         afterLayout(root) { repo.warm { resumed } }
+        // Settings asked for from outside: App info, Vulcan's icon shortcut or a backup opened from another app.
+        EntryActivity.take()?.let { (page, opened) -> showSettings(page, opened = opened) }
     }
 
     /** Takes [items] from the store, where PinActivity may have added something meanwhile. */
@@ -1938,6 +1943,20 @@ class MainActivity : VulcanActivity() {
     // ponytail: a locked Private Space's icons vanish but keep their cells (like an app on an unmounted SD card).
     fun addToHome(a: App, quiet: Boolean = false) =
         addItem(Item(0, 0, 0, sub, sub, pkg = a.pkg, cls = a.cls, user = a.serial), quiet)
+
+    /** Apps ticked in one list ([keys]), each on the next free spot from the current page on, in one layout edit. */
+    fun addApps(keys: List<String>) {
+        val apps =
+            keys.mapNotNull(repo.apps::get).map {
+                Item(0, 0, 0, sub, sub, pkg = it.pkg, cls = it.cls, user = it.serial)
+            }
+        if (apps.isEmpty()) return
+        // ponytail: apps past the last possible page (MAX_PAGES) are left out with no word; add a count if it happens.
+        val (next, n) = pageLayout.withAll(apps, looks.cols * sub, looks.rows * sub, workspace.current)
+        if (n == 0) return toast(R.string.no_room)
+        editLayout { next }
+        toast(resources.getQuantityString(R.plurals.apps_added, n, n))
+    }
 
     @Suppress("DEPRECATION")
     fun applyBar() {

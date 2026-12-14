@@ -58,6 +58,13 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="market" />
         </intent>
+        <!-- Maps and video apps, offered by drawer search with "Offer a web search" (DrawerSearch.elsewhereHits). -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
+        </intent>
+        <package android:name="com.google.android.youtube" />
+        <package android:name="app.revanced.android.youtube" />
     </queries>
 
     <application
@@ -82,6 +89,31 @@
                 <category android:name="android.intent.category.HOME" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity>
+
+        <!-- The ways in from outside: the settings button on Android's App info page, the icon shortcuts, and a
+             backup opened or shared from another app. Shows nothing; ignores what it's sent past the one content: URI,
+             and only brings home up with a request of its own, so settings stays unexported. -->
+        <activity
+            android:name=".EntryActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter android:label="@string/open_backup_label">
+                <action android:name="android.intent.action.VIEW" />
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/json" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>
 
@@ -120,6 +152,13 @@
         <provider
             android:name=".PersonaCardProvider"
             android:authorities="${applicationId}.persona-cards"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
+        <!-- "Send a backup": only the app it is sent to receives temporary read access to the one file. -->
+        <provider
+            android:name=".BackupProvider"
+            android:authorities="${applicationId}.backups"
             android:exported="false"
             android:grantUriPermissions="true" />
 
