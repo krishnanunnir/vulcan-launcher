@@ -124,6 +124,25 @@ fun dockPaddingOf(v: String): Pair<Int, Int> {
     return n[0].coerceIn(0, DOCK_PAD_X_STEPS.last()) to n[1].coerceIn(0, DOCK_PAD_Y_STEPS.last())
 }
 
+/**
+ * The long-press menu's optional actions (popupItems), each shown or not for icons on home and in the drawer, stored as
+ * "uninstall.home,store.drawer".
+ */
+val POPUP_ITEMS = listOf("uninstall", "store", "hide", "widgets", "saveApk")
+val POPUP_PLACES = listOf("home", "drawer")
+private val POPUP_TOKENS = POPUP_ITEMS.flatMap { i -> POPUP_PLACES.map { "$i.$it" } }
+const val POPUP_ITEMS_DEFAULT =
+    "uninstall.home,uninstall.drawer,store.home,store.drawer,hide.drawer,widgets.home,widgets.drawer"
+
+/** The actions a stored popupItems value shows; unknown tokens are skipped. */
+fun popupItemsOf(v: String): Set<String> = v.split(',').filter { it in POPUP_TOKENS }.toSet()
+
+/** [shown] as a popupItems value, in a fixed order. */
+fun popupItemsValue(shown: Set<String>): String = POPUP_TOKENS.filter { it in shown }.joinToString(",")
+
+/** Whether [v] is a popupItems value: tokens only (none at all is fine). */
+fun popupItemsValid(v: String): Boolean = v.isEmpty() || v.split(',').all { it in POPUP_TOKENS }
+
 private fun onOff(
     group: String,
     key: String,
@@ -401,13 +420,20 @@ val LOOKS =
             info = R.string.set_hideClock_info,
         ),
         // "solid": painted in the theme's background instead of showing the wallpaper, the navigation bar too.
+        // "shadow": the wallpaper with a soft shade at the top and bottom edges, so the bars' icons read (Nova's Show
+        // shadow).
         Choice(
             HOME,
             "statusBar",
             R.string.set_statusBar,
             "show",
-            listOf("show", "solid", "hide"),
-            listOf(R.string.statusBar_show, R.string.statusBar_solid, R.string.statusBar_hide),
+            listOf("show", "shadow", "solid", "hide"),
+            listOf(
+                R.string.statusBar_show,
+                R.string.statusBar_shadow,
+                R.string.statusBar_solid,
+                R.string.statusBar_hide,
+            ),
         ),
         // "auto": dark or light, whichever reads on the wallpaper (or the solid bar). "off" is Light, "on" Dark.
         Choice(
@@ -462,6 +488,15 @@ val LOOKS =
         onOff(DOCK_GROUP, "dockShadow", R.string.set_dockShadow, false),
         onOff(DOCK_GROUP, "dockOverlay", R.string.set_dockOverlay, false, R.string.set_dockOverlay_info),
         onOff(DOCK_GROUP, "dockInfinite", R.string.set_dockInfinite, false, R.string.set_dockInfinite_info),
+        // Nova's Remember position (off: "first") and Automatically close ("close").
+        Choice(
+            DOCK_GROUP,
+            "dockAfterLaunch",
+            R.string.set_dockAfterLaunch,
+            "stay",
+            listOf("stay", "first", "close"),
+            listOf(R.string.dockAfterLaunch_stay, R.string.dockAfterLaunch_first, R.string.dockAfterLaunch_close),
+        ),
         Choice(
             DRAWER,
             "drawerStyle",
@@ -685,6 +720,18 @@ val LOOKS =
         ),
         onOff(LOOK, "popupShortcuts", R.string.set_popupShortcuts, true),
         onOff(LOOK, "popupNotifications", R.string.set_popupNotifications, true),
+        // Nova's Card background off is "separate"; its 8 dp corners "square".
+        Choice(
+            LOOK,
+            "popupStyle",
+            R.string.set_popupStyle,
+            "rounded",
+            listOf("rounded", "separate", "square"),
+            listOf(R.string.popupStyle_rounded, R.string.popupStyle_separate, R.string.popupStyle_square),
+        ),
+        // Any list of POPUP_ITEMS tokens (Choice.accepts): the one value here is the default.
+        Choice(LOOK, "popupItems", R.string.set_popupItems, POPUP_ITEMS_DEFAULT, listOf(POPUP_ITEMS_DEFAULT)),
+        onOff(LOOK, "dragZoom", R.string.set_dragZoom, false, R.string.set_dragZoom_info),
         onOff(LOOK, "undoBar", R.string.set_undoBar, true),
         Choice(LOOK, "nightMode", R.string.set_nightMode, "system", NIGHT_MODES, NIGHT_MODE_NAMES),
         Choice(LOOK, "nightStart", R.string.set_nightStart, "20", range(0, 23), shown = range(0, 23).map { "$it:00" }),
@@ -805,7 +852,8 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                         "dockBg+dockColor+dockAlpha+dockShadow",
                         "dockBehindNav",
                     ),
-                R.string.sec_dock_behavior to listOf("swipeIndicator", "dockOverlay", "dockInfinite"),
+                R.string.sec_dock_behavior to
+                    listOf("swipeIndicator", "dockOverlay", "dockInfinite", "dockAfterLaunch"),
             ),
         DRAWER to
             listOf(
@@ -851,7 +899,8 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                 R.string.sec_icons to listOf("iconPack+themedIcons+autogen", "shape+reshape+normalize+iconShadow"),
                 R.string.sec_colors_night to listOf("accent", "@colors", "nightMode+nightStart+nightEnd"),
                 R.string.sec_motion_blur to listOf("launchAnim", "wiggle", "blur"),
-                R.string.sec_popups to listOf("popupShortcuts", "popupNotifications", "undoBar"),
+                R.string.sec_popups to
+                    listOf("popupShortcuts", "popupNotifications", "popupStyle", "popupItems", "dragZoom", "undoBar"),
             ),
         NOW to
             listOf(

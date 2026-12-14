@@ -124,7 +124,8 @@
           "keys": [
             "swipeIndicator",
             "dockOverlay",
-            "dockInfinite"
+            "dockInfinite",
+            "dockAfterLaunch"
           ],
           "title": "Advanced"
         }
@@ -267,6 +268,9 @@
           "keys": [
             "popupShortcuts",
             "popupNotifications",
+            "popupStyle",
+            "popupItems",
+            "dragZoom",
             "undoBar"
           ],
           "title": "Menus & popups"
@@ -1959,13 +1963,15 @@
           "default": "show",
           "x-names": {
             "show": "Show",
+            "shadow": "Shadow",
             "solid": "Solid",
             "hide": "Hide"
           },
-          "description": "Home screen. Values: show (Show), solid (Solid), hide (Hide).",
+          "description": "Home screen. Values: show (Show), shadow (Shadow), solid (Solid), hide (Hide).",
           "title": "Notification bar",
           "enum": [
             "show",
+            "shadow",
             "solid",
             "hide"
           ]
@@ -2639,6 +2645,21 @@
           "description": "Dock. Values: on (On), off (Off).",
           "title": "Infinite scroll"
         },
+        "dockAfterLaunch": {
+          "default": "stay",
+          "x-names": {
+            "stay": "Stay as is",
+            "first": "First page",
+            "close": "Close dock"
+          },
+          "description": "Dock. Values: stay (Stay as is), first (First page), close (Close dock).",
+          "title": "After opening an app",
+          "enum": [
+            "stay",
+            "first",
+            "close"
+          ]
+        },
         "drawerStyle": {
           "default": "grid",
           "x-names": {
@@ -2692,6 +2713,57 @@
           ],
           "description": "Look & feel. Values: on (On), off (Off).",
           "title": "Notifications in long-press menu"
+        },
+        "popupStyle": {
+          "default": "rounded",
+          "x-names": {
+            "rounded": "Rounded",
+            "separate": "Separate",
+            "square": "Square"
+          },
+          "description": "Look & feel. Values: rounded (Rounded), separate (Separate), square (Square).",
+          "title": "Popup style",
+          "enum": [
+            "rounded",
+            "separate",
+            "square"
+          ]
+        },
+        "popupItems": {
+          "default": "uninstall.home,uninstall.drawer,store.home,store.drawer,hide.drawer,widgets.home,widgets.drawer",
+          "anyOf": [
+            {
+              "enum": [
+                "uninstall.home,uninstall.drawer,store.home,store.drawer,hide.drawer,widgets.home,widgets.drawer"
+              ]
+            },
+            {
+              "type": "string",
+              "pattern": "^((uninstall|store|hide|widgets|saveApk)\\.(home|drawer)(,(uninstall|store|hide|widgets|saveApk)\\.(home|drawer))*)?$"
+            }
+          ],
+          "description": "Look & feel. The long-press menu's optional actions, as action.place tokens joined by commas (empty: none). Actions: uninstall, store, hide, widgets, saveApk; places: home, drawer.",
+          "title": "Popup actions"
+        },
+        "dragZoom": {
+          "default": "off",
+          "x-names": {
+            "off": "Off",
+            "on": "On"
+          },
+          "anyOf": [
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
+          ],
+          "description": "Look & feel. Values: on (On), off (Off).",
+          "title": "Zoom out while dragging"
         },
         "g_rotateCw": {
           "default": "none",

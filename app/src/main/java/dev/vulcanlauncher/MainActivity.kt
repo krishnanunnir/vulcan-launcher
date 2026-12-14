@@ -39,6 +39,7 @@ import dev.vulcanlauncher.home.HomeChrome
 import dev.vulcanlauncher.home.HomeMenus
 import dev.vulcanlauncher.home.HomeRoot
 import dev.vulcanlauncher.home.Indicator
+import dev.vulcanlauncher.home.LayoutLock
 import dev.vulcanlauncher.home.Lifetime
 import dev.vulcanlauncher.home.NowAhead
 import dev.vulcanlauncher.home.NowPanel
@@ -159,6 +160,7 @@ class MainActivity : VulcanActivity() {
         const val REQ_HOME = 10
         const val REQ_ACTION_SHORTCUT = 11
         const val REQ_VOICE = 12
+        const val REQ_SAVE_APK = 13
         /** The live launcher activity, for the on-device check (androidTest/DeviceCheck). */
         var running: java.lang.ref.WeakReference<MainActivity>? = null
         private val autoBackupWorker =
@@ -285,6 +287,7 @@ class MainActivity : VulcanActivity() {
     val viewItems = HashMap<View, Item>()
     val folderFx = FolderFx(this)
     val homeMenus = HomeMenus(this)
+    val layoutLock = LayoutLock(this)
     val drag = DragController(this)
     val barHidden
         get() = chrome.barHidden
@@ -348,7 +351,7 @@ class MainActivity : VulcanActivity() {
         get() = m3.primary
 
     val locked
-        get() = looks.on("lockLayout")
+        get() = layoutLock.locked
 
     val landscape
         get() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -1019,7 +1022,22 @@ class MainActivity : VulcanActivity() {
             if (looks.str("statusBar") == "solid")
                 listOf(Gravity.TOP, Gravity.BOTTOM).map { View(this).apply { setBackgroundColor(m3.surface) } to it }
             else emptyList()
+        // "Shadow" (Nova's Show shadow): a shade fading in from the top and bottom edges, under home's icons.
+        val shade =
+            if (looks.str("statusBar") == "shadow")
+                listOf(Gravity.TOP, Gravity.BOTTOM).map { g ->
+                    View(this).apply {
+                        background =
+                            android.graphics.drawable.GradientDrawable(
+                                if (g == Gravity.TOP) android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM
+                                else android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
+                                intArrayOf(0x66000000, 0),
+                            )
+                    } to g
+                }
+            else emptyList()
         return HomeRoot(this).apply {
+            shade.forEach { (v, g) -> addView(v, FrameLayout.LayoutParams(-1, 0, g)) }
             addView(content)
             solid.forEach { (v, g) -> addView(v, FrameLayout.LayoutParams(-1, 0, g)) }
             addView(drag.dropBar, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
@@ -1042,6 +1060,12 @@ class MainActivity : VulcanActivity() {
                 content.setPadding(ins.systemWindowInsetLeft, top, ins.systemWindowInsetRight, if (behind) 0 else bars)
                 solid.forEach { (v, g) ->
                     v.layoutParams = v.layoutParams.apply { height = if (g == Gravity.TOP) top else bars }
+                }
+                shade.forEach { (v, g) ->
+                    v.layoutParams =
+                        v.layoutParams.apply {
+                            height = if (g == Gravity.TOP) top + (64 * dp).toInt() else bars + (96 * dp).toInt()
+                        }
                 }
                 dockBox.setPadding(0, 0, 0, if (behind) bars else 0)
                 val kb = maxOf(0, ins.systemWindowInsetBottom - bars)
@@ -1159,6 +1183,9 @@ class MainActivity : VulcanActivity() {
             }
         }
         if ((overlay?.view as? NowPanel)?.isClosing == true) closeOverlay(animate = false)
+        // The screen went off: a layout unlocked for now locks again (an app's launch does it in launch()).
+        if (!getSystemService(android.os.PowerManager::class.java).isInteractive) layoutLock.relock()
+        chrome.leftHome()
         chrome.reconcile(snapAnimations = true)
         // An ordinary app switch keeps every icon, the icon pack and the drawer as they are, so coming back and opening
         // the drawer decodes nothing (#218); the Now page is built afresh on resume anyway. Eviction waits for
@@ -1222,6 +1249,7 @@ class MainActivity : VulcanActivity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        chrome.backHome()
         // A copy opened from another launcher before Vulcan became the default one.
         if (handOffToHome()) return
         val firstResume = !coldResumed
@@ -2050,6 +2078,7 @@ class MainActivity : VulcanActivity() {
                         if (pickingDocument?.let { welcome?.picked(it, uri) } != true) restarted()
                     }
                     .also { pickingDocument = null }
+            REQ_SAVE_APK -> homeMenus.apkPicked(data?.data?.takeIf { ok })
             REQ_VOICE ->
                 data
                     ?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)

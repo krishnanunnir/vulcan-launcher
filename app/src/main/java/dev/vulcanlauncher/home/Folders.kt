@@ -691,6 +691,18 @@ fun MainActivity.openFolder(item: Item) {
                 },
         icon = (views[item] as? IconView)?.image,
         anchorSpot = Triple(item.page, item.x, item.y),
+        // Locked: the name opens the lock sheet, and unlocking opens the folder again, its name editable.
+        onLockedTitle =
+            if (locked) {
+                {
+                    layoutLock.ask {
+                        closeOverlay(animate = false)
+                        items
+                            .firstOrNull { it.folder && it.page == folder.page && it.x == folder.x && it.y == folder.y }
+                            ?.let { openFolder(it) }
+                    }
+                }
+            } else null,
         more =
             if (locked) null
             else
@@ -808,6 +820,7 @@ fun MainActivity.openFolderWindow(
     anchorSpot: Triple<Int, Int, Int>? = null,
     more: ((View) -> Unit)? = null,
     reload: (() -> List<Item>?)? = null,
+    onLockedTitle: (() -> Unit)? = null,
     payload: (Int, Item) -> Any?,
 ) {
     val anchor = icon?.takeIf { it.isLaidOut }?.let(homeMenus::screenRect)
@@ -1094,6 +1107,7 @@ fun MainActivity.openFolderWindow(
             setPadding(side, (4 * dp).toInt(), side, (4 * dp).toInt())
             // Folder title None hides it here (#87), and its ⋮ with it (#93). Long-press Edit still renames.
             if (!showTitle) visibility = View.GONE
+            if (onLockedTitle != null) setOnClickListener { onLockedTitle() }
         }
     // As Nova: the folder's own menu (⋮) sits at the end of its name, vertically aligned with the title.
     val footer =

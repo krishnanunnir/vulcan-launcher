@@ -567,6 +567,8 @@ private val NOVA_SWITCHES =
         "popup_menu_include_notifications" to "popupNotifications",
         "show_undo_bar" to "undoBar",
         "home_button_action_default_page_only" to "homeFirst",
+        // Look & feel › Drop targets: the page zooms out as a drag starts.
+        "show_drop_targets" to "dragZoom",
     )
 
 /** Nova's page effects by name, with Vulcan's; NONE (no effect) is the plain slide. */
@@ -662,6 +664,12 @@ fun novaLooks(values: Map<String, String>): Map<String, String> = buildMap {
     set("rememberPosition", mapOf("false" to "on", "true" to "off")[v("drawer_user_reset")])
     // An auto-closing dock writes dock_enable=false each time it closes after a launch; the dock is still there.
     if (v("dock_autoclose") == "true") set("dock", "on")
+    // Dock › Automatically close, else Remember position (off: back to the first page).
+    set(
+        "dockAfterLaunch",
+        if (v("dock_autoclose") == "true") "close"
+        else mapOf("true" to "stay", "false" to "first")[v("dock_remember_position")],
+    )
     // Icon layout: home's sets the size the dock, drawer and folders take when they match it.
     val home = novaCells(v("desktop_cellspecs"))
     home?.let { c ->
@@ -756,6 +764,8 @@ fun novaLooks(values: Map<String, String>): Map<String, String> = buildMap {
             v("screen_orientation")],
     )
     set("statusBar", mapOf("true" to "show", "false" to "hide")[v("show_notification_bar")])
+    // Desktop › Screen-edge shadow, under a shown bar.
+    if (v("dock_show_shadow") == "true" && v("show_notification_bar") != "false") set("statusBar", "shadow")
     set("darkStatusIcons", mapOf("AUTO" to "auto", "ON" to "on", "OFF" to "off")[v("notification_bar_dark_icons")])
     set(
         "hideClock",

@@ -68,6 +68,7 @@ import dev.vulcanlauncher.settings.ICON_PACK_PAGE
 import dev.vulcanlauncher.settings.badgesPage
 import dev.vulcanlauncher.settings.colorsPage
 import dev.vulcanlauncher.settings.contributorsPage
+import dev.vulcanlauncher.settings.dockAfterLaunchRow
 import dev.vulcanlauncher.settings.dockBackgroundRow
 import dev.vulcanlauncher.settings.dockIconsLayoutRow
 import dev.vulcanlauncher.settings.drawerFastScrollRow
@@ -103,6 +104,8 @@ import dev.vulcanlauncher.settings.lookNightModeRow
 import dev.vulcanlauncher.settings.nowPage
 import dev.vulcanlauncher.settings.pasteStyle
 import dev.vulcanlauncher.settings.pickTheme
+import dev.vulcanlauncher.settings.popupItemsRow
+import dev.vulcanlauncher.settings.popupStyleRow
 import dev.vulcanlauncher.settings.searchEngineRow
 import dev.vulcanlauncher.settings.shareStyle
 import dev.vulcanlauncher.settings.sheetToggle
@@ -900,6 +903,7 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
             // Consolidated Dock subpage rows (HomeSheets.kt)
             "dockCols+dockPages+dockIconSize+dockLabels+dockPadding" -> dockIconsLayoutRow()
             "dockBg+dockColor+dockAlpha+dockShadow" -> dockBackgroundRow()
+            "dockAfterLaunch" -> dockAfterLaunchRow()
             // Consolidated App drawer rows (DrawerSheets.kt)
             "drawerStyle+drawerAlpha+drawerTheme" -> drawerStyleOpacityRow()
             "drawerCols+drawerRows+drawerIconSize+drawerLabels+drawerLabelSize" -> drawerGridIconsRow()
@@ -916,6 +920,8 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
             "shape+reshape+normalize+iconShadow" -> lookIconShapeRow()
             "nightMode+nightStart+nightEnd" -> lookNightModeRow()
             "launchAnim" -> lookAppAnimRow()
+            "popupStyle" -> popupStyleRow()
+            "popupItems" -> popupItemsRow()
             // Consolidated Search & Gestures rows (SearchNowSheets.kt, GestureSheets.kt)
             "searchEngine" -> searchEngineRow()
             "homeFirst" -> homeFirstRow()

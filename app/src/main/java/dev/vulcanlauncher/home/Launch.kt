@@ -30,6 +30,7 @@ fun MainActivity.open(item: Item, v: View?) {
                     Intent().setComponent(ComponentName(item.pkg, item.cls)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                     launchOptions(v),
                 )
+                leftForApp()
             } catch (e: Exception) {
                 unavailableToast(item) ?: toast(R.string.cant_open_activity)
             }
@@ -77,6 +78,16 @@ fun MainActivity.launch(a: App, v: View?) {
     }
     store.countLaunch(target.key)
     if (drawerOrNull?.visible == true && looks.on("closeAfterLaunch")) drawerOrNull?.hide()
+    leftForApp()
+}
+
+/**
+ * An app or shortcut opened from home or the drawer: a layout unlocked for now locks again, and the dock follows
+ * dockAfterLaunch once home is gone (HomeChrome.leftHome).
+ */
+private fun MainActivity.leftForApp() {
+    layoutLock.relock()
+    chrome.launched()
 }
 
 /**
@@ -99,6 +110,7 @@ fun PendingIntent.sendAllowed() {
 
 fun MainActivity.startShortcut(pkg: String, id: String, user: UserHandle, v: View?) {
     runCatching { launcherApps.startShortcut(pkg, id, bounds(v), launchOptions(v), user) }
+        .onSuccess { leftForApp() }
         .onFailure {
             android.util.Log.w("Vulcan", "can't start shortcut $pkg/$id", it)
             toast(R.string.shortcut_unavailable)

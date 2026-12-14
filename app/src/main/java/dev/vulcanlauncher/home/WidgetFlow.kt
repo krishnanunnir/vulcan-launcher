@@ -330,7 +330,7 @@ class WidgetFlow(private val a: MainActivity) {
     ) {
         // Here, not in each menu: a gesture or an action shortcut can ask for it too. A Now card isn't the home layout.
         if (a.locked && target != WidgetTarget.NOW) {
-            a.toast(R.string.layout_locked)
+            a.layoutLock.ask()
             return
         }
         widgetTarget = target

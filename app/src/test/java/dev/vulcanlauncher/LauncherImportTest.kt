@@ -323,6 +323,29 @@ class LauncherImportTest {
             mapOf("drawerStyle" to "pages", "nightMode" to "schedule"),
             novaLooks(mapOf("drawer_style" to "HORIZONTAL_PAGINATED", "night_mode" to "CUSTOM")),
         )
+        // Screen-edge shadow under a shown bar; the dock's Automatically close wins over Remember position.
+        assertEquals(
+            mapOf("statusBar" to "shadow", "dock" to "on", "dockAfterLaunch" to "close", "dragZoom" to "on"),
+            novaLooks(
+                mapOf(
+                    "dock_show_shadow" to "true",
+                    "show_notification_bar" to "true",
+                    "dock_autoclose" to "true",
+                    "dock_remember_position" to "true",
+                    "show_drop_targets" to "true",
+                ),
+            ),
+        )
+        assertEquals(
+            mapOf("statusBar" to "hide", "dockAfterLaunch" to "first"),
+            novaLooks(
+                mapOf(
+                    "dock_show_shadow" to "true",
+                    "show_notification_bar" to "false",
+                    "dock_remember_position" to "false",
+                ),
+            ),
+        )
         val groups =
             listOf(
                 NovaGroup(1, "Apps", "TAB_APPS", 0, 262914),

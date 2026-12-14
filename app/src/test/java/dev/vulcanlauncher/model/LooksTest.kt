@@ -180,12 +180,33 @@ class LooksTest {
         assertEquals(GESTURE_KEYS.toSet() - setOf("g_swipeUp", "g_swipeRight") + setOf("homeButton", "homeFirst"), live)
     }
 
+    @Test
+    fun popupActionsAreTokensPerPlace() {
+        val default = popupItemsOf(POPUP_ITEMS_DEFAULT)
+        assertTrue("hide.drawer" in default && "hide.home" !in default && "saveApk.home" !in default)
+        // Stored in one fixed order, whatever order they were ticked in; unknown tokens are dropped.
+        assertEquals("uninstall.drawer,saveApk.home", popupItemsValue(setOf("saveApk.home", "uninstall.drawer")))
+        assertEquals(setOf("store.home"), popupItemsOf("store.home,bogus,close.drawer"))
+        assertEquals(POPUP_ITEMS_DEFAULT, popupItemsValue(default))
+        val c = choiceOf("popupItems")!!
+        assertTrue(c.accepts("") && c.accepts("saveApk.drawer") && c.accepts(POPUP_ITEMS_DEFAULT))
+        assertTrue(!c.accepts("relaunch.home") && !c.accepts("store") && !c.accepts("store.home,"))
+    }
+
+    @Test
+    fun closingTheDockNeedsAWayToShowItAgain() {
+        assertTrue(!togglesDock { "none" })
+        assertTrue(togglesDock { if (it == "homeButton") "toggledock" else "none" })
+        assertTrue(togglesDock { if (it == "g_swipeDown") "toggledock" else "none" })
+    }
+
     private companion object {
+        // 135 for Nova parity S5 (dockAfterLaunch, popupStyle, popupItems, dragZoom), the owner's yes 2026-12-14;
         // 131 for v0.36.2 Nova parity (folderScroll, folderIconSize, folderIconColor, dockPadding, dockInfinite,
         // isolateTabs), the owner's yes 2026-12-14; 125 for folderLabelFont & folderLabelColor, the owner's yes
         // 2026-12-07; 123 for the search result switches (#135), the owner's yes 2026-11-27; 120 for Widget padding
         // (#121), the owner's yes 2026-11-24; 118 since Pages and Default page are the layout's (2026-11-27)
-        const val SETTINGS_BUDGET = 131
+        const val SETTINGS_BUDGET = 135
         const val MAX_SECTION_ROWS = 8
     }
 
