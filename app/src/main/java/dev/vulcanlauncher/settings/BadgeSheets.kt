@@ -278,7 +278,9 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
         val sizeKey = looks[sizeChoice]
         val scale = badgeScaleOf(sizeKey)
         val colorKey = looks[colorChoice]
-        val badgeColor = looks.color("badgeColor")
+        // "From the app icon": the samples show each in their own icon's colour, the cards in the default red.
+        val fromIcon = colorKey == "match"
+        val badgeColor = if (fromIcon) Color.parseColor(colorChoice.default) else looks.color("badgeColor")
 
         // 1. Live 3-icon wallpaper preview
         val samples =
@@ -312,7 +314,7 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
                                                     pos,
                                                     shape,
                                                     scale,
-                                                    badgeColor,
+                                                    if (fromIcon) tint else badgeColor,
                                                     count,
                                                     avatar = idx == 0,
                                                 ),
@@ -499,7 +501,7 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
                     },
                 )
                 addView(
-                    visualCardGrid(shapeCards, shapeIdx, columns = 3, enabled = enabled) { idx ->
+                    visualCardGrid(shapeCards, shapeIdx, columns = 4, enabled = enabled) { idx ->
                         applyChoice(shapeChoice, shapeChoice.values[idx])
                         renderAll()
                     },

@@ -143,8 +143,20 @@ private fun onOff(
         reload = reload,
     )
 
-private fun sizes(group: String, key: String, title: Int, default: String = "48") =
-    Choice(group, key, title, default, range(32, 96, 4), shown = range(32, 96, 4).map { "$it dp" })
+/** An icon size in dp; with [home], "Same as home screen" first, as the folder, dock and drawer sizes offer. */
+private fun sizes(group: String, key: String, title: Int, default: String = "48", home: Boolean = false) =
+    range(32, 96, 4).let { r ->
+        val h = if (home) listOf("home") else emptyList()
+        Choice(
+            group,
+            key,
+            title,
+            default,
+            h + r,
+            h.map { R.string.labelSize_home } + r.map { 0 },
+            shown = h.map { "" } + r.map { "$it dp" },
+        )
+    }
 
 /** As Nova, each icon layout has its own label size; "home" follows the home screen's. */
 /** [off]: an "Off" value last, hiding the labels (folders, #94). */
@@ -247,7 +259,7 @@ val PAGE_CHOICES = listOf(PAGES_CHOICE, DEFAULT_PAGE_CHOICE)
 
 val LOOKS =
     listOf(
-        Choice(HOME, "cols", R.string.set_cols, "5", range(3, 12)),
+        Choice(HOME, "cols", R.string.set_cols, "5", range(2, 12)),
         Choice(HOME, "rows", R.string.set_rows, "6", range(3, 12)),
         onOff(HOME, "subgrid", R.string.set_subgrid, false, R.string.set_subgrid_info),
         sizes(HOME, "iconSize", R.string.set_iconSize, "64"),
@@ -378,16 +390,34 @@ val LOOKS =
             shown = range(0, 200, 25).map { "$it%" },
         ),
         onOff(HOME, "autoAdd", R.string.set_autoAdd, false),
-        onOff(HOME, "hideClock", R.string.set_hideClock, false, R.string.set_hideClock_info),
+        // As Nova: on every page, or only the default one (where a clock widget usually sits).
+        Choice(
+            HOME,
+            "hideClock",
+            R.string.set_hideClock,
+            "off",
+            listOf("off", "page", "on"),
+            listOf(R.string.off, R.string.action_defaultpage, R.string.hideClock_on),
+            info = R.string.set_hideClock_info,
+        ),
+        // "solid": painted in the theme's background instead of showing the wallpaper, the navigation bar too.
         Choice(
             HOME,
             "statusBar",
             R.string.set_statusBar,
             "show",
-            listOf("show", "hide"),
-            listOf(R.string.statusBar_show, R.string.statusBar_hide),
+            listOf("show", "solid", "hide"),
+            listOf(R.string.statusBar_show, R.string.statusBar_solid, R.string.statusBar_hide),
         ),
-        onOff(HOME, "darkStatusIcons", R.string.set_darkStatusIcons, false),
+        // "auto": dark or light, whichever reads on the wallpaper (or the solid bar). "off" is Light, "on" Dark.
+        Choice(
+            HOME,
+            "darkStatusIcons",
+            R.string.set_darkStatusIcons,
+            "auto",
+            listOf("auto", "off", "on"),
+            listOf(R.string.darkStatusIcons_auto, R.string.darkStatusIcons_off, R.string.darkStatusIcons_on),
+        ),
         // Portrait by default: landscape is opt-in (a phone grid held sideways is cramped).
         Choice(
             HOME,
@@ -398,9 +428,9 @@ val LOOKS =
             listOf(R.string.orientation_portrait, R.string.orientation_auto, R.string.orientation_landscape),
         ),
         onOff(DOCK_GROUP, "dock", R.string.set_dock, true),
-        Choice(DOCK_GROUP, "dockCols", R.string.set_dockCols, "5", range(3, 9)),
-        Choice(DOCK_GROUP, "dockPages", R.string.set_dockPages, "1", range(1, 3)),
-        sizes(DOCK_GROUP, "dockIconSize", R.string.set_dockIconSize, "64"),
+        Choice(DOCK_GROUP, "dockCols", R.string.set_dockCols, "5", range(2, 9)),
+        Choice(DOCK_GROUP, "dockPages", R.string.set_dockPages, "1", range(1, 5)),
+        sizes(DOCK_GROUP, "dockIconSize", R.string.set_dockIconSize, "home", home = true),
         onOff(DOCK_GROUP, "dockLabels", R.string.set_dockLabels, false),
         Choice(
             DOCK_GROUP,
@@ -463,7 +493,7 @@ val LOOKS =
         Choice(DRAWER, "drawerCols", R.string.set_drawerCols, "4", range(3, 12)),
         // As Nova: rows size the cells in every grid style, not just pages.
         Choice(DRAWER, "drawerRows", R.string.set_drawerRows, "6", range(3, 12)),
-        sizes(DRAWER, "drawerIconSize", R.string.set_drawerIconSize, "60"),
+        sizes(DRAWER, "drawerIconSize", R.string.set_drawerIconSize, "60", home = true),
         onOff(DRAWER, "drawerLabels", R.string.set_drawerLabels, true),
         labelSize(DRAWER, "drawerLabelSize"),
         Choice(
@@ -530,8 +560,8 @@ val LOOKS =
             "folderRadius",
             R.string.set_folderRadius,
             "28",
-            range(0, 32, 4),
-            shown = range(0, 32, 4).map { "$it dp" },
+            range(0, 48, 4),
+            shown = range(0, 48, 4).map { "$it dp" },
         ),
         Choice(
             FOLDERS,
@@ -549,17 +579,7 @@ val LOOKS =
             listOf("vertical", "horizontal"),
             listOf(R.string.folderScroll_vertical, R.string.folderScroll_horizontal),
         ),
-        range(32, 96, 4).let {
-            Choice(
-                FOLDERS,
-                "folderIconSize",
-                R.string.set_folderIconSize,
-                "home",
-                listOf("home") + it,
-                listOf(R.string.labelSize_home) + it.map { 0 },
-                shown = listOf("") + it.map { s -> "$s dp" },
-            )
-        },
+        sizes(FOLDERS, "folderIconSize", R.string.set_folderIconSize, "home", home = true),
         onOff(FOLDERS, "folderSwipe", R.string.set_folderSwipe, false, R.string.set_folderSwipe_info),
         Choice(
             FOLDERS,
@@ -695,8 +715,8 @@ val LOOKS =
             "badgeShape",
             R.string.set_badgeShape,
             "circle",
-            listOf("circle", "teardrop", "squircle"),
-            listOf(R.string.shape_circle, R.string.shape_teardrop, R.string.shape_squircle),
+            listOf("circle", "teardrop", "squircle", "rounded"),
+            listOf(R.string.shape_circle, R.string.shape_teardrop, R.string.shape_squircle, R.string.shape_rounded),
         ),
         Choice(
             BADGES,
@@ -706,7 +726,15 @@ val LOOKS =
             listOf("small", "medium", "large"),
             listOf(R.string.badgeSize_small, R.string.badgeSize_medium, R.string.badgeSize_large),
         ),
-        color(BADGES, "badgeColor", R.string.set_badgeColor, "#E53935"),
+        // "match": each badge in its own app icon's main colour.
+        Choice(
+            BADGES,
+            "badgeColor",
+            R.string.set_badgeColor,
+            "#E53935",
+            listOf("match") + COLOR_VALUES,
+            listOf(R.string.badgeColor_icon) + COLOR_NAMES,
+        ),
         onOff(NOW, "nowPage", R.string.set_nowPage, true, R.string.set_nowPage_info),
         onOff(NOW, "nowClock", R.string.set_nowClock, true),
         onOff(NOW, "nowMedia", R.string.set_nowMedia, true, R.string.set_nowMedia_info),
@@ -902,6 +930,8 @@ class Looks(context: Context) {
             e.putString("defaults0362", "on")
             if (upgrade && !prefs.contains("dockInfinite") && prefs.getString("infiniteScroll", null) == "on")
                 e.putString("dockInfinite", "on")
+            // Dock icons now follow home's size by default; an install from before keeps the 64 dp it had.
+            if (upgrade && !prefs.contains("dockIconSize")) e.putString("dockIconSize", "64")
         }
         e.apply()
     }
@@ -935,6 +965,9 @@ class Looks(context: Context) {
     fun int(key: String) = LOOKS_BY_KEY.getValue(key).intOf(prefs.getString(key, null))
 
     fun on(key: String) = str(key) == "on"
+
+    /** An icon size setting in dp; "home" follows the home screen's. */
+    fun iconDp(key: String) = str(key).toIntOrNull()?.coerceIn(32, 96) ?: int("iconSize")
 
     /** A label size setting in sp; "home" (or a missing key) is the home screen's. */
     fun labelSize(key: String) = prefs.getString(key, null)?.toFloatOrNull() ?: int("labelSize").toFloat()

@@ -318,6 +318,10 @@ fun SettingsActivity.pickColor(c: Choice, initial: String = looks[c], save: (Str
         sample,
         paint,
         allowAlpha = allowAlpha,
+        // A value that isn't a colour, as "From the app icon" for badges: a second chip beside the first.
+        extraName = if ("match" in c.values) R.string.badgeColor_icon else 0,
+        extraOn = initial == "match",
+        onExtra = { save("match") },
     ) { picked ->
         save(
             if (picked == null || (!dynamicDefault && hexArgb(picked, allowAlpha) == hexArgb(auto, allowAlpha)))
@@ -375,7 +379,10 @@ private fun SettingsActivity.partSample(key: String): Pair<View, (Int) -> Unit> 
                         cornerRadius = 6 * dp
                     }
                 }
-                val bg = looks.str("folderBg").let { if (it == "icon") "icon:" + looks.str("shape") else it }
+                val bg =
+                    looks.str("folderBg").let {
+                        if (it == "icon" || it == "border") "$it:" + looks.str("shape") else it
+                    }
                 wall.addView(preview, LinearLayout.LayoutParams((64 * dp).toInt(), (64 * dp).toInt()))
                 wall.addView(name);
                 { c ->
@@ -512,7 +519,8 @@ private fun SettingsActivity.partSample(key: String): Pair<View, (Int) -> Unit> 
 /**
  * The one colour sheet: [sample] painted live in the colour being picked, a chip that follows the theme (or the
  * default), swatches, a hex field beside the chip, and hue/saturation/brightness sliders folded under "Exact color".
- * Done calls [save] with the colour, or null when following the theme.
+ * Done calls [save] with the colour, or null when following the theme. With [extraName], a second chip (on at the start
+ * with [extraOn]) that Done reports through [onExtra] instead.
  */
 private fun VulcanActivity.colorSheet(
     title: Int,
@@ -523,6 +531,9 @@ private fun VulcanActivity.colorSheet(
     sample: View,
     paint: (Int) -> Unit,
     allowAlpha: Boolean = false,
+    extraName: Int = 0,
+    extraOn: Boolean = false,
+    onExtra: () -> Unit = {},
     save: (Int?) -> Unit,
 ) {
     val pad = (20 * dp).toInt()
@@ -530,6 +541,9 @@ private fun VulcanActivity.colorSheet(
     var alpha = if (allowAlpha) Color.alpha(start) else 255
     var color = if (allowAlpha) start else start or 0xFF000000.toInt()
     var follow = following
+    // The second chip: picked until anything else is ([update] clears it unless the chip set [extraNext]).
+    var extra = extraOn
+    var extraNext = extraOn
     var updating = false
     var saveButton: android.widget.Button? = null
 
@@ -538,6 +552,13 @@ private fun VulcanActivity.colorSheet(
             gravity = Gravity.CENTER_VERTICAL
             setPadding(pad * 3 / 5, 0, pad * 3 / 5, 0)
         }
+    val extraChip =
+        if (extraName == 0) null
+        else
+            text(getString(extraName), 14f).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(pad * 3 / 5, 0, pad * 3 / 5, 0)
+            }
     val rings = ArrayList<Pair<View, Int>>()
     val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     // The hex, beside the chip: type or paste a colour.
@@ -606,6 +627,8 @@ private fun VulcanActivity.colorSheet(
      * up to date.
      */
     update = { c, fromField ->
+        extra = extraNext
+        extraNext = false
         if (c != null) {
             alpha = if (allowAlpha) Color.alpha(c) else 255
             color = (c and 0xFFFFFF) or (alpha shl 24)
@@ -639,6 +662,12 @@ private fun VulcanActivity.colorSheet(
         chip.isSelected = follow
         chip.contentDescription = getString(autoName)
         chip.background = rounded(if (follow) m3.raised else 0, 16 * dp, if (follow) 0 else m3.outlineVariant)
+        extraChip?.apply {
+            text = (if (extra) "✓  " else "") + getString(extraName)
+            isSelected = extra
+            contentDescription = getString(extraName)
+            background = rounded(if (extra) m3.raised else 0, 16 * dp, if (extra) 0 else m3.outlineVariant)
+        }
         saveButton?.isEnabled = true
         updating = false
         paint(color)
@@ -646,6 +675,11 @@ private fun VulcanActivity.colorSheet(
     chip.setOnClickListener {
         follow = true
         update(auto, false)
+    }
+    extraChip?.setOnClickListener {
+        follow = false
+        extraNext = true
+        update(color, false)
     }
 
     for (row in swatches()) grid.addView(
@@ -771,13 +805,24 @@ private fun VulcanActivity.colorSheet(
                     // At least 32 dp, not exactly: a large font scale would cut the text off.
                     gravity = Gravity.CENTER_VERTICAL
                     addView(chip.apply { minHeight = (32 * dp).toInt() }, LinearLayout.LayoutParams(-2, -2))
-                    addView(
-                        field.apply { minHeight = (32 * dp).toInt() },
-                        LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = pad / 2 },
-                    )
+                    extraChip?.let {
+                        it.minHeight = (32 * dp).toInt()
+                        addView(it, LinearLayout.LayoutParams(-2, -2).apply { marginStart = pad / 2 })
+                    }
+                    // Two chips leave the hex too little room: it gets its own row.
+                    if (extraChip == null)
+                        addView(
+                            field.apply { minHeight = (32 * dp).toInt() },
+                            LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = pad / 2 },
+                        )
                 },
                 LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = pad / 2 },
             )
+            if (extraChip != null)
+                addView(
+                    field.apply { minHeight = (32 * dp).toInt() },
+                    LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = pad / 2 },
+                )
             addView(grid)
             alphaSlider?.let { addSliderRow(it) }
             addView(exactHeader, LinearLayout.LayoutParams(-1, -2).apply { topMargin = pad / 2 })
@@ -835,7 +880,7 @@ private fun VulcanActivity.colorSheet(
     sheet()
         .setTitle(title)
         .setView(box)
-        .setPositiveButton(R.string.done) { _, _ -> save(if (follow) null else color) }
+        .setPositiveButton(R.string.done) { _, _ -> if (extra) onExtra() else save(if (follow) null else color) }
         .setNegativeButton(R.string.cancel, null)
         .show()
         .also { d ->

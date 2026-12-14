@@ -231,7 +231,7 @@ private fun VulcanActivity.drawerFolderIcon(g: Group): Drawable {
     return FolderIcon(
         icons,
         looks.str("folderPreview"),
-        looks.str("folderBg").let { if (it == "icon") "icon:" + looks.str("shape") else it },
+        looks.str("folderBg").let { if (it == "icon" || it == "border") "$it:" + looks.str("shape") else it },
         tint,
         looks.on("folderClip"),
         looks.on("folderFirstBig"),

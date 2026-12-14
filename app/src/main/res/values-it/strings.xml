@@ -905,7 +905,6 @@
     <string name="set_rememberPosition_info">Riapri il drawer nell’ultima scheda e scorri fino al punto indicato</string>
     <string name="set_closeAfterLaunch_info">Ritorna alla schermata Home quando apri un’app</string>
     <string name="status_bar_show_toggle">Mostra la barra di stato</string>
-    <string name="status_bar_dark_toggle">Icone scure della barra di stato</string>
     <string name="indicator_hidden_preview">L’indicatore di pagina è nascosto</string>
     <string name="widget_frame_summary">%1$d dp angoli · %2$d%% spaziatura</string>
     <string name="grid_padding_suffix">%1$s spaziatura</string>

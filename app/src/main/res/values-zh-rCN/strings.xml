@@ -892,7 +892,6 @@
     <string name="set_rememberPosition_info">重新打开抽屉时回到上次的标签页和滚动位置</string>
     <string name="set_closeAfterLaunch_info">启动应用后关闭抽屉，返回时显示主屏幕</string>
     <string name="status_bar_show_toggle">显示状态栏</string>
-    <string name="status_bar_dark_toggle">深色状态栏图标</string>
     <string name="indicator_hidden_preview">页面指示器已隐藏</string>
     <string name="widget_frame_summary">圆角 %1$d dp · 内边距 %2$d%%</string>
     <string name="grid_padding_suffix">边距 %1$s</string>

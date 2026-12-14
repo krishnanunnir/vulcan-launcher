@@ -1868,9 +1868,14 @@ fun SettingsActivity.homeStatusBarRow(): View {
     val darkChoice = choiceOf("darkStatusIcons")!!
     val clockChoice = choiceOf("hideClock")!!
 
-    val curShown = looks[barChoice] == "show"
-    val curDark = looks.on("darkStatusIcons")
-    val curHideClock = looks.on("hideClock")
+    val curShown = looks[barChoice] != "hide"
+    val curSolid = looks[barChoice] == "solid"
+    val curIcons = looks[darkChoice]
+    val curClock = looks[clockChoice]
+    val curDark = curIcons == "on"
+    val curHideClock = curClock != "off"
+    // The solid bars' colour, as home paints them.
+    val barColor = m3.surface
 
     val summary =
         if (!curShown) {
@@ -1879,12 +1884,20 @@ fun SettingsActivity.homeStatusBarRow(): View {
             buildString {
                 append(
                     getString(
-                        if (curDark) R.string.status_bar_shown_dark else R.string.status_bar_shown_light,
+                        when (curIcons) {
+                            "on" -> if (curSolid) R.string.status_bar_solid_dark else R.string.status_bar_shown_dark
+                            "off" -> if (curSolid) R.string.status_bar_solid_light else R.string.status_bar_shown_light
+                            else -> if (curSolid) R.string.status_bar_solid_auto else R.string.status_bar_shown_auto
+                        },
                     ),
                 )
                 if (curHideClock && granted(android.Manifest.permission.WRITE_SECURE_SETTINGS)) {
                     append(" · ")
-                    append(getString(R.string.status_bar_no_clock))
+                    append(
+                        getString(
+                            if (curClock == "page") R.string.status_bar_no_clock_page else R.string.status_bar_no_clock,
+                        ),
+                    )
                 }
             }
         }
@@ -1898,12 +1911,18 @@ fun SettingsActivity.homeStatusBarRow(): View {
             } else {
                 drawDuskBg(c, w, h, 7 * dp, p)
             }
+            if (curShown && curSolid) {
+                p.color = barColor
+                c.drawRoundRect(0f, 0f, w, 14 * dp, 7 * dp, 7 * dp, p)
+                c.drawRect(0f, 7 * dp, w, 14 * dp, p)
+            }
             // Camera punch-hole
             p.style = Paint.Style.FILL
             p.color = 0xFF121417.toInt()
             c.drawCircle(w / 2f, 8 * dp, 2 * dp, p)
             if (curShown) {
-                val ink = if (curDark) 0xFF1F2329.toInt() else 0xFFF2F4F7.toInt()
+                val dark = curDark || curIcons == "auto" && curSolid && onColor(barColor) == Color.BLACK
+                val ink = if (dark) 0xFF1F2329.toInt() else 0xFFF2F4F7.toInt()
                 p.color = ink
                 if (!curHideClock) {
                     c.drawRoundRect(5 * dp, 6.8f * dp, 14 * dp, 9.2f * dp, dp, dp, p)
@@ -1918,9 +1937,18 @@ fun SettingsActivity.homeStatusBarRow(): View {
 
     return thumbRow(getString(R.string.sec_status), summary, thumb) {
         var shown = curShown
-        var darkIcons = curDark
-        var hideClock = curHideClock
+        var solid = curSolid
+        var icons = curIcons
+        var clock = curClock
         var lightWall = curDark
+
+        // "Auto" reads what's behind the icons: the solid bar, or the preview's wallpaper.
+        fun darkIcons() =
+            when (icons) {
+                "on" -> true
+                "off" -> false
+                else -> if (solid) onColor(barColor) == Color.BLACK else lightWall
+            }
 
         val caption =
             text("", 12.5f, m3.onSurfaceVariant).apply {
@@ -1996,8 +2024,17 @@ fun SettingsActivity.homeStatusBarRow(): View {
 
                     // Status bar icons
                     if (shown) {
-                        val iconInk = if (darkIcons) 0xFF1C2026.toInt() else 0xFFF4F6F9.toInt()
-                        if (!hideClock) {
+                        if (solid) {
+                            p.color = barColor
+                            canvas.save()
+                            canvas.clipRect(bezelL, bezelT, bezelR, barY + 10 * dp)
+                            canvas.drawRoundRect(rect, 18 * dp, 18 * dp, p)
+                            canvas.restore()
+                            p.color = 0xFF101216.toInt()
+                            canvas.drawCircle(w / 2f, barY, 4.2f * dp, p)
+                        }
+                        val iconInk = if (darkIcons()) 0xFF1C2026.toInt() else 0xFFF4F6F9.toInt()
+                        if (clock == "off") {
                             smallText.color = iconInk
                             canvas.drawText(
                                 "11:08",
@@ -2094,24 +2131,50 @@ fun SettingsActivity.homeStatusBarRow(): View {
                             rebuildControls()
                         },
                         sheetToggle(
-                            getString(R.string.status_bar_dark_toggle),
-                            summary = if (!shown) getString(R.string.status_bar_hidden_unused) else null,
-                            checked = darkIcons,
+                            getString(R.string.status_bar_solid_toggle),
+                            summary =
+                                getString(
+                                    if (!shown) R.string.status_bar_hidden_unused else R.string.status_bar_solid_info,
+                                ),
+                            checked = solid,
                             enabled = shown,
                         ) { checked ->
-                            darkIcons = checked
+                            solid = checked
                             stageCanvas.invalidate()
                         },
-                        sheetToggle(
-                            getString(clockChoice.title),
-                            summary =
-                                if (!shown) getString(R.string.status_bar_hidden_unused)
-                                else getString(R.string.set_hideClock_info),
-                            checked = hideClock,
+                        segmentedRow(
+                            getString(darkChoice.title),
+                            darkChoice.values.indices.map { choiceName(darkChoice, it) },
+                            darkChoice.values.indexOf(icons).coerceAtLeast(0),
                             enabled = shown,
-                        ) { checked ->
-                            hideClock = checked
+                            summary =
+                                when {
+                                    !shown -> getString(R.string.status_bar_hidden_unused)
+                                    icons == "auto" -> getString(R.string.status_bar_icons_auto_info)
+                                    else -> null
+                                },
+                        ) { i ->
+                            icons = darkChoice.values[i]
                             stageCanvas.invalidate()
+                            rebuildControls()
+                        },
+                        wrappingChipsRow(
+                            getString(clockChoice.title),
+                            clockChoice.values.indices.map { choiceName(clockChoice, it) },
+                            clockChoice.values.indexOf(clock).coerceAtLeast(0),
+                            enabled = shown,
+                            footer =
+                                text(
+                                    getString(
+                                        if (!shown) R.string.status_bar_hidden_unused else R.string.set_hideClock_info,
+                                    ),
+                                    13f,
+                                    m3.onSurfaceVariant,
+                                ),
+                        ) { i ->
+                            clock = clockChoice.values[i]
+                            stageCanvas.invalidate()
+                            rebuildControls()
                         },
                     ),
                 ),
@@ -2125,9 +2188,9 @@ fun SettingsActivity.homeStatusBarRow(): View {
             sheetBody(stageHolder, controlsHolder),
             staged = true,
         ) {
-            applyChoice(barChoice, if (shown) "show" else "hide")
-            applyChoice(darkChoice, if (darkIcons) "on" else "off")
-            applyChoice(clockChoice, if (hideClock) "on" else "off")
+            applyChoice(barChoice, if (!shown) "hide" else if (solid) "solid" else "show")
+            applyChoice(darkChoice, icons)
+            applyChoice(clockChoice, clock)
             changed()
         }
     }
@@ -2139,7 +2202,9 @@ fun SettingsActivity.homeOrientationRow(): View {
     val c = choiceOf("orientation")!!
     val options = c.values.indices.map { choiceName(c, it) }
     val chosen = c.values.indexOf(looks[c]).coerceAtLeast(0)
-    return segmentedRow(getString(c.title), options, chosen) { i ->
+    // Auto is SCREEN_ORIENTATION_UNSPECIFIED, which already obeys Android's rotation lock; this only says so.
+    val info = if (c.values[chosen] == "auto") getString(R.string.orientation_auto_info) else null
+    return segmentedRow(getString(c.title), options, chosen, summary = info) { i ->
         applyChoice(c, c.values[i])
         changed()
     }
@@ -2244,7 +2309,7 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
     val enabled = looks.dockOn
     val curCols = looks.dockCols
     val curPages = looks.dockPages
-    val curSize = looks.int("dockIconSize")
+    val curSize = looks.iconDp("dockIconSize")
     val curLabels = looks.on("dockLabels")
     val (curPadX, curPadY) = dockPaddingOf(looks[padChoice])
     val shape = shapePath(looks.str("shape"), Rect(0, 0, 100, 100))
@@ -2335,6 +2400,7 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                             .getInt(dev.vulcanlauncher.model.DEFAULT_DOCK_PAGE, 0)
                             .coerceIn(0, maxOf(0, curPages - 1))
                     var dockIconSize = curSize
+                    var sizeIdx = sizeChoice.values.indexOf(looks[sizeChoice]).coerceAtLeast(0)
                     var dockLabels = curLabels
                     var padX = curPadX
                     var padY = curPadY
@@ -2505,14 +2571,15 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                             listOf(
                                 sheetSlider(
                                     getString(sizeChoice.title),
-                                    "$dockIconSize dp",
+                                    sizeName(sizeChoice, sizeIdx),
                                     sizeChoice.values.size - 1,
-                                    sizeChoice.values.indexOf(dockIconSize.toString()).coerceAtLeast(0),
+                                    sizeIdx,
                                     note = sizeHint,
                                 ) { i, valView ->
-                                    dockIconSize = sizeChoice.values[i].toInt()
+                                    sizeIdx = i
+                                    dockIconSize = sizeChoice.values[i].toIntOrNull() ?: looks.int("iconSize")
                                     fitDock()
-                                    valView.text = choiceName(sizeChoice, i)
+                                    valView.text = sizeName(sizeChoice, i)
                                     preview.invalidate()
                                 },
                                 sheetToggle(
@@ -2597,7 +2664,7 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                     ) {
                         applyChoice(colsChoice, dockCols.toString())
                         applyChoice(pagesChoice, dockPages.toString())
-                        applyChoice(sizeChoice, dockIconSize.toString())
+                        applyChoice(sizeChoice, sizeChoice.values[sizeIdx])
                         applyChoice(labelsChoice, if (dockLabels) "on" else "off")
                         applyChoice(padChoice, "${padX}x$padY")
                         store.data

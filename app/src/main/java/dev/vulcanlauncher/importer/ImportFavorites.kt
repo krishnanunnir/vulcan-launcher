@@ -526,6 +526,7 @@ val NOVA_DEFAULTS =
         "branch_search_contacts" to "false",
         "nova_now" to "true",
         "show_notification_bar" to "true",
+        "notification_bar_dark_icons" to "AUTO",
         "notification_bar_hide_clock" to "DISABLED",
         "activity_animation" to "PSEUDO_PIE",
         "popup_menu_include_notifications" to "true",
@@ -671,18 +672,18 @@ fun novaLooks(values: Map<String, String>): Map<String, String> = buildMap {
         set("labelFont", c.font)
         set("labelLines", if (c.oneLine) "1" else "2")
     }
-    fun size(c: NovaCells) = if (c.matchDesktop && home != null) home.dp else c.dp
+    fun size(c: NovaCells) = if (c.matchDesktop) "home" else "${c.dp}"
     novaCells(v("dock_cellspecs"))?.let { c ->
-        set("dockIconSize", "${size(c)}")
+        set("dockIconSize", size(c))
         set("dockLabels", onOff(c.labels))
     }
     novaCells(v("drawer_cellspecs"))?.let { c ->
-        set("drawerIconSize", "${size(c)}")
+        set("drawerIconSize", size(c))
         set("drawerLabels", onOff(c.labels))
         set("drawerLabelSize", if (c.labelSp == home?.labelSp) "home" else "${c.labelSp}")
     }
     novaCells(v("folder_cellspecs"))?.let { c ->
-        set("folderIconSize", if (c.matchDesktop) "home" else "${c.dp}")
+        set("folderIconSize", size(c))
         set(
             "folderLabelSize",
             when {
@@ -699,7 +700,7 @@ fun novaLooks(values: Map<String, String>): Map<String, String> = buildMap {
         ?.takeIf { it.size >= 9 }
         ?.let { f ->
             set("folderWindow", mapOf("WINDOW" to "popup", "IMMERSIVE" to "fullscreen")[f[0]])
-            set("folderRadius", f[3].toIntOrNull()?.let { "${((it + 2) / 4 * 4).coerceIn(0, 32)}" })
+            set("folderRadius", f[3].toIntOrNull()?.let { "${((it + 2) / 4 * 4).coerceIn(0, 48)}" })
             // Nova shows the name under the icons, as Vulcan's "bottom".
             set("folderNames", mapOf("true" to "bottom", "false" to "off")[f[5]])
             // Rows shown before it scrolls. Nova's columns are a most the window shrinks from, which Vulcan's auto is;
@@ -755,10 +756,12 @@ fun novaLooks(values: Map<String, String>): Map<String, String> = buildMap {
             v("screen_orientation")],
     )
     set("statusBar", mapOf("true" to "show", "false" to "hide")[v("show_notification_bar")])
-    set("darkStatusIcons", mapOf("ON" to "on", "OFF" to "off")[v("notification_bar_dark_icons")])
-    // ponytail: "Main home page" only (HOMEPAGE) has no Vulcan value; it stays as Vulcan has it until hideClock gets
-    // one.
-    set("hideClock", mapOf("DISABLED" to "off", "DESKTOP" to "on", "ALL" to "on")[v("notification_bar_hide_clock")])
+    set("darkStatusIcons", mapOf("AUTO" to "auto", "ON" to "on", "OFF" to "off")[v("notification_bar_dark_icons")])
+    set(
+        "hideClock",
+        mapOf("DISABLED" to "off", "HOMEPAGE" to "page", "DESKTOP" to "on", "ALL" to "on")[
+            v("notification_bar_hide_clock")],
+    )
     set("launchAnim", NOVA_LAUNCH_ANIMS[v("activity_animation")])
     set(
         "badges",

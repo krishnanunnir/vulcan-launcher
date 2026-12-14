@@ -1217,7 +1217,7 @@ class Icons(private val context: Context, private val looks: Looks) {
 
     /** The largest size any surface shows an icon at, in px: every icon is drawn once at this size (see [flat]). */
     internal val size =
-        (listOf("iconSize", "dockIconSize", "drawerIconSize").maxOf { looks.int(it) } *
+        (listOf("iconSize", "dockIconSize", "drawerIconSize").maxOf { looks.iconDp(it) } *
                 context.resources.displayMetrics.density)
             .toInt()
     /**

@@ -919,7 +919,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="sheet_dock_icons">Значки и расположение</string>
     <string name="sheet_grid_padding">Сетка и отступы</string>
     <string name="sheet_widget_frame">Рамка виджета</string>
-    <string name="status_bar_dark_toggle">Тёмные значки строки состояния</string>
     <string name="status_bar_hidden_unused">Не используется, когда строка состояния скрыта</string>
     <string name="status_bar_no_clock">Без часов</string>
     <string name="status_bar_show_toggle">Показывать строку состояния</string>

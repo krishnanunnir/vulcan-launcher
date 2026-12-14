@@ -235,6 +235,10 @@ fun SettingsActivity.segmentedControl(
         }
     }
 
+/** An icon size slider's value: "Same as home · 64 dp" for "home", else its size. */
+fun SettingsActivity.sizeName(c: Choice, i: Int): String =
+    if (c.values[i] == "home") getString(R.string.same_as_home_dp, looks.int("iconSize")) else choiceName(c, i)
+
 /** Pattern #04 wrapped as a panel row with title, 2–3 item segmented bar, and optional helper [summary] below. */
 fun SettingsActivity.segmentedRow(
     title: CharSequence,

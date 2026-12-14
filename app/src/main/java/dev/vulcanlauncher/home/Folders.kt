@@ -62,7 +62,7 @@ val PREVIEW_NAMES =
         R.string.preview_fan,
         R.string.preview_radial,
     )
-val FOLDER_BGS = listOf("none", "circle", "disc", "platform", "square", "squircle", "icon")
+val FOLDER_BGS = listOf("none", "circle", "disc", "platform", "square", "squircle", "icon", "border")
 val FOLDER_BG_NAMES =
     listOf(
         R.string.folderbg_none,
@@ -72,6 +72,7 @@ val FOLDER_BG_NAMES =
         R.string.folderbg_square,
         R.string.shape_squircle,
         R.string.folderbg_icon,
+        R.string.folderbg_border,
     )
 
 /** Where one preview icon goes inside a folder icon: centre and size as fractions of the icon, rotation in degrees. */
@@ -136,6 +137,8 @@ class FolderIcon(
     private val slots = folderPreview(style, icons.size, firstBig)
     private val shapeBounds = Rect()
     private var shapeReady = false
+    /** "border": the icon shape's outline only, in the folder icon colour, with no fill. */
+    private val border = bg.startsWith("border:")
 
     override fun onBoundsChange(bounds: Rect) {
         super.onBoundsChange(bounds)
@@ -155,7 +158,14 @@ class FolderIcon(
             "platform" ->
                 shape.addOval(oval.apply { set(b.left, b.bottom - w * 0.3f, b.right, b.bottom) }, Path.Direction.CW)
             "none" -> {}
-            else -> shape.set(shapePath(bg.removePrefix("icon:"), bounds)) // "squircle" or "icon:<icon shape>"
+            // "squircle", "icon:<icon shape>", or "border:<icon shape>", inset so the whole ring shows.
+            else ->
+                shape.set(
+                    shapePath(
+                        bg.substringAfter(':'),
+                        if (border) Rect(bounds).apply { (bounds.width() / 48).let { inset(it, it) } } else bounds,
+                    ),
+                )
         }
     }
 
@@ -164,8 +174,13 @@ class FolderIcon(
         val w = b.width()
         paint.style = Paint.Style.FILL
         paint.color = color
-        if (bg != "none") canvas.drawPath(shape, paint)
-        if (bg == "disc") {
+        if (bg != "none" && !border) canvas.drawPath(shape, paint)
+        if (border) {
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = w / 24
+            paint.color = color or 0xFF000000.toInt()
+            canvas.drawPath(shape, paint)
+        } else if (bg == "disc") {
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = w / 24
             paint.color = color or 0xFF000000.toInt()
@@ -307,7 +322,7 @@ internal fun MainActivity.folderFace(previews: List<Drawable>) =
     FolderIcon(
         previews,
         looks.str("folderPreview"),
-        looks.str("folderBg").let { if (it == "icon") "icon:" + looks.str("shape") else it },
+        looks.str("folderBg").let { if (it == "icon" || it == "border") "$it:" + looks.str("shape") else it },
         folderTint(),
         looks.on("folderClip"),
         looks.on("folderFirstBig"),
@@ -532,7 +547,7 @@ private fun MainActivity.reveal(
             }
         }
     card.clipToOutline = true
-    val iconFill = if (looks.str("folderBg") == "none") 0 else folderTint()
+    val iconFill = if (looks.str("folderBg").let { it == "none" || it == "border" }) 0 else folderTint()
     card.backgroundTintMode = android.graphics.PorterDuff.Mode.SRC_ATOP
     /** Where one icon starts: offset from its cell (px), scale and rotation; [label] fades with the reveal. */
     class Fly(

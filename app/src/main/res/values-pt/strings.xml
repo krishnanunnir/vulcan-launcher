@@ -909,7 +909,6 @@
     <string name="set_rememberPosition_info">Reabrir a gaveta na última aba e posição de rolagem</string>
     <string name="set_closeAfterLaunch_info">Voltar à tela inicial ao abrir um aplicativo</string>
     <string name="status_bar_show_toggle">Mostrar barra de status</string>
-    <string name="status_bar_dark_toggle">Ícones escuros na barra de status</string>
     <string name="indicator_hidden_preview">O indicador de página está oculto</string>
     <string name="widget_frame_summary">%1$d dp de cantos · %2$d%% de preenchimento</string>
     <string name="grid_padding_suffix">Espaçamento de %1$s</string>

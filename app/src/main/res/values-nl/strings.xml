@@ -907,7 +907,6 @@
     <string name="set_rememberPosition_info">Open het app-overzicht op het laatste tabblad opnieuw en blader naar de plek</string>
     <string name="set_closeAfterLaunch_info">Keer terug naar het startscherm wanneer u een app opent</string>
     <string name="status_bar_show_toggle">Statusbalk weergeven</string>
-    <string name="status_bar_dark_toggle">Donkere statusbalkpictogrammen</string>
     <string name="indicator_hidden_preview">Pagina-indicator is verborgen</string>
     <string name="widget_frame_summary">%1$d dp hoeken · %2$d%% vulling</string>
     <string name="grid_padding_suffix">%1$s vulling</string>

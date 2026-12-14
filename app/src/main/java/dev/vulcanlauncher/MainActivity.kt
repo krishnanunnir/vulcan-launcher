@@ -680,6 +680,7 @@ class MainActivity : VulcanActivity() {
                     } else {
                         indicator.position = it
                         wallpaperScroll(it)
+                        clockPage(it)
                     }
                 }
                 snapTo(startPage, animate = false)
@@ -891,7 +892,7 @@ class MainActivity : VulcanActivity() {
      * yet.
      */
     fun dockIconDp(
-        size: Int = looks.int("dockIconSize"),
+        size: Int = looks.iconDp("dockIconSize"),
         cols: Int = looks.dockCols,
         padX: Int = dockPaddingOf(looks.str("dockPadding")).first,
         padY: Int = dockPaddingOf(looks.str("dockPadding")).second,
@@ -1001,15 +1002,26 @@ class MainActivity : VulcanActivity() {
     /** Home, the drawer and the drop bar stacked, each kept clear of the system bars. */
     @Suppress("DEPRECATION")
     private fun homeRoot(): FrameLayout {
+        // "Solid": plain views over the status and navigation bars' insets, since Android 15+ ignores window bar
+        // colours
+        // for an app targeting it. Under the drawer and the panels, which are added above.
+        // ponytail: a navigation bar at the side (landscape, three buttons) stays see-through; paint the side insets
+        // too
+        // if anyone uses solid bars in landscape.
+        val solid =
+            if (looks.str("statusBar") == "solid")
+                listOf(Gravity.TOP, Gravity.BOTTOM).map { View(this).apply { setBackgroundColor(m3.surface) } to it }
+            else emptyList()
         return HomeRoot(this).apply {
             addView(content)
+            solid.forEach { (v, g) -> addView(v, FrameLayout.LayoutParams(-1, 0, g)) }
             addView(drag.dropBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
             setOnApplyWindowInsetsListener { _, ins ->
                 // LAYOUT_STABLE keeps reporting the status bar while it's hidden: only stay clear of a notch then.
                 val top =
                     if (!barHidden) ins.systemWindowInsetTop
                     else if (android.os.Build.VERSION.SDK_INT >= 28) ins.displayCutout?.safeInsetTop ?: 0 else 0
-                val behind = looks.on("dockBehindNav") && looks.dockOn && !floatingDock && !landscape
+                val behind = looks.on("dockBehindNav") && looks.dockOn && !floatingDock && !landscape && solid.isEmpty()
                 // The keyboard (renaming a folder) mustn't squash home: only the drawer and the folder card move for
                 // it.
                 // Ignoring visibility: another app's popup that hides the nav bar must not drop the dock (#124).
@@ -1021,6 +1033,9 @@ class MainActivity : VulcanActivity() {
                     else if (isInMultiWindowMode) ins.stableInsetBottom
                     else window.decorView.rootWindowInsets?.stableInsetBottom ?: ins.stableInsetBottom
                 content.setPadding(ins.systemWindowInsetLeft, top, ins.systemWindowInsetRight, if (behind) 0 else bars)
+                solid.forEach { (v, g) ->
+                    v.layoutParams = v.layoutParams.apply { height = if (g == Gravity.TOP) top else bars }
+                }
                 dockBox.setPadding(0, 0, 0, if (behind) bars else 0)
                 val kb = maxOf(0, ins.systemWindowInsetBottom - bars)
                 lastDrawerInsets =
@@ -1209,6 +1224,7 @@ class MainActivity : VulcanActivity() {
         if (nightChanged()) rebuild()
         refreshWelcome()
         setClockHidden(true)
+        depth.watchWallpaper(true)
         glance.update()
         if (firstResume) window.decorView.post { if (!isDestroyed) (root as? HomeRoot)?.checkDefaultHome() }
         // PinActivity may have added an item while we were in the background or recreating; skip only when the stored
@@ -1259,6 +1275,7 @@ class MainActivity : VulcanActivity() {
         super.onPause()
         resumed = false
         setClockHidden(false)
+        depth.watchWallpaper(false)
         cutTouch()
     }
 
@@ -1272,6 +1289,16 @@ class MainActivity : VulcanActivity() {
         }
     }
 
+    /** The page home last came to rest on, so "Hide the clock on the default page" switches once per page. */
+    private var clockPage = -1
+
+    private fun clockPage(position: Float) {
+        val page = position.toInt()
+        if (page.toFloat() != position || page == clockPage) return
+        clockPage = page
+        if (resumed && looks.str("hideClock") == "page") setClockHidden(true, page)
+    }
+
     /** Persisted, so a launcher killed while showing (no onPause) still puts the clock back on its next start. */
     private var addedClock: Boolean
         get() = looks.raw("clockHiddenByUs") == "1"
@@ -1283,8 +1310,9 @@ class MainActivity : VulcanActivity() {
      * "Hide clock": hides the status-bar clock while the home screen is showing. Needs WRITE_SECURE_SETTINGS (granted
      * over adb).
      */
-    private fun setClockHidden(hide: Boolean) {
-        if (!looks.on("hideClock") && !addedClock) return
+    private fun setClockHidden(hide: Boolean, page: Int = if (viewsReady) workspace.current else -1) {
+        val mode = looks.str("hideClock")
+        if (mode == "off" && !addedClock) return
         if (!granted(android.Manifest.permission.WRITE_SECURE_SETTINGS)) return
         // Only our own "clock" token is added or removed; the rest of the system's list is left exactly as it was.
         val list =
@@ -1293,7 +1321,10 @@ class MainActivity : VulcanActivity() {
                 .split(",")
                 .filter { it.isNotBlank() }
                 .toMutableList()
-        val want = hide && looks.on("hideClock")
+        // "page": only while the default page shows ([clockPage] calls this again as home settles on a page).
+        val want =
+            hide &&
+                (mode == "on" || mode == "page" && page == pageLayout.defaultPage.coerceAtMost(pageLayout.pages - 1))
         if (want && "clock" !in list) {
             list += "clock"
             addedClock = true
@@ -1621,7 +1652,7 @@ class MainActivity : VulcanActivity() {
     // ---- Home screen ----
 
     fun style(surface: String): IconStyle {
-        val size = looks.int(if (surface == "") "iconSize" else "${surface}IconSize")
+        val size = looks.iconDp(if (surface == "") "iconSize" else "${surface}IconSize")
         val labels = looks.on(if (surface == "") "labels" else "${surface}Labels")
         return IconStyle(
             (size * dp).toInt(),
@@ -1646,6 +1677,7 @@ class MainActivity : VulcanActivity() {
             },
             looks.color("badgeColor"),
             looks.str("badgeShape"),
+            fromIcon = looks.str("badgeColor") == "match",
         )
 
     private var deferredItems: List<Item> = emptyList()

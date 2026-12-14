@@ -1021,7 +1021,7 @@ internal fun SettingsActivity.applyChoice(c: Choice, value: String) {
             else -> null
         }
     when {
-        c.key == "hideClock" && value == "on" && !granted(android.Manifest.permission.WRITE_SECURE_SETTINGS) ->
+        c.key == "hideClock" && value != "off" && !granted(android.Manifest.permission.WRITE_SECURE_SETTINGS) ->
             dialog()
                 .setTitle(R.string.setup_needed)
                 .setMessage(getString(R.string.hide_clock_help, packageName))
