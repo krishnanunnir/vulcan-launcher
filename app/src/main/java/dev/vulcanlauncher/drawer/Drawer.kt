@@ -1,6 +1,7 @@
 package dev.vulcanlauncher.drawer
 
 import android.content.Intent
+import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
@@ -1159,6 +1160,39 @@ class Drawer(private val a: MainActivity) {
         if (barOff) searchBar.visibility = View.VISIBLE
         search.setText(text)
         search.setSelection(text.length)
+    }
+
+    /**
+     * What a recreate (a rotation, a dark-mode switch) keeps of the open drawer, for [restore]: nothing once closing.
+     */
+    fun save(out: Bundle) {
+        if (!visible || closing) return
+        val text = search.text.toString()
+        val at = if (style == DrawerStyle.PAGES) pager.current else grid.firstVisiblePosition
+        out.putBundle(
+            "drawer",
+            Bundle().apply {
+                putString("tab", tab)
+                putString("search", text)
+                putInt("scroll", at)
+            },
+        )
+    }
+
+    /** Opens the drawer [save] kept, at once, on its tab, search and scroll; the keyboard stays down. */
+    fun restore(state: Bundle) {
+        tab = state.getString("tab").orEmpty()
+        val text = state.getString("search").orEmpty()
+        val at = state.getInt("scroll", -1)
+        // Applied once the apps are in: a refresh before that leaves the list empty.
+        if (style == DrawerStyle.PAGES) pendingPage = at.takeIf { it >= 0 } else if (text.isEmpty()) restoreScroll = at
+        refresh()
+        if (text.isNotEmpty()) {
+            if (barOff) searchBar.visibility = View.VISIBLE
+            search.setText(text)
+            search.setSelection(text.length)
+        }
+        motion.openNow()
     }
 
     /** Puts the keyboard away and takes the focus off search, as Launcher3's ExtendedEditText.hideKeyboard. */

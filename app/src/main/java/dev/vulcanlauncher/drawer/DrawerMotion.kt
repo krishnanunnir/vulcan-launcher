@@ -161,6 +161,13 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
             }
     }
 
+    /** Open at once, with no animation and without [Drawer.opened]'s keyboard: the drawer a recreate puts back. */
+    fun openNow() {
+        stop()
+        held = false
+        setProgress(1f)
+    }
+
     /** Stops a running open/close animation where it is (without its end action). */
     fun stop() {
         val old = anim
