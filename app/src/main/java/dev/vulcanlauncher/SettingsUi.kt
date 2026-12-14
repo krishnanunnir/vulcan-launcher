@@ -100,6 +100,7 @@ import dev.vulcanlauncher.settings.lookAppAnimRow
 import dev.vulcanlauncher.settings.lookIconPackRow
 import dev.vulcanlauncher.settings.lookIconShapeRow
 import dev.vulcanlauncher.settings.lookNightModeRow
+import dev.vulcanlauncher.settings.lookWiggleRow
 import dev.vulcanlauncher.settings.nowPage
 import dev.vulcanlauncher.settings.pasteStyle
 import dev.vulcanlauncher.settings.pickTheme
@@ -913,9 +914,10 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
             "folderIconSize+folderNames+folderLabelSize+folderLabelFont+folderLabelColor" -> folderLabelsRow()
             // Consolidated Look & feel rows (LookSheets.kt)
             "iconPack+themedIcons+autogen" -> lookIconPackRow()
-            "shape+reshape+normalize+iconShadow" -> lookIconShapeRow()
+            "shape+reshape+normalize+iconShadow+legacyIcons" -> lookIconShapeRow()
             "nightMode+nightStart+nightEnd" -> lookNightModeRow()
             "launchAnim" -> lookAppAnimRow()
+            "wiggle" -> lookWiggleRow()
             // Consolidated Search & Gestures rows (SearchNowSheets.kt, GestureSheets.kt)
             "searchEngine" -> searchEngineRow()
             "homeFirst" -> homeFirstRow()

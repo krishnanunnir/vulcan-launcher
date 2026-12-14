@@ -650,17 +650,29 @@ val LOOKS =
         onOff(LOOK, "normalize", R.string.set_normalize, false),
         onOff(LOOK, "themedIcons", R.string.set_themedIcons, false, R.string.set_themedIcons_info),
         onOff(LOOK, "iconShadow", R.string.set_iconShadow, false),
-        onOff(LOOK, "wiggle", R.string.set_wiggle, false),
+        // Nova's Icon style › Android 7.1 icons: an app's older bitmap, where it ships one (icons/OlderIcons.kt).
+        onOff(LOOK, "legacyIcons", R.string.set_legacyIcons, false, R.string.set_legacyIcons_info),
+        // Off; the held icon's picture sways in its shape (Nova's adaptive-icon animation, home/SwayShadow.kt); every
+        // icon on the page rocks ("on", the old switch's value).
+        Choice(
+            LOOK,
+            "wiggle",
+            R.string.set_wiggle,
+            "off",
+            listOf("off", "held", "on"),
+            listOf(R.string.off, R.string.wiggle_held, R.string.wiggle_all),
+        ),
         Choice(
             LOOK,
             "launchAnim",
             R.string.set_launchAnim,
             "zoom",
-            listOf("system", "zoom", "reveal", "fade", "slideUp", "slideLeft", "none"),
+            listOf("system", "zoom", "reveal", "circle", "fade", "slideUp", "slideLeft", "none"),
             listOf(
                 R.string.launchAnim_system,
                 R.string.launchAnim_zoom,
                 R.string.launchAnim_reveal,
+                R.string.launchAnim_circle,
                 R.string.launchAnim_fade,
                 R.string.launchAnim_slideup,
                 R.string.launchAnim_slideleft,
@@ -848,7 +860,8 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
             ),
         LOOK to
             listOf(
-                R.string.sec_icons to listOf("iconPack+themedIcons+autogen", "shape+reshape+normalize+iconShadow"),
+                R.string.sec_icons to
+                    listOf("iconPack+themedIcons+autogen", "shape+reshape+normalize+iconShadow+legacyIcons"),
                 R.string.sec_colors_night to listOf("accent", "@colors", "nightMode+nightStart+nightEnd"),
                 R.string.sec_motion_blur to listOf("launchAnim", "wiggle", "blur"),
                 R.string.sec_popups to listOf("popupShortcuts", "popupNotifications", "undoBar"),

@@ -491,6 +491,8 @@ private val NOVA_SHAPES =
 val NOVA_DEFAULTS =
     mapOf(
         "adaptive_icon_reshape" to "ON",
+        "adaptive_icon_prefer_legacy" to "false",
+        "adaptive_icon_anim" to "true",
         "icon_normalization" to "true",
         "icon_normalization_shadows" to "true",
         "widget_corner_radius" to "16",
@@ -547,6 +549,7 @@ private val NOVA_SWITCHES =
     mapOf(
         "icon_normalization" to "normalize",
         "icon_normalization_shadows" to "iconShadow",
+        "adaptive_icon_prefer_legacy" to "legacyIcons",
         "desktop_infinite_scroll" to "infiniteScroll",
         "desktop_lock" to "lockLayout",
         "widget_overlap" to "widgetOverlap",
@@ -592,11 +595,12 @@ private val NOVA_EFFECTS =
 private val NOVA_LAUNCH_ANIMS =
     mapOf(
         "SYSTEM" to "system",
-        "CIRCLE" to "reveal",
+        "CIRCLE" to "circle",
         "MARSHMALLOW" to "reveal",
         "PSEUDO_PIE" to "zoom",
         "JELLYBEAN" to "zoom",
-        "ICS" to "fade",
+        // Blink plays the system's own animation on Android 12 and later (recorded on 17).
+        "ICS" to "system",
         "SLIDE_UP" to "slideUp",
         "SLIDE" to "slideLeft",
     )
@@ -763,6 +767,8 @@ fun novaLooks(values: Map<String, String>): Map<String, String> = buildMap {
             v("notification_bar_hide_clock")],
     )
     set("launchAnim", NOVA_LAUNCH_ANIMS[v("activity_animation")])
+    // Nova's adaptive-icon animation sways the held icon's picture: Wiggle's "Held icon".
+    set("wiggle", mapOf("true" to "held", "false" to "off")[v("adaptive_icon_anim")])
     set(
         "badges",
         if (v("unread_count") != "true") v("unread_count")?.let { "off" }

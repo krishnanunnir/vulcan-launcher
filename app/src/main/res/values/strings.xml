@@ -164,11 +164,19 @@
     <string name="set_themedIcons">Themed icons</string>
     <string name="set_themedIcons_info">One-colour icons in your wallpaper\'s colours, for apps that have one (Android 13+)</string>
     <string name="set_iconShadow">Icon shadow</string>
+    <string name="set_legacyIcons">Android 7.1 icons</string>
+    <string name="set_legacyIcons_info">Use an app\'s older square or round icon when it has one</string>
     <string name="set_wiggle">Wiggle icons during drag and drop</string>
+    <string name="wiggle_off_info">Icons stay still</string>
+    <string name="wiggle_held">Held icon</string>
+    <string name="wiggle_held_info">Its picture sways in its shape as you drag</string>
+    <string name="wiggle_all">All icons</string>
+    <string name="wiggle_all_info">Every icon on the page rocks</string>
     <string name="set_launchAnim">App animation</string>
     <string name="launchAnim_system">System default</string>
     <string name="launchAnim_zoom">Zoom</string>
     <string name="launchAnim_reveal">Reveal</string>
+    <string name="launchAnim_circle">Circle</string>
     <string name="launchAnim_fade">Fade</string>
     <string name="launchAnim_slideup">Slide up</string>
     <string name="launchAnim_slideleft">Slide left</string>
@@ -1066,6 +1074,7 @@
     <string name="shape_summary_reshape">Reshape %1$s</string>
     <string name="shape_summary_normalized">Normalized</string>
     <string name="shape_summary_shadow">Shadow</string>
+    <string name="shape_summary_legacy">7.1 icons</string>
     <string name="night_day_label">Day</string>
     <string name="night_dark_label">Night</string>
     <string name="night_on_short">On</string>
@@ -1078,7 +1087,8 @@
     <string name="night_sun_note">Uses approximate device location for local sunset and sunrise.</string>
     <string name="launchAnim_system_info">Android standard app launch</string>
     <string name="launchAnim_zoom_info">Scales up from the tapped icon</string>
-    <string name="launchAnim_reveal_info">Circular iris expand from icon</string>
+    <string name="launchAnim_reveal_info">Opens out of the icon\'s edges</string>
+    <string name="launchAnim_circle_info">A circle in the icon\'s colour fills the screen</string>
     <string name="launchAnim_fade_info">Soft cross-dissolve into app</string>
     <string name="launchAnim_slideup_info">Rises cleanly from bottom edge</string>
     <string name="launchAnim_slideleft_info">Slides in from the right edge</string>

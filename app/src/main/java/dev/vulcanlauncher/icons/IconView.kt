@@ -272,7 +272,7 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
             }
         }
         icon.setBounds(l, t, l + s, t + s)
-        icon.draw(canvas)
+        if (swayX == 0f && swayY == 0f) icon.draw(canvas) else drawSwayed(canvas, l, t, s)
         if (badgeCount <= 0 || badgeStyle.style == BadgeMode.OFF) return
         val r = s * 0.16f * badgeStyle.scale * (if (badgeStyle.style == BadgeMode.DOTS) 0.8f else 1.25f)
         // Sits half off the icon's corner; IconView lets it draw past the image (#82).
@@ -335,20 +335,65 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
         }
     }
 
+    /**
+     * A held icon's sway (Wiggle "Held icon", home/SwayShadow.kt): how far its picture is off centre inside its own
+     * shape, in px, up to [SWAY_MAX] of its size.
+     */
+    var swayX = 0f
+    var swayY = 0f
+
+    /** The icon's own pixels are its shape: its picture, a little larger, slides about inside them. */
+    private fun drawSwayed(canvas: Canvas, l: Int, t: Int, s: Int) {
+        val r = android.graphics.RectF(l.toFloat(), t.toFloat(), (l + s).toFloat(), (t + s).toFloat())
+        val shape = canvas.saveLayer(r, null)
+        icon.draw(canvas)
+        canvas.saveLayer(r, swayPaint)
+        canvas.translate(swayX, swayY)
+        // Just enough larger to cover its shape where it moved, if that is as little as 75 % of the icon.
+        val zoom = 1 + 2.8f * kotlin.math.hypot(swayX, swayY) / s
+        canvas.scale(zoom, zoom, r.centerX(), r.centerY())
+        icon.draw(canvas)
+        canvas.restoreToCount(shape)
+    }
+
+    /**
+     * Whether [icon] fills its shape (a backdrop all the way to its sides), so its picture can sway inside it; a bare
+     * logo can't. UI thread only.
+     */
+    fun framed(): Boolean {
+        val px = pixels16()
+        return listOf(2 + 8 * 16, 13 + 8 * 16, 8 + 2 * 16, 8 + 13 * 16).all { px[it] ushr 24 > 0xC0 }
+    }
+
     /** [icon]'s [mainColor], found once per icon drawable (icons are shared) from a 16 px copy. UI thread only. */
-    private fun iconColor(): Int =
-        iconColors.getOrPut(icon) {
-            val bmp = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+    fun iconColor(): Int = iconColors.getOrPut(icon) { mainColor(pixels16()) }
+
+    /** [icon] as 16×16 pixels. */
+    private fun pixels16(): IntArray {
+        val bmp = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+        val gpu =
+            (icon as? android.graphics.drawable.BitmapDrawable)?.bitmap?.takeIf { it.config == Bitmap.Config.HARDWARE }
+        if (gpu != null) {
+            // A software canvas refuses an icon held by the GPU only (HARDWARE_ICONS): read it back first.
+            val copy = gpu.copy(Bitmap.Config.ARGB_8888, false)
+            Canvas(bmp).drawBitmap(copy, null, android.graphics.Rect(0, 0, 16, 16), Paint(Paint.FILTER_BITMAP_FLAG))
+            copy.recycle()
+        } else {
             val old = android.graphics.Rect(icon.bounds)
             icon.setBounds(0, 0, 16, 16)
             icon.draw(Canvas(bmp))
             icon.bounds = old
-            val px = IntArray(16 * 16).also { bmp.getPixels(it, 0, 16, 0, 0, 16, 16) }
-            bmp.recycle()
-            mainColor(px)
         }
+        val px = IntArray(16 * 16).also { bmp.getPixels(it, 0, 16, 0, 0, 16, 16) }
+        bmp.recycle()
+        return px
+    }
 
     companion object {
+        /** How far a held icon's picture may sway off centre, as a share of its size. */
+        const val SWAY_MAX = 0.06f
+        private val swayPaint =
+            Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN) }
         private const val SHADOW_PX = 64
         private val iconColors = java.util.WeakHashMap<Drawable, Int>()
 

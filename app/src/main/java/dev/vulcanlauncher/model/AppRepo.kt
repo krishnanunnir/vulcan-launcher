@@ -14,6 +14,7 @@ import android.os.UserManager
 import dev.vulcanlauncher.icons.AppCache
 import dev.vulcanlauncher.icons.HARDWARE_ICONS
 import dev.vulcanlauncher.icons.Icons
+import dev.vulcanlauncher.icons.olderIcon
 import dev.vulcanlauncher.icons.today
 import org.json.JSONObject
 
@@ -664,7 +665,12 @@ class AppRepo(
                 resources,
                 hardware(
                     appCache.icon(a, if (day == 0) custom else "$custom|day$day") {
-                        (icons.get(a.pkg, a.cls, custom, day) {
+                        // shortcut: a work app keeps its modern icon (an older one would lose the work badge); badge
+                        // it when someone asks.
+                        val older = {
+                            a.info.takeIf { it.user == Process.myUserHandle() }?.let { olderIcon(context, it) }
+                        }
+                        (icons.get(a.pkg, a.cls, custom, day, older.takeIf { dated == null }) {
                                 dated?.takeIf { it != 0 }?.let { dateIcon(a, it, day) } ?: a.info.getBadgedIcon(0)
                             } as BitmapDrawable)
                             .bitmap

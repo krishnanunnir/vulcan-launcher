@@ -1,5 +1,6 @@
 package dev.vulcanlauncher.settings
 
+import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -63,8 +64,9 @@ import kotlin.math.roundToInt
  * - [lookIconPackRow] / [iconPackPage]: dedicated Icon pack subpage (`iconPack+themedIcons+autogen`) with uniform
  *   5-icon wallpaper preview cards for System icons, System themed (Android 13+), and every installed icon pack loaded
  *   off the main thread.
- * - [lookIconShapeRow]: 2-tab fixed-height [sheetTabDeck] (`shape+reshape+normalize+iconShadow`) showing a live
- *   Adaptive / Unthemed / Pack-styled wallpaper preview above all 15 shape silhouettes and Legacy & shadow controls.
+ * - [lookIconShapeRow]: 2-tab fixed-height [sheetTabDeck] (`shape+reshape+normalize+iconShadow+legacyIcons`) showing a
+ *   live Adaptive / Unthemed / Pack-styled wallpaper preview above all 15 shape silhouettes and Legacy & shadow
+ *   controls.
  * - [lookNightModeRow]: staged 0-tab sheet (`nightMode+nightStart+nightEnd`) with Day/Night mini-cards, 24h timeline
  *   bar, 5 icon mode cards, and locale-formatted schedule hour sliders.
  * - [lookAppAnimRow]: 0-tab visual radio sheet (`launchAnim`) with drawn motion diagrams and live mini-stage replay.
@@ -96,6 +98,7 @@ private val LAUNCH_ANIM_INFO =
         "system" to R.string.launchAnim_system_info,
         "zoom" to R.string.launchAnim_zoom_info,
         "reveal" to R.string.launchAnim_reveal_info,
+        "circle" to R.string.launchAnim_circle_info,
         "fade" to R.string.launchAnim_fade_info,
         "slideUp" to R.string.launchAnim_slideup_info,
         "slideLeft" to R.string.launchAnim_slideleft_info,
@@ -863,6 +866,7 @@ internal fun SettingsActivity.lookIconShapeRow(): View {
     val reshape = looks.str("reshape")
     val normalize = looks.on("normalize")
     val shadow = looks.on("iconShadow")
+    val legacy = looks.on("legacyIcons")
 
     val parts = mutableListOf(lookChoiceLabel(shapeChoice, shape))
     if (reshape != "off") {
@@ -873,6 +877,7 @@ internal fun SettingsActivity.lookIconShapeRow(): View {
     }
     if (normalize) parts += getString(R.string.shape_summary_normalized)
     if (shadow) parts += getString(R.string.shape_summary_shadow)
+    if (legacy) parts += getString(R.string.shape_summary_legacy)
 
     return thumbRow(
         getString(R.string.sheet_icon_shape_style),
@@ -888,11 +893,13 @@ private fun SettingsActivity.showIconShapeSheet() {
     val reshapeChoice = choiceOf("reshape")!!
     val normalizeChoice = choiceOf("normalize")!!
     val shadowChoice = choiceOf("iconShadow")!!
+    val legacyChoice = choiceOf("legacyIcons")!!
 
     var shape = looks.str("shape")
     var reshape = looks.str("reshape")
     var normalize = looks.on("normalize")
     var shadow = looks.on("iconShadow")
+    var legacy = looks.on("legacyIcons")
     var activeTab = 0
 
     val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -1044,7 +1051,7 @@ private fun SettingsActivity.showIconShapeSheet() {
             rebuild()
         }
 
-        // Tab 1: Reshape legacy icons + Normalize + Icon shadow
+        // Tab 1: Reshape legacy icons + Normalize + Icon shadow + Android 7.1 icons
         val reshapeLabels =
             listOf(
                 getString(R.string.reshape_off),
@@ -1074,6 +1081,16 @@ private fun SettingsActivity.showIconShapeSheet() {
                                 shadow = on
                                 applyChoice(shadowChoice, if (on) "on" else "off")
                                 changed(shadowChoice.reload)
+                                rebuild()
+                            },
+                            sheetToggle(
+                                getString(R.string.set_legacyIcons),
+                                getString(R.string.set_legacyIcons_info),
+                                checked = legacy,
+                            ) { on ->
+                                legacy = on
+                                applyChoice(legacyChoice, if (on) "on" else "off")
+                                changed(legacyChoice.reload)
                                 rebuild()
                             },
                         ),
@@ -1534,13 +1551,23 @@ private fun SettingsActivity.launchAnimGlyph(anim: String, tint: Int): Drawable 
             "reveal" -> {
                 p.style = Paint.Style.FILL
                 p.alpha = 0x45
-                canvas.drawCircle(cx, cy, 3.5f * dp, p)
+                canvas.drawRoundRect(cx - 4f * dp, cy - 3f * dp, cx + 4f * dp, cy + 3f * dp, 1.5f * dp, 1.5f * dp, p)
                 p.style = Paint.Style.STROKE
                 p.alpha = 0x95
-                canvas.drawCircle(cx, cy, 6.5f * dp, p)
+                canvas.drawRoundRect(cx - 9f * dp, cy - 6f * dp, cx + 9f * dp, cy + 6f * dp, 2f * dp, 2f * dp, p)
                 p.alpha = 0xFF
                 p.pathEffect = DashPathEffect(floatArrayOf(2.5f * dp, 2f * dp), 0f)
-                canvas.drawCircle(cx, cy, 9.5f * dp, p)
+                canvas.drawRoundRect(pad, pad * 0.5f, w - pad, h - pad * 0.5f, 3f * dp, 3f * dp, p)
+            }
+            "circle" -> {
+                canvas.clipRect(pad, pad * 0.5f, w - pad, h - pad * 0.5f)
+                p.style = Paint.Style.FILL
+                p.alpha = 0x42
+                canvas.drawCircle(w * 0.3f, h * 0.7f, 12f * dp, p)
+                p.alpha = 0xFF
+                canvas.drawCircle(w * 0.3f, h * 0.7f, 3.5f * dp, p)
+                p.style = Paint.Style.STROKE
+                canvas.drawCircle(w * 0.3f, h * 0.7f, 12f * dp, p)
             }
             "fade" -> {
                 p.style = Paint.Style.FILL
@@ -1613,8 +1640,18 @@ private fun SettingsActivity.showAppAnimSheet() {
             )
         }
 
+    // Circle's disc, grown from the middle of the stage behind the app card.
+    val disc =
+        View(this).apply {
+            background = rounded(m3.signal, 99 * dp)
+            alpha = 0f
+        }
+
     fun playAnim(kind: String) {
+        disc.animate().cancel()
+        disc.alpha = 0f
         appCard.animate().cancel()
+        appCard.animate().startDelay = 0
         appCard.scaleX = 1f
         appCard.scaleY = 1f
         appCard.alpha = 1f
@@ -1637,6 +1674,20 @@ private fun SettingsActivity.showAppAnimSheet() {
             "fade" -> {
                 appCard.alpha = 0f
                 appCard.animate().alpha(1f).setDuration(360).start()
+            }
+            "circle" -> {
+                disc.alpha = 1f
+                disc.scaleX = 0.2f
+                disc.scaleY = 0.2f
+                disc
+                    .animate()
+                    .scaleX(9f)
+                    .scaleY(9f)
+                    .setDuration(320)
+                    .withEndAction { disc.animate().alpha(0f).setDuration(240).start() }
+                    .start()
+                appCard.alpha = 0f
+                appCard.animate().alpha(1f).setStartDelay(90).setDuration(260).start()
             }
             "slideUp" -> {
                 appCard.translationY = 48 * dp
@@ -1675,6 +1726,7 @@ private fun SettingsActivity.showAppAnimSheet() {
                 },
                 FrameLayout.LayoutParams(-1, -1, Gravity.CENTER),
             )
+            addView(disc, FrameLayout.LayoutParams((18 * dp).roundToInt(), (18 * dp).roundToInt(), Gravity.CENTER))
             addView(
                 appCard,
                 FrameLayout.LayoutParams((146 * dp).roundToInt(), (44 * dp).roundToInt(), Gravity.CENTER),
@@ -1710,4 +1762,70 @@ private fun SettingsActivity.showAppAnimSheet() {
     rebuildList()
     compositeSheet(R.string.set_launchAnim, root, staged = false)
     stage.post { playAnim(chosen) }
+}
+
+// ---- Motion: Wiggle (Off / Held icon / All icons) ----
+
+private val WIGGLE_INFO =
+    mapOf("off" to R.string.wiggle_off_info, "held" to R.string.wiggle_held_info, "on" to R.string.wiggle_all_info)
+
+private fun SettingsActivity.wiggleGlyph(value: String, tint: Int): Drawable =
+    canvasDrawable(42f, 26f) { canvas, w, h ->
+        val p =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = tint
+                style = Paint.Style.STROKE
+                strokeWidth = 1.5f * dp
+            }
+        val r = 3f * dp
+        when (value) {
+            "held" -> { // the picture off-centre, clipped by its disc
+                val cx = w / 2f
+                val cy = h / 2f
+                val rad = h * 0.38f
+                canvas.save()
+                canvas.clipPath(Path().apply { addCircle(cx, cy, rad, Path.Direction.CW) })
+                p.style = Paint.Style.FILL
+                p.alpha = 0x80
+                canvas.drawRoundRect(cx - rad * 0.2f, cy - rad * 0.35f, cx + rad * 0.9f, cy + rad * 0.75f, r, r, p)
+                canvas.restore()
+                p.style = Paint.Style.STROKE
+                p.alpha = 0xFF
+                canvas.drawCircle(cx, cy, rad, p)
+            }
+            "on" -> // three icons, rocking
+            for (i in 0..2) {
+                    val cx = w * (0.2f + 0.3f * i)
+                    val s = h * 0.2f
+                    canvas.save()
+                    canvas.rotate(if (i % 2 == 0) -14f else 14f, cx, h / 2f)
+                    canvas.drawRoundRect(cx - s, h / 2f - s, cx + s, h / 2f + s, r, r, p)
+                    canvas.restore()
+                }
+            else -> canvas.drawRoundRect(w / 2f - h * 0.32f, h * 0.18f, w / 2f + h * 0.32f, h * 0.82f, r, r, p)
+        }
+    }
+
+internal fun SettingsActivity.lookWiggleRow(): View {
+    val c = choiceOf("wiggle")!!
+    val cur = looks.str("wiggle")
+    return thumbRow(getString(c.title), lookChoiceLabel(c, cur), wiggleGlyph(cur, m3.onSurface)) {
+        var dlg: AlertDialog? = null
+        val chosen = c.values.indexOf(cur).coerceAtLeast(0)
+        val items =
+            c.values.mapIndexed { i, v ->
+                VisualRadioItem(
+                    title = choiceName(c, i),
+                    summary = WIGGLE_INFO[v]?.let(::getString),
+                    drawable = wiggleGlyph(v, if (i == chosen) m3.signal else m3.onSurface),
+                )
+            }
+        val list =
+            visualRadioList(items, chosen) { i ->
+                applyChoice(c, c.values[i])
+                dlg?.dismiss()
+                changed(c.reload)
+            }
+        dlg = compositeSheet(c.title, list, staged = false)
+    }
 }

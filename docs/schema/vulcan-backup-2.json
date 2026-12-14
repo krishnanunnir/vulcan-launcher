@@ -237,7 +237,8 @@
             "autogen",
             "normalize",
             "themedIcons",
-            "iconShadow"
+            "iconShadow",
+            "legacyIcons"
           ],
           "title": "Icons"
         },
@@ -1156,20 +1157,22 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "held": "Held icon",
+            "on": "All icons"
           },
           "anyOf": [
             {
               "enum": [
-                "on",
-                "off"
+                "off",
+                "held",
+                "on"
               ]
             },
             {
               "type": "boolean"
             }
           ],
-          "description": "Look & feel. Values: on (On), off (Off).",
+          "description": "Look & feel. Values: off (Off), held (Held icon), on (All icons).",
           "title": "Wiggle icons during drag and drop"
         },
         "shape": {
@@ -1954,6 +1957,26 @@
           ],
           "description": "Look & feel. Values: on (On), off (Off).",
           "title": "Icon shadow"
+        },
+        "legacyIcons": {
+          "default": "off",
+          "x-names": {
+            "off": "Off",
+            "on": "On"
+          },
+          "anyOf": [
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
+          ],
+          "description": "Look & feel. Values: on (On), off (Off).",
+          "title": "Android 7.1 icons"
         },
         "statusBar": {
           "default": "show",
@@ -4951,14 +4974,16 @@
             "fade": "Fade",
             "zoom": "Zoom",
             "slideLeft": "Slide left",
-            "none": "None"
+            "none": "None",
+            "circle": "Circle"
           },
-          "description": "Look & feel. Values: system (System default), zoom (Zoom), reveal (Reveal), fade (Fade), slideUp (Slide up), slideLeft (Slide left), none (None).",
+          "description": "Look & feel. Values: system (System default), zoom (Zoom), reveal (Reveal), circle (Circle), fade (Fade), slideUp (Slide up), slideLeft (Slide left), none (None).",
           "title": "App animation",
           "enum": [
             "system",
             "zoom",
             "reveal",
+            "circle",
             "fade",
             "slideUp",
             "slideLeft",
