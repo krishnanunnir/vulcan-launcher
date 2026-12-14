@@ -34,7 +34,7 @@ Every pattern below must obey these invariants:
 | **01** | **Toggle Switch Row** | On/off switch | Independent boolean behaviors | Setting gates 3+ complex visuals | `infiniteScroll`, `lockLayout`, `fastScroll`, `autoAdd`, `frequent`, `folderSwipe` |
 | **02** | **Inline Slider Row** | Continuous range | Single numeric setting with self-evident units | Value needs a live preview to understand | `drawerAlpha`, `iconSize` (when standalone) |
 | **03** | **Tactile Stepper Pill** (`− 3 +`) | Small integer | Exact low-range counts (`1–7`) where sliders feel loose | Range has >8 steps or needs a preview | `pages`, `defaultPage`, `dockPages`, `labelLines` |
-| **04** | **Segmented Control (2–3)** | 2–3 mutually exclusive pills | 2–3 short options (`<= 10` chars each in DE/RU) | 4+ options or multi-word labels (`#85`) | `orientation` (Portrait / Auto / Landscape), `folderWindow` (Popup / Fullscreen) |
+| **04** | **Segmented Control (2–3)** | 2–3 mutually exclusive pills | 2–3 short options (`<= 10` chars each in DE/RU) | 4+ options or multi-word labels (`#85`) | `orientation` (Portrait / Auto / Landscape), `folderScroll` (Vertical / Horizontal pages) |
 | **05** | **Wrapping Choice Chips** | Wrapping multi-row chips | 4–6 text choices without needing a modal | Choices are purely visual (use cards/visuals instead) | `drawerSort`, `webSearch`, `wallpaperScroll` |
 | **06** | **Inline Visual Card Strip** | 3–5 illustrated selectable cards | Purely visual style choices picked in 1 tap right on the page | Page already has >6 rows or labels exceed 2 words | `folderPreview` (Grid / Stack / Fan), `drawerStyle` (if inline) |
 

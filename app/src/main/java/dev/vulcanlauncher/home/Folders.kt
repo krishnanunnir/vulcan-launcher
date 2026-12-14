@@ -41,6 +41,7 @@ import dev.vulcanlauncher.model.takeFromFolder
 import dev.vulcanlauncher.settings.appSwitches
 import dev.vulcanlauncher.ui.confirm
 import dev.vulcanlauncher.ui.iconButton
+import dev.vulcanlauncher.ui.luminance
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.softInk
 import dev.vulcanlauncher.ui.tick
@@ -256,6 +257,13 @@ fun resolveFolderIconTint(
 
 /** Open folder icon size in dp: `"home"` (or unset/invalid) follows [homeIconDp]; otherwise clamped to 32..96 dp. */
 fun resolveFolderIconDp(setting: String, homeIconDp: Int): Int = setting.toIntOrNull()?.coerceIn(32, 96) ?: homeIconDp
+
+/**
+ * Folder labels take home's label shadow where it helps: light text on a see-through window, with the wallpaper behind
+ * it. On an opaque window, or under dark text, the dark shadow only smudges (Nova's folders have it off by default).
+ */
+fun folderLabelShadow(homeShadow: Boolean, windowAlphaPercent: Int, ink: Int): Boolean =
+    homeShadow && windowAlphaPercent < 100 && luminance(ink) > 0.5
 
 /**
  * How many rows fit in a folder window page (or before vertical scroll). A page can't scroll, so paged rows are capped
@@ -789,6 +797,8 @@ fun MainActivity.openFolderWindow(
 ) {
     val anchor = icon?.takeIf { it.isLaidOut }?.let(homeMenus::screenRect)
     val full = looks.str("folderWindow") == "fullscreen"
+    // Bottom: a card along the screen's bottom, within the thumb's reach wherever the folder sits.
+    val atBottom = looks.str("folderWindow") == "bottom"
     val horizontal = looks.str("folderScroll") == "horizontal"
     val base = style("")
     val folderIconPx = (resolveFolderIconDp(looks.str("folderIconSize"), looks.int("iconSize")) * dp).toInt()
@@ -806,7 +816,7 @@ fun MainActivity.openFolderWindow(
             looks.str("folderLabelSize") != "off",
             looks.labelSize("folderLabelSize"),
             ink,
-            false,
+            folderLabelShadow(looks.on("labelShadow"), looks.int("folderAlpha"), ink),
             base.iconShadow,
             font = folderFont,
             lines = base.lines,
@@ -1092,12 +1102,22 @@ fun MainActivity.openFolderWindow(
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val alpha = looks.int("folderAlpha")
+            // Opaque, a coloured window casts the raised face's shadow as the plain one does, its edge with no
+            // hairline: a
+            // see-through stroke leaves the background's outline transparent, and so no shadow. See-through, it stays
+            // flat, since a shadow would show through.
+            val casts = tinted && !full && alpha >= 100
             if (tinted)
                 background =
-                    if (full) panelBg(alpha, 0f, windowColor)
-                    else rounded(windowColor.withAlpha(alpha), looks.int("folderRadius") * dp, frostEdge(), dp / 2)
+                    when {
+                        full -> panelBg(alpha, 0f, windowColor)
+                        casts -> rounded(windowColor, looks.int("folderRadius") * dp)
+                        else ->
+                            rounded(windowColor.withAlpha(alpha), looks.int("folderRadius") * dp, frostEdge(), dp / 2)
+                    }
             else if (full) background = panelBg(alpha, 0f, m3.surfaceHigh)
             else frost(this, looks.int("folderRadius") * dp, alpha)
+            if (casts) elevation = 8 * dp
             isClickable = true
             // Full screen: name and icons centred, within reach of the thumb as in the pop-up; a long folder scrolls.
             if (full) gravity = Gravity.CENTER_VERTICAL
@@ -1143,7 +1163,7 @@ fun MainActivity.openFolderWindow(
     val bottom = if (dockR != null && dockR.width() > dockR.height()) dockR.top else root.height - insets.bottom
     val right = if (dockR != null && dockR.width() <= dockR.height()) dockR.left else root.width
     val spot =
-        if (full || anchor == null) null
+        if (full || atBottom || anchor == null) null
         else {
             card.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
             Point(
@@ -1188,6 +1208,13 @@ fun MainActivity.openFolderWindow(
                 card,
                 when {
                     full -> FrameLayout.LayoutParams(-1, -1)
+                    // Clear of the dock where it's a column on the right (landscape), over it where it's a row.
+                    atBottom ->
+                        FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
+                            leftMargin = margin
+                            rightMargin = root.width - right + margin
+                            bottomMargin = insets.bottom + margin
+                        }
                     // LEFT, not START: x is measured from the left edge in right-to-left languages too.
                     spot != null ->
                         FrameLayout.LayoutParams(w, -2, Gravity.TOP or Gravity.LEFT).apply {
@@ -1198,14 +1225,15 @@ fun MainActivity.openFolderWindow(
                 },
             )
         }
-    if (spot != null) {
+    if (spot != null || atBottom) {
         // Renaming opens the keyboard, which raises the bottom inset: lift the card above it, and back down after.
         val lift =
             android.view.ViewTreeObserver.OnGlobalLayoutListener {
+                val top = spot?.y ?: card.top
+                val floor =
+                    if (spot != null) minOf(bottom, root.height - insets.bottom) else root.height - insets.bottom
                 card.translationY =
-                    minOf(0, minOf(bottom, root.height - insets.bottom) - margin - spot.y - card.height)
-                        .coerceAtLeast(insets.top - spot.y)
-                        .toFloat()
+                    minOf(0, floor - margin - top - card.height).coerceAtLeast(insets.top - top).toFloat()
             }
         dim.addOnAttachStateChangeListener(
             object : View.OnAttachStateChangeListener {
@@ -1241,7 +1269,7 @@ fun MainActivity.openFolderWindow(
     var exiting = false
     // Dragging an icon out, Back, or a tap outside: the window shrinks back into its folder.
     val exit: ((() -> Unit) -> Unit)? =
-        if (spot == null || anchor == null) null
+        if (full || anchor == null) null
         else
             { done ->
                 cancelOpenReveal?.invoke()
@@ -1281,7 +1309,7 @@ fun MainActivity.openFolderWindow(
             onRename?.invoke(name.text.toString().trim())
         },
     )
-    if (spot != null && anchor != null) {
+    if (!full && anchor != null) {
         hideTile()
         cancelOpenReveal =
             reveal(

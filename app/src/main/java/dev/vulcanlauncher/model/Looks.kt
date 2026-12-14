@@ -538,8 +538,8 @@ val LOOKS =
             "folderWindow",
             R.string.set_folderWindow,
             "popup",
-            listOf("popup", "fullscreen"),
-            listOf(R.string.folderWindow_popup, R.string.folderWindow_fullscreen),
+            listOf("popup", "bottom", "fullscreen"),
+            listOf(R.string.folderWindow_popup, R.string.folderWindow_bottom, R.string.folderWindow_fullscreen),
         ),
         Choice(
             FOLDERS,

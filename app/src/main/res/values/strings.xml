@@ -139,6 +139,7 @@
     <string name="set_folderRadius">Window corner radius</string>
     <string name="set_folderWindow">Window style</string>
     <string name="folderWindow_popup">Pop-up</string>
+    <string name="folderWindow_bottom">Bottom</string>
     <string name="folderWindow_fullscreen">Full screen</string>
     <string name="set_folderSwipe">Swipe to open</string>
     <string name="set_folderSwipe_info">Tap launches the first item</string>

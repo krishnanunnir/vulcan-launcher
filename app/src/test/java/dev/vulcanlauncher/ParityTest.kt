@@ -9,6 +9,7 @@ import dev.vulcanlauncher.home.Slot
 import dev.vulcanlauncher.home.firstFreeSpot
 import dev.vulcanlauncher.home.fitItems
 import dev.vulcanlauncher.home.folderGrid
+import dev.vulcanlauncher.home.folderLabelShadow
 import dev.vulcanlauncher.home.folderPageCount
 import dev.vulcanlauncher.home.folderPageRows
 import dev.vulcanlauncher.home.folderPreview
@@ -432,6 +433,14 @@ class ParityTest {
         assertEquals(7, folderPageRows(totalRows = 7, shownRows = null, full = true, horizontal = false, fitRows = 2))
         assertEquals(2, folderPageCount(itemCount = 20, cols = 4, pageRows = 4))
         assertEquals(1, folderPageCount(itemCount = 0, cols = 3, pageRows = 4))
+
+        // Folder labels take home's shadow only for light text on a see-through window (T2-FO-03).
+        val white = 0xFFFFFFFF.toInt()
+        val dark = 0xFF1B1B1F.toInt()
+        assertTrue(folderLabelShadow(homeShadow = true, windowAlphaPercent = 40, ink = white))
+        assertFalse(folderLabelShadow(homeShadow = true, windowAlphaPercent = 100, ink = white))
+        assertFalse(folderLabelShadow(homeShadow = true, windowAlphaPercent = 40, ink = dark))
+        assertFalse(folderLabelShadow(homeShadow = false, windowAlphaPercent = 40, ink = white))
     }
 
     @Test

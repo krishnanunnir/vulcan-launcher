@@ -254,10 +254,11 @@ private fun SettingsActivity.folderWindowPreviewDrawable(
             canvas.drawRoundRect(r, 3.5f * dp, 3.5f * dp, p)
         }
 
-        val padX = if (full) 0f else w * (if (thumbnail) 0.15f else 0.18f)
-        val padY = if (full) 0f else h * (if (thumbnail) 0.14f else 0.13f)
+        val atBottom = windowMode == "bottom"
+        val padX = if (full) 0f else w * (if (atBottom) 0.05f else if (thumbnail) 0.15f else 0.18f)
+        val padY = if (full) 0f else h * (if (atBottom) 0.05f else if (thumbnail) 0.14f else 0.13f)
         val boxL = padX
-        val boxT = padY
+        val boxT = if (atBottom) h * 0.3f else padY
         val boxR = w - padX
         val boxB = h - padY
         val boxW = (boxR - boxL).coerceAtLeast(1f)
@@ -678,8 +679,8 @@ fun SettingsActivity.folderWindowRow(): View {
 
         val bodyHolder = FrameLayout(this)
 
-        /** Compact portrait phone icon clearly contrasting a floating Popup card vs. an edge-to-edge Fullscreen. */
-        fun windowModeGlyph(full: Boolean, selected: Boolean): Drawable =
+        /** A small portrait phone: a floating card (Pop-up), a card along the bottom (Bottom) or the whole screen. */
+        fun windowModeGlyph(mode: String, selected: Boolean): Drawable =
             canvasDrawable(22f, 28f) { canvas, w, h ->
                 val p = Paint(Paint.ANTI_ALIAS_FLAG)
                 val r = RectF()
@@ -689,7 +690,7 @@ fun SettingsActivity.folderWindowRow(): View {
                 r.set(dp, dp, w - dp, h - dp)
                 canvas.drawRoundRect(r, 4.5f * dp, 4.5f * dp, p)
 
-                if (full) {
+                if (mode == "fullscreen") {
                     p.color = withAlpha(if (selected) m3.on else m3.onSurfaceVariant, 0x3D)
                     canvas.drawRoundRect(r, 4.5f * dp, 4.5f * dp, p)
                     p.color = strokeColor
@@ -709,17 +710,22 @@ fun SettingsActivity.folderWindowRow(): View {
                         }
                     }
                 } else {
+                    val bottom = mode == "bottom"
                     p.color = m3.raised
-                    r.set(4.5f * dp, 7.5f * dp, w - 4.5f * dp, h - 9.5f * dp)
+                    if (bottom) r.set(3 * dp, h * 0.48f, w - 3 * dp, h - 3 * dp)
+                    else r.set(4.5f * dp, 7.5f * dp, w - 4.5f * dp, h - 9.5f * dp)
                     canvas.drawRoundRect(r, 3 * dp, 3 * dp, p)
                     p.style = Paint.Style.STROKE
                     p.strokeWidth = 1.2f * dp
                     p.color = if (selected) m3.on else strokeColor
                     canvas.drawRoundRect(r, 3 * dp, 3 * dp, p)
                     p.style = Paint.Style.FILL
-                    p.color = withAlpha(strokeColor, 0x66)
-                    r.set(5 * dp, h - 5.2f * dp, w - 5 * dp, h - 3.4f * dp)
-                    canvas.drawRoundRect(r, dp, dp, p)
+                    // The dock, under a pop-up; the bottom card covers it.
+                    if (!bottom) {
+                        p.color = withAlpha(strokeColor, 0x66)
+                        r.set(5 * dp, h - 5.2f * dp, w - 5 * dp, h - 3.4f * dp)
+                        canvas.drawRoundRect(r, dp, dp, p)
+                    }
                 }
 
                 p.style = Paint.Style.STROKE
@@ -729,72 +735,74 @@ fun SettingsActivity.folderWindowRow(): View {
                 canvas.drawRoundRect(r, 4.5f * dp, 4.5f * dp, p)
             }
 
-        fun windowModeRow(isFull: Boolean, onPick: (Boolean) -> Unit): View =
+        // Three cards side by side: each glyph over its name, so a longer name in another language still fits.
+        fun windowModeRow(current: String, onPick: (String) -> Unit): View =
             LinearLayout(this).apply {
                 isBaselineAligned = false
                 val gap = (8 * dp).roundToInt()
-                listOf(false to choiceLabel(winChoice, "popup"), true to choiceLabel(winChoice, "fullscreen"))
-                    .forEachIndexed { i, (full, label) ->
-                        val selected = isFull == full
-                        val cardBg =
-                            if (selected) rounded(m3.raised, 14 * dp, m3.on, 2 * dp)
-                            else rounded(m3.well, 14 * dp, m3.outlineVariant, dp)
-                        val card =
-                            LinearLayout(context).apply {
-                                orientation = LinearLayout.HORIZONTAL
-                                gravity = Gravity.CENTER
-                                minimumHeight = (46 * dp).roundToInt()
-                                setPadding(
-                                    (10 * dp).roundToInt(),
-                                    (7 * dp).roundToInt(),
-                                    (12 * dp).roundToInt(),
-                                    (7 * dp).roundToInt(),
-                                )
-                                background = pressable(cardBg, 14 * dp)
-                                isSelected = selected
-                                addView(
-                                    ImageView(context).apply {
-                                        setImageDrawable(windowModeGlyph(full, selected))
-                                        scaleType = ImageView.ScaleType.FIT_CENTER
-                                    },
-                                    LinearLayout.LayoutParams((22 * dp).roundToInt(), (28 * dp).roundToInt()).apply {
-                                        marginEnd = (10 * dp).roundToInt()
-                                    },
-                                )
-                                addView(
-                                    text(
+                winChoice.values.forEachIndexed { i, mode ->
+                    val label = choiceLabel(winChoice, mode)
+                    val selected = current == mode
+                    val cardBg =
+                        if (selected) rounded(m3.raised, 14 * dp, m3.on, 2 * dp)
+                        else rounded(m3.well, 14 * dp, m3.outlineVariant, dp)
+                    val card =
+                        LinearLayout(context).apply {
+                            orientation = LinearLayout.VERTICAL
+                            gravity = Gravity.CENTER
+                            minimumHeight = (72 * dp).roundToInt()
+                            setPadding(
+                                (6 * dp).roundToInt(),
+                                (8 * dp).roundToInt(),
+                                (6 * dp).roundToInt(),
+                                (8 * dp).roundToInt(),
+                            )
+                            background = pressable(cardBg, 14 * dp)
+                            isSelected = selected
+                            addView(
+                                ImageView(context).apply {
+                                    setImageDrawable(windowModeGlyph(mode, selected))
+                                    scaleType = ImageView.ScaleType.FIT_CENTER
+                                },
+                                LinearLayout.LayoutParams((22 * dp).roundToInt(), (28 * dp).roundToInt()).apply {
+                                    bottomMargin = (6 * dp).roundToInt()
+                                },
+                            )
+                            addView(
+                                text(
                                         label,
-                                        14f,
+                                        13f,
                                         if (selected) m3.onSurface else m3.onSurfaceVariant,
                                         medium = selected,
-                                    ),
-                                )
-                                accessibilityDelegate =
-                                    object : View.AccessibilityDelegate() {
-                                        override fun onInitializeAccessibilityNodeInfo(
-                                            v: View,
-                                            info: android.view.accessibility.AccessibilityNodeInfo,
-                                        ) {
-                                            super.onInitializeAccessibilityNodeInfo(v, info)
-                                            info.className = android.widget.RadioButton::class.java.name
-                                            info.isCheckable = true
-                                            info.isChecked = selected
-                                        }
-                                    }
-                                setOnClickListener {
-                                    if (isFull != full) {
-                                        tick()
-                                        onPick(full)
+                                    )
+                                    .apply { gravity = Gravity.CENTER },
+                            )
+                            accessibilityDelegate =
+                                object : View.AccessibilityDelegate() {
+                                    override fun onInitializeAccessibilityNodeInfo(
+                                        v: View,
+                                        info: android.view.accessibility.AccessibilityNodeInfo,
+                                    ) {
+                                        super.onInitializeAccessibilityNodeInfo(v, info)
+                                        info.className = android.widget.RadioButton::class.java.name
+                                        info.isCheckable = true
+                                        info.isChecked = selected
                                     }
                                 }
+                            setOnClickListener {
+                                if (!selected) {
+                                    tick()
+                                    onPick(mode)
+                                }
                             }
-                        addView(
-                            card,
-                            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
-                                if (i > 0) marginStart = gap
-                            },
-                        )
-                    }
+                        }
+                    addView(
+                        card,
+                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                            if (i > 0) marginStart = gap
+                        },
+                    )
+                }
             }
 
         val scrollOptions = scrollChoice.values.indices.map { choiceName(scrollChoice, it) }
@@ -805,8 +813,8 @@ fun SettingsActivity.folderWindowRow(): View {
                 LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     addView(
-                        windowModeRow(isFull) { nextFull ->
-                            winMode = if (nextFull) "fullscreen" else "popup"
+                        windowModeRow(winMode) { next ->
+                            winMode = next
                             updatePreview()
                             rebuild()
                         },

@@ -2422,13 +2422,15 @@
         "folderWindow": {
           "default": "popup",
           "x-names": {
+            "bottom": "Bottom",
             "fullscreen": "Full screen",
             "popup": "Pop-up"
           },
-          "description": "Folders. Values: popup (Pop-up), fullscreen (Full screen).",
+          "description": "Folders. Values: popup (Pop-up), bottom (Bottom), fullscreen (Full screen).",
           "title": "Window style",
           "enum": [
             "popup",
+            "bottom",
             "fullscreen"
           ]
         },
