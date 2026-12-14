@@ -779,7 +779,6 @@
     <string name="review_title">Twój ekran główny z %1$s</string>
     <string name="review_another">Wybierz inny plik</string>
     <string name="import_is_vulcan">To kopia zapasowa Vulcan: użyj opcji „Przywróć z pliku”.</string>
-    <string name="import_unknown_shape">Kopia %1$s, której Vulcan nie umie odczytać, może z nowszej wersji %1$s</string>
     <string name="import_no_layout">Ta kopia zapasowa %1$s nie zawiera ekranu głównego</string>
     <string name="import_nothing">Żadnej aplikacji z tej kopii nie ma na tym telefonie</string>
     <string name="review_grid">%1$d × %2$d</string>

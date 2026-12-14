@@ -626,6 +626,18 @@ class WidgetFlow(private val a: MainActivity) {
     }
 
     /**
+     * Whether Android already lets Vulcan add widgets without asking ("Always allow" was ticked once): tried on the
+     * first of [slots] whose app is here, with an ID handed back at once. False when none is.
+     */
+    fun mayBindWidgets(slots: List<Item>): Boolean {
+        val info = slots.firstNotNullOfOrNull { if (it.isWidgetSlot) slotProvider(it) else null } ?: return false
+        val id = a.host.allocateAppWidgetId()
+        return runCatching { a.awm.bindAppWidgetIdIfAllowed(id, info.profile, info.provider, null) }
+            .getOrDefault(false)
+            .also { a.host.deleteAppWidgetId(id) }
+    }
+
+    /**
      * Spots whose widget's own setup screen was backed out of during this restore: they stay "Tap to add", the rest go
      * on.
      */

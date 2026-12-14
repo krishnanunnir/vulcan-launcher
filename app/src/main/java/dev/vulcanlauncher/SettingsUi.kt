@@ -19,6 +19,7 @@ import dev.vulcanlauncher.home.readForReview
 import dev.vulcanlauncher.home.showImport
 import dev.vulcanlauncher.icons.SHAPES
 import dev.vulcanlauncher.icons.SHAPE_NAMES
+import dev.vulcanlauncher.icons.iconPacks
 import dev.vulcanlauncher.importer.ImportedBackup
 import dev.vulcanlauncher.importer.MAX_BACKUP_BYTES
 import dev.vulcanlauncher.importer.RESTORING_WIDGETS
@@ -39,6 +40,8 @@ import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.HOME
 import dev.vulcanlauncher.model.LOOK
 import dev.vulcanlauncher.model.LOOKS
+import dev.vulcanlauncher.model.NIGHT_MODES
+import dev.vulcanlauncher.model.NIGHT_MODE_NAMES
 import dev.vulcanlauncher.model.NOW
 import dev.vulcanlauncher.model.PAGES_CHOICE
 import dev.vulcanlauncher.model.PAGE_CHOICES
@@ -1179,7 +1182,8 @@ fun VulcanActivity.importNote(backup: ImportedBackup): ImportNote {
     fun count(id: Int, n: Int, vararg args: Any) = resources.getQuantityString(id, n, *args)
     val (dock, home) = layout.items.filter { !it.isWidgetSlot }.partition { isDock(it.page) }
     val dockPages = dock.map { it.page }.distinct().size
-    val pages = (home.maxOfOrNull { it.page } ?: 0) + 1
+    // A page holding only a widget is a page too.
+    val pages = (layout.items.filter { !isDock(it.page) }.maxOfOrNull { it.page } ?: 0) + 1
     val held =
         listOfNotNull(
             home.count { !it.folder }.takeIf { it > 0 }?.let { count(R.plurals.review_apps, it, it) },
@@ -1202,6 +1206,7 @@ fun VulcanActivity.importNote(backup: ImportedBackup): ImportNote {
                 ?.let { n -> count(R.plurals.review_folders, n, n) },
         )
     val gestures = s.keys.count { it in GESTURE_KEYS || it == "homeButton" }
+    fun onOffName(v: String) = getString(if (v == "on") R.string.on else R.string.off)
     val comes =
         listOfNotNull(
             held
@@ -1250,12 +1255,33 @@ fun VulcanActivity.importNote(backup: ImportedBackup): ImportNote {
             drawer.labels.size
                 .takeIf { it > 0 }
                 ?.let { n -> ReviewRow(getString(R.string.review_row_renamed), count(R.plurals.review_apps, n, n)) },
+            drawer.icons.size
+                .takeIf { it > 0 }
+                ?.let { n -> ReviewRow(getString(R.string.review_row_icons), count(R.plurals.review_apps, n, n)) },
+            listOfNotNull(
+                    s["labels"]?.let { getString(R.string.review_labels_home, onOffName(it)) },
+                    s["dockLabels"]?.let { getString(R.string.review_labels_dock, onOffName(it)) },
+                )
+                .takeIf { it.isNotEmpty() }
+                ?.let { ReviewRow(getString(R.string.set_labels), it.joinToString(", ")) },
+            s["folderCols"]?.toIntOrNull()?.let { n ->
+                ReviewRow(getString(R.string.group_folders), count(R.plurals.review_columns, n, n))
+            },
             gestures
                 .takeIf { it > 0 }
                 ?.let { n -> ReviewRow(getString(R.string.sec_gestures), count(R.plurals.review_gestures, n, n)) },
+            s["iconPack"]?.let { pkg ->
+                ReviewRow(
+                    getString(R.string.set_iconPack),
+                    iconPacks(this).firstOrNull { it.first == pkg }?.second ?: pkg,
+                )
+            },
             SHAPES.indexOf(s["shape"])
                 .takeIf { it >= 0 }
                 ?.let { ReviewRow(getString(R.string.set_shape), getString(SHAPE_NAMES[it])) },
+            NIGHT_MODES.indexOf(s["nightMode"])
+                .takeIf { it >= 0 }
+                ?.let { ReviewRow(getString(R.string.set_nightMode), getString(NIGHT_MODE_NAMES[it])) },
         )
     val stays =
         listOfNotNull(
@@ -1267,17 +1293,31 @@ fun VulcanActivity.importNote(backup: ImportedBackup): ImportNote {
             layout.missing
                 .takeIf { it > 0 }
                 ?.let { n -> ReviewRow(count(R.plurals.review_apps, n, n), getString(R.string.review_not_installed)) },
+            layout.shortcuts
+                .takeIf { it > 0 }
+                ?.let { n ->
+                    ReviewRow(count(R.plurals.review_shortcuts, n, n), getString(R.string.review_shortcut_kind))
+                },
             backup.gesturesLeft
                 .takeIf { it > 0 }
                 ?.let { n ->
                     ReviewRow(count(R.plurals.review_gestures, n, n), getString(R.string.review_only_in, name))
                 },
+            layout.noRoom
+                .takeIf { it > 0 }
+                ?.let { n -> ReviewRow(count(R.plurals.review_items_count, n, n), getString(R.string.review_no_room)) },
+            if (backup.wallpaper) ReviewRow(getString(R.string.wallpaper), getString(R.string.review_wallpaper))
+            else null,
         )
     return ImportNote(
-        if (backup.newer) getString(R.string.review_newer, name) else null,
+        when {
+            backup.damaged -> getString(R.string.review_damaged)
+            backup.newer -> getString(R.string.review_newer, name)
+            else -> null
+        },
         comes,
         stays,
-        getString(R.string.review_kept),
+        getString(if ("iconPack" in s || "nightMode" in s) R.string.review_kept_rest else R.string.review_kept),
     )
 }
 
@@ -1318,12 +1358,15 @@ fun VulcanActivity.applyImport(backup: ImportedBackup) {
         }
         .commit()
     if (drawer.hidden.isNotEmpty()) store.putStrings("hidden", store.strings("hidden") + drawer.hidden)
-    if (drawer.labels.isNotEmpty())
+    if (drawer.labels.isNotEmpty() || drawer.icons.isNotEmpty())
         store.putObj(
             "custom",
             store.obj("custom").apply {
                 drawer.labels.forEach { (key, label) ->
                     put(key, (optJSONObject(key) ?: JSONObject().put("icon", "")).put("label", label))
+                }
+                drawer.icons.forEach { (key, icon) ->
+                    put(key, (optJSONObject(key) ?: JSONObject().put("label", "")).put("icon", icon))
                 }
             },
         )

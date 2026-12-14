@@ -661,7 +661,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="review_title">Ваш главный экран из %1$s</string>
     <string name="review_another">Выбрать другой файл</string>
     <string name="import_is_vulcan">Это резервная копия Vulcan: используйте «Восстановить из файла».</string>
-    <string name="import_unknown_shape">Похоже на копию %1$s, которую Vulcan не может прочитать, — возможно, из более новой версии %1$s</string>
     <string name="import_no_layout">В этой резервной копии %1$s нет главного экрана</string>
     <string name="import_nothing">Ни одного приложения из этой копии нет на этом телефоне</string>
     <string name="review_grid">%1$d × %2$d</string>

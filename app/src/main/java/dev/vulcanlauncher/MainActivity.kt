@@ -823,8 +823,8 @@ class MainActivity : VulcanActivity() {
                 val labels = if (looks.on("dockLabels")) 22 else 0
                 addView(
                     dock,
-                    if (landscape) LinearLayout.LayoutParams(((looks.int("dockIconSize") + 28) * dp).toInt(), -1)
-                    else LinearLayout.LayoutParams(-1, ((looks.int("dockIconSize") + 28 + labels) * dp).toInt()),
+                    if (landscape) LinearLayout.LayoutParams(((dockIconDp() + 28) * dp).toInt(), -1)
+                    else LinearLayout.LayoutParams(-1, ((dockIconDp() + 28 + labels) * dp).toInt()),
                 )
                 if (search == "dockBelow" && !landscape) addView(searchBar())
                 val bg = looks.dockBg()
@@ -880,8 +880,19 @@ class MainActivity : VulcanActivity() {
     /** The pages with what sits under them: indicator, swipe arrow, and in portrait the dock. */
     private var arrowStrip: View? = null
 
+    /**
+     * The dock's icon size as it shows, in dp: no more than fits across one of [cols] dock cells ([fitIcon]'s air), so
+     * a large size on a full dock doesn't leave the dock taller than its icons. Settings asks it for a size not saved
+     * yet.
+     */
+    fun dockIconDp(size: Int = looks.int("dockIconSize"), cols: Int = looks.dockCols): Int {
+        val m = resources.displayMetrics
+        val cell = (if (landscape) m.heightPixels else m.widthPixels) / m.density / cols
+        return minOf(size, (cell * 10 / 11).toInt())
+    }
+
     private fun pagesBox(search: String): LinearLayout {
-        val dockHeight = ((looks.int("dockIconSize") + 28 + (if (looks.on("dockLabels")) 22 else 0)) * dp).toInt()
+        val dockHeight = ((dockIconDp() + 28 + (if (looks.on("dockLabels")) 22 else 0)) * dp).toInt()
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             if (search == "top") addView(searchBar())

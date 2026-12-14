@@ -14,6 +14,8 @@ import android.widget.LinearLayout
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.applyChoice
+import dev.vulcanlauncher.home.scaleSpan
+import dev.vulcanlauncher.icons.IconStyle
 import dev.vulcanlauncher.model.DrawerSort
 import dev.vulcanlauncher.model.DrawerStyle
 import dev.vulcanlauncher.model.choiceName
@@ -221,15 +223,55 @@ fun SettingsActivity.drawerGridIconsRow(): View {
             return if (v == "home") getString(R.string.drawer_label_same_as_home) else choiceName(labelSizeChoice, i)
         }
 
+        fun spec(): DrawerGridSpec {
+            val cols = colsChoice.values[colsIdx].toIntOrNull() ?: currentCols
+            val rows = rowsChoice.values[rowsIdx].toIntOrNull() ?: currentRows
+            val iconDp = iconChoice.values[iconIdx].toIntOrNull() ?: currentIconSize
+            val rawLabel = labelSizeChoice.values[labelSizeIdx]
+            val labelSp = rawLabel.toIntOrNull() ?: homeLabelSp
+            return DrawerGridSpec(cols, rows, iconDp, labelsOn, labelSp)
+        }
+
+        // The drawer's cells as they'll be: its grid area now, split by the columns and rows set here, as the drawer
+        // splits it (DrawerCells.kt). Unknown (no hint) until the drawer has been opened.
+        val (areaW, areaH) = home.drawerOrNull?.cellArea ?: (0 to 0)
+        val screen = resources.displayMetrics
+        val glass = looks.drawerStyle() == DrawerStyle.GLASS
+        val sizeHint = sizeHint()
+        var shown = 0
+
+        fun fitDrawer() {
+            val s = spec()
+            val cols = scaleSpan(s.cols, minOf(screen.widthPixels, screen.heightPixels), screen.widthPixels)
+            val rows = scaleSpan(s.rows, maxOf(screen.widthPixels, screen.heightPixels), screen.heightPixels)
+            // Glass draws its labels a size smaller (Drawer.iconStyle).
+            val labelSp = s.labelSp - if (glass) 1f else 0f
+            val style =
+                IconStyle(
+                    (s.iconDp * dp).toInt(),
+                    s.labels,
+                    labelSp,
+                    0,
+                    false,
+                    false,
+                    font = looks.str("labelFont"),
+                    lines = looks.int("labelLines"),
+                )
+            shown = shownIconDp(style, areaW / cols, areaH / rows)
+            sizeHint.showFit(shown, s.iconDp) { getString(R.string.icon_size_fits, shown, s.cols, s.rows) }
+        }
+        fitDrawer()
+
         val preview =
             DrawerGridPreviewView(this) {
-                val cols = colsChoice.values[colsIdx].toIntOrNull() ?: currentCols
-                val rows = rowsChoice.values[rowsIdx].toIntOrNull() ?: currentRows
-                val iconDp = iconChoice.values[iconIdx].toIntOrNull() ?: currentIconSize
-                val rawLabel = labelSizeChoice.values[labelSizeIdx]
-                val labelSp = rawLabel.toIntOrNull() ?: homeLabelSp
-                DrawerGridSpec(cols, rows, iconDp, labelsOn, labelSp)
+                // The icons as large as the drawer shows them.
+                spec().let { if (shown > 0) it.copy(iconDp = minOf(shown, it.iconDp)) else it }
             }
+
+        fun redraw() {
+            fitDrawer()
+            preview.invalidate()
+        }
 
         val labelSizeSlot = FrameLayout(this)
 
@@ -246,7 +288,7 @@ fun SettingsActivity.drawerGridIconsRow(): View {
                 ) { i, valView ->
                     labelSizeIdx = i
                     valView.text = labelSizeReadout(i)
-                    preview.invalidate()
+                    redraw()
                 },
                 FrameLayout.LayoutParams(-1, -2),
             )
@@ -263,7 +305,7 @@ fun SettingsActivity.drawerGridIconsRow(): View {
             ) { i, valView ->
                 colsIdx = i
                 valView.text = choiceName(colsChoice, i)
-                preview.invalidate()
+                redraw()
             }
 
         val rowsSlider =
@@ -275,7 +317,7 @@ fun SettingsActivity.drawerGridIconsRow(): View {
             ) { i, valView ->
                 rowsIdx = i
                 valView.text = choiceName(rowsChoice, i)
-                preview.invalidate()
+                redraw()
             }
 
         val iconSlider =
@@ -284,10 +326,11 @@ fun SettingsActivity.drawerGridIconsRow(): View {
                 valueText = choiceName(iconChoice, iconIdx),
                 max = iconChoice.values.lastIndex,
                 progress = iconIdx,
+                note = sizeHint,
             ) { i, valView ->
                 iconIdx = i
                 valView.text = choiceName(iconChoice, i)
-                preview.invalidate()
+                redraw()
             }
 
         val labelsToggle =
@@ -297,7 +340,7 @@ fun SettingsActivity.drawerGridIconsRow(): View {
             ) { on ->
                 labelsOn = on
                 rebuildLabelSizeRow()
-                preview.invalidate()
+                redraw()
             }
 
         val body =
@@ -1209,8 +1252,8 @@ private class DrawerGridPreviewView(
         val cw = gw / cols.coerceAtLeast(1)
         val ch = gh / rows.coerceAtLeast(1)
 
-        // Map iconDp (32..72) to a clear 0.42..0.82 fraction of cell fit.
-        val iconScale = 0.42f + ((iconDp - 32f) / 40f).coerceIn(0f, 1f) * 0.40f
+        // Map iconDp (32..96) to a clear 0.42..0.82 fraction of cell fit.
+        val iconScale = 0.42f + ((iconDp - 32f) / 64f).coerceIn(0f, 1f) * 0.40f
         // Map labelSp (8..24) to label bar height & width fraction.
         val labelFrac = ((labelSp - 8f) / 16f).coerceIn(0f, 1f)
         val labelH = if (labels) (1.6f + labelFrac * 2.4f) * dp else 0f

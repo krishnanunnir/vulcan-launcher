@@ -622,9 +622,10 @@
     <string name="list_or">%1$s or %2$s</string>
     <string name="not_vulcan_backup">Not a Vulcan backup</string>
     <string name="backup_empty">The file is empty. The backup may not have finished saving.</string>
-    <string name="backup_other_launcher">Another launcher\'s backup: use Import below.</string>
+    <string name="backup_other_launcher">Another launcher\'s backup: use Import from another launcher instead.</string>
     <string name="backup_newer">Made by a newer Vulcan. Update Vulcan to restore it.</string>
     <string name="backup_too_large">The file is too large to be a backup</string>
+    <string name="import_damaged">This file is damaged or incomplete. Copy it again.</string>
     <string name="auto_backup_not_saved">The automatic backup couldn’t be saved</string>
     <string name="restore_not_saved">The restored setup couldn’t be saved</string>
     <string name="app_name" translatable="false">Vulcan</string>
@@ -769,15 +770,22 @@
     <string name="format_octopi" translatable="false">Octopi</string>
     <string name="format_launcher3" translatable="false">Launcher3</string>
     <string name="import_is_vulcan">That\'s a Vulcan backup: use Restore from a file.</string>
-    <string name="import_unknown_shape">Looks like a %1$s backup Vulcan can\'t read, maybe from a newer %1$s</string>
+    <string name="import_unreadable">Vulcan can\'t read this %1$s backup</string>
     <string name="import_no_layout">This %1$s backup has no home screen in it</string>
     <string name="import_nothing">None of this backup\'s apps are on this phone</string>
     <string name="review_grid">%1$d × %2$d</string>
     <string name="review_grid_half">, half cells</string>
     <string name="review_grid_start">, starts on page %1$d</string>
     <string name="review_kept">Your icon pack, theme and other Vulcan settings stay as they are.</string>
+    <string name="review_kept_rest">Your other Vulcan settings stay as they are.</string>
     <string name="review_newer">This backup is from a newer %1$s than Vulcan knows. Check the preview before you import.</string>
     <string name="review_row_renamed">Renamed apps</string>
+    <string name="review_row_icons">Changed icons</string>
+    <string name="review_labels_home">Home: %1$s</string>
+    <string name="review_labels_dock">Dock: %1$s</string>
+    <string name="review_no_room">No room for them on Vulcan\'s home screen</string>
+    <string name="review_wallpaper">Vulcan keeps your phone\'s wallpaper</string>
+    <string name="review_damaged">Part of this backup is damaged, so some of it stays behind. Check the preview before you import.</string>
     <plurals name="review_tabs"><item quantity="one">%1$d tab</item><item quantity="other">%1$d tabs</item></plurals>
     <plurals name="review_gestures"><item quantity="one">%1$d gesture</item><item quantity="other">%1$d gestures</item></plurals>
     <string name="review_comes_over">Comes over</string>
@@ -790,6 +798,8 @@
     <string name="review_row_drawer">App drawer</string>
     <string name="review_only_in">Only works in %1$s</string>
     <string name="review_not_installed">Not installed on this phone</string>
+    <plurals name="review_shortcuts"><item quantity="one">%1$d shortcut</item><item quantity="other">%1$d shortcuts</item></plurals>
+    <string name="review_shortcut_kind">Vulcan can\'t open this kind of shortcut</string>
     <plurals name="review_icons"><item quantity="one">%1$d icon</item><item quantity="other">%1$d icons</item></plurals>
     <plurals name="review_icons_pages"><item quantity="one">%1$d icon on %2$d dock pages</item><item quantity="other">%1$d icons on %2$d dock pages</item></plurals>
     <string name="review_row_widgets">Widgets</string>
@@ -874,6 +884,10 @@
     <string name="set_two_line_labels">Two-line labels</string>
     <string name="set_two_line_labels_info">Wrap longer app names onto a second line</string>
     <string name="labels_off_unused">Not used while labels are off</string>
+    <!-- Under an icon size slider, when the grid holds icons below the size picked: 68 dp, 5 columns × 7 rows. -->
+    <string name="icon_size_fits">Shows at %1$d dp on your %2$d × %3$d grid. Fewer columns or rows, or labels off, leave room for larger icons.</string>
+    <!-- The same for the dock: 74 dp, 5 columns. -->
+    <string name="dock_icon_size_fits">Shows at %1$d dp in your %2$d-column dock. Fewer columns leave room for larger icons.</string>
     <string name="sheet_home_search_bar">Home search bar</string>
     <string name="search_bar_off_unused">Not used while search bar is off</string>
     <string name="indicator_tap_preview">Tap preview to step across pages · Page %1$d of 3</string>

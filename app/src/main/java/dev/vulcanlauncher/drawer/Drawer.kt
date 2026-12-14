@@ -81,7 +81,6 @@ import dev.vulcanlauncher.settings.tabFill
 import dev.vulcanlauncher.settings.withWorkSlot
 import dev.vulcanlauncher.showSettings
 import dev.vulcanlauncher.ui.divider
-import dev.vulcanlauncher.ui.glassBlur
 import dev.vulcanlauncher.ui.housingFace
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.listItem
@@ -92,6 +91,7 @@ import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tick
 import dev.vulcanlauncher.ui.tonalButton
+import dev.vulcanlauncher.ui.viewBlur
 import dev.vulcanlauncher.ui.well
 import kotlin.math.abs
 
@@ -420,6 +420,13 @@ class Drawer(private val a: MainActivity) {
     private val rows = drawerGridRows(a.looks, screen)
     /** A row's height, which neither the keyboard nor a search moves (DrawerCells.kt). */
     private val cells = DrawerCells(style, rows)
+    /**
+     * The cells' area (px) as last laid out, inside the grid's side padding: 0 high until measured, and in the list
+     * style, whose rows wrap. Settings divides it by the columns and rows it's about to save, for its size hint.
+     */
+    val cellArea
+        get() = content.width - grid.paddingLeft - grid.paddingRight to rows * cells.rowHeight
+
     /** How much of the bottom inset is the keyboard's: see [applyInsets]. */
     private var keyboard = 0
     private val index = LetterIndex()
@@ -636,10 +643,10 @@ class Drawer(private val a: MainActivity) {
             }
             .apply {
                 orientation = LinearLayout.VERTICAL
-                // Glass: a tint over the blurred home screen, lighter where the system really blurs what's behind.
+                // Glass: a tint over the blurred home screen, lighter where Samsung really blurs what's behind.
                 background =
                     if (housing) Sheet()
-                    else if (glass) android.graphics.drawable.ColorDrawable(a.glassTint(a.glassBlur))
+                    else if (glass) android.graphics.drawable.ColorDrawable(a.glassTint(a.viewBlur))
                     else a.panelBg(a.looks.int("drawerAlpha"), 0f, a.m3.surface)
                 visibility = View.GONE
                 setOnDragListener(a.drag.passDrag)
@@ -1215,7 +1222,7 @@ class Drawer(private val a: MainActivity) {
                 val reveal = showHidden || a.looks.on("hiddenSearch")
                 ordered
                     .filter { spaces.shows(it, Surface.SEARCH, hidden, reveal) }
-                    .map { it to searchForm(facts.getValue(it.key).label) }
+                    .map { it to searchForm(facts[it.key]?.label ?: a.repo.label(it)) }
             }
 
         /** (pkg, user) pairs visible in search, cached once for shortcut filtering. */
@@ -1225,7 +1232,8 @@ class Drawer(private val a: MainActivity) {
             }
 
         private fun ranked(k: String, ranks: Map<String, Int>) =
-            facts.getValue(k).let { SortKey(it.label, it.installed, it.launches, ranks[k] ?: Int.MAX_VALUE) }
+            facts[k]?.let { SortKey(it.label, it.installed, it.launches, ranks[k] ?: Int.MAX_VALUE) }
+                ?: SortKey("", 0L, 0, ranks[k] ?: Int.MAX_VALUE)
 
         // Each tab sorted once: a tab swipe asks for the next tab's list mid-gesture. Lists is cached while inputs
         // stay.
@@ -1237,8 +1245,8 @@ class Drawer(private val a: MainActivity) {
         private fun build(t: String): List<Entry> {
             val ranks = drawerRanks(groups, t, order)
             val apps =
-                tabApps(keys, groups, t, unlisted, keepInAll, work, workTab, private, homeTab).map {
-                    Entry.AppE(snapshot.getValue(it)) to ranked(it, ranks)
+                tabApps(keys, groups, t, unlisted, keepInAll, work, workTab, private, homeTab).mapNotNull { k ->
+                    snapshot[k]?.let { Entry.AppE(it) to ranked(k, ranks) }
                 }
             val visibleTabs = tabOrder.toSet()
             val folders =
@@ -1849,8 +1857,8 @@ class Drawer(private val a: MainActivity) {
                             }
                             ?.takeIf { it.isNotEmpty() }
                     },
-                ) { i, _ ->
-                    GroupChild(group.name, apps[i])
+                ) { i, item ->
+                    (apps.getOrNull(i) ?: a.repo.app(item))?.let { GroupChild(group.name, it) }
                 }
             }
             is Entry.WebE -> a.webSearch(e.query)

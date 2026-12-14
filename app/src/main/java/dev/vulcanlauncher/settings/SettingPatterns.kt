@@ -710,6 +710,8 @@ fun SettingsActivity.sheetSlider(
     progress: Int,
     enabled: Boolean = true,
     disabledSummary: String? = null,
+    /** A line under the bar, kept across rebuilds of the sheet: the caller sets its text and visibility. */
+    note: View? = null,
     onChange: (Int, TextView) -> Unit,
 ): View {
     val showDisabledNote = !enabled && disabledSummary != null
@@ -769,6 +771,10 @@ fun SettingsActivity.sheetSlider(
             )
         }
         addView(seek, LinearLayout.LayoutParams(-1, (40 * dp).roundToInt()))
+        note?.let {
+            (it.parent as? ViewGroup)?.removeView(it)
+            addView(it)
+        }
     }
 }
 

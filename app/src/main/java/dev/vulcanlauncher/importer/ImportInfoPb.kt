@@ -1,7 +1,11 @@
 package dev.vulcanlauncher.importer
 
 import android.content.Context
+import android.os.UserHandle
+import android.os.UserManager
 import dev.vulcanlauncher.R
+import dev.vulcanlauncher.model.Group
+import dev.vulcanlauncher.model.appKey
 
 // A zip with an `info.pb` describing the backup, a Launcher3 `launcher.db` (its `favorites` table read as Nova's is),
 // `com.android.launcher3.prefs.xml` and a DataStore `preferences.preferences_pb`: Lawnchair's .lawnchairbackup.
@@ -64,13 +68,16 @@ private fun Map<Int, List<Any>>.long(f: Int) = this[f]?.firstOrNull() as? Long
 
 private fun Map<Int, List<Any>>.bytes(f: Int) = this[f]?.firstOrNull() as? ByteArray
 
-/** A DataStore preferences file's whole-number entries: a map entry is { 1 name, 2 value { 3 int } }. */
-fun dataStoreInts(b: ByteArray): Map<String, Int> =
+/**
+ * A DataStore preferences file's whole-number entries: a map entry is { 1 name, 2 value { [field] } }, field 3 an int
+ * and 1 a boolean (as 0 or 1).
+ */
+fun dataStoreInts(b: ByteArray, field: Int = 3): Map<String, Int> =
     protoFields(b)[1]
         .orEmpty()
         .mapNotNull { e ->
             val entry = protoFields(e as? ByteArray ?: return@mapNotNull null)
-            val n = entry.bytes(2)?.let(::protoFields)?.long(3) ?: return@mapNotNull null
+            val n = entry.bytes(2)?.let(::protoFields)?.long(field) ?: return@mapNotNull null
             entry.bytes(1)?.decodeToString()?.let { it to n.toInt() }
         }
         .toMap()
@@ -115,48 +122,106 @@ private val LAWNCHAIR_ACTIONS =
         "openAssistant" to "assistant",
     )
 
-/** A Lawnchair app key ("pkg/cls#user"), personal apps only. */
-fun lawnchairKey(s: String) =
-    componentKey(s) {
-        it.takeIf { it == 0L }
-    } // ponytail: #N is a user id, not a serial; work apps are dropped until a backup with one shows how to map it
+/**
+ * This phone's user serial for Android user id [id] (Lawnchair's "#N" in an app key is one; Vulcan's app keys hold
+ * serials), or null for a user this phone doesn't have.
+ */
+fun Context.userSerial(id: Long): Long? =
+    if (id !in 0..Int.MAX_VALUE / 100_000L) null // a user's uids start at id × 100000
+    else
+        runCatching {
+            getSystemService(UserManager::class.java)
+                .getSerialNumberForUser(UserHandle.getUserHandleForUid((id * 100_000L).toInt()))
+        }
+            .getOrNull()
+            ?.takeIf { it >= 0 }
 
-/** The Vulcan action for a Lawnchair gesture value, JSON such as {"type":"openApp","target":{"key":"pkg/cls#0"}}. */
-fun lawnchairAction(value: String): String? {
+/**
+ * The Vulcan action for a Lawnchair gesture value, JSON such as {"type":"openApp","target":{"key":"pkg/cls#0"}};
+ * [serial] maps the app's user (see [userSerial]).
+ */
+fun lawnchairAction(value: String, serial: (Long) -> Long?): String? {
     val o = runCatching { org.json.JSONObject(value) }.getOrNull() ?: return null
     val type = o.optString("type")
-    return if (type == "openApp") appAction(o.optJSONObject("target")?.optString("key")?.let(::lawnchairKey))
+    return if (type == "openApp")
+        appAction(o.optJSONObject("target")?.optString("key")?.let { componentKey(it, serial) })
     else LAWNCHAIR_ACTIONS[type]
+}
+
+/** The names the user gave apps in Lawnchair (pref_appNameMap, JSON {"pkg/cls#user": name}) by app key. */
+fun lawnchairNames(json: String?, serial: (Long) -> Long?): Map<String, String> {
+    val o = json?.let { runCatching { org.json.JSONObject(it) }.getOrNull() } ?: return emptyMap()
+    return o.keys()
+        .asSequence()
+        .mapNotNull { k ->
+            o.optString(k)
+                .trim()
+                .takeIf { it.isNotEmpty() }
+                ?.let { name -> componentKey(k, serial)?.let { it to name } }
+        }
+        .toMap()
 }
 
 /** Lawnchair's icon shapes where Vulcan's name differs; the rest are Vulcan's as they are. */
 private val LAWNCHAIR_SHAPES = mapOf("roundedSquare" to "rounded")
 
 /**
- * Settings, gestures left out and the drawer from Lawnchair's DataStore file [b]; nothing from one that can't be read.
+ * What Lawnchair's DataStore file holds beyond its plain settings: Vulcan settings (gestures, icon shape), how many
+ * gestures stay behind, the hidden apps and each app's own swipe-up action by app key, and whether the file couldn't be
+ * read (then all of it is empty).
  */
-fun lawnchairOwn(b: ByteArray?): Triple<Map<String, String>, Int, ImportedDrawer> {
-    val strings = b?.let { runCatching { dataStoreStrings(it) }.getOrNull() }.orEmpty()
-    val (gestures, left) =
-        gestureSettings(
-            strings.mapNotNull { (k, v) -> v.firstOrNull()?.let { k to it } }.toMap(),
-            LAWNCHAIR_GESTURES,
-            ::lawnchairAction,
-        )
-    val shape = strings["icon_shape"]?.firstOrNull()?.let { choice("shape", LAWNCHAIR_SHAPES[it] ?: it) }
-    return Triple(
+class LawnchairOwn(
+    val settings: Map<String, String> = emptyMap(),
+    val left: Int = 0,
+    val hidden: Set<String> = emptySet(),
+    val swipes: Map<String, String> = emptyMap(),
+    val damaged: Boolean = false,
+)
+
+/** An app's own swipe-up gesture in Lawnchair's DataStore file: its app key ("pkg/cls#user") and this. */
+private const val APP_SWIPE_UP = ":SWIPE_UP"
+
+/** [LawnchairOwn] from Lawnchair's DataStore file [b]; [serial] maps a user id in an app key (see [userSerial]). */
+fun lawnchairOwn(b: ByteArray?, serial: (Long) -> Long?): LawnchairOwn {
+    b ?: return LawnchairOwn()
+    val (strings, bools) =
+        runCatching { dataStoreStrings(b) to dataStoreInts(b, 1) }.getOrNull() ?: return LawnchairOwn(damaged = true)
+    val first = strings.mapNotNull { (k, v) -> v.firstOrNull()?.let { k to it } }.toMap()
+    val (gestures, left) = gestureSettings(first, LAWNCHAIR_GESTURES) { lawnchairAction(it, serial) }
+    // Vulcan has no Back gesture: one set to do something stays behind.
+    val back = first["back_press_gesture_handler"]?.takeIf { lawnchairAction(it, serial) != "none" }
+    // Lawnchair uses an app's own swipe only while "Icon swipe gestures" is on; one Vulcan has no action for stays
+    // behind.
+    val appSwipes =
+        if (bools["icon_swipe_gestures"] != 1) emptyList()
+        else first.filterKeys { it.endsWith(APP_SWIPE_UP) }.map { (k, v) -> k to lawnchairAction(v, serial) }
+    val swipes =
+        appSwipes
+            .mapNotNull { (k, action) ->
+                action
+                    ?.takeIf { it != "none" }
+                    ?.let { a -> componentKey(k.removeSuffix(APP_SWIPE_UP), serial)?.let { it to a } }
+            }
+            .toMap()
+    val shape = first["icon_shape"]?.let { choice("shape", LAWNCHAIR_SHAPES[it] ?: it) }
+    return LawnchairOwn(
         gestures + listOfNotNull(shape),
-        left,
-        ImportedDrawer(hidden = strings["hidden_apps"].orEmpty().mapNotNull(::lawnchairKey).toSet()),
+        left + listOfNotNull(back).size + appSwipes.count { it.second == null },
+        strings["hidden_apps"].orEmpty().mapNotNull { componentKey(it, serial) }.toSet(),
+        swipes,
     )
 }
 
 /** "columns,rows" as two numbers, or null. */
 private fun gridSize(s: String?) = s?.split(',')?.mapNotNull { it.trim().toIntOrNull() }?.takeIf { it.size == 2 }
 
+/** Lawnchair's themes (pref_launcherTheme), as Vulcan's nightMode. */
+private val LAWNCHAIR_THEMES = mapOf("light" to "off", "dark" to "on", "system" to "system")
+
 /**
  * Vulcan settings from an info.pb backup: the grid as the backup states it (info.pb), else as its preferences remember
- * it, and the drawer's columns from the DataStore file when set.
+ * it; the icon pack and theme from its preferences; the drawer's and folders' columns and labels on home and in the
+ * dock from the DataStore file when set.
  */
 fun infoPbSettings(info: ByteArray, prefsXml: String, dataStore: ByteArray?): Map<String, String> {
     val grid = protoFields(info).bytes(7)?.let(::protoFields)
@@ -166,13 +231,21 @@ fun infoPbSettings(info: ByteArray, prefsXml: String, dataStore: ByteArray?): Ma
         grid?.long(2)?.toInt()?.takeIf { it > 0 }
             ?: prefs["migration_src_hotseat_count"]?.toIntOrNull()
             ?: prefs["pref_hotseatColumns"]?.toIntOrNull()
-    val drawer = dataStore?.let { runCatching { dataStoreInts(it) }.getOrNull() }.orEmpty()
+    val ints = dataStore?.let { runCatching { dataStoreInts(it) }.getOrNull() }.orEmpty()
+    val bools = dataStore?.let { runCatching { dataStoreInts(it, 1) }.getOrNull() }.orEmpty()
+    fun onOff(key: String) = bools[key]?.let { if (it != 0) "on" else "off" }
     return listOfNotNull(
             setting("cols", size?.get(0) ?: prefs["pref_workspaceColumns"]?.toIntOrNull()),
             setting("rows", size?.get(1) ?: prefs["pref_workspaceRows"]?.toIntOrNull()),
             setting("dockCols", dock),
-            setting("drawerCols", drawer["drawer_columns"]),
+            setting("drawerCols", ints["drawer_columns"]),
+            choice("folderCols", ints["folder_columns"]?.toString()),
+            choice("labels", onOff("show_icon_labels_on_home_screen")),
+            choice("dockLabels", onOff("enable_label_dock")),
             choice("drawerAlpha", percentStep(prefs["pref_drawerOpacity"]?.toDoubleOrNull())),
+            // Vulcan keeps it only when that pack is installed (readForReview); "" is Lawnchair's own icons.
+            prefs["pref_iconPackPackage"]?.takeIf { it.isNotBlank() }?.let { "iconPack" to it },
+            choice("nightMode", LAWNCHAIR_THEMES[prefs["pref_launcherTheme"]]),
         )
         .toMap()
 }
@@ -181,7 +254,7 @@ private const val PREFS = "com.android.launcher3.prefs.xml"
 
 object InfoPbFormat : BackupFormat {
     override val name = R.string.format_lawnchair
-    // "preferences" is Lawnchair's own database, with its app-drawer folders.
+    // "preferences" is Lawnchair's own database, with its app-drawer folders and icon changes.
     override val reads = listOf("info.pb", "launcher.db", PREFS, "preferences.preferences_pb", "preferences")
 
     override fun matches(archive: BackupArchive) = "info.pb" in archive
@@ -189,26 +262,42 @@ object InfoPbFormat : BackupFormat {
     override fun read(context: Context, archive: BackupArchive): ImportedBackup {
         val info = archive["info.pb"]!!
         val fields = protoFields(info)
+        val contents = fields.long(4) ?: 1L
         val db = archive["launcher.db"]
         // A backup of the wallpaper alone has no layout.
-        if (db == null || (fields.long(4) ?: 1L) and 1L == 0L)
+        if (db == null || contents and 1L == 0L)
             throw ImportProblem(context.getString(R.string.import_no_layout, context.getString(name)))
         val settings = infoPbSettings(info, archive.text(PREFS), archive["preferences.preferences_pb"])
         val (rows, ranks) = readFavorites(context, db)
-        val (own, left, drawer) = lawnchairOwn(archive["preferences.preferences_pb"])
+        val serials = HashMap<Long, Long?>()
+        val serial = { id: Long ->
+            if (id in serials) serials[id] else context.userSerial(id).also { serials[id] = it }
+        }
+        val own = lawnchairOwn(archive["preferences.preferences_pb"], serial)
+        val prefs = prefValues(archive.text(PREFS))
         // Lawnchair hides a folder's apps from the list unless "Hide folder apps" is turned off.
-        val keepInDrawer = prefValues(archive.text(PREFS))["pref_hideFolderApps"] == "false"
-        val folders =
-            archive["preferences"]
-                ?.let { runCatching { readLawnchairFolders(context, it, keepInDrawer) }.getOrNull() }
-                .orEmpty()
+        val keepInDrawer = prefs["pref_hideFolderApps"] == "false"
+        val extra =
+            archive["preferences"]?.let { runCatching { readLawnchairPrefsDb(context, it, keepInDrawer, serial) } }
+        val (folders, icons) = extra?.getOrNull() ?: (emptyList<Group>() to emptyMap())
+        val dockCols = settings["dockCols"]?.toInt() ?: 5
+        // An app's own swipe-up, on each of its icons.
+        val swiped = rows.map { r ->
+            val swipe =
+                if (r.itemType != ITEM_APP) null
+                else intentComponent(r.intent)?.let { (p, c) -> own.swipes[appKey(p, c, maxOf(0L, r.profileId))] }
+            swipe?.let { r.copy(swipe = it) } ?: r
+        }
         return ImportedBackup(
-            importToItems(rows, ranks, settings["dockCols"]?.toInt() ?: 5),
-            settings + own,
+            // Lawnchair keeps no page order and leaves gaps where pages were emptied; its dock is one row.
+            importToItems(swiped, ranks.ifEmpty { usedScreenRanks(rows) }, dockCols, dockPages = 1),
+            settings + own.settings,
             name,
             newer = (fields.long(2) ?: 1L) > 1L,
-            drawer = ImportedDrawer(drawer.groups + folders, drawer.hidden, drawer.labels),
-            gesturesLeft = left,
+            drawer = ImportedDrawer(folders, own.hidden, lawnchairNames(prefs["pref_appNameMap"], serial), icons),
+            gesturesLeft = own.left,
+            wallpaper = contents and 2L != 0L,
+            damaged = own.damaged || extra?.isFailure == true,
         )
     }
 }

@@ -14,6 +14,7 @@ import android.os.UserManager
 import dev.vulcanlauncher.icons.AppCache
 import dev.vulcanlauncher.icons.HARDWARE_ICONS
 import dev.vulcanlauncher.icons.Icons
+import dev.vulcanlauncher.icons.today
 import org.json.JSONObject
 
 /** Parses a stored app key (`"<pkg>/<cls>/<serial>"`) into `(pkg, cls, serial)`, or null if malformed. */
@@ -242,9 +243,12 @@ class AppRepo(
     fun activities(pkg: String, user: UserHandle) =
         launcherApps.getActivityList(pkg, user).map { App(it, serial(user), appCache::label) }
 
-    /** The packages whose icon shows today's date. */
+    /** The packages whose icon shows today's date: their own, or the icon pack's. */
     val datedPackages
-        get() = dateIcons.keys.map { it.substringBefore('/') }.distinct()
+        get() =
+            (dateIcons.keys.map { it.substringBefore('/') } +
+                    apps.values.filter { "${it.pkg}/${it.cls}" in icons.calendars }.map { it.pkg })
+                .distinct()
 
     @Volatile
     var apps = mapOf<String, App>()
@@ -653,14 +657,14 @@ class AppRepo(
             android.util.Log.d(ICON_LOG, "${if (expected == null) "ui" else "bg"} ${a.key}")
         val custom = synchronized(customs) { customs.optJSONObject(a.key)?.optString("icon") } ?: ""
         val dated = dateIcons["${a.pkg}/${a.cls}"]?.takeIf { a.info.user == Process.myUserHandle() }
-        val day = if (dated != null) java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH) else 0
+        val day = if (dated != null || "${a.pkg}/${a.cls}" in icons.calendars) today() else 0
         // A date icon's disk entry also holds the day it shows, so tomorrow draws afresh.
         val d =
             BitmapDrawable(
                 resources,
                 hardware(
-                    appCache.icon(a, if (dated == null) custom else "$custom|day$day") {
-                        (icons.get(a.pkg, a.cls, custom) {
+                    appCache.icon(a, if (day == 0) custom else "$custom|day$day") {
+                        (icons.get(a.pkg, a.cls, custom, day) {
                                 dated?.takeIf { it != 0 }?.let { dateIcon(a, it, day) } ?: a.info.getBadgedIcon(0)
                             } as BitmapDrawable)
                             .bitmap

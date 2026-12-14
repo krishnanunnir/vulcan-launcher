@@ -102,9 +102,11 @@ class BoundaryTest {
                 emptyMap(),
                 5,
             )
-        assertEquals(listOf(-1 to 0, 0 to 1, MAX_CELL to 0, 0 to MAX_CELL), l.items.map { it.page to it.x })
+        // A page past what Vulcan has is said to have no room, not kept where home never shows it.
+        assertEquals(listOf(-1 to 0, 0 to 1, 0 to MAX_CELL), l.items.map { it.page to it.x })
+        assertEquals(1, l.noRoom)
         // A span of 0 or less is a size of 1, and off the grid for home to move to the first free cell.
-        assertEquals(1 to 1, l.items[3].w to l.items[3].h)
+        assertEquals(1 to 1, l.items[2].w to l.items[2].h)
         // A NaN cell (roundToInt throws on it) once failed the whole import: it is off the grid like any bad cell.
         assertEquals(
             MAX_CELL,
@@ -180,6 +182,17 @@ class BoundaryTest {
             p.setInput(java.io.StringReader(xml))
             Appfilter().also { f -> runCatching { readAppfilter(p, f) } }
         }
+
+    @Test
+    fun anIconPacksDateIconsAreReadBesideItsFixedOnes() {
+        val f =
+            appfilter(
+                """<resources><item component="ComponentInfo{g/g.C}" drawable="cal_31"/><calendar component="ComponentInfo{g/g.C}" prefix="cal_"/>
+            <calendar component="ComponentInfo{g/g.C}" prefix="other_"/><calendar component="ComponentInfo{h/h.C}"/><calendar prefix="x_"/></resources>""",
+            )
+        assertEquals(mapOf("g/g.C" to "cal_31"), f.map)
+        assertEquals(mapOf("g/g.C" to "cal_"), f.calendars)
+    }
 
     @Test
     fun anIconPacksBadTagKeepsTheEntriesBeforeIt() { // 67eb179

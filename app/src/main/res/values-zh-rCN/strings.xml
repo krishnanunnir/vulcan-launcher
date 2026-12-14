@@ -750,7 +750,6 @@
     <string name="review_title">你的 %1$s 主屏幕</string>
     <string name="review_another">选择其他文件</string>
     <string name="import_is_vulcan">这是 Vulcan 备份，请使用“从文件恢复”。</string>
-    <string name="import_unknown_shape">这似乎是一份 Vulcan 无法读取的 %1$s 备份，可能来自较新版本的 %1$s</string>
     <string name="import_no_layout">这份 %1$s 备份中没有主屏幕布局</string>
     <string name="import_nothing">此手机未安装备份中的任何应用</string>
     <string name="review_grid">%1$d × %2$d</string>

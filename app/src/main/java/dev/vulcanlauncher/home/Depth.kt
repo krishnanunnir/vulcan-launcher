@@ -9,7 +9,6 @@ import dev.vulcanlauncher.ui.housing
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.semBlur
 import dev.vulcanlauncher.ui.viewBlur
-import dev.vulcanlauncher.ui.windowBlur
 import dev.vulcanlauncher.ui.withAlpha
 import kotlin.math.roundToInt
 
@@ -21,9 +20,9 @@ fun lightStatusIcons(depth: Float, darkTheme: Boolean, over: OverlayKind?, housi
     depth > 0.5f && !darkTheme && over?.darkScrim != true && (over != null || !housingDrawer) || forceDark
 
 /**
- * How far the home screen sits behind a panel: 0 at rest, 1 under an open panel. It sinks back slightly and blurs: the
- * icons through a RenderEffect, the wallpaper (drawn by the system behind this window) through window blur. Home keeps
- * one, as `depth`.
+ * How far the home screen sits behind a panel: 0 at rest, 1 under an open panel. It sinks back slightly and its icons
+ * blur through a RenderEffect. The wallpaper stays sharp: Android blurs behind a window only when its theme is
+ * translucent, and a translucent home would keep the last app running behind it. Home keeps one, as `depth`.
  */
 class Depth(private val a: MainActivity) {
     var value = 0f
@@ -31,13 +30,12 @@ class Depth(private val a: MainActivity) {
 
     private var lastRenderContent: View? = null
     private var lastBlurRadius = -1f
-    private var lastBgBlurRadius = -1
     private var lastBarAppearance = -1
 
     /**
-     * Applies light/dark system bar icon appearance via [android.view.WindowInsetsController] on API 30+ (and
-     * `systemUiVisibility` on API 26–29). Pass [force] = true on resume, focus regain, or rebuild so SystemUI never
-     * drifts after screen off/on (#177).
+     * Applies light/dark system bar icon appearance via both `decorView.systemUiVisibility` (matching AndroidX
+     * `WindowInsetsControllerCompat.Impl30` so legacy `DecorView` flags never disagree with `WindowInsetsController`
+     * after lockscreen wake or OEM status-bar updates, #177) and [android.view.WindowInsetsController] on API 30+.
      */
     fun applySystemBarAppearance(force: Boolean = false, welcoming: Boolean = a.viewsReady && a.welcoming) {
         val housing = a.looks.drawerStyle() == DrawerStyle.HOUSING
@@ -45,22 +43,9 @@ class Depth(private val a: MainActivity) {
             !welcoming && lightStatusIcons(value, a.m3.dark, a.overlay?.kind, housing, a.looks.on("darkStatusIcons"))
         // The housing sheet leaves a dimmed strip under the status bar only: at the bottom it's light.
         val lightNav = !welcoming && lightStatusIcons(value, a.m3.dark, a.overlay?.kind, false, false)
-        if (Build.VERSION.SDK_INT >= 30) {
-            val mask =
-                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                    android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            val appearance =
-                (if (light) android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS else 0) or
-                    (if (lightNav) android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS else 0)
-            if (force || appearance != lastBarAppearance) {
-                val controller = a.window.insetsController
-                if (controller != null) {
-                    lastBarAppearance = appearance
-                    controller.setSystemBarsAppearance(appearance, mask)
-                    return
-                }
-            } else return
-        }
+        val appearance = (if (light) 1 else 0) or (if (lightNav) 2 else 0)
+        if (!force && appearance == lastBarAppearance) return
+        lastBarAppearance = appearance
         @Suppress("DEPRECATION")
         a.window.decorView.apply {
             val bits = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
@@ -69,7 +54,16 @@ class Depth(private val a: MainActivity) {
                     bits.inv() or
                     (if (light) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else 0) or
                     (if (lightNav) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0)
-            if (force || f != systemUiVisibility) systemUiVisibility = f
+            if (f != systemUiVisibility) systemUiVisibility = f
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            val mask =
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                    android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            val icAppearance =
+                (if (light) android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS else 0) or
+                    (if (lightNav) android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS else 0)
+            a.window.insetsController?.setSystemBarsAppearance(icAppearance, mask)
         }
     }
 
@@ -87,7 +81,7 @@ class Depth(private val a: MainActivity) {
         if (Build.VERSION.SDK_INT < 31) return
         // [blur] false: home is fading out under the drawer, so blurring it each frame would be wasted work.
         // Quantized to whole pixels and guarded against no-op updates: avoids rebuilding the full-screen RenderEffect
-        // and calling windowBlur/setBackgroundBlurRadius (Binder IPC) on every frame when unchanged.
+        // on every frame when unchanged.
         val effectiveR =
             if (blur && clamped > 0f && a.looks.on("blur")) (24 * a.dp * clamped).roundToInt().toFloat() else 0f
         if (a.content !== lastRenderContent || effectiveR != lastBlurRadius) {
@@ -103,24 +97,14 @@ class Depth(private val a: MainActivity) {
                 else null,
             )
         }
-        val bg = if (clamped > 0f && a.windowBlur) (40 * a.dp * clamped).roundToInt() else 0
-        if (bg != lastBgBlurRadius) {
-            lastBgBlurRadius = bg
-            a.window.setBackgroundBlurRadius(bg)
-        }
     }
 
-    /** Back to 0 for a rebuild. Through [set], not the field alone: the window's blur outlives the old views. */
+    /** Back to 0 for a rebuild. */
     fun reset() {
         lastRenderContent = null
         lastBlurRadius = -1f
-        lastBgBlurRadius = -1
         lastBarAppearance = -1
-        if (a.viewsReady) set(0f, blur = true)
-        else {
-            value = 0f
-            if (Build.VERSION.SDK_INT >= 31) a.window.setBackgroundBlurRadius(0)
-        }
+        if (a.viewsReady) set(0f, blur = true) else value = 0f
     }
 }
 
@@ -135,30 +119,27 @@ fun MainActivity.glassTint(blurred: Boolean): Int =
     }.toInt()
 
 /** [frost]'s raised glass: lighter than a panel's tint, so a menu stands out over the drawer too. */
-fun MainActivity.frostTint() =
-    when {
-        m3.dark -> if (viewBlur) 0xB32C2C30 else 0xF02C2C30
-        else -> if (viewBlur) 0xC7FFFFFF else 0xF5FFFFFF
-    }.toInt()
+fun MainActivity.frostTint() = (if (m3.dark) 0xB32C2C30 else 0xC7FFFFFF).toInt()
 
 /** [frost]'s hairline edge. */
 fun MainActivity.frostEdge() = (if (m3.dark) 0x24FFFFFF else 0x1A000000).toInt()
 
 /**
- * Frosted glass for a card or menu: the glass tint, a hairline edge, and on Samsung a real blur of what's behind [v].
+ * Frosted glass for a card or menu where a single view can blur what's behind it (Samsung): the glass tint, a hairline
+ * edge and the blur. Elsewhere the housing, as with Blur off: a light tint over sharp icons reads as a smudge.
  */
 fun MainActivity.frost(v: View, radius: Float, alphaPercent: Int = 100) {
     // See-through (folder Background opacity): a flat face and hairline, no shadow to show through it.
-    if (!looks.on("blur") && alphaPercent < 100) {
+    if (!viewBlur && alphaPercent < 100) {
         v.background = rounded(m3.raised.withAlpha(alphaPercent), radius, frostEdge(), dp / 2)
         return
     }
-    if (!looks.on("blur")) {
+    if (!viewBlur) {
         housing(v, radius)
         return
     }
     val tint = frostTint().withAlpha(alphaPercent)
     v.background = rounded(tint, radius, frostEdge(), dp / 2)
     // Samsung's blur draws instead of the background, so it carries the tint itself.
-    if (viewBlur) v.semBlur((32 * dp).toInt(), tint, radius)
+    v.semBlur((32 * dp).toInt(), tint, radius)
 }

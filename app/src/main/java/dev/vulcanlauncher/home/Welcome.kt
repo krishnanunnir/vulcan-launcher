@@ -27,6 +27,7 @@ import dev.vulcanlauncher.ReviewRow
 import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.applyImport
 import dev.vulcanlauncher.icons.Symbol
+import dev.vulcanlauncher.icons.iconPacks
 import dev.vulcanlauncher.importNote
 import dev.vulcanlauncher.importer.ImportedBackup
 import dev.vulcanlauncher.importer.ImportedLayout
@@ -127,7 +128,10 @@ fun MainActivity.readForReview(uri: android.net.Uri): ImportedBackup? {
             .onFailure { toast(getString(R.string.import_failed, it.message)) }
             .getOrNull() ?: return null
     val layout = b.layout
-    val (settings, gone) = withoutMissingApps(b.settings, repo.apps.keys)
+    val (withPack, gone) = withoutMissingApps(b.settings, repo.apps.keys)
+    // Another launcher's icon pack (and its icons) comes over only when it's installed here.
+    val packs = iconPacks(this).map { it.first }
+    val settings = withPack["iconPack"]?.let { if (it in packs) withPack else withPack - "iconPack" } ?: withPack
     var missing = 0
     val kept =
         layout.items.mapNotNull {
@@ -152,22 +156,24 @@ fun MainActivity.readForReview(uri: android.net.Uri): ImportedBackup? {
             kept.isEmpty() -> getString(R.string.import_nothing)
             else ->
                 return ImportedBackup(
-                    ImportedLayout(kept, layout.subgrid, layout.skipped, missing),
+                    ImportedLayout(kept, layout.subgrid, layout.skipped, missing, layout.shortcuts, layout.noRoom),
                     settings,
                     b.name,
                     b.newer,
-                    b.drawer.installedOnly(repo.apps.keys, namedApps()),
+                    b.drawer.installedOnly(repo.apps.keys, customised("label"), customised("icon"), packs),
                     b.gesturesLeft + gone,
+                    b.wallpaper,
+                    b.damaged,
                 )
         }
     toast(getString(R.string.import_failed, problem))
     return null
 }
 
-/** The apps the user has given their own name in Vulcan. */
-private fun MainActivity.namedApps() =
+/** The apps the user has given their own name ([field] "label") or icon ("icon") in Vulcan. */
+private fun MainActivity.customised(field: String) =
     store.obj("custom").let { c ->
-        c.keys().asSequence().filter { c.optJSONObject(it)?.optString("label").orEmpty().isNotEmpty() }.toSet()
+        c.keys().asSequence().filter { c.optJSONObject(it)?.optString(field).orEmpty().isNotEmpty() }.toSet()
     }
 
 /** Back from Android's home prompt: move on once Vulcan is the home app. */
@@ -513,8 +519,10 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
             )
             addView(
                 primary(R.string.import_) {
+                    // Allowed already: home puts the widgets back on its own (onResume), with nothing to explain.
+                    val bindable = layout.widgets > 0 && a.widgetFlow.mayBindWidgets(layout.items)
                     a.applyImport(backup)
-                    if (layout.widgets == 0) begin()
+                    if (layout.widgets == 0 || bindable) begin()
                     else { // home rebuilt, then the widgets step
                         a.store.data
                             .edit()

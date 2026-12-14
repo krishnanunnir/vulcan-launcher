@@ -757,7 +757,6 @@
     <string name="review_title">La schermata Home di %1$s</string>
     <string name="review_another">Scegli un altro file</string>
     <string name="import_is_vulcan">È un backup di Vulcan: usa Ripristina da un file.</string>
-    <string name="import_unknown_shape">Sembra un backup di %1$s che Vulcan non riesce a leggere; potrebbe provenire da una versione più recente di %1$s</string>
     <string name="import_no_layout">Questo backup di %1$s non contiene una schermata Home</string>
     <string name="import_nothing">Nessuna delle app di questo backup è installata sul telefono</string>
     <string name="review_grid">%1$d × %2$d</string>

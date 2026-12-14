@@ -714,7 +714,6 @@
     <string name="review_title">Tu pantalla de inicio de %1$s</string>
     <string name="review_another">Elegir otro archivo</string>
     <string name="import_is_vulcan">Es una copia de seguridad de Vulcan: usa «Restaurar desde un archivo».</string>
-    <string name="import_unknown_shape">Parece una copia de %1$s que Vulcan no puede leer, quizá de una versión más reciente de %1$s</string>
     <string name="import_no_layout">Esta copia de seguridad de %1$s no tiene pantalla de inicio</string>
     <string name="import_nothing">Ninguna aplicación de esta copia está en este teléfono</string>
     <string name="review_grid">%1$d × %2$d</string>

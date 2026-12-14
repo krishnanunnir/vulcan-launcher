@@ -9,16 +9,21 @@ import org.junit.Test
 class FitIconTest {
     @Test
     fun fitIcon() {
-        assertEquals(192 to true, fitIcon(192, 270, 330, 60)) // 4x6 grid: room to spare
-        assertEquals(158 to true, fitIcon(192, 180, 330, 60)) // narrow: icon shrinks, keeps air
-        assertEquals(107 to true, fitIcon(192, 270, 190, 60)) // short: icon shrinks above the label, keeps air
+        // labelH is the label's text alone; the gap above it is a tenth of the fitted icon.
+        assertEquals(192 to true, fitIcon(192, 270, 330, 45)) // 4x6 grid: room to spare
+        assertEquals(164 to true, fitIcon(192, 180, 330, 45)) // narrow: icon shrinks, keeps air
+        assertEquals(121 to true, fitIcon(192, 270, 190, 45)) // short: icon shrinks above the label, keeps air
         // #178: a two-line label that just fits leaves air under it, so it doesn't touch the row below
-        assertEquals(146 to true, fitIcon(168, 270, 300, 117))
-        assertEquals(96 to true, fitIcon(192, 270, 160, 60)) // tight: the air goes before the label does
-        assertEquals(79 to false, fitIcon(192, 90, 330, 60)) // 12 columns: label goes, icon fits
-        assertEquals(105 to false, fitIcon(192, 600, 120, 60)) // landscape row: label goes, icon keeps air
-        assertEquals(124 to true, fitIcon(192, 1 shl 24, 210, 60)) // unspecified width
-        assertEquals(88 to true, fitIcon(192, 270, 100, 0)) // no label: capped by height, with air
+        assertEquals(165 to true, fitIcon(168, 270, 300, 100))
+        assertEquals(96 to true, fitIcon(192, 270, 160, 50)) // tight: the air goes before the label does
+        assertEquals(82 to false, fitIcon(192, 90, 330, 45)) // 12 columns: label goes, icon fits
+        assertEquals(110 to false, fitIcon(192, 600, 120, 45)) // landscape row: label goes, icon keeps air
+        assertEquals(138 to true, fitIcon(192, 1 shl 24, 210, 45)) // unspecified width
+        assertEquals(91 to true, fitIcon(192, 270, 100, 0)) // no label: capped by height, with air
+        // #227: 5x7 on a 411 dp phone (2.625x). 72 dp fits at 68 with its label, and a larger size never fits smaller.
+        assertEquals(179 to true, fitIcon(189, 216, 254, 42))
+        assertEquals(179 to true, fitIcon(252, 216, 254, 42))
+        assertEquals(140 to true, fitIcon(252, 154, 296, 42)) // 7 columns: 53 dp, as Nova
     }
 }
 

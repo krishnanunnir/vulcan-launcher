@@ -12,6 +12,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
@@ -25,6 +26,8 @@ import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.applyChoice
 import dev.vulcanlauncher.home.granted
+import dev.vulcanlauncher.icons.IconStyle
+import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.icons.shapePath
 import dev.vulcanlauncher.model.DEFAULT_PAGE_CHOICE
 import dev.vulcanlauncher.model.DockBg
@@ -571,6 +574,34 @@ private class GridPaddingPreview(
 
 // ---- 2. Home: Icons & labels ----
 
+/**
+ * The size (dp) an icon of [style] shows at in a [w]x[h] px cell, 0 while the cell isn't known: a throwaway [IconView]
+ * measured as the grid measures it, so the hint under a size slider says what home will draw (#227).
+ */
+internal fun SettingsActivity.shownIconDp(style: IconStyle, w: Int, h: Int): Int {
+    if (w <= 0 || h <= 0) return 0
+    val v = IconView(this, "A", ColorDrawable(), style, home.badgeStyle(), "")
+    v.measure(
+        View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),
+    )
+    return (v.image.layoutParams.width / dp).roundToInt()
+}
+
+/** The line under an icon-size slider, filled by [showFit]. */
+internal fun SettingsActivity.sizeHint(): TextView =
+    text("", 13f, m3.onSurfaceVariant).apply {
+        val p = (16 * dp).roundToInt()
+        setPaddingRelative(p, 0, p, (10 * dp).roundToInt())
+    }
+
+/** Shows [text] only while the grid holds icons at [shown] dp (0: not known), below the [picked] size. */
+internal fun TextView.showFit(shown: Int, picked: Int, text: () -> String) {
+    val fits = shown in 1 until picked
+    visibility = if (fits) View.VISIBLE else View.GONE
+    if (fits) this.text = text()
+}
+
 fun SettingsActivity.homeIconsLabelsRow(): View {
     val iconSizeChoice = choiceOf("iconSize")!!
     val labelsChoice = choiceOf("labels")!!
@@ -606,7 +637,7 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
         canvasDrawable(44f, 34f) { c, w, h ->
             val p = Paint(Paint.ANTI_ALIAS_FLAG)
             drawDuskBg(c, w, h, 7 * dp, p)
-            val frac = ((curIconSize - 32f) / 40f).coerceIn(0f, 1f)
+            val frac = ((curIconSize - 32f) / 64f).coerceIn(0f, 1f)
             val iconPx = (11f + frac * 6f) * dp
             val cy = if (curLabels) h * 0.40f else h * 0.50f
             drawScaledShape(c, shape, w / 2f, cy, iconPx, SAMPLE_ICON_COLORS[0], p)
@@ -641,6 +672,9 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
                 getString(R.string.badge_sample_calendar),
                 getString(R.string.sample_app_recorder),
             )
+        // Home's cells as they'll be: the page's size now, split by the grid set (home rebuilds when settings closes).
+        val page = home.pages.firstOrNull()
+        val sizeHint = sizeHint()
         val previewRow =
             LinearLayout(this).apply {
                 gravity = Gravity.CENTER
@@ -650,7 +684,22 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
 
         fun renderPreview() {
             previewRow.removeAllViews()
-            val iconPx = (iconSize * 0.85f * dp).roundToInt()
+            val style =
+                IconStyle(
+                    (iconSize * dp).toInt(),
+                    labelsOn,
+                    labelSize.toFloat(),
+                    0,
+                    false,
+                    false,
+                    font = labelFont,
+                    lines = labelLines,
+                )
+            val shown = page?.let { shownIconDp(style, it.width / looks.cols, it.height / looks.rows) } ?: 0
+            sizeHint.showFit(shown, iconSize) { getString(R.string.icon_size_fits, shown, looks.cols, looks.rows) }
+            // The icons as large as home shows them.
+            val previewDp = if (shown > 0) minOf(shown, iconSize) else iconSize
+            val iconPx = (previewDp * 0.85f * dp).roundToInt()
             val tf = if (labelFont == "system") Typeface.DEFAULT else Typeface.create(labelFont, Typeface.NORMAL)
             val ink = parseColorOr(labelColor, Color.WHITE)
             sampleNames.forEachIndexed { idx, name ->
@@ -661,7 +710,7 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
                         addView(
                             View(context).apply {
                                 background =
-                                    canvasDrawable(iconSize * 0.85f, iconSize * 0.85f) { c, w, h ->
+                                    canvasDrawable(previewDp * 0.85f, previewDp * 0.85f) { c, w, h ->
                                         val p = Paint(Paint.ANTI_ALIAS_FLAG)
                                         drawScaledShape(
                                             c,
@@ -725,6 +774,7 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
                             "$iconSize dp",
                             iconSizeChoice.values.size - 1,
                             iconSizeChoice.values.indexOf(iconSize.toString()).coerceAtLeast(0),
+                            note = sizeHint,
                         ) { i, valView ->
                             iconSize = iconSizeChoice.values[i].toInt()
                             valView.text = choiceName(iconSizeChoice, i)
@@ -2276,6 +2326,15 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                             .coerceIn(0, maxOf(0, curPages - 1))
                     var dockIconSize = curSize
                     var dockLabels = curLabels
+                    val sizeHint = sizeHint()
+
+                    fun fitDock() {
+                        val shown = home.dockIconDp(dockIconSize, dockCols)
+                        sizeHint.showFit(shown, dockIconSize) {
+                            getString(R.string.dock_icon_size_fits, shown, dockCols)
+                        }
+                    }
+                    fitDock()
 
                     val bg = looks.dockBg()
                     val bgColor = looks.str("dockColor")
@@ -2320,7 +2379,7 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                                 val innerPad = 10 * dp
                                 val availW = (rect.width() - innerPad * 2).coerceAtLeast(1f)
                                 val cellW = availW / dockCols
-                                val scale = (dockIconSize / 64f).coerceIn(0.55f, 1.15f)
+                                val scale = (home.dockIconDp(dockIconSize, dockCols) / 64f).coerceIn(0.55f, 1.15f)
                                 val iconPx = minOf(cellW * 0.78f, 32 * dp * scale)
                                 val cy = if (dockLabels) rect.centerY() - 7 * dp else rect.centerY()
                                 for (i in 0 until dockCols) {
@@ -2372,6 +2431,7 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                                         max = colsChoice.values.last().toInt(),
                                     ) { v ->
                                         dockCols = v
+                                        fitDock()
                                         preview.invalidate()
                                         rebuildSteppers()
                                     },
@@ -2418,8 +2478,10 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                                     "$dockIconSize dp",
                                     sizeChoice.values.size - 1,
                                     sizeChoice.values.indexOf(dockIconSize.toString()).coerceAtLeast(0),
+                                    note = sizeHint,
                                 ) { i, valView ->
                                     dockIconSize = sizeChoice.values[i].toInt()
+                                    fitDock()
                                     valView.text = choiceName(sizeChoice, i)
                                     preview.invalidate()
                                 },
