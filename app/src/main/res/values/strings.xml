@@ -9,6 +9,7 @@
     <string name="set_subgrid">Subgrid positioning</string>
     <string name="set_subgrid_info">Half-cell steps</string>
     <string name="set_iconSize">Icon size</string>
+    <string name="set_folderIconSize">Folder icon size</string>
     <string name="set_labels">Labels</string>
     <string name="set_labelSize">Label size</string>
     <string name="set_labelColor">Label color</string>
@@ -799,6 +800,8 @@
     <string name="review_row_drawer">App drawer</string>
     <string name="review_only_in">Only works in %1$s</string>
     <string name="review_not_installed">Not installed on this phone</string>
+    <string name="review_widget_unavailable">Not available on this phone</string>
+    <plurals name="review_widgets"><item quantity="one">%1$d widget</item><item quantity="other">%1$d widgets</item></plurals>
     <plurals name="review_shortcuts"><item quantity="one">%1$d shortcut</item><item quantity="other">%1$d shortcuts</item></plurals>
     <string name="review_shortcut_kind">Vulcan can\'t open this kind of shortcut</string>
     <plurals name="review_icons"><item quantity="one">%1$d icon</item><item quantity="other">%1$d icons</item></plurals>

@@ -553,7 +553,7 @@ val LOOKS =
             Choice(
                 FOLDERS,
                 "folderIconSize",
-                R.string.set_iconSize,
+                R.string.set_folderIconSize,
                 "home",
                 listOf("home") + it,
                 listOf(R.string.labelSize_home) + it.map { 0 },
@@ -884,7 +884,7 @@ class Looks(context: Context) {
      * with, so its layout doesn't change under it. Runs once.
      */
     fun adoptDefaults(upgrade: Boolean) {
-        if (prefs.contains("defaults") && prefs.contains("defaults032")) return
+        if (prefs.contains("defaults") && prefs.contains("defaults032") && prefs.contains("defaults0362")) return
         val e = prefs.edit()
         if (!prefs.contains("defaults")) {
             e.putString("defaults", "nova")
@@ -895,6 +895,13 @@ class Looks(context: Context) {
         if (!prefs.contains("defaults032")) {
             e.putString("defaults032", "on")
             if (upgrade && !prefs.contains("folderBg")) e.putString("folderBg", "square")
+        }
+        // 0.36.2: the dock wraps with its own setting; before, it followed Home's infinite scroll, so it keeps that
+        // (L4-03).
+        if (!prefs.contains("defaults0362")) {
+            e.putString("defaults0362", "on")
+            if (upgrade && !prefs.contains("dockInfinite") && prefs.getString("infiniteScroll", null) == "on")
+                e.putString("dockInfinite", "on")
         }
         e.apply()
     }

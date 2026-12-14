@@ -127,6 +127,8 @@ class ImportedLayout(
     val missing: Int = 0,
     val shortcuts: Int = 0,
     val noRoom: Int = 0,
+    /** Widgets whose app isn't on this phone, counted apart from [missing] apps (L4-09). */
+    val missingWidgets: Int = 0,
 ) {
     val widgets
         get() = items.count { it.isWidgetSlot }

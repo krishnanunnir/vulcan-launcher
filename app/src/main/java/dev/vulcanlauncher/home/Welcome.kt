@@ -133,11 +133,12 @@ fun MainActivity.readForReview(uri: android.net.Uri): ImportedBackup? {
     val packs = iconPacks(this).map { it.first }
     val settings = withPack["iconPack"]?.let { if (it in packs) withPack else withPack - "iconPack" } ?: withPack
     var missing = 0
+    var missingWidgets = 0
     val kept =
         layout.items.mapNotNull {
             when {
                 it.isWidgetSlot ->
-                    it.takeIf { widgetFlow.slotProvider(it) != null }.also { k -> if (k == null) missing++ }
+                    it.takeIf { widgetFlow.slotProvider(it) != null }.also { k -> if (k == null) missingWidgets++ }
                 it.folder -> {
                     val rest = it.children.filter { c -> resolve(c, orUnavailable = false) != null }
                     missing += it.children.size - rest.size
@@ -156,7 +157,15 @@ fun MainActivity.readForReview(uri: android.net.Uri): ImportedBackup? {
             kept.isEmpty() -> getString(R.string.import_nothing)
             else ->
                 return ImportedBackup(
-                    ImportedLayout(kept, layout.subgrid, layout.skipped, missing, layout.shortcuts, layout.noRoom),
+                    ImportedLayout(
+                        kept,
+                        layout.subgrid,
+                        layout.skipped,
+                        missing,
+                        layout.shortcuts,
+                        layout.noRoom,
+                        missingWidgets,
+                    ),
                     settings,
                     b.name,
                     b.newer,

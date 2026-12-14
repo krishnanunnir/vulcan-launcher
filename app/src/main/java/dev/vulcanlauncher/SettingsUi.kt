@@ -1300,6 +1300,11 @@ fun VulcanActivity.importNote(backup: ImportedBackup): ImportNote {
             layout.missing
                 .takeIf { it > 0 }
                 ?.let { n -> ReviewRow(count(R.plurals.review_apps, n, n), getString(R.string.review_not_installed)) },
+            layout.missingWidgets
+                .takeIf { it > 0 }
+                ?.let { n ->
+                    ReviewRow(count(R.plurals.review_widgets, n, n), getString(R.string.review_widget_unavailable))
+                },
             layout.shortcuts
                 .takeIf { it > 0 }
                 ?.let { n ->
