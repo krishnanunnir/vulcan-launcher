@@ -431,7 +431,18 @@ val LOOKS =
         Choice(DOCK_GROUP, "dockCols", R.string.set_dockCols, "5", range(2, 9)),
         Choice(DOCK_GROUP, "dockPages", R.string.set_dockPages, "1", range(1, 5)),
         sizes(DOCK_GROUP, "dockIconSize", R.string.set_dockIconSize, "home", home = true),
-        onOff(DOCK_GROUP, "dockLabels", R.string.set_dockLabels, false),
+        // Off, the home screen's label size ("on", the old switch's value) or the dock's own (Nova's dock label size).
+        range(8, 24).let {
+            Choice(
+                DOCK_GROUP,
+                "dockLabels",
+                R.string.set_dockLabels,
+                "off",
+                listOf("off", "on") + it,
+                listOf(R.string.off, R.string.labelSize_home) + it.map { 0 },
+                shown = listOf("", "") + it.map { s -> "$s sp" },
+            )
+        },
         Choice(
             DOCK_GROUP,
             "dockPadding",

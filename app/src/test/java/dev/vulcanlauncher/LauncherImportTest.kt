@@ -1079,7 +1079,7 @@ class LauncherImportTest {
                 "labelFont" to "sans-serif-light",
                 "labelLines" to "2",
                 "dockIconSize" to "60", // its own 126 %
-                "dockLabels" to "on",
+                "dockLabels" to "13", // its own size
                 "drawerIconSize" to "home", // matches home
                 "drawerLabels" to "off",
                 "drawerLabelSize" to "home",
@@ -1101,6 +1101,15 @@ class LauncherImportTest {
         assertEquals(72, novaCells("1.4999998:true:13.0:262914:true::true:false")!!.dp)
         assertEquals(72, novaCells("1.4799998:true:13.0:262914:true::true:false")!!.dp)
         assertEquals(96, novaCells("9:true:13.0:262914:true::true:false")!!.dp)
+        // The dock's labels at the home screen's size, and hidden.
+        for ((dock, labels) in
+            listOf(
+                "1.0:true:14.4:262914:false::true:false" to "on",
+                "1.0:false:14.4:1:false::true:false" to "off",
+            )) assertEquals(
+            labels,
+            novaLooks(mapOf("desktop_cellspecs" to home, "dock_cellspecs" to dock))["dockLabels"],
+        )
         // A folder's hidden labels; junk is passed over.
         assertEquals(
             mapOf("folderIconSize" to "home", "folderLabelSize" to "off", "folderLabelFont" to "system"),

@@ -679,7 +679,14 @@ fun novaLooks(values: Map<String, String>): Map<String, String> = buildMap {
     fun size(c: NovaCells) = if (c.matchDesktop) "home" else "${c.dp}"
     novaCells(v("dock_cellspecs"))?.let { c ->
         set("dockIconSize", size(c))
-        set("dockLabels", onOff(c.labels))
+        set(
+            "dockLabels",
+            when {
+                !c.labels -> "off"
+                c.labelSp == home?.labelSp -> "on"
+                else -> "${c.labelSp}"
+            },
+        )
     }
     novaCells(v("drawer_cellspecs"))?.let { c ->
         set("drawerIconSize", size(c))

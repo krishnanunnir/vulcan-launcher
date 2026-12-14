@@ -26,6 +26,7 @@ import dev.vulcanlauncher.home.PullFrom
 import dev.vulcanlauncher.home.Workspace
 import dev.vulcanlauncher.home.closeOverlay
 import dev.vulcanlauncher.home.folderFace
+import dev.vulcanlauncher.home.folderLabelShadow
 import dev.vulcanlauncher.home.folderPreview
 import dev.vulcanlauncher.home.glassTint
 import dev.vulcanlauncher.home.launch
@@ -389,7 +390,12 @@ class Drawer(private val a: MainActivity) {
                 it.labels || style == DrawerStyle.LIST,
                 if (quiet) it.labelSize - 1 else it.labelSize,
                 if (quiet) a.panelText and 0xFFFFFF or 0xD9000000.toInt() else a.panelText,
-                false,
+                // Home's label shadow where the wallpaper shows through behind light labels, as in folders.
+                folderLabelShadow(
+                    a.looks.on("labelShadow"),
+                    if (quiet) 0 else if (style == DrawerStyle.HOUSING) 100 else a.looks.int("drawerAlpha"),
+                    a.panelText,
+                ),
                 it.iconShadow,
                 horizontal = style == DrawerStyle.LIST,
                 font = it.font,

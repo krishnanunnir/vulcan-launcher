@@ -29,6 +29,7 @@ import dev.vulcanlauncher.home.granted
 import dev.vulcanlauncher.icons.IconStyle
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.icons.shapePath
+import dev.vulcanlauncher.model.Choice
 import dev.vulcanlauncher.model.DEFAULT_PAGE_CHOICE
 import dev.vulcanlauncher.model.DOCK_PAD_X_STEPS
 import dev.vulcanlauncher.model.DOCK_PAD_Y_STEPS
@@ -2299,6 +2300,13 @@ private fun SettingsActivity.drawDockBar(
 
 // ---- 12. Dock: Icons & padding ----
 
+private fun SettingsActivity.dockLabelName(c: Choice, v: String) =
+    when (v) {
+        "off" -> getString(R.string.off)
+        "on" -> getString(R.string.drawer_label_same_as_home)
+        else -> choiceName(c, c.values.indexOf(v).coerceAtLeast(0))
+    }
+
 fun SettingsActivity.dockIconsLayoutRow(): View {
     val colsChoice = choiceOf("dockCols")!!
     val pagesChoice = choiceOf("dockPages")!!
@@ -2310,7 +2318,7 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
     val curCols = looks.dockCols
     val curPages = looks.dockPages
     val curSize = looks.iconDp("dockIconSize")
-    val curLabels = looks.on("dockLabels")
+    val curLabels = looks[labelsChoice] != "off"
     val (curPadX, curPadY) = dockPaddingOf(looks[padChoice])
     val shape = shapePath(looks.str("shape"), Rect(0, 0, 100, 100))
 
@@ -2331,6 +2339,8 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                 if (curLabels) {
                     append(" · ")
                     append(getString(R.string.set_dockLabels))
+                    if (looks[labelsChoice] != "on")
+                        append(" ").append(dockLabelName(labelsChoice, looks[labelsChoice]))
                 }
             }
         }
@@ -2401,7 +2411,7 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                             .coerceIn(0, maxOf(0, curPages - 1))
                     var dockIconSize = curSize
                     var sizeIdx = sizeChoice.values.indexOf(looks[sizeChoice]).coerceAtLeast(0)
-                    var dockLabels = curLabels
+                    var labelsVal = looks[labelsChoice]
                     var padX = curPadX
                     var padY = curPadY
                     var tab = 0
@@ -2450,9 +2460,13 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                             override fun onDraw(canvas: Canvas) {
                                 val w = width.toFloat()
                                 val h = height.toFloat()
+                                val dockLabels = labelsVal != "off"
+                                val labelSp = labelsVal.toIntOrNull() ?: looks.int("labelSize")
+                                labelPaint.textSize = 9.5f * labelSp / 12 * resources.displayMetrics.scaledDensity
                                 val sidePad = if (bg.floats) 10 * dp else 0f
                                 val extraY = (padY / 16f) * 14 * dp
-                                val barH = (if (dockLabels) 62 * dp else 50 * dp) + extraY
+                                val labelH = if (dockLabels) labelPaint.textSize + 2.5f * dp else 0f
+                                val barH = 50 * dp + labelH + extraY
                                 val top = (h - barH) / 2f + (if (dockPages > 1) 4 * dp else 0f)
                                 rect.set(sidePad, top, w - sidePad, top + barH)
                                 drawDockBar(canvas, rect, bg, bgColor, bgAlpha, bgShadow, p)
@@ -2477,7 +2491,7 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                                 val scale =
                                     (home.dockIconDp(dockIconSize, dockCols, padX, padY) / 64f).coerceIn(0.55f, 1.15f)
                                 val iconPx = minOf(cellW * 0.78f, 32 * dp * scale)
-                                val cy = if (dockLabels) rect.centerY() - 7 * dp else rect.centerY()
+                                val cy = rect.centerY() - labelH / 2f
                                 for (i in 0 until dockCols) {
                                     val cx = rect.left + innerX + cellW * (i + 0.5f)
                                     drawScaledShape(
@@ -2494,7 +2508,7 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                                         canvas.drawText(
                                             sampleLabels[i % sampleLabels.size],
                                             cx,
-                                            cy + iconPx / 2f + 11 * dp,
+                                            cy + iconPx / 2f + 2 * dp + labelPaint.textSize * 0.9f,
                                             labelPaint,
                                         )
                                     }
@@ -2582,11 +2596,15 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                                     valView.text = sizeName(sizeChoice, i)
                                     preview.invalidate()
                                 },
-                                sheetToggle(
+                                // Off, the home screen's size or its own, as folder labels.
+                                sheetSlider(
                                     getString(labelsChoice.title),
-                                    checked = dockLabels,
-                                ) { checked ->
-                                    dockLabels = checked
+                                    dockLabelName(labelsChoice, labelsVal),
+                                    labelsChoice.values.lastIndex,
+                                    labelsChoice.values.indexOf(labelsVal).coerceAtLeast(0),
+                                ) { i, valView ->
+                                    labelsVal = labelsChoice.values[i]
+                                    valView.text = dockLabelName(labelsChoice, labelsVal)
                                     preview.invalidate()
                                 },
                             ),
@@ -2665,7 +2683,7 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                         applyChoice(colsChoice, dockCols.toString())
                         applyChoice(pagesChoice, dockPages.toString())
                         applyChoice(sizeChoice, sizeChoice.values[sizeIdx])
-                        applyChoice(labelsChoice, if (dockLabels) "on" else "off")
+                        applyChoice(labelsChoice, labelsVal)
                         applyChoice(padChoice, "${padX}x$padY")
                         store.data
                             .edit()

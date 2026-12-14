@@ -1333,7 +1333,9 @@ fun VulcanActivity.importNote(backup: ImportedBackup): ImportNote {
                 ?.let { n -> ReviewRow(getString(R.string.review_row_icons), count(R.plurals.review_apps, n, n)) },
             listOfNotNull(
                     s["labels"]?.let { getString(R.string.review_labels_home, onOffName(it)) },
-                    s["dockLabels"]?.let { getString(R.string.review_labels_dock, onOffName(it)) },
+                    s["dockLabels"]?.let {
+                        getString(R.string.review_labels_dock, onOffName(if (it == "off") it else "on"))
+                    },
                 )
                 .takeIf { it.isNotEmpty() }
                 ?.let { ReviewRow(getString(R.string.set_labels), it.joinToString(", ")) },
