@@ -75,19 +75,38 @@ val Choice.takesAlpha
 fun Choice.name(i: Int, text: (Int) -> String): String =
     names.getOrNull(i)?.takeIf { it != 0 }?.let(text) ?: shown.getOrElse(i) { "" }
 
-// Schedule hours in the phone's own 12- or 24-hour clock: "8:00" meant as 8 pm swapped the schedule (#52).
-fun Context.choiceName(c: Choice, i: Int) =
-    if (c.key == "nightStart" || c.key == "nightEnd")
+/** The night schedule's start or end: a time of day, "22:30", or a whole hour, "22", as stored before 0.36.2. */
+val Choice.isSchedule
+    get() = key == "nightStart" || key == "nightEnd"
+
+/** Minutes after midnight for schedule value [v] ("22:30", or the older whole hour "22"), or null when it's neither. */
+fun scheduleMinutes(v: String?): Int? {
+    val parts = v?.split(':') ?: return null
+    val h = parts[0].takeIf { it.length in 1..2 }?.toIntOrNull()?.takeIf { it in 0..23 } ?: return null
+    if (parts.size == 1) return h * 60
+    val m = parts[1].takeIf { parts.size == 2 && it.length == 2 }?.toIntOrNull()?.takeIf { it in 0..59 } ?: return null
+    return h * 60 + m
+}
+
+/** The schedule value stored for [minutes] after midnight: "22:30". */
+fun scheduleTime(minutes: Int) = "${minutes / 60}:${(minutes % 60).toString().padStart(2, '0')}"
+
+// Schedule times in the phone's own 12- or 24-hour clock: "8:00" meant as 8 pm swapped the schedule (#52).
+fun Context.scheduleName(v: String): String? =
+    scheduleMinutes(v)?.let { m ->
         android.text.format.DateFormat.getTimeFormat(this)
             .format(
                 java.util.Calendar.getInstance()
                     .apply {
-                        set(java.util.Calendar.HOUR_OF_DAY, i)
-                        set(java.util.Calendar.MINUTE, 0)
+                        set(java.util.Calendar.HOUR_OF_DAY, m / 60)
+                        set(java.util.Calendar.MINUTE, m % 60)
                     }
                     .time,
             )
-    else c.name(i, ::getString)
+    }
+
+fun Context.choiceName(c: Choice, i: Int) =
+    (if (c.isSchedule) c.values.getOrNull(i)?.let(::scheduleName) else null) ?: c.name(i, ::getString)
 
 private fun range(from: Int, to: Int, step: Int = 1) = (from..to step step).map { it.toString() }
 
@@ -652,8 +671,9 @@ val LOOKS =
             "accent",
             R.string.set_accent,
             "appliance",
-            listOf("appliance", "system", "amoled") + COLOR_VALUES,
-            listOf(R.string.accent_appliance, R.string.color_system, R.string.accent_amoled) + COLOR_NAMES,
+            listOf("appliance", "system", "wallpaper", "amoled") + COLOR_VALUES,
+            listOf(R.string.accent_appliance, R.string.color_system, R.string.theme_wallpaper, R.string.accent_amoled) +
+                COLOR_NAMES,
         ),
         // The note only where it applies: it read as a fault on Android 12 and later.
         onOff(
@@ -933,6 +953,10 @@ class Looks(context: Context) {
     fun str(key: String) = prefs.getString(key, null) ?: LOOKS_BY_KEY.getValue(key).default
 
     fun int(key: String) = LOOKS_BY_KEY.getValue(key).intOf(prefs.getString(key, null))
+
+    /** A night schedule time ([Choice.isSchedule]) in minutes after midnight; its default when unset or unreadable. */
+    fun minutes(key: String) =
+        scheduleMinutes(prefs.getString(key, null)) ?: scheduleMinutes(LOOKS_BY_KEY.getValue(key).default)!!
 
     fun on(key: String) = str(key) == "on"
 

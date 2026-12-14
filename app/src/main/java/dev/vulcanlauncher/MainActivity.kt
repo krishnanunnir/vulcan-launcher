@@ -1206,7 +1206,7 @@ class MainActivity : VulcanActivity() {
         coldResumed = true
         if (!firstResume) (root as? HomeRoot)?.checkDefaultHome()
         updateLocation()
-        if (nightChanged()) rebuild()
+        if (themeChanged()) rebuild()
         refreshWelcome()
         setClockHidden(true)
         glance.update()

@@ -39,7 +39,9 @@ import dev.vulcanlauncher.model.LOOK
 import dev.vulcanlauncher.model.NIGHT_MODES
 import dev.vulcanlauncher.model.choiceName
 import dev.vulcanlauncher.model.choiceOf
+import dev.vulcanlauncher.model.isSchedule
 import dev.vulcanlauncher.model.nightMode
+import dev.vulcanlauncher.model.scheduleName
 import dev.vulcanlauncher.panel
 import dev.vulcanlauncher.showPage
 import dev.vulcanlauncher.ui.housingFace
@@ -100,10 +102,8 @@ private val LAUNCH_ANIM_INFO =
         "none" to R.string.launchAnim_none_info,
     )
 
-private fun SettingsActivity.lookChoiceLabel(c: Choice, value: String): String {
-    val i = c.values.indexOf(value).coerceAtLeast(0)
-    return choiceName(c, i)
-}
+private fun SettingsActivity.lookChoiceLabel(c: Choice, value: String): String =
+    (if (c.isSchedule) scheduleName(value) else null) ?: choiceName(c, c.values.indexOf(value).coerceAtLeast(0))
 
 private fun SettingsActivity.systemThemePair(): Pair<Int, Int> {
     if (Build.VERSION.SDK_INT >= 33) {
@@ -1200,8 +1200,11 @@ private fun SettingsActivity.showNightModeSheet() {
     val endChoice = choiceOf("nightEnd")!!
 
     var mode = looks.nightMode().key
-    var startHour = looks.str("nightStart").toIntOrNull()?.coerceIn(0, 23) ?: 20
-    var endHour = looks.str("nightEnd").toIntOrNull()?.coerceIn(0, 23) ?: 7
+    // The stored times ("22:30" or "22") stay as they are unless a slider moves; the sliders pick whole hours.
+    var start = looks.str("nightStart")
+    var end = looks.str("nightEnd")
+    var startHour = looks.minutes("nightStart") / 60
+    var endHour = looks.minutes("nightEnd") / 60
 
     val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
@@ -1396,20 +1399,21 @@ private fun SettingsActivity.showNightModeSheet() {
         )
 
         // Schedule start / end sliders
-        val startVal =
-            if (isSun) getString(R.string.night_sunset) else lookChoiceLabel(startChoice, startHour.toString())
-        val endVal = if (isSun) getString(R.string.night_sunrise) else lookChoiceLabel(endChoice, endHour.toString())
+        val startVal = if (isSun) getString(R.string.night_sunset) else lookChoiceLabel(startChoice, start)
+        val endVal = if (isSun) getString(R.string.night_sunrise) else lookChoiceLabel(endChoice, end)
         val sliderRows =
             mutableListOf<View>(
                 sheetSlider(getString(R.string.set_nightStart), startVal, 23, startHour, enabled = isSched) { i, valView
                     ->
                     startHour = i
-                    valView.text = lookChoiceLabel(startChoice, i.toString())
+                    start = i.toString()
+                    valView.text = lookChoiceLabel(startChoice, start)
                     timelineImg.setImageDrawable(timelineDrawable(mode, startHour, endHour))
                 },
                 sheetSlider(getString(R.string.set_nightEnd), endVal, 23, endHour, enabled = isSched) { i, valView ->
                     endHour = i
-                    valView.text = lookChoiceLabel(endChoice, i.toString())
+                    end = i.toString()
+                    valView.text = lookChoiceLabel(endChoice, end)
                     timelineImg.setImageDrawable(timelineDrawable(mode, startHour, endHour))
                 },
             )
@@ -1431,8 +1435,8 @@ private fun SettingsActivity.showNightModeSheet() {
     rebuild()
     compositeSheet(R.string.set_nightMode, root, staged = true) {
         applyChoice(modeChoice, mode)
-        applyChoice(startChoice, startHour.toString())
-        applyChoice(endChoice, endHour.toString())
+        applyChoice(startChoice, start)
+        applyChoice(endChoice, end)
         changed(modeChoice.reload)
     }
 }

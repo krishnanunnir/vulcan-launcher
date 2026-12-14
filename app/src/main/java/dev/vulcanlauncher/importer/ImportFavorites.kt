@@ -8,6 +8,7 @@ import dev.vulcanlauncher.R
 import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.appKey
+import dev.vulcanlauncher.model.scheduleTime
 import java.io.File
 import java.security.MessageDigest
 import kotlin.math.roundToInt
@@ -634,30 +635,6 @@ fun novaCells(value: String?): NovaCells? {
 }
 
 /**
- * Nova's custom night schedule ([sunsetMin] and [sunriseMin], minutes after midnight) as Vulcan's whole hours. Two
- * distinct times that round to the same hour (e.g. 23:30–00:15) keep a 1-hour (or 23-hour) window on the nearer side
- * instead of collapsing to a 0-length schedule.
- */
-fun novaNightHours(sunsetMin: Int, sunriseMin: Int): Pair<Int, Int> {
-    val s = sunsetMin.mod(1440)
-    val e = sunriseMin.mod(1440)
-    val start = ((s + 30) / 60).mod(24)
-    val end = ((e + 30) / 60).mod(24)
-    if (start != end || s == e) return start to end
-    val dur = (e - s).mod(1440)
-    return if (dur < 720) {
-        val mid = s + dur / 2.0
-        val delta = ((mid - start * 60) % 1440 + 2160) % 1440 - 720
-        if (delta < 0) (start - 1).mod(24) to start else start to (start + 1).mod(24)
-    } else {
-        val dayDur = 1440 - dur
-        val dayMid = e + dayDur / 2.0
-        val dayDelta = ((dayMid - start * 60) % 1440 + 2160) % 1440 - 720
-        if (dayDelta < 0) start to (start - 1).mod(24) else (start + 1).mod(24) to start
-    }
-}
-
-/**
  * Vulcan settings from Nova's preferences [values]: icons (pack, shape, size, normalising), labels, home, dock, drawer,
  * folders, the search bar, system bars, badges and night mode. A key [values] doesn't hold leaves that setting as it
  * is; [NovaFormat] fills in [NOVA_DEFAULTS] first.
@@ -670,18 +647,10 @@ fun novaLooks(values: Map<String, String>): Map<String, String> = buildMap {
     fun v(theirs: String) = values[theirs]
     novaIconPack(v("theme_icon_pack"))?.let { put("iconPack", it) }
     set("nightMode", NOVA_NIGHT[v("night_mode")])
-    // A schedule is minutes after midnight in Nova, whole hours in Vulcan.
+    // A schedule is minutes after midnight in Nova, the time ("22:30") in Vulcan.
     if (v("night_mode") == "CUSTOM") {
-        val sunset = v("night_mode_custom_sunset")?.toIntOrNull()
-        val sunrise = v("night_mode_custom_sunrise")?.toIntOrNull()
-        if (sunset != null && sunrise != null) {
-            val (s, e) = novaNightHours(sunset, sunrise)
-            set("nightStart", "$s")
-            set("nightEnd", "$e")
-        } else {
-            set("nightStart", sunset?.let { "${((it + 30) / 60).mod(24)}" })
-            set("nightEnd", sunrise?.let { "${((it + 30) / 60).mod(24)}" })
-        }
+        set("nightStart", v("night_mode_custom_sunset")?.toIntOrNull()?.let { scheduleTime(it.mod(1440)) })
+        set("nightEnd", v("night_mode_custom_sunrise")?.toIntOrNull()?.let { scheduleTime(it.mod(1440)) })
     }
     v("adaptive_icon_shape")?.let { set("shape", NOVA_SHAPES[it] ?: it.lowercase()) }
     set(

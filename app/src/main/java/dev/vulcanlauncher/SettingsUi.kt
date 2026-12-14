@@ -59,9 +59,11 @@ import dev.vulcanlauncher.model.groupsFromJson
 import dev.vulcanlauncher.model.groupsToJson
 import dev.vulcanlauncher.model.importedLayout
 import dev.vulcanlauncher.model.isDock
+import dev.vulcanlauncher.model.isSchedule
 import dev.vulcanlauncher.model.mergedGroups
 import dev.vulcanlauncher.model.missingApps
 import dev.vulcanlauncher.model.name
+import dev.vulcanlauncher.model.scheduleName
 import dev.vulcanlauncher.settings.COLORS
 import dev.vulcanlauncher.settings.CONTRIBUTORS_PAGE
 import dev.vulcanlauncher.settings.ICON_PACK_PAGE
@@ -960,6 +962,7 @@ internal fun SettingsActivity.swatch(c: Choice): View? {
                                 else -> m3.primary
                             }
                         "appliance" -> m3.signal
+                        "wallpaper" -> m3.primary
                         "amoled" -> 0xFF000000.toInt()
                         else -> looks.color(c.key)
                     },
@@ -986,6 +989,7 @@ internal fun SettingsActivity.valueName(c: Choice) =
         // Under the Appliance look, "system" on a housing-coloured part draws in the housing colour.
         m3.housing && looks[c] == "system" && c.key in listOf("dockColor", "searchColor", "folderColor") ->
             getString(R.string.housing_follows_theme)
+        c.isSchedule -> scheduleName(valueOf(c)) ?: valueOf(c)
         else ->
             valueOf(c).let { v ->
                 c.values.indexOf(v).let { i ->

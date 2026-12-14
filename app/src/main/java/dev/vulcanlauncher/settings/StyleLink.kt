@@ -15,7 +15,9 @@ import dev.vulcanlauncher.model.LOOKS
 import dev.vulcanlauncher.model.accepts
 import dev.vulcanlauncher.model.actionName
 import dev.vulcanlauncher.model.choiceName
+import dev.vulcanlauncher.model.isSchedule
 import dev.vulcanlauncher.model.normalizeSettingValue
+import dev.vulcanlauncher.model.scheduleName
 import dev.vulcanlauncher.model.takesAlpha
 import dev.vulcanlauncher.ui.field
 import dev.vulcanlauncher.ui.text
@@ -152,6 +154,7 @@ fun SettingsActivity.pasteStyle() {
                             .let { c ->
                                 val shown =
                                     if (c.action) actionName(v, home.repo::appLabel)
+                                    else if (c.isSchedule) scheduleName(v) ?: v
                                     else c.values.indexOf(v).let { i -> if (i >= 0) choiceName(c, i) else v }
                                 "${getString(c.title)}: $shown"
                             }

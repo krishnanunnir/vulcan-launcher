@@ -2,10 +2,12 @@ package dev.vulcanlauncher
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.WallpaperManager
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Rect
+import android.os.Handler
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -27,6 +29,7 @@ import dev.vulcanlauncher.model.shortcutCode
 import dev.vulcanlauncher.model.sunTimes
 import dev.vulcanlauncher.ui.Palette
 import dev.vulcanlauncher.ui.field
+import dev.vulcanlauncher.ui.followsWallpaper
 import dev.vulcanlauncher.ui.housing
 import dev.vulcanlauncher.ui.onColor
 import dev.vulcanlauncher.ui.palette
@@ -60,6 +63,8 @@ abstract class VulcanActivity : Activity() {
 
     override fun onCreate(state: android.os.Bundle?) {
         super.onCreate(state)
+        if (android.os.Build.VERSION.SDK_INT >= 27)
+            WallpaperManager.getInstance(this).addOnColorsChangedListener(wallpaperColors!!, Handler(mainLooper))
         // Android 16 no longer dispatches onBackPressed for apps targeting API 36.
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
@@ -166,8 +171,20 @@ abstract class VulcanActivity : Activity() {
         }
     }
 
+    // shortcut: noticed on the next resume, so a live wallpaper that shifts colours while home shows doesn't recolour
+    // it;
+    // rebuild from the listener if that's ever wanted.
+    private var wallpaperColorsChanged = false
+    private val wallpaperColors =
+        if (android.os.Build.VERSION.SDK_INT >= 27)
+            WallpaperManager.OnColorsChangedListener { _, which ->
+                if (which and WallpaperManager.FLAG_SYSTEM != 0) wallpaperColorsChanged = true
+            }
+        else null
+
     /** Night mode and the palette, from the settings now. */
     fun recolor() {
+        wallpaperColorsChanged = false
         night = computeNight()
         m3 = palette(this, darkPanels, looks.str("accent"), looks.colors())
     }
@@ -247,6 +264,8 @@ abstract class VulcanActivity : Activity() {
 
     /** Rotation or a theme change rebuilds the activity: its dialogs close with it, or their windows leak. */
     override fun onDestroy() {
+        if (android.os.Build.VERSION.SDK_INT >= 27)
+            WallpaperManager.getInstance(this).removeOnColorsChangedListener(wallpaperColors!!)
         sheets.clear()
         dialogs.toList().forEach { it.dismiss() }
         super.onDestroy()
@@ -282,21 +301,10 @@ abstract class VulcanActivity : Activity() {
                 if (lat != null && lon != null) sunTimes(lat, lon, cal.get(Calendar.DAY_OF_YEAR), offset) else null
             // Without a location yet, fall back to the manual schedule.
             if (sun != null) return isNightSun(cal.get(Calendar.HOUR_OF_DAY) + cal.get(Calendar.MINUTE) / 60.0, sun)
-            return isNight(
-                NightMode.SCHEDULE,
-                cal.get(Calendar.HOUR_OF_DAY),
-                looks.int("nightStart"),
-                looks.int("nightEnd"),
-                sys,
-            )
         }
-        return isNight(
-            looks.nightMode(),
-            cal.get(Calendar.HOUR_OF_DAY),
-            looks.int("nightStart"),
-            looks.int("nightEnd"),
-            sys,
-        )
+        val mode = looks.nightMode().takeIf { it != NightMode.SUN } ?: NightMode.SCHEDULE
+        val minute = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        return isNight(mode, minute, looks.minutes("nightStart"), looks.minutes("nightEnd"), sys)
     }
 
     fun pickApp(title: String, only: (App) -> Boolean = { true }, onPicked: (App) -> Unit) = home.run {
@@ -447,8 +455,13 @@ abstract class VulcanActivity : Activity() {
         return true
     }
 
-    /** True when night mode would change now (the hour passed a boundary, the system theme flipped). */
-    fun nightChanged() = computeNight() != night
+    /**
+     * True when the palette would change now: night mode (the time passed a boundary, the system theme flipped), or the
+     * wallpaper's colours when the theme colour comes from them.
+     */
+    fun themeChanged() =
+        computeNight() != night ||
+            wallpaperColorsChanged && followsWallpaper(looks.str("accent"), android.os.Build.VERSION.SDK_INT)
 
     companion object {
         /** Count of resumed Vulcan activities; lets background trim/GC skip while Settings or IconGrid is open. */

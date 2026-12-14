@@ -322,7 +322,8 @@ fun amoledPalette(base: Palette, neutral: (Int) -> Int = { tone(0xFF808080.toInt
 
 /**
  * "appliance" is the default look; "system" means the wallpaper's colours: the system palette on Android 12+, else a
- * seed taken from the wallpaper. "amoled" is the wallpaper's accents on pure black. [ov] are the user's colours on top.
+ * seed taken from the wallpaper. "wallpaper" is always that seed, also on phones whose system colours don't follow the
+ * wallpaper. "amoled" is the wallpaper's accents on pure black. [ov] are the user's colours on top.
  */
 fun palette(c: Context, dark: Boolean, accent: String, ov: Map<String, Int> = emptyMap()): Palette {
     if (accent == "appliance") return appliancePalette(dark, ov)
@@ -342,6 +343,10 @@ fun palette(c: Context, dark: Boolean, accent: String, ov: Map<String, Int> = em
             ?: 0xFF6750A4.toInt()
     return seedPalette(seed, dark, ov)
 }
+
+/** Theme colour [accent] is built from the wallpaper's own colours on Android [sdk], so it changes with them. */
+fun followsWallpaper(accent: String, sdk: Int) =
+    accent == "wallpaper" || sdk < 31 && accent in listOf("system", "amoled")
 
 /** This colour with its alpha scaled to [percent]. */
 fun Int.withAlpha(percent: Int) = this and 0xFFFFFF or (((this ushr 24) * percent.coerceIn(0, 100) / 100) shl 24)
