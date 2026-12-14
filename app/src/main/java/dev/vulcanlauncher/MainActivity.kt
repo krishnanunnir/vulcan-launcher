@@ -90,6 +90,7 @@ import dev.vulcanlauncher.model.badgeMode
 import dev.vulcanlauncher.model.checked
 import dev.vulcanlauncher.model.dockBg
 import dev.vulcanlauncher.model.dockIndex
+import dev.vulcanlauncher.model.dockPaddingOf
 import dev.vulcanlauncher.model.folderSwipeOpens
 import dev.vulcanlauncher.model.groups
 import dev.vulcanlauncher.model.isDock
@@ -806,10 +807,14 @@ class MainActivity : VulcanActivity() {
                     } // as home pages: an app that's missing for now keeps its cell
                 }
             }
+        val (dockPadX, dockPadY) = dockPaddingOf(looks.str("dockPadding"))
         dock =
             Workspace(this).apply {
                 dockPages.forEach { addView(it) }
-                infinite = looks.on("infiniteScroll") && looks.dockPages > 1
+                marginX = (dockPadX * dp).toInt()
+                marginTop = (dockPadY * dp).toInt()
+                marginBottom = (dockPadY * dp).toInt()
+                infinite = looks.on("dockInfinite") && looks.dockPages > 1
                 snapTo(defaultDockPage(), animate = false)
                 onGesture = gesture
                 onScroll = { if (deferredItems.isNotEmpty()) flushDeferredRender() }
@@ -823,8 +828,8 @@ class MainActivity : VulcanActivity() {
                 val labels = if (looks.on("dockLabels")) 22 else 0
                 addView(
                     dock,
-                    if (landscape) LinearLayout.LayoutParams(((dockIconDp() + 28) * dp).toInt(), -1)
-                    else LinearLayout.LayoutParams(-1, ((dockIconDp() + 28 + labels) * dp).toInt()),
+                    if (landscape) LinearLayout.LayoutParams(((dockIconDp() + 28 + 2 * dockPadX) * dp).toInt(), -1)
+                    else LinearLayout.LayoutParams(-1, ((dockIconDp() + 28 + labels + 2 * dockPadY) * dp).toInt()),
                 )
                 if (search == "dockBelow" && !landscape) addView(searchBar())
                 val bg = looks.dockBg()
@@ -885,14 +890,23 @@ class MainActivity : VulcanActivity() {
      * a large size on a full dock doesn't leave the dock taller than its icons. Settings asks it for a size not saved
      * yet.
      */
-    fun dockIconDp(size: Int = looks.int("dockIconSize"), cols: Int = looks.dockCols): Int {
+    fun dockIconDp(
+        size: Int = looks.int("dockIconSize"),
+        cols: Int = looks.dockCols,
+        padX: Int = dockPaddingOf(looks.str("dockPadding")).first,
+        padY: Int = dockPaddingOf(looks.str("dockPadding")).second,
+    ): Int {
         val m = resources.displayMetrics
-        val cell = (if (landscape) m.heightPixels else m.widthPixels) / m.density / cols
+        val avail =
+            (if (landscape) m.heightPixels / m.density - 2 * padY else m.widthPixels / m.density - 2 * padX)
+                .coerceAtLeast(cols * 24f)
+        val cell = avail / cols
         return minOf(size, (cell * 10 / 11).toInt())
     }
 
     private fun pagesBox(search: String): LinearLayout {
-        val dockHeight = ((dockIconDp() + 28 + (if (looks.on("dockLabels")) 22 else 0)) * dp).toInt()
+        val dockPadY = dockPaddingOf(looks.str("dockPadding")).second
+        val dockHeight = ((dockIconDp() + 28 + (if (looks.on("dockLabels")) 22 else 0) + 2 * dockPadY) * dp).toInt()
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             if (search == "top") addView(searchBar())

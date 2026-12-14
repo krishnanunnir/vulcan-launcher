@@ -124,9 +124,9 @@ fun drawerTabMetrics(smallestWidthDp: Int, drawerLabelSp: Float): DrawerTabMetri
         )
 
 /**
- * Places tab chips of fixed [chipWidths]: centered inside [availableWidth] when they fit on a line (in both Scroll and
- * Wrap modes), start-aligned and scrollable when a single row overflows in Scroll mode, and each wrapped line centered
- * in Wrap mode.
+ * Places tab chips of fixed [chipWidths]: centered inside [availableWidth] when they fit on a line (in Scroll and Wrap
+ * modes), start-aligned and scrollable when a single row overflows in Scroll mode, each wrapped line centered in Wrap
+ * mode, or divided into equal-width columns filling [availableWidth] in [equal] mode (#214).
  */
 internal fun layoutTabChips(
     chipWidths: List<Int>,
@@ -140,9 +140,30 @@ internal fun layoutTabChips(
     wrap: Boolean,
     rtl: Boolean,
     rowGap: Int = gap,
+    equal: Boolean = false,
+    minEqualWidth: Int = 0,
 ): TabStripLayout {
     if (chipWidths.isEmpty()) {
         return TabStripLayout(maxOf(paddingStart + paddingEnd, availableWidth), paddingTop + paddingBottom, emptyList())
+    }
+    if (equal) {
+        val count = chipWidths.size
+        val totalGaps = gap * (count - 1)
+        val availInner = (availableWidth - paddingStart - paddingEnd).coerceAtLeast(0)
+        val baseSlot = ((availInner - totalGaps) / count).coerceAtLeast(minEqualWidth)
+        val fits = baseSlot * count + totalGaps <= availInner
+        val remainder = if (fits) (availInner - totalGaps - baseSlot * count).coerceAtLeast(0) else 0
+        val contentWidth = baseSlot * count + remainder + totalGaps
+        val width = maxOf(paddingStart + contentWidth + paddingEnd, availableWidth)
+        var x = paddingStart
+        val chips =
+            List(count) { i ->
+                val w = baseSlot + if (i < remainder) 1 else 0
+                val left = if (rtl) width - x - w else x
+                x += w + gap
+                TabChipBounds(left, paddingTop, left + w, paddingTop + chipHeight)
+            }
+        return TabStripLayout(width, paddingTop + chipHeight + paddingBottom, chips)
     }
     if (!wrap) {
         val contentWidth = chipWidths.sum() + gap * (chipWidths.size - 1)
@@ -200,6 +221,8 @@ internal class DrawerTabs(
     private val chipHeight: Int,
     private val wrap: Boolean,
     private val rowGap: Int = gap,
+    private val equal: Boolean = false,
+    private val minEqualWidth: Int = 0,
 ) : ViewGroup(context) {
     private val positions = mutableListOf<android.graphics.Rect>()
     var chipToReveal: View? = null
@@ -207,18 +230,31 @@ internal class DrawerTabs(
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
         val availWidth = MeasureSpec.getSize(widthSpec)
         val childHeight = MeasureSpec.makeMeasureSpec(chipHeight, MeasureSpec.EXACTLY)
-        val childWidth =
-            if (wrap)
-                MeasureSpec.makeMeasureSpec(
-                    (availWidth - paddingStart - paddingEnd).coerceAtLeast(0),
-                    MeasureSpec.AT_MOST,
-                )
-            else MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
         val widths =
-            (0 until childCount).map { i ->
-                val chip = getChildAt(i)
-                chip.measure(childWidth, childHeight)
-                chip.measuredWidth
+            if (equal && childCount > 0) {
+                val totalGaps = gap * (childCount - 1)
+                val availInner = (availWidth - paddingStart - paddingEnd).coerceAtLeast(0)
+                val baseSlot = ((availInner - totalGaps) / childCount).coerceAtLeast(minEqualWidth)
+                val fits = baseSlot * childCount + totalGaps <= availInner
+                val remainder = if (fits) (availInner - totalGaps - baseSlot * childCount).coerceAtLeast(0) else 0
+                (0 until childCount).map { i ->
+                    val w = baseSlot + if (i < remainder) 1 else 0
+                    getChildAt(i).measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), childHeight)
+                    w
+                }
+            } else {
+                val childWidth =
+                    if (wrap)
+                        MeasureSpec.makeMeasureSpec(
+                            (availWidth - paddingStart - paddingEnd).coerceAtLeast(0),
+                            MeasureSpec.AT_MOST,
+                        )
+                    else MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+                (0 until childCount).map { i ->
+                    val chip = getChildAt(i)
+                    chip.measure(childWidth, childHeight)
+                    chip.measuredWidth
+                }
             }
         val layout =
             layoutTabChips(
@@ -233,6 +269,8 @@ internal class DrawerTabs(
                 wrap,
                 layoutDirection == LAYOUT_DIRECTION_RTL,
                 rowGap,
+                equal,
+                minEqualWidth,
             )
         positions.clear()
         layout.chips.forEach { b -> positions.add(android.graphics.Rect(b.left, b.top, b.right, b.bottom)) }
@@ -279,7 +317,9 @@ fun pagedTabSwipe(
     gesture: String,
     rtl: Boolean = false,
     wrap: Boolean = true,
+    isolated: Boolean = false,
 ): Pair<String, Boolean>? {
+    if (isolated) return null
     val visualForward =
         when (gesture) {
             "swipeLeft" -> true
@@ -367,8 +407,10 @@ class Drawer(private val a: MainActivity) {
 
     /** The tab the drawer opens on: All apps, or the first tab when All apps is hidden. */
     private var homeTab = ""
-    /** Tab bar "wrap": square M3 chips over as many rows as they need. Housing keeps its raised keys either way. */
-    private val wrapTabs = a.looks.str("tabBar") == "wrap"
+    /** Tab bar mode: "wrap" wraps across rows, "equal" divides strip evenly (#214), "scroll" scrolls horizontally. */
+    private val tabBarMode = a.looks.str("tabBar")
+    private val wrapTabs = tabBarMode == "wrap"
+    private val equalTabs = tabBarMode == "equal"
     private val tabMetrics =
         drawerTabMetrics(
             a.resources.configuration.smallestScreenWidthDp,
@@ -385,6 +427,8 @@ class Drawer(private val a: MainActivity) {
             tabTouchHeight,
             wrapTabs,
             rowGap = ((8 * a.dp).toInt() - tabInsetY * 2).coerceAtLeast(0),
+            equal = equalTabs,
+            minEqualWidth = (72 * a.dp).toInt(),
         )
     private val tabScroll: FrameLayout =
         if (wrapTabs)
@@ -803,7 +847,8 @@ class Drawer(private val a: MainActivity) {
 
     /**
      * Sideways on the list moves the tabs: the list follows the finger with the next or previous tab beside it, as
-     * pages do.
+     * pages do. Kept active when Isolate tabs is on so a sideways swipe cancels GridView's tap instead of launching the
+     * app under the finger, while [dragTabs] refuses to switch tabs.
      */
     internal fun tabsAt(root: HomeRoot, x: Float, y: Float) = style != DrawerStyle.PAGES && root.hits(grid, x, y)
 
@@ -897,7 +942,15 @@ class Drawer(private val a: MainActivity) {
             pager.onScroll = { pageIndicator?.position = it }
             pager.onGesture = { gesture ->
                 val rtl = root.layoutDirection == View.LAYOUT_DIRECTION_RTL
-                val hit = pagedTabSwipe(tabKeys, tab, gesture, rtl, a.looks.on("infiniteScroll"))
+                val hit =
+                    pagedTabSwipe(
+                        tabKeys,
+                        tab,
+                        gesture,
+                        rtl,
+                        a.looks.on("infiniteScroll"),
+                        isolated = a.looks.on("isolateTabs"),
+                    )
                 if (hit != null) {
                     val (next, landOnFirst) = hit
                     tab = next
@@ -1206,8 +1259,8 @@ class Drawer(private val a: MainActivity) {
     private fun inputs() = baseInputs() + listOf(tab, search.text.toString())
 
     /**
-     * Launch counts matter only to the most-used order and the frequent row; otherwise every launch rebuilt the drawer
-     * on its next pull.
+     * Launch counts matter to the most-used order and the frequent row; otherwise every launch rebuilt the drawer on
+     * its next pull.
      */
     private fun usage() =
         if (a.looks.drawerOrdering().sort == DrawerSort.USED || a.looks.on("frequent")) a.store.usageState else null
@@ -1413,7 +1466,7 @@ class Drawer(private val a: MainActivity) {
         buildFrequent(if (q.isEmpty()) lists.frequentList else emptyList())
         // Glass and housing: search results sit just above the bottom search bar, under the thumb.
         grid.isStackFromBottom = stackFromBottom || bottomBar && q.isNotEmpty()
-        // No index for a list that fits on one screen: there's nothing to jump to.
+        // No index for a list that fits on one screen: the bar would have nothing to jump to.
         index.visibility = if (q.isEmpty() && entries.size > cols * rows) View.VISIBLE else View.GONE
         empty.text = a.getString(R.string.no_apps_match, q)
         empty.visibility = if (q.isNotEmpty() && entries.none { it !is Entry.WebE }) View.VISIBLE else View.GONE
@@ -1499,6 +1552,7 @@ class Drawer(private val a: MainActivity) {
      * finger moving left brings the next tab (the previous one in right-to-left), wrapping round at the ends.
      */
     private fun dragTabs(dx: Float) {
+        if (a.looks.on("isolateTabs")) return
         val w = grid.width.toFloat()
         val offset = dx.coerceIn(-w, w)
         val rtl = root.layoutDirection == View.LAYOUT_DIRECTION_RTL
@@ -1529,6 +1583,7 @@ class Drawer(private val a: MainActivity) {
      * back.
      */
     private fun releaseTabs(dx: Float, vx: Float, cancelled: Boolean) {
+        if (a.looks.on("isolateTabs")) return
         val w = grid.width.toFloat()
         val fling = 500 * a.dp
         val flung = abs(vx) > fling
@@ -1603,7 +1658,7 @@ class Drawer(private val a: MainActivity) {
                     isSelected = on
                     setSingleLine()
                     ellipsize = android.text.TextUtils.TruncateAt.END
-                    val p = (tabMetrics.horizPadDp * a.dp).toInt()
+                    val p = ((if (equalTabs) 8 else tabMetrics.horizPadDp) * a.dp).toInt()
                     setPaddingRelative(p, 0, p, 0)
                     minWidth = (48 * a.dp).toInt()
                     val pill =

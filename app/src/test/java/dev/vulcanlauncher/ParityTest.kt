@@ -8,10 +8,14 @@ import dev.vulcanlauncher.home.PageTransform
 import dev.vulcanlauncher.home.firstFreeSpot
 import dev.vulcanlauncher.home.fitItems
 import dev.vulcanlauncher.home.folderGrid
+import dev.vulcanlauncher.home.folderPageCount
+import dev.vulcanlauncher.home.folderPageRows
 import dev.vulcanlauncher.home.folderPreview
 import dev.vulcanlauncher.home.movePage
 import dev.vulcanlauncher.home.pageTransform
 import dev.vulcanlauncher.home.removePage
+import dev.vulcanlauncher.home.resolveFolderIconDp
+import dev.vulcanlauncher.home.resolveFolderIconTint
 import dev.vulcanlauncher.home.scaleItems
 import dev.vulcanlauncher.home.settlePages
 import dev.vulcanlauncher.home.spanAround
@@ -365,6 +369,40 @@ class ParityTest {
         assertEquals(5 to 100, folderGrid(25, 100, 60, 1000))
         assertEquals(6 to 100, folderGrid(36, 100, 60, 1000, landscape = true))
         assertEquals(4 to 62, folderGrid(25, 100, 60, 250)) // narrow screen still drops columns rather than squashing
+    }
+
+    @Test
+    fun folderIconTintSizeAndHorizontalPaging() {
+        val parse: (String) -> Int? = { s ->
+            val hex = s.trim().removePrefix("#")
+            if (hex.length == 6 || hex.length == 8)
+                hex.toLongOrNull(16)?.toInt()?.let {
+                    if (hex.length == 6) it or 0xFF000000.toInt() else it
+                }
+            else null
+        }
+        // "window" follows open folder window color & alpha (0xE6 scaled by alpha%).
+        assertEquals(0xE6112233.toInt(), resolveFolderIconTint("window", 0xFF112233.toInt(), 100, parse))
+        assertEquals(0x73112233, resolveFolderIconTint("window", 0xFF112233.toInt(), 50, parse))
+        // Independent opaque #RRGGBB and translucent #AARRGGBB ignore open window color & alpha (#168).
+        assertEquals(0xFFE53935.toInt(), resolveFolderIconTint("#E53935", 0xFF112233.toInt(), 50, parse))
+        assertEquals(0x33FFFFFF, resolveFolderIconTint("#33FFFFFF", 0xFF112233.toInt(), 100, parse))
+        // Corrupt color falls back cleanly to open window.
+        assertEquals(0xE6112233.toInt(), resolveFolderIconTint("bogus", 0xFF112233.toInt(), 100, parse))
+
+        // Open folder icon size: "home" follows home icon size, explicit dp is clamped 32..96.
+        assertEquals(64, resolveFolderIconDp("home", 64))
+        assertEquals(48, resolveFolderIconDp("48", 64))
+        assertEquals(32, resolveFolderIconDp("12", 64))
+        assertEquals(96, resolveFolderIconDp("120", 64))
+
+        // Horizontal folder paging: 4 rows popup, 5 rows fullscreen, or fixed folderRows.
+        assertEquals(4, folderPageRows(totalRows = 6, shownRows = null, full = false, horizontal = true))
+        assertEquals(5, folderPageRows(totalRows = 6, shownRows = null, full = true, horizontal = true))
+        assertEquals(3, folderPageRows(totalRows = 6, shownRows = 3, full = false, horizontal = true))
+        assertEquals(6, folderPageRows(totalRows = 6, shownRows = null, full = true, horizontal = false))
+        assertEquals(2, folderPageCount(itemCount = 20, cols = 4, pageRows = 4))
+        assertEquals(1, folderPageCount(itemCount = 0, cols = 3, pageRows = 4))
     }
 
     @Test

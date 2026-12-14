@@ -834,10 +834,17 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
     fun row(c: Choice): View =
         when {
             c.values.toSet() == setOf("on", "off") -> {
-                if (c.key in listOf("dockBehindNav", "dockOverlay") && !looks.dockOn) {
+                if (c.key in listOf("dockBehindNav", "dockOverlay", "dockInfinite") && !looks.dockOn) {
                     sheetToggle(
                         getString(c.title),
                         getString(R.string.dock_off_unused),
+                        checked = looks[c] == "on",
+                        enabled = false,
+                    ) {}
+                } else if (c.key == "dockInfinite" && looks.dockPages < 2) {
+                    sheetToggle(
+                        getString(c.title),
+                        getString(R.string.dock_infinite_single_page),
                         checked = looks[c] == "on",
                         enabled = false,
                     ) {}
@@ -884,7 +891,7 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
                     showPage(DOCK_GROUP)
                 }
             // Consolidated Dock subpage rows (HomeSheets.kt)
-            "dockCols+dockPages+dockIconSize+dockLabels" -> dockIconsLayoutRow()
+            "dockCols+dockPages+dockIconSize+dockLabels+dockPadding" -> dockIconsLayoutRow()
             "dockBg+dockColor+dockAlpha+dockShadow" -> dockBackgroundRow()
             // Consolidated App drawer rows (DrawerSheets.kt)
             "drawerStyle+drawerAlpha+drawerTheme" -> drawerStyleOpacityRow()
@@ -893,10 +900,10 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
             "drawerSort" -> drawerSortRow()
             "fastScroll" -> drawerFastScrollRow()
             // Consolidated Folders rows (FolderSheets.kt)
-            "folderPreview+folderBg+folderClip+folderFirstBig" -> folderIconRow()
-            "folderWindow+folderColor+folderAlpha+folderRadius" -> folderWindowRow()
+            "folderPreview+folderBg+folderClip+folderFirstBig+folderIconColor" -> folderIconRow()
+            "folderWindow+folderScroll+folderColor+folderAlpha+folderRadius" -> folderWindowRow()
             "folderCols+folderRows" -> folderGridRow()
-            "folderNames+folderLabelSize+folderLabelFont+folderLabelColor" -> folderLabelsRow()
+            "folderIconSize+folderNames+folderLabelSize+folderLabelFont+folderLabelColor" -> folderLabelsRow()
             // Consolidated Look & feel rows (LookSheets.kt)
             "iconPack+themedIcons+autogen" -> lookIconPackRow()
             "shape+reshape+normalize+iconShadow" -> lookIconShapeRow()

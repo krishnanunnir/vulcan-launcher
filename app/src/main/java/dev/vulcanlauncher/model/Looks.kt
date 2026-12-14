@@ -67,9 +67,9 @@ fun Choice.intOf(v: String?): Int {
     return if (bounds == null) n else n.coerceIn(bounds.first, bounds.last)
 }
 
-/** Whether this colour setting takes a see-through #AARRGGBB in the colour editor: only the search bar's. */
+/** Whether this colour setting takes a see-through #AARRGGBB in the colour editor (#168). */
 val Choice.takesAlpha
-    get() = key == "searchColor"
+    get() = key == "searchColor" || key == "folderIconColor"
 
 /** What value [i] is called on screen; [text] reads a string resource. */
 fun Choice.name(i: Int, text: (Int) -> String): String =
@@ -110,6 +110,18 @@ fun paddingOf(v: String): Triple<Int, Int, Int> {
         3 -> Triple(n[0], n[1], n[2])
         else -> Triple(0, 0, 0)
     }
+}
+
+/** Dock padding steps (dp): horizontal (left & right) and vertical (top & bottom). */
+val DOCK_PAD_X_STEPS = (0..32 step 8).toList()
+val DOCK_PAD_Y_STEPS = (0..16 step 4).toList()
+private val DOCK_PADDING_VALUES = DOCK_PAD_X_STEPS.flatMap { w -> DOCK_PAD_Y_STEPS.map { h -> "${w}x$h" } }
+
+/** A dock padding value in dp as (left and right, top and bottom); anything else is none. */
+fun dockPaddingOf(v: String): Pair<Int, Int> {
+    val n = v.split('x').map { it.toIntOrNull() ?: return 0 to 0 }
+    if (n.size != 2) return 0 to 0
+    return n[0].coerceIn(0, DOCK_PAD_X_STEPS.last()) to n[1].coerceIn(0, DOCK_PAD_Y_STEPS.last())
 }
 
 private fun onOff(
@@ -392,6 +404,14 @@ val LOOKS =
         onOff(DOCK_GROUP, "dockLabels", R.string.set_dockLabels, false),
         Choice(
             DOCK_GROUP,
+            "dockPadding",
+            R.string.set_dockPadding,
+            "0x0",
+            DOCK_PADDING_VALUES,
+            shown = DOCK_PADDING_VALUES.map { v -> dockPaddingOf(v).let { (x, y) -> "$x × $y dp" } },
+        ),
+        Choice(
+            DOCK_GROUP,
             "dockBg",
             R.string.set_dockBg,
             "none",
@@ -411,6 +431,7 @@ val LOOKS =
         onOff(DOCK_GROUP, "swipeIndicator", R.string.set_swipeIndicator, false),
         onOff(DOCK_GROUP, "dockShadow", R.string.set_dockShadow, false),
         onOff(DOCK_GROUP, "dockOverlay", R.string.set_dockOverlay, false, R.string.set_dockOverlay_info),
+        onOff(DOCK_GROUP, "dockInfinite", R.string.set_dockInfinite, false, R.string.set_dockInfinite_info),
         Choice(
             DRAWER,
             "drawerStyle",
@@ -475,10 +496,11 @@ val LOOKS =
             "tabBar",
             R.string.set_tabBar,
             "wrap",
-            listOf("scroll", "wrap"),
-            listOf(R.string.tab_bar_scroll, R.string.tab_bar_wrap),
+            listOf("scroll", "wrap", "equal"),
+            listOf(R.string.tab_bar_scroll, R.string.tab_bar_wrap, R.string.tab_bar_equal),
         ),
         onOff(TABS_GROUP, "keepInAll", R.string.set_keepInAll, true),
+        onOff(TABS_GROUP, "isolateTabs", R.string.set_isolateTabs, false, R.string.set_isolateTabs_info),
         onOff(DRAWER_FOLDERS, "foldersFirst", R.string.set_foldersFirst, true),
         onOff(SEARCH_GROUP, "webSearch", R.string.set_webSearch, true, R.string.set_webSearch_info),
         Choice(SEARCH_GROUP, "searchEngine", R.string.set_searchEngine, "browser", SEARCH_ENGINES, SEARCH_ENGINE_NAMES),
@@ -490,6 +512,14 @@ val LOOKS =
         onOff(SEARCH_GROUP, "hiddenSearch", R.string.set_hiddenSearch, false, R.string.set_hiddenSearch_info),
         Choice(FOLDERS, "folderPreview", R.string.set_folderPreview, "grid", PREVIEWS, PREVIEW_NAMES),
         Choice(FOLDERS, "folderBg", R.string.set_folderBg, "icon", FOLDER_BGS, FOLDER_BG_NAMES),
+        Choice(
+            FOLDERS,
+            "folderIconColor",
+            R.string.set_folderIconColor,
+            "window",
+            listOf("window") + COLOR_VALUES,
+            listOf(R.string.folderIconColor_window) + COLOR_NAMES,
+        ),
         color(FOLDERS, "folderColor", R.string.set_folderColor, "system", themed = true),
         // The open folder's window, as the drawer's Background opacity.
         percent(FOLDERS, "folderAlpha", R.string.set_drawerAlpha, "100"),
@@ -511,6 +541,25 @@ val LOOKS =
             listOf("popup", "fullscreen"),
             listOf(R.string.folderWindow_popup, R.string.folderWindow_fullscreen),
         ),
+        Choice(
+            FOLDERS,
+            "folderScroll",
+            R.string.set_folderScroll,
+            "vertical",
+            listOf("vertical", "horizontal"),
+            listOf(R.string.folderScroll_vertical, R.string.folderScroll_horizontal),
+        ),
+        range(32, 96, 4).let {
+            Choice(
+                FOLDERS,
+                "folderIconSize",
+                R.string.set_iconSize,
+                "home",
+                listOf("home") + it,
+                listOf(R.string.labelSize_home) + it.map { 0 },
+                shown = listOf("") + it.map { s -> "$s dp" },
+            )
+        },
         onOff(FOLDERS, "folderSwipe", R.string.set_folderSwipe, false, R.string.set_folderSwipe_info),
         Choice(
             FOLDERS,
@@ -724,11 +773,11 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                 R.string.sec_layout_appearance to
                     listOf(
                         "dock",
-                        "dockCols+dockPages+dockIconSize+dockLabels",
+                        "dockCols+dockPages+dockIconSize+dockLabels+dockPadding",
                         "dockBg+dockColor+dockAlpha+dockShadow",
                         "dockBehindNav",
                     ),
-                R.string.sec_dock_behavior to listOf("swipeIndicator", "dockOverlay"),
+                R.string.sec_dock_behavior to listOf("swipeIndicator", "dockOverlay", "dockInfinite"),
             ),
         DRAWER to
             listOf(
@@ -743,16 +792,16 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                 R.string.sec_advanced to listOf("closeAfterLaunch", "rememberPosition"),
             ),
         // Laid out by hand around the tabs and folders themselves; listed so search and the tests know where they live.
-        TABS_GROUP to listOf(R.string.group_tabs to listOf("tabBar", "keepInAll")),
+        TABS_GROUP to listOf(R.string.group_tabs to listOf("tabBar", "keepInAll", "isolateTabs")),
         DRAWER_FOLDERS to listOf(R.string.group_drawer_folders to listOf("foldersFirst")),
         FOLDERS to
             listOf(
                 R.string.sec_folder_appearance to
                     listOf(
-                        "folderPreview+folderBg+folderClip+folderFirstBig",
-                        "folderWindow+folderColor+folderAlpha+folderRadius",
+                        "folderPreview+folderBg+folderClip+folderFirstBig+folderIconColor",
+                        "folderWindow+folderScroll+folderColor+folderAlpha+folderRadius",
                         "folderCols+folderRows",
-                        "folderNames+folderLabelSize+folderLabelFont+folderLabelColor",
+                        "folderIconSize+folderNames+folderLabelSize+folderLabelFont+folderLabelColor",
                     ),
                 R.string.sec_folder_interaction to listOf("folderSwipe"),
             ),

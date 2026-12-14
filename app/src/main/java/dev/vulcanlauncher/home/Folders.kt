@@ -28,6 +28,7 @@ import android.widget.TextView
 import dev.vulcanlauncher.FolderChild
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
+import dev.vulcanlauncher.drawer.drawerPageIndicatorStyle
 import dev.vulcanlauncher.icons.IconStyle
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.icons.Symbol
@@ -228,13 +229,55 @@ class GlyphIcon(
 
 // ---- Folder behaviour: making one by dragging, emptying it, and its window (as in Launcher3) ----
 
+/**
+ * Resolves the closed folder icon background fill (#168). When [iconColor] is `"window"`, follows the open folder's
+ * [windowColor] and [windowAlpha] (`0..100`). Otherwise uses the user's independent `#RRGGBB` (opaque) or `#AARRGGBB`
+ * (custom opacity) colour.
+ */
+fun resolveFolderIconTint(
+    iconColor: String,
+    windowColor: Int,
+    windowAlpha: Int,
+    parse: (String) -> Int?,
+): Int {
+    if (iconColor != "window") {
+        val parsed = parse(iconColor)
+        if (parsed != null) {
+            val hex = iconColor.trim().removePrefix("#")
+            return if (hex.length == 8) parsed else (parsed and 0xFFFFFF) or 0xFF000000.toInt()
+        }
+    }
+    return (windowColor and 0xFFFFFF) or ((0xE6 * windowAlpha.coerceIn(0, 100) / 100) shl 24)
+}
+
+/** Open folder icon size in dp: `"home"` (or unset/invalid) follows [homeIconDp]; otherwise clamped to 32..96 dp. */
+fun resolveFolderIconDp(setting: String, homeIconDp: Int): Int = setting.toIntOrNull()?.coerceIn(32, 96) ?: homeIconDp
+
+/** How many rows fit in a folder window page (or before vertical scroll). */
+fun folderPageRows(totalRows: Int, shownRows: Int?, full: Boolean, horizontal: Boolean): Int =
+    when {
+        shownRows != null -> shownRows
+        horizontal -> if (full) 5 else 4
+        full -> maxOf(1, totalRows)
+        else -> minOf(maxOf(1, totalRows), 4)
+    }
+
+/** Number of horizontal pages needed for [itemCount] apps at [cols] × [pageRows]. */
+fun folderPageCount(itemCount: Int, cols: Int, pageRows: Int): Int =
+    maxOf(1, ceil(itemCount / maxOf(1, cols * pageRows).toDouble()).toInt())
+
 /** Fill of folder icons, also used by the hover disc that previews a new folder. */
 // A chosen colour is as solid as the theme's: at 60% a dark wallpaper showed through, and the icon was darker than its
-// open window. Folder opacity scales it, so a see-through window gets a see-through icon too (#168); 100% is unchanged.
+// open window. Folder opacity scales it when following the open window, or folderIconColor overrides independently
+// (#168).
 fun MainActivity.folderTint() =
-    (if (looks.str("folderColor") == "system") m3.surfaceHigh else looks.color("folderColor")) and
-        0xFFFFFF or
-        ((0xE6 * looks.int("folderAlpha") / 100) shl 24)
+    resolveFolderIconTint(
+        looks.str("folderIconColor"),
+        if (looks.str("folderColor") == "system") m3.surfaceHigh else looks.color("folderColor"),
+        looks.int("folderAlpha"),
+    ) {
+        runCatching { android.graphics.Color.parseColor(it) }.getOrNull()
+    }
 
 fun MainActivity.folderIcon(children: List<Item>) =
     folderFace(children.take(MAX_FOLDER_PREVIEW).mapNotNull { resolve(it)?.second })
@@ -497,7 +540,7 @@ private fun MainActivity.reveal(
         if (iconFill != 0)
             card.backgroundTintList =
                 android.content.res.ColorStateList.valueOf(
-                    iconFill and 0xFFFFFF or ((1 - f) * 255).roundToInt().shl(24),
+                    iconFill and 0xFFFFFF or ((1 - f) * android.graphics.Color.alpha(iconFill)).roundToInt().shl(24),
                 )
         card.invalidateOutline()
     }
@@ -733,7 +776,9 @@ fun MainActivity.openFolderWindow(
 ) {
     val anchor = icon?.takeIf { it.isLaidOut }?.let(homeMenus::screenRect)
     val full = looks.str("folderWindow") == "fullscreen"
+    val horizontal = looks.str("folderScroll") == "horizontal"
     val base = style("")
+    val folderIconPx = (resolveFolderIconDp(looks.str("folderIconSize"), looks.int("iconSize")) * dp).toInt()
     // Folder background color paints the window as well as the icon (#87); its text turns dark on a light colour unless
     // a custom folder label color is chosen.
     val tinted = looks.str("folderColor") != "system"
@@ -744,7 +789,7 @@ fun MainActivity.openFolderWindow(
     // Label size "off" hides the names under a folder's icons (#94).
     val style =
         IconStyle(
-            base.sizePx,
+            folderIconPx,
             looks.str("folderLabelSize") != "off",
             looks.labelSize("folderLabelSize"),
             ink,
@@ -757,85 +802,54 @@ fun MainActivity.openFolderWindow(
     val (cols, cellW) =
         folderGrid(
             children.size,
-            base.sizePx + (36 * dp).toInt(),
-            base.sizePx + (8 * dp).toInt(),
+            folderIconPx + (36 * dp).toInt(),
+            folderIconPx + (8 * dp).toInt(),
             root.width - (64 * dp).toInt(),
             looks.str("folderCols").toIntOrNull(),
             landscape = landscape,
         )
     val rows = maxOf(1, ceil(children.size / cols.toDouble()).toInt())
-    val cellH = base.sizePx + ((if (style.labels) 44 else 16) * dp).toInt()
-    // Rows shown before the grid scrolls: four in the pop-up and all of them full screen, unless set.
+    val cellH = folderIconPx + ((if (style.labels) 44 else 16) * dp).toInt()
+    // Rows shown before the grid scrolls or pages: four in the pop-up (five in fullscreen paged) unless set.
     val shownRows = looks.str("folderRows").toIntOrNull()
-    val cell = CellLayout(this, cols, rows, 0)
-    /** The icon in each slot, by position; null for an item that no longer resolves. */
-    var order = mutableListOf<View?>()
-    fun fill(list: List<Item>) {
-        cell.removeAllViews()
-        order = MutableList(list.size) { null }
-        list.forEachIndexed { i, c ->
-            val (label, icon) = resolve(c) ?: return@forEachIndexed
-            cell.addView(
-                IconView(this, label, icon, style, badgeStyle(), repo.badgeKey(c.pkg, c.user))
-                    .also { order[i] = it }
-                    .apply {
-                        layoutParams = CellLayout.CellParams(i % cols, i / cols, 1, 1)
-                        val key = repo.badgeKey(c.pkg, c.user)
-                        if (looks.badgeMode().shows) badges.show(image, key)
-                        // The flashlight keeps the folder open, so the same tap turns it off again (#103).
-                        setOnClickListener { v ->
-                            if (c.isAction && c.action == "torch") open(c, v)
-                            else {
-                                closeOverlay()
-                                open(c, v)
-                            }
-                        }
-                        setOnLongClickListener { v ->
-                            payload(i, c)?.let { drag.startDrag(v, it) }
-                            true
-                        }
-                    },
+    val pageRows = folderPageRows(rows, shownRows, full, horizontal)
+    val visibleRows = minOf(rows, pageRows)
+    val perPage = cols * pageRows
+    val cell = if (horizontal) null else CellLayout(this, cols, rows, 0)
+    val pager = if (horizontal) Workspace(this) else null
+    val folderIndicator =
+        if (horizontal)
+            Indicator(
+                this,
+                folderPageCount(children.size, cols, pageRows),
+                drawerPageIndicatorStyle(looks.str("indicator")),
+                ink,
+                m3.signal,
+                shadow = false,
+                collapseWhenSingle = true,
             )
+        else null
+    if (pager != null && folderIndicator != null) {
+        pager.onScroll = { folderIndicator.position = it }
+        folderIndicator.setOnTouchListener { v, e ->
+            val at = IntArray(2).also(v::getLocationInWindow)
+            val target = IntArray(2).also(pager::getLocationInWindow)
+            val ev =
+                android.view.MotionEvent.obtain(e).apply {
+                    offsetLocation((at[0] - target[0]).toFloat(), (at[1] - target[1]).toFloat())
+                }
+            pager.dispatchTouchEvent(ev).also { ev.recycle() }
         }
     }
-    fill(children)
-    // Reordering as in Launcher3: the dragged icon leaves a gap; resting on another slot for 250 ms slides the icons in
-    // between over to move the gap there, and the drop fills it. Off the folder for 400 ms, the window closes and the
-    // icon carries on to home; coming back sooner keeps it open.
-    // ponytail: a long folder doesn't scroll while dragging (Launcher3 flips pages at the edge); drop, scroll, drag
-    // again.
+    var pagerCells = listOf<CellLayout>()
+    fun activeCell(): CellLayout =
+        if (pager != null) pagerCells.getOrNull(pager.current) ?: pagerCells.first() else cell!!
+    /** The icon in each slot, by position; null for an item that no longer resolves. */
+    var order = mutableListOf<View?>()
+    // Pending moves of the gap, and the window's leaving under a drag held off it.
     var from = -1
     var gap = -1
     var target = -1
-    /** Moves the gap to [to]: each icon between slides one slot over, 230 ms, each starting a little after the last. */
-    fun moveGap(to: Int) {
-        if (gap < 0 || to == gap) return
-        val dragged = order.removeAt(gap)
-        order.add(to, dragged)
-        var delay = 0f
-        var step = 30f
-        for (r in if (to > gap) gap until to else gap downTo to + 1) {
-            val v = order[r] ?: continue
-            val x = cell.spanLeft(r % cols, 1).toFloat()
-            val y = (r / cols * cell.cellH).toFloat()
-            v.animate().cancel()
-            v.translationX += v.left - x
-            v.translationY += v.top - y
-            v.layoutParams = CellLayout.CellParams(r % cols, r / cols, 1, 1)
-            v.animate()
-                .translationX(0f)
-                .translationY(0f)
-                .setDuration(230)
-                .setStartDelay(delay.toLong())
-                .setInterpolator(DecelerateInterpolator())
-                .start()
-            delay += step
-            step *= 0.9f
-        }
-        dragged?.layoutParams = CellLayout.CellParams(to % cols, to / cols, 1, 1)
-        gap = to
-    }
-    // Pending moves of the gap, and the window's leaving under a drag held off it.
     var shuffle: Runnable? = null
     var leave: Runnable? = null
     fun stopShuffle() {
@@ -846,14 +860,57 @@ fun MainActivity.openFolderWindow(
         cancelLater(leave)
         leave = null
     }
-    if (reorder != null)
-        cell.setOnDragListener { v, e ->
+    /** Moves the gap to [to]: each icon between slides one slot over, 230 ms, each starting a little after the last. */
+    fun moveGap(to: Int) {
+        if (gap < 0 || to == gap) return
+        val hostCell: CellLayout
+        val offset: Int
+        if (pager != null) {
+            val pageIdx = gap / perPage
+            if (to / perPage != pageIdx) return
+            hostCell = pagerCells.getOrNull(pageIdx) ?: return
+            offset = pageIdx * perPage
+        } else {
+            hostCell = cell ?: return
+            offset = 0
+        }
+        val dragged = order.removeAt(gap)
+        order.add(to, dragged)
+        var delay = 0f
+        var step = 30f
+        for (r in if (to > gap) gap until to else gap downTo to + 1) {
+            val v = order[r] ?: continue
+            val local = r - offset
+            val x = hostCell.spanLeft(local % cols, 1).toFloat()
+            val y = (local / cols * hostCell.cellH).toFloat()
+            v.animate().cancel()
+            v.translationX += v.left - x
+            v.translationY += v.top - y
+            v.layoutParams = CellLayout.CellParams(local % cols, local / cols, 1, 1)
+            v.animate()
+                .translationX(0f)
+                .translationY(0f)
+                .setDuration(230)
+                .setStartDelay(delay.toLong())
+                .setInterpolator(DecelerateInterpolator())
+                .start()
+            delay += step
+            step *= 0.9f
+        }
+        val localTo = to - offset
+        dragged?.layoutParams = CellLayout.CellParams(localTo % cols, localTo / cols, 1, 1)
+        gap = to
+    }
+    lateinit var fill: (List<Item>) -> Unit
+    fun attachReorder(hostCell: CellLayout, offset: Int, pageSize: Int) {
+        if (reorder == null) return
+        hostCell.setOnDragListener { v, e ->
             drag.trackDrag(v, e, keepOverlay = true)
             when (e.action) {
                 DragEvent.ACTION_DRAG_STARTED ->
                     order
                         .indexOf(drag.dragSource)
-                        .takeIf { it >= 0 }
+                        .takeIf { it >= 0 && (pager == null || it / perPage == offset / perPage) }
                         ?.let {
                             from = it
                             gap = it
@@ -863,12 +920,15 @@ fun MainActivity.openFolderWindow(
                 DragEvent.ACTION_DRAG_LOCATION ->
                     if (drag.dragMoved && gap >= 0) {
                         stay()
-                        val (x, y) = cell.cellAt(e.x, e.y)
-                        val t = minOf(y * cols + x, order.size - 1)
-                        if (t != target) {
-                            target = t
-                            stopShuffle()
-                            shuffle = later(250) { moveGap(target) }
+                        if (pager == null || gap / perPage == offset / perPage) {
+                            val (x, y) = hostCell.cellAt(e.x, e.y)
+                            val maxSlot = minOf(offset + pageSize - 1, order.size - 1)
+                            val t = (offset + y * cols + x).coerceIn(offset, maxOf(offset, maxSlot))
+                            if (t != target) {
+                                target = t
+                                stopShuffle()
+                                shuffle = later(250) { moveGap(target) }
+                            }
                         }
                     }
                 DragEvent.ACTION_DROP -> {
@@ -878,7 +938,7 @@ fun MainActivity.openFolderWindow(
                     order[gap]?.alpha = 1f
                     val list = reorder(from, gap)
                     // Rebuilt (for the new positions' click handlers) once the slide has settled.
-                    later(260) { if (cell.isAttachedToWindow) fill(list) }
+                    later(260) { if (hostCell.isAttachedToWindow) fill(list) }
                     root.tick()
                 }
                 // Only the view that took the drop hears ENDED.
@@ -887,13 +947,68 @@ fun MainActivity.openFolderWindow(
                     stay()
                     // Released off the grid (on the name, say): the icons shuffled on the way go back to the saved
                     // order.
-                    if (!e.result && gap >= 0 && gap != from && cell.isAttachedToWindow) fill(reorder(from, from))
+                    if (!e.result && gap >= 0 && gap != from && hostCell.isAttachedToWindow) fill(reorder(from, from))
                     gap = -1
                     drag.dragEnded()
                 }
             }
             true
         }
+    }
+    fun buildTile(i: Int, localIdx: Int, c: Item): IconView? {
+        val (label, iconDrawable) = resolve(c) ?: return null
+        return IconView(this, label, iconDrawable, style, badgeStyle(), repo.badgeKey(c.pkg, c.user))
+            .also { order[i] = it }
+            .apply {
+                layoutParams = CellLayout.CellParams(localIdx % cols, localIdx / cols, 1, 1)
+                val key = repo.badgeKey(c.pkg, c.user)
+                if (looks.badgeMode().shows) badges.show(image, key)
+                // The flashlight keeps the folder open, so the same tap turns it off again (#103).
+                setOnClickListener { v ->
+                    if (c.isAction && c.action == "torch") open(c, v)
+                    else {
+                        closeOverlay()
+                        open(c, v)
+                    }
+                }
+                setOnLongClickListener { v ->
+                    payload(i, c)?.let { drag.startDrag(v, it) }
+                    true
+                }
+            }
+    }
+    fill = { list: List<Item> ->
+        order = MutableList(list.size) { null }
+        if (pager != null) {
+            val saved = pager.current
+            pager.removeAllViews()
+            val chunks = list.chunked(perPage).ifEmpty { listOf(emptyList()) }
+            val built = ArrayList<CellLayout>(chunks.size)
+            chunks.forEachIndexed { pageIdx, chunk ->
+                val offset = pageIdx * perPage
+                val pageCell =
+                    CellLayout(this, cols, visibleRows, 0).apply {
+                        chunk.forEachIndexed { localIdx, c ->
+                            buildTile(offset + localIdx, localIdx, c)?.let(::addView)
+                        }
+                    }
+                attachReorder(pageCell, offset, chunk.size)
+                pager.addView(pageCell)
+                built += pageCell
+            }
+            pagerCells = built
+            val nextPage = saved.coerceIn(0, maxOf(0, chunks.size - 1))
+            pager.snapTo(nextPage, animate = false)
+            folderIndicator?.count = chunks.size
+            folderIndicator?.position = nextPage.toFloat()
+        } else {
+            val gridCell = cell!!
+            gridCell.removeAllViews()
+            list.forEachIndexed { i, c -> buildTile(i, i, c)?.let(gridCell::addView) }
+        }
+    }
+    fill(children)
+    if (cell != null) attachReorder(cell, 0, children.size)
     val titlePos =
         when (looks.str("folderNames")) {
             "off" -> "off"
@@ -959,17 +1074,36 @@ fun MainActivity.openFolderWindow(
             val p = (16 * dp).toInt()
             setPadding(p, p + if (full) insets.top else 0, p, p + if (full) insets.bottom else 0)
             if (titlePos == "top") addView(footer)
-            addView(
-                ScrollView(context).apply {
-                    addView(cell, FrameLayout.LayoutParams(cols * cellW, rows * cellH))
-                    grid = this
-                },
-                LinearLayout.LayoutParams(
-                        -2,
-                        if (full && shownRows == null) -2 else minOf(rows, shownRows ?: 4) * cellH,
+            if (pager != null) {
+                grid = pager
+                addView(
+                    pager,
+                    LinearLayout.LayoutParams(cols * cellW, visibleRows * cellH).apply {
+                        gravity = Gravity.CENTER_HORIZONTAL
+                    },
+                )
+                folderIndicator?.let { ind ->
+                    addView(
+                        ind,
+                        LinearLayout.LayoutParams(cols * cellW, (14 * dp).toInt()).apply {
+                            gravity = Gravity.CENTER_HORIZONTAL
+                            topMargin = (4 * dp).toInt()
+                        },
                     )
-                    .apply { gravity = Gravity.CENTER_HORIZONTAL },
-            )
+                }
+            } else {
+                addView(
+                    ScrollView(context).apply {
+                        addView(cell!!, FrameLayout.LayoutParams(cols * cellW, rows * cellH))
+                        grid = this
+                    },
+                    LinearLayout.LayoutParams(
+                            -2,
+                            if (full && shownRows == null) -2 else minOf(rows, shownRows ?: 4) * cellH,
+                        )
+                        .apply { gravity = Gravity.CENTER_HORIZONTAL },
+                )
+            }
             if (titlePos != "top") addView(footer)
         }
     val w = cols * cellW + (32 * dp).toInt()
@@ -1085,14 +1219,15 @@ fun MainActivity.openFolderWindow(
                             it.cancel()
                             it.animatedValue as Float
                         } ?: 1f
-                reveal(card, cell, footer, anchor, slots, iconCorner, corner, open = false, at = at) {
+                val closeSlots = if (pager == null || pager.current == 0) slots else emptyList()
+                reveal(card, activeCell(), footer, anchor, closeSlots, iconCorner, corner, open = false, at = at) {
                     showTile()
                     done()
                 }
             }
     // A folder that's gone (or became a single app) closes; the grid keeps its size, so the last slots stay empty.
     // ponytail: not while an icon is being dragged in here (the rebuild would lose the gap); the drop refills it.
-    val refresh = reload?.let { { gap >= 0 || it()?.also(::fill) != null } }
+    val refresh = reload?.let { { gap >= 0 || it()?.also(fill) != null } }
     // A pending shuffle or leave dies with the window: Back during a drag out once left [leave] to hide the drawer 400
     // ms later.
     showOverlay(
@@ -1114,7 +1249,17 @@ fun MainActivity.openFolderWindow(
     if (spot != null && anchor != null) {
         hideTile()
         cancelOpenReveal =
-            reveal(card, cell, footer, anchor, slots, iconCorner, corner, open = true, started = { opening = it })
+            reveal(
+                card,
+                activeCell(),
+                footer,
+                anchor,
+                slots,
+                iconCorner,
+                corner,
+                open = true,
+                started = { opening = it },
+            )
     } else if (!full) {
         card.scaleX = 0.9f
         card.scaleY = 0.9f

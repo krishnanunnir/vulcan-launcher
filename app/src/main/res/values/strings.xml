@@ -905,7 +905,7 @@
     <string name="status_bar_shown_light">Shown · Light icons</string>
     <string name="status_bar_shown_dark">Shown · Dark icons</string>
     <string name="status_bar_no_clock">No clock</string>
-    <string name="sheet_dock_icons">Icons &amp; layout</string>
+    <string name="sheet_dock_icons">Icons &amp; padding</string>
     <string name="dock_off_unused">Not used while dock is off</string>
     <plurals name="dock_icons_summary">
         <item quantity="one">%1$d icon · %2$d dp</item>
@@ -1091,4 +1091,20 @@
     <string name="open_website_info">Open a web address in your browser</string>
     <string name="open_website_hint">https://example.com</string>
     <string name="open_website_invalid">Enter a valid http:// or https:// web address</string>
+
+    <!-- v0.36.2 Nova parity settings: folders, dock & drawer tabs -->
+    <string name="set_folderScroll">Scroll direction</string>
+    <string name="folderScroll_vertical">Vertical</string>
+    <string name="folderScroll_horizontal">Horizontal pages</string>
+    <string name="folderScroll_horizontal_short">Horizontal</string>
+    <string name="set_folderIconColor">Icon background color</string>
+    <string name="folderIconColor_window">Match open folder</string>
+    <string name="set_dockPadding">Dock padding</string>
+    <string name="padding_top_bottom">Top &amp; bottom</string>
+    <string name="set_dockInfinite">Infinite scroll</string>
+    <string name="set_dockInfinite_info">Wrap past the last dock page back to the first</string>
+    <string name="dock_infinite_single_page">Add a second dock page to wrap around</string>
+    <string name="tab_bar_equal">Equal</string>
+    <string name="set_isolateTabs">Isolate tabs</string>
+    <string name="set_isolateTabs_info">Switch tabs only by tapping the tab bar, not by swiping sideways</string>
 </resources>

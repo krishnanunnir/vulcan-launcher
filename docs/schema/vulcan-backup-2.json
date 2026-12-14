@@ -105,7 +105,8 @@
             "dockCols",
             "dockPages",
             "dockIconSize",
-            "dockLabels"
+            "dockLabels",
+            "dockPadding"
           ],
           "title": "Layout"
         },
@@ -122,7 +123,8 @@
         {
           "keys": [
             "swipeIndicator",
-            "dockOverlay"
+            "dockOverlay",
+            "dockInfinite"
           ],
           "title": "Advanced"
         }
@@ -165,7 +167,8 @@
         {
           "keys": [
             "tabBar",
-            "keepInAll"
+            "keepInAll",
+            "isolateTabs"
           ],
           "title": "Tabs"
         },
@@ -192,6 +195,7 @@
           "keys": [
             "folderPreview",
             "folderBg",
+            "folderIconColor",
             "folderClip",
             "folderFirstBig"
           ],
@@ -200,6 +204,7 @@
         {
           "keys": [
             "folderWindow",
+            "folderScroll",
             "folderColor",
             "folderAlpha",
             "folderRadius",
@@ -212,6 +217,7 @@
           "keys": [
             "folderCols",
             "folderRows",
+            "folderIconSize",
             "folderLabelSize",
             "folderLabelFont",
             "folderLabelColor"
@@ -1232,14 +1238,36 @@
           "default": "wrap",
           "x-names": {
             "scroll": "Scroll",
-            "wrap": "Wrap"
+            "wrap": "Wrap",
+            "equal": "Equal"
           },
-          "description": "Drawer tabs. Values: scroll (Scroll), wrap (Wrap).",
+          "description": "Drawer tabs. Values: scroll (Scroll), wrap (Wrap), equal (Equal).",
           "title": "Tab bar",
           "enum": [
             "scroll",
-            "wrap"
+            "wrap",
+            "equal"
           ]
+        },
+        "isolateTabs": {
+          "default": "off",
+          "x-names": {
+            "off": "Off",
+            "on": "On"
+          },
+          "anyOf": [
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
+          ],
+          "description": "Drawer tabs. Values: on (On), off (Off).",
+          "title": "Isolate tabs"
         },
         "keepInAll": {
           "default": "on",
@@ -2403,6 +2431,188 @@
             "popup",
             "fullscreen"
           ]
+        },
+        "folderScroll": {
+          "default": "vertical",
+          "x-names": {
+            "vertical": "Vertical",
+            "horizontal": "Horizontal pages"
+          },
+          "description": "Folders. Values: vertical (Vertical), horizontal (Horizontal pages).",
+          "title": "Scroll direction",
+          "enum": [
+            "vertical",
+            "horizontal"
+          ]
+        },
+        "folderIconSize": {
+          "default": "home",
+          "x-names": {
+            "home": "Same as home screen",
+            "32": "32 dp",
+            "36": "36 dp",
+            "40": "40 dp",
+            "44": "44 dp",
+            "48": "48 dp",
+            "52": "52 dp",
+            "56": "56 dp",
+            "60": "60 dp",
+            "64": "64 dp",
+            "68": "68 dp",
+            "72": "72 dp",
+            "76": "76 dp",
+            "80": "80 dp",
+            "84": "84 dp",
+            "88": "88 dp",
+            "92": "92 dp",
+            "96": "96 dp"
+          },
+          "description": "Folders. Values: home (Same as home screen), 32 (32 dp), 36 (36 dp), 40 (40 dp), 44 (44 dp), 48 (48 dp), 52 (52 dp), 56 (56 dp), 60 (60 dp), 64 (64 dp), 68 (68 dp), 72 (72 dp), 76 (76 dp), 80 (80 dp), 84 (84 dp), 88 (88 dp), 92 (92 dp), 96 (96 dp).",
+          "title": "Icon size",
+          "enum": [
+            "home",
+            "32",
+            "36",
+            "40",
+            "44",
+            "48",
+            "52",
+            "56",
+            "60",
+            "64",
+            "68",
+            "72",
+            "76",
+            "80",
+            "84",
+            "88",
+            "92",
+            "96"
+          ]
+        },
+        "folderIconColor": {
+          "default": "window",
+          "x-names": {
+            "window": "Match open folder",
+            "#FFFFFF": "White",
+            "#000000": "Black",
+            "#9E9E9E": "Grey",
+            "#212121": "Charcoal",
+            "#E53935": "Red",
+            "#FB8C00": "Orange",
+            "#FDD835": "Yellow",
+            "#43A047": "Green",
+            "#00897B": "Teal",
+            "#1E88E5": "Blue",
+            "#3949AB": "Indigo",
+            "#8E24AA": "Purple",
+            "#D81B60": "Pink"
+          },
+          "anyOf": [
+            {
+              "enum": [
+                "window",
+                "#FFFFFF",
+                "#000000",
+                "#9E9E9E",
+                "#212121",
+                "#E53935",
+                "#FB8C00",
+                "#FDD835",
+                "#43A047",
+                "#00897B",
+                "#1E88E5",
+                "#3949AB",
+                "#8E24AA",
+                "#D81B60"
+              ]
+            },
+            {
+              "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+              "type": "string"
+            }
+          ],
+          "description": "Folders. Values: window (Match open folder), #FFFFFF (White), #000000 (Black), #9E9E9E (Grey), #212121 (Charcoal), #E53935 (Red), #FB8C00 (Orange), #FDD835 (Yellow), #43A047 (Green), #00897B (Teal), #1E88E5 (Blue), #3949AB (Indigo), #8E24AA (Purple), #D81B60 (Pink).",
+          "title": "Icon background color"
+        },
+        "dockPadding": {
+          "default": "0x0",
+          "x-names": {
+            "0x0": "0 × 0 dp",
+            "0x4": "0 × 4 dp",
+            "0x8": "0 × 8 dp",
+            "0x12": "0 × 12 dp",
+            "0x16": "0 × 16 dp",
+            "8x0": "8 × 0 dp",
+            "8x4": "8 × 4 dp",
+            "8x8": "8 × 8 dp",
+            "8x12": "8 × 12 dp",
+            "8x16": "8 × 16 dp",
+            "16x0": "16 × 0 dp",
+            "16x4": "16 × 4 dp",
+            "16x8": "16 × 8 dp",
+            "16x12": "16 × 12 dp",
+            "16x16": "16 × 16 dp",
+            "24x0": "24 × 0 dp",
+            "24x4": "24 × 4 dp",
+            "24x8": "24 × 8 dp",
+            "24x12": "24 × 12 dp",
+            "24x16": "24 × 16 dp",
+            "32x0": "32 × 0 dp",
+            "32x4": "32 × 4 dp",
+            "32x8": "32 × 8 dp",
+            "32x12": "32 × 12 dp",
+            "32x16": "32 × 16 dp"
+          },
+          "description": "Dock. Values: 0x0, 0x4, 0x8, 0x12, 0x16, 8x0, 8x4, 8x8, 8x12, 8x16, 16x0, 16x4, 16x8, 16x12, 16x16, 24x0, 24x4, 24x8, 24x12, 24x16, 32x0, 32x4, 32x8, 32x12, 32x16.",
+          "title": "Dock padding",
+          "enum": [
+            "0x0",
+            "0x4",
+            "0x8",
+            "0x12",
+            "0x16",
+            "8x0",
+            "8x4",
+            "8x8",
+            "8x12",
+            "8x16",
+            "16x0",
+            "16x4",
+            "16x8",
+            "16x12",
+            "16x16",
+            "24x0",
+            "24x4",
+            "24x8",
+            "24x12",
+            "24x16",
+            "32x0",
+            "32x4",
+            "32x8",
+            "32x12",
+            "32x16"
+          ]
+        },
+        "dockInfinite": {
+          "default": "off",
+          "x-names": {
+            "off": "Off",
+            "on": "On"
+          },
+          "anyOf": [
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
+          ],
+          "description": "Dock. Values: on (On), off (Off).",
+          "title": "Infinite scroll"
         },
         "drawerStyle": {
           "default": "grid",

@@ -281,37 +281,47 @@ private fun SettingsActivity.editColor(key: String, title: Int) {
 private fun SettingsActivity.folderSurfaceColor(): Int =
     if (looks.str("folderColor") == "system") m3.surfaceHigh else looks.color("folderColor")
 
-/** What a part colour setting draws in while it follows the theme ("system"), as home draws it. */
+/** What a part colour setting draws in while it follows its default ("system" or "window"), as home draws it. */
 private fun SettingsActivity.partTheme(key: String) =
     when (key) {
         "folderColor" -> m3.surfaceHigh
+        "folderIconColor" -> (folderSurfaceColor() and 0xFFFFFF) or ((0xE6 * looks.int("folderAlpha") / 100) shl 24)
         "folderLabelColor" -> softInk(folderSurfaceColor())
         else -> m3.surface // dock and search bar
     }
 
 /**
  * Picks a part's colour (folders, dock, search bar, labels, badges) in the same sheet as the theme's colours, over a
- * sample of that part. "From the theme" (or "Default" for parts the theme doesn't colour) saves the setting's default
- * back. Pass [initial] from staged sheets so reopening the picker reflects the uncommitted colour.
+ * sample of that part. "From the theme" (or "Match open folder" / "Default") saves the setting's default back. Pass
+ * [initial] from staged sheets so reopening the picker reflects the uncommitted colour.
  */
 fun SettingsActivity.pickColor(c: Choice, initial: String = looks[c], save: (String) -> Unit) {
     val themed = "system" in c.values
+    val matchesWindow = c.default == "window"
+    val dynamicDefault = themed || matchesWindow
     val allowAlpha = c.takesAlpha
-    val auto = if (themed) partTheme(c.key) else Color.parseColor(c.default)
-    val startColor = if (initial == "system") auto else runCatching { Color.parseColor(initial) }.getOrDefault(auto)
+    val auto = if (dynamicDefault) partTheme(c.key) else Color.parseColor(c.default)
+    val startColor =
+        if (initial == "system" || initial == "window") auto
+        else runCatching { Color.parseColor(initial) }.getOrDefault(auto)
     val (sample, paint) = partSample(c.key)
     colorSheet(
         c.title,
         startColor,
         initial == c.default,
         auto,
-        if (themed) R.string.color_from_theme else R.string.color_default,
+        when {
+            matchesWindow -> R.string.folderIconColor_window
+            themed -> R.string.color_from_theme
+            else -> R.string.color_default
+        },
         sample,
         paint,
         allowAlpha = allowAlpha,
     ) { picked ->
         save(
-            if (picked == null || (!themed && hexArgb(picked, allowAlpha) == hexArgb(auto, allowAlpha))) c.default
+            if (picked == null || (!dynamicDefault && hexArgb(picked, allowAlpha) == hexArgb(auto, allowAlpha)))
+                c.default
             else hexArgb(picked, allowAlpha),
         )
     }
@@ -347,6 +357,40 @@ private fun SettingsActivity.partSample(key: String): Pair<View, (Int) -> Unit> 
         }
     val paint: (Int) -> Unit =
         when (key) {
+            "folderIconColor" -> {
+                val preview =
+                    android.widget.ImageView(this).apply {
+                        scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                    }
+                val name =
+                    text(getString(R.string.folder_sample_name), 12f, Color.WHITE).apply {
+                        gravity = Gravity.CENTER
+                        setPadding(0, (4 * dp).toInt(), 0, 0)
+                    }
+                val sampleColors =
+                    intArrayOf(0xFFE8721C.toInt(), 0xFF4E8F3A.toInt(), 0xFF3B82F6.toInt(), 0xFFD97706.toInt())
+                val miniIcons = sampleColors.map { tint ->
+                    GradientDrawable().apply {
+                        setColor(tint)
+                        cornerRadius = 6 * dp
+                    }
+                }
+                val bg = looks.str("folderBg").let { if (it == "icon") "icon:" + looks.str("shape") else it }
+                wall.addView(preview, LinearLayout.LayoutParams((64 * dp).toInt(), (64 * dp).toInt()))
+                wall.addView(name);
+                { c ->
+                    preview.setImageDrawable(
+                        dev.vulcanlauncher.home.FolderIcon(
+                            miniIcons,
+                            looks.str("folderPreview"),
+                            if (bg == "none") "icon:" + looks.str("shape") else bg,
+                            c,
+                            looks.on("folderClip"),
+                            looks.on("folderFirstBig"),
+                        ),
+                    )
+                }
+            }
             "folderColor" -> {
                 val name = text(getString(R.string.app_name), 13f).apply { gravity = Gravity.CENTER }
                 val window =

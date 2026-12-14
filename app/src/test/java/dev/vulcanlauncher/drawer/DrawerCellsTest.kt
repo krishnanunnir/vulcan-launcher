@@ -145,4 +145,74 @@ class DrawerCellsTest {
         assertTrue(tablet.textSp > phone.textSp && tablet.chipHeightDp > phone.chipHeightDp)
         assertEquals(18f, drawerTabMetrics(smallestWidthDp = 800, drawerLabelSp = 18f).textSp, 0.01f)
     }
+
+    @Test
+    fun equalTabBarDividesWidthEvenlyAndScrollsPastMinWidth() {
+        val equal =
+            layoutTabChips(
+                chipWidths = listOf(80, 120, 60),
+                availableWidth = 340,
+                paddingStart = 10,
+                paddingEnd = 10,
+                paddingTop = 4,
+                paddingBottom = 4,
+                gap = 8,
+                chipHeight = 48,
+                wrap = false,
+                rtl = false,
+                equal = true,
+                minEqualWidth = 60,
+            )
+        // Inner width 320 - 16 gap = 304 -> 102, 101, 101 across 3 chips, edge-to-edge.
+        assertEquals(340, equal.width)
+        assertEquals(56, equal.height)
+        assertEquals(listOf(102, 101, 101), equal.chips.map { it.right - it.left })
+        assertEquals(10, equal.chips.first().left)
+        assertEquals(330, equal.chips.last().right)
+
+        val rtl =
+            layoutTabChips(
+                chipWidths = listOf(80, 120, 60),
+                availableWidth = 340,
+                paddingStart = 10,
+                paddingEnd = 10,
+                paddingTop = 4,
+                paddingBottom = 4,
+                gap = 8,
+                chipHeight = 48,
+                wrap = false,
+                rtl = true,
+                equal = true,
+                minEqualWidth = 60,
+            )
+        assertEquals(330, rtl.chips.first().right)
+        assertEquals(10, rtl.chips.last().left)
+
+        // When 6 tabs exceed available width at minEqualWidth, each keeps minEqualWidth and strip widens to scroll.
+        val overflow =
+            layoutTabChips(
+                chipWidths = List(6) { 50 },
+                availableWidth = 300,
+                paddingStart = 10,
+                paddingEnd = 10,
+                paddingTop = 4,
+                paddingBottom = 4,
+                gap = 8,
+                chipHeight = 48,
+                wrap = false,
+                rtl = false,
+                equal = true,
+                minEqualWidth = 72,
+            )
+        assertEquals(10 + 6 * 72 + 5 * 8 + 10, overflow.width)
+        assertEquals(List(6) { 72 }, overflow.chips.map { it.right - it.left })
+    }
+
+    @Test
+    fun isolateTabsBlocksPagedTabSwipe() {
+        val keys = listOf("", "Games", "Work")
+        assertEquals("Games" to true, pagedTabSwipe(keys, "", "swipeLeft", isolated = false))
+        assertEquals(null, pagedTabSwipe(keys, "", "swipeLeft", isolated = true))
+        assertEquals(null, pagedTabSwipe(keys, "Games", "swipeRight", isolated = true))
+    }
 }

@@ -30,12 +30,15 @@ import dev.vulcanlauncher.icons.IconStyle
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.icons.shapePath
 import dev.vulcanlauncher.model.DEFAULT_PAGE_CHOICE
+import dev.vulcanlauncher.model.DOCK_PAD_X_STEPS
+import dev.vulcanlauncher.model.DOCK_PAD_Y_STEPS
 import dev.vulcanlauncher.model.DockBg
 import dev.vulcanlauncher.model.PADDING_STEPS
 import dev.vulcanlauncher.model.PAGES_CHOICE
 import dev.vulcanlauncher.model.choiceName
 import dev.vulcanlauncher.model.choiceOf
 import dev.vulcanlauncher.model.dockBg
+import dev.vulcanlauncher.model.dockPaddingOf
 import dev.vulcanlauncher.model.paddingOf
 import dev.vulcanlauncher.ui.blend
 import dev.vulcanlauncher.ui.onColor
@@ -2229,19 +2232,21 @@ private fun SettingsActivity.drawDockBar(
     }
 }
 
-// ---- 12. Dock: Icons & layout ----
+// ---- 12. Dock: Icons & padding ----
 
 fun SettingsActivity.dockIconsLayoutRow(): View {
     val colsChoice = choiceOf("dockCols")!!
     val pagesChoice = choiceOf("dockPages")!!
     val sizeChoice = choiceOf("dockIconSize")!!
     val labelsChoice = choiceOf("dockLabels")!!
+    val padChoice = choiceOf("dockPadding")!!
 
     val enabled = looks.dockOn
     val curCols = looks.dockCols
     val curPages = looks.dockPages
     val curSize = looks.int("dockIconSize")
     val curLabels = looks.on("dockLabels")
+    val (curPadX, curPadY) = dockPaddingOf(looks[padChoice])
     val shape = shapePath(looks.str("shape"), Rect(0, 0, 100, 100))
 
     val summary =
@@ -2253,6 +2258,10 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                 if (curPages > 1) {
                     append(" · ")
                     append(resources.getQuantityString(R.plurals.review_pages, curPages, curPages))
+                }
+                if (curPadX != 0 || curPadY != 0) {
+                    append(" · ")
+                    append(getString(R.string.padding_value, curPadX, curPadY))
                 }
                 if (curLabels) {
                     append(" · ")
@@ -2273,11 +2282,12 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                 p.color = withAlpha(Color.WHITE, 0x22)
                 c.drawRoundRect(barRect, barH / 2f, barH / 2f, p)
             }
-            val step = (barRect.width() - 4 * dp) / showCols
+            val padInset = 2 * dp + (curPadX / 32f) * 4 * dp
+            val step = (barRect.width() - padInset * 2) / showCols
             val iconS = minOf(step * 0.72f, 6.5f * dp)
             val iy = if (curLabels) barRect.centerY() - 1.5f * dp else barRect.centerY()
             for (i in 0 until showCols) {
-                val cx = barRect.left + 2 * dp + step * (i + 0.5f)
+                val cx = barRect.left + padInset + step * (i + 0.5f)
                 drawScaledShape(
                     c,
                     shape,
@@ -2326,10 +2336,13 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                             .coerceIn(0, maxOf(0, curPages - 1))
                     var dockIconSize = curSize
                     var dockLabels = curLabels
+                    var padX = curPadX
+                    var padY = curPadY
+                    var tab = 0
                     val sizeHint = sizeHint()
 
                     fun fitDock() {
-                        val shown = home.dockIconDp(dockIconSize, dockCols)
+                        val shown = home.dockIconDp(dockIconSize, dockCols, padX, padY)
                         sizeHint.showFit(shown, dockIconSize) {
                             getString(R.string.dock_icon_size_fits, shown, dockCols)
                         }
@@ -2345,6 +2358,7 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                         object : View(this) {
                             private val p = Paint(Paint.ANTI_ALIAS_FLAG)
                             private val rect = RectF()
+                            private val innerRect = RectF()
                             private val labelPaint =
                                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
                                     textSize = 9.5f * resources.displayMetrics.scaledDensity
@@ -2364,26 +2378,42 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                                 )
 
                             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                                setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), (98 * dp).roundToInt())
+                                setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), (104 * dp).roundToInt())
                             }
 
                             override fun onDraw(canvas: Canvas) {
                                 val w = width.toFloat()
                                 val h = height.toFloat()
                                 val sidePad = if (bg.floats) 10 * dp else 0f
-                                val barH = if (dockLabels) 64 * dp else 52 * dp
+                                val extraY = (padY / 16f) * 14 * dp
+                                val barH = (if (dockLabels) 62 * dp else 50 * dp) + extraY
                                 val top = (h - barH) / 2f + (if (dockPages > 1) 4 * dp else 0f)
                                 rect.set(sidePad, top, w - sidePad, top + barH)
                                 drawDockBar(canvas, rect, bg, bgColor, bgAlpha, bgShadow, p)
 
-                                val innerPad = 10 * dp
-                                val availW = (rect.width() - innerPad * 2).coerceAtLeast(1f)
+                                val innerX = 8 * dp + (padX / 32f) * 26 * dp
+                                val innerY = 4 * dp + extraY / 2f
+                                if (tab == 1 && (padX > 0 || padY > 0)) {
+                                    innerRect.set(
+                                        rect.left + innerX,
+                                        rect.top + innerY,
+                                        rect.right - innerX,
+                                        rect.bottom - innerY,
+                                    )
+                                    p.style = Paint.Style.STROKE
+                                    p.strokeWidth = 1.2f * dp
+                                    p.color = withAlpha(m3.signal, 0xCC)
+                                    canvas.drawRoundRect(innerRect, 10 * dp, 10 * dp, p)
+                                    p.style = Paint.Style.FILL
+                                }
+                                val availW = (rect.width() - innerX * 2).coerceAtLeast(1f)
                                 val cellW = availW / dockCols
-                                val scale = (home.dockIconDp(dockIconSize, dockCols) / 64f).coerceIn(0.55f, 1.15f)
+                                val scale =
+                                    (home.dockIconDp(dockIconSize, dockCols, padX, padY) / 64f).coerceIn(0.55f, 1.15f)
                                 val iconPx = minOf(cellW * 0.78f, 32 * dp * scale)
                                 val cy = if (dockLabels) rect.centerY() - 7 * dp else rect.centerY()
                                 for (i in 0 until dockCols) {
-                                    val cx = rect.left + innerPad + cellW * (i + 0.5f)
+                                    val cx = rect.left + innerX + cellW * (i + 0.5f)
                                     drawScaledShape(
                                         canvas,
                                         shape,
@@ -2495,15 +2525,81 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                             ),
                         )
 
+                    val layoutTab =
+                        LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                            addView(steppersHolder, LinearLayout.LayoutParams(-1, -2))
+                            addView(
+                                sizeAndLabels,
+                                LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10 * dp).roundToInt() },
+                            )
+                        }
+
+                    val paddingTab =
+                        sheetPanel(
+                            listOf(
+                                sheetSlider(
+                                    getString(R.string.padding_sides),
+                                    "$padX dp",
+                                    DOCK_PAD_X_STEPS.lastIndex,
+                                    DOCK_PAD_X_STEPS.indexOf(padX).coerceAtLeast(0),
+                                ) { i, valView ->
+                                    padX = DOCK_PAD_X_STEPS[i]
+                                    valView.text = "$padX dp"
+                                    fitDock()
+                                    preview.invalidate()
+                                },
+                                sheetSlider(
+                                    getString(R.string.padding_top_bottom),
+                                    "$padY dp",
+                                    DOCK_PAD_Y_STEPS.lastIndex,
+                                    DOCK_PAD_Y_STEPS.indexOf(padY).coerceAtLeast(0),
+                                ) { i, valView ->
+                                    padY = DOCK_PAD_Y_STEPS[i]
+                                    valView.text = "$padY dp"
+                                    fitDock()
+                                    preview.invalidate()
+                                },
+                            ),
+                        )
+
+                    val tabsHolder = FrameLayout(this)
+                    val deckHolder = FrameLayout(this)
+
+                    lateinit var rebuildTabs: () -> Unit
+                    rebuildTabs = {
+                        tabsHolder.removeAllViews()
+                        tabsHolder.addView(
+                            sheetTabs(
+                                listOf(getString(R.string.sec_layout), getString(R.string.sheet_tab_padding)),
+                                tab,
+                            ) { next ->
+                                tab = next
+                                preview.invalidate()
+                                rebuildTabs()
+                            },
+                            FrameLayout.LayoutParams(-1, -2),
+                        )
+                        (layoutTab.parent as? android.view.ViewGroup)?.removeView(layoutTab)
+                        (paddingTab.parent as? android.view.ViewGroup)?.removeView(paddingTab)
+                        deckHolder.removeAllViews()
+                        deckHolder.addView(
+                            sheetTabDeck(listOf(layoutTab, paddingTab), tab),
+                            FrameLayout.LayoutParams(-1, -2),
+                        )
+                    }
+                    rebuildTabs()
+
                     compositeSheet(
                         R.string.sheet_dock_icons,
-                        sheetBody(sheetPreviewStage(preview, wallpaper = true), steppersHolder, sizeAndLabels),
+                        sheetBody(sheetPreviewStage(preview, wallpaper = true), tabsHolder, deckHolder),
                         staged = true,
                     ) {
                         applyChoice(colsChoice, dockCols.toString())
                         applyChoice(pagesChoice, dockPages.toString())
                         applyChoice(sizeChoice, dockIconSize.toString())
                         applyChoice(labelsChoice, if (dockLabels) "on" else "off")
+                        applyChoice(padChoice, "${padX}x$padY")
                         store.data
                             .edit()
                             .putInt(

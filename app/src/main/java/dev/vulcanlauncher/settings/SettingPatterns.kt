@@ -817,6 +817,10 @@ fun SettingsActivity.colorLinkRow(
 ): View {
     val resolvedColor =
         when {
+            currentValue == "window" -> {
+                val base = if (looks.str("folderColor") == "system") m3.surfaceHigh else looks.color("folderColor")
+                (base and 0xFFFFFF) or ((0xE6 * looks.int("folderAlpha") / 100) shl 24)
+            }
             currentValue == "system" ->
                 when (c.key) {
                     "folderColor" -> m3.surfaceHigh
@@ -843,6 +847,7 @@ fun SettingsActivity.colorLinkRow(
     val summary =
         when {
             !enabled && disabledSummary != null -> disabledSummary
+            currentValue == "window" -> getString(R.string.folderIconColor_window)
             currentValue == "system" ->
                 if (m3.housing) getString(R.string.color_follows_theme) else getString(R.string.color_system)
             else -> {

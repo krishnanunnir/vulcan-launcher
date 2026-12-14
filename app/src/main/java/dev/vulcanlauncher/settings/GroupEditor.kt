@@ -23,6 +23,7 @@ import dev.vulcanlauncher.drawer.drawerGridCols
 import dev.vulcanlauncher.drawer.drawerGridRows
 import dev.vulcanlauncher.home.FolderIcon
 import dev.vulcanlauncher.home.MAX_FOLDER_PREVIEW
+import dev.vulcanlauncher.home.resolveFolderIconTint
 import dev.vulcanlauncher.icons.BadgeStyle
 import dev.vulcanlauncher.icons.IconStyle
 import dev.vulcanlauncher.icons.IconView
@@ -221,10 +222,11 @@ private fun VulcanActivity.drawerFolderIcon(g: Group): Drawable {
         apps.take(MAX_FOLDER_PREVIEW).map { app ->
             home.repo.icon(app).let { d -> d.constantState?.newDrawable(resources)?.mutate() ?: d }
         }
+    val base = if (looks.str("folderColor") == "system") m3.surfaceHighest else looks.color("folderColor")
     val tint =
-        (if (looks.str("folderColor") == "system") m3.surfaceHighest else looks.color("folderColor")) and
-            0xFFFFFF or
-            0xE6000000.toInt()
+        resolveFolderIconTint(looks.str("folderIconColor"), base, looks.int("folderAlpha")) {
+            runCatching { Color.parseColor(it) }.getOrNull()
+        }
     return FolderIcon(
         icons,
         looks.str("folderPreview"),
@@ -714,7 +716,9 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
     val allShown = !store.data.getBoolean(ALL_HIDDEN, false) || !hasVisibleTab
     val hasWork = home.repo.apps.values.any { home.repo.spaces.isWork(it) }
     val workShown = workTabShown()
-    val wrap = looks.str("tabBar") == "wrap"
+    val tabBarMode = looks.str("tabBar")
+    val wrap = tabBarMode == "wrap"
+    val equal = tabBarMode == "equal"
     fun choice(key: String) = LOOKS.first { it.key == key }
 
     // The bar as the drawer will show it, selected tab first.
@@ -728,35 +732,45 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
                 .filter { if (it == WORK_SLOT) hasWork && workShown else tabs.none { t -> t.name == it && t.hidden } }
                 .map { if (it == WORK_SLOT) getString(R.string.tab_work) else it }
     val bar =
-        DrawerTabs(this, (6 * dp).toInt(), (32 * dp).toInt(), wrap).apply {
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-            // On the drawer's own surface: the card's tone can match the selected chip's fill.
-            background = rounded(m3.surface, 12 * dp)
-            val p = (8 * dp).toInt()
-            setPadding(p, p, p, p)
-            // All apps' own colour when it leads; any other first tab shows the theme's fill, as before.
-            val fill =
-                allTabColor()?.takeIf { allShown }?.let { runCatching { Color.parseColor(it) }.getOrNull() }
-                    ?: tabFill()
-            shownNames.forEachIndexed { i, n ->
-                val on = i == 0
-                addView(
-                    text(n, 13f, if (on) onColor(fill) else m3.onSurfaceVariant, medium = true).apply {
-                        gravity = Gravity.CENTER
-                        setSingleLine()
-                        val p = (12 * dp).toInt()
-                        setPadding(p, 0, p, 0)
-                        background = if (on) rounded(fill, 8 * dp) else null
-                    },
-                )
+        DrawerTabs(
+                this,
+                (6 * dp).toInt(),
+                (32 * dp).toInt(),
+                wrap,
+                equal = equal,
+                minEqualWidth = (64 * dp).toInt(),
+            )
+            .apply {
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                // On the drawer's own surface: the card's tone can match the selected chip's fill.
+                background = rounded(m3.surface, 12 * dp)
+                val p = (8 * dp).toInt()
+                setPadding(p, p, p, p)
+                // All apps' own colour when it leads; any other first tab shows the theme's fill, as before.
+                val fill =
+                    allTabColor()?.takeIf { allShown }?.let { runCatching { Color.parseColor(it) }.getOrNull() }
+                        ?: tabFill()
+                shownNames.forEachIndexed { i, n ->
+                    val on = i == 0
+                    addView(
+                        text(n, 13f, if (on) onColor(fill) else m3.onSurfaceVariant, medium = true).apply {
+                            gravity = Gravity.CENTER
+                            setSingleLine()
+                            ellipsize = android.text.TextUtils.TruncateAt.END
+                            val hPad = ((if (equal) 6 else 12) * dp).toInt()
+                            setPadding(hPad, 0, hPad, 0)
+                            background = if (on) rounded(fill, 8 * dp) else null
+                        },
+                    )
+                }
             }
-        }
+    val tabBarValues = listOf("scroll", "wrap", "equal")
     val preview =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             tag = "tabBar"
             setPadding((16 * dp).toInt(), (16 * dp).toInt(), (16 * dp).toInt(), (16 * dp).toInt())
-            // Scroll: one row, cut at the edge as the drawer's scrolls; wrap: every tab.
+            // Scroll / Equal: one row inside HorizontalScrollView; wrap: every tab.
             addView(
                 if (wrap) bar
                 else
@@ -769,16 +783,37 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
             )
             addView(
                 segmented(
-                        listOf(getString(R.string.tab_bar_scroll), getString(R.string.tab_bar_wrap)),
-                        if (wrap) 1 else 0,
+                        listOf(
+                            getString(R.string.tab_bar_scroll),
+                            getString(R.string.tab_bar_wrap),
+                            getString(R.string.tab_bar_equal),
+                        ),
+                        tabBarValues.indexOf(tabBarMode).coerceAtLeast(0),
                     ) {
-                        looks[choice("tabBar")] = if (it == 1) "wrap" else "scroll"
+                        looks[choice("tabBar")] = tabBarValues[it]
                         changed()
                     }
                     .apply { contentDescription = getString(R.string.set_tabBar) },
             )
         }
-    panel(list, null, listOf(preview))
+    val isolateChoice = choice("isolateTabs")
+    val isolateToggle = Toggle(this, looks.on("isolateTabs"))
+    val isolateRow =
+        listItem(
+                null,
+                getString(isolateChoice.title),
+                getString(isolateChoice.info),
+                trailing = isolateToggle,
+            ) {
+                isolateToggle.checked = !isolateToggle.checked
+                looks[isolateChoice] = if (isolateToggle.checked) "on" else "off"
+                changed()
+            }
+            .apply {
+                readAsSwitch(isolateToggle)
+                tag = "isolateTabs"
+            }
+    panel(list, null, listOf(preview, isolateRow))
 
     fun row(title: CharSequence, summary: String?, shown: Boolean, onEye: () -> Unit, onClick: ((View) -> Unit)?) =
         listItem(
