@@ -1,0 +1,6 @@
+- Icon-pack calendar icons (like Arcticons) now show today's date
+- Icon sizes go up to 96 dp with tighter fit on dense grids
+- Fuller Nova and Lawnchair backup imports (custom icons, names, swipe actions, dock pages, night mode, icon pack)
+- Glass with Blur on uses a dense tint and solid folders/menus on non-Samsung phones
+- Fixed wake status bar contrast, stale dynamic icons, dialer dock pick and drawer races
+- Added Dutch; updated German, Italian, Portuguese and Russian
