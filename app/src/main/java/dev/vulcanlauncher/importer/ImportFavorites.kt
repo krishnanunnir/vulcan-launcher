@@ -890,6 +890,7 @@ object NovaFormat :
             name,
             drawer = ImportedDrawer(d.groups, d.hidden, d.labels, drawerIcons),
             gesturesLeft = left + swipesLeft,
+            settingsLeft = true,
         )
     }
 }

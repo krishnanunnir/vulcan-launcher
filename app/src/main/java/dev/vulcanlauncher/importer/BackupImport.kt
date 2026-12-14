@@ -495,7 +495,8 @@ fun ImportedDrawer.installedOnly(
 /**
  * What an import read: the layout, Vulcan settings, the launcher's name (R.string), whether it came from a newer
  * version than this reads, its drawer, how many of its gestures do something Vulcan has no action for, whether it holds
- * a wallpaper (which stays behind), and whether a part of it was damaged and passed over.
+ * a wallpaper (which stays behind), whether a part of it was damaged and passed over, and whether it had settings
+ * Vulcan doesn't have ([settingsLeft]).
  */
 class ImportedBackup(
     val layout: ImportedLayout,
@@ -506,6 +507,7 @@ class ImportedBackup(
     val gesturesLeft: Int = 0,
     val wallpaper: Boolean = false,
     val damaged: Boolean = false,
+    val settingsLeft: Boolean = false,
 )
 
 /**

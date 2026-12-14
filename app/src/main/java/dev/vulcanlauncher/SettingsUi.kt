@@ -40,6 +40,7 @@ import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.HOME
 import dev.vulcanlauncher.model.LOOK
 import dev.vulcanlauncher.model.LOOKS
+import dev.vulcanlauncher.model.LOOKS_BY_KEY
 import dev.vulcanlauncher.model.NIGHT_MODES
 import dev.vulcanlauncher.model.NIGHT_MODE_NAMES
 import dev.vulcanlauncher.model.NOW
@@ -1213,6 +1214,13 @@ fun VulcanActivity.importNote(backup: ImportedBackup): ImportNote {
                 ?.let { n -> count(R.plurals.review_folders, n, n) },
         )
     val gestures = s.keys.count { it in GESTURE_KEYS || it == "homeButton" }
+    // The Settings sections whose values the import changes (T3-18); gestures have their own row.
+    val changed =
+        s.filter { (k, v) -> k !in PAGE_KEYS && k in LOOKS_BY_KEY && looks.str(k) != v }
+            .keys
+            .map { LOOKS_BY_KEY.getValue(it).group }
+            .toSet()
+    val changedSections = GROUP_TITLES.filterKeys { it in changed && it != GESTURES }.values.map(::getString)
     fun onOffName(v: String) = getString(if (v == "on") R.string.on else R.string.off)
     val comes =
         listOfNotNull(
@@ -1277,6 +1285,9 @@ fun VulcanActivity.importNote(backup: ImportedBackup): ImportNote {
             gestures
                 .takeIf { it > 0 }
                 ?.let { n -> ReviewRow(getString(R.string.sec_gestures), count(R.plurals.review_gestures, n, n)) },
+            changedSections
+                .takeIf { it.isNotEmpty() }
+                ?.let { ReviewRow(getString(R.string.review_row_settings), it.joinToString(", ")) },
             s["iconPack"]?.let { pkg ->
                 ReviewRow(
                     getString(R.string.set_iconPack),
@@ -1320,6 +1331,9 @@ fun VulcanActivity.importNote(backup: ImportedBackup): ImportNote {
                 ?.let { n -> ReviewRow(count(R.plurals.review_items_count, n, n), getString(R.string.review_no_room)) },
             if (backup.wallpaper) ReviewRow(getString(R.string.wallpaper), getString(R.string.review_wallpaper))
             else null,
+            if (backup.settingsLeft)
+                ReviewRow(getString(R.string.review_row_settings_left), getString(R.string.review_only_in, name))
+            else null,
         )
     return ImportNote(
         when {
@@ -1329,7 +1343,10 @@ fun VulcanActivity.importNote(backup: ImportedBackup): ImportNote {
         },
         comes,
         stays,
-        getString(if ("iconPack" in s || "nightMode" in s) R.string.review_kept_rest else R.string.review_kept),
+        getString(
+            if (changed.isNotEmpty() || "iconPack" in s || "nightMode" in s) R.string.review_kept_rest
+            else R.string.review_kept,
+        ),
     )
 }
 

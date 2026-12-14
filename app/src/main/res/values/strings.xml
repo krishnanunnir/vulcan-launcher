@@ -783,6 +783,8 @@
     <string name="review_newer">This backup is from a newer %1$s than Vulcan knows. Check the preview before you import.</string>
     <string name="review_row_renamed">Renamed apps</string>
     <string name="review_row_icons">Changed icons</string>
+    <string name="review_row_settings">Changed settings</string>
+    <string name="review_row_settings_left">Other settings</string>
     <string name="review_labels_home">Home: %1$s</string>
     <string name="review_labels_dock">Dock: %1$s</string>
     <string name="review_no_room">No room for them on Vulcan\'s home screen</string>

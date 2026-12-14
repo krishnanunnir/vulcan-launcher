@@ -173,6 +173,7 @@ fun MainActivity.readForReview(uri: android.net.Uri): ImportedBackup? {
                     b.gesturesLeft + gone,
                     b.wallpaper,
                     b.damaged,
+                    b.settingsLeft,
                 )
         }
     toast(getString(R.string.import_failed, problem))
