@@ -22,6 +22,7 @@ import dev.vulcanlauncher.drawer.DrawerTabs
 import dev.vulcanlauncher.drawer.drawerGridCols
 import dev.vulcanlauncher.drawer.drawerGridRows
 import dev.vulcanlauncher.home.FolderIcon
+import dev.vulcanlauncher.home.MAX_FOLDER_PREVIEW
 import dev.vulcanlauncher.icons.BadgeStyle
 import dev.vulcanlauncher.icons.IconStyle
 import dev.vulcanlauncher.icons.IconView
@@ -217,7 +218,7 @@ private fun VulcanActivity.drawerFolderIcon(g: Group): Drawable {
             .filter { home.repo.spaces.shows(it, Surface.DRAWER, hidden) }
             .ifEmpty { g.apps.mapNotNull { home.repo.app(it) } }
     val icons =
-        apps.take(6).map { app ->
+        apps.take(MAX_FOLDER_PREVIEW).map { app ->
             home.repo.icon(app).let { d -> d.constantState?.newDrawable(resources)?.mutate() ?: d }
         }
     val tint =

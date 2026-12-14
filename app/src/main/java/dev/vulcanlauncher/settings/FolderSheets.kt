@@ -49,6 +49,9 @@ private val FOLDER_PALETTE =
         0xFFD97706.toInt(),
         0xFF8B5CF6.toInt(),
         0xFF14B8A6.toInt(),
+        0xFFEC4899.toInt(),
+        0xFF0EA5E9.toInt(),
+        0xFF84CC16.toInt(),
     )
 
 private val FOLDER_BG_DISPLAY_ORDER = listOf("icon", "circle", "disc", "platform", "square", "squircle", "none")

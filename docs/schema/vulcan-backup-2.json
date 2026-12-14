@@ -2793,12 +2793,14 @@
             "stack": "Stack",
             "fan": "Fan",
             "grid": "Grid",
+            "grid3": "Grid 3×3",
             "line": "Line"
           },
-          "description": "Folders. Values: grid (Grid), stack (Stack), line (Line), fan (Fan), radial (Radial).",
+          "description": "Folders. Values: grid (Grid), grid3 (Grid 3×3), stack (Stack), line (Line), fan (Fan), radial (Radial).",
           "title": "Folder preview",
           "enum": [
             "grid",
+            "grid3",
             "stack",
             "line",
             "fan",

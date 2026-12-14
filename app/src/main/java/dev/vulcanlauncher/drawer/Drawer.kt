@@ -21,6 +21,7 @@ import dev.vulcanlauncher.home.GlyphIcon
 import dev.vulcanlauncher.home.HomeRoot
 import dev.vulcanlauncher.home.HomeShows
 import dev.vulcanlauncher.home.Indicator
+import dev.vulcanlauncher.home.MAX_FOLDER_PREVIEW
 import dev.vulcanlauncher.home.PullFrom
 import dev.vulcanlauncher.home.Workspace
 import dev.vulcanlauncher.home.closeOverlay
@@ -265,6 +266,28 @@ fun swipedTab(keys: List<String>, current: String, forward: Boolean, wrap: Boole
 }
 
 /**
+ * In horizontal pages mode (#229), swiping past the last or first page switches to the neighbouring tab: `"swipeLeft"`
+ * advances to the tab on the visual right (landing on its first page), `"swipeRight"` moves to the tab on the visual
+ * left (landing on its last page). Returns `nextTab to landOnFirstPage`, or null if no tab change applies.
+ */
+fun pagedTabSwipe(
+    keys: List<String>,
+    current: String,
+    gesture: String,
+    rtl: Boolean = false,
+    wrap: Boolean = true,
+): Pair<String, Boolean>? {
+    val visualForward =
+        when (gesture) {
+            "swipeLeft" -> true
+            "swipeRight" -> false
+            else -> return null
+        }
+    val next = swipedTab(keys, current, visualForward != rtl, wrap) ?: return null
+    return next to visualForward
+}
+
+/**
  * Page indicator style for horizontal drawer pages: follows the Home page indicator setting, falling back to signal
  * dots when Home's indicator is turned off so paged drawers always keep a visual cue.
  */
@@ -432,6 +455,8 @@ class Drawer(private val a: MainActivity) {
     private val index = LetterIndex()
     private val searchIcon = android.widget.ImageView(a).apply { setImageDrawable(a.symbol("search")) }
     private val pager = Workspace(a)
+    /** Page to land on after a tab change in horizontal pages mode (`0` = first, `Int.MAX_VALUE` = last). */
+    private var pendingPage: Int? = null
     /**
      * Bottom page indicator for horizontal drawer pages; follows Home's indicator style with signal dots as fallback.
      */
@@ -853,6 +878,24 @@ class Drawer(private val a: MainActivity) {
     init {
         if (style == DrawerStyle.PAGES) {
             pager.onScroll = { pageIndicator?.position = it }
+            pager.onGesture = { gesture ->
+                val rtl = root.layoutDirection == View.LAYOUT_DIRECTION_RTL
+                val hit = pagedTabSwipe(tabKeys, tab, gesture, rtl, a.looks.on("infiniteScroll"))
+                if (hit != null) {
+                    val (next, landOnFirst) = hit
+                    tab = next
+                    pendingPage = if (landOnFirst) 0 else Int.MAX_VALUE
+                    root.tick()
+                    refresh()
+                    val w = pager.width.toFloat()
+                    if (w > 0f) {
+                        pager.animate().cancel()
+                        pager.translationX = if (landOnFirst) w * 0.2f else -w * 0.2f
+                        pager.alpha = 0.65f
+                        pager.animate().translationX(0f).alpha(1f).setDuration(160).setInterpolator(EASE).start()
+                    }
+                }
+            }
             // Pass touches on the indicator strip to the pager so swipes starting near the bottom turn pages too.
             pageIndicator?.setOnTouchListener { v, e ->
                 val at = IntArray(2).also(v::getLocationInWindow)
@@ -1090,6 +1133,9 @@ class Drawer(private val a: MainActivity) {
                 released = true
             }
             if (pager.childCount > 0) {
+                pager.animate().cancel()
+                pager.translationX = 0f
+                pager.alpha = 1f
                 pager.removeAllViews()
                 released = true
             }
@@ -1113,6 +1159,9 @@ class Drawer(private val a: MainActivity) {
     /** [animate] false for a drag leaving the drawer: it must be out of the way at once. */
     fun hide(animate: Boolean = true) {
         if (!visible) return
+        pager.animate().cancel()
+        pager.translationX = 0f
+        pager.alpha = 1f
         keyboardOnOpen = false // an open with the keyboard that's cancelled mid-way never reaches opened()
         hideKeyboard()
         if (animate) motion.settle(open = false)
@@ -1555,6 +1604,7 @@ class Drawer(private val a: MainActivity) {
                     // A swipe still settling would otherwise land after this and take its tab back.
                     setOnClickListener {
                         tabAnim?.end()
+                        if (key != tab && style == DrawerStyle.PAGES) pendingPage = 0
                         tab = key
                         refresh()
                     }
@@ -1639,7 +1689,9 @@ class Drawer(private val a: MainActivity) {
 
     private fun buildPages() {
         val page =
-            pager.current // kept through a rebuild; forgetPosition() does the reset when positions aren't remembered
+            pendingPage?.also { pendingPage = null }
+                ?: pager
+                    .current // kept through a rebuild; forgetPosition() does the reset when positions aren't remembered
         pager.removeAllViews()
         val chunks = entries.chunked(cols * rows).ifEmpty { listOf(emptyList()) }
         val target = page.coerceIn(0, chunks.size - 1)
@@ -1773,7 +1825,8 @@ class Drawer(private val a: MainActivity) {
             is Entry.ActionE -> IconView(a, e.label, e.icon, iconStyle, badgeStyle, "")
         }
 
-    private val previewLimit = folderPreview(a.looks.str("folderPreview"), 6, a.looks.on("folderFirstBig")).size
+    private val previewLimit =
+        folderPreview(a.looks.str("folderPreview"), MAX_FOLDER_PREVIEW, a.looks.on("folderFirstBig")).size
 
     /** Bind only drawn slots, keeping every member for badges. Never open an APK or decode a bitmap during scroll. */
     private fun folderView(group: Group, prefetch: Boolean): IconView {

@@ -49,10 +49,12 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-val PREVIEWS = listOf("grid", "stack", "line", "fan", "radial")
+const val MAX_FOLDER_PREVIEW = 9
+val PREVIEWS = listOf("grid", "grid3", "stack", "line", "fan", "radial")
 val PREVIEW_NAMES =
     listOf(
         R.string.preview_grid,
+        R.string.preview_grid3,
         R.string.preview_stack,
         R.string.preview_line,
         R.string.preview_fan,
@@ -80,6 +82,11 @@ fun folderPreview(style: String, n: Int, firstBig: Boolean): List<Slot> {
         return listOf(Slot(0.5f, 0.42f, 0.56f)) +
             listOf(Slot(0.25f, 0.82f, 0.26f), Slot(0.5f, 0.82f, 0.26f), Slot(0.75f, 0.82f, 0.26f)).take(n - 1)
     return when (style) {
+        "grid3" ->
+            List(minOf(n, MAX_FOLDER_PREVIEW)) { i ->
+                val centers = floatArrayOf(0.24f, 0.50f, 0.76f)
+                Slot(centers[i % 3], centers[i / 3], 0.24f)
+            }
         "stack" -> List(minOf(n, 3)) { Slot(0.42f + 0.08f * it, 0.42f + 0.08f * it, 0.56f) }
         "line" -> List(minOf(n, 3)) { Slot(0.2f + 0.3f * it, 0.5f, 0.28f) }
         "fan" ->
@@ -89,12 +96,12 @@ fun folderPreview(style: String, n: Int, firstBig: Boolean): List<Slot> {
                 val a = -Math.PI / 2 + 2 * Math.PI * it / minOf(n, 6)
                 Slot((0.5 + 0.28 * Math.cos(a)).toFloat(), (0.5 + 0.28 * Math.sin(a)).toFloat(), 0.3f)
             }
-        // One or two icons sit on the middle row; three form a triangle (two on top, one centred below, #186).
+        // One or two icons sit on the middle row; three form an upright triangle (one centred on top, two below, #186).
         else ->
             when (n) {
                 1 -> listOf(Slot(0.5f, 0.5f, 0.42f))
                 2 -> listOf(Slot(0.29f, 0.5f, 0.41f), Slot(0.71f, 0.5f, 0.41f))
-                3 -> listOf(Slot(0.29f, 0.29f, 0.41f), Slot(0.71f, 0.29f, 0.41f), Slot(0.5f, 0.71f, 0.41f))
+                3 -> listOf(Slot(0.5f, 0.29f, 0.41f), Slot(0.29f, 0.71f, 0.41f), Slot(0.71f, 0.71f, 0.41f))
                 else ->
                     listOf(
                             Slot(0.29f, 0.29f, 0.41f),
@@ -229,7 +236,8 @@ fun MainActivity.folderTint() =
         0xFFFFFF or
         ((0xE6 * looks.int("folderAlpha") / 100) shl 24)
 
-fun MainActivity.folderIcon(children: List<Item>) = folderFace(children.take(6).mapNotNull { resolve(it)?.second })
+fun MainActivity.folderIcon(children: List<Item>) =
+    folderFace(children.take(MAX_FOLDER_PREVIEW).mapNotNull { resolve(it)?.second })
 
 internal fun MainActivity.folderFace(previews: List<Drawable>) =
     FolderIcon(
@@ -1045,7 +1053,7 @@ fun MainActivity.openFolderWindow(
     val slots =
         folderPreview(
             looks.str("folderPreview"),
-            children.take(6).count { resolve(it) != null },
+            children.take(MAX_FOLDER_PREVIEW).count { resolve(it) != null },
             looks.on("folderFirstBig"),
         )
     // As Launcher3: the whole folder icon hides while open, its label too (it showed under the window).

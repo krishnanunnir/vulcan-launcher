@@ -2,6 +2,7 @@ package dev.vulcanlauncher
 
 import dev.vulcanlauncher.home.EFFECTS
 import dev.vulcanlauncher.home.EFFECT_NAMES
+import dev.vulcanlauncher.home.MAX_FOLDER_PREVIEW
 import dev.vulcanlauncher.home.PREVIEWS
 import dev.vulcanlauncher.home.PageTransform
 import dev.vulcanlauncher.home.firstFreeSpot
@@ -234,18 +235,28 @@ class ParityTest {
 
     @Test
     fun folderPreviews() {
-        for (s in PREVIEWS) for (n in 1..8) {
+        for (s in PREVIEWS) for (n in 1..10) {
             val slots = folderPreview(s, n, false)
-            assertTrue("$s $n", slots.size in 1..minOf(n, 6))
-            slots.forEach { assertTrue("$s $n", it.cx - it.size / 2 >= -0.01f && it.cx + it.size / 2 <= 1.01f) }
+            assertTrue("$s $n", slots.size in 1..minOf(n, MAX_FOLDER_PREVIEW))
+            slots.forEach {
+                assertTrue("$s $n x", it.cx - it.size / 2 >= -0.01f && it.cx + it.size / 2 <= 1.01f)
+                assertTrue("$s $n y", it.cy - it.size / 2 >= -0.01f && it.cy + it.size / 2 <= 1.01f)
+            }
         }
         assertEquals(4, folderPreview("grid", 9, false).size)
+        assertEquals(9, folderPreview("grid3", 12, false).size)
+        assertEquals(5, folderPreview("grid3", 5, false).size)
         assertEquals(
-            listOf(0.29f to 0.29f, 0.71f to 0.29f, 0.5f to 0.71f),
+            listOf(0.24f to 0.24f, 0.50f to 0.24f, 0.76f to 0.24f, 0.24f to 0.50f),
+            folderPreview("grid3", 4, false).map { it.cx to it.cy },
+        )
+        assertEquals(
+            listOf(0.5f to 0.29f, 0.29f to 0.71f, 0.71f to 0.71f),
             folderPreview("grid", 3, false).map { it.cx to it.cy },
         )
         assertEquals(0.56f, folderPreview("grid", 3, true)[0].size)
         assertTrue(folderPreview("grid", 0, false).isEmpty())
+        assertTrue(folderPreview("grid3", 0, false).isEmpty())
     }
 
     @Test
@@ -419,7 +430,7 @@ class ParityTest {
         val keys = LOOKS.map { it.key }
         assertEquals(keys.size, keys.toSet().size)
         assertEquals(15, SHAPES.size) // 15 icon shapes
-        assertEquals(5, PREVIEWS.size)
+        assertEquals(6, PREVIEWS.size)
         assertEquals(COLOR_VALUES.size, COLOR_NAMES.size)
     }
 }

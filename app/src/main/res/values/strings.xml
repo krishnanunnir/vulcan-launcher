@@ -254,6 +254,7 @@
     <string name="night_schedule">Schedule</string>
     <string name="night_sun">Sunset to sunrise (location)</string>
     <string name="preview_grid">Grid</string>
+    <string name="preview_grid3">Grid 3×3</string>
     <string name="preview_stack">Stack</string>
     <string name="preview_line">Line</string>
     <string name="preview_fan">Fan</string>

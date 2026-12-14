@@ -4,6 +4,7 @@ import dev.vulcanlauncher.drawer.TabChipBounds
 import dev.vulcanlauncher.drawer.drawerOpens
 import dev.vulcanlauncher.drawer.drawerPageIndicatorStyle
 import dev.vulcanlauncher.drawer.layoutTabChips
+import dev.vulcanlauncher.drawer.pagedTabSwipe
 import dev.vulcanlauncher.drawer.swipeDuration
 import dev.vulcanlauncher.drawer.swipedTab
 import dev.vulcanlauncher.home.indicatorSpacing
@@ -120,6 +121,26 @@ class SwipedTabTest {
         org.junit.Assert.assertNull(swipedTab(keys, "Games", true, wrap = false))
         org.junit.Assert.assertNull(swipedTab(keys, "", false, wrap = false))
         org.junit.Assert.assertEquals("work", swipedTab(keys, "", true, wrap = false))
+    }
+
+    @org.junit.Test
+    fun pagedSwipeCrossesTabsAndSetsLandingPage() {
+        val keys = listOf("", "work", "Games")
+        // LTR: swipeLeft past last page → next tab (first page); swipeRight past first page → previous tab (last page)
+        org.junit.Assert.assertEquals("work" to true, pagedTabSwipe(keys, "", "swipeLeft", rtl = false, wrap = false))
+        org.junit.Assert.assertEquals("" to false, pagedTabSwipe(keys, "work", "swipeRight", rtl = false, wrap = false))
+        // Without wrap, edges stop.
+        org.junit.Assert.assertNull(pagedTabSwipe(keys, "Games", "swipeLeft", rtl = false, wrap = false))
+        org.junit.Assert.assertNull(pagedTabSwipe(keys, "", "swipeRight", rtl = false, wrap = false))
+        // With wrap, edges wrap round.
+        org.junit.Assert.assertEquals("" to true, pagedTabSwipe(keys, "Games", "swipeLeft", rtl = false, wrap = true))
+        org.junit.Assert.assertEquals("Games" to false, pagedTabSwipe(keys, "", "swipeRight", rtl = false, wrap = true))
+        // RTL reverses tab order while preserving visual landing page (leftmost vs rightmost).
+        org.junit.Assert.assertEquals("" to true, pagedTabSwipe(keys, "work", "swipeLeft", rtl = true, wrap = false))
+        org.junit.Assert.assertEquals("work" to false, pagedTabSwipe(keys, "", "swipeRight", rtl = true, wrap = false))
+        // Single tab or unrelated gesture is ignored.
+        org.junit.Assert.assertNull(pagedTabSwipe(listOf(""), "", "swipeLeft"))
+        org.junit.Assert.assertNull(pagedTabSwipe(keys, "", "swipeUp"))
     }
 }
 
