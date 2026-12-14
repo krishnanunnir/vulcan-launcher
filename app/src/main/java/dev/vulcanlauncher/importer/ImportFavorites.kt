@@ -403,7 +403,15 @@ fun novaAction(value: String): String? {
 }
 
 /** Nova's night_mode values, as Vulcan's nightMode. */
-private val NOVA_NIGHT = mapOf("OFF" to "off", "NEVER" to "off", "ALWAYS" to "on", "SYSTEM" to "system")
+private val NOVA_NIGHT =
+    mapOf(
+        "OFF" to "off",
+        "NEVER" to "off",
+        "ALWAYS" to "on",
+        "SYSTEM" to "system",
+        "AUTO" to "sun",
+        "CUSTOM" to "schedule",
+    )
 
 /**
  * The icon pack's package from Nova's theme_icon_pack ("Label:GO:<package>:false"), null for Nova's own icons. Vulcan
@@ -429,8 +437,13 @@ fun novaLooks(values: Map<String, String>): Map<String, String> =
             values["adaptive_icon_shape"]?.let { choice("shape", NOVA_SHAPES[it] ?: it.lowercase()) },
             choice(
                 "reshape",
-                mapOf("OFF" to "off", "ON" to "always", "ALWAYS" to "always", "LEGACY" to "unthemed")[
-                    values["adaptive_icon_reshape"]],
+                mapOf(
+                    "OFF" to "off",
+                    "ON" to "always",
+                    "ALWAYS" to "always",
+                    "LEGACY" to "unthemed",
+                    "AUTO" to "unthemed",
+                )[values["adaptive_icon_reshape"]],
             ),
             choice(
                 "drawerSearch",
@@ -438,7 +451,13 @@ fun novaLooks(values: Map<String, String>): Map<String, String> =
             ),
             choice(
                 "drawerStyle",
-                mapOf("VERTICAL" to "grid", "HORIZONTAL" to "pages", "LIST" to "list")[values["drawer_style"]],
+                mapOf(
+                    "VERTICAL" to "grid",
+                    "HORIZONTAL" to "pages",
+                    "HORIZONTAL_PAGINATED" to "pages",
+                    "LIST" to "list",
+                    "VERTICAL_LIST" to "list",
+                )[values["drawer_style"]],
             ),
             choice(
                 "searchBar",

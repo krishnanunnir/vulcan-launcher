@@ -34,6 +34,14 @@ private val SCROLL_CUBIC =
 /** [from]..[to] of [p] as 0..1, clamped (Launcher3's clampToProgress over a linear curve). */
 private fun span(p: Float, from: Float, to: Float) = ((p - from) / (to - from)).coerceIn(0f, 1f)
 
+/**
+ * Whether opening the drawer hands home over (lifting and fading home's icons out). Opaque drawers always hand over;
+ * Glass hands over when neither view blur nor API 31+ RenderEffect blur is active so sharp home icons never ghost
+ * behind the translucent tint, leaving only the wallpaper softly visible underneath.
+ */
+fun drawerUsesHandover(housing: Boolean, glass: Boolean, viewBlur: Boolean, blurOn: Boolean, api: Int): Boolean =
+    !housing && (!glass || (!viewBlur && !(api >= 31 && blurOn)))
+
 /** How the drawer opens and closes: following a finger up from home or down from the list, then animating the rest. */
 internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) {
     /** How open the drawer is: 0 closed, 1 open. Follows the finger while it's pulled, then animates the rest. */
@@ -80,9 +88,10 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
 
     /**
      * Opaque panels hand home over, as One UI does: home lifts and fades out as the drawer covers it, so it isn't
-     * blurred every frame. Glass and housing keep home showing (blurred or dimmed) behind them.
+     * blurred every frame. Unblurred Glass also hands over so sharp home icons don't ghost behind the tint.
      */
-    internal val handover = !d.housing && !d.glass
+    internal val handover =
+        drawerUsesHandover(d.housing, d.glass, a.viewBlur, a.looks.on("blur"), android.os.Build.VERSION.SDK_INT)
 
     /**
      * The drawer at [p], staged as Launcher3's swipe to all apps on phones but earlier: the sheet rises [travel] with

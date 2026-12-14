@@ -302,6 +302,21 @@ class LauncherImportTest {
             mapOf("shape" to "rounded"),
             novaLooks(mapOf("adaptive_icon_shape" to "ROUNDED_SQUARE", "drawer_style" to "SIDEWAYS")),
         )
+        // Nova 8.9.4 enum names (VERTICAL_LIST, HORIZONTAL_PAGINATED, reshape AUTO, night_mode AUTO/CUSTOM).
+        assertEquals(
+            mapOf("drawerStyle" to "list", "reshape" to "unthemed", "nightMode" to "sun"),
+            novaLooks(
+                mapOf(
+                    "drawer_style" to "VERTICAL_LIST",
+                    "adaptive_icon_reshape" to "AUTO",
+                    "night_mode" to "AUTO",
+                ),
+            ),
+        )
+        assertEquals(
+            mapOf("drawerStyle" to "pages", "nightMode" to "schedule"),
+            novaLooks(mapOf("drawer_style" to "HORIZONTAL_PAGINATED", "night_mode" to "CUSTOM")),
+        )
         val groups =
             listOf(
                 NovaGroup(1, "Apps", "TAB_APPS", 0, 262914),

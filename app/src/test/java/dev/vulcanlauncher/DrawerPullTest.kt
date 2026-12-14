@@ -3,6 +3,7 @@ package dev.vulcanlauncher
 import dev.vulcanlauncher.drawer.TabChipBounds
 import dev.vulcanlauncher.drawer.drawerOpens
 import dev.vulcanlauncher.drawer.drawerPageIndicatorStyle
+import dev.vulcanlauncher.drawer.drawerUsesHandover
 import dev.vulcanlauncher.drawer.layoutTabChips
 import dev.vulcanlauncher.drawer.pagedTabSwipe
 import dev.vulcanlauncher.drawer.swipeDuration
@@ -141,6 +142,32 @@ class SwipedTabTest {
         // Single tab or unrelated gesture is ignored.
         org.junit.Assert.assertNull(pagedTabSwipe(listOf(""), "", "swipeLeft"))
         org.junit.Assert.assertNull(pagedTabSwipe(keys, "", "swipeUp"))
+    }
+
+    @org.junit.Test
+    fun glassDrawerHandsHomeOverWhenNotBlurred() {
+        // Opaque grid/list/pages always hand home over.
+        org.junit.Assert.assertTrue(
+            drawerUsesHandover(housing = false, glass = false, viewBlur = false, blurOn = false, api = 35),
+        )
+        // Housing sheet keeps dimmed home visible above its top edge.
+        org.junit.Assert.assertFalse(
+            drawerUsesHandover(housing = true, glass = false, viewBlur = false, blurOn = false, api = 35),
+        )
+        // Glass without blur (blur off or API < 31) hands home over so sharp icons don't ghost behind the tint.
+        org.junit.Assert.assertTrue(
+            drawerUsesHandover(housing = false, glass = true, viewBlur = false, blurOn = false, api = 35),
+        )
+        org.junit.Assert.assertTrue(
+            drawerUsesHandover(housing = false, glass = true, viewBlur = false, blurOn = true, api = 30),
+        )
+        // Glass with Samsung viewBlur or API 31+ RenderEffect blur keeps blurred home behind.
+        org.junit.Assert.assertFalse(
+            drawerUsesHandover(housing = false, glass = true, viewBlur = true, blurOn = true, api = 35),
+        )
+        org.junit.Assert.assertFalse(
+            drawerUsesHandover(housing = false, glass = true, viewBlur = false, blurOn = true, api = 35),
+        )
     }
 }
 

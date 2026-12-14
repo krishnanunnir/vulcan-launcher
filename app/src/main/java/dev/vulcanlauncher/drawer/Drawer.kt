@@ -139,6 +139,7 @@ internal fun layoutTabChips(
     chipHeight: Int,
     wrap: Boolean,
     rtl: Boolean,
+    rowGap: Int = gap,
 ): TabStripLayout {
     if (chipWidths.isEmpty()) {
         return TabStripLayout(maxOf(paddingStart + paddingEnd, availableWidth), paddingTop + paddingBottom, emptyList())
@@ -183,9 +184,9 @@ internal fun layoutTabChips(
             chips += TabChipBounds(left, y, left + w, y + chipHeight)
             x += w + gap
         }
-        y += chipHeight + gap
+        y += chipHeight + rowGap
     }
-    return TabStripLayout(width, y - gap + paddingBottom, chips)
+    return TabStripLayout(width, y - rowGap + paddingBottom, chips)
 }
 
 /**
@@ -198,6 +199,7 @@ internal class DrawerTabs(
     private val gap: Int,
     private val chipHeight: Int,
     private val wrap: Boolean,
+    private val rowGap: Int = gap,
 ) : ViewGroup(context) {
     private val positions = mutableListOf<android.graphics.Rect>()
     var chipToReveal: View? = null
@@ -230,6 +232,7 @@ internal class DrawerTabs(
                 chipHeight,
                 wrap,
                 layoutDirection == LAYOUT_DIRECTION_RTL,
+                rowGap,
             )
         positions.clear()
         layout.chips.forEach { b -> positions.add(android.graphics.Rect(b.left, b.top, b.right, b.bottom)) }
@@ -371,7 +374,18 @@ class Drawer(private val a: MainActivity) {
             a.resources.configuration.smallestScreenWidthDp,
             a.looks.labelSize("drawerLabelSize"),
         )
-    private val tabs = DrawerTabs(a, (8 * a.dp).toInt(), (tabMetrics.chipHeightDp * a.dp).toInt(), wrapTabs)
+    private val tabVisualHeight = (tabMetrics.chipHeightDp * a.dp).toInt()
+    /** Keep clickable tab chips at least 48 dp tall for accessibility while drawing the sleek visual pill inside. */
+    private val tabTouchHeight = maxOf(tabVisualHeight, (48 * a.dp).toInt())
+    private val tabInsetY = ((tabTouchHeight - tabVisualHeight) / 2).coerceAtLeast(0)
+    private val tabs =
+        DrawerTabs(
+            a,
+            (8 * a.dp).toInt(),
+            tabTouchHeight,
+            wrapTabs,
+            rowGap = ((8 * a.dp).toInt() - tabInsetY * 2).coerceAtLeast(0),
+        )
     private val tabScroll: FrameLayout =
         if (wrapTabs)
             object : android.widget.ScrollView(a) {
@@ -481,7 +495,9 @@ class Drawer(private val a: MainActivity) {
             setHintTextColor(a.m3.onSurfaceVariant)
             background = null
             setPadding(0, 0, 0, 0)
-            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_GO
+            imeOptions =
+                android.view.inputmethod.EditorInfo.IME_ACTION_GO or
+                    android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
             addTextChangedListener(
                 object : TextWatcher {
                     override fun afterTextChanged(s: Editable?) {
@@ -708,11 +724,12 @@ class Drawer(private val a: MainActivity) {
                         setMargins(pad, pad / 2, pad, pad / 2)
                     }
                 if (!bottomBar) addView(bar, barParams)
+                val tabTop = if (bottomBar || bottomControls) pad / 2 else (tabMetrics.topPadDp * a.dp).toInt()
                 tabs.setPaddingRelative(
                     pad,
-                    if (bottomBar || bottomControls) pad / 2 else (tabMetrics.topPadDp * a.dp).toInt(),
+                    (tabTop - tabInsetY).coerceAtLeast(0),
                     pad,
-                    (8 * a.dp).toInt(),
+                    ((8 * a.dp).toInt() - tabInsetY).coerceAtLeast(0),
                 )
                 if (style == DrawerStyle.PAGES) {
                     content.addView(pager)
@@ -865,11 +882,13 @@ class Drawer(private val a: MainActivity) {
         verticalSpacing = if (style == DrawerStyle.LIST) (16 * a.dp).toInt() else 0
         // The paged style's results: no side padding, as its pages have none, so the columns stay where they were.
         val side = if (style == DrawerStyle.PAGES) 0 else ((if (bottomBar) 12 else 8) * a.dp).toInt()
-        // Room at the end (the right, or the left in right-to-left languages) for the letter index.
+        // Room at the end for the letter index (#47). Mirror on the start for 3–6 column grids so icons stay centered.
+        val endPad = if (letterIndex) (28 * a.dp).toInt() else side
+        val startPad = if (letterIndex && style != DrawerStyle.LIST && cols <= 6) endPad else side
         setPaddingRelative(
-            side,
+            startPad,
             (if (bottomBar) 16 * a.dp else 8 * a.dp).toInt(),
-            if (letterIndex) (28 * a.dp).toInt() else side,
+            endPad,
             (8 * a.dp).toInt(),
         )
         clipToPadding = false
@@ -1588,7 +1607,8 @@ class Drawer(private val a: MainActivity) {
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     val p = (tabMetrics.horizPadDp * a.dp).toInt()
                     setPaddingRelative(p, 0, p, 0)
-                    background =
+                    minWidth = (48 * a.dp).toInt()
+                    val pill =
                         a.pressable(
                             if (!on) null
                             else if (housing)
@@ -1601,6 +1621,9 @@ class Drawer(private val a: MainActivity) {
                             else a.rounded(own ?: a.tabFill(), 8 * a.dp),
                             if (housing) 16 * a.dp else 8 * a.dp,
                         )
+                    background =
+                        if (tabInsetY > 0) android.graphics.drawable.InsetDrawable(pill, 0, tabInsetY, 0, tabInsetY)
+                        else pill
                     // A swipe still settling would otherwise land after this and take its tab back.
                     setOnClickListener {
                         tabAnim?.end()
@@ -1637,10 +1660,12 @@ class Drawer(private val a: MainActivity) {
         val side = ((if (bottomBar) 12 else 8) * a.dp).toInt()
         frequentRow.addView(
             LinearLayout(a).apply {
+                val endPad = if (letterIndex) (28 * a.dp).toInt() else side
+                val startPad = if (letterIndex && style != DrawerStyle.LIST && cols <= 6) endPad else side
                 setPaddingRelative(
-                    side,
+                    startPad,
                     (8 * a.dp).toInt(),
-                    if (letterIndex) (28 * a.dp).toInt() else side,
+                    endPad,
                     (8 * a.dp).toInt(),
                 )
                 clipToPadding = false // a top badge pokes into the padding

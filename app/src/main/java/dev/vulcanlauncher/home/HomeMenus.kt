@@ -623,14 +623,29 @@ class HomeMenus(private val a: MainActivity) {
 
     /** One of [homeOverview]'s buttons: its symbol over its title, in the labels' colour. */
     private fun homeButton(sym: String, title: String, ink: Int, click: () -> Unit) =
-        a.text(title, 13f, ink).apply {
+        LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            compoundDrawablePadding = (8 * a.dp).toInt()
-            setCompoundDrawablesWithIntrinsicBounds(null, a.symbol(sym, ink, 32f), null, null)
-            setPadding(0, (12 * a.dp).toInt(), 0, (12 * a.dp).toInt())
+            setPadding((2 * a.dp).toInt(), (12 * a.dp).toInt(), (2 * a.dp).toInt(), (12 * a.dp).toInt())
             background = a.pressable(null, 16 * a.dp, ink)
+            addView(
+                ImageView(a).apply { setImageDrawable(a.symbol(sym, ink, 32f)) },
+                LinearLayout.LayoutParams((32 * a.dp).toInt(), (32 * a.dp).toInt()),
+            )
+            addView(
+                a.text(title, 13f, ink).apply {
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setAutoSizeTextTypeUniformWithConfiguration(
+                        8,
+                        13,
+                        1,
+                        android.util.TypedValue.COMPLEX_UNIT_SP,
+                    )
+                },
+                LinearLayout.LayoutParams(-1, (24 * a.dp).toInt()).apply { topMargin = (8 * a.dp).toInt() },
+            )
             setOnClickListener { click() }
         }
 
