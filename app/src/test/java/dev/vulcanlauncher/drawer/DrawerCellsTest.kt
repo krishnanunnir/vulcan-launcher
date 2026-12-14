@@ -147,6 +147,15 @@ class DrawerCellsTest {
     }
 
     @Test
+    fun wrapTabStripShowsWholeRows() {
+        // 48 dp rows at 2.625: three whole rows on a phone (128 dp cut the third, L4-05).
+        assertEquals(20 + 3 * 126, wrapTabStripHeight(2400, 126, 0, 20))
+        // A short window: only the rows a third of it holds, never a part row, and at least one.
+        assertEquals(20 + 2 * 126 + 8, wrapTabStripHeight(900, 126, 8, 20))
+        assertEquals(20 + 126, wrapTabStripHeight(100, 126, 8, 20))
+    }
+
+    @Test
     fun equalTabBarDividesWidthEvenlyAndScrollsPastMinWidth() {
         val equal =
             layoutTabChips(

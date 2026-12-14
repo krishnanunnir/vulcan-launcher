@@ -215,6 +215,18 @@ internal fun layoutTabChips(
  * width (inside a HorizontalScrollView) with the selected tab brought to the middle when it changes. [wrap]: M3 chips
  * centered per row and wrapping at the drawer's width (inside a capped vertical ScrollView).
  */
+/** The narrowest an equal-width drawer tab gets before the strip scrolls; Settings' preview uses it too. */
+const val MIN_EQUAL_TAB_DP = 72
+
+/**
+ * Height of the wrapped tab strip: whole rows only (a cut row hid its selected pill, L4-05), up to three, as many as
+ * fit in a third of [available], and at least one.
+ */
+fun wrapTabStripHeight(available: Int, row: Int, gap: Int, padding: Int): Int {
+    val rows = ((available / 3 - padding + gap) / maxOf(1, row + gap)).coerceIn(1, 3)
+    return padding + rows * row + (rows - 1) * gap
+}
+
 internal class DrawerTabs(
     context: android.content.Context,
     private val gap: Int,
@@ -420,22 +432,29 @@ class Drawer(private val a: MainActivity) {
     /** Keep clickable tab chips at least 48 dp tall for accessibility while drawing the sleek visual pill inside. */
     private val tabTouchHeight = maxOf(tabVisualHeight, (48 * a.dp).toInt())
     private val tabInsetY = ((tabTouchHeight - tabVisualHeight) / 2).coerceAtLeast(0)
+    private val tabRowGap = ((8 * a.dp).toInt() - tabInsetY * 2).coerceAtLeast(0)
     private val tabs =
         DrawerTabs(
             a,
             (8 * a.dp).toInt(),
             tabTouchHeight,
             wrapTabs,
-            rowGap = ((8 * a.dp).toInt() - tabInsetY * 2).coerceAtLeast(0),
+            rowGap = tabRowGap,
             equal = equalTabs,
-            minEqualWidth = (72 * a.dp).toInt(),
+            minEqualWidth = (MIN_EQUAL_TAB_DP * a.dp).toInt(),
         )
     private val tabScroll: FrameLayout =
         if (wrapTabs)
             object : android.widget.ScrollView(a) {
                     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
                         // Keep the grid usable even with dozens of tabs or in a short window.
-                        val limit = minOf((128 * a.dp).toInt(), View.MeasureSpec.getSize(heightSpec) / 3)
+                        val limit =
+                            wrapTabStripHeight(
+                                View.MeasureSpec.getSize(heightSpec),
+                                tabTouchHeight,
+                                tabRowGap,
+                                tabs.paddingTop + tabs.paddingBottom,
+                            )
                         super.onMeasure(widthSpec, View.MeasureSpec.makeMeasureSpec(limit, View.MeasureSpec.AT_MOST))
                     }
                 }

@@ -19,6 +19,7 @@ import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.drawer.Drawer
 import dev.vulcanlauncher.drawer.DrawerTabs
+import dev.vulcanlauncher.drawer.MIN_EQUAL_TAB_DP
 import dev.vulcanlauncher.drawer.drawerGridCols
 import dev.vulcanlauncher.drawer.drawerGridRows
 import dev.vulcanlauncher.home.FolderIcon
@@ -738,7 +739,7 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
                 (32 * dp).toInt(),
                 wrap,
                 equal = equal,
-                minEqualWidth = (64 * dp).toInt(),
+                minEqualWidth = (MIN_EQUAL_TAB_DP * dp).toInt(),
             )
             .apply {
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
