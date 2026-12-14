@@ -10,11 +10,13 @@ import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.os.Process
 import android.speech.RecognizerIntent
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.TextView
 import dev.vulcanlauncher.ActionService
 import dev.vulcanlauncher.BadgeService
 import dev.vulcanlauncher.FolderChild
@@ -613,6 +615,19 @@ class HomeMenus(private val a: MainActivity) {
             entries.forEach { (sym, title, click) ->
                 row.addView(homeButton(sym, title, ink, click), LinearLayout.LayoutParams(0, -2, 1f))
             }
+            // One size for every label, small enough for the longest (German cut "Einstellungen", L4-07); sizing each
+            // button on its own mixed sizes across the row (d0dd2fc).
+            a.afterLayout(row) {
+                val labels = (0 until row.childCount).mapNotNull { row.getChildAt(it) as? TextView }
+                if (labels.isEmpty()) return@afterLayout
+                val sp =
+                    sharedLabelSp(
+                        labels.map { it.paint.measureText(it.text.toString()) },
+                        labels.minOf { it.width - it.compoundPaddingLeft - it.compoundPaddingRight }.toFloat(),
+                        HOME_BUTTON_SP,
+                    )
+                if (sp < HOME_BUTTON_SP) labels.forEach { it.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp) }
+            }
             row.animate().alpha(1f).setDuration(150).start()
         }
         if (row.childCount == 0) {
@@ -623,7 +638,7 @@ class HomeMenus(private val a: MainActivity) {
 
     /** One of [homeOverview]'s buttons: its symbol over its title, in the labels' colour. */
     private fun homeButton(sym: String, title: String, ink: Int, click: () -> Unit) =
-        a.text(title, 13f, ink).apply {
+        a.text(title, HOME_BUTTON_SP, ink).apply {
             gravity = Gravity.CENTER
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -979,4 +994,16 @@ class HomeMenus(private val a: MainActivity) {
         }
         a.requestActionAccess()
     }
+}
+
+private const val HOME_BUTTON_SP = 13f
+
+/**
+ * One text size for a row of labels: [sp], or less until the widest of [widths] (measured at [sp]) fits [avail], in
+ * half steps and no smaller than [minSp] (below it, the label ellipsizes).
+ */
+fun sharedLabelSp(widths: List<Float>, avail: Float, sp: Float, minSp: Float = 9f): Float {
+    val widest = widths.maxOrNull() ?: return sp
+    if (widest <= avail || avail <= 0f) return sp
+    return (kotlin.math.floor(sp * avail / widest * 2) / 2).coerceIn(minSp, sp)
 }

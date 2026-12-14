@@ -19,6 +19,7 @@ import dev.vulcanlauncher.home.resolveFolderIconDp
 import dev.vulcanlauncher.home.resolveFolderIconTint
 import dev.vulcanlauncher.home.scaleItems
 import dev.vulcanlauncher.home.settlePages
+import dev.vulcanlauncher.home.sharedLabelSp
 import dev.vulcanlauncher.home.spanAround
 import dev.vulcanlauncher.icons.SHAPES
 import dev.vulcanlauncher.model.ACTIONS
@@ -273,6 +274,17 @@ class ParityTest {
         assertEquals(0.56f, folderPreview("grid", 3, true)[0].size)
         assertTrue(folderPreview("grid", 0, false).isEmpty())
         assertTrue(folderPreview("grid3", 0, false).isEmpty())
+    }
+
+    @Test
+    fun overviewLabelsShareOneSize() {
+        // Every label fits: the size stays.
+        assertEquals(13f, sharedLabelSp(listOf(50f, 80f), 100f, 13f))
+        // The widest (German "Einstellungen") sets one smaller size for the whole row, in half steps (L4-07).
+        assertEquals(10.5f, sharedLabelSp(listOf(60f, 120f, 90f), 100f, 13f))
+        // Never below the floor; past it the label ellipsizes.
+        assertEquals(9f, sharedLabelSp(listOf(400f), 100f, 13f))
+        assertEquals(13f, sharedLabelSp(emptyList(), 100f, 13f))
     }
 
     @Test
