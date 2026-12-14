@@ -877,33 +877,42 @@ fun MainActivity.openFolderWindow(
         cancelLater(leave)
         leave = null
     }
-    /** Moves the gap to [to]: each icon between slides one slot over, 230 ms, each starting a little after the last. */
+    /**
+     * Puts [v] in slot [r]: on its page, moved to that page's grid if it was on another (L4-04). Returns its grid, or
+     * null when it changed page: it went out of sight, so it doesn't slide.
+     */
+    fun place(v: View, r: Int): CellLayout? {
+        val host = (if (pager != null) pagerCells.getOrNull(r / perPage) else cell) ?: return null
+        val local = if (pager != null) r % perPage else r
+        v.animate().cancel()
+        val moved = v.parent !== host
+        if (moved) {
+            (v.parent as? ViewGroup)?.removeView(v)
+            v.translationX = 0f
+            v.translationY = 0f
+        }
+        v.layoutParams = CellLayout.CellParams(local % cols, local / cols, 1, 1)
+        if (moved) host.addView(v)
+        return host.takeUnless { moved }
+    }
+    /**
+     * Moves the gap to [to], on any page: each icon between slides one slot over, 230 ms, each starting a little after
+     * the last.
+     */
     fun moveGap(to: Int) {
         if (gap < 0 || to == gap) return
-        val hostCell: CellLayout
-        val offset: Int
-        if (pager != null) {
-            val pageIdx = gap / perPage
-            if (to / perPage != pageIdx) return
-            hostCell = pagerCells.getOrNull(pageIdx) ?: return
-            offset = pageIdx * perPage
-        } else {
-            hostCell = cell ?: return
-            offset = 0
-        }
         val dragged = order.removeAt(gap)
         order.add(to, dragged)
         var delay = 0f
         var step = 30f
         for (r in if (to > gap) gap until to else gap downTo to + 1) {
             val v = order[r] ?: continue
-            val local = r - offset
-            val x = hostCell.spanLeft(local % cols, 1).toFloat()
-            val y = (local / cols * hostCell.cellH).toFloat()
-            v.animate().cancel()
-            v.translationX += v.left - x
-            v.translationY += v.top - y
-            v.layoutParams = CellLayout.CellParams(local % cols, local / cols, 1, 1)
+            val oldX = v.left
+            val oldY = v.top
+            val hostCell = place(v, r) ?: continue
+            val local = if (pager != null) r % perPage else r
+            v.translationX += oldX - hostCell.spanLeft(local % cols, 1)
+            v.translationY += oldY - local / cols * hostCell.cellH
             v.animate()
                 .translationX(0f)
                 .translationY(0f)
@@ -914,8 +923,7 @@ fun MainActivity.openFolderWindow(
             delay += step
             step *= 0.9f
         }
-        val localTo = to - offset
-        dragged?.layoutParams = CellLayout.CellParams(localTo % cols, localTo / cols, 1, 1)
+        dragged?.let { place(it, to) }
         gap = to
     }
     lateinit var fill: (List<Item>) -> Unit
@@ -937,15 +945,15 @@ fun MainActivity.openFolderWindow(
                 DragEvent.ACTION_DRAG_LOCATION ->
                     if (drag.dragMoved && gap >= 0) {
                         stay()
-                        if (pager == null || gap / perPage == offset / perPage) {
-                            val (x, y) = hostCell.cellAt(e.x, e.y)
-                            val maxSlot = minOf(offset + pageSize - 1, order.size - 1)
-                            val t = (offset + y * cols + x).coerceIn(offset, maxOf(offset, maxSlot))
-                            if (t != target) {
-                                target = t
-                                stopShuffle()
-                                shuffle = later(250) { moveGap(target) }
-                            }
+                        // Held at either side, the folder turns the page, and the icon can go to a slot there.
+                        pager?.let { drag.edgeFlip(it, e.x, hostCell.width) }
+                        val (x, y) = hostCell.cellAt(e.x, e.y)
+                        val maxSlot = minOf(offset + pageSize - 1, order.size - 1)
+                        val t = (offset + y * cols + x).coerceIn(offset, maxOf(offset, maxSlot))
+                        if (t != target) {
+                            target = t
+                            stopShuffle()
+                            shuffle = later(250) { moveGap(target) }
                         }
                     }
                 DragEvent.ACTION_DROP -> {
@@ -1157,9 +1165,14 @@ fun MainActivity.openFolderWindow(
                         homeMenus
                             .screenRect(if (full) grid else card)
                             .contains(at.left + e.x.toInt(), at.top + e.y.toInt())
-                    )
+                    ) {
                         stay()
-                    else if (leave == null)
+                        // On the window's edge beside its pages: as at the pages' own edge, the page turns.
+                        pager?.let { p ->
+                            val r = homeMenus.screenRect(p)
+                            drag.edgeFlip(p, at.left + e.x - r.left, r.width())
+                        }
+                    } else if (leave == null)
                         leave =
                             later(400) {
                                 leave = null

@@ -323,6 +323,7 @@ class Workspace(context: Context) : ViewGroup(context) {
         val y = pointer.y
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                val sliding = anim?.isRunning == true
                 anim?.cancel()
                 // A wrap stopped short is drawn at whichever end its mostly shown page really is, so the finger can
                 // take it on either way.
@@ -333,7 +334,11 @@ class Workspace(context: Context) : ViewGroup(context) {
                 downX = x
                 downY = y
                 startScroll = scrollX
-                mode = NONE
+                // As Launcher3: a touch on pages still sliding catches them, so a tap stops the slide instead of
+                // landing on whatever icon is passing under the finger (L4-02). It's not yet a claim on home's touch.
+                val off = if (width > 0) scrollX.mod(width) else 0
+                mode = if (sliding && minOf(off, width - off) > pageSlop / 3) HORIZONTAL else NONE
+                if (mode == HORIZONTAL) fromPage = (scrollX / width.toFloat()).roundToInt()
                 velocity?.recycle()
                 velocity = VelocityTracker.obtain().apply { addMovement(ev) }
                 overviewTouch = onPageTap != null
@@ -348,31 +353,40 @@ class Workspace(context: Context) : ViewGroup(context) {
                     home.whenTouchEnds { home.cancelLater(hold) }
                 }
             }
-            MotionEvent.ACTION_MOVE ->
-                if (mode == NONE) {
-                    val dx = abs(x - downX)
-                    val dy = abs(y - downY)
-                    // Sideways on a widget stack: left to the stack, which flips its widgets.
-                    if (dx > pageSlop && dx > dy && itemAt(downX, downY)?.first is WidgetStack) mode = CHILD
-                    else if (dx > pageSlop && dx > dy) {
-                        // The page starts moving from where the finger is now, not jumping the slop it took to decide.
-                        mode = HORIZONTAL
-                        fromPage =
-                            when {
-                                wraps && scrollX < 0 -> 0
-                                wraps && scrollX > (childCount - 1) * width -> childCount - 1
-                                else -> current
-                            }
-                        startScroll += (x - downX).toInt()
-                        parent?.requestDisallowInterceptTouchEvent(true)
-                    }
-                    // Up or down first: not a page turn, whoever takes it.
-                    else if (dy > slop && dy > dx) mode = CHILD
-                }
+            MotionEvent.ACTION_MOVE -> if (mode == NONE) decide(x, y)
             MotionEvent.ACTION_UP,
-            MotionEvent.ACTION_CANCEL -> finish(ev)
+            MotionEvent.ACTION_CANCEL -> {
+                // An injected swipe can bring its UP with no MOVE before it: judged like a move, so it turns the page
+                // instead of clicking the icon under its DOWN, far away (L4-02).
+                if (mode == NONE && ev.actionMasked == MotionEvent.ACTION_UP) decide(x, y)
+                val turned = mode == HORIZONTAL
+                finish(ev)
+                return turned
+            }
         }
         return mode == HORIZONTAL
+    }
+
+    /** Whose touch it is, once the finger at ([x], [y]) has gone past a slop. */
+    private fun decide(x: Float, y: Float) {
+        val dx = abs(x - downX)
+        val dy = abs(y - downY)
+        // Sideways on a widget stack: left to the stack, which flips its widgets.
+        if (dx > pageSlop && dx > dy && itemAt(downX, downY)?.first is WidgetStack) mode = CHILD
+        else if (dx > pageSlop && dx > dy) {
+            // The page starts moving from where the finger is now, not jumping the slop it took to decide.
+            mode = HORIZONTAL
+            fromPage =
+                when {
+                    wraps && scrollX < 0 -> 0
+                    wraps && scrollX > (childCount - 1) * width -> childCount - 1
+                    else -> current
+                }
+            startScroll += (x - downX).toInt()
+            parent?.requestDisallowInterceptTouchEvent(true)
+        }
+        // Up or down first: not a page turn, whoever takes it.
+        else if (dy > slop && dy > dx) mode = CHILD
     }
 
     private fun finish(ev: MotionEvent) {
