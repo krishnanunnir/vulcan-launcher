@@ -850,7 +850,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="move_right">Nach rechts verschieben</string>
     <string name="app_unavailable">%1$s kann momentan nicht geöffnet werden. Möglicherweise ist die App deaktiviert. Siehe App-Info.</string>
     <string name="backup_empty">Die Datei ist leer. Die Sicherung wurde möglicherweise nicht vollständig gespeichert.</string>
-    <string name="backup_other_launcher">Sicherung eines anderen Launchers: Verwende unten „Importieren“.</string>
+    <string name="backup_other_launcher">Diese Sicherung stammt von einem anderen Launcher. Verwende stattdessen „Aus anderem Launcher importieren“.</string>
     <string name="backup_newer">Mit einer neueren Vulcan-Version erstellt. Aktualisiere Vulcan, um die Sicherung wiederherzustellen.</string>
     <plurals name="dock_icons_summary">
         <item quantity="one">%1$d Symbol · %2$d dp</item>
@@ -1059,4 +1059,20 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="open_website_info">Eine Webadresse im Browser öffnen</string>
     <string name="open_website_hint">https://example.com</string>
     <string name="open_website_invalid">Gib eine gültige Webadresse ein, die mit http:// oder https:// beginnt</string>
+    <string name="import_damaged">Die Datei ist beschädigt oder unvollständig. Kopiere sie erneut.</string>
+    <string name="import_unreadable">Vulcan kann diese Sicherung von %1$s nicht lesen.</string>
+    <string name="review_kept_rest">Die übrigen Vulcan-Einstellungen bleiben unverändert.</string>
+    <string name="review_row_icons">Geänderte Symbole</string>
+    <string name="review_labels_home">Startbildschirm: %1$s</string>
+    <string name="review_labels_dock">Dock: %1$s</string>
+    <string name="review_no_room">Auf dem Vulcan-Startbildschirm ist dafür nicht genug Platz.</string>
+    <string name="review_wallpaper">Vulcan behält das aktuelle Hintergrundbild deines Telefons bei.</string>
+    <string name="review_damaged">Ein Teil dieser Sicherung ist beschädigt. Daher werden einige Daten nicht wiederhergestellt. Prüfe die Vorschau vor dem Import.</string>
+    <plurals name="review_shortcuts">
+        <item quantity="one">%1$d App-Verknüpfung</item>
+        <item quantity="other">%1$d App-Verknüpfungen</item>
+    </plurals>
+    <string name="review_shortcut_kind">Vulcan kann diese Art von App-Verknüpfung nicht öffnen.</string>
+    <string name="icon_size_fits">Die Symbole werden in deinem Raster (%2$d × %3$d) mit %1$d dp angezeigt. Weniger Spalten oder Zeilen sowie deaktivierte Beschriftungen schaffen Platz für größere Symbole.</string>
+    <string name="dock_icon_size_fits">Die Symbole werden in deinem Dock mit %1$d dp angezeigt (%2$d Spalten). Weniger Spalten schaffen Platz für größere Symbole.</string>
 </resources>
