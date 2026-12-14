@@ -882,13 +882,11 @@ class Drawer(private val a: MainActivity) {
         verticalSpacing = if (style == DrawerStyle.LIST) (16 * a.dp).toInt() else 0
         // The paged style's results: no side padding, as its pages have none, so the columns stay where they were.
         val side = if (style == DrawerStyle.PAGES) 0 else ((if (bottomBar) 12 else 8) * a.dp).toInt()
-        // Room at the end for the letter index (#47). Mirror on the start for 3–6 column grids so icons stay centered.
-        val endPad = if (letterIndex) (28 * a.dp).toInt() else side
-        val startPad = if (letterIndex && style != DrawerStyle.LIST && cols <= 6) endPad else side
+        // Room at the end (the right, or the left in right-to-left languages) for the letter index.
         setPaddingRelative(
-            startPad,
+            side,
             (if (bottomBar) 16 * a.dp else 8 * a.dp).toInt(),
-            endPad,
+            if (letterIndex) (28 * a.dp).toInt() else side,
             (8 * a.dp).toInt(),
         )
         clipToPadding = false
@@ -1660,12 +1658,10 @@ class Drawer(private val a: MainActivity) {
         val side = ((if (bottomBar) 12 else 8) * a.dp).toInt()
         frequentRow.addView(
             LinearLayout(a).apply {
-                val endPad = if (letterIndex) (28 * a.dp).toInt() else side
-                val startPad = if (letterIndex && style != DrawerStyle.LIST && cols <= 6) endPad else side
                 setPaddingRelative(
-                    startPad,
+                    side,
                     (8 * a.dp).toInt(),
-                    endPad,
+                    if (letterIndex) (28 * a.dp).toInt() else side,
                     (8 * a.dp).toInt(),
                 )
                 clipToPadding = false // a top badge pokes into the padding

@@ -79,7 +79,6 @@ fun MainActivity.clockView() =
         }
         // Appliance: date and status on one printed legend line ("MON 19 OCT · CHARGED"); otherwise two lines.
         val legend = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-        val minTouch = (48 * dp).toInt()
         legend.addView(
             TextClock(context).apply {
                 if (big) {
@@ -88,13 +87,12 @@ fun MainActivity.clockView() =
                     textSize = 13f
                     letterSpacing = 0.12f
                     isAllCaps = true
+                    setPadding(0, (6 * dp).toInt(), 0, 0)
                 } else {
                     format12Hour = datePattern("EEEEdMMMM")
                     format24Hour = format12Hour
                     textSize = 22f
                 }
-                gravity = Gravity.CENTER_VERTICAL
-                minHeight = minTouch
                 maxLines = 1
                 setTextColor(color)
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
@@ -110,17 +108,17 @@ fun MainActivity.clockView() =
             TextView(context).apply {
                 tag = "status"
                 textSize = if (big) 13f else 15f
-                gravity = Gravity.CENTER_VERTICAL
-                minHeight = minTouch
                 if (big) {
                     letterSpacing = 0.12f
                     isAllCaps = true
                     typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-                }
+                    setPadding(0, (6 * dp).toInt(), 0, 0)
+                } else setPadding(0, (2 * dp).toInt(), 0, 0)
                 setTextColor(if (big) color else color and 0xFFFFFF or 0xD9000000.toInt())
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 look()
+                setOnLongClickListener(hold)
             },
             LinearLayout.LayoutParams(-2, -2),
         )
@@ -185,9 +183,6 @@ class Glance(private val a: MainActivity) {
             line.text = if (text != null && c.tag == true) " · $text" else text
             line.visibility = if (text == null) View.GONE else View.VISIBLE
             line.setOnClickListener(tap?.let { f -> View.OnClickListener { f() } })
-            line.isClickable = tap != null
-            line.setOnLongClickListener(if (tap != null) View.OnLongClickListener { c.performLongClick() } else null)
-            line.isLongClickable = tap != null
         }
     }
 }
