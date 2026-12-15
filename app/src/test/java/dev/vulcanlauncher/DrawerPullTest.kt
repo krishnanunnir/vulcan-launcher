@@ -8,8 +8,10 @@ import dev.vulcanlauncher.drawer.layoutTabChips
 import dev.vulcanlauncher.drawer.pagedTabSwipe
 import dev.vulcanlauncher.drawer.swipeDuration
 import dev.vulcanlauncher.drawer.swipedTab
+import dev.vulcanlauncher.home.edgeFlipDirection
 import dev.vulcanlauncher.home.indicatorSpacing
 import dev.vulcanlauncher.home.releasePage
+import dev.vulcanlauncher.home.releaseVelocity
 import dev.vulcanlauncher.home.rubberBand
 import dev.vulcanlauncher.home.snapDuration
 import dev.vulcanlauncher.home.unwrap
@@ -61,6 +63,52 @@ class PagingTest {
         assertEquals(0, releasePage(0, 0.35f, 100f, 500f)) // slow release short of 40%: back
         assertEquals(0, releasePage(1, 0.55f, 100f, 500f)) // dragged back from 1 past 40%: on to 0
         assertEquals(0, releasePage(0, -0.1f, 100f, 500f)) // released in edge overscroll
+    }
+
+    @Test
+    fun flingDuringSettleAdvancesFromTargetedPage() {
+        // Settling 0 -> 1 (from=1), caught anywhere in (0, 1): a second forward fling moves on to 2.
+        assertEquals(2, releasePage(1, 0.35f, -2000f, 500f, startPos = 0.35f))
+        assertEquals(2, releasePage(1, 0.85f, -2000f, 500f, startPos = 0.65f))
+        assertEquals(2, releasePage(1, 0.98f, -2000f, 500f, startPos = 0.98f))
+        assertEquals(2, releasePage(1, 1.30f, -2000f, 500f, startPos = 0.65f))
+        // Settling 2 -> 1 (from=1), caught in (1, 2): a second backward fling moves on to 0.
+        assertEquals(0, releasePage(1, 1.45f, 2000f, 500f, startPos = 1.45f))
+        assertEquals(0, releasePage(1, 1.15f, 2000f, 500f, startPos = 1.45f))
+        // Reversing mid-settle: settling 0 -> 1 flung back returns to 0; dragged past 1 and flung back returns to 1.
+        assertEquals(0, releasePage(1, 0.65f, 2000f, 500f, startPos = 0.65f))
+        assertEquals(1, releasePage(1, 1.35f, 2000f, 500f, startPos = 0.65f))
+        // Catching mid-settle and tapping (no drag, no fling) settles to the nearest page.
+        assertEquals(1, releasePage(1, 0.55f, 0f, 500f, startPos = 0.55f))
+        assertEquals(0, releasePage(1, 0.35f, 0f, 500f, startPos = 0.35f))
+        // Slow drag more than a page: settles to the nearest page unless >40% past the crossed boundary.
+        assertEquals(1, releasePage(0, 1.20f, 0f, 500f, startPos = 0f))
+        assertEquals(2, releasePage(0, 1.45f, 0f, 500f, startPos = 0f))
+    }
+
+    @Test
+    fun edgeFlipDirectionChecksZoneAndBounds() {
+        assertEquals(0, edgeFlipDirection(500f, 1000, current = 1, count = 4, infinite = false))
+        assertEquals(-1, edgeFlipDirection(50f, 1000, current = 1, count = 4, infinite = false))
+        assertEquals(1, edgeFlipDirection(950f, 1000, current = 1, count = 4, infinite = false))
+        // Non-infinite stops at the first and last page; infinite keeps turning across the seam.
+        assertEquals(0, edgeFlipDirection(50f, 1000, current = 0, count = 4, infinite = false))
+        assertEquals(0, edgeFlipDirection(950f, 1000, current = 3, count = 4, infinite = false))
+        assertEquals(-1, edgeFlipDirection(50f, 1000, current = 0, count = 4, infinite = true))
+        assertEquals(1, edgeFlipDirection(950f, 1000, current = 3, count = 4, infinite = true))
+        // Single page or unlaid-out width never flips.
+        assertEquals(0, edgeFlipDirection(950f, 1000, current = 0, count = 1, infinite = true))
+        assertEquals(0, edgeFlipDirection(0f, 0, current = 0, count = 4, infinite = true))
+    }
+
+    @Test
+    fun releaseVelocityRecoversUnseenJumpOnUp() {
+        // Real fling already tracked by VelocityTracker: kept untouched.
+        assertEquals(-3000f, releaseVelocity(-3000f, 500f, -10f, 16L, 42), 0.1f)
+        // Real slow drag that paused before lifting: unseen jump is tiny, so 0 velocity is kept.
+        assertEquals(0f, releaseVelocity(0f, 500f, -5f, 100L, 42), 0.1f)
+        // Injected swipe with 0 MOVEs or a t=0 MOVE at downX: VelocityTracker saw 0, UP jumped -650 px in 60 ms.
+        assertEquals(-650f * 1000f / 60f, releaseVelocity(0f, 500f, -650f, 60L, 42), 1f)
     }
 
     @Test

@@ -969,10 +969,19 @@ class MainActivity : VulcanActivity() {
             // does.
             setOnDragListener { v, e ->
                 if (e.localState !is PageMove) drag.trackDrag(v, e)
-                if (e.action == DragEvent.ACTION_DRAG_LOCATION && drag.spring > 0f) {
-                    val r = Rect().also(workspace::getHitRect)
-                    if (e.y >= r.top && e.y <= r.bottom && (e.x < r.left || e.x > r.right))
-                        drag.edgeFlip(workspace, if (e.x < r.left) 0f else workspace.width.toFloat(), workspace.width)
+                when (e.action) {
+                    DragEvent.ACTION_DRAG_LOCATION -> {
+                        val r = Rect().also(workspace::getHitRect)
+                        if (drag.spring > 0f && e.y >= r.top && e.y <= r.bottom && (e.x < r.left || e.x > r.right))
+                            drag.edgeFlip(
+                                workspace,
+                                if (e.x < r.left) 0f else workspace.width.toFloat(),
+                                workspace.width,
+                            )
+                        else drag.cancelEdgeFlip()
+                    }
+                    DragEvent.ACTION_DROP,
+                    DragEvent.ACTION_DRAG_ENDED -> drag.cancelEdgeFlip()
                 }
                 e.action != DragEvent.ACTION_DROP
             }

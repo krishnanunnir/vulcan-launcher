@@ -23,23 +23,34 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * The page a released swipe settles on, by Launcher3's rule. [pos]: scroll position in pages; [from]: the page the
- * swipe started on; [vx]: release velocity (px/s, negative toward the next page). A fling faster than [flingV], or a
- * drag past 40% of a page, moves one page on (a fling's direction wins); flung back against a long drag, it returns.
- * Else the nearest.
+ * Effective release velocity (px/s) for a touch ending on UP. Android's [VelocityTracker] ignores ACTION_UP, so an
+ * injected swipe whose MOVE events didn't cover the stroke (0 MOVEs, or a zero-displacement MOVE at t=0) reports
+ * [trackedVx] near 0 even though the finger jumped [unseenDx] px between the last MOVE/DOWN and UP. When [trackedVx]
+ * wouldn't trigger a fling on its own and the unseen jump exceeds [pageSlop], derive speed from that final stroke.
  */
-fun releasePage(from: Int, pos: Float, vx: Float, flingV: Float): Int {
-    val base = if (pos >= from) floor(pos).toInt() else ceil(pos).toInt() // the page being left
-    val delta = pos - base
+fun releaseVelocity(trackedVx: Float, flingV: Float, unseenDx: Float, dtMs: Long, pageSlop: Int): Float =
+    if (abs(trackedVx) <= flingV && abs(unseenDx) > pageSlop) unseenDx * 1000f / maxOf(1L, dtMs) else trackedVx
+
+/**
+ * The page a released swipe settles on, by Launcher3's rule. [pos]: scroll position in pages; [from]: the page the
+ * swipe started on (or was settling toward); [startPos]: scroll position when the touch began; [vx]: release velocity
+ * (px/s, negative toward the next page). A fling faster than [flingV] advances from [from] (or cancels a drag pulled
+ * back against it); a slow drag past 40% of a page moves one page on. Else the nearest.
+ */
+fun releasePage(from: Int, pos: Float, vx: Float, flingV: Float, startPos: Float = from.toFloat()): Int {
     val fling = abs(vx) > flingV
-    val significant = abs(delta) > 0.4f
-    if (!fling && !significant) return pos.roundToInt()
-    val forward = if (fling) vx < 0 else delta > 0
-    return when {
-        fling && significant && forward != (delta > 0) -> base
-        forward -> if (delta < 0) base else base + 1
-        else -> if (delta > 0) base else base - 1
+    if (fling) {
+        val forward = vx < 0
+        return if (forward) {
+            if (pos < minOf(from.toFloat(), startPos)) ceil(pos).toInt() else maxOf(from + 1, floor(pos).toInt() + 1)
+        } else {
+            if (pos > maxOf(from.toFloat(), startPos)) floor(pos).toInt() else minOf(from - 1, ceil(pos).toInt() - 1)
+        }
     }
+    val base = if (pos >= startPos) floor(pos).toInt() else ceil(pos).toInt() // the page being left
+    val delta = pos - base
+    if (abs(pos - startPos) <= 0.4f || abs(delta) <= 0.4f) return pos.roundToInt()
+    return if (delta > 0) base + 1 else base - 1
 }
 
 /**
@@ -167,6 +178,7 @@ class Workspace(context: Context) : ViewGroup(context) {
     private val minFling = 250 * density
     private val minSnapV = 1500 * density
     private var fromPage = 0
+    private var targetSlot = 0
     // Android 12+: Launcher3's stretch at the first and last page. Earlier versions keep the rubber band.
     private val stretch = Build.VERSION.SDK_INT >= 31
     private val edgeLeft = EdgeEffect(context)
@@ -175,7 +187,10 @@ class Workspace(context: Context) : ViewGroup(context) {
     private var pulledRight = 0f
     private var downX = 0f
     private var downY = 0f
+    private var downScroll = 0
     private var startScroll = 0
+    private var lastMoveX = 0f
+    private var lastMoveTime = 0L
     private var mode = NONE
     private var velocity: VelocityTracker? = null
     private var handledDown = -1L
@@ -229,11 +244,13 @@ class Workspace(context: Context) : ViewGroup(context) {
                 childCount -> 0
                 else -> slot
             }
+        targetSlot = slot
         anim?.cancel()
         val end = current * width
         val destination = slot * width
         if (wraps) scrollTo(unwrap(scrollX, destination, childCount, width), 0)
         if (!animate || width == 0 || scrollX == destination) {
+            targetSlot = current
             scrollTo(end, 0)
             return
         }
@@ -244,6 +261,7 @@ class Workspace(context: Context) : ViewGroup(context) {
                 // The real and translated pages coincide here. A cancelled animator never commits a stale destination.
                 addUpdateListener {
                     val x = it.animatedValue as Int
+                    if (x == destination) targetSlot = current
                     scrollTo(if (x == destination) end else x, 0)
                 }
                 start()
@@ -328,17 +346,24 @@ class Workspace(context: Context) : ViewGroup(context) {
                 // A wrap stopped short is drawn at whichever end its mostly shown page really is, so the finger can
                 // take it on either way.
                 if (wraps && width > 0) {
+                    val prev = scrollX
                     val near = (scrollX + width / 2).floorDiv(width).mod(childCount) * width
-                    scrollTo(unwrap(scrollX, near, childCount, width), 0)
+                    val next = unwrap(prev, near, childCount, width)
+                    scrollTo(next, 0)
+                    if (next != prev) targetSlot += (next - prev) / width
                 }
                 downX = x
                 downY = y
+                downScroll = scrollX
                 startScroll = scrollX
+                lastMoveX = x
+                lastMoveTime = ev.eventTime
                 // As Launcher3: a touch on pages still sliding catches them, so a tap stops the slide instead of
-                // landing on whatever icon is passing under the finger (L4-02). It's not yet a claim on home's touch.
+                // landing on whatever icon is passing under the finger (L4-02), and a fling advances from the page
+                // already targeted rather than where the scroll happened to be caught.
                 val off = if (width > 0) scrollX.mod(width) else 0
                 mode = if (sliding && minOf(off, width - off) > pageSlop / 3) HORIZONTAL else NONE
-                if (mode == HORIZONTAL) fromPage = (scrollX / width.toFloat()).roundToInt()
+                if (mode == HORIZONTAL) fromPage = if (wraps) targetSlot else current
                 velocity?.recycle()
                 velocity = VelocityTracker.obtain().apply { addMovement(ev) }
                 overviewTouch = onPageTap != null
@@ -353,14 +378,18 @@ class Workspace(context: Context) : ViewGroup(context) {
                     home.whenTouchEnds { home.cancelLater(hold) }
                 }
             }
-            MotionEvent.ACTION_MOVE -> if (mode == NONE) decide(x, y)
+            MotionEvent.ACTION_MOVE -> {
+                lastMoveX = x
+                lastMoveTime = ev.eventTime
+                if (mode == NONE) decide(x, y)
+            }
             MotionEvent.ACTION_UP,
             MotionEvent.ACTION_CANCEL -> {
-                // An injected swipe can bring its UP with no MOVE before it: judged like a move, so it turns the page
-                // instead of clicking the icon under its DOWN, far away (L4-02).
-                if (mode == NONE && ev.actionMasked == MotionEvent.ACTION_UP) {
-                    decide(x, y)
-                    if (mode == HORIZONTAL && childCount > 0) {
+                // An injected swipe can bring its UP with no MOVE (or a zero-displacement MOVE at t=0): judge it like a
+                // move and advance scrollX once so it turns the page instead of clicking an icon (L4-02, F236-18).
+                if (ev.actionMasked == MotionEvent.ACTION_UP) {
+                    if (mode == NONE) decide(x, y)
+                    if (mode == HORIZONTAL && childCount > 0 && abs(x - lastMoveX) > pageSlop) {
                         val max = (childCount - 1) * width
                         val next = (startScroll - (x - downX)).toInt()
                         scrollTo(if (wraps) next.coerceIn(-width, max + width) else next.coerceIn(0, max), 0)
@@ -385,8 +414,9 @@ class Workspace(context: Context) : ViewGroup(context) {
             mode = HORIZONTAL
             fromPage =
                 when {
-                    wraps && scrollX < 0 -> 0
-                    wraps && scrollX > (childCount - 1) * width -> childCount - 1
+                    wraps && scrollX < 0 && targetSlot >= 0 -> 0
+                    wraps && scrollX > (childCount - 1) * width && targetSlot <= childCount - 1 -> childCount - 1
+                    wraps -> targetSlot
                     else -> current
                 }
             // Offset only by the slop it took to decide, not the full delta (a late MOVE under load must not discard
@@ -401,18 +431,22 @@ class Workspace(context: Context) : ViewGroup(context) {
     private fun finish(ev: MotionEvent) {
         val tracker = velocity
         tracker?.computeCurrentVelocity(1000)
-        val vx = tracker?.xVelocity ?: 0f
         val dx = pointer.x - downX
         val last = childCount - 1
         // A touch taken away (CANCEL: the system drag starting, a parent stepping in) settles the page but is no
         // gesture (#129).
         val up = ev.actionMasked == MotionEvent.ACTION_UP
+        val trackedVx = tracker?.xVelocity ?: 0f
+        val unseen = pointer.x - lastMoveX
+        val vx =
+            if (up) releaseVelocity(trackedVx, flingV, unseen, ev.eventTime - lastMoveTime, pageSlop) else trackedVx
+        val w = maxOf(1, width).toFloat()
         home.cancelLater(hold)
         if (!up && wraps && mode == HORIZONTAL && scrollX !in 0..last * width) snapTo(fromPage)
         else if (onPageTap != null)
             when {
                 mode == HORIZONTAL ->
-                    snapTo(releasePage(fromPage, scrollX / maxOf(1, width).toFloat(), vx, flingV), velocity = vx)
+                    snapTo(releasePage(fromPage, scrollX / w, vx, flingV, downScroll / w), velocity = vx)
                 mode == NONE && ev.actionMasked == MotionEvent.ACTION_UP && overviewTouch ->
                     onPageTap?.invoke(pageAt(pointer.x, pointer.y))
             }
@@ -436,7 +470,7 @@ class Workspace(context: Context) : ViewGroup(context) {
                     onGesture("swipeLeft")
                 }
                 mode == HORIZONTAL ->
-                    snapTo(releasePage(fromPage, scrollX / maxOf(1, width).toFloat(), vx, flingV), velocity = vx)
+                    snapTo(releasePage(fromPage, scrollX / w, vx, flingV, downScroll / w), velocity = vx)
                 width > 0 && scrollX != current * width -> snapTo(current)
             }
         velocity?.recycle()

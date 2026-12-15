@@ -7,7 +7,6 @@ import android.graphics.Point
 import android.graphics.PointF
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
-import android.os.SystemClock
 import android.view.DragEvent
 import android.view.Gravity
 import android.view.MotionEvent
@@ -39,6 +38,21 @@ import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tick
 import kotlin.math.hypot
 
+private const val EDGE_FLIP_MS = 700L
+
+/** -1 near the left edge, +1 near the right edge, 0 anywhere between or when no page lies that way. */
+fun edgeFlipDirection(x: Float, width: Int, current: Int, count: Int, infinite: Boolean): Int {
+    if (width <= 0 || count < 2) return 0
+    val edge = width * 0.06f
+    val dir =
+        when {
+            x < edge -> -1
+            x > width - edge -> 1
+            else -> 0
+        }
+    return if (dir == 0 || (!infinite && current + dir !in 0 until count)) 0 else dir
+}
+
 /** A page held in the overview, being dragged: onto another page they swap places, onto Remove it goes. */
 class PageMove(val index: Int)
 
@@ -49,6 +63,7 @@ class PageMove(val index: Int)
 class DragController(private val a: MainActivity) {
     /** Home was built again: the drag, the shrunk page and the extra pages all belonged to the old views. */
     fun reset() {
+        cancelEdgeFlip()
         wiggles.forEach { it.cancel() }
         wiggles = emptyList()
         dragSource?.alpha = 1f
@@ -142,7 +157,9 @@ class DragController(private val a: MainActivity) {
 
     lateinit var dropBar: LinearLayout
 
-    private var lastEdgeFlip = 0L
+    private var edgeTimer: Runnable? = null
+    private var edgeWs: Workspace? = null
+    private var edgeDir = 0
     var dragSource: View? = null
     private var pageDragging = false
     val dragging: Boolean
@@ -306,6 +323,7 @@ class DragController(private val a: MainActivity) {
     /** For views that cover home (drawer, folder window): follow the drag but never accept the drop. */
     val passDrag = View.OnDragListener { v, e ->
         trackDrag(v, e)
+        if (e.action == DragEvent.ACTION_DRAG_LOCATION || e.action == DragEvent.ACTION_DRAG_ENDED) cancelEdgeFlip()
         e.action != DragEvent.ACTION_DROP
     }
 
@@ -333,6 +351,7 @@ class DragController(private val a: MainActivity) {
                 cell.landing = null
             }
             DragEvent.ACTION_DROP -> {
+                cancelEdgeFlip()
                 a.folderFx.clearHover()
                 return@OnDragListener drop(cell, e.x, e.y, e.localState)
             }
@@ -378,11 +397,13 @@ class DragController(private val a: MainActivity) {
                     val p = e.localState ?: return@setOnDragListener false
                     when (e.action) {
                         DragEvent.ACTION_DRAG_ENTERED -> {
+                            cancelEdgeFlip()
                             look(true)
                             performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                         }
                         DragEvent.ACTION_DRAG_EXITED -> look(false)
-                        DragEvent.ACTION_DROP ->
+                        DragEvent.ACTION_DROP -> {
+                            cancelEdgeFlip()
                             when (kind) {
                                 "remove" ->
                                     when (p) {
@@ -403,7 +424,9 @@ class DragController(private val a: MainActivity) {
                                     }
                                 "uninstall" -> appOf(p)?.let { a.uninstall(it) }
                             }
+                        }
                         DragEvent.ACTION_DRAG_ENDED -> {
+                            cancelEdgeFlip()
                             look(false)
                             dragEnded()
                         }
@@ -511,6 +534,7 @@ class DragController(private val a: MainActivity) {
         )
 
     fun dragEnded() {
+        cancelEdgeFlip()
         a.folderFx.clearHover()
         val src = dragSource ?: return // ENDED can fan out to several listeners; first one wins
         dragSource = null
@@ -680,10 +704,13 @@ class DragController(private val a: MainActivity) {
         if (isDock(cell.page)) return false
         when (e.action) {
             DragEvent.ACTION_DRAG_LOCATION -> edgeFlip(a.workspace, e.x, cell.width)
-            DragEvent.ACTION_DROP ->
+            DragEvent.ACTION_DROP -> {
+                cancelEdgeFlip()
                 if (homeState == HomeState.OVERVIEW && cell !== plusPage && cell.page != m.index)
                     a.later { a.movePageTo(m.index, cell.page) { a.workspace.snapTo(cell.page) } }
+            }
             DragEvent.ACTION_DRAG_ENDED -> {
+                cancelEdgeFlip()
                 pageDragging = false
                 dropBar.visibility = View.GONE
                 a.pages.forEach { it.alpha = 1f }
@@ -762,13 +789,45 @@ class DragController(private val a: MainActivity) {
         a.workspace.snapTo(show, animate = false)
     }
 
-    /** Holding a drag near the left/right edge flips to the neighbouring page. */
+    /** Stops any pending edge-flip alarm when a drag leaves the edge zone or ends. */
+    fun cancelEdgeFlip() {
+        a.cancelLater(edgeTimer)
+        edgeTimer = null
+        edgeWs = null
+        edgeDir = 0
+    }
+
+    /**
+     * Holding a drag near the left/right edge flips to the neighbouring page after a dwell, and re-arms every 700 ms
+     * while held still in the edge zone (as Launcher3's scroll alarm).
+     */
     fun edgeFlip(ws: Workspace, x: Float, width: Int) {
-        val now = SystemClock.uptimeMillis()
-        if (now - lastEdgeFlip < 700 || ws.childCount < 2) return
-        val edge = width * 0.06f
-        if (x < edge) ws.snapTo(ws.current - 1) else if (x > width - edge) ws.snapTo(ws.current + 1) else return
-        lastEdgeFlip = now
+        val dir = edgeFlipDirection(x, width, ws.current, ws.childCount, ws.infinite)
+        if (dir == 0) {
+            cancelEdgeFlip()
+            return
+        }
+        if (edgeTimer != null && edgeWs === ws && edgeDir == dir) return
+        cancelEdgeFlip()
+        edgeWs = ws
+        edgeDir = dir
+        fun arm() {
+            edgeTimer =
+                a.later(EDGE_FLIP_MS) {
+                    edgeTimer = null
+                    if (!dragging || !ws.isAttachedToWindow || !ws.isShown) {
+                        cancelEdgeFlip()
+                        return@later
+                    }
+                    if (!ws.infinite && ws.current + dir !in 0 until ws.childCount) {
+                        cancelEdgeFlip()
+                        return@later
+                    }
+                    ws.snapTo(ws.current + dir)
+                    if (ws.infinite || ws.current + dir in 0 until ws.childCount) arm() else cancelEdgeFlip()
+                }
+        }
+        arm()
     }
 
     fun appOf(p: Any?): App? =

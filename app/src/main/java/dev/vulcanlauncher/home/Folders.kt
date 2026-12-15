@@ -968,7 +968,13 @@ fun MainActivity.openFolderWindow(
                     }
                 DragEvent.ACTION_DROP -> {
                     if (!drag.dragMoved || gap < 0) return@setOnDragListener false
+                    drag.cancelEdgeFlip()
                     stopShuffle()
+                    // Re-read the drop cell: a still finger held through a timer edge flip may drop without another
+                    // LOCATION event on the new page.
+                    val (x, y) = hostCell.cellAt(e.x, e.y)
+                    val maxSlot = minOf(offset + pageSize - 1, order.size - 1)
+                    target = (offset + y * cols + x).coerceIn(offset, maxOf(offset, maxSlot))
                     moveGap(target)
                     order[gap]?.alpha = 1f
                     val list = reorder(from, gap)
@@ -978,6 +984,7 @@ fun MainActivity.openFolderWindow(
                 }
                 // Only the view that took the drop hears ENDED.
                 DragEvent.ACTION_DRAG_ENDED -> {
+                    drag.cancelEdgeFlip()
                     stopShuffle()
                     stay()
                     // Released off the grid (on the name, say): the icons shuffled on the way go back to the saved
@@ -1178,6 +1185,7 @@ fun MainActivity.openFolderWindow(
             // Off the folder (off the grid when full screen) for a moment, a reorderable icon leaves it for the home
             // screen.
             setOnDragListener { v, e ->
+                drag.trackDrag(v, e, keepOverlay = reorder != null)
                 if (reorder != null && drag.dragMoved && e.action == DragEvent.ACTION_DRAG_LOCATION) {
                     val at = homeMenus.screenRect(v)
                     stopShuffle()
@@ -1192,16 +1200,21 @@ fun MainActivity.openFolderWindow(
                             val r = homeMenus.screenRect(p)
                             drag.edgeFlip(p, at.left + e.x - r.left, r.width())
                         }
-                    } else if (leave == null)
-                        leave =
-                            later(400) {
-                                leave = null
-                                closeOverlay()
-                                drawerOrNull?.hide(animate = false)
-                                drag.liftDrag()
-                            }
+                    } else {
+                        drag.cancelEdgeFlip()
+                        if (leave == null)
+                            leave =
+                                later(400) {
+                                    leave = null
+                                    drag.cancelEdgeFlip()
+                                    closeOverlay()
+                                    drawerOrNull?.hide(animate = false)
+                                    drag.liftDrag()
+                                }
+                    }
+                } else if (e.action == DragEvent.ACTION_DROP || e.action == DragEvent.ACTION_DRAG_ENDED) {
+                    drag.cancelEdgeFlip()
                 }
-                drag.trackDrag(v, e, keepOverlay = reorder != null)
                 e.action != DragEvent.ACTION_DROP
             }
             addView(
