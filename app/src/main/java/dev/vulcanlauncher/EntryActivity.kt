@@ -25,17 +25,61 @@ class EntryActivity : Activity() {
         /** The icon shortcut "Default home app" (shortcuts.xml). */
         const val HOME_SETTINGS = "dev.vulcanlauncher.action.HOME_SETTINGS"
 
-        /** The settings page to open and the name of the backup opened, until home next shows. */
-        private var pending: Pair<String, String?>? = null
+        private val OPEN_NAME = Regex("open-[0-9a-f-]+\\.tmp")
+        private val clearedOnStart = java.util.concurrent.atomic.AtomicBoolean(false)
 
-        fun take() = pending.also { pending = null }
+        /** One incoming backup open request handed from [EntryActivity] to [MainActivity] -> [SettingsActivity]. */
+        data class Pending(val page: String, val name: String?, val file: String?)
 
-        /** The backup last opened, copied once out of the app that sent it. */
-        fun opened(context: Context) = File(context.cacheDir, "backup-open")
+        /** The settings page to open and the backup opened (display name + cache filename), until home next shows. */
+        @Volatile private var pending: Pending? = null
+
+        fun take(): Pending? = pending.also { pending = null }
+
+        private fun openDir(context: Context): File {
+            val d = File(context.cacheDir, "backup-open")
+            // Upgrade from older builds that wrote a single regular file named "backup-open".
+            if (d.isFile) d.delete()
+            d.mkdirs()
+            return d
+        }
+
+        /** One unique temp file inside `cache/backup-open/` so concurrent opens never delete each other's copy. */
+        fun opened(context: Context, fileName: String): File? =
+            if (OPEN_NAME.matches(fileName)) File(openDir(context), fileName) else null
+
+        /** Deletes a single incoming backup copy off the UI thread. */
+        fun deleteAsync(context: Context, fileName: String?) {
+            if (fileName == null || !OPEN_NAME.matches(fileName)) return
+            val app = context.applicationContext
+            Thread { runCatching { opened(app, fileName)?.delete() } }.start()
+        }
+
+        /**
+         * Cleans up leftover `cache/backup-open/` copies once per cold process start (e.g. after process death while a
+         * restore confirmation was showing), preserving any file currently queued in [pending].
+         */
+        fun clearStaleOnStart(context: Context) {
+            if (!clearedOnStart.compareAndSet(false, true)) return
+            val keep = pending?.file
+            val d = File(context.cacheDir, "backup-open")
+            if (d.isFile) d.delete() else d.listFiles()?.forEach { if (it.name != keep) it.delete() }
+        }
     }
 
     private val l10n = L10n.Holder()
     private var localeOverride: String? = null
+    private var left = false
+
+    override fun onStart() {
+        super.onStart()
+        left = false
+    }
+
+    override fun onStop() {
+        left = true
+        super.onStop()
+    }
 
     // As VulcanActivity: Android 12 and older keep the app language in Vulcan's own data.
     override fun attachBaseContext(newBase: Context) {
@@ -86,6 +130,7 @@ class EntryActivity : Activity() {
         // a small progress dialog would cover both if people open big backups from the cloud.
         val app = applicationContext
         val tooLarge = getString(R.string.backup_too_large)
+        val fileName = "open-${java.util.UUID.randomUUID()}.tmp"
         Thread {
             val name =
                 runCatching {
@@ -95,21 +140,27 @@ class EntryActivity : Activity() {
                     }
                     .getOrNull()
                     ?.take(200) ?: uri.lastPathSegment.orEmpty().take(200)
+            val target = opened(app, fileName)!!
             val copied = runCatching {
                 val input = app.contentResolver.openInputStream(uri) ?: throw IOException()
                 // Four times a backup's cap, as readArchive reads a zip; restoreBackup holds a Vulcan backup to one.
-                input.use { i -> opened(app).outputStream().use { i.copyAtMost(it, 4 * MAX_BACKUP_BYTES, tooLarge) } }
+                input.use { i -> target.outputStream().use { i.copyAtMost(it, 4 * MAX_BACKUP_BYTES, tooLarge) } }
             }
             runOnUiThread {
-                // Left with Back while a slow app sent the file: settings mustn't open later out of the blue.
-                if (isFinishing || isDestroyed) return@runOnUiThread
+                // Left with Back or switched to another app while a slow app sent the file: drop the hand-off so
+                // settings never pops up over another app later.
+                if (left || isFinishing || isDestroyed) {
+                    deleteAsync(app, fileName)
+                    if (!isFinishing && !isDestroyed) finish()
+                    return@runOnUiThread
+                }
                 copied
-                    .onSuccess { openSettings(app, BACKUP, name) }
+                    .onSuccess { openSettings(app, BACKUP, name, fileName) }
                     .onFailure {
-                        opened(app).delete()
+                        deleteAsync(app, fileName)
                         toast(getString(R.string.restore_failed, it.message.orEmpty()))
+                        finish()
                     }
-                finish()
             }
         }
             .start()
@@ -118,8 +169,8 @@ class EntryActivity : Activity() {
     /**
      * Home opens settings at [page] when it next shows (MainActivity.onResume), started first when it isn't running.
      */
-    private fun openSettings(app: Context, page: String, opened: String?) {
-        pending = page to opened
+    private fun openSettings(app: Context, page: String, opened: String?, openedFile: String? = null) {
+        pending = Pending(page, opened, openedFile)
         app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         finish()
     }

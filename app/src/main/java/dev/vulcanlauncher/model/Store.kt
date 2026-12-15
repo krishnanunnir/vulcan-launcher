@@ -425,12 +425,27 @@ class Store(private val context: Context) {
         adoptPages()
     }
 
-    /** The counts were data's "launches" before 0.34, and a backup still holds them there: moved to `usage`. */
+    /**
+     * Launch counts and "Don't suggest" live in `usage`, while backups carry them in `data`: move them over on start
+     * and after a restore.
+     */
     private fun adoptLaunches() {
-        if (!data.contains("launches")) return
-        val old = data.all["launches"] as? String ?: return
-        usage.edit().putString("launches", old).commit()
-        data.edit().remove("launches").commit()
+        if (data.contains("launches")) {
+            (data.all["launches"] as? String)?.let { old ->
+                usage.edit().putString("launches", old).commit()
+                data.edit().remove("launches").commit()
+            }
+        }
+        if (data.contains("unsuggested")) {
+            val raw = data.all["unsuggested"] as? String
+            val set =
+                raw?.let { runCatching { JSONArray(it) }.getOrNull() }
+                    ?.let { a ->
+                        (0 until a.length()).mapNotNull { a.optString(it).takeIf(String::isNotEmpty) }.toSet()
+                    }
+            if (set != null) usage.edit().putStringSet("unsuggested", set).commit()
+            data.edit().remove("unsuggested").commit()
+        }
     }
 
     /** How often each app (by key) was opened. */
@@ -668,7 +683,13 @@ class Store(private val context: Context) {
                         if (k == "nowCustom")
                             runCatching { itemsToJson(itemsFromJson(raw).map(::annotateWidget)) }.getOrDefault(raw)
                         else raw
-                    } + listOfNotNull(usage.getString("launches", null)?.let { "launches" to it }))
+                    } +
+                    listOfNotNull(
+                        usage.getString("launches", null)?.let { "launches" to it },
+                        unsuggested()
+                            .takeIf { it.isNotEmpty() }
+                            ?.let { "unsuggested" to JSONArray(it.sorted()).toString() },
+                    ))
                 .toSortedMap()
         return readableBackup(
                 looks,
@@ -832,7 +853,8 @@ val PASSING_STATE =
 private val LEGACY_CARD_DATA_KEYS = setOf("cards", "cardParams", "cardState")
 
 /** data keys whose stored string value is JSON (not plain user text like allTabName). */
-private val JSON_DATA_KEYS = setOf("hidden", "favourites", "groups", "custom", "launches", "drawerOrder", "nowCustom")
+private val JSON_DATA_KEYS =
+    setOf("hidden", "favourites", "groups", "custom", "launches", "unsuggested", "drawerOrder", "nowCustom")
 
 /** data keys read with getBoolean, which throws on text: on every start, for a hand-edited "hideWorkTab": "on". */
 val DATA_FLAGS =
@@ -1213,7 +1235,13 @@ fun readableBackupFiles(root: JSONObject, cls: (pkg: String, user: Long) -> Stri
         "layout" to layoutFile(items, sub, pages, defaultPage),
         // A phone's own file carries these markers; one written by hand doesn't, and without them the settings it left
         // out would be filled with the defaults of an install from before 0.16 (Looks.adoptDefaults).
-        "looks" to (mapOf("defaults" to "nova", "defaults032" to "on") + looks - PAGE_KEYS),
+        "looks" to
+            (mapOf(
+                "defaults" to "nova",
+                "defaults032" to "on",
+                "defaults0362" to "on",
+                "defaults0362Dock" to "on",
+            ) + looks - PAGE_KEYS),
         "data" to data,
     ) to rejected
 }

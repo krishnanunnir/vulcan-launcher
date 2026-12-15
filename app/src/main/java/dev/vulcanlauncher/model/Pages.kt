@@ -108,7 +108,7 @@ fun Store.editLayout(sub: Int, edit: (PageLayout) -> PageLayout) = save(edit(loa
 fun withoutCustomIcons(items: List<Item>): Pair<List<Item>, Int> {
     var n = 0
     fun reset(i: Item): Item {
-        if (i.icon.isNotEmpty()) n++
+        if (i.icon.isNotEmpty() && !(i.isApp && i.icon == "app:${i.pkg}/${i.cls}")) n++
         val kids = i.children.map(::reset)
         return if (i.icon.isEmpty() && kids == i.children) i else i.copy(icon = "", children = kids)
     }

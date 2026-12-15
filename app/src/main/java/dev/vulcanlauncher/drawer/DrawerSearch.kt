@@ -192,7 +192,12 @@ internal class DrawerSearch(private val a: MainActivity) {
     private fun searchIn(kind: String, intent: Intent, anyName: Int, symbol: String, q: String): List<Drawer.Entry> {
         if (kind !in places) {
             val found = a.packageManager.queryIntentActivities(intent, 0)
-            val one = found.singleOrNull()?.activityInfo
+            // One app can expose several activities for the same action (e.g. YouTube has two SEARCH activities).
+            val one =
+                found
+                    .firstOrNull()
+                    ?.takeIf { found.map { r -> r.activityInfo.packageName }.distinct().size == 1 }
+                    ?.activityInfo
             places[kind] =
                 when {
                     found.isEmpty() -> null
@@ -236,7 +241,7 @@ internal class DrawerSearch(private val a: MainActivity) {
                     searchIn(
                             pkg,
                             Intent(Intent.ACTION_SEARCH).setPackage(pkg).putExtra(android.app.SearchManager.QUERY, q),
-                            R.string.search_maps_any,
+                            R.string.search_video_any,
                             "play",
                             q,
                         )

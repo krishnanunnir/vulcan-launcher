@@ -430,9 +430,12 @@ class MainActivity : VulcanActivity() {
         // Overlap PackageManagerService getActivityList Binder IPC with Store/Looks/widget host initialization.
         val prefetchedApps = AppRepo.prefetchApps(launcherApps, um)
         store = Store(this)
-        // The last backup sent to another app: it has read it by now.
+        // Clean up old sent backups (not freshly shared ones) and any leftover incoming opens from a prior process.
         val app = applicationContext
-        autoBackupWorker.execute { runCatching { BackupProvider.clear(app) } }
+        autoBackupWorker.execute {
+            runCatching { BackupProvider.clearStale(app) }
+            runCatching { EntryActivity.clearStaleOnStart(app) }
+        }
         repo = AppRepo(this, store, launcherApps, um)
         looks = Looks(this)
         looks.adoptDefaults(upgrade = !store.isNew)
@@ -985,25 +988,79 @@ class MainActivity : VulcanActivity() {
 
     /** Remove, App info and Uninstall, shown at the top while an item is dragged. */
     private fun dropBar(): LinearLayout {
-        return LinearLayout(this).apply {
-            visibility = View.GONE
-            gravity = Gravity.CENTER
-            alpha = 0f
-            val p = (12 * dp).toInt()
-            setPadding(p, p, p, p)
-            // As in Launcher3: Remove (Cancel from the drawer), App info for anything from an app, and Uninstall for
-            // apps that can be. Children are found by their place (DragController.startDrag). Each as wide as its
-            // label; weighted, in a bar only as wide as they are, so all three shrink alike when they don't fit
-            // (large text, a narrow screen) instead of the last one being squeezed.
-            // ponytail: then their labels end in "…" beside the icons; icons alone when a label doesn't fit, as in
-            // Launcher3, would read better if large-text users ask.
-            listOf("remove", "info", "uninstall").forEach {
-                addView(
-                    drag.dropTarget(it),
-                    LinearLayout.LayoutParams(-2, (48 * dp).toInt(), 1f).apply { setMargins(p / 2, 0, p / 2, 0) },
-                )
+        val barPad = (12 * dp).toInt()
+        val normalPadH = (16 * dp).toInt()
+        val normalPadEnd = normalPadH * 5 / 4
+        val normalGap = barPad / 2
+        val compactPadH = (8 * dp).toInt()
+        val compactPadEnd = (10 * dp).toInt()
+        val compactGap = (4 * dp).toInt()
+        val minTextPx = 11f * dp
+        val normalTextPx = 14f * resources.displayMetrics.scaledDensity
+        val pillH = (48 * dp).toInt()
+        return object : LinearLayout(this) {
+                override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                    val avail = (MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight).coerceAtLeast(0)
+                    val visible = (0 until childCount).map { getChildAt(it) }.filter { it.visibility == View.VISIBLE }
+                    if (avail > 0 && visible.isNotEmpty()) {
+                        fun applyStyle(
+                            textPx: Float,
+                            padStart: Int,
+                            padEnd: Int,
+                            iconGap: Int,
+                            marginH: Int,
+                            weight: Float,
+                        ) {
+                            for (v in visible) {
+                                val tv = v as TextView
+                                tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, textPx)
+                                tv.setPaddingRelative(padStart, 0, padEnd, 0)
+                                tv.compoundDrawablePadding = iconGap
+                                val lp = tv.layoutParams as LayoutParams
+                                lp.width = if (weight > 0f) 0 else -2
+                                lp.weight = weight
+                                lp.setMargins(marginH, 0, marginH, 0)
+                            }
+                        }
+                        fun naturalTotal(): Int = visible.sumOf { v ->
+                            v.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.makeMeasureSpec(pillH, MeasureSpec.EXACTLY))
+                            val lp = v.layoutParams as LayoutParams
+                            v.measuredWidth + lp.leftMargin + lp.rightMargin
+                        }
+                        // Keep the normal pill size when all visible targets fit; shrink padding and text smoothly on
+                        // narrow screens or extreme font scales so labels stay readable instead of collapsing to "…".
+                        applyStyle(normalTextPx, normalPadH, normalPadEnd, normalPadH / 2, normalGap, 0f)
+                        if (naturalTotal() > avail) {
+                            var size = minOf(normalTextPx, 14f * dp)
+                            applyStyle(size, compactPadH, compactPadEnd, compactGap, compactGap, 0f)
+                            while (size > minTextPx && naturalTotal() > avail) {
+                                size = maxOf(minTextPx, size - dp)
+                                applyStyle(size, compactPadH, compactPadEnd, compactGap, compactGap, 0f)
+                            }
+                            if (naturalTotal() > avail) {
+                                applyStyle(minTextPx, compactPadH, compactPadEnd, compactGap, compactGap, 1f)
+                            }
+                        }
+                    }
+                    super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+                }
             }
-        }
+            .apply {
+                visibility = View.GONE
+                gravity = Gravity.CENTER
+                alpha = 0f
+                elevation = 12 * dp
+                setPadding(barPad, barPad, barPad, barPad)
+                // As in Launcher3: Remove (Cancel from the drawer), App info for anything from an app, and Uninstall
+                // for
+                // apps that can be. Children are found by their place (DragController.startDrag).
+                listOf("remove", "info", "uninstall").forEach {
+                    addView(
+                        drag.dropTarget(it),
+                        LinearLayout.LayoutParams(-2, pillH).apply { setMargins(normalGap, 0, normalGap, 0) },
+                    )
+                }
+            }
     }
 
     /** Home, the drawer and the drop bar stacked, each kept clear of the system bars. */
@@ -1019,10 +1076,21 @@ class MainActivity : VulcanActivity() {
             if (looks.str("statusBar") == "solid")
                 listOf(Gravity.TOP, Gravity.BOTTOM).map { View(this).apply { setBackgroundColor(m3.surface) } to it }
             else emptyList()
+        fun padDropBar() {
+            val base = drag.dropBar.paddingBottom
+            val dockReserve =
+                if (landscape && looks.dockOn && dockBox.visibility == View.VISIBLE)
+                    dockBox.width + if (floatingDock) (14 * dp).toInt() else 0
+                else 0
+            drag.dropBar.setPadding(insets.left + base, insets.top + base, insets.right + base + dockReserve, base)
+        }
+        if (landscape) {
+            dockBox.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> padDropBar() }
+        }
         return HomeRoot(this).apply {
             addView(content)
             solid.forEach { (v, g) -> addView(v, FrameLayout.LayoutParams(-1, 0, g)) }
-            addView(drag.dropBar, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+            addView(drag.dropBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
             setOnApplyWindowInsetsListener { _, ins ->
                 // LAYOUT_STABLE keeps reporting the status bar while it's hidden: only stay clear of a notch then.
                 val top =
@@ -1060,13 +1128,8 @@ class MainActivity : VulcanActivity() {
                     ins.systemWindowInsetBottom,
                     keyboard = kb,
                 )
-                drag.dropBar.setPadding(
-                    drag.dropBar.paddingLeft,
-                    top + drag.dropBar.paddingBottom,
-                    drag.dropBar.paddingRight,
-                    drag.dropBar.paddingBottom,
-                )
                 insets.set(ins.systemWindowInsetLeft, top, ins.systemWindowInsetRight, ins.systemWindowInsetBottom)
+                padDropBar()
                 ins
             }
         }
@@ -1250,7 +1313,7 @@ class MainActivity : VulcanActivity() {
         // rebuild above can't drop it with the views it replaced.
         afterLayout(root) { repo.warm { resumed } }
         // Settings asked for from outside: App info, Vulcan's icon shortcut or a backup opened from another app.
-        EntryActivity.take()?.let { (page, opened) -> showSettings(page, opened = opened) }
+        EntryActivity.take()?.let { showSettings(it.page, opened = it.name, openedFile = it.file) }
     }
 
     /** Takes [items] from the store, where PinActivity may have added something meanwhile. */

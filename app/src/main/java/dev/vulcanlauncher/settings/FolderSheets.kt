@@ -101,7 +101,7 @@ private fun SettingsActivity.folderIconPreviewDrawable(
     hDp: Float,
     onWallpaper: Boolean = false,
 ): Drawable {
-    val resolvedBg = if (bg == "icon") "icon:" + looks.str("shape") else bg
+    val resolvedBg = if (bg == "icon" || bg == "border") "$bg:" + looks.str("shape") else bg
     val icon =
         FolderIcon(
             folderPreviewIcons(),

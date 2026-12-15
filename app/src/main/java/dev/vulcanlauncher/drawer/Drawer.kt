@@ -52,6 +52,7 @@ import dev.vulcanlauncher.model.Surface
 import dev.vulcanlauncher.model.TABS_GROUP
 import dev.vulcanlauncher.model.allTabColor
 import dev.vulcanlauncher.model.allTabName
+import dev.vulcanlauncher.model.dockIndex
 import dev.vulcanlauncher.model.drawerList
 import dev.vulcanlauncher.model.drawerOrdering
 import dev.vulcanlauncher.model.drawerRanks
@@ -1474,7 +1475,9 @@ class Drawer(private val a: MainActivity) {
                                 f.label,
                                 GlyphIcon(a.m3.primaryContainer, a.m3.onPrimaryContainer, symbol = "folder"),
                             ) {
-                                if (!isDock(f.page)) a.workspace.snapTo(f.page, animate = false)
+                                if (isDock(f.page)) {
+                                    if (a.looks.dockOn) a.dock.snapTo(dockIndex(f.page), animate = false)
+                                } else a.workspace.snapTo(f.page, animate = false)
                                 a.openFolder(f)
                             }
                         }

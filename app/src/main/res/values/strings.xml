@@ -610,6 +610,7 @@
     <string name="search_store">Search %1$s for “%2$s”</string>
     <string name="search_store_any">app store</string>
     <string name="search_maps_any">maps app</string>
+    <string name="search_video_any">video app</string>
     <string name="copied">Copied</string>
     <string name="no_clock_app">No clock app can do that</string>
     <string name="page_wifi">Wi-Fi settings</string>

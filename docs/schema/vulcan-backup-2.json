@@ -5281,6 +5281,13 @@
           },
           "type": "object"
         },
+        "unsuggested": {
+          "type": "array",
+          "items": {
+            "pattern": "^[^/]+/[^/]*/\\d+$",
+            "type": "string"
+          }
+        },
         "allTabName": {
           "type": "string"
         },

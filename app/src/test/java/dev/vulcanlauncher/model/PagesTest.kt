@@ -156,6 +156,11 @@ class PagesTest {
         // Names stay, and an untouched item is the same item.
         assertEquals("Mine", reset[0].label)
         assertSame(plain, reset[2])
+        // A self-own pin ("app:pkg/cls", used for Nova drawer-only custom icons) resets cleanly without counting.
+        val pinned = Item(0, 3, 0, pkg = "d", cls = "D", icon = "app:d/D")
+        val (unpinned, m) = withoutCustomIcons(listOf(pinned))
+        assertEquals(0, m)
+        assertEquals("", unpinned.single().icon)
     }
 
     @Test

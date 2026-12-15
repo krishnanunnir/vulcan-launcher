@@ -480,6 +480,9 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
                 )
             }
         val shapeIdx = shapeChoice.values.indexOf(shape).coerceAtLeast(0)
+        // Four cards side by side clip labels at large font/display scales; wrap to 2x2 when horizontal space is tight.
+        val shapeCols =
+            if (resources.displayMetrics.widthPixels / (dp * resources.configuration.fontScale) < 280f) 2 else 4
         rows +=
             LinearLayout(this).apply {
                 tag = "badgeShape"
@@ -495,13 +498,18 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
                                 14.5f,
                                 if (enabled) m3.onSurface else m3.onSurfaceVariant,
                             ),
+                            LinearLayout.LayoutParams(-2, -2).apply { marginEnd = (12 * dp).roundToInt() },
+                        )
+                        addView(
+                            text(choiceName(shapeChoice, shapeIdx), 13f, m3.onSurfaceVariant).apply {
+                                gravity = Gravity.END
+                            },
                             LinearLayout.LayoutParams(0, -2, 1f),
                         )
-                        addView(text(choiceName(shapeChoice, shapeIdx), 13f, m3.onSurfaceVariant))
                     },
                 )
                 addView(
-                    visualCardGrid(shapeCards, shapeIdx, columns = 4, enabled = enabled) { idx ->
+                    visualCardGrid(shapeCards, shapeIdx, columns = shapeCols, enabled = enabled) { idx ->
                         applyChoice(shapeChoice, shapeChoice.values[idx])
                         renderAll()
                     },

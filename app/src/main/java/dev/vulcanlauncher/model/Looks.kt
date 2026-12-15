@@ -912,7 +912,13 @@ class Looks(context: Context) {
      * with, so its layout doesn't change under it. Runs once.
      */
     fun adoptDefaults(upgrade: Boolean) {
-        if (prefs.contains("defaults") && prefs.contains("defaults032") && prefs.contains("defaults0362")) return
+        if (
+            prefs.contains("defaults") &&
+                prefs.contains("defaults032") &&
+                prefs.contains("defaults0362") &&
+                prefs.contains("defaults0362Dock")
+        )
+            return
         val e = prefs.edit()
         if (!prefs.contains("defaults")) {
             e.putString("defaults", "nova")
@@ -930,7 +936,11 @@ class Looks(context: Context) {
             e.putString("defaults0362", "on")
             if (upgrade && !prefs.contains("dockInfinite") && prefs.getString("infiniteScroll", null) == "on")
                 e.putString("dockInfinite", "on")
-            // Dock icons now follow home's size by default; an install from before keeps the 64 dp it had.
+        }
+        // 0.36.2 (C): dock icons now follow home's size by default; an install from before (including 0.36.2 builds
+        // without C, which already wrote defaults0362) keeps the 64 dp it had.
+        if (!prefs.contains("defaults0362Dock")) {
+            e.putString("defaults0362Dock", "on")
             if (upgrade && !prefs.contains("dockIconSize")) e.putString("dockIconSize", "64")
         }
         e.apply()

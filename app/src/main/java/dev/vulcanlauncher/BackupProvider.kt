@@ -29,8 +29,16 @@ class BackupProvider : ContentProvider() {
             return Uri.Builder().scheme("content").authority("${context.packageName}.backups").appendPath(name).build()
         }
 
+        private const val STALE_MS = 60 * 60_000L
+
         internal fun clear(context: Context) {
             dir(context).listFiles()?.forEach { it.delete() }
+        }
+
+        /** Drops old sent backups once a receiver has had ample time to read them, not on every Activity recreate. */
+        internal fun clearStale(context: Context, now: Long = System.currentTimeMillis()) {
+            val cutoff = now - STALE_MS
+            dir(context).listFiles()?.forEach { if (it.lastModified() < cutoff) it.delete() }
         }
     }
 

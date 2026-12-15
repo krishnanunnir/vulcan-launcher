@@ -283,7 +283,7 @@ class StoreTest {
                 mapOf("cols" to "5", "c_surface" to "#101828", "lat" to "51.5", "lon" to "-0.1"),
                 items,
                 1,
-                mapOf("hidden" to "[]"),
+                mapOf("hidden" to "[]", "unsuggested" to """["a/A/0"]"""),
                 listOf(Triple("A app", "a", "A") to 0L),
             ) {
                 "s$it"
@@ -295,12 +295,15 @@ class StoreTest {
             setOf("page", "x", "y", "pkg", "cls", "label"),
             doc.getJSONObject("home").getJSONArray("items").getJSONObject(0).keys().asSequence().toSet(),
         )
+        assertEquals("a/A/0", doc.getJSONObject("data").getJSONArray("unsuggested").getString(0))
         val (files, rejected) = readableBackupFiles(org.json.JSONObject(doc.toString()), { _, _ -> null })
         assertEquals(items, itemsFromJson(files["layout"]!!["items"]!!))
         assertEquals("5", files["looks"]!!["cols"])
         assertEquals("5", files["looks"]!!["dockCols"]) // every setting is written out, defaults too
+        assertEquals("on", files["looks"]!!["defaults0362Dock"])
         assertEquals("#101828", files["looks"]!!["c_surface"]) // custom colours travel with the settings
         assertEquals("[]", files["data"]!!["hidden"])
+        assertEquals("""["a/A/0"]""", files["data"]!!["unsuggested"])
         assertEquals(emptyList<String>(), rejected)
     }
 
@@ -342,6 +345,8 @@ class StoreTest {
                 "iconPack" to "x.pack",
                 "defaults" to "nova",
                 "defaults032" to "on",
+                "defaults0362" to "on",
+                "defaults0362Dock" to "on",
             ),
             files["looks"],
         )
@@ -512,7 +517,16 @@ class StoreTest {
                 }
                 .first
                 .getValue("looks")
-        assertEquals(mapOf("cols" to "6", "defaults" to "nova", "defaults032" to "on"), looks)
+        assertEquals(
+            mapOf(
+                "cols" to "6",
+                "defaults" to "nova",
+                "defaults032" to "on",
+                "defaults0362" to "on",
+                "defaults0362Dock" to "on",
+            ),
+            looks,
+        )
     }
 
     @Test

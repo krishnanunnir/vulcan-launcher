@@ -107,7 +107,9 @@ class Depth(private val a: MainActivity) {
                     coversTop = a.overlay?.coversTop != false,
                 )
         // The housing sheet leaves a dimmed strip under the status bar only: at the bottom it's light.
-        val lightNav = !welcoming && lightStatusIcons(value, a.m3.dark, a.overlay?.kind, false, false, lightBar)
+        // At rest with Auto status icons over a light wallpaper (and non-solid bars), darken 3-button nav icons too.
+        val navRestDark = if (a.looks.str("statusBar") == "solid") lightBar else restDark
+        val lightNav = !welcoming && lightStatusIcons(value, a.m3.dark, a.overlay?.kind, false, false, navRestDark)
         val appearance = (if (light) 1 else 0) or (if (lightNav) 2 else 0)
         if (!force && appearance == lastBarAppearance) return
         lastBarAppearance = appearance
