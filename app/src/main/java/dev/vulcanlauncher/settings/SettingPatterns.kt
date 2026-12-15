@@ -807,6 +807,8 @@ fun SettingsActivity.sheetToggle(
         )
         .apply {
             readAsSwitch(toggle)
+            isEnabled = enabled
+            toggle.isEnabled = enabled
             if (!enabled) toggle.alpha = 0.45f
         }
 }

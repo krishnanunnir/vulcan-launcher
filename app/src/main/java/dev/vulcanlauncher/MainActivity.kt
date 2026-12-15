@@ -821,7 +821,7 @@ class MainActivity : VulcanActivity() {
                 infinite = looks.on("dockInfinite") && looks.dockPages > 1
                 snapTo(defaultDockPage(), animate = false)
                 onGesture = gesture
-                onScroll = { if (deferredItems.isNotEmpty()) flushDeferredRender() }
+                onScroll = { if (deferredItems.isNotEmpty() && it != dock.current.toFloat()) flushDeferredRender() }
             }
         dockBox =
             LinearLayout(this).apply {
@@ -1331,8 +1331,10 @@ class MainActivity : VulcanActivity() {
                 .filter { it.isNotBlank() }
                 .toMutableList()
         // "page": only while the default page shows ([clockPage] calls this again as home settles on a page).
+        // Android 17 ignores icon_blacklist's "clock" token; stop adding it there while still removing any leftover.
         val want =
             hide &&
+                android.os.Build.VERSION.SDK_INT < 37 &&
                 (mode == "on" || mode == "page" && page == pageLayout.defaultPage.coerceAtMost(pageLayout.pages - 1))
         if (want && "clock" !in list) {
             list += "clock"
@@ -1539,8 +1541,13 @@ class MainActivity : VulcanActivity() {
                 reload(listOf(pkg))
             }
 
-            // An update or a component switched on or off: home redraws only if it shows one of the package's apps.
-            override fun onPackageChanged(pkg: String, user: UserHandle) = reload(listOf(pkg), homeOnly = true)
+            // An update or a component switched on or off (including disabling an app): clear a dead search widget too.
+            override fun onPackageChanged(pkg: String, user: UserHandle) {
+                widgetFlow.searchBarWidgetId.let {
+                    if (it > 0 && awm.getAppWidgetInfo(it) == null) widgetFlow.setSearchBarWidget(-1)
+                }
+                reload(listOf(pkg), homeOnly = true)
+            }
 
             override fun onPackagesAvailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) =
                 reload(pkgs.toList(), homeOnly = true)

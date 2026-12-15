@@ -395,7 +395,9 @@ internal class DrawerSearch(private val a: MainActivity) {
     private val vulcanCatalog: List<Triple<Choice, String, String>> by
         lazy(LazyThreadSafetyMode.NONE) {
             (LOOKS + PAGE_CHOICES + Choice(LOOK, "iconPack", R.string.set_iconPack, "", listOf("")))
-                .filter { it.group in GROUP_TITLES }
+                .filter {
+                    it.group in GROUP_TITLES && (it.key != "hideClock" || android.os.Build.VERSION.SDK_INT < 37)
+                }
                 .map { c ->
                     val title = a.getString(c.title)
                     Triple(c, title, searchForm(title))

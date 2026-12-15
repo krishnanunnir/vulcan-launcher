@@ -1324,7 +1324,7 @@ private fun SettingsActivity.showNightModeSheet() {
                     val sx = (s / 24f) * w
                     val ex = (e / 24f) * w
                     if (s == e) {
-                        canvas.drawRect(0f, 0f, w, h, p)
+                        // Zero-length schedule: isNight is never true, so draw no night span.
                     } else if (s > e) {
                         canvas.drawRect(0f, 0f, ex, h, p)
                         canvas.drawRect(sx, 0f, w, h, p)

@@ -1868,12 +1868,13 @@ fun SettingsActivity.homeStatusBarRow(): View {
     val darkChoice = choiceOf("darkStatusIcons")!!
     val clockChoice = choiceOf("hideClock")!!
 
+    val canHideClock = android.os.Build.VERSION.SDK_INT < 37
     val curShown = looks[barChoice] != "hide"
     val curSolid = looks[barChoice] == "solid"
     val curIcons = looks[darkChoice]
     val curClock = looks[clockChoice]
     val curDark = curIcons == "on"
-    val curHideClock = curClock != "off"
+    val curHideClock = canHideClock && curClock != "off"
     // The solid bars' colour, as home paints them.
     val barColor = m3.surface
 
@@ -2034,7 +2035,7 @@ fun SettingsActivity.homeStatusBarRow(): View {
                             canvas.drawCircle(w / 2f, barY, 4.2f * dp, p)
                         }
                         val iconInk = if (darkIcons()) 0xFF1C2026.toInt() else 0xFFF4F6F9.toInt()
-                        if (clock == "off") {
+                        if (!canHideClock || clock == "off") {
                             smallText.color = iconInk
                             canvas.drawText(
                                 "11:08",
@@ -2121,7 +2122,7 @@ fun SettingsActivity.homeStatusBarRow(): View {
             controlsHolder.removeAllViews()
             controlsHolder.addView(
                 sheetPanel(
-                    listOf(
+                    listOfNotNull(
                         sheetToggle(
                             getString(R.string.status_bar_show_toggle),
                             checked = shown,
@@ -2158,24 +2159,27 @@ fun SettingsActivity.homeStatusBarRow(): View {
                             stageCanvas.invalidate()
                             rebuildControls()
                         },
-                        wrappingChipsRow(
-                            getString(clockChoice.title),
-                            clockChoice.values.indices.map { choiceName(clockChoice, it) },
-                            clockChoice.values.indexOf(clock).coerceAtLeast(0),
-                            enabled = shown,
-                            footer =
-                                text(
-                                    getString(
-                                        if (!shown) R.string.status_bar_hidden_unused else R.string.set_hideClock_info,
+                        if (canHideClock)
+                            wrappingChipsRow(
+                                getString(clockChoice.title),
+                                clockChoice.values.indices.map { choiceName(clockChoice, it) },
+                                clockChoice.values.indexOf(clock).coerceAtLeast(0),
+                                enabled = shown,
+                                footer =
+                                    text(
+                                        getString(
+                                            if (!shown) R.string.status_bar_hidden_unused
+                                            else R.string.set_hideClock_info,
+                                        ),
+                                        13f,
+                                        m3.onSurfaceVariant,
                                     ),
-                                    13f,
-                                    m3.onSurfaceVariant,
-                                ),
-                        ) { i ->
-                            clock = clockChoice.values[i]
-                            stageCanvas.invalidate()
-                            rebuildControls()
-                        },
+                            ) { i ->
+                                clock = clockChoice.values[i]
+                                stageCanvas.invalidate()
+                                rebuildControls()
+                            }
+                        else null,
                     ),
                 ),
                 FrameLayout.LayoutParams(-1, -2),
@@ -2190,7 +2194,7 @@ fun SettingsActivity.homeStatusBarRow(): View {
         ) {
             applyChoice(barChoice, if (!shown) "hide" else if (solid) "solid" else "show")
             applyChoice(darkChoice, icons)
-            applyChoice(clockChoice, clock)
+            if (canHideClock) applyChoice(clockChoice, clock)
             changed()
         }
     }

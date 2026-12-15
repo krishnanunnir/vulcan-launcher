@@ -48,7 +48,18 @@ class HomeStateTest {
             ),
         )
         assertFalse(lightStatusIcons(1f, darkTheme = false, over = null, housingDrawer = true, forceDark = false))
-        // The housing rule is the drawer's: a panel over home still darkens them.
+        // The housing rule is the drawer's: a fullscreen panel over home darkens them, while a popup/bottom folder
+        // over the housing drawer leaves the dimmed dark strip above the sheet exposed (F236-17).
+        assertFalse(
+            lightStatusIcons(
+                1f,
+                darkTheme = false,
+                over = OverlayKind.FOLDER,
+                housingDrawer = true,
+                forceDark = false,
+                coversTop = false,
+            ),
+        )
         assertTrue(
             lightStatusIcons(1f, darkTheme = false, over = OverlayKind.RESIZE, housingDrawer = true, forceDark = false),
         )

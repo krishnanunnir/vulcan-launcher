@@ -440,6 +440,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                     settings["rows"]?.toIntOrNull() ?: a.looks.int("rows"),
                     settings["dockCols"]?.toIntOrNull() ?: a.looks.int("dockCols"),
                     widthDp = 128f,
+                    showDock = settings["dock"] != "off",
                 )
             val d = backup.drawer
             if ("drawerCols" !in settings && d.groups.isEmpty() && d.hidden.isEmpty() && d.labels.isEmpty())
@@ -915,6 +916,7 @@ class LayoutPreview(
     private val rows: Int,
     private val dockCols: Int,
     private val widthDp: Float = 196f,
+    private val showDock: Boolean = true,
 ) : View(a) {
     private val dp = a.dp
     private val f = if (layout.subgrid) 2 else 1
@@ -923,7 +925,7 @@ class LayoutPreview(
 
     private val tiles =
         layout.items
-            .filter { it.page == 0 || it.page == -1 }
+            .filter { it.page == 0 || (showDock && it.page == -1) }
             .sortedWith(compareBy({ if (isDock(it.page)) 1 else 0 }, { it.y }, { it.x }))
             .map { Tile(it, iconOf(it)?.let { d -> d.constantState?.newDrawable(resources)?.mutate() ?: d }) }
     private var p = if (ValueAnimator.areAnimatorsEnabled()) 0f else 1f
@@ -966,7 +968,8 @@ class LayoutPreview(
     override fun onMeasure(w: Int, h: Int) {
         val width = (widthDp * dp).toInt()
         val cw = (width - 2 * pad) / cols
-        setMeasuredDimension(width, (2 * pad + cw * 1.22f * (rows + 1) + gap).toInt())
+        val extra = if (showDock) cw * 1.22f + gap else 0f
+        setMeasuredDimension(width, (2 * pad + cw * 1.22f * rows + extra).toInt())
     }
 
     override fun onAttachedToWindow() {
@@ -990,7 +993,7 @@ class LayoutPreview(
         c.drawRoundRect(dp / 2, dp / 2, width - dp / 2, height - dp / 2, r, r, glass)
         c.drawRoundRect(dp / 2, dp / 2, width - dp / 2, height - dp / 2, r, r, frame)
         val dockTop = pad + cellH * rows + gap
-        c.drawLine(pad + cellW, dockTop - gap / 2, width - pad - cellW, dockTop - gap / 2, line)
+        if (showDock) c.drawLine(pad + cellW, dockTop - gap / 2, width - pad - cellW, dockTop - gap / 2, line)
         val n = tiles.size.coerceAtLeast(1)
         tiles.forEachIndexed { i, t ->
             // Each lands in turn, slightly overshooting its size as it settles.

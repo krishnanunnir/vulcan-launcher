@@ -17,6 +17,7 @@ import dev.vulcanlauncher.importer.NovaGroup
 import dev.vulcanlauncher.importer.NovaIcon
 import dev.vulcanlauncher.importer.componentKey
 import dev.vulcanlauncher.importer.favoritesDb
+import dev.vulcanlauncher.importer.favoritesDbs
 import dev.vulcanlauncher.importer.gestureSettings
 import dev.vulcanlauncher.importer.importToItems
 import dev.vulcanlauncher.importer.importedPrefs
@@ -37,6 +38,7 @@ import dev.vulcanlauncher.importer.novaDrawer
 import dev.vulcanlauncher.importer.novaIcon
 import dev.vulcanlauncher.importer.novaIconPack
 import dev.vulcanlauncher.importer.novaLooks
+import dev.vulcanlauncher.importer.novaNightHours
 import dev.vulcanlauncher.importer.novaRows
 import dev.vulcanlauncher.importer.octopiGestures
 import dev.vulcanlauncher.importer.prefValues
@@ -760,6 +762,24 @@ class LauncherImportTest {
         val other = byteArrayOf(2)
         assertEquals(nova, favoritesDb(BackupArchive(linkedMapOf("widgets.db" to other, "nova.db" to nova))))
         assertEquals(other, favoritesDb(BackupArchive(linkedMapOf("widgets.db" to other))))
+        // Real Nova 8.9.4 backups can ship an empty 0-byte launcher.db alongside nova.db (F231-03).
+        assertEquals(nova, favoritesDb(BackupArchive(linkedMapOf("launcher.db" to byteArrayOf(), "nova.db" to nova))))
+        assertEquals(
+            listOf(nova, other),
+            favoritesDbs(
+                BackupArchive(linkedMapOf("launcher.db" to byteArrayOf(), "widgets.db" to other, "nova.db" to nova)),
+            ),
+        )
+    }
+
+    @Test
+    fun novaNightScheduleNeverCollapsesDistinctTimes() {
+        assertEquals(23 to 0, novaNightHours(1410, 15)) // 23:30–00:15 (F231-06)
+        assertEquals(0 to 1, novaNightHours(1430, 25)) // 23:50–00:25
+        assertEquals(23 to 0, novaNightHours(1390, 1400)) // 23:10–23:20
+        assertEquals(0 to 23, novaNightHours(15, 1410)) // 00:15–23:30 (23h night)
+        assertEquals(22 to 6, novaNightHours(1320, 360))
+        assertEquals(0 to 0, novaNightHours(0, 0))
     }
 
     @Test
@@ -1040,6 +1060,7 @@ class LauncherImportTest {
                 "folderPreview" to "grid",
                 "folderClip" to "on",
                 "dockBg" to "none",
+                "dockPages" to "1",
                 "wallpaperScroll" to "on",
                 "indicator" to "line",
                 "widgetRadius" to "16",
