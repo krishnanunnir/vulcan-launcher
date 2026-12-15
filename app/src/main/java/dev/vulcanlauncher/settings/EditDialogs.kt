@@ -328,7 +328,7 @@ fun MainActivity.editApp(app: App) {
             badge = badgeOn(app.key),
         ),
         app.info.label.toString(),
-        { ic -> icons.get(app.pkg, app.cls, ic) { app.info.getBadgedIcon(0) } },
+        { ic -> icons.get(app.pkg, app.cls, ic, older = { repo.older(app) }) { app.info.getBadgedIcon(0) } },
         pkg = app.pkg,
     ) { e ->
         synchronized(repo.customs) {

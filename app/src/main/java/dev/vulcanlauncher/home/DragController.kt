@@ -68,6 +68,8 @@ class DragController(private val a: MainActivity) {
         cancelEdgeFlip()
         wiggles.forEach { it.cancel() }
         wiggles = emptyList()
+        sway?.end()
+        sway = null
         dragSource?.alpha = 1f
         dragSource = null
         pageDragging = false
@@ -246,24 +248,16 @@ class DragController(private val a: MainActivity) {
     }
 
     private fun lift(v: View, payload: Any, touch: Point) {
+        val shadow = SwayShadow(v, touch, sways = a.looks.str("wiggle") == "held")
         val started =
             v.isAttachedToWindow &&
-                v.startDragAndDrop(
-                    ClipData.newPlainText("", ""),
-                    object : View.DragShadowBuilder(v) {
-                        override fun onProvideShadowMetrics(size: Point, touchPoint: Point) {
-                            super.onProvideShadowMetrics(size, touchPoint)
-                            touchPoint.set(touch.x, touch.y)
-                        }
-                    },
-                    payload,
-                    View.DRAG_FLAG_OPAQUE,
-                )
+                v.startDragAndDrop(ClipData.newPlainText("", ""), shadow, payload, View.DRAG_FLAG_OPAQUE)
         // No drag means no ENDED to undo what follows; the menu already shows.
         if (!started) {
             dragSource = null
             return
         }
+        sway = shadow
         if (payload is Item) v.alpha = 0f
         if (a.looks.on("wiggle"))
             wiggles =
@@ -279,6 +273,9 @@ class DragController(private val a: MainActivity) {
 
     private var wiggles = listOf<android.animation.Animator>()
 
+    /** The drag shadow in flight, which sways with the finger. */
+    private var sway: SwayShadow? = null
+
     /**
      * A drag that never moves is a long-press: its menu stays. [keepOverlay]: a folder window reordering its icons,
      * which keeps it and the drawer behind it until the drag leaves the folder.
@@ -290,6 +287,7 @@ class DragController(private val a: MainActivity) {
         val loc = IntArray(2).also { v.getLocationOnScreen(it) }
         val x = loc[0] + e.x
         val y = loc[1] + e.y
+        sway?.moved(x, y)
         // A drag on home keeps the page full size (#106) until it reaches the drop targets' strip at the top.
         if (dragMoved) {
             if (homeState == HomeState.NORMAL && dragSource != null && y < a.insets.top + 72 * a.dp)
@@ -569,6 +567,8 @@ class DragController(private val a: MainActivity) {
         wiggles.forEach { it.cancel() }
         a.iconViews.forEach { it.image.rotation = 0f }
         wiggles = emptyList()
+        sway?.end()
+        sway = null
         // A drag that never shrank home doesn't go through springLoad's cleanup: its last outline stayed (#106).
         (a.pages + a.dockPages).forEach { it.landing = null }
         setHomeState(HomeState.NORMAL)

@@ -109,6 +109,7 @@ import dev.vulcanlauncher.settings.lookAppAnimRow
 import dev.vulcanlauncher.settings.lookIconPackRow
 import dev.vulcanlauncher.settings.lookIconShapeRow
 import dev.vulcanlauncher.settings.lookNightModeRow
+import dev.vulcanlauncher.settings.lookWiggleRow
 import dev.vulcanlauncher.settings.nowPage
 import dev.vulcanlauncher.settings.pasteStyle
 import dev.vulcanlauncher.settings.pickTheme
@@ -941,11 +942,12 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
             "folderIconSize+folderNames+folderLabelSize+folderLabelFont+folderLabelColor" -> folderLabelsRow()
             // Consolidated Look & feel rows (LookSheets.kt)
             "iconPack+themedIcons+autogen" -> lookIconPackRow()
-            "shape+reshape+normalize+iconShadow" -> lookIconShapeRow()
+            "shape+reshape+normalize+iconShadow+legacyIcons" -> lookIconShapeRow()
             "nightMode+nightStart+nightEnd" -> lookNightModeRow()
             "launchAnim" -> lookAppAnimRow()
             "popupStyle" -> popupStyleRow()
             "popupItems" -> popupItemsRow()
+            "wiggle" -> lookWiggleRow()
             // Consolidated Search & Gestures rows (SearchNowSheets.kt, GestureSheets.kt)
             "searchEngine" -> searchEngineRow()
             "homeFirst" -> homeFirstRow()
@@ -1378,7 +1380,9 @@ fun VulcanActivity.importNote(backup: ImportedBackup): ImportNote {
                 ?.let { n -> ReviewRow(getString(R.string.review_row_icons), count(R.plurals.review_apps, n, n)) },
             listOfNotNull(
                     s["labels"]?.let { getString(R.string.review_labels_home, onOffName(it)) },
-                    s["dockLabels"]?.let { getString(R.string.review_labels_dock, onOffName(it)) },
+                    s["dockLabels"]?.let {
+                        getString(R.string.review_labels_dock, onOffName(if (it == "off") it else "on"))
+                    },
                 )
                 .takeIf { it.isNotEmpty() }
                 ?.let { ReviewRow(getString(R.string.set_labels), it.joinToString(", ")) },

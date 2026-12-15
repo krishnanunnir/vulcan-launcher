@@ -14,6 +14,7 @@ import android.os.UserManager
 import dev.vulcanlauncher.icons.AppCache
 import dev.vulcanlauncher.icons.HARDWARE_ICONS
 import dev.vulcanlauncher.icons.Icons
+import dev.vulcanlauncher.icons.olderIcon
 import dev.vulcanlauncher.icons.today
 import org.json.JSONObject
 
@@ -711,7 +712,7 @@ class AppRepo(
                 resources,
                 hardware(
                     appCache.icon(a, if (day == 0) custom else "$custom|day$day") {
-                        (icons.get(a.pkg, a.cls, custom, day) {
+                        (icons.get(a.pkg, a.cls, custom, day, { older(a) }.takeIf { dated == null }) {
                                 dated?.takeIf { it != 0 }?.let { dateIcon(a, it, day) } ?: a.info.getBadgedIcon(0)
                             } as BitmapDrawable)
                             .bitmap
@@ -723,6 +724,12 @@ class AppRepo(
             iconCache.get(a.key) ?: d.also { iconCache.put(a.key, it) }
         }
     }
+
+    /**
+     * [a]'s icon for Android 7.1 and lower ([olderIcon]). shortcut: a work app keeps its modern icon (an older one
+     * would lose the work badge); badge it when someone asks.
+     */
+    fun older(a: App): Drawable? = a.info.takeIf { it.user == Process.myUserHandle() }?.let { olderIcon(context, it) }
 
     // Only workers wait for another worker decoding the same app. Home rendering never waits on a worker lock.
     private fun workerIcon(app: App, gen: Long): Drawable? = synchronized(app) { loadIcon(app, gen) }

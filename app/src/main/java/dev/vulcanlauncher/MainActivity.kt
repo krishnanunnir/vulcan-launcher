@@ -52,6 +52,7 @@ import dev.vulcanlauncher.home.answerClose
 import dev.vulcanlauncher.home.clockView
 import dev.vulcanlauncher.home.closeOverlay
 import dev.vulcanlauncher.home.defaultLayout
+import dev.vulcanlauncher.home.endCircle
 import dev.vulcanlauncher.home.firstFreeSpot
 import dev.vulcanlauncher.home.fitItems
 import dev.vulcanlauncher.home.folderIcon
@@ -851,7 +852,7 @@ class MainActivity : VulcanActivity() {
                 visibility = if (looks.dockOn) View.VISIBLE else View.GONE
                 // Landscape: the dock is a column down the right edge; its search bar moves under the pages.
                 if (search == "dockAbove" && !landscape) addView(searchBar())
-                val labels = if (looks.on("dockLabels")) 22 else 0
+                val labels = dockLabelDp()
                 addView(
                     dock,
                     if (landscape) LinearLayout.LayoutParams(((dockIconDp() + 28 + 2 * dockPadX) * dp).toInt(), -1)
@@ -932,7 +933,7 @@ class MainActivity : VulcanActivity() {
 
     private fun pagesBox(search: String): LinearLayout {
         val dockPadY = dockPaddingOf(looks.str("dockPadding")).second
-        val dockHeight = ((dockIconDp() + 28 + (if (looks.on("dockLabels")) 22 else 0) + 2 * dockPadY) * dp).toInt()
+        val dockHeight = ((dockIconDp() + 28 + dockLabelDp() + 2 * dockPadY) * dp).toInt()
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             if (search == "top") addView(searchBar())
@@ -1305,6 +1306,7 @@ class MainActivity : VulcanActivity() {
 
     override fun onStop() {
         super.onStop()
+        endCircle()
         // Stops the host id for the whole process: only the live copy may (see onDestroy).
         mainHandler.removeCallbacks(listenAgain)
         if (running?.get() === this) host.stopListening()
@@ -1381,6 +1383,7 @@ class MainActivity : VulcanActivity() {
         super.onResume()
         resumed = true
         chrome.backHome()
+        endCircle()
         // A copy opened from another launcher before Vulcan became the default one.
         if (handOffToHome()) return
         val firstResume = !coldResumed
@@ -1838,11 +1841,12 @@ class MainActivity : VulcanActivity() {
 
     fun style(surface: String): IconStyle {
         val size = looks.iconDp(if (surface == "") "iconSize" else "${surface}IconSize")
-        val labels = looks.on(if (surface == "") "labels" else "${surface}Labels")
+        val labels = looks.str(if (surface == "") "labels" else "${surface}Labels") != "off"
         return IconStyle(
             (size * dp).toInt(),
             labels,
-            looks.labelSize("${surface}LabelSize"),
+            // The dock's labels setting holds its size: "on" is the home screen's.
+            looks.labelSize(if (surface == "dock") "dockLabels" else "${surface}LabelSize"),
             looks.color("labelColor"),
             looks.on("labelShadow"),
             looks.on("iconShadow"),
@@ -1850,6 +1854,10 @@ class MainActivity : VulcanActivity() {
             lines = looks.int("labelLines"),
         )
     }
+
+    /** The height the dock's labels take, in dp: 22 at the default 12 sp, more or less as their size. */
+    private fun dockLabelDp() =
+        if (looks.str("dockLabels") == "off") 0 else Math.round(22 * looks.labelSize("dockLabels") / 12)
 
     fun badgeStyle() =
         BadgeStyle(

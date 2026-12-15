@@ -1281,6 +1281,7 @@ class Icons(private val context: Context, private val looks: Looks) {
                 looks.str("reshape"),
                 looks.on("normalize"),
                 looks.on("autogen"),
+                looks.on("legacyIcons"),
                 size,
                 themeColors,
                 // The system colours, which a pack's icons (Lawnicons) can be drawn in, even with themed icons off
@@ -1296,9 +1297,17 @@ class Icons(private val context: Context, private val looks: Looks) {
 
     /**
      * [base] is the app's own icon; [custom] an "pack:<pkg>:<name>" or "uri:<uri>" override; [day] the day of the month
-     * a pack's date icon shows.
+     * a pack's date icon shows; [older] the app's pre-Android 8 icon, shown for an adaptive one with Android 7.1 icons
+     * on, unless themed icons draw its monochrome layer.
      */
-    fun get(pkg: String, cls: String, custom: String, day: Int = today(), base: () -> Drawable): Drawable {
+    fun get(
+        pkg: String,
+        cls: String,
+        custom: String,
+        day: Int = today(),
+        older: (() -> Drawable?)? = null,
+        base: () -> Drawable,
+    ): Drawable {
         custom(custom)?.let {
             return it
         }
@@ -1307,6 +1316,10 @@ class Icons(private val context: Context, private val looks: Looks) {
             p?.calendars?.get("$pkg/$cls")?.let { p.drawable(it + day) }
                 ?: p?.map?.get("$pkg/$cls")?.let { p.drawable(it) }
         var icon = themed ?: base()
+        if (themed == null && older != null && icon is AdaptiveIconDrawable && looks.on("legacyIcons")) {
+            val themes = themeColors != null && android.os.Build.VERSION.SDK_INT >= 33 && icon.monochrome != null
+            if (!themes) older()?.let { icon = it }
+        }
         // An icon pack's own icon wins; apps with no monochrome layer keep their colours.
         if (themed == null && themeColors != null && android.os.Build.VERSION.SDK_INT >= 33)
             (icon as? AdaptiveIconDrawable)?.monochrome?.let { mono ->
@@ -1320,10 +1333,13 @@ class Icons(private val context: Context, private val looks: Looks) {
             autogen(icon, pkg, p)?.let {
                 return it
             }
-        return finished(icon, fromPack = themed != null)
+        return finished(icon, fromPack = themed != null || icon is OlderIcon)
     }
 
-    /** A legacy icon reshaped or normalized as the settings say (a pack's own icons only by "always"), then [drawn]. */
+    /**
+     * A legacy icon reshaped or normalized as the settings say (a pack's own icons and an [OlderIcon], picked to be
+     * seen as drawn, only by "always"), then [drawn].
+     */
     private fun finished(icon: Drawable, fromPack: Boolean): Drawable {
         if (icon is AdaptiveIconDrawable) return drawn(icon)
         val reshape = looks.str("reshape")
@@ -1529,7 +1545,7 @@ class Icons(private val context: Context, private val looks: Looks) {
                     ?.let { (pkg, cls) ->
                         runCatching { context.packageManager.getActivityIcon(android.content.ComponentName(pkg, cls)) }
                             .getOrNull()
-                            ?.let { base -> get(pkg, cls, "") { base } }
+                            ?.let { base -> get(pkg, cls, "", older = { olderOf(pkg, cls) }) { base } }
                     }
             // A pack icon picked by hand is shaped like the pack's own icons (#132).
             custom.startsWith("pack:") -> {
@@ -1542,6 +1558,15 @@ class Icons(private val context: Context, private val looks: Looks) {
             else -> null
         }
     }
+
+    /** The app pkg/cls's [olderIcon], as the app's own icon shows with Android 7.1 icons on. */
+    private fun olderOf(pkg: String, cls: String): Drawable? = runCatching {
+        context
+            .getSystemService(android.content.pm.LauncherApps::class.java)
+            .resolveActivity(Intent().setClassName(pkg, cls), android.os.Process.myUserHandle())
+            ?.let { olderIcon(context, it) }
+    }
+        .getOrNull()
 
     private fun image(uri: Uri): Drawable? = runCatching {
         // A photo picked as an icon can be 12 MP (48 MB decoded): read its size first and decode it subsampled.
