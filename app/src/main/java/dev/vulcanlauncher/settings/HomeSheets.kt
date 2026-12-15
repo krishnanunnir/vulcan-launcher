@@ -1868,9 +1868,10 @@ fun SettingsActivity.homeStatusBarRow(): View {
     val darkChoice = choiceOf("darkStatusIcons")!!
     val clockChoice = choiceOf("hideClock")!!
 
+    val canHideClock = android.os.Build.VERSION.SDK_INT < 37
     val curShown = looks[barChoice] == "show"
     val curDark = looks.on("darkStatusIcons")
-    val curHideClock = looks.on("hideClock")
+    val curHideClock = canHideClock && looks.on("hideClock")
 
     val summary =
         if (!curShown) {
@@ -2084,7 +2085,7 @@ fun SettingsActivity.homeStatusBarRow(): View {
             controlsHolder.removeAllViews()
             controlsHolder.addView(
                 sheetPanel(
-                    listOf(
+                    listOfNotNull(
                         sheetToggle(
                             getString(R.string.status_bar_show_toggle),
                             checked = shown,
@@ -2102,17 +2103,19 @@ fun SettingsActivity.homeStatusBarRow(): View {
                             darkIcons = checked
                             stageCanvas.invalidate()
                         },
-                        sheetToggle(
-                            getString(clockChoice.title),
-                            summary =
-                                if (!shown) getString(R.string.status_bar_hidden_unused)
-                                else getString(R.string.set_hideClock_info),
-                            checked = hideClock,
-                            enabled = shown,
-                        ) { checked ->
-                            hideClock = checked
-                            stageCanvas.invalidate()
-                        },
+                        if (canHideClock)
+                            sheetToggle(
+                                getString(clockChoice.title),
+                                summary =
+                                    if (!shown) getString(R.string.status_bar_hidden_unused)
+                                    else getString(R.string.set_hideClock_info),
+                                checked = hideClock,
+                                enabled = shown,
+                            ) { checked ->
+                                hideClock = checked
+                                stageCanvas.invalidate()
+                            }
+                        else null,
                     ),
                 ),
                 FrameLayout.LayoutParams(-1, -2),
@@ -2127,7 +2130,7 @@ fun SettingsActivity.homeStatusBarRow(): View {
         ) {
             applyChoice(barChoice, if (shown) "show" else "hide")
             applyChoice(darkChoice, if (darkIcons) "on" else "off")
-            applyChoice(clockChoice, if (hideClock) "on" else "off")
+            if (canHideClock) applyChoice(clockChoice, if (hideClock) "on" else "off")
             changed()
         }
     }

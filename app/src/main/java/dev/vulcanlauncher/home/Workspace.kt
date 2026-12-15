@@ -358,7 +358,14 @@ class Workspace(context: Context) : ViewGroup(context) {
             MotionEvent.ACTION_CANCEL -> {
                 // An injected swipe can bring its UP with no MOVE before it: judged like a move, so it turns the page
                 // instead of clicking the icon under its DOWN, far away (L4-02).
-                if (mode == NONE && ev.actionMasked == MotionEvent.ACTION_UP) decide(x, y)
+                if (mode == NONE && ev.actionMasked == MotionEvent.ACTION_UP) {
+                    decide(x, y)
+                    if (mode == HORIZONTAL && childCount > 0) {
+                        val max = (childCount - 1) * width
+                        val next = (startScroll - (x - downX)).toInt()
+                        scrollTo(if (wraps) next.coerceIn(-width, max + width) else next.coerceIn(0, max), 0)
+                    }
+                }
                 val turned = mode == HORIZONTAL
                 finish(ev)
                 return turned
@@ -382,7 +389,9 @@ class Workspace(context: Context) : ViewGroup(context) {
                     wraps && scrollX > (childCount - 1) * width -> childCount - 1
                     else -> current
                 }
-            startScroll += (x - downX).toInt()
+            // Offset only by the slop it took to decide, not the full delta (a late MOVE under load must not discard
+            // the swipe distance already covered).
+            startScroll += if (x > downX) pageSlop else -pageSlop
             parent?.requestDisallowInterceptTouchEvent(true)
         }
         // Up or down first: not a page turn, whoever takes it.

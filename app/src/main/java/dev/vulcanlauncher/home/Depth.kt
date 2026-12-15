@@ -16,8 +16,14 @@ import kotlin.math.roundToInt
  * Dark status bar icons while a light panel ([over], or the drawer when it's null) covers home past halfway ([depth]).
  * The housing drawer stops below the status bar, over a dimmed home, and a dark scrim stays dark: light icons stay.
  */
-fun lightStatusIcons(depth: Float, darkTheme: Boolean, over: OverlayKind?, housingDrawer: Boolean, forceDark: Boolean) =
-    depth > 0.5f && !darkTheme && over?.darkScrim != true && (over != null || !housingDrawer) || forceDark
+fun lightStatusIcons(
+    depth: Float,
+    darkTheme: Boolean,
+    over: OverlayKind?,
+    housingDrawer: Boolean,
+    forceDark: Boolean,
+    coversTop: Boolean = true,
+) = depth > 0.5f && !darkTheme && over?.darkScrim != true && (over != null && coversTop || !housingDrawer) || forceDark
 
 /**
  * How far the home screen sits behind a panel: 0 at rest, 1 under an open panel. It sinks back slightly and its icons
@@ -40,7 +46,15 @@ class Depth(private val a: MainActivity) {
     fun applySystemBarAppearance(force: Boolean = false, welcoming: Boolean = a.viewsReady && a.welcoming) {
         val housing = a.looks.drawerStyle() == DrawerStyle.HOUSING
         val light =
-            !welcoming && lightStatusIcons(value, a.m3.dark, a.overlay?.kind, housing, a.looks.on("darkStatusIcons"))
+            !welcoming &&
+                lightStatusIcons(
+                    value,
+                    a.m3.dark,
+                    a.overlay?.kind,
+                    housing,
+                    a.looks.on("darkStatusIcons"),
+                    coversTop = a.overlay?.coversTop != false,
+                )
         // The housing sheet leaves a dimmed strip under the status bar only: at the bottom it's light.
         val lightNav = !welcoming && lightStatusIcons(value, a.m3.dark, a.overlay?.kind, false, false)
         val appearance = (if (light) 1 else 0) or (if (lightNav) 2 else 0)

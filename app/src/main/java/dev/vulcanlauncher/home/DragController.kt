@@ -358,9 +358,11 @@ class DragController(private val a: MainActivity) {
                 fun look(hover: Boolean) {
                     val line = a.looks.color("labelColor")
                     val fg = if (hover) a.m3.onPrimaryContainer else line
+                    // Translucent scrim behind the pill so light label colours stay readable on a light wallpaper.
+                    val scrim = if (luminance(line) > 0.45f) 0x8C000000.toInt() else 0xA6FFFFFF.toInt()
                     background =
                         if (hover) a.rounded(a.m3.primaryContainer, 24 * a.dp)
-                        else a.rounded(0, 24 * a.dp, line, 1.5f * a.dp)
+                        else a.rounded(scrim, 24 * a.dp, line, 1.5f * a.dp)
                     setTextColor(fg)
                     setCompoundDrawablesRelative(
                         a.symbol(if (kind == "uninstall") "delete" else "close", fg, 20f).apply {

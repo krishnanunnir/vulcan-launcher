@@ -1294,7 +1294,7 @@ fun MainActivity.openFolderWindow(
     // A pending shuffle or leave dies with the window: Back during a drag out once left [leave] to hide the drawer 400
     // ms later.
     showOverlay(
-        Overlay(OverlayKind.FOLDER, dim, exit, refresh) {
+        Overlay(OverlayKind.FOLDER, dim, exit, refresh, coversTop = full) {
             stay()
             stopShuffle()
             if (!exiting) {

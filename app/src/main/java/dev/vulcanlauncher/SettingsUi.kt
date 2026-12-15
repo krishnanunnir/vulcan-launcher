@@ -38,6 +38,7 @@ import dev.vulcanlauncher.model.GESTURE_KEYS
 import dev.vulcanlauncher.model.GROUP_TITLES
 import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.HOME
+import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.LOOK
 import dev.vulcanlauncher.model.LOOKS
 import dev.vulcanlauncher.model.LOOKS_BY_KEY
@@ -803,8 +804,8 @@ private fun SettingsActivity.nameplate() =
             }
     }
 
-/** Every setting in [LOOKS] is searchable and available in its category or consolidated sheet. */
-private fun SettingsActivity.shows(c: Choice) = true
+/** Android 17 ignores `icon_blacklist`'s `clock` token, so Hide the status bar clock is hidden on API 37+. */
+private fun SettingsActivity.shows(c: Choice) = c.key != "hideClock" || android.os.Build.VERSION.SDK_INT < 37
 
 private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout) {
     val choices = LOOKS.filter { it.group == group && shows(it) }
@@ -1220,8 +1221,9 @@ fun VulcanActivity.importNote(backup: ImportedBackup): ImportNote {
             .keys
             .map { LOOKS_BY_KEY.getValue(it).group }
             .toSet()
-    val changedSections = GROUP_TITLES.filterKeys { it in changed && it != GESTURES }.values.map(::getString)
+    val changedSections = GROUP_TITLES.filterKeys { it in changed && it != GESTURES }.values.map(::getString).distinct()
     fun onOffName(v: String) = getString(if (v == "on") R.string.on else R.string.off)
+    val dockOff = s["dock"] == "off"
     val comes =
         listOfNotNull(
             held
@@ -1236,15 +1238,17 @@ fun VulcanActivity.importNote(backup: ImportedBackup): ImportNote {
                                 ?.let { getString(R.string.review_grid_start, it + 1) } ?: ""),
                     )
                 },
-            dock.size
-                .takeIf { it > 0 }
-                ?.let { n ->
-                    ReviewRow(
-                        getString(R.string.review_row_dock),
-                        if (dockPages > 1) count(R.plurals.review_icons_pages, n, n, dockPages)
-                        else count(R.plurals.review_icons, n, n),
-                    )
-                },
+            if (dockOff) ReviewRow(getString(R.string.review_row_dock), getString(R.string.off))
+            else
+                dock.size
+                    .takeIf { it > 0 }
+                    ?.let { n ->
+                        ReviewRow(
+                            getString(R.string.review_row_dock),
+                            if (dockPages > 1) count(R.plurals.review_icons_pages, n, n, dockPages)
+                            else count(R.plurals.review_icons, n, n),
+                        )
+                    },
             layout.widgets
                 .takeIf { it > 0 }
                 ?.let { n ->
@@ -1367,14 +1371,25 @@ fun VulcanActivity.applyImport(backup: ImportedBackup) {
     // The page count goes with the items, below.
     settings.forEach { (k, v) -> if (k !in PAGE_KEYS) looks[k] = v }
     looks["subgrid"] = if (layout.subgrid) "on" else "off"
+    val drawer = backup.drawer
+    // A Nova drawer-only custom icon writes into Vulcan's app-wide `custom` map; pin imported home/dock items that had
+    // no home custom icon to their app's own icon so they don't inherit the drawer icon.
+    fun keepOwnIcon(item: Item): Item {
+        val children = if (item.children.isNotEmpty()) item.children.map(::keepOwnIcon) else item.children
+        val icon =
+            if (item.isApp && item.icon.isEmpty() && item.appKey in drawer.icons) "app:${item.pkg}/${item.cls}"
+            else item.icon
+        return if (icon == item.icon && children === item.children) item
+        else item.copy(icon = icon, children = children)
+    }
+    val importedItems = if (drawer.icons.isEmpty()) layout.items else layout.items.map(::keepOwnIcon)
     store.editLayout(if (layout.subgrid) 2 else 1) {
         importedLayout(
-            layout.items,
+            importedItems,
             settings["pages"]?.toIntOrNull(),
             settings["defaultPage"]?.toIntOrNull() ?: it.defaultPage,
         )
     }
-    val drawer = backup.drawer
     store.data
         .edit()
         .apply {

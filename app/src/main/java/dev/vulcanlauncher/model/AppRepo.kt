@@ -587,7 +587,21 @@ class AppRepo(
         if (!isGreyed(a)) d else greyed(d.constantState?.newDrawable(resources) ?: d)
 
     /** Paused work-profile apps (#73) and suspended apps (#205) show greyed out, as in Launcher3. */
-    fun icon(a: App, custom: String = ""): Drawable = maybeGreyed(a, icons.custom(custom) ?: checkNotNull(loadIcon(a)))
+    fun icon(a: App, custom: String = ""): Drawable =
+        maybeGreyed(
+            a,
+            if (custom == "app:${a.pkg}/${a.cls}") loadOwnIcon(a)
+            else icons.custom(custom) ?: checkNotNull(loadIcon(a)),
+        )
+
+    /** [a]'s own icon (with pack, shape, date icon and profile badge), ignoring any drawer-level custom icon. */
+    private fun loadOwnIcon(a: App): Drawable {
+        val dated = dateIcons["${a.pkg}/${a.cls}"]?.takeIf { a.info.user == Process.myUserHandle() }
+        val day = if (dated != null || "${a.pkg}/${a.cls}" in icons.calendars) today() else 0
+        return icons.get(a.pkg, a.cls, "", day) {
+            dated?.takeIf { it != 0 }?.let { dateIcon(a, it, day) } ?: a.info.getBadgedIcon(0)
+        }
+    }
 
     private fun greyed(d: Drawable) =
         d.mutate().apply {

@@ -509,6 +509,7 @@ val NOVA_DEFAULTS =
         "folder_window_config" to "WINDOW:255:#ffffffff:24:true:true:3:4:HORIZONTAL:true:false:true",
         "folder_icon_config" to "NONE:GRID:true:#40302:160:true:false",
         "dock_enable" to "true",
+        "dock_pages_count" to "1",
         "dock_background" to "false",
         "dock_infinite_scroll" to "false",
         "dock_overlay" to "false",
@@ -633,6 +634,30 @@ fun novaCells(value: String?): NovaCells? {
 }
 
 /**
+ * Nova's custom night schedule ([sunsetMin] and [sunriseMin], minutes after midnight) as Vulcan's whole hours. Two
+ * distinct times that round to the same hour (e.g. 23:30–00:15) keep a 1-hour (or 23-hour) window on the nearer side
+ * instead of collapsing to a 0-length schedule.
+ */
+fun novaNightHours(sunsetMin: Int, sunriseMin: Int): Pair<Int, Int> {
+    val s = sunsetMin.mod(1440)
+    val e = sunriseMin.mod(1440)
+    val start = ((s + 30) / 60).mod(24)
+    val end = ((e + 30) / 60).mod(24)
+    if (start != end || s == e) return start to end
+    val dur = (e - s).mod(1440)
+    return if (dur < 720) {
+        val mid = s + dur / 2.0
+        val delta = ((mid - start * 60) % 1440 + 2160) % 1440 - 720
+        if (delta < 0) (start - 1).mod(24) to start else start to (start + 1).mod(24)
+    } else {
+        val dayDur = 1440 - dur
+        val dayMid = e + dayDur / 2.0
+        val dayDelta = ((dayMid - start * 60) % 1440 + 2160) % 1440 - 720
+        if (dayDelta < 0) start to (start - 1).mod(24) else (start + 1).mod(24) to start
+    }
+}
+
+/**
  * Vulcan settings from Nova's preferences [values]: icons (pack, shape, size, normalising), labels, home, dock, drawer,
  * folders, the search bar, system bars, badges and night mode. A key [values] doesn't hold leaves that setting as it
  * is; [NovaFormat] fills in [NOVA_DEFAULTS] first.
@@ -647,8 +672,16 @@ fun novaLooks(values: Map<String, String>): Map<String, String> = buildMap {
     set("nightMode", NOVA_NIGHT[v("night_mode")])
     // A schedule is minutes after midnight in Nova, whole hours in Vulcan.
     if (v("night_mode") == "CUSTOM") {
-        set("nightStart", v("night_mode_custom_sunset")?.toIntOrNull()?.let { "${((it + 30) / 60).mod(24)}" })
-        set("nightEnd", v("night_mode_custom_sunrise")?.toIntOrNull()?.let { "${((it + 30) / 60).mod(24)}" })
+        val sunset = v("night_mode_custom_sunset")?.toIntOrNull()
+        val sunrise = v("night_mode_custom_sunrise")?.toIntOrNull()
+        if (sunset != null && sunrise != null) {
+            val (s, e) = novaNightHours(sunset, sunrise)
+            set("nightStart", "$s")
+            set("nightEnd", "$e")
+        } else {
+            set("nightStart", sunset?.let { "${((it + 30) / 60).mod(24)}" })
+            set("nightEnd", sunrise?.let { "${((it + 30) / 60).mod(24)}" })
+        }
     }
     v("adaptive_icon_shape")?.let { set("shape", NOVA_SHAPES[it] ?: it.lowercase()) }
     set(
@@ -661,6 +694,7 @@ fun novaLooks(values: Map<String, String>): Map<String, String> = buildMap {
     set("rememberPosition", mapOf("false" to "on", "true" to "off")[v("drawer_user_reset")])
     // An auto-closing dock writes dock_enable=false each time it closes after a launch; the dock is still there.
     if (v("dock_autoclose") == "true") set("dock", "on")
+    setting("dockPages", v("dock_pages_count")?.toIntOrNull())?.let { (k, x) -> put(k, x) }
     // Icon layout: home's sets the size the dock, drawer and folders take when they match it.
     val home = novaCells(v("desktop_cellspecs"))
     home?.let { c ->
@@ -798,12 +832,15 @@ fun novaLooks(values: Map<String, String>): Map<String, String> = buildMap {
     )
 }
 
-/** The database a favorites backup's layout is in: launcher.db or backup.db by name, else the first one. */
-fun favoritesDb(archive: BackupArchive) =
-    archive["launcher.db"]
-        ?: archive["backup.db"]
-        ?: archive["nova.db"]
-        ?: archive.files.entries.firstOrNull { it.key.endsWith(".db") }?.value
+/** Non-empty database candidates in priority order: launcher.db, backup.db, nova.db, then any other .db file. */
+fun favoritesDbs(archive: BackupArchive): List<ByteArray> = buildList {
+    val named = listOf("launcher.db", "backup.db", "nova.db")
+    for (k in named) archive[k]?.takeIf { it.isNotEmpty() }?.let(::add)
+    for ((k, v) in archive.files) if (k.endsWith(".db") && k !in named && v.isNotEmpty()) add(v)
+}
+
+/** The database a favorites backup's layout is in: launcher.db or backup.db by name, else the first non-empty one. */
+fun favoritesDb(archive: BackupArchive) = favoritesDbs(archive).firstOrNull()
 
 /**
  * A favorites backup: [prefs] names the launcher's preferences files, the grid's source and the sign that a backup is
@@ -813,14 +850,16 @@ open class FavoritesFormat(override val name: Int, private val prefs: List<Strin
     override val reads = listOf(".db") + prefs
 
     override fun matches(archive: BackupArchive) =
-        favoritesDb(archive) != null && (prefs.isEmpty() || prefs.any { it in archive })
+        favoritesDbs(archive).isNotEmpty() && (prefs.isEmpty() || prefs.any { it in archive })
 
     override fun read(context: Context, archive: BackupArchive): ImportedBackup {
-        val db = favoritesDb(archive)!!
-        val (rows, ranks) =
-            runCatching { readFavorites(context, db) }
+        val (db, loaded) =
+            favoritesDbs(archive).firstNotNullOfOrNull { candidate ->
+                runCatching { readFavorites(context, candidate) }.getOrNull()?.let { candidate to it }
+            }
                 // A database without a layout table isn't a launcher backup at all.
-                .getOrElse { throw ImportProblem(context.withLaunchers(R.string.not_launcher_backup)) }
+                ?: throw ImportProblem(context.withLaunchers(R.string.not_launcher_backup))
+        val (rows, ranks) = loaded
         val xml = prefs.joinToString("") { archive.text(it) }
         return withLauncherOwn(context, db, rows, ranks, prefValues(xml), importedPrefs(xml))
     }
