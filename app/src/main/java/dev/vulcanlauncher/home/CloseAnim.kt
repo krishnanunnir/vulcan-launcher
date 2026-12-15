@@ -2,10 +2,12 @@ package dev.vulcanlauncher.home
 
 import android.content.ComponentName
 import android.content.Intent
+import android.graphics.Rect
 import android.graphics.RectF
 import android.os.Bundle
 import android.os.Message
 import android.os.UserHandle
+import android.view.ViewGroup
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.model.Item
@@ -67,11 +69,12 @@ fun MainActivity.answerClose(c: CloseContract) {
     val image = (views[item] as? IconView)?.image ?: return
     afterLayout(image) {
         if (!image.isShown) return@afterLayout
-        // ponytail: the on-screen rectangle, so a home still scaled down by Depth (drawer closing) aims a little
-        // small; use the resting one if that shows.
-        val at = IntArray(2).also(image::getLocationOnScreen)
-        val rect =
-            RectF(at[0].toFloat(), at[1].toFloat(), at[0] + image.width.toFloat(), at[1] + image.height.toFloat())
+        // Where the icon rests, not where it is now: a drawer closing under the swipe still scales home down (Depth),
+        // and an offset that ignores transforms skips that.
+        val decor = window.decorView as ViewGroup
+        val r = Rect(0, 0, image.width, image.height).also { decor.offsetDescendantRectToMyCoords(image, it) }
+        val at = IntArray(2).also(decor::getLocationOnScreen)
+        val rect = RectF(r).apply { offset(at[0].toFloat(), at[1].toFloat()) }
         val reply =
             Message.obtain().apply {
                 copyFrom(c.callback)
