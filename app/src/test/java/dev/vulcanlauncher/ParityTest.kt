@@ -9,6 +9,7 @@ import dev.vulcanlauncher.home.Slot
 import dev.vulcanlauncher.home.firstFreeSpot
 import dev.vulcanlauncher.home.fitItems
 import dev.vulcanlauncher.home.folderGrid
+import dev.vulcanlauncher.home.folderHorizontalBounds
 import dev.vulcanlauncher.home.folderLabelShadow
 import dev.vulcanlauncher.home.folderPageCount
 import dev.vulcanlauncher.home.folderPageRows
@@ -441,6 +442,15 @@ class ParityTest {
         assertFalse(folderLabelShadow(homeShadow = true, windowAlphaPercent = 100, ink = white))
         assertFalse(folderLabelShadow(homeShadow = true, windowAlphaPercent = 40, ink = dark))
         assertFalse(folderLabelShadow(homeShadow = false, windowAlphaPercent = 40, ink = white))
+
+        // Folder horizontal bounds stay clear of bars, cutouts and a landscape dock column (FW4A15-01).
+        assertEquals(0 to 1080, folderHorizontalBounds(1080, insetLeft = 0, insetRight = 0, dockLeft = null))
+        assertEquals(132 to 2274, folderHorizontalBounds(2400, insetLeft = 132, insetRight = 126, dockLeft = null))
+        assertEquals(126 to 2268, folderHorizontalBounds(2400, insetLeft = 126, insetRight = 132, dockLeft = null))
+        assertEquals(132 to 2040, folderHorizontalBounds(2400, insetLeft = 132, insetRight = 126, dockLeft = 2040))
+        // A dock column wider than the screen or behind the nav bar never pushes past the safe edge.
+        assertEquals(132 to 2274, folderHorizontalBounds(2400, insetLeft = 132, insetRight = 126, dockLeft = 2350))
+        assertEquals(0 to 0, folderHorizontalBounds(0, insetLeft = 100, insetRight = 100, dockLeft = null))
     }
 
     @Test

@@ -776,6 +776,14 @@ fun folderGrid(
     return cols to minOf(cellW, avail / cols)
 }
 
+/** Safe horizontal span `[left, right]` inside a [rootWidth]-px window, clear of bars, cutouts and a side dock. */
+fun folderHorizontalBounds(rootWidth: Int, insetLeft: Int, insetRight: Int, dockLeft: Int?): Pair<Int, Int> {
+    val left = insetLeft.coerceIn(0, maxOf(0, rootWidth))
+    val safeRight = (rootWidth - insetRight).coerceIn(left, maxOf(0, rootWidth))
+    val right = if (dockLeft != null) dockLeft.coerceIn(left, safeRight) else safeRight
+    return left to right
+}
+
 /**
  * Shows [children] in a pop-up or full-screen folder window. [payload] makes the drag payload for child [i]. With
  * [reorder] (home and drawer folders), icons reorder as in Launcher3 (it returns the new order); dragged off the
@@ -821,13 +829,23 @@ fun MainActivity.openFolderWindow(
             font = folderFont,
             lines = base.lines,
         )
-    // Within the screen, less the window's margins and padding (16 dp each side).
+    // Stay clear of horizontal bars/cutouts and the dock: above it in portrait, left of its column in landscape.
+    val dockR = if (dockBox.visibility == View.VISIBLE && dockBox.isLaidOut) homeMenus.screenRect(dockBox) else null
+    val bottom = if (dockR != null && dockR.width() > dockR.height()) dockR.top else root.height - insets.bottom
+    val (left, right) =
+        folderHorizontalBounds(
+            root.width,
+            insets.left,
+            insets.right,
+            dockR?.takeIf { it.width() <= it.height() }?.left,
+        )
+    // Within the safe horizontal span, less the window's margins and padding (16 dp each side).
     val (cols, cellW) =
         folderGrid(
             children.size,
             folderIconPx + (36 * dp).toInt(),
             folderIconPx + (8 * dp).toInt(),
-            root.width - (64 * dp).toInt(),
+            maxOf(0, right - left - (64 * dp).toInt()),
             looks.str("folderCols").toIntOrNull(),
             landscape = landscape,
         )
@@ -1129,7 +1147,12 @@ fun MainActivity.openFolderWindow(
             // Full screen: name and icons centred, within reach of the thumb as in the pop-up; a long folder scrolls.
             if (full) gravity = Gravity.CENTER_VERTICAL
             val p = (16 * dp).toInt()
-            setPadding(p, p + if (full) insets.top else 0, p, p + if (full) insets.bottom else 0)
+            setPadding(
+                p + if (full) insets.left else 0,
+                p + if (full) insets.top else 0,
+                p + if (full) insets.right else 0,
+                p + if (full) insets.bottom else 0,
+            )
             if (titlePos == "top") addView(footer)
             if (pager != null) {
                 grid = pager
@@ -1165,16 +1188,12 @@ fun MainActivity.openFolderWindow(
         }
     val w = cols * cellW + (32 * dp).toInt()
     val margin = (16 * dp).toInt()
-    // The pop-up stays clear of the dock: above it, or left of it in landscape where it's a column on the right.
-    val dockR = if (dockBox.visibility == View.VISIBLE && dockBox.isLaidOut) homeMenus.screenRect(dockBox) else null
-    val bottom = if (dockR != null && dockR.width() > dockR.height()) dockR.top else root.height - insets.bottom
-    val right = if (dockR != null && dockR.width() <= dockR.height()) dockR.left else root.width
     val spot =
         if (full || atBottom || anchor == null) null
         else {
             card.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
             Point(
-                spanAround(anchor.centerX(), w, margin, right - margin),
+                spanAround(anchor.centerX(), w, left + margin, right - margin),
                 spanAround(anchor.centerY(), card.measuredHeight, insets.top + margin, bottom - margin),
             )
         }
@@ -1221,10 +1240,10 @@ fun MainActivity.openFolderWindow(
                 card,
                 when {
                     full -> FrameLayout.LayoutParams(-1, -1)
-                    // Clear of the dock where it's a column on the right (landscape), over it where it's a row.
+                    // Clear of horizontal bars/cutouts and the dock where it's a column on the right (landscape).
                     atBottom ->
                         FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
-                            leftMargin = margin
+                            leftMargin = left + margin
                             rightMargin = root.width - right + margin
                             bottomMargin = insets.bottom + margin
                         }
@@ -1234,7 +1253,11 @@ fun MainActivity.openFolderWindow(
                             leftMargin = spot.x
                             topMargin = spot.y
                         }
-                    else -> FrameLayout.LayoutParams(w, -2, Gravity.CENTER)
+                    else ->
+                        FrameLayout.LayoutParams(w, -2, Gravity.CENTER).apply {
+                            leftMargin = left + margin
+                            rightMargin = root.width - right + margin
+                        }
                 },
             )
         }

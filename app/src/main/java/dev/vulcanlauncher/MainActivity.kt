@@ -1053,7 +1053,25 @@ class MainActivity : VulcanActivity() {
                     drag.dropBar.paddingRight,
                     drag.dropBar.paddingBottom,
                 )
-                insets.set(ins.systemWindowInsetLeft, top, ins.systemWindowInsetRight, ins.systemWindowInsetBottom)
+                val safeLeft: Int
+                val safeRight: Int
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    val side =
+                        ins.getInsets(
+                            android.view.WindowInsets.Type.systemBars() or
+                                android.view.WindowInsets.Type.displayCutout(),
+                        )
+                    safeLeft = side.left
+                    safeRight = side.right
+                } else if (android.os.Build.VERSION.SDK_INT >= 28) {
+                    val cutout = ins.displayCutout
+                    safeLeft = maxOf(ins.systemWindowInsetLeft, cutout?.safeInsetLeft ?: 0)
+                    safeRight = maxOf(ins.systemWindowInsetRight, cutout?.safeInsetRight ?: 0)
+                } else {
+                    safeLeft = ins.systemWindowInsetLeft
+                    safeRight = ins.systemWindowInsetRight
+                }
+                insets.set(safeLeft, top, safeRight, ins.systemWindowInsetBottom)
                 ins
             }
         }
