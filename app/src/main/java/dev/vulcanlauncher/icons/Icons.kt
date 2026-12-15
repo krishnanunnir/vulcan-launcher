@@ -968,6 +968,19 @@ private const val ICON_CACHE_VERSION = 1
  * An entry holds while the app's APK, [ICON_CACHE_VERSION] and the system build match, and [looks] ([Icons.signature])
  * or the locale.
  */
+/**
+ * Resolves an app's APK path for cache stamping; archived or cross-profile apps can report a null [sourceDir] (#167).
+ */
+internal fun apkSourcePath(sourceDir: String?, publicSourceDir: String?): String =
+    sourceDir?.takeIf { it.isNotEmpty() } ?: publicSourceDir?.takeIf { it.isNotEmpty() }.orEmpty()
+
+/** Looks up or caches [path]'s mtime without ever passing a null or empty key to [ConcurrentHashMap] (#167). */
+internal fun cachedFileMtime(
+    cache: java.util.concurrent.ConcurrentHashMap<String, Long>,
+    path: String?,
+    stat: (String) -> Long = { File(it).lastModified() },
+): Long = if (path.isNullOrEmpty()) 0L else cache.getOrPut(path) { stat(path) }
+
 class AppCache(context: Context, private val looks: String) {
     private val dir = File(context.cacheDir, "apps")
     private val labelsFile = File(dir, "labels.bin")
@@ -981,13 +994,15 @@ class AppCache(context: Context, private val looks: String) {
 
     private fun name(key: String) = key.replace('/', '#')
 
-    private fun mtime(path: String): Long = mtimes.getOrPut(path) { File(path).lastModified() }
+    private fun sourcePath(a: App): String =
+        a.info.applicationInfo?.let { apkSourcePath(it.sourceDir, it.publicSourceDir) }.orEmpty()
 
-    private fun labelStamp(a: App) =
-        a.info.applicationInfo.sourceDir.let { "$it|${mtime(it)}|${android.os.Build.FINGERPRINT}|$locale" }
+    private fun mtime(path: String?): Long = cachedFileMtime(mtimes, path)
+
+    private fun labelStamp(a: App) = sourcePath(a).let { "$it|${mtime(it)}|${android.os.Build.FINGERPRINT}|$locale" }
 
     private fun stamp(a: App, extra: String) =
-        a.info.applicationInfo.sourceDir.let {
+        sourcePath(a).let {
             "$it|${mtime(it)}|${android.os.Build.FINGERPRINT}|v$ICON_CACHE_VERSION|$extra"
         }
 
@@ -1032,7 +1047,7 @@ class AppCache(context: Context, private val looks: String) {
             ?.let {
                 return it.second
             }
-        return a.info.label.toString().also { l ->
+        return (a.info.label?.toString() ?: a.pkg).also { l ->
             labels[a.key] = s to l
             flushLabelsSoon()
         }

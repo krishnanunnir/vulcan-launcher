@@ -664,8 +664,9 @@ class HomeMenus(private val a: MainActivity) {
                         0,
                         saving.getParcelable<android.os.UserHandle>("user")!!,
                     )
+                val base = info.sourceDir ?: info.publicSourceDir ?: error("missing sourceDir")
                 resolver.openOutputStream(uri, "wt")!!.use {
-                    writeApk(it, File(info.sourceDir), info.splitSourceDirs.orEmpty().map(::File))
+                    writeApk(it, File(base), info.splitSourceDirs.orEmpty().filterNotNull().map(::File))
                 }
             }
                 .isSuccess

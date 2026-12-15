@@ -27,11 +27,11 @@ class OlderIcon(res: Resources, b: Bitmap) : BitmapDrawable(res, b)
  * split (Play puts the bitmaps of each density in a split), mapped rather than read, so only the pages touched load.
  */
 fun olderIcon(context: Context, info: LauncherActivityInfo): Drawable? = runCatching {
-    val app = info.applicationInfo
+    val app = info.applicationInfo ?: return null
     val id = if (android.os.Build.VERSION.SDK_INT >= 31) info.activityInfo.iconResource else app.icon
     if (id == 0) return null
     var best: Triple<String, String, Int>? = null
-    for (apk in listOf(app.sourceDir) + app.splitSourceDirs.orEmpty()) {
+    for (apk in listOfNotNull(app.sourceDir ?: app.publicSourceDir) + app.splitSourceDirs.orEmpty().filterNotNull()) {
         val table = resourceTable(apk) ?: continue
         val (file, density) = olderIconFile(table, id) ?: continue
         if (best == null || density > best.third) best = Triple(apk, file, density)
