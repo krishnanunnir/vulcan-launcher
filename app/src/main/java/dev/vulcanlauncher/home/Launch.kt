@@ -132,11 +132,19 @@ fun MainActivity.launchOptions(v: View?): Bundle? =
         else -> null
     }
 
+/** The Circle disc's animator while the disc is over home. */
+private var circle: ValueAnimator? = null
+
+/** Home is covered (stopped) or back (resumed): the Circle disc comes off. */
+fun endCircle() = circle?.end()
+
 /**
  * Circle (Nova's CIRCLE): a disc in the colour of [v]'s icon grows from it over home while the app fades in on top
- * ([R.anim.circle_in]). On the window's overlay, which outlives a rebuild, so the animator's end takes it off.
+ * ([R.anim.circle_in]). On the window's overlay, which outlives a rebuild, so the animator's end takes it off: at
+ * [endCircle], or after [CIRCLE_HOLD_MS] if home is never covered.
  */
 private fun MainActivity.circleFrom(v: View) {
+    endCircle()
     val icon = (v as? IconView)?.image ?: v
     val root = window.decorView as ViewGroup
     val at = IntArray(2).also(icon::getLocationInWindow)
@@ -146,28 +154,28 @@ private fun MainActivity.circleFrom(v: View) {
     val to = hypot(maxOf(cx, root.width - cx).toFloat(), maxOf(cy, root.height - cy).toFloat())
     val disc = ShapeDrawable(OvalShape()).apply { paint.color = (icon as? IconImage)?.iconColor() ?: m3.signal }
     root.overlay.add(disc)
-    // Grows for 250 ms, then holds under the app until it has surely covered home.
-    ValueAnimator.ofFloat(0f, 1f)
-        .apply {
-            duration = 450
+    // Grows for 250 ms, then holds under the app until it covers home: a cold app can take seconds.
+    val grow = DecelerateInterpolator()
+    circle =
+        ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = CIRCLE_HOLD_MS
             addUpdateListener {
-                val r =
-                    (from +
-                            (to - from) *
-                                DecelerateInterpolator().getInterpolation(minOf(1f, it.animatedFraction * 1.8f)))
-                        .toInt()
+                val r = (from + (to - from) * grow.getInterpolation(minOf(1f, it.currentPlayTime / 250f))).toInt()
                 disc.setBounds(cx - r, cy - r, cx + r, cy + r)
             }
             addListener(
                 object : AnimatorListenerAdapter() {
                     override fun onAnimationEnd(animation: Animator) {
                         root.overlay.remove(disc)
+                        if (circle === animation) circle = null
                     }
                 },
             )
+            start()
         }
-        .start()
 }
+
+private const val CIRCLE_HOLD_MS = 4000L
 
 private fun bounds(v: View?): Rect? = v?.let {
     val loc = IntArray(2).also { l -> it.getLocationOnScreen(l) }

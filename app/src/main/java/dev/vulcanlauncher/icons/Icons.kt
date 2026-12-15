@@ -1515,7 +1515,7 @@ class Icons(private val context: Context, private val looks: Looks) {
                     ?.let { (pkg, cls) ->
                         runCatching { context.packageManager.getActivityIcon(android.content.ComponentName(pkg, cls)) }
                             .getOrNull()
-                            ?.let { base -> get(pkg, cls, "") { base } }
+                            ?.let { base -> get(pkg, cls, "", older = { olderOf(pkg, cls) }) { base } }
                     }
             // A pack icon picked by hand is shaped like the pack's own icons (#132).
             custom.startsWith("pack:") -> {
@@ -1528,6 +1528,15 @@ class Icons(private val context: Context, private val looks: Looks) {
             else -> null
         }
     }
+
+    /** The app pkg/cls's [olderIcon], as the app's own icon shows with Android 7.1 icons on. */
+    private fun olderOf(pkg: String, cls: String): Drawable? = runCatching {
+        context
+            .getSystemService(android.content.pm.LauncherApps::class.java)
+            .resolveActivity(Intent().setClassName(pkg, cls), android.os.Process.myUserHandle())
+            ?.let { olderIcon(context, it) }
+    }
+        .getOrNull()
 
     private fun image(uri: Uri): Drawable? = runCatching {
         // A photo picked as an icon can be 12 MP (48 MB decoded): read its size first and decode it subsampled.

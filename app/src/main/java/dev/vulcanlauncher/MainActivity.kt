@@ -50,6 +50,7 @@ import dev.vulcanlauncher.home.Workspace
 import dev.vulcanlauncher.home.clockView
 import dev.vulcanlauncher.home.closeOverlay
 import dev.vulcanlauncher.home.defaultLayout
+import dev.vulcanlauncher.home.endCircle
 import dev.vulcanlauncher.home.firstFreeSpot
 import dev.vulcanlauncher.home.fitItems
 import dev.vulcanlauncher.home.folderIcon
@@ -1149,6 +1150,7 @@ class MainActivity : VulcanActivity() {
 
     override fun onStop() {
         super.onStop()
+        endCircle()
         // Stops the host id for the whole process: only the live copy may (see onDestroy).
         mainHandler.removeCallbacks(listenAgain)
         if (running?.get() === this) host.stopListening()
@@ -1222,6 +1224,7 @@ class MainActivity : VulcanActivity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        endCircle()
         // A copy opened from another launcher before Vulcan became the default one.
         if (handOffToHome()) return
         val firstResume = !coldResumed

@@ -187,7 +187,7 @@ fun MainActivity.editApp(app: App) {
         app.info.label.toString(),
         c?.optString("icon") ?: "",
         null,
-        { ic -> icons.get(app.pkg, app.cls, ic) { app.info.getBadgedIcon(0) } },
+        { ic -> icons.get(app.pkg, app.cls, ic, older = { repo.older(app) }) { app.info.getBadgedIcon(0) } },
     ) { l, ic, _ ->
         synchronized(repo.customs) {
             repo.customs.put(app.key, JSONObject().put("label", l).put("icon", ic))

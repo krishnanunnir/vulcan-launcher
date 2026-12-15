@@ -741,6 +741,7 @@ private fun SettingsActivity.shapePreviewIcon(
     reshape: String,
     normalize: Boolean,
     shadow: Boolean,
+    legacy: Boolean, // Android 7.1 icons: the legacy sample is an app's older square icon
 ): Drawable =
     canvasDrawable(44f, 44f) { canvas, w, h ->
         val pad = (3 * dp).roundToInt()
@@ -790,8 +791,8 @@ private fun SettingsActivity.shapePreviewIcon(
                 canvas.restore()
             }
             1 -> {
-                // Unthemed legacy triangle icon — reshaped on "unthemed" or "always"
-                val reshaped = reshape == "unthemed" || reshape == "always"
+                // Unthemed legacy triangle icon — reshaped on "unthemed" or "always"; a 7.1 icon only on "always"
+                val reshaped = reshape == "always" || (!legacy && reshape == "unthemed")
                 val tri =
                     Path().apply {
                         val r = (w * (if (reshaped) 0.25f else 0.36f * scale))
@@ -812,6 +813,16 @@ private fun SettingsActivity.shapePreviewIcon(
                     p.color = Color.WHITE
                     canvas.drawCircle(cx, cy + 2.5f * dp, 2.5f * dp, p)
                     canvas.restore()
+                } else if (legacy) {
+                    val r = w * 0.36f * scale
+                    val square =
+                        Path().apply { addRoundRect(cx - r, cy - r, cx + r, cy + r, r / 4, r / 4, Path.Direction.CW) }
+                    drawShadowIfOn(square)
+                    p.style = Paint.Style.FILL
+                    p.color = 0xFFF08230.toInt()
+                    canvas.drawPath(square, p)
+                    p.color = Color.WHITE
+                    canvas.drawCircle(cx, cy, 3f * dp, p)
                 } else {
                     drawShadowIfOn(tri)
                     p.style = Paint.Style.FILL
@@ -1001,7 +1012,11 @@ private fun SettingsActivity.showIconShapeSheet() {
                 val specs =
                     listOf(
                         Triple(0, getString(R.string.shape_preview_adaptive), Color.WHITE),
-                        Triple(1, getString(R.string.shape_preview_unthemed), 0xFFF7B27B.toInt()),
+                        Triple(
+                            1,
+                            getString(if (legacy) R.string.shape_preview_legacy else R.string.shape_preview_unthemed),
+                            0xFFF7B27B.toInt(),
+                        ),
                         Triple(2, getString(R.string.shape_preview_styled), 0xFF9ADEC7.toInt()),
                     )
                 specs.forEach { (kind, label, labelColor) ->
@@ -1011,7 +1026,7 @@ private fun SettingsActivity.showIconShapeSheet() {
                             gravity = Gravity.CENTER_HORIZONTAL
                             addView(
                                 ImageView(context).apply {
-                                    setImageDrawable(shapePreviewIcon(kind, shape, reshape, normalize, shadow))
+                                    setImageDrawable(shapePreviewIcon(kind, shape, reshape, normalize, shadow, legacy))
                                 },
                                 LinearLayout.LayoutParams((46 * dp).roundToInt(), (46 * dp).roundToInt()),
                             )

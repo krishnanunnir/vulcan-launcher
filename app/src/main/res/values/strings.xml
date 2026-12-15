@@ -1069,6 +1069,7 @@
     <string name="sec_icon_pack_options">Pack options</string>
     <string name="shape_preview_adaptive">Adaptive</string>
     <string name="shape_preview_unthemed">Unthemed</string>
+    <string name="shape_preview_legacy">7.1 icon</string>
     <string name="shape_preview_styled">Pack-styled</string>
     <string name="reshape_unthemed_short">Unthemed</string>
     <string name="shape_summary_reshape">Reshape %1$s</string>

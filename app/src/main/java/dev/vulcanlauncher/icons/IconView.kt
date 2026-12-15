@@ -370,20 +370,17 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
 
     /** [icon] as 16×16 pixels. */
     private fun pixels16(): IntArray {
-        val bmp = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
-        val gpu =
-            (icon as? android.graphics.drawable.BitmapDrawable)?.bitmap?.takeIf { it.config == Bitmap.Config.HARDWARE }
-        if (gpu != null) {
-            // A software canvas refuses an icon held by the GPU only (HARDWARE_ICONS): read it back first.
-            val copy = gpu.copy(Bitmap.Config.ARGB_8888, false)
-            Canvas(bmp).drawBitmap(copy, null, android.graphics.Rect(0, 0, 16, 16), Paint(Paint.FILTER_BITMAP_FLAG))
-            copy.recycle()
-        } else {
-            val old = android.graphics.Rect(icon.bounds)
-            icon.setBounds(0, 0, 16, 16)
-            icon.draw(Canvas(bmp))
-            icon.bounds = old
-        }
+        val old = android.graphics.Rect(icon.bounds)
+        // A software canvas refuses icons held by the GPU only (HARDWARE_ICONS), a folder's too: drawn as a window is.
+        val shot =
+            snapshot(16, 16) {
+                icon.setBounds(0, 0, 16, 16)
+                icon.draw(it)
+            }
+        icon.bounds = old
+        val bmp =
+            if (shot.config != Bitmap.Config.HARDWARE) shot
+            else shot.copy(Bitmap.Config.ARGB_8888, false).also { shot.recycle() }
         val px = IntArray(16 * 16).also { bmp.getPixels(it, 0, 16, 0, 0, 16, 16) }
         bmp.recycle()
         return px
