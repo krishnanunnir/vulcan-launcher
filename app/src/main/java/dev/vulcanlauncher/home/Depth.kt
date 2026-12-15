@@ -81,7 +81,8 @@ class Depth(private val a: MainActivity) {
         when {
             c == null -> false
             Build.VERSION.SDK_INT >= 31 -> c.colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0
-            else -> onColor(c.primaryColor.toArgb()) == Color.BLACK
+            Build.VERSION.SDK_INT >= 27 -> onColor(c.primaryColor.toArgb()) == Color.BLACK
+            else -> false
         }
 
     /**

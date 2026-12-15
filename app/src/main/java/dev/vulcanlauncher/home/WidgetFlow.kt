@@ -153,7 +153,7 @@ class WidgetFlow(private val a: MainActivity) {
             reportSize(hv, d) // the room inside changed, and the layout listener only sees the frame's size
         }
         // Android 17 refuses a launcher's widget colours (see HomeMenus' Color).
-        if (Build.VERSION.SDK_INT !in 31..36 || (tints[id] ?: "") == tint) return
+        if (Build.VERSION.SDK_INT < 31 || Build.VERSION.SDK_INT > 36 || (tints[id] ?: "") == tint) return
         tints[id] = tint
         val seed = runCatching { Color.parseColor(tint) }.getOrNull()
         // Android writes the colours as a small overlay file, and only from the main thread.
