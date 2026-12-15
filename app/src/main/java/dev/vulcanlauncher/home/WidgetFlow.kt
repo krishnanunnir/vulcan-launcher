@@ -156,7 +156,13 @@ class WidgetFlow(private val a: MainActivity) {
         if (Build.VERSION.SDK_INT !in 31..36 || (tints[id] ?: "") == tint) return
         tints[id] = tint
         val seed = runCatching { Color.parseColor(tint) }.getOrNull()
-        if (seed != null) hv.setColorResources(seedWidgetColors(seed)) else hv.resetColorResources()
+        // Android writes the colours as a small overlay file, and only from the main thread.
+        val policy = android.os.StrictMode.allowThreadDiskWrites()
+        try {
+            if (seed != null) hv.setColorResources(seedWidgetColors(seed)) else hv.resetColorResources()
+        } finally {
+            android.os.StrictMode.setThreadPolicy(policy)
+        }
     }
 
     /** Tells the widget the room it has inside its padding, in dp. [d]: Android's own widget padding. */
@@ -817,7 +823,11 @@ class WidgetFlow(private val a: MainActivity) {
             pendingSlot = null
             val i = a.items.indexOfFirst { it.isWidgetSlot && it.page == slot.page && it.x == slot.x && it.y == slot.y }
             if (i < 0) a.host.deleteAppWidgetId(id)
-            else a.replace(i, Item(slot.page, slot.x, slot.y, slot.w, slot.h, widgetId = id))
+            else
+                a.replace(
+                    i,
+                    Item(slot.page, slot.x, slot.y, slot.w, slot.h, widgetId = id, pad = slot.pad, tint = slot.tint),
+                )
             restoreNextWidget()
             return
         }

@@ -126,9 +126,22 @@ fun restoredWidgets(items: List<Item>, provider: (Int) -> String?, canAdd: (Item
         // ponytail: a stack whose IDs are all gone comes back as its front widget's spot only; note each one's provider
         // if missed
         i.copy(pkg = "", cls = "", user = 0).withWidgets(ids)
-            ?: Item(i.page, i.x, i.y, i.w, i.h, i.pkg, i.cls, user = i.user, action = WIDGET_SLOT).takeIf {
-                noted != null && canAdd(it)
-            }
+            ?: Item(
+                    i.page,
+                    i.x,
+                    i.y,
+                    i.w,
+                    i.h,
+                    i.pkg,
+                    i.cls,
+                    user = i.user,
+                    action = WIDGET_SLOT,
+                    pad = i.pad,
+                    tint = i.tint,
+                )
+                .takeIf {
+                    noted != null && canAdd(it)
+                }
     }
 
 fun appKey(pkg: String, cls: String, user: Long) = "$pkg/$cls/$user"
@@ -184,7 +197,7 @@ fun wellFormed(i: Item): Item? {
         w = i.w.coerceIn(1, MAX_CELL),
         h = i.h.coerceIn(1, MAX_CELL),
         children = kids,
-        pad = if (i.pad in 0..200) i.pad else -1,
+        pad = if (i.pad in 0..200) (i.pad + 12) / 25 * 25 else -1, // on the Padding slider's 25% steps
         tint = i.tint.takeIf { Regex("#[0-9a-fA-F]{6}").matches(it) }.orEmpty(),
     )
 }

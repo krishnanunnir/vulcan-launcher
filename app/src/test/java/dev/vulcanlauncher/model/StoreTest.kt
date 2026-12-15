@@ -150,6 +150,18 @@ class StoreTest {
             listOf(Item(0, 1, 1, 2, 2, pkg = "p", cls = "W", user = 10, action = WIDGET_SLOT)),
             restore(listOf(Item(0, 1, 1, 2, 2, pkg = "p", cls = "W", user = 10, widgetId = 5))),
         )
+        // The spot keeps the widget's own padding and colour, for the widget added again there.
+        assertEquals(
+            0 to "#2F5E46",
+            restore(listOf(Item(0, 0, 0, pkg = "p", cls = "W", widgetId = 5, pad = 0, tint = "#2F5E46")))[0].let {
+                it.pad to it.tint
+            },
+        )
+        // A hand-edited padding comes back on the Padding slider's 25% steps.
+        assertEquals(
+            listOf(25, -1, -1, 0),
+            listOf(30, 999, -7, 0).map { wellFormed(Item(0, 0, 0, widgetId = 5, pad = it))!!.pad },
+        )
         // The same ID naming another widget here (another phone's backup) is a spot too.
         assertEquals(WIDGET_SLOT, restore(listOf(Item(0, 0, 0, pkg = "p", cls = "W", widgetId = 8)))[0].action)
         // Gone with no provider noted (a backup from before 0.35), or one that isn't installed: dropped, as before.
