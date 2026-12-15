@@ -1,6 +1,7 @@
 package dev.vulcanlauncher.drawer
 
 import android.content.Intent
+import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
@@ -1064,9 +1065,9 @@ class Drawer(private val a: MainActivity) {
                     // The end the list is stacked from: the paged style's results under a bottom bar start there too.
                     a.afterLayout(v) { setSelection(if (isStackFromBottom) this@Drawer.adapter.count - 1 else 0) }
                 } else if (restoreScroll >= 0 && entries.isNotEmpty() && search.text.isEmpty()) {
-                    val pos = restoreScroll.coerceIn(0, maxOf(0, this@Drawer.adapter.count - 1))
+                    val at = restoreScroll
                     restoreScroll = -1
-                    a.afterLayout(v) { setSelection(pos) }
+                    a.afterLayout(v) { scrollToApp(at) }
                 }
             }
             setOnItemClickListener { _, v, pos, _ -> this@Drawer.adapter.getItem(pos)?.let { open(it, v) } }
@@ -1086,7 +1087,10 @@ class Drawer(private val a: MainActivity) {
 
     /** [forgetPosition] waits for the list's next layout to send it to the top. */
     private var forgetScroll = false
-    /** Saved first visible position when [trimMemory] releases hidden drawer views with `rememberPosition` on. */
+    /**
+     * The app to show again ([anchorApp]) once the list is back: after [trimMemory] released hidden drawer views with
+     * `rememberPosition` on, or a recreate ([restore]).
+     */
     private var restoreScroll = -1
     private var keyboardOnOpen = false
     /**
@@ -1101,6 +1105,25 @@ class Drawer(private val a: MainActivity) {
     @Volatile private var flinging = false
     /** Last scroll direction (+1 downward, -1 upward) so post-fling and scroll prefetches warm the right end. */
     private var scrollDir = if (stackFromBottom) -1 else 1
+
+    /**
+     * The app wholly in view at the end the list is stacked from (top, or bottom with fill from bottom), as an index in
+     * [entries]: not a row peeking into the padding (the list doesn't clip to it), nor fill-from-bottom's blank lead
+     * cells, whose number changes with the columns. [scrollToApp] puts it back at that end.
+     */
+    private fun anchorApp(): Int {
+        val n = grid.childCount
+        val i =
+            if (grid.isStackFromBottom)
+                (n - 1 downTo 0).firstOrNull { grid.getChildAt(it).bottom <= grid.height - grid.paddingBottom }
+            else (0 until n).firstOrNull { grid.getChildAt(it).top >= grid.paddingTop }
+        return maxOf(0, grid.firstVisiblePosition + (i ?: 0) - adapter.lead)
+    }
+
+    /** A selection in touch mode lays its row out at the end the list is stacked from: where [anchorApp] was. */
+    private fun scrollToApp(app: Int) {
+        grid.setSelection((adapter.lead + app).coerceIn(0, maxOf(0, adapter.count - 1)))
+    }
 
     /**
      * 'Remember tab and scroll position' off: back to the home tab, and the list to the top (or the bottom,
@@ -1165,6 +1188,39 @@ class Drawer(private val a: MainActivity) {
         search.setSelection(text.length)
     }
 
+    /**
+     * What a recreate (a rotation, a dark-mode switch) keeps of the open drawer, for [restore]: nothing once closing.
+     */
+    fun save(out: Bundle) {
+        if (!visible || closing) return
+        val text = search.text.toString()
+        val at = if (style == DrawerStyle.PAGES) pager.current else anchorApp()
+        out.putBundle(
+            "drawer",
+            Bundle().apply {
+                putString("tab", tab)
+                putString("search", text)
+                putInt("scroll", at)
+            },
+        )
+    }
+
+    /** Opens the drawer [save] kept, at once, on its tab, search and scroll; the keyboard stays down. */
+    fun restore(state: Bundle) {
+        tab = state.getString("tab").orEmpty()
+        val text = state.getString("search").orEmpty()
+        val at = state.getInt("scroll", -1)
+        // Applied once the apps are in: a refresh before that leaves the list empty.
+        if (style == DrawerStyle.PAGES) pendingPage = at.takeIf { it >= 0 } else if (text.isEmpty()) restoreScroll = at
+        refresh()
+        if (text.isNotEmpty()) {
+            if (barOff) searchBar.visibility = View.VISIBLE
+            search.setText(text)
+            search.setSelection(text.length)
+        }
+        motion.openNow()
+    }
+
     /** Puts the keyboard away and takes the focus off search, as Launcher3's ExtendedEditText.hideKeyboard. */
     internal fun hideKeyboard() {
         a.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(search.windowToken, 0)
@@ -1218,7 +1274,7 @@ class Drawer(private val a: MainActivity) {
             prefetchGen++
             flinging = false
             if (entries.isNotEmpty() && !forgetScroll && a.looks.on("rememberPosition")) {
-                restoreScroll = grid.firstVisiblePosition
+                restoreScroll = anchorApp()
             }
             if (entries.isNotEmpty() || grid.adapter != null) {
                 entries = emptyList()
@@ -1516,7 +1572,7 @@ class Drawer(private val a: MainActivity) {
         else privateLockedView?.visibility = View.GONE
         privateBar.visibility = if (q.isEmpty() && tab == "private" && !locked) View.VISIBLE else View.GONE
         if (privateBar.visibility == View.VISIBLE) buildPrivateBar()
-        val prefetchStart = if (restoreScroll >= 0 && q.isEmpty() && !forgetScroll) restoreScroll else 0
+        val prefetchStart = if (restoreScroll >= 0 && q.isEmpty() && !forgetScroll) adapter.lead + restoreScroll else 0
         showEntries()
         // Queue a modest lookahead only *after* GridView lays out and queues visible cells, so off-screen prefetches
         // never jump ahead of the visible viewport.
@@ -1539,8 +1595,7 @@ class Drawer(private val a: MainActivity) {
      * changes.
      */
     private fun prefetchAhead(start: Int, gen: Int) {
-        val lead = if (stackFromBottom) adapter.count - entries.size else 0
-        val from = (start - lead).coerceAtLeast(0)
+        val from = (start - adapter.lead).coerceAtLeast(0)
         val end = minOf(from + cols * 3, entries.size)
         if (from >= end) return
         var missing: ArrayList<App>? = null
@@ -1795,9 +1850,8 @@ class Drawer(private val a: MainActivity) {
             if (grid.adapter == null) grid.adapter = adapter
             adapter.notifyDataSetChanged()
             if (restoreScroll >= 0 && entries.isNotEmpty() && search.text.isEmpty() && !forgetScroll) {
-                val pos = restoreScroll.coerceIn(0, maxOf(0, adapter.count - 1))
+                scrollToApp(restoreScroll)
                 restoreScroll = -1
-                grid.setSelection(pos)
             }
         } else {
             buildPages()
@@ -2251,7 +2305,7 @@ class Drawer(private val a: MainActivity) {
         override fun getCount() = if (grid.isStackFromBottom) (entries.size + cols - 1) / cols * cols else entries.size
 
         /** Fill from bottom pads before the apps, so the short row is the top one and the bottom row is full (#33). */
-        private val lead
+        val lead
             get() = if (stackFromBottom) count - entries.size else 0
 
         override fun getItem(pos: Int) = entries.getOrNull(pos - lead)

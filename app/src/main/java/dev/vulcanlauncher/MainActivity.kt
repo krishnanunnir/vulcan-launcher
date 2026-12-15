@@ -451,6 +451,8 @@ class MainActivity : VulcanActivity() {
             }
         }
         build(savedInstanceState?.getInt("page", -1)?.takeIf { it >= 0 }, prefetchedApps, deferOffscreen = true)
+        // A recreate (a rotation, a dark-mode switch) puts back the drawer that was open.
+        savedInstanceState?.getBundle("drawer")?.let { if (!welcoming) drawer.restore(it) }
         // On the window, once: it outlives every root a rebuild puts in it, and coverDock reads the current views.
         window.decorView.viewTreeObserver.addOnGlobalLayoutListener(coverDockListener)
         store.data
@@ -1179,6 +1181,8 @@ class MainActivity : VulcanActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt("page", workspace.current)
+        // Only for a recreate: after a process death, Home lands on home, as it does when the drawer was left open.
+        if (isChangingConfigurations) drawerOrNull?.save(outState)
         outState.putString("pickingDocument", pickingDocument)
     }
 
