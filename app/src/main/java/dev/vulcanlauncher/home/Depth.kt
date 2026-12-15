@@ -101,17 +101,23 @@ class Depth(private val a: MainActivity) {
                     "shadow" -> false // the shade behind them is dark
                     else -> lightWallpaper
                 }
-        // The drawer and the Now page are light or dark by their own background when they have one (Custom colors).
+        val fullFolder = a.overlay?.kind == OverlayKind.FOLDER && a.overlay?.coversTop == true
+        val barDepth = if (fullFolder) 1f else value
+        // The drawer, the Now page and a full-screen folder are light or dark by their own background.
         val dark =
-            when (a.overlay?.kind) {
-                null -> a.drawerOrNull?.m3?.dark
-                OverlayKind.NOW -> (a.overlay?.view as? NowPanel)?.m3?.dark
+            when {
+                fullFolder ->
+                    if (a.looks.str("folderColor") != "system")
+                        onColor(a.looks.color("folderColor") or 0xFF000000.toInt()) == Color.WHITE
+                    else a.m3.dark
+                a.overlay?.kind == null -> a.drawerOrNull?.m3?.dark
+                a.overlay?.kind == OverlayKind.NOW -> (a.overlay?.view as? NowPanel)?.m3?.dark
                 else -> null
             } ?: a.m3.dark
         val light =
             !welcoming &&
                 lightStatusIcons(
-                    value,
+                    barDepth,
                     dark,
                     a.overlay?.kind,
                     housing,
@@ -122,7 +128,7 @@ class Depth(private val a: MainActivity) {
         // The housing sheet leaves a dimmed strip under the status bar only: at the bottom it's light.
         // At rest with Auto status icons over a light wallpaper (and non-solid bars), darken 3-button nav icons too.
         val navRestDark = if (a.looks.str("statusBar") == "solid") lightBar else restDark
-        val lightNav = !welcoming && lightStatusIcons(value, dark, a.overlay?.kind, false, false, navRestDark)
+        val lightNav = !welcoming && lightStatusIcons(barDepth, dark, a.overlay?.kind, false, false, navRestDark)
         val appearance = (if (light) 1 else 0) or (if (lightNav) 2 else 0)
         if (!force && appearance == lastBarAppearance) return
         lastBarAppearance = appearance

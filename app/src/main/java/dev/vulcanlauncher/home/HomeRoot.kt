@@ -95,6 +95,7 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
         if (action == MotionEvent.ACTION_DOWN) {
             velocity?.recycle()
             velocity = VelocityTracker.obtain()
+            a.drawerOrNull?.prepareTouch(this, ev.x, ev.y)
         }
         velocity?.addMovement(ev)
         pointer.onEvent(ev)

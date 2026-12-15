@@ -923,18 +923,33 @@ class Drawer(private val a: MainActivity) {
             root.hits(searchBar, x, y) || root.hits(frequentRow, x, y) -> PullFrom.BAR
             // Within the list area: the pager keeps its height under the keyboard and runs past it.
             style == DrawerStyle.PAGES &&
-                (root.hits(content, x, y) && root.hits(pager, x, y) ||
-                    pageIndicator?.let { root.hits(it, x, y) } == true) -> PullFrom.LIST
-            root.hits(grid, x, y) && !grid.canScrollVertically(-1) -> PullFrom.LIST
+                (root.hits(content, x, y) && pager.isShown || pageIndicator?.let { root.hits(it, x, y) } == true) ->
+                PullFrom.LIST
+            root.hits(content, x, y) && grid.isShown && !grid.canScrollVertically(-1) -> PullFrom.LIST
             else -> PullFrom.NONE
         }
+
+    /**
+     * Lands a settling tab-swipe animation before [HomeTouch] hit-tests a new touch inside the drawer list area (#242).
+     * Touches outside [content] (tab chips, frequent row) are left alone so landing doesn't rebuild and drop their tap.
+     */
+    internal fun prepareTouch(root: HomeRoot, x: Float, y: Float) {
+        if (!visible || !root.hits(content, x, y)) return
+        tabAnim?.end()
+        if (style == DrawerStyle.PAGES && (pager.translationX != 0f || pager.alpha != 1f)) {
+            pager.animate().cancel()
+            pager.translationX = 0f
+            pager.alpha = 1f
+        }
+    }
 
     /**
      * Sideways on the list moves the tabs: the list follows the finger with the next or previous tab beside it, as
      * pages do. Kept active when Isolate tabs is on so a sideways swipe cancels GridView's tap instead of launching the
      * app under the finger, while [dragTabs] refuses to switch tabs.
      */
-    internal fun tabsAt(root: HomeRoot, x: Float, y: Float) = style != DrawerStyle.PAGES && root.hits(grid, x, y)
+    internal fun tabsAt(root: HomeRoot, x: Float, y: Float) =
+        style != DrawerStyle.PAGES && root.hits(content, x, y) && grid.isShown
 
     internal fun followClose(down: Float, vy: Float, end: Boolean) = motion.followClose(down, vy, end)
 
@@ -1747,6 +1762,7 @@ class Drawer(private val a: MainActivity) {
      */
     private fun dragTabs(dx: Float) {
         if (isolated) return
+        tabAnim?.end()
         val w = grid.width.toFloat()
         val offset = dx.coerceIn(-w, w)
         val rtl = root.layoutDirection == View.LAYOUT_DIRECTION_RTL
