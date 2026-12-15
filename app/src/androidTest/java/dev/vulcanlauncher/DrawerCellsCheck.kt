@@ -103,6 +103,59 @@ class DrawerCellsCheck(private val test: Instrumentation) {
         send(MotionEvent.ACTION_UP, to)
     }
 
+    /**
+     * #47: on an 8-column grid the last column's icons reach under the letter index. A finger on one of them is the
+     * icon's, and the edge beside it the index's. Only a DOWN and a CANCEL are sent, so nothing launches.
+     */
+    private fun letterIndexLeavesIcons() {
+        ui {
+            a.drawer.hide(false)
+            mapOf("drawerStyle" to "grid", "drawerCols" to "8", "fastScroll" to "on", "drawerSearch" to "style")
+                .forEach { (k, v) -> a.looks[k] = v }
+            a.rebuild()
+        }
+        settle()
+        ui { a.drawer.show(false) }
+        settle(1500) // the letters fade out a second after any scroll: at rest only the thumb shows
+        val index = field(a.drawer, "index") as View
+        // It hides for a list that fits on one screen, as on a bare emulator: this check is about its touches, so show
+        // it.
+        ui { index.visibility = View.VISIBLE }
+        settle(300)
+        fun window(v: View) =
+            IntArray(2).also(v::getLocationInWindow).let { (x, y) ->
+                android.graphics.Rect(x, y, x + v.width, y + v.height)
+            }
+        val (icon, strip) =
+            onUi {
+                val last = all(grid).filterIsInstance<IconView>().filter { it.isShown }.maxByOrNull { window(it).right }
+                last?.let { window(it.image) } to window(index)
+            }
+        // A missing index would let the first check below pass for nothing.
+        expect("letter index: it lies along the edge $strip", onUi { index.isShown } && strip.width() > 0)
+        if (icon == null || icon.right <= strip.left) {
+            log.append("SKIP letter index: no icon reaches under it on this screen\n")
+            return
+        }
+        fun takes(x: Int, y: Int): Boolean {
+            val down = SystemClock.uptimeMillis()
+            fun send(action: Int) =
+                MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x.toFloat(), y.toFloat(), 0).also {
+                    it.source = InputDevice.SOURCE_TOUCHSCREEN
+                    ui { a.window.decorView.dispatchTouchEvent(it) }
+                    it.recycle()
+                }
+            send(MotionEvent.ACTION_DOWN)
+            val took = onUi { field(index, "dragging") as Boolean }
+            send(MotionEvent.ACTION_CANCEL)
+            return took
+        }
+        expect("letter index: a last-column icon under it keeps the tap $icon", !takes(icon.right - 2, icon.centerY()))
+        expect("letter index: the edge beside the icon scrubs", takes(strip.right - 2, icon.centerY()))
+        ui { a.drawer.hide(false) }
+        settle(200)
+    }
+
     /** One search from open to cleared in [style], with the search bar at [bar] (looks.drawerSearch). */
     private fun session(style: DrawerStyle, bar: String, letters: List<String>) {
         val name = style.key + if (bar == "off") ", search bar off" else ""
@@ -189,6 +242,7 @@ class DrawerCellsCheck(private val test: Instrumentation) {
                     .map { it.toString() }
                     .sortedByDescending { c -> apps.count { a.repo.label(it).contains(c, ignoreCase = true) } }
                     .take(2)
+            letterIndexLeavesIcons()
             for (style in DrawerStyle.entries) session(style, "style", letters)
             session(DrawerStyle.GRID, "off", letters)
         } catch (e: Throwable) {

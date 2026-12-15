@@ -80,7 +80,7 @@ private fun SettingsActivity.askSearchTemplate(current: String, onPicked: (Strin
         sheet()
             .setTitle(R.string.engine_custom_title)
             .setView(box)
-            .setPositiveButton(R.string.save, null)
+            .setPositiveButton(R.string.ok, null)
             .setNegativeButton(R.string.cancel, null)
             .show()
     d.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {

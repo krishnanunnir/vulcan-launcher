@@ -3599,7 +3599,7 @@
               "type": "boolean"
             }
           ],
-          "description": "App drawer. Values: on (On), off (Off). Swipe past the last tab back to the first.",
+          "description": "App drawer. Values: on (On), off (Off). From the last tab or page back to the first.",
           "title": "Infinite scroll"
         },
         "nowMedia": {

@@ -143,12 +143,27 @@ fun SettingsActivity.drawerStyleOpacityRow(): View {
                     )
                 }
             val chosenIdx = styleChoice.values.indexOf(style.key).coerceAtLeast(0)
-            styleSlot.addView(
+            val grid =
                 visualCardGrid(items, chosenIdx, columns = 3) { i ->
                     style = DrawerStyle.of(styleChoice.values[i])
                     rebuildStyleGrid()
                     rebuildControls()
                     preview.invalidate()
+                }
+            styleSlot.addView(
+                LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(grid, LinearLayout.LayoutParams(-1, -2))
+                    // The cards have no line of their own: the chosen one's goes under them.
+                    if (style == DrawerStyle.PAGES)
+                        addView(
+                            text(getString(R.string.drawerStyle_pages_info), 13f, m3.onSurfaceVariant),
+                            LinearLayout.LayoutParams(-1, -2).apply {
+                                topMargin = (8 * dp).roundToInt()
+                                marginStart = (16 * dp).roundToInt()
+                                marginEnd = (16 * dp).roundToInt()
+                            },
+                        )
                 },
                 FrameLayout.LayoutParams(-1, -2),
             )
@@ -387,7 +402,12 @@ fun SettingsActivity.drawerGridIconsRow(): View {
                     listOf(
                         sheetToggle(
                             title = getString(R.string.drawer_grid_land_auto),
-                            summary = getString(R.string.drawer_grid_land_auto_info, auto.first, auto.second),
+                            summary =
+                                getString(R.string.drawer_grid_land_auto_info, auto.first, auto.second) +
+                                    // Home is held upright: say why this tab changes nothing yet.
+                                    (if (looks.str("orientation") == "portrait")
+                                        "\n" + getString(R.string.drawer_grid_land_portrait)
+                                    else ""),
                             checked = landAuto,
                         ) { on ->
                             landAuto = on

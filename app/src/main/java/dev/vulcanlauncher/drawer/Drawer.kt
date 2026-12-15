@@ -395,9 +395,16 @@ class Drawer(private val a: MainActivity) {
         class ContactE(val name: String, val photo: android.graphics.drawable.Drawable?, val uri: android.net.Uri) :
             Entry()
 
-        /** A search result that does one thing when tapped: an app shortcut, a settings page, a sum, a timer. */
-        class ActionE(val label: String, val icon: android.graphics.drawable.Drawable, val run: (View?) -> Unit) :
-            Entry()
+        /**
+         * A search result that does one thing when tapped: an app shortcut, a settings page, a sum, a timer. [spoken]:
+         * what TalkBack reads, when the label alone leaves out what the icon shows.
+         */
+        class ActionE(
+            val label: String,
+            val icon: android.graphics.drawable.Drawable,
+            val spoken: String? = null,
+            val run: (View?) -> Unit,
+        ) : Entry()
     }
 
     private val style = a.looks.drawerStyle()
@@ -540,8 +547,8 @@ class Drawer(private val a: MainActivity) {
     /**
      * Our own letter index over the grid's end edge, as Nova's and Launcher3's: the grid keeps its full width, centred.
      * Android's fast scroller took taps on a 48 dp strip over the last column, visible or not, so the right edge of
-     * those icons did nothing (#47); this one takes only 20 dp, the margin beside the last icons. Horizontal pages have
-     * none.
+     * those icons did nothing (#47); this one is 28 dp, and an icon under the finger takes the tap unless the letters
+     * are showing. Horizontal pages have none.
      */
     private val letterIndex = a.looks.on("fastScroll") && style != DrawerStyle.PAGES
     private val searchPlace = a.looks.str("drawerSearch")
@@ -1523,6 +1530,7 @@ class Drawer(private val a: MainActivity) {
                         Entry.ActionE(
                             a.getString(R.string.more_apps),
                             GlyphIcon(a.m3.primaryContainer, a.m3.onPrimaryContainer, text = "+$more"),
+                            a.resources.getQuantityString(R.plurals.more_apps_count, more, more),
                         ) {
                             allAppsFor = q
                             refresh()
@@ -1821,15 +1829,17 @@ class Drawer(private val a: MainActivity) {
 
     /** [shortcuts]: the codes of the shortcuts used most, shown as chips under the apps (Apps and shortcuts). */
     private fun buildFrequent(apps: List<App>, shortcuts: List<String> = emptyList()) {
-        val keys = if (apps.isEmpty()) emptyList() else apps.map { it.key } + shortcuts
+        val keys = apps.map { it.key } + shortcuts
         if (keys == lastFrequentKeys) return
         lastFrequentKeys = keys
         frequentRow.removeAllViews()
-        frequentRow.visibility = if (apps.isEmpty()) View.GONE else View.VISIBLE
-        if (apps.isEmpty()) return
+        frequentRow.visibility = if (keys.isEmpty()) View.GONE else View.VISIBLE
+        if (keys.isEmpty()) return
         val side = ((if (bottomBar) 12 else 8) * a.dp).toInt()
         frequentRow.addView(
             LinearLayout(a).apply {
+                // Shortcuts alone still get their chips: a fresh install, or every app set to Don't suggest.
+                if (apps.isEmpty()) visibility = View.GONE
                 setPaddingRelative(side, (8 * a.dp).toInt(), side, (8 * a.dp).toInt())
                 clipToPadding = false // a top badge pokes into the padding
                 // Empty slots keep each icon in its grid column.
@@ -1848,7 +1858,7 @@ class Drawer(private val a: MainActivity) {
                 )
             },
         )
-        if (shortcuts.isNotEmpty()) buildShortcutChips(shortcuts, keys, side)
+        if (shortcuts.isNotEmpty()) buildShortcutChips(shortcuts, keys, side, top = apps.isEmpty())
         // Every style: without it, the row reads as the first row of the list, its apps as duplicates.
         frequentRow.addView(a.divider())
     }
@@ -1857,19 +1867,23 @@ class Drawer(private val a: MainActivity) {
      * Up to three chips for the shortcuts used most, under the frequent apps (Nova's suggested shortcuts). The row
      * keeps its height while they load, so the grid's rows don't move when they come.
      */
-    private fun buildShortcutChips(codes: List<String>, keys: List<String>, side: Int) {
+    private fun buildShortcutChips(codes: List<String>, keys: List<String>, side: Int, top: Boolean) {
         val gap = (8 * a.dp).toInt()
         val chips =
             LinearLayout(a).apply {
-                setPaddingRelative(side, 0, side, gap)
-                minimumHeight = (48 * a.dp).toInt() + gap
+                setPaddingRelative(side, if (top) gap else 0, side, gap)
+                minimumHeight = (48 * a.dp).toInt() + gap * (if (top) 2 else 1)
                 weightSum = 3f // a third each, so one or two chips don't stretch across the row
             }
         frequentRow.addView(chips)
         val alive = a.lifetime.token()
         searcher().suggestedShortcuts(codes, (20 * a.dp).toInt()) { found ->
             if (!alive() || lastFrequentKeys != keys) return@suggestedShortcuts
-            if (found.isEmpty()) chips.visibility = View.GONE
+            if (found.isEmpty()) {
+                chips.visibility = View.GONE
+                // Nothing else in the row: no divider under an empty space.
+                if (top) frequentRow.visibility = View.GONE
+            }
             for ((code, e) in found) chips.addView(
                 shortcutChip(code, e),
                 LinearLayout.LayoutParams(0, (48 * a.dp).toInt(), 1f).apply {
@@ -2081,7 +2095,10 @@ class Drawer(private val a: MainActivity) {
                     badgeStyle,
                     "",
                 )
-            is Entry.ActionE -> IconView(a, e.label, e.icon, iconStyle, badgeStyle, "")
+            is Entry.ActionE ->
+                IconView(a, e.label, e.icon, iconStyle, badgeStyle, "").apply {
+                    e.spoken?.let { contentDescription = it }
+                }
         }
 
     private val previewLimit =
@@ -2285,8 +2302,6 @@ class Drawer(private val a: MainActivity) {
         private var target = 0f
         private var fade: android.animation.ValueAnimator? = null
         private var hideLater: Runnable? = null
-        /** The part that takes a touch: the margin beside the last column's icons, not the icons. */
-        private val strip = 20 * a.dp
         private val paint =
             android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                 textAlign = android.graphics.Paint.Align.CENTER
@@ -2338,9 +2353,7 @@ class Drawer(private val a: MainActivity) {
             val bottom = top + step * s.size
             val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
             // It sits on the right edge: with gesture navigation a scrub starting there was read as Back and closed the
-            // drawer. Android honours up to 200 dp of each edge; the strip beside the letters is asked for, set again
-            // as
-            // it changes.
+            // drawer. Android honours up to 200 dp of each edge; the whole strip is asked for, set again as it changes.
             if (android.os.Build.VERSION.SDK_INT >= 29) {
                 val t = top.toInt()
                 val b = bottom.toInt()
@@ -2348,12 +2361,7 @@ class Drawer(private val a: MainActivity) {
                     lastExclTop = t
                     lastExclBottom = b
                     lastExclW = width
-                    val w = strip.toInt()
-                    systemGestureExclusionRects =
-                        listOf(
-                            if (rtl) android.graphics.Rect(0, t, w, b)
-                            else android.graphics.Rect(width - w, t, width, b),
-                        )
+                    systemGestureExclusionRects = listOf(android.graphics.Rect(0, t, width, b))
                 }
             }
             // The thumb runs the list's height, as a scrollbar does; the letters sit centred in it.
@@ -2380,12 +2388,23 @@ class Drawer(private val a: MainActivity) {
             }
         }
 
+        /** Whether [e] lands on the icon of a grid cell shown under this view. */
+        private fun overIcon(e: MotionEvent): Boolean {
+            val at = IntArray(2)
+            for (i in 0 until grid.childCount) {
+                val icon = (grid.getChildAt(i) as? IconView)?.takeIf { it.isShown }?.image ?: continue
+                icon.getLocationOnScreen(at)
+                if (e.rawX >= at[0] && e.rawX < at[0] + icon.width && e.rawY >= at[1] && e.rawY < at[1] + icon.height)
+                    return true
+            }
+            return false
+        }
+
         override fun onTouchEvent(e: MotionEvent): Boolean {
             val s = adapter.getSections()
             if (s.size < 2) return false
-            // Left to the grid: the rest of the view lies over the last column's icons.
-            val off = if (layoutDirection == LAYOUT_DIRECTION_RTL) e.x > strip else e.x < width - strip
-            if (e.actionMasked == MotionEvent.ACTION_DOWN && off) return false
+            // At rest the last column's icons keep their taps (#47): on a dense grid they reach under the strip.
+            if (e.actionMasked == MotionEvent.ACTION_DOWN && shown < 0.5f && overIcon(e)) return false
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN,
                 MotionEvent.ACTION_MOVE -> {
