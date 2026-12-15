@@ -155,6 +155,37 @@ class HomeChrome(private val a: MainActivity) {
         reconcile()
     }
 
+    /** An app opened from home: [leftHome] then applies dockAfterLaunch, once the dock no longer shows. */
+    private var launched = false
+
+    fun launched() {
+        launched = true
+    }
+
+    /** Home is showing again: a launch that never took home away (split screen) is forgotten. */
+    fun backHome() {
+        launched = false
+    }
+
+    /**
+     * Home was left after a launch: the dock goes back to its default page ("first"), or is closed until the Toggle
+     * dock gesture shows it again ("close", Nova's Automatically close; skipped with no such gesture, or the dock would
+     * be gone for good).
+     */
+    fun leftHome() {
+        if (!launched || !a.viewsReady) return
+        launched = false
+        val shown = dockToggled != a.looks.dockOn
+        when (a.looks.str("dockAfterLaunch")) {
+            "first" -> if (shown && a.looks.dockPages > 1) a.dock.snapTo(a.defaultDockPage(), animate = false)
+            "close" ->
+                if (shown && dev.vulcanlauncher.model.togglesDock { a.looks.str(it) }) {
+                    dockToggled = a.looks.dockOn
+                    if (a.looks.dockPages > 1) a.dock.snapTo(a.defaultDockPage(), animate = false)
+                }
+        }
+    }
+
     fun setNowProgress(p: Float) {
         nowProgress = p.coerceIn(0f, 1f)
         reconcile()

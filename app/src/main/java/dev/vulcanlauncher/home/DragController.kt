@@ -301,7 +301,9 @@ class DragController(private val a: MainActivity) {
             dragMoved = true
             // As Nova: a drag within a folder keeps home as it is until it leaves the folder (openFolderWindow's
             // leave).
-            if (!keepOverlay) liftDrag(shrink = a.drawerOrNull?.visible == true || a.overlay != null)
+            // Zoom out while dragging (Nova's Drop targets): home shrinks at once too, as a drawer drag does.
+            if (!keepOverlay)
+                liftDrag(shrink = a.looks.on("dragZoom") || a.drawerOrNull?.visible == true || a.overlay != null)
             a.root.tick()
             a.homeMenus.closeMenu()
             if (!keepOverlay) {

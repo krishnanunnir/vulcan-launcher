@@ -77,7 +77,7 @@ fun MainActivity.showOverview(enter: Boolean = true, pop: Int = -1) {
         if (row.childCount == 3) row = LinearLayout(this)
     }
     val hint =
-        text(if (locked) getString(R.string.layout_locked) else pagesHint(), 14f, 0xB3FFFFFF.toInt()).apply {
+        text(if (locked) "" else pagesHint(), 14f, 0xB3FFFFFF.toInt()).apply {
             gravity = Gravity.CENTER
         }
     val remove =
@@ -186,7 +186,7 @@ fun MainActivity.showOverview(enter: Boolean = true, pop: Int = -1) {
                                 "${getString(R.string.page_n, i + 1)}, ${getString(R.string.page_set_default)}"
                             setOnClickListener {
                                 if (locked) {
-                                    toast(R.string.layout_locked)
+                                    layoutLock.ask { showOverview(enter = false) }
                                     return@setOnClickListener
                                 }
                                 editLayout { it.withDefault(i) }
@@ -272,7 +272,10 @@ fun MainActivity.showOverview(enter: Boolean = true, pop: Int = -1) {
             addView(
                 LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
-                    setPadding(0, insets.top + (24 * dp).toInt(), 0, insets.bottom)
+                    // Locked, the pages end above the lock strip at the bottom (56 dp, its 16 dp margin and a gap),
+                    // so no row or label is ever under it.
+                    val strip = if (locked) (80 * dp).toInt() else 0
+                    setPadding(0, insets.top + (24 * dp).toInt(), 0, insets.bottom + strip)
                     addView(text(getString(R.string.pages), 28f, 0xFFFFFFFF.toInt()).apply { gravity = Gravity.CENTER })
                     // The hint and the Remove target share one slot: Remove shows only while a page is held.
                     addView(
@@ -289,6 +292,7 @@ fun MainActivity.showOverview(enter: Boolean = true, pop: Int = -1) {
                 },
                 FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { topMargin = (40 * dp).toInt() },
             )
+            if (locked) addView(lockPeek(), lockPeekParams())
         }
     val panel = panelView
     // Leaving (a page tapped, a tap outside, Back): it fades out over home, its tiles growing a little, as they settle.
@@ -340,7 +344,7 @@ private fun MainActivity.reopenOverview(pop: Int = -1) =
 /** [then]: after the move; the previews reopen by default. */
 fun MainActivity.movePageTo(from: Int, to: Int, then: () -> Unit = { reopenOverview() }) {
     if (locked) {
-        toast(R.string.layout_locked)
+        layoutLock.ask()
         return
     }
     editLayout { it.movePageTo(from, to) }
@@ -350,7 +354,7 @@ fun MainActivity.movePageTo(from: Int, to: Int, then: () -> Unit = { reopenOverv
 /** [then]: after the rebuild that removing it takes; the previews reopen by default. */
 fun MainActivity.removePageAt(i: Int, then: () -> Unit = { reopenOverview() }) {
     if (locked) {
-        toast(R.string.layout_locked)
+        layoutLock.ask()
         return
     }
     val n = pageLayout.pages // not pages.size: in the hold-home overview that counts its "+" card
@@ -360,7 +364,7 @@ fun MainActivity.removePageAt(i: Int, then: () -> Unit = { reopenOverview() }) {
     }
     val doRemove = {
         if (locked) {
-            toast(R.string.layout_locked)
+            layoutLock.ask()
         } else if (pageLayout.pages > 1 && i in 0 until pageLayout.pages) {
             val (next, gone) = pageLayout.removePageAt(i)
             gone.flatMap { it.widgetIds }.forEach(host::deleteAppWidgetId)
@@ -381,3 +385,34 @@ fun MainActivity.removePageAt(i: Int, then: () -> Unit = { reopenOverview() }) {
             .setNegativeButton(R.string.cancel, null)
             .show()
 }
+
+/** As Nova's: the lock sheet folded under a locked layout's pages, a strip that opens it. */
+private fun MainActivity.lockPeek() =
+    LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        val p = (16 * dp).toInt()
+        setPadding(p, 0, p / 2, 0)
+        minimumHeight = (56 * dp).toInt()
+        background = pressable(rounded(m3.raised, 28 * dp), 28 * dp)
+        elevation = 6 * dp
+        addView(ImageView(context).apply { setImageDrawable(symbol("lock", m3.onSurfaceVariant, 22f)) })
+        addView(
+            text(getString(R.string.layout_locked), 15f, m3.onSurface).apply { setPadding(p * 3 / 4, 0, 0, 0) },
+            LinearLayout.LayoutParams(0, -2, 1f),
+        )
+        addView(
+            text(getString(R.string.unlock), 14f, m3.primary, medium = true).apply {
+                gravity = Gravity.CENTER
+                setPadding(p, 0, p, 0)
+            },
+            LinearLayout.LayoutParams(-2, (40 * dp).toInt()),
+        )
+        setOnClickListener { layoutLock.ask { showOverview(enter = false) } }
+    }
+
+/** Clear of the system bars on every side: a landscape 3-button bar sits left or right. */
+private fun MainActivity.lockPeekParams() =
+    FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
+        val m = (16 * dp).toInt()
+        setMargins(insets.left + m, 0, insets.right + m, insets.bottom + m)
+    }

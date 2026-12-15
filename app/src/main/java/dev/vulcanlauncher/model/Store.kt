@@ -819,6 +819,7 @@ fun Choice.accepts(v: String) =
         (key == "shape" && customCorners(v) != null) ||
         (isSchedule && scheduleMinutes(v) != null) ||
         (COLOR_VALUES[0] in values && Regex("#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})").matches(v)) ||
+        (key == "popupItems" && popupItemsValid(v)) ||
         (action &&
             (Regex("page:[0-8]").matches(v) ||
                 Regex("app:[^/]+/[^/]+/\\d+").matches(v) ||
@@ -1045,6 +1046,10 @@ fun readableBackup(
                                     // Three numbers, 343 combinations: said in words rather than listed.
                                     else if (c.key == "pageMargin")
                                         "left and right x top x bottom in dp, each 0 to 48 in steps of 8, such as 16x8x24"
+                                    else if (c.key == "popupItems")
+                                        "the long-press menu's optional actions, comma-separated: each of " +
+                                            POPUP_ITEMS.joinToString(", ") +
+                                            " followed by .home or .drawer, such as uninstall.home,hide.drawer; empty for none"
                                     else
                                         JSONObject().apply {
                                             c.values.forEachIndexed { i, v -> put(v, c.name(i, text)) }

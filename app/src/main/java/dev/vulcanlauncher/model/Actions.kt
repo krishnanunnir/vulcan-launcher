@@ -162,6 +162,10 @@ val GESTURE_KEYS =
         "g_rotateCw",
         "g_rotateCcw",
     )
+
+/** Whether a gesture or the home button is set to Toggle dock; [action] reads a setting. */
+fun togglesDock(action: (String) -> String) = (GESTURE_KEYS + "homeButton").any { action(it) == "toggledock" }
+
 val GESTURE_NAMES =
     listOf(
         R.string.gesture_swipeup,

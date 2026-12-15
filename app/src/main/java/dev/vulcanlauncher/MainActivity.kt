@@ -39,6 +39,7 @@ import dev.vulcanlauncher.home.HomeChrome
 import dev.vulcanlauncher.home.HomeMenus
 import dev.vulcanlauncher.home.HomeRoot
 import dev.vulcanlauncher.home.Indicator
+import dev.vulcanlauncher.home.LayoutLock
 import dev.vulcanlauncher.home.Lifetime
 import dev.vulcanlauncher.home.NowAhead
 import dev.vulcanlauncher.home.NowPanel
@@ -161,6 +162,7 @@ class MainActivity : VulcanActivity() {
         const val REQ_HOME = 10
         const val REQ_ACTION_SHORTCUT = 11
         const val REQ_VOICE = 12
+        const val REQ_SAVE_APK = 13
         /** The live launcher activity, for the on-device check (androidTest/DeviceCheck). */
         var running: java.lang.ref.WeakReference<MainActivity>? = null
         private val autoBackupWorker =
@@ -287,6 +289,7 @@ class MainActivity : VulcanActivity() {
     val viewItems = HashMap<View, Item>()
     val folderFx = FolderFx(this)
     val homeMenus = HomeMenus(this)
+    val layoutLock = LayoutLock(this)
     val drag = DragController(this)
     val barHidden
         get() = chrome.barHidden
@@ -350,7 +353,7 @@ class MainActivity : VulcanActivity() {
         get() = m3.primary
 
     val locked
-        get() = looks.on("lockLayout")
+        get() = layoutLock.locked
 
     val landscape
         get() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -408,6 +411,8 @@ class MainActivity : VulcanActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pickingDocument = savedInstanceState?.getString("pickingDocument")
+        layoutLock.restore(savedInstanceState)
+        homeMenus.restore(savedInstanceState)
         if (handOffToHome()) return
         if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             // Debug builds only: log main-thread disk and network access, and leaked activities and registrations.
@@ -1110,7 +1115,22 @@ class MainActivity : VulcanActivity() {
         if (landscape) {
             dockBox.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> padDropBar() }
         }
+        // "Shadow" (Nova's Show shadow): a shade fading in from the top and bottom edges, under home's icons.
+        val shade =
+            if (looks.str("statusBar") == "shadow")
+                listOf(Gravity.TOP, Gravity.BOTTOM).map { g ->
+                    View(this).apply {
+                        background =
+                            android.graphics.drawable.GradientDrawable(
+                                if (g == Gravity.TOP) android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM
+                                else android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
+                                intArrayOf(0x66000000, 0),
+                            )
+                    } to g
+                }
+            else emptyList()
         return HomeRoot(this).apply {
+            shade.forEach { (v, g) -> addView(v, FrameLayout.LayoutParams(-1, 0, g)) }
             addView(content)
             solid.forEach { (v, g) -> addView(v, FrameLayout.LayoutParams(-1, 0, g)) }
             addView(drag.dropBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
@@ -1133,6 +1153,12 @@ class MainActivity : VulcanActivity() {
                 content.setPadding(ins.systemWindowInsetLeft, top, ins.systemWindowInsetRight, if (behind) 0 else bars)
                 solid.forEach { (v, g) ->
                     v.layoutParams = v.layoutParams.apply { height = if (g == Gravity.TOP) top else bars }
+                }
+                shade.forEach { (v, g) ->
+                    v.layoutParams =
+                        v.layoutParams.apply {
+                            height = if (g == Gravity.TOP) top + (64 * dp).toInt() else bars + (96 * dp).toInt()
+                        }
                 }
                 dockBox.setPadding(0, 0, 0, if (behind) bars else 0)
                 val kb = maxOf(0, ins.systemWindowInsetBottom - bars)
@@ -1196,6 +1222,30 @@ class MainActivity : VulcanActivity() {
         // Only for a recreate: after a process death, Home lands on home, as it does when the drawer was left open.
         if (isChangingConfigurations) drawerOrNull?.save(outState)
         outState.putString("pickingDocument", pickingDocument)
+        layoutLock.save(outState)
+        homeMenus.save(outState)
+    }
+
+    // Home's own pickers and setup flows (requestCode >= 0; a plain startActivity passes -1) don't end an unlock.
+    @Deprecated("Plain Activity result API is fine without androidx")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        if (requestCode >= 0) layoutLock.awaitingResult = true
+        super.startActivityForResult(intent, requestCode, options)
+    }
+
+    // AppWidgetHost.startAppWidgetConfigureActivityForResult comes this way.
+    @Deprecated("Plain Activity result API is fine without androidx")
+    override fun startIntentSenderForResult(
+        intent: android.content.IntentSender,
+        requestCode: Int,
+        fillInIntent: Intent?,
+        flagsMask: Int,
+        flagsValues: Int,
+        extraFlags: Int,
+        options: Bundle?,
+    ) {
+        if (requestCode >= 0) layoutLock.awaitingResult = true
+        super.startIntentSenderForResult(intent, requestCode, fillInIntent, flagsMask, flagsValues, extraFlags, options)
     }
 
     override fun onDestroy() {
@@ -1265,6 +1315,8 @@ class MainActivity : VulcanActivity() {
             }
         }
         if ((overlay?.view as? NowPanel)?.isClosing == true) closeOverlay(animate = false)
+        layoutLock.leftHome(rotating = isChangingConfigurations)
+        chrome.leftHome()
         chrome.reconcile(snapAnimations = true)
         // An ordinary app switch keeps every icon, the icon pack and the drawer as they are, so coming back and opening
         // the drawer decodes nothing (#218); the Now page is built afresh on resume anyway. Eviction waits for
@@ -1328,6 +1380,7 @@ class MainActivity : VulcanActivity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        chrome.backHome()
         // A copy opened from another launcher before Vulcan became the default one.
         if (handOffToHome()) return
         val firstResume = !coldResumed
@@ -2150,6 +2203,7 @@ class MainActivity : VulcanActivity() {
 
     @Deprecated("Plain Activity result API is fine without androidx")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        layoutLock.awaitingResult = false
         if (shortcutMade(requestCode, resultCode, data)) return
         val ok = resultCode == RESULT_OK
         when (requestCode) {
@@ -2180,6 +2234,7 @@ class MainActivity : VulcanActivity() {
                         if (pickingDocument?.let { welcome?.picked(it, uri) } != true) restarted()
                     }
                     .also { pickingDocument = null }
+            REQ_SAVE_APK -> homeMenus.apkPicked(data?.data?.takeIf { ok })
             REQ_VOICE ->
                 data
                     ?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)

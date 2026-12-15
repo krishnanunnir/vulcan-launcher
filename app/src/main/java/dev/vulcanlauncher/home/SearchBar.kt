@@ -123,7 +123,7 @@ internal fun MainActivity.searchBarMenu() {
                 add(
                     getString(R.string.search_bar_restore) to
                         {
-                            if (locked) toast(R.string.layout_locked) else widgetFlow.setSearchBarWidget(-1)
+                            if (locked) layoutLock.ask() else widgetFlow.setSearchBarWidget(-1)
                         },
                 )
             add(getString(R.string.search_bar_home_menu) to { homeMenus.homeMenu() })

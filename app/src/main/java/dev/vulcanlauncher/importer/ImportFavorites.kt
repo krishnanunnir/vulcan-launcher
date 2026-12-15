@@ -534,6 +534,10 @@ val NOVA_DEFAULTS =
         "dock_background" to "false",
         "dock_infinite_scroll" to "false",
         "dock_overlay" to "false",
+        "dock_autoclose" to "false",
+        "dock_remember_position" to "false",
+        "dock_show_shadow" to "false",
+        "show_drop_targets" to "false",
         "drawer_style" to "VERTICAL",
         "drawer_searchbar_position" to "TOP",
         "searchbar_placement" to "DOCK_BELOW_ICONS",
@@ -589,6 +593,8 @@ private val NOVA_SWITCHES =
         "popup_menu_include_notifications" to "popupNotifications",
         "show_undo_bar" to "undoBar",
         "home_button_action_default_page_only" to "homeFirst",
+        // Look & feel › Drop targets: the page zooms out as a drag starts.
+        "show_drop_targets" to "dragZoom",
     )
 
 /** Nova's page effects by name, with Vulcan's; NONE (no effect) is the plain slide. */
@@ -685,6 +691,17 @@ fun novaLooks(values: Map<String, String>): Map<String, String> = buildMap {
     // An auto-closing dock writes dock_enable=false each time it closes after a launch; the dock is still there.
     if (v("dock_autoclose") == "true") set("dock", "on")
     setting("dockPages", v("dock_pages_count")?.toIntOrNull())?.let { (k, x) -> put(k, x) }
+    // Dock › Automatically close, else Remember position: off sends a dock of 2+ pages back to its first page.
+    val dockPaged = (v("dock_pages_count")?.toIntOrNull() ?: 1) >= 2
+    set(
+        "dockAfterLaunch",
+        when {
+            v("dock_autoclose") == "true" -> "close"
+            v("dock_remember_position") == "false" && dockPaged -> "first"
+            v("dock_autoclose") != null || v("dock_remember_position") != null -> "stay"
+            else -> null
+        },
+    )
     // Icon layout: home's sets the size the dock, drawer and folders take when they match it.
     val home = novaCells(v("desktop_cellspecs"))
     home?.let { c ->
@@ -779,6 +796,8 @@ fun novaLooks(values: Map<String, String>): Map<String, String> = buildMap {
             v("screen_orientation")],
     )
     set("statusBar", mapOf("true" to "show", "false" to "hide")[v("show_notification_bar")])
+    // Desktop › Screen-edge shadow, under a shown bar.
+    if (v("dock_show_shadow") == "true" && v("show_notification_bar") != "false") set("statusBar", "shadow")
     set("darkStatusIcons", mapOf("AUTO" to "auto", "ON" to "on", "OFF" to "off")[v("notification_bar_dark_icons")])
     set(
         "hideClock",

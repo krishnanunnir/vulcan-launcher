@@ -94,7 +94,13 @@ class Depth(private val a: MainActivity) {
         val icons = a.looks.str("darkStatusIcons")
         // Solid bars are painted in the theme's background, so "Auto" and the navigation bar's icons follow that.
         val lightBar = a.looks.str("statusBar") == "solid" && onColor(a.m3.surface) == Color.BLACK
-        val restDark = icons == "auto" && (if (a.looks.str("statusBar") == "solid") lightBar else lightWallpaper)
+        val restDark =
+            icons == "auto" &&
+                when (a.looks.str("statusBar")) {
+                    "solid" -> lightBar
+                    "shadow" -> false // the shade behind them is dark
+                    else -> lightWallpaper
+                }
         // The drawer and the Now page are light or dark by their own background when they have one (Custom colors).
         val dark =
             when (a.overlay?.kind) {

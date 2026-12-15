@@ -40,6 +40,7 @@ import dev.vulcanlauncher.model.choiceOf
 import dev.vulcanlauncher.model.dockBg
 import dev.vulcanlauncher.model.dockPaddingOf
 import dev.vulcanlauncher.model.paddingOf
+import dev.vulcanlauncher.model.togglesDock
 import dev.vulcanlauncher.ui.blend
 import dev.vulcanlauncher.ui.onColor
 import dev.vulcanlauncher.ui.pressable
@@ -1906,6 +1907,7 @@ fun SettingsActivity.homeStatusBarRow(): View {
     val canHideClock = android.os.Build.VERSION.SDK_INT < 37
     val curShown = looks[barChoice] != "hide"
     val curSolid = looks[barChoice] == "solid"
+    val curShadow = looks[barChoice] == "shadow"
     val curIcons = looks[darkChoice]
     val curClock = looks[clockChoice]
     val curDark = curIcons == "on"
@@ -1921,9 +1923,16 @@ fun SettingsActivity.homeStatusBarRow(): View {
                 append(
                     getString(
                         when (curIcons) {
-                            "on" -> if (curSolid) R.string.status_bar_solid_dark else R.string.status_bar_shown_dark
-                            "off" -> if (curSolid) R.string.status_bar_solid_light else R.string.status_bar_shown_light
-                            else -> if (curSolid) R.string.status_bar_solid_auto else R.string.status_bar_shown_auto
+                            "on" ->
+                                if (curSolid) R.string.status_bar_solid_dark
+                                else if (curShadow) R.string.status_bar_shadow_dark else R.string.status_bar_shown_dark
+                            "off" ->
+                                if (curSolid) R.string.status_bar_solid_light
+                                else if (curShadow) R.string.status_bar_shadow_light
+                                else R.string.status_bar_shown_light
+                            else ->
+                                if (curSolid) R.string.status_bar_solid_auto
+                                else if (curShadow) R.string.status_bar_shadow_auto else R.string.status_bar_shown_auto
                         },
                     ),
                 )
@@ -1952,6 +1961,11 @@ fun SettingsActivity.homeStatusBarRow(): View {
                 c.drawRoundRect(0f, 0f, w, 14 * dp, 7 * dp, 7 * dp, p)
                 c.drawRect(0f, 7 * dp, w, 14 * dp, p)
             }
+            if (curShown && curShadow) {
+                p.shader = LinearGradient(0f, 0f, 0f, 16 * dp, 0x66000000, 0, Shader.TileMode.CLAMP)
+                c.drawRoundRect(0f, 0f, w, 16 * dp, 7 * dp, 7 * dp, p)
+                p.shader = null
+            }
             // Camera punch-hole
             p.style = Paint.Style.FILL
             p.color = 0xFF121417.toInt()
@@ -1974,6 +1988,7 @@ fun SettingsActivity.homeStatusBarRow(): View {
     return thumbRow(getString(R.string.sec_status), summary, thumb) {
         var shown = curShown
         var solid = curSolid
+        var shadow = curShadow
         var icons = curIcons
         var clock = curClock
         var lightWall = curDark
@@ -1983,7 +1998,7 @@ fun SettingsActivity.homeStatusBarRow(): View {
             when (icons) {
                 "on" -> true
                 "off" -> false
-                else -> if (solid) onColor(barColor) == Color.BLACK else lightWall
+                else -> if (solid) onColor(barColor) == Color.BLACK else !shadow && lightWall
             }
 
         val caption =
@@ -2060,6 +2075,17 @@ fun SettingsActivity.homeStatusBarRow(): View {
 
                     // Status bar icons
                     if (shown) {
+                        if (shadow) {
+                            p.shader =
+                                LinearGradient(0f, bezelT, 0f, barY + 30 * dp, 0x66000000, 0, Shader.TileMode.CLAMP)
+                            canvas.save()
+                            canvas.clipRect(bezelL, bezelT, bezelR, barY + 30 * dp)
+                            canvas.drawRoundRect(rect, 18 * dp, 18 * dp, p)
+                            canvas.restore()
+                            p.shader = null
+                            p.color = 0xFF101216.toInt()
+                            canvas.drawCircle(w / 2f, barY, 4.2f * dp, p)
+                        }
                         if (solid) {
                             p.color = barColor
                             canvas.save()
@@ -2167,6 +2193,21 @@ fun SettingsActivity.homeStatusBarRow(): View {
                             rebuildControls()
                         },
                         sheetToggle(
+                            getString(R.string.status_bar_shadow_toggle),
+                            summary =
+                                getString(
+                                    if (!shown) R.string.status_bar_hidden_unused else R.string.status_bar_shadow_info,
+                                ),
+                            checked = shadow,
+                            enabled = shown,
+                        ) { checked ->
+                            // Shadow and Solid are one setting's values: turning one on turns the other off.
+                            shadow = checked
+                            if (checked) solid = false
+                            stageCanvas.invalidate()
+                            rebuildControls()
+                        },
+                        sheetToggle(
                             getString(R.string.status_bar_solid_toggle),
                             summary =
                                 getString(
@@ -2176,7 +2217,9 @@ fun SettingsActivity.homeStatusBarRow(): View {
                             enabled = shown,
                         ) { checked ->
                             solid = checked
+                            if (checked) shadow = false
                             stageCanvas.invalidate()
+                            rebuildControls()
                         },
                         segmentedRow(
                             getString(darkChoice.title),
@@ -2227,11 +2270,45 @@ fun SettingsActivity.homeStatusBarRow(): View {
             sheetBody(stageHolder, controlsHolder),
             staged = true,
         ) {
-            applyChoice(barChoice, if (!shown) "hide" else if (solid) "solid" else "show")
+            applyChoice(barChoice, if (!shown) "hide" else if (solid) "solid" else if (shadow) "shadow" else "show")
             applyChoice(darkChoice, icons)
             if (canHideClock) applyChoice(clockChoice, clock)
             changed()
         }
+    }
+}
+
+// ---- Dock: after opening an app (Nova's Automatically close and Remember position) ----
+
+fun SettingsActivity.dockAfterLaunchRow(): View {
+    val c = choiceOf("dockAfterLaunch")!!
+    val v = looks[c]
+    // One dock page has no first page to go back to.
+    val onePage = looks.dockPages < 2
+    val info =
+        when {
+            !looks.dockOn -> R.string.dock_off_unused
+            v == "close" && !togglesDock { looks.str(it) } -> R.string.dockAfterLaunch_needs_toggle
+            v == "first" && onePage -> R.string.dockAfterLaunch_first_one_page
+            v == "first" -> R.string.dockAfterLaunch_first_info
+            v == "close" -> R.string.dockAfterLaunch_close_info
+            else -> R.string.dockAfterLaunch_stay_info
+        }
+    // Says why First page is greyed, unless the line above already does.
+    val why =
+        getString(info) +
+            if (onePage && looks.dockOn && v != "first") "\n" + getString(R.string.dockAfterLaunch_first_one_page)
+            else ""
+    return wrappingChipsRow(
+        getString(c.title),
+        c.values.indices.map { choiceName(c, it) },
+        c.values.indexOf(v).coerceAtLeast(0),
+        enabled = looks.dockOn,
+        footer = text(why, 13f, m3.onSurfaceVariant),
+        disabled = if (onePage) setOf(c.values.indexOf("first")) else emptySet(),
+    ) { i ->
+        applyChoice(c, c.values[i])
+        changed()
     }
 }
 
