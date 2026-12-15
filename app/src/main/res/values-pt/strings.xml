@@ -9,6 +9,7 @@
     <string name="set_subgrid">Posicionamento em sub-grade</string>
     <string name="set_subgrid_info">Passos de meia célula</string>
     <string name="set_iconSize">Tamanho do ícone</string>
+	<string name="set_folderIconSize">Tamanho do ícone da pasta</string>
     <string name="set_labels">Rótulos</string>
     <string name="set_labelSize">Tamanho do rótulo</string>
     <string name="set_labelColor">Cor do rótulo</string>
@@ -136,6 +137,7 @@
     <string name="set_folderRadius">Raio dos cantos da janela</string>
     <string name="set_folderWindow">Estilo da janela</string>
     <string name="folderWindow_popup">Pop-up</string>
+	<string name="folderWindow_bottom">Inferior</string>
     <string name="folderWindow_fullscreen">Tela cheia</string>
     <string name="set_folderSwipe">Deslizar para abrir</string>
     <string name="set_folderSwipe_info">O toque abre o primeiro item</string>
@@ -252,6 +254,7 @@
     <string name="night_schedule">Programado</string>
     <string name="night_sun">Do pôr ao nascer do sol (localização)</string>
     <string name="preview_grid">Grade</string>
+	<string name="preview_grid3">Grade 3×3</string>
     <string name="preview_stack">Pilha</string>
     <string name="preview_line">Linha</string>
     <string name="preview_fan">Leque</string>
@@ -773,6 +776,8 @@
     <string name="review_newer">Este backup é de uma versão mais recente do %1$s do que o Vulcan reconhece. Confira a pré-visualização antes de importar.</string>
     <string name="review_row_renamed">Aplicativos renomeados</string>
 	<string name="review_row_icons">Ícones alterados</string>
+	<string name="review_row_settings">Configurações alteradas</string>
+    <string name="review_row_settings_left">Outras configurações</string>
     <string name="review_labels_home">Início: %1$s</string>
     <string name="review_labels_dock">Dock: %1$s</string>
     <string name="review_no_room">Sem espaço para eles na tela inicial do Vulcan</string>
@@ -790,6 +795,8 @@
     <string name="review_row_drawer">Gaveta de aplicativos</string>
     <string name="review_only_in">Funciona apenas no %1$s</string>
     <string name="review_not_installed">Não instalado neste telefone</string>
+	<string name="review_widget_unavailable">Não disponível neste telefone</string>
+    <plurals name="review_widgets"><item quantity="one">%1$d widget</item><item quantity="other">%1$d widgets</item></plurals>
 	<plurals name="review_shortcuts"><item quantity="one">%1$d atalho</item><item quantity="other">%1$d atalhos</item></plurals>
     <string name="review_shortcut_kind">O Vulcan não pode abrir este tipo de atalho</string>
     <plurals name="review_icons"><item quantity="one">%1$d ícone</item><item quantity="other">%1$d ícones</item></plurals>
@@ -896,7 +903,7 @@
     <string name="status_bar_shown_light">Exibida · Ícones claros</string>
     <string name="status_bar_shown_dark">Exibida · Ícones escuros</string>
     <string name="status_bar_no_clock">Sem relógio</string>
-    <string name="sheet_dock_icons">Ícones &amp; layout</string>
+    <string name="sheet_dock_icons">Ícones &amp; espaçamento</string>
     <string name="dock_off_unused">Não usado enquanto o dock estiver desativado</string>
     <plurals name="dock_icons_summary">
         <item quantity="one">%1$d ícone · %2$d dp</item>
@@ -1083,4 +1090,20 @@
     <string name="open_website_info">Abra um endereço da web no seu navegador</string>
     <string name="open_website_hint">https://example.com</string>
     <string name="open_website_invalid">Insira um endereço web http:// ou https:// válido</string>
+
+	<!-- v0.36.2 Nova parity settings: folders, dock & drawer tabs -->
+    <string name="set_folderScroll">Direção de rolagem</string>
+    <string name="folderScroll_vertical">Vertical</string>
+    <string name="folderScroll_horizontal">Páginas horizontais</string>
+    <string name="folderScroll_horizontal_short">Horizontal</string>
+    <string name="set_folderIconColor">Cor de fundo do ícone</string>
+    <string name="folderIconColor_window">Combinar com pasta aberta</string>
+    <string name="set_dockPadding">Espaçamento da dock</string>
+    <string name="padding_top_bottom">Superior &amp; inferior</string>
+    <string name="set_dockInfinite">Rolagem infinita</string>
+    <string name="set_dockInfinite_info">Volte à primeira página após a última página da dock</string>
+    <string name="dock_infinite_single_page">Adicione uma segunda página de encaixe para envolver a área</string>
+    <string name="tab_bar_equal">Igual</string>
+    <string name="set_isolateTabs">Abas isoladas</string>
+    <string name="set_isolateTabs_info">Alterne entre as abas tocando na barra de abas, não deslizando o dedo para os lados</string>
 </resources>
