@@ -39,8 +39,49 @@ class IconStyle(
         }
 }
 
-/** Badge settings: style "off" / "dots" / "numeric" / "dynamic". */
-class BadgeStyle(val style: BadgeMode, val pos: String, val scale: Float, val color: Int, val shape: String = "circle")
+/** Badge settings: style "off" / "dots" / "numeric" / "dynamic". [fromIcon]: each badge in its icon's [mainColor]. */
+class BadgeStyle(
+    val style: BadgeMode,
+    val pos: String,
+    val scale: Float,
+    val color: Int,
+    val shape: String = "circle",
+    val fromIcon: Boolean = false,
+)
+
+/**
+ * The colour an icon reads as, from its ARGB [pixels]: the most common hue among its colourful pixels, or the average
+ * of all of it when under a fifth is colourful (a grey or black-and-white icon).
+ */
+fun mainColor(pixels: IntArray): Int {
+    val hues = Array(12) { LongArray(4) } // per 30° of hue: count, red, green, blue
+    val all = LongArray(4)
+    for (p in pixels) {
+        if (p ushr 24 < 128) continue
+        val r = p shr 16 and 0xFF
+        val g = p shr 8 and 0xFF
+        val b = p and 0xFF
+        val sums = mutableListOf(all)
+        val max = maxOf(r, g, b)
+        val d = (max - minOf(r, g, b)).toFloat()
+        if (max >= 50 && d >= max / 4f) {
+            val h = if (max == r) (g - b) / d else if (max == g) 2 + (b - r) / d else 4 + (r - g) / d
+            sums += hues[((h * 2 + 12) % 12).toInt().coerceIn(0, 11)]
+        }
+        for (s in sums) {
+            s[0]++
+            s[1] += r.toLong()
+            s[2] += g.toLong()
+            s[3] += b.toLong()
+        }
+    }
+    if (all[0] == 0L) return 0xFF9E9E9E.toInt()
+    val best = hues.maxBy { it[0] }.takeIf { it[0] * 5 >= all[0] } ?: all
+    return (0xFF shl 24) or
+        ((best[1] / best[0]).toInt() shl 16) or
+        ((best[2] / best[0]).toInt() shl 8) or
+        (best[3] / best[0]).toInt()
+}
 
 private val badgeOutlines = java.util.concurrent.ConcurrentHashMap<String, List<Pair<Float, Float>>>()
 
@@ -269,11 +310,19 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
             canvas.restore()
             return
         }
-        paint.color = badgeStyle.color
+        val fill = if (badgeStyle.fromIcon) iconColor() else badgeStyle.color
+        paint.color = fill
         canvas.drawPath(path, paint)
+        if (badgeStyle.fromIcon) {
+            // In the icon's own colour, a light rim keeps the badge apart from the corner it sits on.
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = maxOf(1f, r * 0.14f)
+            paint.color = 0xE6FFFFFF.toInt()
+            canvas.drawPath(path, paint)
+            paint.style = Paint.Style.FILL
+        }
         if (badgeStyle.style != BadgeMode.DOTS) {
-            paint.color =
-                onColor(badgeStyle.color) // readable on a bright badge (#82), by the same contrast rule as the rest
+            paint.color = onColor(fill) // readable on a bright badge (#82), by the same contrast rule as the rest
             paint.textAlign = Paint.Align.CENTER
             paint.textSize = r * 1.2f
             paint.typeface = Typeface.DEFAULT_BOLD
@@ -286,8 +335,22 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
         }
     }
 
+    /** [icon]'s [mainColor], found once per icon drawable (icons are shared) from a 16 px copy. UI thread only. */
+    private fun iconColor(): Int =
+        iconColors.getOrPut(icon) {
+            val bmp = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+            val old = android.graphics.Rect(icon.bounds)
+            icon.setBounds(0, 0, 16, 16)
+            icon.draw(Canvas(bmp))
+            icon.bounds = old
+            val px = IntArray(16 * 16).also { bmp.getPixels(it, 0, 16, 0, 0, 16, 16) }
+            bmp.recycle()
+            mainColor(px)
+        }
+
     companion object {
         private const val SHADOW_PX = 64
+        private val iconColors = java.util.WeakHashMap<Drawable, Int>()
 
         /**
          * Blurred ALPHA_8 shadow plus the offset returned by [Bitmap.extractAlpha] relative to the [SHADOW_PX] core.

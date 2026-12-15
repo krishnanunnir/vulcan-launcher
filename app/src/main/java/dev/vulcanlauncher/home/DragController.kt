@@ -2,11 +2,13 @@ package dev.vulcanlauncher.home
 
 import android.animation.ValueAnimator
 import android.content.ClipData
+import android.content.ComponentName
 import android.content.pm.ShortcutInfo
 import android.graphics.Point
 import android.graphics.PointF
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
+import android.os.UserHandle
 import android.view.DragEvent
 import android.view.Gravity
 import android.view.MotionEvent
@@ -188,7 +190,8 @@ class DragController(private val a: MainActivity) {
             appOf(payload)?.info?.applicationInfo?.let {
                 it.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0
             }
-        dropBar.getChildAt(1).visibility = if (system == false) View.VISIBLE else View.GONE
+        dropBar.getChildAt(1).visibility = if (infoOf(payload) != null) View.VISIBLE else View.GONE
+        dropBar.getChildAt(2).visibility = if (system == false) View.VISIBLE else View.GONE
         // As Launcher3: the lifted icon stays where it was under the finger (the default shadow centres on it), and
         // its cell is left empty.
         val at = IntArray(2).also { v.getLocationInWindow(it) }
@@ -366,7 +369,17 @@ class DragController(private val a: MainActivity) {
      * hovered.
      */
     fun dropTarget(kind: String) =
-        a.text(a.getString(if (kind == "uninstall") R.string.uninstall else R.string.remove), 14f, medium = true)
+        a.text(
+                a.getString(
+                    when (kind) {
+                        "uninstall" -> R.string.uninstall
+                        "info" -> R.string.app_info
+                        else -> R.string.remove
+                    },
+                ),
+                14f,
+                medium = true,
+            )
             .apply {
                 gravity = Gravity.CENTER
                 maxLines = 1
@@ -384,9 +397,18 @@ class DragController(private val a: MainActivity) {
                         else a.rounded(scrim, 24 * a.dp, line, 1.5f * a.dp)
                     setTextColor(fg)
                     setCompoundDrawablesRelative(
-                        a.symbol(if (kind == "uninstall") "delete" else "close", fg, 20f).apply {
-                            setBounds(0, 0, intrinsicWidth, intrinsicHeight)
-                        },
+                        a.symbol(
+                                when (kind) {
+                                    "uninstall" -> "delete"
+                                    "info" -> "info"
+                                    else -> "close"
+                                },
+                                fg,
+                                20f,
+                            )
+                            .apply {
+                                setBounds(0, 0, intrinsicWidth, intrinsicHeight)
+                            },
                         null,
                         null,
                         null,
@@ -423,6 +445,10 @@ class DragController(private val a: MainActivity) {
                                         is FolderChild -> a.removeFromFolder(p, redraw = false)
                                     }
                                 "uninstall" -> appOf(p)?.let { a.uninstall(it) }
+                                "info" ->
+                                    infoOf(p)?.let { (c, user) ->
+                                        runCatching { a.launcherApps.startAppDetailsActivity(c, user, null, null) }
+                                    }
                             }
                         }
                         DragEvent.ACTION_DRAG_ENDED -> {
@@ -674,6 +700,7 @@ class DragController(private val a: MainActivity) {
         page.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
         (dropBar.getChildAt(0) as TextView).text = a.getString(R.string.page_remove)
         dropBar.getChildAt(1).visibility = View.GONE
+        dropBar.getChildAt(2).visibility = View.GONE
         dropBar.visibility = View.VISIBLE
         val s = a.workspace.scaleX
         val started =
@@ -838,6 +865,21 @@ class DragController(private val a: MainActivity) {
             is FolderChild -> if (p.child.isApp) a.repo.app(p.child) else null
             else -> null
         }
+
+    /**
+     * Whose App info page a dragged payload opens: an app's, a shortcut's or an activity's app, a widget's provider.
+     * Null for folders, launcher actions and the clock.
+     */
+    private fun infoOf(p: Any?): Pair<ComponentName, UserHandle>? {
+        appOf(p)?.let {
+            return it.info.componentName to it.info.user
+        }
+        val item = (p as? Item) ?: (p as? FolderChild)?.child ?: return null
+        if (item.isWidget) return a.awm.getAppWidgetInfo(item.widgetId)?.let { it.provider to it.profile }
+        if (item.pkg.isEmpty() || item.folder || item.isBlock) return null
+        val info = a.repo.appInfo(item) ?: return null
+        return ComponentName(info.packageName, info.packageName) to UserHandle.getUserHandleForUid(info.uid)
+    }
 
     /** The payload as a 1×1 item that can live in a folder, or null (widgets, folders). */
     fun asChild(p: Any?): Item? =

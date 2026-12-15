@@ -120,7 +120,7 @@ class BoundaryTest {
     fun anImportedGridSettingIsHeldToTheSettingsRange() {
         val xml =
             """<map><int name="desktop_grid_cols" value="100" /><int name="dock_grid_cols" value="0" /><string name="desktop_grid_rows">x</string></map>"""
-        assertEquals(mapOf("cols" to "12", "dockCols" to "3"), importedPrefs(xml))
+        assertEquals(mapOf("cols" to "12", "dockCols" to "2"), importedPrefs(xml))
     }
 
     @Test

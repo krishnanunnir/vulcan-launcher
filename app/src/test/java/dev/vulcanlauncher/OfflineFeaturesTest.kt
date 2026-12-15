@@ -325,9 +325,9 @@ class OfflineFeaturesTest {
         assertEquals(mapOf("cols" to "6", "rows" to "7", "dockCols" to "4", "pages" to "2"), importedPrefs(xml))
         // Values outside what a setting allows are brought inside it.
         assertEquals(
-            mapOf("dockCols" to "3", "dockPages" to "3", "drawerCols" to "12"),
+            mapOf("dockCols" to "2", "dockPages" to "5", "drawerCols" to "12"),
             importedPrefs(
-                """<int name="dock_grid_cols" value="0" /><int name="dock_pages_count" value="5" /><int name="drawer_app_grid_cols" value="15" />""",
+                """<int name="dock_grid_cols" value="0" /><int name="dock_pages_count" value="7" /><int name="drawer_app_grid_cols" value="15" />""",
             ),
         )
     }

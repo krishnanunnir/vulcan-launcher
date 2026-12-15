@@ -2,6 +2,7 @@ package dev.vulcanlauncher
 
 import dev.vulcanlauncher.home.scaleSpan
 import dev.vulcanlauncher.icons.fitIcon
+import dev.vulcanlauncher.icons.mainColor
 import dev.vulcanlauncher.icons.sampleSize
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -44,5 +45,25 @@ class SampleSizeTest {
         assertEquals(1, sampleSize(168, 168)) // already the right size
         assertEquals(1, sampleSize(100, 168)) // smaller: never upsampled
         assertEquals(1, sampleSize(-1, 168)) // unreadable bounds
+    }
+
+    @Test
+    fun aBadgeTakesTheIconsMainColour() {
+        val red = 0xFFE53935.toInt()
+        val blue = 0xFF1E88E5.toInt()
+        val white = 0xFFFFFFFF.toInt()
+        // A blue glyph on a white plate: the blue, not the white around it or the see-through corners.
+        assertEquals(blue, mainColor(IntArray(100) { if (it < 30) blue else if (it < 90) white else 0 }))
+        // The most common hue wins over a smaller one.
+        assertEquals(red, mainColor(IntArray(100) { if (it < 50) red else if (it < 70) blue else white }))
+        // A grey icon (under a fifth colourful) averages all of it.
+        assertEquals(
+            0xFF606060.toInt(),
+            mainColor(IntArray(100) { if (it < 50) 0xFF808080.toInt() else 0xFF404040.toInt() }),
+        )
+        // A tenth red in a grey icon isn't its colour: it only tints the average.
+        assertEquals(0xFF8A7878.toInt(), mainColor(IntArray(100) { if (it < 10) red else 0xFF808080.toInt() }))
+        // Nothing opaque: grey.
+        assertEquals(0xFF9E9E9E.toInt(), mainColor(IntArray(16)))
     }
 }

@@ -170,7 +170,10 @@ fun SettingsActivity.pasteStyle() {
                 }
                     .filterNot(::granted)
                 if (perms.isNotEmpty()) requestPermissionsSafely(perms.toTypedArray(), MainActivity.REQ_PERMISSION)
-                if (changes["hideClock"] == "on" && !granted(android.Manifest.permission.WRITE_SECURE_SETTINGS))
+                if (
+                    changes["hideClock"].let { it == "on" || it == "page" } &&
+                        !granted(android.Manifest.permission.WRITE_SECURE_SETTINGS)
+                )
                     dialog()
                         .setTitle(R.string.setup_needed)
                         .setMessage(getString(R.string.hide_clock_help, packageName))

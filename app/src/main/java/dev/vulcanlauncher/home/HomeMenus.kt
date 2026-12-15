@@ -37,6 +37,7 @@ import dev.vulcanlauncher.model.name
 import dev.vulcanlauncher.model.shortcutAction
 import dev.vulcanlauncher.model.urlAction
 import dev.vulcanlauncher.settings.addToGroup
+import dev.vulcanlauncher.settings.appSwitches
 import dev.vulcanlauncher.settings.editApp
 import dev.vulcanlauncher.settings.editGroup
 import dev.vulcanlauncher.settings.editItem
@@ -45,6 +46,7 @@ import dev.vulcanlauncher.ui.legend
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.pickList
 import dev.vulcanlauncher.ui.pressable
+import dev.vulcanlauncher.ui.snackbar
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tick
@@ -137,6 +139,15 @@ class HomeMenus(private val a: MainActivity) {
                 }
                 tile("tabs", a.getString(R.string.menu_group)) { a.addToGroup(app.key) }
                 if (payload is GroupChild) tile("close", a.getString(R.string.remove)) { a.removeFromGroup(payload) }
+                // From the frequent row: keep it out of it. Anywhere else, while it's kept out: the way back.
+                val kept = app.key in a.store.unsuggested()
+                if (kept || a.drawerOrNull?.suggests(app.key) == true)
+                    tile(
+                        if (kept) "star" else "close",
+                        a.getString(if (kept) R.string.suggest_again else R.string.dont_suggest),
+                    ) {
+                        suggest(app, kept)
+                    }
             }
             item != null && !a.locked -> {
                 if (!item.isBlock) tile("edit", a.getString(R.string.edit)) { a.editItem(item) }
@@ -206,6 +217,9 @@ class HomeMenus(private val a: MainActivity) {
                 }
             }
             // The optional ones last, so every app's other tiles keep their places.
+            app?.let(::storePage)?.let { page ->
+                tile("download", a.getString(R.string.tile_store)) { startAny(page) }
+            }
             if (app != null && !a.locked && a.widgetFlow.hasWidgets(app))
                 tile("widgets", a.getString(R.string.widgets)) {
                     a.widgetFlow.pickWidget(app.pkg, user = app.info.user)
@@ -489,6 +503,30 @@ class HomeMenus(private val a: MainActivity) {
                 }
         }
 
+    /**
+     * [app]'s listing in the store that installed it, for the popup's Store tile. Null when no store did (sideloaded,
+     * preinstalled, another profile's) or that store can't open market: links.
+     */
+    // ponytail: a store without market: links (Galaxy Store) gets no tile; fall back to the default store if asked.
+    private fun storePage(app: App): Intent? {
+        val pm = a.packageManager
+        val installer =
+            runCatching {
+                if (android.os.Build.VERSION.SDK_INT >= 30) pm.getInstallSourceInfo(app.pkg).installingPackageName
+                else @Suppress("DEPRECATION") pm.getInstallerPackageName(app.pkg)
+            }
+                .getOrNull() ?: return null
+        val page =
+            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=${app.pkg}")).setPackage(installer)
+        return page.takeIf { pm.resolveActivity(it, 0) != null }
+    }
+
+    private fun suggest(app: App, on: Boolean) {
+        a.store.suggest(app.key, on)
+        a.drawerOrNull?.refresh()
+        if (!on) a.snackbar(a.getString(R.string.not_suggested, a.repo.label(app))) { suggest(app, true) }
+    }
+
     private fun isSystemApp(a: App) =
         a.info.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0
 
@@ -583,7 +621,7 @@ class HomeMenus(private val a: MainActivity) {
                 add(Triple("back", a.getString(R.string.back)) { homeButtons(row) })
                 if (!a.locked) {
                     add(
-                        Triple("bolt", a.getString(R.string.shortcuts)) {
+                        Triple("add", a.getString(R.string.menu_add)) {
                             closeMenu()
                             addShortcutMenu()
                         },
@@ -602,6 +640,13 @@ class HomeMenus(private val a: MainActivity) {
                     ) {
                         closeMenu()
                         perform("locklayout")
+                    },
+                )
+                // Android's own Settings: it changes nothing on home, so a locked layout shows it too.
+                add(
+                    Triple("settings", a.getString(R.string.system_settings)) {
+                        closeMenu()
+                        startAny(Intent(android.provider.Settings.ACTION_SETTINGS))
                     },
                 )
             },
@@ -659,7 +704,7 @@ class HomeMenus(private val a: MainActivity) {
             listOf(
                     Triple("image", a.getString(R.string.wallpaper)) { perform("wallpaper") },
                     Triple("widgets", a.getString(R.string.widgets)) { a.widgetFlow.pickWidget() },
-                    Triple("bolt", a.getString(R.string.shortcuts)) { addShortcutMenu() },
+                    Triple("add", a.getString(R.string.menu_add)) { addShortcutMenu() },
                     Triple("carousel", a.getString(R.string.pages)) { a.showOverview() },
                     Triple("clock", a.getString(R.string.clock)) { addClock() },
                     Triple(
@@ -670,7 +715,7 @@ class HomeMenus(private val a: MainActivity) {
                     },
                     Triple("settings", a.getString(R.string.settings)) { a.showSettings() },
                 )
-                .filter { !a.locked || it.first !in listOf("widgets", "bolt", "clock") }
+                .filter { !a.locked || it.first !in listOf("widgets", "add", "clock") }
         val at = Rect(a.lastDown.x.toInt(), a.lastDown.y.toInt(), a.lastDown.x.toInt(), a.lastDown.y.toInt())
         showMenu(at, narrow = entries.size <= 4) {
             addActions(entries, 4, lead = setOf("image", "widgets", "settings"))
@@ -684,16 +729,20 @@ class HomeMenus(private val a: MainActivity) {
      */
     private fun addShortcutMenu() {
         val options =
-            listOf(R.string.launcher_action, R.string.app_shortcut, R.string.activity).map(a::getString).toTypedArray()
+            listOf(R.string.add_apps, R.string.launcher_action, R.string.app_shortcut, R.string.activity)
+                .map(a::getString)
+                .toTypedArray()
         a.sheet()
             .setTitle(R.string.add_to_home)
             .setItems(options) { _, which ->
                 when (which) {
-                    0 ->
+                    // Several apps at once, ticked in the list a folder's Select apps uses.
+                    0 -> a.appSwitches(a.getString(R.string.add_to_home), emptyList()) { a.addApps(it) }
+                    1 ->
                         a.pickAction(a.getString(R.string.launcher_action), shortcut = false) {
                             a.addItem(Item(0, 0, 0, a.sub, a.sub, action = it))
                         }
-                    1 -> {
+                    2 -> {
                         if (!a.launcherApps.hasShortcutHostPermission()) {
                             a.toast(R.string.shortcut_requires_home)
                             return@setItems
@@ -710,14 +759,7 @@ class HomeMenus(private val a: MainActivity) {
                             appIcon = true,
                             summaries = list.map { it.activityInfo.applicationInfo.loadLabel(a.packageManager) },
                         ) { i ->
-                            val a = list[i].activityInfo
-                            runCatching {
-                                this@HomeMenus.a.startActivityForResult(
-                                    Intent(Intent.ACTION_CREATE_SHORTCUT)
-                                        .setComponent(ComponentName(a.packageName, a.name)),
-                                    MainActivity.REQ_SHORTCUT,
-                                )
-                            }
+                            a.widgetFlow.createShortcut(list[i].activityInfo)
                         }
                     }
                     // PackageManager sees the personal profile only: a work app would offer no activities (#103).
@@ -869,6 +911,7 @@ class HomeMenus(private val a: MainActivity) {
                         a.toast(if (a.locked) R.string.layout_locked else R.string.layout_unlocked)
                     }
                     "work" -> toggleWork()
+                    "homesettings" -> startAny(*homeSettingsIntents())
                 }
         }
     }
@@ -946,13 +989,7 @@ class HomeMenus(private val a: MainActivity) {
         if (!started(*intents)) a.toast(R.string.no_app_handles)
     }
 
-    private fun started(vararg intents: Intent): Boolean {
-        for (i in intents) try {
-            a.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            return true
-        } catch (_: ActivityNotFoundException) {}
-        return false
-    }
+    private fun started(vararg intents: Intent) = a.startFirst(*intents)
 
     /**
      * Voice search, else a speech-to-text app (FUTO Voice Input, Whisper+ on a phone without Google) whose words are
@@ -1006,4 +1043,21 @@ fun sharedLabelSp(widths: List<Float>, avail: Float, sp: Float, minSp: Float = 9
     val widest = widths.maxOrNull() ?: return sp
     if (widest <= avail || avail <= 0f) return sp
     return (kotlin.math.floor(sp * avail / widest * 2) / 2).coerceIn(minSp, sp)
+}
+
+/** Android's default home app picker, or the nearest page a phone has: the action and Vulcan's icon shortcut. */
+fun homeSettingsIntents() =
+    arrayOf(
+        Intent(android.provider.Settings.ACTION_HOME_SETTINGS),
+        Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
+        Intent(android.provider.Settings.ACTION_SETTINGS),
+    )
+
+/** Starts the first of [intents] some app handles, in a task of its own; false when none is. */
+fun android.content.Context.startFirst(vararg intents: Intent): Boolean {
+    for (i in intents) try {
+        startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return true
+    } catch (_: ActivityNotFoundException) {}
+    return false
 }

@@ -1,11 +1,17 @@
 package dev.vulcanlauncher.home
 
+import android.app.WallpaperColors
+import android.app.WallpaperManager
+import android.graphics.Color
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.model.DrawerStyle
 import dev.vulcanlauncher.model.drawerStyle
 import dev.vulcanlauncher.ui.housing
+import dev.vulcanlauncher.ui.onColor
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.semBlur
 import dev.vulcanlauncher.ui.viewBlur
@@ -15,6 +21,7 @@ import kotlin.math.roundToInt
 /**
  * Dark status bar icons while a light panel ([over], or the drawer when it's null) covers home past halfway ([depth]).
  * The housing drawer stops below the status bar, over a dimmed home, and a dark scrim stays dark: light icons stay.
+ * [forceDark]: always dark ("Dark"); [restDark]: dark while nothing covers home ("Auto" over a light wallpaper or bar).
  */
 fun lightStatusIcons(
     depth: Float,
@@ -22,8 +29,12 @@ fun lightStatusIcons(
     over: OverlayKind?,
     housingDrawer: Boolean,
     forceDark: Boolean,
+    restDark: Boolean = false,
     coversTop: Boolean = true,
-) = depth > 0.5f && !darkTheme && over?.darkScrim != true && (over != null && coversTop || !housingDrawer) || forceDark
+) =
+    depth > 0.5f && !darkTheme && over?.darkScrim != true && (over != null && coversTop || !housingDrawer) ||
+        forceDark ||
+        depth <= 0.5f && restDark
 
 /**
  * How far the home screen sits behind a panel: 0 at rest, 1 under an open panel. It sinks back slightly and its icons
@@ -38,6 +49,41 @@ class Depth(private val a: MainActivity) {
     private var lastBlurRadius = -1f
     private var lastBarAppearance = -1
 
+    /** Whether the wallpaper reads better under dark text, for "Auto" status bar icons; read in [watchWallpaper]. */
+    private var lightWallpaper = false
+    private val wallpaperColors =
+        if (Build.VERSION.SDK_INT >= 27)
+            WallpaperManager.OnColorsChangedListener { colors, which ->
+                if (which and WallpaperManager.FLAG_SYSTEM != 0) {
+                    lightWallpaper = supportsDarkText(colors)
+                    applySystemBarAppearance()
+                }
+            }
+        else null
+
+    /** While home shows ([on]), "Auto" status bar icons follow the wallpaper's colours as they change. */
+    fun watchWallpaper(on: Boolean) {
+        if (Build.VERSION.SDK_INT < 27 || wallpaperColors == null) return
+        val wm = WallpaperManager.getInstance(a)
+        wm.removeOnColorsChangedListener(wallpaperColors)
+        if (!on || a.looks.str("darkStatusIcons") != "auto") return
+        lightWallpaper =
+            supportsDarkText(runCatching { wm.getWallpaperColors(WallpaperManager.FLAG_SYSTEM) }.getOrNull())
+        wm.addOnColorsChangedListener(wallpaperColors, Handler(Looper.getMainLooper()))
+    }
+
+    /**
+     * Android 12+ says whether dark text reads on the wallpaper; before, its main colour's brightness decides. A live
+     * wallpaper that reports no colours gets light icons. Android gives one answer for the whole wallpaper, not its top
+     * strip.
+     */
+    private fun supportsDarkText(c: WallpaperColors?): Boolean =
+        when {
+            c == null -> false
+            Build.VERSION.SDK_INT >= 31 -> c.colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0
+            else -> onColor(c.primaryColor.toArgb()) == Color.BLACK
+        }
+
     /**
      * Applies light/dark system bar icon appearance via both `decorView.systemUiVisibility` (matching AndroidX
      * `WindowInsetsControllerCompat.Impl30` so legacy `DecorView` flags never disagree with `WindowInsetsController`
@@ -45,6 +91,10 @@ class Depth(private val a: MainActivity) {
      */
     fun applySystemBarAppearance(force: Boolean = false, welcoming: Boolean = a.viewsReady && a.welcoming) {
         val housing = a.looks.drawerStyle() == DrawerStyle.HOUSING
+        val icons = a.looks.str("darkStatusIcons")
+        // Solid bars are painted in the theme's background, so "Auto" and the navigation bar's icons follow that.
+        val lightBar = a.looks.str("statusBar") == "solid" && onColor(a.m3.surface) == Color.BLACK
+        val restDark = icons == "auto" && (if (a.looks.str("statusBar") == "solid") lightBar else lightWallpaper)
         val light =
             !welcoming &&
                 lightStatusIcons(
@@ -52,11 +102,14 @@ class Depth(private val a: MainActivity) {
                     a.m3.dark,
                     a.overlay?.kind,
                     housing,
-                    a.looks.on("darkStatusIcons"),
+                    icons == "on",
+                    restDark,
                     coversTop = a.overlay?.coversTop != false,
                 )
         // The housing sheet leaves a dimmed strip under the status bar only: at the bottom it's light.
-        val lightNav = !welcoming && lightStatusIcons(value, a.m3.dark, a.overlay?.kind, false, false)
+        // At rest with Auto status icons over a light wallpaper (and non-solid bars), darken 3-button nav icons too.
+        val navRestDark = if (a.looks.str("statusBar") == "solid") lightBar else restDark
+        val lightNav = !welcoming && lightStatusIcons(value, a.m3.dark, a.overlay?.kind, false, false, navRestDark)
         val appearance = (if (light) 1 else 0) or (if (lightNav) 2 else 0)
         if (!force && appearance == lastBarAppearance) return
         lastBarAppearance = appearance

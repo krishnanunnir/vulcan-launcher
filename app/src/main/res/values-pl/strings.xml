@@ -950,7 +950,6 @@
     <string name="set_rememberPosition_info">Otwieraj szufladę na ostatniej zakładce i pozycji przewijania</string>
     <string name="set_closeAfterLaunch_info">Wróć do ekranu głównego po uruchomieniu aplikacji</string>
     <string name="status_bar_show_toggle">Pokaż pasek stanu</string>
-    <string name="status_bar_dark_toggle">Ciemne ikony paska stanu</string>
     <string name="indicator_hidden_preview">Wskaźnik stron jest ukryty</string>
     <string name="widget_frame_summary">Narożniki %1$d dp · odstęp %2$d%%</string>
     <string name="grid_padding_suffix">Odstęp: %1$s</string>

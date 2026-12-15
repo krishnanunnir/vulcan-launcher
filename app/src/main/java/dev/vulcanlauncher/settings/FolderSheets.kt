@@ -57,7 +57,8 @@ private val FOLDER_PALETTE =
         0xFF84CC16.toInt(),
     )
 
-private val FOLDER_BG_DISPLAY_ORDER = listOf("icon", "circle", "disc", "platform", "square", "squircle", "none")
+private val FOLDER_BG_DISPLAY_ORDER =
+    listOf("icon", "circle", "disc", "platform", "square", "squircle", "border", "none")
 
 private fun SettingsActivity.choiceLabel(c: Choice, value: String): String {
     val i = c.values.indexOf(value).coerceAtLeast(0)
@@ -100,7 +101,7 @@ private fun SettingsActivity.folderIconPreviewDrawable(
     hDp: Float,
     onWallpaper: Boolean = false,
 ): Drawable {
-    val resolvedBg = if (bg == "icon") "icon:" + looks.str("shape") else bg
+    val resolvedBg = if (bg == "icon" || bg == "border") "$bg:" + looks.str("shape") else bg
     val icon =
         FolderIcon(
             folderPreviewIcons(),
@@ -194,6 +195,12 @@ private fun SettingsActivity.folderBgShapeDrawable(bg: String): Drawable =
                 p.strokeWidth = 1.3f * dp
                 p.color = stroke
                 canvas.drawRoundRect(rf, side * 0.20f, side * 0.20f, p)
+            }
+            "border" -> {
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = 2.6f * dp
+                p.color = stroke
+                canvas.drawPath(shapePath(looks.str("shape"), rect), p)
             }
             else -> {
                 val shapeName = if (bg == "icon") looks.str("shape") else bg

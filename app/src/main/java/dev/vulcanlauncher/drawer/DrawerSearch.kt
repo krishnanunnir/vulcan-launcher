@@ -1,6 +1,7 @@
 package dev.vulcanlauncher.drawer
 
 import android.content.Intent
+import android.os.Process
 import android.provider.Settings
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
@@ -48,6 +49,9 @@ private val SETTINGS_PAGES =
 
 /** One worker for the whole process: a drawer is built again on every rebuild, and a thread each would outlive it. */
 private val searchWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+/** Video apps whose own search takes a query (ACTION_SEARCH), the first one installed; listed in the manifest. */
+private val VIDEO_APPS = listOf("com.google.android.youtube", "app.revanced.android.youtube")
 
 /** What drawer search finds besides apps: contacts, a sum or a timer, app shortcuts and Android's settings pages. */
 internal class DrawerSearch(private val a: MainActivity) {
@@ -178,31 +182,73 @@ internal class DrawerSearch(private val a: MainActivity) {
         return out
     }
 
-    /** Cached app-store lookup: avoids a PackageManager binder IPC on every keystroke with 0 app hits. */
-    private var storeChecked = false
-    private var storeName: String? = null
+    /** Who answers each kind of search below, looked up once per opening: no PackageManager call per keystroke. */
+    private val places = HashMap<String, Pair<String, android.graphics.drawable.Drawable>?>()
 
-    /** "Search Play Store for …" (or F-Droid, or whichever app store is installed), for a query no app matched. */
-    fun storeHit(q: String): List<Drawer.Entry> {
-        val intent =
-            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://search?q=" + android.net.Uri.encode(q)))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (!storeChecked) {
-            storeChecked = true
-            val stores = a.packageManager.queryIntentActivities(intent, 0)
-            storeName =
-                if (stores.isEmpty()) null
-                else
-                    stores.singleOrNull()?.loadLabel(a.packageManager)?.toString()
-                        ?: a.getString(R.string.search_store_any)
+    /**
+     * [kind]'s cell for [q]: "Search Maps for …" with the one app that answers [intent] (its name and drawer icon), or
+     * [anyName] and [symbol] when several do (Android then asks which). Empty when none does.
+     */
+    private fun searchIn(kind: String, intent: Intent, anyName: Int, symbol: String, q: String): List<Drawer.Entry> {
+        if (kind !in places) {
+            val found = a.packageManager.queryIntentActivities(intent, 0)
+            // One app can expose several activities for the same action (e.g. YouTube has two SEARCH activities).
+            val one =
+                found
+                    .firstOrNull()
+                    ?.takeIf { found.map { r -> r.activityInfo.packageName }.distinct().size == 1 }
+                    ?.activityInfo
+            places[kind] =
+                when {
+                    found.isEmpty() -> null
+                    one != null ->
+                        one.applicationInfo.loadLabel(a.packageManager).toString() to
+                            (a.repo.apps.values
+                                .firstOrNull { it.pkg == one.packageName && it.info.user == Process.myUserHandle() }
+                                ?.let(a.repo::cachedIcon) ?: glyph(symbol))
+                    else -> a.getString(anyName) to glyph(symbol)
+                }
         }
-        val name = storeName ?: return emptyList()
+        val (name, icon) = places[kind] ?: return emptyList()
         return listOf(
-            Drawer.Entry.ActionE(a.getString(R.string.search_store, name, q), glyph("download")) {
-                runCatching { a.startActivity(intent) }.onFailure { a.toast(R.string.cant_open, name) }
+            Drawer.Entry.ActionE(a.getString(R.string.search_store, name, q), icon) {
+                runCatching { a.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    .onFailure { a.toast(R.string.cant_open, name) }
             },
         )
     }
+
+    /** "Search Play Store for …" (or F-Droid, or whichever app store is installed). */
+    fun storeHit(q: String) =
+        searchIn(
+            "store",
+            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://search?q=" + android.net.Uri.encode(q))),
+            R.string.search_store_any,
+            "download",
+            q,
+        )
+
+    /** With "Offer a web search": the query in the maps app, the video app and the store too, each when installed. */
+    fun elsewhereHits(q: String) =
+        searchIn(
+            "maps",
+            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(q))),
+            R.string.search_maps_any,
+            "search",
+            q,
+        ) +
+            VIDEO_APPS.firstNotNullOfOrNull { pkg ->
+                    searchIn(
+                            pkg,
+                            Intent(Intent.ACTION_SEARCH).setPackage(pkg).putExtra(android.app.SearchManager.QUERY, q),
+                            R.string.search_video_any,
+                            "play",
+                            q,
+                        )
+                        .ifEmpty { null }
+                }
+                .orEmpty() +
+            storeHit(q)
 
     private fun photo(uri: String?) = uri?.let { p ->
         runCatching {
@@ -318,7 +364,7 @@ internal class DrawerSearch(private val a: MainActivity) {
         cancel()
         opening++
         shortcuts = null
-        storeChecked = false
+        places.clear()
     }
 
     /**

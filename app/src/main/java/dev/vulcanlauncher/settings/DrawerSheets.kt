@@ -189,7 +189,7 @@ fun SettingsActivity.drawerGridIconsRow(): View {
 
     val currentCols = looks.int("drawerCols")
     val currentRows = looks.int("drawerRows")
-    val currentIconSize = looks.int("drawerIconSize")
+    val currentIconSize = looks.iconDp("drawerIconSize")
     val currentLabels = looks.on("drawerLabels")
     val currentLabelSizeVal = looks[labelSizeChoice]
     val homeLabelSp = looks.int("labelSize")
@@ -226,7 +226,7 @@ fun SettingsActivity.drawerGridIconsRow(): View {
         fun spec(): DrawerGridSpec {
             val cols = colsChoice.values[colsIdx].toIntOrNull() ?: currentCols
             val rows = rowsChoice.values[rowsIdx].toIntOrNull() ?: currentRows
-            val iconDp = iconChoice.values[iconIdx].toIntOrNull() ?: currentIconSize
+            val iconDp = iconChoice.values[iconIdx].toIntOrNull() ?: looks.int("iconSize")
             val rawLabel = labelSizeChoice.values[labelSizeIdx]
             val labelSp = rawLabel.toIntOrNull() ?: homeLabelSp
             return DrawerGridSpec(cols, rows, iconDp, labelsOn, labelSp)
@@ -323,13 +323,13 @@ fun SettingsActivity.drawerGridIconsRow(): View {
         val iconSlider =
             sheetSlider(
                 title = getString(iconChoice.title),
-                valueText = choiceName(iconChoice, iconIdx),
+                valueText = sizeName(iconChoice, iconIdx),
                 max = iconChoice.values.lastIndex,
                 progress = iconIdx,
                 note = sizeHint,
             ) { i, valView ->
                 iconIdx = i
-                valView.text = choiceName(iconChoice, i)
+                valView.text = sizeName(iconChoice, i)
                 redraw()
             }
 

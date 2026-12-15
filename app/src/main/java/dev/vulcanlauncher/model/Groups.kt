@@ -188,18 +188,24 @@ fun tabApps(
 fun arranged(order: List<String>, arranged: List<String>) = arranged + (order - arranged.toSet())
 
 /**
- * The row above the tabs: the [pinned] favourites when there are any, else the most [launches] apps; [shown] filters.
+ * The row above the tabs: the [pinned] favourites when there are any, else the most [launches] apps but those [kept]
+ * out ("Don't suggest"); [shown] filters.
  */
 fun frequentApps(
     pinned: List<String>,
     launches: Map<String, Int>,
     shown: (String) -> Boolean,
     cols: Int,
+    kept: Set<String> = emptySet(),
 ): List<String> =
     pinned
         .filter(shown)
         .ifEmpty {
-            launches.filter { it.value > 0 && shown(it.key) }.entries.sortedByDescending { it.value }.map { it.key }
+            launches
+                .filter { it.value > 0 && it.key !in kept && shown(it.key) }
+                .entries
+                .sortedByDescending { it.value }
+                .map { it.key }
         }
         .take(cols)
 

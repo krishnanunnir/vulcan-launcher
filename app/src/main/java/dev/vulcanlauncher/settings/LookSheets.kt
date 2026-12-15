@@ -40,10 +40,12 @@ import dev.vulcanlauncher.model.NIGHT_MODES
 import dev.vulcanlauncher.model.choiceName
 import dev.vulcanlauncher.model.choiceOf
 import dev.vulcanlauncher.model.nightMode
+import dev.vulcanlauncher.model.withoutCustomIcons
 import dev.vulcanlauncher.panel
 import dev.vulcanlauncher.showPage
 import dev.vulcanlauncher.ui.housingFace
 import dev.vulcanlauncher.ui.legend
+import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.onColor
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
@@ -1080,10 +1082,68 @@ private fun SettingsActivity.showIconShapeSheet() {
             }
 
         root.addView(sheetTabDeck(listOf(shapePage, legacyPage), activeTab))
+
+        // Under both tabs: after an icon pack change, every icon picked by hand at once.
+        val custom = customIconCount()
+        if (custom > 0)
+            root.addView(
+                sheetPanel(
+                    listOf(
+                        listItem(
+                            null,
+                            getString(R.string.reset_icons),
+                            resources.getQuantityString(R.plurals.reset_icons_info, custom, custom),
+                        ) {
+                            dialog()
+                                .setTitle(resources.getQuantityString(R.plurals.reset_icons_title, custom, custom))
+                                .setMessage(R.string.reset_icons_body)
+                                .setNegativeButton(R.string.cancel, null)
+                                .setPositiveButton(R.string.reset_icons_ok) { _, _ ->
+                                    resetCustomIcons()
+                                    rebuild()
+                                }
+                                .show()
+                        },
+                    ),
+                ),
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10 * dp).roundToInt() },
+            )
     }
 
     rebuild()
     compositeSheet(R.string.sheet_icon_shape_style, root, staged = false)
+}
+
+/** Icons picked in Edit: on home, in the dock and folders ([withoutCustomIcons]) and in the drawer (repo.customs). */
+private fun SettingsActivity.customIconCount(): Int =
+    withoutCustomIcons(home.items).second +
+        synchronized(home.repo.customs) {
+            home.repo.customs.keys().asSequence().count {
+                home.repo.customs.optJSONObject(it)?.optString("icon").orEmpty().isNotEmpty()
+            }
+        }
+
+/** Puts every icon picked in Edit back to the default, in one layout edit; names and other edits stay. */
+private fun SettingsActivity.resetCustomIcons() {
+    val h = home
+    h.editLayout(redraw = false) { it.copy(items = withoutCustomIcons(it.items).first) }
+    val pkgs =
+        synchronized(h.repo.customs) {
+            val keys =
+                h.repo.customs.keys().asSequence().toList().filter {
+                    h.repo.customs.optJSONObject(it)?.optString("icon").orEmpty().isNotEmpty()
+                }
+            keys.forEach { k ->
+                val c = h.repo.customs.getJSONObject(k)
+                c.remove("icon")
+                if (c.optString("label").isEmpty()) h.repo.customs.remove(k)
+            }
+            store.putObj("custom", h.repo.customs)
+            keys.map { it.substringBefore('/') }.distinct()
+        }
+    if (pkgs.isNotEmpty()) h.repo.loadApps(pkgs)
+    h.drawerOrNull?.invalidate()
+    h.stale = true
 }
 
 // ---- 3. Night mode (nightMode + nightStart + nightEnd) ----

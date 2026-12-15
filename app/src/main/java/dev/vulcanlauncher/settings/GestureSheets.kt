@@ -70,6 +70,7 @@ internal val GESTURE_SYSTEM_ACTIONS =
         "assistant",
         "torch",
         "work",
+        "homesettings",
     )
 
 private fun SettingsActivity.gestureTitleAndSub(c: Choice): Pair<String, String?> =

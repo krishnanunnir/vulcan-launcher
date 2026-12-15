@@ -278,7 +278,9 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
         val sizeKey = looks[sizeChoice]
         val scale = badgeScaleOf(sizeKey)
         val colorKey = looks[colorChoice]
-        val badgeColor = looks.color("badgeColor")
+        // "From the app icon": the samples show each in their own icon's colour, the cards in the default red.
+        val fromIcon = colorKey == "match"
+        val badgeColor = if (fromIcon) Color.parseColor(colorChoice.default) else looks.color("badgeColor")
 
         // 1. Live 3-icon wallpaper preview
         val samples =
@@ -312,7 +314,7 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
                                                     pos,
                                                     shape,
                                                     scale,
-                                                    badgeColor,
+                                                    if (fromIcon) tint else badgeColor,
                                                     count,
                                                     avatar = idx == 0,
                                                 ),
@@ -478,6 +480,9 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
                 )
             }
         val shapeIdx = shapeChoice.values.indexOf(shape).coerceAtLeast(0)
+        // Four cards side by side clip labels at large font/display scales; wrap to 2x2 when horizontal space is tight.
+        val shapeCols =
+            if (resources.displayMetrics.widthPixels / (dp * resources.configuration.fontScale) < 280f) 2 else 4
         rows +=
             LinearLayout(this).apply {
                 tag = "badgeShape"
@@ -493,13 +498,18 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
                                 14.5f,
                                 if (enabled) m3.onSurface else m3.onSurfaceVariant,
                             ),
+                            LinearLayout.LayoutParams(-2, -2).apply { marginEnd = (12 * dp).roundToInt() },
+                        )
+                        addView(
+                            text(choiceName(shapeChoice, shapeIdx), 13f, m3.onSurfaceVariant).apply {
+                                gravity = Gravity.END
+                            },
                             LinearLayout.LayoutParams(0, -2, 1f),
                         )
-                        addView(text(choiceName(shapeChoice, shapeIdx), 13f, m3.onSurfaceVariant))
                     },
                 )
                 addView(
-                    visualCardGrid(shapeCards, shapeIdx, columns = 3, enabled = enabled) { idx ->
+                    visualCardGrid(shapeCards, shapeIdx, columns = shapeCols, enabled = enabled) { idx ->
                         applyChoice(shapeChoice, shapeChoice.values[idx])
                         renderAll()
                     },

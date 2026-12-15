@@ -878,7 +878,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="sheet_dock_icons">Symbole und Layout</string>
     <string name="sheet_grid_padding">Raster und Abstände</string>
     <string name="sheet_widget_frame">Widget-Rahmen</string>
-    <string name="status_bar_dark_toggle">Dunkle Symbole in der Statusleiste</string>
     <string name="status_bar_hidden_unused">Wird nicht verwendet, wenn die Statusleiste ausgeblendet ist</string>
     <string name="status_bar_no_clock">Keine Uhr</string>
     <string name="status_bar_show_toggle">Statusleiste anzeigen</string>

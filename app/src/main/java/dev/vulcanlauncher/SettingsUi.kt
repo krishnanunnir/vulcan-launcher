@@ -23,6 +23,7 @@ import dev.vulcanlauncher.icons.iconPacks
 import dev.vulcanlauncher.importer.ImportedBackup
 import dev.vulcanlauncher.importer.MAX_BACKUP_BYTES
 import dev.vulcanlauncher.importer.RESTORING_WIDGETS
+import dev.vulcanlauncher.importer.isJsonText
 import dev.vulcanlauncher.importer.readAtMost
 import dev.vulcanlauncher.importer.withLaunchers
 import dev.vulcanlauncher.model.BADGES
@@ -165,14 +166,24 @@ private fun depth(page: String) =
 /** Where each settings page was scrolled when it was left for a deeper one, so back returns to the same spot. */
 private val leftAt = mutableMapOf<String, Int>()
 
-/** Opens settings at [page] ("" for settings home), scrolled to the setting [focus] when given. */
-fun MainActivity.showSettings(page: String = "", focus: String? = null) {
+/**
+ * Opens settings at [page] ("" for settings home), scrolled to the setting [focus] when given, and on the backup
+ * [opened] from another app (named so) when given.
+ */
+fun MainActivity.showSettings(
+    page: String = "",
+    focus: String? = null,
+    opened: String? = null,
+    openedFile: String? = null,
+) {
     // Its own task, as in Nova and Lawnchair: in home's task the Home gesture animated home away with it (#100).
     // Cleared each time so it opens on [page], not where it was left.
     startActivity(
         Intent(this, SettingsActivity::class.java)
             .putExtra("page", page)
             .putExtra("focus", focus)
+            .putExtra("opened", opened)
+            .putExtra("openedFile", openedFile)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
     )
 }
@@ -191,6 +202,7 @@ class SettingsActivity : VulcanActivity() {
     lateinit var pages: android.widget.FrameLayout
     private var leavingForChild = false
     private var userLeft = false
+    internal var pendingBackup: Pair<String, String>? = null
 
     override fun onCreate(state: android.os.Bundle?) {
         super.onCreate(state)
@@ -215,6 +227,9 @@ class SettingsActivity : VulcanActivity() {
             state?.getInt("scroll") ?: 0,
             focus = if (state == null) intent.getStringExtra("focus") else null,
         )
+        val openedName = if (state == null) intent.getStringExtra("opened") else state.getString("openedName")
+        val openedFile = if (state == null) intent.getStringExtra("openedFile") else state.getString("openedFile")
+        if (openedName != null && openedFile != null) openBackup(openedName, openedFile)
     }
 
     /**
@@ -298,6 +313,10 @@ class SettingsActivity : VulcanActivity() {
         page?.let {
             out.putString("page", it)
             out.putInt("scroll", scroll?.scrollY ?: 0)
+        }
+        pendingBackup?.let { (name, file) ->
+            out.putString("openedName", name)
+            out.putString("openedFile", file)
         }
     }
 
@@ -1022,7 +1041,7 @@ internal fun SettingsActivity.applyChoice(c: Choice, value: String) {
             else -> null
         }
     when {
-        c.key == "hideClock" && value == "on" && !granted(android.Manifest.permission.WRITE_SECURE_SETTINGS) ->
+        c.key == "hideClock" && value != "off" && !granted(android.Manifest.permission.WRITE_SECURE_SETTINGS) ->
             dialog()
                 .setTitle(R.string.setup_needed)
                 .setMessage(getString(R.string.hide_clock_help, packageName))
@@ -1033,6 +1052,29 @@ internal fun SettingsActivity.applyChoice(c: Choice, value: String) {
 }
 
 // ---- Backup, permissions ----
+
+/** The backup "Save a backup" writes, handed to an app through Android's share sheet (BackupProvider). */
+private fun SettingsActivity.sendBackup() {
+    val name = "vulcan-backup-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())}.json"
+    runCatching { BackupProvider.save(this, name, store.export(home.repo.apps.values.toList()).toByteArray()) }
+        .onSuccess { uri ->
+            val send =
+                Intent(Intent.ACTION_SEND)
+                    .setType("application/json")
+                    .putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    .apply { clipData = android.content.ClipData.newUri(contentResolver, name, uri) }
+            // Not Vulcan's own "Restore in Vulcan": it refuses Vulcan's providers, this one included.
+            val chooser =
+                Intent.createChooser(send, getString(R.string.backup_send))
+                    .putExtra(
+                        Intent.EXTRA_EXCLUDE_COMPONENTS,
+                        arrayOf(android.content.ComponentName(this, EntryActivity::class.java)),
+                    )
+            runCatching { startActivity(chooser) }.onFailure { toast(R.string.no_app_handles) }
+        }
+        .onFailure { toast(R.string.backup_failed, it.message) }
+}
 
 @Suppress("DEPRECATION")
 private fun SettingsActivity.backupPage(list: LinearLayout) {
@@ -1064,6 +1106,8 @@ private fun SettingsActivity.backupPage(list: LinearLayout) {
                 }
                     .onFailure { toast(R.string.no_app_handles) }
             },
+            // The same file, handed to an app (mail, chat, cloud) without picking a folder first.
+            row("archive", R.string.backup_send, getString(R.string.backup_send_info)) { sendBackup() },
             row("link", R.string.share_style_link, getString(R.string.share_style_info)) { shareStyle() },
         ),
     )
@@ -1151,6 +1195,55 @@ private fun SettingsActivity.backupPage(list: LinearLayout) {
 fun VulcanActivity.toastMissing() {
     val n = missingApps(store.load(looks.sub).items, home.repo::uninstalled)
     if (n > 0) toast(resources.getQuantityString(R.plurals.restore_missing, n, n))
+}
+
+/**
+ * A backup opened from another app ([EntryActivity], [name] as that app gave it, stored in unique temp file
+ * [fileName]): Vulcan's own restores once confirmed, another launcher's goes to the import review, as when picked here.
+ */
+private fun SettingsActivity.openBackup(name: String, fileName: String) {
+    val file = EntryActivity.opened(this, fileName) ?: return
+    val app = applicationContext
+    Thread {
+        val exists = file.isFile
+        val head =
+            if (exists)
+                runCatching { file.inputStream().use { ByteArray(64).let { b -> b.copyOf(maxOf(0, it.read(b))) } } }
+                    .getOrNull()
+            else null
+        runOnUiThread {
+            if (isFinishing || isDestroyed || !exists) {
+                if (!isChangingConfigurations) EntryActivity.deleteAsync(app, fileName)
+                return@runOnUiThread
+            }
+            val uri = android.net.Uri.fromFile(file)
+            if (head?.let(::isJsonText) == true) {
+                pendingBackup = name to fileName
+                dialog()
+                    .setTitle(R.string.restore_from_file)
+                    .setMessage(name)
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.restore) { _, _ ->
+                        pendingBackup = null
+                        restoreBackup(uri, ::restartHome)
+                    }
+                    .setOnDismissListener {
+                        if (!isChangingConfigurations) {
+                            pendingBackup = null
+                            EntryActivity.deleteAsync(app, fileName)
+                        }
+                    }
+                    .show()
+            } else {
+                home.readForReview(uri)?.let {
+                    home.showImport(it)
+                    finish()
+                }
+                EntryActivity.deleteAsync(app, fileName)
+            }
+        }
+    }
+        .start()
 }
 
 /** Restores a backup or applies an older style file, then [restart] rebuilds home. */

@@ -430,6 +430,12 @@ class MainActivity : VulcanActivity() {
         // Overlap PackageManagerService getActivityList Binder IPC with Store/Looks/widget host initialization.
         val prefetchedApps = AppRepo.prefetchApps(launcherApps, um)
         store = Store(this)
+        // Clean up old sent backups (not freshly shared ones) and any leftover incoming opens from a prior process.
+        val app = applicationContext
+        autoBackupWorker.execute {
+            runCatching { BackupProvider.clearStale(app) }
+            runCatching { EntryActivity.clearStaleOnStart(app) }
+        }
         repo = AppRepo(this, store, launcherApps, um)
         looks = Looks(this)
         looks.adoptDefaults(upgrade = !store.isNew)
@@ -680,6 +686,7 @@ class MainActivity : VulcanActivity() {
                     } else {
                         indicator.position = it
                         wallpaperScroll(it)
+                        clockPage(it)
                     }
                 }
                 snapTo(startPage, animate = false)
@@ -891,7 +898,7 @@ class MainActivity : VulcanActivity() {
      * yet.
      */
     fun dockIconDp(
-        size: Int = looks.int("dockIconSize"),
+        size: Int = looks.iconDp("dockIconSize"),
         cols: Int = looks.dockCols,
         padX: Int = dockPaddingOf(looks.str("dockPadding")).first,
         padY: Int = dockPaddingOf(looks.str("dockPadding")).second,
@@ -988,37 +995,117 @@ class MainActivity : VulcanActivity() {
         }
     }
 
-    /** Remove and Uninstall, shown at the top while an item is dragged. */
+    /** Remove, App info and Uninstall, shown at the top while an item is dragged. */
     private fun dropBar(): LinearLayout {
-        return LinearLayout(this).apply {
-            visibility = View.GONE
-            gravity = Gravity.CENTER
-            alpha = 0f
-            val p = (12 * dp).toInt()
-            setPadding(p, p, p, p)
-            // As in Launcher3: Remove (Cancel from the drawer), and Uninstall for apps that can be. App info is in the
-            // menu.
-            listOf("remove", "uninstall").forEach {
-                addView(
-                    drag.dropTarget(it),
-                    LinearLayout.LayoutParams(-2, (48 * dp).toInt()).apply { setMargins(p / 2, 0, p / 2, 0) },
-                )
+        val barPad = (12 * dp).toInt()
+        val normalPadH = (16 * dp).toInt()
+        val normalPadEnd = normalPadH * 5 / 4
+        val normalGap = barPad / 2
+        val compactPadH = (8 * dp).toInt()
+        val compactPadEnd = (10 * dp).toInt()
+        val compactGap = (4 * dp).toInt()
+        val minTextPx = 11f * dp
+        val normalTextPx = 14f * resources.displayMetrics.scaledDensity
+        val pillH = (48 * dp).toInt()
+        return object : LinearLayout(this) {
+                override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                    val avail = (MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight).coerceAtLeast(0)
+                    val visible = (0 until childCount).map { getChildAt(it) }.filter { it.visibility == View.VISIBLE }
+                    if (avail > 0 && visible.isNotEmpty()) {
+                        fun applyStyle(
+                            textPx: Float,
+                            padStart: Int,
+                            padEnd: Int,
+                            iconGap: Int,
+                            marginH: Int,
+                            weight: Float,
+                        ) {
+                            for (v in visible) {
+                                val tv = v as TextView
+                                tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, textPx)
+                                tv.setPaddingRelative(padStart, 0, padEnd, 0)
+                                tv.compoundDrawablePadding = iconGap
+                                val lp = tv.layoutParams as LayoutParams
+                                lp.width = if (weight > 0f) 0 else -2
+                                lp.weight = weight
+                                lp.setMargins(marginH, 0, marginH, 0)
+                            }
+                        }
+                        fun naturalTotal(): Int = visible.sumOf { v ->
+                            v.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.makeMeasureSpec(pillH, MeasureSpec.EXACTLY))
+                            val lp = v.layoutParams as LayoutParams
+                            v.measuredWidth + lp.leftMargin + lp.rightMargin
+                        }
+                        // Keep the normal pill size when all visible targets fit; shrink padding and text smoothly on
+                        // narrow screens or extreme font scales so labels stay readable instead of collapsing to "…".
+                        applyStyle(normalTextPx, normalPadH, normalPadEnd, normalPadH / 2, normalGap, 0f)
+                        if (naturalTotal() > avail) {
+                            var size = minOf(normalTextPx, 14f * dp)
+                            applyStyle(size, compactPadH, compactPadEnd, compactGap, compactGap, 0f)
+                            while (size > minTextPx && naturalTotal() > avail) {
+                                size = maxOf(minTextPx, size - dp)
+                                applyStyle(size, compactPadH, compactPadEnd, compactGap, compactGap, 0f)
+                            }
+                            if (naturalTotal() > avail) {
+                                applyStyle(minTextPx, compactPadH, compactPadEnd, compactGap, compactGap, 1f)
+                            }
+                        }
+                    }
+                    super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+                }
             }
-        }
+            .apply {
+                visibility = View.GONE
+                gravity = Gravity.CENTER
+                alpha = 0f
+                elevation = 12 * dp
+                setPadding(barPad, barPad, barPad, barPad)
+                // As in Launcher3: Remove (Cancel from the drawer), App info for anything from an app, and Uninstall
+                // for
+                // apps that can be. Children are found by their place (DragController.startDrag).
+                listOf("remove", "info", "uninstall").forEach {
+                    addView(
+                        drag.dropTarget(it),
+                        LinearLayout.LayoutParams(-2, pillH).apply { setMargins(normalGap, 0, normalGap, 0) },
+                    )
+                }
+            }
     }
 
     /** Home, the drawer and the drop bar stacked, each kept clear of the system bars. */
     @Suppress("DEPRECATION")
     private fun homeRoot(): FrameLayout {
+        // "Solid": plain views over the status and navigation bars' insets, since Android 15+ ignores window bar
+        // colours
+        // for an app targeting it. Under the drawer and the panels, which are added above.
+        // ponytail: a navigation bar at the side (landscape, three buttons) stays see-through; paint the side insets
+        // too
+        // if anyone uses solid bars in landscape.
+        val solid =
+            if (looks.str("statusBar") == "solid")
+                listOf(Gravity.TOP, Gravity.BOTTOM).map { View(this).apply { setBackgroundColor(m3.surface) } to it }
+            else emptyList()
+        fun padDropBar() {
+            val base = drag.dropBar.paddingBottom
+            val dockReserve =
+                if (landscape && looks.dockOn && dockBox.visibility == View.VISIBLE)
+                    dockBox.width + if (floatingDock) (14 * dp).toInt() else 0
+                else 0
+            drag.dropBar.setPadding(insets.left + base, insets.top + base, insets.right + base + dockReserve, base)
+        }
+        if (landscape) {
+            dockBox.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> padDropBar() }
+        }
         return HomeRoot(this).apply {
             addView(content)
+            solid.forEach { (v, g) -> addView(v, FrameLayout.LayoutParams(-1, 0, g)) }
             addView(drag.dropBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
             setOnApplyWindowInsetsListener { _, ins ->
                 // LAYOUT_STABLE keeps reporting the status bar while it's hidden: only stay clear of a notch then.
                 val top =
                     if (!barHidden) ins.systemWindowInsetTop
                     else if (android.os.Build.VERSION.SDK_INT >= 28) ins.displayCutout?.safeInsetTop ?: 0 else 0
-                val behind = looks.on("dockBehindNav") && looks.dockOn && !floatingDock && !landscape
+                val behind = looks.on("dockBehindNav") && looks.dockOn && !floatingDock && !landscape && solid.isEmpty()
                 // The keyboard (renaming a folder) mustn't squash home: only the drawer and the folder card move for
                 // it.
                 // Ignoring visibility: another app's popup that hides the nav bar must not drop the dock (#124).
@@ -1030,6 +1117,9 @@ class MainActivity : VulcanActivity() {
                     else if (isInMultiWindowMode) ins.stableInsetBottom
                     else window.decorView.rootWindowInsets?.stableInsetBottom ?: ins.stableInsetBottom
                 content.setPadding(ins.systemWindowInsetLeft, top, ins.systemWindowInsetRight, if (behind) 0 else bars)
+                solid.forEach { (v, g) ->
+                    v.layoutParams = v.layoutParams.apply { height = if (g == Gravity.TOP) top else bars }
+                }
                 dockBox.setPadding(0, 0, 0, if (behind) bars else 0)
                 val kb = maxOf(0, ins.systemWindowInsetBottom - bars)
                 lastDrawerInsets =
@@ -1046,12 +1136,6 @@ class MainActivity : VulcanActivity() {
                     ins.systemWindowInsetRight,
                     ins.systemWindowInsetBottom,
                     keyboard = kb,
-                )
-                drag.dropBar.setPadding(
-                    drag.dropBar.paddingLeft,
-                    top + drag.dropBar.paddingBottom,
-                    drag.dropBar.paddingRight,
-                    drag.dropBar.paddingBottom,
                 )
                 val safeLeft: Int
                 val safeRight: Int
@@ -1072,6 +1156,7 @@ class MainActivity : VulcanActivity() {
                     safeRight = ins.systemWindowInsetRight
                 }
                 insets.set(safeLeft, top, safeRight, ins.systemWindowInsetBottom)
+                padDropBar()
                 ins
             }
         }
@@ -1236,6 +1321,7 @@ class MainActivity : VulcanActivity() {
         if (nightChanged()) rebuild()
         refreshWelcome()
         setClockHidden(true)
+        depth.watchWallpaper(true)
         glance.update()
         if (firstResume) window.decorView.post { if (!isDestroyed) (root as? HomeRoot)?.checkDefaultHome() }
         // PinActivity may have added an item while we were in the background or recreating; skip only when the stored
@@ -1253,6 +1339,8 @@ class MainActivity : VulcanActivity() {
         // Every resume, not only the first: a restyle or memory pressure may have emptied the cache since. Last, so a
         // rebuild above can't drop it with the views it replaced.
         afterLayout(root) { repo.warm { resumed } }
+        // Settings asked for from outside: App info, Vulcan's icon shortcut or a backup opened from another app.
+        EntryActivity.take()?.let { showSettings(it.page, opened = it.name, openedFile = it.file) }
     }
 
     /** Takes [items] from the store, where PinActivity may have added something meanwhile. */
@@ -1286,6 +1374,7 @@ class MainActivity : VulcanActivity() {
         super.onPause()
         resumed = false
         setClockHidden(false)
+        depth.watchWallpaper(false)
         cutTouch()
     }
 
@@ -1299,6 +1388,16 @@ class MainActivity : VulcanActivity() {
         }
     }
 
+    /** The page home last came to rest on, so "Hide the clock on the default page" switches once per page. */
+    private var clockPage = -1
+
+    private fun clockPage(position: Float) {
+        val page = position.toInt()
+        if (page.toFloat() != position || page == clockPage) return
+        clockPage = page
+        if (resumed && looks.str("hideClock") == "page") setClockHidden(true, page)
+    }
+
     /** Persisted, so a launcher killed while showing (no onPause) still puts the clock back on its next start. */
     private var addedClock: Boolean
         get() = looks.raw("clockHiddenByUs") == "1"
@@ -1310,8 +1409,9 @@ class MainActivity : VulcanActivity() {
      * "Hide clock": hides the status-bar clock while the home screen is showing. Needs WRITE_SECURE_SETTINGS (granted
      * over adb).
      */
-    private fun setClockHidden(hide: Boolean) {
-        if (!looks.on("hideClock") && !addedClock) return
+    private fun setClockHidden(hide: Boolean, page: Int = if (viewsReady) workspace.current else -1) {
+        val mode = looks.str("hideClock")
+        if (mode == "off" && !addedClock) return
         if (!granted(android.Manifest.permission.WRITE_SECURE_SETTINGS)) return
         // Only our own "clock" token is added or removed; the rest of the system's list is left exactly as it was.
         val list =
@@ -1320,8 +1420,12 @@ class MainActivity : VulcanActivity() {
                 .split(",")
                 .filter { it.isNotBlank() }
                 .toMutableList()
+        // "page": only while the default page shows ([clockPage] calls this again as home settles on a page).
         // Android 17 ignores icon_blacklist's "clock" token; stop adding it there while still removing any leftover.
-        val want = hide && android.os.Build.VERSION.SDK_INT < 37 && looks.on("hideClock")
+        val want =
+            hide &&
+                android.os.Build.VERSION.SDK_INT < 37 &&
+                (mode == "on" || mode == "page" && page == pageLayout.defaultPage.coerceAtMost(pageLayout.pages - 1))
         if (want && "clock" !in list) {
             list += "clock"
             addedClock = true
@@ -1661,7 +1765,7 @@ class MainActivity : VulcanActivity() {
     // ---- Home screen ----
 
     fun style(surface: String): IconStyle {
-        val size = looks.int(if (surface == "") "iconSize" else "${surface}IconSize")
+        val size = looks.iconDp(if (surface == "") "iconSize" else "${surface}IconSize")
         val labels = looks.on(if (surface == "") "labels" else "${surface}Labels")
         return IconStyle(
             (size * dp).toInt(),
@@ -1686,6 +1790,7 @@ class MainActivity : VulcanActivity() {
             },
             looks.color("badgeColor"),
             looks.str("badgeShape"),
+            fromIcon = looks.str("badgeColor") == "match",
         )
 
     private var deferredItems: List<Item> = emptyList()
@@ -1946,6 +2051,20 @@ class MainActivity : VulcanActivity() {
     // ponytail: a locked Private Space's icons vanish but keep their cells (like an app on an unmounted SD card).
     fun addToHome(a: App, quiet: Boolean = false) =
         addItem(Item(0, 0, 0, sub, sub, pkg = a.pkg, cls = a.cls, user = a.serial), quiet)
+
+    /** Apps ticked in one list ([keys]), each on the next free spot from the current page on, in one layout edit. */
+    fun addApps(keys: List<String>) {
+        val apps =
+            keys.mapNotNull(repo.apps::get).map {
+                Item(0, 0, 0, sub, sub, pkg = it.pkg, cls = it.cls, user = it.serial)
+            }
+        if (apps.isEmpty()) return
+        // ponytail: apps past the last possible page (MAX_PAGES) are left out with no word; add a count if it happens.
+        val (next, n) = pageLayout.withAll(apps, looks.cols * sub, looks.rows * sub, workspace.current)
+        if (n == 0) return toast(R.string.no_room)
+        editLayout { next }
+        toast(resources.getQuantityString(R.plurals.apps_added, n, n))
+    }
 
     @Suppress("DEPRECATION")
     fun applyBar() {

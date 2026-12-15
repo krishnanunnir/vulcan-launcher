@@ -607,7 +607,12 @@ class IssueReproCheck(private val t: Instrumentation, filter: String = "") {
                     .let { m -> ui { m.invoke(a.homeMenus) } }
                 settle()
                 val choose = dialogs().last()
-                ui { choose.listView.performItemClick(choose.listView.getChildAt(1), 1, 1) }
+                val wantShortcut = a.getString(R.string.app_shortcut)
+                ui {
+                    val lv = choose.listView
+                    val idx = (0 until lv.adapter.count).first { lv.adapter.getItem(it)?.toString() == wantShortcut }
+                    lv.performItemClick(lv.getChildAt(idx - lv.firstVisiblePosition), idx, lv.adapter.getItemId(idx))
+                }
                 settle()
                 shot("30-app-shortcuts")
                 val rows = all(dialogs().last().window!!.decorView)

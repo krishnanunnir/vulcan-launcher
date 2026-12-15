@@ -416,6 +416,9 @@ private fun wanted(name: String) = BACKUP_FORMATS.any { f ->
     f.reads.any { if (it.startsWith(".")) name.endsWith(it) else name == it }
 }
 
+/** A file's first bytes start a JSON object (a Vulcan backup), not a zip (another launcher's). */
+fun isJsonText(head: ByteArray) = head.decodeToString().removePrefix("\uFEFF").trimStart().startsWith("{")
+
 /**
  * Reads a picked file as a backup archive, within the caps: [MAX_BACKUP_BYTES] an entry read, four times that for
  * everything unpacked (skipped entries included, as they're unpacked to move past them, but not held to the cap an
@@ -428,8 +431,7 @@ fun readArchive(input: InputStream, tooLarge: String, damaged: String): BackupAr
     buffered.mark(64)
     val head = ByteArray(64).let { it.copyOf(maxOf(0, buffered.read(it))) }
     buffered.reset()
-    if (head.decodeToString().removePrefix("\uFEFF").trimStart().startsWith("{"))
-        return BackupArchive(emptyMap(), isJson = true)
+    if (isJsonText(head)) return BackupArchive(emptyMap(), isJson = true)
     val files = LinkedHashMap<String, ByteArray>()
     var left = 4 * MAX_BACKUP_BYTES
     val skip =

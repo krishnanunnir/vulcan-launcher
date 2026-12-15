@@ -293,6 +293,9 @@ class ManualOrderTest {
         eq(listOf("c", "a"), frequentApps(listOf("c", "gone", "a"), used, shown, 4))
         eq(listOf("c"), frequentApps(listOf("c", "a"), used, shown, 1))
         eq(listOf("b", "a"), frequentApps(listOf("gone"), used, shown, 4))
+        // "Don't suggest" keeps an app out of the most used, never out of the favourites.
+        eq(listOf("a"), frequentApps(emptyList(), used, shown, 4, kept = setOf("b")))
+        eq(listOf("c", "a"), frequentApps(listOf("c", "a"), used, shown, 4, kept = setOf("a")))
     }
 
     @org.junit.Test

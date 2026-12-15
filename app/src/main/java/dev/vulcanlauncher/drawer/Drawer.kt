@@ -29,6 +29,7 @@ import dev.vulcanlauncher.home.folderFace
 import dev.vulcanlauncher.home.folderPreview
 import dev.vulcanlauncher.home.glassTint
 import dev.vulcanlauncher.home.launch
+import dev.vulcanlauncher.home.openFolder
 import dev.vulcanlauncher.home.openFolderWindow
 import dev.vulcanlauncher.home.refreshOverlay
 import dev.vulcanlauncher.icons.IconStyle
@@ -51,6 +52,7 @@ import dev.vulcanlauncher.model.Surface
 import dev.vulcanlauncher.model.TABS_GROUP
 import dev.vulcanlauncher.model.allTabColor
 import dev.vulcanlauncher.model.allTabName
+import dev.vulcanlauncher.model.dockIndex
 import dev.vulcanlauncher.model.drawerList
 import dev.vulcanlauncher.model.drawerOrdering
 import dev.vulcanlauncher.model.drawerRanks
@@ -60,9 +62,11 @@ import dev.vulcanlauncher.model.folderOrderKey
 import dev.vulcanlauncher.model.folderSortKey
 import dev.vulcanlauncher.model.frequentApps
 import dev.vulcanlauncher.model.groups
+import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.model.name
 import dev.vulcanlauncher.model.searchForm
 import dev.vulcanlauncher.model.searchGroups
+import dev.vulcanlauncher.model.searchHomeFolders
 import dev.vulcanlauncher.model.searchOrderNormalized
 import dev.vulcanlauncher.model.sectionAt
 import dev.vulcanlauncher.model.setDrawerSort
@@ -1343,6 +1347,7 @@ class Drawer(private val a: MainActivity) {
                             snapshot.keys.associateWith { launches.optInt(it) },
                             { k -> a.repo.app(k)?.let { spaces.shows(it, Surface.SUGGEST, hidden) } == true },
                             gridCols,
+                            a.store.unsuggested(),
                         )
                         .mapNotNull { a.repo.app(it) }
             }
@@ -1463,11 +1468,25 @@ class Drawer(private val a: MainActivity) {
                                 tab = g.name
                                 search.setText("")
                             }
-                    }
+                    } +
+                        // Home's folders too: their page comes into view and the folder opens over it.
+                        searchHomeFolders(a.items, q).map { f ->
+                            Entry.ActionE(
+                                f.label,
+                                GlyphIcon(a.m3.primaryContainer, a.m3.onPrimaryContainer, symbol = "folder"),
+                            ) {
+                                if (isDock(f.page)) {
+                                    if (a.looks.dockOn) a.dock.snapTo(dockIndex(f.page), animate = false)
+                                } else a.workspace.snapTo(f.page, animate = false)
+                                a.openFolder(f)
+                            }
+                        }
                 val settings = places + s.settingsHits(q) + s.vulcanHits(q)
+                // With web search on: the web, then maps, video and store for every query. Off: the store alone, when
+                // no app matched.
                 val web =
-                    (if (apps.isEmpty()) s.storeHit(q) else emptyList()) +
-                        if (a.looks.on("webSearch")) listOf(Entry.WebE(q)) else emptyList()
+                    if (a.looks.on("webSearch")) listOf(Entry.WebE(q)) + s.elsewhereHits(q)
+                    else if (apps.isEmpty()) s.storeHit(q) else emptyList()
                 // Apps show at once; shortcuts and contacts join them when the worker finishes, if no key came since.
                 val alive = a.lifetime.token()
                 s.later(q, lists.shownInSearch, iconStyle.sizePx) { hits, people ->
@@ -1721,6 +1740,9 @@ class Drawer(private val a: MainActivity) {
     }
 
     private var lastFrequentKeys: List<String>? = null
+
+    /** Whether the frequent row shows [key] as a suggestion (not a favourite), so its menu offers "Don't suggest". */
+    fun suggests(key: String) = lastFrequentKeys?.contains(key) == true && key !in a.store.strings("favourites")
 
     private fun buildFrequent(apps: List<App>) {
         val keys = if (apps.isEmpty()) emptyList() else apps.map { it.key }

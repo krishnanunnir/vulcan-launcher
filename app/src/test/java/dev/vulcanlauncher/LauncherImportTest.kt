@@ -1044,9 +1044,9 @@ class LauncherImportTest {
                 "labelShadow" to "on",
                 "labelFont" to "sans-serif-condensed",
                 "labelLines" to "1",
-                "dockIconSize" to "60",
+                "dockIconSize" to "home",
                 "dockLabels" to "off",
-                "drawerIconSize" to "60",
+                "drawerIconSize" to "home",
                 "drawerLabels" to "on",
                 "drawerLabelSize" to "home",
                 "folderIconSize" to "home",
@@ -1065,6 +1065,7 @@ class LauncherImportTest {
                 "indicator" to "line",
                 "widgetRadius" to "16",
                 "statusBar" to "show",
+                "darkStatusIcons" to "auto",
                 "hideClock" to "off",
                 "launchAnim" to "zoom",
                 "badges" to "off",
@@ -1098,7 +1099,7 @@ class LauncherImportTest {
                 "labelLines" to "2",
                 "dockIconSize" to "60", // its own 126 %
                 "dockLabels" to "on",
-                "drawerIconSize" to "48", // matches home
+                "drawerIconSize" to "home", // matches home
                 "drawerLabels" to "off",
                 "drawerLabelSize" to "home",
                 "folderIconSize" to "60",
@@ -1223,9 +1224,16 @@ class LauncherImportTest {
                 ),
             ),
         )
-        // What Vulcan has no value for stays as it is; an hour past 23:30 wraps to 0.
+        // Auto icons and the clock hidden on the main page only come over; an hour past 23:30 wraps to 0.
         assertEquals(
-            mapOf("scrollEffect" to "simple", "badges" to "dots", "nightMode" to "schedule", "nightStart" to "0"),
+            mapOf(
+                "scrollEffect" to "simple",
+                "darkStatusIcons" to "auto",
+                "hideClock" to "page",
+                "badges" to "dots",
+                "nightMode" to "schedule",
+                "nightStart" to "0",
+            ),
             novaLooks(
                 mapOf(
                     "scroll_effect" to "NONE",
