@@ -54,6 +54,7 @@ import dev.vulcanlauncher.model.SECTIONS
 import dev.vulcanlauncher.model.TABS_GROUP
 import dev.vulcanlauncher.model.actionName
 import dev.vulcanlauncher.model.choiceName
+import dev.vulcanlauncher.model.choiceValueName
 import dev.vulcanlauncher.model.editLayout
 import dev.vulcanlauncher.model.groupsFromJson
 import dev.vulcanlauncher.model.groupsToJson
@@ -986,12 +987,7 @@ internal fun SettingsActivity.valueName(c: Choice) =
         // Under the Appliance look, "system" on a housing-coloured part draws in the housing colour.
         m3.housing && looks[c] == "system" && c.key in listOf("dockColor", "searchColor", "folderColor") ->
             getString(R.string.housing_follows_theme)
-        else ->
-            valueOf(c).let { v ->
-                c.values.indexOf(v).let { i ->
-                    if (i >= 0) choiceName(c, i) else v.ifEmpty { getString(R.string.none) }
-                }
-            }
+        else -> valueOf(c).let { v -> choiceValueName(c, v).ifEmpty { getString(R.string.none) } }
     }
 
 /**

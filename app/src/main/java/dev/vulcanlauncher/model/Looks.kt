@@ -10,6 +10,7 @@ import dev.vulcanlauncher.home.PREVIEWS
 import dev.vulcanlauncher.home.PREVIEW_NAMES
 import dev.vulcanlauncher.icons.SHAPES
 import dev.vulcanlauncher.icons.SHAPE_NAMES
+import dev.vulcanlauncher.icons.customCorners
 import dev.vulcanlauncher.ui.COLOR_ROLES
 
 /**
@@ -75,6 +76,13 @@ val Choice.takesAlpha
 fun Choice.name(i: Int, text: (Int) -> String): String =
     names.getOrNull(i)?.takeIf { it != 0 }?.let(text) ?: shown.getOrElse(i) { "" }
 
+/** What stored value [v] is called on screen; custom icon shapes map to [R.string.shape_custom]. */
+fun Choice.valueLabel(v: String, text: (Int) -> String): String {
+    if (key == "shape" && customCorners(v) != null) return text(R.string.shape_custom)
+    val i = values.indexOf(v)
+    return if (i >= 0) name(i, text) else v
+}
+
 // Schedule hours in the phone's own 12- or 24-hour clock: "8:00" meant as 8 pm swapped the schedule (#52).
 fun Context.choiceName(c: Choice, i: Int) =
     if (c.key == "nightStart" || c.key == "nightEnd")
@@ -88,6 +96,13 @@ fun Context.choiceName(c: Choice, i: Int) =
                     .time,
             )
     else c.name(i, ::getString)
+
+/** What stored value [v] of [c] is called on screen (including custom icon shapes and locale-formatted hours). */
+fun Context.choiceValueName(c: Choice, v: String): String {
+    if (c.key == "shape" && customCorners(v) != null) return getString(R.string.shape_custom)
+    val i = c.values.indexOf(v)
+    return if (i >= 0) choiceName(c, i) else v
+}
 
 private fun range(from: Int, to: Int, step: Int = 1) = (from..to step step).map { it.toString() }
 

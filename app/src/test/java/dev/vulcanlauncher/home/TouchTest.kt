@@ -212,6 +212,44 @@ class TouchTest {
     }
 
     @Test
+    fun staggeredTwoFingerSwipeDownOnIconWithSwipeDownRunsHomeGesture() {
+        home.iconSwipeDown = 300f to 900f
+        // Finger 1 moves past slop downward on the icon before finger 2 lands (F233-01).
+        ev(ACTION_DOWN, 300f, 900f)
+        ev(ACTION_MOVE, 300f, 945f)
+        ev(ACTION_POINTER_DOWN, 300f, 945f, 2, 500f, 945f)
+        for (i in 1..8) ev(ACTION_MOVE, 300f, 945f + 45f * i, 2, 500f, 945f + 45f * i)
+        ev(ACTION_POINTER_UP, 300f, 1305f, 2, 500f, 1305f)
+        ev(ACTION_UP, 300f, 1305f)
+        assertEquals(listOf("swipeDown2"), home.did)
+    }
+
+    @Test
+    fun staggeredTwoFingerSwipeUpOnIconWithSwipeUpRunsHomeGesture() {
+        home.iconSwipe = 300f to 1500f
+        ev(ACTION_DOWN, 300f, 1500f)
+        ev(ACTION_MOVE, 300f, 1455f)
+        ev(ACTION_POINTER_DOWN, 300f, 1455f, 2, 500f, 1455f)
+        for (i in 1..8) ev(ACTION_MOVE, 300f, 1455f - 45f * i, 2, 500f, 1455f - 45f * i)
+        ev(ACTION_POINTER_UP, 300f, 1095f, 2, 500f, 1095f)
+        ev(ACTION_UP, 300f, 1095f)
+        assertEquals(listOf("swipeUp2"), home.did)
+    }
+
+    @Test
+    fun iconSwipeReturningInsideSlopOrCancelledDoesNotFire() {
+        home.iconSwipeDown = 300f to 900f
+        ev(ACTION_DOWN, 300f, 900f)
+        ev(ACTION_MOVE, 300f, 945f)
+        ev(ACTION_MOVE, 300f, 902f)
+        ev(ACTION_UP, 300f, 902f)
+        ev(ACTION_DOWN, 300f, 900f)
+        ev(ACTION_MOVE, 300f, 945f)
+        ev(ACTION_CANCEL, 300f, 945f)
+        assertEquals(emptyList<String>(), home.did)
+    }
+
+    @Test
     fun issue71_aFolderSetToNoneGivesTheSwipeToHome() {
         home.items = listOf(300f to 1200f) // a folder: an item, but no swipe action of its own
         assertEquals("drawer pull", swipe(300f, 1200f, 0f, -500f))

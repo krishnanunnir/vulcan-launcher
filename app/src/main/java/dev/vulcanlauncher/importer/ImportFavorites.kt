@@ -488,6 +488,8 @@ private val NOVA_SHAPES =
         "HEXAGON_90" to "hexagon",
     )
 
+private val NOVA_CORNER = Regex("\\{(\\d{1,2}):(ROUND|SQUIRCLE|CROP)\\}")
+
 /**
  * Nova's custom icon shape, "{SHAPE:{22:CROP}:{TR}:{BL}:{BR}:…}" (each corner 0–50, Nova's percentage ÷ 2, and ROUND,
  * CROP or SQUIRCLE), as Vulcan's `custom:` shape, which goes round clockwise. Null when it isn't one.
@@ -495,8 +497,7 @@ private val NOVA_SHAPES =
 fun novaCustomShape(value: String): String? {
     val style = mapOf("ROUND" to 'r', "SQUIRCLE" to 's', "CROP" to 'c')
     val c =
-        Regex("\\{(\\d{1,2}):(ROUND|SQUIRCLE|CROP)}")
-            .findAll(value.substringAfter("{SHAPE:", ""))
+        NOVA_CORNER.findAll(value.substringAfter("{SHAPE:", ""))
             .map { style.getValue(it.groupValues[2]) to it.groupValues[1].toInt() }
             .toList()
     if (c.size != 4) return null

@@ -23,7 +23,7 @@ adb -s "$s" shell cmd package set-home-activity dev.vulcanlauncher/.MainActivity
 # drawercells searches with the soft keyboard up, which an emulator with a hardware keyboard otherwise never shows.
 adb -s "$s" shell settings put secure show_ime_with_hard_keyboard 1
 bad=0
-for check in gestures pages homestate touch drawercells; do
+for check in gestures pages homestate touch drawercells importer; do
     adb -s "$s" shell input keyevent KEYCODE_HOME; sleep 3
     out=$(adb -s "$s" shell am instrument -w -r -e check "$check" dev.vulcanlauncher.test/dev.vulcanlauncher.DeviceCheck)
     if echo "$out" | grep -q "INSTRUMENTATION_CODE: -1"; then echo "ok: $check"

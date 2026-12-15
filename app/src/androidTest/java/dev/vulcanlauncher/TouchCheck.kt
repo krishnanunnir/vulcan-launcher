@@ -149,9 +149,10 @@ class TouchCheck(private val test: Instrumentation) {
         a = MainActivity.running?.get() ?: error("Launcher activity didn't start")
         val before = a.items.toList()
         val pagesBefore = a.pageLayout.pages
+        val swipeDown2Before = a.looks.str("g_swipeDown2")
         try {
             ui { a.workspace.snapTo(0, animate = false) }
-            // An icon with its own swipe up (the drawer), in a free cell of the first page.
+            // An icon with its own swipe up (the drawer) and swipe down (overview), in a free cell of the first page.
             val free =
                 (0 until a.looks.rows)
                     .flatMap { y -> (0 until a.looks.cols).map { it to y } }
@@ -168,6 +169,7 @@ class TouchCheck(private val test: Instrumentation) {
                             action = "lock",
                             label = "TouchCheck",
                             swipe = "drawer",
+                            swipeDown = "previews",
                         )
                 }
             }
@@ -191,6 +193,42 @@ class TouchCheck(private val test: Instrumentation) {
             expect("#27 swipe up on the icon is the icon's", stroke(ix, iy, ix, iy - 120 * dp) == "icon swipe")
             settle()
             closeAll()
+
+            // Single-finger swipe down on an icon with swipeDown runs its own action; a staggered two-finger swipe down
+            // starting on that same icon still runs home's two-finger gesture (F233-01).
+            val sdOwner = stroke(ix, iy, ix, iy + 120 * dp)
+            settle()
+            expect(
+                "swipe down on the icon runs its own action",
+                sdOwner == "icon swipe" && a.overlays.panel != null,
+                "owner=$sdOwner panel=${a.overlays.panel != null}",
+            )
+            closeAll()
+            ui { a.looks["g_swipeDown2"] = "drawer" }
+            run {
+                val t = SystemClock.uptimeMillis()
+                val x2 = if (ix + 80 * dp < w - 20 * dp) ix + 80 * dp else ix - 80 * dp
+                send(t, MotionEvent.ACTION_DOWN, listOf(Triple(0, ix, iy)))
+                send(t, MotionEvent.ACTION_MOVE, listOf(Triple(0, ix, iy + 20 * dp)))
+                val both = listOf(Triple(0, ix, iy + 20 * dp), Triple(1, x2, iy + 20 * dp))
+                send(t, MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), both)
+                for (i in 1..8) send(
+                    t,
+                    MotionEvent.ACTION_MOVE,
+                    both.map { Triple(it.first, it.second, it.third + 140 * dp * i / 8) },
+                )
+                val endPts = both.map { Triple(it.first, it.second, it.third + 140 * dp) }
+                send(t, MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), endPts)
+                send(t, MotionEvent.ACTION_UP, listOf(endPts[0]))
+                settle()
+                expect(
+                    "F233-01 staggered two-finger swipe down on icon runs home gesture",
+                    a.drawer.visible && a.overlays.panel == null,
+                    "drawer=${a.drawer.visible} panel=${a.overlays.panel != null}",
+                )
+                closeAll()
+            }
+            ui { a.looks["g_swipeDown2"] = swipeDown2Before }
 
             // Home's own swipe up from an empty spot: the drawer pull (when Swipe up opens the drawer) or a home
             // gesture.
@@ -421,6 +459,7 @@ class TouchCheck(private val test: Instrumentation) {
             runCatching {
                 closeAll()
                 ui {
+                    a.looks["g_swipeDown2"] = swipeDown2Before
                     a.editLayout { it.copy(pages = pagesBefore) }
                     a.editItems {
                         it.clear()

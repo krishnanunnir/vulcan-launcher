@@ -234,8 +234,8 @@ interface HomeTouchEnv {
 /**
  * Home's claimants, in order: what is open over home, a drag, the drawer's own touches, an icon's swipe, the drawer
  * pull and home's gestures. The pager, scrolling widgets, the letter index and the resize handles are children and
- * claim for themselves. A second finger never makes a new owner: the drawer pulls end where they are, and only home's
- * gestures, already the owner or with no owner yet, read it as a two-finger gesture.
+ * claim for themselves. A second finger never makes a new owner: the drawer pulls end where they are, while home's
+ * gestures (already the owner or with no owner yet) and an icon swipe not yet released read it as a two-finger gesture.
  */
 class HomeTouch(
     private val env: HomeTouchEnv,
@@ -285,6 +285,8 @@ class HomeTouch(
         overlayAtDown = false
         swipe = null
         swipeDown = null
+        iconPending = null
+        iconDir = 0
         pulling = false
         pullDone = false
         from = PullFrom.NONE
@@ -293,6 +295,7 @@ class HomeTouch(
         tabbing = false
         tabsDone = false
         mode = NONE
+        multi = MULTI_IDLE
     }
 
     // Opened by this same touch (a hold's menu, the overview): the rest of the touch is swallowed, not a drawer pull
@@ -399,9 +402,12 @@ class HomeTouch(
     }
 
     // Up or down from an icon with its own action that way: that action, ahead of home's swipe, even on a fast first
-    // move (#27). A way the icon has no action for stays home's.
+    // move (#27). A way the icon has no action for stays home's. Fires on UP so a staggered second finger still turns
+    // into home's two-finger gesture (F233-01), just like home's own vertical swipe does.
     private var swipe: (() -> Unit)? = null
     private var swipeDown: (() -> Unit)? = null
+    private var iconPending: (() -> Unit)? = null
+    private var iconDir = 0
     private val iconSwipe =
         Claimant(
             "icon swipe",
@@ -411,17 +417,40 @@ class HomeTouch(
                 swipeDown = if (home) env.swipeAt(it.x, it.y, true) else null
                 swipe != null || swipeDown != null
             },
-        ) { t ->
+            ::iconSwipeEvent,
+        )
+
+    private fun iconSwipeEvent(t: Touch): Boolean {
+        if (iconPending == null && multi == MULTI_IDLE) {
             val dy = t.y - downY
             val run = if (dy < 0) swipe else swipeDown
-            val go = t.action == MotionEvent.ACTION_MOVE && run != null && abs(dy) > slop && abs(t.x - downX) < abs(dy)
-            if (go) {
-                swipe = null
-                swipeDown = null
-                run?.invoke()
-            }
-            go
+            if (
+                t.action != MotionEvent.ACTION_MOVE ||
+                    t.pointers > 1 ||
+                    run == null ||
+                    abs(dy) <= slop ||
+                    abs(t.x - downX) >= abs(dy)
+            )
+                return false
+            iconPending = run
+            iconDir = if (dy < 0) -1 else 1
+            return true
         }
+        if (trackMulti(t)) {
+            iconPending = null
+            return true
+        }
+        when (t.action) {
+            MotionEvent.ACTION_UP -> {
+                val dy = t.y - downY
+                val run = iconPending
+                iconPending = null
+                if (run != null && (if (iconDir < 0) dy < -slop else dy > slop)) run.invoke()
+            }
+            MotionEvent.ACTION_CANCEL -> iconPending = null
+        }
+        return true
+    }
 
     private var pulling = false
     private var pullDone = false
@@ -463,39 +492,33 @@ class HomeTouch(
     }
 
     private var mode = NONE
+    private var multi = MULTI_IDLE
     private val start = FloatArray(4)
     private val end = FloatArray(4)
     private val gestures = Claimant("home gestures", { shows == HomeShows.HOME }, ::gesture)
 
-    private fun gesture(t: Touch): Boolean {
+    private fun trackMulti(t: Touch): Boolean {
         when (t.action) {
             MotionEvent.ACTION_POINTER_DOWN ->
-                if (t.pointers == 2 && (mode == NONE || mode == VERTICAL)) {
-                    mode = MULTI
+                if (t.pointers == 2 && multi == MULTI_IDLE) {
+                    multi = MULTI_TRACKING
                     start[0] = t.x
                     start[1] = t.y
                     start[2] = t.x2
                     start[3] = t.y2
                     start.copyInto(end)
+                    return true
                 }
             MotionEvent.ACTION_MOVE ->
-                when (mode) {
-                    NONE -> {
-                        val dx = abs(t.x - downX)
-                        val dy = abs(t.y - downY)
-                        if (dy > slop && dy > dx && !env.scrollsAt(downX, downY, if (t.y < downY) 1 else -1))
-                            mode = VERTICAL
-                    }
-                    MULTI ->
-                        if (t.pointers >= 2) {
-                            end[0] = t.x
-                            end[1] = t.y
-                            end[2] = t.x2
-                            end[3] = t.y2
-                        }
+                if (multi == MULTI_TRACKING && t.pointers >= 2) {
+                    end[0] = t.x
+                    end[1] = t.y
+                    end[2] = t.x2
+                    end[3] = t.y2
+                    return true
                 }
             MotionEvent.ACTION_POINTER_UP ->
-                if (mode == MULTI) {
+                if (multi == MULTI_TRACKING) {
                     twoFingerGesture(
                             start[0],
                             start[1],
@@ -508,7 +531,25 @@ class HomeTouch(
                             TWO_FINGER_MOVE_DP * dp,
                         )
                         ?.let(env::gesture)
-                    mode = DONE
+                    multi = MULTI_DONE
+                    return true
+                }
+        }
+        return multi != MULTI_IDLE
+    }
+
+    private fun gesture(t: Touch): Boolean {
+        if (trackMulti(t)) {
+            mode = MULTI
+            return true
+        }
+        when (t.action) {
+            MotionEvent.ACTION_MOVE ->
+                if (mode == NONE) {
+                    val dx = abs(t.x - downX)
+                    val dy = abs(t.y - downY)
+                    if (dy > slop && dy > dx && !env.scrollsAt(downX, downY, if (t.y < downY) 1 else -1))
+                        mode = VERTICAL
                 }
             MotionEvent.ACTION_UP ->
                 when (mode) {
@@ -546,6 +587,8 @@ class HomeTouch(
         const val NONE = 0
         const val VERTICAL = 1
         const val MULTI = 2
-        const val DONE = 3
+        const val MULTI_IDLE = 0
+        const val MULTI_TRACKING = 1
+        const val MULTI_DONE = 2
     }
 }
