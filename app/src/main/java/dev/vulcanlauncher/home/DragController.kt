@@ -31,6 +31,7 @@ import dev.vulcanlauncher.model.MAX_PAGES
 import dev.vulcanlauncher.model.editLayout
 import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.model.name
+import dev.vulcanlauncher.model.stacked
 import dev.vulcanlauncher.model.withWidgets
 import dev.vulcanlauncher.springScale
 import dev.vulcanlauncher.ui.confirm
@@ -888,7 +889,8 @@ class DragController(private val a: MainActivity) {
             dropped = true
             a.editItems(redraw = false) {
                 it.remove(moving)
-                it[it.indexOf(onto)] = onto.withWidgets(onto.widgetIds + moving.widgetIds)!!
+                it[it.indexOf(onto)] =
+                    onto.withWidgets(onto.widgetIds + moving.widgetIds, onto.children + moving.stacked)!!
             }
             a.root.confirm()
             a.render()
@@ -907,7 +909,12 @@ class DragController(private val a: MainActivity) {
         // make a second one.
         val rest = a.detached(a.items, payload) ?: return false
         dropped = true
-        a.editLayout(redraw = false) { it.copy(items = rest + placed) }
+        // Where it was in the drawing order, so a widget sent to back stays behind what it overlaps; a new one goes on
+        // top.
+        val at = (payload as? Item)?.let(a.items::indexOf) ?: -1
+        a.editLayout(redraw = false) {
+            it.copy(items = rest.toMutableList().apply { add(if (at in 0..size) at else size, placed) })
+        }
         a.root.tick()
         if (placed.isShortcut) a.syncPins(placed.pkg, placed.user)
         a.render()

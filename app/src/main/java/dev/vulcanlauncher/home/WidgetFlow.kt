@@ -31,6 +31,7 @@ import dev.vulcanlauncher.model.restoredWidgets
 import dev.vulcanlauncher.model.withWidgets
 import dev.vulcanlauncher.ui.legend
 import dev.vulcanlauncher.ui.listItem
+import dev.vulcanlauncher.ui.onHold
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.searchField
 import dev.vulcanlauncher.ui.seedWidgetColors
@@ -146,8 +147,13 @@ class WidgetFlow(private val a: MainActivity) {
     @Suppress("DEPRECATION")
     private fun style(id: Int, hv: AppWidgetHostView, info: AppWidgetProviderInfo, pad: Float, tint: String) {
         val d = AppWidgetHostView.getDefaultPaddingForWidget(a, info.provider, null)
-        hv.setPadding((d.left * pad).toInt(), (d.top * pad).toInt(), (d.right * pad).toInt(), (d.bottom * pad).toInt())
-        if (Build.VERSION.SDK_INT < 31 || (tints[id] ?: "") == tint) return
+        val p = Rect((d.left * pad).toInt(), (d.top * pad).toInt(), (d.right * pad).toInt(), (d.bottom * pad).toInt())
+        if (p != Rect(hv.paddingLeft, hv.paddingTop, hv.paddingRight, hv.paddingBottom)) {
+            hv.setPadding(p.left, p.top, p.right, p.bottom)
+            reportSize(hv, d) // the room inside changed, and the layout listener only sees the frame's size
+        }
+        // Android 17 refuses a launcher's widget colours (see HomeMenus' Color).
+        if (Build.VERSION.SDK_INT !in 31..36 || (tints[id] ?: "") == tint) return
         tints[id] = tint
         val seed = runCatching { Color.parseColor(tint) }.getOrNull()
         if (seed != null) hv.setColorResources(seedWidgetColors(seed)) else hv.resetColorResources()
@@ -267,9 +273,11 @@ class WidgetFlow(private val a: MainActivity) {
         val i = a.items.indexOf(item)
         if (i < 0) return // a second tap while the menu fades: the first already took it out
         stackShown.remove(item.widgetId)
+        // Its look from before it was stacked; the front one (no entry of its own) keeps the stack's.
+        val own = item.children.firstOrNull { it.widgetId == id } ?: item
         a.editItems {
             it[i] = item.withWidgets(item.widgetIds - id)!!
-            it += Item(spot.page, spot.x, spot.y, w, h, widgetId = id)
+            it += Item(spot.page, spot.x, spot.y, w, h, widgetId = id, pad = own.pad, tint = own.tint)
         }
         a.workspace.snapTo(spot.page)
     }
@@ -298,10 +306,7 @@ class WidgetFlow(private val a: MainActivity) {
         if (id <= 0) return null
         val info = a.awm.getAppWidgetInfo(id) ?: return null
         return hostFrame(id, info, 0f)?.apply {
-            setOnLongClickListener {
-                a.searchBarMenu()
-                true
-            }
+            onHold { a.searchBarMenu() }
         }
     }
 

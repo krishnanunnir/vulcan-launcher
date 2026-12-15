@@ -10,6 +10,7 @@ import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.ui.blend
 import dev.vulcanlauncher.ui.housing
+import dev.vulcanlauncher.ui.onHold
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.symbol
@@ -38,10 +39,7 @@ fun MainActivity.searchBar(): View {
     }
     val pill =
         searchPill(height).apply {
-            setOnLongClickListener {
-                searchBarMenu()
-                true
-            }
+            onHold { searchBarMenu() }
         }
     // Swipe up from the bar is home's (HomeTouch pulls the drawer up); a tap or hold stays the pill's.
     return FrameLayout(this).apply {

@@ -37,6 +37,7 @@ import dev.vulcanlauncher.settings.Reorder
 import dev.vulcanlauncher.settings.appSwitches
 import dev.vulcanlauncher.settings.askName
 import dev.vulcanlauncher.settings.moveItem
+import dev.vulcanlauncher.ui.holdBuzz
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.onHold
 import dev.vulcanlauncher.ui.pressable
@@ -598,9 +599,12 @@ private fun MainActivity.buildNow(): NowPanel {
             if (at < 0) {
                 if (pins.size < NOW_APPS_MAX) add(entry("pin", getString(R.string.now_pin)) { pin(pins + app.key) })
             } else {
-                if (at > 0) add(entry("back", getString(R.string.move_left)) { pin(movedBy(pins, app.key, -1)) })
-                if (at < pins.size - 1)
-                    add(entry("right", getString(R.string.move_right)) { pin(movedBy(pins, app.key, 1)) })
+                // The row runs right to left in a right-to-left language: there, left is later in the list.
+                val left = if (resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) 1 else -1
+                if (at + left in pins.indices)
+                    add(entry("back", getString(R.string.move_left)) { pin(movedBy(pins, app.key, left)) })
+                if (at - left in pins.indices)
+                    add(entry("right", getString(R.string.move_right)) { pin(movedBy(pins, app.key, -left)) })
                 add(entry("pin", getString(R.string.now_unpin)) { pin(pins - app.key) })
             }
             add(
@@ -762,10 +766,11 @@ private fun MainActivity.buildNow(): NowPanel {
                 if (up && menuOnUp) menus[v]?.let(::menuAtFinger)
                 menuOnUp = false
             }
-            shown.size > 1 || menuOnUp
+            (shown.size > 1 || menuOnUp).also { taken -> if (taken) it.holdBuzz() }
         }
         listOfNotNull(v, (v as LinearLayout).getChildAt(0), v.getChildAt(1)?.takeIf { it in holdsToo }).forEach {
             it.setOnTouchListener(hold)
+            it.isHapticFeedbackEnabled = false // start buzzes, as Haptic feedback says
             it.setOnLongClickListener(start)
         }
         // Holding the widget itself, the obvious place, opens the same menu (#105): the widget takes the DOWN, so its
@@ -773,6 +778,7 @@ private fun MainActivity.buildNow(): NowPanel {
         // fired.
         (v.getChildAt(1) as? WidgetFrame)?.let { f ->
             f.setOnTouchListener(hold)
+            f.isHapticFeedbackEnabled = false
             f.setOnLongClickListener {
                 downY = f.downRawY
                 start.onLongClick(it)

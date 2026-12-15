@@ -104,11 +104,17 @@ fun MainActivity.showWelcome() {
     addWelcome(WelcomeView(this))
 }
 
+/** [WELCOME_STEP] of Quick start: stored as the first run's step is, so a recreate (rotation, dark mode) keeps it. */
+private const val QUICK_START = "quickStart"
+/** In Store.data: Make it yours' picks not applied yet, as JSON, kept across a recreate. */
+private const val WELCOME_PICKS = "welcomePicks"
+
 /** Quick start from Settings › Backup & restore: the first run's Make it yours step, over home. */
 fun MainActivity.showQuickStart() {
     root.findViewWithTag<View>(WELCOME)?.let(root::removeView)
     if (drawerOrNull?.visible == true) drawerOrNull?.hide(animate = false)
-    addWelcome(WelcomeView(this, quickStart = true))
+    store.data.edit().putBoolean(WELCOME, true).putString(WELCOME_STEP, QUICK_START).remove(WELCOME_PICKS).commit()
+    addWelcome(WelcomeView(this))
 }
 
 /**
@@ -229,14 +235,15 @@ fun MainActivity.refreshWelcome() = welcome?.resumed()
 fun MainActivity.welcomeBack() = welcome?.back()
 
 /**
- * [import]: a Nova backup picked in Settings; the welcome is then just its review (and widget) steps. [quickStart]:
- * just Make it yours, from Settings.
+ * [import]: a Nova backup picked in Settings; the welcome is then just its review (and widget) steps. Quick start
+ * ([showQuickStart]): just Make it yours.
  */
-class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null, quickStart: Boolean = false) :
-    FrameLayout(a) {
+class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) : FrameLayout(a) {
     private val dp = a.dp
 
     private fun px(v: Float) = (v * dp).roundToInt()
+
+    private val quickStart = import == null && a.store.data.getString(WELCOME_STEP, null) == QUICK_START
 
     /** Only the import's steps, without hello and setup: started from Settings, or its rebuild for the widget step. */
     private val importOnly = import != null || a.store.data.getBoolean(WELCOME_IMPORT, false)
@@ -282,8 +289,18 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null, q
     private var area = 0
     private var areaAnim: ValueAnimator? = null
 
-    /** Make it yours: each pick's value, kept across Back and on again. Above init, whose build() reads it. */
-    private val picks = HashMap<String, String>()
+    /**
+     * Make it yours: each pick's value, kept across Back and on again, and a recreate. Above init, whose build() reads
+     * it.
+     */
+    private val picks =
+        HashMap<String, String>().apply {
+            val saved = runCatching { org.json.JSONObject(a.store.data.getString(WELCOME_PICKS, "{}")!!) }.getOrNull()
+            for (q in QUICK_PICKS) saved?.optString(q.key)?.takeIf { it in q.values }?.let { put(q.key, it) }
+        }
+
+    private fun savePicks() =
+        a.store.data.edit().putString(WELCOME_PICKS, org.json.JSONObject(picks as Map<*, *>).toString()).apply()
 
     init {
         tag = WELCOME
@@ -475,14 +492,34 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null, q
         LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            addView(title(a.getString(R.string.quick_start_title), 32f))
+            // The picks scroll on a short screen (landscape, Large display size); Continue stays put.
             addView(
-                body(a.getString(R.string.quick_start_body)),
-                LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(16f) },
+                ScrollView(a).apply {
+                    isFillViewport = true
+                    isVerticalScrollBarEnabled = false
+                    isVerticalFadingEdgeEnabled = true // picks cut short fade out, so they read as more below
+                    setFadingEdgeLength(px(28f))
+                    addView(
+                        LinearLayout(a).apply {
+                            orientation = LinearLayout.VERTICAL
+                            gravity = Gravity.CENTER_HORIZONTAL
+                            addView(title(a.getString(R.string.quick_start_title), 32f))
+                            addView(
+                                body(a.getString(R.string.quick_start_body)),
+                                LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(16f) },
+                            )
+                            addView(View(a), LinearLayout.LayoutParams(1, 0, 1f))
+                            for (q in QUICK_PICKS) addView(
+                                pickRow(q),
+                                LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(14f) },
+                            )
+                            addView(View(a), LinearLayout.LayoutParams(1, px(12f), 1f))
+                        },
+                        FrameLayout.LayoutParams(-1, -2),
+                    )
+                },
+                LinearLayout.LayoutParams(-1, 0, 1f),
             )
-            addView(View(a), LinearLayout.LayoutParams(1, 0, 1f))
-            for (q in QUICK_PICKS) addView(pickRow(q), LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(14f) })
-            addView(View(a), LinearLayout.LayoutParams(1, 0, 1f))
             addView(primary(R.string.widgets_continue) { applyPicks() }, keyParams())
         }
 
@@ -520,12 +557,17 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null, q
                     LinearLayout(a).apply {
                         orientation = LinearLayout.VERTICAL
                         gravity = Gravity.CENTER
+                        // At least 76dp, taller when a large font wraps a name onto a second line.
+                        minimumHeight = px(76f)
+                        setPadding(px(4f), px(8f), px(4f), px(8f))
                         addView(mini(q.key, value), LinearLayout.LayoutParams(px(44f), px(28f)))
                         addView(
                             TextView(a).apply {
                                 text = a.getString(q.names[i])
                                 textSize = 13f
-                                maxLines = 1
+                                gravity = Gravity.CENTER
+                                maxLines = 2
+                                ellipsize = android.text.TextUtils.TruncateAt.END
                                 setTextColor(WARM_WHITE)
                             },
                             LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(6f) },
@@ -533,10 +575,12 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null, q
                         setOnClickListener {
                             it.tick()
                             picks[q.key] = value
+                            savePicks()
                             mark()
                         }
                     },
-                    LinearLayout.LayoutParams(0, px(76f), 1f).apply { if (i > 0) marginStart = px(8f) },
+                    // Match the row's height: a tile whose name wraps makes all three as tall.
+                    LinearLayout.LayoutParams(0, -1, 1f).apply { if (i > 0) marginStart = px(8f) },
                 )
             }
             mark()
@@ -724,7 +768,8 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null, q
             "nova" ->
                 a.readForReview(uri)?.let {
                     picked = it
-                    if ("review" !in steps) steps += "review"
+                    // Right after setup, so Back from the review goes to it (not to Make it yours, set after it).
+                    if ("review" !in steps) steps.add(steps.indexOf("setup") + 1, "review")
                     go(steps.indexOf("review"), again = true)
                 }
             else -> return false
@@ -942,7 +987,13 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null, q
     private fun pick(key: String) = a.pickDocument(key)
 
     private fun done() =
-        a.store.data.edit().putBoolean(WELCOME, false).remove(WELCOME_STEP).remove(WELCOME_IMPORT).commit()
+        a.store.data
+            .edit()
+            .putBoolean(WELCOME, false)
+            .remove(WELCOME_STEP)
+            .remove(WELCOME_IMPORT)
+            .remove(WELCOME_PICKS)
+            .commit()
 
     /** An import or restore went through: home starts again from what was stored, without the welcome. */
     private fun begin() {

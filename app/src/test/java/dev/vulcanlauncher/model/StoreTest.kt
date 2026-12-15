@@ -35,6 +35,11 @@ class StoreTest {
         assertEquals(emptyList<Item>(), stack.withWidgets(listOf(9))!!.children)
         assertEquals(null, stack.withWidgets(emptyList()))
         assertEquals(emptyList<Int>(), Item(0, 0, 0, pkg = "p", cls = "c").widgetIds)
+        // A widget stacked onto another keeps its own padding and colour (through the store), for when it leaves.
+        val b = Item(0, 0, 0, widgetId = 8, pad = 200, tint = "#2F5E46")
+        val two = itemsFromJson(itemsToJson(listOf(a.copy(pad = 0).withWidgets(listOf(7, 8), b.stacked)!!)))[0]
+        assertEquals(listOf(0 to "", 200 to "#2F5E46"), listOf(two, two.children[0]).map { it.pad to it.tint })
+        assertEquals(200, two.withWidgets(listOf(7, 8, 9))!!.children[0].pad)
         // An uninstalled provider takes its widget out of the stack; the stack goes when nothing is left.
         val app = Item(0, 0, 0, pkg = "p", cls = "c")
         assertEquals(

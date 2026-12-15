@@ -81,9 +81,22 @@ data class Item(
         get() = if (isWidget) listOf(widgetId) + children.map { it.widgetId } else emptyList()
 }
 
-/** This widget holding the stack [ids] (the first one fronts it in the layout), or null when none are left. */
-fun Item.withWidgets(ids: List<Int>): Item? =
-    ids.firstOrNull()?.let { copy(widgetId = it, children = ids.drop(1).map { id -> Item(0, 0, 0, widgetId = id) }) }
+/**
+ * This widget holding the stack [ids] (the first one fronts it in the layout), or null when none are left. A widget in
+ * [known] keeps its own entry, so its padding and colour come back when it leaves the stack.
+ */
+fun Item.withWidgets(ids: List<Int>, known: List<Item> = children): Item? =
+    ids.firstOrNull()?.let {
+        copy(
+            widgetId = it,
+            children =
+                ids.drop(1).map { id -> known.firstOrNull { k -> k.widgetId == id } ?: Item(0, 0, 0, widgetId = id) },
+        )
+    }
+
+/** A widget (and its stack) as entries in another stack, each with its own padding and colour. */
+val Item.stacked
+    get() = listOf(Item(0, 0, 0, widgetId = widgetId, pad = pad, tint = tint)) + children
 
 /** [items] keeping only the widgets [valid] accepts; a stack loses the rest, and goes when none are left. */
 fun keepWidgets(items: List<Item>, valid: (Int) -> Boolean): List<Item> = items.mapNotNull {
@@ -849,6 +862,7 @@ val PASSING_STATE =
         "welcome",
         "welcomeStep",
         "welcomeImport",
+        "welcomePicks",
         "pendingWidget",
         "pendingSlot",
         "widgetToNow",

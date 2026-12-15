@@ -1724,16 +1724,9 @@ class Drawer(private val a: MainActivity) {
                         tab = key
                         refresh()
                     }
-                    if (key == "")
-                        setOnLongClickListener {
-                            a.editAllTab()
-                            true
-                        }
+                    if (key == "") onHold { a.editAllTab() }
                     else if (key != "work" && key != "private")
-                        setOnLongClickListener {
-                            groups.firstOrNull { it.name == key && it.type == GroupType.TAB }?.let(a::editGroup)
-                            true
-                        }
+                        onHold { groups.firstOrNull { it.name == key && it.type == GroupType.TAB }?.let(a::editGroup) }
                 },
             )
         }

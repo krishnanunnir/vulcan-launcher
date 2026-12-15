@@ -44,6 +44,7 @@ import dev.vulcanlauncher.settings.editItem
 import dev.vulcanlauncher.showSettings
 import dev.vulcanlauncher.ui.legend
 import dev.vulcanlauncher.ui.listItem
+import dev.vulcanlauncher.ui.onHold
 import dev.vulcanlauncher.ui.pickList
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.snackbar
@@ -81,10 +82,9 @@ class HomeMenus(private val a: MainActivity) {
                     .apply {
                         // A drag that starts here closes the menu once it moves (see trackDrag).
                         if (long != null)
-                            setOnLongClickListener { v ->
+                            onHold { v ->
                                 long(v)
                                 if (a.drag.dragSource !== v) closeMenu()
-                                true
                             }
                     }
         }
@@ -183,7 +183,7 @@ class HomeMenus(private val a: MainActivity) {
                         tile("palette", a.getString(R.string.menu_color)) { a.tintWidget(item) }
                 }
                 // Only where it shows: overlap on, and another item sharing its cells.
-                if (a.looks.on("widgetOverlap"))
+                if (item.isWidget && a.looks.on("widgetOverlap"))
                     drawnUnder(a.items, item)?.let { under ->
                         tile("layers", a.getString(if (under) R.string.bring_to_front else R.string.send_to_back)) {
                             a.restack(item, front = under)

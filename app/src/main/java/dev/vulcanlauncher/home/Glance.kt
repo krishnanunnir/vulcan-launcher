@@ -38,7 +38,11 @@ fun MainActivity.clockView() =
             }
         tag = big
         val box = this
-        val hold = View.OnLongClickListener { box.performLongClick() }
+        // A part held is the box held: the box buzzes as Haptic feedback says, so the part doesn't as well.
+        fun View.holdsBox() {
+            isHapticFeedbackEnabled = false
+            setOnLongClickListener { box.performLongClick() }
+        }
         setPadding((16 * dp).toInt(), (4 * dp).toInt(), (16 * dp).toInt(), (4 * dp).toInt())
         val color = looks.color("labelColor")
         fun TextView.look() = apply { if (looks.on("labelShadow")) setShadowLayer(4 * dp, 0f, dp, 0x66000000) }
@@ -72,7 +76,7 @@ fun MainActivity.clockView() =
                             )
                         }
                     }
-                    setOnLongClickListener(hold)
+                    holdsBox()
                 },
                 LinearLayout.LayoutParams(-1, 0, 1f),
             )
@@ -98,7 +102,7 @@ fun MainActivity.clockView() =
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                 look()
                 setOnClickListener { calendar() }
-                setOnLongClickListener(hold)
+                holdsBox()
             },
             LinearLayout.LayoutParams(-2, -2),
         )
@@ -118,7 +122,7 @@ fun MainActivity.clockView() =
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 look()
-                setOnLongClickListener(hold)
+                holdsBox()
             },
             LinearLayout.LayoutParams(-2, -2),
         )
