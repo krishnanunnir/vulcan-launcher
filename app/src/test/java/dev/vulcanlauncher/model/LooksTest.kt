@@ -4,6 +4,8 @@ import dev.vulcanlauncher.home.fitItems
 import dev.vulcanlauncher.icons.SHAPES
 import dev.vulcanlauncher.icons.SHAPE_NAMES
 import dev.vulcanlauncher.icons.badgeOutline
+import dev.vulcanlauncher.icons.customCorners
+import dev.vulcanlauncher.icons.customShape
 import dev.vulcanlauncher.icons.parseComponent
 import dev.vulcanlauncher.icons.shapeOutline
 import kotlin.math.hypot
@@ -71,6 +73,39 @@ class LooksTest {
             )) assertTrue(pos, point in badgeOutline("teardrop", pos))
         assertEquals(shapeOutline("circle"), badgeOutline("circle", "bottomLeft"))
         assertEquals(SHAPES.size, SHAPE_NAMES.size)
+    }
+
+    @Test
+    fun customShapes() {
+        val v = "custom:c30,r20,s0,s30"
+        assertEquals(listOf('c' to 30, 'r' to 20, 's' to 0, 's' to 30), customCorners(v))
+        assertEquals(v, customShape(customCorners(v)!!))
+        // Four round corners of 50 % make the circle; four of 0 % the square, whatever their style.
+        shapeOutline("custom:r50,r50,r50,r50")!!.forEach { (x, y) -> assertEquals(0.5, hypot(x - 0.5, y - 0.5), 1e-4) }
+        assertEquals(shapeOutline("square"), shapeOutline("custom:c0,s0,r0,c0"))
+        // A cut corner is one straight edge between its two ends.
+        assertEquals(
+            listOf(0f to 0.3f, 0.3f to 0f),
+            shapeOutline("custom:c30,r0,r0,r0")!!.take(2).map { (x, y) ->
+                Math.round(x * 1000) / 1000f to Math.round(y * 1000) / 1000f
+            },
+        )
+        // A squircle corner bulges past a round one of the same size, toward the corner.
+        val round = shapeOutline("custom:r40,r0,r0,r0")!![8]
+        val squircle = shapeOutline("custom:s40,r0,r0,r0")!![8]
+        assertTrue(squircle.first < round.first && squircle.second < round.second)
+        for (bad in
+            listOf(
+                "custom:r20,r20,r20",
+                "custom:r60,r0,r0,r0",
+                "custom:x10,r0,r0,r0",
+                "custom:r+5,r0,r0,r0",
+                "r20",
+            )) assertNull(bad, customCorners(bad))
+        val shape = LOOKS.first { it.key == "shape" }
+        assertTrue(shape.accepts(v))
+        assertTrue(!shape.accepts("custom:r60,r0,r0,r0"))
+        assertTrue(!LOOKS.first { it.key == "folderBg" }.accepts(v))
     }
 
     @Test

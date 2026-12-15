@@ -114,6 +114,22 @@ class Symbol(private val name: String, private val color: Int, private val size:
                 poly(11f, 6f, 5f, 12f, 11f, 18f)
             }
             "right" -> poly(9f, 6f, 15f, 12f, 9f, 18f)
+            "up" -> {
+                line(12f, 19f, 12f, 5f)
+                poly(6f, 11f, 12f, 5f, 18f, 11f)
+            }
+            "down" -> {
+                line(12f, 5f, 12f, 19f)
+                poly(6f, 13f, 12f, 19f, 18f, 13f)
+            }
+            // A crescent: a circle less a smaller one up and to the right, joined where they cross.
+            "moon" ->
+                path {
+                    moveTo(19.94f, 13.02f)
+                    arcTo(RectF(4f, 4f, 20f, 20f), 7.3f, 255.4f)
+                    arcTo(RectF(10f, 1f, 23f, 14f), 211.9f, -153.8f)
+                    close()
+                }
             "star" ->
                 poly(
                     12.0f,

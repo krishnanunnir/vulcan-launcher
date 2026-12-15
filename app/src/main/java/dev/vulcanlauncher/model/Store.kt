@@ -5,6 +5,7 @@ import dev.vulcanlauncher.R
 import dev.vulcanlauncher.home.WELCOME
 import dev.vulcanlauncher.home.WELCOME_IMPORT
 import dev.vulcanlauncher.home.scaleItems
+import dev.vulcanlauncher.icons.customCorners
 import dev.vulcanlauncher.importer.REPIN_SHORTCUTS
 import dev.vulcanlauncher.importer.RESTORING_WIDGETS
 import java.io.File
@@ -44,6 +45,9 @@ data class Item(
     val label: String = "",
     val icon: String = "",
     val swipe: String = "",
+    val swipeDown: String = "",
+    /** The icon shown in night mode in place of [icon] ("" keeps [icon]). */
+    val nightIcon: String = "",
 ) {
     val isWidget
         get() = widgetId != -1
@@ -133,6 +137,8 @@ fun Item.toJson(): JSONObject =
         .put("label", label)
         .put("icon", icon)
         .put("swipe", swipe)
+        .put("swipeDown", swipeDown)
+        .put("nightIcon", nightIcon)
         .put("children", JSONArray().apply { children.forEach { put(it.toJson()) } })
 
 /**
@@ -192,6 +198,8 @@ private fun itemFromJson(o: JSONObject): Item =
         o.str("label"),
         o.str("icon"),
         o.str("swipe"),
+        o.str("swipeDown"),
+        o.str("nightIcon"),
     )
 
 /** The items of [a], each [wellFormed]: one that can't be read is dropped, not the whole list. */
@@ -803,11 +811,12 @@ fun Item.toReadable(): JSONObject {
 }
 
 /**
- * Whether setting [this] can take [v]: one of its values, any #RRGGBB / #AARRGGBB colour, or a page/app/shortcut/url
- * action.
+ * Whether setting [this] can take [v]: one of its values, any #RRGGBB / #AARRGGBB colour, a custom icon shape, or a
+ * page/app/shortcut/url action.
  */
 fun Choice.accepts(v: String) =
     v in values ||
+        (key == "shape" && customCorners(v) != null) ||
         (COLOR_VALUES[0] in values && Regex("#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})").matches(v)) ||
         (action &&
             (Regex("page:[0-8]").matches(v) ||
@@ -821,7 +830,7 @@ val BACKUP_HOW_TO =
         "settings: one value per key. reference.settings lists every key, what it does, its default and the values it takes. A colour setting also takes any #RRGGBB or #AARRGGBB. A value that isn't allowed is skipped and the setting keeps its default.",
         "home.pages: how many home pages there are (1 to 9); home.defaultPage: the one the Home button goes to, 0 for the first. settings repeats both for older versions of Vulcan; home's win.",
         "home.items: everything on the home pages and the dock. page 0 is the first home page; the dock is page -1 (a second dock page is -2). x and y count cells from the top left; w and h are the size in cells (default 1). The grid is settings.cols by settings.rows; the dock is one row of settings.dockCols. When home.sub is 2, home positions and sizes count half cells. Don't overlap items; one that falls off the grid moves to the first free cell.",
-        "An app: {\"page\":0,\"x\":1,\"y\":3,\"pkg\":\"<package>\"} with pkg from reference.installedApps. cls picks one of its activities: leave it out for the main one, but give it when installedApps lists the package more than once (Google has search and voice search). Optional: label (replaces the name), swipe (an action code run when the icon is swiped up), user (a work profile number from installedApps).",
+        "An app: {\"page\":0,\"x\":1,\"y\":3,\"pkg\":\"<package>\"} with pkg from reference.installedApps. cls picks one of its activities: leave it out for the main one, but give it when installedApps lists the package more than once (Google has search and voice search). Optional: label (replaces the name), swipe and swipeDown (action codes run when the icon is swiped up or down), nightIcon (the icon shown in night mode), user (a work profile number from installedApps).",
         "A folder: {\"page\":0,\"x\":0,\"y\":0,\"folder\":true,\"label\":\"Social\",\"children\":[apps, each with page, x and y set to 0]}. An action icon: {\"page\":0,\"x\":2,\"y\":0,\"action\":\"<action code>\",\"label\":\"Lock\"}.",
         "Action codes (gestures, swipe, action icons): see reference.actions, plus page:N (jump to page N, 0-based), app:<pkg>/<cls>/<user> (open an app) and url:https://... (open a website in your browser).",
         "icon (on apps, folders, action icons and in data.custom): empty for the app's own icon, \"pack:<icon pack package>:<drawable name>\" for an installed icon pack, or \"uri:<uri>\" for a photo (\"uriraw:<uri>\" draws it without the icon shape).",

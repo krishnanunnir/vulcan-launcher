@@ -19,6 +19,7 @@ import dev.vulcanlauncher.home.readForReview
 import dev.vulcanlauncher.home.showImport
 import dev.vulcanlauncher.icons.SHAPES
 import dev.vulcanlauncher.icons.SHAPE_NAMES
+import dev.vulcanlauncher.icons.customCorners
 import dev.vulcanlauncher.icons.iconPacks
 import dev.vulcanlauncher.importer.ImportedBackup
 import dev.vulcanlauncher.importer.MAX_BACKUP_BYTES
@@ -55,6 +56,7 @@ import dev.vulcanlauncher.model.SECTIONS
 import dev.vulcanlauncher.model.TABS_GROUP
 import dev.vulcanlauncher.model.actionName
 import dev.vulcanlauncher.model.choiceName
+import dev.vulcanlauncher.model.choiceValueName
 import dev.vulcanlauncher.model.editLayout
 import dev.vulcanlauncher.model.groupsFromJson
 import dev.vulcanlauncher.model.groupsToJson
@@ -1005,12 +1007,7 @@ internal fun SettingsActivity.valueName(c: Choice) =
         // Under the Appliance look, "system" on a housing-coloured part draws in the housing colour.
         m3.housing && looks[c] == "system" && c.key in listOf("dockColor", "searchColor", "folderColor") ->
             getString(R.string.housing_follows_theme)
-        else ->
-            valueOf(c).let { v ->
-                c.values.indexOf(v).let { i ->
-                    if (i >= 0) choiceName(c, i) else v.ifEmpty { getString(R.string.none) }
-                }
-            }
+        else -> valueOf(c).let { v -> choiceValueName(c, v).ifEmpty { getString(R.string.none) } }
     }
 
 /**
@@ -1391,9 +1388,12 @@ fun VulcanActivity.importNote(backup: ImportedBackup): ImportNote {
                     iconPacks(this).firstOrNull { it.first == pkg }?.second ?: pkg,
                 )
             },
-            SHAPES.indexOf(s["shape"])
-                .takeIf { it >= 0 }
-                ?.let { ReviewRow(getString(R.string.set_shape), getString(SHAPE_NAMES[it])) },
+            s["shape"]
+                ?.let { v ->
+                    SHAPES.indexOf(v).takeIf { it >= 0 }?.let { getString(SHAPE_NAMES[it]) }
+                        ?: getString(R.string.shape_custom).takeIf { customCorners(v) != null }
+                }
+                ?.let { ReviewRow(getString(R.string.set_shape), it) },
             NIGHT_MODES.indexOf(s["nightMode"])
                 .takeIf { it >= 0 }
                 ?.let { ReviewRow(getString(R.string.set_nightMode), getString(NIGHT_MODE_NAMES[it])) },

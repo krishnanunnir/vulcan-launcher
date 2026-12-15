@@ -33,6 +33,7 @@ import dev.vulcanlauncher.importer.lawnchairNames
 import dev.vulcanlauncher.importer.lawnchairOwn
 import dev.vulcanlauncher.importer.novaAction
 import dev.vulcanlauncher.importer.novaCells
+import dev.vulcanlauncher.importer.novaCustomShape
 import dev.vulcanlauncher.importer.novaDefaultPage
 import dev.vulcanlauncher.importer.novaDrawer
 import dev.vulcanlauncher.importer.novaIcon
@@ -922,15 +923,17 @@ class LauncherImportTest {
             )
         val (own, left) =
             novaRows(rows, extras, setOf("com.c/com.c.C/0"), { if (it.isEmpty()) "" else "pack:p:$it" }, 5)
-        assertEquals(2, left) // the swipes down
+        assertEquals(0, left) // both swipes down come over
         val layout = importToItems(own, usedScreenRanks(own), 5)
         val home = layout.items.filter { !it.folder }.associateBy { it.label.ifEmpty { it.pkg.ifEmpty { it.action } } }
         assertEquals(setOf("Call", "com.m", "Clock", "com.d", "Drawer", "settings"), home.keys)
         assertEquals("drawer", home.getValue("Clock").swipe) // renamed in the drawer only: Nova's home name stays
+        assertEquals("app:com.android.settings/com.android.settings.Settings/0", home.getValue("Clock").swipeDown)
         assertEquals("pack:p:icon:4", home.getValue("com.d").icon)
         assertEquals("drawer", home.getValue("Drawer").action)
         assertEquals(-1, home.getValue("settings").page)
         assertEquals("folder", layout.items.single { it.folder }.swipe)
+        assertEquals(home.getValue("Clock").swipeDown, layout.items.single { it.folder }.swipeDown)
         assertEquals(1, layout.skipped) // Lens: only Nova has it
     }
 
@@ -1315,6 +1318,16 @@ class LauncherImportTest {
                 "HEXAGON_90" to "hexagon",
                 "TAPERED" to "tapered",
             )) assertEquals(nova, mapOf("shape" to ours), novaLooks(mapOf("adaptive_icon_shape" to nova)))
+    }
+
+    @Test
+    fun novaCustomShapesComeOver() {
+        // Nova lists the corners TL, TR, BL, BR; Vulcan goes round clockwise (TL, TR, BR, BL).
+        val nova = "{SHAPE:{22:CROP}:{20:ROUND}:{5:SQUIRCLE}:{50:ROUND}:false:{0.0:0.0:0.0:0.0:0.0:0.0:0.0:0.0}}"
+        assertEquals(mapOf("shape" to "custom:c22,r20,r50,s5"), novaLooks(mapOf("adaptive_icon_shape" to nova)))
+        assertEquals(null, novaCustomShape("{SHAPE:{60:CROP}:{20:ROUND}:{5:SQUIRCLE}:{50:ROUND}:false:{}}"))
+        assertEquals(null, novaCustomShape("{SHAPE:{20:ROUND}:{20:ROUND}:false:{}}"))
+        assertEquals(null, novaCustomShape("SQUIRCLE"))
     }
 
     @Test

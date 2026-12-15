@@ -106,6 +106,26 @@ class StoreTest {
     }
 
     @Test
+    fun swipeDownAndNightIconRoundTrip() {
+        val item =
+            Item(
+                0,
+                1,
+                2,
+                pkg = "a",
+                cls = "b",
+                swipe = "drawer",
+                swipeDown = "notifications",
+                nightIcon = "pack:p:moon",
+            )
+        assertEquals(listOf(item), itemsFromJson(itemsToJson(listOf(item))))
+        // Layouts saved before them read as none.
+        val old = itemsFromJson("""[{"page":0,"x":1,"y":2,"pkg":"a","cls":"b","swipe":"drawer","swipeDown":null}]""")[0]
+        assertEquals("", old.swipeDown)
+        assertEquals("", old.nightIcon)
+    }
+
+    @Test
     fun explicitJsonNullFieldsDecodeAsEmptyStrings() {
         val json =
             """[{"page":0,"x":1,"y":2,"pkg":"com.example","cls":"com.example.Main","shortcutId":null,"action":null,"label":null,"icon":null,"swipe":null}]"""

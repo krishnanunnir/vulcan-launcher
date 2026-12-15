@@ -363,6 +363,10 @@
           "description": "Empty for the app's own icon, or pack:<icon pack package>:<drawable name>.",
           "type": "string"
         },
+        "nightIcon": {
+          "description": "The icon shown in night mode, as icon; empty for the day one.",
+          "type": "string"
+        },
         "cls": {
           "description": "The activity; leave out for the app's main one.",
           "type": "string"
@@ -428,6 +432,49 @@
             }
           ],
           "description": "Action run when the icon is swiped up."
+        },
+        "swipeDown": {
+          "anyOf": [
+            {
+              "enum": [
+                "none",
+                "drawer",
+                "now",
+                "notifications",
+                "quicksettings",
+                "togglebar",
+                "recents",
+                "defaultpage",
+                "previews",
+                "toggledock",
+                "search",
+                "voice",
+                "assistant",
+                "lock",
+                "power",
+                "settings",
+                "widgets",
+                "wallpaper",
+                "torch",
+                "locklayout",
+                "work",
+                "folder"
+              ]
+            },
+            {
+              "pattern": "^page:[0-8]$",
+              "type": "string"
+            },
+            {
+              "pattern": "^app:[^/]+/[^/]+/\\d+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^shortcut:[^/]+/.+/\\d+$",
+              "type": "string"
+            }
+          ],
+          "description": "Action run when the icon is swiped down."
         },
         "w": {
           "default": 1,
@@ -1191,24 +1238,32 @@
             "crop": "Crop",
             "pentagon": "Pentagon"
           },
-          "description": "Look & feel. Values: system (System default), circle (Round), square (Square), rounded (Rounded square), squircle (Squircle), teardrop (Teardrop), pebble (Pebble), flower (Flower), vessel (Vessel), tapered (Cropped), crop (Crop), pentagon (Pentagon), hexagon (Hexagon), heptagon (Heptagon), octagon (Octagon).",
+          "description": "Look & feel. Values: system (System default), circle (Round), square (Square), rounded (Rounded square), squircle (Squircle), teardrop (Teardrop), pebble (Pebble), flower (Flower), vessel (Vessel), tapered (Cropped), crop (Crop), pentagon (Pentagon), hexagon (Hexagon), heptagon (Heptagon), octagon (Octagon). Or your own: custom: then each corner clockwise from top-left, r (round), s (squircle) or c (cut) and its size, 0 to 50 percent of the icon, such as custom:r30,r30,s20,c0.",
           "title": "Icon shape",
-          "enum": [
-            "system",
-            "circle",
-            "square",
-            "rounded",
-            "squircle",
-            "teardrop",
-            "pebble",
-            "flower",
-            "vessel",
-            "tapered",
-            "crop",
-            "pentagon",
-            "hexagon",
-            "heptagon",
-            "octagon"
+          "anyOf": [
+            {
+              "enum": [
+                "system",
+                "circle",
+                "square",
+                "rounded",
+                "squircle",
+                "teardrop",
+                "pebble",
+                "flower",
+                "vessel",
+                "tapered",
+                "crop",
+                "pentagon",
+                "hexagon",
+                "heptagon",
+                "octagon"
+              ]
+            },
+            {
+              "pattern": "^custom:([rsc]([0-9]|[1-4][0-9]|50),){3}[rsc]([0-9]|[1-4][0-9]|50)$",
+              "type": "string"
+            }
           ]
         },
         "drawerAlpha": {

@@ -21,6 +21,7 @@ import android.os.Handler
 import android.os.Looper
 import android.text.TextUtils
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -28,8 +29,11 @@ import android.widget.LinearLayout
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.applyChoice
+import dev.vulcanlauncher.icons.CORNER_STYLES
 import dev.vulcanlauncher.icons.IconPack
 import dev.vulcanlauncher.icons.SHAPES
+import dev.vulcanlauncher.icons.customCorners
+import dev.vulcanlauncher.icons.customShape
 import dev.vulcanlauncher.icons.iconPacks
 import dev.vulcanlauncher.icons.loadIconPack
 import dev.vulcanlauncher.icons.shapePath
@@ -103,6 +107,7 @@ private val LAUNCH_ANIM_INFO =
     )
 
 private fun SettingsActivity.lookChoiceLabel(c: Choice, value: String): String {
+    if (customCorners(value) != null) return getString(R.string.shape_custom)
     val i = c.values.indexOf(value).coerceAtLeast(0)
     return choiceName(c, i)
 }
@@ -901,13 +906,15 @@ private fun SettingsActivity.showIconShapeSheet() {
         val gap = (5 * dp).roundToInt()
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            SHAPES.chunked(5).forEachIndexed { rowIdx, rowShapes ->
+            (SHAPES + CUSTOM_TILE).chunked(4).forEachIndexed { rowIdx, rowShapes ->
                 val row =
                     LinearLayout(context).apply {
                         isBaselineAligned = false
                         rowShapes.forEachIndexed { colIdx, shapeKey ->
-                            val selected = shapeKey == shape
+                            val custom = shapeKey == CUSTOM_TILE
+                            val selected = if (custom) customCorners(shape) != null else shapeKey == shape
                             val label = lookChoiceLabel(shapeChoice, shapeKey)
+                            val drawn = if (custom && !selected) CUSTOM_TILE else if (custom) shape else shapeKey
                             val bg =
                                 if (selected) rounded(m3.raised, 12 * dp, m3.on, 2f * dp)
                                 else rounded(m3.well, 12 * dp, m3.outlineVariant, dp)
@@ -932,7 +939,7 @@ private fun SettingsActivity.showIconShapeSheet() {
                                                     val inset = (1.5f * dp).roundToInt()
                                                     val path =
                                                         shapePath(
-                                                            shapeKey,
+                                                            drawn,
                                                             Rect(
                                                                 inset,
                                                                 inset,
@@ -1036,12 +1043,15 @@ private fun SettingsActivity.showIconShapeSheet() {
             },
         )
 
-        // Tab 0: all 15 shape silhouettes in 5x3 grid
-        val shapePage = compactShapeGrid { picked ->
+        // Tab 0: the 15 shapes and Custom in a 4x4 grid; Custom opens the corner editor over the sheet.
+        fun pick(picked: String) {
             shape = picked
             applyChoice(shapeChoice, picked)
             changed(shapeChoice.reload)
             rebuild()
+        }
+        val shapePage = compactShapeGrid { picked ->
+            if (picked == CUSTOM_TILE) showCustomShapeSheet(shape, ::pick) else pick(picked)
         }
 
         // Tab 1: Reshape legacy icons + Normalize + Icon shadow
@@ -1144,6 +1154,126 @@ private fun SettingsActivity.resetCustomIcons() {
     if (pkgs.isNotEmpty()) h.repo.loadApps(pkgs)
     h.drawerOrNull?.invalidate()
     h.stale = true
+
+/** The Custom tile of the shape grid, drawn as this shape until a custom shape is chosen. */
+private const val CUSTOM_TILE = "custom:r50,c20,r50,c20"
+
+/** The corner editor the Custom tile opens: a size and style per corner, the four linked until one is picked. */
+private fun SettingsActivity.showCustomShapeSheet(current: String, onDone: (String) -> Unit) {
+    val corners = (customCorners(current) ?: List(4) { 'r' to 20 }).toMutableList()
+    var corner = if (corners.distinct().size == 1) -1 else 0 // -1: all four
+    val cornerNames =
+        listOf(
+                R.string.corner_top_left,
+                R.string.corner_top_right,
+                R.string.corner_bottom_right,
+                R.string.corner_bottom_left,
+            )
+            .map(::getString)
+    val styleNames = listOf(R.string.corner_round, R.string.corner_squircle, R.string.corner_cut).map(::getString)
+    val controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    var tapX = 0f
+    var tapY = 0f
+    val preview =
+        object : View(this) {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+            override fun onDraw(canvas: Canvas) {
+                val side = 120 * dp
+                val l = (width - side) / 2
+                val t = (height - side) / 2
+                val box = Rect(l.roundToInt(), t.roundToInt(), (l + side).roundToInt(), (t + side).roundToInt())
+                paint.style = Paint.Style.FILL
+                paint.color = Color.WHITE
+                canvas.drawPath(shapePath(customShape(corners), box), paint)
+                paint.color = 0xFF3D7BE0.toInt()
+                canvas.drawCircle(width / 2f, height / 2f, side * 0.2f, paint)
+                // A handle just outside each corner; the one being edited is ringed and carries the signal dot.
+                val out = 6 * dp
+                listOf(
+                        l - out to t - out,
+                        l + side + out to t - out,
+                        l + side + out to t + side + out,
+                        l - out to t + side + out,
+                    )
+                    .forEachIndexed { i, (x, y) ->
+                        val on = i == corner
+                        paint.style = Paint.Style.FILL
+                        paint.color = m3.raised
+                        canvas.drawCircle(x, y, 11 * dp, paint)
+                        paint.style = Paint.Style.STROKE
+                        paint.strokeWidth = if (on) 2 * dp else dp
+                        paint.color = if (on) m3.on else m3.outlineVariant
+                        canvas.drawCircle(x, y, 11 * dp, paint)
+                        paint.style = Paint.Style.FILL
+                        paint.color = if (on) m3.signal else m3.outline
+                        canvas.drawCircle(x, y, 3.5f * dp, paint)
+                    }
+            }
+
+            override fun onTouchEvent(e: MotionEvent): Boolean {
+                tapX = e.x
+                tapY = e.y
+                return super.onTouchEvent(e)
+            }
+        }
+    fun rebuild() {
+        preview.invalidate()
+        controls.removeAllViews()
+        val shown = corners[corner.coerceAtLeast(0)]
+        fun set(change: (Pair<Char, Int>) -> Pair<Char, Int>) {
+            for (i in if (corner < 0) 0..3 else corner..corner) corners[i] = change(corners[i])
+            preview.invalidate()
+        }
+        controls.addView(
+            wrappingChipsRow(
+                getString(R.string.corners),
+                listOf(getString(R.string.corner_all)) + cornerNames,
+                corner + 1,
+            ) {
+                corner = it - 1
+                rebuild()
+            },
+        )
+        controls.addView(
+            sheetSlider(
+                getString(R.string.corner_size),
+                getString(R.string.percent, shown.second),
+                10,
+                shown.second / 5,
+            ) { i, value ->
+                set { (style, _) -> style to i * 5 }
+                value.text = getString(R.string.percent, i * 5)
+            },
+        )
+        controls.addView(
+            segmentedRow(getString(R.string.corner_style), styleNames, CORNER_STYLES.indexOf(shown.first)) { i ->
+                set { (_, n) -> CORNER_STYLES[i] to n }
+                rebuild()
+            },
+        )
+    }
+    preview.contentDescription = getString(R.string.sheet_custom_shape)
+    preview.setOnClickListener {
+        corner =
+            if (tapY < preview.height / 2) (if (tapX < preview.width / 2) 0 else 1)
+            else if (tapX < preview.width / 2) 3 else 2
+        rebuild()
+    }
+    rebuild()
+    val root =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(
+                sheetPreviewStage(
+                    FrameLayout(context).apply {
+                        addView(preview, FrameLayout.LayoutParams(-1, (166 * dp).roundToInt()))
+                    },
+                ),
+            )
+            addView(controls)
+        }
+    compositeSheet(R.string.sheet_custom_shape, root) { onDone(customShape(corners)) }
 }
 
 // ---- 3. Night mode (nightMode + nightStart + nightEnd) ----

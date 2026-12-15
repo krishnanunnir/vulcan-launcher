@@ -1,5 +1,8 @@
 package dev.vulcanlauncher.settings
 
+import dev.vulcanlauncher.R
+import dev.vulcanlauncher.model.LOOKS
+import dev.vulcanlauncher.model.valueLabel
 import java.util.Base64
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -44,6 +47,15 @@ class StyleLinkTest {
     fun seeThroughSearchColorIsShared() {
         val url = styleLink { if (it.key == "searchColor") "#80212121" else it.default }
         assertEquals(mapOf("searchColor" to "#80212121"), readStyleLink(url))
+    }
+
+    @Test
+    fun customIconShapeIsSharedAndNamedCustom() {
+        val custom = "custom:s35,s35,s35,s35"
+        val url = styleLink { if (it.key == "shape") custom else it.default }
+        assertEquals(mapOf("shape" to custom), readStyleLink(url))
+        val shapeChoice = LOOKS.first { it.key == "shape" }
+        assertEquals("Custom", shapeChoice.valueLabel(custom) { if (it == R.string.shape_custom) "Custom" else "?$it" })
     }
 
     @Test

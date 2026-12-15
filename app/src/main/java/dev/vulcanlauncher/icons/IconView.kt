@@ -511,7 +511,7 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
 
 /**
  * Icon plus label. [badgeKey] is the package whose notifications badge it ("" for none, several joined by "|" for
- * folders). A vertical fling on the icon calls [onSwipe] (icon swipe actions) when set.
+ * folders). A swipe up on the icon calls [onSwipe], a swipe down [onSwipeDown] (icon swipe actions), when set.
  */
 class IconView(
     context: Context,
@@ -526,6 +526,7 @@ class IconView(
 
     val image = IconImage(context, icon, style.iconShadow, badge)
     var onSwipe: (() -> Unit)? = null
+    var onSwipeDown: (() -> Unit)? = null
     private val sizePx = style.sizePx
     private val text: TextView? =
         if (!style.labels) null

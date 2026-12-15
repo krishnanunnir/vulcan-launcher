@@ -27,8 +27,9 @@ class Badges(private val a: MainActivity) {
             return
         }
         val mode = a.looks.badgeMode()
+        val hidden = a.repo.hiddenBadges
         if ('|' !in keys) {
-            val list = BadgeService.byPackage[keys]
+            val list = if (keys in hidden) null else BadgeService.byPackage[keys]
             image.badgeCount = list?.size ?: 0
             image.badgeIcon =
                 if (mode == BadgeMode.DYNAMIC)
@@ -45,6 +46,7 @@ class Badges(private val a: MainActivity) {
         var firstKey: String? = null
         var firstNotif: android.service.notification.StatusBarNotification? = null
         for (k in parts) {
+            if (k in hidden) continue
             val list = BadgeService.byPackage[k] ?: continue
             count += list.size
             if (firstNotif == null && list.isNotEmpty()) {

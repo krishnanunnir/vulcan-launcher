@@ -752,6 +752,7 @@ class MainActivity : VulcanActivity() {
         icons = Icons(this, looks)
         repo.restyle(icons)
         recolor()
+        repo.night = night
         applyOrientation()
         repo.loadApps(prefetched = prefetchedApps)
         val rev = Store.layoutRevision.get()
@@ -1900,9 +1901,12 @@ class MainActivity : VulcanActivity() {
     /**
      * Label and icon for any non-widget item, or null when its app is gone. An app or activity Android still has but
      * Vulcan can't open (turned off, say) comes greyed, so it doesn't hold its cell unseen (#173); [orUnavailable]
-     * false leaves those out too, as an import does.
+     * false leaves those out too, as an import does. In night mode an item's [Item.nightIcon] stands in for its icon.
      */
     fun resolve(item: Item, orUnavailable: Boolean = true): Pair<CharSequence, Drawable>? =
+        face(if (night && item.nightIcon.isNotEmpty()) item.copy(icon = item.nightIcon) else item, orUnavailable)
+
+    private fun face(item: Item, orUnavailable: Boolean): Pair<CharSequence, Drawable>? =
         when {
             item.folder ->
                 item.label to
@@ -1976,6 +1980,10 @@ class MainActivity : VulcanActivity() {
                     }
                     else -> null
                 }
+            onSwipeDown =
+                item.swipeDown
+                    .takeIf { it.isNotEmpty() && it != "none" }
+                    ?.let { a -> { if (a == "folder") openFolder(item) else homeMenus.perform(a) } }
             iconViews += this
         }
     }
