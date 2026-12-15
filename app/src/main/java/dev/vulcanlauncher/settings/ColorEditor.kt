@@ -1039,17 +1039,16 @@ fun VulcanActivity.pickTabColor(
  */
 fun SettingsActivity.pickTheme(c: Choice, save: (String) -> Unit) {
     val pad = (12 * dp).toInt()
-    val now = looks[c]
-    val mine = now.takeIf { it.startsWith("#") }
     // Android 12+ has system colours of its own, beside the wallpaper's; before, the system colours are the
-    // wallpaper's.
+    // wallpaper's, so a "wallpaper" restored from a newer phone is the same card as "system" (FW4A11-01).
+    val twelve = android.os.Build.VERSION.SDK_INT >= 31
+    val now = looks[c].let { if (!twelve && it == "wallpaper") "system" else it }
+    val mine = now.takeIf { it.startsWith("#") }
     val cards =
         listOfNotNull(
             "appliance" to R.string.theme_appliance,
-            "system" to if (android.os.Build.VERSION.SDK_INT >= 31) R.string.theme_system else R.string.theme_wallpaper,
-            ("wallpaper" to R.string.theme_wallpaper).takeIf {
-                android.os.Build.VERSION.SDK_INT >= 31 || now == it.first
-            },
+            "system" to if (twelve) R.string.theme_system else R.string.theme_wallpaper,
+            ("wallpaper" to R.string.theme_wallpaper).takeIf { twelve },
             "amoled" to R.string.theme_amoled,
             (mine ?: "#1E88E5") to R.string.theme_yours,
         )
