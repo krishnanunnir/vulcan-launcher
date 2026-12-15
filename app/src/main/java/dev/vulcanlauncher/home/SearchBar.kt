@@ -11,6 +11,7 @@ import dev.vulcanlauncher.R
 import dev.vulcanlauncher.model.ACTION_SYMBOLS
 import dev.vulcanlauncher.model.actionName
 import dev.vulcanlauncher.model.searchIconsOf
+import dev.vulcanlauncher.ui.Palette
 import dev.vulcanlauncher.ui.SIGNAL
 import dev.vulcanlauncher.ui.blend
 import dev.vulcanlauncher.ui.housing
@@ -59,20 +60,20 @@ fun MainActivity.searchBar(): View {
  * Vulcan's search pill, [height] tall, as Search bar's style and colour draw it: a tap opens the drawer's search, its
  * mic voice search. Home's bar and the Now page's search card.
  */
-fun MainActivity.searchPill(height: Float): LinearLayout {
+fun MainActivity.searchPill(height: Float, palette: Palette = m3): LinearLayout {
     val system = looks.str("searchColor") == "system"
-    val color = themed("searchColor", m3.surface)
+    val color = themed("searchColor", palette.surface)
     val alpha = Color.alpha(color)
     val translucent = !system && alpha < 255
     val light = Color.red(color) * 0.299 + Color.green(color) * 0.587 + Color.blue(color) * 0.114 > 150
     val ink =
         when {
-            system -> m3.onSurface
+            system -> palette.onSurface
             alpha < SEARCH_SEE_THROUGH -> Color.WHITE
             light -> 0xFF2A2A28.toInt()
             else -> Color.WHITE
         }
-    val ink2 = if (system) m3.onSurfaceVariant else ink and 0xFFFFFF or 0xB3000000.toInt()
+    val ink2 = if (system) palette.onSurfaceVariant else ink and 0xFFFFFF or 0xB3000000.toInt()
     val radius =
         when (looks.str("searchStyle")) {
             "rect" -> 0f
@@ -112,7 +113,7 @@ fun MainActivity.searchPill(height: Float): LinearLayout {
         )
         val wellColor =
             when {
-                system -> m3.well
+                system -> palette.well
                 translucent -> (ink and 0xFFFFFF) or ((maxOf(alpha / 6, 28)) shl 24)
                 else -> blend(color, Color.BLACK, if (light) 0.07f else 0.3f)
             }

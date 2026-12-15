@@ -1131,7 +1131,8 @@ class Looks(context: Context) {
      * with, so its layout doesn't change under it. Runs once.
      */
     fun adoptDefaults(upgrade: Boolean) {
-        if (listOf("defaults", "defaults032", "defaults0362", "defaults0362Dock", "colors0362").all(prefs::contains)) return
+        if (listOf("defaults", "defaults032", "defaults0362", "defaults0362Dock", "colors0362").all(prefs::contains))
+            return
         val e = prefs.edit()
         if (!prefs.contains("defaults")) {
             e.putString("defaults", "nova")

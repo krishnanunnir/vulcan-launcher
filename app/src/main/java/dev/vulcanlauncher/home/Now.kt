@@ -661,7 +661,7 @@ private fun MainActivity.buildNow(): NowPanel {
         if (c.action == NOW_SEARCH)
             return LinearLayout(this).apply {
                 val pill =
-                    searchPill(52 * dp).apply {
+                    searchPill(52 * dp, palette = m3).apply {
                         setOnClickListener {
                             closeOverlay(animate = false)
                             homeMenus.perform("search")

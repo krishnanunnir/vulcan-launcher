@@ -627,7 +627,7 @@ class AppRepo(
     private fun loadOwnIcon(a: App): Drawable {
         val dated = dateIcons["${a.pkg}/${a.cls}"]?.takeIf { a.info.user == Process.myUserHandle() }
         val day = if (dated != null || "${a.pkg}/${a.cls}" in icons.calendars) today() else 0
-        return icons.get(a.pkg, a.cls, "", day) {
+        return icons.get(a.pkg, a.cls, "", day, { older(a) }.takeIf { dated == null }) {
             dated?.takeIf { it != 0 }?.let { dateIcon(a, it, day) } ?: a.info.getBadgedIcon(0)
         }
     }

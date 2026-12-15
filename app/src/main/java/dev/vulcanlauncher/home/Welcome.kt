@@ -123,12 +123,15 @@ fun MainActivity.showQuickStart() {
  */
 private class QuickPick(val key: String, val legend: Int, val values: List<String>, val names: List<Int>)
 
+// Android 12+ separates "System colors" ("system") from "Wallpaper" ("wallpaper"); below 12, "system" is wallpaper.
+private val WALLPAPER_ACCENT = if (android.os.Build.VERSION.SDK_INT >= 31) "wallpaper" else "system"
+
 private val QUICK_PICKS =
     listOf(
         QuickPick(
             "accent",
             R.string.quick_colors,
-            listOf("appliance", "system", "amoled"),
+            listOf("appliance", WALLPAPER_ACCENT, "amoled"),
             listOf(R.string.quick_vulcan, R.string.quick_wallpaper, R.string.quick_black),
         ),
         QuickPick(
@@ -596,7 +599,8 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
             val dark = 0xFF1C1B19.toInt()
             val colors =
                 when ("$key:$value") {
-                    "accent:system" -> intArrayOf(0xFF5B7FA3.toInt(), 0xFF9DB89A.toInt())
+                    "accent:system",
+                    "accent:wallpaper" -> intArrayOf(0xFF5B7FA3.toInt(), 0xFF9DB89A.toInt())
                     "accent:amoled" -> intArrayOf(0xFF000000.toInt(), 0xFF000000.toInt())
                     "nightMode:on" -> intArrayOf(dark, dark)
                     "nightMode:system" -> intArrayOf(light, dark)
@@ -612,7 +616,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                 else null
             if (glyph != null) setImageDrawable(Symbol(glyph, CHARCOAL, px(18f)))
             // Vulcan's own signal orange; Black keeps the wallpaper's colour on black.
-            else if (key == "accent" && value != "system")
+            else if (key == "accent" && value != "system" && value != "wallpaper")
                 setImageDrawable(
                     GradientDrawable().apply {
                         shape = GradientDrawable.OVAL

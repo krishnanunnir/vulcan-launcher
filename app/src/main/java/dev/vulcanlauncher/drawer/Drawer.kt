@@ -1603,7 +1603,7 @@ class Drawer(private val a: MainActivity) {
                     ) { more ->
                         Entry.ActionE(
                             a.getString(R.string.more_apps),
-                            GlyphIcon(a.m3.primaryContainer, a.m3.onPrimaryContainer, text = "+$more"),
+                            GlyphIcon(m3.primaryContainer, m3.onPrimaryContainer, text = "+$more"),
                             a.resources.getQuantityString(R.plurals.more_apps_count, more, more),
                         ) {
                             allAppsFor = q
@@ -1627,7 +1627,7 @@ class Drawer(private val a: MainActivity) {
                         searchHomeFolders(a.items, q).map { f ->
                             Entry.ActionE(
                                 f.label,
-                                GlyphIcon(a.m3.primaryContainer, a.m3.onPrimaryContainer, symbol = "folder"),
+                                GlyphIcon(m3.primaryContainer, m3.onPrimaryContainer, symbol = "folder"),
                             ) {
                                 if (isDock(f.page)) {
                                     if (a.looks.dockOn) a.dock.snapTo(dockIndex(f.page), animate = false)
@@ -1859,7 +1859,7 @@ class Drawer(private val a: MainActivity) {
                     val pill =
                         a.pressable(
                             if (!on) null
-                            else if (underlineTabs) underlineTab(own ?: a.m3.onSurface, (3 * a.dp).toInt())
+                            else if (underlineTabs) underlineTab(own ?: tabMark, (3 * a.dp).toInt())
                             else if (housing)
                                 a.rounded(
                                     own ?: tabMark,
@@ -1963,7 +1963,7 @@ class Drawer(private val a: MainActivity) {
             gravity = Gravity.CENTER_VERTICAL
             val p = (10 * a.dp).toInt()
             setPaddingRelative(p, 0, p, 0)
-            val chip = a.rounded(0, 18 * a.dp, a.m3.outlineVariant, a.dp)
+            val chip = a.rounded(0, 18 * a.dp, m3.outlineVariant, a.dp)
             val inset = (6 * a.dp).toInt() // drawn 36 dp tall in a 48 dp target
             background = a.pressable(android.graphics.drawable.InsetDrawable(chip, 0, inset, 0, inset), 18 * a.dp)
             contentDescription = e.label
@@ -1974,7 +1974,7 @@ class Drawer(private val a: MainActivity) {
                 },
             )
             addView(
-                a.text(e.label, 13f, a.m3.onSurface).apply {
+                a.text(e.label, 13f, m3.onSurface).apply {
                     setSingleLine()
                     ellipsize = android.text.TextUtils.TruncateAt.END
                 },
@@ -2430,11 +2430,11 @@ class Drawer(private val a: MainActivity) {
                 val h = 40 * a.dp
                 val y = pad + at * (height - 2 * pad - h).coerceAtLeast(0f)
                 val x = if (rtl) 3 * a.dp else width - 7 * a.dp
-                fill.color = alpha(a.m3.onSurfaceVariant, 0.55f * (1 - shown))
+                fill.color = alpha(m3.onSurfaceVariant, 0.55f * (1 - shown))
                 c.drawRoundRect(x, y, x + 4 * a.dp, y + h, 2 * a.dp, 2 * a.dp, fill)
             }
             if (shown <= 0f) return
-            fill.color = alpha(a.m3.surfaceHighest, 0.92f * shown)
+            fill.color = alpha(m3.surfaceHighest, 0.92f * shown)
             c.drawRoundRect(2 * a.dp, top - 4 * a.dp, width - 2 * a.dp, bottom + 4 * a.dp, 10 * a.dp, 10 * a.dp, fill)
             val cx = width / 2f + (if (rtl) -3 else 3) * a.dp
             s.forEachIndexed { i, l ->

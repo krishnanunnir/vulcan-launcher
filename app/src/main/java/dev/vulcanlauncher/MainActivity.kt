@@ -2081,9 +2081,18 @@ class MainActivity : VulcanActivity() {
                     else -> null
                 }
             onSwipeDown =
-                item.swipeDown
-                    .takeIf { it.isNotEmpty() && it != "none" }
-                    ?.let { a -> { if (a == "folder") openFolder(item) else homeMenus.perform(a) } }
+                when {
+                    item.folder && item.swipeDown == "folder" -> {
+                        { openFolder(item) }
+                    }
+                    item.folder && item.swipeDown == "first" -> {
+                        { item.children.firstOrNull()?.let { open(it, this) } }
+                    }
+                    item.swipeDown.isNotEmpty() && item.swipeDown != "none" -> {
+                        { homeMenus.perform(item.swipeDown) }
+                    }
+                    else -> null
+                }
             iconViews += this
         }
     }
