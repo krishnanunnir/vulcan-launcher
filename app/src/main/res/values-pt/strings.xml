@@ -39,6 +39,12 @@
     <string name="wallpaperScroll_reverse">Invertida</string>
     <string name="set_searchBar">Barra de pesquisa</string>
     <string name="set_searchStyle">Formato da barra de pesquisa</string>
+	<string name="set_searchIcons">Ícones da barra de pesquisa</string>
+    <string name="search_logo">Logo</string>
+    <string name="search_logo_search">Lupa</string>
+    <string name="search_logo_vulcan">Vulcan</string>
+    <string name="search_buttons">Botões</string>
+    <string name="search_buttons_info">Até dois, na ordem em que você tocar neles</string>
     <string name="searchStyle_rect">Retângulo</string>
     <string name="searchStyle_rounded">Arredondado</string>
     <string name="searchStyle_pill">Pílula</string>
@@ -63,11 +69,18 @@
     <string name="set_statusBar">Barra de notificações</string>
     <string name="statusBar_show">Mostrar</string>
     <string name="statusBar_hide">Ocultar</string>
-    <string name="set_darkStatusIcons">Ícones escuros na barra de notificações</string>
+    <string name="statusBar_solid">Sólido</string>
+	<string name="statusBar_shadow">Sombra</string>
+    <string name="set_darkStatusIcons">Ícones da barra de status</string>
+    <string name="darkStatusIcons_auto">Auto</string>
+    <string name="darkStatusIcons_off">Claro</string>
+    <string name="darkStatusIcons_on">Escuro</string>
+    <string name="hideClock_on">Todas as páginas</string>
     <string name="set_orientation">Orientação da tela</string>
     <string name="orientation_portrait">Retrato</string>
     <string name="orientation_auto">Auto</string>
     <string name="orientation_landscape">Paisagem</string>
+	<string name="orientation_auto_info">Gira com o telefone quando a rotação automática do Android está ativada</string>
     <string name="set_dock">Dock</string>
     <string name="set_dockCols">Ícones da dock</string>
     <string name="set_dockPages">Páginas da dock</string>
@@ -95,6 +108,17 @@
     <string name="drawerStyle_pages">Páginas horizontais</string>
     <string name="set_drawerCols">Colunas</string>
     <string name="set_drawerRows">Linhas</string>
+	<string name="set_drawerGridLand">Grade em paisagem</string>
+    <string name="drawer_grid_portrait">Retrato</string>
+    <string name="drawer_grid_landscape">Paisagem</string>
+    <string name="drawer_grid_land_auto">Automático</string>
+    <string name="drawer_grid_land_auto_info">%1$d × %2$d, a partir da grade em retrato</string>
+    <string name="set_drawerAnim">Animação de abertura</string>
+    <string name="drawerAnim_slide">Deslizar para cima</string>
+    <string name="drawerAnim_zoom">Zoom</string>
+    <string name="drawerAnim_fade">Esmaecer</string>
+    <string name="set_drawerInfinite">Rolagem infinita</string>
+    <string name="set_drawerInfinite_info">Deslize além da última aba para voltar à primeira</string>
     <string name="set_drawerIconSize">Tamanho do ícone</string>
     <string name="set_drawerLabels">Rótulos</string>
     <string name="set_drawerTheme">Tema do painel (gaveta, menus, configurações)</string>
@@ -103,7 +127,9 @@
     <string name="drawerTheme_light">Claro</string>
     <string name="set_drawerAlpha">Opacidade do fundo</string>
     <string name="set_drawerSort">Ordenar aplicativos</string>
-    <string name="set_frequent">Linha de aplicativos usados com frequência</string>
+	<string name="set_frequent">Usados com frequência</string>
+    <string name="frequent_apps">Aplicativos</string>
+    <string name="frequent_shortcuts">Aplicativos e atalhos</string>
     <string name="set_showKeyboard">Mostrar teclado ao abrir</string>
     <string name="set_pullToSearch">Puxar para baixo para pesquisar</string>
     <string name="set_pullToSearch_info">Em vez de fechar</string>
@@ -115,7 +141,7 @@
     <string name="set_foldersFirst">Pastas primeiro</string>
     <string name="set_keepInAll">Também mostrar aplicativos que estão em outras abas</string>
     <string name="set_webSearch">Oferecer pesquisa na web na gaveta</string>
-    <string name="set_webSearch_info">Abre seu navegador</string>
+    <string name="set_webSearch_info">Abre seu navegador, mapas, vídeo ou loja de aplicativos</string>
     <string name="set_searchEngine">Pesquisar na web com</string>
     <string name="set_contactSearch">Pesquisar contatos</string>
     <string name="set_contactSearch_info">Solicita permissão de contatos</string>
@@ -156,11 +182,19 @@
     <string name="set_themedIcons">Ícones temáticos</string>
     <string name="set_themedIcons_info">Ícones monocromáticos nas cores do seu papel de parede, para aplicativos compatíveis (Android 13+)</string>
     <string name="set_iconShadow">Sombra do ícone</string>
+	<string name="set_legacyIcons">Ícones do Android 7.1</string>
+	<string name="set_legacyIcons_info">Usa o ícone quadrado ou redondo mais antigo de um app quando ele tiver um</string>
     <string name="set_wiggle">Balançar ícones ao arrastar e soltar</string>
+	<string name="wiggle_off_info">Os ícones ficam parados</string>
+	<string name="wiggle_held">Ícone pressionado</string>
+	<string name="wiggle_held_info">A imagem dele oscila dentro do próprio formato enquanto você arrasta</string>
+	<string name="wiggle_all">Todos os ícones</string>
+	<string name="wiggle_all_info">Cada ícone na página balança</string>
     <string name="set_launchAnim">Animação de abertura</string>
     <string name="launchAnim_system">Padrão do sistema</string>
     <string name="launchAnim_zoom">Zoom</string>
     <string name="launchAnim_reveal">Revelar</string>
+	<string name="launchAnim_circle">Círculo</string>
     <string name="launchAnim_fade">Esmaecer</string>
     <string name="launchAnim_slideup">Deslizar para cima</string>
     <string name="launchAnim_slideleft">Deslizar para a esquerda</string>
@@ -171,6 +205,18 @@
     <string name="set_popupShortcuts">Atalhos de aplicativos no menu de toque longo</string>
     <string name="set_popupNotifications">Notificações no menu de toque longo</string>
     <string name="set_undoBar">Mostrar barra para desfazer após remover um item</string>
+	<string name="set_popupStyle">Estilo do popup</string>
+	<string name="popupStyle_rounded">Arredondado</string>
+	<string name="popupStyle_separate">Separado</string>
+	<string name="popupStyle_square">Quadrado</string>
+	<string name="set_popupItems">Ações do popup</string>
+	<string name="popup_items_info">Editar, Informações do app e Remover sempre aparecem. Escolha o restante para ícones na tela inicial e na gaveta.</string>
+	<string name="popup_items_none">Nenhuma</string>
+	<string name="popup_place_home">Tela inicial</string>
+	<string name="popup_place_drawer">Gaveta</string>
+	<string name="popup_item_hide">Ocultar da gaveta</string>
+	<string name="set_dragZoom">Diminuir zoom ao arrastar</string>
+	<string name="set_dragZoom_info">Reduz a tela inicial assim que o arraste começa, com Remover, Informações do app e Desinstalar no topo</string>
     <string name="set_nightMode">Modo noturno</string>
     <string name="set_nightStart">Início da programação</string>
     <string name="set_nightEnd">Término da programação</string>
@@ -248,6 +294,11 @@
     <string name="engine_startpage">Startpage</string>
     <string name="engine_ecosia">Ecosia</string>
     <string name="engine_brave">Brave Search</string>
+	<string name="engine_custom">Personalizado…</string>
+    <string name="engine_custom_title">Mecanismo de pesquisa personalizado</string>
+    <string name="engine_custom_hint" formatted="false">https://example.com/search?q=%s</string>
+    <string name="engine_custom_info" formatted="false">Coloque %s no lugar das palavras da pesquisa.</string>
+    <string name="engine_custom_invalid" formatted="false">Insira um endereço http:// ou https:// contendo %s</string>
     <string name="night_off">Desativado</string>
     <string name="night_on">Sempre ativado</string>
     <string name="night_system">Seguir o sistema</string>
@@ -265,6 +316,8 @@
     <string name="folderbg_platform">Plataforma</string>
     <string name="folderbg_square">Quadrado</string>
     <string name="folderbg_icon">Igual ao formato do ícone</string>
+	<string name="folderbg_border">Borda</string>
+    <string name="badgeColor_icon">A partir do ícone do aplicativo</string>
     <string name="shape_system">Padrão do sistema</string>
     <string name="shape_circle">Redondo</string>
     <string name="shape_square">Quadrado</string>
@@ -280,6 +333,20 @@
     <string name="shape_hexagon">Hexágono</string>
     <string name="shape_heptagon">Heptágono</string>
     <string name="shape_octagon">Octógono</string>
+	<string name="shape_custom">Personalizado</string>
+    <string name="sheet_custom_shape">Forma personalizada</string>
+    <string name="corners">Cantos</string>
+    <string name="corner_all">Todos os cantos</string>
+    <string name="corner_top_left">Canto superior esquerdo</string>
+    <string name="corner_top_right">Canto superior direito</string>
+    <string name="corner_bottom_right">Canto direito</string>
+    <string name="corner_bottom_left">Canto esquerdo</string>
+    <string name="corner_size">Tamanho do canto</string>
+    <string name="corner_style">Estilo do canto</string>
+    <string name="corner_round">Redondo</string>
+    <string name="corner_squircle">Quadrírculo</string>
+    <string name="corner_cut">Corte</string>
+    <string name="percent">%1$d%%</string>
     <string name="action_none">Nada</string>
     <string name="action_drawer">Gaveta de aplicativos</string>
     <string name="action_now">Página Now</string>
@@ -433,6 +500,14 @@
     <string name="hide_clock_help">O Android só permite que aplicativos ocultem o relógio da barra de status com uma permissão concedida a partir de um computador:\n\nadb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS\n\nExecute o comando uma vez e reabra o launcher.</string>
     <string name="label">Rótulo</string>
     <string name="swipe_up_action">Ação ao deslizar para cima</string>
+	<string name="swipe_down_action">Ação de deslizar para baixo</string>
+    <string name="night_icon">Ícone noturno</string>
+    <string name="night_icon_same">Igual ao ícone do dia</string>
+    <string name="night_icon_same_option">Igual ao dia</string>
+    <string name="notification_badge">Emblema de notificação</string>
+    <string name="badge_shown_for">Exibido quando %1$s tiver notificações</string>
+    <string name="badge_hidden_for">Oculto para %1$s</string>
+    <string name="app_notification_settings">Configurações de notificação do aplicativo</string>
     <string name="folder">Pasta</string>
     <string name="edit_folder">Editar pasta</string>
     <string name="edit">Editar</string>
@@ -495,6 +570,9 @@
     <string name="home_more">Mais</string>
     <string name="layout_locked">Layout bloqueado</string>
     <string name="layout_unlocked">Layout desbloqueado</string>
+	<string name="lock_sheet_info">Ícones, widgets e páginas ficam onde estão. Desbloqueie para mover, adicionar ou remover.</string>
+	<string name="lock_relock">Bloquear novamente ao sair da tela inicial</string>
+	<string name="lock_relock_info">Após um aplicativo abrir ou a tela desligar</string>
     <string name="resize_current">%1$s (atual)</string>
     <string name="launcher_action">Ação do launcher</string>
     <string name="app_shortcut">Atalho do aplicativo</string>
@@ -503,6 +581,20 @@
     <string name="shortcut_requires_home">Defina o Vulcan como aplicativo de início padrão para adicionar atalhos.</string>
     <string name="activity">Atividade</string>
     <string name="add_to_home">Adicionar à tela inicial</string>
+	<string name="add_apps">Aplicativos</string>
+    <plurals name="apps_added">
+        <item quantity="one">%d aplicativo adicionado</item>
+        <item quantity="other">%d aplicativos adicionados</item>
+    </plurals>
+    <string name="system_settings">Sistema</string>
+    <string name="tile_store">Loja</string>
+	<string name="save_apk">Salvar APK</string>
+	<string name="apk_saved">%1$s salvo</string>
+	<string name="apk_not_saved">Não foi possível salvar %1$s</string>
+    <string name="dont_suggest">Não sugira</string>
+	<string name="more_apps">Mais aplicativos</string>
+    <string name="not_suggested">%1$s não será sugerido</string>
+    <string name="suggest_again">Sugerir novamente</string>
     <string name="work_app">%1$s (trabalho)</string>
     <string name="jump_to_page_item">Ir para a página…</string>
     <string name="open_app_item">Abrir aplicativo…</string>
@@ -548,7 +640,7 @@
     <string name="item_removed">Item removido</string>
     <string name="undo">Desfazer</string>
     <string name="search_apps">Pesquisar aplicativos</string>
-    <string name="search_widgets">Widgets de pesquisa</string>
+    <string name="search_widgets">Pesquisar widgets e atalhos</string>
     <string name="widgets_no_match">Nenhum widget correspondente</string>
     <string name="search_list">Pesquisar</string>
     <string name="more_options">Mais opções</string>
@@ -588,6 +680,7 @@
     <string name="search_event">%1$s, %2$s</string>
     <string name="search_store">Pesquisar “%2$s” em %1$s</string>
     <string name="search_store_any">loja de aplicativos</string>
+	<string name="search_maps_any">aplicativo de mapas</string>
     <string name="copied">Copiado</string>
     <string name="no_clock_app">Nenhum aplicativo de relógio pode fazer isso</string>
     <string name="page_wifi">Configurações de Wi-Fi</string>
@@ -696,6 +789,10 @@
     <string name="backup_panel_reset">Recomeçar</string>
     <string name="backup_to_file">Salvar um backup</string>
     <string name="backup_to_file_info">Seu layout e todas as configurações, em um arquivo à sua escolha</string>
+	<!-- The name under Vulcan's icon in Android's "Open with" list and share sheet, for a backup file. -->
+    <string name="open_backup_label">Restaurar no Vulcan</string>
+    <string name="backup_send">Enviar um backup</string>
+    <string name="backup_send_info">Seu layout e todas as configurações enviados para um aplicativo escolhido</string>
     <string name="restore_from_file">Restaurar de um arquivo</string>
     <string name="restore_from_file_info">Substitui seu layout e configurações pelos de um arquivo de backup</string>
     <string name="restore_auto">Backup automático</string>
@@ -745,6 +842,10 @@
     <plurals name="widget_count">
         <item quantity="one">%1$d widget</item>
         <item quantity="other">%1$d widgets</item>
+    </plurals>
+	<plurals name="shortcut_count">
+        <item quantity="one">%1$d atalho</item>
+        <item quantity="other">%1$d atalhos</item>
     </plurals>
     <!-- First run -->
     <string name="welcome_tagline">Uma tela inicial sem acesso à internet. Nada do que ela faz sai do seu telefone.</string>
@@ -903,6 +1004,19 @@
     <string name="status_bar_shown_light">Exibida · Ícones claros</string>
     <string name="status_bar_shown_dark">Exibida · Ícones escuros</string>
     <string name="status_bar_no_clock">Sem relógio</string>
+	<string name="status_bar_no_clock_page">Não há relógio na página padrão</string>
+    <string name="status_bar_shown_auto">Exibido · Ícones automáticos</string>
+    <string name="status_bar_solid_auto">Sólido · Ícones automáticos</string>
+    <string name="status_bar_solid_light">Sólido · Ícones claros</string>
+    <string name="status_bar_solid_dark">Sólido · Ícones escuros</string>
+    <string name="status_bar_icons_auto_info">Escuro ou claro, o que melhor se destacar no que está por trás deles</string>
+    <string name="status_bar_solid_toggle">Barras sólidas</string>
+    <string name="status_bar_solid_info">Pinta as barras de status e de navegação em vez de mostrar o papel de parede nelas</string>
+	<string name="status_bar_shadow_toggle">Sombra nas bordas</string>
+	<string name="status_bar_shadow_info">Escurece as partes superior e inferior da tela inicial para que os ícones de status e navegação fiquem legíveis sobre papéis de parede claros</string>
+	<string name="status_bar_shadow_auto">Sombra · Ícones automáticos</string>
+	<string name="status_bar_shadow_light">Sombra · Ícones claros</string>
+	<string name="status_bar_shadow_dark">Sombra · Ícones escuros</string>
     <string name="sheet_dock_icons">Ícones &amp; espaçamento</string>
     <string name="dock_off_unused">Não usado enquanto o dock estiver desativado</string>
     <plurals name="dock_icons_summary">
@@ -925,13 +1039,13 @@
     <string name="drawer_fast_scroll_pages">Não usado em Páginas horizontais</string>
     <string name="drawer_arrange_manual_hint">Arraste os apps para a ordem de sua preferência</string>
     <string name="drawer_label_same_as_home">Igual à tela inicial</string>
+	<string name="same_as_home_dp">Igual à página inicial · %1$d dp</string>
     <string name="drawer_search_off_unused">Não usado enquanto a barra de pesquisa estiver desativada</string>
     <string name="pages_default_summary">Página %1$d de %2$d</string>
     <string name="set_wallpaperScroll_info">Deslize papéis de parede amplos ao alternar entre as páginas iniciais</string>
     <string name="set_rememberPosition_info">Reabrir a gaveta na última aba e posição de rolagem</string>
     <string name="set_closeAfterLaunch_info">Voltar à tela inicial ao abrir um aplicativo</string>
     <string name="status_bar_show_toggle">Mostrar barra de status</string>
-    <string name="status_bar_dark_toggle">Ícones escuros na barra de status</string>
     <string name="indicator_hidden_preview">O indicador de página está oculto</string>
     <string name="widget_frame_summary">%1$d dp de cantos · %2$d%% de preenchimento</string>
     <string name="grid_padding_suffix">Espaçamento de %1$s</string>
@@ -989,6 +1103,17 @@
     <string name="sec_colors_night">Cores &amp; modo noturno</string>
     <string name="sec_motion_blur">Movimento &amp; borrão</string>
     <string name="sheet_icon_shape_style">Formato de ícone &amp; estilo</string>
+	<string name="reset_icons">Desfazer ícones personalizados</string>
+    <plurals name="reset_icons_info">
+        <item quantity="one">%d ícone escolhido por você</item>
+        <item quantity="other">%d ícones escolhidos por você</item>
+    </plurals>
+    <plurals name="reset_icons_title">
+        <item quantity="one">Desfazer %d ícone personalizado?</item>
+        <item quantity="other">Desfazer %d ícones personalizados?</item>
+    </plurals>
+    <string name="reset_icons_body">Cada um volta ao ícone do seu pacote de ícones ou ao próprio do aplicativo. Nomes e outras edições permanecem.</string>
+    <string name="reset_icons_ok">Desfazer ícones</string>
     <string name="tab_icon_shape">Forma</string>
     <string name="tab_icon_legacy_shadow">Legado &amp; sombra</string>
     <string name="iconPack_system_info">Ícones nativos do Android</string>
@@ -1013,6 +1138,7 @@
     <string name="shape_summary_reshape">Reformatar %1$s</string>
     <string name="shape_summary_normalized">Normalizado</string>
     <string name="shape_summary_shadow">Sombra</string>
+	<string name="shape_summary_legacy">Ícones 7.1</string>
     <string name="night_day_label">Dia</string>
     <string name="night_dark_label">Noite</string>
     <string name="night_on_short">Ativado</string>
@@ -1025,7 +1151,8 @@
     <string name="night_sun_note">Usa a localização aproximada do dispositivo para o nascer e o pôr do sol locais.</string>
     <string name="launchAnim_system_info">Inicialização padrão de aplicativos Android</string>
     <string name="launchAnim_zoom_info">Aumenta a partir do ícone tocado</string>
-    <string name="launchAnim_reveal_info">Íris circular expande a partir do ícone</string>
+	<string name="launchAnim_reveal_info">Abre a partir das bordas do ícone</string>
+	<string name="launchAnim_circle_info">Um círculo na cor do ícone preenche a tela</string>
     <string name="launchAnim_fade_info">Dissolução suave para o aplicativo</string>
     <string name="launchAnim_slideup_info">Sobe suavemente da borda inferior</string>
     <string name="launchAnim_slideleft_info">Desliza a partir da borda direita</string>
@@ -1102,8 +1229,24 @@
     <string name="padding_top_bottom">Superior &amp; inferior</string>
     <string name="set_dockInfinite">Rolagem infinita</string>
     <string name="set_dockInfinite_info">Volte à primeira página após a última página da dock</string>
+	<string name="set_dockAfterLaunch">Após abrir um aplicativo</string>
+	<string name="dockAfterLaunch_stay">Manter como está</string>
+	<string name="dockAfterLaunch_first">Primeira página</string>
+	<string name="dockAfterLaunch_close">Fechar dock</string>
+	<string name="dockAfterLaunch_stay_info">A dock continua na página em que você saiu, visível ou oculto como estava</string>
+	<string name="dockAfterLaunch_first_info">Ao voltar à tela inicial, a dock volta para a página padrão</string>
+	<string name="dockAfterLaunch_close_info">A dock se oculta assim que um aplicativo abre; o gesto Alternar dock exibe novamente</string>
+	<string name="dockAfterLaunch_needs_toggle">Fechar dock exige um gesto configurado para Alternar dock, senão o dock ficaria oculto</string>
     <string name="dock_infinite_single_page">Adicione uma segunda página de encaixe para envolver a área</string>
     <string name="tab_bar_equal">Igual</string>
+	<string name="tab_bar_underline">Sublinhado</string>
+    <string name="tab_bar_off">Oculta</string>
+    <string name="tab_bar_scroll_info">Uma linha que rola para os lados</string>
+    <string name="tab_bar_wrap_info">Todas as abas, em mais linhas quando necessário</string>
+    <string name="tab_bar_equal_info">As abas dividem a largura</string>
+    <string name="tab_bar_underline_info">Apenas nomes, com uma linha sob a aba aberta</string>
+    <string name="tab_bar_off_info">Deslize para os lados para trocar de aba</string>
+    <string name="isolate_tabs_bar_hidden">Desativado enquanto a barra de abas está oculta: deslizar é o único jeito entre as abas</string>
     <string name="set_isolateTabs">Abas isoladas</string>
     <string name="set_isolateTabs_info">Alterne entre as abas tocando na barra de abas, não deslizando o dedo para os lados</string>
 </resources>
