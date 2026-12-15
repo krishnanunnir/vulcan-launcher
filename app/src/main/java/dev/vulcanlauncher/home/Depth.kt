@@ -95,11 +95,18 @@ class Depth(private val a: MainActivity) {
         // Solid bars are painted in the theme's background, so "Auto" and the navigation bar's icons follow that.
         val lightBar = a.looks.str("statusBar") == "solid" && onColor(a.m3.surface) == Color.BLACK
         val restDark = icons == "auto" && (if (a.looks.str("statusBar") == "solid") lightBar else lightWallpaper)
+        // The drawer and the Now page are light or dark by their own background when they have one (Custom colors).
+        val dark =
+            when (a.overlay?.kind) {
+                null -> a.drawerOrNull?.m3?.dark
+                OverlayKind.NOW -> (a.overlay?.view as? NowPanel)?.m3?.dark
+                else -> null
+            } ?: a.m3.dark
         val light =
             !welcoming &&
                 lightStatusIcons(
                     value,
-                    a.m3.dark,
+                    dark,
                     a.overlay?.kind,
                     housing,
                     icons == "on",
@@ -109,7 +116,7 @@ class Depth(private val a: MainActivity) {
         // The housing sheet leaves a dimmed strip under the status bar only: at the bottom it's light.
         // At rest with Auto status icons over a light wallpaper (and non-solid bars), darken 3-button nav icons too.
         val navRestDark = if (a.looks.str("statusBar") == "solid") lightBar else restDark
-        val lightNav = !welcoming && lightStatusIcons(value, a.m3.dark, a.overlay?.kind, false, false, navRestDark)
+        val lightNav = !welcoming && lightStatusIcons(value, dark, a.overlay?.kind, false, false, navRestDark)
         val appearance = (if (light) 1 else 0) or (if (lightNav) 2 else 0)
         if (!force && appearance == lastBarAppearance) return
         lastBarAppearance = appearance
@@ -179,11 +186,15 @@ class Depth(private val a: MainActivity) {
  * The glass tint. [blurred] says whether what's behind is really blurred: then the tint is light, otherwise dense so
  * text stays readable over a sharp wallpaper.
  */
-fun MainActivity.glassTint(blurred: Boolean): Int =
-    when {
-        m3.dark -> if (blurred) 0x8C141416 else 0xE6161618
-        else -> if (blurred) 0xA6F5F5F7 else 0xEBF7F7F9
-    }.toInt()
+fun MainActivity.glassTint(blurred: Boolean, dark: Boolean = m3.dark, own: Int? = null): Int {
+    val tint =
+        when {
+            dark -> if (blurred) 0x8C141416 else 0xE6161618
+            else -> if (blurred) 0xA6F5F5F7 else 0xEBF7F7F9
+        }.toInt()
+    // A background of its own (Custom colors) tints the glass at the same strength.
+    return own?.let { it and 0xFFFFFF or (tint and 0xFF000000.toInt()) } ?: tint
+}
 
 /** [frost]'s raised glass: lighter than a panel's tint, so a menu stands out over the drawer too. */
 fun MainActivity.frostTint() = (if (m3.dark) 0xB32C2C30 else 0xC7FFFFFF).toInt()

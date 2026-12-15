@@ -110,7 +110,7 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
             val r = (40 * a.dp * home).toInt()
             if (r != lastBlur) {
                 lastBlur = r
-                d.root.semBlur(r, a.glassTint(true), 0f)
+                d.root.semBlur(r, a.glassTint(true, d.m3.dark, d.ownBg), 0f)
             }
         }
         a.chrome.reconcile()

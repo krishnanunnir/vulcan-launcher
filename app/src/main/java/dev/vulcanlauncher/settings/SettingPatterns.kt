@@ -819,6 +819,7 @@ fun SettingsActivity.colorLinkRow(
     currentValue: String,
     enabled: Boolean = true,
     disabledSummary: String? = null,
+    title: String = getString(c.title),
     onPicked: (String) -> Unit,
 ): View {
     val resolvedColor =
@@ -829,6 +830,7 @@ fun SettingsActivity.colorLinkRow(
             }
             currentValue == "system" ->
                 when (c.key) {
+                    "indicatorColor" -> looks.color("labelColor")
                     "folderColor" -> m3.surfaceHigh
                     "folderLabelColor" ->
                         dev.vulcanlauncher.ui.softInk(
@@ -854,6 +856,7 @@ fun SettingsActivity.colorLinkRow(
         when {
             !enabled && disabledSummary != null -> disabledSummary
             currentValue == "window" -> getString(R.string.folderIconColor_window)
+            currentValue == "system" && c.key == "indicatorColor" -> getString(R.string.indicatorColor_labels)
             currentValue == "system" ->
                 if (m3.housing) getString(R.string.color_follows_theme) else getString(R.string.color_system)
             else -> {
@@ -863,7 +866,7 @@ fun SettingsActivity.colorLinkRow(
         }
     return listItem(
         null,
-        getString(c.title),
+        title,
         summary,
         trailing = dot,
         onClick =

@@ -39,7 +39,6 @@ import dev.vulcanlauncher.importer.novaDrawer
 import dev.vulcanlauncher.importer.novaIcon
 import dev.vulcanlauncher.importer.novaIconPack
 import dev.vulcanlauncher.importer.novaLooks
-import dev.vulcanlauncher.importer.novaNightHours
 import dev.vulcanlauncher.importer.novaRows
 import dev.vulcanlauncher.importer.octopiGestures
 import dev.vulcanlauncher.importer.prefValues
@@ -775,12 +774,20 @@ class LauncherImportTest {
 
     @Test
     fun novaNightScheduleNeverCollapsesDistinctTimes() {
-        assertEquals(23 to 0, novaNightHours(1410, 15)) // 23:30–00:15 (F231-06)
-        assertEquals(0 to 1, novaNightHours(1430, 25)) // 23:50–00:25
-        assertEquals(23 to 0, novaNightHours(1390, 1400)) // 23:10–23:20
-        assertEquals(0 to 23, novaNightHours(15, 1410)) // 00:15–23:30 (23h night)
-        assertEquals(22 to 6, novaNightHours(1320, 360))
-        assertEquals(0 to 0, novaNightHours(0, 0))
+        // To the minute, two distinct times stay distinct (F231-06's 23:30–00:15 rounded to one hour).
+        fun night(sunset: Int, sunrise: Int) =
+            novaLooks(
+                    mapOf(
+                        "night_mode" to "CUSTOM",
+                        "night_mode_custom_sunset" to "$sunset",
+                        "night_mode_custom_sunrise" to "$sunrise",
+                    ),
+                )
+                .let { it["nightStart"] to it["nightEnd"] }
+        assertEquals("23:30" to "0:15", night(1410, 15))
+        assertEquals("23:10" to "23:20", night(1390, 1400))
+        assertEquals("0:15" to "23:30", night(15, 1410))
+        assertEquals("0:00" to "0:00", night(0, 0))
     }
 
     @Test
@@ -1202,8 +1209,8 @@ class LauncherImportTest {
                 "badgePos" to "bottomLeft",
                 "searchBar" to "top",
                 "nightMode" to "schedule",
-                "nightStart" to "23",
-                "nightEnd" to "7",
+                "nightStart" to "22:30",
+                "nightEnd" to "6:30",
             ),
             novaLooks(
                 mapOf(
@@ -1220,14 +1227,14 @@ class LauncherImportTest {
                     "unread_count_provider" to "NUMERIC",
                     "unread_count_position" to "BOTTOM_LEFT",
                     "searchbar_placement" to "WIDGET", // T3-08
-                    // A 22:30 to 06:30 schedule, in minutes (T3-09), to the nearest hour.
+                    // A 22:30 to 06:30 schedule, in minutes (T3-09), to the minute (T2-LF-13).
                     "night_mode" to "CUSTOM",
                     "night_mode_custom_sunset" to "1350",
                     "night_mode_custom_sunrise" to "390",
                 ),
             ),
         )
-        // Auto icons and the clock hidden on the main page only come over; an hour past 23:30 wraps to 0.
+        // Auto icons and the clock hidden on the main page only come over; a time past midnight wraps.
         assertEquals(
             mapOf(
                 "scrollEffect" to "simple",
@@ -1235,7 +1242,7 @@ class LauncherImportTest {
                 "hideClock" to "page",
                 "badges" to "dots",
                 "nightMode" to "schedule",
-                "nightStart" to "0",
+                "nightStart" to "0:10",
             ),
             novaLooks(
                 mapOf(
@@ -1246,7 +1253,7 @@ class LauncherImportTest {
                     "unread_count_provider" to "COUNTLESS",
                     "unread_count_position" to "MIDDLE",
                     "night_mode" to "CUSTOM",
-                    "night_mode_custom_sunset" to "1430",
+                    "night_mode_custom_sunset" to "1450",
                     "night_mode_custom_sunrise" to "x",
                 ),
             ),

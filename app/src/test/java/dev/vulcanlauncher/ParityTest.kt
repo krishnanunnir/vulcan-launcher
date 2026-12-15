@@ -45,6 +45,7 @@ import dev.vulcanlauncher.model.SpaceState
 import dev.vulcanlauncher.model.Surface
 import dev.vulcanlauncher.model.accepts
 import dev.vulcanlauncher.model.actionName
+import dev.vulcanlauncher.model.choiceOf
 import dev.vulcanlauncher.model.drawerComparator
 import dev.vulcanlauncher.model.folderSwipeOpens
 import dev.vulcanlauncher.model.groupsFromJson
@@ -57,6 +58,8 @@ import dev.vulcanlauncher.model.labelOrder
 import dev.vulcanlauncher.model.normalizeUrlInput
 import dev.vulcanlauncher.model.pinsByApp
 import dev.vulcanlauncher.model.profileOf
+import dev.vulcanlauncher.model.scheduleMinutes
+import dev.vulcanlauncher.model.scheduleTime
 import dev.vulcanlauncher.model.shortcutAction
 import dev.vulcanlauncher.model.shortcutCode
 import dev.vulcanlauncher.model.shows
@@ -65,6 +68,9 @@ import dev.vulcanlauncher.model.tabApps
 import dev.vulcanlauncher.model.urlAction
 import dev.vulcanlauncher.model.urlLabel
 import dev.vulcanlauncher.model.workSwitch
+import dev.vulcanlauncher.ui.followsWallpaper
+import dev.vulcanlauncher.ui.nightColorCopy
+import dev.vulcanlauncher.ui.surfaceColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -191,14 +197,108 @@ class ParityTest {
 
     @Test
     fun night() {
-        assertTrue(isNight(NightMode.ON, 12, 20, 7, false))
-        assertFalse(isNight(NightMode.OFF, 23, 20, 7, true))
-        assertTrue(isNight(NightMode.SYSTEM, 12, 20, 7, true))
-        assertTrue(isNight(NightMode.SCHEDULE, 23, 20, 7, false))
-        assertTrue(isNight(NightMode.SCHEDULE, 3, 20, 7, false))
-        assertFalse(isNight(NightMode.SCHEDULE, 7, 20, 7, false))
-        assertTrue(isNight(NightMode.SCHEDULE, 10, 9, 17, false))
-        assertFalse(isNight(NightMode.SCHEDULE, 18, 9, 17, false))
+        fun at(h: Int, m: Int = 0) = h * 60 + m
+        assertTrue(isNight(NightMode.ON, at(12), at(20), at(7), false))
+        assertFalse(isNight(NightMode.OFF, at(23), at(20), at(7), true))
+        assertTrue(isNight(NightMode.SYSTEM, at(12), at(20), at(7), true))
+        assertTrue(isNight(NightMode.SCHEDULE, at(23), at(20), at(7), false))
+        assertTrue(isNight(NightMode.SCHEDULE, at(3), at(20), at(7), false))
+        assertFalse(isNight(NightMode.SCHEDULE, at(7), at(20), at(7), false))
+        assertTrue(isNight(NightMode.SCHEDULE, at(10), at(9), at(17), false))
+        assertFalse(isNight(NightMode.SCHEDULE, at(18), at(9), at(17), false))
+        // To the minute, as Nova's schedule (T2-LF-13): 22:30 to 6:15.
+        assertFalse(isNight(NightMode.SCHEDULE, at(22, 29), at(22, 30), at(6, 15), false))
+        assertTrue(isNight(NightMode.SCHEDULE, at(22, 30), at(22, 30), at(6, 15), false))
+        assertTrue(isNight(NightMode.SCHEDULE, at(6, 14), at(22, 30), at(6, 15), false))
+        assertFalse(isNight(NightMode.SCHEDULE, at(6, 15), at(22, 30), at(6, 15), false))
+    }
+
+    /** The one set of custom colours from before 0.36.2 becomes both the day set and the night set, once. */
+    @Test
+    fun nightColorsStartAsTheDayColors() {
+        assertEquals(
+            mapOf("cn_surface" to "#FFFFFF", "cn_drawer" to "#ECEAE4"),
+            nightColorCopy(
+                mapOf(
+                    "c_surface" to "#FFFFFF",
+                    "c_drawer" to "#ECEAE4",
+                    "c_accent" to "#3F6B8A",
+                    "cn_accent" to "#112233",
+                ),
+            ),
+        )
+        assertEquals(emptyMap<String, String>(), nightColorCopy(mapOf("cols" to "5")))
+    }
+
+    /** A surface's own background sets its look, light or dark, and which set of colours it takes. */
+    @Test
+    fun surfacesTakeTheLookOfTheirBackground() {
+        val day = mapOf("accent" to 0xFF3F6B8A.toInt(), "now" to 0xFF1F2630.toInt())
+        val night = mapOf("onSurface" to 0xFFEEEEEE.toInt(), "drawer" to 0xFFECEAE4.toInt())
+        // Nothing of its own: the surface takes everything's palette.
+        assertNull(surfaceColors(false, day, night, "drawer", "drawerAccent"))
+        // A light night drawer is light, with the day colours and its background.
+        assertEquals(false to day + ("surface" to 0xFFECEAE4.toInt()), surfaceColors(true, day, night, "drawer"))
+        // A dark Now page by day is dark, with the night colours.
+        assertEquals(true to night + ("surface" to 0xFF1F2630.toInt()), surfaceColors(false, day, night, "now"))
+        // An accent alone keeps the look showing.
+        val accented = mapOf("drawerAccent" to 0xFFFFD54F.toInt())
+        assertEquals(
+            false to accented + ("accent" to 0xFFFFD54F.toInt()),
+            surfaceColors(false, accented, night, "drawer", "drawerAccent"),
+        )
+    }
+
+    /** Home recolours with a new wallpaper only for a theme built from the wallpaper's own colours. */
+    @Test
+    fun themeFollowsWallpaper() {
+        assertTrue(followsWallpaper("wallpaper", 26) && followsWallpaper("wallpaper", 36))
+        assertTrue(followsWallpaper("system", 30) && followsWallpaper("amoled", 30))
+        assertFalse(followsWallpaper("system", 31) || followsWallpaper("amoled", 31))
+        assertFalse(followsWallpaper("appliance", 30) || followsWallpaper("#1E88E5", 30))
+        assertTrue(choiceOf("accent")!!.accepts("wallpaper"))
+    }
+
+    /** Schedule times are "H:MM"; a whole hour as stored before 0.36.2 still reads, and anything else doesn't. */
+    @Test
+    fun scheduleTimes() {
+        assertEquals(1350, scheduleMinutes("22:30"))
+        assertEquals(1200, scheduleMinutes("20"))
+        assertEquals(0, scheduleMinutes("0:00"))
+        assertEquals(1439, scheduleMinutes("23:59"))
+        assertEquals(375, scheduleMinutes("6:15"))
+        // Only what the backup schema allows: no sign, no leading zero on the hour (F232-06).
+        for (bad in
+            listOf(
+                null,
+                "",
+                "24",
+                "24:00",
+                "7:5",
+                "7:60",
+                "-1",
+                "7:30:00",
+                "x",
+                "7:",
+                ":30",
+                "123",
+                "07",
+                "06:15",
+                "+5",
+                "+5:+5",
+                "7:+5",
+            )) assertNull(
+            bad,
+            scheduleMinutes(bad),
+        )
+        assertEquals("22:30", scheduleTime(1350))
+        assertEquals("7:05", scheduleTime(425))
+        for (m in 0 until 24 * 60) assertEquals(m, scheduleMinutes(scheduleTime(m)))
+        val start = choiceOf("nightStart")!!
+        assertTrue(start.accepts("22:30"))
+        assertTrue(start.accepts("20"))
+        assertFalse(start.accepts("24:00"))
+        assertFalse(choiceOf("cols")!!.accepts("4:00"))
     }
 
     @Test

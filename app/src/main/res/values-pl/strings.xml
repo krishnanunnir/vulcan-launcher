@@ -653,7 +653,6 @@
         <item quantity="other">Pominięto %1$d ikony: ich aplikacje nie są zainstalowane. Przywróć ponownie, gdy je zainstalujesz.</item>
     </plurals>
     <string name="custom_colors">Własne kolory</string>
-    <string name="custom_colors_info">Każdy z kolorów zastępuje barwę motywu w każdym widoku. Zresetuj dowolny z nich, aby przywrócić pierwotny styl.</string>
     <plurals name="custom_colors_set">
         <item quantity="one">Zmieniono %1$d kolor</item>
         <item quantity="few">Zmieniono %1$d kolory</item>

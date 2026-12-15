@@ -750,7 +750,7 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
                 // All apps' own colour when it leads; any other first tab shows the theme's fill, as before.
                 val fill =
                     allTabColor()?.takeIf { allShown }?.let { runCatching { Color.parseColor(it) }.getOrNull() }
-                        ?: tabFill()
+                        ?: drawerTabFill()
                 shownNames.forEachIndexed { i, n ->
                     val on = i == 0
                     addView(
@@ -1285,7 +1285,7 @@ fun VulcanActivity.editGroup(g: Group) {
             dot.background =
                 GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(color?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: tabFill())
+                    setColor(color?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: drawerTabFill())
                     setStroke(dp.toInt(), m3.outlineVariant)
                 }
         }
@@ -1410,7 +1410,7 @@ fun VulcanActivity.editAllTab() {
         dot.background =
             GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(color?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: tabFill())
+                setColor(color?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: drawerTabFill())
                 setStroke(dp.toInt(), m3.outlineVariant)
             }
     }
@@ -1551,6 +1551,9 @@ fun VulcanActivity.deleteGroup(g: Group) {
  * (0.32).
  */
 fun VulcanActivity.tabFill() = m3.onSurface
+
+/** A drawer tab's fill when it has no colour of its own: the drawer accent in Custom colors, else [fallback]. */
+fun VulcanActivity.drawerTabFill(fallback: Int = tabFill()) = looks.colors(darkPanels)["drawerAccent"] ?: fallback
 
 fun VulcanActivity.addToGroup(key: String) {
     val groups = store.groups()

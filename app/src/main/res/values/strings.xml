@@ -693,7 +693,6 @@
         <item quantity="other">%1$d icons were left out: their apps aren\'t installed. Restore again once they are.</item>
     </plurals>
     <string name="custom_colors">Custom colors</string>
-    <string name="custom_colors_info">Each color replaces the theme color\'s in every look. Reset one to get the theme\'s back.</string>
     <plurals name="custom_colors_set">
         <item quantity="one">%1$d color changed</item>
         <item quantity="other">%1$d colors changed</item>
@@ -722,6 +721,25 @@
     <string name="low_contrast">Hard to read</string>
     <string name="low_contrast_info">With this color some text would have a contrast of %1$s:1, under the %2$s:1 it needs to read easily.</string>
     <string name="save_anyway">Save anyway</string>
+    <string name="theme_system">System colors</string>
+    <string name="colors_day_info">Day colors are used while Vulcan is light. A color you don\'t set comes from the theme.</string>
+    <string name="colors_night_info">Night colors are used while Vulcan is dark: at night, or with Panel theme set to Dark.</string>
+    <string name="colors_everywhere">Everywhere</string>
+    <string name="colors_surfaces">Surfaces</string>
+    <string name="colors_parts">Parts · same day and night</string>
+    <string name="role_drawer">Drawer background</string>
+    <string name="role_drawerAccent">Drawer accent</string>
+    <string name="role_now">Now page background</string>
+    <string name="same_as_accent">Same as the accent</string>
+    <string name="color_on_dark">%1$s · dark</string>
+    <string name="color_on_light">%1$s · light</string>
+    <string name="surface_text_follows">Text turns light or dark to match.</string>
+    <string name="reset_day_colors">Reset day colors</string>
+    <string name="reset_night_colors">Reset night colors</string>
+    <string name="custom_colors_day_night">%1$d day · %2$d night</string>
+    <string name="set_indicatorColor">Indicator color</string>
+    <string name="indicatorColor_labels">Same as labels</string>
+    <string name="night_surface_hint">To keep the drawer or the Now page light at night, give it a night color in Custom colors.</string>
     <string name="set_drawerSearch">Search bar</string>
     <string name="drawerSearch_style">Follows the drawer style</string>
     <string name="labelSize_home">Same as home screen</string>

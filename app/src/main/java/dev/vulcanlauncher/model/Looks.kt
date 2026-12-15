@@ -12,6 +12,9 @@ import dev.vulcanlauncher.icons.SHAPES
 import dev.vulcanlauncher.icons.SHAPE_NAMES
 import dev.vulcanlauncher.icons.customCorners
 import dev.vulcanlauncher.ui.COLOR_ROLES
+import dev.vulcanlauncher.ui.SURFACE_ROLES
+import dev.vulcanlauncher.ui.colorKey
+import dev.vulcanlauncher.ui.nightColorCopy
 
 /**
  * One setting: stored value strings in [values], shown to the user as the string resources [names], or as the
@@ -83,19 +86,36 @@ fun Choice.valueLabel(v: String, text: (Int) -> String): String {
     return if (i >= 0) name(i, text) else v
 }
 
-// Schedule hours in the phone's own 12- or 24-hour clock: "8:00" meant as 8 pm swapped the schedule (#52).
-fun Context.choiceName(c: Choice, i: Int) =
-    if (c.key == "nightStart" || c.key == "nightEnd")
+/** The night schedule's start or end: a time of day, "22:30", or a whole hour, "22", as stored before 0.36.2. */
+val Choice.isSchedule
+    get() = key == "nightStart" || key == "nightEnd"
+
+/** Minutes after midnight for schedule value [v] ("22:30", or the older whole hour "22"), or null when it's neither. */
+fun scheduleMinutes(v: String?): Int? =
+    v?.let(SCHEDULE::matchEntire)?.destructured?.let { (h, m) -> h.toInt() * 60 + (m.toIntOrNull() ?: 0) }
+
+// The backup schema's pattern for nightStart/nightEnd: no sign, no leading zero on the hour.
+private val SCHEDULE = Regex("([0-9]|1[0-9]|2[0-3])(?::([0-5][0-9]))?")
+
+/** The schedule value stored for [minutes] after midnight: "22:30". */
+fun scheduleTime(minutes: Int) = "${minutes / 60}:${(minutes % 60).toString().padStart(2, '0')}"
+
+// Schedule times in the phone's own 12- or 24-hour clock: "8:00" meant as 8 pm swapped the schedule (#52).
+fun Context.scheduleName(v: String): String? =
+    scheduleMinutes(v)?.let { m ->
         android.text.format.DateFormat.getTimeFormat(this)
             .format(
                 java.util.Calendar.getInstance()
                     .apply {
-                        set(java.util.Calendar.HOUR_OF_DAY, i)
-                        set(java.util.Calendar.MINUTE, 0)
+                        set(java.util.Calendar.HOUR_OF_DAY, m / 60)
+                        set(java.util.Calendar.MINUTE, m % 60)
                     }
                     .time,
             )
-    else c.name(i, ::getString)
+    }
+
+fun Context.choiceName(c: Choice, i: Int) =
+    (if (c.isSchedule) c.values.getOrNull(i)?.let(::scheduleName) else null) ?: c.name(i, ::getString)
 
 /** What stored value [v] of [c] is called on screen (including custom icon shapes and locale-formatted hours). */
 fun Context.choiceValueName(c: Choice, v: String): String {
@@ -341,6 +361,16 @@ val LOOKS =
                 R.string.indicator_dots,
                 R.string.indicator_line,
             ),
+        ),
+        // Nova: Home screen › Page indicator › Indicator color (desktop_scroll_indicator_color). "system" follows
+        // labels.
+        Choice(
+            HOME,
+            "indicatorColor",
+            R.string.set_indicatorColor,
+            "system",
+            listOf("system") + COLOR_VALUES,
+            listOf(R.string.indicatorColor_labels) + COLOR_NAMES,
         ),
         onOff(HOME, "infiniteScroll", R.string.set_infiniteScroll, false),
         Choice(
@@ -687,8 +717,15 @@ val LOOKS =
             "accent",
             R.string.set_accent,
             "appliance",
-            listOf("appliance", "system", "amoled") + COLOR_VALUES,
-            listOf(R.string.accent_appliance, R.string.color_system, R.string.accent_amoled) + COLOR_NAMES,
+            listOf("appliance", "system", "wallpaper", "amoled") + COLOR_VALUES,
+            // Android 12+ has system colours of its own, which may not follow the wallpaper; before, they are the
+            // wallpaper's.
+            listOf(
+                R.string.accent_appliance,
+                if (android.os.Build.VERSION.SDK_INT >= 31) R.string.theme_system else R.string.color_system,
+                R.string.theme_wallpaper,
+                R.string.accent_amoled,
+            ) + COLOR_NAMES,
         ),
         // The note only where it applies: it read as a fault on Android 12 and later.
         onOff(
@@ -802,7 +839,14 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                         "@dock",
                     ),
                 R.string.sec_pages_scrolling to
-                    listOf("@pages", "@defaultPage", "indicator", "scrollEffect", "wallpaperScroll", "infiniteScroll"),
+                    listOf(
+                        "@pages",
+                        "@defaultPage",
+                        "indicator+indicatorColor",
+                        "scrollEffect",
+                        "wallpaperScroll",
+                        "infiniteScroll",
+                    ),
                 R.string.sec_widgets_status to
                     listOf(
                         "widgetRadius+widgetPadding+widgetOverlap",
@@ -870,7 +914,7 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
             ),
         NOW to
             listOf(
-                R.string.sec_general to listOf("nowPage"),
+                R.string.sec_general to listOf("nowPage", "@colors"),
                 R.string.sec_cards to
                     listOf("nowClock", "nowMedia", "nowCalendar", "nowContacts", "nowApps", "@nowCards"),
             ),
@@ -927,13 +971,7 @@ class Looks(context: Context) {
      * with, so its layout doesn't change under it. Runs once.
      */
     fun adoptDefaults(upgrade: Boolean) {
-        if (
-            prefs.contains("defaults") &&
-                prefs.contains("defaults032") &&
-                prefs.contains("defaults0362") &&
-                prefs.contains("defaults0362Dock")
-        )
-            return
+        if (listOf("defaults", "defaults032", "defaults0362", "defaults0362Dock", "colors0362").all(prefs::contains)) return
         val e = prefs.edit()
         if (!prefs.contains("defaults")) {
             e.putString("defaults", "nova")
@@ -958,6 +996,12 @@ class Looks(context: Context) {
             e.putString("defaults0362Dock", "on")
             if (upgrade && !prefs.contains("dockIconSize")) e.putString("dockIconSize", "64")
         }
+        // 0.36.2: custom colours come in a light and a dark set; the one set from before is both. Also runs after
+        // restoring a backup from before, which lacks the marker.
+        if (!prefs.contains("colors0362")) {
+            e.putString("colors0362", "on")
+            nightColorCopy(prefs.all).forEach { (k, v) -> e.putString(k, v) }
+        }
         e.apply()
     }
 
@@ -978,16 +1022,23 @@ class Looks(context: Context) {
 
     fun remove(keys: List<String>) = prefs.edit().apply { keys.forEach(::remove) }.apply()
 
-    /** The user's colours ([COLOR_ROLES]) that are set. */
-    fun colors() =
-        COLOR_ROLES.mapNotNull { (k, _) ->
-                raw("c_$k")?.let { runCatching { android.graphics.Color.parseColor(it) }.getOrNull() }?.let { k to it }
+    /** The user's colours ([COLOR_ROLES], [SURFACE_ROLES]) set for the light look, or the dark one ([dark]). */
+    fun colors(dark: Boolean) =
+        (COLOR_ROLES + SURFACE_ROLES)
+            .mapNotNull { (k, _) ->
+                raw(colorKey(k, dark))
+                    ?.let { runCatching { android.graphics.Color.parseColor(it) }.getOrNull() }
+                    ?.let { k to it }
             }
             .toMap()
 
     fun str(key: String) = prefs.getString(key, null) ?: LOOKS_BY_KEY.getValue(key).default
 
     fun int(key: String) = LOOKS_BY_KEY.getValue(key).intOf(prefs.getString(key, null))
+
+    /** A night schedule time ([Choice.isSchedule]) in minutes after midnight; its default when unset or unreadable. */
+    fun minutes(key: String) =
+        scheduleMinutes(prefs.getString(key, null)) ?: scheduleMinutes(LOOKS_BY_KEY.getValue(key).default)!!
 
     fun on(key: String) = str(key) == "on"
 

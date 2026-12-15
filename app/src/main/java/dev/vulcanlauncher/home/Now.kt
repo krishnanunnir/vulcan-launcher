@@ -37,6 +37,7 @@ import dev.vulcanlauncher.settings.Reorder
 import dev.vulcanlauncher.settings.appSwitches
 import dev.vulcanlauncher.settings.askName
 import dev.vulcanlauncher.settings.moveItem
+import dev.vulcanlauncher.ui.Palette
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
@@ -200,6 +201,8 @@ fun MainActivity.showNow(slide: Boolean = true) {
 
 @SuppressLint("SetTextI18n", "ClickableViewAccessibility")
 private fun MainActivity.buildNow(): NowPanel {
+    // The page's own palette when it has a background in Custom colors: its theme, light or dark (T2-NO-06).
+    val m3 = surfacePalette("now")
     val pad = (16 * dp).toInt()
     val list =
         LinearLayout(this).apply {
@@ -228,7 +231,8 @@ private fun MainActivity.buildNow(): NowPanel {
                     )
         }
     fun text(s: CharSequence, size: Float = 15f) = text(s, size, m3.onSurface)
-    fun action(label: String, onClick: () -> Unit) = LinearLayout(this).apply { addView(tonalButton(label, onClick)) }
+    fun action(label: String, onClick: () -> Unit) =
+        LinearLayout(this).apply { addView(tonalButton(label, m3, onClick)) }
     fun ask(permission: String, why: String) =
         action(why) { requestPermissions(arrayOf(permission), MainActivity.REQ_PERMISSION) }
 
@@ -473,7 +477,7 @@ private fun MainActivity.buildNow(): NowPanel {
                     while (c.moveToNext() && row.childCount < 12) {
                         val look = ContactsContract.Contacts.getLookupUri(c.getLong(0), c.getString(1))
                         row.addView(
-                            contactView(c.getString(2) ?: "", c.getString(3)) {
+                            contactView(m3, c.getString(2) ?: "", c.getString(3)) {
                                 runCatching { startActivity(Intent(Intent.ACTION_VIEW, look)) }
                             },
                         )
@@ -497,7 +501,7 @@ private fun MainActivity.buildNow(): NowPanel {
         return card(
             getString(R.string.now_frequent),
             LinearLayout(this).apply {
-                val st = style("").let { IconStyle(it.sizePx * 3 / 4, false, it.labelSize, panelText, false, false) }
+                val st = style("").let { IconStyle(it.sizePx * 3 / 4, false, it.labelSize, m3.onSurface, false, false) }
                 top.forEach { app ->
                     addView(
                         IconView(
@@ -541,7 +545,7 @@ private fun MainActivity.buildNow(): NowPanel {
         val shownApps = c.children.mapNotNull { child -> resolve(child)?.let { child to it } }
         if (shownApps.isEmpty()) return null
         // Labels scaled with the icons: at full size, six to a row ran into each other.
-        val st = style("").let { IconStyle(it.sizePx * 3 / 4, true, it.labelSize * 3 / 4, panelText, false, false) }
+        val st = style("").let { IconStyle(it.sizePx * 3 / 4, true, it.labelSize * 3 / 4, m3.onSurface, false, false) }
         val rows =
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -651,7 +655,7 @@ private fun MainActivity.buildNow(): NowPanel {
         }
     }
 
-    return NowPanel(this).apply {
+    return NowPanel(this, m3).apply {
         // Nearly opaque: home's icons showing through made the cards hard to read.
         setBackgroundColor(m3.surface and 0xFFFFFF or 0xF5000000.toInt())
         isClickable = true
@@ -682,6 +686,7 @@ private const val RESIZE_HANDLE = "nowResizeHandle"
 @SuppressLint("ClickableViewAccessibility")
 private fun MainActivity.resizeNowCard(c: Item, info: android.appwidget.AppWidgetProviderInfo, frame: View) {
     val card = frame.parent as? LinearLayout ?: return
+    val m3 = (overlay?.view as? NowPanel)?.m3 ?: this.m3
     card.findViewWithTag<View>(RESIZE_HANDLE)?.let {
         card.removeView(it)
         return
@@ -776,7 +781,8 @@ fun MainActivity.pullNow(px: Float, vx: Float, end: Boolean): Boolean {
  * sharpening behind it; let go past a third of the width, or fling, and it closes, otherwise it springs back.
  */
 @SuppressLint("ViewConstructor")
-class NowPanel(private val a: MainActivity) : FrameLayout(a) {
+/** The Now page; [m3] is its own palette (surfacePalette). */
+class NowPanel(private val a: MainActivity, val m3: Palette) : FrameLayout(a) {
     private var anim: android.animation.ValueAnimator? = null
     private var settlingOpen = false
 
@@ -942,7 +948,7 @@ class NowPanel(private val a: MainActivity) : FrameLayout(a) {
     }
 }
 
-private fun MainActivity.contactView(name: String, photo: String?, onClick: () -> Unit) =
+private fun MainActivity.contactView(m3: Palette, name: String, photo: String?, onClick: () -> Unit) =
     LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL

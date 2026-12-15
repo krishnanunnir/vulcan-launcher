@@ -40,7 +40,8 @@
             "wallpaperScroll",
             "scrollEffect",
             "infiniteScroll",
-            "indicator"
+            "indicator",
+            "indicatorColor"
           ],
           "title": "Scrolling"
         },
@@ -1784,33 +1785,41 @@
             "10": "10:00",
             "21": "21:00"
           },
-          "description": "Look & feel.",
+          "description": "Look & feel. A time of day, \"22:30\", or a whole hour, \"22\".",
           "title": "Schedule end",
-          "enum": [
-            "0",
-            "1",
-            "2",
-            "3",
-            "4",
-            "5",
-            "6",
-            "7",
-            "8",
-            "9",
-            "10",
-            "11",
-            "12",
-            "13",
-            "14",
-            "15",
-            "16",
-            "17",
-            "18",
-            "19",
-            "20",
-            "21",
-            "22",
-            "23"
+          "anyOf": [
+            {
+              "enum": [
+                "0",
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9",
+                "10",
+                "11",
+                "12",
+                "13",
+                "14",
+                "15",
+                "16",
+                "17",
+                "18",
+                "19",
+                "20",
+                "21",
+                "22",
+                "23"
+              ]
+            },
+            {
+              "pattern": "^([01]?[0-9]|2[0-3]):[0-5][0-9]$",
+              "type": "string"
+            }
           ]
         },
         "folderFirstBig": {
@@ -1941,33 +1950,41 @@
             "10": "10:00",
             "21": "21:00"
           },
-          "description": "Look & feel.",
+          "description": "Look & feel. A time of day, \"22:30\", or a whole hour, \"22\".",
           "title": "Schedule start",
-          "enum": [
-            "0",
-            "1",
-            "2",
-            "3",
-            "4",
-            "5",
-            "6",
-            "7",
-            "8",
-            "9",
-            "10",
-            "11",
-            "12",
-            "13",
-            "14",
-            "15",
-            "16",
-            "17",
-            "18",
-            "19",
-            "20",
-            "21",
-            "22",
-            "23"
+          "anyOf": [
+            {
+              "enum": [
+                "0",
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9",
+                "10",
+                "11",
+                "12",
+                "13",
+                "14",
+                "15",
+                "16",
+                "17",
+                "18",
+                "19",
+                "20",
+                "21",
+                "22",
+                "23"
+              ]
+            },
+            {
+              "pattern": "^([01]?[0-9]|2[0-3]):[0-5][0-9]$",
+              "type": "string"
+            }
           ]
         },
         "dockBehindNav": {
@@ -2359,6 +2376,51 @@
             "dots",
             "line"
           ]
+        },
+        "indicatorColor": {
+          "default": "system",
+          "x-names": {
+            "#E53935": "Red",
+            "#9E9E9E": "Grey",
+            "#FB8C00": "Orange",
+            "#FFFFFF": "White",
+            "#00897B": "Teal",
+            "#D81B60": "Pink",
+            "system": "Same as labels",
+            "#3949AB": "Indigo",
+            "#212121": "Charcoal",
+            "#43A047": "Green",
+            "#1E88E5": "Blue",
+            "#FDD835": "Yellow",
+            "#000000": "Black",
+            "#8E24AA": "Purple"
+          },
+          "anyOf": [
+            {
+              "enum": [
+                "system",
+                "#FFFFFF",
+                "#000000",
+                "#9E9E9E",
+                "#212121",
+                "#E53935",
+                "#FB8C00",
+                "#FDD835",
+                "#43A047",
+                "#00897B",
+                "#1E88E5",
+                "#3949AB",
+                "#8E24AA",
+                "#D81B60"
+              ]
+            },
+            {
+              "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+              "type": "string"
+            }
+          ],
+          "description": "Home screen. Values: system (Same as labels), #FFFFFF (White), #000000 (Black), #9E9E9E (Grey), #212121 (Charcoal), #E53935 (Red), #FB8C00 (Orange), #FDD835 (Yellow), #43A047 (Green), #00897B (Teal), #1E88E5 (Blue), #3949AB (Indigo), #8E24AA (Purple), #D81B60 (Pink).",
+          "title": "Indicator color"
         },
         "defaultPage": {
           "default": "0",
@@ -5038,13 +5100,15 @@
             "#1E88E5": "Blue",
             "#FDD835": "Yellow",
             "#000000": "Black",
-            "#8E24AA": "Purple"
+            "#8E24AA": "Purple",
+            "wallpaper": "Wallpaper"
           },
           "anyOf": [
             {
               "enum": [
                 "appliance",
                 "system",
+                "wallpaper",
                 "amoled",
                 "#FFFFFF",
                 "#000000",
@@ -5066,7 +5130,7 @@
               "type": "string"
             }
           ],
-          "description": "Look & feel. Values: appliance (Appliance (warm grey, signal orange)), system (Wallpaper colors), amoled (AMOLED Black (wallpaper colours on black)), #FFFFFF (White), #000000 (Black), #9E9E9E (Grey), #212121 (Charcoal), #E53935 (Red), #FB8C00 (Orange), #FDD835 (Yellow), #43A047 (Green), #00897B (Teal), #1E88E5 (Blue), #3949AB (Indigo), #8E24AA (Purple), #D81B60 (Pink).",
+          "description": "Look & feel. Values: appliance (Appliance (warm grey, signal orange)), system (Wallpaper colors; System colors on Android 12+), wallpaper (Wallpaper), amoled (AMOLED Black (wallpaper colours on black)), #FFFFFF (White), #000000 (Black), #9E9E9E (Grey), #212121 (Charcoal), #E53935 (Red), #FB8C00 (Orange), #FDD835 (Yellow), #43A047 (Green), #00897B (Teal), #1E88E5 (Blue), #3949AB (Indigo), #8E24AA (Purple), #D81B60 (Pink).",
           "title": "Theme color"
         },
         "labelColor": {

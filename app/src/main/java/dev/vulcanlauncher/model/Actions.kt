@@ -313,12 +313,12 @@ fun searchUrl(engine: String, q: String): String? {
     }
 }
 
-/** Is it night? A schedule from [start] to [end] (hours) may wrap past midnight. */
-fun isNight(mode: NightMode, hour: Int, start: Int, end: Int, systemNight: Boolean) =
+/** Is it night at [minute] after midnight? A schedule from [start] to [end] (minutes) may wrap past midnight. */
+fun isNight(mode: NightMode, minute: Int, start: Int, end: Int, systemNight: Boolean) =
     when (mode) {
         NightMode.ON -> true
         NightMode.SYSTEM -> systemNight
-        NightMode.SCHEDULE -> if (start <= end) hour in start until end else hour >= start || hour < end
+        NightMode.SCHEDULE -> if (start <= end) minute in start until end else minute >= start || minute < end
         NightMode.OFF,
         NightMode.SUN -> false // sunset to sunrise is decided by isNightSun
     }

@@ -811,12 +811,13 @@ fun Item.toReadable(): JSONObject {
 }
 
 /**
- * Whether setting [this] can take [v]: one of its values, any #RRGGBB / #AARRGGBB colour, a custom icon shape, or a
- * page/app/shortcut/url action.
+ * Whether setting [this] can take [v]: one of its values, any #RRGGBB / #AARRGGBB colour, a custom icon shape, a night
+ * schedule time ("22:30"), or a page/app/shortcut/url action.
  */
 fun Choice.accepts(v: String) =
     v in values ||
         (key == "shape" && customCorners(v) != null) ||
+        (isSchedule && scheduleMinutes(v) != null) ||
         (COLOR_VALUES[0] in values && Regex("#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})").matches(v)) ||
         (action &&
             (Regex("page:[0-8]").matches(v) ||

@@ -62,7 +62,7 @@ fun SettingsActivity.nowPage(list: LinearLayout) {
                 refresh()
             }
             .apply { tag = master.key }
-    panel(list, null, listOf(masterRow))
+    panel(list, null, listOf(masterRow, colorsLink()))
 
     val cardRows = NOW_CARD_KEYS.map { key ->
         val c = choiceOf(key)!!

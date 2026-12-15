@@ -54,7 +54,7 @@ private val searchWorker = java.util.concurrent.Executors.newSingleThreadExecuto
 private val VIDEO_APPS = listOf("com.google.android.youtube", "app.revanced.android.youtube")
 
 /** What drawer search finds besides apps: contacts, a sum or a timer, app shortcuts and Android's settings pages. */
-internal class DrawerSearch(private val a: MainActivity) {
+internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vulcanlauncher.ui.Palette) {
     /** Bumped on every query: work for an older one is skipped, and its results are dropped. */
     @Volatile private var asked = 0
 
@@ -262,7 +262,7 @@ internal class DrawerSearch(private val a: MainActivity) {
     }
 
     private fun glyph(symbol: String? = null, text: String? = null) =
-        GlyphIcon(a.m3.primaryContainer, a.m3.onPrimaryContainer, text, symbol)
+        GlyphIcon(m3.primaryContainer, m3.onPrimaryContainer, text, symbol)
 
     /**
      * A quick answer as the first result: a sum or a conversion (tap to copy it), a timer or alarm, a number to call, a

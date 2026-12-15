@@ -62,13 +62,16 @@ import dev.vulcanlauncher.model.groupsFromJson
 import dev.vulcanlauncher.model.groupsToJson
 import dev.vulcanlauncher.model.importedLayout
 import dev.vulcanlauncher.model.isDock
+import dev.vulcanlauncher.model.isSchedule
 import dev.vulcanlauncher.model.mergedGroups
 import dev.vulcanlauncher.model.missingApps
 import dev.vulcanlauncher.model.name
+import dev.vulcanlauncher.model.scheduleName
 import dev.vulcanlauncher.settings.COLORS
 import dev.vulcanlauncher.settings.CONTRIBUTORS_PAGE
 import dev.vulcanlauncher.settings.ICON_PACK_PAGE
 import dev.vulcanlauncher.settings.badgesPage
+import dev.vulcanlauncher.settings.colorsLink
 import dev.vulcanlauncher.settings.colorsPage
 import dev.vulcanlauncher.settings.contributorsPage
 import dev.vulcanlauncher.settings.dockBackgroundRow
@@ -227,6 +230,7 @@ class SettingsActivity : VulcanActivity() {
         showPage(
             state?.getString("page") ?: intent.getStringExtra("page").orEmpty(),
             state?.getInt("scroll") ?: 0,
+            restoring = state != null,
             focus = if (state == null) intent.getStringExtra("focus") else null,
         )
         val openedName = if (state == null) intent.getStringExtra("opened") else state.getString("openedName")
@@ -410,7 +414,7 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
         "" -> search = settingsHome(list)
         BADGES -> badgesPage(list)
         NOW -> nowPage(list)
-        COLORS -> colorsPage(list)
+        COLORS -> colorsPage(list, restoring)
         ICON_PACK_PAGE -> iconPackPage(list)
         BACKUP -> backupPage(list)
         PERMISSIONS -> permissionsPage(list)
@@ -898,7 +902,7 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
             "searchBar+searchStyle+searchColor" -> homeSearchBarRow()
             "@pages" -> homePagesRow().apply { tag = "pages" }
             "@defaultPage" -> homeDefaultPageRow().apply { tag = "defaultPage" }
-            "indicator" -> homeIndicatorRow()
+            "indicator+indicatorColor" -> homeIndicatorRow()
             "scrollEffect" -> homeTransitionRow()
             "wallpaperScroll" -> homeWallpaperScrollRow()
             "widgetRadius+widgetPadding+widgetOverlap" -> homeWidgetFrameRow()
@@ -946,14 +950,7 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
                 }
             "@tabs" -> tabsLink()
             "@folders" -> foldersLink()
-            "@colors" ->
-                listItem(
-                    null,
-                    getString(R.string.custom_colors),
-                    resources.getQuantityString(R.plurals.custom_colors_set, looks.colors().size, looks.colors().size),
-                ) {
-                    showPage(COLORS)
-                }
+            "@colors" -> colorsLink()
             else -> byKey[key]?.let(::row)
         }?.apply { if (tag == null) tag = key }
     val sections = SECTIONS[group] ?: return panel(list, null, choices.map(::row))
@@ -981,6 +978,7 @@ internal fun SettingsActivity.swatch(c: Choice): View? {
                                 else -> m3.primary
                             }
                         "appliance" -> m3.signal
+                        "wallpaper" -> m3.primary
                         "amoled" -> 0xFF000000.toInt()
                         else -> looks.color(c.key)
                     },
@@ -1007,6 +1005,7 @@ internal fun SettingsActivity.valueName(c: Choice) =
         // Under the Appliance look, "system" on a housing-coloured part draws in the housing colour.
         m3.housing && looks[c] == "system" && c.key in listOf("dockColor", "searchColor", "folderColor") ->
             getString(R.string.housing_follows_theme)
+        c.isSchedule -> scheduleName(valueOf(c)) ?: valueOf(c)
         else -> valueOf(c).let { v -> choiceValueName(c, v).ifEmpty { getString(R.string.none) } }
     }
 
@@ -1591,7 +1590,7 @@ private fun SettingsActivity.permissionsPage(list: LinearLayout) {
                             },
                         )
                     }
-                else tonalButton(getString(p.offText), open)
+                else tonalButton(getString(p.offText), onClick = open)
             listItem(
                 symbol(p.icon, m3.onPrimaryContainer),
                 getString(p.title),
