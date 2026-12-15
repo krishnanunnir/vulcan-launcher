@@ -77,7 +77,9 @@ import dev.vulcanlauncher.settings.contributorsPage
 import dev.vulcanlauncher.settings.dockAfterLaunchRow
 import dev.vulcanlauncher.settings.dockBackgroundRow
 import dev.vulcanlauncher.settings.dockIconsLayoutRow
+import dev.vulcanlauncher.settings.drawerAnimRow
 import dev.vulcanlauncher.settings.drawerFastScrollRow
+import dev.vulcanlauncher.settings.drawerFrequentRow
 import dev.vulcanlauncher.settings.drawerGridIconsRow
 import dev.vulcanlauncher.settings.drawerSearchRow
 import dev.vulcanlauncher.settings.drawerSortRow
@@ -902,7 +904,7 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
             // Consolidated Home screen rows (HomeSheets.kt)
             "cols+rows+subgrid+pageMargin" -> homeGridPaddingRow()
             "iconSize+labels+labelSize+labelColor+labelFont+labelLines+labelShadow" -> homeIconsLabelsRow()
-            "searchBar+searchStyle+searchColor" -> homeSearchBarRow()
+            "searchBar+searchStyle+searchIcons+searchColor" -> homeSearchBarRow()
             "@pages" -> homePagesRow().apply { tag = "pages" }
             "@defaultPage" -> homeDefaultPageRow().apply { tag = "defaultPage" }
             "indicator+indicatorColor" -> homeIndicatorRow()
@@ -926,9 +928,11 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
             "dockAfterLaunch" -> dockAfterLaunchRow()
             // Consolidated App drawer rows (DrawerSheets.kt)
             "drawerStyle+drawerAlpha+drawerTheme" -> drawerStyleOpacityRow()
-            "drawerCols+drawerRows+drawerIconSize+drawerLabels+drawerLabelSize" -> drawerGridIconsRow()
+            "drawerCols+drawerRows+drawerGridLand+drawerIconSize+drawerLabels+drawerLabelSize" -> drawerGridIconsRow()
             "drawerSearch+pullToSearch+showKeyboard" -> drawerSearchRow()
+            "drawerAnim" -> drawerAnimRow()
             "drawerSort" -> drawerSortRow()
+            "frequent" -> drawerFrequentRow()
             "fastScroll" -> drawerFastScrollRow()
             // Consolidated Folders rows (FolderSheets.kt)
             "folderPreview+folderBg+folderClip+folderFirstBig+folderIconColor" -> folderIconRow()

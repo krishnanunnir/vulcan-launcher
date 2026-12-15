@@ -209,6 +209,21 @@ fun frequentApps(
         }
         .take(cols)
 
+/**
+ * The app shortcuts opened most, best first: the "shortcut:pkg/id/user" keys of [launches] whose app is [shown], but
+ * those [kept] out ("Don't suggest"). Nova's suggested shortcuts, under the frequent apps.
+ */
+fun frequentShortcuts(
+    launches: Map<String, Int>,
+    shown: (pkg: String, user: Long) -> Boolean,
+    kept: Set<String> = emptySet(),
+): List<String> =
+    launches
+        .filter { (k, n) -> n > 0 && k !in kept && shortcutAction(k)?.let { (p, _, u) -> shown(p, u) } == true }
+        .entries
+        .sortedByDescending { it.value }
+        .map { it.key }
+
 /** For each app key, the groups it's in, leaving out [except] (the group being edited). */
 fun groupsOfApps(groups: List<Group>, except: String?): Map<String, List<String>> =
     groups

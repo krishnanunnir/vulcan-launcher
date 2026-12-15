@@ -20,6 +20,8 @@ import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.SEARCH_ENGINES
 import dev.vulcanlauncher.model.SEARCH_ENGINE_NAMES
 import dev.vulcanlauncher.model.WIDGET_SLOT
+import dev.vulcanlauncher.model.accepts
+import dev.vulcanlauncher.model.choiceOf
 import dev.vulcanlauncher.model.isNightSun
 import dev.vulcanlauncher.model.removeApps
 import dev.vulcanlauncher.model.searchUrl
@@ -221,6 +223,15 @@ class OfflineFeaturesTest {
         assertEquals(SEARCH_ENGINES.size, SEARCH_ENGINE_NAMES.size)
         assertNull(searchUrl("browser", "x"))
         assertEquals("https://duckduckgo.com/?q=a+b%26c", searchUrl("duckduckgo", "a b&c"))
+        // A custom engine: the query, encoded, goes where %s is; only a web address holding %s counts.
+        assertEquals("https://kagi.com/search?q=a+b%26c", searchUrl("url:https://kagi.com/search?q=%s", "a b&c"))
+        assertNull(searchUrl("url:https://kagi.com/search", "x"))
+        assertNull(searchUrl("url:javascript:alert(%s)", "x"))
+        assertNull(searchUrl("url:intent://x/%s", "x"))
+        val engine = choiceOf("searchEngine")!!
+        assertTrue(engine.accepts("url:https://kagi.com/search?q=%s"))
+        assertFalse(engine.accepts("url:file:///sdcard/%s"))
+        assertFalse(choiceOf("drawerSort")!!.accepts("url:https://kagi.com/search?q=%s"))
     }
 
     @Test

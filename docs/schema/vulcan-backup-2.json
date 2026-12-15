@@ -31,6 +31,7 @@
           "keys": [
             "searchBar",
             "searchStyle",
+            "searchIcons",
             "searchColor"
           ],
           "title": "Search"
@@ -141,6 +142,7 @@
             "drawerStyle",
             "drawerCols",
             "drawerRows",
+            "drawerGridLand",
             "drawerIconSize",
             "drawerLabels",
             "drawerLabelSize",
@@ -151,7 +153,8 @@
         {
           "keys": [
             "drawerTheme",
-            "drawerAlpha"
+            "drawerAlpha",
+            "drawerAnim"
           ],
           "title": "Colors"
         },
@@ -162,7 +165,8 @@
             "frequent",
             "pullToSearch",
             "showKeyboard",
-            "fastScroll"
+            "fastScroll",
+            "drawerInfinite"
           ],
           "title": "App drawer"
         },
@@ -1184,6 +1188,124 @@
             "12"
           ]
         },
+        "drawerGridLand": {
+          "default": "auto",
+          "description": "App drawer. Values: auto (Automatic: the portrait grid fitted to the landscape screen) or COLSxROWS, 3-12 columns and 2-12 rows, used in landscape only.",
+          "title": "Landscape grid",
+          "enum": [
+            "auto",
+            "3x2",
+            "3x3",
+            "3x4",
+            "3x5",
+            "3x6",
+            "3x7",
+            "3x8",
+            "3x9",
+            "3x10",
+            "3x11",
+            "3x12",
+            "4x2",
+            "4x3",
+            "4x4",
+            "4x5",
+            "4x6",
+            "4x7",
+            "4x8",
+            "4x9",
+            "4x10",
+            "4x11",
+            "4x12",
+            "5x2",
+            "5x3",
+            "5x4",
+            "5x5",
+            "5x6",
+            "5x7",
+            "5x8",
+            "5x9",
+            "5x10",
+            "5x11",
+            "5x12",
+            "6x2",
+            "6x3",
+            "6x4",
+            "6x5",
+            "6x6",
+            "6x7",
+            "6x8",
+            "6x9",
+            "6x10",
+            "6x11",
+            "6x12",
+            "7x2",
+            "7x3",
+            "7x4",
+            "7x5",
+            "7x6",
+            "7x7",
+            "7x8",
+            "7x9",
+            "7x10",
+            "7x11",
+            "7x12",
+            "8x2",
+            "8x3",
+            "8x4",
+            "8x5",
+            "8x6",
+            "8x7",
+            "8x8",
+            "8x9",
+            "8x10",
+            "8x11",
+            "8x12",
+            "9x2",
+            "9x3",
+            "9x4",
+            "9x5",
+            "9x6",
+            "9x7",
+            "9x8",
+            "9x9",
+            "9x10",
+            "9x11",
+            "9x12",
+            "10x2",
+            "10x3",
+            "10x4",
+            "10x5",
+            "10x6",
+            "10x7",
+            "10x8",
+            "10x9",
+            "10x10",
+            "10x11",
+            "10x12",
+            "11x2",
+            "11x3",
+            "11x4",
+            "11x5",
+            "11x6",
+            "11x7",
+            "11x8",
+            "11x9",
+            "11x10",
+            "11x11",
+            "11x12",
+            "12x2",
+            "12x3",
+            "12x4",
+            "12x5",
+            "12x6",
+            "12x7",
+            "12x8",
+            "12x9",
+            "12x10",
+            "12x11",
+            "12x12"
+          ]
+        },
         "drawerLabels": {
           "default": "on",
           "x-names": {
@@ -1302,19 +1424,38 @@
             "100"
           ]
         },
+        "drawerAnim": {
+          "default": "slide",
+          "x-names": {
+            "slide": "Slide up",
+            "zoom": "Zoom",
+            "fade": "Fade"
+          },
+          "description": "App drawer. Values: slide (Slide up), zoom (Zoom), fade (Fade).",
+          "title": "Open animation",
+          "enum": [
+            "slide",
+            "zoom",
+            "fade"
+          ]
+        },
         "tabBar": {
           "default": "wrap",
           "x-names": {
             "scroll": "Scroll",
             "wrap": "Wrap",
-            "equal": "Equal"
+            "equal": "Equal",
+            "underline": "Underline",
+            "off": "Hidden"
           },
-          "description": "Drawer tabs. Values: scroll (Scroll), wrap (Wrap), equal (Equal).",
+          "description": "Drawer tabs. Values: scroll (Scroll), wrap (Wrap), equal (Equal), underline (Underline), off (Hidden).",
           "title": "Tab bar",
           "enum": [
             "scroll",
             "wrap",
-            "equal"
+            "equal",
+            "underline",
+            "off"
           ]
         },
         "isolateTabs": {
@@ -3630,6 +3771,26 @@
           "description": "App drawer. Values: on (On), off (Off).",
           "title": "Fast scrollbar"
         },
+        "drawerInfinite": {
+          "default": "off",
+          "x-names": {
+            "off": "Off",
+            "on": "On"
+          },
+          "anyOf": [
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
+          ],
+          "description": "App drawer. Values: on (On), off (Off). From the last tab or page back to the first.",
+          "title": "Infinite scroll"
+        },
         "nowMedia": {
           "default": "on",
           "x-names": {
@@ -4657,21 +4818,23 @@
           "default": "on",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "Apps",
+            "shortcuts": "Apps and shortcuts"
           },
           "anyOf": [
             {
               "enum": [
+                "off",
                 "on",
-                "off"
+                "shortcuts"
               ]
             },
             {
               "type": "boolean"
             }
           ],
-          "description": "App drawer. Values: on (On), off (Off).",
-          "title": "Frequently used apps row"
+          "description": "App drawer. Values: off (Off), on (Apps), shortcuts (Apps and shortcuts).",
+          "title": "Frequently used"
         },
         "homeFirst": {
           "default": "on",
@@ -4961,6 +5124,43 @@
             "pill"
           ]
         },
+        "searchIcons": {
+          "default": "search:voice",
+          "description": "Home screen. Values: logo:buttons. The logo is search (Magnifier), vulcan (Vulcan) or none; then up to two buttons, comma-separated in order, of voice (Voice search), assistant (Assistant) and drawer (App drawer).",
+          "title": "Search bar icons",
+          "enum": [
+            "search:",
+            "search:voice",
+            "search:assistant",
+            "search:drawer",
+            "search:voice,assistant",
+            "search:voice,drawer",
+            "search:assistant,voice",
+            "search:assistant,drawer",
+            "search:drawer,voice",
+            "search:drawer,assistant",
+            "vulcan:",
+            "vulcan:voice",
+            "vulcan:assistant",
+            "vulcan:drawer",
+            "vulcan:voice,assistant",
+            "vulcan:voice,drawer",
+            "vulcan:assistant,voice",
+            "vulcan:assistant,drawer",
+            "vulcan:drawer,voice",
+            "vulcan:drawer,assistant",
+            "none:",
+            "none:voice",
+            "none:assistant",
+            "none:drawer",
+            "none:voice,assistant",
+            "none:voice,drawer",
+            "none:assistant,voice",
+            "none:assistant,drawer",
+            "none:drawer,voice",
+            "none:drawer,assistant"
+          ]
+        },
         "cols": {
           "default": "5",
           "description": "Home screen.",
@@ -5005,16 +5205,24 @@
             "brave": "Brave Search",
             "bing": "Bing"
           },
-          "description": "Search. Values: browser (Default web search app), google (Google), duckduckgo (DuckDuckGo), bing (Bing), startpage (Startpage), ecosia (Ecosia), brave (Brave Search).",
+          "description": "Search. Values: browser (Default web search app), google (Google), duckduckgo (DuckDuckGo), bing (Bing), startpage (Startpage), ecosia (Ecosia), brave (Brave Search), or url: and a web address with %s where the words go (url:https://example.com/?q=%s).",
           "title": "Web search with",
-          "enum": [
-            "browser",
-            "google",
-            "duckduckgo",
-            "bing",
-            "startpage",
-            "ecosia",
-            "brave"
+          "anyOf": [
+            {
+              "enum": [
+                "browser",
+                "google",
+                "duckduckgo",
+                "bing",
+                "startpage",
+                "ecosia",
+                "brave"
+              ]
+            },
+            {
+              "pattern": "^url:https?://\\S*%s\\S*$",
+              "type": "string"
+            }
           ]
         },
         "g_doubleTapUp": {

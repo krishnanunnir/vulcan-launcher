@@ -39,6 +39,12 @@
     <string name="wallpaperScroll_reverse">Reverse</string>
     <string name="set_searchBar">Search bar</string>
     <string name="set_searchStyle">Search bar shape</string>
+    <string name="set_searchIcons">Search bar icons</string>
+    <string name="search_logo">Logo</string>
+    <string name="search_logo_search">Magnifier</string>
+    <string name="search_logo_vulcan">Vulcan</string>
+    <string name="search_buttons">Buttons</string>
+    <string name="search_buttons_info">Up to two, at the end, in the order you tap them</string>
     <string name="searchStyle_rect">Rectangle</string>
     <string name="searchStyle_rounded">Rounded</string>
     <string name="searchStyle_pill">Pill</string>
@@ -102,8 +108,21 @@
     <string name="drawerStyle_grid">Vertical grid</string>
     <string name="drawerStyle_list">List</string>
     <string name="drawerStyle_pages">Horizontal pages</string>
+    <string name="drawerStyle_pages_info">Sideways pages that turn like home\'s</string>
     <string name="set_drawerCols">Columns</string>
     <string name="set_drawerRows">Rows</string>
+    <string name="set_drawerGridLand">Landscape grid</string>
+    <string name="drawer_grid_portrait">Portrait</string>
+    <string name="drawer_grid_landscape">Landscape</string>
+    <string name="drawer_grid_land_auto">Automatic</string>
+    <string name="drawer_grid_land_auto_info">%1$d × %2$d, from the portrait grid</string>
+    <string name="drawer_grid_land_portrait">Only used when Screen orientation is Auto or Landscape</string>
+    <string name="set_drawerAnim">Open animation</string>
+    <string name="drawerAnim_slide">Slide up</string>
+    <string name="drawerAnim_zoom">Zoom</string>
+    <string name="drawerAnim_fade">Fade</string>
+    <string name="set_drawerInfinite">Infinite scroll</string>
+    <string name="set_drawerInfinite_info">From the last tab or page back to the first</string>
     <string name="set_drawerIconSize">Icon size</string>
     <string name="set_drawerLabels">Labels</string>
     <string name="set_drawerTheme">Panel theme (drawer, menus, settings)</string>
@@ -112,7 +131,9 @@
     <string name="drawerTheme_light">Light</string>
     <string name="set_drawerAlpha">Background opacity</string>
     <string name="set_drawerSort">Sort apps</string>
-    <string name="set_frequent">Frequently used apps row</string>
+    <string name="set_frequent">Frequently used</string>
+    <string name="frequent_apps">Apps</string>
+    <string name="frequent_shortcuts">Apps and shortcuts</string>
     <string name="set_showKeyboard">Show keyboard when opened</string>
     <string name="set_pullToSearch">Pull down to search</string>
     <string name="set_pullToSearch_info">Instead of closing</string>
@@ -270,6 +291,11 @@
     <string name="engine_startpage">Startpage</string>
     <string name="engine_ecosia">Ecosia</string>
     <string name="engine_brave">Brave Search</string>
+    <string name="engine_custom">Custom…</string>
+    <string name="engine_custom_title">Your own search</string>
+    <string name="engine_custom_hint" formatted="false">https://example.com/search?q=%s</string>
+    <string name="engine_custom_info" formatted="false">The web address of a search, with %s where the words go. Vulcan never opens it itself: your browser does.</string>
+    <string name="engine_custom_invalid" formatted="false">Needs http:// or https:// and %s</string>
     <string name="night_off">Off</string>
     <string name="night_on">Always on</string>
     <string name="night_system">Follow system</string>
@@ -563,6 +589,11 @@
     <string name="apk_saved">Saved %1$s</string>
     <string name="apk_not_saved">Couldn\'t save %1$s</string>
     <string name="dont_suggest">Don\'t suggest</string>
+    <string name="more_apps">More apps</string>
+    <plurals name="more_apps_count">
+        <item quantity="one">%d more app</item>
+        <item quantity="other">%d more apps</item>
+    </plurals>
     <string name="not_suggested">%1$s won\'t be suggested</string>
     <string name="suggest_again">Suggest again</string>
     <string name="work_app">%1$s (work)</string>
@@ -1232,6 +1263,14 @@
     <string name="dockAfterLaunch_needs_toggle">Close dock needs a gesture set to Toggle dock, or the dock would stay hidden</string>
     <string name="dock_infinite_single_page">Add a second dock page to wrap around</string>
     <string name="tab_bar_equal">Equal</string>
+    <string name="tab_bar_underline">Underline</string>
+    <string name="tab_bar_off">Hidden</string>
+    <string name="tab_bar_scroll_info">One row that scrolls</string>
+    <string name="tab_bar_wrap_info">As many rows as it needs</string>
+    <string name="tab_bar_equal_info">Same width, shared out</string>
+    <string name="tab_bar_underline_info">Plain names, a line under the open tab</string>
+    <string name="tab_bar_off_info">Swipe sideways to change tabs</string>
+    <string name="isolate_tabs_bar_hidden">Off while the tab bar is hidden: swiping is the only way between tabs</string>
     <string name="set_isolateTabs">Isolate tabs</string>
     <string name="set_isolateTabs_info">Switch tabs only by tapping the tab bar, not by swiping sideways</string>
 </resources>

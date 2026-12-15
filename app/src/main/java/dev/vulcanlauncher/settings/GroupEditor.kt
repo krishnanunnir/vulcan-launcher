@@ -22,6 +22,7 @@ import dev.vulcanlauncher.drawer.DrawerTabs
 import dev.vulcanlauncher.drawer.MIN_EQUAL_TAB_DP
 import dev.vulcanlauncher.drawer.drawerGridCols
 import dev.vulcanlauncher.drawer.drawerGridRows
+import dev.vulcanlauncher.drawer.underlineTab
 import dev.vulcanlauncher.home.FolderIcon
 import dev.vulcanlauncher.home.MAX_FOLDER_PREVIEW
 import dev.vulcanlauncher.home.resolveFolderIconTint
@@ -37,6 +38,7 @@ import dev.vulcanlauncher.model.CAT_FINANCE
 import dev.vulcanlauncher.model.CAT_HEALTH
 import dev.vulcanlauncher.model.CAT_SHOPPING
 import dev.vulcanlauncher.model.CAT_TOOLS
+import dev.vulcanlauncher.model.Choice
 import dev.vulcanlauncher.model.DRAWER_FOLDERS
 import dev.vulcanlauncher.model.DrawerSort
 import dev.vulcanlauncher.model.DrawerStyle
@@ -51,6 +53,7 @@ import dev.vulcanlauncher.model.WORK_HIDDEN
 import dev.vulcanlauncher.model.allTabColor
 import dev.vulcanlauncher.model.allTabName
 import dev.vulcanlauncher.model.arranged
+import dev.vulcanlauncher.model.choiceName
 import dev.vulcanlauncher.model.drawerOrdering
 import dev.vulcanlauncher.model.drawerStyle
 import dev.vulcanlauncher.model.folderOrderKey
@@ -706,8 +709,104 @@ fun SettingsActivity.foldersLink(): View {
     }
 }
 
+/** The tab bar's styles, each with a line on what it does and a small drawing of the bar. */
+private fun SettingsActivity.tabBarSheet(c: Choice) {
+    val infos =
+        mapOf(
+            "scroll" to R.string.tab_bar_scroll_info,
+            "wrap" to R.string.tab_bar_wrap_info,
+            "equal" to R.string.tab_bar_equal_info,
+            "underline" to R.string.tab_bar_underline_info,
+            "off" to R.string.tab_bar_off_info,
+        )
+    var dlg: android.app.AlertDialog? = null
+    val items =
+        c.values.mapIndexed { i, v ->
+            VisualRadioItem(
+                choiceName(c, i),
+                infos[v]?.let(::getString),
+                canvasDrawable(44f, 28f) { canvas, w, h -> drawTabBarThumb(canvas, w, h, v) },
+            )
+        }
+    val list =
+        visualRadioList(items, c.values.indexOf(looks[c]).coerceAtLeast(0)) { i ->
+            looks[c] = c.values[i]
+            dlg?.dismiss()
+            changed()
+        }
+    dlg = compositeSheet(c.title, list, staged = false)
+}
+
+/** A tab bar in miniature: names as short bars, the open one filled (or underlined), over a few rows of apps. */
+private fun SettingsActivity.drawTabBarThumb(canvas: android.graphics.Canvas, w: Float, h: Float, mode: String) {
+    val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    val r = android.graphics.RectF()
+    val pad = 4 * dp
+    val chipH = 6 * dp
+    val gap = 2 * dp
+    // Chip widths as fractions of the bar: names of different lengths, or equal shares.
+    val widths =
+        when (mode) {
+            "equal",
+            "underline" -> List(3) { (w - 2 * pad - 2 * gap) / 3 }
+            "wrap" -> listOf(0.34f, 0.26f, 0.3f, 0.4f).map { it * (w - 2 * pad) }
+            else -> listOf(0.34f, 0.3f, 0.4f).map { it * (w - 2 * pad) }
+        }
+    var x = pad
+    var y = pad
+    if (mode != "off")
+        widths.forEachIndexed { i, cw ->
+            if (x > pad && x + cw > w - pad && mode == "wrap") {
+                x = pad
+                y += chipH + gap
+            }
+            r.set(x, y, x + cw, y + chipH)
+            when {
+                i == 0 && mode == "underline" -> {
+                    p.color = m3.onSurface
+                    canvas.drawRect(r.left, r.bottom - 1.5f * dp, r.right, r.bottom, p)
+                    p.color = m3.onSurfaceVariant
+                    canvas.drawRoundRect(
+                        r.left + 3 * dp,
+                        r.top + 2 * dp,
+                        r.right - 3 * dp,
+                        r.top + 3.5f * dp,
+                        dp,
+                        dp,
+                        p,
+                    )
+                }
+                i == 0 -> {
+                    p.color = m3.on
+                    canvas.drawRoundRect(r, 3 * dp, 3 * dp, p)
+                }
+                else -> {
+                    p.color = m3.outline
+                    canvas.drawRoundRect(
+                        r.left + 3 * dp,
+                        r.top + 2 * dp,
+                        r.right - 3 * dp,
+                        r.top + 3.5f * dp,
+                        dp,
+                        dp,
+                        p,
+                    )
+                }
+            }
+            x += cw + gap
+        }
+    // The apps below: a row or two of dots.
+    p.color = m3.outlineVariant
+    val top = if (mode == "off") pad else y + chipH + 3 * dp
+    var rowY = top
+    while (rowY + 3 * dp <= h - pad / 2) {
+        for (c in 0 until 4) canvas.drawCircle(pad + (c + 0.5f) * (w - 2 * pad) / 4, rowY + 1.5f * dp, 1.6f * dp, p)
+        rowY += 6 * dp
+    }
+}
+
 /**
- * The drawer's tabs: a preview of the tab bar with its Scroll or Wrap choice, then every tab in bar order. Each can be
+ * The drawer's tabs: a preview of the tab bar, its style and Isolate tabs, then every tab in bar order. Each can be
  * shown or hidden and opens its editor; user tabs drag to reorder and slide away to delete.
  */
 fun SettingsActivity.tabsPage(list: LinearLayout) {
@@ -719,7 +818,8 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
     val workShown = workTabShown()
     val tabBarMode = looks.str("tabBar")
     val wrap = tabBarMode == "wrap"
-    val equal = tabBarMode == "equal"
+    val equal = tabBarMode == "equal" || tabBarMode == "underline"
+    val underline = tabBarMode == "underline"
     fun choice(key: String) = LOOKS.first { it.key == key }
 
     // The bar as the drawer will show it, selected tab first.
@@ -748,73 +848,76 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
                 val p = (8 * dp).toInt()
                 setPadding(p, p, p, p)
                 // All apps' own colour when it leads; any other first tab shows the theme's fill, as before.
-                val fill =
-                    allTabColor()?.takeIf { allShown }?.let { runCatching { Color.parseColor(it) }.getOrNull() }
-                        ?: drawerTabFill()
+                val own = allTabColor()?.takeIf { allShown }?.let { runCatching { Color.parseColor(it) }.getOrNull() }
+                val fill = own ?: drawerTabFill()
                 shownNames.forEachIndexed { i, n ->
                     val on = i == 0
+                    val ink = if (underline) m3.onSurface else onColor(fill)
                     addView(
-                        text(n, 13f, if (on) onColor(fill) else m3.onSurfaceVariant, medium = true).apply {
+                        text(n, 13f, if (on) ink else m3.onSurfaceVariant, medium = true).apply {
                             gravity = Gravity.CENTER
                             setSingleLine()
                             ellipsize = android.text.TextUtils.TruncateAt.END
                             val hPad = ((if (equal) 6 else 12) * dp).toInt()
                             setPadding(hPad, 0, hPad, 0)
-                            background = if (on) rounded(fill, 8 * dp) else null
+                            background =
+                                when {
+                                    !on -> null
+                                    underline -> underlineTab(own ?: m3.onSurface, (2 * dp).toInt())
+                                    else -> rounded(fill, 8 * dp)
+                                }
                         },
                     )
                 }
             }
-    val tabBarValues = listOf("scroll", "wrap", "equal")
+    val tabBarChoice = choice("tabBar")
     val preview =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            tag = "tabBar"
-            setPadding((16 * dp).toInt(), (16 * dp).toInt(), (16 * dp).toInt(), (16 * dp).toInt())
-            // Scroll / Equal: one row inside HorizontalScrollView; wrap: every tab.
+            setPadding((16 * dp).toInt(), (16 * dp).toInt(), (16 * dp).toInt(), (8 * dp).toInt())
+            // Scroll / Equal / Underline: one row inside HorizontalScrollView; wrap: every tab; hidden: no bar.
             addView(
-                if (wrap) bar
-                else
-                    android.widget.HorizontalScrollView(context).apply {
-                        isHorizontalScrollBarEnabled = false
-                        isFillViewport = true
-                        addView(bar)
-                    },
-                LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = (16 * dp).toInt() },
-            )
-            addView(
-                segmented(
-                        listOf(
-                            getString(R.string.tab_bar_scroll),
-                            getString(R.string.tab_bar_wrap),
-                            getString(R.string.tab_bar_equal),
-                        ),
-                        tabBarValues.indexOf(tabBarMode).coerceAtLeast(0),
-                    ) {
-                        looks[choice("tabBar")] = tabBarValues[it]
-                        changed()
-                    }
-                    .apply { contentDescription = getString(R.string.set_tabBar) },
+                when {
+                    tabBarMode == "off" ->
+                        text(getString(R.string.tab_bar_off_info), 13f, m3.onSurfaceVariant).apply {
+                            gravity = Gravity.CENTER
+                            minHeight = (48 * dp).toInt()
+                            background = rounded(m3.surface, 12 * dp)
+                        }
+                    wrap -> bar
+                    else ->
+                        android.widget.HorizontalScrollView(context).apply {
+                            isHorizontalScrollBarEnabled = false
+                            isFillViewport = true
+                            addView(bar)
+                        }
+                },
+                LinearLayout.LayoutParams(-1, -2),
             )
         }
-    val isolateChoice = choice("isolateTabs")
-    val isolateToggle = Toggle(this, looks.on("isolateTabs"))
-    val isolateRow =
+    val tabBarRow =
         listItem(
                 null,
-                getString(isolateChoice.title),
-                getString(isolateChoice.info),
-                trailing = isolateToggle,
+                getString(tabBarChoice.title),
+                choiceName(tabBarChoice, tabBarChoice.values.indexOf(tabBarMode).coerceAtLeast(0)),
             ) {
-                isolateToggle.checked = !isolateToggle.checked
-                looks[isolateChoice] = if (isolateToggle.checked) "on" else "off"
+                tabBarSheet(tabBarChoice)
+            }
+            .apply { tag = "tabBar" }
+    val isolateChoice = choice("isolateTabs")
+    // With no tab bar, swiping is the only way between tabs, so isolating them is off and says why.
+    val isolateRow =
+        sheetToggle(
+                title = getString(isolateChoice.title),
+                summary = getString(if (tabBarMode == "off") R.string.isolate_tabs_bar_hidden else isolateChoice.info),
+                checked = looks.on("isolateTabs") && tabBarMode != "off",
+                enabled = tabBarMode != "off",
+            ) { on ->
+                looks[isolateChoice] = if (on) "on" else "off"
                 changed()
             }
-            .apply {
-                readAsSwitch(isolateToggle)
-                tag = "isolateTabs"
-            }
-    panel(list, null, listOf(preview, isolateRow))
+            .apply { tag = "isolateTabs" }
+    panel(list, null, listOf(preview, tabBarRow, isolateRow))
 
     fun row(title: CharSequence, summary: String?, shown: Boolean, onEye: () -> Unit, onClick: ((View) -> Unit)?) =
         listItem(

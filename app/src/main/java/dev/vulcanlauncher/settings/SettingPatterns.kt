@@ -46,7 +46,7 @@ import kotlin.math.roundToInt
  */
 
 /** Applies a [android.widget.RadioButton] accessibility delegate with [selected] checked state. */
-internal fun View.radioAccessibility(selected: Boolean) {
+internal fun View.radioAccessibility(selected: Boolean, checkBox: Boolean = false) {
     isSelected = selected
     accessibilityDelegate =
         object : View.AccessibilityDelegate() {
@@ -55,7 +55,8 @@ internal fun View.radioAccessibility(selected: Boolean) {
                 info: android.view.accessibility.AccessibilityNodeInfo,
             ) {
                 super.onInitializeAccessibilityNodeInfo(v, info)
-                info.className = android.widget.RadioButton::class.java.name
+                info.className =
+                    (if (checkBox) android.widget.CheckBox::class.java else android.widget.RadioButton::class.java).name
                 info.isCheckable = true
                 info.isChecked = selected
             }
@@ -327,7 +328,8 @@ private class ChipFlow(context: android.content.Context, private val hGap: Int, 
 
 /**
  * Pattern #05: Wrapping choice chips (4–7 text options, safe for German & Russian). Optional [footer] lets callers
- * reveal a contextual row underneath (e.g. Arrange apps when Manual is active).
+ * reveal a contextual row underneath (e.g. Arrange apps when Manual is active). [picked] makes it a several-of chips
+ * row: those chips show selected, and [chosen] is ignored.
  */
 fun SettingsActivity.wrappingChipsRow(
     title: CharSequence,
@@ -337,6 +339,7 @@ fun SettingsActivity.wrappingChipsRow(
     footer: View? = null,
     /** Options greyed out on their own (the footer says why). */
     disabled: Set<Int> = emptySet(),
+    picked: Set<Int>? = null,
     onPick: (Int) -> Unit,
 ): View =
     LinearLayout(this).apply {
@@ -350,7 +353,7 @@ fun SettingsActivity.wrappingChipsRow(
         )
         val flow = ChipFlow(context, (8 * dp).roundToInt(), (8 * dp).roundToInt())
         options.forEachIndexed { i, label ->
-            val selected = i == chosen
+            val selected = picked?.contains(i) ?: (i == chosen)
             val enabled = enabled && i !in disabled
             val bg =
                 when {
@@ -378,7 +381,7 @@ fun SettingsActivity.wrappingChipsRow(
                         isEnabled = enabled
                         // An unpicked chip already looks like this, so one greyed out on its own also fades.
                         if (i in disabled) alpha = 0.38f
-                        radioAccessibility(selected)
+                        radioAccessibility(selected, checkBox = picked != null)
                         setOnClickListener {
                             if (enabled) {
                                 tick()

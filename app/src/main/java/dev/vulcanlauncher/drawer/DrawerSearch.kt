@@ -84,6 +84,31 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
         }
     }
 
+    /**
+     * The frequent row's suggested shortcuts: [codes] best first, looked up off the UI thread (binder calls and icon
+     * decoding). [done] gets, on the UI thread, up to three that their apps still offer, each with its code.
+     */
+    fun suggestedShortcuts(codes: List<String>, iconPx: Int, done: (List<Pair<String, Drawer.Entry.ActionE>>) -> Unit) {
+        searchWorker.execute {
+            val found =
+                codes
+                    .asSequence()
+                    .mapNotNull { code -> a.repo.shortcutOf(code)?.let { code to it } }
+                    .take(3)
+                    .map { (code, s) ->
+                        code to
+                            Drawer.Entry.ActionE(
+                                s.shortLabel.toString(),
+                                flatIcon(a, a.repo.shortcutIcon(s), iconPx),
+                            ) { v ->
+                                a.startShortcut(s.`package`, s.id, s.userHandle, v)
+                            }
+                    }
+                    .toList()
+            a.runOnUiThread { done(found) }
+        }
+    }
+
     /** Up to four matching contacts, when contact search is on and the user granted access. Off the UI thread. */
     private fun contacts(q: String): List<Drawer.Entry> {
         if (!a.looks.on("contactSearch") || !a.granted(android.Manifest.permission.READ_CONTACTS)) return emptyList()

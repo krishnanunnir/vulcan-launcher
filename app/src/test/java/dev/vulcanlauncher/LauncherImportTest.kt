@@ -40,6 +40,7 @@ import dev.vulcanlauncher.importer.novaIcon
 import dev.vulcanlauncher.importer.novaIconPack
 import dev.vulcanlauncher.importer.novaLooks
 import dev.vulcanlauncher.importer.novaRows
+import dev.vulcanlauncher.importer.novaSearchIcons
 import dev.vulcanlauncher.importer.octopiGestures
 import dev.vulcanlauncher.importer.prefValues
 import dev.vulcanlauncher.importer.protoFields
@@ -286,6 +287,56 @@ class LauncherImportTest {
             set,
         )
         assertEquals(1, left) // Lens; the empty one is Nova's "none", left as Vulcan has it
+    }
+
+    @Test
+    fun novaDrawerExtrasAndSearchBarIcons() {
+        assertEquals(
+            mapOf(
+                "drawerAnim" to "zoom",
+                "drawerInfinite" to "on",
+                "frequent" to "shortcuts",
+                "tabBar" to "underline",
+                "fillFromBottom" to "controls",
+                "drawerGridLand" to "7x3",
+                "searchIcons" to "vulcan:assistant",
+            ),
+            novaLooks(
+                mapOf(
+                    "drawer_animation" to "ZOOM",
+                    "drawer_infinite_scroll" to "true",
+                    "drawer_predictive_shortcuts" to "true",
+                    "drawer_tabbar_position" to "BOTTOM",
+                    "drawer_tab_style" to "CLASSIC",
+                    "drawer_grid" to "6x5",
+                    "drawer_grid_land" to "3x7",
+                    "desktop_searchbar_style" to "{false:false:#f0dce2f9:0.5}:true:{APP_SEARCH}:{{ASSIST}:{WEATHER}}",
+                ),
+            ),
+        )
+        // Hidden tabs win over their style; chips need the apps row; Nova's untouched landscape grid stays automatic.
+        assertEquals(
+            mapOf("tabBar" to "off", "frequent" to "off"),
+            novaLooks(
+                mapOf(
+                    "drawer_tabbar_position" to "NONE",
+                    "drawer_tab_style" to "CLASSIC",
+                    "drawer_predictive_apps" to "false",
+                    "drawer_predictive_shortcuts" to "true",
+                    "drawer_grid" to "6x5",
+                    "drawer_grid_land" to "5x6",
+                ),
+            ),
+        )
+        assertEquals(
+            "search:voice,drawer",
+            novaSearchIcons(
+                "{false:true:#ffdce2f9:1.0}:false:{{APP_SEARCH:{android.resource://x/drawable/ic_qsb_fatter_search}}}:" +
+                    "{{VOICE_SEARCH}:{APP_DRAWER}:{ASSIST}}",
+            ),
+        )
+        assertEquals("none:", novaSearchIcons("{a:b}:false:{}:{}"))
+        assertEquals(null, novaSearchIcons("{false:false}"))
     }
 
     @Test
@@ -1066,8 +1117,9 @@ class LauncherImportTest {
                 // One dock page: Remember position off has no first page to go back to.
                 "dockAfterLaunch" to "stay",
                 "dragZoom" to "off",
+                "drawerInfinite" to "off",
                 "showKeyboard" to "on",
-                "frequent" to "on",
+                "frequent" to "shortcuts", // the apps row and its suggested shortcuts
                 "fastScroll" to "on",
                 "rememberPosition" to "off",
                 "pullToSearch" to "off",
@@ -1115,6 +1167,7 @@ class LauncherImportTest {
                 "drawerSearch" to "top",
                 "drawerStyle" to "grid",
                 "searchBar" to "dockBelow",
+                "drawerAnim" to "slide",
             ),
             novaLooks(NOVA_DEFAULTS),
         )

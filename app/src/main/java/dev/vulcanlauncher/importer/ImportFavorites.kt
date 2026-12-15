@@ -9,8 +9,10 @@ import dev.vulcanlauncher.icons.customCorners
 import dev.vulcanlauncher.icons.customShape
 import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.GroupType
+import dev.vulcanlauncher.model.SEARCH_BUTTONS
 import dev.vulcanlauncher.model.appKey
 import dev.vulcanlauncher.model.scheduleTime
+import dev.vulcanlauncher.model.searchIconsValue
 import java.io.File
 import java.security.MessageDigest
 import kotlin.math.roundToInt
@@ -543,6 +545,9 @@ val NOVA_DEFAULTS =
         "searchbar_placement" to "DOCK_BELOW_ICONS",
         "drawer_show_keyboard_by_default" to "true",
         "drawer_predictive_apps" to "true",
+        "drawer_predictive_shortcuts" to "true",
+        "drawer_animation" to "SLIDE",
+        "drawer_infinite_scroll" to "false",
         "drawer_fastscroll" to "true",
         "drawer_user_reset" to "true",
         "drawer_pull_to_search" to "false",
@@ -580,6 +585,7 @@ private val NOVA_SWITCHES =
         "dock_enable" to "dock",
         "dock_infinite_scroll" to "dockInfinite",
         "dock_overlay" to "dockOverlay",
+        "drawer_infinite_scroll" to "drawerInfinite",
         "drawer_show_keyboard_by_default" to "showKeyboard",
         "drawer_predictive_apps" to "frequent",
         "drawer_fastscroll" to "fastScroll",
@@ -840,6 +846,52 @@ fun novaLooks(values: Map<String, String>): Map<String, String> = buildMap {
             "WIDGET" to "top",
             "NONE" to "off",
         )[v("searchbar_placement")],
+    )
+    set("searchIcons", novaSearchIcons(v("desktop_searchbar_style")))
+    set("drawerAnim", v("drawer_animation")?.lowercase()) // ZOOM, SLIDE, FADE
+    // Nova's shortcut chips sit beside its frequent apps; Vulcan's come with them.
+    if (v("drawer_predictive_shortcuts") == "true" && v("drawer_predictive_apps") != "false")
+        set("frequent", "shortcuts")
+    // Hidden, or above or below the apps: Vulcan's bottom controls put the tabs under them. CLASSIC is the name Nova's
+    // "Classic" tab type is taken to have (its default, BUBBLE, is seen); Vulcan's underline is the nearest.
+    val tabBar = v("drawer_tabbar_position")
+    set("tabBar", if (tabBar == "NONE") "off" else mapOf("CLASSIC" to "underline")[v("drawer_tab_style")])
+    if (tabBar == "BOTTOM") set("fillFromBottom", "controls")
+    // ROWSxCOLS, as drawer_grid. Left automatic when it's Nova's own, the portrait grid turned round.
+    fun grid(g: String?) = Regex("^(\\d+)x(\\d+)").find(g.orEmpty().trim())?.destructured?.let { (r, c) -> r to c }
+    val land = grid(v("drawer_grid_land"))
+    if (land != null && land != grid(v("drawer_grid"))?.let { (r, c) -> c to r })
+        set("drawerGridLand", "${land.second}x${land.first}")
+}
+
+/**
+ * Vulcan's `searchIcons` from Nova's `desktop_searchbar_style` ("{look}:monochrome:{LOGO}:{ACTIONS}", braces nested):
+ * Nova's own logo is Vulcan's, its magnifier or the Google G the magnifier; the action icons Vulcan has, the first two.
+ */
+fun novaSearchIcons(style: String?): String? {
+    val parts = mutableListOf(StringBuilder())
+    var depth = 0
+    for (ch in style ?: return null) {
+        if (ch == '{') depth++
+        if (ch == '}') depth--
+        if (ch == ':' && depth == 0) parts += StringBuilder() else parts.last().append(ch)
+    }
+    if (parts.size < 4) return null
+    val logo = parts[2].toString()
+    val buttons =
+        Regex("\\{([A-Z_]+)\\}")
+            .findAll(parts[3])
+            .mapNotNull { NOVA_ACTIONS[it.groupValues[1]]?.takeIf(SEARCH_BUTTONS::contains) }
+            .distinct()
+            .take(2)
+            .toList()
+    return searchIconsValue(
+        when {
+            "fatter_search" in logo || "favicon:" in logo -> "search"
+            "APP_SEARCH" in logo -> "vulcan"
+            else -> "none"
+        },
+        buttons,
     )
 }
 

@@ -14,6 +14,7 @@ import dev.vulcanlauncher.R
 import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.folderSwipeOpens
+import dev.vulcanlauncher.model.shortcutCode
 
 // Starting what a home or drawer icon stands for: an app, a shortcut, an activity, an action or a folder.
 
@@ -106,7 +107,11 @@ fun PendingIntent.sendAllowed() {
 
 fun MainActivity.startShortcut(pkg: String, id: String, user: UserHandle, v: View?) {
     runCatching { launcherApps.startShortcut(pkg, id, bounds(v), launchOptions(v), user) }
-        .onSuccess { leftForApp() }
+        .onSuccess {
+            // Counted as apps are, for the drawer's suggested shortcuts.
+            store.countLaunch(shortcutCode(pkg, id, repo.serial(user)))
+            leftForApp()
+        }
         .onFailure {
             android.util.Log.w("Vulcan", "can't start shortcut $pkg/$id", it)
             toast(R.string.shortcut_unavailable)

@@ -62,6 +62,7 @@ import dev.vulcanlauncher.model.drawerStyle
 import dev.vulcanlauncher.model.folderOrderKey
 import dev.vulcanlauncher.model.folderSortKey
 import dev.vulcanlauncher.model.frequentApps
+import dev.vulcanlauncher.model.frequentShortcuts
 import dev.vulcanlauncher.model.groups
 import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.model.name
@@ -93,6 +94,7 @@ import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.onColor
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
+import dev.vulcanlauncher.ui.snackbar
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tick
@@ -354,6 +356,29 @@ fun pagedTabSwipe(
 internal fun drawerPageIndicatorStyle(homeIndicator: String): String =
     if (homeIndicator == "none" || homeIndicator.isBlank()) "signal" else homeIndicator
 
+/**
+ * Search results' apps in one row of [cols], as Nova: past that, the row's last cell is [more] (how many it holds
+ * back), unless [all] asks for every one.
+ */
+fun <T> oneRow(apps: List<T>, cols: Int, all: Boolean, more: (Int) -> T): List<T> =
+    if (all || apps.size <= cols) apps else apps.take(cols - 1) + more(apps.size - cols + 1)
+
+/** The open tab under the Underline tab bar (Nova's Classic tabs): a bar along the chip's foot, no fill. */
+internal fun underlineTab(color: Int, thickness: Int): android.graphics.drawable.Drawable =
+    android.graphics.drawable
+        .LayerDrawable(
+            arrayOf(
+                android.graphics.drawable.GradientDrawable().apply {
+                    setColor(color)
+                    cornerRadius = thickness / 2f
+                },
+            ),
+        )
+        .apply {
+            setLayerGravity(0, Gravity.BOTTOM or Gravity.FILL_HORIZONTAL)
+            setLayerHeight(0, thickness)
+        }
+
 /** Tag on a drawer view that shows an app, so GridView can hand it back for another app. */
 private const val APP_VIEW = "app"
 
@@ -372,9 +397,16 @@ class Drawer(private val a: MainActivity) {
         class ContactE(val name: String, val photo: android.graphics.drawable.Drawable?, val uri: android.net.Uri) :
             Entry()
 
-        /** A search result that does one thing when tapped: an app shortcut, a settings page, a sum, a timer. */
-        class ActionE(val label: String, val icon: android.graphics.drawable.Drawable, val run: (View?) -> Unit) :
-            Entry()
+        /**
+         * A search result that does one thing when tapped: an app shortcut, a settings page, a sum, a timer. [spoken]:
+         * what TalkBack reads, when the label alone leaves out what the icon shows.
+         */
+        class ActionE(
+            val label: String,
+            val icon: android.graphics.drawable.Drawable,
+            val spoken: String? = null,
+            val run: (View?) -> Unit,
+        ) : Entry()
     }
 
     /** The drawer's own palette: its background and accent in Custom colors, else everything's (T2-LF-03, T2-DR-08). */
@@ -430,10 +462,19 @@ class Drawer(private val a: MainActivity) {
 
     /** The tab the drawer opens on: All apps, or the first tab when All apps is hidden. */
     private var homeTab = ""
-    /** Tab bar mode: "wrap" wraps across rows, "equal" divides strip evenly (#214), "scroll" scrolls horizontally. */
+    /** The query whose every matching app shows, after a tap on its More apps key; any other shows one row. */
+    private var allAppsFor: String? = null
+    /**
+     * Tab bar mode: "wrap" wraps across rows, "equal" divides strip evenly (#214), "scroll" scrolls horizontally,
+     * "underline" lays out as equal with a line under the open tab, "off" hides the bar.
+     */
     private val tabBarMode = a.looks.str("tabBar")
     private val wrapTabs = tabBarMode == "wrap"
-    private val equalTabs = tabBarMode == "equal"
+    private val equalTabs = tabBarMode == "equal" || tabBarMode == "underline"
+    private val underlineTabs = tabBarMode == "underline"
+    /** No tab bar (Nova's None): tabs change only by swiping, so Isolate tabs can't hold them still. */
+    private val tabBarOff = tabBarMode == "off"
+    private val isolated = a.looks.on("isolateTabs") && !tabBarOff
     private val tabMetrics =
         drawerTabMetrics(
             a.resources.configuration.smallestScreenWidthDp,
@@ -512,8 +553,10 @@ class Drawer(private val a: MainActivity) {
     /** Appliance housing: an opaque warm-grey body, a recessed search slot at the bottom and a letter index. */
     internal val housing = style == DrawerStyle.HOUSING
     /**
-     * Our own letter index in a strip the grid leaves free. Android's fast scroller took taps on a 48 dp strip over the
-     * last column, visible or not, so the right edge of those icons did nothing (#47). Horizontal pages have none.
+     * Our own letter index over the grid's end edge, as Nova's and Launcher3's: the grid keeps its full width, centred.
+     * Android's fast scroller took taps on a 48 dp strip over the last column, visible or not, so the right edge of
+     * those icons did nothing (#47); this one is 28 dp, and an icon under the finger takes the tap unless the letters
+     * are showing. Horizontal pages have none.
      */
     private val letterIndex = a.looks.on("fastScroll") && style != DrawerStyle.PAGES
     private val searchPlace = a.looks.str("drawerSearch")
@@ -960,19 +1003,17 @@ class Drawer(private val a: MainActivity) {
         verticalSpacing = if (style == DrawerStyle.LIST) (16 * a.dp).toInt() else 0
         // The paged style's results: no side padding, as its pages have none, so the columns stay where they were.
         val side = if (style == DrawerStyle.PAGES) 0 else ((if (bottomBar) 12 else 8) * a.dp).toInt()
-        // Room at the end (the right, or the left in right-to-left languages) for the letter index.
-        setPaddingRelative(
-            side,
-            (if (bottomBar) 16 * a.dp else 8 * a.dp).toInt(),
-            if (letterIndex) (28 * a.dp).toInt() else side,
-            (8 * a.dp).toInt(),
-        )
+        setPaddingRelative(side, (if (bottomBar) 16 * a.dp else 8 * a.dp).toInt(), side, (8 * a.dp).toInt())
         clipToPadding = false
     }
 
     init {
         if (style == DrawerStyle.PAGES) {
-            pager.onScroll = { pageIndicator?.position = it }
+            pager.onScroll = {
+                pageIndicator?.position = it.coerceIn(0f, (pager.childCount - 1).coerceAtLeast(0).toFloat())
+            }
+            // Pages turn as home's do (Nova's drawer scroll effect follows its own; one setting is enough here).
+            pager.effect = a.looks.str("scrollEffect")
             pager.onGesture = { gesture ->
                 val rtl = root.layoutDirection == View.LAYOUT_DIRECTION_RTL
                 val hit =
@@ -981,8 +1022,8 @@ class Drawer(private val a: MainActivity) {
                         tab,
                         gesture,
                         rtl,
-                        a.looks.on("infiniteScroll"),
-                        isolated = a.looks.on("isolateTabs"),
+                        a.looks.on("drawerInfinite"),
+                        isolated = isolated,
                     )
                 if (hit != null) {
                     val (next, landOnFirst) = hit
@@ -1027,6 +1068,7 @@ class Drawer(private val a: MainActivity) {
                     override fun onScrollStateChanged(v: android.widget.AbsListView, state: Int) {
                         val wasFlinging = flinging
                         flinging = state == android.widget.AbsListView.OnScrollListener.SCROLL_STATE_FLING
+                        index.awake(state != android.widget.AbsListView.OnScrollListener.SCROLL_STATE_IDLE)
                         if (wasFlinging && !flinging && visible && entries.isNotEmpty()) {
                             val first = v.firstVisiblePosition
                             val last = v.lastVisiblePosition
@@ -1052,6 +1094,7 @@ class Drawer(private val a: MainActivity) {
                     override fun onScroll(v: android.widget.AbsListView, first: Int, visibleCount: Int, total: Int) {
                         val secs = this@Drawer.adapter.getSections()
                         val moved = first != lastFirst || secs !== lastSections
+                        if (moved) index.at = first / maxOf(1, total - visibleCount).toFloat()
                         if (index.dragging || !moved) return
                         if (lastFirst >= 0 && first != lastFirst) scrollDir = if (first > lastFirst) 1 else -1
                         lastFirst = first
@@ -1351,7 +1394,8 @@ class Drawer(private val a: MainActivity) {
      * its next pull.
      */
     private fun usage() =
-        if (a.looks.drawerOrdering().sort == DrawerSort.USED || a.looks.on("frequent")) a.store.usageState else null
+        if (a.looks.drawerOrdering().sort == DrawerSort.USED || a.looks.str("frequent") != "off") a.store.usageState
+        else null
 
     private var shown: List<Any?>? = null
     private var cachedBaseInputs: List<Any?>? = null
@@ -1405,7 +1449,7 @@ class Drawer(private val a: MainActivity) {
             }
         val frequentList: List<App> by
             lazy(LazyThreadSafetyMode.NONE) {
-                if (!a.looks.on("frequent")) emptyList()
+                if (a.looks.str("frequent") == "off") emptyList()
                 else
                     frequentApps(
                             a.store.strings("favourites").toList(),
@@ -1415,6 +1459,28 @@ class Drawer(private val a: MainActivity) {
                             a.store.unsuggested(),
                         )
                         .mapNotNull { a.repo.app(it) }
+            }
+        /** The shortcuts used most, for Apps and shortcuts: a few spare, for any its app no longer offers. */
+        val shortcutList: List<String> by
+            lazy(LazyThreadSafetyMode.NONE) {
+                if (a.looks.str("frequent") != "shortcuts") emptyList()
+                else
+                    frequentShortcuts(
+                            launches
+                                .keys()
+                                .asSequence()
+                                .filter { it.startsWith("shortcut:") }
+                                .associateWith {
+                                    launches.optInt(it)
+                                },
+                            { pkg, user ->
+                                snapshot.values.any {
+                                    it.pkg == pkg && it.serial == user && spaces.shows(it, Surface.SUGGEST, hidden)
+                                }
+                            },
+                            a.store.unsuggested(),
+                        )
+                        .take(6)
             }
 
         /** Every app in All apps' order, hidden ones too: search breaks ties by it. */
@@ -1519,8 +1585,23 @@ class Drawer(private val a: MainActivity) {
                 val s = searcher()
                 // Hidden apps can be found by name while they stay out of the list (#135).
                 val sq = searchForm(q)
+                // As Nova: one row of apps, its last cell a key that shows the rest (T2-SE-03).
                 val apps =
-                    s.quick(q) + searchOrderNormalized(lists.searchable, { it.second }, sq).map { Entry.AppE(it.first) }
+                    oneRow(
+                        s.quick(q) +
+                            searchOrderNormalized(lists.searchable, { it.second }, sq).map { Entry.AppE(it.first) },
+                        gridCols,
+                        allAppsFor == q,
+                    ) { more ->
+                        Entry.ActionE(
+                            a.getString(R.string.more_apps),
+                            GlyphIcon(a.m3.primaryContainer, a.m3.onPrimaryContainer, text = "+$more"),
+                            a.resources.getQuantityString(R.plurals.more_apps_count, more, more),
+                        ) {
+                            allAppsFor = q
+                            refresh()
+                        }
+                    }
                 // The drawer's own folders and tabs by name, after the apps: a folder opens, a tab shows.
                 val places =
                     searchGroups(groups, q).map { g ->
@@ -1566,7 +1647,10 @@ class Drawer(private val a: MainActivity) {
                 entriesOf(tab)
             }
         // As Nova: the row sits above the tabs and stays whichever tab is open.
-        buildFrequent(if (q.isEmpty()) lists.frequentList else emptyList())
+        buildFrequent(
+            if (q.isEmpty()) lists.frequentList else emptyList(),
+            if (q.isEmpty()) lists.shortcutList else emptyList(),
+        )
         // Glass and housing: search results sit just above the bottom search bar, under the thumb.
         grid.isStackFromBottom = stackFromBottom || bottomBar && q.isNotEmpty()
         // No index for a list that fits on one screen: the bar would have nothing to jump to.
@@ -1654,12 +1738,12 @@ class Drawer(private val a: MainActivity) {
      * finger moving left brings the next tab (the previous one in right-to-left), wrapping round at the ends.
      */
     private fun dragTabs(dx: Float) {
-        if (a.looks.on("isolateTabs")) return
+        if (isolated) return
         val w = grid.width.toFloat()
         val offset = dx.coerceIn(-w, w)
         val rtl = root.layoutDirection == View.LAYOUT_DIRECTION_RTL
         // Tabs wrap round as home's pages do: with Infinite scroll (#97).
-        val next = swipedTab(tabKeys, tab, (dx < 0) != rtl, a.looks.on("infiniteScroll"))
+        val next = swipedTab(tabKeys, tab, (dx < 0) != rtl, a.looks.on("drawerInfinite"))
         if (next == null) {
             grid.translationX = dx / 4
             peek.visibility = View.GONE
@@ -1685,7 +1769,7 @@ class Drawer(private val a: MainActivity) {
      * back.
      */
     private fun releaseTabs(dx: Float, vx: Float, cancelled: Boolean) {
-        if (a.looks.on("isolateTabs")) return
+        if (isolated) return
         val w = grid.width.toFloat()
         val fling = 500 * a.dp
         val flung = abs(vx) > fling
@@ -1741,8 +1825,9 @@ class Drawer(private val a: MainActivity) {
             (if (homeTab == "") listOf("" to a.allTabName()) else emptyList()) +
                 (if (privateTab) listOf("private" to a.getString(R.string.tab_private)) else emptyList()) +
                 order.map { it to if (it == "work") a.getString(R.string.tab_work) else it }
-        tabScroll.visibility = if (names.size > 1) View.VISIBLE else View.GONE
-        tabKeys = if (tabScroll.visibility == View.VISIBLE) names.map { it.first } else emptyList()
+        tabScroll.visibility = if (names.size > 1 && !tabBarOff) View.VISIBLE else View.GONE
+        tabKeys = if (names.size > 1) names.map { it.first } else emptyList()
+        if (tabBarOff) return
         // The selected tab is a solid ink chip (a raised key in housing); the others are plain legends with no border.
         // Selected or not, a tab is the same width, so the rows never rewrap on a switch.
         for ((key, title) in names) {
@@ -1753,7 +1838,7 @@ class Drawer(private val a: MainActivity) {
                 (if (key == "") a.allTabColor()
                     else groups.firstOrNull { it.name == key && it.type == GroupType.TAB }?.color)
                     ?.let(android.graphics.Color::parseColor)
-            val ink = onColor(own ?: tabMark)
+            val ink = if (underlineTabs) m3.onSurface else onColor(own ?: tabMark)
             tabs.addView(
                 a.text(title, tabMetrics.textSp, if (on) ink else m3.onSurfaceVariant, medium = true).apply {
                     gravity = Gravity.CENTER
@@ -1766,6 +1851,7 @@ class Drawer(private val a: MainActivity) {
                     val pill =
                         a.pressable(
                             if (!on) null
+                            else if (underlineTabs) underlineTab(own ?: a.m3.onSurface, (3 * a.dp).toInt())
                             else if (housing)
                                 a.rounded(
                                     own ?: tabMark,
@@ -1808,22 +1894,20 @@ class Drawer(private val a: MainActivity) {
     /** Whether the frequent row shows [key] as a suggestion (not a favourite), so its menu offers "Don't suggest". */
     fun suggests(key: String) = lastFrequentKeys?.contains(key) == true && key !in a.store.strings("favourites")
 
-    private fun buildFrequent(apps: List<App>) {
-        val keys = if (apps.isEmpty()) emptyList() else apps.map { it.key }
+    /** [shortcuts]: the codes of the shortcuts used most, shown as chips under the apps (Apps and shortcuts). */
+    private fun buildFrequent(apps: List<App>, shortcuts: List<String> = emptyList()) {
+        val keys = apps.map { it.key } + shortcuts
         if (keys == lastFrequentKeys) return
         lastFrequentKeys = keys
         frequentRow.removeAllViews()
-        frequentRow.visibility = if (apps.isEmpty()) View.GONE else View.VISIBLE
-        if (apps.isEmpty()) return
+        frequentRow.visibility = if (keys.isEmpty()) View.GONE else View.VISIBLE
+        if (keys.isEmpty()) return
         val side = ((if (bottomBar) 12 else 8) * a.dp).toInt()
         frequentRow.addView(
             LinearLayout(a).apply {
-                setPaddingRelative(
-                    side,
-                    (8 * a.dp).toInt(),
-                    if (letterIndex) (28 * a.dp).toInt() else side,
-                    (8 * a.dp).toInt(),
-                )
+                // Shortcuts alone still get their chips: a fresh install, or every app set to Don't suggest.
+                if (apps.isEmpty()) visibility = View.GONE
+                setPaddingRelative(side, (8 * a.dp).toInt(), side, (8 * a.dp).toInt())
                 clipToPadding = false // a top badge pokes into the padding
                 // Empty slots keep each icon in its grid column.
                 for (i in 0 until gridCols) addView(
@@ -1841,9 +1925,82 @@ class Drawer(private val a: MainActivity) {
                 )
             },
         )
+        if (shortcuts.isNotEmpty()) buildShortcutChips(shortcuts, keys, side, top = apps.isEmpty())
         // Every style: without it, the row reads as the first row of the list, its apps as duplicates.
         frequentRow.addView(a.divider(m3.outlineVariant))
     }
+
+    /**
+     * Up to three chips for the shortcuts used most, under the frequent apps (Nova's suggested shortcuts). The row
+     * keeps its height while they load, so the grid's rows don't move when they come.
+     */
+    private fun buildShortcutChips(codes: List<String>, keys: List<String>, side: Int, top: Boolean) {
+        val gap = (8 * a.dp).toInt()
+        val chips =
+            LinearLayout(a).apply {
+                setPaddingRelative(side, if (top) gap else 0, side, gap)
+                minimumHeight = (48 * a.dp).toInt() + gap * (if (top) 2 else 1)
+                weightSum = 3f // a third each, so one or two chips don't stretch across the row
+            }
+        frequentRow.addView(chips)
+        val alive = a.lifetime.token()
+        searcher().suggestedShortcuts(codes, (20 * a.dp).toInt()) { found ->
+            if (!alive() || lastFrequentKeys != keys) return@suggestedShortcuts
+            if (found.isEmpty()) {
+                chips.visibility = View.GONE
+                // Nothing else in the row: no divider under an empty space.
+                if (top) frequentRow.visibility = View.GONE
+            }
+            for ((code, e) in found) chips.addView(
+                shortcutChip(code, e),
+                LinearLayout.LayoutParams(0, (48 * a.dp).toInt(), 1f).apply {
+                    if (chips.childCount < found.size - 1) marginEnd = gap
+                },
+            )
+        }
+    }
+
+    private fun shortcutChip(code: String, e: Entry.ActionE): View =
+        LinearLayout(a).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            val p = (10 * a.dp).toInt()
+            setPaddingRelative(p, 0, p, 0)
+            val chip = a.rounded(0, 18 * a.dp, a.m3.outlineVariant, a.dp)
+            val inset = (6 * a.dp).toInt() // drawn 36 dp tall in a 48 dp target
+            background = a.pressable(android.graphics.drawable.InsetDrawable(chip, 0, inset, 0, inset), 18 * a.dp)
+            contentDescription = e.label
+            addView(
+                android.widget.ImageView(a).apply { setImageDrawable(e.icon) },
+                LinearLayout.LayoutParams((20 * a.dp).toInt(), (20 * a.dp).toInt()).apply {
+                    marginEnd = (8 * a.dp).toInt()
+                },
+            )
+            addView(
+                a.text(e.label, 13f, a.m3.onSurface).apply {
+                    setSingleLine()
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                },
+                LinearLayout.LayoutParams(0, -2, 1f),
+            )
+            setOnClickListener { v -> e.run(v) }
+            // As the frequent apps' menu: keep it out of the row, with a way back.
+            setOnLongClickListener { v ->
+                a.homeMenus.showMenu(a.homeMenus.screenRect(v), narrow = true) {
+                    addView(
+                        a.listItem(a.symbol("close"), a.getString(R.string.dont_suggest), dense = true) {
+                            a.homeMenus.closeMenu()
+                            a.store.suggest(code, false)
+                            refresh()
+                            a.snackbar(a.getString(R.string.not_suggested, e.label)) {
+                                a.store.suggest(code, true)
+                                refresh()
+                            }
+                        },
+                    )
+                }
+                true
+            }
+        }
 
     /** Puts [entries] on show. The paged style has pages for its apps and a scrolling list for a query's results. */
     private fun showEntries() {
@@ -1906,6 +2063,8 @@ class Drawer(private val a: MainActivity) {
                 }
                 ?.let { v.image.icon = it }
         }
+        // A lone tab's pages wrap round with Infinite scroll; with tabs to swipe to, the ends lead to the next tab.
+        pager.infinite = a.looks.on("drawerInfinite") && (tabKeys.size < 2 || isolated)
         pager.snapTo(target, animate = false)
         pageIndicator?.count = pager.childCount
         pageIndicator?.position = target.toFloat()
@@ -2001,7 +2160,10 @@ class Drawer(private val a: MainActivity) {
                     badgeStyle,
                     "",
                 )
-            is Entry.ActionE -> IconView(a, e.label, e.icon, iconStyle, badgeStyle, "")
+            is Entry.ActionE ->
+                IconView(a, e.label, e.icon, iconStyle, badgeStyle, "").apply {
+                    e.spoken?.let { contentDescription = it }
+                }
         }
 
     private val previewLimit =
@@ -2176,8 +2338,9 @@ class Drawer(private val a: MainActivity) {
     var closeOnStop = false
 
     /**
-     * The drawer's letter index down the right edge: the section in view is marked with the signal dot; touch or drag
-     * to jump.
+     * The drawer's letter index over the grid's end edge. At rest a slim thumb shows where the list is; while it
+     * scrolls or a finger is on the edge, the letters fade in on a panel, the section in view marked with the signal
+     * dot, and fade out a second after. Touch or drag within 20 dp of the edge to jump.
      */
     private inner class LetterIndex : View(a) {
         var current = 0
@@ -2188,16 +2351,54 @@ class Drawer(private val a: MainActivity) {
                 }
             }
 
+        /** Where the list is: 0 at the top, 1 at the bottom. The resting thumb's place. */
+        var at = 0f
+            set(v) {
+                val c = v.coerceIn(0f, 1f)
+                if (field != c) {
+                    field = c
+                    if (shown < 1f) invalidate()
+                }
+            }
+
         var dragging = false
+        /** 0 the thumb, 1 the letters, in between while one fades into the other. */
+        private var shown = 0f
+        private var target = 0f
+        private var fade: android.animation.ValueAnimator? = null
+        private var hideLater: Runnable? = null
         private val paint =
             android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                 textAlign = android.graphics.Paint.Align.CENTER
                 textSize = 11 * a.resources.displayMetrics.scaledDensity
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             }
+        private val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
 
         init {
             contentDescription = context.getString(R.string.letter_index)
+        }
+
+        /** The letters in while the list scrolls ([on]) or a finger is on the edge, out a second after. */
+        fun awake(on: Boolean) {
+            a.cancelLater(hideLater)
+            hideLater = null
+            if (on || dragging) fadeTo(1f) else hideLater = a.later(1000) { fadeTo(0f) }
+        }
+
+        private fun fadeTo(to: Float) {
+            if (target == to) return
+            target = to
+            fade?.cancel()
+            fade =
+                android.animation.ValueAnimator.ofFloat(shown, to).apply {
+                    duration = if (to > 0f) 120 else 240
+                    addUpdateListener {
+                        shown = it.animatedValue as Float
+                        invalidate()
+                    }
+                    start()
+                }
         }
 
         private var lastExclTop = -1
@@ -2206,17 +2407,21 @@ class Drawer(private val a: MainActivity) {
 
         private fun step(n: Int) = minOf(height / n.toFloat(), 20 * a.dp)
 
+        private fun alpha(color: Int, f: Float) =
+            (color and 0x00FFFFFF) or ((android.graphics.Color.alpha(color) * f).toInt() shl 24)
+
         override fun onDraw(c: android.graphics.Canvas) {
             val s = adapter.getSections()
             if (s.size < 2) return
             val step = step(s.size)
             val top = (height - step * s.size) / 2
+            val bottom = top + step * s.size
+            val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
             // It sits on the right edge: with gesture navigation a scrub starting there was read as Back and closed the
-            // drawer. Android honours up to 200 dp of each edge; the letters' span is asked for, set again as it
-            // changes.
+            // drawer. Android honours up to 200 dp of each edge; the whole strip is asked for, set again as it changes.
             if (android.os.Build.VERSION.SDK_INT >= 29) {
                 val t = top.toInt()
-                val b = (top + step * s.size).toInt()
+                val b = bottom.toInt()
                 if (t != lastExclTop || b != lastExclBottom || width != lastExclW) {
                     lastExclTop = t
                     lastExclBottom = b
@@ -2224,25 +2429,51 @@ class Drawer(private val a: MainActivity) {
                     systemGestureExclusionRects = listOf(android.graphics.Rect(0, t, width, b))
                 }
             }
-            val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+            // The thumb runs the list's height, as a scrollbar does; the letters sit centred in it.
+            if (shown < 1f) {
+                val pad = 8 * a.dp
+                val h = 40 * a.dp
+                val y = pad + at * (height - 2 * pad - h).coerceAtLeast(0f)
+                val x = if (rtl) 3 * a.dp else width - 7 * a.dp
+                fill.color = alpha(a.m3.onSurfaceVariant, 0.55f * (1 - shown))
+                c.drawRoundRect(x, y, x + 4 * a.dp, y + h, 2 * a.dp, 2 * a.dp, fill)
+            }
+            if (shown <= 0f) return
+            fill.color = alpha(a.m3.surfaceHighest, 0.92f * shown)
+            c.drawRoundRect(2 * a.dp, top - 4 * a.dp, width - 2 * a.dp, bottom + 4 * a.dp, 10 * a.dp, 10 * a.dp, fill)
             val cx = width / 2f + (if (rtl) -3 else 3) * a.dp
             s.forEachIndexed { i, l ->
                 val cy = top + step * i + step / 2
-                paint.color = if (i == current) m3.onSurface else m3.onSurfaceVariant
+                paint.color = alpha(if (i == current) m3.onSurface else m3.onSurfaceVariant, shown)
                 c.drawText(l, cx, cy - (paint.ascent() + paint.descent()) / 2, paint)
                 if (i == current && !search.hasFocus()) {
-                    paint.color = m3.signalInk
+                    paint.color = alpha(m3.signalInk, shown)
                     c.drawCircle(cx + (if (rtl) 10 else -10) * a.dp, cy, 2.5f * a.dp, paint)
                 }
             }
         }
 
+        /** Whether [e] lands on the icon of a grid cell shown under this view. */
+        private fun overIcon(e: MotionEvent): Boolean {
+            val at = IntArray(2)
+            for (i in 0 until grid.childCount) {
+                val icon = (grid.getChildAt(i) as? IconView)?.takeIf { it.isShown }?.image ?: continue
+                icon.getLocationOnScreen(at)
+                if (e.rawX >= at[0] && e.rawX < at[0] + icon.width && e.rawY >= at[1] && e.rawY < at[1] + icon.height)
+                    return true
+            }
+            return false
+        }
+
         override fun onTouchEvent(e: MotionEvent): Boolean {
             val s = adapter.getSections()
             if (s.size < 2) return false
+            // At rest the last column's icons keep their taps (#47): on a dense grid they reach under the strip.
+            if (e.actionMasked == MotionEvent.ACTION_DOWN && shown < 0.5f && overIcon(e)) return false
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN,
                 MotionEvent.ACTION_MOVE -> {
+                    if (!dragging) awake(true)
                     dragging = true
                     parent.requestDisallowInterceptTouchEvent(true)
                     val step = step(s.size)
@@ -2256,6 +2487,7 @@ class Drawer(private val a: MainActivity) {
                 else -> {
                     if (dragging) {
                         dragging = false
+                        awake(false)
                         if (visible && entries.isNotEmpty()) {
                             val gen = prefetchGen
                             val start =

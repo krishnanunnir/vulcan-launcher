@@ -5,6 +5,7 @@ import dev.vulcanlauncher.drawer.drawerOpens
 import dev.vulcanlauncher.drawer.drawerPageIndicatorStyle
 import dev.vulcanlauncher.drawer.drawerUsesHandover
 import dev.vulcanlauncher.drawer.layoutTabChips
+import dev.vulcanlauncher.drawer.oneRow
 import dev.vulcanlauncher.drawer.pagedTabSwipe
 import dev.vulcanlauncher.drawer.swipeDuration
 import dev.vulcanlauncher.drawer.swipedTab
@@ -22,6 +23,7 @@ import dev.vulcanlauncher.model.SortKey
 import dev.vulcanlauncher.model.arranged
 import dev.vulcanlauncher.model.drawerComparator
 import dev.vulcanlauncher.model.frequentApps
+import dev.vulcanlauncher.model.frequentShortcuts
 import dev.vulcanlauncher.model.groupsOfApps
 import dev.vulcanlauncher.model.tabApps
 import org.junit.Assert.assertEquals
@@ -296,6 +298,31 @@ class ManualOrderTest {
         // "Don't suggest" keeps an app out of the most used, never out of the favourites.
         eq(listOf("a"), frequentApps(emptyList(), used, shown, 4, kept = setOf("b")))
         eq(listOf("c", "a"), frequentApps(listOf("c", "a"), used, shown, 4, kept = setOf("a")))
+    }
+
+    @Test
+    fun searchShowsOneRowOfApps() {
+        val apps = listOf("a", "b", "c", "d", "e", "f")
+        eq(listOf("a", "b", "c", "+3"), oneRow(apps, 4, false) { "+$it" })
+        eq(apps, oneRow(apps, 4, true) { "+$it" })
+        eq(listOf("a", "b"), oneRow(listOf("a", "b"), 4, false) { "+$it" })
+        eq(listOf("a", "b", "c", "d"), oneRow(listOf("a", "b", "c", "d"), 4, false) { "+$it" })
+    }
+
+    @Test
+    fun suggestedShortcutsAreTheMostUsedOnes() {
+        val used =
+            mapOf(
+                "shortcut:com.mail/compose/0" to 3,
+                "shortcut:com.web/new/tab/0" to 7, // an id may hold a "/"
+                "shortcut:com.hidden/x/0" to 9,
+                "shortcut:com.mail/inbox/10" to 4, // the work profile's mail isn't shown
+                "shortcut:com.mail/never/0" to 0,
+                "com.mail/com.mail.Main/0" to 50, // an app, not a shortcut
+            )
+        val shown = { pkg: String, user: Long -> pkg != "com.hidden" && user == 0L }
+        eq(listOf("shortcut:com.web/new/tab/0", "shortcut:com.mail/compose/0"), frequentShortcuts(used, shown))
+        eq(listOf("shortcut:com.mail/compose/0"), frequentShortcuts(used, shown, setOf("shortcut:com.web/new/tab/0")))
     }
 
     @org.junit.Test
