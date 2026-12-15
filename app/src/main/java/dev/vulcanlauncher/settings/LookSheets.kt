@@ -1290,6 +1290,8 @@ private fun SettingsActivity.showNightModeSheet() {
                     timelineDrawable(mode, scheduleMinutes(start) ?: 20 * 60, scheduleMinutes(end) ?: 7 * 60),
                 )
                 scaleType = ImageView.ScaleType.FIT_XY
+                // Mirrored with the tick labels under it in a right-to-left language.
+                if (resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) scaleX = -1f
             }
 
         // Top Day/Night preview + 24h timeline bar
@@ -1411,9 +1413,16 @@ private fun SettingsActivity.showNightModeSheet() {
                         if (isSched) {
                             {
                                 val m = scheduleMinutes(value) ?: 0
-                                android.app
-                                    .TimePickerDialog(
+                                val dark = onColor(m3.surfaceHigh) == Color.WHITE
+                                val picker =
+                                    android.app.TimePickerDialog(
                                         this,
+                                        when {
+                                            m3.housing ->
+                                                if (dark) R.style.VulcanDialogApplianceDark
+                                                else R.style.VulcanDialogAppliance
+                                            else -> if (dark) R.style.VulcanDialogDark else R.style.VulcanDialog
+                                        },
                                         { _, h, min ->
                                             pick(scheduleTime(h * 60 + min))
                                             rebuild()
@@ -1422,7 +1431,10 @@ private fun SettingsActivity.showNightModeSheet() {
                                         m % 60,
                                         android.text.format.DateFormat.is24HourFormat(this),
                                     )
-                                    .show()
+                                // Tracked, so a rotation closes it with the activity instead of leaking its window.
+                                picker.setOnDismissListener { dialogs -= picker }
+                                dialogs += picker
+                                picker.show()
                             }
                         } else null,
                 )

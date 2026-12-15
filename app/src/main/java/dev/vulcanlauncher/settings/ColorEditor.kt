@@ -17,6 +17,7 @@ import dev.vulcanlauncher.model.allTabName
 import dev.vulcanlauncher.model.choiceOf
 import dev.vulcanlauncher.model.takesAlpha
 import dev.vulcanlauncher.panel
+import dev.vulcanlauncher.showPage
 import dev.vulcanlauncher.ui.COLOR_ROLES
 import dev.vulcanlauncher.ui.Palette
 import dev.vulcanlauncher.ui.SURFACE_ROLES
@@ -67,6 +68,20 @@ fun parseHexColor(raw: String, allowAlpha: Boolean = false): Int? {
 
 /** Which set the custom colours page shows, kept while it refreshes: true for Night. */
 private const val COLORS_NIGHT = "colorsNight"
+
+/** The link to [colorsPage], with how many colours each set has. */
+fun SettingsActivity.colorsLink(): View {
+    val day = looks.colors(false).size
+    val night = looks.colors(true).size
+    return listItem(
+        null,
+        getString(R.string.custom_colors),
+        if (day + night == 0) resources.getQuantityString(R.plurals.custom_colors_set, 0, 0)
+        else getString(R.string.custom_colors_day_night, day, night),
+    ) {
+        showPage(COLORS)
+    }
+}
 
 /** The colour parts set by their own settings, one value by day and by night, listed on the custom colours page. */
 private val PART_COLORS =
@@ -1000,7 +1015,7 @@ fun VulcanActivity.pickTabColor(
             addView(all, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = pad })
             addView(tab, LinearLayout.LayoutParams(-2, -2))
         }
-    val auto = tabFill()
+    val auto = drawerTabFill()
     colorSheet(
         R.string.tab_color,
         current?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: auto,
@@ -1085,9 +1100,10 @@ fun SettingsActivity.pickTheme(c: Choice, save: (String) -> Unit) {
             setOnClickListener {
                 d.dismiss()
                 if (title != R.string.theme_yours) return@setOnClickListener save(value)
-                // Your color: the sheet's chip goes back to the wallpaper's colours.
+                // Your color: the sheet's chip goes back to the wallpaper's colours ("system" before Android 12).
                 val (preview, paintScheme) = schemePreview()
-                val wallpaper = palette(this@pickTheme, darkPanels, "system").signal
+                val reset = if (android.os.Build.VERSION.SDK_INT >= 31) "wallpaper" else "system"
+                val wallpaper = palette(this@pickTheme, darkPanels, reset).signal
                 colorSheet(
                     R.string.theme_yours,
                     mine?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: wallpaper,
@@ -1097,7 +1113,7 @@ fun SettingsActivity.pickTheme(c: Choice, save: (String) -> Unit) {
                     preview,
                     { paintScheme(palette(this@pickTheme, darkPanels, hex(it), looks.colors(darkPanels))) },
                 ) { picked ->
-                    save(picked?.let(::hex) ?: "system")
+                    save(picked?.let(::hex) ?: reset)
                 }
             }
         }

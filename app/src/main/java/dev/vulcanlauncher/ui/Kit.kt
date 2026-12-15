@@ -60,7 +60,7 @@ fun VulcanActivity.iconButton(name: String, label: String, color: Int = m3.onSur
     }
 
 /** Filled tonal button. */
-fun VulcanActivity.tonalButton(label: String, onClick: () -> Unit) =
+fun VulcanActivity.tonalButton(label: String, m3: Palette = this.m3, onClick: () -> Unit) =
     text(label, 14f, m3.onSecondaryContainer, medium = true).apply {
         gravity = Gravity.CENTER
         minHeight = (40 * dp).toInt()

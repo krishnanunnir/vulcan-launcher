@@ -265,9 +265,28 @@ class ParityTest {
         assertEquals(1200, scheduleMinutes("20"))
         assertEquals(0, scheduleMinutes("0:00"))
         assertEquals(1439, scheduleMinutes("23:59"))
-        assertEquals(375, scheduleMinutes("06:15"))
+        assertEquals(375, scheduleMinutes("6:15"))
+        // Only what the backup schema allows: no sign, no leading zero on the hour (F232-06).
         for (bad in
-            listOf(null, "", "24", "24:00", "7:5", "7:60", "-1", "7:30:00", "x", "7:", ":30", "123")) assertNull(
+            listOf(
+                null,
+                "",
+                "24",
+                "24:00",
+                "7:5",
+                "7:60",
+                "-1",
+                "7:30:00",
+                "x",
+                "7:",
+                ":30",
+                "123",
+                "07",
+                "06:15",
+                "+5",
+                "+5:+5",
+                "7:+5",
+            )) assertNull(
             bad,
             scheduleMinutes(bad),
         )

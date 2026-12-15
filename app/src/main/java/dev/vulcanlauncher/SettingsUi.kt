@@ -68,6 +68,7 @@ import dev.vulcanlauncher.settings.COLORS
 import dev.vulcanlauncher.settings.CONTRIBUTORS_PAGE
 import dev.vulcanlauncher.settings.ICON_PACK_PAGE
 import dev.vulcanlauncher.settings.badgesPage
+import dev.vulcanlauncher.settings.colorsLink
 import dev.vulcanlauncher.settings.colorsPage
 import dev.vulcanlauncher.settings.contributorsPage
 import dev.vulcanlauncher.settings.dockBackgroundRow
@@ -215,6 +216,7 @@ class SettingsActivity : VulcanActivity() {
         showPage(
             state?.getString("page") ?: intent.getStringExtra("page").orEmpty(),
             state?.getInt("scroll") ?: 0,
+            restoring = state != null,
             focus = if (state == null) intent.getStringExtra("focus") else null,
         )
     }
@@ -927,18 +929,7 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
                 }
             "@tabs" -> tabsLink()
             "@folders" -> foldersLink()
-            "@colors" ->
-                listItem(
-                    null,
-                    getString(R.string.custom_colors),
-                    looks.colors(false).size.let { day ->
-                        val night = looks.colors(true).size
-                        if (day + night == 0) resources.getQuantityString(R.plurals.custom_colors_set, 0, 0)
-                        else getString(R.string.custom_colors_day_night, day, night)
-                    },
-                ) {
-                    showPage(COLORS)
-                }
+            "@colors" -> colorsLink()
             else -> byKey[key]?.let(::row)
         }?.apply { if (tag == null) tag = key }
     val sections = SECTIONS[group] ?: return panel(list, null, choices.map(::row))
@@ -1506,7 +1497,7 @@ private fun SettingsActivity.permissionsPage(list: LinearLayout) {
                             },
                         )
                     }
-                else tonalButton(getString(p.offText), open)
+                else tonalButton(getString(p.offText), onClick = open)
             listItem(
                 symbol(p.icon, m3.onPrimaryContainer),
                 getString(p.title),

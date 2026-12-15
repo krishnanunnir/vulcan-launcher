@@ -231,7 +231,8 @@ private fun MainActivity.buildNow(): NowPanel {
                     )
         }
     fun text(s: CharSequence, size: Float = 15f) = text(s, size, m3.onSurface)
-    fun action(label: String, onClick: () -> Unit) = LinearLayout(this).apply { addView(tonalButton(label, onClick)) }
+    fun action(label: String, onClick: () -> Unit) =
+        LinearLayout(this).apply { addView(tonalButton(label, m3, onClick)) }
     fun ask(permission: String, why: String) =
         action(why) { requestPermissions(arrayOf(permission), MainActivity.REQ_PERMISSION) }
 
@@ -654,7 +655,7 @@ private fun MainActivity.buildNow(): NowPanel {
         }
     }
 
-    return NowPanel(this).apply {
+    return NowPanel(this, m3).apply {
         // Nearly opaque: home's icons showing through made the cards hard to read.
         setBackgroundColor(m3.surface and 0xFFFFFF or 0xF5000000.toInt())
         isClickable = true
@@ -685,6 +686,7 @@ private const val RESIZE_HANDLE = "nowResizeHandle"
 @SuppressLint("ClickableViewAccessibility")
 private fun MainActivity.resizeNowCard(c: Item, info: android.appwidget.AppWidgetProviderInfo, frame: View) {
     val card = frame.parent as? LinearLayout ?: return
+    val m3 = (overlay?.view as? NowPanel)?.m3 ?: this.m3
     card.findViewWithTag<View>(RESIZE_HANDLE)?.let {
         card.removeView(it)
         return
@@ -779,7 +781,8 @@ fun MainActivity.pullNow(px: Float, vx: Float, end: Boolean): Boolean {
  * sharpening behind it; let go past a third of the width, or fling, and it closes, otherwise it springs back.
  */
 @SuppressLint("ViewConstructor")
-class NowPanel(private val a: MainActivity) : FrameLayout(a) {
+/** The Now page; [m3] is its own palette (surfacePalette). */
+class NowPanel(private val a: MainActivity, val m3: Palette) : FrameLayout(a) {
     private var anim: android.animation.ValueAnimator? = null
     private var settlingOpen = false
 

@@ -74,6 +74,7 @@ import dev.vulcanlauncher.model.workTabShown
 import dev.vulcanlauncher.settings.WORK_SLOT
 import dev.vulcanlauncher.settings.arrangeTab
 import dev.vulcanlauncher.settings.chooseFavourites
+import dev.vulcanlauncher.settings.drawerTabFill
 import dev.vulcanlauncher.settings.editAllTab
 import dev.vulcanlauncher.settings.editGroup
 import dev.vulcanlauncher.settings.hideAppsMenu
@@ -373,8 +374,10 @@ class Drawer(private val a: MainActivity) {
 
     /** The drawer's own palette: its background and accent in Custom colors, else everything's (T2-LF-03, T2-DR-08). */
     internal val m3 = a.surfacePalette("drawer", "drawerAccent")
+    /** Its own background in Custom colors, which tints the glass style too. */
+    internal val ownBg = a.looks.colors(a.darkPanels)["drawer"]
     /** The selected tab's fill: the drawer's accent when it has one, else the legend ink. */
-    private val tabMark = if (a.looks.colors(a.darkPanels)["drawerAccent"] != null) m3.signal else m3.onSurface
+    private val tabMark = a.drawerTabFill(m3.onSurface)
     private val style = a.looks.drawerStyle()
     private val screen = a.resources.displayMetrics
     // Columns and rows are set for portrait; landscape gets more columns and fewer rows of the same-size cells.
@@ -645,7 +648,7 @@ class Drawer(private val a: MainActivity) {
                         },
                     )
                     addView(
-                        a.tonalButton(a.getString(R.string.unlock)) { a.repo.spaces.setPrivateLocked(false) },
+                        a.tonalButton(a.getString(R.string.unlock), m3) { a.repo.spaces.setPrivateLocked(false) },
                         LinearLayout.LayoutParams(-2, -2),
                     )
                 }
@@ -755,7 +758,7 @@ class Drawer(private val a: MainActivity) {
                 // Glass: a tint over the blurred home screen, lighter where Samsung really blurs what's behind.
                 background =
                     if (housing) Sheet()
-                    else if (glass) android.graphics.drawable.ColorDrawable(a.glassTint(a.viewBlur, m3.dark))
+                    else if (glass) android.graphics.drawable.ColorDrawable(a.glassTint(a.viewBlur, m3.dark, ownBg))
                     else a.panelBg(a.looks.int("drawerAlpha"), 0f, m3.surface)
                 visibility = View.GONE
                 setOnDragListener(a.drag.passDrag)

@@ -83,13 +83,11 @@ val Choice.isSchedule
     get() = key == "nightStart" || key == "nightEnd"
 
 /** Minutes after midnight for schedule value [v] ("22:30", or the older whole hour "22"), or null when it's neither. */
-fun scheduleMinutes(v: String?): Int? {
-    val parts = v?.split(':') ?: return null
-    val h = parts[0].takeIf { it.length in 1..2 }?.toIntOrNull()?.takeIf { it in 0..23 } ?: return null
-    if (parts.size == 1) return h * 60
-    val m = parts[1].takeIf { parts.size == 2 && it.length == 2 }?.toIntOrNull()?.takeIf { it in 0..59 } ?: return null
-    return h * 60 + m
-}
+fun scheduleMinutes(v: String?): Int? =
+    v?.let(SCHEDULE::matchEntire)?.destructured?.let { (h, m) -> h.toInt() * 60 + (m.toIntOrNull() ?: 0) }
+
+// The backup schema's pattern for nightStart/nightEnd: no sign, no leading zero on the hour.
+private val SCHEDULE = Regex("([0-9]|1[0-9]|2[0-3])(?::([0-5][0-9]))?")
 
 /** The schedule value stored for [minutes] after midnight: "22:30". */
 fun scheduleTime(minutes: Int) = "${minutes / 60}:${(minutes % 60).toString().padStart(2, '0')}"
