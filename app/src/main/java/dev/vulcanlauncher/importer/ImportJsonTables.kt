@@ -292,7 +292,12 @@ object JsonTablesFormat : BackupFormat {
         }
         val (rows, ranks, settings, left) = jsonTablesToRows(tables, serialOf)
         return ImportedBackup(
-            importToItems(rows, ranks, settings["dockCols"]?.toInt() ?: 5),
+            importToItems(
+                rows,
+                ranks,
+                settings["dockCols"]?.toInt() ?: 5,
+                folderName = context.getString(R.string.folder),
+            ),
             settings,
             name,
             drawer = jsonTablesDrawer(tables, serialOf),

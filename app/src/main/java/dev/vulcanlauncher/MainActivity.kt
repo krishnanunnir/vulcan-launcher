@@ -22,6 +22,7 @@ import android.os.UserManager
 import android.provider.Settings
 import android.view.DragEvent
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
@@ -39,6 +40,7 @@ import dev.vulcanlauncher.home.HomeChrome
 import dev.vulcanlauncher.home.HomeMenus
 import dev.vulcanlauncher.home.HomeRoot
 import dev.vulcanlauncher.home.Indicator
+import dev.vulcanlauncher.home.LayoutLock
 import dev.vulcanlauncher.home.Lifetime
 import dev.vulcanlauncher.home.NowAhead
 import dev.vulcanlauncher.home.NowPanel
@@ -47,9 +49,11 @@ import dev.vulcanlauncher.home.OverlayKind
 import dev.vulcanlauncher.home.PageMove
 import dev.vulcanlauncher.home.WidgetFlow
 import dev.vulcanlauncher.home.Workspace
+import dev.vulcanlauncher.home.answerClose
 import dev.vulcanlauncher.home.clockView
 import dev.vulcanlauncher.home.closeOverlay
 import dev.vulcanlauncher.home.defaultLayout
+import dev.vulcanlauncher.home.endCircle
 import dev.vulcanlauncher.home.firstFreeSpot
 import dev.vulcanlauncher.home.fitItems
 import dev.vulcanlauncher.home.folderIcon
@@ -65,6 +69,7 @@ import dev.vulcanlauncher.home.reopenNow
 import dev.vulcanlauncher.home.searchBar
 import dev.vulcanlauncher.home.showUndo
 import dev.vulcanlauncher.home.showWelcome
+import dev.vulcanlauncher.home.takeCloseContract
 import dev.vulcanlauncher.home.welcome
 import dev.vulcanlauncher.home.welcomeBack
 import dev.vulcanlauncher.home.welcoming
@@ -90,6 +95,7 @@ import dev.vulcanlauncher.model.badgeMode
 import dev.vulcanlauncher.model.checked
 import dev.vulcanlauncher.model.dockBg
 import dev.vulcanlauncher.model.dockIndex
+import dev.vulcanlauncher.model.dockPaddingOf
 import dev.vulcanlauncher.model.folderSwipeOpens
 import dev.vulcanlauncher.model.groups
 import dev.vulcanlauncher.model.isDock
@@ -107,6 +113,7 @@ import dev.vulcanlauncher.settings.saveGroups
 import dev.vulcanlauncher.ui.blend
 import dev.vulcanlauncher.ui.housing
 import dev.vulcanlauncher.ui.housingFace
+import dev.vulcanlauncher.ui.onHold
 import dev.vulcanlauncher.ui.semBlur
 import dev.vulcanlauncher.ui.viewBlur
 import dev.vulcanlauncher.ui.well
@@ -158,6 +165,7 @@ class MainActivity : VulcanActivity() {
         const val REQ_HOME = 10
         const val REQ_ACTION_SHORTCUT = 11
         const val REQ_VOICE = 12
+        const val REQ_SAVE_APK = 13
         /** The live launcher activity, for the on-device check (androidTest/DeviceCheck). */
         var running: java.lang.ref.WeakReference<MainActivity>? = null
         private val autoBackupWorker =
@@ -284,6 +292,7 @@ class MainActivity : VulcanActivity() {
     val viewItems = HashMap<View, Item>()
     val folderFx = FolderFx(this)
     val homeMenus = HomeMenus(this)
+    val layoutLock = LayoutLock(this)
     val drag = DragController(this)
     val barHidden
         get() = chrome.barHidden
@@ -347,7 +356,7 @@ class MainActivity : VulcanActivity() {
         get() = m3.primary
 
     val locked
-        get() = looks.on("lockLayout")
+        get() = layoutLock.locked
 
     val landscape
         get() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -405,6 +414,8 @@ class MainActivity : VulcanActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pickingDocument = savedInstanceState?.getString("pickingDocument")
+        layoutLock.restore(savedInstanceState)
+        homeMenus.restore(savedInstanceState)
         if (handOffToHome()) return
         if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             // Debug builds only: log main-thread disk and network access, and leaked activities and registrations.
@@ -429,6 +440,12 @@ class MainActivity : VulcanActivity() {
         // Overlap PackageManagerService getActivityList Binder IPC with Store/Looks/widget host initialization.
         val prefetchedApps = AppRepo.prefetchApps(launcherApps, um)
         store = Store(this)
+        // Clean up old sent backups (not freshly shared ones) and any leftover incoming opens from a prior process.
+        val app = applicationContext
+        autoBackupWorker.execute {
+            runCatching { BackupProvider.clearStale(app) }
+            runCatching { EntryActivity.clearStaleOnStart(app) }
+        }
         repo = AppRepo(this, store, launcherApps, um)
         looks = Looks(this)
         looks.adoptDefaults(upgrade = !store.isNew)
@@ -444,6 +461,8 @@ class MainActivity : VulcanActivity() {
             }
         }
         build(savedInstanceState?.getInt("page", -1)?.takeIf { it >= 0 }, prefetchedApps, deferOffscreen = true)
+        // A recreate (a rotation, a dark-mode switch) puts back the drawer that was open.
+        savedInstanceState?.getBundle("drawer")?.let { if (!welcoming) drawer.restore(it) }
         // On the window, once: it outlives every root a rebuild puts in it, and coverDock reads the current views.
         window.decorView.viewTreeObserver.addOnGlobalLayoutListener(coverDockListener)
         store.data
@@ -653,7 +672,16 @@ class MainActivity : VulcanActivity() {
 
         val gesture = { g: String -> homeMenus.perform(looks.str("g_$g")) }
         pages = List(pageLayout.pages) { drag.newPage(it) }
-        indicator = Indicator(this, pageLayout.pages, looks.str("indicator"), looks.color("labelColor"), m3.signal)
+        // A colour of its own draws the whole indicator in it; else it's the labels' with the accent for this page.
+        val own = looks.str("indicatorColor").takeIf { it != "system" }?.let { looks.color("indicatorColor") }
+        indicator =
+            Indicator(
+                this,
+                pageLayout.pages,
+                looks.str("indicator"),
+                own ?: looks.color("labelColor"),
+                own ?: m3.signal,
+            )
         workspace =
             Workspace(this).apply {
                 paddingOf(looks.str("pageMargin")).let { (x, t, b) ->
@@ -679,6 +707,7 @@ class MainActivity : VulcanActivity() {
                     } else {
                         indicator.position = it
                         wallpaperScroll(it)
+                        clockPage(it)
                     }
                 }
                 snapTo(startPage, animate = false)
@@ -740,6 +769,7 @@ class MainActivity : VulcanActivity() {
         icons = Icons(this, looks)
         repo.restyle(icons)
         recolor()
+        repo.night = night
         applyOrientation()
         repo.loadApps(prefetched = prefetchedApps)
         val rev = Store.layoutRevision.get()
@@ -806,13 +836,17 @@ class MainActivity : VulcanActivity() {
                     } // as home pages: an app that's missing for now keeps its cell
                 }
             }
+        val (dockPadX, dockPadY) = dockPaddingOf(looks.str("dockPadding"))
         dock =
             Workspace(this).apply {
                 dockPages.forEach { addView(it) }
-                infinite = looks.on("infiniteScroll") && looks.dockPages > 1
+                marginX = (dockPadX * dp).toInt()
+                marginTop = (dockPadY * dp).toInt()
+                marginBottom = (dockPadY * dp).toInt()
+                infinite = looks.on("dockInfinite") && looks.dockPages > 1
                 snapTo(defaultDockPage(), animate = false)
                 onGesture = gesture
-                onScroll = { if (deferredItems.isNotEmpty()) flushDeferredRender() }
+                onScroll = { if (deferredItems.isNotEmpty() && it != dock.current.toFloat()) flushDeferredRender() }
             }
         dockBox =
             LinearLayout(this).apply {
@@ -820,11 +854,11 @@ class MainActivity : VulcanActivity() {
                 visibility = if (looks.dockOn) View.VISIBLE else View.GONE
                 // Landscape: the dock is a column down the right edge; its search bar moves under the pages.
                 if (search == "dockAbove" && !landscape) addView(searchBar())
-                val labels = if (looks.on("dockLabels")) 22 else 0
+                val labels = dockLabelDp()
                 addView(
                     dock,
-                    if (landscape) LinearLayout.LayoutParams(((dockIconDp() + 28) * dp).toInt(), -1)
-                    else LinearLayout.LayoutParams(-1, ((dockIconDp() + 28 + labels) * dp).toInt()),
+                    if (landscape) LinearLayout.LayoutParams(((dockIconDp() + 28 + 2 * dockPadX) * dp).toInt(), -1)
+                    else LinearLayout.LayoutParams(-1, ((dockIconDp() + 28 + labels + 2 * dockPadY) * dp).toInt()),
                 )
                 if (search == "dockBelow" && !landscape) addView(searchBar())
                 val bg = looks.dockBg()
@@ -885,14 +919,23 @@ class MainActivity : VulcanActivity() {
      * a large size on a full dock doesn't leave the dock taller than its icons. Settings asks it for a size not saved
      * yet.
      */
-    fun dockIconDp(size: Int = looks.int("dockIconSize"), cols: Int = looks.dockCols): Int {
+    fun dockIconDp(
+        size: Int = looks.iconDp("dockIconSize"),
+        cols: Int = looks.dockCols,
+        padX: Int = dockPaddingOf(looks.str("dockPadding")).first,
+        padY: Int = dockPaddingOf(looks.str("dockPadding")).second,
+    ): Int {
         val m = resources.displayMetrics
-        val cell = (if (landscape) m.heightPixels else m.widthPixels) / m.density / cols
+        val avail =
+            (if (landscape) m.heightPixels / m.density - 2 * padY else m.widthPixels / m.density - 2 * padX)
+                .coerceAtLeast(cols * 24f)
+        val cell = avail / cols
         return minOf(size, (cell * 10 / 11).toInt())
     }
 
     private fun pagesBox(search: String): LinearLayout {
-        val dockHeight = ((dockIconDp() + 28 + (if (looks.on("dockLabels")) 22 else 0)) * dp).toInt()
+        val dockPadY = dockPaddingOf(looks.str("dockPadding")).second
+        val dockHeight = ((dockIconDp() + 28 + dockLabelDp() + 2 * dockPadY) * dp).toInt()
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             if (search == "top") addView(searchBar())
@@ -955,47 +998,151 @@ class MainActivity : VulcanActivity() {
             // does.
             setOnDragListener { v, e ->
                 if (e.localState !is PageMove) drag.trackDrag(v, e)
-                if (e.action == DragEvent.ACTION_DRAG_LOCATION && drag.spring > 0f) {
-                    val r = Rect().also(workspace::getHitRect)
-                    if (e.y >= r.top && e.y <= r.bottom && (e.x < r.left || e.x > r.right))
-                        drag.edgeFlip(workspace, if (e.x < r.left) 0f else workspace.width.toFloat(), workspace.width)
+                when (e.action) {
+                    DragEvent.ACTION_DRAG_LOCATION -> {
+                        val r = Rect().also(workspace::getHitRect)
+                        if (drag.spring > 0f && e.y >= r.top && e.y <= r.bottom && (e.x < r.left || e.x > r.right))
+                            drag.edgeFlip(
+                                workspace,
+                                if (e.x < r.left) 0f else workspace.width.toFloat(),
+                                workspace.width,
+                            )
+                        else drag.cancelEdgeFlip()
+                    }
+                    DragEvent.ACTION_DROP,
+                    DragEvent.ACTION_DRAG_ENDED -> drag.cancelEdgeFlip()
                 }
                 e.action != DragEvent.ACTION_DROP
             }
         }
     }
 
-    /** Remove and Uninstall, shown at the top while an item is dragged. */
+    /** Remove, App info and Uninstall, shown at the top while an item is dragged. */
     private fun dropBar(): LinearLayout {
-        return LinearLayout(this).apply {
-            visibility = View.GONE
-            gravity = Gravity.CENTER
-            alpha = 0f
-            val p = (12 * dp).toInt()
-            setPadding(p, p, p, p)
-            // As in Launcher3: Remove (Cancel from the drawer), and Uninstall for apps that can be. App info is in the
-            // menu.
-            listOf("remove", "uninstall").forEach {
-                addView(
-                    drag.dropTarget(it),
-                    LinearLayout.LayoutParams(-2, (48 * dp).toInt()).apply { setMargins(p / 2, 0, p / 2, 0) },
-                )
+        val barPad = (12 * dp).toInt()
+        val normalPadH = (16 * dp).toInt()
+        val normalPadEnd = normalPadH * 5 / 4
+        val normalGap = barPad / 2
+        val compactPadH = (8 * dp).toInt()
+        val compactPadEnd = (10 * dp).toInt()
+        val compactGap = (4 * dp).toInt()
+        val minTextPx = 11f * dp
+        val normalTextPx = 14f * resources.displayMetrics.scaledDensity
+        val pillH = (48 * dp).toInt()
+        return object : LinearLayout(this) {
+                override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                    val avail = (MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight).coerceAtLeast(0)
+                    val visible = (0 until childCount).map { getChildAt(it) }.filter { it.visibility == View.VISIBLE }
+                    if (avail > 0 && visible.isNotEmpty()) {
+                        fun applyStyle(
+                            textPx: Float,
+                            padStart: Int,
+                            padEnd: Int,
+                            iconGap: Int,
+                            marginH: Int,
+                            weight: Float,
+                        ) {
+                            for (v in visible) {
+                                val tv = v as TextView
+                                tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, textPx)
+                                tv.setPaddingRelative(padStart, 0, padEnd, 0)
+                                tv.compoundDrawablePadding = iconGap
+                                val lp = tv.layoutParams as LayoutParams
+                                lp.width = if (weight > 0f) 0 else -2
+                                lp.weight = weight
+                                lp.setMargins(marginH, 0, marginH, 0)
+                            }
+                        }
+                        fun naturalTotal(): Int = visible.sumOf { v ->
+                            v.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.makeMeasureSpec(pillH, MeasureSpec.EXACTLY))
+                            val lp = v.layoutParams as LayoutParams
+                            v.measuredWidth + lp.leftMargin + lp.rightMargin
+                        }
+                        // Keep the normal pill size when all visible targets fit; shrink padding and text smoothly on
+                        // narrow screens or extreme font scales so labels stay readable instead of collapsing to "…".
+                        applyStyle(normalTextPx, normalPadH, normalPadEnd, normalPadH / 2, normalGap, 0f)
+                        if (naturalTotal() > avail) {
+                            var size = minOf(normalTextPx, 14f * dp)
+                            applyStyle(size, compactPadH, compactPadEnd, compactGap, compactGap, 0f)
+                            while (size > minTextPx && naturalTotal() > avail) {
+                                size = maxOf(minTextPx, size - dp)
+                                applyStyle(size, compactPadH, compactPadEnd, compactGap, compactGap, 0f)
+                            }
+                            if (naturalTotal() > avail) {
+                                applyStyle(minTextPx, compactPadH, compactPadEnd, compactGap, compactGap, 1f)
+                            }
+                        }
+                    }
+                    super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+                }
             }
-        }
+            .apply {
+                visibility = View.GONE
+                gravity = Gravity.CENTER
+                alpha = 0f
+                elevation = 12 * dp
+                setPadding(barPad, barPad, barPad, barPad)
+                // As in Launcher3: Remove (Cancel from the drawer), App info for anything from an app, and Uninstall
+                // for
+                // apps that can be. Children are found by their place (DragController.startDrag).
+                listOf("remove", "info", "uninstall").forEach {
+                    addView(
+                        drag.dropTarget(it),
+                        LinearLayout.LayoutParams(-2, pillH).apply { setMargins(normalGap, 0, normalGap, 0) },
+                    )
+                }
+            }
     }
 
     /** Home, the drawer and the drop bar stacked, each kept clear of the system bars. */
     @Suppress("DEPRECATION")
     private fun homeRoot(): FrameLayout {
+        // "Solid": plain views over the status and navigation bars' insets, since Android 15+ ignores window bar
+        // colours
+        // for an app targeting it. Under the drawer and the panels, which are added above.
+        // ponytail: a navigation bar at the side (landscape, three buttons) stays see-through; paint the side insets
+        // too
+        // if anyone uses solid bars in landscape.
+        val solid =
+            if (looks.str("statusBar") == "solid")
+                listOf(Gravity.TOP, Gravity.BOTTOM).map { View(this).apply { setBackgroundColor(m3.surface) } to it }
+            else emptyList()
+        fun padDropBar() {
+            val base = drag.dropBar.paddingBottom
+            val dockReserve =
+                if (landscape && looks.dockOn && dockBox.visibility == View.VISIBLE)
+                    dockBox.width + if (floatingDock) (14 * dp).toInt() else 0
+                else 0
+            drag.dropBar.setPadding(insets.left + base, insets.top + base, insets.right + base + dockReserve, base)
+        }
+        if (landscape) {
+            dockBox.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> padDropBar() }
+        }
+        // "Shadow" (Nova's Show shadow): a shade fading in from the top and bottom edges, under home's icons.
+        val shade =
+            if (looks.str("statusBar") == "shadow")
+                listOf(Gravity.TOP, Gravity.BOTTOM).map { g ->
+                    View(this).apply {
+                        background =
+                            android.graphics.drawable.GradientDrawable(
+                                if (g == Gravity.TOP) android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM
+                                else android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
+                                intArrayOf(0x66000000, 0),
+                            )
+                    } to g
+                }
+            else emptyList()
         return HomeRoot(this).apply {
+            shade.forEach { (v, g) -> addView(v, FrameLayout.LayoutParams(-1, 0, g)) }
             addView(content)
+            solid.forEach { (v, g) -> addView(v, FrameLayout.LayoutParams(-1, 0, g)) }
             addView(drag.dropBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
             setOnApplyWindowInsetsListener { _, ins ->
                 // LAYOUT_STABLE keeps reporting the status bar while it's hidden: only stay clear of a notch then.
                 val top =
                     if (!barHidden) ins.systemWindowInsetTop
                     else if (android.os.Build.VERSION.SDK_INT >= 28) ins.displayCutout?.safeInsetTop ?: 0 else 0
-                val behind = looks.on("dockBehindNav") && looks.dockOn && !floatingDock && !landscape
+                val behind = looks.on("dockBehindNav") && looks.dockOn && !floatingDock && !landscape && solid.isEmpty()
                 // The keyboard (renaming a folder) mustn't squash home: only the drawer and the folder card move for
                 // it.
                 // Ignoring visibility: another app's popup that hides the nav bar must not drop the dock (#124).
@@ -1007,6 +1154,15 @@ class MainActivity : VulcanActivity() {
                     else if (isInMultiWindowMode) ins.stableInsetBottom
                     else window.decorView.rootWindowInsets?.stableInsetBottom ?: ins.stableInsetBottom
                 content.setPadding(ins.systemWindowInsetLeft, top, ins.systemWindowInsetRight, if (behind) 0 else bars)
+                solid.forEach { (v, g) ->
+                    v.layoutParams = v.layoutParams.apply { height = if (g == Gravity.TOP) top else bars }
+                }
+                shade.forEach { (v, g) ->
+                    v.layoutParams =
+                        v.layoutParams.apply {
+                            height = if (g == Gravity.TOP) top + (64 * dp).toInt() else bars + (96 * dp).toInt()
+                        }
+                }
                 dockBox.setPadding(0, 0, 0, if (behind) bars else 0)
                 val kb = maxOf(0, ins.systemWindowInsetBottom - bars)
                 lastDrawerInsets =
@@ -1024,13 +1180,26 @@ class MainActivity : VulcanActivity() {
                     ins.systemWindowInsetBottom,
                     keyboard = kb,
                 )
-                drag.dropBar.setPadding(
-                    drag.dropBar.paddingLeft,
-                    top + drag.dropBar.paddingBottom,
-                    drag.dropBar.paddingRight,
-                    drag.dropBar.paddingBottom,
-                )
-                insets.set(ins.systemWindowInsetLeft, top, ins.systemWindowInsetRight, ins.systemWindowInsetBottom)
+                val safeLeft: Int
+                val safeRight: Int
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    val side =
+                        ins.getInsets(
+                            android.view.WindowInsets.Type.systemBars() or
+                                android.view.WindowInsets.Type.displayCutout(),
+                        )
+                    safeLeft = side.left
+                    safeRight = side.right
+                } else if (android.os.Build.VERSION.SDK_INT >= 28) {
+                    val cutout = ins.displayCutout
+                    safeLeft = maxOf(ins.systemWindowInsetLeft, cutout?.safeInsetLeft ?: 0)
+                    safeRight = maxOf(ins.systemWindowInsetRight, cutout?.safeInsetRight ?: 0)
+                } else {
+                    safeLeft = ins.systemWindowInsetLeft
+                    safeRight = ins.systemWindowInsetRight
+                }
+                insets.set(safeLeft, top, safeRight, ins.systemWindowInsetBottom)
+                padDropBar()
                 ins
             }
         }
@@ -1053,7 +1222,33 @@ class MainActivity : VulcanActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt("page", workspace.current)
+        // Only for a recreate: after a process death, Home lands on home, as it does when the drawer was left open.
+        if (isChangingConfigurations) drawerOrNull?.save(outState)
         outState.putString("pickingDocument", pickingDocument)
+        layoutLock.save(outState)
+        homeMenus.save(outState)
+    }
+
+    // Home's own pickers and setup flows (requestCode >= 0; a plain startActivity passes -1) don't end an unlock.
+    @Deprecated("Plain Activity result API is fine without androidx")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        if (requestCode >= 0) layoutLock.awaitingResult = true
+        super.startActivityForResult(intent, requestCode, options)
+    }
+
+    // AppWidgetHost.startAppWidgetConfigureActivityForResult comes this way.
+    @Deprecated("Plain Activity result API is fine without androidx")
+    override fun startIntentSenderForResult(
+        intent: android.content.IntentSender,
+        requestCode: Int,
+        fillInIntent: Intent?,
+        flagsMask: Int,
+        flagsValues: Int,
+        extraFlags: Int,
+        options: Bundle?,
+    ) {
+        if (requestCode >= 0) layoutLock.awaitingResult = true
+        super.startIntentSenderForResult(intent, requestCode, fillInIntent, flagsMask, flagsValues, extraFlags, options)
     }
 
     override fun onDestroy() {
@@ -1113,6 +1308,7 @@ class MainActivity : VulcanActivity() {
 
     override fun onStop() {
         super.onStop()
+        endCircle()
         // Stops the host id for the whole process: only the live copy may (see onDestroy).
         mainHandler.removeCallbacks(listenAgain)
         if (running?.get() === this) host.stopListening()
@@ -1123,6 +1319,8 @@ class MainActivity : VulcanActivity() {
             }
         }
         if ((overlay?.view as? NowPanel)?.isClosing == true) closeOverlay(animate = false)
+        layoutLock.leftHome(rotating = isChangingConfigurations)
+        chrome.leftHome()
         chrome.reconcile(snapAnimations = true)
         // An ordinary app switch keeps every icon, the icon pack and the drawer as they are, so coming back and opening
         // the drawer decodes nothing (#218); the Now page is built afresh on resume anyway. Eviction waits for
@@ -1186,15 +1384,18 @@ class MainActivity : VulcanActivity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        chrome.backHome()
+        endCircle()
         // A copy opened from another launcher before Vulcan became the default one.
         if (handOffToHome()) return
         val firstResume = !coldResumed
         coldResumed = true
         if (!firstResume) (root as? HomeRoot)?.checkDefaultHome()
         updateLocation()
-        if (nightChanged()) rebuild()
+        if (themeChanged()) rebuild()
         refreshWelcome()
         setClockHidden(true)
+        depth.watchWallpaper(true)
         glance.update()
         if (firstResume) window.decorView.post { if (!isDestroyed) (root as? HomeRoot)?.checkDefaultHome() }
         // PinActivity may have added an item while we were in the background or recreating; skip only when the stored
@@ -1212,6 +1413,8 @@ class MainActivity : VulcanActivity() {
         // Every resume, not only the first: a restyle or memory pressure may have emptied the cache since. Last, so a
         // rebuild above can't drop it with the views it replaced.
         afterLayout(root) { repo.warm { resumed } }
+        // Settings asked for from outside: App info, Vulcan's icon shortcut or a backup opened from another app.
+        EntryActivity.take()?.let { showSettings(it.page, opened = it.name, openedFile = it.file) }
     }
 
     /** Takes [items] from the store, where PinActivity may have added something meanwhile. */
@@ -1245,6 +1448,7 @@ class MainActivity : VulcanActivity() {
         super.onPause()
         resumed = false
         setClockHidden(false)
+        depth.watchWallpaper(false)
         cutTouch()
     }
 
@@ -1258,6 +1462,16 @@ class MainActivity : VulcanActivity() {
         }
     }
 
+    /** The page home last came to rest on, so "Hide the clock on the default page" switches once per page. */
+    private var clockPage = -1
+
+    private fun clockPage(position: Float) {
+        val page = position.toInt()
+        if (page.toFloat() != position || page == clockPage) return
+        clockPage = page
+        if (resumed && looks.str("hideClock") == "page") setClockHidden(true, page)
+    }
+
     /** Persisted, so a launcher killed while showing (no onPause) still puts the clock back on its next start. */
     private var addedClock: Boolean
         get() = looks.raw("clockHiddenByUs") == "1"
@@ -1269,8 +1483,9 @@ class MainActivity : VulcanActivity() {
      * "Hide clock": hides the status-bar clock while the home screen is showing. Needs WRITE_SECURE_SETTINGS (granted
      * over adb).
      */
-    private fun setClockHidden(hide: Boolean) {
-        if (!looks.on("hideClock") && !addedClock) return
+    private fun setClockHidden(hide: Boolean, page: Int = if (viewsReady) workspace.current else -1) {
+        val mode = looks.str("hideClock")
+        if (mode == "off" && !addedClock) return
         if (!granted(android.Manifest.permission.WRITE_SECURE_SETTINGS)) return
         // Only our own "clock" token is added or removed; the rest of the system's list is left exactly as it was.
         val list =
@@ -1279,7 +1494,12 @@ class MainActivity : VulcanActivity() {
                 .split(",")
                 .filter { it.isNotBlank() }
                 .toMutableList()
-        val want = hide && looks.on("hideClock")
+        // "page": only while the default page shows ([clockPage] calls this again as home settles on a page).
+        // Android 17 ignores icon_blacklist's "clock" token; stop adding it there while still removing any leftover.
+        val want =
+            hide &&
+                android.os.Build.VERSION.SDK_INT < 37 &&
+                (mode == "on" || mode == "page" && page == pageLayout.defaultPage.coerceAtMost(pageLayout.pages - 1))
         if (want && "clock" !in list) {
             list += "clock"
             addedClock = true
@@ -1327,6 +1547,9 @@ class MainActivity : VulcanActivity() {
         if (!viewsReady) return // handed off to home in onCreate; Android 11 still delivers that home intent here
         // Without focus an app was in front: coming home only closes what was open, the action is for a second press.
         val onHome = hasWindowFocus()
+        // Swiping home from an app: the system may ask where that app's icon is, to shrink the app into it. First, as
+        // it only steers toward an answer that comes while its window animation still runs.
+        if (!onHome) takeCloseContract(intent)?.let(::answerClose)
         cutTouch()
         // Home leaves pickers and dialogs too (#99: the icon pack grid kept it), at once: their slide-outs, one per
         // open
@@ -1354,6 +1577,34 @@ class MainActivity : VulcanActivity() {
             }
         }
         chrome.reconcile()
+    }
+
+    /** A keyboard's Menu key on home: a press opens the home menu, held it runs Long-press Menu. */
+    private fun menuKey(keyCode: Int) =
+        keyCode == KeyEvent.KEYCODE_MENU && viewsReady && !welcoming && overlay == null && drawerOrNull?.visible != true
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (!menuKey(keyCode)) return super.onKeyDown(keyCode, event)
+        event.startTracking()
+        return true
+    }
+
+    override fun onKeyLongPress(keyCode: Int, event: KeyEvent): Boolean {
+        if (!menuKey(keyCode)) return super.onKeyLongPress(keyCode, event)
+        cutTouch()
+        homeMenus.closeMenu()
+        homeMenus.perform(looks.str("longMenu"))
+        return true
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        // The up after a long press is marked FLAG_CANCELED_LONG_PRESS, which isCanceled doesn't report.
+        val press = event.isTracking && !event.isCanceled && event.flags and KeyEvent.FLAG_CANCELED_LONG_PRESS == 0
+        if (!menuKey(keyCode) || !press) return super.onKeyUp(keyCode, event)
+        cutTouch()
+        if (homeMenus.menu != null) homeMenus.closeMenu()
+        else homeMenus.homeMenu(android.graphics.Rect(root.width / 2, root.height / 2, root.width / 2, root.height / 2))
+        return true
     }
 
     /** 0-based default dock page, clamped to the current dock page count (#203). */
@@ -1485,8 +1736,20 @@ class MainActivity : VulcanActivity() {
                 reload(listOf(pkg))
             }
 
-            // An update or a component switched on or off: home redraws only if it shows one of the package's apps.
-            override fun onPackageChanged(pkg: String, user: UserHandle) = reload(listOf(pkg), homeOnly = true)
+            // An update or a component switched on or off (including disabling an app): clear a dead search widget too.
+            override fun onPackageChanged(pkg: String, user: UserHandle) {
+                widgetFlow.searchBarWidgetId.let {
+                    val info = if (it > 0) awm.getAppWidgetInfo(it) else return@let
+                    if (
+                        info == null ||
+                            (info.provider.packageName == pkg &&
+                                info.profile == user &&
+                                !launcherApps.isPackageEnabled(pkg, user))
+                    )
+                        widgetFlow.setSearchBarWidget(-1)
+                }
+                reload(listOf(pkg), homeOnly = true)
+            }
 
             override fun onPackagesAvailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) =
                 reload(pkgs.toList(), homeOnly = true)
@@ -1607,12 +1870,13 @@ class MainActivity : VulcanActivity() {
     // ---- Home screen ----
 
     fun style(surface: String): IconStyle {
-        val size = looks.int(if (surface == "") "iconSize" else "${surface}IconSize")
-        val labels = looks.on(if (surface == "") "labels" else "${surface}Labels")
+        val size = looks.iconDp(if (surface == "") "iconSize" else "${surface}IconSize")
+        val labels = looks.str(if (surface == "") "labels" else "${surface}Labels") != "off"
         return IconStyle(
             (size * dp).toInt(),
             labels,
-            looks.labelSize("${surface}LabelSize"),
+            // The dock's labels setting holds its size: "on" is the home screen's.
+            looks.labelSize(if (surface == "dock") "dockLabels" else "${surface}LabelSize"),
             looks.color("labelColor"),
             looks.on("labelShadow"),
             looks.on("iconShadow"),
@@ -1620,6 +1884,10 @@ class MainActivity : VulcanActivity() {
             lines = looks.int("labelLines"),
         )
     }
+
+    /** The height the dock's labels take, in dp: 22 at the default 12 sp, more or less as their size. */
+    private fun dockLabelDp() =
+        if (looks.str("dockLabels") == "off") 0 else Math.round(22 * looks.labelSize("dockLabels") / 12)
 
     fun badgeStyle() =
         BadgeStyle(
@@ -1632,6 +1900,7 @@ class MainActivity : VulcanActivity() {
             },
             looks.color("badgeColor"),
             looks.str("badgeShape"),
+            fromIcon = looks.str("badgeColor") == "match",
         )
 
     private var deferredItems: List<Item> = emptyList()
@@ -1643,10 +1912,7 @@ class MainActivity : VulcanActivity() {
         if (item.x + item.w > cell.cols || item.y + item.h > cell.rows) return // no room after a grid change
         val v = itemView(item, if (isDock(item.page)) dockStyle else home, badge) ?: return
         v.layoutParams = CellLayout.CellParams(item.x, item.y, item.w, item.h)
-        v.setOnLongClickListener {
-            drag.startDrag(it, item)
-            true
-        }
+        v.onHold { drag.startDrag(it, item) }
         accessibleActions(
             v,
             { homeMenus.showPopup(v, item) },
@@ -1732,9 +1998,12 @@ class MainActivity : VulcanActivity() {
     /**
      * Label and icon for any non-widget item, or null when its app is gone. An app or activity Android still has but
      * Vulcan can't open (turned off, say) comes greyed, so it doesn't hold its cell unseen (#173); [orUnavailable]
-     * false leaves those out too, as an import does.
+     * false leaves those out too, as an import does. In night mode an item's [Item.nightIcon] stands in for its icon.
      */
     fun resolve(item: Item, orUnavailable: Boolean = true): Pair<CharSequence, Drawable>? =
+        face(if (night && item.nightIcon.isNotEmpty()) item.copy(icon = item.nightIcon) else item, orUnavailable)
+
+    private fun face(item: Item, orUnavailable: Boolean): Pair<CharSequence, Drawable>? =
         when {
             item.folder ->
                 item.label to
@@ -1801,10 +2070,26 @@ class MainActivity : VulcanActivity() {
                     item.folder && folderSwipeOpens(item.swipe, looks.on("folderSwipe")) -> {
                         { openFolder(item) }
                     }
+                    item.folder && item.swipe == "first" -> {
+                        { item.children.firstOrNull()?.let { open(it, this) } }
+                    }
                     // A folder's "none" only opts out of Swipe to open; like an app with no action, the swipe goes to
                     // home (#71).
                     item.swipe.isNotEmpty() && item.swipe != "none" -> {
                         { homeMenus.perform(item.swipe) }
+                    }
+                    else -> null
+                }
+            onSwipeDown =
+                when {
+                    item.folder && item.swipeDown == "folder" -> {
+                        { openFolder(item) }
+                    }
+                    item.folder && item.swipeDown == "first" -> {
+                        { item.children.firstOrNull()?.let { open(it, this) } }
+                    }
+                    item.swipeDown.isNotEmpty() && item.swipeDown != "none" -> {
+                        { homeMenus.perform(item.swipeDown) }
                     }
                     else -> null
                 }
@@ -1893,6 +2178,20 @@ class MainActivity : VulcanActivity() {
     fun addToHome(a: App, quiet: Boolean = false) =
         addItem(Item(0, 0, 0, sub, sub, pkg = a.pkg, cls = a.cls, user = a.serial), quiet)
 
+    /** Apps ticked in one list ([keys]), each on the next free spot from the current page on, in one layout edit. */
+    fun addApps(keys: List<String>) {
+        val apps =
+            keys.mapNotNull(repo.apps::get).map {
+                Item(0, 0, 0, sub, sub, pkg = it.pkg, cls = it.cls, user = it.serial)
+            }
+        if (apps.isEmpty()) return
+        // ponytail: apps past the last possible page (MAX_PAGES) are left out with no word; add a count if it happens.
+        val (next, n) = pageLayout.withAll(apps, looks.cols * sub, looks.rows * sub, workspace.current)
+        if (n == 0) return toast(R.string.no_room)
+        editLayout { next }
+        toast(resources.getQuantityString(R.plurals.apps_added, n, n))
+    }
+
     @Suppress("DEPRECATION")
     fun applyBar() {
         if (barHidden) window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
@@ -1951,6 +2250,7 @@ class MainActivity : VulcanActivity() {
 
     @Deprecated("Plain Activity result API is fine without androidx")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        layoutLock.awaitingResult = false
         if (shortcutMade(requestCode, resultCode, data)) return
         val ok = resultCode == RESULT_OK
         when (requestCode) {
@@ -1981,6 +2281,7 @@ class MainActivity : VulcanActivity() {
                         if (pickingDocument?.let { welcome?.picked(it, uri) } != true) restarted()
                     }
                     .also { pickingDocument = null }
+            REQ_SAVE_APK -> homeMenus.apkPicked(data?.data?.takeIf { ok })
             REQ_VOICE ->
                 data
                     ?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)

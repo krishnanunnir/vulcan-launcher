@@ -29,17 +29,30 @@ import dev.vulcanlauncher.home.granted
 import dev.vulcanlauncher.icons.IconStyle
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.icons.shapePath
+import dev.vulcanlauncher.model.ACTION_SYMBOLS
+import dev.vulcanlauncher.model.Choice
 import dev.vulcanlauncher.model.DEFAULT_PAGE_CHOICE
+import dev.vulcanlauncher.model.DOCK_PAD_X_STEPS
+import dev.vulcanlauncher.model.DOCK_PAD_Y_STEPS
 import dev.vulcanlauncher.model.DockBg
 import dev.vulcanlauncher.model.PADDING_STEPS
 import dev.vulcanlauncher.model.PAGES_CHOICE
+import dev.vulcanlauncher.model.SEARCH_BUTTONS
+import dev.vulcanlauncher.model.SEARCH_LOGOS
+import dev.vulcanlauncher.model.actionName
 import dev.vulcanlauncher.model.choiceName
 import dev.vulcanlauncher.model.choiceOf
 import dev.vulcanlauncher.model.dockBg
+import dev.vulcanlauncher.model.dockPaddingOf
 import dev.vulcanlauncher.model.paddingOf
+import dev.vulcanlauncher.model.searchIconsOf
+import dev.vulcanlauncher.model.searchIconsValue
+import dev.vulcanlauncher.model.togglesDock
+import dev.vulcanlauncher.ui.SIGNAL
 import dev.vulcanlauncher.ui.blend
 import dev.vulcanlauncher.ui.onColor
 import dev.vulcanlauncher.ui.pressable
+import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tick
 import dev.vulcanlauncher.valueName
@@ -875,6 +888,7 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
 fun SettingsActivity.homeSearchBarRow(): View {
     val barChoice = choiceOf("searchBar")!!
     val styleChoice = choiceOf("searchStyle")!!
+    val iconsChoice = choiceOf("searchIcons")!!
     val colorChoice = choiceOf("searchColor")!!
 
     val curBar = looks[barChoice]
@@ -928,6 +942,7 @@ fun SettingsActivity.homeSearchBarRow(): View {
         var placement = curBar
         var style = curStyle
         var colorVal = curColor
+        var (logo, buttons) = searchIconsOf(looks[iconsChoice])
         val shape = shapePath(looks.str("shape"), Rect(0, 0, 100, 100))
 
         val preview =
@@ -1027,41 +1042,50 @@ fun SettingsActivity.homeSearchBarRow(): View {
                         p.color = withAlpha(ink, 0x24)
                         canvas.drawRoundRect(rect, rad, rad, p)
 
-                        // Search loupe glyph
+                        // The logo: a loupe, Vulcan's sun over its horizon, or nothing.
                         val cy = by + barH / 2f
                         val lx = padX + 14 * dp
                         p.color = ink
                         p.strokeWidth = 1.6f * dp
-                        canvas.drawCircle(lx, cy - 1 * dp, 4.5f * dp, p)
-                        canvas.drawLine(lx + 3.2f * dp, cy + 2.2f * dp, lx + 6.5f * dp, cy + 5.5f * dp, p)
+                        when (logo) {
+                            "search" -> {
+                                canvas.drawCircle(lx, cy - 1 * dp, 4.5f * dp, p)
+                                canvas.drawLine(lx + 3.2f * dp, cy + 2.2f * dp, lx + 6.5f * dp, cy + 5.5f * dp, p)
+                            }
+                            "vulcan" -> {
+                                p.style = Paint.Style.FILL
+                                p.color = SIGNAL
+                                canvas.drawArc(lx - 5 * dp, cy - 5 * dp, lx + 5 * dp, cy + 5 * dp, 180f, 180f, true, p)
+                                p.style = Paint.Style.STROKE
+                                p.color = ink
+                                p.strokeCap = Paint.Cap.ROUND
+                                canvas.drawLine(lx - 4.6f * dp, cy + 2.6f * dp, lx + 4.6f * dp, cy + 2.6f * dp, p)
+                                p.strokeCap = Paint.Cap.BUTT
+                            }
+                        }
 
                         // Search hint text
                         txt.color = ink2
                         canvas.drawText(
                             getString(R.string.search),
-                            padX + 28 * dp,
+                            padX + (if (logo == "none") 12 else 28) * dp,
                             cy - (txt.ascent() + txt.descent()) / 2f,
                             txt,
                         )
 
-                        // Mic pill indicator on trailing edge
-                        p.style = Paint.Style.FILL
-                        p.color = withAlpha(ink, 0x1A)
-                        val mx = w - padX - 14 * dp
-                        canvas.drawCircle(mx, cy, 9 * dp, p)
-                        p.color = ink
-                        canvas.drawRoundRect(
-                            mx - 2 * dp,
-                            cy - 4.5f * dp,
-                            mx + 2 * dp,
-                            cy + 1.5f * dp,
-                            2 * dp,
-                            2 * dp,
-                            p,
-                        )
+                        // The buttons at the trailing edge, in their order.
+                        buttons.forEachIndexed { i, b ->
+                            p.style = Paint.Style.FILL
+                            p.color = withAlpha(ink, 0x1A)
+                            val mx = w - padX - 14 * dp - (buttons.size - 1 - i) * 21 * dp
+                            canvas.drawCircle(mx, cy, 9 * dp, p)
+                            val g = (5.5f * dp).toInt()
+                            symbol(ACTION_SYMBOLS[b] ?: "bolt", ink, 11f).apply {
+                                setBounds(mx.toInt() - g, cy.toInt() - g, mx.toInt() + g, cy.toInt() + g)
+                                draw(canvas)
+                            }
+                        }
                         p.style = Paint.Style.STROKE
-                        p.strokeWidth = 1.3f * dp
-                        canvas.drawLine(mx, cy + 2.5f * dp, mx, cy + 5 * dp, p)
                     }
                 }
             }
@@ -1105,6 +1129,38 @@ fun SettingsActivity.homeSearchBarRow(): View {
                             rebuildControls()
                         },
                         styleRow,
+                        wrappingChipsRow(
+                            getString(R.string.search_logo),
+                            SEARCH_LOGOS.map {
+                                getString(
+                                    when (it) {
+                                        "search" -> R.string.search_logo_search
+                                        "vulcan" -> R.string.search_logo_vulcan
+                                        else -> R.string.none
+                                    },
+                                )
+                            },
+                            SEARCH_LOGOS.indexOf(logo),
+                            enabled = active,
+                        ) { i ->
+                            logo = SEARCH_LOGOS[i]
+                            preview.invalidate()
+                            rebuildControls()
+                        },
+                        // Up to two, in the order tapped: a third tap lets go of the first.
+                        wrappingChipsRow(
+                            getString(R.string.search_buttons),
+                            SEARCH_BUTTONS.map { actionName(it) },
+                            -1,
+                            enabled = active,
+                            footer = text(getString(R.string.search_buttons_info), 13f, m3.onSurfaceVariant),
+                            picked = buttons.map(SEARCH_BUTTONS::indexOf).toSet(),
+                        ) { i ->
+                            val b = SEARCH_BUTTONS[i]
+                            buttons = if (b in buttons) buttons - b else (buttons + b).takeLast(2)
+                            preview.invalidate()
+                            rebuildControls()
+                        },
                         colorLinkRow(
                             colorChoice,
                             colorVal,
@@ -1129,6 +1185,7 @@ fun SettingsActivity.homeSearchBarRow(): View {
         ) {
             applyChoice(barChoice, placement)
             applyChoice(styleChoice, style)
+            applyChoice(iconsChoice, searchIconsValue(logo, buttons))
             applyChoice(colorChoice, colorVal)
             changed()
         }
@@ -1242,15 +1299,31 @@ private fun drawIndicatorStrip(
 
 fun SettingsActivity.homeIndicatorRow(): View {
     val c = choiceOf("indicator")!!
+    val colorChoice = choiceOf("indicatorColor")!!
     val curStyle = looks[c]
     val brightInk = 0xFFF2F4F7.toInt()
+    // Set, the indicator's own colour draws all of it, the current page brighter; else it's ink with the accent.
+    fun ownColor() = looks[colorChoice].takeIf { it != "system" }?.let { looks.color(colorChoice.key) }
 
     fun indicatorGraphic(style: String, wDp: Float, hDp: Float): Drawable =
         canvasDrawable(wDp, hDp) { canvas, w, h ->
             val p = Paint(Paint.ANTI_ALIAS_FLAG)
             val rect = RectF()
             drawDuskBg(canvas, w, h, 7 * dp, p)
-            drawIndicatorStrip(canvas, w / 2f, h / 2f, style, 1f, 3, brightInk, m3.signal, dp * 0.85f, p, rect)
+            val own = ownColor()
+            drawIndicatorStrip(
+                canvas,
+                w / 2f,
+                h / 2f,
+                style,
+                1f,
+                3,
+                own ?: brightInk,
+                own ?: m3.signal,
+                dp * 0.85f,
+                p,
+                rect,
+            )
         }
 
     fun indicatorInfo(key: String): String =
@@ -1328,6 +1401,7 @@ fun SettingsActivity.homeIndicatorRow(): View {
                     }
                     // Indicator strip
                     if (selectedStyle != "none") {
+                        val own = ownColor()
                         drawIndicatorStrip(
                             canvas,
                             w / 2f,
@@ -1335,8 +1409,8 @@ fun SettingsActivity.homeIndicatorRow(): View {
                             selectedStyle,
                             pos,
                             3,
-                            brightInk,
-                            m3.signal,
+                            own ?: brightInk,
+                            own ?: m3.signal,
                             dp,
                             p,
                             rect,
@@ -1421,7 +1495,25 @@ fun SettingsActivity.homeIndicatorRow(): View {
                 }
             }
 
-        compositeSheet(R.string.set_indicator, sheetBody(stage, radioHolder), staged = false)
+        val colorHolder = FrameLayout(this)
+        fun colorRow() {
+            colorHolder.removeAllViews()
+            colorHolder.addView(
+                colorLinkRow(colorChoice, looks[colorChoice]) { picked ->
+                    applyChoice(colorChoice, picked)
+                    stageCanvas.invalidate()
+                    rebuildList()
+                    colorRow()
+                    changed()
+                },
+            )
+        }
+        colorRow()
+        compositeSheet(
+            R.string.set_indicator,
+            sheetBody(stage, radioHolder, sheetPanel(listOf(colorHolder))),
+            staged = false,
+        )
     }
 }
 
@@ -1865,9 +1957,16 @@ fun SettingsActivity.homeStatusBarRow(): View {
     val darkChoice = choiceOf("darkStatusIcons")!!
     val clockChoice = choiceOf("hideClock")!!
 
-    val curShown = looks[barChoice] == "show"
-    val curDark = looks.on("darkStatusIcons")
-    val curHideClock = looks.on("hideClock")
+    val canHideClock = android.os.Build.VERSION.SDK_INT < 37
+    val curShown = looks[barChoice] != "hide"
+    val curSolid = looks[barChoice] == "solid"
+    val curShadow = looks[barChoice] == "shadow"
+    val curIcons = looks[darkChoice]
+    val curClock = looks[clockChoice]
+    val curDark = curIcons == "on"
+    val curHideClock = canHideClock && curClock != "off"
+    // The solid bars' colour, as home paints them.
+    val barColor = m3.surface
 
     val summary =
         if (!curShown) {
@@ -1876,12 +1975,27 @@ fun SettingsActivity.homeStatusBarRow(): View {
             buildString {
                 append(
                     getString(
-                        if (curDark) R.string.status_bar_shown_dark else R.string.status_bar_shown_light,
+                        when (curIcons) {
+                            "on" ->
+                                if (curSolid) R.string.status_bar_solid_dark
+                                else if (curShadow) R.string.status_bar_shadow_dark else R.string.status_bar_shown_dark
+                            "off" ->
+                                if (curSolid) R.string.status_bar_solid_light
+                                else if (curShadow) R.string.status_bar_shadow_light
+                                else R.string.status_bar_shown_light
+                            else ->
+                                if (curSolid) R.string.status_bar_solid_auto
+                                else if (curShadow) R.string.status_bar_shadow_auto else R.string.status_bar_shown_auto
+                        },
                     ),
                 )
                 if (curHideClock && granted(android.Manifest.permission.WRITE_SECURE_SETTINGS)) {
                     append(" · ")
-                    append(getString(R.string.status_bar_no_clock))
+                    append(
+                        getString(
+                            if (curClock == "page") R.string.status_bar_no_clock_page else R.string.status_bar_no_clock,
+                        ),
+                    )
                 }
             }
         }
@@ -1895,12 +2009,23 @@ fun SettingsActivity.homeStatusBarRow(): View {
             } else {
                 drawDuskBg(c, w, h, 7 * dp, p)
             }
+            if (curShown && curSolid) {
+                p.color = barColor
+                c.drawRoundRect(0f, 0f, w, 14 * dp, 7 * dp, 7 * dp, p)
+                c.drawRect(0f, 7 * dp, w, 14 * dp, p)
+            }
+            if (curShown && curShadow) {
+                p.shader = LinearGradient(0f, 0f, 0f, 16 * dp, 0x66000000, 0, Shader.TileMode.CLAMP)
+                c.drawRoundRect(0f, 0f, w, 16 * dp, 7 * dp, 7 * dp, p)
+                p.shader = null
+            }
             // Camera punch-hole
             p.style = Paint.Style.FILL
             p.color = 0xFF121417.toInt()
             c.drawCircle(w / 2f, 8 * dp, 2 * dp, p)
             if (curShown) {
-                val ink = if (curDark) 0xFF1F2329.toInt() else 0xFFF2F4F7.toInt()
+                val dark = curDark || curIcons == "auto" && curSolid && onColor(barColor) == Color.BLACK
+                val ink = if (dark) 0xFF1F2329.toInt() else 0xFFF2F4F7.toInt()
                 p.color = ink
                 if (!curHideClock) {
                     c.drawRoundRect(5 * dp, 6.8f * dp, 14 * dp, 9.2f * dp, dp, dp, p)
@@ -1915,9 +2040,19 @@ fun SettingsActivity.homeStatusBarRow(): View {
 
     return thumbRow(getString(R.string.sec_status), summary, thumb) {
         var shown = curShown
-        var darkIcons = curDark
-        var hideClock = curHideClock
+        var solid = curSolid
+        var shadow = curShadow
+        var icons = curIcons
+        var clock = curClock
         var lightWall = curDark
+
+        // "Auto" reads what's behind the icons: the solid bar, or the preview's wallpaper.
+        fun darkIcons() =
+            when (icons) {
+                "on" -> true
+                "off" -> false
+                else -> if (solid) onColor(barColor) == Color.BLACK else !shadow && lightWall
+            }
 
         val caption =
             text("", 12.5f, m3.onSurfaceVariant).apply {
@@ -1993,8 +2128,28 @@ fun SettingsActivity.homeStatusBarRow(): View {
 
                     // Status bar icons
                     if (shown) {
-                        val iconInk = if (darkIcons) 0xFF1C2026.toInt() else 0xFFF4F6F9.toInt()
-                        if (!hideClock) {
+                        if (shadow) {
+                            p.shader =
+                                LinearGradient(0f, bezelT, 0f, barY + 30 * dp, 0x66000000, 0, Shader.TileMode.CLAMP)
+                            canvas.save()
+                            canvas.clipRect(bezelL, bezelT, bezelR, barY + 30 * dp)
+                            canvas.drawRoundRect(rect, 18 * dp, 18 * dp, p)
+                            canvas.restore()
+                            p.shader = null
+                            p.color = 0xFF101216.toInt()
+                            canvas.drawCircle(w / 2f, barY, 4.2f * dp, p)
+                        }
+                        if (solid) {
+                            p.color = barColor
+                            canvas.save()
+                            canvas.clipRect(bezelL, bezelT, bezelR, barY + 10 * dp)
+                            canvas.drawRoundRect(rect, 18 * dp, 18 * dp, p)
+                            canvas.restore()
+                            p.color = 0xFF101216.toInt()
+                            canvas.drawCircle(w / 2f, barY, 4.2f * dp, p)
+                        }
+                        val iconInk = if (darkIcons()) 0xFF1C2026.toInt() else 0xFFF4F6F9.toInt()
+                        if (!canHideClock || clock == "off") {
                             smallText.color = iconInk
                             canvas.drawText(
                                 "11:08",
@@ -2081,7 +2236,7 @@ fun SettingsActivity.homeStatusBarRow(): View {
             controlsHolder.removeAllViews()
             controlsHolder.addView(
                 sheetPanel(
-                    listOf(
+                    listOfNotNull(
                         sheetToggle(
                             getString(R.string.status_bar_show_toggle),
                             checked = shown,
@@ -2091,25 +2246,71 @@ fun SettingsActivity.homeStatusBarRow(): View {
                             rebuildControls()
                         },
                         sheetToggle(
-                            getString(R.string.status_bar_dark_toggle),
-                            summary = if (!shown) getString(R.string.status_bar_hidden_unused) else null,
-                            checked = darkIcons,
+                            getString(R.string.status_bar_shadow_toggle),
+                            summary =
+                                getString(
+                                    if (!shown) R.string.status_bar_hidden_unused else R.string.status_bar_shadow_info,
+                                ),
+                            checked = shadow,
                             enabled = shown,
                         ) { checked ->
-                            darkIcons = checked
+                            // Shadow and Solid are one setting's values: turning one on turns the other off.
+                            shadow = checked
+                            if (checked) solid = false
                             stageCanvas.invalidate()
+                            rebuildControls()
                         },
                         sheetToggle(
-                            getString(clockChoice.title),
+                            getString(R.string.status_bar_solid_toggle),
                             summary =
-                                if (!shown) getString(R.string.status_bar_hidden_unused)
-                                else getString(R.string.set_hideClock_info),
-                            checked = hideClock,
+                                getString(
+                                    if (!shown) R.string.status_bar_hidden_unused else R.string.status_bar_solid_info,
+                                ),
+                            checked = solid,
                             enabled = shown,
                         ) { checked ->
-                            hideClock = checked
+                            solid = checked
+                            if (checked) shadow = false
                             stageCanvas.invalidate()
+                            rebuildControls()
                         },
+                        segmentedRow(
+                            getString(darkChoice.title),
+                            darkChoice.values.indices.map { choiceName(darkChoice, it) },
+                            darkChoice.values.indexOf(icons).coerceAtLeast(0),
+                            enabled = shown,
+                            summary =
+                                when {
+                                    !shown -> getString(R.string.status_bar_hidden_unused)
+                                    icons == "auto" -> getString(R.string.status_bar_icons_auto_info)
+                                    else -> null
+                                },
+                        ) { i ->
+                            icons = darkChoice.values[i]
+                            stageCanvas.invalidate()
+                            rebuildControls()
+                        },
+                        if (canHideClock)
+                            wrappingChipsRow(
+                                getString(clockChoice.title),
+                                clockChoice.values.indices.map { choiceName(clockChoice, it) },
+                                clockChoice.values.indexOf(clock).coerceAtLeast(0),
+                                enabled = shown,
+                                footer =
+                                    text(
+                                        getString(
+                                            if (!shown) R.string.status_bar_hidden_unused
+                                            else R.string.set_hideClock_info,
+                                        ),
+                                        13f,
+                                        m3.onSurfaceVariant,
+                                    ),
+                            ) { i ->
+                                clock = clockChoice.values[i]
+                                stageCanvas.invalidate()
+                                rebuildControls()
+                            }
+                        else null,
                     ),
                 ),
                 FrameLayout.LayoutParams(-1, -2),
@@ -2122,11 +2323,45 @@ fun SettingsActivity.homeStatusBarRow(): View {
             sheetBody(stageHolder, controlsHolder),
             staged = true,
         ) {
-            applyChoice(barChoice, if (shown) "show" else "hide")
-            applyChoice(darkChoice, if (darkIcons) "on" else "off")
-            applyChoice(clockChoice, if (hideClock) "on" else "off")
+            applyChoice(barChoice, if (!shown) "hide" else if (solid) "solid" else if (shadow) "shadow" else "show")
+            applyChoice(darkChoice, icons)
+            if (canHideClock) applyChoice(clockChoice, clock)
             changed()
         }
+    }
+}
+
+// ---- Dock: after opening an app (Nova's Automatically close and Remember position) ----
+
+fun SettingsActivity.dockAfterLaunchRow(): View {
+    val c = choiceOf("dockAfterLaunch")!!
+    val v = looks[c]
+    // One dock page has no first page to go back to.
+    val onePage = looks.dockPages < 2
+    val info =
+        when {
+            !looks.dockOn -> R.string.dock_off_unused
+            v == "close" && !togglesDock { looks.str(it) } -> R.string.dockAfterLaunch_needs_toggle
+            v == "first" && onePage -> R.string.dockAfterLaunch_first_one_page
+            v == "first" -> R.string.dockAfterLaunch_first_info
+            v == "close" -> R.string.dockAfterLaunch_close_info
+            else -> R.string.dockAfterLaunch_stay_info
+        }
+    // Says why First page is greyed, unless the line above already does.
+    val why =
+        getString(info) +
+            if (onePage && looks.dockOn && v != "first") "\n" + getString(R.string.dockAfterLaunch_first_one_page)
+            else ""
+    return wrappingChipsRow(
+        getString(c.title),
+        c.values.indices.map { choiceName(c, it) },
+        c.values.indexOf(v).coerceAtLeast(0),
+        enabled = looks.dockOn,
+        footer = text(why, 13f, m3.onSurfaceVariant),
+        disabled = if (onePage) setOf(c.values.indexOf("first")) else emptySet(),
+    ) { i ->
+        applyChoice(c, c.values[i])
+        changed()
     }
 }
 
@@ -2136,7 +2371,9 @@ fun SettingsActivity.homeOrientationRow(): View {
     val c = choiceOf("orientation")!!
     val options = c.values.indices.map { choiceName(c, it) }
     val chosen = c.values.indexOf(looks[c]).coerceAtLeast(0)
-    return segmentedRow(getString(c.title), options, chosen) { i ->
+    // Auto is SCREEN_ORIENTATION_UNSPECIFIED, which already obeys Android's rotation lock; this only says so.
+    val info = if (c.values[chosen] == "auto") getString(R.string.orientation_auto_info) else null
+    return segmentedRow(getString(c.title), options, chosen, summary = info) { i ->
         applyChoice(c, c.values[i])
         changed()
     }
@@ -2229,19 +2466,28 @@ private fun SettingsActivity.drawDockBar(
     }
 }
 
-// ---- 12. Dock: Icons & layout ----
+// ---- 12. Dock: Icons & padding ----
+
+private fun SettingsActivity.dockLabelName(c: Choice, v: String) =
+    when (v) {
+        "off" -> getString(R.string.off)
+        "on" -> getString(R.string.drawer_label_same_as_home)
+        else -> choiceName(c, c.values.indexOf(v).coerceAtLeast(0))
+    }
 
 fun SettingsActivity.dockIconsLayoutRow(): View {
     val colsChoice = choiceOf("dockCols")!!
     val pagesChoice = choiceOf("dockPages")!!
     val sizeChoice = choiceOf("dockIconSize")!!
     val labelsChoice = choiceOf("dockLabels")!!
+    val padChoice = choiceOf("dockPadding")!!
 
     val enabled = looks.dockOn
     val curCols = looks.dockCols
     val curPages = looks.dockPages
-    val curSize = looks.int("dockIconSize")
-    val curLabels = looks.on("dockLabels")
+    val curSize = looks.iconDp("dockIconSize")
+    val curLabels = looks[labelsChoice] != "off"
+    val (curPadX, curPadY) = dockPaddingOf(looks[padChoice])
     val shape = shapePath(looks.str("shape"), Rect(0, 0, 100, 100))
 
     val summary =
@@ -2254,9 +2500,15 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                     append(" · ")
                     append(resources.getQuantityString(R.plurals.review_pages, curPages, curPages))
                 }
+                if (curPadX != 0 || curPadY != 0) {
+                    append(" · ")
+                    append(getString(R.string.padding_value, curPadX, curPadY))
+                }
                 if (curLabels) {
                     append(" · ")
                     append(getString(R.string.set_dockLabels))
+                    if (looks[labelsChoice] != "on")
+                        append(" ").append(dockLabelName(labelsChoice, looks[labelsChoice]))
                 }
             }
         }
@@ -2273,11 +2525,12 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                 p.color = withAlpha(Color.WHITE, 0x22)
                 c.drawRoundRect(barRect, barH / 2f, barH / 2f, p)
             }
-            val step = (barRect.width() - 4 * dp) / showCols
+            val padInset = 2 * dp + (curPadX / 32f) * 4 * dp
+            val step = (barRect.width() - padInset * 2) / showCols
             val iconS = minOf(step * 0.72f, 6.5f * dp)
             val iy = if (curLabels) barRect.centerY() - 1.5f * dp else barRect.centerY()
             for (i in 0 until showCols) {
-                val cx = barRect.left + 2 * dp + step * (i + 0.5f)
+                val cx = barRect.left + padInset + step * (i + 0.5f)
                 drawScaledShape(
                     c,
                     shape,
@@ -2325,11 +2578,15 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                             .getInt(dev.vulcanlauncher.model.DEFAULT_DOCK_PAGE, 0)
                             .coerceIn(0, maxOf(0, curPages - 1))
                     var dockIconSize = curSize
-                    var dockLabels = curLabels
+                    var sizeIdx = sizeChoice.values.indexOf(looks[sizeChoice]).coerceAtLeast(0)
+                    var labelsVal = looks[labelsChoice]
+                    var padX = curPadX
+                    var padY = curPadY
+                    var tab = 0
                     val sizeHint = sizeHint()
 
                     fun fitDock() {
-                        val shown = home.dockIconDp(dockIconSize, dockCols)
+                        val shown = home.dockIconDp(dockIconSize, dockCols, padX, padY)
                         sizeHint.showFit(shown, dockIconSize) {
                             getString(R.string.dock_icon_size_fits, shown, dockCols)
                         }
@@ -2345,6 +2602,7 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                         object : View(this) {
                             private val p = Paint(Paint.ANTI_ALIAS_FLAG)
                             private val rect = RectF()
+                            private val innerRect = RectF()
                             private val labelPaint =
                                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
                                     textSize = 9.5f * resources.displayMetrics.scaledDensity
@@ -2364,26 +2622,46 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                                 )
 
                             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                                setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), (98 * dp).roundToInt())
+                                setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), (104 * dp).roundToInt())
                             }
 
                             override fun onDraw(canvas: Canvas) {
                                 val w = width.toFloat()
                                 val h = height.toFloat()
+                                val dockLabels = labelsVal != "off"
+                                val labelSp = labelsVal.toIntOrNull() ?: looks.int("labelSize")
+                                labelPaint.textSize = 9.5f * labelSp / 12 * resources.displayMetrics.scaledDensity
                                 val sidePad = if (bg.floats) 10 * dp else 0f
-                                val barH = if (dockLabels) 64 * dp else 52 * dp
+                                val extraY = (padY / 16f) * 14 * dp
+                                val labelH = if (dockLabels) labelPaint.textSize + 2.5f * dp else 0f
+                                val barH = 50 * dp + labelH + extraY
                                 val top = (h - barH) / 2f + (if (dockPages > 1) 4 * dp else 0f)
                                 rect.set(sidePad, top, w - sidePad, top + barH)
                                 drawDockBar(canvas, rect, bg, bgColor, bgAlpha, bgShadow, p)
 
-                                val innerPad = 10 * dp
-                                val availW = (rect.width() - innerPad * 2).coerceAtLeast(1f)
+                                val innerX = 8 * dp + (padX / 32f) * 26 * dp
+                                val innerY = 4 * dp + extraY / 2f
+                                if (tab == 1 && (padX > 0 || padY > 0)) {
+                                    innerRect.set(
+                                        rect.left + innerX,
+                                        rect.top + innerY,
+                                        rect.right - innerX,
+                                        rect.bottom - innerY,
+                                    )
+                                    p.style = Paint.Style.STROKE
+                                    p.strokeWidth = 1.2f * dp
+                                    p.color = withAlpha(m3.signal, 0xCC)
+                                    canvas.drawRoundRect(innerRect, 10 * dp, 10 * dp, p)
+                                    p.style = Paint.Style.FILL
+                                }
+                                val availW = (rect.width() - innerX * 2).coerceAtLeast(1f)
                                 val cellW = availW / dockCols
-                                val scale = (home.dockIconDp(dockIconSize, dockCols) / 64f).coerceIn(0.55f, 1.15f)
+                                val scale =
+                                    (home.dockIconDp(dockIconSize, dockCols, padX, padY) / 64f).coerceIn(0.55f, 1.15f)
                                 val iconPx = minOf(cellW * 0.78f, 32 * dp * scale)
-                                val cy = if (dockLabels) rect.centerY() - 7 * dp else rect.centerY()
+                                val cy = rect.centerY() - labelH / 2f
                                 for (i in 0 until dockCols) {
-                                    val cx = rect.left + innerPad + cellW * (i + 0.5f)
+                                    val cx = rect.left + innerX + cellW * (i + 0.5f)
                                     drawScaledShape(
                                         canvas,
                                         shape,
@@ -2398,7 +2676,7 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                                         canvas.drawText(
                                             sampleLabels[i % sampleLabels.size],
                                             cx,
-                                            cy + iconPx / 2f + 11 * dp,
+                                            cy + iconPx / 2f + 2 * dp + labelPaint.textSize * 0.9f,
                                             labelPaint,
                                         )
                                     }
@@ -2475,35 +2753,106 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                             listOf(
                                 sheetSlider(
                                     getString(sizeChoice.title),
-                                    "$dockIconSize dp",
+                                    sizeName(sizeChoice, sizeIdx),
                                     sizeChoice.values.size - 1,
-                                    sizeChoice.values.indexOf(dockIconSize.toString()).coerceAtLeast(0),
+                                    sizeIdx,
                                     note = sizeHint,
                                 ) { i, valView ->
-                                    dockIconSize = sizeChoice.values[i].toInt()
+                                    sizeIdx = i
+                                    dockIconSize = sizeChoice.values[i].toIntOrNull() ?: looks.int("iconSize")
                                     fitDock()
-                                    valView.text = choiceName(sizeChoice, i)
+                                    valView.text = sizeName(sizeChoice, i)
                                     preview.invalidate()
                                 },
-                                sheetToggle(
+                                // Off, the home screen's size or its own, as folder labels.
+                                sheetSlider(
                                     getString(labelsChoice.title),
-                                    checked = dockLabels,
-                                ) { checked ->
-                                    dockLabels = checked
+                                    dockLabelName(labelsChoice, labelsVal),
+                                    labelsChoice.values.lastIndex,
+                                    labelsChoice.values.indexOf(labelsVal).coerceAtLeast(0),
+                                ) { i, valView ->
+                                    labelsVal = labelsChoice.values[i]
+                                    valView.text = dockLabelName(labelsChoice, labelsVal)
                                     preview.invalidate()
                                 },
                             ),
                         )
 
+                    val layoutTab =
+                        LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                            addView(steppersHolder, LinearLayout.LayoutParams(-1, -2))
+                            addView(
+                                sizeAndLabels,
+                                LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10 * dp).roundToInt() },
+                            )
+                        }
+
+                    val paddingTab =
+                        sheetPanel(
+                            listOf(
+                                sheetSlider(
+                                    getString(R.string.padding_sides),
+                                    "$padX dp",
+                                    DOCK_PAD_X_STEPS.lastIndex,
+                                    DOCK_PAD_X_STEPS.indexOf(padX).coerceAtLeast(0),
+                                ) { i, valView ->
+                                    padX = DOCK_PAD_X_STEPS[i]
+                                    valView.text = "$padX dp"
+                                    fitDock()
+                                    preview.invalidate()
+                                },
+                                sheetSlider(
+                                    getString(R.string.padding_top_bottom),
+                                    "$padY dp",
+                                    DOCK_PAD_Y_STEPS.lastIndex,
+                                    DOCK_PAD_Y_STEPS.indexOf(padY).coerceAtLeast(0),
+                                ) { i, valView ->
+                                    padY = DOCK_PAD_Y_STEPS[i]
+                                    valView.text = "$padY dp"
+                                    fitDock()
+                                    preview.invalidate()
+                                },
+                            ),
+                        )
+
+                    val tabsHolder = FrameLayout(this)
+                    val deckHolder = FrameLayout(this)
+
+                    lateinit var rebuildTabs: () -> Unit
+                    rebuildTabs = {
+                        tabsHolder.removeAllViews()
+                        tabsHolder.addView(
+                            sheetTabs(
+                                listOf(getString(R.string.sec_layout), getString(R.string.sheet_tab_padding)),
+                                tab,
+                            ) { next ->
+                                tab = next
+                                preview.invalidate()
+                                rebuildTabs()
+                            },
+                            FrameLayout.LayoutParams(-1, -2),
+                        )
+                        (layoutTab.parent as? android.view.ViewGroup)?.removeView(layoutTab)
+                        (paddingTab.parent as? android.view.ViewGroup)?.removeView(paddingTab)
+                        deckHolder.removeAllViews()
+                        deckHolder.addView(
+                            sheetTabDeck(listOf(layoutTab, paddingTab), tab),
+                            FrameLayout.LayoutParams(-1, -2),
+                        )
+                    }
+                    rebuildTabs()
+
                     compositeSheet(
                         R.string.sheet_dock_icons,
-                        sheetBody(sheetPreviewStage(preview, wallpaper = true), steppersHolder, sizeAndLabels),
+                        sheetBody(sheetPreviewStage(preview, wallpaper = true), tabsHolder, deckHolder),
                         staged = true,
                     ) {
                         applyChoice(colsChoice, dockCols.toString())
                         applyChoice(pagesChoice, dockPages.toString())
-                        applyChoice(sizeChoice, dockIconSize.toString())
-                        applyChoice(labelsChoice, if (dockLabels) "on" else "off")
+                        applyChoice(sizeChoice, sizeChoice.values[sizeIdx])
+                        applyChoice(labelsChoice, labelsVal)
+                        applyChoice(padChoice, "${padX}x$padY")
                         store.data
                             .edit()
                             .putInt(

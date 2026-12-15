@@ -39,8 +39,49 @@ class IconStyle(
         }
 }
 
-/** Badge settings: style "off" / "dots" / "numeric" / "dynamic". */
-class BadgeStyle(val style: BadgeMode, val pos: String, val scale: Float, val color: Int, val shape: String = "circle")
+/** Badge settings: style "off" / "dots" / "numeric" / "dynamic". [fromIcon]: each badge in its icon's [mainColor]. */
+class BadgeStyle(
+    val style: BadgeMode,
+    val pos: String,
+    val scale: Float,
+    val color: Int,
+    val shape: String = "circle",
+    val fromIcon: Boolean = false,
+)
+
+/**
+ * The colour an icon reads as, from its ARGB [pixels]: the most common hue among its colourful pixels, or the average
+ * of all of it when under a fifth is colourful (a grey or black-and-white icon).
+ */
+fun mainColor(pixels: IntArray): Int {
+    val hues = Array(12) { LongArray(4) } // per 30° of hue: count, red, green, blue
+    val all = LongArray(4)
+    for (p in pixels) {
+        if (p ushr 24 < 128) continue
+        val r = p shr 16 and 0xFF
+        val g = p shr 8 and 0xFF
+        val b = p and 0xFF
+        val sums = mutableListOf(all)
+        val max = maxOf(r, g, b)
+        val d = (max - minOf(r, g, b)).toFloat()
+        if (max >= 50 && d >= max / 4f) {
+            val h = if (max == r) (g - b) / d else if (max == g) 2 + (b - r) / d else 4 + (r - g) / d
+            sums += hues[((h * 2 + 12) % 12).toInt().coerceIn(0, 11)]
+        }
+        for (s in sums) {
+            s[0]++
+            s[1] += r.toLong()
+            s[2] += g.toLong()
+            s[3] += b.toLong()
+        }
+    }
+    if (all[0] == 0L) return 0xFF9E9E9E.toInt()
+    val best = hues.maxBy { it[0] }.takeIf { it[0] * 5 >= all[0] } ?: all
+    return (0xFF shl 24) or
+        ((best[1] / best[0]).toInt() shl 16) or
+        ((best[2] / best[0]).toInt() shl 8) or
+        (best[3] / best[0]).toInt()
+}
 
 private val badgeOutlines = java.util.concurrent.ConcurrentHashMap<String, List<Pair<Float, Float>>>()
 
@@ -231,7 +272,7 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
             }
         }
         icon.setBounds(l, t, l + s, t + s)
-        icon.draw(canvas)
+        if (swayX == 0f && swayY == 0f) icon.draw(canvas) else drawSwayed(canvas, l, t, s)
         if (badgeCount <= 0 || badgeStyle.style == BadgeMode.OFF) return
         val r = s * 0.16f * badgeStyle.scale * (if (badgeStyle.style == BadgeMode.DOTS) 0.8f else 1.25f)
         // Sits half off the icon's corner; IconView lets it draw past the image (#82).
@@ -269,11 +310,19 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
             canvas.restore()
             return
         }
-        paint.color = badgeStyle.color
+        val fill = if (badgeStyle.fromIcon) iconColor() else badgeStyle.color
+        paint.color = fill
         canvas.drawPath(path, paint)
+        if (badgeStyle.fromIcon) {
+            // In the icon's own colour, a light rim keeps the badge apart from the corner it sits on.
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = maxOf(1f, r * 0.14f)
+            paint.color = 0xE6FFFFFF.toInt()
+            canvas.drawPath(path, paint)
+            paint.style = Paint.Style.FILL
+        }
         if (badgeStyle.style != BadgeMode.DOTS) {
-            paint.color =
-                onColor(badgeStyle.color) // readable on a bright badge (#82), by the same contrast rule as the rest
+            paint.color = onColor(fill) // readable on a bright badge (#82), by the same contrast rule as the rest
             paint.textAlign = Paint.Align.CENTER
             paint.textSize = r * 1.2f
             paint.typeface = Typeface.DEFAULT_BOLD
@@ -286,8 +335,64 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
         }
     }
 
+    /**
+     * A held icon's sway (Wiggle "Held icon", home/SwayShadow.kt): how far its picture is off centre inside its own
+     * shape, in px, up to [SWAY_MAX] of its size.
+     */
+    var swayX = 0f
+    var swayY = 0f
+
+    /** The icon's own pixels are its shape: its picture, a little larger, slides about inside them. */
+    private fun drawSwayed(canvas: Canvas, l: Int, t: Int, s: Int) {
+        val r = android.graphics.RectF(l.toFloat(), t.toFloat(), (l + s).toFloat(), (t + s).toFloat())
+        val shape = canvas.saveLayer(r, null)
+        icon.draw(canvas)
+        canvas.saveLayer(r, swayPaint)
+        canvas.translate(swayX, swayY)
+        // Just enough larger to cover its shape where it moved, if that is as little as 75 % of the icon.
+        val zoom = 1 + 2.8f * kotlin.math.hypot(swayX, swayY) / s
+        canvas.scale(zoom, zoom, r.centerX(), r.centerY())
+        icon.draw(canvas)
+        canvas.restoreToCount(shape)
+    }
+
+    /**
+     * Whether [icon] fills its shape (a backdrop all the way to its sides), so its picture can sway inside it; a bare
+     * logo can't. UI thread only.
+     */
+    fun framed(): Boolean {
+        val px = pixels16()
+        return listOf(2 + 8 * 16, 13 + 8 * 16, 8 + 2 * 16, 8 + 13 * 16).all { px[it] ushr 24 > 0xC0 }
+    }
+
+    /** [icon]'s [mainColor], found once per icon drawable (icons are shared) from a 16 px copy. UI thread only. */
+    fun iconColor(): Int = iconColors.getOrPut(icon) { mainColor(pixels16()) }
+
+    /** [icon] as 16×16 pixels. */
+    private fun pixels16(): IntArray {
+        val old = android.graphics.Rect(icon.bounds)
+        // A software canvas refuses icons held by the GPU only (HARDWARE_ICONS), a folder's too: drawn as a window is.
+        val shot =
+            snapshot(16, 16) {
+                icon.setBounds(0, 0, 16, 16)
+                icon.draw(it)
+            }
+        icon.bounds = old
+        val bmp =
+            if (shot.config != Bitmap.Config.HARDWARE) shot
+            else shot.copy(Bitmap.Config.ARGB_8888, false).also { shot.recycle() }
+        val px = IntArray(16 * 16).also { bmp.getPixels(it, 0, 16, 0, 0, 16, 16) }
+        bmp.recycle()
+        return px
+    }
+
     companion object {
+        /** How far a held icon's picture may sway off centre, as a share of its size. */
+        const val SWAY_MAX = 0.06f
+        private val swayPaint =
+            Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN) }
         private const val SHADOW_PX = 64
+        private val iconColors = java.util.WeakHashMap<Drawable, Int>()
 
         /**
          * Blurred ALPHA_8 shadow plus the offset returned by [Bitmap.extractAlpha] relative to the [SHADOW_PX] core.
@@ -448,7 +553,7 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
 
 /**
  * Icon plus label. [badgeKey] is the package whose notifications badge it ("" for none, several joined by "|" for
- * folders). A vertical fling on the icon calls [onSwipe] (icon swipe actions) when set.
+ * folders). A swipe up on the icon calls [onSwipe], a swipe down [onSwipeDown] (icon swipe actions), when set.
  */
 class IconView(
     context: Context,
@@ -463,6 +568,7 @@ class IconView(
 
     val image = IconImage(context, icon, style.iconShadow, badge)
     var onSwipe: (() -> Unit)? = null
+    var onSwipeDown: (() -> Unit)? = null
     private val sizePx = style.sizePx
     private val text: TextView? =
         if (!style.labels) null

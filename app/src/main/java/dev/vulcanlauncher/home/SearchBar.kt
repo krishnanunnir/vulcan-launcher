@@ -8,8 +8,14 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
+import dev.vulcanlauncher.model.ACTION_SYMBOLS
+import dev.vulcanlauncher.model.actionName
+import dev.vulcanlauncher.model.searchIconsOf
+import dev.vulcanlauncher.ui.Palette
+import dev.vulcanlauncher.ui.SIGNAL
 import dev.vulcanlauncher.ui.blend
 import dev.vulcanlauncher.ui.housing
+import dev.vulcanlauncher.ui.onHold
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.symbol
@@ -36,70 +42,9 @@ fun MainActivity.searchBar(): View {
             addView(hosted, FrameLayout.LayoutParams(-1, height.toInt()))
         }
     }
-    val system = looks.str("searchColor") == "system"
-    val color = themed("searchColor", m3.surface)
-    val alpha = Color.alpha(color)
-    val translucent = !system && alpha < 255
-    val light = Color.red(color) * 0.299 + Color.green(color) * 0.587 + Color.blue(color) * 0.114 > 150
-    val ink =
-        when {
-            system -> m3.onSurface
-            alpha < SEARCH_SEE_THROUGH -> Color.WHITE
-            light -> 0xFF2A2A28.toInt()
-            else -> Color.WHITE
-        }
-    val ink2 = if (system) m3.onSurfaceVariant else ink and 0xFFFFFF or 0xB3000000.toInt()
-    val radius =
-        when (looks.str("searchStyle")) {
-            "rect" -> 0f
-            "rounded" -> 14 * dp
-            else -> height / 2
-        }
-    val key = 40 * dp
     val pill =
-        LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            if (translucent) {
-                background = rounded(color, radius, if (alpha < 40) 0x33FFFFFF else 0, dp)
-                elevation = 0f
-            } else {
-                housing(this, radius, color)
-                elevation = 6 * dp
-            }
-            background = pressable(background, radius, ink)
-            setPadding((18 * dp).toInt(), 0, (6 * dp).toInt(), 0)
-            addView(
-                ImageView(context).apply { setImageDrawable(symbol("search", ink, 22f)) },
-                LinearLayout.LayoutParams(-2, -2).apply { marginEnd = (14 * dp).toInt() },
-            )
-            addView(
-                text(getString(R.string.search), 15f, ink2).apply {
-                    setSingleLine()
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                },
-                LinearLayout.LayoutParams(0, -2, 1f),
-            )
-            addView(
-                ImageView(context).apply {
-                    setImageDrawable(symbol("mic", ink, 20f))
-                    contentDescription = getString(R.string.voice_search)
-                    scaleType = ImageView.ScaleType.CENTER
-                    val wellColor =
-                        when {
-                            system -> m3.well
-                            translucent -> (ink and 0xFFFFFF) or ((maxOf(alpha / 6, 28)) shl 24)
-                            else -> blend(color, Color.BLACK, if (light) 0.07f else 0.3f)
-                        }
-                    background = pressable(well(minOf(radius, key / 2), wellColor), minOf(radius, key / 2), ink)
-                    setOnClickListener { homeMenus.perform("voice") }
-                },
-                LinearLayout.LayoutParams(key.toInt(), key.toInt()),
-            )
-            setOnClickListener { homeMenus.perform("search") }
-            setOnLongClickListener {
-                searchBarMenu()
-                true
-            }
+        searchPill(height).apply {
+            onHold { searchBarMenu() }
         }
     // Swipe up from the bar is home's (HomeTouch pulls the drawer up); a tap or hold stays the pill's.
     return FrameLayout(this).apply {
@@ -109,6 +54,118 @@ fun MainActivity.searchBar(): View {
         clipToPadding = false
         addView(pill, FrameLayout.LayoutParams(-1, height.toInt()))
     }
+}
+
+/**
+ * Vulcan's search pill, [height] tall, as Search bar's style and colour draw it: a tap opens the drawer's search, its
+ * mic voice search. Home's bar and the Now page's search card.
+ */
+fun MainActivity.searchPill(height: Float, palette: Palette = m3): LinearLayout {
+    val system = looks.str("searchColor") == "system"
+    val color = themed("searchColor", palette.surface)
+    val alpha = Color.alpha(color)
+    val translucent = !system && alpha < 255
+    val light = Color.red(color) * 0.299 + Color.green(color) * 0.587 + Color.blue(color) * 0.114 > 150
+    val ink =
+        when {
+            system -> palette.onSurface
+            alpha < SEARCH_SEE_THROUGH -> Color.WHITE
+            light -> 0xFF2A2A28.toInt()
+            else -> Color.WHITE
+        }
+    val ink2 = if (system) palette.onSurfaceVariant else ink and 0xFFFFFF or 0xB3000000.toInt()
+    val radius =
+        when (looks.str("searchStyle")) {
+            "rect" -> 0f
+            "rounded" -> 14 * dp
+            else -> height / 2
+        }
+    val key = 40 * dp
+    return LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        if (translucent) {
+            background = rounded(color, radius, if (alpha < 40) 0x33FFFFFF else 0, dp)
+            elevation = 0f
+        } else {
+            housing(this, radius, color)
+            elevation = 6 * dp
+        }
+        background = pressable(background, radius, ink)
+        // The logo and the buttons at the end, as Nova's search bar (searchIcons, T1-10).
+        val (logo, buttons) = searchIconsOf(looks.str("searchIcons"))
+        setPadding((18 * dp).toInt(), 0, ((if (buttons.isEmpty()) 18 else 6) * dp).toInt(), 0)
+        when (logo) {
+            "search" -> symbol("search", ink, 22f)
+            "vulcan" -> VulcanMark(ink, (26 * dp).toInt(), (18 * dp).toInt())
+            else -> null
+        }?.let { mark ->
+            addView(
+                ImageView(context).apply { setImageDrawable(mark) },
+                LinearLayout.LayoutParams(-2, -2).apply { marginEnd = (14 * dp).toInt() },
+            )
+        }
+        addView(
+            text(getString(R.string.search), 15f, ink2).apply {
+                setSingleLine()
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            },
+            LinearLayout.LayoutParams(0, -2, 1f),
+        )
+        val wellColor =
+            when {
+                system -> palette.well
+                translucent -> (ink and 0xFFFFFF) or ((maxOf(alpha / 6, 28)) shl 24)
+                else -> blend(color, Color.BLACK, if (light) 0.07f else 0.3f)
+            }
+        for ((i, b) in buttons.withIndex()) addView(
+            ImageView(context).apply {
+                setImageDrawable(symbol(ACTION_SYMBOLS[b] ?: "bolt", ink, 20f))
+                contentDescription = actionName(b)
+                scaleType = ImageView.ScaleType.CENTER
+                background = pressable(well(minOf(radius, key / 2), wellColor), minOf(radius, key / 2), ink)
+                setOnClickListener { homeMenus.perform(b) }
+            },
+            LinearLayout.LayoutParams(key.toInt(), key.toInt()).apply {
+                if (i > 0) marginStart = (6 * dp).toInt()
+            },
+        )
+        setOnClickListener { homeMenus.perform("search") }
+    }
+}
+
+/**
+ * Vulcan's mark for the search bar: the launcher icon's sun over its horizon (ic_launcher_foreground.xml), the sun in
+ * the brand orange and the horizon in the bar's [ink], so it reads on a light bar too.
+ */
+private class VulcanMark(ink: Int, private val w: Int, private val h: Int) : android.graphics.drawable.Drawable() {
+    private val sun = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = SIGNAL }
+    private val horizon =
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = ink
+            style = android.graphics.Paint.Style.STROKE
+            strokeCap = android.graphics.Paint.Cap.ROUND
+        }
+
+    override fun draw(canvas: android.graphics.Canvas) {
+        // The icon's drawing spans x 29.4..78.6 and y 34.5..69.3 of its 108 units.
+        val s = bounds.width() / 49.2f
+        val x = bounds.left - 29.4f * s
+        val y = bounds.top + (bounds.height() - 34.8f * s) / 2 - 34.5f * s
+        val r = 23.92f * s
+        canvas.drawArc(x + 54 * s - r, y + 58.44f * s - r, x + 54 * s + r, y + 58.44f * s + r, 180f, 180f, true, sun)
+        horizon.strokeWidth = 5.06f * s
+        canvas.drawLine(x + 31.92f * s, y + 66.72f * s, x + 76.08f * s, y + 66.72f * s, horizon)
+    }
+
+    override fun getIntrinsicWidth() = w
+
+    override fun getIntrinsicHeight() = h
+
+    override fun setAlpha(alpha: Int) {}
+
+    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
+
+    @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
 }
 
 /**
@@ -123,7 +180,7 @@ internal fun MainActivity.searchBarMenu() {
                 add(
                     getString(R.string.search_bar_restore) to
                         {
-                            if (locked) toast(R.string.layout_locked) else widgetFlow.setSearchBarWidget(-1)
+                            if (locked) layoutLock.ask() else widgetFlow.setSearchBarWidget(-1)
                         },
                 )
             add(getString(R.string.search_bar_home_menu) to { homeMenus.homeMenu() })

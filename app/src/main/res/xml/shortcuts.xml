@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press on Vulcan's icon in any launcher. Through EntryActivity: settings needs home running under it. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="settings"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/settings">
+        <intent
+            android:action="android.intent.action.APPLICATION_PREFERENCES"
+            android:targetClass="dev.vulcanlauncher.EntryActivity"
+            android:targetPackage="dev.vulcanlauncher" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="home"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/default_home">
+        <intent
+            android:action="dev.vulcanlauncher.action.HOME_SETTINGS"
+            android:targetClass="dev.vulcanlauncher.EntryActivity"
+            android:targetPackage="dev.vulcanlauncher" />
+    </shortcut>
+</shortcuts>

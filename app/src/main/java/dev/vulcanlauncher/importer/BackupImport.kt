@@ -46,6 +46,8 @@ data class ImportRow(
     /** Its custom icon and swipe-up action, as [Item.icon] and [Item.swipe] hold them. */
     val icon: String = "",
     val swipe: String = "",
+    /** Its swipe-down action, as [Item.swipeDown] holds it. */
+    val swipeDown: String = "",
     /** The Vulcan action an app or shortcut row is (another launcher's own action, such as opening its drawer). */
     val action: String = "",
 )
@@ -127,6 +129,8 @@ class ImportedLayout(
     val missing: Int = 0,
     val shortcuts: Int = 0,
     val noRoom: Int = 0,
+    /** Widgets whose app isn't on this phone, counted apart from [missing] apps (L4-09). */
+    val missingWidgets: Int = 0,
 ) {
     val widgets
         get() = items.count { it.isWidgetSlot }
@@ -136,19 +140,24 @@ class ImportedLayout(
  * Converts imported rows to Vulcan items. [screenRank] maps screen _id → page index. Widgets become [widgetSlot]s:
  * their IDs belong to the other launcher's widget host, so new ones are made in their place. Dock positions past
  * [dockCols] go to later dock pages, up to [dockPages]; what lands past those or past [MAX_PAGES] is counted, not kept
- * (home would never show it).
+ * (home would never show it). Home is on the half-cell grid when [subgrid] (the launcher had it on) or when an item
+ * sits on a half cell. A folder without a title is named [folderName].
  */
 fun importToItems(
     rows: List<ImportRow>,
     screenRank: Map<Long, Int>,
     dockCols: Int,
     dockPages: Int = choiceOf("dockPages")!!.values.last().toInt(),
+    subgrid: Boolean = false,
+    folderName: String = "Folder",
 ): ImportedLayout {
     // Only a real half value: a missing position (NaN) is placed in the first free cell, not taken as a half one.
     fun Double.half() = isFinite() && this % 1 != 0.0
-    val subgrid = rows.any {
-        it.container == -100L && (it.cellX.half() || it.cellY.half() || it.spanX.half() || it.spanY.half())
-    }
+    val subgrid =
+        subgrid ||
+            rows.any {
+                it.container == -100L && (it.cellX.half() || it.cellY.half() || it.spanX.half() || it.spanY.half())
+            }
     val f = if (subgrid) 2 else 1
     var skipped = 0
     var shortcuts = 0
@@ -175,7 +184,7 @@ fun importToItems(
                     }
                 else -> null
             }
-        return item?.copy(icon = r.icon, swipe = r.swipe)
+        return item?.copy(icon = r.icon, swipe = r.swipe, swipeDown = r.swipeDown)
     }
     val inFolder = rows.groupBy { it.container }
     val out = ArrayList<Item>()
@@ -190,8 +199,6 @@ fun importToItems(
                             .mapNotNull { k ->
                                 leaf(k).also { if (it == null) miss(k) }
                             }
-                    // ponytail: an untitled imported folder is named in English (this is pure code, no resources); Nova
-                    // always stores a title.
                     if (kids.isEmpty()) null
                     else
                         Item(
@@ -199,10 +206,11 @@ fun importToItems(
                             0,
                             0,
                             folder = true,
-                            label = r.title.ifEmpty { "Folder" },
+                            label = r.title.ifEmpty { folderName },
                             children = kids,
                             icon = r.icon,
                             swipe = r.swipe,
+                            swipeDown = r.swipeDown,
                         )
                 }
                 ITEM_WIDGET,
@@ -332,8 +340,8 @@ fun withoutMissingApps(settings: Map<String, String>, installed: Set<String>): P
 /** Vulcan settings from a favorites backup's preferences XML (only the grid and page settings carry over). */
 fun importedPrefs(xml: String): Map<String, String> {
     val values = prefValues(xml).toMutableMap()
-    // Nova 8 keeps a grid as one "ROWSxCOLS" ("6x5 subgrid") and the page count under another name; older Novas had a
-    // key each.
+    // Nova 8 keeps a grid as one "ROWSxCOLS" ("6x5 subgrid", the word when items may sit on half cells) and the page
+    // count under another name; older Novas had a key each.
     for ((grid, rows, cols) in
         listOf(
             Triple("desktop_grid", "desktop_grid_rows", "desktop_grid_cols"),
@@ -343,6 +351,11 @@ fun importedPrefs(xml: String): Map<String, String> {
         values[cols] = m.groupValues[2]
     }
     values["workspace_screen_count"]?.let { values["desktop_page_count"] = it }
+    val subgrid =
+        values["desktop_grid"]
+            ?.trim()
+            ?.takeIf { Regex("^\\d+x\\d+").containsMatchIn(it) }
+            ?.let { if (it.endsWith("subgrid")) "on" else "off" }
     val map =
         mapOf(
             "desktop_grid_cols" to "cols",
@@ -353,7 +366,8 @@ fun importedPrefs(xml: String): Map<String, String> {
             "drawer_app_grid_cols" to "drawerCols",
             "drawer_app_grid_rows" to "drawerRows",
         )
-    return map.mapNotNull { (theirs, ours) -> setting(ours, values[theirs]?.toIntOrNull()) }.toMap()
+    return map.mapNotNull { (theirs, ours) -> setting(ours, values[theirs]?.toIntOrNull()) }.toMap() +
+        listOfNotNull(choice("subgrid", subgrid))
 }
 
 /** More than any backup holds: a picked file is read on the main thread, so a bigger one (or a zip bomb) is refused. */
@@ -405,6 +419,9 @@ private fun wanted(name: String) = BACKUP_FORMATS.any { f ->
     f.reads.any { if (it.startsWith(".")) name.endsWith(it) else name == it }
 }
 
+/** A file's first bytes start a JSON object (a Vulcan backup), not a zip (another launcher's). */
+fun isJsonText(head: ByteArray) = head.decodeToString().removePrefix("\uFEFF").trimStart().startsWith("{")
+
 /**
  * Reads a picked file as a backup archive, within the caps: [MAX_BACKUP_BYTES] an entry read, four times that for
  * everything unpacked (skipped entries included, as they're unpacked to move past them, but not held to the cap an
@@ -417,8 +434,7 @@ fun readArchive(input: InputStream, tooLarge: String, damaged: String): BackupAr
     buffered.mark(64)
     val head = ByteArray(64).let { it.copyOf(maxOf(0, buffered.read(it))) }
     buffered.reset()
-    if (head.decodeToString().removePrefix("\uFEFF").trimStart().startsWith("{"))
-        return BackupArchive(emptyMap(), isJson = true)
+    if (isJsonText(head)) return BackupArchive(emptyMap(), isJson = true)
     val files = LinkedHashMap<String, ByteArray>()
     var left = 4 * MAX_BACKUP_BYTES
     val skip =
@@ -476,13 +492,16 @@ fun ImportedDrawer.installedOnly(
         groups.map { it.copy(apps = it.apps.filter(installed::contains)) }.filter { it.apps.isNotEmpty() },
         hidden.filterTo(mutableSetOf(), installed::contains),
         labels.filterKeys { it in installed && it !in named },
-        icons.filter { (k, v) -> k in installed && k !in iconed && v.split(':').getOrNull(1) in packs },
+        icons.filter { (k, v) ->
+            k in installed && k !in iconed && (v.startsWith("uri:") || v.split(':').getOrNull(1) in packs)
+        },
     )
 
 /**
  * What an import read: the layout, Vulcan settings, the launcher's name (R.string), whether it came from a newer
  * version than this reads, its drawer, how many of its gestures do something Vulcan has no action for, whether it holds
- * a wallpaper (which stays behind), and whether a part of it was damaged and passed over.
+ * a wallpaper (which stays behind), whether a part of it was damaged and passed over, and whether it had settings
+ * Vulcan doesn't have ([settingsLeft]).
  */
 class ImportedBackup(
     val layout: ImportedLayout,
@@ -493,6 +512,7 @@ class ImportedBackup(
     val gesturesLeft: Int = 0,
     val wallpaper: Boolean = false,
     val damaged: Boolean = false,
+    val settingsLeft: Boolean = false,
 )
 
 /**

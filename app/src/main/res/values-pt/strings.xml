@@ -643,7 +643,6 @@
         <item quantity="other">%1$d ícones foram deixados de fora: os aplicativos não estão instalados. Restaure novamente quando estiverem.</item>
     </plurals>
     <string name="custom_colors">Cores personalizadas</string>
-    <string name="custom_colors_info">Cada cor substitui a cor do tema em todos os visuais. Redefina uma para recuperar a do tema.</string>
     <plurals name="custom_colors_set">
         <item quantity="one">%1$d cor alterada</item>
         <item quantity="other">%1$d cores alteradas</item>
@@ -909,7 +908,6 @@
     <string name="set_rememberPosition_info">Reabrir a gaveta na última aba e posição de rolagem</string>
     <string name="set_closeAfterLaunch_info">Voltar à tela inicial ao abrir um aplicativo</string>
     <string name="status_bar_show_toggle">Mostrar barra de status</string>
-    <string name="status_bar_dark_toggle">Ícones escuros na barra de status</string>
     <string name="indicator_hidden_preview">O indicador de página está oculto</string>
     <string name="widget_frame_summary">%1$d dp de cantos · %2$d%% de preenchimento</string>
     <string name="grid_padding_suffix">Espaçamento de %1$s</string>

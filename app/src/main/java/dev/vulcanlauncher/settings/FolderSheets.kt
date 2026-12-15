@@ -17,6 +17,8 @@ import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.applyChoice
 import dev.vulcanlauncher.home.FolderIcon
 import dev.vulcanlauncher.home.PREVIEWS
+import dev.vulcanlauncher.home.resolveFolderIconDp
+import dev.vulcanlauncher.home.resolveFolderIconTint
 import dev.vulcanlauncher.icons.shapePath
 import dev.vulcanlauncher.model.Choice
 import dev.vulcanlauncher.model.choiceName
@@ -35,11 +37,12 @@ import kotlin.math.roundToInt
 /**
  * Consolidated Folders settings rows & interactive bottom sheets (docs/SETTINGS-PATTERNS.md).
  *
- * Four focused rows cover all 15 folder settings with zero nested sub-dialogs (except shared [pickColor]):
- * - [folderIconRow]: closed folder on home screen (`folderPreview+folderBg+folderClip+folderFirstBig`).
- * - [folderWindowRow]: opened folder window (`folderWindow+folderColor+folderAlpha+folderRadius`).
+ * Four focused rows cover all 18 folder settings with zero nested sub-dialogs (except shared [pickColor]):
+ * - [folderIconRow]: closed folder on home screen (`folderPreview+folderBg+folderClip+folderFirstBig+folderIconColor`).
+ * - [folderWindowRow]: opened folder window (`folderWindow+folderScroll+folderColor+folderAlpha+folderRadius`).
  * - [folderGridRow]: open folder grid layout (`folderCols+folderRows`).
- * - [folderLabelsRow]: folder title & app labels (`folderNames+folderLabelSize+folderLabelFont+folderLabelColor`).
+ * - [folderLabelsRow]: folder icons, title & app labels
+ *   (`folderIconSize+folderNames+folderLabelSize+folderLabelFont+folderLabelColor`).
  */
 private val FOLDER_PALETTE =
     intArrayOf(
@@ -49,9 +52,13 @@ private val FOLDER_PALETTE =
         0xFFD97706.toInt(),
         0xFF8B5CF6.toInt(),
         0xFF14B8A6.toInt(),
+        0xFFEC4899.toInt(),
+        0xFF0EA5E9.toInt(),
+        0xFF84CC16.toInt(),
     )
 
-private val FOLDER_BG_DISPLAY_ORDER = listOf("icon", "circle", "disc", "platform", "square", "squircle", "none")
+private val FOLDER_BG_DISPLAY_ORDER =
+    listOf("icon", "circle", "disc", "platform", "square", "squircle", "border", "none")
 
 private fun SettingsActivity.choiceLabel(c: Choice, value: String): String {
     val i = c.values.indexOf(value).coerceAtLeast(0)
@@ -69,11 +76,17 @@ private fun SettingsActivity.folderPreviewIcons(): List<Drawable> = FOLDER_PALET
     }
 }
 
-private fun SettingsActivity.folderTintColor(colorKey: String, alphaPct: Int): Int {
+private fun SettingsActivity.folderTintColor(
+    iconColorKey: String,
+    windowColorKey: String,
+    alphaPct: Int,
+): Int {
     val base =
-        if (colorKey == "system") m3.surfaceHigh
-        else runCatching { Color.parseColor(colorKey) }.getOrDefault(m3.surfaceHigh)
-    return (base and 0xFFFFFF) or (((0xE6 * alphaPct.coerceIn(0, 100)) / 100) shl 24)
+        if (windowColorKey == "system") m3.surfaceHigh
+        else runCatching { Color.parseColor(windowColorKey) }.getOrDefault(m3.surfaceHigh)
+    return resolveFolderIconTint(iconColorKey, base, alphaPct) {
+        runCatching { Color.parseColor(it) }.getOrNull()
+    }
 }
 
 private fun SettingsActivity.folderIconPreviewDrawable(
@@ -81,19 +94,20 @@ private fun SettingsActivity.folderIconPreviewDrawable(
     bg: String,
     clip: Boolean,
     firstBig: Boolean,
+    iconColorKey: String,
     colorKey: String,
     alphaPct: Int,
     wDp: Float,
     hDp: Float,
     onWallpaper: Boolean = false,
 ): Drawable {
-    val resolvedBg = if (bg == "icon") "icon:" + looks.str("shape") else bg
+    val resolvedBg = if (bg == "icon" || bg == "border") "$bg:" + looks.str("shape") else bg
     val icon =
         FolderIcon(
             folderPreviewIcons(),
             preview,
             resolvedBg,
-            folderTintColor(colorKey, alphaPct),
+            folderTintColor(iconColorKey, colorKey, alphaPct),
             clip,
             firstBig,
         )
@@ -182,6 +196,12 @@ private fun SettingsActivity.folderBgShapeDrawable(bg: String): Drawable =
                 p.color = stroke
                 canvas.drawRoundRect(rf, side * 0.20f, side * 0.20f, p)
             }
+            "border" -> {
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = 2.6f * dp
+                p.color = stroke
+                canvas.drawPath(shapePath(looks.str("shape"), rect), p)
+            }
             else -> {
                 val shapeName = if (bg == "icon") looks.str("shape") else bg
                 val path = shapePath(shapeName, rect)
@@ -198,6 +218,7 @@ private fun SettingsActivity.folderBgShapeDrawable(bg: String): Drawable =
 
 private fun SettingsActivity.folderWindowPreviewDrawable(
     windowMode: String,
+    horizontal: Boolean,
     colorKey: String,
     alphaPct: Int,
     radiusDp: Int,
@@ -240,10 +261,11 @@ private fun SettingsActivity.folderWindowPreviewDrawable(
             canvas.drawRoundRect(r, 3.5f * dp, 3.5f * dp, p)
         }
 
-        val padX = if (full) 0f else w * (if (thumbnail) 0.15f else 0.18f)
-        val padY = if (full) 0f else h * (if (thumbnail) 0.14f else 0.13f)
+        val atBottom = windowMode == "bottom"
+        val padX = if (full) 0f else w * (if (atBottom) 0.05f else if (thumbnail) 0.15f else 0.18f)
+        val padY = if (full) 0f else h * (if (atBottom) 0.05f else if (thumbnail) 0.14f else 0.13f)
         val boxL = padX
-        val boxT = padY
+        val boxT = if (atBottom) h * 0.3f else padY
         val boxR = w - padX
         val boxB = h - padY
         val boxW = (boxR - boxL).coerceAtLeast(1f)
@@ -311,7 +333,8 @@ private fun SettingsActivity.folderWindowPreviewDrawable(
         val gridL = boxL + boxW * 0.08f
         val gridR = boxR - boxW * 0.08f
         val gridT = boxT + titleH
-        val gridB = boxB - boxH * 0.08f
+        val dotsSpace = if (horizontal && !thumbnail) 12 * dp else 0f
+        val gridB = boxB - boxH * 0.08f - dotsSpace
         val gw = (gridR - gridL).coerceAtLeast(1f)
         val gh = (gridB - gridT).coerceAtLeast(1f)
         val cw = gw / cols
@@ -342,6 +365,14 @@ private fun SettingsActivity.folderWindowPreviewDrawable(
                 }
             }
         }
+        if (horizontal && !thumbnail) {
+            val dotY = boxB - 7 * dp
+            val dotStep = 8 * dp
+            for (i in -1..1) {
+                p.color = if (i == -1) m3.signal else withAlpha(ink, 0x55)
+                canvas.drawCircle(w / 2f + i * dotStep, dotY, if (i == -1) 2.6f * dp else 2f * dp, p)
+            }
+        }
     }
 
 private fun SettingsActivity.folderSheetBody(vararg children: View): View =
@@ -357,18 +388,20 @@ private fun SettingsActivity.folderSheetBody(vararg children: View): View =
 
 /**
  * Consolidated row + 2-tab live sheet for closed folder icon appearance: `folderPreview`, `folderFirstBig`, `folderBg`,
- * `folderClip`.
+ * `folderClip`, `folderIconColor`.
  */
 fun SettingsActivity.folderIconRow(): View {
     val prevChoice = choiceOf("folderPreview")!!
     val bgChoice = choiceOf("folderBg")!!
     val clipChoice = choiceOf("folderClip")!!
     val bigChoice = choiceOf("folderFirstBig")!!
+    val iconColorChoice = choiceOf("folderIconColor")!!
 
     val curPrev = looks[prevChoice]
     val curBg = looks[bgChoice]
     val curClip = looks.on("folderClip")
     val curBig = looks.on("folderFirstBig")
+    val curIconColor = looks[iconColorChoice]
     val curColor = looks.str("folderColor")
     val curAlpha = looks.int("folderAlpha")
 
@@ -384,16 +417,33 @@ fun SettingsActivity.folderIconRow(): View {
                     append(" · ")
                     append(getString(R.string.folder_clipped_short))
                 }
+                if (curIconColor != "window" && curBg != "none") {
+                    val idx = iconColorChoice.values.indexOf(curIconColor)
+                    append(" · ")
+                    append(if (idx >= 0) choiceName(iconColorChoice, idx) else curIconColor)
+                }
             }
 
     val thumb =
-        folderIconPreviewDrawable(curPrev, curBg, curClip, curBig, curColor, curAlpha, 44f, 32f, onWallpaper = true)
+        folderIconPreviewDrawable(
+            curPrev,
+            curBg,
+            curClip,
+            curBig,
+            curIconColor,
+            curColor,
+            curAlpha,
+            44f,
+            32f,
+            onWallpaper = true,
+        )
 
     return thumbRow(getString(R.string.sec_folder_icon), summary, thumb) {
         var preview = curPrev
         var bg = curBg
         var clip = curClip
         var firstBig = curBig
+        var iconColor = curIconColor
         var tab = 0
 
         val previewImg = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
@@ -413,7 +463,7 @@ fun SettingsActivity.folderIconRow(): View {
 
         fun updatePreview() {
             previewImg.setImageDrawable(
-                folderIconPreviewDrawable(preview, bg, clip, firstBig, curColor, curAlpha, 64f, 64f),
+                folderIconPreviewDrawable(preview, bg, clip, firstBig, iconColor, curColor, curAlpha, 64f, 64f),
             )
         }
         updatePreview()
@@ -438,7 +488,7 @@ fun SettingsActivity.folderIconRow(): View {
             val cards = PREVIEWS.map { id ->
                 VisualCardItem(
                     choiceLabel(prevChoice, id),
-                    folderIconPreviewDrawable(id, bg, clip, false, curColor, curAlpha, 38f, 38f),
+                    folderIconPreviewDrawable(id, bg, clip, false, iconColor, curColor, curAlpha, 38f, 38f),
                 )
             }
             val layoutTab =
@@ -497,6 +547,16 @@ fun SettingsActivity.folderIconRow(): View {
                     addView(
                         sheetPanel(
                             listOf(
+                                colorLinkRow(
+                                    iconColorChoice,
+                                    iconColor,
+                                    enabled = bg != "none",
+                                    disabledSummary = getString(R.string.folder_clip_none_unused),
+                                ) { picked ->
+                                    iconColor = picked
+                                    updatePreview()
+                                    rebuild()
+                                },
                                 sheetToggle(
                                     getString(clipChoice.title),
                                     clipSummary,
@@ -526,22 +586,25 @@ fun SettingsActivity.folderIconRow(): View {
             applyChoice(bgChoice, bg)
             applyChoice(clipChoice, if (clip) "on" else "off")
             applyChoice(bigChoice, if (firstBig) "on" else "off")
+            applyChoice(iconColorChoice, iconColor)
             changed()
         }
     }
 }
 
 /**
- * Consolidated row + zero-tab live sheet for the opened folder window box: `folderWindow`, `folderColor`,
- * `folderAlpha`, `folderRadius`.
+ * Consolidated row + zero-tab live sheet for the opened folder window box: `folderWindow`, `folderScroll`,
+ * `folderColor`, `folderAlpha`, `folderRadius`.
  */
 fun SettingsActivity.folderWindowRow(): View {
     val winChoice = choiceOf("folderWindow")!!
+    val scrollChoice = choiceOf("folderScroll")!!
     val colorChoice = choiceOf("folderColor")!!
     val alphaChoice = choiceOf("folderAlpha")!!
     val radiusChoice = choiceOf("folderRadius")!!
 
     val curWin = looks[winChoice]
+    val curScroll = looks[scrollChoice]
     val curColor = looks[colorChoice]
     val curAlpha = looks.int("folderAlpha")
     val curRadius = looks.int("folderRadius")
@@ -552,12 +615,14 @@ fun SettingsActivity.folderWindowRow(): View {
 
     val parts = mutableListOf<String>()
     parts += choiceLabel(winChoice, curWin)
+    if (curScroll == "horizontal") parts += getString(R.string.folderScroll_horizontal_short)
     if (curWin != "fullscreen") parts += getString(R.string.folder_radius_summary, curRadius)
     parts += "$curAlpha%"
 
     val thumb =
         folderWindowPreviewDrawable(
             curWin,
+            curScroll == "horizontal",
             curColor,
             curAlpha,
             curRadius,
@@ -572,6 +637,7 @@ fun SettingsActivity.folderWindowRow(): View {
 
     return thumbRow(getString(R.string.set_folderWindow), parts.joinToString(" · "), thumb) {
         var winMode = curWin
+        var scrollDir = curScroll
         var color = curColor
         var alpha = curAlpha
         var radius = curRadius
@@ -592,9 +658,11 @@ fun SettingsActivity.folderWindowRow(): View {
             }
 
         fun updatePreview() {
+            val isHoriz = scrollDir == "horizontal"
             previewImg.setImageDrawable(
                 folderWindowPreviewDrawable(
                     winMode,
+                    isHoriz,
                     color,
                     alpha,
                     radius,
@@ -606,17 +674,20 @@ fun SettingsActivity.folderWindowRow(): View {
                     (previewH / dp),
                 ),
             )
-            val modeText =
-                if (winMode == "fullscreen") choiceLabel(winChoice, winMode)
-                else "${choiceLabel(winChoice, winMode)} · $radius dp"
-            previewHint.text = "$modeText · $alpha%"
+            val modeParts = buildList {
+                add(choiceLabel(winChoice, winMode))
+                if (isHoriz) add(getString(R.string.folderScroll_horizontal_short))
+                if (winMode != "fullscreen") add("$radius dp")
+                add("$alpha%")
+            }
+            previewHint.text = modeParts.joinToString(" · ")
         }
         updatePreview()
 
         val bodyHolder = FrameLayout(this)
 
-        /** Compact portrait phone icon clearly contrasting a floating Popup card vs. an edge-to-edge Fullscreen. */
-        fun windowModeGlyph(full: Boolean, selected: Boolean): Drawable =
+        /** A small portrait phone: a floating card (Pop-up), a card along the bottom (Bottom) or the whole screen. */
+        fun windowModeGlyph(mode: String, selected: Boolean): Drawable =
             canvasDrawable(22f, 28f) { canvas, w, h ->
                 val p = Paint(Paint.ANTI_ALIAS_FLAG)
                 val r = RectF()
@@ -626,7 +697,7 @@ fun SettingsActivity.folderWindowRow(): View {
                 r.set(dp, dp, w - dp, h - dp)
                 canvas.drawRoundRect(r, 4.5f * dp, 4.5f * dp, p)
 
-                if (full) {
+                if (mode == "fullscreen") {
                     p.color = withAlpha(if (selected) m3.on else m3.onSurfaceVariant, 0x3D)
                     canvas.drawRoundRect(r, 4.5f * dp, 4.5f * dp, p)
                     p.color = strokeColor
@@ -646,17 +717,22 @@ fun SettingsActivity.folderWindowRow(): View {
                         }
                     }
                 } else {
+                    val bottom = mode == "bottom"
                     p.color = m3.raised
-                    r.set(4.5f * dp, 7.5f * dp, w - 4.5f * dp, h - 9.5f * dp)
+                    if (bottom) r.set(3 * dp, h * 0.48f, w - 3 * dp, h - 3 * dp)
+                    else r.set(4.5f * dp, 7.5f * dp, w - 4.5f * dp, h - 9.5f * dp)
                     canvas.drawRoundRect(r, 3 * dp, 3 * dp, p)
                     p.style = Paint.Style.STROKE
                     p.strokeWidth = 1.2f * dp
                     p.color = if (selected) m3.on else strokeColor
                     canvas.drawRoundRect(r, 3 * dp, 3 * dp, p)
                     p.style = Paint.Style.FILL
-                    p.color = withAlpha(strokeColor, 0x66)
-                    r.set(5 * dp, h - 5.2f * dp, w - 5 * dp, h - 3.4f * dp)
-                    canvas.drawRoundRect(r, dp, dp, p)
+                    // The dock, under a pop-up; the bottom card covers it.
+                    if (!bottom) {
+                        p.color = withAlpha(strokeColor, 0x66)
+                        r.set(5 * dp, h - 5.2f * dp, w - 5 * dp, h - 3.4f * dp)
+                        canvas.drawRoundRect(r, dp, dp, p)
+                    }
                 }
 
                 p.style = Paint.Style.STROKE
@@ -666,74 +742,77 @@ fun SettingsActivity.folderWindowRow(): View {
                 canvas.drawRoundRect(r, 4.5f * dp, 4.5f * dp, p)
             }
 
-        fun windowModeRow(isFull: Boolean, onPick: (Boolean) -> Unit): View =
+        // Three cards side by side: each glyph over its name, so a longer name in another language still fits.
+        fun windowModeRow(current: String, onPick: (String) -> Unit): View =
             LinearLayout(this).apply {
                 isBaselineAligned = false
                 val gap = (8 * dp).roundToInt()
-                listOf(false to choiceLabel(winChoice, "popup"), true to choiceLabel(winChoice, "fullscreen"))
-                    .forEachIndexed { i, (full, label) ->
-                        val selected = isFull == full
-                        val cardBg =
-                            if (selected) rounded(m3.raised, 14 * dp, m3.on, 2 * dp)
-                            else rounded(m3.well, 14 * dp, m3.outlineVariant, dp)
-                        val card =
-                            LinearLayout(context).apply {
-                                orientation = LinearLayout.HORIZONTAL
-                                gravity = Gravity.CENTER
-                                minimumHeight = (46 * dp).roundToInt()
-                                setPadding(
-                                    (10 * dp).roundToInt(),
-                                    (7 * dp).roundToInt(),
-                                    (12 * dp).roundToInt(),
-                                    (7 * dp).roundToInt(),
-                                )
-                                background = pressable(cardBg, 14 * dp)
-                                isSelected = selected
-                                addView(
-                                    ImageView(context).apply {
-                                        setImageDrawable(windowModeGlyph(full, selected))
-                                        scaleType = ImageView.ScaleType.FIT_CENTER
-                                    },
-                                    LinearLayout.LayoutParams((22 * dp).roundToInt(), (28 * dp).roundToInt()).apply {
-                                        marginEnd = (10 * dp).roundToInt()
-                                    },
-                                )
-                                addView(
-                                    text(
+                winChoice.values.forEachIndexed { i, mode ->
+                    val label = choiceLabel(winChoice, mode)
+                    val selected = current == mode
+                    val cardBg =
+                        if (selected) rounded(m3.raised, 14 * dp, m3.on, 2 * dp)
+                        else rounded(m3.well, 14 * dp, m3.outlineVariant, dp)
+                    val card =
+                        LinearLayout(context).apply {
+                            orientation = LinearLayout.VERTICAL
+                            gravity = Gravity.CENTER
+                            minimumHeight = (72 * dp).roundToInt()
+                            setPadding(
+                                (6 * dp).roundToInt(),
+                                (8 * dp).roundToInt(),
+                                (6 * dp).roundToInt(),
+                                (8 * dp).roundToInt(),
+                            )
+                            background = pressable(cardBg, 14 * dp)
+                            isSelected = selected
+                            addView(
+                                ImageView(context).apply {
+                                    setImageDrawable(windowModeGlyph(mode, selected))
+                                    scaleType = ImageView.ScaleType.FIT_CENTER
+                                },
+                                LinearLayout.LayoutParams((22 * dp).roundToInt(), (28 * dp).roundToInt()).apply {
+                                    bottomMargin = (6 * dp).roundToInt()
+                                },
+                            )
+                            addView(
+                                text(
                                         label,
-                                        14f,
+                                        13f,
                                         if (selected) m3.onSurface else m3.onSurfaceVariant,
                                         medium = selected,
-                                    ),
-                                )
-                                accessibilityDelegate =
-                                    object : View.AccessibilityDelegate() {
-                                        override fun onInitializeAccessibilityNodeInfo(
-                                            v: View,
-                                            info: android.view.accessibility.AccessibilityNodeInfo,
-                                        ) {
-                                            super.onInitializeAccessibilityNodeInfo(v, info)
-                                            info.className = android.widget.RadioButton::class.java.name
-                                            info.isCheckable = true
-                                            info.isChecked = selected
-                                        }
-                                    }
-                                setOnClickListener {
-                                    if (isFull != full) {
-                                        tick()
-                                        onPick(full)
+                                    )
+                                    .apply { gravity = Gravity.CENTER },
+                            )
+                            accessibilityDelegate =
+                                object : View.AccessibilityDelegate() {
+                                    override fun onInitializeAccessibilityNodeInfo(
+                                        v: View,
+                                        info: android.view.accessibility.AccessibilityNodeInfo,
+                                    ) {
+                                        super.onInitializeAccessibilityNodeInfo(v, info)
+                                        info.className = android.widget.RadioButton::class.java.name
+                                        info.isCheckable = true
+                                        info.isChecked = selected
                                     }
                                 }
+                            setOnClickListener {
+                                if (!selected) {
+                                    tick()
+                                    onPick(mode)
+                                }
                             }
-                        addView(
-                            card,
-                            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
-                                if (i > 0) marginStart = gap
-                            },
-                        )
-                    }
+                        }
+                    addView(
+                        card,
+                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                            if (i > 0) marginStart = gap
+                        },
+                    )
+                }
             }
 
+        val scrollOptions = scrollChoice.values.indices.map { choiceName(scrollChoice, it) }
         lateinit var rebuild: () -> Unit
         rebuild = {
             val isFull = winMode == "fullscreen"
@@ -741,8 +820,8 @@ fun SettingsActivity.folderWindowRow(): View {
                 LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     addView(
-                        windowModeRow(isFull) { nextFull ->
-                            winMode = if (nextFull) "fullscreen" else "popup"
+                        windowModeRow(winMode) { next ->
+                            winMode = next
                             updatePreview()
                             rebuild()
                         },
@@ -751,6 +830,15 @@ fun SettingsActivity.folderWindowRow(): View {
                     addView(
                         sheetPanel(
                             listOf(
+                                segmentedRow(
+                                    getString(scrollChoice.title),
+                                    scrollOptions,
+                                    scrollChoice.values.indexOf(scrollDir).coerceAtLeast(0),
+                                ) { idx ->
+                                    scrollDir = scrollChoice.values[idx]
+                                    updatePreview()
+                                    rebuild()
+                                },
                                 sheetSlider(
                                     getString(alphaChoice.title),
                                     "$alpha%",
@@ -794,6 +882,7 @@ fun SettingsActivity.folderWindowRow(): View {
             staged = true,
         ) {
             applyChoice(winChoice, winMode)
+            applyChoice(scrollChoice, scrollDir)
             applyChoice(colorChoice, color)
             applyChoice(alphaChoice, alpha.toString())
             applyChoice(radiusChoice, radius.toString())
@@ -1045,15 +1134,17 @@ fun SettingsActivity.folderGridRow(): View {
 }
 
 /**
- * Consolidated row + zero-tab live sheet for open folder typography: `folderNames`, `folderLabelSize`,
- * `folderLabelFont`, `folderLabelColor`.
+ * Consolidated row + 2-tab live sheet for open folder icons & typography: `folderIconSize`, `folderNames`,
+ * `folderLabelSize`, `folderLabelFont`, `folderLabelColor`.
  */
 fun SettingsActivity.folderLabelsRow(): View {
+    val iconSizeChoice = choiceOf("folderIconSize")!!
     val namesChoice = choiceOf("folderNames")!!
     val sizeChoice = choiceOf("folderLabelSize")!!
     val fontChoice = choiceOf("folderLabelFont")!!
     val colorChoice = choiceOf("folderLabelColor")!!
 
+    val curIconSize = looks[iconSizeChoice]
     val curTitlePos =
         when (looks.str("folderNames")) {
             "off" -> "off"
@@ -1065,6 +1156,7 @@ fun SettingsActivity.folderLabelsRow(): View {
     val curColor = looks[colorChoice]
     val curWinColor = looks.str("folderColor")
     val curWinAlpha = looks.int("folderAlpha")
+    val homeIconDp = looks.int("iconSize")
     val homeFont = looks.str("labelFont")
     val homeLabelSp = looks.int("labelSize")
 
@@ -1083,6 +1175,12 @@ fun SettingsActivity.folderLabelsRow(): View {
         return if (curWinAlpha < 35) Color.WHITE else onColor(baseColor)
     }
 
+    fun shortIconSizeLabel(v: String): String =
+        when (v) {
+            "home" -> getString(R.string.drawer_label_same_as_home)
+            else -> choiceLabel(iconSizeChoice, v)
+        }
+
     fun shortSizeLabel(v: String): String =
         when (v) {
             "home" -> getString(R.string.drawer_label_same_as_home)
@@ -1096,6 +1194,7 @@ fun SettingsActivity.folderLabelsRow(): View {
         }
 
     val parts = mutableListOf<String>()
+    if (curIconSize != "home") parts += shortIconSizeLabel(curIconSize)
     if (curTitlePos == "off") parts += getString(R.string.folder_title_hidden_short)
     else if (curTitlePos == "top") parts += choiceLabel(namesChoice, "top")
     parts += shortSizeLabel(curSize)
@@ -1118,13 +1217,15 @@ fun SettingsActivity.folderLabelsRow(): View {
             canvas.drawText("Aa", w / 2f, baseline, p)
         }
 
-    return thumbRow(getString(R.string.sheet_folder_labels), parts.joinToString(" · "), thumb) {
+    return thumbRow(getString(R.string.sheet_icons_labels), parts.joinToString(" · "), thumb) {
+        var iconSizeVal = curIconSize
         var titlePos = curTitlePos
         var sizeVal = curSize
         var fontVal = curFont
         var colorVal = curColor
+        var tab = 0
 
-        val previewH = scaledPreviewHeight(fraction = 0.15f, minDp = 92f, maxDp = 118f)
+        val previewH = scaledPreviewHeight(fraction = 0.155f, minDp = 96f, maxDp = 122f)
         val previewImg = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
         val previewBox =
             LinearLayout(this).apply {
@@ -1138,6 +1239,8 @@ fun SettingsActivity.folderLabelsRow(): View {
             val ink = resolveFolderInk(colorVal)
             val showAppLabels = sizeVal != "off"
             val sp = (sizeVal.toIntOrNull() ?: homeLabelSp).coerceIn(8, 20)
+            val effectiveIconDp = resolveFolderIconDp(iconSizeVal, homeIconDp)
+            val iconScale = (effectiveIconDp / 64f).coerceIn(0.55f, 1.35f)
             val sampleNames =
                 listOf(
                     getString(R.string.badge_sample_mail),
@@ -1165,19 +1268,17 @@ fun SettingsActivity.folderLabelsRow(): View {
                     canvas.drawRoundRect(r, 14 * dp, 14 * dp, p)
                     p.style = Paint.Style.FILL
 
-                    val iconSz = 26 * dp
-                    val iconsTop =
-                        when (titlePos) {
-                            "top" -> boxT + 27 * dp
-                            "bottom" -> boxT + 10 * dp
-                            else -> (boxT + boxB) / 2f - iconSz / 2f - (if (showAppLabels) 6 * dp else 0f)
-                        }
+                    val iconSz = (24 * dp * iconScale).coerceIn(15 * dp, 34 * dp)
+                    val availTop = if (titlePos == "top") boxT + 24 * dp else boxT + 8 * dp
+                    val availBot = if (titlePos == "bottom") boxB - 24 * dp else boxB - 8 * dp
+                    val contentH = iconSz + (if (showAppLabels) 15 * dp else 0f)
+                    val iconsTop = (availTop + availBot - contentH) / 2f
                     val colW = (boxW - 20 * dp) / 3f
                     for (i in 0..2) {
                         val cx = boxL + 10 * dp + colW * (i + 0.5f)
                         p.color = FOLDER_PALETTE[i]
                         r.set(cx - iconSz / 2f, iconsTop, cx + iconSz / 2f, iconsTop + iconSz)
-                        canvas.drawRoundRect(r, 7.5f * dp, 7.5f * dp, p)
+                        canvas.drawRoundRect(r, iconSz * 0.28f, iconSz * 0.28f, p)
                         if (showAppLabels) {
                             p.color = ink
                             p.textSize = (sp * 0.85f).coerceIn(8.5f, 14.5f) * resources.displayMetrics.scaledDensity
@@ -1200,6 +1301,8 @@ fun SettingsActivity.folderLabelsRow(): View {
         }
         updatePreview()
 
+        val tabsHolder = FrameLayout(this)
+        val deckHolder = FrameLayout(this)
         val titleHolder = FrameLayout(this)
         val dependentHolder = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val titleOptions = namesChoice.values.indices.map { choiceName(namesChoice, it) }
@@ -1233,43 +1336,49 @@ fun SettingsActivity.folderLabelsRow(): View {
             val anyTextVisible = titlePos != "off" || sizeVal != "off"
             dependentHolder.removeAllViews()
             dependentHolder.addView(
-                horizontalChipsRow(
-                    getString(fontChoice.title),
-                    fontLabels,
-                    fontChoice.values.indexOf(fontVal).coerceAtLeast(0),
-                    enabled = anyTextVisible,
-                    initialScrollX = fontScrollX,
-                    onScrollChanged = { fontScrollX = it },
-                ) { idx ->
-                    fontVal = fontChoice.values[idx]
-                    updatePreview()
-                    rebuildDependent()
-                },
-                LinearLayout.LayoutParams(-1, -2),
-            )
-            dependentHolder.addView(
-                View(this).apply { setBackgroundColor(m3.outlineVariant) },
-                LinearLayout.LayoutParams(-1, maxOf(1, dp.roundToInt())).apply {
-                    marginStart = (16 * dp).roundToInt()
-                    marginEnd = (16 * dp).roundToInt()
-                },
-            )
-            dependentHolder.addView(
-                colorLinkRow(
-                    colorChoice,
-                    colorVal,
-                    enabled = anyTextVisible,
-                    disabledSummary = getString(R.string.labels_off_unused),
-                ) { picked ->
-                    colorVal = picked
-                    updatePreview()
-                    rebuildDependent()
-                },
+                sheetPanel(
+                    listOf(
+                        horizontalChipsRow(
+                            getString(fontChoice.title),
+                            fontLabels,
+                            fontChoice.values.indexOf(fontVal).coerceAtLeast(0),
+                            enabled = anyTextVisible,
+                            initialScrollX = fontScrollX,
+                            onScrollChanged = { fontScrollX = it },
+                        ) { idx ->
+                            fontVal = fontChoice.values[idx]
+                            updatePreview()
+                            rebuildDependent()
+                        },
+                        colorLinkRow(
+                            colorChoice,
+                            colorVal,
+                            enabled = anyTextVisible,
+                            disabledSummary = getString(R.string.labels_off_unused),
+                        ) { picked ->
+                            colorVal = picked
+                            updatePreview()
+                            rebuildDependent()
+                        },
+                    ),
+                ),
                 LinearLayout.LayoutParams(-1, -2),
             )
         }
 
-        // Keep the SeekBar attached in its own stable slot so crossing Off never destroys an active drag.
+        // Keep both SeekBars attached in stable slots so dragging never destroys them.
+        val iconSizeSlider =
+            sheetSlider(
+                getString(iconSizeChoice.title),
+                shortIconSizeLabel(iconSizeVal),
+                iconSizeChoice.values.lastIndex,
+                iconSizeChoice.values.indexOf(iconSizeVal).coerceAtLeast(0),
+            ) { idx, valView ->
+                iconSizeVal = iconSizeChoice.values[idx]
+                valView.text = shortIconSizeLabel(iconSizeVal)
+                updatePreview()
+            }
+
         val sizeSlider =
             sheetSlider(
                 getString(sizeChoice.title),
@@ -1288,14 +1397,34 @@ fun SettingsActivity.folderLabelsRow(): View {
         rebuildTitle()
         rebuildDependent()
 
+        val sizeTab = sheetPanel(listOf(iconSizeSlider, sizeSlider, titleHolder))
+
+        lateinit var rebuildTabs: () -> Unit
+        rebuildTabs = {
+            tabsHolder.removeAllViews()
+            tabsHolder.addView(
+                sheetTabs(
+                    listOf(getString(R.string.sheet_tab_size), getString(R.string.sheet_tab_font_color)),
+                    tab,
+                ) { next ->
+                    tab = next
+                    rebuildTabs()
+                },
+                FrameLayout.LayoutParams(-1, -2),
+            )
+            (sizeTab.parent as? android.view.ViewGroup)?.removeView(sizeTab)
+            (dependentHolder.parent as? android.view.ViewGroup)?.removeView(dependentHolder)
+            deckHolder.removeAllViews()
+            deckHolder.addView(sheetTabDeck(listOf(sizeTab, dependentHolder), tab), FrameLayout.LayoutParams(-1, -2))
+        }
+        rebuildTabs()
+
         compositeSheet(
-            R.string.sheet_folder_labels,
-            folderSheetBody(
-                sheetPreviewStage(previewBox, wallpaper = true),
-                sheetPanel(listOf(titleHolder, sizeSlider, dependentHolder)),
-            ),
+            R.string.sheet_icons_labels,
+            folderSheetBody(sheetPreviewStage(previewBox, wallpaper = true), tabsHolder, deckHolder),
             staged = true,
         ) {
+            applyChoice(iconSizeChoice, iconSizeVal)
             applyChoice(namesChoice, titlePos)
             applyChoice(sizeChoice, sizeVal)
             applyChoice(fontChoice, fontVal)

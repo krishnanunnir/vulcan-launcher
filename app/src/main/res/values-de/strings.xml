@@ -517,7 +517,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
         <item quantity="other">%1$d Widgets</item>
     </plurals>
     <string name="custom_colors">Eigene Farben</string>
-    <string name="custom_colors_info">Jede Farbe ersetzt die entsprechende Theme-Farbe in allen Designs. Eine Farbe zurücksetzen, um die Theme-Farbe wiederherzustellen.</string>
     <string name="role_accent">Akzent</string>
     <string name="role_surface">Hintergrund</string>
     <string name="role_text">Text</string>
@@ -878,7 +877,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="sheet_dock_icons">Symbole und Layout</string>
     <string name="sheet_grid_padding">Raster und Abstände</string>
     <string name="sheet_widget_frame">Widget-Rahmen</string>
-    <string name="status_bar_dark_toggle">Dunkle Symbole in der Statusleiste</string>
     <string name="status_bar_hidden_unused">Wird nicht verwendet, wenn die Statusleiste ausgeblendet ist</string>
     <string name="status_bar_no_clock">Keine Uhr</string>
     <string name="status_bar_show_toggle">Statusleiste anzeigen</string>

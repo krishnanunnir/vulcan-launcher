@@ -23,6 +23,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
+import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.model.Choice
 import dev.vulcanlauncher.model.choiceName
 import dev.vulcanlauncher.ui.Toggle
@@ -46,7 +47,7 @@ import kotlin.math.roundToInt
  */
 
 /** Applies a [android.widget.RadioButton] accessibility delegate with [selected] checked state. */
-internal fun View.radioAccessibility(selected: Boolean) {
+internal fun View.radioAccessibility(selected: Boolean, checkBox: Boolean = false) {
     isSelected = selected
     accessibilityDelegate =
         object : View.AccessibilityDelegate() {
@@ -55,7 +56,8 @@ internal fun View.radioAccessibility(selected: Boolean) {
                 info: android.view.accessibility.AccessibilityNodeInfo,
             ) {
                 super.onInitializeAccessibilityNodeInfo(v, info)
-                info.className = android.widget.RadioButton::class.java.name
+                info.className =
+                    (if (checkBox) android.widget.CheckBox::class.java else android.widget.RadioButton::class.java).name
                 info.isCheckable = true
                 info.isChecked = selected
             }
@@ -235,6 +237,10 @@ fun SettingsActivity.segmentedControl(
         }
     }
 
+/** An icon size slider's value: "Same as home · 64 dp" for "home", else its size. */
+fun SettingsActivity.sizeName(c: Choice, i: Int): String =
+    if (c.values[i] == "home") getString(R.string.same_as_home_dp, looks.int("iconSize")) else choiceName(c, i)
+
 /** Pattern #04 wrapped as a panel row with title, 2–3 item segmented bar, and optional helper [summary] below. */
 fun SettingsActivity.segmentedRow(
     title: CharSequence,
@@ -323,7 +329,8 @@ private class ChipFlow(context: android.content.Context, private val hGap: Int, 
 
 /**
  * Pattern #05: Wrapping choice chips (4–7 text options, safe for German & Russian). Optional [footer] lets callers
- * reveal a contextual row underneath (e.g. Arrange apps when Manual is active).
+ * reveal a contextual row underneath (e.g. Arrange apps when Manual is active). [picked] makes it a several-of chips
+ * row: those chips show selected, and [chosen] is ignored.
  */
 fun SettingsActivity.wrappingChipsRow(
     title: CharSequence,
@@ -331,6 +338,9 @@ fun SettingsActivity.wrappingChipsRow(
     chosen: Int,
     enabled: Boolean = true,
     footer: View? = null,
+    /** Options greyed out on their own (the footer says why). */
+    disabled: Set<Int> = emptySet(),
+    picked: Set<Int>? = null,
     onPick: (Int) -> Unit,
 ): View =
     LinearLayout(this).apply {
@@ -344,7 +354,8 @@ fun SettingsActivity.wrappingChipsRow(
         )
         val flow = ChipFlow(context, (8 * dp).roundToInt(), (8 * dp).roundToInt())
         options.forEachIndexed { i, label ->
-            val selected = i == chosen
+            val selected = picked?.contains(i) ?: (i == chosen)
+            val enabled = enabled && i !in disabled
             val bg =
                 when {
                     selected && enabled -> rounded(m3.raised, 12 * dp, m3.on, 2f * dp)
@@ -369,7 +380,9 @@ fun SettingsActivity.wrappingChipsRow(
                         )
                         background = if (enabled) pressable(bg, 12 * dp) else bg
                         isEnabled = enabled
-                        radioAccessibility(selected)
+                        // An unpicked chip already looks like this, so one greyed out on its own also fades.
+                        if (i in disabled) alpha = 0.38f
+                        radioAccessibility(selected, checkBox = picked != null)
                         setOnClickListener {
                             if (enabled) {
                                 tick()
@@ -703,7 +716,7 @@ fun SettingsActivity.sheetTabs(tabs: List<String>, chosen: Int, onPick: (Int) ->
     }
 
 /** Reusable SeekBar control inside composite sheets with tick marks and live value readout. */
-fun SettingsActivity.sheetSlider(
+fun VulcanActivity.sheetSlider(
     title: CharSequence,
     valueText: String,
     max: Int,
@@ -779,7 +792,7 @@ fun SettingsActivity.sheetSlider(
 }
 
 /** Reusable Toggle row inside composite sheets with Switch accessibility and AA-safe disabled copy. */
-fun SettingsActivity.sheetToggle(
+fun VulcanActivity.sheetToggle(
     title: CharSequence,
     summary: CharSequence? = null,
     checked: Boolean,
@@ -803,6 +816,8 @@ fun SettingsActivity.sheetToggle(
         )
         .apply {
             readAsSwitch(toggle)
+            isEnabled = enabled
+            toggle.isEnabled = enabled
             if (!enabled) toggle.alpha = 0.45f
         }
 }
@@ -813,12 +828,18 @@ fun SettingsActivity.colorLinkRow(
     currentValue: String,
     enabled: Boolean = true,
     disabledSummary: String? = null,
+    title: String = getString(c.title),
     onPicked: (String) -> Unit,
 ): View {
     val resolvedColor =
         when {
+            currentValue == "window" -> {
+                val base = if (looks.str("folderColor") == "system") m3.surfaceHigh else looks.color("folderColor")
+                (base and 0xFFFFFF) or ((0xE6 * looks.int("folderAlpha") / 100) shl 24)
+            }
             currentValue == "system" ->
                 when (c.key) {
+                    "indicatorColor" -> looks.color("labelColor")
                     "folderColor" -> m3.surfaceHigh
                     "folderLabelColor" ->
                         dev.vulcanlauncher.ui.softInk(
@@ -843,6 +864,8 @@ fun SettingsActivity.colorLinkRow(
     val summary =
         when {
             !enabled && disabledSummary != null -> disabledSummary
+            currentValue == "window" -> getString(R.string.folderIconColor_window)
+            currentValue == "system" && c.key == "indicatorColor" -> getString(R.string.indicatorColor_labels)
             currentValue == "system" ->
                 if (m3.housing) getString(R.string.color_follows_theme) else getString(R.string.color_system)
             else -> {
@@ -852,7 +875,7 @@ fun SettingsActivity.colorLinkRow(
         }
     return listItem(
         null,
-        getString(c.title),
+        title,
         summary,
         trailing = dot,
         onClick =

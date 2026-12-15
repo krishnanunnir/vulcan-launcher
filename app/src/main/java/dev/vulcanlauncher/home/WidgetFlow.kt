@@ -5,9 +5,11 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -29,8 +31,10 @@ import dev.vulcanlauncher.model.restoredWidgets
 import dev.vulcanlauncher.model.withWidgets
 import dev.vulcanlauncher.ui.legend
 import dev.vulcanlauncher.ui.listItem
+import dev.vulcanlauncher.ui.onHold
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.searchField
+import dev.vulcanlauncher.ui.seedWidgetColors
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import kotlin.math.ceil
@@ -80,23 +84,32 @@ class WidgetFlow(private val a: MainActivity) {
     /** Forgets the kept views of every widget not in [ids]. */
     fun keepViews(ids: Set<Int>) {
         widgetFrames.keys.retainAll(ids)
+        tints.keys.retainAll(ids)
     }
+
+    /** The colour each kept widget view was last recoloured from ("" the phone's), so it's redrawn only on a change. */
+    private val tints = HashMap<Int, String>()
 
     fun widgetView(item: Item): View? {
         val info = a.awm.getAppWidgetInfo(item.widgetId) ?: return null
-        // Android's own widget padding, scaled by Widget padding (0–200%, as Lawnchair; #121). Changing it rebuilds
-        // home.
-        return hostFrame(item.widgetId, info, a.looks.int("widgetPadding") / 100f)
+        // Android's own widget padding, scaled by the widget's own Padding or else Widget padding (0–200%, as
+        // Lawnchair; #121).
+        val pad = if (item.pad >= 0) item.pad else a.looks.int("widgetPadding")
+        return hostFrame(item.widgetId, info, pad / 100f, item.tint)
     }
 
-    /** The frame holding widget [id]'s view, made once and reused; [pad] scales Android's own widget padding. */
+    /**
+     * The frame holding widget [id]'s view, made once and reused; [pad] scales Android's own widget padding, and [tint]
+     * ("" for the phone's) recolours it on Android 12+.
+     */
     @Suppress("DEPRECATION")
-    private fun hostFrame(id: Int, info: AppWidgetProviderInfo, pad: Float): WidgetFrame? {
+    private fun hostFrame(id: Int, info: AppWidgetProviderInfo, pad: Float, tint: String = ""): WidgetFrame? {
         // A frame that was in a stack still sits in it, moved aside or hidden.
         widgetFrames[id]?.let {
             (it.parent as? ViewGroup)?.removeView(it)
             it.translationX = 0f
             it.visibility = View.VISIBLE
+            (it.getChildAt(0) as? AppWidgetHostView)?.let { hv -> style(id, hv, info, pad, tint) }
             return it
         }
         // A widget whose view can't be made leaves its cells empty this time; it must not take home down.
@@ -107,7 +120,8 @@ class WidgetFlow(private val a: MainActivity) {
                 }
                 .getOrNull() ?: return null
         val d = AppWidgetHostView.getDefaultPaddingForWidget(a, info.provider, null)
-        hv.setPadding((d.left * pad).toInt(), (d.top * pad).toInt(), (d.right * pad).toInt(), (d.bottom * pad).toInt())
+        tints.remove(id) // a new view has the phone's colours
+        style(id, hv, info, pad, tint)
         hv.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
             if (r - l != or - ol || b - t != ob - ot) {
                 // On initial layout (0 -> size), AppWidgetHostView already inflated its cached RemoteViews for the
@@ -120,6 +134,35 @@ class WidgetFlow(private val a: MainActivity) {
         }
         roundCorners(hv, a.looks.int("widgetRadius") * a.dp)
         return WidgetFrame(a).apply { addView(hv) }.also { widgetFrames[id] = it }
+    }
+
+    /** Shows [item]'s widget with [pct] percent of Android's padding, before it is saved. */
+    fun previewPadding(item: Item, pct: Int) {
+        val hv = widgetFrames[item.widgetId]?.getChildAt(0) as? AppWidgetHostView ?: return
+        val info = a.awm.getAppWidgetInfo(item.widgetId) ?: return
+        style(item.widgetId, hv, info, pct / 100f, item.tint)
+    }
+
+    /** [hv]'s padding, [pad] times Android's own, and on Android 12+ its colours from [tint] when that changed. */
+    @Suppress("DEPRECATION")
+    private fun style(id: Int, hv: AppWidgetHostView, info: AppWidgetProviderInfo, pad: Float, tint: String) {
+        val d = AppWidgetHostView.getDefaultPaddingForWidget(a, info.provider, null)
+        val p = Rect((d.left * pad).toInt(), (d.top * pad).toInt(), (d.right * pad).toInt(), (d.bottom * pad).toInt())
+        if (p != Rect(hv.paddingLeft, hv.paddingTop, hv.paddingRight, hv.paddingBottom)) {
+            hv.setPadding(p.left, p.top, p.right, p.bottom)
+            reportSize(hv, d) // the room inside changed, and the layout listener only sees the frame's size
+        }
+        // Android 17 refuses a launcher's widget colours (see HomeMenus' Color).
+        if (Build.VERSION.SDK_INT !in 31..36 || (tints[id] ?: "") == tint) return
+        tints[id] = tint
+        val seed = runCatching { Color.parseColor(tint) }.getOrNull()
+        // Android writes the colours as a small overlay file, and only from the main thread.
+        val policy = android.os.StrictMode.allowThreadDiskWrites()
+        try {
+            if (seed != null) hv.setColorResources(seedWidgetColors(seed)) else hv.resetColorResources()
+        } finally {
+            android.os.StrictMode.setThreadPolicy(policy)
+        }
     }
 
     /** Tells the widget the room it has inside its padding, in dp. [d]: Android's own widget padding. */
@@ -198,7 +241,10 @@ class WidgetFlow(private val a: MainActivity) {
     fun shownWidget(item: Item) = item.widgetIds.getOrElse(stackShown[item.widgetId] ?: 0) { item.widgetId }
 
     fun stackView(item: Item): View? {
-        val shown = item.widgetIds.mapNotNull { id -> widgetView(Item(0, 0, 0, widgetId = id))?.let { id to it } }
+        val shown =
+            item.widgetIds.mapNotNull { id ->
+                widgetView(Item(0, 0, 0, widgetId = id, pad = item.pad, tint = item.tint))?.let { id to it }
+            }
         if (shown.size < 2) return shown.firstOrNull()?.second
         val start = shown.indexOfFirst { it.first == shownWidget(item) }.coerceAtLeast(0)
         return WidgetStack(a, shown.map { it.second }, start, a.looks.color("labelColor")) {
@@ -233,9 +279,11 @@ class WidgetFlow(private val a: MainActivity) {
         val i = a.items.indexOf(item)
         if (i < 0) return // a second tap while the menu fades: the first already took it out
         stackShown.remove(item.widgetId)
+        // Its look from before it was stacked; the front one (no entry of its own) keeps the stack's.
+        val own = item.children.firstOrNull { it.widgetId == id } ?: item
         a.editItems {
             it[i] = item.withWidgets(item.widgetIds - id)!!
-            it += Item(spot.page, spot.x, spot.y, w, h, widgetId = id)
+            it += Item(spot.page, spot.x, spot.y, w, h, widgetId = id, pad = own.pad, tint = own.tint)
         }
         a.workspace.snapTo(spot.page)
     }
@@ -264,10 +312,7 @@ class WidgetFlow(private val a: MainActivity) {
         if (id <= 0) return null
         val info = a.awm.getAppWidgetInfo(id) ?: return null
         return hostFrame(id, info, 0f)?.apply {
-            setOnLongClickListener {
-                a.searchBarMenu()
-                true
-            }
+            onHold { a.searchBarMenu() }
         }
     }
 
@@ -329,25 +374,36 @@ class WidgetFlow(private val a: MainActivity) {
     ) {
         // Here, not in each menu: a gesture or an action shortcut can ask for it too. A Now card isn't the home layout.
         if (a.locked && target != WidgetTarget.NOW) {
-            a.toast(R.string.layout_locked)
+            a.layoutLock.ask()
             return
         }
         widgetTarget = target
         pendingSlot = null // a spot whose setup never reported back must not catch this widget
         val order = labelOrder()
         val page = a.pages[a.workspace.current]
-        fun ownerOf(info: AppWidgetProviderInfo) =
-            a.repo.apps.values.firstOrNull { it.pkg == info.provider.packageName && it.info.user == info.profile }
+        fun ownerOf(key: Pair<String, android.os.UserHandle>) =
+            a.repo.apps.values.firstOrNull { it.pkg == key.first && it.info.user == key.second }
+        val me = android.os.Process.myUserHandle()
+        // Apps' own "add a shortcut" screens (Contacts' Direct dial) sit with their widgets; home only, as a Now card
+        // holds widgets. PackageManager sees the personal profile only.
+        val legacy =
+            if (target != WidgetTarget.HOME || user != null && user != me) emptyList()
+            else
+                a.packageManager.queryIntentActivities(Intent(Intent.ACTION_CREATE_SHORTCUT), 0).map {
+                    it.activityInfo
+                }
         // One row per app and profile: a work app's widgets are a row of their own, with the work badge on its icon.
+        // Each entry is a widget's AppWidgetProviderInfo or a shortcut screen's ActivityInfo, with its name.
         val groups =
-            providers()
-                .filter { (pkg == null || it.provider.packageName == pkg) && (user == null || it.profile == user) }
-                .groupBy { it.provider.packageName to it.profile }
+            (providers().map { Triple(it.provider.packageName, it.profile, it as Any) } +
+                    legacy.map { Triple(it.packageName, me, it as Any) })
+                .filter { (p, u, _) -> (pkg == null || p == pkg) && (user == null || u == user) }
+                .groupBy { (p, u, _) -> p to u }
                 .map { (key, list) ->
                     val p = key.first
                     Triple(
-                        p,
-                        ownerOf(list[0])?.let(a.repo::label)
+                        key,
+                        ownerOf(key)?.let(a.repo::label)
                             ?: runCatching {
                                     a.packageManager
                                         .getApplicationLabel(a.packageManager.getApplicationInfo(p, 0))
@@ -355,11 +411,28 @@ class WidgetFlow(private val a: MainActivity) {
                                 }
                                 .getOrDefault(p),
                         list
-                            .map { it to it.loadLabel(a.packageManager).toString() }
-                            .sortedWith(compareBy(order) { it.second }),
+                            .map { (_, _, e) ->
+                                e to
+                                    when (e) {
+                                        is AppWidgetProviderInfo -> e.loadLabel(a.packageManager)
+                                        else -> (e as ActivityInfo).loadLabel(a.packageManager).toString()
+                                    }
+                            }
+                            .sortedWith(
+                                compareBy<Pair<Any, String>> { it.first is ActivityInfo }.thenBy(order) { it.second },
+                            ),
                     )
                 }
                 .sortedWith(compareBy(order) { it.second })
+        fun counted(entries: List<Pair<Any, String>>): String {
+            val w = entries.count { it.first is AppWidgetProviderInfo }
+            val s = entries.size - w
+            return listOfNotNull(
+                    a.resources.getQuantityString(R.plurals.widget_count, w, w).takeIf { w > 0 },
+                    a.resources.getQuantityString(R.plurals.shortcut_count, s, s).takeIf { s > 0 },
+                )
+                .joinToString(" · ")
+        }
         val flat = groups.size <= 1
         val previewH = (120 * a.dp).toInt()
         lateinit var d: android.app.AlertDialog
@@ -411,11 +484,23 @@ class WidgetFlow(private val a: MainActivity) {
                     }
                 }
             }
+        // A shortcut screen: its own icon and name; a tap runs it, and its result lands as an added widget would.
+        fun row(entry: Pair<Any, String>): View =
+            when (val e = entry.first) {
+                is AppWidgetProviderInfo -> widgetRow(e, entry.second)
+                else ->
+                    a.listItem((e as ActivityInfo).loadIcon(a.packageManager), entry.second, appIcon = true) {
+                        if (d.isShowing) {
+                            d.dismiss()
+                            createShortcut(e)
+                        }
+                    }
+            }
         val list = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         val scroll = android.widget.ScrollView(a).apply { addView(list) }
-        val iconsByGroup = groups.associateWith { (p, _, widgets) ->
-            ownerOf(widgets[0].first)?.let(a.repo::icon)
-                ?: runCatching { a.packageManager.getApplicationIcon(p) }.getOrNull()
+        val iconsByGroup = groups.associateWith { (key, _, _) ->
+            ownerOf(key)?.let(a.repo::icon)
+                ?: runCatching { a.packageManager.getApplicationIcon(key.first) }.getOrNull()
         }
         var close = {}
         fun fill(query: String) {
@@ -437,24 +522,18 @@ class WidgetFlow(private val a: MainActivity) {
             for ((group, widgets) in matched) {
                 val (_, app, _) = group
                 if (flat) {
-                    widgets.forEach { (info, label) -> list.addView(widgetRow(info, label)) }
+                    widgets.forEach { list.addView(row(it)) }
                     continue
                 }
                 val icon = iconsByGroup[group]
                 if (searching) {
                     list.addView(
-                        a.listItem(
-                            icon,
-                            app,
-                            a.resources.getQuantityString(R.plurals.widget_count, widgets.size, widgets.size),
-                            appIcon = true,
-                            onClick = null,
-                        ),
+                        a.listItem(icon, app, counted(widgets), appIcon = true, onClick = null),
                     )
-                    widgets.forEach { (info, label) -> list.addView(widgetRow(info, label)) }
+                    widgets.forEach { list.addView(row(it)) }
                     continue
                 }
-                val rows by lazy { widgets.map { (info, label) -> widgetRow(info, label) } }
+                val rows by lazy { widgets.map(::row) }
                 val chevron =
                     ImageView(a).apply {
                         setImageDrawable(a.symbol("right"))
@@ -463,13 +542,7 @@ class WidgetFlow(private val a: MainActivity) {
                 lateinit var header: View
                 var open = false
                 header =
-                    a.listItem(
-                        icon,
-                        app,
-                        a.resources.getQuantityString(R.plurals.widget_count, widgets.size, widgets.size),
-                        chevron,
-                        appIcon = true,
-                    ) {
+                    a.listItem(icon, app, counted(widgets), chevron, appIcon = true) {
                         val opening = !open
                         close()
                         if (!opening) return@listItem
@@ -520,6 +593,17 @@ class WidgetFlow(private val a: MainActivity) {
                 }
             }
         d = a.sheet().setTitle(R.string.widgets).setView(content).create().also { it.show() }
+    }
+
+    /** Runs an app's own "add a shortcut" screen; the pin request it answers with comes back as REQ_SHORTCUT. */
+    fun createShortcut(info: ActivityInfo) {
+        if (!a.launcherApps.hasShortcutHostPermission()) return a.toast(R.string.shortcut_requires_home)
+        runCatching {
+            a.startActivityForResult(
+                Intent(Intent.ACTION_CREATE_SHORTCUT).setComponent(ComponentName(info.packageName, info.name)),
+                MainActivity.REQ_SHORTCUT,
+            )
+        }
     }
 
     /** The provider an imported widget's spot asks for, if its app is installed. */
@@ -739,7 +823,11 @@ class WidgetFlow(private val a: MainActivity) {
             pendingSlot = null
             val i = a.items.indexOfFirst { it.isWidgetSlot && it.page == slot.page && it.x == slot.x && it.y == slot.y }
             if (i < 0) a.host.deleteAppWidgetId(id)
-            else a.replace(i, Item(slot.page, slot.x, slot.y, slot.w, slot.h, widgetId = id))
+            else
+                a.replace(
+                    i,
+                    Item(slot.page, slot.x, slot.y, slot.w, slot.h, widgetId = id, pad = slot.pad, tint = slot.tint),
+                )
             restoreNextWidget()
             return
         }

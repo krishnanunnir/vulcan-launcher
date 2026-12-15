@@ -1,5 +1,6 @@
 package dev.vulcanlauncher.settings
 
+import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -21,6 +22,7 @@ import android.os.Handler
 import android.os.Looper
 import android.text.TextUtils
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -28,8 +30,11 @@ import android.widget.LinearLayout
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.applyChoice
+import dev.vulcanlauncher.icons.CORNER_STYLES
 import dev.vulcanlauncher.icons.IconPack
 import dev.vulcanlauncher.icons.SHAPES
+import dev.vulcanlauncher.icons.customCorners
+import dev.vulcanlauncher.icons.customShape
 import dev.vulcanlauncher.icons.iconPacks
 import dev.vulcanlauncher.icons.loadIconPack
 import dev.vulcanlauncher.icons.shapePath
@@ -39,11 +44,17 @@ import dev.vulcanlauncher.model.LOOK
 import dev.vulcanlauncher.model.NIGHT_MODES
 import dev.vulcanlauncher.model.choiceName
 import dev.vulcanlauncher.model.choiceOf
+import dev.vulcanlauncher.model.isSchedule
 import dev.vulcanlauncher.model.nightMode
+import dev.vulcanlauncher.model.scheduleMinutes
+import dev.vulcanlauncher.model.scheduleName
+import dev.vulcanlauncher.model.scheduleTime
+import dev.vulcanlauncher.model.withoutCustomIcons
 import dev.vulcanlauncher.panel
 import dev.vulcanlauncher.showPage
 import dev.vulcanlauncher.ui.housingFace
 import dev.vulcanlauncher.ui.legend
+import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.onColor
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
@@ -61,8 +72,9 @@ import kotlin.math.roundToInt
  * - [lookIconPackRow] / [iconPackPage]: dedicated Icon pack subpage (`iconPack+themedIcons+autogen`) with uniform
  *   5-icon wallpaper preview cards for System icons, System themed (Android 13+), and every installed icon pack loaded
  *   off the main thread.
- * - [lookIconShapeRow]: 2-tab fixed-height [sheetTabDeck] (`shape+reshape+normalize+iconShadow`) showing a live
- *   Adaptive / Unthemed / Pack-styled wallpaper preview above all 15 shape silhouettes and Legacy & shadow controls.
+ * - [lookIconShapeRow]: 2-tab fixed-height [sheetTabDeck] (`shape+reshape+normalize+iconShadow+legacyIcons`) showing a
+ *   live Adaptive / Unthemed / Pack-styled wallpaper preview above all 15 shape silhouettes and Legacy & shadow
+ *   controls.
  * - [lookNightModeRow]: staged 0-tab sheet (`nightMode+nightStart+nightEnd`) with Day/Night mini-cards, 24h timeline
  *   bar, 5 icon mode cards, and locale-formatted schedule hour sliders.
  * - [lookAppAnimRow]: 0-tab visual radio sheet (`launchAnim`) with drawn motion diagrams and live mini-stage replay.
@@ -94,6 +106,7 @@ private val LAUNCH_ANIM_INFO =
         "system" to R.string.launchAnim_system_info,
         "zoom" to R.string.launchAnim_zoom_info,
         "reveal" to R.string.launchAnim_reveal_info,
+        "circle" to R.string.launchAnim_circle_info,
         "fade" to R.string.launchAnim_fade_info,
         "slideUp" to R.string.launchAnim_slideup_info,
         "slideLeft" to R.string.launchAnim_slideleft_info,
@@ -101,6 +114,11 @@ private val LAUNCH_ANIM_INFO =
     )
 
 private fun SettingsActivity.lookChoiceLabel(c: Choice, value: String): String {
+    if (customCorners(value) != null) return getString(R.string.shape_custom)
+    if (c.isSchedule)
+        scheduleName(value)?.let {
+            return it
+        }
     val i = c.values.indexOf(value).coerceAtLeast(0)
     return choiceName(c, i)
 }
@@ -736,6 +754,7 @@ private fun SettingsActivity.shapePreviewIcon(
     reshape: String,
     normalize: Boolean,
     shadow: Boolean,
+    legacy: Boolean, // Android 7.1 icons: the legacy sample is an app's older square icon
 ): Drawable =
     canvasDrawable(44f, 44f) { canvas, w, h ->
         val pad = (3 * dp).roundToInt()
@@ -785,8 +804,8 @@ private fun SettingsActivity.shapePreviewIcon(
                 canvas.restore()
             }
             1 -> {
-                // Unthemed legacy triangle icon — reshaped on "unthemed" or "always"
-                val reshaped = reshape == "unthemed" || reshape == "always"
+                // Unthemed legacy triangle icon — reshaped on "unthemed" or "always"; a 7.1 icon only on "always"
+                val reshaped = reshape == "always" || (!legacy && reshape == "unthemed")
                 val tri =
                     Path().apply {
                         val r = (w * (if (reshaped) 0.25f else 0.36f * scale))
@@ -807,6 +826,16 @@ private fun SettingsActivity.shapePreviewIcon(
                     p.color = Color.WHITE
                     canvas.drawCircle(cx, cy + 2.5f * dp, 2.5f * dp, p)
                     canvas.restore()
+                } else if (legacy) {
+                    val r = w * 0.36f * scale
+                    val square =
+                        Path().apply { addRoundRect(cx - r, cy - r, cx + r, cy + r, r / 4, r / 4, Path.Direction.CW) }
+                    drawShadowIfOn(square)
+                    p.style = Paint.Style.FILL
+                    p.color = 0xFFF08230.toInt()
+                    canvas.drawPath(square, p)
+                    p.color = Color.WHITE
+                    canvas.drawCircle(cx, cy, 3f * dp, p)
                 } else {
                     drawShadowIfOn(tri)
                     p.style = Paint.Style.FILL
@@ -861,6 +890,7 @@ internal fun SettingsActivity.lookIconShapeRow(): View {
     val reshape = looks.str("reshape")
     val normalize = looks.on("normalize")
     val shadow = looks.on("iconShadow")
+    val legacy = looks.on("legacyIcons")
 
     val parts = mutableListOf(lookChoiceLabel(shapeChoice, shape))
     if (reshape != "off") {
@@ -871,6 +901,7 @@ internal fun SettingsActivity.lookIconShapeRow(): View {
     }
     if (normalize) parts += getString(R.string.shape_summary_normalized)
     if (shadow) parts += getString(R.string.shape_summary_shadow)
+    if (legacy) parts += getString(R.string.shape_summary_legacy)
 
     return thumbRow(
         getString(R.string.sheet_icon_shape_style),
@@ -886,11 +917,13 @@ private fun SettingsActivity.showIconShapeSheet() {
     val reshapeChoice = choiceOf("reshape")!!
     val normalizeChoice = choiceOf("normalize")!!
     val shadowChoice = choiceOf("iconShadow")!!
+    val legacyChoice = choiceOf("legacyIcons")!!
 
     var shape = looks.str("shape")
     var reshape = looks.str("reshape")
     var normalize = looks.on("normalize")
     var shadow = looks.on("iconShadow")
+    var legacy = looks.on("legacyIcons")
     var activeTab = 0
 
     val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -899,13 +932,15 @@ private fun SettingsActivity.showIconShapeSheet() {
         val gap = (5 * dp).roundToInt()
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            SHAPES.chunked(5).forEachIndexed { rowIdx, rowShapes ->
+            (SHAPES + CUSTOM_TILE).chunked(4).forEachIndexed { rowIdx, rowShapes ->
                 val row =
                     LinearLayout(context).apply {
                         isBaselineAligned = false
                         rowShapes.forEachIndexed { colIdx, shapeKey ->
-                            val selected = shapeKey == shape
+                            val custom = shapeKey == CUSTOM_TILE
+                            val selected = if (custom) customCorners(shape) != null else shapeKey == shape
                             val label = lookChoiceLabel(shapeChoice, shapeKey)
+                            val drawn = if (custom && !selected) CUSTOM_TILE else if (custom) shape else shapeKey
                             val bg =
                                 if (selected) rounded(m3.raised, 12 * dp, m3.on, 2f * dp)
                                 else rounded(m3.well, 12 * dp, m3.outlineVariant, dp)
@@ -930,7 +965,7 @@ private fun SettingsActivity.showIconShapeSheet() {
                                                     val inset = (1.5f * dp).roundToInt()
                                                     val path =
                                                         shapePath(
-                                                            shapeKey,
+                                                            drawn,
                                                             Rect(
                                                                 inset,
                                                                 inset,
@@ -992,7 +1027,11 @@ private fun SettingsActivity.showIconShapeSheet() {
                 val specs =
                     listOf(
                         Triple(0, getString(R.string.shape_preview_adaptive), Color.WHITE),
-                        Triple(1, getString(R.string.shape_preview_unthemed), 0xFFF7B27B.toInt()),
+                        Triple(
+                            1,
+                            getString(if (legacy) R.string.shape_preview_legacy else R.string.shape_preview_unthemed),
+                            0xFFF7B27B.toInt(),
+                        ),
                         Triple(2, getString(R.string.shape_preview_styled), 0xFF9ADEC7.toInt()),
                     )
                 specs.forEach { (kind, label, labelColor) ->
@@ -1002,7 +1041,7 @@ private fun SettingsActivity.showIconShapeSheet() {
                             gravity = Gravity.CENTER_HORIZONTAL
                             addView(
                                 ImageView(context).apply {
-                                    setImageDrawable(shapePreviewIcon(kind, shape, reshape, normalize, shadow))
+                                    setImageDrawable(shapePreviewIcon(kind, shape, reshape, normalize, shadow, legacy))
                                 },
                                 LinearLayout.LayoutParams((46 * dp).roundToInt(), (46 * dp).roundToInt()),
                             )
@@ -1034,15 +1073,18 @@ private fun SettingsActivity.showIconShapeSheet() {
             },
         )
 
-        // Tab 0: all 15 shape silhouettes in 5x3 grid
-        val shapePage = compactShapeGrid { picked ->
+        // Tab 0: the 15 shapes and Custom in a 4x4 grid; Custom opens the corner editor over the sheet.
+        fun pick(picked: String) {
             shape = picked
             applyChoice(shapeChoice, picked)
             changed(shapeChoice.reload)
             rebuild()
         }
+        val shapePage = compactShapeGrid { picked ->
+            if (picked == CUSTOM_TILE) showCustomShapeSheet(shape, ::pick) else pick(picked)
+        }
 
-        // Tab 1: Reshape legacy icons + Normalize + Icon shadow
+        // Tab 1: Reshape legacy icons + Normalize + Icon shadow + Android 7.1 icons
         val reshapeLabels =
             listOf(
                 getString(R.string.reshape_off),
@@ -1074,16 +1116,205 @@ private fun SettingsActivity.showIconShapeSheet() {
                                 changed(shadowChoice.reload)
                                 rebuild()
                             },
+                            sheetToggle(
+                                getString(R.string.set_legacyIcons),
+                                getString(R.string.set_legacyIcons_info),
+                                checked = legacy,
+                            ) { on ->
+                                legacy = on
+                                applyChoice(legacyChoice, if (on) "on" else "off")
+                                changed(legacyChoice.reload)
+                                rebuild()
+                            },
                         ),
                     ),
                 )
             }
 
         root.addView(sheetTabDeck(listOf(shapePage, legacyPage), activeTab))
+
+        // Under both tabs: after an icon pack change, every icon picked by hand at once.
+        val custom = customIconCount()
+        if (custom > 0)
+            root.addView(
+                sheetPanel(
+                    listOf(
+                        listItem(
+                            null,
+                            getString(R.string.reset_icons),
+                            resources.getQuantityString(R.plurals.reset_icons_info, custom, custom),
+                        ) {
+                            dialog()
+                                .setTitle(resources.getQuantityString(R.plurals.reset_icons_title, custom, custom))
+                                .setMessage(R.string.reset_icons_body)
+                                .setNegativeButton(R.string.cancel, null)
+                                .setPositiveButton(R.string.reset_icons_ok) { _, _ ->
+                                    resetCustomIcons()
+                                    rebuild()
+                                }
+                                .show()
+                        },
+                    ),
+                ),
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10 * dp).roundToInt() },
+            )
     }
 
     rebuild()
     compositeSheet(R.string.sheet_icon_shape_style, root, staged = false)
+}
+
+/** Icons picked in Edit: on home, in the dock and folders ([withoutCustomIcons]) and in the drawer (repo.customs). */
+private fun SettingsActivity.customIconCount(): Int =
+    withoutCustomIcons(home.items).second +
+        synchronized(home.repo.customs) {
+            home.repo.customs.keys().asSequence().count {
+                home.repo.customs.optJSONObject(it)?.optString("icon").orEmpty().isNotEmpty()
+            }
+        }
+
+/** Puts every icon picked in Edit back to the default, in one layout edit; names and other edits stay. */
+private fun SettingsActivity.resetCustomIcons() {
+    val h = home
+    h.editLayout(redraw = false) { it.copy(items = withoutCustomIcons(it.items).first) }
+    val pkgs =
+        synchronized(h.repo.customs) {
+            val keys =
+                h.repo.customs.keys().asSequence().toList().filter {
+                    h.repo.customs.optJSONObject(it)?.optString("icon").orEmpty().isNotEmpty()
+                }
+            keys.forEach { k ->
+                val c = h.repo.customs.getJSONObject(k)
+                c.remove("icon")
+                if (c.optString("label").isEmpty()) h.repo.customs.remove(k)
+            }
+            store.putObj("custom", h.repo.customs)
+            keys.map { it.substringBefore('/') }.distinct()
+        }
+    if (pkgs.isNotEmpty()) h.repo.loadApps(pkgs)
+    h.drawerOrNull?.invalidate()
+    h.stale = true
+}
+
+/** The Custom tile of the shape grid, drawn as this shape until a custom shape is chosen. */
+private const val CUSTOM_TILE = "custom:r50,c20,r50,c20"
+
+/** The corner editor the Custom tile opens: a size and style per corner, the four linked until one is picked. */
+private fun SettingsActivity.showCustomShapeSheet(current: String, onDone: (String) -> Unit) {
+    val corners = (customCorners(current) ?: List(4) { 'r' to 20 }).toMutableList()
+    var corner = if (corners.distinct().size == 1) -1 else 0 // -1: all four
+    val cornerNames =
+        listOf(
+                R.string.corner_top_left,
+                R.string.corner_top_right,
+                R.string.corner_bottom_right,
+                R.string.corner_bottom_left,
+            )
+            .map(::getString)
+    val styleNames = listOf(R.string.corner_round, R.string.corner_squircle, R.string.corner_cut).map(::getString)
+    val controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    var tapX = 0f
+    var tapY = 0f
+    val preview =
+        object : View(this) {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+            override fun onDraw(canvas: Canvas) {
+                val side = 120 * dp
+                val l = (width - side) / 2
+                val t = (height - side) / 2
+                val box = Rect(l.roundToInt(), t.roundToInt(), (l + side).roundToInt(), (t + side).roundToInt())
+                paint.style = Paint.Style.FILL
+                paint.color = Color.WHITE
+                canvas.drawPath(shapePath(customShape(corners), box), paint)
+                paint.color = 0xFF3D7BE0.toInt()
+                canvas.drawCircle(width / 2f, height / 2f, side * 0.2f, paint)
+                // A handle just outside each corner; the one being edited is ringed and carries the signal dot.
+                val out = 6 * dp
+                listOf(
+                        l - out to t - out,
+                        l + side + out to t - out,
+                        l + side + out to t + side + out,
+                        l - out to t + side + out,
+                    )
+                    .forEachIndexed { i, (x, y) ->
+                        val on = i == corner
+                        paint.style = Paint.Style.FILL
+                        paint.color = m3.raised
+                        canvas.drawCircle(x, y, 11 * dp, paint)
+                        paint.style = Paint.Style.STROKE
+                        paint.strokeWidth = if (on) 2 * dp else dp
+                        paint.color = if (on) m3.on else m3.outlineVariant
+                        canvas.drawCircle(x, y, 11 * dp, paint)
+                        paint.style = Paint.Style.FILL
+                        paint.color = if (on) m3.signal else m3.outline
+                        canvas.drawCircle(x, y, 3.5f * dp, paint)
+                    }
+            }
+
+            override fun onTouchEvent(e: MotionEvent): Boolean {
+                tapX = e.x
+                tapY = e.y
+                return super.onTouchEvent(e)
+            }
+        }
+    fun rebuild() {
+        preview.invalidate()
+        controls.removeAllViews()
+        val shown = corners[corner.coerceAtLeast(0)]
+        fun set(change: (Pair<Char, Int>) -> Pair<Char, Int>) {
+            for (i in if (corner < 0) 0..3 else corner..corner) corners[i] = change(corners[i])
+            preview.invalidate()
+        }
+        controls.addView(
+            wrappingChipsRow(
+                getString(R.string.corners),
+                listOf(getString(R.string.corner_all)) + cornerNames,
+                corner + 1,
+            ) {
+                corner = it - 1
+                rebuild()
+            },
+        )
+        controls.addView(
+            sheetSlider(
+                getString(R.string.corner_size),
+                getString(R.string.percent, shown.second),
+                10,
+                shown.second / 5,
+            ) { i, value ->
+                set { (style, _) -> style to i * 5 }
+                value.text = getString(R.string.percent, i * 5)
+            },
+        )
+        controls.addView(
+            segmentedRow(getString(R.string.corner_style), styleNames, CORNER_STYLES.indexOf(shown.first)) { i ->
+                set { (_, n) -> CORNER_STYLES[i] to n }
+                rebuild()
+            },
+        )
+    }
+    preview.contentDescription = getString(R.string.sheet_custom_shape)
+    preview.setOnClickListener {
+        corner =
+            if (tapY < preview.height / 2) (if (tapX < preview.width / 2) 0 else 1)
+            else if (tapX < preview.width / 2) 3 else 2
+        rebuild()
+    }
+    rebuild()
+    val root =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(
+                sheetPreviewStage(
+                    FrameLayout(context).apply {
+                        addView(preview, FrameLayout.LayoutParams(-1, (166 * dp).roundToInt()))
+                    },
+                ),
+            )
+            addView(controls)
+        }
+    compositeSheet(R.string.sheet_custom_shape, root) { onDone(customShape(corners)) }
 }
 
 // ---- 3. Night mode (nightMode + nightStart + nightEnd) ----
@@ -1200,8 +1431,9 @@ private fun SettingsActivity.showNightModeSheet() {
     val endChoice = choiceOf("nightEnd")!!
 
     var mode = looks.nightMode().key
-    var startHour = looks.str("nightStart").toIntOrNull()?.coerceIn(0, 23) ?: 20
-    var endHour = looks.str("nightEnd").toIntOrNull()?.coerceIn(0, 23) ?: 7
+    // The stored times ("22:30", or "22" from before 0.36.2) stay as they are unless a new time is picked.
+    var start = looks.str("nightStart")
+    var end = looks.str("nightEnd")
 
     val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
@@ -1245,7 +1477,7 @@ private fun SettingsActivity.showNightModeSheet() {
         }
     }
 
-    fun timelineDrawable(curMode: String, sHour: Int, eHour: Int): Drawable =
+    fun timelineDrawable(curMode: String, sMin: Int, eMin: Int): Drawable =
         canvasDrawable(300f, 12f) { canvas, w, h ->
             val p = Paint(Paint.ANTI_ALIAS_FLAG)
             p.color = if (m3.dark) 0xFF363632.toInt() else 0xFFDCDAD1.toInt()
@@ -1259,12 +1491,12 @@ private fun SettingsActivity.showNightModeSheet() {
                 "on" -> canvas.drawRect(0f, 0f, w, h, p)
                 "system" -> canvas.drawRect(w / 2f, 0f, w, h, p)
                 else -> {
-                    val s = if (curMode == "sun") 18 else sHour
-                    val e = if (curMode == "sun") 6 else eHour
-                    val sx = (s / 24f) * w
-                    val ex = (e / 24f) * w
+                    val s = if (curMode == "sun") 18 * 60 else sMin
+                    val e = if (curMode == "sun") 6 * 60 else eMin
+                    val sx = (s / 1440f) * w
+                    val ex = (e / 1440f) * w
                     if (s == e) {
-                        canvas.drawRect(0f, 0f, w, h, p)
+                        // Zero-length schedule: isNight is never true, so draw no night span.
                     } else if (s > e) {
                         canvas.drawRect(0f, 0f, ex, h, p)
                         canvas.drawRect(sx, 0f, w, h, p)
@@ -1282,8 +1514,12 @@ private fun SettingsActivity.showNightModeSheet() {
         val isSun = mode == "sun"
         val timelineImg =
             ImageView(this).apply {
-                setImageDrawable(timelineDrawable(mode, startHour, endHour))
+                setImageDrawable(
+                    timelineDrawable(mode, scheduleMinutes(start) ?: 20 * 60, scheduleMinutes(end) ?: 7 * 60),
+                )
                 scaleType = ImageView.ScaleType.FIT_XY
+                // Mirrored with the tick labels under it in a right-to-left language.
+                if (resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) scaleX = -1f
             }
 
         // Top Day/Night preview + 24h timeline bar
@@ -1395,44 +1631,70 @@ private fun SettingsActivity.showNightModeSheet() {
             },
         )
 
-        // Schedule start / end sliders
-        val startVal =
-            if (isSun) getString(R.string.night_sunset) else lookChoiceLabel(startChoice, startHour.toString())
-        val endVal = if (isSun) getString(R.string.night_sunrise) else lookChoiceLabel(endChoice, endHour.toString())
-        val sliderRows =
+        // Schedule start and end: Android's time picker, to the minute, in the phone's 12- or 24-hour clock.
+        fun timeRow(title: Int, choice: Choice, value: String, sun: Int, pick: (String) -> Unit) =
+            listItem(
+                    null,
+                    getString(title),
+                    if (isSun) getString(sun) else lookChoiceLabel(choice, value),
+                    onClick =
+                        if (isSched) {
+                            {
+                                val m = scheduleMinutes(value) ?: 0
+                                val dark = onColor(m3.surfaceHigh) == Color.WHITE
+                                val picker =
+                                    android.app.TimePickerDialog(
+                                        this,
+                                        when {
+                                            m3.housing ->
+                                                if (dark) R.style.VulcanDialogApplianceDark
+                                                else R.style.VulcanDialogAppliance
+                                            else -> if (dark) R.style.VulcanDialogDark else R.style.VulcanDialog
+                                        },
+                                        { _, h, min ->
+                                            pick(scheduleTime(h * 60 + min))
+                                            rebuild()
+                                        },
+                                        m / 60,
+                                        m % 60,
+                                        android.text.format.DateFormat.is24HourFormat(this),
+                                    )
+                                // Tracked, so a rotation closes it with the activity instead of leaking its window.
+                                picker.setOnDismissListener { dialogs -= picker }
+                                dialogs += picker
+                                picker.show()
+                            }
+                        } else null,
+                )
+                .apply { if (!isSched) alpha = 0.5f }
+        val timeRows =
             mutableListOf<View>(
-                sheetSlider(getString(R.string.set_nightStart), startVal, 23, startHour, enabled = isSched) { i, valView
-                    ->
-                    startHour = i
-                    valView.text = lookChoiceLabel(startChoice, i.toString())
-                    timelineImg.setImageDrawable(timelineDrawable(mode, startHour, endHour))
-                },
-                sheetSlider(getString(R.string.set_nightEnd), endVal, 23, endHour, enabled = isSched) { i, valView ->
-                    endHour = i
-                    valView.text = lookChoiceLabel(endChoice, i.toString())
-                    timelineImg.setImageDrawable(timelineDrawable(mode, startHour, endHour))
-                },
+                timeRow(R.string.set_nightStart, startChoice, start, R.string.night_sunset) { start = it },
+                timeRow(R.string.set_nightEnd, endChoice, end, R.string.night_sunrise) { end = it },
             )
-        if (!isSched) {
-            val noteRes = if (isSun) R.string.night_sun_note else R.string.night_schedule_unused
-            sliderRows +=
-                text(getString(noteRes), 12.5f, m3.onSurfaceVariant).apply {
-                    setPadding(
-                        (16 * dp).roundToInt(),
-                        (8 * dp).roundToInt(),
-                        (16 * dp).roundToInt(),
-                        (10 * dp).roundToInt(),
-                    )
-                }
-        }
-        root.addView(sheetPanel(sliderRows))
+        val noteRes =
+            when {
+                isSun -> R.string.night_sun_note
+                isSched -> R.string.night_surface_hint
+                else -> R.string.night_schedule_unused
+            }
+        timeRows +=
+            text(getString(noteRes), 12.5f, m3.onSurfaceVariant).apply {
+                setPadding(
+                    (16 * dp).roundToInt(),
+                    (8 * dp).roundToInt(),
+                    (16 * dp).roundToInt(),
+                    (10 * dp).roundToInt(),
+                )
+            }
+        root.addView(sheetPanel(timeRows))
     }
 
     rebuild()
     compositeSheet(R.string.set_nightMode, root, staged = true) {
         applyChoice(modeChoice, mode)
-        applyChoice(startChoice, startHour.toString())
-        applyChoice(endChoice, endHour.toString())
+        applyChoice(startChoice, start)
+        applyChoice(endChoice, end)
         changed(modeChoice.reload)
     }
 }
@@ -1474,13 +1736,23 @@ private fun SettingsActivity.launchAnimGlyph(anim: String, tint: Int): Drawable 
             "reveal" -> {
                 p.style = Paint.Style.FILL
                 p.alpha = 0x45
-                canvas.drawCircle(cx, cy, 3.5f * dp, p)
+                canvas.drawRoundRect(cx - 4f * dp, cy - 3f * dp, cx + 4f * dp, cy + 3f * dp, 1.5f * dp, 1.5f * dp, p)
                 p.style = Paint.Style.STROKE
                 p.alpha = 0x95
-                canvas.drawCircle(cx, cy, 6.5f * dp, p)
+                canvas.drawRoundRect(cx - 9f * dp, cy - 6f * dp, cx + 9f * dp, cy + 6f * dp, 2f * dp, 2f * dp, p)
                 p.alpha = 0xFF
                 p.pathEffect = DashPathEffect(floatArrayOf(2.5f * dp, 2f * dp), 0f)
-                canvas.drawCircle(cx, cy, 9.5f * dp, p)
+                canvas.drawRoundRect(pad, pad * 0.5f, w - pad, h - pad * 0.5f, 3f * dp, 3f * dp, p)
+            }
+            "circle" -> {
+                canvas.clipRect(pad, pad * 0.5f, w - pad, h - pad * 0.5f)
+                p.style = Paint.Style.FILL
+                p.alpha = 0x42
+                canvas.drawCircle(w * 0.3f, h * 0.7f, 12f * dp, p)
+                p.alpha = 0xFF
+                canvas.drawCircle(w * 0.3f, h * 0.7f, 3.5f * dp, p)
+                p.style = Paint.Style.STROKE
+                canvas.drawCircle(w * 0.3f, h * 0.7f, 12f * dp, p)
             }
             "fade" -> {
                 p.style = Paint.Style.FILL
@@ -1553,8 +1825,18 @@ private fun SettingsActivity.showAppAnimSheet() {
             )
         }
 
+    // Circle's disc, grown from the middle of the stage behind the app card.
+    val disc =
+        View(this).apply {
+            background = rounded(m3.signal, 99 * dp)
+            alpha = 0f
+        }
+
     fun playAnim(kind: String) {
+        disc.animate().cancel()
+        disc.alpha = 0f
         appCard.animate().cancel()
+        appCard.animate().startDelay = 0
         appCard.scaleX = 1f
         appCard.scaleY = 1f
         appCard.alpha = 1f
@@ -1577,6 +1859,20 @@ private fun SettingsActivity.showAppAnimSheet() {
             "fade" -> {
                 appCard.alpha = 0f
                 appCard.animate().alpha(1f).setDuration(360).start()
+            }
+            "circle" -> {
+                disc.alpha = 1f
+                disc.scaleX = 0.2f
+                disc.scaleY = 0.2f
+                disc
+                    .animate()
+                    .scaleX(9f)
+                    .scaleY(9f)
+                    .setDuration(320)
+                    .withEndAction { disc.animate().alpha(0f).setDuration(240).start() }
+                    .start()
+                appCard.alpha = 0f
+                appCard.animate().alpha(1f).setStartDelay(90).setDuration(260).start()
             }
             "slideUp" -> {
                 appCard.translationY = 48 * dp
@@ -1615,6 +1911,7 @@ private fun SettingsActivity.showAppAnimSheet() {
                 },
                 FrameLayout.LayoutParams(-1, -1, Gravity.CENTER),
             )
+            addView(disc, FrameLayout.LayoutParams((18 * dp).roundToInt(), (18 * dp).roundToInt(), Gravity.CENTER))
             addView(
                 appCard,
                 FrameLayout.LayoutParams((146 * dp).roundToInt(), (44 * dp).roundToInt(), Gravity.CENTER),
@@ -1650,4 +1947,70 @@ private fun SettingsActivity.showAppAnimSheet() {
     rebuildList()
     compositeSheet(R.string.set_launchAnim, root, staged = false)
     stage.post { playAnim(chosen) }
+}
+
+// ---- Motion: Wiggle (Off / Held icon / All icons) ----
+
+private val WIGGLE_INFO =
+    mapOf("off" to R.string.wiggle_off_info, "held" to R.string.wiggle_held_info, "on" to R.string.wiggle_all_info)
+
+private fun SettingsActivity.wiggleGlyph(value: String, tint: Int): Drawable =
+    canvasDrawable(42f, 26f) { canvas, w, h ->
+        val p =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = tint
+                style = Paint.Style.STROKE
+                strokeWidth = 1.5f * dp
+            }
+        val r = 3f * dp
+        when (value) {
+            "held" -> { // the picture off-centre, clipped by its disc
+                val cx = w / 2f
+                val cy = h / 2f
+                val rad = h * 0.38f
+                canvas.save()
+                canvas.clipPath(Path().apply { addCircle(cx, cy, rad, Path.Direction.CW) })
+                p.style = Paint.Style.FILL
+                p.alpha = 0x80
+                canvas.drawRoundRect(cx - rad * 0.2f, cy - rad * 0.35f, cx + rad * 0.9f, cy + rad * 0.75f, r, r, p)
+                canvas.restore()
+                p.style = Paint.Style.STROKE
+                p.alpha = 0xFF
+                canvas.drawCircle(cx, cy, rad, p)
+            }
+            "on" -> // three icons, rocking
+            for (i in 0..2) {
+                    val cx = w * (0.2f + 0.3f * i)
+                    val s = h * 0.2f
+                    canvas.save()
+                    canvas.rotate(if (i % 2 == 0) -14f else 14f, cx, h / 2f)
+                    canvas.drawRoundRect(cx - s, h / 2f - s, cx + s, h / 2f + s, r, r, p)
+                    canvas.restore()
+                }
+            else -> canvas.drawRoundRect(w / 2f - h * 0.32f, h * 0.18f, w / 2f + h * 0.32f, h * 0.82f, r, r, p)
+        }
+    }
+
+internal fun SettingsActivity.lookWiggleRow(): View {
+    val c = choiceOf("wiggle")!!
+    val cur = looks.str("wiggle")
+    return thumbRow(getString(c.title), lookChoiceLabel(c, cur), wiggleGlyph(cur, m3.onSurface)) {
+        var dlg: AlertDialog? = null
+        val chosen = c.values.indexOf(cur).coerceAtLeast(0)
+        val items =
+            c.values.mapIndexed { i, v ->
+                VisualRadioItem(
+                    title = choiceName(c, i),
+                    summary = WIGGLE_INFO[v]?.let(::getString),
+                    drawable = wiggleGlyph(v, if (i == chosen) m3.signal else m3.onSurface),
+                )
+            }
+        val list =
+            visualRadioList(items, chosen) { i ->
+                applyChoice(c, c.values[i])
+                dlg?.dismiss()
+                changed(c.reload)
+            }
+        dlg = compositeSheet(c.title, list, staged = false)
+    }
 }

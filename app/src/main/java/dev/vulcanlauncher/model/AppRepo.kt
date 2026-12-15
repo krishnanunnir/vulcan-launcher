@@ -14,6 +14,7 @@ import android.os.UserManager
 import dev.vulcanlauncher.icons.AppCache
 import dev.vulcanlauncher.icons.HARDWARE_ICONS
 import dev.vulcanlauncher.icons.Icons
+import dev.vulcanlauncher.icons.olderIcon
 import dev.vulcanlauncher.icons.today
 import org.json.JSONObject
 
@@ -281,6 +282,27 @@ class AppRepo(
     var customs = JSONObject()
         private set
 
+    /** The [badgeKey]s of apps whose badge is turned off in their Edit sheet (custom "badge": false). */
+    @Volatile
+    var hiddenBadges = emptySet<String>()
+        private set
+
+    /**
+     * Night mode is on: an app with a night icon of its own (custom "night") shows it in place of its icon. Set before
+     * [loadApps]. A change drops only the held icons of those apps; the rest look the same day and night.
+     */
+    var night = false
+        set(v) {
+            if (field == v) return
+            field = v
+            synchronized(this) {
+                generation++
+                for (k in customs.keys()) if (!customs.optJSONObject(k)?.optString("night").isNullOrEmpty())
+                    iconCache.remove(k)
+            }
+            rewarm()
+        }
+
     /** Bounded and thread-safe (LruCache locks internally), so prefetch can fill it off the UI thread. */
     private val iconCache =
         object : android.util.LruCache<String, BitmapDrawable>(memoryBudget.iconBytes) {
@@ -411,6 +433,13 @@ class AppRepo(
         val customsWere = customs.toString()
         customs = store.obj("custom")
         rebindStoredData(appeared)
+        hiddenBadges =
+            customs
+                .keys()
+                .asSequence()
+                .filter { customs.optJSONObject(it)?.optBoolean("badge", true) == false }
+                .mapNotNull { k -> parseAppKey(k)?.let { (pkg, _, user) -> badgeKey(pkg, user) } }
+                .toSet()
         // ponytail: personal profile only (PackageManager sees one user); a work-profile calendar keeps its static
         // icon.
         if (changed != null && changed.isNotEmpty() && dateIconsLoaded) {
@@ -587,7 +616,21 @@ class AppRepo(
         if (!isGreyed(a)) d else greyed(d.constantState?.newDrawable(resources) ?: d)
 
     /** Paused work-profile apps (#73) and suspended apps (#205) show greyed out, as in Launcher3. */
-    fun icon(a: App, custom: String = ""): Drawable = maybeGreyed(a, icons.custom(custom) ?: checkNotNull(loadIcon(a)))
+    fun icon(a: App, custom: String = ""): Drawable =
+        maybeGreyed(
+            a,
+            if (custom == "app:${a.pkg}/${a.cls}") loadOwnIcon(a)
+            else icons.custom(custom) ?: checkNotNull(loadIcon(a)),
+        )
+
+    /** [a]'s own icon (with pack, shape, date icon and profile badge), ignoring any drawer-level custom icon. */
+    private fun loadOwnIcon(a: App): Drawable {
+        val dated = dateIcons["${a.pkg}/${a.cls}"]?.takeIf { a.info.user == Process.myUserHandle() }
+        val day = if (dated != null || "${a.pkg}/${a.cls}" in icons.calendars) today() else 0
+        return icons.get(a.pkg, a.cls, "", day, { older(a) }.takeIf { dated == null }) {
+            dated?.takeIf { it != 0 }?.let { dateIcon(a, it, day) } ?: a.info.getBadgedIcon(0)
+        }
+    }
 
     private fun greyed(d: Drawable) =
         d.mutate().apply {
@@ -655,7 +698,12 @@ class AppRepo(
         // `adb shell setprop log.tag.VulcanIcons DEBUG` counts decodes, and shows any left on the UI thread.
         if (android.util.Log.isLoggable(ICON_LOG, android.util.Log.DEBUG))
             android.util.Log.d(ICON_LOG, "${if (expected == null) "ui" else "bg"} ${a.key}")
-        val custom = synchronized(customs) { customs.optJSONObject(a.key)?.optString("icon") } ?: ""
+        val custom =
+            synchronized(customs) {
+                customs.optJSONObject(a.key)?.let { c ->
+                    c.optString("night").takeIf { night && it.isNotEmpty() } ?: c.optString("icon")
+                }
+            } ?: ""
         val dated = dateIcons["${a.pkg}/${a.cls}"]?.takeIf { a.info.user == Process.myUserHandle() }
         val day = if (dated != null || "${a.pkg}/${a.cls}" in icons.calendars) today() else 0
         // A date icon's disk entry also holds the day it shows, so tomorrow draws afresh.
@@ -664,7 +712,7 @@ class AppRepo(
                 resources,
                 hardware(
                     appCache.icon(a, if (day == 0) custom else "$custom|day$day") {
-                        (icons.get(a.pkg, a.cls, custom, day) {
+                        (icons.get(a.pkg, a.cls, custom, day, { older(a) }.takeIf { dated == null }) {
                                 dated?.takeIf { it != 0 }?.let { dateIcon(a, it, day) } ?: a.info.getBadgedIcon(0)
                             } as BitmapDrawable)
                             .bitmap
@@ -676,6 +724,12 @@ class AppRepo(
             iconCache.get(a.key) ?: d.also { iconCache.put(a.key, it) }
         }
     }
+
+    /**
+     * [a]'s icon for Android 7.1 and lower ([olderIcon]). shortcut: a work app keeps its modern icon (an older one
+     * would lose the work badge); badge it when someone asks.
+     */
+    fun older(a: App): Drawable? = a.info.takeIf { it.user == Process.myUserHandle() }?.let { olderIcon(context, it) }
 
     // Only workers wait for another worker decoding the same app. Home rendering never waits on a worker lock.
     private fun workerIcon(app: App, gen: Long): Drawable? = synchronized(app) { loadIcon(app, gen) }
@@ -959,6 +1013,26 @@ class AppRepo(
             ?.firstOrNull()
     }
         .getOrNull()
+
+    /** The shortcut a "shortcut:pkg/id/user" [code] opens, while its app still offers it; null otherwise. */
+    fun shortcutOf(code: String): ShortcutInfo? {
+        val (pkg, id, user) = shortcutAction(code) ?: return null
+        return runCatching {
+            launcherApps.getShortcuts(
+                LauncherApps.ShortcutQuery()
+                    .setPackage(pkg)
+                    .setShortcutIds(listOf(id))
+                    .setQueryFlags(
+                        LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
+                            LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
+                            LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED,
+                    ),
+                userOf(user),
+            )
+        }
+            .getOrNull()
+            ?.firstOrNull { it.isEnabled }
+    }
 
     fun shortcutIcon(s: ShortcutInfo): Drawable =
         runCatching { launcherApps.getShortcutIconDrawable(s, resources.displayMetrics.densityDpi) }.getOrNull()

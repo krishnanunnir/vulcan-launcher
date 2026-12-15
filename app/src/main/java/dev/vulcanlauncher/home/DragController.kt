@@ -2,12 +2,13 @@ package dev.vulcanlauncher.home
 
 import android.animation.ValueAnimator
 import android.content.ClipData
+import android.content.ComponentName
 import android.content.pm.ShortcutInfo
 import android.graphics.Point
 import android.graphics.PointF
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
-import android.os.SystemClock
+import android.os.UserHandle
 import android.view.DragEvent
 import android.view.Gravity
 import android.view.MotionEvent
@@ -29,15 +30,33 @@ import dev.vulcanlauncher.model.MAX_PAGES
 import dev.vulcanlauncher.model.editLayout
 import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.model.name
+import dev.vulcanlauncher.model.stacked
 import dev.vulcanlauncher.model.withWidgets
 import dev.vulcanlauncher.springScale
 import dev.vulcanlauncher.ui.confirm
+import dev.vulcanlauncher.ui.holdBuzz
 import dev.vulcanlauncher.ui.luminance
+import dev.vulcanlauncher.ui.onHold
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tick
 import kotlin.math.hypot
+
+private const val EDGE_FLIP_MS = 700L
+
+/** -1 near the left edge, +1 near the right edge, 0 anywhere between or when no page lies that way. */
+fun edgeFlipDirection(x: Float, width: Int, current: Int, count: Int, infinite: Boolean): Int {
+    if (width <= 0 || count < 2) return 0
+    val edge = width * 0.06f
+    val dir =
+        when {
+            x < edge -> -1
+            x > width - edge -> 1
+            else -> 0
+        }
+    return if (dir == 0 || (!infinite && current + dir !in 0 until count)) 0 else dir
+}
 
 /** A page held in the overview, being dragged: onto another page they swap places, onto Remove it goes. */
 class PageMove(val index: Int)
@@ -49,8 +68,11 @@ class PageMove(val index: Int)
 class DragController(private val a: MainActivity) {
     /** Home was built again: the drag, the shrunk page and the extra pages all belonged to the old views. */
     fun reset() {
+        cancelEdgeFlip()
         wiggles.forEach { it.cancel() }
         wiggles = emptyList()
+        sway?.end()
+        sway = null
         dragSource?.alpha = 1f
         dragSource = null
         pageDragging = false
@@ -142,7 +164,9 @@ class DragController(private val a: MainActivity) {
 
     lateinit var dropBar: LinearLayout
 
-    private var lastEdgeFlip = 0L
+    private var edgeTimer: Runnable? = null
+    private var edgeWs: Workspace? = null
+    private var edgeDir = 0
     var dragSource: View? = null
     private var pageDragging = false
     val dragging: Boolean
@@ -171,7 +195,8 @@ class DragController(private val a: MainActivity) {
             appOf(payload)?.info?.applicationInfo?.let {
                 it.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0
             }
-        dropBar.getChildAt(1).visibility = if (system == false) View.VISIBLE else View.GONE
+        dropBar.getChildAt(1).visibility = if (infoOf(payload) != null) View.VISIBLE else View.GONE
+        dropBar.getChildAt(2).visibility = if (system == false) View.VISIBLE else View.GONE
         // As Launcher3: the lifted icon stays where it was under the finger (the default shadow centres on it), and
         // its cell is left empty.
         val at = IntArray(2).also { v.getLocationInWindow(it) }
@@ -226,24 +251,16 @@ class DragController(private val a: MainActivity) {
     }
 
     private fun lift(v: View, payload: Any, touch: Point) {
+        val shadow = SwayShadow(v, touch, sways = a.looks.str("wiggle") == "held")
         val started =
             v.isAttachedToWindow &&
-                v.startDragAndDrop(
-                    ClipData.newPlainText("", ""),
-                    object : View.DragShadowBuilder(v) {
-                        override fun onProvideShadowMetrics(size: Point, touchPoint: Point) {
-                            super.onProvideShadowMetrics(size, touchPoint)
-                            touchPoint.set(touch.x, touch.y)
-                        }
-                    },
-                    payload,
-                    View.DRAG_FLAG_OPAQUE,
-                )
+                v.startDragAndDrop(ClipData.newPlainText("", ""), shadow, payload, View.DRAG_FLAG_OPAQUE)
         // No drag means no ENDED to undo what follows; the menu already shows.
         if (!started) {
             dragSource = null
             return
         }
+        sway = shadow
         if (payload is Item) v.alpha = 0f
         if (a.looks.on("wiggle"))
             wiggles =
@@ -259,6 +276,9 @@ class DragController(private val a: MainActivity) {
 
     private var wiggles = listOf<android.animation.Animator>()
 
+    /** The drag shadow in flight, which sways with the finger. */
+    private var sway: SwayShadow? = null
+
     /**
      * A drag that never moves is a long-press: its menu stays. [keepOverlay]: a folder window reordering its icons,
      * which keeps it and the drawer behind it until the drag leaves the folder.
@@ -270,6 +290,7 @@ class DragController(private val a: MainActivity) {
         val loc = IntArray(2).also { v.getLocationOnScreen(it) }
         val x = loc[0] + e.x
         val y = loc[1] + e.y
+        sway?.moved(x, y)
         // A drag on home keeps the page full size (#106) until it reaches the drop targets' strip at the top.
         if (dragMoved) {
             if (homeState == HomeState.NORMAL && dragSource != null && y < a.insets.top + 72 * a.dp)
@@ -281,7 +302,9 @@ class DragController(private val a: MainActivity) {
             dragMoved = true
             // As Nova: a drag within a folder keeps home as it is until it leaves the folder (openFolderWindow's
             // leave).
-            if (!keepOverlay) liftDrag(shrink = a.drawerOrNull?.visible == true || a.overlay != null)
+            // Zoom out while dragging (Nova's Drop targets): home shrinks at once too, as a drawer drag does.
+            if (!keepOverlay)
+                liftDrag(shrink = a.looks.on("dragZoom") || a.drawerOrNull?.visible == true || a.overlay != null)
             a.root.tick()
             a.homeMenus.closeMenu()
             if (!keepOverlay) {
@@ -306,6 +329,7 @@ class DragController(private val a: MainActivity) {
     /** For views that cover home (drawer, folder window): follow the drag but never accept the drop. */
     val passDrag = View.OnDragListener { v, e ->
         trackDrag(v, e)
+        if (e.action == DragEvent.ACTION_DRAG_LOCATION || e.action == DragEvent.ACTION_DRAG_ENDED) cancelEdgeFlip()
         e.action != DragEvent.ACTION_DROP
     }
 
@@ -333,6 +357,7 @@ class DragController(private val a: MainActivity) {
                 cell.landing = null
             }
             DragEvent.ACTION_DROP -> {
+                cancelEdgeFlip()
                 a.folderFx.clearHover()
                 return@OnDragListener drop(cell, e.x, e.y, e.localState)
             }
@@ -347,7 +372,17 @@ class DragController(private val a: MainActivity) {
      * hovered.
      */
     fun dropTarget(kind: String) =
-        a.text(a.getString(if (kind == "uninstall") R.string.uninstall else R.string.remove), 14f, medium = true)
+        a.text(
+                a.getString(
+                    when (kind) {
+                        "uninstall" -> R.string.uninstall
+                        "info" -> R.string.app_info
+                        else -> R.string.remove
+                    },
+                ),
+                14f,
+                medium = true,
+            )
             .apply {
                 gravity = Gravity.CENTER
                 maxLines = 1
@@ -358,14 +393,25 @@ class DragController(private val a: MainActivity) {
                 fun look(hover: Boolean) {
                     val line = a.looks.color("labelColor")
                     val fg = if (hover) a.m3.onPrimaryContainer else line
+                    // Translucent scrim behind the pill so light label colours stay readable on a light wallpaper.
+                    val scrim = if (luminance(line) > 0.45f) 0x8C000000.toInt() else 0xA6FFFFFF.toInt()
                     background =
                         if (hover) a.rounded(a.m3.primaryContainer, 24 * a.dp)
-                        else a.rounded(0, 24 * a.dp, line, 1.5f * a.dp)
+                        else a.rounded(scrim, 24 * a.dp, line, 1.5f * a.dp)
                     setTextColor(fg)
                     setCompoundDrawablesRelative(
-                        a.symbol(if (kind == "uninstall") "delete" else "close", fg, 20f).apply {
-                            setBounds(0, 0, intrinsicWidth, intrinsicHeight)
-                        },
+                        a.symbol(
+                                when (kind) {
+                                    "uninstall" -> "delete"
+                                    "info" -> "info"
+                                    else -> "close"
+                                },
+                                fg,
+                                20f,
+                            )
+                            .apply {
+                                setBounds(0, 0, intrinsicWidth, intrinsicHeight)
+                            },
                         null,
                         null,
                         null,
@@ -376,11 +422,13 @@ class DragController(private val a: MainActivity) {
                     val p = e.localState ?: return@setOnDragListener false
                     when (e.action) {
                         DragEvent.ACTION_DRAG_ENTERED -> {
+                            cancelEdgeFlip()
                             look(true)
-                            performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                            tick()
                         }
                         DragEvent.ACTION_DRAG_EXITED -> look(false)
-                        DragEvent.ACTION_DROP ->
+                        DragEvent.ACTION_DROP -> {
+                            cancelEdgeFlip()
                             when (kind) {
                                 "remove" ->
                                     when (p) {
@@ -400,8 +448,14 @@ class DragController(private val a: MainActivity) {
                                         is FolderChild -> a.removeFromFolder(p, redraw = false)
                                     }
                                 "uninstall" -> appOf(p)?.let { a.uninstall(it) }
+                                "info" ->
+                                    infoOf(p)?.let { (c, user) ->
+                                        runCatching { a.launcherApps.startAppDetailsActivity(c, user, null, null) }
+                                    }
                             }
+                        }
                         DragEvent.ACTION_DRAG_ENDED -> {
+                            cancelEdgeFlip()
                             look(false)
                             dragEnded()
                         }
@@ -509,12 +563,15 @@ class DragController(private val a: MainActivity) {
         )
 
     fun dragEnded() {
+        cancelEdgeFlip()
         a.folderFx.clearHover()
         val src = dragSource ?: return // ENDED can fan out to several listeners; first one wins
         dragSource = null
         wiggles.forEach { it.cancel() }
         a.iconViews.forEach { it.image.rotation = 0f }
         wiggles = emptyList()
+        sway?.end()
+        sway = null
         // A drag that never shrank home doesn't go through springLoad's cleanup: its last outline stayed (#106).
         (a.pages + a.dockPages).forEach { it.landing = null }
         setHomeState(HomeState.NORMAL)
@@ -602,10 +659,7 @@ class DragController(private val a: MainActivity) {
     private fun addPageInPlace(page: CellLayout) {
         plusPage = null
         page.contentDescription = null
-        page.setOnLongClickListener {
-            a.homeMenus.homeOverview()
-            true
-        }
+        page.onHold { a.homeMenus.homeOverview() }
         page.foreground?.let { plus ->
             ValueAnimator.ofInt(255, 0).apply {
                 duration = 180
@@ -622,7 +676,7 @@ class DragController(private val a: MainActivity) {
         }
         a.editLayout(redraw = false) { it.addPage() } // the views are right already
         a.indicator.count = a.pages.size
-        page.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+        page.tick()
         addPlusPage()
         // Its card and "+" fade in; not the view's alpha, which the shrunk workspace sets on every layout.
         plusPage?.let { next ->
@@ -645,9 +699,10 @@ class DragController(private val a: MainActivity) {
     private fun overviewHold(i: Int) {
         val page = a.pages.getOrNull(i)
         if (page == null || page === plusPage || a.locked) return
-        page.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        page.holdBuzz()
         (dropBar.getChildAt(0) as TextView).text = a.getString(R.string.page_remove)
         dropBar.getChildAt(1).visibility = View.GONE
+        dropBar.getChildAt(2).visibility = View.GONE
         dropBar.visibility = View.VISIBLE
         val s = a.workspace.scaleX
         val started =
@@ -678,10 +733,13 @@ class DragController(private val a: MainActivity) {
         if (isDock(cell.page)) return false
         when (e.action) {
             DragEvent.ACTION_DRAG_LOCATION -> edgeFlip(a.workspace, e.x, cell.width)
-            DragEvent.ACTION_DROP ->
+            DragEvent.ACTION_DROP -> {
+                cancelEdgeFlip()
                 if (homeState == HomeState.OVERVIEW && cell !== plusPage && cell.page != m.index)
                     a.later { a.movePageTo(m.index, cell.page) { a.workspace.snapTo(cell.page) } }
+            }
             DragEvent.ACTION_DRAG_ENDED -> {
+                cancelEdgeFlip()
                 pageDragging = false
                 dropBar.visibility = View.GONE
                 a.pages.forEach { it.alpha = 1f }
@@ -710,10 +768,7 @@ class DragController(private val a: MainActivity) {
     fun newPage(i: Int) =
         CellLayout(a, a.looks.cols * a.sub, a.looks.rows * a.sub, i).apply {
             setOnDragListener(dropListener(this))
-            setOnLongClickListener {
-                a.homeMenus.homeOverview()
-                true
-            }
+            onHold { a.homeMenus.homeOverview() }
             held = { a.items.filter { it !in a.views } }
         }
 
@@ -760,13 +815,45 @@ class DragController(private val a: MainActivity) {
         a.workspace.snapTo(show, animate = false)
     }
 
-    /** Holding a drag near the left/right edge flips to the neighbouring page. */
+    /** Stops any pending edge-flip alarm when a drag leaves the edge zone or ends. */
+    fun cancelEdgeFlip() {
+        a.cancelLater(edgeTimer)
+        edgeTimer = null
+        edgeWs = null
+        edgeDir = 0
+    }
+
+    /**
+     * Holding a drag near the left/right edge flips to the neighbouring page after a dwell, and re-arms every 700 ms
+     * while held still in the edge zone (as Launcher3's scroll alarm).
+     */
     fun edgeFlip(ws: Workspace, x: Float, width: Int) {
-        val now = SystemClock.uptimeMillis()
-        if (now - lastEdgeFlip < 700 || ws.childCount < 2) return
-        val edge = width * 0.06f
-        if (x < edge) ws.snapTo(ws.current - 1) else if (x > width - edge) ws.snapTo(ws.current + 1) else return
-        lastEdgeFlip = now
+        val dir = edgeFlipDirection(x, width, ws.current, ws.childCount, ws.infinite)
+        if (dir == 0) {
+            cancelEdgeFlip()
+            return
+        }
+        if (edgeTimer != null && edgeWs === ws && edgeDir == dir) return
+        cancelEdgeFlip()
+        edgeWs = ws
+        edgeDir = dir
+        fun arm() {
+            edgeTimer =
+                a.later(EDGE_FLIP_MS) {
+                    edgeTimer = null
+                    if (!dragging || !ws.isAttachedToWindow || !ws.isShown) {
+                        cancelEdgeFlip()
+                        return@later
+                    }
+                    if (!ws.infinite && ws.current + dir !in 0 until ws.childCount) {
+                        cancelEdgeFlip()
+                        return@later
+                    }
+                    ws.snapTo(ws.current + dir)
+                    if (ws.infinite || ws.current + dir in 0 until ws.childCount) arm() else cancelEdgeFlip()
+                }
+        }
+        arm()
     }
 
     fun appOf(p: Any?): App? =
@@ -777,6 +864,21 @@ class DragController(private val a: MainActivity) {
             is FolderChild -> if (p.child.isApp) a.repo.app(p.child) else null
             else -> null
         }
+
+    /**
+     * Whose App info page a dragged payload opens: an app's, a shortcut's or an activity's app, a widget's provider.
+     * Null for folders, launcher actions and the clock.
+     */
+    private fun infoOf(p: Any?): Pair<ComponentName, UserHandle>? {
+        appOf(p)?.let {
+            return it.info.componentName to it.info.user
+        }
+        val item = (p as? Item) ?: (p as? FolderChild)?.child ?: return null
+        if (item.isWidget) return a.awm.getAppWidgetInfo(item.widgetId)?.let { it.provider to it.profile }
+        if (item.pkg.isEmpty() || item.folder || item.isBlock) return null
+        val info = a.repo.appInfo(item) ?: return null
+        return ComponentName(info.packageName, info.packageName) to UserHandle.getUserHandleForUid(info.uid)
+    }
 
     /** The payload as a 1×1 item that can live in a folder, or null (widgets, folders). */
     fun asChild(p: Any?): Item? =
@@ -848,7 +950,8 @@ class DragController(private val a: MainActivity) {
             dropped = true
             a.editItems(redraw = false) {
                 it.remove(moving)
-                it[it.indexOf(onto)] = onto.withWidgets(onto.widgetIds + moving.widgetIds)!!
+                it[it.indexOf(onto)] =
+                    onto.withWidgets(onto.widgetIds + moving.widgetIds, onto.children + moving.stacked)!!
             }
             a.root.confirm()
             a.render()
@@ -867,7 +970,12 @@ class DragController(private val a: MainActivity) {
         // make a second one.
         val rest = a.detached(a.items, payload) ?: return false
         dropped = true
-        a.editLayout(redraw = false) { it.copy(items = rest + placed) }
+        // Where it was in the drawing order, so a widget sent to back stays behind what it overlaps; a new one goes on
+        // top.
+        val at = (payload as? Item)?.let(a.items::indexOf) ?: -1
+        a.editLayout(redraw = false) {
+            it.copy(items = rest.toMutableList().apply { add(if (at in 0..size) at else size, placed) })
+        }
         a.root.tick()
         if (placed.isShortcut) a.syncPins(placed.pkg, placed.user)
         a.render()

@@ -34,6 +34,14 @@ private val SCROLL_CUBIC =
 /** [from]..[to] of [p] as 0..1, clamped (Launcher3's clampToProgress over a linear curve). */
 private fun span(p: Float, from: Float, to: Float) = ((p - from) / (to - from)).coerceIn(0f, 1f)
 
+/**
+ * Whether opening the drawer hands home over (lifting and fading home's icons out). Opaque drawers always hand over;
+ * Glass hands over when neither view blur nor API 31+ RenderEffect blur is active so sharp home icons never ghost
+ * behind the translucent tint, leaving only the wallpaper softly visible underneath.
+ */
+fun drawerUsesHandover(housing: Boolean, glass: Boolean, viewBlur: Boolean, blurOn: Boolean, api: Int): Boolean =
+    !housing && (!glass || (!viewBlur && !(api >= 31 && blurOn)))
+
 /** How the drawer opens and closes: following a finger up from home or down from the list, then animating the rest. */
 internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) {
     /** How open the drawer is: 0 closed, 1 open. Follows the finger while it's pulled, then animates the rest. */
@@ -54,6 +62,8 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
 
     private var lastBlur = -1
     private var pullBase = 0f
+    /** How the drawer comes in (`drawerAnim`): "slide" up with the finger, "zoom" in from a little smaller, "fade". */
+    private val entrance = a.looks.str("drawerAnim")
 
     /**
      * Finger travel that fully opens or closes the drawer (Launcher3's phones: 300 dp; shorter here, so it's quicker).
@@ -80,28 +90,38 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
 
     /**
      * Opaque panels hand home over, as One UI does: home lifts and fades out as the drawer covers it, so it isn't
-     * blurred every frame. Glass and housing keep home showing (blurred or dimmed) behind them.
+     * blurred every frame. Unblurred Glass also hands over so sharp home icons don't ghost behind the tint.
      */
-    internal val handover = !d.housing && !d.glass
+    internal val handover =
+        drawerUsesHandover(d.housing, d.glass, a.viewBlur, a.looks.on("blur"), android.os.Build.VERSION.SDK_INT)
 
     /**
      * The drawer at [p], staged as Launcher3's swipe to all apps on phones but earlier: the sheet rises [travel] with
      * the finger, its background fading in over 5–30% and the apps over 25–60%, while home sinks back and is gone by
-     * 30%.
+     * 30%. Zoom grows it from 92% in place as it fades in; Fade only fades it.
      */
     private fun setProgress(p: Float) {
         progress = p.coerceIn(0f, 1f)
         d.root.visibility = View.VISIBLE
-        d.root.alpha = span(progress, 0.05f, 0.3f)
-        val apps = span(progress, 0.25f, 0.6f)
+        val slide = entrance != "zoom" && entrance != "fade"
+        d.root.alpha =
+            when {
+                slide -> span(progress, 0.05f, 0.3f)
+                entrance == "zoom" -> span(progress, 0f, 0.5f)
+                else -> progress
+            }
+        val apps = if (slide) span(progress, 0.25f, 0.6f) else 1f
         for (i in 0 until d.root.childCount) d.root.getChildAt(i).alpha = apps
-        d.root.translationY = (1 - progress) * travel()
+        d.root.translationY = if (slide) (1 - progress) * travel() else 0f
+        val scale = if (entrance == "zoom") 0.92f + 0.08f * progress else 1f
+        d.root.scaleX = scale
+        d.root.scaleY = scale
         val home = drawerHomeProgress(progress)
         if (d.glass && a.viewBlur) {
             val r = (40 * a.dp * home).toInt()
             if (r != lastBlur) {
                 lastBlur = r
-                d.root.semBlur(r, a.glassTint(true), 0f)
+                d.root.semBlur(r, a.glassTint(true, d.m3.dark, d.ownBg), 0f)
             }
         }
         a.chrome.reconcile()
@@ -152,6 +172,13 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
             }
     }
 
+    /** Open at once, with no animation and without [Drawer.opened]'s keyboard: the drawer a recreate puts back. */
+    fun openNow() {
+        stop()
+        held = false
+        setProgress(1f)
+    }
+
     /** Stops a running open/close animation where it is (without its end action). */
     fun stop() {
         val old = anim
@@ -164,6 +191,8 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
         d.closed()
         d.endTabSwipe()
         d.root.alpha = 1f
+        d.root.scaleX = 1f
+        d.root.scaleY = 1f
         for (i in 0 until d.root.childCount) d.root.getChildAt(i).alpha = 1f
         // Every close ends here, whatever started it: the keyboard mustn't stay up over home (#73).
         // Before GONE, which takes the focus and leaves the keyboard behind.

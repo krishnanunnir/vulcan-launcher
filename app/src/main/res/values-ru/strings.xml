@@ -526,7 +526,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
         <item quantity="other">%1$d виджета</item>
     </plurals>
     <string name="custom_colors">Свои цвета</string>
-    <string name="custom_colors_info">Каждый цвет заменяет цвет темы во всех оформлениях. Сбросьте отдельный цвет, чтобы восстановить исходный цвет темы.</string>
     <string name="role_accent">Акцент</string>
     <string name="role_surface">Фон</string>
     <string name="role_text">Текст</string>
@@ -919,7 +918,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="sheet_dock_icons">Значки и расположение</string>
     <string name="sheet_grid_padding">Сетка и отступы</string>
     <string name="sheet_widget_frame">Рамка виджета</string>
-    <string name="status_bar_dark_toggle">Тёмные значки строки состояния</string>
     <string name="status_bar_hidden_unused">Не используется, когда строка состояния скрыта</string>
     <string name="status_bar_no_clock">Без часов</string>
     <string name="status_bar_show_toggle">Показывать строку состояния</string>

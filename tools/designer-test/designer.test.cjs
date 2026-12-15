@@ -199,7 +199,7 @@ test("alternate Drawer and Folder styles keep long names within their previews",
         assert(labels.some(label => label.width > 0 && label.textWidth > label.width && label.ellipsis === "ellipsis"));
       } else checkCells(await previewGeometry(page, "#screen > .col .cell"), drawerStyle);
     }
-    for (const folderWindow of ["popup", "fullscreen"]) {
+    for (const folderWindow of ["popup", "bottom", "fullscreen"]) {
       await openBackup(page, backup({ ...settings, folderWindow }));
       await button(page, "Folder").click();
       checkCells(await previewGeometry(page, "#screen > :last-child .cell"), folderWindow);

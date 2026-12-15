@@ -1,8 +1,10 @@
 package dev.vulcanlauncher
 
+import dev.vulcanlauncher.home.drawnUnder
 import dev.vulcanlauncher.home.fitItems
 import dev.vulcanlauncher.home.keptFolderChildren
 import dev.vulcanlauncher.home.overlaps
+import dev.vulcanlauncher.home.restacked
 import dev.vulcanlauncher.home.scaleItems
 import dev.vulcanlauncher.model.DOCK
 import dev.vulcanlauncher.model.Item
@@ -19,6 +21,21 @@ class OverlapTest {
         assertFalse(overlaps(0, 0, 2, 2, 2, 0, 1, 1)) // touching right edge
         assertFalse(overlaps(0, 0, 2, 2, 0, 2, 1, 1)) // touching bottom edge
         assertFalse(overlaps(0, 0, 1, 1, 3, 3, 1, 1)) // far apart
+    }
+
+    @Test
+    fun widgetsComeToFrontAndGoBack() {
+        val calendar = Item(0, 0, 0, 4, 2, widgetId = 1)
+        val note = Item(0, 2, 1, 2, 2, widgetId = 2)
+        val elsewhere = Item(1, 0, 0, 4, 4, widgetId = 3)
+        val items = listOf(calendar, note, elsewhere)
+        assertEquals(true, drawnUnder(items, calendar))
+        assertEquals(false, drawnUnder(items, note))
+        assertEquals(null, drawnUnder(items, elsewhere)) // another page
+        val front = restacked(items, calendar, front = true)
+        assertEquals(listOf(note, elsewhere, calendar), front)
+        assertEquals(false, drawnUnder(front, calendar))
+        assertEquals(items, restacked(front, calendar, front = false))
     }
 
     @Test
