@@ -299,6 +299,17 @@ fun folderPageRows(
         else -> minOf(maxOf(1, totalRows), 4)
     }
 
+/**
+ * Viewport height in px of a vertically scrolling folder's [ScrollView]: honours [shownRows] (or 4 rows in a pop-up or
+ * bottom card, all rows in fullscreen) while clamping to [availHeight] so the card's title bar and ⋮ menu never clip
+ * off-screen in landscape.
+ */
+fun folderScrollHeight(totalRows: Int, shownRows: Int?, cellH: Int, availHeight: Int, full: Boolean): Int {
+    val desired =
+        (if (full && shownRows == null) maxOf(1, totalRows) else minOf(maxOf(1, totalRows), shownRows ?: 4)) * cellH
+    return if (availHeight > 0) minOf(desired, maxOf(cellH, availHeight)) else desired
+}
+
 /** Number of horizontal pages needed for [itemCount] apps at [cols] × [pageRows]. */
 fun folderPageCount(itemCount: Int, cols: Int, pageRows: Int): Int =
     maxOf(1, ceil(itemCount / maxOf(1, cols * pageRows).toDouble()).toInt())
@@ -307,10 +318,10 @@ fun folderPageCount(itemCount: Int, cols: Int, pageRows: Int): Int =
 // A chosen colour is as solid as the theme's: at 60% a dark wallpaper showed through, and the icon was darker than its
 // open window. Folder opacity scales it when following the open window, or folderIconColor overrides independently
 // (#168).
-fun MainActivity.folderTint() =
+fun MainActivity.folderTint(surfaceFallback: Int = m3.surfaceHigh) =
     resolveFolderIconTint(
         looks.str("folderIconColor"),
-        if (looks.str("folderColor") == "system") m3.surfaceHigh else looks.color("folderColor"),
+        if (looks.str("folderColor") == "system") surfaceFallback else looks.color("folderColor"),
         looks.int("folderAlpha"),
     ) {
         runCatching { android.graphics.Color.parseColor(it) }.getOrNull()
@@ -319,12 +330,12 @@ fun MainActivity.folderTint() =
 fun MainActivity.folderIcon(children: List<Item>) =
     folderFace(children.take(MAX_FOLDER_PREVIEW).mapNotNull { resolve(it)?.second })
 
-internal fun MainActivity.folderFace(previews: List<Drawable>) =
+internal fun MainActivity.folderFace(previews: List<Drawable>, surfaceFallback: Int = m3.surfaceHigh) =
     FolderIcon(
         previews,
         looks.str("folderPreview"),
         looks.str("folderBg").let { if (it == "icon" || it == "border") "$it:" + looks.str("shape") else it },
-        folderTint(),
+        folderTint(surfaceFallback),
         looks.on("folderClip"),
         looks.on("folderFirstBig"),
     )
@@ -882,10 +893,17 @@ fun MainActivity.openFolderWindow(
     val cellH = folderIconPx + ((if (style.labels) 44 else 16) * dp).toInt()
     // Rows shown before the grid scrolls or pages: four in the pop-up (five in fullscreen paged) unless set.
     val shownRows = looks.str("folderRows").toIntOrNull()
-    // The window's padding, name, page dots and (as a pop-up) margins.
-    val chrome = (32 + 18 + (if (looks.str("folderNames") == "off") 0 else 48) + (if (full) 0 else 32)) * dp
-    val fitRows =
-        if (root.height > 0) ((root.height - insets.top - insets.bottom - chrome) / cellH).toInt() else Int.MAX_VALUE
+    val margin = (16 * dp).toInt()
+    // The window's padding, name, page dots (when paged) and (outside fullscreen) outer margins.
+    val chrome =
+        ((32 +
+                (if (horizontal) 18 else 0) +
+                (if (looks.str("folderNames") == "off") 0 else 48) +
+                (if (full) 0 else 32)) * dp)
+            .toInt()
+    val bottomBound = if (full || atBottom) root.height - insets.bottom else bottom
+    val availGridH = if (root.height > 0) bottomBound - insets.top - chrome else 0
+    val fitRows = if (availGridH > 0) availGridH / cellH else Int.MAX_VALUE
     val pageRows = folderPageRows(rows, shownRows, full, horizontal, fitRows)
     val visibleRows = minOf(rows, pageRows)
     val perPage = cols * pageRows
@@ -1199,22 +1217,20 @@ fun MainActivity.openFolderWindow(
                     )
                 }
             } else {
+                val scrollH =
+                    if (full && shownRows == null && availGridH <= 0) -2
+                    else folderScrollHeight(rows, shownRows, cellH, availGridH, full)
                 addView(
                     ScrollView(context).apply {
                         addView(cell!!, FrameLayout.LayoutParams(cols * cellW, rows * cellH))
                         grid = this
                     },
-                    LinearLayout.LayoutParams(
-                            -2,
-                            if (full && shownRows == null) -2 else minOf(rows, shownRows ?: 4) * cellH,
-                        )
-                        .apply { gravity = Gravity.CENTER_HORIZONTAL },
+                    LinearLayout.LayoutParams(-2, scrollH).apply { gravity = Gravity.CENTER_HORIZONTAL },
                 )
             }
             if (titlePos != "top") addView(footer)
         }
     val w = cols * cellW + (32 * dp).toInt()
-    val margin = (16 * dp).toInt()
     val spot =
         if (full || atBottom || anchor == null) null
         else {

@@ -150,6 +150,13 @@ enum class HomeState {
 fun menuX(left: Int, right: Int, w: Int, width: Int, margin: Int) =
     (if (left + w <= width - margin) left else right - w).coerceIn(margin, maxOf(margin, width - w - margin))
 
+/**
+ * Corner radius in dp for the Housing dock: a full pill for a single-row (or side-column) dock, or a 32 dp rounded
+ * housing when the home search bar is stacked inside the dock box so outer icons and search bar corners never clip past
+ * semicircular ends.
+ */
+fun dockHousingRadiusDp(hasSearchInDock: Boolean): Float = if (hasSearchInDock) 32f else 1000f
+
 class MainActivity : VulcanActivity() {
     companion object {
         const val HOST_ID = 1024
@@ -869,19 +876,20 @@ class MainActivity : VulcanActivity() {
                 // with a recessed channel that the icons sit in.
                 if (bg == DockBg.HOUSING) {
                     val c = themed("dockColor", m3.surface)
-                    housing(this, 1000 * dp, c)
+                    val hasSearchInDock = !landscape && (search == "dockAbove" || search == "dockBelow")
+                    val r = dockHousingRadiusDp(hasSearchInDock) * dp
+                    val wellInset = (5 * dp).toInt()
+                    val wellR = if (hasSearchInDock) maxOf(0f, r - wellInset) else r
+                    housing(this, r, c)
                     background =
                         android.graphics.drawable
                             .LayerDrawable(
                                 arrayOf(
-                                    housingFace(c, 1000 * dp),
-                                    well(1000 * dp, blend(c, Color.BLACK, if (m3.dark) 0.3f else 0.06f)),
+                                    housingFace(c, r),
+                                    well(wellR, blend(c, Color.BLACK, if (m3.dark) 0.3f else 0.06f)),
                                 ),
                             )
-                            .apply {
-                                val i = (5 * dp).toInt()
-                                setLayerInset(1, i, i, i, i)
-                            }
+                            .apply { setLayerInset(1, wellInset, wellInset, wellInset, wellInset) }
                 } else if (bg == DockBg.GLASS) {
                     val c = if (looks.str("dockColor") == "system") 0xFFFFFF else looks.color("dockColor") and 0xFFFFFF
                     background =

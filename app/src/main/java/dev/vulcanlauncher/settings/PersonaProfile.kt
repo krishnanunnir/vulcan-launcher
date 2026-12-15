@@ -92,7 +92,13 @@ internal class PersonaProfile(private val activity: SettingsActivity, val person
         )
         @Suppress("DEPRECATION")
         setOnApplyWindowInsetsListener { _, insets ->
-            if (android.os.Build.VERSION.SDK_INT >= 28) {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                val sys =
+                    insets.getInsets(
+                        android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout(),
+                    )
+                setPadding(sys.left, sys.top, sys.right, sys.bottom)
+            } else if (android.os.Build.VERSION.SDK_INT >= 28) {
                 val cutout = insets.displayCutout
                 setPadding(
                     max(insets.systemWindowInsetLeft, cutout?.safeInsetLeft ?: 0),

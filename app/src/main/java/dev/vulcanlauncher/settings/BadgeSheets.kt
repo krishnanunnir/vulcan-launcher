@@ -11,6 +11,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.provider.Settings
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -32,6 +33,12 @@ import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tick
 import kotlin.math.roundToInt
+
+/**
+ * Picks 4 columns for the badge shape grid when every card's longest single word fits inside [cardInnerTextPx], or
+ * falls back to 2×2 so large font scales and verbose locales (such as German) never break words mid-word.
+ */
+fun badgeShapeColumns(cardInnerTextPx: Float, longestWordPx: Float): Int = if (longestWordPx > cardInnerTextPx) 2 else 4
 
 /**
  * Direct single-screen Notification badges settings page (docs/SETTINGS-PATTERNS.md).
@@ -325,16 +332,24 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
                                     )
                                     addView(
                                         text(label, 11f, withAlpha(Color.WHITE, 0xEC), medium = true).apply {
-                                            setPadding(0, (3 * dp).roundToInt(), 0, 0)
+                                            gravity = Gravity.CENTER_HORIZONTAL
+                                            maxLines = 1
+                                            ellipsize = TextUtils.TruncateAt.END
+                                            setPadding(
+                                                (2 * dp).roundToInt(),
+                                                (3 * dp).roundToInt(),
+                                                (2 * dp).roundToInt(),
+                                                0,
+                                            )
                                         },
+                                        LinearLayout.LayoutParams(-2, -2),
                                     )
                                 },
-                                LinearLayout.LayoutParams(-2, -2).apply {
-                                    if (idx > 0) marginStart = (22 * dp).roundToInt()
-                                },
+                                LinearLayout.LayoutParams(0, -2, 1f),
                             )
                         }
                     },
+                    LinearLayout.LayoutParams(-1, -2),
                 )
                 val caption =
                     when (mode) {
@@ -480,9 +495,18 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
                 )
             }
         val shapeIdx = shapeChoice.values.indexOf(shape).coerceAtLeast(0)
-        // Four cards side by side clip labels at large font/display scales; wrap to 2x2 when horizontal space is tight.
-        val shapeCols =
-            if (resources.displayMetrics.widthPixels / (dp * resources.configuration.fontScale) < 280f) 2 else 4
+        // Four cards side by side break words mid-word at large font scales or in verbose locales; measure each label's
+        // longest word against a 4-column card's inner text width and wrap to 2x2 whenever it wouldn't fit whole.
+        val labelPaint =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = 12.5f * resources.displayMetrics.scaledDensity
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            }
+        val longestWordPx =
+            shapeCards.flatMap { it.label.split(Regex("\\s+")) }.maxOfOrNull { labelPaint.measureText(it) } ?: 0f
+        val panelWidthPx = minOf(resources.displayMetrics.widthPixels, (640 * dp).roundToInt()) - (32 * dp)
+        val fourColCardInnerPx = (panelWidthPx - (32 * dp) - (24 * dp)) / 4f - (16 * dp)
+        val shapeCols = badgeShapeColumns(fourColCardInnerPx, longestWordPx)
         rows +=
             LinearLayout(this).apply {
                 tag = "badgeShape"

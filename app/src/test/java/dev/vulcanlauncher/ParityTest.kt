@@ -6,6 +6,7 @@ import dev.vulcanlauncher.home.MAX_FOLDER_PREVIEW
 import dev.vulcanlauncher.home.PREVIEWS
 import dev.vulcanlauncher.home.PageTransform
 import dev.vulcanlauncher.home.Slot
+import dev.vulcanlauncher.home.clampResizeHandle
 import dev.vulcanlauncher.home.firstFreeSpot
 import dev.vulcanlauncher.home.fitItems
 import dev.vulcanlauncher.home.folderGrid
@@ -14,6 +15,8 @@ import dev.vulcanlauncher.home.folderLabelShadow
 import dev.vulcanlauncher.home.folderPageCount
 import dev.vulcanlauncher.home.folderPageRows
 import dev.vulcanlauncher.home.folderPreview
+import dev.vulcanlauncher.home.folderScrollHeight
+import dev.vulcanlauncher.home.insetResizeEdges
 import dev.vulcanlauncher.home.movePage
 import dev.vulcanlauncher.home.pageTransform
 import dev.vulcanlauncher.home.removePage
@@ -68,6 +71,7 @@ import dev.vulcanlauncher.model.tabApps
 import dev.vulcanlauncher.model.urlAction
 import dev.vulcanlauncher.model.urlLabel
 import dev.vulcanlauncher.model.workSwitch
+import dev.vulcanlauncher.settings.badgeShapeColumns
 import dev.vulcanlauncher.ui.followsWallpaper
 import dev.vulcanlauncher.ui.nightColorCopy
 import dev.vulcanlauncher.ui.surfaceColors
@@ -552,6 +556,51 @@ class ParityTest {
         // A dock column wider than the screen or behind the nav bar never pushes past the safe edge.
         assertEquals(132 to 2274, folderHorizontalBounds(2400, insetLeft = 132, insetRight = 126, dockLeft = 2350))
         assertEquals(0 to 0, folderHorizontalBounds(0, insetLeft = 100, insetRight = 100, dockLeft = null))
+
+        // Vertical folder scroll viewport clamps to available height in landscape so the footer never clips.
+        assertEquals(
+            384,
+            folderScrollHeight(totalRows = 5, shownRows = null, cellH = 96, availHeight = 600, full = false),
+        )
+        assertEquals(
+            260,
+            folderScrollHeight(totalRows = 5, shownRows = null, cellH = 96, availHeight = 260, full = false),
+        )
+        assertEquals(
+            96,
+            folderScrollHeight(totalRows = 5, shownRows = null, cellH = 96, availHeight = 40, full = false),
+        )
+        assertEquals(
+            576,
+            folderScrollHeight(totalRows = 6, shownRows = null, cellH = 96, availHeight = 800, full = true),
+        )
+        assertEquals(
+            260,
+            folderScrollHeight(totalRows = 6, shownRows = null, cellH = 96, availHeight = 260, full = true),
+        )
+        assertEquals(288, folderScrollHeight(totalRows = 6, shownRows = 3, cellH = 96, availHeight = 600, full = false))
+    }
+
+    @Test
+    fun visualQaGeometryHelpers() {
+        // Housing dock uses full-pill radius for a 1-row dock and 32 dp rounded corners when a search bar is stacked
+        // inside.
+        assertEquals(1000f, dockHousingRadiusDp(hasSearchInDock = false), 0f)
+        assertEquals(32f, dockHousingRadiusDp(hasSearchInDock = true), 0f)
+
+        // Resize handles and frame edges clamp inside view bounds when a widget touches column 0 or the right edge.
+        assertEquals(10.5f to 500f, clampResizeHandle(0f, 500f, 10.5f, 1080f, 2400f))
+        assertEquals(1069.5f to 500f, clampResizeHandle(1080f, 500f, 10.5f, 1080f, 2400f))
+        assertEquals(400f to 500f, clampResizeHandle(400f, 500f, 10.5f, 1080f, 2400f))
+        val inset = insetResizeEdges(0f, 100f, 1080f, 600f, 3f, 1080f, 2400f)
+        assertEquals(3f, inset[0], 0f)
+        assertEquals(100f, inset[1], 0f)
+        assertEquals(1077f, inset[2], 0f)
+        assertEquals(600f, inset[3], 0f)
+
+        // Badge shape grid stays 4-up when every word fits and wraps to 2x2 at large font scales or verbose locales.
+        assertEquals(4, badgeShapeColumns(cardInnerTextPx = 170f, longestWordPx = 140f))
+        assertEquals(2, badgeShapeColumns(cardInnerTextPx = 170f, longestWordPx = 185f))
     }
 
     @Test

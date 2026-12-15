@@ -1,14 +1,17 @@
 package dev.vulcanlauncher.ui
 
 import android.app.AlertDialog
+import android.app.Dialog
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.os.Build
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.WindowManager
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.VulcanActivity
 
@@ -197,4 +200,50 @@ fun VulcanActivity.styleDialog(d: AlertDialog, sheet: Boolean = false) {
             override fun onChildViewRemoved(parent: View, child: View) {}
         },
     )
+}
+
+/**
+ * Edge-to-edge system bar styling for full-screen dialogs (such as [dev.vulcanlauncher.settings.PersonaProfile]): keeps
+ * status and navigation bars visible, transparent over [m3.surface], with matching light/dark icon appearance and no
+ * opaque contrast scrim across API 26–37 (#148 pattern).
+ */
+@Suppress("DEPRECATION")
+fun VulcanActivity.styleFullscreenDialog(d: Dialog) {
+    d.window?.apply {
+        setBackgroundDrawable(ColorDrawable(m3.surface))
+        setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+        clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+        if (Build.VERSION.SDK_INT >= 28) {
+            attributes = attributes.apply {
+                layoutInDisplayCutoutMode =
+                    if (Build.VERSION.SDK_INT >= 30) WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                    else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        val darkSurface = onColor(m3.surface) == Color.WHITE
+        if (Build.VERSION.SDK_INT >= 30) {
+            attributes = attributes.apply { fitInsetsTypes = 0 }
+            setDecorFitsSystemWindows(false)
+            statusBarColor = Color.TRANSPARENT
+            navigationBarColor = Color.TRANSPARENT
+            isNavigationBarContrastEnforced = false
+            isStatusBarContrastEnforced = false
+            // Ensure PhoneWindow installs DecorView before querying insetsController.
+            decorView
+            val light =
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                    android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            insetsController?.setSystemBarsAppearance(if (darkSurface) 0 else light, light)
+        } else {
+            statusBarColor = m3.surface
+            navigationBarColor = m3.surface
+            if (Build.VERSION.SDK_INT >= 29) {
+                isNavigationBarContrastEnforced = false
+                isStatusBarContrastEnforced = false
+            }
+            val nav = if (Build.VERSION.SDK_INT >= 27) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0
+            decorView.systemUiVisibility = if (darkSurface) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or nav
+        }
+    }
 }

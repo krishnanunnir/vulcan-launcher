@@ -2185,7 +2185,7 @@ class Drawer(private val a: MainActivity) {
         val apps = folderApps(group)
         val keys = apps.map { a.repo.badgeKey(it.pkg, it.serial) }.distinct().joinToString("|")
         val icons = MutableList(minOf(previewLimit, apps.size)) { a.repo.cachedIcon(apps[it]) ?: placeholder }
-        val view = IconView(a, group.name, a.folderFace(icons), iconStyle, badgeStyle, keys)
+        val view = IconView(a, group.name, a.folderFace(icons, m3.surfaceHigh), iconStyle, badgeStyle, keys)
         if (showBadges) a.badges.show(view.image, keys)
         accessibleActions(view, { a.homeMenus.showPopup(view, group) })
         if (icons.none { it === placeholder }) return view
@@ -2201,7 +2201,8 @@ class Drawer(private val a: MainActivity) {
                     val image = ref.get() ?: return@iconLater
                     icons[i] = icon
                     // Refresh the drawable identity on completion so its cached shadow includes the actual icons.
-                    if (icons.none { it === placeholder }) image.icon = a.folderFace(icons) else image.invalidate()
+                    if (icons.none { it === placeholder }) image.icon = a.folderFace(icons, m3.surfaceHigh)
+                    else image.invalidate()
                 }
             if (hit != null) icons[i] = hit
         }

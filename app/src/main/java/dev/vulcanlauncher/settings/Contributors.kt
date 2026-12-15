@@ -10,6 +10,7 @@ import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.panel
 import dev.vulcanlauncher.ui.pressable
+import dev.vulcanlauncher.ui.styleFullscreenDialog
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.well
@@ -136,11 +137,12 @@ internal fun VulcanActivity.personaFace(persona: Persona, size: Int) =
     }
 
 internal fun SettingsActivity.showPersona(p: Persona): PersonaProfile {
-    val dialog = Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen)
+    val dialog = Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar)
     val profile = PersonaProfile(this, p) { dialog.dismiss() }
     dialog.setContentView(profile)
     dialog.setOnDismissListener { dialogs -= dialog }
     dialogs += dialog
     dialog.show()
+    styleFullscreenDialog(dialog)
     return profile
 }
