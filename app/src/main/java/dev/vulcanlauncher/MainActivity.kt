@@ -1503,7 +1503,14 @@ class MainActivity : VulcanActivity() {
             // An update or a component switched on or off (including disabling an app): clear a dead search widget too.
             override fun onPackageChanged(pkg: String, user: UserHandle) {
                 widgetFlow.searchBarWidgetId.let {
-                    if (it > 0 && awm.getAppWidgetInfo(it) == null) widgetFlow.setSearchBarWidget(-1)
+                    val info = if (it > 0) awm.getAppWidgetInfo(it) else return@let
+                    if (
+                        info == null ||
+                            (info.provider.packageName == pkg &&
+                                info.profile == user &&
+                                !launcherApps.isPackageEnabled(pkg, user))
+                    )
+                        widgetFlow.setSearchBarWidget(-1)
                 }
                 reload(listOf(pkg), homeOnly = true)
             }
