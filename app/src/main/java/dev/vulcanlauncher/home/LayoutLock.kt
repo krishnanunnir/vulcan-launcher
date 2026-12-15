@@ -1,5 +1,6 @@
 package dev.vulcanlauncher.home
 
+import android.os.Bundle
 import android.view.Gravity
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -13,11 +14,15 @@ import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tick
 
 /**
- * The layout lock (`lockLayout`) and Nova's "unlock with automatic relock": an unlock for now lives in memory only, so
- * opening an app, the screen going off or a restart locks the layout again.
+ * The layout lock (`lockLayout`) and Nova's "unlock with automatic relock": an unlock for now ends whenever home is out
+ * of sight (an app, Recents, Settings, the screen off), so Settings never shows a lock that home isn't keeping. A
+ * rotation keeps it (saved state); a restart locks again.
  */
 class LayoutLock(private val a: MainActivity) {
     private var unlockedForNow = false
+
+    /** Home is behind a picker or flow it opened for a result (a widget's setup, an image): that isn't leaving it. */
+    var awaitingResult = false
 
     val locked
         get() = a.looks.on("lockLayout") && !unlockedForNow
@@ -32,9 +37,15 @@ class LayoutLock(private val a: MainActivity) {
         a.looks["lockLayout"] = "on"
     }
 
-    /** Home was left for an app, or the screen went off. */
-    fun relock() {
-        unlockedForNow = false
+    /** onStop: home went out of sight. [rotating]: only recreated for a configuration change. */
+    fun leftHome(rotating: Boolean) {
+        if (!rotating && !awaitingResult) unlockedForNow = false
+    }
+
+    fun save(out: Bundle) = out.putBoolean("unlockedForNow", unlockedForNow)
+
+    fun restore(state: Bundle?) {
+        unlockedForNow = state?.getBoolean("unlockedForNow") == true
     }
 
     /**

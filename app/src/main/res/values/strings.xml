@@ -190,6 +190,7 @@
     <string name="popup_place_home">Home</string>
     <string name="popup_place_drawer">Drawer</string>
     <string name="popup_item_hide">Hide from drawer</string>
+    <string name="popup_item_store">Store page</string>
     <string name="set_dragZoom">Zoom out while dragging</string>
     <string name="set_dragZoom_info">Shrink home as soon as a drag starts, with Remove, App info and Uninstall at the top</string>
     <string name="set_nightMode">Night mode</string>
@@ -520,7 +521,7 @@
     <string name="layout_unlocked">Layout unlocked</string>
     <string name="lock_sheet_info">Icons, widgets and pages stay where they are. Unlock to move, add or remove them.</string>
     <string name="lock_relock">Lock again when I leave home</string>
-    <string name="lock_relock_info">After an app opens or the screen turns off</string>
+    <string name="lock_relock_info">After an app, Recents or Settings opens, or the screen turns off</string>
     <string name="resize_current">%1$s (current)</string>
     <string name="launcher_action">Launcher action</string>
     <string name="app_shortcut">App shortcut</string>
@@ -967,9 +968,9 @@
     <string name="status_bar_solid_info">Paints the status and navigation bars instead of showing the wallpaper there</string>
     <string name="status_bar_shadow_toggle">Shadow at the edges</string>
     <string name="status_bar_shadow_info">Darkens the top and bottom of home so the status and navigation icons read on a light wallpaper</string>
-    <string name="status_bar_shadow_auto">Shadow · Auto icons</string>
-    <string name="status_bar_shadow_light">Shadow · Light icons</string>
-    <string name="status_bar_shadow_dark">Shadow · Dark icons</string>
+    <string name="status_bar_shadow_auto">Shown with a shadow · Auto icons</string>
+    <string name="status_bar_shadow_light">Shown with a shadow · Light icons</string>
+    <string name="status_bar_shadow_dark">Shown with a shadow · Dark icons</string>
     <string name="sheet_dock_icons">Icons &amp; padding</string>
     <string name="dock_off_unused">Not used while dock is off</string>
     <plurals name="dock_icons_summary">
@@ -1186,6 +1187,7 @@
     <string name="dockAfterLaunch_stay_info">The dock stays on the page you left, shown or hidden as it was</string>
     <string name="dockAfterLaunch_first_info">Back home, the dock is on its default page again</string>
     <string name="dockAfterLaunch_close_info">The dock hides once an app opens; your Toggle dock gesture shows it again</string>
+    <string name="dockAfterLaunch_first_one_page">First page needs a dock with more than one page</string>
     <string name="dockAfterLaunch_needs_toggle">Close dock needs a gesture set to Toggle dock, or the dock would stay hidden</string>
     <string name="dock_infinite_single_page">Add a second dock page to wrap around</string>
     <string name="tab_bar_equal">Equal</string>

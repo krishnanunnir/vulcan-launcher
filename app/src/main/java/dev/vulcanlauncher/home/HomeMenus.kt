@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
+import android.os.Bundle
 import android.os.Process
 import android.speech.RecognizerIntent
 import android.util.TypedValue
@@ -590,8 +591,14 @@ class HomeMenus(private val a: MainActivity) {
         return page.takeIf { pm.resolveActivity(it, 0) != null }
     }
 
-    /** The app the system's save picker is saving an APK of, and the file name it suggested. */
-    private var savingApk: Pair<App, String>? = null
+    /** The app Save APK's picker is open for (pkg, user, name): kept across a restart, as home's saved state. */
+    private var savingApk: Bundle? = null
+
+    fun save(out: Bundle) = out.putBundle("savingApk", savingApk)
+
+    fun restore(state: Bundle?) {
+        savingApk = state?.getBundle("savingApk")
+    }
 
     /**
      * Save APK: Android's own "Save to" picker with the name filled in, so no storage permission; [apkPicked] writes.
@@ -601,7 +608,12 @@ class HomeMenus(private val a: MainActivity) {
         val split = !app.info.applicationInfo.splitSourceDirs.isNullOrEmpty()
         val version = runCatching { a.packageManager.getPackageInfo(app.pkg, 0).versionName }.getOrNull()
         val name = apkFileName(a.repo.label(app), version, split)
-        savingApk = app to name
+        savingApk =
+            Bundle().apply {
+                putString("pkg", app.pkg)
+                putParcelable("user", app.info.user)
+                putString("name", name)
+            }
         // An .apks under the APK type would get ".apk" added by the picker; a plain binary keeps its name.
         val type = if (split) "application/octet-stream" else "application/vnd.android.package-archive"
         runCatching {
@@ -619,19 +631,24 @@ class HomeMenus(private val a: MainActivity) {
             }
     }
 
-    /** The picker's answer: copies the app's installed files to [uri] off the main thread. */
+    /**
+     * The picker's answer: copies the app's installed files to [uri] off the main thread. The app is looked up again
+     * (it may have gone, or home restarted before its apps loaded); any failure removes the empty file and says so.
+     */
+    @Suppress("DEPRECATION")
     fun apkPicked(uri: android.net.Uri?) {
-        val (app, name) = savingApk.also { savingApk = null } ?: (null to "")
+        val saving = savingApk.also { savingApk = null }
         if (uri == null) return
+        val name = saving?.getString("name").orEmpty()
         val resolver = a.contentResolver
-        // ponytail: home restarted while the picker was open forgets the app; the empty file goes, the user taps again.
-        if (app == null) {
-            runCatching { android.provider.DocumentsContract.deleteDocument(resolver, uri) }
-            return
-        }
-        val info = app.info.applicationInfo
         Thread {
             val ok = runCatching {
+                val info =
+                    a.launcherApps.getApplicationInfo(
+                        saving!!.getString("pkg")!!,
+                        0,
+                        saving.getParcelable<android.os.UserHandle>("user")!!,
+                    )
                 resolver.openOutputStream(uri, "wt")!!.use {
                     writeApk(it, File(info.sourceDir), info.splitSourceDirs.orEmpty().map(::File))
                 }

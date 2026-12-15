@@ -272,7 +272,10 @@ fun MainActivity.showOverview(enter: Boolean = true, pop: Int = -1) {
             addView(
                 LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
-                    setPadding(0, insets.top + (24 * dp).toInt(), 0, insets.bottom)
+                    // Locked, the pages end above the lock strip at the bottom (56 dp, its 16 dp margin and a gap),
+                    // so no row or label is ever under it.
+                    val strip = if (locked) (80 * dp).toInt() else 0
+                    setPadding(0, insets.top + (24 * dp).toInt(), 0, insets.bottom + strip)
                     addView(text(getString(R.string.pages), 28f, 0xFFFFFFFF.toInt()).apply { gravity = Gravity.CENTER })
                     // The hint and the Remove target share one slot: Remove shows only while a page is held.
                     addView(
@@ -407,8 +410,9 @@ private fun MainActivity.lockPeek() =
         setOnClickListener { layoutLock.ask { showOverview(enter = false) } }
     }
 
+/** Clear of the system bars on every side: a landscape 3-button bar sits left or right. */
 private fun MainActivity.lockPeekParams() =
     FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
         val m = (16 * dp).toInt()
-        setMargins(m, 0, m, insets.bottom + m)
+        setMargins(insets.left + m, 0, insets.right + m, insets.bottom + m)
     }

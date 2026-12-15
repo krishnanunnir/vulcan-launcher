@@ -2244,20 +2244,29 @@ fun SettingsActivity.homeStatusBarRow(): View {
 fun SettingsActivity.dockAfterLaunchRow(): View {
     val c = choiceOf("dockAfterLaunch")!!
     val v = looks[c]
+    // One dock page has no first page to go back to.
+    val onePage = looks.dockPages < 2
     val info =
         when {
             !looks.dockOn -> R.string.dock_off_unused
             v == "close" && !togglesDock { looks.str(it) } -> R.string.dockAfterLaunch_needs_toggle
+            v == "first" && onePage -> R.string.dockAfterLaunch_first_one_page
             v == "first" -> R.string.dockAfterLaunch_first_info
             v == "close" -> R.string.dockAfterLaunch_close_info
             else -> R.string.dockAfterLaunch_stay_info
         }
+    // Says why First page is greyed, unless the line above already does.
+    val why =
+        getString(info) +
+            if (onePage && looks.dockOn && v != "first") "\n" + getString(R.string.dockAfterLaunch_first_one_page)
+            else ""
     return wrappingChipsRow(
         getString(c.title),
         c.values.indices.map { choiceName(c, it) },
         c.values.indexOf(v).coerceAtLeast(0),
         enabled = looks.dockOn,
-        footer = text(getString(info), 13f, m3.onSurfaceVariant),
+        footer = text(why, 13f, m3.onSurfaceVariant),
+        disabled = if (onePage) setOf(c.values.indexOf("first")) else emptySet(),
     ) { i ->
         applyChoice(c, c.values[i])
         changed()

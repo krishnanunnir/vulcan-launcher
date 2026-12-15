@@ -512,6 +512,10 @@ val NOVA_DEFAULTS =
         "dock_background" to "false",
         "dock_infinite_scroll" to "false",
         "dock_overlay" to "false",
+        "dock_autoclose" to "false",
+        "dock_remember_position" to "false",
+        "dock_show_shadow" to "false",
+        "show_drop_targets" to "false",
         "drawer_style" to "VERTICAL",
         "drawer_searchbar_position" to "TOP",
         "searchbar_placement" to "DOCK_BELOW_ICONS",
@@ -664,11 +668,16 @@ fun novaLooks(values: Map<String, String>): Map<String, String> = buildMap {
     set("rememberPosition", mapOf("false" to "on", "true" to "off")[v("drawer_user_reset")])
     // An auto-closing dock writes dock_enable=false each time it closes after a launch; the dock is still there.
     if (v("dock_autoclose") == "true") set("dock", "on")
-    // Dock › Automatically close, else Remember position (off: back to the first page).
+    // Dock › Automatically close, else Remember position: off sends a dock of 2+ pages back to its first page.
+    val dockPaged = (v("dock_pages_count")?.toIntOrNull() ?: 1) >= 2
     set(
         "dockAfterLaunch",
-        if (v("dock_autoclose") == "true") "close"
-        else mapOf("true" to "stay", "false" to "first")[v("dock_remember_position")],
+        when {
+            v("dock_autoclose") == "true" -> "close"
+            v("dock_remember_position") == "false" && dockPaged -> "first"
+            v("dock_autoclose") != null || v("dock_remember_position") != null -> "stay"
+            else -> null
+        },
     )
     // Icon layout: home's sets the size the dock, drawer and folders take when they match it.
     val home = novaCells(v("desktop_cellspecs"))

@@ -409,6 +409,8 @@ class MainActivity : VulcanActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pickingDocument = savedInstanceState?.getString("pickingDocument")
+        layoutLock.restore(savedInstanceState)
+        homeMenus.restore(savedInstanceState)
         if (handOffToHome()) return
         if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             // Debug builds only: log main-thread disk and network access, and leaked activities and registrations.
@@ -1114,6 +1116,30 @@ class MainActivity : VulcanActivity() {
         super.onSaveInstanceState(outState)
         outState.putInt("page", workspace.current)
         outState.putString("pickingDocument", pickingDocument)
+        layoutLock.save(outState)
+        homeMenus.save(outState)
+    }
+
+    // Home's own pickers and setup flows (requestCode >= 0; a plain startActivity passes -1) don't end an unlock.
+    @Deprecated("Plain Activity result API is fine without androidx")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        if (requestCode >= 0) layoutLock.awaitingResult = true
+        super.startActivityForResult(intent, requestCode, options)
+    }
+
+    // AppWidgetHost.startAppWidgetConfigureActivityForResult comes this way.
+    @Deprecated("Plain Activity result API is fine without androidx")
+    override fun startIntentSenderForResult(
+        intent: android.content.IntentSender,
+        requestCode: Int,
+        fillInIntent: Intent?,
+        flagsMask: Int,
+        flagsValues: Int,
+        extraFlags: Int,
+        options: Bundle?,
+    ) {
+        if (requestCode >= 0) layoutLock.awaitingResult = true
+        super.startIntentSenderForResult(intent, requestCode, fillInIntent, flagsMask, flagsValues, extraFlags, options)
     }
 
     override fun onDestroy() {
@@ -1183,8 +1209,7 @@ class MainActivity : VulcanActivity() {
             }
         }
         if ((overlay?.view as? NowPanel)?.isClosing == true) closeOverlay(animate = false)
-        // The screen went off: a layout unlocked for now locks again (an app's launch does it in launch()).
-        if (!getSystemService(android.os.PowerManager::class.java).isInteractive) layoutLock.relock()
+        layoutLock.leftHome(rotating = isChangingConfigurations)
         chrome.leftHome()
         chrome.reconcile(snapAnimations = true)
         // An ordinary app switch keeps every icon, the icon pack and the drawer as they are, so coming back and opening
@@ -2048,6 +2073,7 @@ class MainActivity : VulcanActivity() {
 
     @Deprecated("Plain Activity result API is fine without androidx")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        layoutLock.awaitingResult = false
         if (shortcutMade(requestCode, resultCode, data)) return
         val ok = resultCode == RESULT_OK
         when (requestCode) {

@@ -82,13 +82,9 @@ fun MainActivity.launch(a: App, v: View?) {
 }
 
 /**
- * An app or shortcut opened from home or the drawer: a layout unlocked for now locks again, and the dock follows
- * dockAfterLaunch once home is gone (HomeChrome.leftHome).
+ * An app or shortcut opened from home or the drawer: the dock follows dockAfterLaunch once home is gone (HomeChrome).
  */
-private fun MainActivity.leftForApp() {
-    layoutLock.relock()
-    chrome.launched()
-}
+private fun MainActivity.leftForApp() = chrome.launched()
 
 /**
  * ActivityOptions opting in to launching an activity from a PendingIntent / IntentSender while Vulcan is in the

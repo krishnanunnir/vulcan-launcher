@@ -335,6 +335,8 @@ fun SettingsActivity.wrappingChipsRow(
     chosen: Int,
     enabled: Boolean = true,
     footer: View? = null,
+    /** Options greyed out on their own (the footer says why). */
+    disabled: Set<Int> = emptySet(),
     onPick: (Int) -> Unit,
 ): View =
     LinearLayout(this).apply {
@@ -349,6 +351,7 @@ fun SettingsActivity.wrappingChipsRow(
         val flow = ChipFlow(context, (8 * dp).roundToInt(), (8 * dp).roundToInt())
         options.forEachIndexed { i, label ->
             val selected = i == chosen
+            val enabled = enabled && i !in disabled
             val bg =
                 when {
                     selected && enabled -> rounded(m3.raised, 12 * dp, m3.on, 2f * dp)
@@ -373,6 +376,8 @@ fun SettingsActivity.wrappingChipsRow(
                         )
                         background = if (enabled) pressable(bg, 12 * dp) else bg
                         isEnabled = enabled
+                        // An unpicked chip already looks like this, so one greyed out on its own also fades.
+                        if (i in disabled) alpha = 0.38f
                         radioAccessibility(selected)
                         setOnClickListener {
                             if (enabled) {

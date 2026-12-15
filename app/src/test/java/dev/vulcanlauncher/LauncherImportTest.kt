@@ -343,8 +343,14 @@ class LauncherImportTest {
                     "dock_show_shadow" to "true",
                     "show_notification_bar" to "false",
                     "dock_remember_position" to "false",
+                    "dock_pages_count" to "2",
                 ),
             ),
+        )
+        // One dock page has no first page to go back to.
+        assertEquals(
+            mapOf("dockAfterLaunch" to "stay"),
+            novaLooks(mapOf("dock_remember_position" to "false", "dock_pages_count" to "1")),
         )
         val groups =
             listOf(
@@ -1027,6 +1033,9 @@ class LauncherImportTest {
                 "dock" to "on",
                 "dockInfinite" to "off",
                 "dockOverlay" to "off",
+                // One dock page: Remember position off has no first page to go back to.
+                "dockAfterLaunch" to "stay",
+                "dragZoom" to "off",
                 "showKeyboard" to "on",
                 "frequent" to "on",
                 "fastScroll" to "on",

@@ -103,11 +103,11 @@ private fun SettingsActivity.showPopupStyleSheet() {
     }
 }
 
-/** Each optional action's name in the menu and in this setting. */
+/** Each optional action's name in this setting. */
 private val POPUP_ITEM_NAMES =
     mapOf(
         "uninstall" to R.string.uninstall,
-        "store" to R.string.tile_store,
+        "store" to R.string.popup_item_store,
         "hide" to R.string.popup_item_hide,
         "widgets" to R.string.widgets,
         "saveApk" to R.string.save_apk,
@@ -132,7 +132,15 @@ internal fun SettingsActivity.popupItemsRow(): View {
 private fun SettingsActivity.showPopupItemsSheet() {
     val c = choiceOf("popupItems")!!
     val shown = popupItemsOf(looks.str("popupItems")).toMutableSet()
-    val col = (64 * dp).roundToInt()
+    val places = POPUP_PLACES.map { if (it == "home") R.string.popup_place_home else R.string.popup_place_drawer }
+    val heads = places.map {
+        text(getString(it), 13f, m3.onSurfaceVariant, medium = true).apply {
+            gravity = Gravity.CENTER
+            maxLines = 1
+        }
+    }
+    // As wide as the widest header, so a large font never breaks "Drawer" mid-word.
+    val col = maxOf(64 * dp, heads.maxOf { it.paint.measureText(it.text.toString()) } + 12 * dp).roundToInt()
     fun line(label: View, cells: List<View>) =
         LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -142,14 +150,7 @@ private fun SettingsActivity.showPopupItemsSheet() {
             addView(label, LinearLayout.LayoutParams(0, -2, 1f))
             cells.forEach { addView(it, LinearLayout.LayoutParams(col, -2)) }
         }
-    val places = POPUP_PLACES.map { if (it == "home") R.string.popup_place_home else R.string.popup_place_drawer }
-    val header =
-        line(
-            View(this),
-            places.map {
-                text(getString(it), 13f, m3.onSurfaceVariant, medium = true).apply { gravity = Gravity.CENTER }
-            },
-        )
+    val header = line(View(this), heads)
     val rows = POPUP_ITEMS.map { item ->
         val name = getString(POPUP_ITEM_NAMES.getValue(item))
         line(
