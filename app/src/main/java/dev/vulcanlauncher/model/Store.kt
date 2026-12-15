@@ -48,6 +48,10 @@ data class Item(
     val swipeDown: String = "",
     /** The icon shown in night mode in place of [icon] ("" keeps [icon]). */
     val nightIcon: String = "",
+    /** A widget's own padding, in percent of Android's as Widget padding takes it; -1 follows that setting. */
+    val pad: Int = -1,
+    /** A widget's own colour (#RRGGBB), that Android 12+ redraws its dynamic colours from; "" keeps the phone's. */
+    val tint: String = "",
 ) {
     val isWidget
         get() = widgetId != -1
@@ -81,9 +85,22 @@ data class Item(
         get() = if (isWidget) listOf(widgetId) + children.map { it.widgetId } else emptyList()
 }
 
-/** This widget holding the stack [ids] (the first one fronts it in the layout), or null when none are left. */
-fun Item.withWidgets(ids: List<Int>): Item? =
-    ids.firstOrNull()?.let { copy(widgetId = it, children = ids.drop(1).map { id -> Item(0, 0, 0, widgetId = id) }) }
+/**
+ * This widget holding the stack [ids] (the first one fronts it in the layout), or null when none are left. A widget in
+ * [known] keeps its own entry, so its padding and colour come back when it leaves the stack.
+ */
+fun Item.withWidgets(ids: List<Int>, known: List<Item> = children): Item? =
+    ids.firstOrNull()?.let {
+        copy(
+            widgetId = it,
+            children =
+                ids.drop(1).map { id -> known.firstOrNull { k -> k.widgetId == id } ?: Item(0, 0, 0, widgetId = id) },
+        )
+    }
+
+/** A widget (and its stack) as entries in another stack, each with its own padding and colour. */
+val Item.stacked
+    get() = listOf(Item(0, 0, 0, widgetId = widgetId, pad = pad, tint = tint)) + children
 
 /** [items] keeping only the widgets [valid] accepts; a stack loses the rest, and goes when none are left. */
 fun keepWidgets(items: List<Item>, valid: (Int) -> Boolean): List<Item> = items.mapNotNull {
@@ -113,9 +130,22 @@ fun restoredWidgets(items: List<Item>, provider: (Int) -> String?, canAdd: (Item
         // ponytail: a stack whose IDs are all gone comes back as its front widget's spot only; note each one's provider
         // if missed
         i.copy(pkg = "", cls = "", user = 0).withWidgets(ids)
-            ?: Item(i.page, i.x, i.y, i.w, i.h, i.pkg, i.cls, user = i.user, action = WIDGET_SLOT).takeIf {
-                noted != null && canAdd(it)
-            }
+            ?: Item(
+                    i.page,
+                    i.x,
+                    i.y,
+                    i.w,
+                    i.h,
+                    i.pkg,
+                    i.cls,
+                    user = i.user,
+                    action = WIDGET_SLOT,
+                    pad = i.pad,
+                    tint = i.tint,
+                )
+                .takeIf {
+                    noted != null && canAdd(it)
+                }
     }
 
 fun appKey(pkg: String, cls: String, user: Long) = "$pkg/$cls/$user"
@@ -139,6 +169,8 @@ fun Item.toJson(): JSONObject =
         .put("swipe", swipe)
         .put("swipeDown", swipeDown)
         .put("nightIcon", nightIcon)
+        .put("pad", pad)
+        .put("tint", tint)
         .put("children", JSONArray().apply { children.forEach { put(it.toJson()) } })
 
 /**
@@ -171,6 +203,8 @@ fun wellFormed(i: Item): Item? {
         w = i.w.coerceIn(1, MAX_CELL),
         h = i.h.coerceIn(1, MAX_CELL),
         children = kids,
+        pad = if (i.pad in 0..200) (i.pad + 12) / 25 * 25 else -1, // on the Padding slider's 25% steps
+        tint = i.tint.takeIf { Regex("#[0-9a-fA-F]{6}").matches(it) }.orEmpty(),
     )
 }
 
@@ -200,6 +234,8 @@ private fun itemFromJson(o: JSONObject): Item =
         o.str("swipe"),
         o.str("swipeDown"),
         o.str("nightIcon"),
+        o.optInt("pad", -1),
+        o.str("tint"),
     )
 
 /** The items of [a], each [wellFormed]: one that can't be read is dropped, not the whole list. */
@@ -851,6 +887,7 @@ val PASSING_STATE =
         "welcome",
         "welcomeStep",
         "welcomeImport",
+        "welcomePicks",
         "pendingWidget",
         "pendingSlot",
         "widgetToNow",

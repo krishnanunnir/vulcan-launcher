@@ -271,23 +271,16 @@ fun seedPalette(seed: Int, dark: Boolean, ov: Map<String, Int> = emptyMap()) =
         ov = ov,
     )
 
+/** The shades of each Android 12 system colour ramp: shade N is M3 tone 100 − N/10. */
+private val SHADES = intArrayOf(0, 10, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000)
+
 /**
- * Android 12+ wallpaper ("Material You") palette. Shade N of a system ramp is tone 100 − N/10; tones in between are
- * mixed.
+ * Android 12's system colour ids, one per shade (the platform's own constants: no name lookups on every recolor):
+ * accent1, accent2, accent3, neutral1 and neutral2.
  */
 @TargetApi(31)
-private fun systemPalette(c: Context, dark: Boolean, ov: Map<String, Int>): Palette {
-    val shades = intArrayOf(0, 10, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000)
-    fun ramp(ids: IntArray): (Int) -> Int {
-        val colors = ids.map(c::getColor)
-        return { t ->
-            val shade = (100 - t) * 10f
-            val i = shades.indexOfLast { it <= shade }.coerceIn(0, shades.size - 2)
-            blend(colors[i], colors[i + 1], ((shade - shades[i]) / (shades[i + 1] - shades[i])).coerceIn(0f, 1f))
-        }
-    }
-    // The platform's own constants, one per shade: no name lookups on every recolor.
-    val accent1 =
+private fun systemColorIds() =
+    listOf(
         intArrayOf(
             S.system_accent1_0,
             S.system_accent1_10,
@@ -302,8 +295,7 @@ private fun systemPalette(c: Context, dark: Boolean, ov: Map<String, Int>): Pale
             S.system_accent1_800,
             S.system_accent1_900,
             S.system_accent1_1000,
-        )
-    val accent2 =
+        ),
         intArrayOf(
             S.system_accent2_0,
             S.system_accent2_10,
@@ -318,8 +310,22 @@ private fun systemPalette(c: Context, dark: Boolean, ov: Map<String, Int>): Pale
             S.system_accent2_800,
             S.system_accent2_900,
             S.system_accent2_1000,
-        )
-    val neutral1 =
+        ),
+        intArrayOf(
+            S.system_accent3_0,
+            S.system_accent3_10,
+            S.system_accent3_50,
+            S.system_accent3_100,
+            S.system_accent3_200,
+            S.system_accent3_300,
+            S.system_accent3_400,
+            S.system_accent3_500,
+            S.system_accent3_600,
+            S.system_accent3_700,
+            S.system_accent3_800,
+            S.system_accent3_900,
+            S.system_accent3_1000,
+        ),
         intArrayOf(
             S.system_neutral1_0,
             S.system_neutral1_10,
@@ -334,8 +340,7 @@ private fun systemPalette(c: Context, dark: Boolean, ov: Map<String, Int>): Pale
             S.system_neutral1_800,
             S.system_neutral1_900,
             S.system_neutral1_1000,
-        )
-    val neutral2 =
+        ),
         intArrayOf(
             S.system_neutral2_0,
             S.system_neutral2_10,
@@ -350,9 +355,46 @@ private fun systemPalette(c: Context, dark: Boolean, ov: Map<String, Int>): Pale
             S.system_neutral2_800,
             S.system_neutral2_900,
             S.system_neutral2_1000,
-        )
-    return Palette(dark, ramp(accent1), ramp(accent2), ramp(neutral1), ramp(neutral2), ov = ov)
+        ),
+    )
+
+/**
+ * Android 12+ wallpaper ("Material You") palette. Shade N of a system ramp is tone 100 − N/10; tones in between are
+ * mixed.
+ */
+@TargetApi(31)
+private fun systemPalette(c: Context, dark: Boolean, ov: Map<String, Int>): Palette {
+    val ids = systemColorIds()
+    fun ramp(ids: IntArray): (Int) -> Int {
+        val colors = ids.map(c::getColor)
+        return { t ->
+            val shade = (100 - t) * 10f
+            val i = SHADES.indexOfLast { it <= shade }.coerceIn(0, SHADES.size - 2)
+            blend(colors[i], colors[i + 1], ((shade - SHADES[i]) / (SHADES[i + 1] - SHADES[i])).coerceIn(0f, 1f))
+        }
+    }
+    return Palette(dark, ramp(ids[0]), ramp(ids[1]), ramp(ids[3]), ramp(ids[4]), ov = ov)
 }
+
+/**
+ * The colours of Android 12's five system ramps (as [systemColorIds] orders them) rebuilt around [seed] the way
+ * [seedPalette] builds its ramps: what a widget recoloured from [seed] reads.
+ */
+fun seedWidgetTones(seed: Int): List<List<Int>> {
+    val r = seedPalette(seed, false).ramps
+    // shortcut: accent3 (tertiary) takes accent2's ramp, not M3's turned hue; upgrade if widgets' third colour looks
+    // off.
+    return listOf(r[0], r[1], r[1], r[2], r[3]).map { ramp -> SHADES.map { ramp(100 - it / 10) } }
+}
+
+/** A widget's Android 12 colour overrides from [seed], for AppWidgetHostView.setColorResources. */
+@TargetApi(31)
+fun seedWidgetColors(seed: Int) =
+    android.util.SparseIntArray().apply {
+        systemColorIds().zip(seedWidgetTones(seed)).forEach { (ids, tones) ->
+            ids.zip(tones).forEach { (i, c) -> put(i, c) }
+        }
+    }
 
 /**
  * AMOLED Black: always dark, the background pure black and cards a few tones above it, accents from [base] (the

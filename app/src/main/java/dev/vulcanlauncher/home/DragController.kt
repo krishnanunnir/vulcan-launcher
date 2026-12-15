@@ -30,10 +30,13 @@ import dev.vulcanlauncher.model.MAX_PAGES
 import dev.vulcanlauncher.model.editLayout
 import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.model.name
+import dev.vulcanlauncher.model.stacked
 import dev.vulcanlauncher.model.withWidgets
 import dev.vulcanlauncher.springScale
 import dev.vulcanlauncher.ui.confirm
+import dev.vulcanlauncher.ui.holdBuzz
 import dev.vulcanlauncher.ui.luminance
+import dev.vulcanlauncher.ui.onHold
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
@@ -421,7 +424,7 @@ class DragController(private val a: MainActivity) {
                         DragEvent.ACTION_DRAG_ENTERED -> {
                             cancelEdgeFlip()
                             look(true)
-                            performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                            tick()
                         }
                         DragEvent.ACTION_DRAG_EXITED -> look(false)
                         DragEvent.ACTION_DROP -> {
@@ -656,10 +659,7 @@ class DragController(private val a: MainActivity) {
     private fun addPageInPlace(page: CellLayout) {
         plusPage = null
         page.contentDescription = null
-        page.setOnLongClickListener {
-            a.homeMenus.homeOverview()
-            true
-        }
+        page.onHold { a.homeMenus.homeOverview() }
         page.foreground?.let { plus ->
             ValueAnimator.ofInt(255, 0).apply {
                 duration = 180
@@ -676,7 +676,7 @@ class DragController(private val a: MainActivity) {
         }
         a.editLayout(redraw = false) { it.addPage() } // the views are right already
         a.indicator.count = a.pages.size
-        page.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+        page.tick()
         addPlusPage()
         // Its card and "+" fade in; not the view's alpha, which the shrunk workspace sets on every layout.
         plusPage?.let { next ->
@@ -699,7 +699,7 @@ class DragController(private val a: MainActivity) {
     private fun overviewHold(i: Int) {
         val page = a.pages.getOrNull(i)
         if (page == null || page === plusPage || a.locked) return
-        page.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        page.holdBuzz()
         (dropBar.getChildAt(0) as TextView).text = a.getString(R.string.page_remove)
         dropBar.getChildAt(1).visibility = View.GONE
         dropBar.getChildAt(2).visibility = View.GONE
@@ -768,10 +768,7 @@ class DragController(private val a: MainActivity) {
     fun newPage(i: Int) =
         CellLayout(a, a.looks.cols * a.sub, a.looks.rows * a.sub, i).apply {
             setOnDragListener(dropListener(this))
-            setOnLongClickListener {
-                a.homeMenus.homeOverview()
-                true
-            }
+            onHold { a.homeMenus.homeOverview() }
             held = { a.items.filter { it !in a.views } }
         }
 
@@ -953,7 +950,8 @@ class DragController(private val a: MainActivity) {
             dropped = true
             a.editItems(redraw = false) {
                 it.remove(moving)
-                it[it.indexOf(onto)] = onto.withWidgets(onto.widgetIds + moving.widgetIds)!!
+                it[it.indexOf(onto)] =
+                    onto.withWidgets(onto.widgetIds + moving.widgetIds, onto.children + moving.stacked)!!
             }
             a.root.confirm()
             a.render()
@@ -972,7 +970,12 @@ class DragController(private val a: MainActivity) {
         // make a second one.
         val rest = a.detached(a.items, payload) ?: return false
         dropped = true
-        a.editLayout(redraw = false) { it.copy(items = rest + placed) }
+        // Where it was in the drawing order, so a widget sent to back stays behind what it overlaps; a new one goes on
+        // top.
+        val at = (payload as? Item)?.let(a.items::indexOf) ?: -1
+        a.editLayout(redraw = false) {
+            it.copy(items = rest.toMutableList().apply { add(if (at in 0..size) at else size, placed) })
+        }
         a.root.tick()
         if (placed.isShortcut) a.syncPins(placed.pkg, placed.user)
         a.render()

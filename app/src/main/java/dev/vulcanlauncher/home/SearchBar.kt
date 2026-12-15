@@ -14,6 +14,7 @@ import dev.vulcanlauncher.model.searchIconsOf
 import dev.vulcanlauncher.ui.SIGNAL
 import dev.vulcanlauncher.ui.blend
 import dev.vulcanlauncher.ui.housing
+import dev.vulcanlauncher.ui.onHold
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.symbol
@@ -40,6 +41,25 @@ fun MainActivity.searchBar(): View {
             addView(hosted, FrameLayout.LayoutParams(-1, height.toInt()))
         }
     }
+    val pill =
+        searchPill(height).apply {
+            onHold { searchBarMenu() }
+        }
+    // Swipe up from the bar is home's (HomeTouch pulls the drawer up); a tap or hold stays the pill's.
+    return FrameLayout(this).apply {
+        val p = (16 * dp).toInt()
+        // Room under the pill for its shadow.
+        setPadding(p, p / 2, p, (10 * dp).toInt())
+        clipToPadding = false
+        addView(pill, FrameLayout.LayoutParams(-1, height.toInt()))
+    }
+}
+
+/**
+ * Vulcan's search pill, [height] tall, as Search bar's style and colour draw it: a tap opens the drawer's search, its
+ * mic voice search. Home's bar and the Now page's search card.
+ */
+fun MainActivity.searchPill(height: Float): LinearLayout {
     val system = looks.str("searchColor") == "system"
     val color = themed("searchColor", m3.surface)
     val alpha = Color.alpha(color)
@@ -60,68 +80,55 @@ fun MainActivity.searchBar(): View {
             else -> height / 2
         }
     val key = 40 * dp
-    val pill =
-        LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            if (translucent) {
-                background = rounded(color, radius, if (alpha < 40) 0x33FFFFFF else 0, dp)
-                elevation = 0f
-            } else {
-                housing(this, radius, color)
-                elevation = 6 * dp
-            }
-            background = pressable(background, radius, ink)
-            // The logo and the buttons at the end, as Nova's search bar (searchIcons, T1-10).
-            val (logo, buttons) = searchIconsOf(looks.str("searchIcons"))
-            setPadding((18 * dp).toInt(), 0, ((if (buttons.isEmpty()) 18 else 6) * dp).toInt(), 0)
-            when (logo) {
-                "search" -> symbol("search", ink, 22f)
-                "vulcan" -> VulcanMark(ink, (26 * dp).toInt(), (18 * dp).toInt())
-                else -> null
-            }?.let { mark ->
-                addView(
-                    ImageView(context).apply { setImageDrawable(mark) },
-                    LinearLayout.LayoutParams(-2, -2).apply { marginEnd = (14 * dp).toInt() },
-                )
-            }
-            addView(
-                text(getString(R.string.search), 15f, ink2).apply {
-                    setSingleLine()
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                },
-                LinearLayout.LayoutParams(0, -2, 1f),
-            )
-            val wellColor =
-                when {
-                    system -> m3.well
-                    translucent -> (ink and 0xFFFFFF) or ((maxOf(alpha / 6, 28)) shl 24)
-                    else -> blend(color, Color.BLACK, if (light) 0.07f else 0.3f)
-                }
-            for ((i, b) in buttons.withIndex()) addView(
-                ImageView(context).apply {
-                    setImageDrawable(symbol(ACTION_SYMBOLS[b] ?: "bolt", ink, 20f))
-                    contentDescription = actionName(b)
-                    scaleType = ImageView.ScaleType.CENTER
-                    background = pressable(well(minOf(radius, key / 2), wellColor), minOf(radius, key / 2), ink)
-                    setOnClickListener { homeMenus.perform(b) }
-                },
-                LinearLayout.LayoutParams(key.toInt(), key.toInt()).apply {
-                    if (i > 0) marginStart = (6 * dp).toInt()
-                },
-            )
-            setOnClickListener { homeMenus.perform("search") }
-            setOnLongClickListener {
-                searchBarMenu()
-                true
-            }
+    return LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        if (translucent) {
+            background = rounded(color, radius, if (alpha < 40) 0x33FFFFFF else 0, dp)
+            elevation = 0f
+        } else {
+            housing(this, radius, color)
+            elevation = 6 * dp
         }
-    // Swipe up from the bar is home's (HomeTouch pulls the drawer up); a tap or hold stays the pill's.
-    return FrameLayout(this).apply {
-        val p = (16 * dp).toInt()
-        // Room under the pill for its shadow.
-        setPadding(p, p / 2, p, (10 * dp).toInt())
-        clipToPadding = false
-        addView(pill, FrameLayout.LayoutParams(-1, height.toInt()))
+        background = pressable(background, radius, ink)
+        // The logo and the buttons at the end, as Nova's search bar (searchIcons, T1-10).
+        val (logo, buttons) = searchIconsOf(looks.str("searchIcons"))
+        setPadding((18 * dp).toInt(), 0, ((if (buttons.isEmpty()) 18 else 6) * dp).toInt(), 0)
+        when (logo) {
+            "search" -> symbol("search", ink, 22f)
+            "vulcan" -> VulcanMark(ink, (26 * dp).toInt(), (18 * dp).toInt())
+            else -> null
+        }?.let { mark ->
+            addView(
+                ImageView(context).apply { setImageDrawable(mark) },
+                LinearLayout.LayoutParams(-2, -2).apply { marginEnd = (14 * dp).toInt() },
+            )
+        }
+        addView(
+            text(getString(R.string.search), 15f, ink2).apply {
+                setSingleLine()
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            },
+            LinearLayout.LayoutParams(0, -2, 1f),
+        )
+        val wellColor =
+            when {
+                system -> m3.well
+                translucent -> (ink and 0xFFFFFF) or ((maxOf(alpha / 6, 28)) shl 24)
+                else -> blend(color, Color.BLACK, if (light) 0.07f else 0.3f)
+            }
+        for ((i, b) in buttons.withIndex()) addView(
+            ImageView(context).apply {
+                setImageDrawable(symbol(ACTION_SYMBOLS[b] ?: "bolt", ink, 20f))
+                contentDescription = actionName(b)
+                scaleType = ImageView.ScaleType.CENTER
+                background = pressable(well(minOf(radius, key / 2), wellColor), minOf(radius, key / 2), ink)
+                setOnClickListener { homeMenus.perform(b) }
+            },
+            LinearLayout.LayoutParams(key.toInt(), key.toInt()).apply {
+                if (i > 0) marginStart = (6 * dp).toInt()
+            },
+        )
+        setOnClickListener { homeMenus.perform("search") }
     }
 }
 

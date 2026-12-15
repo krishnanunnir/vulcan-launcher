@@ -18,6 +18,24 @@ fun overlaps(ax: Int, ay: Int, aw: Int, ah: Int, bx: Int, by: Int, bw: Int, bh: 
     ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah
 
 /**
+ * Whether another item on [item]'s page that shares its cells draws over it (true) or under it (false); null when none
+ * shares them. Home draws a page's items in list order, the last on top.
+ */
+fun drawnUnder(items: List<Item>, item: Item): Boolean? {
+    val at = items.indexOf(item)
+    val sharing =
+        items.indices.filter { i ->
+            val o = items[i]
+            i != at && o.page == item.page && overlaps(item.x, item.y, item.w, item.h, o.x, o.y, o.w, o.h)
+        }
+    return if (sharing.isEmpty()) null else sharing.any { it > at }
+}
+
+/** [items] with [item] moved last, so it draws over the others ([front]), or first, under them. */
+fun restacked(items: List<Item>, item: Item, front: Boolean): List<Item> =
+    (items - item).let { if (front) it + item else listOf(item) + it }
+
+/**
  * A grid span set up for portrait, scaled to the screen's current length [now] along that axis ([portrait] is that
  * axis's length in portrait), so landscape cells keep their portrait size instead of stretching.
  */

@@ -524,6 +524,7 @@ private fun SettingsActivity.gestureGlyphDrawable(key: String, color: Int): Draw
                 c.drawRoundRect(RectF(4.5f * s, 7.5f * s, 19.5f * s, 16.5f * s), 4.5f * s, 4.5f * s, stroke)
                 c.drawCircle(12f * s, 12f * s, 1.8f * s, fill)
             }
+            "longMenu" -> for (y in floatArrayOf(7f, 12f, 17f)) c.drawLine(5f * s, y * s, 19f * s, y * s, stroke)
             "g_swipeUp" -> arrow(12f, 19.5f, 12f, 4.5f, 4.8f)
             "g_swipeDown" -> arrow(12f, 4.5f, 12f, 19.5f, 4.8f)
             "g_swipeLeft" -> arrow(19.5f, 12f, 4.5f, 12f, 4.8f)

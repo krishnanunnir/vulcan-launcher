@@ -337,8 +337,8 @@ abstract class VulcanActivity : Activity() {
     }
 
     /**
-     * [folder]: a folder's swipe, which may also open the folder itself (listed last, "folder"). [shortcut]: offer app
-     * shortcuts.
+     * [folder]: a folder's swipe, which may also open its first item ("first") or the folder itself (listed last,
+     * "folder"). [shortcut]: offer app shortcuts.
      */
     fun pickAction(title: String, folder: Boolean = false, shortcut: Boolean = true, onPicked: (String) -> Unit) {
         val extra =
@@ -356,6 +356,7 @@ abstract class VulcanActivity : Activity() {
                 },
                 Triple("globe", R.string.open_website_item) { askWebsiteUrl(onPicked = onPicked) },
                 if (shortcut) Triple("link", R.string.app_shortcut_item) { pickShortcut(onPicked) } else null,
+                if (folder) Triple("apps", R.string.action_first_in_folder) { onPicked("first") } else null,
                 if (folder) Triple("folder", R.string.action_open_folder) { onPicked("folder") } else null,
             )
         val rows =

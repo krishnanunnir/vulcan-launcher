@@ -38,7 +38,9 @@ import dev.vulcanlauncher.settings.appSwitches
 import dev.vulcanlauncher.settings.askName
 import dev.vulcanlauncher.settings.moveItem
 import dev.vulcanlauncher.ui.Palette
+import dev.vulcanlauncher.ui.holdBuzz
 import dev.vulcanlauncher.ui.iconButton
+import dev.vulcanlauncher.ui.onHold
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.symbol
@@ -74,9 +76,37 @@ fun nowOrder(saved: String?, custom: List<String> = emptyList()): List<String> =
 /** data key: the Now page's own cards, as items: one widget, or an item holding a row of apps as its children. */
 const val NOW_CUSTOM = "nowCustom"
 
+/** [Item.action] of the search bar card in [NOW_CUSTOM], and its id in the card order: there's only ever one. */
+const val NOW_SEARCH = "search"
+
+/** data key: the media card shows one line ("on"). */
+const val NOW_MEDIA_COMPACT = "nowMediaCompact"
+
+/** data key: apps whose media the media card doesn't show, as "pkg,pkg". */
+const val NOW_MEDIA_HIDDEN = "nowMediaHidden"
+
+/** data key: apps pinned to the front of the Frequently used card, as "key,key" in their order. */
+const val NOW_PINNED = "nowPinned"
+
+/** How many apps the Frequently used card holds, pinned ones included. */
+const val NOW_APPS_MAX = 8
+
+/** A comma list as data keys keep them. */
+fun csv(s: String?) = s.orEmpty().split(',').filter { it.isNotEmpty() }
+
+/** The Frequently used card: the [pinned] apps first in their order, then the most used of [frequent], [max] in all. */
+fun <T> nowApps(pinned: List<T>, frequent: List<T>, max: Int = NOW_APPS_MAX) = (pinned + frequent).distinct().take(max)
+
+/** [list] with [key] moved [by] places (-1 left, 1 right); as it was when that's past an end. */
+fun <T> movedBy(list: List<T>, key: T, by: Int): List<T> = list.indexOf(key).let { moveItem(list, it, it + by) }
+
 /** A card's id in the card order. Cards aren't edited, only added and removed, so their content names them. */
 fun nowCardId(card: Item) =
-    if (card.isWidget) "w${card.widgetId}" else "a" + card.children.joinToString(",") { it.appKey }.hashCode()
+    when {
+        card.action == NOW_SEARCH -> NOW_SEARCH
+        card.isWidget -> "w${card.widgetId}"
+        else -> "a" + card.children.joinToString(",") { it.appKey }.hashCode()
+    }
 
 fun MainActivity.nowCards(): List<Item> = runCatching {
     itemsFromJson(store.data.getString(NOW_CUSTOM, null) ?: "[]")
@@ -98,13 +128,27 @@ const val NOW_CARD_MIN = 48
 fun nowCardSteps(dp: Float, minDp: Int) =
     maxOf((dp / NOW_CARD_STEP).roundToInt(), (minDp + NOW_CARD_STEP - 1) / NOW_CARD_STEP)
 
-/** Adds a card of apps picked from a list, or of a widget (through the widget picker, see placeWidget). */
+/**
+ * Adds a card of apps picked from a list, of a widget (through the widget picker, see placeWidget), or the search bar
+ * (once).
+ */
 fun MainActivity.addNowCard() {
+    val search = nowCards().none { it.action == NOW_SEARCH }
+    val names =
+        listOfNotNull(R.string.now_card_apps, R.string.now_card_widget, R.string.sec_search_bar.takeIf { search })
     sheet()
         .setTitle(R.string.now_add_card)
-        .setItems(arrayOf(getString(R.string.now_card_apps), getString(R.string.now_card_widget))) { _, which ->
+        .setItems(names.map(::getString).toTypedArray()) { _, which ->
             if (which == 1) {
                 widgetFlow.pickWidget(toNow = true)
+                return@setItems
+            }
+            // Under the clock, where Nova's sits; it moves as any card.
+            if (which == 2) {
+                val order = nowOrder(store.data.getString(NOW_ORDER, null), nowCards().map(::nowCardId))
+                saveNowCards(nowCards() + Item(0, 0, 0, action = NOW_SEARCH))
+                store.data.edit().putString(NOW_ORDER, (listOf(NOW_SEARCH) + order).joinToString(",")).apply()
+                reopenNow()
                 return@setItems
             }
             // As Nova's new drawer tab: name it, then tick its apps in the same list (icons, search) drawer groups use.
@@ -211,25 +255,36 @@ private fun MainActivity.buildNow(): NowPanel {
         }
     // M3 filled cards on a translucent surface.
     /**
-     * Cards of your own, to their menu: held and let go without dragging, they offer Resize (widgets) and Remove, as
-     * Nova's widgets.
+     * Cards with a menu: held and let go without dragging, they offer it (Resize and Remove on your own cards, as
+     * Nova's widgets).
      */
     val menus = HashMap<View, List<Triple<String, String, () -> Unit>>>()
-    fun card(title: String, body: View, onRemove: (() -> Unit)? = null, onResize: (() -> Unit)? = null): View =
+    /**
+     * A card's body that is a button itself (it opens something), which a hold should still move or open the menu of.
+     */
+    val holdsToo = HashSet<View>()
+    fun entry(symbol: String, label: String, run: () -> Unit) = Triple(symbol, label, run)
+    fun card(title: String?, body: View, menu: List<Triple<String, String, () -> Unit>> = emptyList()): View =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = rounded(m3.surfaceContainer, 24 * dp)
-            setPadding(pad + pad / 4, pad, pad + pad / 4, pad + pad / 4)
-            addView(text(title, 14f, m3.primary, medium = true).apply { setPadding(0, 0, 0, pad * 3 / 4) })
+            if (title == null) setPadding(pad, pad / 2, pad, pad / 2)
+            else {
+                setPadding(pad + pad / 4, pad, pad + pad / 4, pad + pad / 4)
+                addView(text(title, 14f, m3.primary, medium = true).apply { setPadding(0, 0, 0, pad * 3 / 4) })
+            }
             addView(body)
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = pad * 3 / 4 }
-            if (onRemove != null)
-                menus[this] =
-                    listOfNotNull(
-                        onResize?.let { Triple("resize", getString(R.string.resize), it) },
-                        Triple("close", getString(R.string.remove), onRemove),
-                    )
+            if (menu.isNotEmpty()) menus[this] = menu
         }
+    // At the finger, as home's hold menu: a card is as wide as the page, so its own rect put the menu at the left edge.
+    fun menuAtFinger(menu: List<Triple<String, String, () -> Unit>>) {
+        val x = lastDown.x.toInt()
+        val y = lastDown.y.toInt()
+        homeMenus.showMenu(android.graphics.Rect(x, y, x, y), narrow = true) {
+            with(homeMenus) { addActions(menu, 4, emptySet()) }
+        }
+    }
     fun text(s: CharSequence, size: Float = 15f) = text(s, size, m3.onSurface)
     fun action(label: String, onClick: () -> Unit) =
         LinearLayout(this).apply { addView(tonalButton(label, m3, onClick)) }
@@ -270,92 +325,132 @@ private fun MainActivity.buildNow(): NowPanel {
             getSystemService(MediaSessionManager::class.java)
                 .getActiveSessions(ComponentName(this, BadgeService::class.java))
         }
-        val c = sessions.getOrNull()?.firstOrNull()
-        return card(
-            getString(R.string.now_media),
-            when {
-                sessions.isFailure ->
-                    action(getString(R.string.now_notification_access)) {
-                        runCatching {
-                            startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                        }
+        if (sessions.isFailure)
+            return card(
+                getString(R.string.now_media),
+                action(getString(R.string.now_notification_access)) {
+                    runCatching {
+                        startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                     }
-                c == null -> return null
-                else ->
-                    LinearLayout(this).apply {
-                        gravity = Gravity.CENTER_VERTICAL
-                        val md = c.metadata
-                        md?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART)?.let { art ->
-                            addView(
-                                ImageView(context).apply {
-                                    setImageBitmap(art)
-                                    scaleType = ImageView.ScaleType.CENTER_CROP
-                                    background = rounded(m3.surfaceHigh, 12 * dp)
-                                    clipToOutline = true
-                                },
-                                LinearLayout.LayoutParams((56 * dp).toInt(), (56 * dp).toInt()).apply {
-                                    marginEnd = pad
-                                },
-                            )
+                },
+            )
+        val hidden = csv(store.data.getString(NOW_MEDIA_HIDDEN, null))
+        val c = sessions.getOrNull()?.firstOrNull { it.packageName !in hidden } ?: return null
+        // One line, as Nova's compact card: the song, and play/pause only.
+        val compact = store.data.getString(NOW_MEDIA_COMPACT, null) == "on"
+        val md = c.metadata
+        val title = md?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE)
+        val artist = md?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST).orEmpty()
+        val art = (if (compact) 32 * dp else 56 * dp).toInt()
+        val body =
+            LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                md?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART)?.let { bitmap ->
+                    addView(
+                        ImageView(context).apply {
+                            setImageBitmap(bitmap)
+                            scaleType = ImageView.ScaleType.CENTER_CROP
+                            background = rounded(m3.surfaceHigh, (if (compact) 8 else 12) * dp)
+                            clipToOutline = true
+                        },
+                        LinearLayout.LayoutParams(art, art).apply { marginEnd = if (compact) pad * 3 / 4 else pad },
+                    )
+                }
+                addView(
+                    LinearLayout(context).apply {
+                        orientation = if (compact) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+                        gravity = if (compact) Gravity.CENTER_VERTICAL else Gravity.NO_GRAVITY
+                        addView(
+                            text(title ?: getString(R.string.now_playing), if (compact) 15f else 16f).apply {
+                                maxLines = 1
+                                ellipsize = android.text.TextUtils.TruncateAt.END
+                            },
+                        )
+                        addView(
+                            text(artist, 14f).apply {
+                                maxLines = 1
+                                ellipsize = android.text.TextUtils.TruncateAt.END
+                                setTextColor(m3.onSurfaceVariant)
+                                if (compact) setPadding(pad / 2, 0, 0, 0)
+                            },
+                        )
+                    },
+                    LinearLayout.LayoutParams(0, -2, 1f),
+                )
+                val playing = c.playbackState?.state == PlaybackState.STATE_PLAYING
+                if (!compact)
+                    addView(
+                        iconButton("prev", getString(R.string.media_previous), m3.onSurfaceVariant) {
+                            c.transportControls.skipToPrevious()
+                        },
+                    )
+                // The play/pause button is the card's filled primary action.
+                val button = ((if (compact) 40 else 48) * dp).toInt()
+                addView(
+                    ImageView(context).apply {
+                        // The player reports its new state later than the tap, so the button follows the tap, not the
+                        // player.
+                        var on = playing
+                        fun show() {
+                            setImageDrawable(symbol(if (on) "pause" else "play", m3.onPrimary))
+                            contentDescription = getString(if (on) R.string.media_pause else R.string.media_play)
                         }
-                        addView(
-                            LinearLayout(context).apply {
-                                orientation = LinearLayout.VERTICAL
-                                addView(
-                                    text(
-                                            md?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE)
-                                                ?: getString(R.string.now_playing),
-                                            16f,
-                                        )
-                                        .apply { maxLines = 1 },
-                                )
-                                addView(
-                                    text(md?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST) ?: "", 14f)
-                                        .apply {
-                                            maxLines = 1
-                                            setTextColor(m3.onSurfaceVariant)
-                                        },
-                                )
-                            },
-                            LinearLayout.LayoutParams(0, -2, 1f),
-                        )
-                        val playing = c.playbackState?.state == PlaybackState.STATE_PLAYING
-                        addView(
-                            iconButton("prev", getString(R.string.media_previous), m3.onSurfaceVariant) {
-                                c.transportControls.skipToPrevious()
-                            },
-                        )
-                        // The play/pause button is the card's filled primary action.
-                        addView(
-                            ImageView(context).apply {
-                                // The player reports its new state later than the tap, so the button follows the tap,
-                                // not the player.
-                                var on = playing
-                                fun show() {
-                                    setImageDrawable(symbol(if (on) "pause" else "play", m3.onPrimary))
-                                    contentDescription =
-                                        getString(if (on) R.string.media_pause else R.string.media_play)
-                                }
-                                show()
-                                scaleType = ImageView.ScaleType.CENTER
-                                background = pressable(rounded(m3.primary, 24 * dp), 24 * dp, m3.onPrimary)
-                                setOnClickListener {
-                                    if (on) c.transportControls.pause() else c.transportControls.play()
-                                    on = !on
-                                    show()
-                                }
-                            },
-                            LinearLayout.LayoutParams((48 * dp).toInt(), (48 * dp).toInt()),
-                        )
-                        addView(
-                            iconButton("next", getString(R.string.media_next), m3.onSurfaceVariant) {
-                                c.transportControls.skipToNext()
-                            },
-                        )
-                        setOnClickListener { c.sessionActivity?.let { runCatching { it.sendAllowed() } } }
-                    }
-            },
-        )
+                        show()
+                        scaleType = ImageView.ScaleType.CENTER
+                        background = pressable(rounded(m3.primary, button / 2f), button / 2f, m3.onPrimary)
+                        setOnClickListener {
+                            if (on) c.transportControls.pause() else c.transportControls.play()
+                            on = !on
+                            show()
+                        }
+                    },
+                    LinearLayout.LayoutParams(button, button),
+                )
+                if (!compact)
+                    addView(
+                        iconButton("next", getString(R.string.media_next), m3.onSurfaceVariant) {
+                            c.transportControls.skipToNext()
+                        },
+                    )
+                setOnClickListener { c.sessionActivity?.let { runCatching { it.sendAllowed() } } }
+            }
+        holdsToo += body
+        val song = listOfNotNull(title, artist.ifEmpty { null })
+        val app = runCatching {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(c.packageName, 0))
+        }
+            .getOrDefault(c.packageName)
+        // Nova's Search and Share buttons, kept in the hold menu so the card keeps its three controls.
+        val menu = buildList {
+            add(
+                entry("resize", getString(if (compact) R.string.now_media_full else R.string.now_media_compact)) {
+                    store.data
+                        .edit()
+                        .apply { if (compact) remove(NOW_MEDIA_COMPACT) else putString(NOW_MEDIA_COMPACT, "on") }
+                        .apply()
+                    reopenNow()
+                },
+            )
+            if (title != null) {
+                add(entry("search", getString(R.string.search)) { webSearch(song.joinToString(" ")) })
+                add(
+                    entry("share", getString(R.string.share)) {
+                        val send =
+                            Intent(Intent.ACTION_SEND)
+                                .setType("text/plain")
+                                .putExtra(Intent.EXTRA_TEXT, song.joinToString(" – "))
+                        runCatching { startActivity(Intent.createChooser(send, null)) }
+                    },
+                )
+            }
+            add(
+                entry("hide", getString(R.string.now_media_hide, app)) {
+                    store.data.edit().putString(NOW_MEDIA_HIDDEN, (hidden + c.packageName).joinToString(",")).apply()
+                    reopenNow()
+                },
+            )
+        }
+        return card(if (compact) null else getString(R.string.now_media), body, menu)
     }
 
     fun calendar(): View? {
@@ -492,12 +587,38 @@ private fun MainActivity.buildNow(): NowPanel {
         if (!looks.on("nowApps")) return null
         val counts = launches()
         val hidden = repo.spaces.hidden
-        val top =
-            repo.apps.values
-                .filter { counts.optInt(it.key) > 0 && repo.spaces.shows(it, Surface.SUGGEST, hidden) }
-                .sortedByDescending { counts.optInt(it.key) }
-                .take(8)
+        fun shows(key: String) = repo.apps[key]?.let { repo.spaces.shows(it, Surface.SUGGEST, hidden) } == true
+        // Pins of apps since uninstalled or hidden drop out, here and at the next pin edit.
+        val pins = csv(store.data.getString(NOW_PINNED, null)).filter(::shows)
+        val frequent = repo.apps.keys.filter { counts.optInt(it) > 0 && shows(it) }.sortedByDescending(counts::optInt)
+        val top = nowApps(pins, frequent).mapNotNull(repo.apps::get)
         if (top.isEmpty()) return null
+        fun pin(keys: List<String>) {
+            store.data.edit().putString(NOW_PINNED, keys.joinToString(",")).apply()
+            reopenNow()
+        }
+        // As Nova's pinned row: pinned apps lead, in the order you give them; frequent ones fill the rest.
+        fun appMenu(app: dev.vulcanlauncher.model.App) = buildList {
+            val at = pins.indexOf(app.key)
+            if (at < 0) {
+                if (pins.size < NOW_APPS_MAX) add(entry("pin", getString(R.string.now_pin)) { pin(pins + app.key) })
+            } else {
+                // The row runs right to left in a right-to-left language: there, left is later in the list.
+                val left = if (resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) 1 else -1
+                if (at + left in pins.indices)
+                    add(entry("back", getString(R.string.move_left)) { pin(movedBy(pins, app.key, left)) })
+                if (at - left in pins.indices)
+                    add(entry("right", getString(R.string.move_right)) { pin(movedBy(pins, app.key, -left)) })
+                add(entry("pin", getString(R.string.now_unpin)) { pin(pins - app.key) })
+            }
+            add(
+                entry("info", getString(R.string.app_info)) {
+                    runCatching {
+                        launcherApps.startAppDetailsActivity(app.info.componentName, app.info.user, null, null)
+                    }
+                },
+            )
+        }
         return card(
             getString(R.string.now_frequent),
             LinearLayout(this).apply {
@@ -512,7 +633,10 @@ private fun MainActivity.buildNow(): NowPanel {
                                 badgeStyle(),
                                 repo.badgeKey(app.pkg, app.serial),
                             )
-                            .apply { setOnClickListener { v -> launch(app, v) } },
+                            .apply {
+                                setOnClickListener { v -> launch(app, v) }
+                                onHold { whenTouchEnds { up -> if (up) menuAtFinger(appMenu(app)) } }
+                            },
                         LinearLayout.LayoutParams(0, (st.sizePx + 16 * dp).toInt(), 1f),
                     )
                 }
@@ -527,11 +651,31 @@ private fun MainActivity.buildNow(): NowPanel {
             .also { if (it.size != nowCards().size) saveNowCards(it) }
     fun custom(c: Item): View? {
         // Picked from the card's menu, so no second question: as Nova's, and as a home widget's Remove.
-        val remove = {
-            saveNowCards(nowCards().filter { nowCardId(it) != nowCardId(c) })
-            if (c.isWidget) host.deleteAppWidgetId(c.widgetId)
-            reopenNow()
-        }
+        val remove =
+            entry("close", getString(R.string.remove)) {
+                saveNowCards(nowCards().filter { nowCardId(it) != nowCardId(c) })
+                if (c.isWidget) host.deleteAppWidgetId(c.widgetId)
+                reopenNow()
+            }
+        // Home's search bar in the Now page's colours, without a card around it; a tap opens the drawer's search.
+        if (c.action == NOW_SEARCH)
+            return LinearLayout(this).apply {
+                val pill =
+                    searchPill(52 * dp).apply {
+                        setOnClickListener {
+                            closeOverlay(animate = false)
+                            homeMenus.perform("search")
+                        }
+                    }
+                addView(pill, LinearLayout.LayoutParams(-1, (52 * dp).toInt()))
+                // Room for the pill's shadow, as home's bar: below it, and out into the page's side padding.
+                setPadding(0, 0, 0, pad * 3 / 4)
+                clipToPadding = false
+                clipChildren = false
+                list.clipChildren = false
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = pad / 4 }
+                menus[this] = listOf(remove)
+            }
         if (c.isWidget) {
             val info = awm.getAppWidgetInfo(c.widgetId) ?: return null
             val frame = widgetFlow.widgetView(c) ?: return null
@@ -540,7 +684,11 @@ private fun MainActivity.buildNow(): NowPanel {
                     -1,
                     if (c.h > 1) (c.h * NOW_CARD_STEP * dp).toInt() else maxOf(info.minHeight, (64 * dp).toInt()),
                 )
-            return card(info.loadLabel(packageManager), frame, remove) { resizeNowCard(c, info, frame) }
+            return card(
+                info.loadLabel(packageManager).toString(),
+                frame,
+                listOf(entry("resize", getString(R.string.resize)) { resizeNowCard(c, info, frame) }, remove),
+            )
         }
         val shownApps = c.children.mapNotNull { child -> resolve(child)?.let { child to it } }
         if (shownApps.isEmpty()) return null
@@ -573,7 +721,7 @@ private fun MainActivity.buildNow(): NowPanel {
                 }
             }
         // Cards from before they were named take their first app's name.
-        return card(c.label.ifEmpty { shownApps[0].second.first.toString() }, rows, remove)
+        return card(c.label.ifEmpty { shownApps[0].second.first.toString() }, rows, listOf(remove))
     }
 
     val order = nowOrder(store.data.getString(NOW_ORDER, null), cards.map(::nowCardId))
@@ -619,28 +767,14 @@ private fun MainActivity.buildNow(): NowPanel {
             // However the hold ends, even when the view that fired it never sees the release (a widget's frame, #105).
             whenTouchEnds { up ->
                 reorder.release(up)
-                // At the finger, as home's hold menu: a card is as wide as the page, so its own rect put the menu at
-                // the left edge.
-                if (up && menuOnUp)
-                    menus[v]?.let { m ->
-                        homeMenus.showMenu(
-                            android.graphics.Rect(
-                                lastDown.x.toInt(),
-                                lastDown.y.toInt(),
-                                lastDown.x.toInt(),
-                                lastDown.y.toInt(),
-                            ),
-                            narrow = true,
-                        ) {
-                            with(homeMenus) { addActions(m, 4, emptySet()) }
-                        }
-                    }
+                if (up && menuOnUp) menus[v]?.let(::menuAtFinger)
                 menuOnUp = false
             }
-            shown.size > 1 || menuOnUp
+            (shown.size > 1 || menuOnUp).also { taken -> if (taken) it.holdBuzz() }
         }
-        listOf(v, (v as LinearLayout).getChildAt(0)).forEach {
+        listOfNotNull(v, (v as LinearLayout).getChildAt(0), v.getChildAt(1)?.takeIf { it in holdsToo }).forEach {
             it.setOnTouchListener(hold)
+            it.isHapticFeedbackEnabled = false // start buzzes, as Haptic feedback says
             it.setOnLongClickListener(start)
         }
         // Holding the widget itself, the obvious place, opens the same menu (#105): the widget takes the DOWN, so its
@@ -648,6 +782,7 @@ private fun MainActivity.buildNow(): NowPanel {
         // fired.
         (v.getChildAt(1) as? WidgetFrame)?.let { f ->
             f.setOnTouchListener(hold)
+            f.isHapticFeedbackEnabled = false
             f.setOnLongClickListener {
                 downY = f.downRawY
                 start.onLongClick(it)

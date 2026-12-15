@@ -115,7 +115,10 @@ private val LAUNCH_ANIM_INFO =
 
 private fun SettingsActivity.lookChoiceLabel(c: Choice, value: String): String {
     if (customCorners(value) != null) return getString(R.string.shape_custom)
-    if (c.isSchedule) scheduleName(value)?.let { return it }
+    if (c.isSchedule)
+        scheduleName(value)?.let {
+            return it
+        }
     val i = c.values.indexOf(value).coerceAtLeast(0)
     return choiceName(c, i)
 }
@@ -1191,6 +1194,7 @@ private fun SettingsActivity.resetCustomIcons() {
     if (pkgs.isNotEmpty()) h.repo.loadApps(pkgs)
     h.drawerOrNull?.invalidate()
     h.stale = true
+}
 
 /** The Custom tile of the shape grid, drawn as this shape until a custom shape is chosen. */
 private const val CUSTOM_TILE = "custom:r50,c20,r50,c20"

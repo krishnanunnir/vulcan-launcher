@@ -9,6 +9,7 @@ import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -30,8 +31,10 @@ import dev.vulcanlauncher.model.restoredWidgets
 import dev.vulcanlauncher.model.withWidgets
 import dev.vulcanlauncher.ui.legend
 import dev.vulcanlauncher.ui.listItem
+import dev.vulcanlauncher.ui.onHold
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.searchField
+import dev.vulcanlauncher.ui.seedWidgetColors
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import kotlin.math.ceil
@@ -81,23 +84,32 @@ class WidgetFlow(private val a: MainActivity) {
     /** Forgets the kept views of every widget not in [ids]. */
     fun keepViews(ids: Set<Int>) {
         widgetFrames.keys.retainAll(ids)
+        tints.keys.retainAll(ids)
     }
+
+    /** The colour each kept widget view was last recoloured from ("" the phone's), so it's redrawn only on a change. */
+    private val tints = HashMap<Int, String>()
 
     fun widgetView(item: Item): View? {
         val info = a.awm.getAppWidgetInfo(item.widgetId) ?: return null
-        // Android's own widget padding, scaled by Widget padding (0–200%, as Lawnchair; #121). Changing it rebuilds
-        // home.
-        return hostFrame(item.widgetId, info, a.looks.int("widgetPadding") / 100f)
+        // Android's own widget padding, scaled by the widget's own Padding or else Widget padding (0–200%, as
+        // Lawnchair; #121).
+        val pad = if (item.pad >= 0) item.pad else a.looks.int("widgetPadding")
+        return hostFrame(item.widgetId, info, pad / 100f, item.tint)
     }
 
-    /** The frame holding widget [id]'s view, made once and reused; [pad] scales Android's own widget padding. */
+    /**
+     * The frame holding widget [id]'s view, made once and reused; [pad] scales Android's own widget padding, and [tint]
+     * ("" for the phone's) recolours it on Android 12+.
+     */
     @Suppress("DEPRECATION")
-    private fun hostFrame(id: Int, info: AppWidgetProviderInfo, pad: Float): WidgetFrame? {
+    private fun hostFrame(id: Int, info: AppWidgetProviderInfo, pad: Float, tint: String = ""): WidgetFrame? {
         // A frame that was in a stack still sits in it, moved aside or hidden.
         widgetFrames[id]?.let {
             (it.parent as? ViewGroup)?.removeView(it)
             it.translationX = 0f
             it.visibility = View.VISIBLE
+            (it.getChildAt(0) as? AppWidgetHostView)?.let { hv -> style(id, hv, info, pad, tint) }
             return it
         }
         // A widget whose view can't be made leaves its cells empty this time; it must not take home down.
@@ -108,7 +120,8 @@ class WidgetFlow(private val a: MainActivity) {
                 }
                 .getOrNull() ?: return null
         val d = AppWidgetHostView.getDefaultPaddingForWidget(a, info.provider, null)
-        hv.setPadding((d.left * pad).toInt(), (d.top * pad).toInt(), (d.right * pad).toInt(), (d.bottom * pad).toInt())
+        tints.remove(id) // a new view has the phone's colours
+        style(id, hv, info, pad, tint)
         hv.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
             if (r - l != or - ol || b - t != ob - ot) {
                 // On initial layout (0 -> size), AppWidgetHostView already inflated its cached RemoteViews for the
@@ -121,6 +134,35 @@ class WidgetFlow(private val a: MainActivity) {
         }
         roundCorners(hv, a.looks.int("widgetRadius") * a.dp)
         return WidgetFrame(a).apply { addView(hv) }.also { widgetFrames[id] = it }
+    }
+
+    /** Shows [item]'s widget with [pct] percent of Android's padding, before it is saved. */
+    fun previewPadding(item: Item, pct: Int) {
+        val hv = widgetFrames[item.widgetId]?.getChildAt(0) as? AppWidgetHostView ?: return
+        val info = a.awm.getAppWidgetInfo(item.widgetId) ?: return
+        style(item.widgetId, hv, info, pct / 100f, item.tint)
+    }
+
+    /** [hv]'s padding, [pad] times Android's own, and on Android 12+ its colours from [tint] when that changed. */
+    @Suppress("DEPRECATION")
+    private fun style(id: Int, hv: AppWidgetHostView, info: AppWidgetProviderInfo, pad: Float, tint: String) {
+        val d = AppWidgetHostView.getDefaultPaddingForWidget(a, info.provider, null)
+        val p = Rect((d.left * pad).toInt(), (d.top * pad).toInt(), (d.right * pad).toInt(), (d.bottom * pad).toInt())
+        if (p != Rect(hv.paddingLeft, hv.paddingTop, hv.paddingRight, hv.paddingBottom)) {
+            hv.setPadding(p.left, p.top, p.right, p.bottom)
+            reportSize(hv, d) // the room inside changed, and the layout listener only sees the frame's size
+        }
+        // Android 17 refuses a launcher's widget colours (see HomeMenus' Color).
+        if (Build.VERSION.SDK_INT !in 31..36 || (tints[id] ?: "") == tint) return
+        tints[id] = tint
+        val seed = runCatching { Color.parseColor(tint) }.getOrNull()
+        // Android writes the colours as a small overlay file, and only from the main thread.
+        val policy = android.os.StrictMode.allowThreadDiskWrites()
+        try {
+            if (seed != null) hv.setColorResources(seedWidgetColors(seed)) else hv.resetColorResources()
+        } finally {
+            android.os.StrictMode.setThreadPolicy(policy)
+        }
     }
 
     /** Tells the widget the room it has inside its padding, in dp. [d]: Android's own widget padding. */
@@ -199,7 +241,10 @@ class WidgetFlow(private val a: MainActivity) {
     fun shownWidget(item: Item) = item.widgetIds.getOrElse(stackShown[item.widgetId] ?: 0) { item.widgetId }
 
     fun stackView(item: Item): View? {
-        val shown = item.widgetIds.mapNotNull { id -> widgetView(Item(0, 0, 0, widgetId = id))?.let { id to it } }
+        val shown =
+            item.widgetIds.mapNotNull { id ->
+                widgetView(Item(0, 0, 0, widgetId = id, pad = item.pad, tint = item.tint))?.let { id to it }
+            }
         if (shown.size < 2) return shown.firstOrNull()?.second
         val start = shown.indexOfFirst { it.first == shownWidget(item) }.coerceAtLeast(0)
         return WidgetStack(a, shown.map { it.second }, start, a.looks.color("labelColor")) {
@@ -234,9 +279,11 @@ class WidgetFlow(private val a: MainActivity) {
         val i = a.items.indexOf(item)
         if (i < 0) return // a second tap while the menu fades: the first already took it out
         stackShown.remove(item.widgetId)
+        // Its look from before it was stacked; the front one (no entry of its own) keeps the stack's.
+        val own = item.children.firstOrNull { it.widgetId == id } ?: item
         a.editItems {
             it[i] = item.withWidgets(item.widgetIds - id)!!
-            it += Item(spot.page, spot.x, spot.y, w, h, widgetId = id)
+            it += Item(spot.page, spot.x, spot.y, w, h, widgetId = id, pad = own.pad, tint = own.tint)
         }
         a.workspace.snapTo(spot.page)
     }
@@ -265,10 +312,7 @@ class WidgetFlow(private val a: MainActivity) {
         if (id <= 0) return null
         val info = a.awm.getAppWidgetInfo(id) ?: return null
         return hostFrame(id, info, 0f)?.apply {
-            setOnLongClickListener {
-                a.searchBarMenu()
-                true
-            }
+            onHold { a.searchBarMenu() }
         }
     }
 
@@ -779,7 +823,11 @@ class WidgetFlow(private val a: MainActivity) {
             pendingSlot = null
             val i = a.items.indexOfFirst { it.isWidgetSlot && it.page == slot.page && it.x == slot.x && it.y == slot.y }
             if (i < 0) a.host.deleteAppWidgetId(id)
-            else a.replace(i, Item(slot.page, slot.x, slot.y, slot.w, slot.h, widgetId = id))
+            else
+                a.replace(
+                    i,
+                    Item(slot.page, slot.x, slot.y, slot.w, slot.h, widgetId = id, pad = slot.pad, tint = slot.tint),
+                )
             restoreNextWidget()
             return
         }

@@ -14,6 +14,21 @@ class ThemeTest {
     private fun contrast(a: Int, b: Int) = (maxOf(lum(a), lum(b)) + 0.05) / (minOf(lum(a), lum(b)) + 0.05)
 
     @Test
+    fun widgetColoursFollowTheSeed() {
+        val ramps = seedWidgetTones(0xFF2F5E46.toInt())
+        assertEquals(5, ramps.size)
+        ramps.forEach {
+            assertEquals(13, it.size)
+            assertEquals(0xFFFFFFFF.toInt(), it.first()) // shade 0 is tone 100
+            assertEquals(0xFF000000.toInt(), it.last())
+        }
+        // Shade 500 is tone 50, and the accent keeps the seed's green.
+        val mid = ramps[0][7]
+        assertEquals(0.184, lum(mid), 0.01)
+        assertTrue((mid shr 8 and 255) > (mid shr 16 and 255) && (mid shr 8 and 255) > (mid and 255))
+    }
+
+    @Test
     fun tones() {
         val blue = 0xFF1E88E5.toInt()
         assertEquals(0xFF000000.toInt(), tone(blue, 0, 1f, 1f))

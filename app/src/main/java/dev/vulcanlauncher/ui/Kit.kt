@@ -403,15 +403,33 @@ fun VulcanActivity.well(radius: Float, color: Int = m3.well, dark: Boolean = m3.
             setLayerInset(2, i, i, i, i)
         }
 
+/**
+ * Gestures & inputs › Haptic feedback, read as it's used: off quiets Vulcan's ticks and its holds' buzz. Android's
+ * Touch feedback setting still wins. A view's own switch is skipped: [onHold] turns it off to buzz on its own terms.
+ */
+private fun View.buzz(constant: Int) =
+    context.getSharedPreferences("looks", android.content.Context.MODE_PRIVATE).getString("haptics", null) != "off" &&
+        performHapticFeedback(constant, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING)
+
 /** A light haptic tick (page settled, drawer committed, item dropped). */
-fun View.tick() = performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+fun View.tick() = buzz(HapticFeedbackConstants.CLOCK_TICK)
 
 /** A firmer confirmation (folder made, drop accepted). */
 fun View.confirm() =
-    performHapticFeedback(
-        if (Build.VERSION.SDK_INT >= 30) android.view.HapticFeedbackConstants.CONFIRM
-        else android.view.HapticFeedbackConstants.VIRTUAL_KEY,
-    )
+    buzz(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY)
+
+/** A long press's buzz, for a hold that Android doesn't buzz for itself. */
+fun View.holdBuzz() = buzz(HapticFeedbackConstants.LONG_PRESS)
+
+/** Runs [l] on a long press, with a buzz that follows Haptic feedback (Android's own ignores it). */
+fun View.onHold(l: (View) -> Unit) {
+    isHapticFeedbackEnabled = false
+    setOnLongClickListener { v ->
+        v.holdBuzz()
+        l(v)
+        true
+    }
+}
 
 /**
  * Has TalkBack read this row, the tap target around [toggle], as a switch that is on or off (the Toggle is only drawn).

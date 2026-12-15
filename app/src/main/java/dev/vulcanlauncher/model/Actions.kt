@@ -57,6 +57,7 @@ fun actionName(code: String, text: (Int, Array<Any>) -> String, appLabel: (Strin
         code.startsWith("page:") ->
             text(R.string.action_jump_to_page, arrayOf((code.removePrefix("page:").toIntOrNull() ?: 0) + 1))
         code == "folder" -> text(R.string.action_open_folder, arrayOf())
+        code == "first" -> text(R.string.action_first_in_folder, arrayOf())
         code.startsWith("app:") ->
             text(
                 R.string.action_open_app,

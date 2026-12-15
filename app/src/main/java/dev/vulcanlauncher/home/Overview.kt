@@ -8,7 +8,6 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.view.DragEvent
 import android.view.Gravity
-import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -21,10 +20,12 @@ import dev.vulcanlauncher.drawer.EASE
 import dev.vulcanlauncher.icons.snapshot
 import dev.vulcanlauncher.model.MAX_PAGES
 import dev.vulcanlauncher.model.editLayout
+import dev.vulcanlauncher.ui.holdBuzz
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
+import dev.vulcanlauncher.ui.tick
 
 /** A stable snapshot of the held page; hovering Remove tints the drag shadow without fading it with its source. */
 private class PageDrag(val index: Int, private val source: View, color: Int) : View.DragShadowBuilder(source) {
@@ -108,7 +109,7 @@ fun MainActivity.showOverview(enter: Boolean = true, pop: Int = -1) {
                         val canRemove = pages.size > 1
                         look(canRemove)
                         drag.setRemoving(canRemove)
-                        if (canRemove) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        if (canRemove) tick()
                     }
                     DragEvent.ACTION_DRAG_EXITED -> {
                         look(false)
@@ -199,9 +200,10 @@ fun MainActivity.showOverview(enter: Boolean = true, pop: Int = -1) {
                     workspace.snapTo(i, animate = false)
                     closeOverlay()
                 }
+                isHapticFeedbackEnabled = false // it buzzes as Haptic feedback says
                 if (!locked)
                     setOnLongClickListener { v ->
-                        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                        holdBuzz()
                         // Android sends ACTION_DRAG_STARTED only to visible children. Reveal the drop target before
                         // starting, so it registers for the drag; showing it in the overlay's listener is too late.
                         showRemove(true)
@@ -217,7 +219,7 @@ fun MainActivity.showOverview(enter: Boolean = true, pop: Int = -1) {
                         DragEvent.ACTION_DRAG_ENTERED ->
                             if (from != i) {
                                 outline(true)
-                                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                tick()
                             }
                         DragEvent.ACTION_DRAG_EXITED -> outline(false)
                         DragEvent.ACTION_DROP -> if (from != i) later { movePageTo(from, i) }

@@ -323,7 +323,8 @@
         {
           "keys": [
             "homeButton",
-            "homeFirst"
+            "homeFirst",
+            "longMenu"
           ],
           "title": "Button actions"
         },
@@ -341,7 +342,8 @@
             "g_pinchIn",
             "g_pinchOut",
             "g_rotateCw",
-            "g_rotateCcw"
+            "g_rotateCcw",
+            "haptics"
           ],
           "title": "Gestures"
         }
@@ -425,7 +427,8 @@
                 "torch",
                 "locklayout",
                 "work",
-                "folder"
+                "folder",
+                "first"
               ]
             },
             {
@@ -441,7 +444,18 @@
               "type": "string"
             }
           ],
-          "description": "Action run when the icon is swiped up."
+          "description": "Action run when the icon is swiped up. On a folder, \"folder\" opens it and \"first\" opens its first item."
+        },
+        "pad": {
+          "description": "A widget's own padding, in percent of Android's, in steps of 25 (other values are rounded to one); -1 follows the widgetPadding setting.",
+          "type": "integer",
+          "minimum": -1,
+          "maximum": 200
+        },
+        "tint": {
+          "description": "A widget's own colour (#RRGGBB) that Android 12+ redraws its dynamic colours from; empty keeps the phone's.",
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6})?$"
         },
         "swipeDown": {
           "anyOf": [
@@ -4878,6 +4892,101 @@
           ],
           "description": "Gestures & inputs. Values: on (On), off (Off).",
           "title": "First press goes to the default page, second runs the action"
+        },
+        "longMenu": {
+          "default": "search",
+          "x-names": {
+            "voice": "Voice search",
+            "settings": "Launcher settings",
+            "wallpaper": "Wallpaper",
+            "locklayout": "Lock or unlock layout",
+            "work": "Pause or resume work apps",
+            "quicksettings": "Expand quick settings",
+            "assistant": "Assistant",
+            "drawer": "App drawer",
+            "torch": "Toggle flashlight",
+            "none": "Nothing",
+            "widgets": "Add widget",
+            "defaultpage": "Default page",
+            "search": "Search",
+            "togglebar": "Toggle notification bar",
+            "now": "Now page",
+            "previews": "Desktop previews",
+            "lock": "Screen lock",
+            "recents": "Recent apps",
+            "power": "Power menu",
+            "notifications": "Expand notifications",
+            "toggledock": "Toggle dock",
+            "private": "Private Space",
+            "homesettings": "Default home app"
+          },
+          "anyOf": [
+            {
+              "enum": [
+                "none",
+                "drawer",
+                "now",
+                "notifications",
+                "quicksettings",
+                "togglebar",
+                "recents",
+                "defaultpage",
+                "previews",
+                "toggledock",
+                "search",
+                "voice",
+                "assistant",
+                "lock",
+                "power",
+                "settings",
+                "widgets",
+                "wallpaper",
+                "torch",
+                "locklayout",
+                "work",
+                "private",
+                "homesettings"
+              ]
+            },
+            {
+              "pattern": "^page:[0-8]$",
+              "type": "string"
+            },
+            {
+              "pattern": "^app:[^/]+/[^/]+/\\d+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^shortcut:[^/]+/.+/\\d+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^url:https?://\\S+$",
+              "type": "string"
+            }
+          ],
+          "description": "Gestures & inputs. A keyboard's Menu key held on home; a press opens the home menu. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
+          "title": "Menu key, held"
+        },
+        "haptics": {
+          "default": "on",
+          "x-names": {
+            "off": "Off",
+            "on": "On"
+          },
+          "anyOf": [
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
+          ],
+          "description": "Gestures & inputs. Vulcan's own ticks and its long-press buzz. Values: on (On), off (Off).",
+          "title": "Haptic feedback"
         },
         "g_swipeDown": {
           "default": "notifications",

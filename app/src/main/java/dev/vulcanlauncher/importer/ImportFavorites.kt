@@ -136,8 +136,10 @@ fun novaRows(
         val own = component?.first == NOVA_PKG
         // Nova's own icons ("App drawer", Nova Settings) become Vulcan's action; Nova's other things stay behind.
         val action = if (own) novaAction(r.intent)?.takeIf { it != "none" } else null
-        val up = e.up.takeIf { it.isNotBlank() }?.let(::novaAction)
-        val down = e.down.takeIf { it.isNotBlank() }?.let(::novaAction)
+        val up =
+            e.up.takeIf { it.isNotBlank() }?.let(::novaAction)?.takeIf { it != "first" || r.itemType == ITEM_FOLDER }
+        val down =
+            e.down.takeIf { it.isNotBlank() }?.let(::novaAction)?.takeIf { it != "first" || r.itemType == ITEM_FOLDER }
         if (e.up.isNotBlank() && up == null) left++
         if (e.down.isNotBlank() && down == null) left++
         r.copy(
@@ -406,6 +408,7 @@ val NOVA_GESTURES =
         "gesture_rotate_cw" to "g_rotateCw",
         "gesture_rotate_ccw" to "g_rotateCcw",
         "home_button_intent" to "homeButton",
+        "long_menu_intent" to "longMenu",
     )
 
 /** Nova's own actions (LAUNCHER_ACTION) that Vulcan has. */
@@ -430,6 +433,8 @@ private val NOVA_ACTIONS =
         "SCREEN_OFF" to "lock",
         "NOVA_SETTINGS" to "settings",
         "NOVA_NOW" to "now",
+        // A folder's swipe only: anywhere else Vulcan has no first item to open, so it stays behind.
+        "FIRST_ITEM_IN_FOLDER" to "first",
     )
 
 /**
@@ -572,6 +577,8 @@ val NOVA_DEFAULTS =
         "night_mode_custom_sunset" to "1320",
         "home_button_intent" to "#Intent;S.LAUNCHER_ACTION=APP_SEARCH;end",
         "home_button_action_default_page_only" to "true",
+        "long_menu_intent" to "#Intent;S.LAUNCHER_ACTION=TEXT_SEARCH;end",
+        "drawer_swipe_haptic" to "true",
         "gesture_pinch_out" to "#Intent;S.LAUNCHER_ACTION=SHOW_RECENT_APPS;end",
     )
 
@@ -589,6 +596,8 @@ private val NOVA_SWITCHES =
         "dock_infinite_scroll" to "dockInfinite",
         "dock_overlay" to "dockOverlay",
         "drawer_infinite_scroll" to "drawerInfinite",
+        // Nova has two (drawer swipe, swipe down); Vulcan's one switch takes the drawer's.
+        "drawer_swipe_haptic" to "haptics",
         "drawer_show_keyboard_by_default" to "showKeyboard",
         "drawer_predictive_apps" to "frequent",
         "drawer_fastscroll" to "fastScroll",

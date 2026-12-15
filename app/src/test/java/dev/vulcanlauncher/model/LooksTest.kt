@@ -212,7 +212,11 @@ class LooksTest {
     @Test
     fun onlyUseTimeSettingsSkipTheRebuild() {
         val live = LOOKS.filter { it.reload == Reload.LIVE }.map { it.key }.toSet()
-        assertEquals(GESTURE_KEYS.toSet() - setOf("g_swipeUp", "g_swipeRight") + setOf("homeButton", "homeFirst"), live)
+        assertEquals(
+            GESTURE_KEYS.toSet() - setOf("g_swipeUp", "g_swipeRight") +
+                setOf("homeButton", "homeFirst", "longMenu", "haptics"),
+            live,
+        )
     }
 
     @Test
@@ -236,12 +240,11 @@ class LooksTest {
     }
 
     private companion object {
-        // 136 for Nova parity S5 (dockAfterLaunch, popupStyle, popupItems, dragZoom) + S3 (indicatorColor);
-        // 131 for v0.36.2 Nova parity (folderScroll, folderIconSize, folderIconColor, dockPadding, dockInfinite,
-        // isolateTabs), the owner's yes 2026-12-14; 125 for folderLabelFont & folderLabelColor, the owner's yes
+        // 143 for all Nova parity S3/S5/S6/S7/S8 settings on top of 131 for v0.36.2;
+        // 125 for folderLabelFont & folderLabelColor, the owner's yes
         // 2026-12-07; 123 for the search result switches (#135), the owner's yes 2026-11-27; 120 for Widget padding
         // (#121), the owner's yes 2026-11-24; 118 since Pages and Default page are the layout's (2026-11-27)
-        const val SETTINGS_BUDGET = 141
+        const val SETTINGS_BUDGET = 143
         const val MAX_SECTION_ROWS = 8
     }
 

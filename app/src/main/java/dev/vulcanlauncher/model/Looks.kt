@@ -951,6 +951,20 @@ val LOOKS =
                 reload = Reload.LIVE,
             ),
             onOff(GESTURES, "homeFirst", R.string.set_homeFirst, true, reload = Reload.LIVE),
+            // A keyboard's Menu key held, as Nova's Long-press Menu (fresh default Search); a press opens the home
+            // menu.
+            Choice(
+                GESTURES,
+                "longMenu",
+                R.string.set_longMenu,
+                "search",
+                ACTIONS,
+                ACTION_NAMES,
+                action = true,
+                reload = Reload.LIVE,
+            ),
+            // Vulcan's own ticks and its long-press buzz; Android's Touch feedback still wins when that is off.
+            onOff(GESTURES, "haptics", R.string.set_haptics, true, R.string.set_haptics_info, reload = Reload.LIVE),
         )
 
 /** O(1) lookup of [LOOKS] by setting key, avoiding a linear scan on every setting read. */
@@ -1058,9 +1072,17 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
             ),
         GESTURES to
             listOf(
-                R.string.sec_buttons to listOf("homeButton", "homeFirst"),
+                R.string.sec_buttons to listOf("homeButton", "homeFirst", "longMenu"),
                 R.string.sec_swipes to
-                    listOf("g_swipeUp", "g_swipeDown", "g_swipeLeft", "g_swipeRight", "g_swipeUp2", "g_swipeDown2"),
+                    listOf(
+                        "g_swipeUp",
+                        "g_swipeDown",
+                        "g_swipeLeft",
+                        "g_swipeRight",
+                        "g_swipeUp2",
+                        "g_swipeDown2",
+                        "haptics",
+                    ),
                 R.string.sec_taps to listOf("g_doubleTap", "g_doubleTapUp", "g_doubleTapDown"),
                 R.string.sec_pinch_rotate to listOf("g_pinchIn", "g_pinchOut", "g_rotateCw", "g_rotateCcw"),
             ),
