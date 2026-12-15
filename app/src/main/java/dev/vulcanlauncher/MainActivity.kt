@@ -47,6 +47,7 @@ import dev.vulcanlauncher.home.OverlayKind
 import dev.vulcanlauncher.home.PageMove
 import dev.vulcanlauncher.home.WidgetFlow
 import dev.vulcanlauncher.home.Workspace
+import dev.vulcanlauncher.home.answerClose
 import dev.vulcanlauncher.home.clockView
 import dev.vulcanlauncher.home.closeOverlay
 import dev.vulcanlauncher.home.defaultLayout
@@ -65,6 +66,7 @@ import dev.vulcanlauncher.home.reopenNow
 import dev.vulcanlauncher.home.searchBar
 import dev.vulcanlauncher.home.showUndo
 import dev.vulcanlauncher.home.showWelcome
+import dev.vulcanlauncher.home.takeCloseContract
 import dev.vulcanlauncher.home.welcome
 import dev.vulcanlauncher.home.welcomeBack
 import dev.vulcanlauncher.home.welcoming
@@ -1477,6 +1479,9 @@ class MainActivity : VulcanActivity() {
         if (!viewsReady) return // handed off to home in onCreate; Android 11 still delivers that home intent here
         // Without focus an app was in front: coming home only closes what was open, the action is for a second press.
         val onHome = hasWindowFocus()
+        // Swiping home from an app: the system may ask where that app's icon is, to shrink the app into it. First, as
+        // it only steers toward an answer that comes while its window animation still runs.
+        if (!onHome) takeCloseContract(intent)?.let(::answerClose)
         cutTouch()
         // Home leaves pickers and dialogs too (#99: the icon pack grid kept it), at once: their slide-outs, one per
         // open
