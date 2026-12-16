@@ -8,6 +8,7 @@
     <string name="set_subgrid">Pozycjonowanie w podsiatce</string>
     <string name="set_subgrid_info">Kroki o pół komórki</string>
     <string name="set_iconSize">Rozmiar ikon</string>
+    <string name="set_folderIconSize">Rozmiar ikon folderu</string>
     <string name="set_labels">Etykiety</string>
     <string name="set_labelSize">Rozmiar etykiet</string>
     <string name="set_labelColor">Kolor etykiet</string>
@@ -251,6 +252,7 @@
     <string name="night_schedule">Harmonogram</string>
     <string name="night_sun">Od zachodu do wschodu słońca (lokalizacja)</string>
     <string name="preview_grid">Siatka</string>
+    <string name="preview_grid3">Siatka 3×3</string>
     <string name="preview_stack">Stos</string>
     <string name="preview_line">Linia</string>
     <string name="preview_fan">Wachlarz</string>
@@ -620,10 +622,11 @@
     <string name="not_launcher_backup">To nie jest kopia zapasowa z %1$s</string>
     <string name="list_or">%1$s lub %2$s</string>
     <string name="not_vulcan_backup">To nie jest kopia zapasowa aplikacji Vulcan</string>
-    <string name="backup_empty">Plik jest pusty. Zapisywanie kopii zapasowej mogło się jeszcze nie zakończyć.</string>
-    <string name="backup_other_launcher">Kopia zapasowa innego launchera: użyj opcji Importuj poniżej.</string>
+    <string name="backup_empty">Plik jest pusty. Zapisywanie kopii zapasowej mogło się jeszcze nie zakończyć.</string>     
+    <string name="backup_other_launcher">Kopia zapasowa innego launchera: użyj opcji Importuj z innego launchera.</string>
     <string name="backup_newer">Utworzono w nowszej wersji Vulcan. Zaktualizuj aplikację Vulcan, aby przywrócić kopię.</string>
     <string name="backup_too_large">Plik jest za duży, aby mógł być kopią zapasową</string>
+    <string name="import_damaged">Ten plik jest uszkodzony lub niekompletny. Skopiuj go ponownie.</string>
     <string name="auto_backup_not_saved">Nie udało się zapisać automatycznej kopii zapasowej</string>
     <string name="restore_not_saved">Nie udało się zapisać przywróconej konfiguracji</string>
     <string name="badge_service_label">Plakietki Vulcan</string>
@@ -784,8 +787,15 @@
     <string name="review_grid_half">, połówki komórek</string>
     <string name="review_grid_start">, zaczyna od strony %1$d</string>
     <string name="review_kept">Twój pakiet ikon, motyw i inne ustawienia Vulcana zostają bez zmian.</string>
+    <string name="review_kept_rest">Pozostałe ustawienia launchera Vulcan pozostają bez zmian.</string>
     <string name="review_newer">Ta kopia zapasowa pochodzi z nowszej wersji %1$s, niż zna Vulcan. Sprawdź podgląd przed importem.</string>
     <string name="review_row_renamed">Aplikacje z nową nazwą</string>
+    <string name="review_row_icons">Zmienione ikony</string>
+    <string name="review_row_settings">Zmienione ustawienia</string>
+    <string name="review_row_settings_left">Pozostałe ustawienia</string>
+    <string name="review_labels_home">Ekran główny: %1$s</string>
+    <string name="review_labels_dock">Dock: %1$s</string>
+    <string name="review_no_room">Brak na nie miejsca na ekranie głównym launchera Vulcan</string>
     <plurals name="review_tabs"><item quantity="one">%1$d zakładka</item><item quantity="few">%1$d zakładki</item><item quantity="many">%1$d zakładek</item><item quantity="other">%1$d zakładki</item></plurals>
     <plurals name="review_gestures"><item quantity="one">%1$d gest</item><item quantity="few">%1$d gesty</item><item quantity="many">%1$d gestów</item><item quantity="other">%1$d gestu</item></plurals>
     <string name="review_comes_over">Przenoszone</string>
@@ -798,6 +808,20 @@
     <string name="review_row_drawer">Szuflada aplikacji</string>
     <string name="review_only_in">Działa tylko w %1$s</string>
     <string name="review_not_installed">Brak na tym telefonie</string>
+    <string name="review_widget_unavailable">Niedostępny na tym telefonie</string>
+    <plurals name="review_widgets">
+        <item quantity="one">%1$d widżet</item>
+        <item quantity="few">%1$d widżety</item>
+        <item quantity="many">%1$d widżetów</item>
+        <item quantity="other">%1$d widżetu</item>
+    </plurals>
+    <plurals name="review_shortcuts">
+        <item quantity="one">%1$d skrót</item>
+        <item quantity="few">%1$d skróty</item>
+        <item quantity="many">%1$d skrótów</item>
+        <item quantity="other">%1$d skrótu</item>
+    </plurals>
+    <string name="review_shortcut_kind">Vulcan nie może otworzyć tego typu skrótu</string>
     <plurals name="review_icons"><item quantity="one">%1$d ikona</item><item quantity="few">%1$d ikony</item><item quantity="many">%1$d ikon</item><item quantity="other">%1$d ikony</item></plurals>
     <plurals name="review_icons_pages"><item quantity="one">%1$d ikona na %2$d stronach docka</item><item quantity="few">%1$d ikony na %2$d stronach docka</item><item quantity="many">%1$d ikon na %2$d stronach docka</item><item quantity="other">%1$d ikony na %2$d stronach docka</item></plurals>
     <string name="review_row_widgets">Widżety</string>
@@ -912,6 +936,10 @@
     <string name="set_two_line_labels">Dwuwierszowe etykiety</string>
     <string name="set_two_line_labels_info">Zawijaj dłuższe nazwy aplikacji do drugiego wiersza</string>
     <string name="labels_off_unused">Nieużywane, gdy etykiety są wyłączone</string>
+    <!-- Under an icon size slider, when the grid holds icons below the size picked: 68 dp, 5 columns × 7 rows. -->
+    <string name="icon_size_fits">Wyświetlane w rozmiarze %1$d dp na siatce %2$d × %3$d. Mniej kolumn lub wierszy albo ukrycie etykiet zwolni miejsce na większe ikony.</string>
+    <!-- The same for the dock: 74 dp, 5 columns. -->
+    <string name="dock_icon_size_fits">Wyświetlane w rozmiarze %1$d dp w %2$d-kolumnowym docku. Mniej kolumn zwolni miejsce na większe ikony.</string>
     <string name="sheet_home_search_bar">Pasek wyszukiwania na ekranie głównym</string>
     <string name="search_bar_off_unused">Nieużywane, gdy pasek wyszukiwania jest wyłączony</string>
     <string name="indicator_tap_preview">Dotknij podglądu, aby przełączać strony · Strona %1$d z 3</string>
@@ -928,7 +956,7 @@
     <string name="status_bar_shown_light">Widoczny · Jasne ikony</string>
     <string name="status_bar_shown_dark">Widoczny · Ciemne ikony</string>
     <string name="status_bar_no_clock">Bez zegara</string>
-    <string name="sheet_dock_icons">Ikony i układ</string>
+    <string name="sheet_dock_icons">Ikony i marginesy</string>
     <string name="dock_off_unused">Nieużywane, gdy dock jest wyłączony</string>
     <plurals name="dock_icons_summary">
         <item quantity="one">%1$d ikona · %2$d dp</item>
@@ -1082,4 +1110,53 @@
     <string name="action_open_app_info">Uruchom dowolną zainstalowaną aplikację</string>
     <string name="action_shortcut_info">Bezpośrednie połączenie, Nowa karta, Nowa wiadomość itp.</string>
     <string name="action_jump_page_info">Przejdź bezpośrednio do wybranej strony ekranu głównego</string>
+
+    <!-- Language picker (#213) -->
+    <string name="language">Język</string>
+    <string name="language_system">Domyślny systemowy</string>
+
+    <!-- Drawer folders nested in tabs (#208) -->
+    <string name="folder_tab">Zakładka szuflady</string>
+    <string name="folder_tab_default">Domyślna (%1$s)</string>
+    <string name="folder_in_tab">%1$s · %2$s</string>
+
+    <!-- Pluggable search bar widget (#185) -->
+    <string name="search_bar_replace">Zastąp widżetem</string>
+    <string name="search_bar_restore">Przywróć wyszukiwarkę Vulcan</string>
+    <string name="search_bar_home_menu">Menu ekranu głównego</string>
+
+    <!-- ColorEditor alpha slider (#168) -->
+    <string name="color_opacity">Nieprzezroczystość</string>
+
+    <!-- Bottom drawer modes (#180) -->
+    <string name="fillFromBottom_off">Wyłączone</string>
+    <string name="fillFromBottom_controls">Zakładki na dole, lista od góry do dołu</string>
+    <string name="fillFromBottom_on">Zakładki na dole, wypełnianie od dołu</string>
+    
+    <!-- Default dock page (#203) & Action URIs (#165, #149) -->
+    <string name="set_defaultDockPage">Domyślna strona docku</string>
+    <string name="action_private">Przestrzeń prywatna</string>
+    <string name="private_not_set_up">Przestrzeń prywatna nie jest skonfigurowana na tym urządzeniu</string>
+    <string name="action_open_url">Otwórz %1$s</string>
+    <string name="open_website_item">Otwórz stronę…</string>
+    <string name="open_website_info">Otwórz adres internetowy w przeglądarce</string>
+    <string name="open_website_hint">https://example.com</string>
+    <string name="open_website_invalid">Wprowadź prawidłowy adres internetowy http:// lub https://</string>
+
+    <!-- v0.36.2 Nova parity settings: folders, dock & drawer tabs -->
+    <string name="set_folderScroll">Kierunek przewijania</string>
+    <string name="folderScroll_vertical">Pionowo</string>
+    <string name="folderScroll_horizontal">Strony poziomo</string>
+    <string name="folderScroll_horizontal_short">Poziomo</string>
+    <string name="set_folderIconColor">Kolor tła ikony</string>
+    <string name="folderIconColor_window">Dopasuj do otwartego folderu</string>
+    <string name="set_dockPadding">Marginesy docku</string>
+    <string name="padding_top_bottom">Górny i dolny</string>
+    <string name="set_dockInfinite">Nieskończone przewijanie</string>
+    <string name="set_dockInfinite_info">Przechodź z ostatniej strony docku z powrotem na pierwszą</string>
+    <string name="dock_infinite_single_page">Dodaj drugą stronę docku, aby zawijać przewijanie</string>
+    <string name="tab_bar_equal">Równe</string>
+    <string name="set_isolateTabs">Izoluj zakładki</string>
+    <string name="set_isolateTabs_info">Przełączaj zakładki tylko przez dotknięcie paska zakładek, bez przesuwania na boki</string>
+
 </resources>
