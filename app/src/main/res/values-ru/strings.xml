@@ -888,7 +888,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="move_right">Переместить вправо</string>
     <string name="app_unavailable">%1$s сейчас не удаётся открыть. Возможно, приложение отключено. См. сведения о приложении.</string>
     <string name="backup_empty">Файл пуст. Возможно, сохранение резервной копии не завершилось.</string>
-    <string name="backup_other_launcher">Резервная копия другого лаунчера: используйте пункт «Импорт» ниже.</string>
+    <string name="backup_other_launcher">Резервная копия создана другим лаунчером. Используйте пункт «Импорт из другого лаунчера».</string>
     <string name="backup_newer">Резервная копия создана в более новой версии Vulcan. Обновите Vulcan, чтобы восстановить её.</string>
     <plurals name="dock_icons_summary">
         <item quantity="one">%1$d значок · %2$d dp</item>
@@ -1106,4 +1106,22 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="open_website_info">Открыть веб-адрес в браузере</string>
     <string name="open_website_hint">https://example.com</string>
     <string name="open_website_invalid">Введите корректный веб-адрес, начинающийся с http:// или https://</string>
+    <string name="import_damaged">Файл повреждён или скопирован не полностью. Скопируйте его ещё раз.</string>
+    <string name="import_unreadable">Vulcan не может прочитать резервную копию %1$s.</string>
+    <string name="review_kept_rest">Остальные настройки Vulcan останутся без изменений.</string>
+    <string name="review_row_icons">Изменённые значки</string>
+    <string name="review_labels_home">Главный экран: %1$s</string>
+    <string name="review_labels_dock">Док: %1$s</string>
+    <string name="review_no_room">Для них не нашлось места на главном экране Vulcan.</string>
+    <string name="review_wallpaper">Vulcan сохранит текущие обои телефона.</string>
+    <string name="review_damaged">Часть резервной копии повреждена, поэтому некоторые данные не будут восстановлены. Проверьте предварительный просмотр перед импортом.</string>
+    <plurals name="review_shortcuts">
+        <item quantity="one">%1$d ярлык</item>
+        <item quantity="few">%1$d ярлыка</item>
+        <item quantity="many">%1$d ярлыков</item>
+        <item quantity="other">%1$d ярлыка</item>
+    </plurals>
+    <string name="review_shortcut_kind">Vulcan не может открыть ярлыки этого типа.</string>
+    <string name="icon_size_fits">В сетке %2$d × %3$d значки отображаются в размере %1$d dp. Уменьшите число столбцов или строк либо отключите подписи, чтобы увеличить значки.</string>
+    <string name="dock_icon_size_fits">В доке с %2$d столбцами значки отображаются в размере %1$d dp. Уменьшите число столбцов, чтобы увеличить значки.</string>
 </resources>
