@@ -97,24 +97,54 @@ fun shapeOutline(shape: String): List<Pair<Float, Float>>? {
             "hexagon" -> polygon(6)
             "heptagon" -> polygon(7)
             "octagon" -> polygon(8)
-            else -> return null
+            else -> cornered(customCorners(shape)?.map { (style, n) -> style to n / 100f } ?: return null)
         }
     shapeOutlines[shape] = out
     return out
 }
 
 /** Corner radii clockwise from top-left, as a fraction of the side. */
-private fun roundedSquare(tl: Float, tr: Float, br: Float, bl: Float): List<Pair<Float, Float>> {
-    val corners = listOf(Triple(tl, tl, tl), Triple(tr, 1 - tr, tr), Triple(br, 1 - br, 1 - br), Triple(bl, bl, 1 - bl))
-    return corners.flatMapIndexed { i, (r, cx, cy) ->
+private fun roundedSquare(tl: Float, tr: Float, br: Float, bl: Float) =
+    cornered(listOf('r' to tl, 'r' to tr, 'r' to br, 'r' to bl))
+
+/**
+ * A square whose corners, clockwise from top-left, are each round ('r'), squircle ('s': a superellipse quarter, as
+ * "squircle") or cut ('c') over a fraction of the side.
+ */
+private fun cornered(corners: List<Pair<Char, Float>>): List<Pair<Float, Float>> =
+    corners.flatMapIndexed { i, (style, r) ->
+        val (cx, cy) = listOf(r to r, 1 - r to r, 1 - r to 1 - r, r to 1 - r)[i]
         if (r == 0f) listOf(listOf(0f to 0f, 1f to 0f, 1f to 1f, 0f to 1f)[i])
         else
-            (0..16).map { s ->
+            (0..16 step if (style == 'c') 16 else 1).map { s ->
                 val a = PI + i * PI / 2 + s * PI / 2 / 16 // top-left arc starts pointing left
-                (cx + r * cos(a)).toFloat() to (cy + r * sin(a)).toFloat()
+                val e = if (style == 's') 0.5 else 1.0
+                (cx + r * sign(cos(a)) * abs(cos(a)).pow(e)).toFloat() to
+                    (cy + r * sign(sin(a)) * abs(sin(a)).pow(e)).toFloat()
             }
     }
+
+/** Corner styles of a custom shape: round, squircle, cut. */
+const val CORNER_STYLES = "rsc"
+
+private val CORNER = Regex("([rsc])(\\d{1,2})")
+
+/**
+ * The corners of a custom shape value, clockwise from top-left: style ([CORNER_STYLES]) and size in percent of the side
+ * (0–50), as in "custom:r30,r30,s20,c0". Null when [shape] isn't one.
+ */
+fun customCorners(shape: String): List<Pair<Char, Int>>? {
+    if (!shape.startsWith("custom:")) return null
+    val corners =
+        shape.removePrefix("custom:").split(",").map {
+            val m = CORNER.matchEntire(it) ?: return null
+            m.groupValues[1][0] to m.groupValues[2].toInt()
+        }
+    return corners.takeIf { it.size == 4 && it.all { (_, n) -> n <= 50 } }
 }
+
+/** The shape value of [corners] (see [customCorners]). */
+fun customShape(corners: List<Pair<Char, Int>>) = "custom:" + corners.joinToString(",") { (style, n) -> "$style$n" }
 
 /** Superellipse with exponent [top] for the upper half and [bottom] for the lower half. */
 private fun superellipse(top: Double, bottom: Double) =
@@ -938,6 +968,19 @@ private const val ICON_CACHE_VERSION = 1
  * An entry holds while the app's APK, [ICON_CACHE_VERSION] and the system build match, and [looks] ([Icons.signature])
  * or the locale.
  */
+/**
+ * Resolves an app's APK path for cache stamping; archived or cross-profile apps can report a null [sourceDir] (#167).
+ */
+internal fun apkSourcePath(sourceDir: String?, publicSourceDir: String?): String =
+    sourceDir?.takeIf { it.isNotEmpty() } ?: publicSourceDir?.takeIf { it.isNotEmpty() }.orEmpty()
+
+/** Looks up or caches [path]'s mtime without ever passing a null or empty key to [ConcurrentHashMap] (#167). */
+internal fun cachedFileMtime(
+    cache: java.util.concurrent.ConcurrentHashMap<String, Long>,
+    path: String?,
+    stat: (String) -> Long = { File(it).lastModified() },
+): Long = if (path.isNullOrEmpty()) 0L else cache.getOrPut(path) { stat(path) }
+
 class AppCache(context: Context, private val looks: String) {
     private val dir = File(context.cacheDir, "apps")
     private val labelsFile = File(dir, "labels.bin")
@@ -951,13 +994,15 @@ class AppCache(context: Context, private val looks: String) {
 
     private fun name(key: String) = key.replace('/', '#')
 
-    private fun mtime(path: String): Long = mtimes.getOrPut(path) { File(path).lastModified() }
+    private fun sourcePath(a: App): String =
+        a.info.applicationInfo?.let { apkSourcePath(it.sourceDir, it.publicSourceDir) }.orEmpty()
 
-    private fun labelStamp(a: App) =
-        a.info.applicationInfo.sourceDir.let { "$it|${mtime(it)}|${android.os.Build.FINGERPRINT}|$locale" }
+    private fun mtime(path: String?): Long = cachedFileMtime(mtimes, path)
+
+    private fun labelStamp(a: App) = sourcePath(a).let { "$it|${mtime(it)}|${android.os.Build.FINGERPRINT}|$locale" }
 
     private fun stamp(a: App, extra: String) =
-        a.info.applicationInfo.sourceDir.let {
+        sourcePath(a).let {
             "$it|${mtime(it)}|${android.os.Build.FINGERPRINT}|v$ICON_CACHE_VERSION|$extra"
         }
 
@@ -1002,7 +1047,7 @@ class AppCache(context: Context, private val looks: String) {
             ?.let {
                 return it.second
             }
-        return a.info.label.toString().also { l ->
+        return (a.info.label?.toString() ?: a.pkg).also { l ->
             labels[a.key] = s to l
             flushLabelsSoon()
         }
@@ -1217,7 +1262,7 @@ class Icons(private val context: Context, private val looks: Looks) {
 
     /** The largest size any surface shows an icon at, in px: every icon is drawn once at this size (see [flat]). */
     internal val size =
-        (listOf("iconSize", "dockIconSize", "drawerIconSize").maxOf { looks.int(it) } *
+        (listOf("iconSize", "dockIconSize", "drawerIconSize").maxOf { looks.iconDp(it) } *
                 context.resources.displayMetrics.density)
             .toInt()
     /**
@@ -1251,6 +1296,7 @@ class Icons(private val context: Context, private val looks: Looks) {
                 looks.str("reshape"),
                 looks.on("normalize"),
                 looks.on("autogen"),
+                looks.on("legacyIcons"),
                 size,
                 themeColors,
                 // The system colours, which a pack's icons (Lawnicons) can be drawn in, even with themed icons off
@@ -1266,9 +1312,17 @@ class Icons(private val context: Context, private val looks: Looks) {
 
     /**
      * [base] is the app's own icon; [custom] an "pack:<pkg>:<name>" or "uri:<uri>" override; [day] the day of the month
-     * a pack's date icon shows.
+     * a pack's date icon shows; [older] the app's pre-Android 8 icon, shown for an adaptive one with Android 7.1 icons
+     * on, unless themed icons draw its monochrome layer.
      */
-    fun get(pkg: String, cls: String, custom: String, day: Int = today(), base: () -> Drawable): Drawable {
+    fun get(
+        pkg: String,
+        cls: String,
+        custom: String,
+        day: Int = today(),
+        older: (() -> Drawable?)? = null,
+        base: () -> Drawable,
+    ): Drawable {
         custom(custom)?.let {
             return it
         }
@@ -1277,6 +1331,10 @@ class Icons(private val context: Context, private val looks: Looks) {
             p?.calendars?.get("$pkg/$cls")?.let { p.drawable(it + day) }
                 ?: p?.map?.get("$pkg/$cls")?.let { p.drawable(it) }
         var icon = themed ?: base()
+        if (themed == null && older != null && icon is AdaptiveIconDrawable && looks.on("legacyIcons")) {
+            val themes = themeColors != null && android.os.Build.VERSION.SDK_INT >= 33 && icon.monochrome != null
+            if (!themes) older()?.let { icon = it }
+        }
         // An icon pack's own icon wins; apps with no monochrome layer keep their colours.
         if (themed == null && themeColors != null && android.os.Build.VERSION.SDK_INT >= 33)
             (icon as? AdaptiveIconDrawable)?.monochrome?.let { mono ->
@@ -1290,10 +1348,13 @@ class Icons(private val context: Context, private val looks: Looks) {
             autogen(icon, pkg, p)?.let {
                 return it
             }
-        return finished(icon, fromPack = themed != null)
+        return finished(icon, fromPack = themed != null || icon is OlderIcon)
     }
 
-    /** A legacy icon reshaped or normalized as the settings say (a pack's own icons only by "always"), then [drawn]. */
+    /**
+     * A legacy icon reshaped or normalized as the settings say (a pack's own icons and an [OlderIcon], picked to be
+     * seen as drawn, only by "always"), then [drawn].
+     */
     private fun finished(icon: Drawable, fromPack: Boolean): Drawable {
         if (icon is AdaptiveIconDrawable) return drawn(icon)
         val reshape = looks.str("reshape")
@@ -1499,7 +1560,7 @@ class Icons(private val context: Context, private val looks: Looks) {
                     ?.let { (pkg, cls) ->
                         runCatching { context.packageManager.getActivityIcon(android.content.ComponentName(pkg, cls)) }
                             .getOrNull()
-                            ?.let { base -> get(pkg, cls, "") { base } }
+                            ?.let { base -> get(pkg, cls, "", older = { olderOf(pkg, cls) }) { base } }
                     }
             // A pack icon picked by hand is shaped like the pack's own icons (#132).
             custom.startsWith("pack:") -> {
@@ -1512,6 +1573,15 @@ class Icons(private val context: Context, private val looks: Looks) {
             else -> null
         }
     }
+
+    /** The app pkg/cls's [olderIcon], as the app's own icon shows with Android 7.1 icons on. */
+    private fun olderOf(pkg: String, cls: String): Drawable? = runCatching {
+        context
+            .getSystemService(android.content.pm.LauncherApps::class.java)
+            .resolveActivity(Intent().setClassName(pkg, cls), android.os.Process.myUserHandle())
+            ?.let { olderIcon(context, it) }
+    }
+        .getOrNull()
 
     private fun image(uri: Uri): Drawable? = runCatching {
         // A photo picked as an icon can be 12 MP (48 MB decoded): read its size first and decode it subsampled.

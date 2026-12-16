@@ -1,5 +1,7 @@
 package dev.vulcanlauncher
 
+import dev.vulcanlauncher.icons.apkSourcePath
+import dev.vulcanlauncher.icons.cachedFileMtime
 import dev.vulcanlauncher.model.ICON_PRIORITY_PREFETCH
 import dev.vulcanlauncher.model.ICON_PRIORITY_VISIBLE
 import dev.vulcanlauncher.model.ICON_PRIORITY_WARM
@@ -62,5 +64,48 @@ class IconCacheTest {
 
         // Prefetch tasks run FIFO so nearer upcoming rows warm before farther ones.
         assertTrue(compareIconTasks(ICON_PRIORITY_PREFETCH, 10L, ICON_PRIORITY_PREFETCH, 20L) < 0)
+    }
+
+    @Test
+    fun nullOrEmptyApkSourcePathNeverTouchesConcurrentHashMap() {
+        assertEquals("", apkSourcePath(null, null))
+        assertEquals("/pub/base.apk", apkSourcePath(null, "/pub/base.apk"))
+        assertEquals("/pub/base.apk", apkSourcePath("", "/pub/base.apk"))
+        assertEquals("/src/base.apk", apkSourcePath("/src/base.apk", "/pub/base.apk"))
+
+        val cache = java.util.concurrent.ConcurrentHashMap<String, Long>()
+        var stats = 0
+        assertEquals(
+            0L,
+            cachedFileMtime(cache, null) {
+                ++stats
+                123L
+            },
+        )
+        assertEquals(
+            0L,
+            cachedFileMtime(cache, "") {
+                ++stats
+                123L
+            },
+        )
+        assertEquals(0, stats)
+        assertTrue(cache.isEmpty())
+
+        assertEquals(
+            42L,
+            cachedFileMtime(cache, "/src/base.apk") {
+                ++stats
+                42L
+            },
+        )
+        assertEquals(
+            42L,
+            cachedFileMtime(cache, "/src/base.apk") {
+                ++stats
+                99L
+            },
+        )
+        assertEquals(1, stats)
     }
 }

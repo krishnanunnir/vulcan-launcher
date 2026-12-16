@@ -35,6 +35,11 @@ class StoreTest {
         assertEquals(emptyList<Item>(), stack.withWidgets(listOf(9))!!.children)
         assertEquals(null, stack.withWidgets(emptyList()))
         assertEquals(emptyList<Int>(), Item(0, 0, 0, pkg = "p", cls = "c").widgetIds)
+        // A widget stacked onto another keeps its own padding and colour (through the store), for when it leaves.
+        val b = Item(0, 0, 0, widgetId = 8, pad = 200, tint = "#2F5E46")
+        val two = itemsFromJson(itemsToJson(listOf(a.copy(pad = 0).withWidgets(listOf(7, 8), b.stacked)!!)))[0]
+        assertEquals(listOf(0 to "", 200 to "#2F5E46"), listOf(two, two.children[0]).map { it.pad to it.tint })
+        assertEquals(200, two.withWidgets(listOf(7, 8, 9))!!.children[0].pad)
         // An uninstalled provider takes its widget out of the stack; the stack goes when nothing is left.
         val app = Item(0, 0, 0, pkg = "p", cls = "c")
         assertEquals(
@@ -106,6 +111,35 @@ class StoreTest {
     }
 
     @Test
+    fun swipeDownAndNightIconRoundTrip() {
+        val item =
+            Item(
+                0,
+                1,
+                2,
+                pkg = "a",
+                cls = "b",
+                swipe = "drawer",
+                swipeDown = "notifications",
+                nightIcon = "pack:p:moon",
+            )
+        assertEquals(listOf(item), itemsFromJson(itemsToJson(listOf(item))))
+        // Layouts saved before them read as none.
+        val old = itemsFromJson("""[{"page":0,"x":1,"y":2,"pkg":"a","cls":"b","swipe":"drawer","swipeDown":null}]""")[0]
+        assertEquals("", old.swipeDown)
+        assertEquals("", old.nightIcon)
+    }
+
+    @Test
+    fun widgetPaddingAndColourKeepAndRepair() {
+        val w = Item(0, 0, 0, 4, 2, widgetId = 7, pad = 25, tint = "#2F5E46")
+        assertEquals(w, itemsFromJson(itemsToJson(listOf(w))).single())
+        val odd = decodeItems(org.json.JSONArray(listOf(w.toJson().put("pad", 900).put("tint", "red"))))
+        assertEquals(Pair(-1, ""), odd.value!!.single().let { it.pad to it.tint })
+        assertEquals(listOf("item 0"), odd.repaired)
+    }
+
+    @Test
     fun explicitJsonNullFieldsDecodeAsEmptyStrings() {
         val json =
             """[{"page":0,"x":1,"y":2,"pkg":"com.example","cls":"com.example.Main","shortcutId":null,"action":null,"label":null,"icon":null,"swipe":null}]"""
@@ -135,6 +169,18 @@ class StoreTest {
         assertEquals(
             listOf(Item(0, 1, 1, 2, 2, pkg = "p", cls = "W", user = 10, action = WIDGET_SLOT)),
             restore(listOf(Item(0, 1, 1, 2, 2, pkg = "p", cls = "W", user = 10, widgetId = 5))),
+        )
+        // The spot keeps the widget's own padding and colour, for the widget added again there.
+        assertEquals(
+            0 to "#2F5E46",
+            restore(listOf(Item(0, 0, 0, pkg = "p", cls = "W", widgetId = 5, pad = 0, tint = "#2F5E46")))[0].let {
+                it.pad to it.tint
+            },
+        )
+        // A hand-edited padding comes back on the Padding slider's 25% steps.
+        assertEquals(
+            listOf(25, -1, -1, 0),
+            listOf(30, 999, -7, 0).map { wellFormed(Item(0, 0, 0, widgetId = 5, pad = it))!!.pad },
         )
         // The same ID naming another widget here (another phone's backup) is a spot too.
         assertEquals(WIDGET_SLOT, restore(listOf(Item(0, 0, 0, pkg = "p", cls = "W", widgetId = 8)))[0].action)
@@ -283,7 +329,7 @@ class StoreTest {
                 mapOf("cols" to "5", "c_surface" to "#101828", "lat" to "51.5", "lon" to "-0.1"),
                 items,
                 1,
-                mapOf("hidden" to "[]"),
+                mapOf("hidden" to "[]", "unsuggested" to """["a/A/0"]"""),
                 listOf(Triple("A app", "a", "A") to 0L),
             ) {
                 "s$it"
@@ -295,12 +341,15 @@ class StoreTest {
             setOf("page", "x", "y", "pkg", "cls", "label"),
             doc.getJSONObject("home").getJSONArray("items").getJSONObject(0).keys().asSequence().toSet(),
         )
+        assertEquals("a/A/0", doc.getJSONObject("data").getJSONArray("unsuggested").getString(0))
         val (files, rejected) = readableBackupFiles(org.json.JSONObject(doc.toString()), { _, _ -> null })
         assertEquals(items, itemsFromJson(files["layout"]!!["items"]!!))
         assertEquals("5", files["looks"]!!["cols"])
         assertEquals("5", files["looks"]!!["dockCols"]) // every setting is written out, defaults too
+        assertEquals("on", files["looks"]!!["defaults0362Dock"])
         assertEquals("#101828", files["looks"]!!["c_surface"]) // custom colours travel with the settings
         assertEquals("[]", files["data"]!!["hidden"])
+        assertEquals("""["a/A/0"]""", files["data"]!!["unsuggested"])
         assertEquals(emptyList<String>(), rejected)
     }
 
@@ -342,6 +391,8 @@ class StoreTest {
                 "iconPack" to "x.pack",
                 "defaults" to "nova",
                 "defaults032" to "on",
+                "defaults0362" to "on",
+                "defaults0362Dock" to "on",
             ),
             files["looks"],
         )
@@ -512,7 +563,16 @@ class StoreTest {
                 }
                 .first
                 .getValue("looks")
-        assertEquals(mapOf("cols" to "6", "defaults" to "nova", "defaults032" to "on"), looks)
+        assertEquals(
+            mapOf(
+                "cols" to "6",
+                "defaults" to "nova",
+                "defaults032" to "on",
+                "defaults0362" to "on",
+                "defaults0362Dock" to "on",
+            ),
+            looks,
+        )
     }
 
     @Test

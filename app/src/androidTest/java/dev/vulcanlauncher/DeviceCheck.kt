@@ -11,6 +11,7 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import dev.vulcanlauncher.home.closeOverlay
+import dev.vulcanlauncher.importer.novaCustomShape
 import dev.vulcanlauncher.importer.readLauncherBackup
 import dev.vulcanlauncher.model.DOCK
 import dev.vulcanlauncher.model.GESTURE_KEYS
@@ -59,6 +60,80 @@ class DeviceCheck : Instrumentation() {
             )
         }
         finish(Activity.RESULT_OK, Bundle().apply { putString("stream", log.toString()) })
+    }
+
+    /**
+     * -e check importer: runs Nova backup import on Android's ICU regex engine (F233-02, where JVM regex accepts
+     * unescaped `}` but Android's ICU regex throws PatternSyntaxException). Read-only: uses cacheDir temp files.
+     */
+    private fun importerCheck() {
+        val dir =
+            java.io.File(targetContext.cacheDir, "devicecheck-importer").apply {
+                deleteRecursively()
+                mkdirs()
+            }
+        try {
+            val dbFile = java.io.File(dir, "nova.db")
+            android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(dbFile, null).use { sql ->
+                sql.execSQL(
+                    "CREATE TABLE favorites (_id INTEGER, title TEXT, intent TEXT, container INTEGER, screen INTEGER, cellX REAL, cellY REAL, spanX REAL, spanY REAL, itemType INTEGER, flingDownIntent TEXT)",
+                )
+                sql.execSQL(
+                    "INSERT INTO favorites VALUES (1, 'Clock', '#Intent;component=com.google.android.deskclock/.DeskClock;end', -100, 0, 0, 0, 1, 1, 0, '#Intent;S.LAUNCHER_ACTION=EXPAND_STATUS_BAR;end')",
+                )
+            }
+            val dbBytes = dbFile.readBytes()
+            fun writeZip(name: String, xml: String): java.io.File {
+                val zipFile = java.io.File(dir, name)
+                java.util.zip.ZipOutputStream(zipFile.outputStream()).use { z ->
+                    z.putNextEntry(java.util.zip.ZipEntry("nova.db"))
+                    z.write(dbBytes)
+                    z.closeEntry()
+                    z.putNextEntry(java.util.zip.ZipEntry("nova.xml"))
+                    z.write(xml.toByteArray())
+                    z.closeEntry()
+                }
+                return zipFile
+            }
+            expect("novaCustomShape(FLOWER) is null on ICU", novaCustomShape("FLOWER") == null)
+            expect("novaCustomShape(DEFAULT) is null on ICU", novaCustomShape("DEFAULT") == null)
+            val std =
+                readLauncherBackup(
+                    targetContext,
+                    android.net.Uri.fromFile(
+                        writeZip("std.novabackup", """<map><string name="adaptive_icon_shape">FLOWER</string></map>"""),
+                    ),
+                )
+            expect("standard Nova shape imports (${std.settings["shape"]})", std.settings["shape"] == "flower")
+            val custom =
+                readLauncherBackup(
+                    targetContext,
+                    android.net.Uri.fromFile(
+                        writeZip(
+                            "custom.novabackup",
+                            """<map><string name="adaptive_icon_shape">{SHAPE:{22:CROP}:{15:ROUND}:{10:SQUIRCLE}:{25:ROUND}:0}</string></map>""",
+                        ),
+                    ),
+                )
+            expect(
+                "custom Nova shape imports (${custom.settings["shape"]})",
+                custom.settings["shape"] == "custom:c22,r15,r25,s10",
+            )
+            expect(
+                "per-icon flingDownIntent imports (${custom.layout.items.firstOrNull()?.swipeDown})",
+                custom.layout.items.firstOrNull()?.swipeDown == "notifications",
+            )
+        } catch (e: Throwable) {
+            failures++
+            log.append("ERROR ${e.stackTraceToString()}\n")
+        } finally {
+            dir.deleteRecursively()
+        }
+        log.append(if (failures == 0) "IMPORTER CHECK PASSED\n" else "$failures FAILED\n")
+        finish(
+            if (failures == 0) Activity.RESULT_OK else Activity.RESULT_CANCELED,
+            Bundle().apply { putString("stream", log.toString()) },
+        )
     }
 
     /**
@@ -241,6 +316,7 @@ class DeviceCheck : Instrumentation() {
         if (mode == "persona") return PersonaCheck(this).run()
         if (mode == "issues") return IssueReproCheck(this, issueCases).run()
         if (mode == "import") return importCheck()
+        if (mode == "importer") return importerCheck()
         if (mode == "readable") return readableCheck()
         if (mode == "pages") return OverviewCheck(this).run()
         if (mode == "homestate") return HomeStateCheck(this).run()

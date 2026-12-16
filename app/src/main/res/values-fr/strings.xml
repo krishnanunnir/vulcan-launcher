@@ -638,7 +638,6 @@
         <item quantity="other">%1$d icônes ont été ignorées : leurs applis ne sont pas installées. Relancez la restauration une fois qu’elles le sont.</item>
     </plurals>
     <string name="custom_colors">Couleurs personnalisées</string>
-    <string name="custom_colors_info">Chaque couleur remplace celle du thème dans toutes les apparences. Réinitialisez-en une pour retrouver celle du thème.</string>
     <plurals name="custom_colors_set">
         <item quantity="one">%1$d couleur modifiée</item>
         <item quantity="other">%1$d couleurs modifiées</item>

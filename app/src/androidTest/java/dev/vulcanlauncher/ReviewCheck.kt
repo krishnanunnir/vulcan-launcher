@@ -238,17 +238,32 @@ class ReviewCheck(private val test: Instrumentation) {
         }
         a = current()
         expect("search widget shown", all(a.root).any { it is AppWidgetHostView && it.appWidgetId == sid })
-        shell("pm uninstall --user 0 com.google.android.gm")
+        // Android 17+ refuses non-root `pm uninstall --user 0` on system apps; fall back to disabling the provider.
+        val uninstallOut = shell("pm uninstall --user 0 com.google.android.gm").trim()
+        val uninstalled = "Success" in uninstallOut
+        val disableOut = if (!uninstalled) shell("pm disable-user --user 0 com.google.android.gm").trim() else ""
         try {
-            settle(2000)
+            var cleared = false
+            repeat(32) {
+                var id = -1
+                ui { id = MainActivity.running?.get()?.widgetFlow?.searchBarWidgetId ?: -1 }
+                if (id <= 0) {
+                    cleared = true
+                    return@repeat
+                }
+                SystemClock.sleep(250)
+            }
+            settle(500)
             a = current()
             expect(
-                "no dead search widget (${a.widgetFlow.searchBarWidgetId})",
-                a.widgetFlow.searchBarWidgetId <= 0 &&
+                "no dead search widget (${a.widgetFlow.searchBarWidgetId}; out=$uninstallOut/$disableOut)",
+                cleared &&
+                    a.widgetFlow.searchBarWidgetId <= 0 &&
                     all(a.root).none { it is AppWidgetHostView && it.appWidgetId == sid },
             )
         } finally {
-            shell("cmd package install-existing --user 0 com.google.android.gm")
+            if (uninstalled) shell("cmd package install-existing --user 0 com.google.android.gm")
+            else shell("pm enable --user 0 com.google.android.gm")
         }
         ui { a.widgetFlow.setSearchBarWidget(-1) }
         a = current()

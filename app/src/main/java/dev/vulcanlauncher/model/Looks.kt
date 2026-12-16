@@ -10,7 +10,11 @@ import dev.vulcanlauncher.home.PREVIEWS
 import dev.vulcanlauncher.home.PREVIEW_NAMES
 import dev.vulcanlauncher.icons.SHAPES
 import dev.vulcanlauncher.icons.SHAPE_NAMES
+import dev.vulcanlauncher.icons.customCorners
 import dev.vulcanlauncher.ui.COLOR_ROLES
+import dev.vulcanlauncher.ui.SURFACE_ROLES
+import dev.vulcanlauncher.ui.colorKey
+import dev.vulcanlauncher.ui.nightColorCopy
 
 /**
  * One setting: stored value strings in [values], shown to the user as the string resources [names], or as the
@@ -67,27 +71,58 @@ fun Choice.intOf(v: String?): Int {
     return if (bounds == null) n else n.coerceIn(bounds.first, bounds.last)
 }
 
-/** Whether this colour setting takes a see-through #AARRGGBB in the colour editor: only the search bar's. */
+/** Whether this colour setting takes a see-through #AARRGGBB in the colour editor (#168). */
 val Choice.takesAlpha
-    get() = key == "searchColor"
+    get() = key == "searchColor" || key == "folderIconColor"
 
 /** What value [i] is called on screen; [text] reads a string resource. */
 fun Choice.name(i: Int, text: (Int) -> String): String =
     names.getOrNull(i)?.takeIf { it != 0 }?.let(text) ?: shown.getOrElse(i) { "" }
 
-// Schedule hours in the phone's own 12- or 24-hour clock: "8:00" meant as 8 pm swapped the schedule (#52).
-fun Context.choiceName(c: Choice, i: Int) =
-    if (c.key == "nightStart" || c.key == "nightEnd")
+/** What stored value [v] is called on screen; custom icon shapes map to [R.string.shape_custom]. */
+fun Choice.valueLabel(v: String, text: (Int) -> String): String {
+    if (key == "shape" && customCorners(v) != null) return text(R.string.shape_custom)
+    val i = values.indexOf(v)
+    return if (i >= 0) name(i, text) else v
+}
+
+/** The night schedule's start or end: a time of day, "22:30", or a whole hour, "22", as stored before 0.36.2. */
+val Choice.isSchedule
+    get() = key == "nightStart" || key == "nightEnd"
+
+/** Minutes after midnight for schedule value [v] ("22:30", or the older whole hour "22"), or null when it's neither. */
+fun scheduleMinutes(v: String?): Int? =
+    v?.let(SCHEDULE::matchEntire)?.destructured?.let { (h, m) -> h.toInt() * 60 + (m.toIntOrNull() ?: 0) }
+
+// The backup schema's pattern for nightStart/nightEnd: no sign, no leading zero on the hour.
+private val SCHEDULE = Regex("([0-9]|1[0-9]|2[0-3])(?::([0-5][0-9]))?")
+
+/** The schedule value stored for [minutes] after midnight: "22:30". */
+fun scheduleTime(minutes: Int) = "${minutes / 60}:${(minutes % 60).toString().padStart(2, '0')}"
+
+// Schedule times in the phone's own 12- or 24-hour clock: "8:00" meant as 8 pm swapped the schedule (#52).
+fun Context.scheduleName(v: String): String? =
+    scheduleMinutes(v)?.let { m ->
         android.text.format.DateFormat.getTimeFormat(this)
             .format(
                 java.util.Calendar.getInstance()
                     .apply {
-                        set(java.util.Calendar.HOUR_OF_DAY, i)
-                        set(java.util.Calendar.MINUTE, 0)
+                        set(java.util.Calendar.HOUR_OF_DAY, m / 60)
+                        set(java.util.Calendar.MINUTE, m % 60)
                     }
                     .time,
             )
-    else c.name(i, ::getString)
+    }
+
+fun Context.choiceName(c: Choice, i: Int) =
+    (if (c.isSchedule) c.values.getOrNull(i)?.let(::scheduleName) else null) ?: c.name(i, ::getString)
+
+/** What stored value [v] of [c] is called on screen (including custom icon shapes and locale-formatted hours). */
+fun Context.choiceValueName(c: Choice, v: String): String {
+    if (c.key == "shape" && customCorners(v) != null) return getString(R.string.shape_custom)
+    val i = c.values.indexOf(v)
+    return if (i >= 0) choiceName(c, i) else v
+}
 
 private fun range(from: Int, to: Int, step: Int = 1) = (from..to step step).map { it.toString() }
 
@@ -112,6 +147,69 @@ fun paddingOf(v: String): Triple<Int, Int, Int> {
     }
 }
 
+/** Dock padding steps (dp): horizontal (left & right) and vertical (top & bottom). */
+val DOCK_PAD_X_STEPS = (0..32 step 8).toList()
+val DOCK_PAD_Y_STEPS = (0..16 step 4).toList()
+private val DOCK_PADDING_VALUES = DOCK_PAD_X_STEPS.flatMap { w -> DOCK_PAD_Y_STEPS.map { h -> "${w}x$h" } }
+
+/** A dock padding value in dp as (left and right, top and bottom); anything else is none. */
+fun dockPaddingOf(v: String): Pair<Int, Int> {
+    val n = v.split('x').map { it.toIntOrNull() ?: return 0 to 0 }
+    if (n.size != 2) return 0 to 0
+    return n[0].coerceIn(0, DOCK_PAD_X_STEPS.last()) to n[1].coerceIn(0, DOCK_PAD_Y_STEPS.last())
+}
+
+/**
+ * The long-press menu's optional actions (popupItems), each shown or not for icons on home and in the drawer, stored as
+ * "uninstall.home,store.drawer".
+ */
+val POPUP_ITEMS = listOf("uninstall", "store", "hide", "widgets", "saveApk")
+val POPUP_PLACES = listOf("home", "drawer")
+private val POPUP_TOKENS = POPUP_ITEMS.flatMap { i -> POPUP_PLACES.map { "$i.$it" } }
+const val POPUP_ITEMS_DEFAULT =
+    "uninstall.home,uninstall.drawer,store.home,store.drawer,hide.drawer,widgets.home,widgets.drawer"
+
+/** The actions a stored popupItems value shows; unknown tokens are skipped. */
+fun popupItemsOf(v: String): Set<String> = v.split(',').filter { it in POPUP_TOKENS }.toSet()
+
+/** [shown] as a popupItems value, in a fixed order. */
+fun popupItemsValue(shown: Set<String>): String = POPUP_TOKENS.filter { it in shown }.joinToString(",")
+
+/** Whether [v] is a popupItems value: tokens only (none at all is fine). */
+fun popupItemsValid(v: String): Boolean = v.isEmpty() || v.split(',').all { it in POPUP_TOKENS }
+
+/** The drawer's landscape grid: "auto" scales the portrait one; "6x3" is 6 columns by 3 rows. */
+val DRAWER_LAND_COLS = 3..12
+val DRAWER_LAND_ROWS = 2..12
+private val DRAWER_LAND_VALUES =
+    listOf("auto") + DRAWER_LAND_COLS.flatMap { c -> DRAWER_LAND_ROWS.map { r -> "${c}x$r" } }
+
+/** A landscape grid value as (columns, rows), or null for "auto" and anything else. */
+fun landGridOf(v: String): Pair<Int, Int>? {
+    val n = v.split('x').map { it.toIntOrNull() ?: return null }
+    return if (n.size == 2 && n[0] in DRAWER_LAND_COLS && n[1] in DRAWER_LAND_ROWS) n[0] to n[1] else null
+}
+
+/** The home search bar's logo, and the buttons a bar can hold at its end. */
+val SEARCH_LOGOS = listOf("search", "vulcan", "none")
+val SEARCH_BUTTONS = listOf("voice", "assistant", "drawer")
+
+/** "logo:button,button": a logo, then up to two different buttons in the order they show. */
+private val SEARCH_ICON_VALUES = SEARCH_LOGOS.flatMap { logo ->
+    (listOf(emptyList<String>()) +
+            SEARCH_BUTTONS.map { listOf(it) } +
+            SEARCH_BUTTONS.flatMap { b -> SEARCH_BUTTONS.filter { it != b }.map { listOf(b, it) } })
+        .map { "$logo:${it.joinToString(",")}" }
+}
+
+/** A search bar icons value as (logo, buttons); anything else is the default, a magnifier and the voice button. */
+fun searchIconsOf(v: String): Pair<String, List<String>> =
+    if (v in SEARCH_ICON_VALUES) v.substringBefore(':') to v.substringAfter(':').split(',').filter { it.isNotEmpty() }
+    else "search" to listOf("voice")
+
+/** [logo] and [buttons] as a search bar icons value; buttons past the second are dropped. */
+fun searchIconsValue(logo: String, buttons: List<String>) = "$logo:${buttons.distinct().take(2).joinToString(",")}"
+
 private fun onOff(
     group: String,
     key: String,
@@ -131,8 +229,20 @@ private fun onOff(
         reload = reload,
     )
 
-private fun sizes(group: String, key: String, title: Int, default: String = "48") =
-    Choice(group, key, title, default, range(32, 96, 4), shown = range(32, 96, 4).map { "$it dp" })
+/** An icon size in dp; with [home], "Same as home screen" first, as the folder, dock and drawer sizes offer. */
+private fun sizes(group: String, key: String, title: Int, default: String = "48", home: Boolean = false) =
+    range(32, 96, 4).let { r ->
+        val h = if (home) listOf("home") else emptyList()
+        Choice(
+            group,
+            key,
+            title,
+            default,
+            h + r,
+            h.map { R.string.labelSize_home } + r.map { 0 },
+            shown = h.map { "" } + r.map { "$it dp" },
+        )
+    }
 
 /** As Nova, each icon layout has its own label size; "home" follows the home screen's. */
 /** [off]: an "Off" value last, hiding the labels (folders, #94). */
@@ -235,7 +345,7 @@ val PAGE_CHOICES = listOf(PAGES_CHOICE, DEFAULT_PAGE_CHOICE)
 
 val LOOKS =
     listOf(
-        Choice(HOME, "cols", R.string.set_cols, "5", range(3, 12)),
+        Choice(HOME, "cols", R.string.set_cols, "5", range(2, 12)),
         Choice(HOME, "rows", R.string.set_rows, "6", range(3, 12)),
         onOff(HOME, "subgrid", R.string.set_subgrid, false, R.string.set_subgrid_info),
         sizes(HOME, "iconSize", R.string.set_iconSize, "64"),
@@ -303,6 +413,16 @@ val LOOKS =
                 R.string.indicator_line,
             ),
         ),
+        // Nova: Home screen › Page indicator › Indicator color (desktop_scroll_indicator_color). "system" follows
+        // labels.
+        Choice(
+            HOME,
+            "indicatorColor",
+            R.string.set_indicatorColor,
+            "system",
+            listOf("system") + COLOR_VALUES,
+            listOf(R.string.indicatorColor_labels) + COLOR_NAMES,
+        ),
         onOff(HOME, "infiniteScroll", R.string.set_infiniteScroll, false),
         Choice(
             HOME,
@@ -334,6 +454,8 @@ val LOOKS =
             listOf("rect", "rounded", "pill"),
             listOf(R.string.searchStyle_rect, R.string.searchStyle_rounded, R.string.searchStyle_pill),
         ),
+        // As Nova's search bar logo and its action slots (T1-10).
+        Choice(HOME, "searchIcons", R.string.set_searchIcons, "search:voice", SEARCH_ICON_VALUES),
         color(HOME, "searchColor", R.string.set_searchColor, "system", themed = true),
         // The clock item (long-press home → Clock). "style": a big clock with the Appliance look, the date alone
         // otherwise.
@@ -366,16 +488,41 @@ val LOOKS =
             shown = range(0, 200, 25).map { "$it%" },
         ),
         onOff(HOME, "autoAdd", R.string.set_autoAdd, false),
-        onOff(HOME, "hideClock", R.string.set_hideClock, false, R.string.set_hideClock_info),
+        // As Nova: on every page, or only the default one (where a clock widget usually sits).
+        Choice(
+            HOME,
+            "hideClock",
+            R.string.set_hideClock,
+            "off",
+            listOf("off", "page", "on"),
+            listOf(R.string.off, R.string.action_defaultpage, R.string.hideClock_on),
+            info = R.string.set_hideClock_info,
+        ),
+        // "solid": painted in the theme's background instead of showing the wallpaper, the navigation bar too.
+        // "shadow": the wallpaper with a soft shade at the top and bottom edges, so the bars' icons read (Nova's Show
+        // shadow).
         Choice(
             HOME,
             "statusBar",
             R.string.set_statusBar,
             "show",
-            listOf("show", "hide"),
-            listOf(R.string.statusBar_show, R.string.statusBar_hide),
+            listOf("show", "shadow", "solid", "hide"),
+            listOf(
+                R.string.statusBar_show,
+                R.string.statusBar_shadow,
+                R.string.statusBar_solid,
+                R.string.statusBar_hide,
+            ),
         ),
-        onOff(HOME, "darkStatusIcons", R.string.set_darkStatusIcons, false),
+        // "auto": dark or light, whichever reads on the wallpaper (or the solid bar). "off" is Light, "on" Dark.
+        Choice(
+            HOME,
+            "darkStatusIcons",
+            R.string.set_darkStatusIcons,
+            "auto",
+            listOf("auto", "off", "on"),
+            listOf(R.string.darkStatusIcons_auto, R.string.darkStatusIcons_off, R.string.darkStatusIcons_on),
+        ),
         // Portrait by default: landscape is opt-in (a phone grid held sideways is cramped).
         Choice(
             HOME,
@@ -386,10 +533,29 @@ val LOOKS =
             listOf(R.string.orientation_portrait, R.string.orientation_auto, R.string.orientation_landscape),
         ),
         onOff(DOCK_GROUP, "dock", R.string.set_dock, true),
-        Choice(DOCK_GROUP, "dockCols", R.string.set_dockCols, "5", range(3, 9)),
-        Choice(DOCK_GROUP, "dockPages", R.string.set_dockPages, "1", range(1, 3)),
-        sizes(DOCK_GROUP, "dockIconSize", R.string.set_dockIconSize, "64"),
-        onOff(DOCK_GROUP, "dockLabels", R.string.set_dockLabels, false),
+        Choice(DOCK_GROUP, "dockCols", R.string.set_dockCols, "5", range(2, 9)),
+        Choice(DOCK_GROUP, "dockPages", R.string.set_dockPages, "1", range(1, 5)),
+        sizes(DOCK_GROUP, "dockIconSize", R.string.set_dockIconSize, "home", home = true),
+        // Off, the home screen's label size ("on", the old switch's value) or the dock's own (Nova's dock label size).
+        range(8, 24).let {
+            Choice(
+                DOCK_GROUP,
+                "dockLabels",
+                R.string.set_dockLabels,
+                "off",
+                listOf("off", "on") + it,
+                listOf(R.string.off, R.string.labelSize_home) + it.map { 0 },
+                shown = listOf("", "") + it.map { s -> "$s sp" },
+            )
+        },
+        Choice(
+            DOCK_GROUP,
+            "dockPadding",
+            R.string.set_dockPadding,
+            "0x0",
+            DOCK_PADDING_VALUES,
+            shown = DOCK_PADDING_VALUES.map { v -> dockPaddingOf(v).let { (x, y) -> "$x × $y dp" } },
+        ),
         Choice(
             DOCK_GROUP,
             "dockBg",
@@ -411,6 +577,16 @@ val LOOKS =
         onOff(DOCK_GROUP, "swipeIndicator", R.string.set_swipeIndicator, false),
         onOff(DOCK_GROUP, "dockShadow", R.string.set_dockShadow, false),
         onOff(DOCK_GROUP, "dockOverlay", R.string.set_dockOverlay, false, R.string.set_dockOverlay_info),
+        onOff(DOCK_GROUP, "dockInfinite", R.string.set_dockInfinite, false, R.string.set_dockInfinite_info),
+        // Nova's Remember position (off: "first") and Automatically close ("close").
+        Choice(
+            DOCK_GROUP,
+            "dockAfterLaunch",
+            R.string.set_dockAfterLaunch,
+            "stay",
+            listOf("stay", "first", "close"),
+            listOf(R.string.dockAfterLaunch_stay, R.string.dockAfterLaunch_first, R.string.dockAfterLaunch_close),
+        ),
         Choice(
             DRAWER,
             "drawerStyle",
@@ -442,7 +618,9 @@ val LOOKS =
         Choice(DRAWER, "drawerCols", R.string.set_drawerCols, "4", range(3, 12)),
         // As Nova: rows size the cells in every grid style, not just pages.
         Choice(DRAWER, "drawerRows", R.string.set_drawerRows, "6", range(3, 12)),
-        sizes(DRAWER, "drawerIconSize", R.string.set_drawerIconSize, "60"),
+        // As Nova's landscape drawer grid (T2-TL-01).
+        Choice(DRAWER, "drawerGridLand", R.string.set_drawerGridLand, "auto", DRAWER_LAND_VALUES),
+        sizes(DRAWER, "drawerIconSize", R.string.set_drawerIconSize, "60", home = true),
         onOff(DRAWER, "drawerLabels", R.string.set_drawerLabels, true),
         labelSize(DRAWER, "drawerLabelSize"),
         Choice(
@@ -454,6 +632,15 @@ val LOOKS =
             listOf(R.string.drawerTheme_auto, R.string.drawerTheme_dark, R.string.drawerTheme_light),
         ),
         percent(DRAWER, "drawerAlpha", R.string.set_drawerAlpha, "100"),
+        // As Nova's drawer animation (T1-16): how the drawer comes in when it opens.
+        Choice(
+            DRAWER,
+            "drawerAnim",
+            R.string.set_drawerAnim,
+            "slide",
+            listOf("slide", "zoom", "fade"),
+            listOf(R.string.drawerAnim_slide, R.string.drawerAnim_zoom, R.string.drawerAnim_fade),
+        ),
         Choice(DRAWER, "drawerSort", R.string.set_drawerSort, "az", SORTS, SORT_NAMES),
         Choice(
             DRAWER,
@@ -464,21 +651,40 @@ val LOOKS =
             listOf(R.string.fillFromBottom_off, R.string.fillFromBottom_controls, R.string.fillFromBottom_on),
             info = R.string.set_fillFromBottom_info,
         ),
-        onOff(DRAWER, "frequent", R.string.set_frequent, true),
+        // "shortcuts" adds the shortcuts used most under the apps, as Nova's suggested shortcuts (T1-07).
+        Choice(
+            DRAWER,
+            "frequent",
+            R.string.set_frequent,
+            "on",
+            listOf("off", "on", "shortcuts"),
+            listOf(R.string.off, R.string.frequent_apps, R.string.frequent_shortcuts),
+        ),
         onOff(DRAWER, "showKeyboard", R.string.set_showKeyboard, false),
         onOff(DRAWER, "pullToSearch", R.string.set_pullToSearch, false, R.string.set_pullToSearch_info),
         onOff(DRAWER, "rememberPosition", R.string.set_rememberPosition, false, R.string.set_rememberPosition_info),
         onOff(DRAWER, "closeAfterLaunch", R.string.set_closeAfterLaunch, true, R.string.set_closeAfterLaunch_info),
         onOff(DRAWER, "fastScroll", R.string.set_fastScroll, true),
+        // Its own, as Nova's: the drawer's tabs (and a lone tab's pages) wrap round, apart from home's pages
+        // (T2-DR-01).
+        onOff(DRAWER, "drawerInfinite", R.string.set_drawerInfinite, false, R.string.set_drawerInfinite_info),
         Choice(
             TABS_GROUP,
             "tabBar",
             R.string.set_tabBar,
             "wrap",
-            listOf("scroll", "wrap"),
-            listOf(R.string.tab_bar_scroll, R.string.tab_bar_wrap),
+            // "underline": Nova's Classic tabs; "off": no bar, tabs change by swiping (Nova's tab bar None).
+            listOf("scroll", "wrap", "equal", "underline", "off"),
+            listOf(
+                R.string.tab_bar_scroll,
+                R.string.tab_bar_wrap,
+                R.string.tab_bar_equal,
+                R.string.tab_bar_underline,
+                R.string.tab_bar_off,
+            ),
         ),
         onOff(TABS_GROUP, "keepInAll", R.string.set_keepInAll, true),
+        onOff(TABS_GROUP, "isolateTabs", R.string.set_isolateTabs, false, R.string.set_isolateTabs_info),
         onOff(DRAWER_FOLDERS, "foldersFirst", R.string.set_foldersFirst, true),
         onOff(SEARCH_GROUP, "webSearch", R.string.set_webSearch, true, R.string.set_webSearch_info),
         Choice(SEARCH_GROUP, "searchEngine", R.string.set_searchEngine, "browser", SEARCH_ENGINES, SEARCH_ENGINE_NAMES),
@@ -490,6 +696,14 @@ val LOOKS =
         onOff(SEARCH_GROUP, "hiddenSearch", R.string.set_hiddenSearch, false, R.string.set_hiddenSearch_info),
         Choice(FOLDERS, "folderPreview", R.string.set_folderPreview, "grid", PREVIEWS, PREVIEW_NAMES),
         Choice(FOLDERS, "folderBg", R.string.set_folderBg, "icon", FOLDER_BGS, FOLDER_BG_NAMES),
+        Choice(
+            FOLDERS,
+            "folderIconColor",
+            R.string.set_folderIconColor,
+            "window",
+            listOf("window") + COLOR_VALUES,
+            listOf(R.string.folderIconColor_window) + COLOR_NAMES,
+        ),
         color(FOLDERS, "folderColor", R.string.set_folderColor, "system", themed = true),
         // The open folder's window, as the drawer's Background opacity.
         percent(FOLDERS, "folderAlpha", R.string.set_drawerAlpha, "100"),
@@ -500,17 +714,26 @@ val LOOKS =
             "folderRadius",
             R.string.set_folderRadius,
             "28",
-            range(0, 32, 4),
-            shown = range(0, 32, 4).map { "$it dp" },
+            range(0, 48, 4),
+            shown = range(0, 48, 4).map { "$it dp" },
         ),
         Choice(
             FOLDERS,
             "folderWindow",
             R.string.set_folderWindow,
             "popup",
-            listOf("popup", "fullscreen"),
-            listOf(R.string.folderWindow_popup, R.string.folderWindow_fullscreen),
+            listOf("popup", "bottom", "fullscreen"),
+            listOf(R.string.folderWindow_popup, R.string.folderWindow_bottom, R.string.folderWindow_fullscreen),
         ),
+        Choice(
+            FOLDERS,
+            "folderScroll",
+            R.string.set_folderScroll,
+            "vertical",
+            listOf("vertical", "horizontal"),
+            listOf(R.string.folderScroll_vertical, R.string.folderScroll_horizontal),
+        ),
+        sizes(FOLDERS, "folderIconSize", R.string.set_folderIconSize, "home", home = true),
         onOff(FOLDERS, "folderSwipe", R.string.set_folderSwipe, false, R.string.set_folderSwipe_info),
         Choice(
             FOLDERS,
@@ -581,17 +804,29 @@ val LOOKS =
         onOff(LOOK, "normalize", R.string.set_normalize, false),
         onOff(LOOK, "themedIcons", R.string.set_themedIcons, false, R.string.set_themedIcons_info),
         onOff(LOOK, "iconShadow", R.string.set_iconShadow, false),
-        onOff(LOOK, "wiggle", R.string.set_wiggle, false),
+        // Nova's Icon style › Android 7.1 icons: an app's older bitmap, where it ships one (icons/OlderIcons.kt).
+        onOff(LOOK, "legacyIcons", R.string.set_legacyIcons, false, R.string.set_legacyIcons_info),
+        // Off; the held icon's picture sways in its shape (Nova's adaptive-icon animation, home/SwayShadow.kt); every
+        // icon on the page rocks ("on", the old switch's value).
+        Choice(
+            LOOK,
+            "wiggle",
+            R.string.set_wiggle,
+            "off",
+            listOf("off", "held", "on"),
+            listOf(R.string.off, R.string.wiggle_held, R.string.wiggle_all),
+        ),
         Choice(
             LOOK,
             "launchAnim",
             R.string.set_launchAnim,
             "zoom",
-            listOf("system", "zoom", "reveal", "fade", "slideUp", "slideLeft", "none"),
+            listOf("system", "zoom", "reveal", "circle", "fade", "slideUp", "slideLeft", "none"),
             listOf(
                 R.string.launchAnim_system,
                 R.string.launchAnim_zoom,
                 R.string.launchAnim_reveal,
+                R.string.launchAnim_circle,
                 R.string.launchAnim_fade,
                 R.string.launchAnim_slideup,
                 R.string.launchAnim_slideleft,
@@ -603,8 +838,15 @@ val LOOKS =
             "accent",
             R.string.set_accent,
             "appliance",
-            listOf("appliance", "system", "amoled") + COLOR_VALUES,
-            listOf(R.string.accent_appliance, R.string.color_system, R.string.accent_amoled) + COLOR_NAMES,
+            listOf("appliance", "system", "wallpaper", "amoled") + COLOR_VALUES,
+            // Android 12+ has system colours of its own, which may not follow the wallpaper; before, they are the
+            // wallpaper's.
+            listOf(
+                R.string.accent_appliance,
+                if (android.os.Build.VERSION.SDK_INT >= 31) R.string.theme_system else R.string.color_system,
+                R.string.theme_wallpaper,
+                R.string.accent_amoled,
+            ) + COLOR_NAMES,
         ),
         // The note only where it applies: it read as a fault on Android 12 and later.
         onOff(
@@ -616,6 +858,18 @@ val LOOKS =
         ),
         onOff(LOOK, "popupShortcuts", R.string.set_popupShortcuts, true),
         onOff(LOOK, "popupNotifications", R.string.set_popupNotifications, true),
+        // Nova's Card background off is "separate"; its 8 dp corners "square".
+        Choice(
+            LOOK,
+            "popupStyle",
+            R.string.set_popupStyle,
+            "rounded",
+            listOf("rounded", "separate", "square"),
+            listOf(R.string.popupStyle_rounded, R.string.popupStyle_separate, R.string.popupStyle_square),
+        ),
+        // Any list of POPUP_ITEMS tokens (Choice.accepts): the one value here is the default.
+        Choice(LOOK, "popupItems", R.string.set_popupItems, POPUP_ITEMS_DEFAULT, listOf(POPUP_ITEMS_DEFAULT)),
+        onOff(LOOK, "dragZoom", R.string.set_dragZoom, false, R.string.set_dragZoom_info),
         onOff(LOOK, "undoBar", R.string.set_undoBar, true),
         Choice(LOOK, "nightMode", R.string.set_nightMode, "system", NIGHT_MODES, NIGHT_MODE_NAMES),
         Choice(LOOK, "nightStart", R.string.set_nightStart, "20", range(0, 23), shown = range(0, 23).map { "$it:00" }),
@@ -646,8 +900,8 @@ val LOOKS =
             "badgeShape",
             R.string.set_badgeShape,
             "circle",
-            listOf("circle", "teardrop", "squircle"),
-            listOf(R.string.shape_circle, R.string.shape_teardrop, R.string.shape_squircle),
+            listOf("circle", "teardrop", "squircle", "rounded"),
+            listOf(R.string.shape_circle, R.string.shape_teardrop, R.string.shape_squircle, R.string.shape_rounded),
         ),
         Choice(
             BADGES,
@@ -657,7 +911,15 @@ val LOOKS =
             listOf("small", "medium", "large"),
             listOf(R.string.badgeSize_small, R.string.badgeSize_medium, R.string.badgeSize_large),
         ),
-        color(BADGES, "badgeColor", R.string.set_badgeColor, "#E53935"),
+        // "match": each badge in its own app icon's main colour.
+        Choice(
+            BADGES,
+            "badgeColor",
+            R.string.set_badgeColor,
+            "#E53935",
+            listOf("match") + COLOR_VALUES,
+            listOf(R.string.badgeColor_icon) + COLOR_NAMES,
+        ),
         onOff(NOW, "nowPage", R.string.set_nowPage, true, R.string.set_nowPage_info),
         onOff(NOW, "nowClock", R.string.set_nowClock, true),
         onOff(NOW, "nowMedia", R.string.set_nowMedia, true, R.string.set_nowMedia_info),
@@ -689,6 +951,20 @@ val LOOKS =
                 reload = Reload.LIVE,
             ),
             onOff(GESTURES, "homeFirst", R.string.set_homeFirst, true, reload = Reload.LIVE),
+            // A keyboard's Menu key held, as Nova's Long-press Menu (fresh default Search); a press opens the home
+            // menu.
+            Choice(
+                GESTURES,
+                "longMenu",
+                R.string.set_longMenu,
+                "search",
+                ACTIONS,
+                ACTION_NAMES,
+                action = true,
+                reload = Reload.LIVE,
+            ),
+            // Vulcan's own ticks and its long-press buzz; Android's Touch feedback still wins when that is off.
+            onOff(GESTURES, "haptics", R.string.set_haptics, true, R.string.set_haptics_info, reload = Reload.LIVE),
         )
 
 /** O(1) lookup of [LOOKS] by setting key, avoiding a linear scan on every setting read. */
@@ -706,11 +982,18 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                     listOf(
                         "cols+rows+subgrid+pageMargin",
                         "iconSize+labels+labelSize+labelColor+labelFont+labelLines+labelShadow",
-                        "searchBar+searchStyle+searchColor",
+                        "searchBar+searchStyle+searchIcons+searchColor",
                         "@dock",
                     ),
                 R.string.sec_pages_scrolling to
-                    listOf("@pages", "@defaultPage", "indicator", "scrollEffect", "wallpaperScroll", "infiniteScroll"),
+                    listOf(
+                        "@pages",
+                        "@defaultPage",
+                        "indicator+indicatorColor",
+                        "scrollEffect",
+                        "wallpaperScroll",
+                        "infiniteScroll",
+                    ),
                 R.string.sec_widgets_status to
                     listOf(
                         "widgetRadius+widgetPadding+widgetOverlap",
@@ -724,35 +1007,38 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                 R.string.sec_layout_appearance to
                     listOf(
                         "dock",
-                        "dockCols+dockPages+dockIconSize+dockLabels",
+                        "dockCols+dockPages+dockIconSize+dockLabels+dockPadding",
                         "dockBg+dockColor+dockAlpha+dockShadow",
                         "dockBehindNav",
                     ),
-                R.string.sec_dock_behavior to listOf("swipeIndicator", "dockOverlay"),
+                R.string.sec_dock_behavior to
+                    listOf("swipeIndicator", "dockOverlay", "dockInfinite", "dockAfterLaunch"),
             ),
         DRAWER to
             listOf(
                 R.string.sec_drawer_appearance to
                     listOf(
                         "drawerStyle+drawerAlpha+drawerTheme",
-                        "drawerCols+drawerRows+drawerIconSize+drawerLabels+drawerLabelSize",
+                        "drawerCols+drawerRows+drawerGridLand+drawerIconSize+drawerLabels+drawerLabelSize",
                         "drawerSearch+pullToSearch+showKeyboard",
+                        "drawerAnim",
                     ),
-                R.string.sec_drawer_browsing to listOf("drawerSort", "frequent", "fillFromBottom", "fastScroll"),
+                R.string.sec_drawer_browsing to
+                    listOf("drawerSort", "frequent", "fillFromBottom", "fastScroll", "drawerInfinite"),
                 R.string.sec_drawer_groups to listOf("@tabs", "@folders", "@hidden"),
                 R.string.sec_advanced to listOf("closeAfterLaunch", "rememberPosition"),
             ),
         // Laid out by hand around the tabs and folders themselves; listed so search and the tests know where they live.
-        TABS_GROUP to listOf(R.string.group_tabs to listOf("tabBar", "keepInAll")),
+        TABS_GROUP to listOf(R.string.group_tabs to listOf("tabBar", "keepInAll", "isolateTabs")),
         DRAWER_FOLDERS to listOf(R.string.group_drawer_folders to listOf("foldersFirst")),
         FOLDERS to
             listOf(
                 R.string.sec_folder_appearance to
                     listOf(
-                        "folderPreview+folderBg+folderClip+folderFirstBig",
-                        "folderWindow+folderColor+folderAlpha+folderRadius",
+                        "folderPreview+folderBg+folderClip+folderFirstBig+folderIconColor",
+                        "folderWindow+folderScroll+folderColor+folderAlpha+folderRadius",
                         "folderCols+folderRows",
-                        "folderNames+folderLabelSize+folderLabelFont+folderLabelColor",
+                        "folderIconSize+folderNames+folderLabelSize+folderLabelFont+folderLabelColor",
                     ),
                 R.string.sec_folder_interaction to listOf("folderSwipe"),
             ),
@@ -771,22 +1057,32 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
             ),
         LOOK to
             listOf(
-                R.string.sec_icons to listOf("iconPack+themedIcons+autogen", "shape+reshape+normalize+iconShadow"),
+                R.string.sec_icons to
+                    listOf("iconPack+themedIcons+autogen", "shape+reshape+normalize+iconShadow+legacyIcons"),
                 R.string.sec_colors_night to listOf("accent", "@colors", "nightMode+nightStart+nightEnd"),
                 R.string.sec_motion_blur to listOf("launchAnim", "wiggle", "blur"),
-                R.string.sec_popups to listOf("popupShortcuts", "popupNotifications", "undoBar"),
+                R.string.sec_popups to
+                    listOf("popupShortcuts", "popupNotifications", "popupStyle", "popupItems", "dragZoom", "undoBar"),
             ),
         NOW to
             listOf(
-                R.string.sec_general to listOf("nowPage"),
+                R.string.sec_general to listOf("nowPage", "@colors"),
                 R.string.sec_cards to
                     listOf("nowClock", "nowMedia", "nowCalendar", "nowContacts", "nowApps", "@nowCards"),
             ),
         GESTURES to
             listOf(
-                R.string.sec_buttons to listOf("homeButton", "homeFirst"),
+                R.string.sec_buttons to listOf("homeButton", "homeFirst", "longMenu"),
                 R.string.sec_swipes to
-                    listOf("g_swipeUp", "g_swipeDown", "g_swipeLeft", "g_swipeRight", "g_swipeUp2", "g_swipeDown2"),
+                    listOf(
+                        "g_swipeUp",
+                        "g_swipeDown",
+                        "g_swipeLeft",
+                        "g_swipeRight",
+                        "g_swipeUp2",
+                        "g_swipeDown2",
+                        "haptics",
+                    ),
                 R.string.sec_taps to listOf("g_doubleTap", "g_doubleTapUp", "g_doubleTapDown"),
                 R.string.sec_pinch_rotate to listOf("g_pinchIn", "g_pinchOut", "g_rotateCw", "g_rotateCcw"),
             ),
@@ -835,7 +1131,8 @@ class Looks(context: Context) {
      * with, so its layout doesn't change under it. Runs once.
      */
     fun adoptDefaults(upgrade: Boolean) {
-        if (prefs.contains("defaults") && prefs.contains("defaults032")) return
+        if (listOf("defaults", "defaults032", "defaults0362", "defaults0362Dock", "colors0362").all(prefs::contains))
+            return
         val e = prefs.edit()
         if (!prefs.contains("defaults")) {
             e.putString("defaults", "nova")
@@ -846,6 +1143,26 @@ class Looks(context: Context) {
         if (!prefs.contains("defaults032")) {
             e.putString("defaults032", "on")
             if (upgrade && !prefs.contains("folderBg")) e.putString("folderBg", "square")
+        }
+        // 0.36.2: the dock and the drawer wrap with their own settings; before, they followed Home's infinite scroll,
+        // so they keep that (L4-03, T2-DR-01).
+        if (!prefs.contains("defaults0362")) {
+            e.putString("defaults0362", "on")
+            val wrapped = upgrade && prefs.getString("infiniteScroll", null) == "on"
+            if (wrapped && !prefs.contains("dockInfinite")) e.putString("dockInfinite", "on")
+            if (wrapped && !prefs.contains("drawerInfinite")) e.putString("drawerInfinite", "on")
+        }
+        // 0.36.2 (C): dock icons now follow home's size by default; an install from before (including 0.36.2 builds
+        // without C, which already wrote defaults0362) keeps the 64 dp it had.
+        if (!prefs.contains("defaults0362Dock")) {
+            e.putString("defaults0362Dock", "on")
+            if (upgrade && !prefs.contains("dockIconSize")) e.putString("dockIconSize", "64")
+        }
+        // 0.36.2: custom colours come in a light and a dark set; the one set from before is both. Also runs after
+        // restoring a backup from before, which lacks the marker.
+        if (!prefs.contains("colors0362")) {
+            e.putString("colors0362", "on")
+            nightColorCopy(prefs.all).forEach { (k, v) -> e.putString(k, v) }
         }
         e.apply()
     }
@@ -867,10 +1184,13 @@ class Looks(context: Context) {
 
     fun remove(keys: List<String>) = prefs.edit().apply { keys.forEach(::remove) }.apply()
 
-    /** The user's colours ([COLOR_ROLES]) that are set. */
-    fun colors() =
-        COLOR_ROLES.mapNotNull { (k, _) ->
-                raw("c_$k")?.let { runCatching { android.graphics.Color.parseColor(it) }.getOrNull() }?.let { k to it }
+    /** The user's colours ([COLOR_ROLES], [SURFACE_ROLES]) set for the light look, or the dark one ([dark]). */
+    fun colors(dark: Boolean) =
+        (COLOR_ROLES + SURFACE_ROLES)
+            .mapNotNull { (k, _) ->
+                raw(colorKey(k, dark))
+                    ?.let { runCatching { android.graphics.Color.parseColor(it) }.getOrNull() }
+                    ?.let { k to it }
             }
             .toMap()
 
@@ -878,7 +1198,14 @@ class Looks(context: Context) {
 
     fun int(key: String) = LOOKS_BY_KEY.getValue(key).intOf(prefs.getString(key, null))
 
+    /** A night schedule time ([Choice.isSchedule]) in minutes after midnight; its default when unset or unreadable. */
+    fun minutes(key: String) =
+        scheduleMinutes(prefs.getString(key, null)) ?: scheduleMinutes(LOOKS_BY_KEY.getValue(key).default)!!
+
     fun on(key: String) = str(key) == "on"
+
+    /** An icon size setting in dp; "home" follows the home screen's. */
+    fun iconDp(key: String) = str(key).toIntOrNull()?.coerceIn(32, 96) ?: int("iconSize")
 
     /** A label size setting in sp; "home" (or a missing key) is the home screen's. */
     fun labelSize(key: String) = prefs.getString(key, null)?.toFloatOrNull() ?: int("labelSize").toFloat()

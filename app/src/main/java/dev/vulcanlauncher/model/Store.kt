@@ -5,6 +5,7 @@ import dev.vulcanlauncher.R
 import dev.vulcanlauncher.home.WELCOME
 import dev.vulcanlauncher.home.WELCOME_IMPORT
 import dev.vulcanlauncher.home.scaleItems
+import dev.vulcanlauncher.icons.customCorners
 import dev.vulcanlauncher.importer.REPIN_SHORTCUTS
 import dev.vulcanlauncher.importer.RESTORING_WIDGETS
 import java.io.File
@@ -44,6 +45,13 @@ data class Item(
     val label: String = "",
     val icon: String = "",
     val swipe: String = "",
+    val swipeDown: String = "",
+    /** The icon shown in night mode in place of [icon] ("" keeps [icon]). */
+    val nightIcon: String = "",
+    /** A widget's own padding, in percent of Android's as Widget padding takes it; -1 follows that setting. */
+    val pad: Int = -1,
+    /** A widget's own colour (#RRGGBB), that Android 12+ redraws its dynamic colours from; "" keeps the phone's. */
+    val tint: String = "",
 ) {
     val isWidget
         get() = widgetId != -1
@@ -77,9 +85,22 @@ data class Item(
         get() = if (isWidget) listOf(widgetId) + children.map { it.widgetId } else emptyList()
 }
 
-/** This widget holding the stack [ids] (the first one fronts it in the layout), or null when none are left. */
-fun Item.withWidgets(ids: List<Int>): Item? =
-    ids.firstOrNull()?.let { copy(widgetId = it, children = ids.drop(1).map { id -> Item(0, 0, 0, widgetId = id) }) }
+/**
+ * This widget holding the stack [ids] (the first one fronts it in the layout), or null when none are left. A widget in
+ * [known] keeps its own entry, so its padding and colour come back when it leaves the stack.
+ */
+fun Item.withWidgets(ids: List<Int>, known: List<Item> = children): Item? =
+    ids.firstOrNull()?.let {
+        copy(
+            widgetId = it,
+            children =
+                ids.drop(1).map { id -> known.firstOrNull { k -> k.widgetId == id } ?: Item(0, 0, 0, widgetId = id) },
+        )
+    }
+
+/** A widget (and its stack) as entries in another stack, each with its own padding and colour. */
+val Item.stacked
+    get() = listOf(Item(0, 0, 0, widgetId = widgetId, pad = pad, tint = tint)) + children
 
 /** [items] keeping only the widgets [valid] accepts; a stack loses the rest, and goes when none are left. */
 fun keepWidgets(items: List<Item>, valid: (Int) -> Boolean): List<Item> = items.mapNotNull {
@@ -109,9 +130,22 @@ fun restoredWidgets(items: List<Item>, provider: (Int) -> String?, canAdd: (Item
         // ponytail: a stack whose IDs are all gone comes back as its front widget's spot only; note each one's provider
         // if missed
         i.copy(pkg = "", cls = "", user = 0).withWidgets(ids)
-            ?: Item(i.page, i.x, i.y, i.w, i.h, i.pkg, i.cls, user = i.user, action = WIDGET_SLOT).takeIf {
-                noted != null && canAdd(it)
-            }
+            ?: Item(
+                    i.page,
+                    i.x,
+                    i.y,
+                    i.w,
+                    i.h,
+                    i.pkg,
+                    i.cls,
+                    user = i.user,
+                    action = WIDGET_SLOT,
+                    pad = i.pad,
+                    tint = i.tint,
+                )
+                .takeIf {
+                    noted != null && canAdd(it)
+                }
     }
 
 fun appKey(pkg: String, cls: String, user: Long) = "$pkg/$cls/$user"
@@ -133,6 +167,10 @@ fun Item.toJson(): JSONObject =
         .put("label", label)
         .put("icon", icon)
         .put("swipe", swipe)
+        .put("swipeDown", swipeDown)
+        .put("nightIcon", nightIcon)
+        .put("pad", pad)
+        .put("tint", tint)
         .put("children", JSONArray().apply { children.forEach { put(it.toJson()) } })
 
 /**
@@ -165,6 +203,8 @@ fun wellFormed(i: Item): Item? {
         w = i.w.coerceIn(1, MAX_CELL),
         h = i.h.coerceIn(1, MAX_CELL),
         children = kids,
+        pad = if (i.pad in 0..200) (i.pad + 12) / 25 * 25 else -1, // on the Padding slider's 25% steps
+        tint = i.tint.takeIf { Regex("#[0-9a-fA-F]{6}").matches(it) }.orEmpty(),
     )
 }
 
@@ -192,6 +232,10 @@ private fun itemFromJson(o: JSONObject): Item =
         o.str("label"),
         o.str("icon"),
         o.str("swipe"),
+        o.str("swipeDown"),
+        o.str("nightIcon"),
+        o.optInt("pad", -1),
+        o.str("tint"),
     )
 
 /** The items of [a], each [wellFormed]: one that can't be read is dropped, not the whole list. */
@@ -425,12 +469,27 @@ class Store(private val context: Context) {
         adoptPages()
     }
 
-    /** The counts were data's "launches" before 0.34, and a backup still holds them there: moved to `usage`. */
+    /**
+     * Launch counts and "Don't suggest" live in `usage`, while backups carry them in `data`: move them over on start
+     * and after a restore.
+     */
     private fun adoptLaunches() {
-        if (!data.contains("launches")) return
-        val old = data.all["launches"] as? String ?: return
-        usage.edit().putString("launches", old).commit()
-        data.edit().remove("launches").commit()
+        if (data.contains("launches")) {
+            (data.all["launches"] as? String)?.let { old ->
+                usage.edit().putString("launches", old).commit()
+                data.edit().remove("launches").commit()
+            }
+        }
+        if (data.contains("unsuggested")) {
+            val raw = data.all["unsuggested"] as? String
+            val set =
+                raw?.let { runCatching { JSONArray(it) }.getOrNull() }
+                    ?.let { a ->
+                        (0 until a.length()).mapNotNull { a.optString(it).takeIf(String::isNotEmpty) }.toSet()
+                    }
+            if (set != null) usage.edit().putStringSet("unsuggested", set).commit()
+            data.edit().remove("unsuggested").commit()
+        }
     }
 
     /** How often each app (by key) was opened. */
@@ -441,9 +500,15 @@ class Store(private val context: Context) {
 
     fun saveLaunches(o: JSONObject) = usage.edit().putString("launches", o.toString()).apply()
 
-    /** Changes whenever a launch is counted: the drawer's most used order depends on it. */
+    /** Apps kept out of the drawer's frequent row ("Don't suggest"), by key; next to the counts it overrides. */
+    fun unsuggested(): Set<String> = usage.getStringSet("unsuggested", null)?.toSet().orEmpty()
+
+    fun suggest(key: String, on: Boolean) =
+        usage.edit().putStringSet("unsuggested", if (on) unsuggested() - key else unsuggested() + key).apply()
+
+    /** Changes whenever a launch is counted or an app kept out: the most used order and frequent row depend on it. */
     val usageState: Any?
-        get() = usage.getString("launches", null)
+        get() = usage.getString("launches", null) to unsuggested()
 
     /** Nothing saved yet: first run, or after a reset. */
     val isNew
@@ -662,7 +727,13 @@ class Store(private val context: Context) {
                         if (k == "nowCustom")
                             runCatching { itemsToJson(itemsFromJson(raw).map(::annotateWidget)) }.getOrDefault(raw)
                         else raw
-                    } + listOfNotNull(usage.getString("launches", null)?.let { "launches" to it }))
+                    } +
+                    listOfNotNull(
+                        usage.getString("launches", null)?.let { "launches" to it },
+                        unsuggested()
+                            .takeIf { it.isNotEmpty() }
+                            ?.let { "unsuggested" to JSONArray(it.sorted()).toString() },
+                    ))
                 .toSortedMap()
         return readableBackup(
                 looks,
@@ -776,12 +847,16 @@ fun Item.toReadable(): JSONObject {
 }
 
 /**
- * Whether setting [this] can take [v]: one of its values, any #RRGGBB / #AARRGGBB colour, or a page/app/shortcut/url
- * action.
+ * Whether setting [this] can take [v]: one of its values, any #RRGGBB / #AARRGGBB colour, a custom icon shape, a night
+ * schedule time ("22:30"), a custom search engine's address, or a page/app/shortcut/url action.
  */
 fun Choice.accepts(v: String) =
     v in values ||
+        (key == "shape" && customCorners(v) != null) ||
+        (isSchedule && scheduleMinutes(v) != null) ||
+        (key == "searchEngine" && searchTemplate(v) != null) ||
         (COLOR_VALUES[0] in values && Regex("#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})").matches(v)) ||
+        (key == "popupItems" && popupItemsValid(v)) ||
         (action &&
             (Regex("page:[0-8]").matches(v) ||
                 Regex("app:[^/]+/[^/]+/\\d+").matches(v) ||
@@ -794,7 +869,7 @@ val BACKUP_HOW_TO =
         "settings: one value per key. reference.settings lists every key, what it does, its default and the values it takes. A colour setting also takes any #RRGGBB or #AARRGGBB. A value that isn't allowed is skipped and the setting keeps its default.",
         "home.pages: how many home pages there are (1 to 9); home.defaultPage: the one the Home button goes to, 0 for the first. settings repeats both for older versions of Vulcan; home's win.",
         "home.items: everything on the home pages and the dock. page 0 is the first home page; the dock is page -1 (a second dock page is -2). x and y count cells from the top left; w and h are the size in cells (default 1). The grid is settings.cols by settings.rows; the dock is one row of settings.dockCols. When home.sub is 2, home positions and sizes count half cells. Don't overlap items; one that falls off the grid moves to the first free cell.",
-        "An app: {\"page\":0,\"x\":1,\"y\":3,\"pkg\":\"<package>\"} with pkg from reference.installedApps. cls picks one of its activities: leave it out for the main one, but give it when installedApps lists the package more than once (Google has search and voice search). Optional: label (replaces the name), swipe (an action code run when the icon is swiped up), user (a work profile number from installedApps).",
+        "An app: {\"page\":0,\"x\":1,\"y\":3,\"pkg\":\"<package>\"} with pkg from reference.installedApps. cls picks one of its activities: leave it out for the main one, but give it when installedApps lists the package more than once (Google has search and voice search). Optional: label (replaces the name), swipe and swipeDown (action codes run when the icon is swiped up or down), nightIcon (the icon shown in night mode), user (a work profile number from installedApps).",
         "A folder: {\"page\":0,\"x\":0,\"y\":0,\"folder\":true,\"label\":\"Social\",\"children\":[apps, each with page, x and y set to 0]}. An action icon: {\"page\":0,\"x\":2,\"y\":0,\"action\":\"<action code>\",\"label\":\"Lock\"}.",
         "Action codes (gestures, swipe, action icons): see reference.actions, plus page:N (jump to page N, 0-based), app:<pkg>/<cls>/<user> (open an app) and url:https://... (open a website in your browser).",
         "icon (on apps, folders, action icons and in data.custom): empty for the app's own icon, \"pack:<icon pack package>:<drawable name>\" for an installed icon pack, or \"uri:<uri>\" for a photo (\"uriraw:<uri>\" draws it without the icon shape).",
@@ -812,6 +887,7 @@ val PASSING_STATE =
         "welcome",
         "welcomeStep",
         "welcomeImport",
+        "welcomePicks",
         "pendingWidget",
         "pendingSlot",
         "widgetToNow",
@@ -826,7 +902,8 @@ val PASSING_STATE =
 private val LEGACY_CARD_DATA_KEYS = setOf("cards", "cardParams", "cardState")
 
 /** data keys whose stored string value is JSON (not plain user text like allTabName). */
-private val JSON_DATA_KEYS = setOf("hidden", "favourites", "groups", "custom", "launches", "drawerOrder", "nowCustom")
+private val JSON_DATA_KEYS =
+    setOf("hidden", "favourites", "groups", "custom", "launches", "unsuggested", "drawerOrder", "nowCustom")
 
 /** data keys read with getBoolean, which throws on text: on every start, for a hand-edited "hideWorkTab": "on". */
 val DATA_FLAGS =
@@ -1007,6 +1084,10 @@ fun readableBackup(
                                     // Three numbers, 343 combinations: said in words rather than listed.
                                     else if (c.key == "pageMargin")
                                         "left and right x top x bottom in dp, each 0 to 48 in steps of 8, such as 16x8x24"
+                                    else if (c.key == "popupItems")
+                                        "the long-press menu's optional actions, comma-separated: each of " +
+                                            POPUP_ITEMS.joinToString(", ") +
+                                            " followed by .home or .drawer, such as uninstall.home,hide.drawer; empty for none"
                                     else
                                         JSONObject().apply {
                                             c.values.forEachIndexed { i, v -> put(v, c.name(i, text)) }
@@ -1207,7 +1288,13 @@ fun readableBackupFiles(root: JSONObject, cls: (pkg: String, user: Long) -> Stri
         "layout" to layoutFile(items, sub, pages, defaultPage),
         // A phone's own file carries these markers; one written by hand doesn't, and without them the settings it left
         // out would be filled with the defaults of an install from before 0.16 (Looks.adoptDefaults).
-        "looks" to (mapOf("defaults" to "nova", "defaults032" to "on") + looks - PAGE_KEYS),
+        "looks" to
+            (mapOf(
+                "defaults" to "nova",
+                "defaults032" to "on",
+                "defaults0362" to "on",
+                "defaults0362Dock" to "on",
+            ) + looks - PAGE_KEYS),
         "data" to data,
     ) to rejected
 }

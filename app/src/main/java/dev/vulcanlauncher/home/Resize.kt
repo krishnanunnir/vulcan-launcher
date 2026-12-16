@@ -8,8 +8,35 @@ import android.view.MotionEvent
 import android.view.View
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.model.Item
+import dev.vulcanlauncher.ui.onColor
 import kotlin.math.hypot
 import kotlin.math.roundToInt
+
+/** Keeps a resize handle circle of [radius] fully inside a [width] × [height] view when a widget sits at the edge. */
+fun clampResizeHandle(x: Float, y: Float, radius: Float, width: Float, height: Float): Pair<Float, Float> {
+    val cx = if (width >= 2f * radius) x.coerceIn(radius, width - radius) else width / 2f
+    val cy = if (height >= 2f * radius) y.coerceIn(radius, height - radius) else height / 2f
+    return cx to cy
+}
+
+/**
+ * Insets a resize frame rectangle only where an edge lies within [pad] of the view's boundary so strokes don't clip.
+ */
+fun insetResizeEdges(
+    left: Float,
+    top: Float,
+    right: Float,
+    bottom: Float,
+    pad: Float,
+    width: Float,
+    height: Float,
+): FloatArray {
+    val l = if (width > 2f * pad) left.coerceAtLeast(pad) else left
+    val t = if (height > 2f * pad) top.coerceAtLeast(pad) else top
+    val r = if (width > 2f * pad) right.coerceAtMost(width - pad) else right
+    val b = if (height > 2f * pad) bottom.coerceAtMost(height - pad) else bottom
+    return floatArrayOf(l, t, maxOf(l, r), maxOf(t, b))
+}
 
 /**
  * Drag handles on a widget's edges: the widget follows them, and tapping outside keeps the new size. Home stays as it
@@ -95,26 +122,42 @@ class ResizeFrame(
 
     override fun onDraw(canvas: Canvas) {
         val rc = rect()
+        val halo = onColor(a.accent) and 0xFFFFFF or 0xD9000000.toInt()
+        val strokePad = 3f * a.dp
+        val e = insetResizeEdges(rc.left, rc.top, rc.right, rc.bottom, strokePad, width.toFloat(), height.toFloat())
+        val drawRc = RectF(e[0], e[1], e[2], e[3])
+        // Contrasting outer halo behind the accent frame and handles so both read clearly on dark and light wallpapers.
         paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 5.5f * a.dp
+        paint.color = halo
+        canvas.drawRoundRect(drawRc, 8 * a.dp, 8 * a.dp, paint)
+        paint.strokeWidth = 3 * a.dp
         paint.color = a.accent
-        canvas.drawRoundRect(rc, 8 * a.dp, 8 * a.dp, paint)
+        canvas.drawRoundRect(drawRc, 8 * a.dp, 8 * a.dp, paint)
         paint.style = Paint.Style.FILL
-        handles(rc).forEach { (_, p) -> canvas.drawCircle(p.first, p.second, 9 * a.dp, paint) }
+        val haloR = 10.5f * a.dp
+        val fillR = 8.5f * a.dp
+        val drawnHandles =
+            handles(rc).map { (_, p) -> clampResizeHandle(p.first, p.second, haloR, width.toFloat(), height.toFloat()) }
+        drawnHandles.forEach { (hx, hy) ->
+            paint.color = halo
+            canvas.drawCircle(hx, hy, haloR, paint)
+            paint.color = a.accent
+            canvas.drawCircle(hx, hy, fillR, paint)
+        }
         // A handle by the screen's edge is the frame's, not the back gesture's (#127). Here, not onLayout: resizing
         // moves
         // the handles without a layout. Set only on change, so no work on most frames.
         if (android.os.Build.VERSION.SDK_INT >= 29) {
             val reach = (32 * a.dp).toInt()
-            val rects =
-                handles(rc).map { (_, p) ->
-                    val (x, y) = p
-                    android.graphics.Rect(
-                        x.toInt() - reach,
-                        y.toInt() - reach,
-                        x.toInt() + reach,
-                        y.toInt() + reach,
-                    )
-                }
+            val rects = drawnHandles.map { (x, y) ->
+                android.graphics.Rect(
+                    x.toInt() - reach,
+                    y.toInt() - reach,
+                    x.toInt() + reach,
+                    y.toInt() + reach,
+                )
+            }
             if (rects != systemGestureExclusionRects) systemGestureExclusionRects = rects
         }
     }
@@ -124,9 +167,15 @@ class ResizeFrame(
         val rc = rect()
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                val haloR = 10.5f * a.dp
                 edge =
-                    handles(rc).firstOrNull { (_, p) -> hypot(ev.x - p.first, ev.y - p.second) < 32 * a.dp }?.first
-                        ?: -1
+                    handles(rc)
+                        .firstOrNull { (_, p) ->
+                            val (hx, hy) =
+                                clampResizeHandle(p.first, p.second, haloR, width.toFloat(), height.toFloat())
+                            hypot(ev.x - hx, ev.y - hy) < 32 * a.dp
+                        }
+                        ?.first ?: -1
                 if (edge < 0 && !rc.contains(ev.x, ev.y)) a.closeOverlay()
             }
             MotionEvent.ACTION_MOVE ->

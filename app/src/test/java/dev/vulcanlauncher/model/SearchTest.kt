@@ -34,6 +34,23 @@ class SearchTest {
     }
 
     @Test
+    fun searchFindsHomeFoldersInPageOrderDockLast() {
+        val items =
+            listOf(
+                Item(-1, 0, 0, folder = true, label = "Photos dock"),
+                Item(1, 0, 0, folder = true, label = "Photos & video"),
+                Item(0, 3, 2, folder = true, label = "Photos"),
+                Item(0, 0, 0, pkg = "photos", label = "Photos"),
+                Item(0, 1, 0, folder = true, label = "Telephoto"),
+            )
+        assertEquals(
+            listOf("Photos", "Photos & video", "Photos dock"),
+            searchHomeFolders(items, "pho").map { it.label },
+        )
+        assertEquals(emptyList<Item>(), searchHomeFolders(items, " "))
+    }
+
+    @Test
     fun matching() {
         assertEquals(5, matchScore("Google Maps", "goo"))
         assertEquals(4, matchScore("Google Maps", "map"))

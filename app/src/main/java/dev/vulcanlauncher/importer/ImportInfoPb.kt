@@ -290,7 +290,13 @@ object InfoPbFormat : BackupFormat {
         }
         return ImportedBackup(
             // Lawnchair keeps no page order and leaves gaps where pages were emptied; its dock is one row.
-            importToItems(swiped, ranks.ifEmpty { usedScreenRanks(rows) }, dockCols, dockPages = 1),
+            importToItems(
+                swiped,
+                ranks.ifEmpty { usedScreenRanks(rows) },
+                dockCols,
+                dockPages = 1,
+                folderName = context.getString(R.string.folder),
+            ),
             settings + own.settings,
             name,
             newer = (fields.long(2) ?: 1L) > 1L,

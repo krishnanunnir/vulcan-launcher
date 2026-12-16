@@ -4,6 +4,8 @@ import dev.vulcanlauncher.home.fitItems
 import dev.vulcanlauncher.icons.SHAPES
 import dev.vulcanlauncher.icons.SHAPE_NAMES
 import dev.vulcanlauncher.icons.badgeOutline
+import dev.vulcanlauncher.icons.customCorners
+import dev.vulcanlauncher.icons.customShape
 import dev.vulcanlauncher.icons.parseComponent
 import dev.vulcanlauncher.icons.shapeOutline
 import kotlin.math.hypot
@@ -74,6 +76,39 @@ class LooksTest {
     }
 
     @Test
+    fun customShapes() {
+        val v = "custom:c30,r20,s0,s30"
+        assertEquals(listOf('c' to 30, 'r' to 20, 's' to 0, 's' to 30), customCorners(v))
+        assertEquals(v, customShape(customCorners(v)!!))
+        // Four round corners of 50 % make the circle; four of 0 % the square, whatever their style.
+        shapeOutline("custom:r50,r50,r50,r50")!!.forEach { (x, y) -> assertEquals(0.5, hypot(x - 0.5, y - 0.5), 1e-4) }
+        assertEquals(shapeOutline("square"), shapeOutline("custom:c0,s0,r0,c0"))
+        // A cut corner is one straight edge between its two ends.
+        assertEquals(
+            listOf(0f to 0.3f, 0.3f to 0f),
+            shapeOutline("custom:c30,r0,r0,r0")!!.take(2).map { (x, y) ->
+                Math.round(x * 1000) / 1000f to Math.round(y * 1000) / 1000f
+            },
+        )
+        // A squircle corner bulges past a round one of the same size, toward the corner.
+        val round = shapeOutline("custom:r40,r0,r0,r0")!![8]
+        val squircle = shapeOutline("custom:s40,r0,r0,r0")!![8]
+        assertTrue(squircle.first < round.first && squircle.second < round.second)
+        for (bad in
+            listOf(
+                "custom:r20,r20,r20",
+                "custom:r60,r0,r0,r0",
+                "custom:x10,r0,r0,r0",
+                "custom:r+5,r0,r0,r0",
+                "r20",
+            )) assertNull(bad, customCorners(bad))
+        val shape = LOOKS.first { it.key == "shape" }
+        assertTrue(shape.accepts(v))
+        assertTrue(!shape.accepts("custom:r60,r0,r0,r0"))
+        assertTrue(!LOOKS.first { it.key == "folderBg" }.accepts(v))
+    }
+
+    @Test
     fun parseComponent() {
         assertEquals("com.a/com.a.Main", parseComponent("ComponentInfo{com.a/com.a.Main}"))
         assertEquals("com.a/com.a.Main", parseComponent("ComponentInfo{com.a/.Main}"))
@@ -140,10 +175,23 @@ class LooksTest {
     }
 
     @Test
+    fun dockPaddingReadsSidesAndVertical() {
+        assertEquals(16 to 8, dockPaddingOf("16x8"))
+        assertEquals(0 to 0, dockPaddingOf("0x0"))
+        assertEquals(32 to 16, dockPaddingOf("99x99"))
+        assertEquals(0 to 0, dockPaddingOf("16"))
+        assertEquals(0 to 0, dockPaddingOf("16x8x4"))
+        assertEquals(0 to 0, dockPaddingOf(""))
+        assertTrue(choiceOf("folderIconColor")!!.takesAlpha)
+        assertTrue(choiceOf("searchColor")!!.takesAlpha)
+        assertTrue(!choiceOf("folderColor")!!.takesAlpha)
+    }
+
+    @Test
     fun gridNumbersStayWithinTheirSetting() {
         fun c(key: String) = choiceOf(key)!!
         assertEquals(9, c("pages").intOf("100000"))
-        assertEquals(3, c("cols").intOf("-4"))
+        assertEquals(2, c("cols").intOf("-4"))
         assertEquals(5, c("dockCols").intOf("five"))
         assertEquals(6, c("rows").intOf(null))
         assertEquals(7, c("rows").intOf("7"))
@@ -164,14 +212,39 @@ class LooksTest {
     @Test
     fun onlyUseTimeSettingsSkipTheRebuild() {
         val live = LOOKS.filter { it.reload == Reload.LIVE }.map { it.key }.toSet()
-        assertEquals(GESTURE_KEYS.toSet() - setOf("g_swipeUp", "g_swipeRight") + setOf("homeButton", "homeFirst"), live)
+        assertEquals(
+            GESTURE_KEYS.toSet() - setOf("g_swipeUp", "g_swipeRight") +
+                setOf("homeButton", "homeFirst", "longMenu", "haptics"),
+            live,
+        )
+    }
+
+    @Test
+    fun popupActionsAreTokensPerPlace() {
+        val default = popupItemsOf(POPUP_ITEMS_DEFAULT)
+        assertTrue("hide.drawer" in default && "hide.home" !in default && "saveApk.home" !in default)
+        // Stored in one fixed order, whatever order they were ticked in; unknown tokens are dropped.
+        assertEquals("uninstall.drawer,saveApk.home", popupItemsValue(setOf("saveApk.home", "uninstall.drawer")))
+        assertEquals(setOf("store.home"), popupItemsOf("store.home,bogus,close.drawer"))
+        assertEquals(POPUP_ITEMS_DEFAULT, popupItemsValue(default))
+        val c = choiceOf("popupItems")!!
+        assertTrue(c.accepts("") && c.accepts("saveApk.drawer") && c.accepts(POPUP_ITEMS_DEFAULT))
+        assertTrue(!c.accepts("relaunch.home") && !c.accepts("store") && !c.accepts("store.home,"))
+    }
+
+    @Test
+    fun closingTheDockNeedsAWayToShowItAgain() {
+        assertTrue(!togglesDock { "none" })
+        assertTrue(togglesDock { if (it == "homeButton") "toggledock" else "none" })
+        assertTrue(togglesDock { if (it == "g_swipeDown") "toggledock" else "none" })
     }
 
     private companion object {
-        const val SETTINGS_BUDGET =
-            125 // 125 for folderLabelFont & folderLabelColor, the owner's yes 2026-12-07; 123 for the search result
-        // switches (#135), the owner's yes 2026-11-27; 120 for Widget padding (#121), the owner's yes 2026-11-24;
-        // 118 since Pages and Default page are the layout's (2026-11-27)
+        // 143 for all Nova parity S3/S5/S6/S7/S8 settings on top of 131 for v0.36.2;
+        // 125 for folderLabelFont & folderLabelColor, the owner's yes
+        // 2026-12-07; 123 for the search result switches (#135), the owner's yes 2026-11-27; 120 for Widget padding
+        // (#121), the owner's yes 2026-11-24; 118 since Pages and Default page are the layout's (2026-11-27)
+        const val SETTINGS_BUDGET = 143
         const val MAX_SECTION_ROWS = 8
     }
 

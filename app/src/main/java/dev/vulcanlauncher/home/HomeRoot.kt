@@ -27,7 +27,8 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
 
             override fun lift() = a.drag.lift()
 
-            override fun swipeAt(x: Float, y: Float) = (item(x, y)?.first as? IconView)?.onSwipe
+            override fun swipeAt(x: Float, y: Float, down: Boolean) =
+                (item(x, y)?.first as? IconView)?.let { if (down) it.onSwipeDown else it.onSwipe }
 
             override fun scrollsAt(x: Float, y: Float, dir: Int) =
                 item(x, y)?.let { (v, p) -> v is WidgetFrame && scrollsAt(v, p[0], p[1], dir) } == true
@@ -94,6 +95,7 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
         if (action == MotionEvent.ACTION_DOWN) {
             velocity?.recycle()
             velocity = VelocityTracker.obtain()
+            a.drawerOrNull?.prepareTouch(this, ev.x, ev.y)
         }
         velocity?.addMovement(ev)
         pointer.onEvent(ev)

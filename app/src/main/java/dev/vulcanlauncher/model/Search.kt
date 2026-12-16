@@ -177,6 +177,16 @@ fun searchGroups(groups: List<Group>, q: String): List<Group> {
     return folders
 }
 
+/** Home's and the dock's folders named like [q], as [searchGroups] matches: home's in page order, then the dock's. */
+fun searchHomeFolders(items: List<Item>, q: String): List<Item> {
+    val s = searchForm(q)
+    if (s.isEmpty()) return emptyList()
+    val hasSpace = s.any(::isSpace)
+    return items
+        .filter { it.folder && matchNormalized(searchForm(it.label), s, hasSpace) >= 4 }
+        .sortedWith(compareBy({ isDock(it.page) }, { it.page }, { it.y }, { it.x }))
+}
+
 /**
  * Whether some prefix of `src[start until end]` of length in `s.length - max .. s.length + max` is within [max] OSA
  * edits of [s]. Computes all prefix lengths in one 3-row DP pass with early pruning.

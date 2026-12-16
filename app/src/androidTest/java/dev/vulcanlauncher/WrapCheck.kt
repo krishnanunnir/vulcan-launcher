@@ -35,8 +35,9 @@ internal fun DeviceCheck.wrapCheck(a: MainActivity) {
             event(0, MotionEvent.ACTION_DOWN, -350f)
             event(100, MotionEvent.ACTION_MOVE, -150f)
             event(600, MotionEvent.ACTION_MOVE, 350f)
+            val pageSlop = android.view.ViewConfiguration.get(a).scaledPagingTouchSlop
             val adjacent = w.getChildAt(target).x - w.scrollX
-            if (adjacent != dir * 500f) passed = false
+            if (adjacent != dir * (300f + pageSlop)) passed = false
             log.append("pages=$count direction=$dir adjacent=$adjacent ")
             event(800, MotionEvent.ACTION_UP, 350f)
         }

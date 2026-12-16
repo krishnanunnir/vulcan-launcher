@@ -42,6 +42,7 @@ val ACTION_LIST =
         Action("locklayout", R.string.action_locklayout, "lock"),
         Action("work", R.string.action_work, "person"),
         Action("private", R.string.action_private, "lock"),
+        Action("homesettings", R.string.default_home, "home"),
     )
 val ACTIONS = ACTION_LIST.map { it.code }
 val ACTION_NAMES = ACTION_LIST.map { it.name }
@@ -56,6 +57,7 @@ fun actionName(code: String, text: (Int, Array<Any>) -> String, appLabel: (Strin
         code.startsWith("page:") ->
             text(R.string.action_jump_to_page, arrayOf((code.removePrefix("page:").toIntOrNull() ?: 0) + 1))
         code == "folder" -> text(R.string.action_open_folder, arrayOf())
+        code == "first" -> text(R.string.action_first_in_folder, arrayOf())
         code.startsWith("app:") ->
             text(
                 R.string.action_open_app,
@@ -138,7 +140,7 @@ fun urlLabel(url: String): String =
 fun pinsByApp(items: List<Item>, codes: Collection<String>): Map<Pair<String, Long>, List<String>> {
     val all = items + items.flatMap { it.children }
     val placed = all.filter { it.isShortcut }.map { Triple(it.pkg, it.shortcutId, it.user) }
-    val opened = (codes + all.flatMap { listOf(it.swipe, it.action) }).mapNotNull(::shortcutAction)
+    val opened = (codes + all.flatMap { listOf(it.swipe, it.swipeDown, it.action) }).mapNotNull(::shortcutAction)
     return (placed + opened).groupBy({ it.first to it.third }, { it.second }).mapValues { it.value.distinct() }
 }
 
@@ -161,6 +163,10 @@ val GESTURE_KEYS =
         "g_rotateCw",
         "g_rotateCcw",
     )
+
+/** Whether a gesture or the home button is set to Toggle dock; [action] reads a setting. */
+fun togglesDock(action: (String) -> String) = (GESTURE_KEYS + "homeButton").any { action(it) == "toggledock" }
+
 val GESTURE_NAMES =
     listOf(
         R.string.gesture_swipeup,
@@ -308,16 +314,19 @@ fun searchUrl(engine: String, q: String): String? {
         "startpage" -> "https://www.startpage.com/do/search?q=$e"
         "ecosia" -> "https://www.ecosia.org/search?q=$e"
         "brave" -> "https://search.brave.com/search?q=$e"
-        else -> null
+        else -> searchTemplate(engine)?.replace("%s", e)
     }
 }
 
-/** Is it night? A schedule from [start] to [end] (hours) may wrap past midnight. */
-fun isNight(mode: NightMode, hour: Int, start: Int, end: Int, systemNight: Boolean) =
+/** A custom engine, "url:<web address with %s for the query>", as its address; null when it isn't one. */
+fun searchTemplate(engine: String): String? = urlAction(engine)?.takeIf { "%s" in it }
+
+/** Is it night at [minute] after midnight? A schedule from [start] to [end] (minutes) may wrap past midnight. */
+fun isNight(mode: NightMode, minute: Int, start: Int, end: Int, systemNight: Boolean) =
     when (mode) {
         NightMode.ON -> true
         NightMode.SYSTEM -> systemNight
-        NightMode.SCHEDULE -> if (start <= end) hour in start until end else hour >= start || hour < end
+        NightMode.SCHEDULE -> if (start <= end) minute in start until end else minute >= start || minute < end
         NightMode.OFF,
         NightMode.SUN -> false // sunset to sunrise is decided by isNightSun
     }

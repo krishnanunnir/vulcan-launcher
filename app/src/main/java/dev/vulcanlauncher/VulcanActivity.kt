@@ -2,10 +2,12 @@ package dev.vulcanlauncher
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.WallpaperManager
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Rect
+import android.os.Handler
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -27,12 +29,14 @@ import dev.vulcanlauncher.model.shortcutCode
 import dev.vulcanlauncher.model.sunTimes
 import dev.vulcanlauncher.ui.Palette
 import dev.vulcanlauncher.ui.field
+import dev.vulcanlauncher.ui.followsWallpaper
 import dev.vulcanlauncher.ui.housing
 import dev.vulcanlauncher.ui.onColor
 import dev.vulcanlauncher.ui.palette
 import dev.vulcanlauncher.ui.pickList
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.styleDialog
+import dev.vulcanlauncher.ui.surfaceColors
 import dev.vulcanlauncher.ui.symbol
 import java.util.Calendar
 
@@ -60,6 +64,8 @@ abstract class VulcanActivity : Activity() {
 
     override fun onCreate(state: android.os.Bundle?) {
         super.onCreate(state)
+        if (android.os.Build.VERSION.SDK_INT >= 27)
+            WallpaperManager.getInstance(this).addOnColorsChangedListener(wallpaperColors!!, Handler(mainLooper))
         // Android 16 no longer dispatches onBackPressed for apps targeting API 36.
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
@@ -166,10 +172,36 @@ abstract class VulcanActivity : Activity() {
         }
     }
 
+    // shortcut: noticed on the next resume, so a live wallpaper that shifts colours while home shows doesn't recolour
+    // it;
+    // rebuild from the listener if that's ever wanted.
+    private var wallpaperColorsChanged = false
+    private val wallpaperColors =
+        if (android.os.Build.VERSION.SDK_INT >= 27)
+            WallpaperManager.OnColorsChangedListener { _, which ->
+                if (which and WallpaperManager.FLAG_SYSTEM != 0) wallpaperColorsChanged = true
+            }
+        else null
+
     /** Night mode and the palette, from the settings now. */
     fun recolor() {
+        wallpaperColorsChanged = false
         night = computeNight()
-        m3 = palette(this, darkPanels, looks.str("accent"), looks.colors())
+        m3 = palette(this, darkPanels, looks.str("accent"), looks.colors(darkPanels))
+    }
+
+    /**
+     * The palette of [surface] ("drawer", "now") with its accent role [accent]: its own when it has a background or
+     * accent of its own ([surfaceColors]), else [m3].
+     */
+    fun surfacePalette(surface: String, accent: String? = null): Palette =
+        surfaceColors(darkPanels, looks.colors(false), looks.colors(true), surface, accent)?.let(::ownPalette) ?: m3
+
+    /** A surface's own palette, from [surfaceColors]: whether it's dark, and its colours. */
+    fun ownPalette(own: Pair<Boolean, Map<String, Int>>): Palette {
+        val theme = looks.str("accent")
+        // AMOLED is black by definition; a light background of its own takes the wallpaper's colours instead.
+        return palette(this, own.first, if (theme == "amoled" && !own.first) "system" else theme, own.second)
     }
 
     /** TalkBack (or another touch explorer) is on: it can't drag handles, so resizing offers a list instead. */
@@ -247,6 +279,8 @@ abstract class VulcanActivity : Activity() {
 
     /** Rotation or a theme change rebuilds the activity: its dialogs close with it, or their windows leak. */
     override fun onDestroy() {
+        if (android.os.Build.VERSION.SDK_INT >= 27)
+            WallpaperManager.getInstance(this).removeOnColorsChangedListener(wallpaperColors!!)
         sheets.clear()
         dialogs.toList().forEach { it.dismiss() }
         super.onDestroy()
@@ -282,21 +316,10 @@ abstract class VulcanActivity : Activity() {
                 if (lat != null && lon != null) sunTimes(lat, lon, cal.get(Calendar.DAY_OF_YEAR), offset) else null
             // Without a location yet, fall back to the manual schedule.
             if (sun != null) return isNightSun(cal.get(Calendar.HOUR_OF_DAY) + cal.get(Calendar.MINUTE) / 60.0, sun)
-            return isNight(
-                NightMode.SCHEDULE,
-                cal.get(Calendar.HOUR_OF_DAY),
-                looks.int("nightStart"),
-                looks.int("nightEnd"),
-                sys,
-            )
         }
-        return isNight(
-            looks.nightMode(),
-            cal.get(Calendar.HOUR_OF_DAY),
-            looks.int("nightStart"),
-            looks.int("nightEnd"),
-            sys,
-        )
+        val mode = looks.nightMode().takeIf { it != NightMode.SUN } ?: NightMode.SCHEDULE
+        val minute = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        return isNight(mode, minute, looks.minutes("nightStart"), looks.minutes("nightEnd"), sys)
     }
 
     fun pickApp(title: String, only: (App) -> Boolean = { true }, onPicked: (App) -> Unit) = home.run {
@@ -314,8 +337,8 @@ abstract class VulcanActivity : Activity() {
     }
 
     /**
-     * [folder]: a folder's swipe, which may also open the folder itself (listed last, "folder"). [shortcut]: offer app
-     * shortcuts.
+     * [folder]: a folder's swipe, which may also open its first item ("first") or the folder itself (listed last,
+     * "folder"). [shortcut]: offer app shortcuts.
      */
     fun pickAction(title: String, folder: Boolean = false, shortcut: Boolean = true, onPicked: (String) -> Unit) {
         val extra =
@@ -333,6 +356,7 @@ abstract class VulcanActivity : Activity() {
                 },
                 Triple("globe", R.string.open_website_item) { askWebsiteUrl(onPicked = onPicked) },
                 if (shortcut) Triple("link", R.string.app_shortcut_item) { pickShortcut(onPicked) } else null,
+                if (folder) Triple("apps", R.string.action_first_in_folder) { onPicked("first") } else null,
                 if (folder) Triple("folder", R.string.action_open_folder) { onPicked("folder") } else null,
             )
         val rows =
@@ -447,8 +471,13 @@ abstract class VulcanActivity : Activity() {
         return true
     }
 
-    /** True when night mode would change now (the hour passed a boundary, the system theme flipped). */
-    fun nightChanged() = computeNight() != night
+    /**
+     * True when the palette would change now: night mode (the time passed a boundary, the system theme flipped), or the
+     * wallpaper's colours when the theme colour comes from them.
+     */
+    fun themeChanged() =
+        computeNight() != night ||
+            wallpaperColorsChanged && followsWallpaper(looks.str("accent"), android.os.Build.VERSION.SDK_INT)
 
     companion object {
         /** Count of resumed Vulcan activities; lets background trim/GC skip while Settings or IconGrid is open. */

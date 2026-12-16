@@ -653,7 +653,6 @@
         <item quantity="other">Pominięto %1$d ikony: ich aplikacje nie są zainstalowane. Przywróć ponownie, gdy je zainstalujesz.</item>
     </plurals>
     <string name="custom_colors">Własne kolory</string>
-    <string name="custom_colors_info">Każdy z kolorów zastępuje barwę motywu w każdym widoku. Zresetuj dowolny z nich, aby przywrócić pierwotny styl.</string>
     <plurals name="custom_colors_set">
         <item quantity="one">Zmieniono %1$d kolor</item>
         <item quantity="few">Zmieniono %1$d kolory</item>
@@ -950,7 +949,6 @@
     <string name="set_rememberPosition_info">Otwieraj szufladę na ostatniej zakładce i pozycji przewijania</string>
     <string name="set_closeAfterLaunch_info">Wróć do ekranu głównego po uruchomieniu aplikacji</string>
     <string name="status_bar_show_toggle">Pokaż pasek stanu</string>
-    <string name="status_bar_dark_toggle">Ciemne ikony paska stanu</string>
     <string name="indicator_hidden_preview">Wskaźnik stron jest ukryty</string>
     <string name="widget_frame_summary">Narożniki %1$d dp · odstęp %2$d%%</string>
     <string name="grid_padding_suffix">Odstęp: %1$s</string>

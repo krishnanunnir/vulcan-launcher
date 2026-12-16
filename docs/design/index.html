@@ -884,7 +884,9 @@ function renderFolder() {
   if (val("folderWindow") === "fullscreen")
     return `<div class="layer" style="filter:blur(6px);opacity:.5">${renderHome()}</div><div class="col" style="background:${alpha(fc, a)};padding:80px 16px 0">${title}${gridHtml}</div>`;
   const w = Math.min(340, cols * (size + 26) + 32);
-  return `<div class="layer">${renderHome()}</div><div class="layer" style="background:rgba(0,0,0,.35)"></div><div style="position:absolute;left:${(360 - w) / 2}px;width:${w}px;top:50%;transform:translateY(-50%);max-height:calc(100% - 56px);display:flex;flex-direction:column;border-radius:${num("folderRadius")}px;background:${alpha(fc, a)};padding:18px 16px;box-shadow:0 12px 40px rgba(0,0,0,.4)">${title}${gridHtml}</div>`;
+  // Bottom: a card along the screen's bottom; Pop-up: centred.
+  const place = val("folderWindow") === "bottom" ? "left:12px;right:12px;bottom:12px" : `left:${(360 - w) / 2}px;width:${w}px;top:50%;transform:translateY(-50%)`;
+  return `<div class="layer">${renderHome()}</div><div class="layer" style="background:rgba(0,0,0,.35)"></div><div style="position:absolute;${place};max-height:calc(100% - 56px);display:flex;flex-direction:column;border-radius:${num("folderRadius")}px;background:${alpha(fc, a)};padding:18px 16px;box-shadow:0 12px 40px rgba(0,0,0,.4)">${title}${gridHtml}</div>`;
 }
 function renderNow() {
   if (!on("nowPage")) return `<div class="layer">${renderHome()}</div><div class="layer" style="display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5);font-size:15px;padding:40px;text-align:center">The Now page is off.</div>`;

@@ -14,8 +14,10 @@ import dev.vulcanlauncher.model.Choice
 import dev.vulcanlauncher.model.LOOKS
 import dev.vulcanlauncher.model.accepts
 import dev.vulcanlauncher.model.actionName
-import dev.vulcanlauncher.model.choiceName
+import dev.vulcanlauncher.model.choiceValueName
+import dev.vulcanlauncher.model.isSchedule
 import dev.vulcanlauncher.model.normalizeSettingValue
+import dev.vulcanlauncher.model.scheduleName
 import dev.vulcanlauncher.model.takesAlpha
 import dev.vulcanlauncher.ui.field
 import dev.vulcanlauncher.ui.text
@@ -152,7 +154,7 @@ fun SettingsActivity.pasteStyle() {
                             .let { c ->
                                 val shown =
                                     if (c.action) actionName(v, home.repo::appLabel)
-                                    else c.values.indexOf(v).let { i -> if (i >= 0) choiceName(c, i) else v }
+                                    else if (c.isSchedule) scheduleName(v) ?: v else choiceValueName(c, v)
                                 "${getString(c.title)}: $shown"
                             }
                     },
@@ -170,7 +172,10 @@ fun SettingsActivity.pasteStyle() {
                 }
                     .filterNot(::granted)
                 if (perms.isNotEmpty()) requestPermissionsSafely(perms.toTypedArray(), MainActivity.REQ_PERMISSION)
-                if (changes["hideClock"] == "on" && !granted(android.Manifest.permission.WRITE_SECURE_SETTINGS))
+                if (
+                    changes["hideClock"].let { it == "on" || it == "page" } &&
+                        !granted(android.Manifest.permission.WRITE_SECURE_SETTINGS)
+                )
                     dialog()
                         .setTitle(R.string.setup_needed)
                         .setMessage(getString(R.string.hide_clock_help, packageName))

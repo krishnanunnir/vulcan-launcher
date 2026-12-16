@@ -636,7 +636,6 @@
         <item quantity="other">已跳过 %1$d 个图标：对应应用尚未安装。安装后请再次恢复备份。</item>
     </plurals>
     <string name="custom_colors">自定义颜色</string>
-    <string name="custom_colors_info">自定义颜色会在所有外观方案中替换对应的主题色。重置某种颜色即可恢复对应的主题色。</string>
     <plurals name="custom_colors_set">
         <item quantity="other">已更改 %1$d 种颜色</item>
     </plurals>
@@ -892,7 +891,6 @@
     <string name="set_rememberPosition_info">重新打开抽屉时回到上次的标签页和滚动位置</string>
     <string name="set_closeAfterLaunch_info">启动应用后关闭抽屉，返回时显示主屏幕</string>
     <string name="status_bar_show_toggle">显示状态栏</string>
-    <string name="status_bar_dark_toggle">深色状态栏图标</string>
     <string name="indicator_hidden_preview">页面指示器已隐藏</string>
     <string name="widget_frame_summary">圆角 %1$d dp · 内边距 %2$d%%</string>
     <string name="grid_padding_suffix">边距 %1$s</string>

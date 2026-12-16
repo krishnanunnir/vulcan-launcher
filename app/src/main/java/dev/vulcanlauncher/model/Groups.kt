@@ -188,20 +188,41 @@ fun tabApps(
 fun arranged(order: List<String>, arranged: List<String>) = arranged + (order - arranged.toSet())
 
 /**
- * The row above the tabs: the [pinned] favourites when there are any, else the most [launches] apps; [shown] filters.
+ * The row above the tabs: the [pinned] favourites when there are any, else the most [launches] apps but those [kept]
+ * out ("Don't suggest"); [shown] filters.
  */
 fun frequentApps(
     pinned: List<String>,
     launches: Map<String, Int>,
     shown: (String) -> Boolean,
     cols: Int,
+    kept: Set<String> = emptySet(),
 ): List<String> =
     pinned
         .filter(shown)
         .ifEmpty {
-            launches.filter { it.value > 0 && shown(it.key) }.entries.sortedByDescending { it.value }.map { it.key }
+            launches
+                .filter { it.value > 0 && it.key !in kept && shown(it.key) }
+                .entries
+                .sortedByDescending { it.value }
+                .map { it.key }
         }
         .take(cols)
+
+/**
+ * The app shortcuts opened most, best first: the "shortcut:pkg/id/user" keys of [launches] whose app is [shown], but
+ * those [kept] out ("Don't suggest"). Nova's suggested shortcuts, under the frequent apps.
+ */
+fun frequentShortcuts(
+    launches: Map<String, Int>,
+    shown: (pkg: String, user: Long) -> Boolean,
+    kept: Set<String> = emptySet(),
+): List<String> =
+    launches
+        .filter { (k, n) -> n > 0 && k !in kept && shortcutAction(k)?.let { (p, _, u) -> shown(p, u) } == true }
+        .entries
+        .sortedByDescending { it.value }
+        .map { it.key }
 
 /** For each app key, the groups it's in, leaving out [except] (the group being edited). */
 fun groupsOfApps(groups: List<Group>, except: String?): Map<String, List<String>> =

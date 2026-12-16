@@ -9,6 +9,7 @@
     <string name="set_subgrid">Subgrid positioning</string>
     <string name="set_subgrid_info">Half-cell steps</string>
     <string name="set_iconSize">Icon size</string>
+    <string name="set_folderIconSize">Folder icon size</string>
     <string name="set_labels">Labels</string>
     <string name="set_labelSize">Label size</string>
     <string name="set_labelColor">Label color</string>
@@ -38,6 +39,12 @@
     <string name="wallpaperScroll_reverse">Reverse</string>
     <string name="set_searchBar">Search bar</string>
     <string name="set_searchStyle">Search bar shape</string>
+    <string name="set_searchIcons">Search bar icons</string>
+    <string name="search_logo">Logo</string>
+    <string name="search_logo_search">Magnifier</string>
+    <string name="search_logo_vulcan">Vulcan</string>
+    <string name="search_buttons">Buttons</string>
+    <string name="search_buttons_info">Up to two, at the end, in the order you tap them</string>
     <string name="searchStyle_rect">Rectangle</string>
     <string name="searchStyle_rounded">Rounded</string>
     <string name="searchStyle_pill">Pill</string>
@@ -64,11 +71,18 @@
     <string name="set_statusBar">Notification bar</string>
     <string name="statusBar_show">Show</string>
     <string name="statusBar_hide">Hide</string>
-    <string name="set_darkStatusIcons">Dark notification bar icons</string>
+    <string name="statusBar_solid">Solid</string>
+    <string name="statusBar_shadow">Shadow</string>
+    <string name="set_darkStatusIcons">Status bar icons</string>
+    <string name="darkStatusIcons_auto">Auto</string>
+    <string name="darkStatusIcons_off">Light</string>
+    <string name="darkStatusIcons_on">Dark</string>
+    <string name="hideClock_on">All pages</string>
     <string name="set_orientation">Screen orientation</string>
     <string name="orientation_portrait">Portrait</string>
     <string name="orientation_auto">Auto</string>
     <string name="orientation_landscape">Landscape</string>
+    <string name="orientation_auto_info">Turns with the phone when Android\'s auto-rotate is on</string>
     <string name="set_dock">Dock</string>
     <string name="set_dockCols">Dock icons</string>
     <string name="set_dockPages">Dock pages</string>
@@ -94,8 +108,21 @@
     <string name="drawerStyle_grid">Vertical grid</string>
     <string name="drawerStyle_list">List</string>
     <string name="drawerStyle_pages">Horizontal pages</string>
+    <string name="drawerStyle_pages_info">Sideways pages that turn like home\'s</string>
     <string name="set_drawerCols">Columns</string>
     <string name="set_drawerRows">Rows</string>
+    <string name="set_drawerGridLand">Landscape grid</string>
+    <string name="drawer_grid_portrait">Portrait</string>
+    <string name="drawer_grid_landscape">Landscape</string>
+    <string name="drawer_grid_land_auto">Automatic</string>
+    <string name="drawer_grid_land_auto_info">%1$d × %2$d, from the portrait grid</string>
+    <string name="drawer_grid_land_portrait">Only used when Screen orientation is Auto or Landscape</string>
+    <string name="set_drawerAnim">Open animation</string>
+    <string name="drawerAnim_slide">Slide up</string>
+    <string name="drawerAnim_zoom">Zoom</string>
+    <string name="drawerAnim_fade">Fade</string>
+    <string name="set_drawerInfinite">Infinite scroll</string>
+    <string name="set_drawerInfinite_info">From the last tab or page back to the first</string>
     <string name="set_drawerIconSize">Icon size</string>
     <string name="set_drawerLabels">Labels</string>
     <string name="set_drawerTheme">Panel theme (drawer, menus, settings)</string>
@@ -104,7 +131,9 @@
     <string name="drawerTheme_light">Light</string>
     <string name="set_drawerAlpha">Background opacity</string>
     <string name="set_drawerSort">Sort apps</string>
-    <string name="set_frequent">Frequently used apps row</string>
+    <string name="set_frequent">Frequently used</string>
+    <string name="frequent_apps">Apps</string>
+    <string name="frequent_shortcuts">Apps and shortcuts</string>
     <string name="set_showKeyboard">Show keyboard when opened</string>
     <string name="set_pullToSearch">Pull down to search</string>
     <string name="set_pullToSearch_info">Instead of closing</string>
@@ -116,7 +145,7 @@
     <string name="set_foldersFirst">Folders first</string>
     <string name="set_keepInAll">Also show apps that are in other tabs</string>
     <string name="set_webSearch">Offer a web search in the drawer</string>
-    <string name="set_webSearch_info">Opens your browser</string>
+    <string name="set_webSearch_info">Opens your browser, maps, video or store app</string>
     <string name="set_searchEngine">Web search with</string>
     <string name="set_contactSearch">Search contacts</string>
     <string name="set_contactSearch_info">Asks for contacts permission</string>
@@ -138,6 +167,7 @@
     <string name="set_folderRadius">Window corner radius</string>
     <string name="set_folderWindow">Window style</string>
     <string name="folderWindow_popup">Pop-up</string>
+    <string name="folderWindow_bottom">Bottom</string>
     <string name="folderWindow_fullscreen">Full screen</string>
     <string name="set_folderSwipe">Swipe to open</string>
     <string name="set_folderSwipe_info">Tap launches the first item</string>
@@ -156,11 +186,19 @@
     <string name="set_themedIcons">Themed icons</string>
     <string name="set_themedIcons_info">One-colour icons in your wallpaper\'s colours, for apps that have one (Android 13+)</string>
     <string name="set_iconShadow">Icon shadow</string>
+    <string name="set_legacyIcons">Android 7.1 icons</string>
+    <string name="set_legacyIcons_info">Use an app\'s older square or round icon when it has one</string>
     <string name="set_wiggle">Wiggle icons during drag and drop</string>
+    <string name="wiggle_off_info">Icons stay still</string>
+    <string name="wiggle_held">Held icon</string>
+    <string name="wiggle_held_info">Its picture sways in its shape as you drag</string>
+    <string name="wiggle_all">All icons</string>
+    <string name="wiggle_all_info">Every icon on the page rocks</string>
     <string name="set_launchAnim">App animation</string>
     <string name="launchAnim_system">System default</string>
     <string name="launchAnim_zoom">Zoom</string>
     <string name="launchAnim_reveal">Reveal</string>
+    <string name="launchAnim_circle">Circle</string>
     <string name="launchAnim_fade">Fade</string>
     <string name="launchAnim_slideup">Slide up</string>
     <string name="launchAnim_slideleft">Slide left</string>
@@ -171,6 +209,19 @@
     <string name="set_popupShortcuts">App shortcuts in long-press menu</string>
     <string name="set_popupNotifications">Notifications in long-press menu</string>
     <string name="set_undoBar">Show undo bar after removing an item</string>
+    <string name="set_popupStyle">Popup style</string>
+    <string name="popupStyle_rounded">Rounded</string>
+    <string name="popupStyle_separate">Separate</string>
+    <string name="popupStyle_square">Square</string>
+    <string name="set_popupItems">Popup actions</string>
+    <string name="popup_items_info">Edit, App info and Remove always show. Choose the rest for icons on home and in the drawer.</string>
+    <string name="popup_items_none">None</string>
+    <string name="popup_place_home">Home</string>
+    <string name="popup_place_drawer">Drawer</string>
+    <string name="popup_item_hide">Hide from drawer</string>
+    <string name="popup_item_store">Store page</string>
+    <string name="set_dragZoom">Zoom out while dragging</string>
+    <string name="set_dragZoom_info">Shrink home as soon as a drag starts, with Remove, App info and Uninstall at the top</string>
     <string name="set_nightMode">Night mode</string>
     <string name="set_nightStart">Schedule start</string>
     <string name="set_nightEnd">Schedule end</string>
@@ -198,6 +249,9 @@
     <string name="set_nowApps">Frequently used apps</string>
     <string name="set_homeButton">Home button</string>
     <string name="set_homeFirst">First press goes to the default page, second runs the action</string>
+    <string name="set_longMenu">Menu key, held</string>
+    <string name="set_haptics">Haptic feedback</string>
+    <string name="set_haptics_info">A light tick when a swipe or drag lands</string>
     <string name="searchBar_off">Off</string>
     <string name="searchBar_top">Top of screen</string>
     <string name="searchBar_bottom">Bottom of screen</string>
@@ -248,12 +302,18 @@
     <string name="engine_startpage">Startpage</string>
     <string name="engine_ecosia">Ecosia</string>
     <string name="engine_brave">Brave Search</string>
+    <string name="engine_custom">Custom…</string>
+    <string name="engine_custom_title">Your own search</string>
+    <string name="engine_custom_hint" formatted="false">https://example.com/search?q=%s</string>
+    <string name="engine_custom_info" formatted="false">The web address of a search, with %s where the words go. Vulcan never opens it itself: your browser does.</string>
+    <string name="engine_custom_invalid" formatted="false">Needs http:// or https:// and %s</string>
     <string name="night_off">Off</string>
     <string name="night_on">Always on</string>
     <string name="night_system">Follow system</string>
     <string name="night_schedule">Schedule</string>
     <string name="night_sun">Sunset to sunrise (location)</string>
     <string name="preview_grid">Grid</string>
+    <string name="preview_grid3">Grid 3×3</string>
     <string name="preview_stack">Stack</string>
     <string name="preview_line">Line</string>
     <string name="preview_fan">Fan</string>
@@ -264,6 +324,8 @@
     <string name="folderbg_platform">Platform</string>
     <string name="folderbg_square">Square</string>
     <string name="folderbg_icon">Same as icon shape</string>
+    <string name="folderbg_border">Border</string>
+    <string name="badgeColor_icon">From the app icon</string>
     <string name="shape_system">System default</string>
     <string name="shape_circle">Round</string>
     <string name="shape_square">Square</string>
@@ -279,6 +341,20 @@
     <string name="shape_hexagon">Hexagon</string>
     <string name="shape_heptagon">Heptagon</string>
     <string name="shape_octagon">Octagon</string>
+    <string name="shape_custom">Custom</string>
+    <string name="sheet_custom_shape">Custom shape</string>
+    <string name="corners">Corners</string>
+    <string name="corner_all">All corners</string>
+    <string name="corner_top_left">Top left</string>
+    <string name="corner_top_right">Top right</string>
+    <string name="corner_bottom_right">Bottom right</string>
+    <string name="corner_bottom_left">Bottom left</string>
+    <string name="corner_size">Corner size</string>
+    <string name="corner_style">Corner style</string>
+    <string name="corner_round">Round</string>
+    <string name="corner_squircle">Squircle</string>
+    <string name="corner_cut">Cut</string>
+    <string name="percent">%1$d%%</string>
     <string name="action_none">Nothing</string>
     <string name="action_drawer">App drawer</string>
     <string name="action_now">Now page</string>
@@ -432,6 +508,14 @@
     <string name="hide_clock_help">Android only lets apps hide the status bar clock with a permission you grant from a computer:\n\nadb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS\n\nRun it once, then reopen the launcher.</string>
     <string name="label">Label</string>
     <string name="swipe_up_action">Swipe up action</string>
+    <string name="swipe_down_action">Swipe down action</string>
+    <string name="night_icon">Night icon</string>
+    <string name="night_icon_same">Same as the day icon</string>
+    <string name="night_icon_same_option">Same as day</string>
+    <string name="notification_badge">Notification badge</string>
+    <string name="badge_shown_for">Shown when %1$s has notifications</string>
+    <string name="badge_hidden_for">Hidden for %1$s</string>
+    <string name="app_notification_settings">App notification settings</string>
     <string name="folder">Folder</string>
     <string name="edit_folder">Edit folder</string>
     <string name="edit">Edit</string>
@@ -494,6 +578,9 @@
     <string name="home_more">More</string>
     <string name="layout_locked">Layout locked</string>
     <string name="layout_unlocked">Layout unlocked</string>
+    <string name="lock_sheet_info">Icons, widgets and pages stay where they are. Unlock to move, add or remove them.</string>
+    <string name="lock_relock">Lock again when I leave home</string>
+    <string name="lock_relock_info">After an app, Recents or Settings opens, or the screen turns off</string>
     <string name="resize_current">%1$s (current)</string>
     <string name="launcher_action">Launcher action</string>
     <string name="app_shortcut">App shortcut</string>
@@ -502,6 +589,24 @@
     <string name="shortcut_requires_home">Set Vulcan as your default home app to add app shortcuts.</string>
     <string name="activity">Activity</string>
     <string name="add_to_home">Add to home screen</string>
+    <string name="add_apps">Apps</string>
+    <plurals name="apps_added">
+        <item quantity="one">Added %d app</item>
+        <item quantity="other">Added %d apps</item>
+    </plurals>
+    <string name="system_settings">System</string>
+    <string name="tile_store">Store</string>
+    <string name="save_apk">Save APK</string>
+    <string name="apk_saved">Saved %1$s</string>
+    <string name="apk_not_saved">Couldn\'t save %1$s</string>
+    <string name="dont_suggest">Don\'t suggest</string>
+    <string name="more_apps">More apps</string>
+    <plurals name="more_apps_count">
+        <item quantity="one">%d more app</item>
+        <item quantity="other">%d more apps</item>
+    </plurals>
+    <string name="not_suggested">%1$s won\'t be suggested</string>
+    <string name="suggest_again">Suggest again</string>
     <string name="work_app">%1$s (work)</string>
     <string name="jump_to_page_item">Jump to page…</string>
     <string name="open_app_item">Open app…</string>
@@ -534,6 +639,14 @@
     <string name="now_card_widget">Widget</string>
     <string name="now_card_height" translatable="false">%1$d dp</string>
     <string name="now_frequent">Frequently used</string>
+    <string name="now_media_compact">Compact view</string>
+    <string name="now_media_full">Full view</string>
+    <string name="now_media_hide">Don\'t show %1$s</string>
+    <string name="now_media_hidden">Not shown for</string>
+    <string name="now_media_hidden_info">Tap an app to show its media again</string>
+    <string name="now_pin">Pin</string>
+    <string name="now_unpin">Unpin</string>
+    <string name="share">Share</string>
     <string name="now_now">Now</string>
     <string name="charging">Charging · %1$d%%</string>
     <string name="charged">Charged</string>
@@ -548,7 +661,7 @@
     <string name="item_removed">Item removed</string>
     <string name="undo">Undo</string>
     <string name="search_apps">Search apps</string>
-    <string name="search_widgets">Search widgets</string>
+    <string name="search_widgets">Search widgets and shortcuts</string>
     <string name="widgets_no_match">No matching widgets</string>
     <string name="search_list">Search</string>
     <string name="more_options">More options</string>
@@ -569,7 +682,7 @@
     <string name="move_apps_keep">Keep in both</string>
     <string name="sec_cards">Cards</string>
     <string name="sec_general">General</string>
-    <string name="now_cards_info">Cards with nothing to show stay hidden. Hold a card on the Now page to move it.</string>
+    <string name="now_cards_info">Cards with nothing to show stay hidden. Hold a card on the Now page to move it. Add a search bar from Add a card.</string>
     <string name="tab_work">Work profile</string>
     <string name="tab_private">Private</string>
     <string name="private_space">Private Space</string>
@@ -588,6 +701,8 @@
     <string name="search_event">%1$s, %2$s</string>
     <string name="search_store">Search %1$s for “%2$s”</string>
     <string name="search_store_any">app store</string>
+    <string name="search_maps_any">maps app</string>
+    <string name="search_video_any">video app</string>
     <string name="copied">Copied</string>
     <string name="no_clock_app">No clock app can do that</string>
     <string name="page_wifi">Wi-Fi settings</string>
@@ -648,7 +763,6 @@
         <item quantity="other">%1$d icons were left out: their apps aren\'t installed. Restore again once they are.</item>
     </plurals>
     <string name="custom_colors">Custom colors</string>
-    <string name="custom_colors_info">Each color replaces the theme color\'s in every look. Reset one to get the theme\'s back.</string>
     <plurals name="custom_colors_set">
         <item quantity="one">%1$d color changed</item>
         <item quantity="other">%1$d colors changed</item>
@@ -677,6 +791,25 @@
     <string name="low_contrast">Hard to read</string>
     <string name="low_contrast_info">With this color some text would have a contrast of %1$s:1, under the %2$s:1 it needs to read easily.</string>
     <string name="save_anyway">Save anyway</string>
+    <string name="theme_system">System colors</string>
+    <string name="colors_day_info">Day colors are used while Vulcan is light. A color you don\'t set comes from the theme.</string>
+    <string name="colors_night_info">Night colors are used while Vulcan is dark: at night, or with Panel theme set to Dark.</string>
+    <string name="colors_everywhere">Everywhere</string>
+    <string name="colors_surfaces">Surfaces</string>
+    <string name="colors_parts">Parts · same day and night</string>
+    <string name="role_drawer">Drawer background</string>
+    <string name="role_drawerAccent">Drawer accent</string>
+    <string name="role_now">Now page background</string>
+    <string name="same_as_accent">Same as the accent</string>
+    <string name="color_on_dark">%1$s · dark</string>
+    <string name="color_on_light">%1$s · light</string>
+    <string name="surface_text_follows">Text turns light or dark to match.</string>
+    <string name="reset_day_colors">Reset day colors</string>
+    <string name="reset_night_colors">Reset night colors</string>
+    <string name="custom_colors_day_night">%1$d day · %2$d night</string>
+    <string name="set_indicatorColor">Indicator color</string>
+    <string name="indicatorColor_labels">Same as labels</string>
+    <string name="night_surface_hint">To keep the drawer or the Now page light at night, give it a night color in Custom colors.</string>
     <string name="set_drawerSearch">Search bar</string>
     <string name="drawerSearch_style">Follows the drawer style</string>
     <string name="labelSize_home">Same as home screen</string>
@@ -684,6 +817,15 @@
     <string name="action_locklayout">Lock or unlock layout</string>
     <string name="action_work">Pause or resume work apps</string>
     <string name="action_open_folder">Open folder</string>
+    <string name="action_first_in_folder">First item in folder</string>
+    <string name="widget_padding">Padding</string>
+    <string name="widget_pad_same">Same as other widgets (%1$s)</string>
+    <string name="menu_color">Color</string>
+    <string name="widget_color">Widget color</string>
+    <string name="widget_color_phone">Phone\'s colors</string>
+    <string name="widget_color_sample">Widgets that use Android\'s colors take these</string>
+    <string name="bring_to_front">Bring to front</string>
+    <string name="send_to_back">Send to back</string>
     <string name="no_work_profile">No work profile</string>
     <string name="work_paused">Work profile paused</string>
     <string name="work_resumed">Work profile on</string>
@@ -697,6 +839,10 @@
     <string name="backup_panel_reset">Start over</string>
     <string name="backup_to_file">Save a backup</string>
     <string name="backup_to_file_info">Your layout and every setting, in one file you choose</string>
+    <!-- The name under Vulcan's icon in Android's "Open with" list and share sheet, for a backup file. -->
+    <string name="open_backup_label">Restore in Vulcan</string>
+    <string name="backup_send">Send a backup</string>
+    <string name="backup_send_info">Your layout and every setting, sent to an app you choose</string>
     <string name="restore_from_file">Restore from a file</string>
     <string name="restore_from_file_info">Replaces your layout and settings with the ones in a backup file</string>
     <string name="restore_auto">Automatic backup</string>
@@ -747,6 +893,10 @@
         <item quantity="one">%1$d widget</item>
         <item quantity="other">%1$d widgets</item>
     </plurals>
+    <plurals name="shortcut_count">
+        <item quantity="one">%1$d shortcut</item>
+        <item quantity="other">%1$d shortcuts</item>
+    </plurals>
     <!-- First run -->
     <string name="welcome_tagline">A home screen with no internet access. Nothing it does can leave your phone.</string>
     <string name="welcome_begin">Get started</string>
@@ -759,6 +909,20 @@
     <string name="welcome_import">Import from another launcher</string>
     <string name="welcome_restore">Restore a Vulcan backup</string>
     <string name="welcome_fresh">Start fresh</string>
+    <string name="quick_start">Quick start</string>
+    <string name="quick_start_info">Pick colors, light or dark and the drawer again</string>
+    <string name="quick_start_title">Make it yours</string>
+    <string name="quick_start_body">Change any of it later in Settings.</string>
+    <string name="quick_colors">Colors</string>
+    <string name="quick_vulcan">Vulcan</string>
+    <string name="quick_wallpaper">Wallpaper</string>
+    <string name="quick_black">Black</string>
+    <string name="quick_mode">Light or dark</string>
+    <string name="quick_light">Light</string>
+    <string name="quick_dark">Dark</string>
+    <string name="quick_system">Follow phone</string>
+    <string name="quick_grid">Grid</string>
+    <string name="quick_pages">Pages</string>
     <string name="widget_slot_add">Tap to add</string>
     <string name="widget_slot_missing">App not installed</string>
     <string name="widget_slot_missing_toast">This widget\'s app isn\'t installed</string>
@@ -781,6 +945,8 @@
     <string name="review_newer">This backup is from a newer %1$s than Vulcan knows. Check the preview before you import.</string>
     <string name="review_row_renamed">Renamed apps</string>
     <string name="review_row_icons">Changed icons</string>
+    <string name="review_row_settings">Changed settings</string>
+    <string name="review_row_settings_left">Other settings</string>
     <string name="review_labels_home">Home: %1$s</string>
     <string name="review_labels_dock">Dock: %1$s</string>
     <string name="review_no_room">No room for them on Vulcan\'s home screen</string>
@@ -798,6 +964,8 @@
     <string name="review_row_drawer">App drawer</string>
     <string name="review_only_in">Only works in %1$s</string>
     <string name="review_not_installed">Not installed on this phone</string>
+    <string name="review_widget_unavailable">Not available on this phone</string>
+    <plurals name="review_widgets"><item quantity="one">%1$d widget</item><item quantity="other">%1$d widgets</item></plurals>
     <plurals name="review_shortcuts"><item quantity="one">%1$d shortcut</item><item quantity="other">%1$d shortcuts</item></plurals>
     <string name="review_shortcut_kind">Vulcan can\'t open this kind of shortcut</string>
     <plurals name="review_icons"><item quantity="one">%1$d icon</item><item quantity="other">%1$d icons</item></plurals>
@@ -904,7 +1072,20 @@
     <string name="status_bar_shown_light">Shown · Light icons</string>
     <string name="status_bar_shown_dark">Shown · Dark icons</string>
     <string name="status_bar_no_clock">No clock</string>
-    <string name="sheet_dock_icons">Icons &amp; layout</string>
+    <string name="status_bar_no_clock_page">No clock on the default page</string>
+    <string name="status_bar_shown_auto">Shown · Auto icons</string>
+    <string name="status_bar_solid_auto">Solid · Auto icons</string>
+    <string name="status_bar_solid_light">Solid · Light icons</string>
+    <string name="status_bar_solid_dark">Solid · Dark icons</string>
+    <string name="status_bar_icons_auto_info">Dark or light, whichever reads better on what\'s behind them</string>
+    <string name="status_bar_solid_toggle">Solid bars</string>
+    <string name="status_bar_solid_info">Paints the status and navigation bars instead of showing the wallpaper there</string>
+    <string name="status_bar_shadow_toggle">Shadow at the edges</string>
+    <string name="status_bar_shadow_info">Darkens the top and bottom of home so the status and navigation icons read on a light wallpaper</string>
+    <string name="status_bar_shadow_auto">Shown with a shadow · Auto icons</string>
+    <string name="status_bar_shadow_light">Shown with a shadow · Light icons</string>
+    <string name="status_bar_shadow_dark">Shown with a shadow · Dark icons</string>
+    <string name="sheet_dock_icons">Icons &amp; padding</string>
     <string name="dock_off_unused">Not used while dock is off</string>
     <plurals name="dock_icons_summary">
         <item quantity="one">%1$d icon · %2$d dp</item>
@@ -926,13 +1107,13 @@
     <string name="drawer_fast_scroll_pages">Not used in Horizontal pages</string>
     <string name="drawer_arrange_manual_hint">Drag apps into your preferred order</string>
     <string name="drawer_label_same_as_home">Same as home</string>
+    <string name="same_as_home_dp">Same as home · %1$d dp</string>
     <string name="drawer_search_off_unused">Not used while search bar is off</string>
     <string name="pages_default_summary">Page %1$d of %2$d</string>
     <string name="set_wallpaperScroll_info">Pan wide wallpapers as you swipe between home pages</string>
     <string name="set_rememberPosition_info">Reopen the drawer on the last tab and scroll spot</string>
     <string name="set_closeAfterLaunch_info">Return to the home screen when you open an app</string>
     <string name="status_bar_show_toggle">Show status bar</string>
-    <string name="status_bar_dark_toggle">Dark status bar icons</string>
     <string name="indicator_hidden_preview">Page indicator is hidden</string>
     <string name="widget_frame_summary">%1$d dp corners · %2$d%% padding</string>
     <string name="grid_padding_suffix">%1$s padding</string>
@@ -989,6 +1170,17 @@
     <string name="sec_colors_night">Colors &amp; night mode</string>
     <string name="sec_motion_blur">Motion &amp; blur</string>
     <string name="sheet_icon_shape_style">Icon shape &amp; style</string>
+    <string name="reset_icons">Undo custom icons</string>
+    <plurals name="reset_icons_info">
+        <item quantity="one">%d icon you picked</item>
+        <item quantity="other">%d icons you picked</item>
+    </plurals>
+    <plurals name="reset_icons_title">
+        <item quantity="one">Undo %d custom icon?</item>
+        <item quantity="other">Undo %d custom icons?</item>
+    </plurals>
+    <string name="reset_icons_body">Each one goes back to your icon pack\'s icon, or the app\'s own. Names and other edits stay.</string>
+    <string name="reset_icons_ok">Undo icons</string>
     <string name="tab_icon_shape">Shape</string>
     <string name="tab_icon_legacy_shadow">Legacy &amp; shadow</string>
     <string name="iconPack_system_info">Built-in Android app icons</string>
@@ -1008,11 +1200,13 @@
     <string name="sec_icon_pack_options">Pack options</string>
     <string name="shape_preview_adaptive">Adaptive</string>
     <string name="shape_preview_unthemed">Unthemed</string>
+    <string name="shape_preview_legacy">7.1 icon</string>
     <string name="shape_preview_styled">Pack-styled</string>
     <string name="reshape_unthemed_short">Unthemed</string>
     <string name="shape_summary_reshape">Reshape %1$s</string>
     <string name="shape_summary_normalized">Normalized</string>
     <string name="shape_summary_shadow">Shadow</string>
+    <string name="shape_summary_legacy">7.1 icons</string>
     <string name="night_day_label">Day</string>
     <string name="night_dark_label">Night</string>
     <string name="night_on_short">On</string>
@@ -1025,7 +1219,8 @@
     <string name="night_sun_note">Uses approximate device location for local sunset and sunrise.</string>
     <string name="launchAnim_system_info">Android standard app launch</string>
     <string name="launchAnim_zoom_info">Scales up from the tapped icon</string>
-    <string name="launchAnim_reveal_info">Circular iris expand from icon</string>
+    <string name="launchAnim_reveal_info">Opens out of the icon\'s edges</string>
+    <string name="launchAnim_circle_info">A circle in the icon\'s colour fills the screen</string>
     <string name="launchAnim_fade_info">Soft cross-dissolve into app</string>
     <string name="launchAnim_slideup_info">Rises cleanly from bottom edge</string>
     <string name="launchAnim_slideleft_info">Slides in from the right edge</string>
@@ -1090,4 +1285,37 @@
     <string name="open_website_info">Open a web address in your browser</string>
     <string name="open_website_hint">https://example.com</string>
     <string name="open_website_invalid">Enter a valid http:// or https:// web address</string>
+
+    <!-- v0.36.2 Nova parity settings: folders, dock & drawer tabs -->
+    <string name="set_folderScroll">Scroll direction</string>
+    <string name="folderScroll_vertical">Vertical</string>
+    <string name="folderScroll_horizontal">Horizontal pages</string>
+    <string name="folderScroll_horizontal_short">Horizontal</string>
+    <string name="set_folderIconColor">Icon background color</string>
+    <string name="folderIconColor_window">Match open folder</string>
+    <string name="set_dockPadding">Dock padding</string>
+    <string name="padding_top_bottom">Top &amp; bottom</string>
+    <string name="set_dockInfinite">Infinite scroll</string>
+    <string name="set_dockInfinite_info">Wrap past the last dock page back to the first</string>
+    <string name="set_dockAfterLaunch">After opening an app</string>
+    <string name="dockAfterLaunch_stay">Stay as is</string>
+    <string name="dockAfterLaunch_first">First page</string>
+    <string name="dockAfterLaunch_close">Close dock</string>
+    <string name="dockAfterLaunch_stay_info">The dock stays on the page you left, shown or hidden as it was</string>
+    <string name="dockAfterLaunch_first_info">Back home, the dock is on its default page again</string>
+    <string name="dockAfterLaunch_close_info">The dock hides once an app opens; your Toggle dock gesture shows it again</string>
+    <string name="dockAfterLaunch_first_one_page">First page needs a dock with more than one page</string>
+    <string name="dockAfterLaunch_needs_toggle">Close dock needs a gesture set to Toggle dock, or the dock would stay hidden</string>
+    <string name="dock_infinite_single_page">Add a second dock page to wrap around</string>
+    <string name="tab_bar_equal">Equal</string>
+    <string name="tab_bar_underline">Underline</string>
+    <string name="tab_bar_off">Hidden</string>
+    <string name="tab_bar_scroll_info">One row that scrolls</string>
+    <string name="tab_bar_wrap_info">As many rows as it needs</string>
+    <string name="tab_bar_equal_info">Same width, shared out</string>
+    <string name="tab_bar_underline_info">Plain names, a line under the open tab</string>
+    <string name="tab_bar_off_info">Swipe sideways to change tabs</string>
+    <string name="isolate_tabs_bar_hidden">Off while the tab bar is hidden: swiping is the only way between tabs</string>
+    <string name="set_isolateTabs">Isolate tabs</string>
+    <string name="set_isolateTabs_info">Switch tabs only by tapping the tab bar, not by swiping sideways</string>
 </resources>

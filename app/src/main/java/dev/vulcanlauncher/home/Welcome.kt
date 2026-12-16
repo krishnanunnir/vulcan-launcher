@@ -52,8 +52,10 @@ import dev.vulcanlauncher.model.mergedGroups
 import dev.vulcanlauncher.model.name
 import dev.vulcanlauncher.restoreBackup
 import dev.vulcanlauncher.settings.groupIcon
+import dev.vulcanlauncher.settings.radioAccessibility
 import dev.vulcanlauncher.ui.SIGNAL
 import dev.vulcanlauncher.ui.confirm
+import dev.vulcanlauncher.ui.tick
 import dev.vulcanlauncher.ui.withAlpha
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -102,6 +104,50 @@ fun MainActivity.showWelcome() {
     addWelcome(WelcomeView(this))
 }
 
+/** [WELCOME_STEP] of Quick start: stored as the first run's step is, so a recreate (rotation, dark mode) keeps it. */
+private const val QUICK_START = "quickStart"
+/** In Store.data: Make it yours' picks not applied yet, as JSON, kept across a recreate. */
+private const val WELCOME_PICKS = "welcomePicks"
+
+/** Quick start from Settings › Backup & restore: the first run's Make it yours step, over home. */
+fun MainActivity.showQuickStart() {
+    root.findViewWithTag<View>(WELCOME)?.let(root::removeView)
+    if (drawerOrNull?.visible == true) drawerOrNull?.hide(animate = false)
+    store.data.edit().putBoolean(WELCOME, true).putString(WELCOME_STEP, QUICK_START).remove(WELCOME_PICKS).commit()
+    addWelcome(WelcomeView(this))
+}
+
+/**
+ * Make it yours: a setting, its legend, and the values offered with their names. The three that change the whole look
+ * at once, as Nova's quick start; each starts on the current value, so Continue alone changes nothing.
+ */
+private class QuickPick(val key: String, val legend: Int, val values: List<String>, val names: List<Int>)
+
+// Android 12+ separates "System colors" ("system") from "Wallpaper" ("wallpaper"); below 12, "system" is wallpaper.
+private val WALLPAPER_ACCENT = if (android.os.Build.VERSION.SDK_INT >= 31) "wallpaper" else "system"
+
+private val QUICK_PICKS =
+    listOf(
+        QuickPick(
+            "accent",
+            R.string.quick_colors,
+            listOf("appliance", WALLPAPER_ACCENT, "amoled"),
+            listOf(R.string.quick_vulcan, R.string.quick_wallpaper, R.string.quick_black),
+        ),
+        QuickPick(
+            "nightMode",
+            R.string.quick_mode,
+            listOf("off", "on", "system"),
+            listOf(R.string.quick_light, R.string.quick_dark, R.string.quick_system),
+        ),
+        QuickPick(
+            "drawerStyle",
+            R.string.group_drawer,
+            listOf("grid", "list", "pages"),
+            listOf(R.string.quick_grid, R.string.drawerStyle_list, R.string.quick_pages),
+        ),
+    )
+
 /** An import from Settings: the same review and widget steps as the first run, over home. */
 fun MainActivity.showImport(picked: ImportedBackup) {
     root.findViewWithTag<View>(WELCOME)?.let(root::removeView)
@@ -133,11 +179,12 @@ fun MainActivity.readForReview(uri: android.net.Uri): ImportedBackup? {
     val packs = iconPacks(this).map { it.first }
     val settings = withPack["iconPack"]?.let { if (it in packs) withPack else withPack - "iconPack" } ?: withPack
     var missing = 0
+    var missingWidgets = 0
     val kept =
         layout.items.mapNotNull {
             when {
                 it.isWidgetSlot ->
-                    it.takeIf { widgetFlow.slotProvider(it) != null }.also { k -> if (k == null) missing++ }
+                    it.takeIf { widgetFlow.slotProvider(it) != null }.also { k -> if (k == null) missingWidgets++ }
                 it.folder -> {
                     val rest = it.children.filter { c -> resolve(c, orUnavailable = false) != null }
                     missing += it.children.size - rest.size
@@ -156,7 +203,15 @@ fun MainActivity.readForReview(uri: android.net.Uri): ImportedBackup? {
             kept.isEmpty() -> getString(R.string.import_nothing)
             else ->
                 return ImportedBackup(
-                    ImportedLayout(kept, layout.subgrid, layout.skipped, missing, layout.shortcuts, layout.noRoom),
+                    ImportedLayout(
+                        kept,
+                        layout.subgrid,
+                        layout.skipped,
+                        missing,
+                        layout.shortcuts,
+                        layout.noRoom,
+                        missingWidgets,
+                    ),
                     settings,
                     b.name,
                     b.newer,
@@ -164,6 +219,7 @@ fun MainActivity.readForReview(uri: android.net.Uri): ImportedBackup? {
                     b.gesturesLeft + gone,
                     b.wallpaper,
                     b.damaged,
+                    b.settingsLeft,
                 )
         }
     toast(getString(R.string.import_failed, problem))
@@ -181,20 +237,27 @@ fun MainActivity.refreshWelcome() = welcome?.resumed()
 
 fun MainActivity.welcomeBack() = welcome?.back()
 
-/** [import]: a Nova backup picked in Settings; the welcome is then just its review (and widget) steps. */
+/**
+ * [import]: a Nova backup picked in Settings; the welcome is then just its review (and widget) steps. Quick start
+ * ([showQuickStart]): just Make it yours.
+ */
 class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) : FrameLayout(a) {
     private val dp = a.dp
 
     private fun px(v: Float) = (v * dp).roundToInt()
 
+    private val quickStart = import == null && a.store.data.getString(WELCOME_STEP, null) == QUICK_START
+
     /** Only the import's steps, without hello and setup: started from Settings, or its rebuild for the widget step. */
     private val importOnly = import != null || a.store.data.getBoolean(WELCOME_IMPORT, false)
     private val steps =
-        (if (importOnly) mutableListOf()
+        (if (quickStart) mutableListOf("style")
+            else if (importOnly) mutableListOf()
             else
                 mutableListOf("hello").apply {
                     if (!a.isDefaultHome()) add("home")
                     add("setup")
+                    add("style")
                 })
             .apply {
                 if (import != null) add("review")
@@ -216,7 +279,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
     // Becoming the home app relaunches Vulcan, and that step is gone from the list then; a review lost its file. Both
     // carry on from "setup".
     private var at =
-        if (importOnly) 0
+        if (importOnly || quickStart) 0
         else
             a.store.data.getString(WELCOME_STEP, "")!!.let { saved ->
                 steps.indexOf(saved).takeIf { it >= 0 } ?: if (saved.isEmpty()) 0 else steps.indexOf("setup")
@@ -228,6 +291,19 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
     private var topInset = 0
     private var area = 0
     private var areaAnim: ValueAnimator? = null
+
+    /**
+     * Make it yours: each pick's value, kept across Back and on again, and a recreate. Above init, whose build() reads
+     * it.
+     */
+    private val picks =
+        HashMap<String, String>().apply {
+            val saved = runCatching { org.json.JSONObject(a.store.data.getString(WELCOME_PICKS, "{}")!!) }.getOrNull()
+            for (q in QUICK_PICKS) saved?.optString(q.key)?.takeIf { it in q.values }?.let { put(q.key, it) }
+        }
+
+    private fun savePicks() =
+        a.store.data.edit().putString(WELCOME_PICKS, org.json.JSONObject(picks as Map<*, *>).toString()).apply()
 
     init {
         tag = WELCOME
@@ -303,6 +379,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
         when (step) {
             "review" -> buildReview()
             "widgets" -> buildWidgets()
+            "style" -> buildStyle()
             else -> buildStep(step)
         }
 
@@ -409,10 +486,152 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                 else -> {
                     addView(primary(R.string.welcome_import) { pickBackup() }, keyParams())
                     addView(secondary(R.string.welcome_restore) { pick("restore") }, keyParams(gap = 12f))
-                    addView(quiet(R.string.welcome_fresh) { finish() }, keyParams(gap = 8f, h = 48f))
+                    addView(quiet(R.string.welcome_fresh) { go(steps.indexOf("style")) }, keyParams(gap = 8f, h = 48f))
                 }
             }
         }
+
+    private fun buildStyle() =
+        LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            // The picks scroll on a short screen (landscape, Large display size); Continue stays put.
+            addView(
+                ScrollView(a).apply {
+                    isFillViewport = true
+                    isVerticalScrollBarEnabled = false
+                    isVerticalFadingEdgeEnabled = true // picks cut short fade out, so they read as more below
+                    setFadingEdgeLength(px(28f))
+                    addView(
+                        LinearLayout(a).apply {
+                            orientation = LinearLayout.VERTICAL
+                            gravity = Gravity.CENTER_HORIZONTAL
+                            addView(title(a.getString(R.string.quick_start_title), 32f))
+                            addView(
+                                body(a.getString(R.string.quick_start_body)),
+                                LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(16f) },
+                            )
+                            addView(View(a), LinearLayout.LayoutParams(1, 0, 1f))
+                            for (q in QUICK_PICKS) addView(
+                                pickRow(q),
+                                LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(14f) },
+                            )
+                            addView(View(a), LinearLayout.LayoutParams(1, px(12f), 1f))
+                        },
+                        FrameLayout.LayoutParams(-1, -2),
+                    )
+                },
+                LinearLayout.LayoutParams(-1, 0, 1f),
+            )
+            addView(primary(R.string.widgets_continue) { applyPicks() }, keyParams())
+        }
+
+    /** A pick's legend in small tracked capitals, then a tile per value, the chosen one outlined in warm white. */
+    private fun pickRow(q: QuickPick) =
+        LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            picks.getOrPut(q.key) { a.looks.str(q.key) }
+            addView(
+                TextView(a).apply {
+                    text = a.getString(q.legend).uppercase()
+                    textSize = 11f
+                    letterSpacing = 0.12f
+                    setTextColor(QUIET)
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                },
+                LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = px(6f) },
+            )
+            val row = LinearLayout(a)
+            fun mark() =
+                q.values.forEachIndexed { i, value ->
+                    val on = picks[q.key] == value
+                    row.getChildAt(i).apply {
+                        radioAccessibility(on)
+                        background =
+                            GradientDrawable().apply {
+                                cornerRadius = 14 * dp
+                                if (on) setColor(0x14FFFFFF)
+                                setStroke(px(if (on) 2f else 1f), if (on) WARM_WHITE else EDGE)
+                            }
+                    }
+                }
+            q.values.forEachIndexed { i, value ->
+                row.addView(
+                    LinearLayout(a).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER
+                        // At least 76dp, taller when a large font wraps a name onto a second line.
+                        minimumHeight = px(76f)
+                        setPadding(px(4f), px(8f), px(4f), px(8f))
+                        addView(mini(q.key, value), LinearLayout.LayoutParams(px(44f), px(28f)))
+                        addView(
+                            TextView(a).apply {
+                                text = a.getString(q.names[i])
+                                textSize = 13f
+                                gravity = Gravity.CENTER
+                                maxLines = 2
+                                ellipsize = android.text.TextUtils.TruncateAt.END
+                                setTextColor(WARM_WHITE)
+                            },
+                            LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(6f) },
+                        )
+                        setOnClickListener {
+                            it.tick()
+                            picks[q.key] = value
+                            savePicks()
+                            mark()
+                        }
+                    },
+                    // Match the row's height: a tile whose name wraps makes all three as tall.
+                    LinearLayout.LayoutParams(0, -1, 1f).apply { if (i > 0) marginStart = px(8f) },
+                )
+            }
+            mark()
+            addView(row, LinearLayout.LayoutParams(-1, -2))
+        }
+
+    /** A small picture of a pick's value: its colours, light or dark, or the drawer's shape. */
+    private fun mini(key: String, value: String) =
+        android.widget.ImageView(a).apply {
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            scaleType = android.widget.ImageView.ScaleType.CENTER
+            val light = 0xFFF4F2EE.toInt()
+            val dark = 0xFF1C1B19.toInt()
+            val colors =
+                when ("$key:$value") {
+                    "accent:system",
+                    "accent:wallpaper" -> intArrayOf(0xFF5B7FA3.toInt(), 0xFF9DB89A.toInt())
+                    "accent:amoled" -> intArrayOf(0xFF000000.toInt(), 0xFF000000.toInt())
+                    "nightMode:on" -> intArrayOf(dark, dark)
+                    "nightMode:system" -> intArrayOf(light, dark)
+                    else -> intArrayOf(light, light)
+                }
+            background =
+                GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, colors).apply {
+                    cornerRadius = 6 * dp
+                    setStroke(px(1f), EDGE)
+                }
+            val glyph =
+                if (key == "drawerStyle") mapOf("grid" to "apps", "list" to "sort", "pages" to "carousel")[value]
+                else null
+            if (glyph != null) setImageDrawable(Symbol(glyph, CHARCOAL, px(18f)))
+            // Vulcan's own signal orange; Black keeps the wallpaper's colour on black.
+            else if (key == "accent" && value != "system" && value != "wallpaper")
+                setImageDrawable(
+                    GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(if (value == "appliance") SIGNAL else 0xFF7FA3C8.toInt())
+                        setSize(px(8f), px(8f))
+                    },
+                )
+        }
+
+    /** Continue: what changed is set and home starts again in it; with nothing changed, home is already right. */
+    private fun applyPicks() {
+        val changed = picks.filter { (k, v) -> a.looks.str(k) != v }
+        changed.forEach { (k, v) -> a.looks[k] = v }
+        if (changed.isEmpty()) finish() else begin()
+    }
 
     /** The picked layout in miniature, what it holds, and what comes back differently: then Import, or another file. */
     private fun buildReview() =
@@ -430,6 +649,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                     settings["rows"]?.toIntOrNull() ?: a.looks.int("rows"),
                     settings["dockCols"]?.toIntOrNull() ?: a.looks.int("dockCols"),
                     widthDp = 128f,
+                    showDock = settings["dock"] != "off",
                 )
             val d = backup.drawer
             if ("drawerCols" !in settings && d.groups.isEmpty() && d.hidden.isEmpty() && d.labels.isEmpty())
@@ -552,7 +772,8 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
             "nova" ->
                 a.readForReview(uri)?.let {
                     picked = it
-                    if ("review" !in steps) steps += "review"
+                    // Right after setup, so Back from the review goes to it (not to Make it yours, set after it).
+                    if ("review" !in steps) steps.add(steps.indexOf("setup") + 1, "review")
                     go(steps.indexOf("review"), again = true)
                 }
             else -> return false
@@ -770,7 +991,13 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
     private fun pick(key: String) = a.pickDocument(key)
 
     private fun done() =
-        a.store.data.edit().putBoolean(WELCOME, false).remove(WELCOME_STEP).remove(WELCOME_IMPORT).commit()
+        a.store.data
+            .edit()
+            .putBoolean(WELCOME, false)
+            .remove(WELCOME_STEP)
+            .remove(WELCOME_IMPORT)
+            .remove(WELCOME_PICKS)
+            .commit()
 
     /** An import or restore went through: home starts again from what was stored, without the welcome. */
     private fun begin() {
@@ -905,6 +1132,7 @@ class LayoutPreview(
     private val rows: Int,
     private val dockCols: Int,
     private val widthDp: Float = 196f,
+    private val showDock: Boolean = true,
 ) : View(a) {
     private val dp = a.dp
     private val f = if (layout.subgrid) 2 else 1
@@ -913,7 +1141,7 @@ class LayoutPreview(
 
     private val tiles =
         layout.items
-            .filter { it.page == 0 || it.page == -1 }
+            .filter { it.page == 0 || (showDock && it.page == -1) }
             .sortedWith(compareBy({ if (isDock(it.page)) 1 else 0 }, { it.y }, { it.x }))
             .map { Tile(it, iconOf(it)?.let { d -> d.constantState?.newDrawable(resources)?.mutate() ?: d }) }
     private var p = if (ValueAnimator.areAnimatorsEnabled()) 0f else 1f
@@ -956,7 +1184,8 @@ class LayoutPreview(
     override fun onMeasure(w: Int, h: Int) {
         val width = (widthDp * dp).toInt()
         val cw = (width - 2 * pad) / cols
-        setMeasuredDimension(width, (2 * pad + cw * 1.22f * (rows + 1) + gap).toInt())
+        val extra = if (showDock) cw * 1.22f + gap else 0f
+        setMeasuredDimension(width, (2 * pad + cw * 1.22f * rows + extra).toInt())
     }
 
     override fun onAttachedToWindow() {
@@ -980,7 +1209,7 @@ class LayoutPreview(
         c.drawRoundRect(dp / 2, dp / 2, width - dp / 2, height - dp / 2, r, r, glass)
         c.drawRoundRect(dp / 2, dp / 2, width - dp / 2, height - dp / 2, r, r, frame)
         val dockTop = pad + cellH * rows + gap
-        c.drawLine(pad + cellW, dockTop - gap / 2, width - pad - cellW, dockTop - gap / 2, line)
+        if (showDock) c.drawLine(pad + cellW, dockTop - gap / 2, width - pad - cellW, dockTop - gap / 2, line)
         val n = tiles.size.coerceAtLeast(1)
         tiles.forEachIndexed { i, t ->
             // Each lands in turn, slightly overshooting its size as it settles.

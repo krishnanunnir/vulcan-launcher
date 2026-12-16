@@ -29,6 +29,7 @@ class Overlay(
     val view: View,
     private val exit: ((done: () -> Unit) -> Unit)? = null,
     val refresh: (() -> Boolean)? = null,
+    val coversTop: Boolean = true,
     val closed: () -> Unit = {},
 ) {
     internal var host: OverlayHost? = null

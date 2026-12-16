@@ -2,17 +2,29 @@ package dev.vulcanlauncher
 
 import dev.vulcanlauncher.home.EFFECTS
 import dev.vulcanlauncher.home.EFFECT_NAMES
+import dev.vulcanlauncher.home.MAX_FOLDER_PREVIEW
 import dev.vulcanlauncher.home.PREVIEWS
 import dev.vulcanlauncher.home.PageTransform
+import dev.vulcanlauncher.home.Slot
+import dev.vulcanlauncher.home.clampResizeHandle
 import dev.vulcanlauncher.home.firstFreeSpot
 import dev.vulcanlauncher.home.fitItems
 import dev.vulcanlauncher.home.folderGrid
+import dev.vulcanlauncher.home.folderHorizontalBounds
+import dev.vulcanlauncher.home.folderLabelShadow
+import dev.vulcanlauncher.home.folderPageCount
+import dev.vulcanlauncher.home.folderPageRows
 import dev.vulcanlauncher.home.folderPreview
+import dev.vulcanlauncher.home.folderScrollHeight
+import dev.vulcanlauncher.home.insetResizeEdges
 import dev.vulcanlauncher.home.movePage
 import dev.vulcanlauncher.home.pageTransform
 import dev.vulcanlauncher.home.removePage
+import dev.vulcanlauncher.home.resolveFolderIconDp
+import dev.vulcanlauncher.home.resolveFolderIconTint
 import dev.vulcanlauncher.home.scaleItems
 import dev.vulcanlauncher.home.settlePages
+import dev.vulcanlauncher.home.sharedLabelSp
 import dev.vulcanlauncher.home.spanAround
 import dev.vulcanlauncher.icons.SHAPES
 import dev.vulcanlauncher.model.ACTIONS
@@ -36,6 +48,7 @@ import dev.vulcanlauncher.model.SpaceState
 import dev.vulcanlauncher.model.Surface
 import dev.vulcanlauncher.model.accepts
 import dev.vulcanlauncher.model.actionName
+import dev.vulcanlauncher.model.choiceOf
 import dev.vulcanlauncher.model.drawerComparator
 import dev.vulcanlauncher.model.folderSwipeOpens
 import dev.vulcanlauncher.model.groupsFromJson
@@ -48,6 +61,8 @@ import dev.vulcanlauncher.model.labelOrder
 import dev.vulcanlauncher.model.normalizeUrlInput
 import dev.vulcanlauncher.model.pinsByApp
 import dev.vulcanlauncher.model.profileOf
+import dev.vulcanlauncher.model.scheduleMinutes
+import dev.vulcanlauncher.model.scheduleTime
 import dev.vulcanlauncher.model.shortcutAction
 import dev.vulcanlauncher.model.shortcutCode
 import dev.vulcanlauncher.model.shows
@@ -56,6 +71,10 @@ import dev.vulcanlauncher.model.tabApps
 import dev.vulcanlauncher.model.urlAction
 import dev.vulcanlauncher.model.urlLabel
 import dev.vulcanlauncher.model.workSwitch
+import dev.vulcanlauncher.settings.badgeShapeColumns
+import dev.vulcanlauncher.ui.followsWallpaper
+import dev.vulcanlauncher.ui.nightColorCopy
+import dev.vulcanlauncher.ui.surfaceColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -129,6 +148,7 @@ class ParityTest {
         assertEquals("${R.string.action_none}:", actionName("bogus", t))
         assertEquals(13, GESTURE_KEYS.size) // 13 home gestures
         assertEquals("${R.string.action_open_folder}:", actionName("folder", t))
+        assertEquals("${R.string.action_first_in_folder}:", actionName("first", t))
     }
 
     @Test
@@ -140,10 +160,10 @@ class ParityTest {
         val t = { id: Int, args: Array<Any> -> "$id:" + args.joinToString() }
         assertEquals("Mom", actionName(code, t) { if (it == code) "Mom" else null })
         assertEquals("${R.string.app_shortcut}:", actionName(code, t))
-        // Kept pinned: home's own, a folder's, an icon swipe's and a gesture's; never an unrelated app's.
+        // Kept pinned: home's own, a folder's, an icon swipe's (up or down) and a gesture's; never an unrelated app's.
         val items =
             listOf(
-                Item(0, 0, 0, pkg = "c", shortcutId = "home"),
+                Item(0, 0, 0, pkg = "c", shortcutId = "home", swipeDown = shortcutCode("c", "down", 0)),
                 Item(
                     0,
                     1,
@@ -165,7 +185,7 @@ class ParityTest {
                     shortcutCode("c", "home", 0),
                 ),
             )
-        assertEquals(setOf("home", "inFolder", "swipe", "gesture"), pins["c" to 0L]?.toSet())
+        assertEquals(setOf("home", "down", "inFolder", "swipe", "gesture"), pins["c" to 0L]?.toSet())
         assertEquals(listOf("work"), pins["c" to 10L])
         assertEquals(2, pins.size)
     }
@@ -182,14 +202,108 @@ class ParityTest {
 
     @Test
     fun night() {
-        assertTrue(isNight(NightMode.ON, 12, 20, 7, false))
-        assertFalse(isNight(NightMode.OFF, 23, 20, 7, true))
-        assertTrue(isNight(NightMode.SYSTEM, 12, 20, 7, true))
-        assertTrue(isNight(NightMode.SCHEDULE, 23, 20, 7, false))
-        assertTrue(isNight(NightMode.SCHEDULE, 3, 20, 7, false))
-        assertFalse(isNight(NightMode.SCHEDULE, 7, 20, 7, false))
-        assertTrue(isNight(NightMode.SCHEDULE, 10, 9, 17, false))
-        assertFalse(isNight(NightMode.SCHEDULE, 18, 9, 17, false))
+        fun at(h: Int, m: Int = 0) = h * 60 + m
+        assertTrue(isNight(NightMode.ON, at(12), at(20), at(7), false))
+        assertFalse(isNight(NightMode.OFF, at(23), at(20), at(7), true))
+        assertTrue(isNight(NightMode.SYSTEM, at(12), at(20), at(7), true))
+        assertTrue(isNight(NightMode.SCHEDULE, at(23), at(20), at(7), false))
+        assertTrue(isNight(NightMode.SCHEDULE, at(3), at(20), at(7), false))
+        assertFalse(isNight(NightMode.SCHEDULE, at(7), at(20), at(7), false))
+        assertTrue(isNight(NightMode.SCHEDULE, at(10), at(9), at(17), false))
+        assertFalse(isNight(NightMode.SCHEDULE, at(18), at(9), at(17), false))
+        // To the minute, as Nova's schedule (T2-LF-13): 22:30 to 6:15.
+        assertFalse(isNight(NightMode.SCHEDULE, at(22, 29), at(22, 30), at(6, 15), false))
+        assertTrue(isNight(NightMode.SCHEDULE, at(22, 30), at(22, 30), at(6, 15), false))
+        assertTrue(isNight(NightMode.SCHEDULE, at(6, 14), at(22, 30), at(6, 15), false))
+        assertFalse(isNight(NightMode.SCHEDULE, at(6, 15), at(22, 30), at(6, 15), false))
+    }
+
+    /** The one set of custom colours from before 0.36.2 becomes both the day set and the night set, once. */
+    @Test
+    fun nightColorsStartAsTheDayColors() {
+        assertEquals(
+            mapOf("cn_surface" to "#FFFFFF", "cn_drawer" to "#ECEAE4"),
+            nightColorCopy(
+                mapOf(
+                    "c_surface" to "#FFFFFF",
+                    "c_drawer" to "#ECEAE4",
+                    "c_accent" to "#3F6B8A",
+                    "cn_accent" to "#112233",
+                ),
+            ),
+        )
+        assertEquals(emptyMap<String, String>(), nightColorCopy(mapOf("cols" to "5")))
+    }
+
+    /** A surface's own background sets its look, light or dark, and which set of colours it takes. */
+    @Test
+    fun surfacesTakeTheLookOfTheirBackground() {
+        val day = mapOf("accent" to 0xFF3F6B8A.toInt(), "now" to 0xFF1F2630.toInt())
+        val night = mapOf("onSurface" to 0xFFEEEEEE.toInt(), "drawer" to 0xFFECEAE4.toInt())
+        // Nothing of its own: the surface takes everything's palette.
+        assertNull(surfaceColors(false, day, night, "drawer", "drawerAccent"))
+        // A light night drawer is light, with the day colours and its background.
+        assertEquals(false to day + ("surface" to 0xFFECEAE4.toInt()), surfaceColors(true, day, night, "drawer"))
+        // A dark Now page by day is dark, with the night colours.
+        assertEquals(true to night + ("surface" to 0xFF1F2630.toInt()), surfaceColors(false, day, night, "now"))
+        // An accent alone keeps the look showing.
+        val accented = mapOf("drawerAccent" to 0xFFFFD54F.toInt())
+        assertEquals(
+            false to accented + ("accent" to 0xFFFFD54F.toInt()),
+            surfaceColors(false, accented, night, "drawer", "drawerAccent"),
+        )
+    }
+
+    /** Home recolours with a new wallpaper only for a theme built from the wallpaper's own colours. */
+    @Test
+    fun themeFollowsWallpaper() {
+        assertTrue(followsWallpaper("wallpaper", 26) && followsWallpaper("wallpaper", 36))
+        assertTrue(followsWallpaper("system", 30) && followsWallpaper("amoled", 30))
+        assertFalse(followsWallpaper("system", 31) || followsWallpaper("amoled", 31))
+        assertFalse(followsWallpaper("appliance", 30) || followsWallpaper("#1E88E5", 30))
+        assertTrue(choiceOf("accent")!!.accepts("wallpaper"))
+    }
+
+    /** Schedule times are "H:MM"; a whole hour as stored before 0.36.2 still reads, and anything else doesn't. */
+    @Test
+    fun scheduleTimes() {
+        assertEquals(1350, scheduleMinutes("22:30"))
+        assertEquals(1200, scheduleMinutes("20"))
+        assertEquals(0, scheduleMinutes("0:00"))
+        assertEquals(1439, scheduleMinutes("23:59"))
+        assertEquals(375, scheduleMinutes("6:15"))
+        // Only what the backup schema allows: no sign, no leading zero on the hour (F232-06).
+        for (bad in
+            listOf(
+                null,
+                "",
+                "24",
+                "24:00",
+                "7:5",
+                "7:60",
+                "-1",
+                "7:30:00",
+                "x",
+                "7:",
+                ":30",
+                "123",
+                "07",
+                "06:15",
+                "+5",
+                "+5:+5",
+                "7:+5",
+            )) assertNull(
+            bad,
+            scheduleMinutes(bad),
+        )
+        assertEquals("22:30", scheduleTime(1350))
+        assertEquals("7:05", scheduleTime(425))
+        for (m in 0 until 24 * 60) assertEquals(m, scheduleMinutes(scheduleTime(m)))
+        val start = choiceOf("nightStart")!!
+        assertTrue(start.accepts("22:30"))
+        assertTrue(start.accepts("20"))
+        assertFalse(start.accepts("24:00"))
+        assertFalse(choiceOf("cols")!!.accepts("4:00"))
     }
 
     @Test
@@ -234,18 +348,50 @@ class ParityTest {
 
     @Test
     fun folderPreviews() {
-        for (s in PREVIEWS) for (n in 1..8) {
+        for (s in PREVIEWS) for (n in 1..10) {
             val slots = folderPreview(s, n, false)
-            assertTrue("$s $n", slots.size in 1..minOf(n, 6))
-            slots.forEach { assertTrue("$s $n", it.cx - it.size / 2 >= -0.01f && it.cx + it.size / 2 <= 1.01f) }
+            assertTrue("$s $n", slots.size in 1..minOf(n, MAX_FOLDER_PREVIEW))
+            slots.forEach {
+                assertTrue("$s $n x", it.cx - it.size / 2 >= -0.01f && it.cx + it.size / 2 <= 1.01f)
+                assertTrue("$s $n y", it.cy - it.size / 2 >= -0.01f && it.cy + it.size / 2 <= 1.01f)
+            }
         }
         assertEquals(4, folderPreview("grid", 9, false).size)
+        assertEquals(9, folderPreview("grid3", 12, false).size)
+        assertEquals(5, folderPreview("grid3", 5, false).size)
+        fun near(want: List<Pair<Float, Float>>, got: List<Slot>) {
+            assertEquals(want.size, got.size)
+            want.zip(got).forEach { (w, g) ->
+                assertEquals(w.first, g.cx, 0.001f)
+                assertEquals(w.second, g.cy, 0.001f)
+            }
+        }
+        // 3×3: the rows in use are centred, and so is a short last row (L4-08).
+        near(listOf(0.5f to 0.5f), folderPreview("grid3", 1, false))
+        near(listOf(0.37f to 0.5f, 0.63f to 0.5f), folderPreview("grid3", 2, false))
+        near(listOf(0.24f to 0.37f, 0.5f to 0.37f, 0.76f to 0.37f, 0.5f to 0.63f), folderPreview("grid3", 4, false))
+        near(
+            List(9) { floatArrayOf(0.24f, 0.5f, 0.76f).let { c -> c[it % 3] to c[it / 3] } },
+            folderPreview("grid3", 9, false),
+        )
         assertEquals(
-            listOf(0.29f to 0.29f, 0.71f to 0.29f, 0.5f to 0.71f),
+            listOf(0.5f to 0.29f, 0.29f to 0.71f, 0.71f to 0.71f),
             folderPreview("grid", 3, false).map { it.cx to it.cy },
         )
         assertEquals(0.56f, folderPreview("grid", 3, true)[0].size)
         assertTrue(folderPreview("grid", 0, false).isEmpty())
+        assertTrue(folderPreview("grid3", 0, false).isEmpty())
+    }
+
+    @Test
+    fun overviewLabelsShareOneSize() {
+        // Every label fits: the size stays.
+        assertEquals(13f, sharedLabelSp(listOf(50f, 80f), 100f, 13f))
+        // The widest (German "Einstellungen") sets one smaller size for the whole row, in half steps (L4-07).
+        assertEquals(10.5f, sharedLabelSp(listOf(60f, 120f, 90f), 100f, 13f))
+        // Never below the floor; past it the label ellipsizes.
+        assertEquals(9f, sharedLabelSp(listOf(400f), 100f, 13f))
+        assertEquals(13f, sharedLabelSp(emptyList(), 100f, 13f))
     }
 
     @Test
@@ -357,6 +503,107 @@ class ParityTest {
     }
 
     @Test
+    fun folderIconTintSizeAndHorizontalPaging() {
+        val parse: (String) -> Int? = { s ->
+            val hex = s.trim().removePrefix("#")
+            if (hex.length == 6 || hex.length == 8)
+                hex.toLongOrNull(16)?.toInt()?.let {
+                    if (hex.length == 6) it or 0xFF000000.toInt() else it
+                }
+            else null
+        }
+        // "window" follows open folder window color & alpha (0xE6 scaled by alpha%).
+        assertEquals(0xE6112233.toInt(), resolveFolderIconTint("window", 0xFF112233.toInt(), 100, parse))
+        assertEquals(0x73112233, resolveFolderIconTint("window", 0xFF112233.toInt(), 50, parse))
+        // Independent opaque #RRGGBB and translucent #AARRGGBB ignore open window color & alpha (#168).
+        assertEquals(0xFFE53935.toInt(), resolveFolderIconTint("#E53935", 0xFF112233.toInt(), 50, parse))
+        assertEquals(0x33FFFFFF, resolveFolderIconTint("#33FFFFFF", 0xFF112233.toInt(), 100, parse))
+        // Corrupt color falls back cleanly to open window.
+        assertEquals(0xE6112233.toInt(), resolveFolderIconTint("bogus", 0xFF112233.toInt(), 100, parse))
+
+        // Open folder icon size: "home" follows home icon size, explicit dp is clamped 32..96.
+        assertEquals(64, resolveFolderIconDp("home", 64))
+        assertEquals(48, resolveFolderIconDp("48", 64))
+        assertEquals(32, resolveFolderIconDp("12", 64))
+        assertEquals(96, resolveFolderIconDp("120", 64))
+
+        // Horizontal folder paging: 4 rows popup, 5 rows fullscreen, or fixed folderRows.
+        assertEquals(4, folderPageRows(totalRows = 6, shownRows = null, full = false, horizontal = true))
+        assertEquals(5, folderPageRows(totalRows = 6, shownRows = null, full = true, horizontal = true))
+        assertEquals(3, folderPageRows(totalRows = 6, shownRows = 3, full = false, horizontal = true))
+        assertEquals(6, folderPageRows(totalRows = 6, shownRows = null, full = true, horizontal = false))
+        // A page can't scroll: paged rows stop at what the window holds (landscape, L4-06), and at least one shows.
+        assertEquals(2, folderPageRows(totalRows = 7, shownRows = null, full = true, horizontal = true, fitRows = 2))
+        assertEquals(2, folderPageRows(totalRows = 7, shownRows = 4, full = true, horizontal = true, fitRows = 2))
+        assertEquals(1, folderPageRows(totalRows = 7, shownRows = null, full = true, horizontal = true, fitRows = 0))
+        assertEquals(7, folderPageRows(totalRows = 7, shownRows = null, full = true, horizontal = false, fitRows = 2))
+        assertEquals(2, folderPageCount(itemCount = 20, cols = 4, pageRows = 4))
+        assertEquals(1, folderPageCount(itemCount = 0, cols = 3, pageRows = 4))
+
+        // Folder labels take home's shadow only for light text on a see-through window (T2-FO-03).
+        val white = 0xFFFFFFFF.toInt()
+        val dark = 0xFF1B1B1F.toInt()
+        assertTrue(folderLabelShadow(homeShadow = true, windowAlphaPercent = 40, ink = white))
+        assertFalse(folderLabelShadow(homeShadow = true, windowAlphaPercent = 100, ink = white))
+        assertFalse(folderLabelShadow(homeShadow = true, windowAlphaPercent = 40, ink = dark))
+        assertFalse(folderLabelShadow(homeShadow = false, windowAlphaPercent = 40, ink = white))
+
+        // Folder horizontal bounds stay clear of bars, cutouts and a landscape dock column (FW4A15-01).
+        assertEquals(0 to 1080, folderHorizontalBounds(1080, insetLeft = 0, insetRight = 0, dockLeft = null))
+        assertEquals(132 to 2274, folderHorizontalBounds(2400, insetLeft = 132, insetRight = 126, dockLeft = null))
+        assertEquals(126 to 2268, folderHorizontalBounds(2400, insetLeft = 126, insetRight = 132, dockLeft = null))
+        assertEquals(132 to 2040, folderHorizontalBounds(2400, insetLeft = 132, insetRight = 126, dockLeft = 2040))
+        // A dock column wider than the screen or behind the nav bar never pushes past the safe edge.
+        assertEquals(132 to 2274, folderHorizontalBounds(2400, insetLeft = 132, insetRight = 126, dockLeft = 2350))
+        assertEquals(0 to 0, folderHorizontalBounds(0, insetLeft = 100, insetRight = 100, dockLeft = null))
+
+        // Vertical folder scroll viewport clamps to available height in landscape so the footer never clips.
+        assertEquals(
+            384,
+            folderScrollHeight(totalRows = 5, shownRows = null, cellH = 96, availHeight = 600, full = false),
+        )
+        assertEquals(
+            260,
+            folderScrollHeight(totalRows = 5, shownRows = null, cellH = 96, availHeight = 260, full = false),
+        )
+        assertEquals(
+            96,
+            folderScrollHeight(totalRows = 5, shownRows = null, cellH = 96, availHeight = 40, full = false),
+        )
+        assertEquals(
+            576,
+            folderScrollHeight(totalRows = 6, shownRows = null, cellH = 96, availHeight = 800, full = true),
+        )
+        assertEquals(
+            260,
+            folderScrollHeight(totalRows = 6, shownRows = null, cellH = 96, availHeight = 260, full = true),
+        )
+        assertEquals(288, folderScrollHeight(totalRows = 6, shownRows = 3, cellH = 96, availHeight = 600, full = false))
+    }
+
+    @Test
+    fun visualQaGeometryHelpers() {
+        // Housing dock uses full-pill radius for a 1-row dock and 32 dp rounded corners when a search bar is stacked
+        // inside.
+        assertEquals(1000f, dockHousingRadiusDp(hasSearchInDock = false), 0f)
+        assertEquals(32f, dockHousingRadiusDp(hasSearchInDock = true), 0f)
+
+        // Resize handles and frame edges clamp inside view bounds when a widget touches column 0 or the right edge.
+        assertEquals(10.5f to 500f, clampResizeHandle(0f, 500f, 10.5f, 1080f, 2400f))
+        assertEquals(1069.5f to 500f, clampResizeHandle(1080f, 500f, 10.5f, 1080f, 2400f))
+        assertEquals(400f to 500f, clampResizeHandle(400f, 500f, 10.5f, 1080f, 2400f))
+        val inset = insetResizeEdges(0f, 100f, 1080f, 600f, 3f, 1080f, 2400f)
+        assertEquals(3f, inset[0], 0f)
+        assertEquals(100f, inset[1], 0f)
+        assertEquals(1077f, inset[2], 0f)
+        assertEquals(600f, inset[3], 0f)
+
+        // Badge shape grid stays 4-up when every word fits and wraps to 2x2 at large font scales or verbose locales.
+        assertEquals(4, badgeShapeColumns(cardInnerTextPx = 170f, longestWordPx = 140f))
+        assertEquals(2, badgeShapeColumns(cardInnerTextPx = 170f, longestWordPx = 185f))
+    }
+
+    @Test
     fun urlAndPrivateActionsValidateAndFormatCleanly() {
         assertEquals("https://vulcanlauncher.dev", normalizeUrlInput("vulcanlauncher.dev"))
         assertEquals("http://example.org/docs", normalizeUrlInput("http://example.org/docs"))
@@ -419,7 +666,7 @@ class ParityTest {
         val keys = LOOKS.map { it.key }
         assertEquals(keys.size, keys.toSet().size)
         assertEquals(15, SHAPES.size) // 15 icon shapes
-        assertEquals(5, PREVIEWS.size)
+        assertEquals(6, PREVIEWS.size)
         assertEquals(COLOR_VALUES.size, COLOR_NAMES.size)
     }
 }

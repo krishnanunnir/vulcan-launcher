@@ -114,6 +114,22 @@ class Symbol(private val name: String, private val color: Int, private val size:
                 poly(11f, 6f, 5f, 12f, 11f, 18f)
             }
             "right" -> poly(9f, 6f, 15f, 12f, 9f, 18f)
+            "up" -> {
+                line(12f, 19f, 12f, 5f)
+                poly(6f, 11f, 12f, 5f, 18f, 11f)
+            }
+            "down" -> {
+                line(12f, 5f, 12f, 19f)
+                poly(6f, 13f, 12f, 19f, 18f, 13f)
+            }
+            // A crescent: a circle less a smaller one up and to the right, joined where they cross.
+            "moon" ->
+                path {
+                    moveTo(19.94f, 13.02f)
+                    arcTo(RectF(4f, 4f, 20f, 20f), 7.3f, 255.4f)
+                    arcTo(RectF(10f, 1f, 23f, 14f), 211.9f, -153.8f)
+                    close()
+                }
             "star" ->
                 poly(
                     12.0f,
@@ -277,6 +293,25 @@ class Symbol(private val name: String, private val color: Int, private val size:
             "home" -> {
                 poly(4f, 10.5f, 12f, 4f, 20f, 10.5f, 20f, 20f, 4f, 20f, close = true)
                 poly(10f, 20f, 10f, 14.5f, 14f, 14.5f, 14f, 20f)
+            }
+            "padding" -> {
+                rect(3.5f, 3.5f, 20.5f, 20.5f, 3f)
+                rect(8.5f, 8.5f, 15.5f, 15.5f, 1.5f)
+            }
+            "layers" -> {
+                rect(3.5f, 3.5f, 14.5f, 14.5f, 2f)
+                rect(9.5f, 9.5f, 20.5f, 20.5f, 2f)
+            }
+            "share" -> {
+                circle(17.5f, 5.5f, 2.5f)
+                circle(6.5f, 12f, 2.5f)
+                circle(17.5f, 18.5f, 2.5f)
+                line(8.7f, 10.7f, 15.3f, 6.8f)
+                line(8.7f, 13.3f, 15.3f, 17.2f)
+            }
+            "pin" -> {
+                poly(8f, 3.5f, 16f, 3.5f, 15f, 10f, 18f, 14f, 6f, 14f, 9f, 10f, close = true)
+                line(12f, 14f, 12f, 20.5f)
             }
             "dock" -> {
                 rect(5.5f, 2.5f, 18.5f, 21.5f, 3f)

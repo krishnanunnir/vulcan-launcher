@@ -3,11 +3,16 @@ package dev.vulcanlauncher
 import dev.vulcanlauncher.drawer.TabChipBounds
 import dev.vulcanlauncher.drawer.drawerOpens
 import dev.vulcanlauncher.drawer.drawerPageIndicatorStyle
+import dev.vulcanlauncher.drawer.drawerUsesHandover
 import dev.vulcanlauncher.drawer.layoutTabChips
+import dev.vulcanlauncher.drawer.oneRow
+import dev.vulcanlauncher.drawer.pagedTabSwipe
 import dev.vulcanlauncher.drawer.swipeDuration
 import dev.vulcanlauncher.drawer.swipedTab
+import dev.vulcanlauncher.home.edgeFlipDirection
 import dev.vulcanlauncher.home.indicatorSpacing
 import dev.vulcanlauncher.home.releasePage
+import dev.vulcanlauncher.home.releaseVelocity
 import dev.vulcanlauncher.home.rubberBand
 import dev.vulcanlauncher.home.snapDuration
 import dev.vulcanlauncher.home.unwrap
@@ -18,6 +23,7 @@ import dev.vulcanlauncher.model.SortKey
 import dev.vulcanlauncher.model.arranged
 import dev.vulcanlauncher.model.drawerComparator
 import dev.vulcanlauncher.model.frequentApps
+import dev.vulcanlauncher.model.frequentShortcuts
 import dev.vulcanlauncher.model.groupsOfApps
 import dev.vulcanlauncher.model.tabApps
 import org.junit.Assert.assertEquals
@@ -59,6 +65,52 @@ class PagingTest {
         assertEquals(0, releasePage(0, 0.35f, 100f, 500f)) // slow release short of 40%: back
         assertEquals(0, releasePage(1, 0.55f, 100f, 500f)) // dragged back from 1 past 40%: on to 0
         assertEquals(0, releasePage(0, -0.1f, 100f, 500f)) // released in edge overscroll
+    }
+
+    @Test
+    fun flingDuringSettleAdvancesFromTargetedPage() {
+        // Settling 0 -> 1 (from=1), caught anywhere in (0, 1): a second forward fling moves on to 2.
+        assertEquals(2, releasePage(1, 0.35f, -2000f, 500f, startPos = 0.35f))
+        assertEquals(2, releasePage(1, 0.85f, -2000f, 500f, startPos = 0.65f))
+        assertEquals(2, releasePage(1, 0.98f, -2000f, 500f, startPos = 0.98f))
+        assertEquals(2, releasePage(1, 1.30f, -2000f, 500f, startPos = 0.65f))
+        // Settling 2 -> 1 (from=1), caught in (1, 2): a second backward fling moves on to 0.
+        assertEquals(0, releasePage(1, 1.45f, 2000f, 500f, startPos = 1.45f))
+        assertEquals(0, releasePage(1, 1.15f, 2000f, 500f, startPos = 1.45f))
+        // Reversing mid-settle: settling 0 -> 1 flung back returns to 0; dragged past 1 and flung back returns to 1.
+        assertEquals(0, releasePage(1, 0.65f, 2000f, 500f, startPos = 0.65f))
+        assertEquals(1, releasePage(1, 1.35f, 2000f, 500f, startPos = 0.65f))
+        // Catching mid-settle and tapping (no drag, no fling) settles to the nearest page.
+        assertEquals(1, releasePage(1, 0.55f, 0f, 500f, startPos = 0.55f))
+        assertEquals(0, releasePage(1, 0.35f, 0f, 500f, startPos = 0.35f))
+        // Slow drag more than a page: settles to the nearest page unless >40% past the crossed boundary.
+        assertEquals(1, releasePage(0, 1.20f, 0f, 500f, startPos = 0f))
+        assertEquals(2, releasePage(0, 1.45f, 0f, 500f, startPos = 0f))
+    }
+
+    @Test
+    fun edgeFlipDirectionChecksZoneAndBounds() {
+        assertEquals(0, edgeFlipDirection(500f, 1000, current = 1, count = 4, infinite = false))
+        assertEquals(-1, edgeFlipDirection(50f, 1000, current = 1, count = 4, infinite = false))
+        assertEquals(1, edgeFlipDirection(950f, 1000, current = 1, count = 4, infinite = false))
+        // Non-infinite stops at the first and last page; infinite keeps turning across the seam.
+        assertEquals(0, edgeFlipDirection(50f, 1000, current = 0, count = 4, infinite = false))
+        assertEquals(0, edgeFlipDirection(950f, 1000, current = 3, count = 4, infinite = false))
+        assertEquals(-1, edgeFlipDirection(50f, 1000, current = 0, count = 4, infinite = true))
+        assertEquals(1, edgeFlipDirection(950f, 1000, current = 3, count = 4, infinite = true))
+        // Single page or unlaid-out width never flips.
+        assertEquals(0, edgeFlipDirection(950f, 1000, current = 0, count = 1, infinite = true))
+        assertEquals(0, edgeFlipDirection(0f, 0, current = 0, count = 4, infinite = true))
+    }
+
+    @Test
+    fun releaseVelocityRecoversUnseenJumpOnUp() {
+        // Real fling already tracked by VelocityTracker: kept untouched.
+        assertEquals(-3000f, releaseVelocity(-3000f, 500f, -10f, 16L, 42), 0.1f)
+        // Real slow drag that paused before lifting: unseen jump is tiny, so 0 velocity is kept.
+        assertEquals(0f, releaseVelocity(0f, 500f, -5f, 100L, 42), 0.1f)
+        // Injected swipe with 0 MOVEs or a t=0 MOVE at downX: VelocityTracker saw 0, UP jumped -650 px in 60 ms.
+        assertEquals(-650f * 1000f / 60f, releaseVelocity(0f, 500f, -650f, 60L, 42), 1f)
     }
 
     @Test
@@ -120,6 +172,52 @@ class SwipedTabTest {
         org.junit.Assert.assertNull(swipedTab(keys, "Games", true, wrap = false))
         org.junit.Assert.assertNull(swipedTab(keys, "", false, wrap = false))
         org.junit.Assert.assertEquals("work", swipedTab(keys, "", true, wrap = false))
+    }
+
+    @org.junit.Test
+    fun pagedSwipeCrossesTabsAndSetsLandingPage() {
+        val keys = listOf("", "work", "Games")
+        // LTR: swipeLeft past last page → next tab (first page); swipeRight past first page → previous tab (last page)
+        org.junit.Assert.assertEquals("work" to true, pagedTabSwipe(keys, "", "swipeLeft", rtl = false, wrap = false))
+        org.junit.Assert.assertEquals("" to false, pagedTabSwipe(keys, "work", "swipeRight", rtl = false, wrap = false))
+        // Without wrap, edges stop.
+        org.junit.Assert.assertNull(pagedTabSwipe(keys, "Games", "swipeLeft", rtl = false, wrap = false))
+        org.junit.Assert.assertNull(pagedTabSwipe(keys, "", "swipeRight", rtl = false, wrap = false))
+        // With wrap, edges wrap round.
+        org.junit.Assert.assertEquals("" to true, pagedTabSwipe(keys, "Games", "swipeLeft", rtl = false, wrap = true))
+        org.junit.Assert.assertEquals("Games" to false, pagedTabSwipe(keys, "", "swipeRight", rtl = false, wrap = true))
+        // RTL reverses tab order while preserving visual landing page (leftmost vs rightmost).
+        org.junit.Assert.assertEquals("" to true, pagedTabSwipe(keys, "work", "swipeLeft", rtl = true, wrap = false))
+        org.junit.Assert.assertEquals("work" to false, pagedTabSwipe(keys, "", "swipeRight", rtl = true, wrap = false))
+        // Single tab or unrelated gesture is ignored.
+        org.junit.Assert.assertNull(pagedTabSwipe(listOf(""), "", "swipeLeft"))
+        org.junit.Assert.assertNull(pagedTabSwipe(keys, "", "swipeUp"))
+    }
+
+    @org.junit.Test
+    fun glassDrawerHandsHomeOverWhenNotBlurred() {
+        // Opaque grid/list/pages always hand home over.
+        org.junit.Assert.assertTrue(
+            drawerUsesHandover(housing = false, glass = false, viewBlur = false, blurOn = false, api = 35),
+        )
+        // Housing sheet keeps dimmed home visible above its top edge.
+        org.junit.Assert.assertFalse(
+            drawerUsesHandover(housing = true, glass = false, viewBlur = false, blurOn = false, api = 35),
+        )
+        // Glass without blur (blur off or API < 31) hands home over so sharp icons don't ghost behind the tint.
+        org.junit.Assert.assertTrue(
+            drawerUsesHandover(housing = false, glass = true, viewBlur = false, blurOn = false, api = 35),
+        )
+        org.junit.Assert.assertTrue(
+            drawerUsesHandover(housing = false, glass = true, viewBlur = false, blurOn = true, api = 30),
+        )
+        // Glass with Samsung viewBlur or API 31+ RenderEffect blur keeps blurred home behind.
+        org.junit.Assert.assertFalse(
+            drawerUsesHandover(housing = false, glass = true, viewBlur = true, blurOn = true, api = 35),
+        )
+        org.junit.Assert.assertFalse(
+            drawerUsesHandover(housing = false, glass = true, viewBlur = false, blurOn = true, api = 35),
+        )
     }
 }
 
@@ -197,6 +295,34 @@ class ManualOrderTest {
         eq(listOf("c", "a"), frequentApps(listOf("c", "gone", "a"), used, shown, 4))
         eq(listOf("c"), frequentApps(listOf("c", "a"), used, shown, 1))
         eq(listOf("b", "a"), frequentApps(listOf("gone"), used, shown, 4))
+        // "Don't suggest" keeps an app out of the most used, never out of the favourites.
+        eq(listOf("a"), frequentApps(emptyList(), used, shown, 4, kept = setOf("b")))
+        eq(listOf("c", "a"), frequentApps(listOf("c", "a"), used, shown, 4, kept = setOf("a")))
+    }
+
+    @Test
+    fun searchShowsOneRowOfApps() {
+        val apps = listOf("a", "b", "c", "d", "e", "f")
+        eq(listOf("a", "b", "c", "+3"), oneRow(apps, 4, false) { "+$it" })
+        eq(apps, oneRow(apps, 4, true) { "+$it" })
+        eq(listOf("a", "b"), oneRow(listOf("a", "b"), 4, false) { "+$it" })
+        eq(listOf("a", "b", "c", "d"), oneRow(listOf("a", "b", "c", "d"), 4, false) { "+$it" })
+    }
+
+    @Test
+    fun suggestedShortcutsAreTheMostUsedOnes() {
+        val used =
+            mapOf(
+                "shortcut:com.mail/compose/0" to 3,
+                "shortcut:com.web/new/tab/0" to 7, // an id may hold a "/"
+                "shortcut:com.hidden/x/0" to 9,
+                "shortcut:com.mail/inbox/10" to 4, // the work profile's mail isn't shown
+                "shortcut:com.mail/never/0" to 0,
+                "com.mail/com.mail.Main/0" to 50, // an app, not a shortcut
+            )
+        val shown = { pkg: String, user: Long -> pkg != "com.hidden" && user == 0L }
+        eq(listOf("shortcut:com.web/new/tab/0", "shortcut:com.mail/compose/0"), frequentShortcuts(used, shown))
+        eq(listOf("shortcut:com.mail/compose/0"), frequentShortcuts(used, shown, setOf("shortcut:com.web/new/tab/0")))
     }
 
     @org.junit.Test

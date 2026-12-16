@@ -153,7 +153,10 @@ fun softInk(bg: Int) = if (onColor(bg) == Color.WHITE) 0xFFF1F0F4.toInt() else 0
 /** WCAG contrast ratio; M3 pairs text roles with their containers at 4.5:1 or more. */
 fun contrast(a: Int, b: Int) = (maxOf(luminance(a), luminance(b)) + 0.05) / (minOf(luminance(a), luminance(b)) + 0.05)
 
-/** The colour roles a user can set, by [Palette.ov] key, with their names. Stored in looks as "c_<key>" = "#RRGGBB". */
+/**
+ * The colour roles a user can set everywhere, by [Palette.ov] key, with their names. Stored in looks by [colorKey], one
+ * set for the light look and one for the dark.
+ */
 val COLOR_ROLES =
     listOf(
         "accent" to R.string.role_accent,
@@ -164,6 +167,52 @@ val COLOR_ROLES =
         "well" to R.string.role_well,
         "outlineVariant" to R.string.role_divider,
     )
+
+/** Roles for one surface: its background, which gives it a palette of its own ([surfaceColors]), and its accent. */
+val SURFACE_ROLES =
+    listOf(
+        "drawer" to R.string.role_drawer,
+        "drawerAccent" to R.string.role_drawerAccent,
+        "now" to R.string.role_now,
+    )
+
+/** Where role [role]'s colour for the light look, or the dark one ([dark]), is stored in looks. */
+fun colorKey(role: String, dark: Boolean) = (if (dark) "cn_" else "c_") + role
+
+/**
+ * The one-time split of the custom colours into a light and a dark set (0.36.2): each colour set before it, used in
+ * both looks, is copied to the dark set, so nothing changes until it's edited. [stored] is the looks file.
+ */
+fun nightColorCopy(stored: Map<String, *>) =
+    (COLOR_ROLES + SURFACE_ROLES)
+        .mapNotNull { (k, _) ->
+            (stored[colorKey(k, false)] as? String)
+                ?.takeIf { colorKey(k, true) !in stored }
+                ?.let { colorKey(k, true) to it }
+        }
+        .toMap()
+
+/**
+ * Whether surface [bg] ("drawer", "now") is dark and the colours laid over its palette, or null when it has neither a
+ * background nor an accent ([accent]) of its own in the colours of the look showing ([darkNow]): it then takes the
+ * palette everything else has. A background picks light or dark by itself, with that look's colours ([day] or [night])
+ * and its text to match, so a light drawer stays light at night.
+ */
+fun surfaceColors(
+    darkNow: Boolean,
+    day: Map<String, Int>,
+    night: Map<String, Int>,
+    bg: String,
+    accent: String? = null,
+): Pair<Boolean, Map<String, Int>>? {
+    val now = if (darkNow) night else day
+    val back = now[bg]
+    val ink = accent?.let(now::get)
+    if (back == null && ink == null) return null
+    val dark = back?.let { onColor(it) == Color.WHITE } ?: darkNow
+    return dark to
+        ((if (dark) night else day) + listOfNotNull(back?.let { "surface" to it }, ink?.let { "accent" to it }))
+}
 
 /** This palette with [more] of the user's colours laid over it. */
 fun Palette.with(more: Map<String, Int>) = Palette(dark, ramps[0], ramps[1], ramps[2], ramps[3], housing, ov + more)
@@ -222,23 +271,16 @@ fun seedPalette(seed: Int, dark: Boolean, ov: Map<String, Int> = emptyMap()) =
         ov = ov,
     )
 
+/** The shades of each Android 12 system colour ramp: shade N is M3 tone 100 − N/10. */
+private val SHADES = intArrayOf(0, 10, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000)
+
 /**
- * Android 12+ wallpaper ("Material You") palette. Shade N of a system ramp is tone 100 − N/10; tones in between are
- * mixed.
+ * Android 12's system colour ids, one per shade (the platform's own constants: no name lookups on every recolor):
+ * accent1, accent2, accent3, neutral1 and neutral2.
  */
 @TargetApi(31)
-private fun systemPalette(c: Context, dark: Boolean, ov: Map<String, Int>): Palette {
-    val shades = intArrayOf(0, 10, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000)
-    fun ramp(ids: IntArray): (Int) -> Int {
-        val colors = ids.map(c::getColor)
-        return { t ->
-            val shade = (100 - t) * 10f
-            val i = shades.indexOfLast { it <= shade }.coerceIn(0, shades.size - 2)
-            blend(colors[i], colors[i + 1], ((shade - shades[i]) / (shades[i + 1] - shades[i])).coerceIn(0f, 1f))
-        }
-    }
-    // The platform's own constants, one per shade: no name lookups on every recolor.
-    val accent1 =
+private fun systemColorIds() =
+    listOf(
         intArrayOf(
             S.system_accent1_0,
             S.system_accent1_10,
@@ -253,8 +295,7 @@ private fun systemPalette(c: Context, dark: Boolean, ov: Map<String, Int>): Pale
             S.system_accent1_800,
             S.system_accent1_900,
             S.system_accent1_1000,
-        )
-    val accent2 =
+        ),
         intArrayOf(
             S.system_accent2_0,
             S.system_accent2_10,
@@ -269,8 +310,22 @@ private fun systemPalette(c: Context, dark: Boolean, ov: Map<String, Int>): Pale
             S.system_accent2_800,
             S.system_accent2_900,
             S.system_accent2_1000,
-        )
-    val neutral1 =
+        ),
+        intArrayOf(
+            S.system_accent3_0,
+            S.system_accent3_10,
+            S.system_accent3_50,
+            S.system_accent3_100,
+            S.system_accent3_200,
+            S.system_accent3_300,
+            S.system_accent3_400,
+            S.system_accent3_500,
+            S.system_accent3_600,
+            S.system_accent3_700,
+            S.system_accent3_800,
+            S.system_accent3_900,
+            S.system_accent3_1000,
+        ),
         intArrayOf(
             S.system_neutral1_0,
             S.system_neutral1_10,
@@ -285,8 +340,7 @@ private fun systemPalette(c: Context, dark: Boolean, ov: Map<String, Int>): Pale
             S.system_neutral1_800,
             S.system_neutral1_900,
             S.system_neutral1_1000,
-        )
-    val neutral2 =
+        ),
         intArrayOf(
             S.system_neutral2_0,
             S.system_neutral2_10,
@@ -301,9 +355,46 @@ private fun systemPalette(c: Context, dark: Boolean, ov: Map<String, Int>): Pale
             S.system_neutral2_800,
             S.system_neutral2_900,
             S.system_neutral2_1000,
-        )
-    return Palette(dark, ramp(accent1), ramp(accent2), ramp(neutral1), ramp(neutral2), ov = ov)
+        ),
+    )
+
+/**
+ * Android 12+ wallpaper ("Material You") palette. Shade N of a system ramp is tone 100 − N/10; tones in between are
+ * mixed.
+ */
+@TargetApi(31)
+private fun systemPalette(c: Context, dark: Boolean, ov: Map<String, Int>): Palette {
+    val ids = systemColorIds()
+    fun ramp(ids: IntArray): (Int) -> Int {
+        val colors = ids.map(c::getColor)
+        return { t ->
+            val shade = (100 - t) * 10f
+            val i = SHADES.indexOfLast { it <= shade }.coerceIn(0, SHADES.size - 2)
+            blend(colors[i], colors[i + 1], ((shade - SHADES[i]) / (SHADES[i + 1] - SHADES[i])).coerceIn(0f, 1f))
+        }
+    }
+    return Palette(dark, ramp(ids[0]), ramp(ids[1]), ramp(ids[3]), ramp(ids[4]), ov = ov)
 }
+
+/**
+ * The colours of Android 12's five system ramps (as [systemColorIds] orders them) rebuilt around [seed] the way
+ * [seedPalette] builds its ramps: what a widget recoloured from [seed] reads.
+ */
+fun seedWidgetTones(seed: Int): List<List<Int>> {
+    val r = seedPalette(seed, false).ramps
+    // shortcut: accent3 (tertiary) takes accent2's ramp, not M3's turned hue; upgrade if widgets' third colour looks
+    // off.
+    return listOf(r[0], r[1], r[1], r[2], r[3]).map { ramp -> SHADES.map { ramp(100 - it / 10) } }
+}
+
+/** A widget's Android 12 colour overrides from [seed], for AppWidgetHostView.setColorResources. */
+@TargetApi(31)
+fun seedWidgetColors(seed: Int) =
+    android.util.SparseIntArray().apply {
+        systemColorIds().zip(seedWidgetTones(seed)).forEach { (ids, tones) ->
+            ids.zip(tones).forEach { (i, c) -> put(i, c) }
+        }
+    }
 
 /**
  * AMOLED Black: always dark, the background pure black and cards a few tones above it, accents from [base] (the
@@ -322,7 +413,8 @@ fun amoledPalette(base: Palette, neutral: (Int) -> Int = { tone(0xFF808080.toInt
 
 /**
  * "appliance" is the default look; "system" means the wallpaper's colours: the system palette on Android 12+, else a
- * seed taken from the wallpaper. "amoled" is the wallpaper's accents on pure black. [ov] are the user's colours on top.
+ * seed taken from the wallpaper. "wallpaper" is always that seed, also on phones whose system colours don't follow the
+ * wallpaper. "amoled" is the wallpaper's accents on pure black. [ov] are the user's colours on top.
  */
 fun palette(c: Context, dark: Boolean, accent: String, ov: Map<String, Int> = emptyMap()): Palette {
     if (accent == "appliance") return appliancePalette(dark, ov)
@@ -342,6 +434,10 @@ fun palette(c: Context, dark: Boolean, accent: String, ov: Map<String, Int> = em
             ?: 0xFF6750A4.toInt()
     return seedPalette(seed, dark, ov)
 }
+
+/** Theme colour [accent] is built from the wallpaper's own colours on Android [sdk], so it changes with them. */
+fun followsWallpaper(accent: String, sdk: Int) =
+    accent == "wallpaper" || sdk < 31 && accent in listOf("system", "amoled")
 
 /** This colour with its alpha scaled to [percent]. */
 fun Int.withAlpha(percent: Int) = this and 0xFFFFFF or (((this ushr 24) * percent.coerceIn(0, 100) / 100) shl 24)
