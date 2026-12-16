@@ -1,0 +1,5 @@
+- Day and night custom colors (drawer, Now page, indicator), minute-accurate night schedule, and Wallpaper theme
+- Swipe home to shrink apps back to their icon; drawer stays open through rotation and dark-mode switches
+- Custom icon shapes, per-icon swipe-down, night icons, per-app badge toggles, and Android 7.1 icons
+- Bottom and horizontal paged folders, 3x3 preview, dock padding, Save APK, and per-widget padding/color
+- Quick Start, fuller Nova import, updated German and Russian
