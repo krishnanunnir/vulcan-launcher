@@ -44,7 +44,7 @@
     <string name="search_logo_search">Lupa</string>
     <string name="search_logo_vulcan">Vulcan</string>
     <string name="search_buttons">Botões</string>
-    <string name="search_buttons_info">Até dois, na ordem em que você tocar neles</string>
+    <string name="search_buttons_info">Até dois, no final, na ordem em que você tocar</string>
     <string name="searchStyle_rect">Retângulo</string>
     <string name="searchStyle_rounded">Arredondado</string>
     <string name="searchStyle_pill">Pílula</string>
@@ -106,6 +106,7 @@
     <string name="drawerStyle_grid">Grade vertical</string>
     <string name="drawerStyle_list">Lista</string>
     <string name="drawerStyle_pages">Páginas horizontais</string>
+	<string name="drawerStyle_pages_info">Páginas laterais que viram como as da tela inicial</string>
     <string name="set_drawerCols">Colunas</string>
     <string name="set_drawerRows">Linhas</string>
 	<string name="set_drawerGridLand">Grade em paisagem</string>
@@ -113,12 +114,13 @@
     <string name="drawer_grid_landscape">Paisagem</string>
     <string name="drawer_grid_land_auto">Automático</string>
     <string name="drawer_grid_land_auto_info">%1$d × %2$d, a partir da grade em retrato</string>
+	<string name="drawer_grid_land_portrait">Usada apenas quando a Orientação da tela estiver em Automática ou Paisagem</string>
     <string name="set_drawerAnim">Animação de abertura</string>
     <string name="drawerAnim_slide">Deslizar para cima</string>
     <string name="drawerAnim_zoom">Zoom</string>
     <string name="drawerAnim_fade">Esmaecer</string>
     <string name="set_drawerInfinite">Rolagem infinita</string>
-    <string name="set_drawerInfinite_info">Deslize além da última aba para voltar à primeira</string>
+    <string name="set_drawerInfinite_info">Da última aba ou página de volta para a primeira</string>
     <string name="set_drawerIconSize">Tamanho do ícone</string>
     <string name="set_drawerLabels">Rótulos</string>
     <string name="set_drawerTheme">Tema do painel (gaveta, menus, configurações)</string>
@@ -215,6 +217,7 @@
 	<string name="popup_place_home">Tela inicial</string>
 	<string name="popup_place_drawer">Gaveta</string>
 	<string name="popup_item_hide">Ocultar da gaveta</string>
+	<string name="popup_item_store">Página da loja</string>
 	<string name="set_dragZoom">Diminuir zoom ao arrastar</string>
 	<string name="set_dragZoom_info">Reduz a tela inicial assim que o arraste começa, com Remover, Informações do app e Desinstalar no topo</string>
     <string name="set_nightMode">Modo noturno</string>
@@ -244,6 +247,9 @@
     <string name="set_nowApps">Aplicativos usados com frequência</string>
     <string name="set_homeButton">Botão Início</string>
     <string name="set_homeFirst">O primeiro toque vai para a página padrão, o segundo executa a ação</string>
+	<string name="set_longMenu">Tecla Menu, pressionada</string>
+    <string name="set_haptics">Resposta tátil</string>
+    <string name="set_haptics_info">Um toque leve ao concluir um deslize ou arraste</string>
     <string name="searchBar_off">Desativada</string>
     <string name="searchBar_top">Parte superior da tela</string>
     <string name="searchBar_bottom">Parte inferior da tela</string>
@@ -295,10 +301,10 @@
     <string name="engine_ecosia">Ecosia</string>
     <string name="engine_brave">Brave Search</string>
 	<string name="engine_custom">Personalizado…</string>
-    <string name="engine_custom_title">Mecanismo de pesquisa personalizado</string>
+    <string name="engine_custom_title">Sua própria pesquisa</string>
     <string name="engine_custom_hint" formatted="false">https://example.com/search?q=%s</string>
-    <string name="engine_custom_info" formatted="false">Coloque %s no lugar das palavras da pesquisa.</string>
-    <string name="engine_custom_invalid" formatted="false">Insira um endereço http:// ou https:// contendo %s</string>
+    <string name="engine_custom_info" formatted="false">O endereço web de uma pesquisa, com %s onde entram as palavras. O Vulcan nunca o abre por conta própria: quem abre é o seu navegador.</string>
+    <string name="engine_custom_invalid" formatted="false">Precisa de http:// ou https:// e %s</string>
     <string name="night_off">Desativado</string>
     <string name="night_on">Sempre ativado</string>
     <string name="night_system">Seguir o sistema</string>
@@ -572,7 +578,7 @@
     <string name="layout_unlocked">Layout desbloqueado</string>
 	<string name="lock_sheet_info">Ícones, widgets e páginas ficam onde estão. Desbloqueie para mover, adicionar ou remover.</string>
 	<string name="lock_relock">Bloquear novamente ao sair da tela inicial</string>
-	<string name="lock_relock_info">Após um aplicativo abrir ou a tela desligar</string>
+	<string name="lock_relock_info">Após abrir um aplicativo, Recentes ou Configurações, ou desligar a tela</string>
     <string name="resize_current">%1$s (atual)</string>
     <string name="launcher_action">Ação do launcher</string>
     <string name="app_shortcut">Atalho do aplicativo</string>
@@ -593,6 +599,10 @@
 	<string name="apk_not_saved">Não foi possível salvar %1$s</string>
     <string name="dont_suggest">Não sugira</string>
 	<string name="more_apps">Mais aplicativos</string>
+	<plurals name="more_apps_count">
+        <item quantity="one">Mais %d aplicativo</item>
+        <item quantity="other">Mais %d aplicativos</item>
+    </plurals>
     <string name="not_suggested">%1$s não será sugerido</string>
     <string name="suggest_again">Sugerir novamente</string>
     <string name="work_app">%1$s (trabalho)</string>
@@ -626,6 +636,14 @@
     <string name="now_card_apps">Aplicativos</string>
     <string name="now_card_widget">Widget</string>
     <string name="now_frequent">Usados com frequência</string>
+	<string name="now_media_compact">Visualização compacta</string>
+    <string name="now_media_full">Visualização completa</string>
+    <string name="now_media_hide">Não mostrar %1$s</string>
+    <string name="now_media_hidden">Oculto para</string>
+    <string name="now_media_hidden_info">Toque em um app para mostrar a mídia dele novamente</string>
+    <string name="now_pin">Fixar</string>
+    <string name="now_unpin">Desafixar</string>
+    <string name="share">Compartilhar</string>
     <string name="now_now">Now</string>
     <string name="charging">Carregando · %1$d%%</string>
     <string name="charged">Carregado</string>
@@ -661,7 +679,7 @@
     <string name="move_apps_keep">Manter em ambos</string>
     <string name="sec_cards">Cartões</string>
     <string name="sec_general">Geral</string>
-    <string name="now_cards_info">Cartões sem nada para mostrar permanecem ocultos. Segure um cartão na página Now para movê-lo.</string>
+    <string name="now_cards_info">Cartões sem nada para exibir ficam ocultos. Mantenha um cartão pressionado na página Now para movê-lo. Adicione uma barra de pesquisa em Adicionar cartão.</string>
     <string name="tab_work">Perfil de trabalho</string>
     <string name="tab_private">Privado</string>
     <string name="private_space">Espaço Privado</string>
@@ -681,6 +699,7 @@
     <string name="search_store">Pesquisar “%2$s” em %1$s</string>
     <string name="search_store_any">loja de aplicativos</string>
 	<string name="search_maps_any">aplicativo de mapas</string>
+	<string name="search_video_any">aplicativo de vídeo</string>
     <string name="copied">Copiado</string>
     <string name="no_clock_app">Nenhum aplicativo de relógio pode fazer isso</string>
     <string name="page_wifi">Configurações de Wi-Fi</string>
@@ -768,6 +787,25 @@
     <string name="low_contrast">Difícil de ler</string>
     <string name="low_contrast_info">Com esta cor, alguns textos teriam um contraste de %1$s:1, abaixo do mínimo de %2$s:1 necessário para uma leitura confortável.</string>
     <string name="save_anyway">Salvar mesmo assim</string>
+	<string name="theme_system">Cores do sistema</string>
+    <string name="colors_day_info">As cores diurnas são usadas enquanto o tema Vulcan é claro. Uma cor que você não definir virá do tema.</string>
+    <string name="colors_night_info">As cores noturnas são usadas quando o Vulcan está no modo escuro: à noite ou com o tema do painel definido como Escuro.</string>
+    <string name="colors_everywhere">Em todo lugar</string>
+    <string name="colors_surfaces">Superfícies</string>
+    <string name="colors_parts">Partes · iguais de dia e de noite</string>
+    <string name="role_drawer">Fundo da gaveta</string>
+    <string name="role_drawerAccent">Destaque da gaveta</string>
+    <string name="role_now">Fundo da página Now</string>
+    <string name="same_as_accent">Igual ao destaque</string>
+    <string name="color_on_dark">%1$s · escuro</string>
+    <string name="color_on_light">%1$s · claro</string>
+    <string name="surface_text_follows">O texto fica claro ou escuro para combinar.</string>
+    <string name="reset_day_colors">Redefinir cores do dia</string>
+    <string name="reset_night_colors">Redefinir cores da noite</string>
+    <string name="custom_colors_day_night">%1$d dia · %2$d noite</string>
+    <string name="set_indicatorColor">Cor do indicador</string>
+    <string name="indicatorColor_labels">Igual aos rótulos</string>
+    <string name="night_surface_hint">Para manter a gaveta ou a página Agora clara à noite, defina uma cor noturna em Cores personalizadas.</string>
     <string name="set_drawerSearch">Barra de pesquisa</string>
     <string name="drawerSearch_style">Segue o estilo da gaveta</string>
     <string name="labelSize_home">Igual à tela inicial</string>
@@ -775,6 +813,15 @@
     <string name="action_locklayout">Bloquear ou desbloquear layout</string>
     <string name="action_work">Pausar ou retomar aplicativos de trabalho</string>
     <string name="action_open_folder">Abrir pasta</string>
+	<string name="action_first_in_folder">Primeiro item da pasta</string>
+    <string name="widget_padding">Espaçamento</string>
+    <string name="widget_pad_same">Igual aos outros widgets (%1$s)</string>
+    <string name="menu_color">Cor</string>
+    <string name="widget_color">Cor do widget</string>
+    <string name="widget_color_phone">Cores do telefone</string>
+    <string name="widget_color_sample">Widgets que usam as cores do Android adotam estas</string>
+    <string name="bring_to_front">Trazer para frente</string>
+    <string name="send_to_back">Enviar para trás</string>
     <string name="no_work_profile">Sem perfil de trabalho</string>
     <string name="work_paused">Perfil de trabalho pausado</string>
     <string name="work_resumed">Perfil de trabalho ativado</string>
@@ -858,6 +905,20 @@
     <string name="welcome_import">Importar de outro launcher</string>
     <string name="welcome_restore">Restaurar um backup do Vulcan</string>
     <string name="welcome_fresh">Começar do zero</string>
+	<string name="quick_start">Início rápido</string>
+    <string name="quick_start_info">Escolha cores, claro ou escuro e a gaveta novamente</string>
+    <string name="quick_start_title">Deixe do seu jeito</string>
+    <string name="quick_start_body">Altere qualquer item depois em Configurações.</string>
+    <string name="quick_colors">Cores</string>
+    <string name="quick_vulcan">Vulcan</string>
+    <string name="quick_wallpaper">Papel de parede</string>
+    <string name="quick_black">Preto</string>
+    <string name="quick_mode">Claro ou escuro</string>
+    <string name="quick_light">Claro</string>
+    <string name="quick_dark">Escuro</string>
+    <string name="quick_system">Seguir o telefone</string>
+    <string name="quick_grid">Grade</string>
+    <string name="quick_pages">Páginas</string>
     <string name="widget_slot_add">Toque para adicionar</string>
     <string name="widget_slot_missing">Aplicativo não instalado</string>
     <string name="widget_slot_missing_toast">O aplicativo deste widget não está instalado</string>
@@ -1013,9 +1074,9 @@
     <string name="status_bar_solid_info">Pinta as barras de status e de navegação em vez de mostrar o papel de parede nelas</string>
 	<string name="status_bar_shadow_toggle">Sombra nas bordas</string>
 	<string name="status_bar_shadow_info">Escurece as partes superior e inferior da tela inicial para que os ícones de status e navegação fiquem legíveis sobre papéis de parede claros</string>
-	<string name="status_bar_shadow_auto">Sombra · Ícones automáticos</string>
-	<string name="status_bar_shadow_light">Sombra · Ícones claros</string>
-	<string name="status_bar_shadow_dark">Sombra · Ícones escuros</string>
+	<string name="status_bar_shadow_auto">Exibida com sombra · Ícones automáticos</string>
+    <string name="status_bar_shadow_light">Exibida com sombra · Ícones claros</string>
+    <string name="status_bar_shadow_dark">Exibida com sombra · Ícones escuros</string>
     <string name="sheet_dock_icons">Ícones &amp; espaçamento</string>
     <string name="dock_off_unused">Não usado enquanto o dock estiver desativado</string>
     <plurals name="dock_icons_summary">
@@ -1132,6 +1193,7 @@
     <string name="sec_icon_pack_options">Opções de pacote</string>
     <string name="shape_preview_adaptive">Adaptativo</string>
     <string name="shape_preview_unthemed">Sem tema</string>
+	<string name="shape_preview_legacy">Ícone 7.1</string>
     <string name="shape_preview_styled">Estilo do pacote</string>
     <string name="reshape_unthemed_short">Sem tema</string>
     <string name="shape_summary_reshape">Reformatar %1$s</string>
@@ -1235,14 +1297,15 @@
 	<string name="dockAfterLaunch_stay_info">A dock continua na página em que você saiu, visível ou oculto como estava</string>
 	<string name="dockAfterLaunch_first_info">Ao voltar à tela inicial, a dock volta para a página padrão</string>
 	<string name="dockAfterLaunch_close_info">A dock se oculta assim que um aplicativo abre; o gesto Alternar dock exibe novamente</string>
+	<string name="dockAfterLaunch_first_one_page">A primeira página precisa de uma dock com mais de uma página</string>
 	<string name="dockAfterLaunch_needs_toggle">Fechar dock exige um gesto configurado para Alternar dock, senão o dock ficaria oculto</string>
     <string name="dock_infinite_single_page">Adicione uma segunda página de encaixe para envolver a área</string>
     <string name="tab_bar_equal">Igual</string>
 	<string name="tab_bar_underline">Sublinhado</string>
     <string name="tab_bar_off">Oculta</string>
-    <string name="tab_bar_scroll_info">Uma linha que rola para os lados</string>
-    <string name="tab_bar_wrap_info">Todas as abas, em mais linhas quando necessário</string>
-    <string name="tab_bar_equal_info">As abas dividem a largura</string>
+    <string name="tab_bar_scroll_info">Uma linha com rolagem</string>
+    <string name="tab_bar_wrap_info">Quantas linhas forem necessárias</string>
+    <string name="tab_bar_equal_info">Mesma largura, dividida igualmente</string>
     <string name="tab_bar_underline_info">Apenas nomes, com uma linha sob a aba aberta</string>
     <string name="tab_bar_off_info">Deslize para os lados para trocar de aba</string>
     <string name="isolate_tabs_bar_hidden">Desativado enquanto a barra de abas está oculta: deslizar é o único jeito entre as abas</string>
