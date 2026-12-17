@@ -1245,4 +1245,15 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="now_pin">Anheften</string>
     <string name="now_unpin">Lösen</string>
     <string name="role_now">Hintergrund der Seite „Jetzt“</string>
+    <string name="wiggle_off_info">Die Symbole bleiben unbewegt</string>
+    <string name="wiggle_held">Gezogenes Symbol</string>
+    <string name="wiggle_held_info">Beim Ziehen bewegt sich das Symbolbild innerhalb seiner Kontur</string>
+    <string name="wiggle_all">Alle Symbole</string>
+    <string name="wiggle_all_info">Alle Symbole auf der Seite wackeln</string>
+    <string name="launchAnim_circle">Kreis</string>
+    <string name="set_dragZoom">Beim Ziehen herauszoomen</string>
+    <string name="set_dragZoom_info">Sobald du ein Symbol ziehst, wird der Startbildschirm verkleinert; oben erscheinen die Aktionen „Entfernen“, „App-Info“ und „Deinstallieren“</string>
+    <string name="set_haptics">Haptisches Feedback</string>
+    <string name="set_haptics_info">Ein leichter haptischer Impuls beim Abschluss einer Wisch- oder Ziehbewegung</string>
+    <string name="launchAnim_circle_info">Ein Kreis in der Farbe des Symbols füllt den Bildschirm</string>
 </resources>

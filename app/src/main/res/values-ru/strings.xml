@@ -1300,4 +1300,15 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="now_pin">Закрепить</string>
     <string name="now_unpin">Открепить</string>
     <string name="role_now">Фон страницы «Сейчас»</string>
+    <string name="wiggle_off_info">Значки остаются неподвижными</string>
+    <string name="wiggle_held">Перетаскиваемый значок</string>
+    <string name="wiggle_held_info">При перетаскивании изображение значка покачивается внутри его контура</string>
+    <string name="wiggle_all">Все значки</string>
+    <string name="wiggle_all_info">Все значки на странице покачиваются</string>
+    <string name="launchAnim_circle">Круг</string>
+    <string name="set_dragZoom">Уменьшение масштаба при перетаскивании</string>
+    <string name="set_dragZoom_info">При начале перетаскивания главный экран уменьшается, а вверху появляются команды «Убрать», «О приложении» и «Удалить»</string>
+    <string name="set_haptics">Тактильный отклик</string>
+    <string name="set_haptics_info">Лёгкий тактильный отклик при завершении свайпа или перетаскивания</string>
+    <string name="launchAnim_circle_info">Круг цвета значка заполняет экран</string>
 </resources>
