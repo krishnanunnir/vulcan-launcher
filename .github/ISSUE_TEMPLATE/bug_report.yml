@@ -1,6 +1,6 @@
 name: Bug report
 description: Report something that isn't working in Vulcan.
-labels: ["bug"]
+labels: ["bug", "needs triage"]
 body:
   - type: textarea
     id: report
