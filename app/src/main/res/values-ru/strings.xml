@@ -1311,4 +1311,11 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="set_haptics">Тактильный отклик</string>
     <string name="set_haptics_info">Лёгкий тактильный отклик при завершении свайпа или перетаскивания</string>
     <string name="launchAnim_circle_info">Круг цвета значка заполняет экран</string>
+    <string name="save_apk">Сохранить APK</string>
+    <string name="apk_saved">Сохранено: %1$s</string>
+    <string name="apk_not_saved">Не удалось сохранить %1$s</string>
+    <string name="share">Поделиться</string>
+    <string name="open_backup_label">Восстановить в Vulcan</string>
+    <string name="backup_send">Отправить резервную копию</string>
+    <string name="backup_send_info">Раскладка и все настройки будут отправлены в выбранное тобой приложение</string>
 </resources>

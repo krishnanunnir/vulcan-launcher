@@ -1256,4 +1256,11 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="set_haptics">Haptisches Feedback</string>
     <string name="set_haptics_info">Ein leichter haptischer Impuls beim Abschluss einer Wisch- oder Ziehbewegung</string>
     <string name="launchAnim_circle_info">Ein Kreis in der Farbe des Symbols füllt den Bildschirm</string>
+    <string name="save_apk">APK speichern</string>
+    <string name="apk_saved">Gespeichert: %1$s</string>
+    <string name="apk_not_saved">Konnte %1$s nicht speichern</string>
+    <string name="share">Teilen</string>
+    <string name="open_backup_label">In Vulcan wiederherstellen</string>
+    <string name="backup_send">Backup senden</string>
+    <string name="backup_send_info">Dein Layout und alle Einstellungen werden an eine App deiner Wahl gesendet</string>
 </resources>
