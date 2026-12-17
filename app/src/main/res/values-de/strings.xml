@@ -1151,4 +1151,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="engine_custom_hint" formatted="false">https://example.com/search?q=%s</string>
     <string name="engine_custom_info" formatted="false">Die Webadresse einer Suche, wobei %s für die Suchbegriffe steht. Vulcan öffnet diese Adresse nie selbst; das übernimmt dein Browser.</string>
     <string name="engine_custom_invalid" formatted="false">Erfordert http:// oder https:// und %s</string>
+    <string name="set_dockInfinite">Endloses Scrollen</string>
+    <string name="set_dockInfinite_info">Nach der letzten Dock-Seite geht es auf der ersten weiter.</string>
+    <string name="dock_infinite_single_page">Füge eine zweite Dock-Seite hinzu, damit das Scrollen endlos weitergeht.</string>
 </resources>

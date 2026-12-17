@@ -1202,4 +1202,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="engine_custom_hint" formatted="false">https://example.com/search?q=%s</string>
     <string name="engine_custom_info" formatted="false">Адрес страницы поиска, где %s обозначает место для поискового запроса. Vulcan сам не открывает этот адрес — это делает браузер.</string>
     <string name="engine_custom_invalid" formatted="false">Необходимо указать http:// или https:// и %s</string>
+    <string name="set_dockInfinite">Бесконечная прокрутка</string>
+    <string name="set_dockInfinite_info">После последней страницы дока прокрутка возвращается к первой.</string>
+    <string name="dock_infinite_single_page">Добавь вторую страницу дока, чтобы прокрутка стала циклической.</string>
 </resources>
