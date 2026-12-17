@@ -1188,4 +1188,18 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="dont_suggest">Не предлагать</string>
     <string name="not_suggested">%1$s больше не будет предлагаться</string>
     <string name="suggest_again">Снова предлагать</string>
+    <string name="set_dockAfterLaunch">После открытия приложения</string>
+    <string name="dockAfterLaunch_stay">Оставить как есть</string>
+    <string name="dockAfterLaunch_first">Первая страница</string>
+    <string name="dockAfterLaunch_close">Скрыть док</string>
+    <string name="dockAfterLaunch_stay_info">Док остаётся на той странице, на которой ты его оставил, и сохраняет прежнее состояние: показан он или скрыт.</string>
+    <string name="dockAfterLaunch_first_info">При возвращении на главный экран док снова показывает страницу по умолчанию.</string>
+    <string name="dockAfterLaunch_close_info">При открытии приложения док скрывается. Снова показать его можно жестом «Переключить док».</string>
+    <string name="dockAfterLaunch_first_one_page">Для режима «Первая страница» в доке должно быть несколько страниц.</string>
+    <string name="dockAfterLaunch_needs_toggle">Для режима «Скрыть док» нужно назначить жест «Переключить док», иначе док останется скрытым.</string>
+    <string name="engine_custom">Свой поиск…</string>
+    <string name="engine_custom_title">Свой поиск</string>
+    <string name="engine_custom_hint" formatted="false">https://example.com/search?q=%s</string>
+    <string name="engine_custom_info" formatted="false">Адрес страницы поиска, где %s обозначает место для поискового запроса. Vulcan сам не открывает этот адрес — это делает браузер.</string>
+    <string name="engine_custom_invalid" formatted="false">Необходимо указать http:// или https:// и %s</string>
 </resources>

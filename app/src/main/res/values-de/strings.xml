@@ -1137,4 +1137,18 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="dont_suggest">Nicht mehr vorschlagen</string>
     <string name="not_suggested">%1$s wird nicht mehr vorgeschlagen</string>
     <string name="suggest_again">Wieder vorschlagen</string>
+    <string name="set_dockAfterLaunch">Nach dem Öffnen einer App</string>
+    <string name="dockAfterLaunch_stay">So belassen</string>
+    <string name="dockAfterLaunch_first">Erste Seite</string>
+    <string name="dockAfterLaunch_close">Dock ausblenden</string>
+    <string name="dockAfterLaunch_stay_info">Das Dock bleibt auf der zuletzt verwendeten Seite und behält seinen Sichtbarkeitszustand bei.</string>
+    <string name="dockAfterLaunch_first_info">Beim Zurückkehren zum Startbildschirm zeigt das Dock wieder seine Standardseite.</string>
+    <string name="dockAfterLaunch_close_info">Beim Öffnen einer App wird das Dock ausgeblendet. Mit der Geste „Dock umschalten“ wird es wieder eingeblendet.</string>
+    <string name="dockAfterLaunch_first_one_page">Die Option „Erste Seite“ erfordert ein Dock mit mehreren Seiten.</string>
+    <string name="dockAfterLaunch_needs_toggle">Zum Ausblenden des Docks muss eine Geste auf „Dock umschalten“ festgelegt sein, sonst bleibt das Dock ausgeblendet.</string>
+    <string name="engine_custom">Eigene Suche…</string>
+    <string name="engine_custom_title">Eigene Suche</string>
+    <string name="engine_custom_hint" formatted="false">https://example.com/search?q=%s</string>
+    <string name="engine_custom_info" formatted="false">Die Webadresse einer Suche, wobei %s für die Suchbegriffe steht. Vulcan öffnet diese Adresse nie selbst; das übernimmt dein Browser.</string>
+    <string name="engine_custom_invalid" formatted="false">Erfordert http:// oder https:// und %s</string>
 </resources>
