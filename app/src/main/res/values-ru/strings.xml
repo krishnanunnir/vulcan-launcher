@@ -1183,4 +1183,9 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="notification_badge">Индикатор уведомлений</string>
     <string name="badge_shown_for">Показывается, если у %1$s есть уведомления</string>
     <string name="badge_hidden_for">Скрыт для %1$s</string>
+    <string name="frequent_apps">Часто используемые приложения</string>
+    <string name="frequent_shortcuts">Часто используемые приложения и ярлыки</string>
+    <string name="dont_suggest">Не предлагать</string>
+    <string name="not_suggested">%1$s больше не будет предлагаться</string>
+    <string name="suggest_again">Снова предлагать</string>
 </resources>

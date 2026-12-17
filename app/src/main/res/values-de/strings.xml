@@ -1132,4 +1132,9 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="notification_badge">Benachrichtigungsindikator</string>
     <string name="badge_shown_for">Wird angezeigt, wenn %1$s Benachrichtigungen hat</string>
     <string name="badge_hidden_for">Für %1$s ausgeblendet</string>
+    <string name="frequent_apps">Häufig verwendete Apps</string>
+    <string name="frequent_shortcuts">Häufig verwendete Apps und Verknüpfungen</string>
+    <string name="dont_suggest">Nicht mehr vorschlagen</string>
+    <string name="not_suggested">%1$s wird nicht mehr vorgeschlagen</string>
+    <string name="suggest_again">Wieder vorschlagen</string>
 </resources>
