@@ -1292,4 +1292,12 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="reset_icons_ok">Сбросить значки</string>
     <string name="shape_preview_legacy">Значок Android 7.1</string>
     <string name="shape_summary_legacy">Значки Android 7.1</string>
+    <string name="now_media_compact">Компактный вид</string>
+    <string name="now_media_full">Полный вид</string>
+    <string name="now_media_hide">Не показывать %1$s</string>
+    <string name="now_media_hidden">Приложения со скрытой медиакарточкой</string>
+    <string name="now_media_hidden_info">Нажми на приложение, чтобы снова показывать его медиакарточку</string>
+    <string name="now_pin">Закрепить</string>
+    <string name="now_unpin">Открепить</string>
+    <string name="role_now">Фон страницы «Сейчас»</string>
 </resources>

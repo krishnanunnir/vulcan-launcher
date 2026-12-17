@@ -1237,4 +1237,12 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="reset_icons_ok">Symbole zurücksetzen</string>
     <string name="shape_preview_legacy">Android-7.1-Symbol</string>
     <string name="shape_summary_legacy">Android-7.1-Symbole</string>
+    <string name="now_media_compact">Kompaktansicht</string>
+    <string name="now_media_full">Vollständige Ansicht</string>
+    <string name="now_media_hide">%1$s nicht anzeigen</string>
+    <string name="now_media_hidden">Apps mit ausgeblendeter Medienkarte</string>
+    <string name="now_media_hidden_info">Tippe auf eine App, um ihre Medienkarte wieder anzuzeigen</string>
+    <string name="now_pin">Anheften</string>
+    <string name="now_unpin">Lösen</string>
+    <string name="role_now">Hintergrund der Seite „Jetzt“</string>
 </resources>
