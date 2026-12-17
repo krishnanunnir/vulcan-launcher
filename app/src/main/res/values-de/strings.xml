@@ -1119,4 +1119,13 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="folderScroll_horizontal">Horizontale Seiten</string>
     <string name="folderScroll_horizontal_short">Horizontal</string>
     <string name="folderIconColor_window">Wie das geöffnete Ordnerfenster</string>
+    <string name="popupStyle_rounded">Abgerundet</string>
+    <string name="popupStyle_separate">Separat</string>
+    <string name="popupStyle_square">Quadratisch</string>
+    <string name="popup_items_info">„Bearbeiten“, „App-Info“ und „Entfernen“ werden immer angezeigt. Wähle die übrigen Einträge für Symbole auf dem Startbildschirm und in der App-Übersicht.</string>
+    <string name="popup_items_none">Keine</string>
+    <string name="popup_place_home">Startbildschirm</string>
+    <string name="popup_place_drawer">App-Übersicht</string>
+    <string name="popup_item_hide">Aus der App-Übersicht ausblenden</string>
+    <string name="popup_item_store">Store-Seite</string>
 </resources>

@@ -1170,4 +1170,13 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="folderScroll_horizontal">Горизонтальные страницы</string>
     <string name="folderScroll_horizontal_short">Горизонтально</string>
     <string name="folderIconColor_window">Как у открытого окна папки</string>
+    <string name="popupStyle_rounded">Скруглённый</string>
+    <string name="popupStyle_separate">Раздельный</string>
+    <string name="popupStyle_square">Квадратный</string>
+    <string name="popup_items_info">Пункты «Изменить», «О приложении» и «Удалить» отображаются всегда. Остальные пункты выбери для значков на главном экране и в меню приложений.</string>
+    <string name="popup_items_none">Нет</string>
+    <string name="popup_place_home">Главный экран</string>
+    <string name="popup_place_drawer">Меню приложений</string>
+    <string name="popup_item_hide">Скрыть из меню приложений</string>
+    <string name="popup_item_store">Страница в магазине</string>
 </resources>
