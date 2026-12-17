@@ -39,16 +39,19 @@ It formats the code, runs the unit tests and builds the app. There is no CI, so 
 
 ## How issues are labelled
 
+Every open issue has one status label, so you can see what happens next.
+
 | Label | Meaning |
 |---|---|
-| `needs triage` | Not looked at yet |
-| `needs info` | Waiting on the reporter for steps, device, version or a recording |
-| `confirmed` | Reproduced or accepted, not fixed yet |
-| `pending release` | Fixed on a release branch, coming in the next version |
+| `needs triage` | New, not replied to yet |
+| `needs reply` | You answered; a reply from the maintainer is next |
+| `planned` | Bug reproduced or feature agreed, not started yet |
+| `in progress` | Being worked on |
+| `pending release` | Fixed, coming in the next version |
+| `needs info` | Waiting on you for steps, device, version or a recording |
 | `awaiting confirmation` | Shipped. Please try it and say whether it works, then the issue is closed |
-| `partly done` | Some of the issue has shipped, the rest is still open |
-| `can't reproduce` | Couldn't make it happen; more details may reopen it |
-| `already possible` | Vulcan already does this (the comment says where) |
+
+`partly done` sits next to a status when part of the issue has shipped. Issues closed without a change get `already possible` (the comment says where), `can't reproduce` (more details may reopen it), `wontfix` or `duplicate`.
 
 ## License
 
