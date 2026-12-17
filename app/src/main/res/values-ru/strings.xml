@@ -1259,4 +1259,11 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="isolate_tabs_bar_hidden">Не действует, когда панель вкладок скрыта: переключаться между вкладками можно только свайпом</string>
     <string name="set_isolateTabs">Переключение только через панель вкладок</string>
     <string name="set_isolateTabs_info">Переключение вкладок только нажатием на панель, без горизонтального свайпа</string>
+    <string name="search_logo">Логотип</string>
+    <string name="search_logo_search">Лупа</string>
+    <string name="search_logo_vulcan">Vulcan</string>
+    <string name="search_buttons">Кнопки</string>
+    <string name="search_buttons_info">Можно добавить до двух кнопок в конец поисковой панели; их порядок соответствует последовательности выбора</string>
+    <string name="search_maps_any">Приложение для карт</string>
+    <string name="search_video_any">Приложение для видео</string>
 </resources>

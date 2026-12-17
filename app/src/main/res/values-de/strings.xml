@@ -1208,4 +1208,11 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="isolate_tabs_bar_hidden">Bei ausgeblendeter Tab-Leiste deaktiviert: Zwischen Tabs kann nur durch Wischen gewechselt werden</string>
     <string name="set_isolateTabs">Tabs nur über die Tab-Leiste wechseln</string>
     <string name="set_isolateTabs_info">Tabs nur durch Tippen auf die Tab-Leiste wechseln, nicht durch seitliches Wischen</string>
+    <string name="search_logo">Logo</string>
+    <string name="search_logo_search">Lupe</string>
+    <string name="search_logo_vulcan">Vulcan</string>
+    <string name="search_buttons">Schaltflächen</string>
+    <string name="search_buttons_info">Du kannst bis zu zwei Schaltflächen am Ende der Suchleiste hinzufügen; ihre Reihenfolge entspricht der Reihenfolge, in der du sie auswählst</string>
+    <string name="search_maps_any">Karten-App</string>
+    <string name="search_video_any">Video-App</string>
 </resources>
