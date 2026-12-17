@@ -1263,4 +1263,31 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="open_backup_label">In Vulcan wiederherstellen</string>
     <string name="backup_send">Backup senden</string>
     <string name="backup_send_info">Dein Layout und alle Einstellungen werden an eine App deiner Wahl gesendet</string>
+    <string name="set_popupStyle">Stil des Popup-Menüs</string>
+    <string name="set_popupItems">Aktionen im Popup-Menü</string>
+    <string name="set_longMenu">Menütaste gedrückt halten</string>
+    <string name="app_notification_settings">Benachrichtigungseinstellungen der App</string>
+    <string name="add_apps">Apps</string>
+    <string name="more_apps">Weitere Apps</string>
+    <string name="action_first_in_folder">Erster Eintrag im Ordner</string>
+    <string name="set_folderIconSize">Größe der Ordnersymbole</string>
+    <string name="set_folderScroll">Scrollrichtung</string>
+    <string name="set_folderIconColor">Hintergrundfarbe des Ordnersymbols</string>
+    <plurals name="apps_added">
+        <item quantity="one">%d App hinzugefügt</item>
+        <item quantity="other">%d Apps hinzugefügt</item>
+    </plurals>
+    <plurals name="more_apps_count">
+        <item quantity="one">%d weitere App</item>
+        <item quantity="other">%d weitere Apps</item>
+    </plurals>
+    <plurals name="shortcut_count">
+        <item quantity="one">%1$d Verknüpfung</item>
+        <item quantity="other">%1$d Verknüpfungen</item>
+    </plurals>
+    <plurals name="review_widgets">
+        <item quantity="one">%1$d Widget</item>
+        <item quantity="other">%1$d Widgets</item>
+    </plurals>
+    <string name="review_widget_unavailable">Auf diesem Smartphone nicht verfügbar</string>
 </resources>

@@ -1318,4 +1318,39 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="open_backup_label">Восстановить в Vulcan</string>
     <string name="backup_send">Отправить резервную копию</string>
     <string name="backup_send_info">Раскладка и все настройки будут отправлены в выбранное тобой приложение</string>
+    <string name="set_popupStyle">Стиль всплывающего меню</string>
+    <string name="set_popupItems">Действия всплывающего меню</string>
+    <string name="set_longMenu">Удержание клавиши Menu</string>
+    <string name="app_notification_settings">Настройки уведомлений приложения</string>
+    <string name="add_apps">Приложения</string>
+    <string name="more_apps">Другие приложения</string>
+    <string name="action_first_in_folder">Первый элемент в папке</string>
+    <string name="set_folderIconSize">Размер значков папок</string>
+    <string name="set_folderScroll">Направление прокрутки</string>
+    <string name="set_folderIconColor">Цвет фона значка папки</string>
+    <plurals name="apps_added">
+        <item quantity="one">Добавлено %d приложение</item>
+        <item quantity="few">Добавлено %d приложения</item>
+        <item quantity="many">Добавлено %d приложений</item>
+        <item quantity="other">Добавлено %d приложений</item>
+    </plurals>
+    <plurals name="more_apps_count">
+        <item quantity="one">Ещё %d приложение</item>
+        <item quantity="few">Ещё %d приложения</item>
+        <item quantity="many">Ещё %d приложений</item>
+        <item quantity="other">Ещё %d приложений</item>
+    </plurals>
+    <plurals name="shortcut_count">
+        <item quantity="one">%1$d ярлык</item>
+        <item quantity="few">%1$d ярлыка</item>
+        <item quantity="many">%1$d ярлыков</item>
+        <item quantity="other">%1$d ярлыков</item>
+    </plurals>
+    <plurals name="review_widgets">
+        <item quantity="one">%1$d виджет</item>
+        <item quantity="few">%1$d виджета</item>
+        <item quantity="many">%1$d виджетов</item>
+        <item quantity="other">%1$d виджетов</item>
+    </plurals>
+    <string name="review_widget_unavailable">Недоступны на этом телефоне</string>
 </resources>
