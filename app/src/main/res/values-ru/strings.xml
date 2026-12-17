@@ -1164,4 +1164,10 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="drawerAnim_slide">Сдвиг вверх</string>
     <string name="drawerAnim_zoom">Масштабирование</string>
     <string name="drawerAnim_fade">Плавное появление и исчезновение</string>
+    <string name="folderWindow_bottom">Снизу</string>
+    <string name="folderbg_border">Контур</string>
+    <string name="folderScroll_vertical">Вертикально</string>
+    <string name="folderScroll_horizontal">Горизонтальные страницы</string>
+    <string name="folderScroll_horizontal_short">Горизонтально</string>
+    <string name="folderIconColor_window">Как у открытого окна папки</string>
 </resources>

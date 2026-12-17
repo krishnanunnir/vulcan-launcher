@@ -1113,4 +1113,10 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="drawerAnim_slide">Nach oben schieben</string>
     <string name="drawerAnim_zoom">Zoom</string>
     <string name="drawerAnim_fade">Ein-/Ausblenden</string>
+    <string name="folderWindow_bottom">Unten</string>
+    <string name="folderbg_border">Umrandung</string>
+    <string name="folderScroll_vertical">Vertikal</string>
+    <string name="folderScroll_horizontal">Horizontale Seiten</string>
+    <string name="folderScroll_horizontal_short">Horizontal</string>
+    <string name="folderIconColor_window">Wie das geöffnete Ordnerfenster</string>
 </resources>
