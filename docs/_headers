@@ -1,6 +1,7 @@
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
 
 /*.md
   X-Robots-Tag: noindex, follow
@@ -15,6 +16,11 @@
   X-Robots-Tag: noindex, follow
 
 /sitemap.xml
+  X-Robots-Tag: noindex
+  Cache-Control: public, max-age=3600
+
+/feed.xml
+  Content-Type: application/atom+xml; charset=utf-8
   Cache-Control: public, max-age=3600
 
 /robots.txt
@@ -24,10 +30,13 @@
   Cache-Control: public, max-age=3600
 
 /site.css
-  Cache-Control: public, max-age=3600
+  Cache-Control: public, max-age=86400
+
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
 
 /screenshots/*
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=2592000
 
 /wallpaper-*.jpg
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=2592000

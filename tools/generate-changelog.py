@@ -10,6 +10,7 @@ import subprocess
 ROOT = Path(__file__).resolve().parent.parent
 CHANGELOG_DIR = ROOT / "fastlane/metadata/android/en-US/changelogs"
 OUT = ROOT / "docs/changelog.html"
+FEED_OUT = ROOT / "docs/feed.xml"
 
 
 def load_releases():
@@ -139,10 +140,9 @@ def main():
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
 <meta name="theme-color" content="#FFFFFF">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="site.css?v=2">
+<link rel="preload" as="font" href="fonts/figtree-latin.woff2" type="font/woff2" crossorigin>
+<link rel="alternate" type="application/atom+xml" title="Vulcan Releases" href="feed.xml">
+<link rel="stylesheet" href="site.css?v=3">
 <script type="application/ld+json">
 {json.dumps(jsonld, indent=2)}
 </script>
@@ -207,7 +207,7 @@ def main():
     <div class="footer-grid">
       <div class="footer-col">
         <h3>Vulcan</h3>
-        <p style="margin:0;max-width:34ch;">Open-source Android home screen in 0.7&nbsp;MB. Zero third-party libraries, zero network permissions, MIT license.</p>
+        <p style="margin:0;max-width:34ch;">Open-source Android home screen under 1&nbsp;MB. Zero third-party libraries, zero network permissions, MIT license.</p>
       </div>
       <div class="footer-col">
         <h3>Nova &amp; Guides</h3>
@@ -215,6 +215,7 @@ def main():
           <li><a href="nova-alternative">Vulcan vs Nova Launcher</a></li>
           <li><a href="nova-launcher-privacy">Nova 8.9.4 privacy analysis</a></li>
           <li><a href="migrate">Import from Nova, Lawnchair &amp; Octopi</a></li>
+          <li><a href="degoogled-android-launcher">De-Googled Android launcher</a></li>
           <li><a href="guide">Complete feature guide</a></li>
         </ul>
       </div>
@@ -225,6 +226,8 @@ def main():
           <li><a href="privacy">Privacy policy</a></li>
           <li><a href="design/">Vulcan Designer</a></li>
           <li><a href="wallpapers">Free Android wallpapers</a></li>
+          <li><a href="https://addon.vulcanlauncher.dev/">Offline Cards gallery</a></li>
+          <li><a href="https://alloy.vulcanlauncher.dev/">Alloy native widgets</a></li>
         </ul>
       </div>
       <div class="footer-col">
@@ -232,6 +235,7 @@ def main():
         <ul>
           <li><a href="download">Download &amp; APK verification</a></li>
           <li><a href="changelog">Release changelog</a></li>
+          <li><a href="feed.xml">Atom release feed</a></li>
           <li><a href="https://github.com/krishnanunnir/vulcan-launcher">Source on GitHub</a></li>
           <li><a href="https://f-droid.org/packages/dev.vulcanlauncher/">F-Droid package</a></li>
           <li><a href="https://discord.gg/SH4R7ERCVK">Discord</a></li>
@@ -248,6 +252,35 @@ def main():
 </html>
 """
     OUT.write_text(html, encoding="utf-8")
+
+    feed_entries = []
+    for r in releases[:20]:
+        summary_html = "<ul>" + "".join(f"<li>{escape(b)}</li>" for b in r["bullets"]) + "</ul>"
+        feed_entries.append(
+            f"""  <entry>
+    <title>Vulcan {escape(r['version'])}</title>
+    <id>https://vulcanlauncher.dev/changelog#{escape(r['tag'])}</id>
+    <link href="https://vulcanlauncher.dev/changelog#{escape(r['tag'])}"/>
+    <updated>{escape(r['date'])}T00:00:00Z</updated>
+    <content type="html">{escape(summary_html)}</content>
+  </entry>"""
+        )
+    feed_xml = f"""<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Vulcan Launcher Releases</title>
+  <subtitle>Release notes for Vulcan, an offline open-source Android launcher under 1 MB.</subtitle>
+  <id>https://vulcanlauncher.dev/feed.xml</id>
+  <link href="https://vulcanlauncher.dev/feed.xml" rel="self" type="application/atom+xml"/>
+  <link href="https://vulcanlauncher.dev/changelog" rel="alternate" type="text/html"/>
+  <updated>{escape(latest['date'])}T00:00:00Z</updated>
+  <author>
+    <name>Krishnanunni R</name>
+    <uri>https://github.com/krishnanunnir</uri>
+  </author>
+{chr(10).join(feed_entries)}
+</feed>
+"""
+    FEED_OUT.write_text(feed_xml, encoding="utf-8")
     print(f"ok: generated {OUT.relative_to(ROOT)} ({len(releases)} releases, latest v{latest['version']} on {latest['date']})")
 
 

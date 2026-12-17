@@ -1,9 +1,9 @@
 # Vulcan
 
-> Vulcan (`dev.vulcanlauncher`) is a free, MIT-licensed, open-source Android home-screen launcher in a ~0.7 MB APK with zero third-party runtime libraries and no `INTERNET` permission.
+> Vulcan (`dev.vulcanlauncher`) is a free, MIT-licensed, open-source Android home-screen launcher in a ~0.8 MB APK with zero third-party runtime libraries and no `INTERNET` permission.
 
 ## Key Facts (Measured & Verifiable)
-- **Download size:** ~0.7 MB (v0.35.2 release APK: 654.9 KB).
+- **Download size:** ~0.8 MB (v0.37 release APK: 846.8 KB).
 - **Network access:** None. `INTERNET` is not declared in `AndroidManifest.xml` (verifiable via `aapt2 dump permissions`). No ads, analytics, crash reporting, or cloud services.
 - **APK signing key SHA-256 (GitHub Releases / Obtainium):** `da454f94a59d15cb8b6119483d05cfb971a2c61c8695ba5f53f80b7c9fcaa555`.
 - **Dependencies:** Zero third-party runtime libraries; built directly on Android platform APIs (`minSdk 26` / Android 8+, `targetSdk 36`).
@@ -15,8 +15,11 @@
 - [Vulcan vs Nova Launcher](https://vulcanlauncher.dev/nova-alternative): Feature parity, Galaxy S23 speed & RAM comparison, and switching from Nova Launcher.
 - [Nova Launcher 8.9.4 Privacy Analysis](https://vulcanlauncher.dev/nova-launcher-privacy): Dated static APK audit (SHA-256, activity log endpoint, 6 ad networks, 5 analytics SDKs, Instabridge AI).
 - [Import from Nova, Lawnchair, or Octopi](https://vulcanlauncher.dev/migrate): Step-by-step migration guide and full matrix of what transfers vs what stays behind.
+- [De-Googled Android Launcher](https://vulcanlauncher.dev/degoogled-android-launcher): Offline launcher guide for GrapheneOS, LineageOS, CalyxOS, and F-Droid users.
 - [Download & Verify APK](https://vulcanlauncher.dev/download): F-Droid, Obtainium, and direct APK download with signing-key fingerprint and `aapt2` verification.
-- [Release Changelog](https://vulcanlauncher.dev/changelog): Complete version history across 32+ releases.
+- [Release Changelog](https://vulcanlauncher.dev/changelog): Complete version history across 35 releases (also available as an [Atom feed](https://vulcanlauncher.dev/feed.xml)).
+- [Offline Cards Gallery](https://addon.vulcanlauncher.dev/): Community declarative JSON cards with live Android previews.
+- [Alloy Native Widgets](https://alloy.vulcanlauncher.dev/): Compile HTML/CSS or JSX into native Android Skia widgets without WebView.
 - [Full Feature Guide](https://vulcanlauncher.dev/guide): Installing, layouts, app drawer, smart search, gestures, looks, badges, Now page, JSON backups, AI-assisted layouts, and known limitations.
 - [Privacy & Permissions](https://vulcanlauncher.dev/permissions): Every Android permission Vulcan can request, when each is asked, and how to verify zero internet permission with `aapt2`.
 - [Vulcan Designer](https://vulcanlauncher.dev/design/): Interactive offline browser tool to customize looks, grids, dock, and colors, export JSON backups, or copy offline import links.

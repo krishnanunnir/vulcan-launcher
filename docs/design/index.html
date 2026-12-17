@@ -12,7 +12,7 @@
 <meta property="og:description" content="Customize Vulcan's looks, grids, dock, and colors in your browser and share or import the style link offline.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://vulcanlauncher.dev/design/">
-<meta property="og:image" content="https://vulcanlauncher.dev/og-card.png">
+<meta property="og:image" content="https://vulcanlauncher.dev/og-design.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -20,7 +20,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Vulcan Designer — Preview &amp; Share Android Home Screens">
 <meta name="twitter:description" content="Customize Vulcan's looks, grids, dock, and colors in your browser and share or import the style link offline.">
-<meta name="twitter:image" content="https://vulcanlauncher.dev/og-card.png">
+<meta name="twitter:image" content="https://vulcanlauncher.dev/og-design.png">
 <link rel="icon" href="../favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png" sizes="180x180">
@@ -70,10 +70,35 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&family=Roboto:wght@300;400;500&family=Roboto+Condensed&family=Noto+Serif&display=swap" rel="stylesheet">
+<link rel="preload" as="font" href="../fonts/figtree-latin.woff2" type="font/woff2" crossorigin>
+<link rel="alternate" type="application/atom+xml" title="Vulcan Releases" href="../feed.xml">
 <!-- Material Symbols (Apache-2.0, Google): generic glyphs for the preview's stand-in apps, only the ones used. -->
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,1,0&icon_names=account_balance_wallet,auto_awesome,battery_full,calculate,calendar_month,call,casino,chat,contacts,dark_mode,description,download,favorite,folder,folder_open,image,key,light_mode,link,mail,map,mic,music_note,partly_cloudy_day,pause,photo_camera,podcasts,public,radio,restart_alt,schedule,search,settings,signal_cellular_alt,smart_display,smart_toy,sticky_note_2,storefront,translate,videocam,wallpaper,wifi&display=block" rel="stylesheet">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,1,0&icon_names=account_balance_wallet,auto_awesome,battery_full,calculate,calendar_month,call,casino,chat,contacts,dark_mode,description,download,favorite,folder,folder_open,image,key,light_mode,link,mail,map,mic,music_note,partly_cloudy_day,pause,photo_camera,podcasts,public,radio,restart_alt,schedule,search,settings,signal_cellular_alt,smart_display,smart_toy,sticky_note_2,storefront,translate,videocam,wallpaper,wifi&display=block" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,1,0&icon_names=account_balance_wallet,auto_awesome,battery_full,calculate,calendar_month,call,casino,chat,contacts,dark_mode,description,download,favorite,folder,folder_open,image,key,light_mode,link,mail,map,mic,music_note,partly_cloudy_day,pause,photo_camera,podcasts,public,radio,restart_alt,schedule,search,settings,signal_cellular_alt,smart_display,smart_toy,sticky_note_2,storefront,translate,videocam,wallpaper,wifi&display=block"></noscript>
 <style>
+@font-face {
+  font-family: "Figtree";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("../fonts/figtree-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Figtree";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("../fonts/figtree-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Figtree Fallback";
+  src: local("Arial"), local("Helvetica Neue"), local("Roboto"), local("sans-serif");
+  size-adjust: 100.5%;
+  ascent-override: 95%;
+  descent-override: 25%;
+  line-gap-override: 0%;
+}
   /* A paint chart: white card, black ink, and one accent that is the chip of the look in use (set in paint()). */
   @property --acc { syntax: "<color>"; inherits: true; initial-value: #2B50E8; }
   @property --on-acc { syntax: "<color>"; inherits: true; initial-value: #FFFFFF; }

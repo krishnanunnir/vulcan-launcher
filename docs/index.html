@@ -3,33 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vulcan — Open-Source Android Launcher (0.7 MB, No Ads)</title>
-<meta name="description" content="Free open-source Android launcher in 0.7 MB with zero internet permission. Grids, gestures, icon packs, widgets, smart search &amp; Nova backup import.">
+<title>Vulcan Launcher — Open-Source Android Launcher (0.8 MB, No Ads)</title>
+<meta name="description" content="Free open-source Android launcher in 0.8 MB with zero internet permission. Grids, gestures, icon packs, widgets, smart search &amp; Nova backup import.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="https://vulcanlauncher.dev/">
 <link rel="sitemap" type="application/xml" href="sitemap.xml">
-<meta property="og:site_name" content="Vulcan">
-<meta property="og:title" content="Vulcan — Open-Source Android Launcher (0.7 MB, No Ads)">
-<meta property="og:description" content="0.7 MB APK, zero third-party libraries, zero network permissions, and Nova backup import.">
+<link rel="alternate" type="application/atom+xml" title="Vulcan Releases" href="feed.xml">
+<meta property="og:site_name" content="Vulcan Launcher">
+<meta property="og:title" content="Vulcan Launcher — Open-Source Android Launcher (0.8 MB, No Ads)">
+<meta property="og:description" content="0.8 MB APK, zero third-party libraries, zero network permissions, and Nova backup import.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://vulcanlauncher.dev/">
 <meta property="og:image" content="https://vulcanlauncher.dev/og-card.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Vulcan: a full Android launcher under 1 MB, showing Fresh install, Appliance, and AMOLED looks alongside key stats">
+<meta property="og:image:alt" content="Vulcan Launcher: a full Android launcher under 1 MB, showing Fresh install, Appliance, and AMOLED looks alongside key stats">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Vulcan — Open-Source Android Launcher (0.7 MB, No Ads)">
-<meta name="twitter:description" content="0.7 MB APK, zero third-party libraries, zero network permissions, and Nova backup import.">
+<meta name="twitter:title" content="Vulcan Launcher — Open-Source Android Launcher (0.8 MB, No Ads)">
+<meta name="twitter:description" content="0.8 MB APK, zero third-party libraries, zero network permissions, and Nova backup import.">
 <meta name="twitter:image" content="https://vulcanlauncher.dev/og-card.png">
-<meta name="twitter:image:alt" content="Vulcan: a full Android launcher under 1 MB, showing Fresh install, Appliance, and AMOLED looks alongside key stats">
+<meta name="twitter:image:alt" content="Vulcan Launcher: a full Android launcher under 1 MB, showing Fresh install, Appliance, and AMOLED looks alongside key stats">
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
 <meta name="theme-color" content="#FFFFFF">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
+<link rel="preload" as="font" href="fonts/figtree-latin.woff2" type="font/woff2" crossorigin>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -47,16 +46,17 @@
       },
       "sameAs": [
         "https://github.com/krishnanunnir/vulcan-launcher",
-        "https://f-droid.org/packages/dev.vulcanlauncher/"
+        "https://f-droid.org/packages/dev.vulcanlauncher/",
+        "https://alternativeto.net/software/vulcan-launcher/about/"
       ]
     },
     {
       "@type": "WebSite",
       "@id": "https://vulcanlauncher.dev/#website",
       "url": "https://vulcanlauncher.dev/",
-      "name": "Vulcan",
-      "alternateName": "Vulcan Launcher",
-      "description": "Free open-source Android launcher in 0.7 MB with zero third-party libraries and no internet permission.",
+      "name": "Vulcan Launcher",
+      "alternateName": "Vulcan",
+      "description": "Free open-source Android launcher in 0.8 MB with zero third-party libraries and no internet permission.",
       "inLanguage": "en",
       "publisher": { "@id": "https://vulcanlauncher.dev/#organization" }
     },
@@ -64,7 +64,7 @@
       "@type": "WebPage",
       "@id": "https://vulcanlauncher.dev/#webpage",
       "url": "https://vulcanlauncher.dev/",
-      "name": "Vulcan — Open-Source Android Launcher (0.7 MB, No Ads)",
+      "name": "Vulcan Launcher — Open-Source Android Launcher (0.8 MB, No Ads)",
       "inLanguage": "en",
       "isPartOf": { "@id": "https://vulcanlauncher.dev/#website" },
       "mainEntity": { "@id": "https://vulcanlauncher.dev/#app" }
@@ -72,15 +72,15 @@
     {
       "@type": "SoftwareApplication",
       "@id": "https://vulcanlauncher.dev/#app",
-      "name": "Vulcan",
-      "alternateName": "Vulcan Launcher",
+      "name": "Vulcan Launcher",
+      "alternateName": "Vulcan",
       "url": "https://vulcanlauncher.dev/",
-      "description": "A full-featured open-source Android home screen in 0.7 MB with grids up to 12x12, gestures, icon packs, stacked widgets, smart search, and backup import from Nova, Lawnchair, and Octopi. Zero third-party runtime libraries and no INTERNET permission.",
+      "description": "A full-featured open-source Android home screen in 0.8 MB with grids up to 12x12, gestures, icon packs, stacked widgets, smart search, and backup import from Nova, Lawnchair, and Octopi. Zero third-party runtime libraries and no INTERNET permission.",
       "applicationCategory": "UtilitiesApplication",
       "applicationSubCategory": "Android Launcher",
       "operatingSystem": "Android 8.0 or later",
-      "softwareVersion": "0.35.2",
-      "fileSize": "0.7 MB",
+      "softwareVersion": "0.37",
+      "fileSize": "0.8 MB",
       "isAccessibleForFree": true,
       "offers": {
         "@type": "Offer",
@@ -156,11 +156,35 @@
 }
 </script>
 <style>
+  @font-face {
+    font-family: "Figtree";
+    font-style: normal;
+    font-weight: 400 800;
+    font-display: swap;
+    src: url("fonts/figtree-latin-ext.woff2") format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  }
+  @font-face {
+    font-family: "Figtree";
+    font-style: normal;
+    font-weight: 400 800;
+    font-display: swap;
+    src: url("fonts/figtree-latin.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  }
+  @font-face {
+    font-family: "Figtree Fallback";
+    src: local("Arial"), local("Helvetica Neue"), local("Roboto"), local("sans-serif");
+    size-adjust: 100.5%;
+    ascent-override: 95%;
+    descent-override: 25%;
+    line-gap-override: 0%;
+  }
   :root {
     color-scheme: light;
     --paper: #FFFFFF; --card: #F1EEE8; --card-2: #E6E2DA; --rule: #DDD9D0; --ink: #15171A; --ink-2: #555A61;
     --acc: #2B50E8; --on-acc: #FFFFFF; --key: inset 0 0 0 1.5px var(--ink);
-    --font: "Figtree", ui-sans-serif, system-ui, sans-serif; --mono: ui-monospace, "SF Mono", Menlo, monospace;
+    --font: "Figtree", "Figtree Fallback", ui-sans-serif, system-ui, sans-serif; --mono: ui-monospace, "SF Mono", Menlo, monospace;
     --out: cubic-bezier(.16, 1, .3, 1);
   }
   * { box-sizing: border-box; }
@@ -341,7 +365,7 @@
     <div>
     <p class="lede">Grids, gestures, icon packs, widgets and smart search. No libraries. No internet access.</p>
     <div class="actions">
-      <a class="pill go" href="https://github.com/krishnanunnir/vulcan-launcher/releases/latest/download/vulcan-launcher.apk">Download · 0.7 MB</a>
+      <a class="pill go" href="https://github.com/krishnanunnir/vulcan-launcher/releases/latest/download/vulcan-launcher.apk">Download · 0.8 MB</a>
       <a class="pill" href="https://f-droid.org/packages/dev.vulcanlauncher/">Get it on F-Droid</a>
       <a class="pill" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/krishnanunnir/vulcan-launcher">Obtainium</a>
       <a class="pill" href="design/">Design your home screen</a>
@@ -350,12 +374,12 @@
   </div>
 
   <div class="chart" role="group" aria-label="Six starting looks">
-      <a class="chip" href="design/#look=Fresh%20install" style="--i:0;--chip:#2B50E8;--on-chip:#FFFFFF"><img src="screenshots/look-fresh-install.webp" width="540" height="1170" fetchpriority="high" decoding="async" alt="Fresh install look: a cobalt dawn wallpaper, labelled icons and a search bar under the dock"><b>Fresh install</b><small>Vulcan defaults</small></a>
-      <a class="chip" href="design/#look=Appliance" style="--i:1;--chip:#E3DFD6;--on-chip:#15171A"><img src="screenshots/look-appliance.webp" width="540" height="1170" decoding="async" alt="Appliance look: a warm stone wallpaper and a dock in a framed panel"><b>Appliance</b><small>Framed panels</small></a>
-      <a class="chip" href="design/#look=Calm" style="--i:2;--chip:#9CBCAE;--on-chip:#15171A"><img src="screenshots/look-calm.webp" width="540" height="1170" decoding="async" alt="Calm look: a sage wallpaper with round icons and no labels"><b>Calm</b><small>Unlabelled icons</small></a>
-      <a class="chip" href="design/#look=Samsung-like" style="--i:3;--chip:#C7B6F2;--on-chip:#15171A"><img src="screenshots/look-samsung-like.webp" width="540" height="1170" decoding="async" alt="Samsung-like look: a lilac dusk wallpaper with squircle icons"><b>Samsung-like</b><small>Paged app drawer</small></a>
-      <a class="chip" href="design/#look=AMOLED" style="--i:4;--chip:#111315;--on-chip:#FFFFFF"><img src="screenshots/look-amoled.webp" width="540" height="1170" decoding="async" alt="AMOLED look: a black wallpaper with a crescent moon and monochrome icons"><b>AMOLED</b><small>Black panels</small></a>
-      <a class="chip" href="design/#look=Big%20and%20clear" style="--i:5;--chip:#E4572E;--on-chip:#15171A"><img src="screenshots/look-big-and-clear.webp" width="540" height="1170" decoding="async" alt="Big and clear look: a sunset wallpaper with large icons and large labels"><b>Big and clear</b><small>Large icons and text</small></a>
+      <a class="chip" href="design/#look=Fresh%20install" style="--i:0;--chip:#2B50E8;--on-chip:#FFFFFF"><img src="screenshots/look-fresh-install.webp" srcset="screenshots/look-fresh-install-360.webp 360w, screenshots/look-fresh-install.webp 540w" sizes="(max-width: 960px) 46vw, 176px" width="540" height="1170" fetchpriority="high" decoding="async" alt="Fresh install look: a cobalt dawn wallpaper, labelled icons and a search bar under the dock"><b>Fresh install</b><small>Vulcan defaults</small></a>
+      <a class="chip" href="design/#look=Appliance" style="--i:1;--chip:#E3DFD6;--on-chip:#15171A"><img src="screenshots/look-appliance.webp" srcset="screenshots/look-appliance-360.webp 360w, screenshots/look-appliance.webp 540w" sizes="(max-width: 960px) 46vw, 176px" width="540" height="1170" loading="lazy" decoding="async" alt="Appliance look: a warm stone wallpaper and a dock in a framed panel"><b>Appliance</b><small>Framed panels</small></a>
+      <a class="chip" href="design/#look=Calm" style="--i:2;--chip:#9CBCAE;--on-chip:#15171A"><img src="screenshots/look-calm.webp" srcset="screenshots/look-calm-360.webp 360w, screenshots/look-calm.webp 540w" sizes="(max-width: 960px) 46vw, 176px" width="540" height="1170" loading="lazy" decoding="async" alt="Calm look: a sage wallpaper with round icons and no labels"><b>Calm</b><small>Unlabelled icons</small></a>
+      <a class="chip" href="design/#look=Samsung-like" style="--i:3;--chip:#C7B6F2;--on-chip:#15171A"><img src="screenshots/look-samsung-like.webp" srcset="screenshots/look-samsung-like-360.webp 360w, screenshots/look-samsung-like.webp 540w" sizes="(max-width: 960px) 46vw, 176px" width="540" height="1170" loading="lazy" decoding="async" alt="Samsung-like look: a lilac dusk wallpaper with squircle icons"><b>Samsung-like</b><small>Paged app drawer</small></a>
+      <a class="chip" href="design/#look=AMOLED" style="--i:4;--chip:#111315;--on-chip:#FFFFFF"><img src="screenshots/look-amoled.webp" srcset="screenshots/look-amoled-360.webp 360w, screenshots/look-amoled.webp 540w" sizes="(max-width: 960px) 46vw, 176px" width="540" height="1170" loading="lazy" decoding="async" alt="AMOLED look: a black wallpaper with a crescent moon and monochrome icons"><b>AMOLED</b><small>Black panels</small></a>
+      <a class="chip" href="design/#look=Big%20and%20clear" style="--i:5;--chip:#E4572E;--on-chip:#15171A"><img src="screenshots/look-big-and-clear.webp" srcset="screenshots/look-big-and-clear-360.webp 360w, screenshots/look-big-and-clear.webp 540w" sizes="(max-width: 960px) 46vw, 176px" width="540" height="1170" loading="lazy" decoding="async" alt="Big and clear look: a sunset wallpaper with large icons and large labels"><b>Big and clear</b><small>Large icons and text</small></a>
   </div>
   <div class="wrap chart-note">
     <span>Six starting looks, drawn by the designer. App icons are approximations.</span>
@@ -363,7 +387,7 @@
   </div>
 
   <div class="wrap stats">
-    <div><b>0.7 MB</b><strong>The whole download</strong><span>Smaller than a single photo from your camera.</span></div>
+    <div><b>0.8 MB</b><strong>The whole download</strong><span>Smaller than a single photo from your camera.</span></div>
     <div><b>0</b><strong>Third-party libraries</strong><span>Built on Android's own APIs and nothing else.</span></div>
     <div><b>0</b><strong>Network permissions</strong><span>Nothing it does can leave your phone.</span></div>
   </div>
@@ -374,7 +398,7 @@
       <p class="intro">Download sizes, drawn to the same scale.</p>
       <div class="bars">
         <div><p>Nova Launcher 8.9.4 <span>37.1 MB</span></p><i></i></div>
-        <div><p class="v">Vulcan <span>0.7 MB</span></p><i></i></div>
+        <div><p class="v">Vulcan <span>0.8 MB</span></p><i></i></div>
       </div>
     </div>
   </section>
@@ -486,7 +510,7 @@
       <h2>Press Home. Pick Vulcan.</h2>
       <p>Get it on F-Droid, Obtainium, or download the APK. Seven bespoke wallpapers were made for Vulcan and are free to use — <a href="wallpapers">preview all wallpapers</a> or <a href="download">verify the APK</a>.</p>
       <div class="actions">
-        <a class="pill paper" href="https://github.com/krishnanunnir/vulcan-launcher/releases/latest/download/vulcan-launcher.apk">Download · 0.7 MB</a>
+        <a class="pill paper" href="https://github.com/krishnanunnir/vulcan-launcher/releases/latest/download/vulcan-launcher.apk">Download · 0.8 MB</a>
         <a class="pill" href="https://f-droid.org/packages/dev.vulcanlauncher/">Get it on F-Droid</a>
         <a class="pill" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/krishnanunnir/vulcan-launcher">Get it on Obtainium</a>
         <a class="pill" href="wallpapers">Browse 7 free wallpapers</a>
@@ -500,7 +524,7 @@
     <div class="footer-grid">
       <div class="footer-col">
         <h3>Vulcan</h3>
-        <p style="margin:0;max-width:34ch;">Open-source Android home screen in 0.7&nbsp;MB. Zero third-party libraries, zero network permissions, MIT license.</p>
+        <p style="margin:0;max-width:34ch;">Open-source Android home screen under 1&nbsp;MB. Zero third-party libraries, zero network permissions, MIT license.</p>
       </div>
       <div class="footer-col">
         <h3>Nova &amp; Guides</h3>
@@ -508,6 +532,7 @@
           <li><a href="nova-alternative">Vulcan vs Nova Launcher</a></li>
           <li><a href="nova-launcher-privacy">Nova 8.9.4 privacy analysis</a></li>
           <li><a href="migrate">Import from Nova, Lawnchair &amp; Octopi</a></li>
+          <li><a href="degoogled-android-launcher">De-Googled Android launcher</a></li>
           <li><a href="guide">Complete feature guide</a></li>
         </ul>
       </div>
@@ -518,6 +543,8 @@
           <li><a href="privacy">Privacy policy</a></li>
           <li><a href="design/">Vulcan Designer</a></li>
           <li><a href="wallpapers">Free Android wallpapers</a></li>
+          <li><a href="https://addon.vulcanlauncher.dev/">Offline Cards gallery</a></li>
+          <li><a href="https://alloy.vulcanlauncher.dev/">Alloy native widgets</a></li>
         </ul>
       </div>
       <div class="footer-col">
@@ -525,6 +552,7 @@
         <ul>
           <li><a href="download">Download &amp; APK verification</a></li>
           <li><a href="changelog">Release changelog</a></li>
+          <li><a href="feed.xml">Atom release feed</a></li>
           <li><a href="https://github.com/krishnanunnir/vulcan-launcher">Source on GitHub</a></li>
           <li><a href="https://f-droid.org/packages/dev.vulcanlauncher/">F-Droid package</a></li>
           <li><a href="https://discord.gg/SH4R7ERCVK">Discord</a></li>

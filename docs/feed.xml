@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Vulcan Launcher Releases</title>
+  <subtitle>Release notes for Vulcan, an offline open-source Android launcher under 1 MB.</subtitle>
+  <id>https://vulcanlauncher.dev/feed.xml</id>
+  <link href="https://vulcanlauncher.dev/feed.xml" rel="self" type="application/atom+xml"/>
+  <link href="https://vulcanlauncher.dev/changelog" rel="alternate" type="text/html"/>
+  <updated>2026-12-16T00:00:00Z</updated>
+  <author>
+    <name>Krishnanunni R</name>
+    <uri>https://github.com/krishnanunnir</uri>
+  </author>
+  <entry>
+    <title>Vulcan 0.37</title>
+    <id>https://vulcanlauncher.dev/changelog#v0.37</id>
+    <link href="https://vulcanlauncher.dev/changelog#v0.37"/>
+    <updated>2026-12-16T00:00:00Z</updated>
+    <content type="html">&lt;ul&gt;&lt;li&gt;Day and night custom colors (drawer, Now page, indicator), minute-accurate night schedule, and Wallpaper theme&lt;/li&gt;&lt;li&gt;Swipe home to shrink apps back to their icon; drawer stays open through rotation and dark-mode switches&lt;/li&gt;&lt;li&gt;Custom icon shapes, per-icon swipe-down, night icons, per-app badge toggles, and Android 7.1 icons&lt;/li&gt;&lt;li&gt;Bottom and horizontal paged folders, 3x3 preview, dock padding, Save APK, and per-widget padding/color&lt;/li&gt;&lt;li&gt;Quick Start, fuller Nova import, updated German and Russian&lt;/li&gt;&lt;/ul&gt;</content>
+  </entry>
+  <entry>
+    <title>Vulcan 0.36.1</title>
+    <id>https://vulcanlauncher.dev/changelog#v0.36.1</id>
+    <link href="https://vulcanlauncher.dev/changelog#v0.36.1"/>
+    <updated>2026-12-14T00:00:00Z</updated>
+    <content type="html">&lt;ul&gt;&lt;li&gt;Icon-pack calendar icons (like Arcticons) now show today&amp;#x27;s date&lt;/li&gt;&lt;li&gt;Icon sizes go up to 96 dp with tighter fit on dense grids&lt;/li&gt;&lt;li&gt;Fuller Nova and Lawnchair backup imports (custom icons, names, swipe actions, dock pages, night mode, icon pack)&lt;/li&gt;&lt;li&gt;Glass with Blur on uses a dense tint and solid folders/menus on non-Samsung phones&lt;/li&gt;&lt;li&gt;Fixed wake status bar contrast, stale dynamic icons, dialer dock pick and drawer races&lt;/li&gt;&lt;li&gt;Added Dutch; updated German, Italian, Portuguese and Russian&lt;/li&gt;&lt;/ul&gt;</content>
+  </entry>
+  <entry>
+    <title>Vulcan 0.36</title>
+    <id>https://vulcanlauncher.dev/changelog#v0.36</id>
+    <link href="https://vulcanlauncher.dev/changelog#v0.36"/>
+    <updated>2026-12-12T00:00:00Z</updated>
+    <content type="html">&lt;ul&gt;&lt;li&gt;Pick Vulcan&amp;#x27;s language in Settings, separately from the phone&amp;#x27;s&lt;/li&gt;&lt;li&gt;Folders inside drawer tabs, widgets in the dock, and any search widget in place of the search bar&lt;/li&gt;&lt;li&gt;See-through search bar, a bottom-tabs drawer, bigger folder previews&lt;/li&gt;&lt;li&gt;Default dock page, plus &amp;quot;open a website&amp;quot; and Private Space actions&lt;/li&gt;&lt;li&gt;Smoother drawer with many apps; infinite scroll follows your finger&lt;/li&gt;&lt;li&gt;Widgets added from other apps now appear, on a new page if home is full&lt;/li&gt;&lt;li&gt;Updated Italian&lt;/li&gt;&lt;/ul&gt;</content>
+  </entry>
+  <entry>
+    <title>Vulcan 0.35.2</title>
+    <id>https://vulcanlauncher.dev/changelog#v0.35.2</id>
+    <link href="https://vulcanlauncher.dev/changelog#v0.35.2"/>
+    <updated>2026-12-09T00:00:00Z</updated>
+    <content type="html">&lt;ul&gt;&lt;li&gt;Faster app drawer icon loading and warm returns, with lower memory use (#202, #198)&lt;/li&gt;&lt;li&gt;Dynamic-icon apps (like daily calendars) stay on home, folders, and dock (#200, #187)&lt;/li&gt;&lt;li&gt;Suspended apps grey out right away (#205); shortcuts follow icon shape and theme (#204)&lt;/li&gt;&lt;li&gt;Infinite dock scroll (#206), status bar wake fix (#177), drawer haptics (#183), folder drag fix (#186), Settings layout fix (#210)&lt;/li&gt;&lt;li&gt;Added Simplified Chinese; updated German, Russian, Portuguese, and Polish&lt;/li&gt;&lt;/ul&gt;</content>
+  </entry>
+  <entry>
+    <title>Vulcan 0.35.1</title>
+    <id>https://vulcanlauncher.dev/changelog#v0.35.1</id>
+    <link href="https://vulcanlauncher.dev/changelog#v0.35.1"/>
+    <updated>2026-12-08T00:00:00Z</updated>
+    <content type="html">&lt;ul&gt;&lt;li&gt;Cuts background memory use by ~40% and idle memory by ~13%, fixing the v0.35 memory increase (#198)&lt;/li&gt;&lt;li&gt;Cuts cold-start time nearly in half with async icon shadows, lazy drawer setup, and deferred off-screen loading&lt;/li&gt;&lt;li&gt;Smoother app drawer opening and scrolling with off-thread icon decoding&lt;/li&gt;&lt;li&gt;Cuts APK size by ~29% (~940 KB to ~667 KB) via compressed translation assets&lt;/li&gt;&lt;li&gt;Offline Home Cards have been removed from the launcher and moved to a standalone app&lt;/li&gt;&lt;/ul&gt;</content>
+  </entry>
+  <entry>
+    <title>Vulcan 0.35</title>
+    <id>https://vulcanlauncher.dev/changelog#v0.35</id>
+    <link href="https://vulcanlauncher.dev/changelog#v0.35"/>
+    <updated>2026-12-07T00:00:00Z</updated>
+    <content type="html">&lt;ul&gt;&lt;li&gt;Introducing offline Home Cards: analog clocks, battery rings, year progress, focus timers, habit counters, and media controls — or build your own at vulcanlauncher.dev/cards&lt;/li&gt;&lt;li&gt;Settings redesigned from scratch: easier to find and much more intuitive&lt;/li&gt;&lt;li&gt;Widget picker search, horizontal drawer page indicator, 12 drawer columns, and cleaner folders&lt;/li&gt;&lt;li&gt;Faster startup, lower memory use, updated translations, and bug fixes&lt;/li&gt;&lt;/ul&gt;</content>
+  </entry>
+  <entry>
+    <title>Vulcan 0.34.2</title>
+    <id>https://vulcanlauncher.dev/changelog#v0.34.2</id>
+    <link href="https://vulcanlauncher.dev/changelog#v0.34.2"/>
+    <updated>2026-12-05T00:00:00Z</updated>
+    <content type="html">&lt;ul&gt;&lt;li&gt;Speed and memory work across the drawer, search and icons&lt;/li&gt;&lt;li&gt;Folder opacity now reaches the folder icon too&lt;/li&gt;&lt;li&gt;Two-line labels no longer touch the icons in the row below&lt;/li&gt;&lt;li&gt;An app that can&amp;#x27;t open shows greyed, instead of an empty cell that refuses drops&lt;/li&gt;&lt;li&gt;Importing from Lawnchair brings its drawer folders&lt;/li&gt;&lt;li&gt;Restore says why a backup file is refused&lt;/li&gt;&lt;/ul&gt;</content>
+  </entry>
+  <entry>
+    <title>Vulcan 0.34.1</title>
+    <id>https://vulcanlauncher.dev/changelog#v0.34.1</id>
+    <link href="https://vulcanlauncher.dev/changelog#v0.34.1"/>
+    <updated>2026-12-03T00:00:00Z</updated>
+    <content type="html">&lt;ul&gt;&lt;li&gt;Arrange apps is a drag grid shaped like your drawer&lt;/li&gt;&lt;li&gt;Drawer folders: choose whether their apps also stay in the main list&lt;/li&gt;&lt;li&gt;Long-press All apps to rename or recolour it; tabs are centred&lt;/li&gt;&lt;li&gt;Folders sort with apps as the preview shows&lt;/li&gt;&lt;li&gt;Drawer icons keep their size while you search&lt;/li&gt;&lt;li&gt;Two-finger swipes no longer read as pinches&lt;/li&gt;&lt;li&gt;The dock no longer vanishes after a double-tap&lt;/li&gt;&lt;li&gt;Sheets no longer cut off on Android 17; dock fix on Android 10&lt;/li&gt;&lt;li&gt;Search, backup and settings fixes&lt;/li&gt;&lt;/ul&gt;</content>
+  </entry>
+  <entry>
+    <title>Vulcan 0.34</title>
+    <id>https://vulcanlauncher.dev/changelog#v0.34</id>
+    <link href="https://vulcanlauncher.dev/changelog#v0.34"/>
+    <updated>2026-11-30T00:00:00Z</updated>
+    <content type="html">&lt;ul&gt;&lt;li&gt;Delete the benchmark chart images the README no longer uses&lt;/li&gt;&lt;li&gt;Restyle the README performance section for GitHub&amp;#x27;s light and dark themes&lt;/li&gt;&lt;li&gt;Split the README performance chart into one titled chart per metric&lt;/li&gt;&lt;li&gt;Add a Vulcan performance chart to the README&lt;/li&gt;&lt;/ul&gt;</content>
+  </entry>
+  <entry>
+    <title>Vulcan 0.33.2</title>
+    <id>https://vulcanlauncher.dev/changelog#v0.33.2</id>
+    <link href="https://vulcanlauncher.dev/changelog#v0.33.2"/>
+    <updated>2026-11-28T00:00:00Z</updated>
+    <content type="html">&lt;ul&gt;&lt;li&gt;Import from Lawnchair and Octopi, plus Nova&amp;#x27;s drawer tabs, hidden apps, gestures and icon shape.&lt;/li&gt;&lt;li&gt;Drawer search finds unit conversions, numbers, links, settings, calendar events and hidden apps.&lt;/li&gt;&lt;li&gt;The mic works without Google.&lt;/li&gt;&lt;li&gt;Custom icons take the icon shape; the All apps tab gets its own name and colour.&lt;/li&gt;&lt;li&gt;Fixed: icons dragged home on Home, swipes firing while dragging, the work switch.&lt;/li&gt;&lt;li&gt;Better Portuguese, German and Russian.&lt;/li&gt;&lt;/ul&gt;</content>
+  </entry>
+  <entry>
+    <title>Vulcan 0.33.1</title>
+    <id>https://vulcanlauncher.dev/changelog#v0.33.1</id>
+    <link href="https://vulcanlauncher.dev/changelog#v0.33.1"/>
+    <updated>2026-11-25T00:00:00Z</updated>
+    <content type="html">&lt;ul&gt;&lt;li&gt;Widgets: resize redraws live, new Widget padding setting (0% for edge to edge), corner radius now rounds Glance widgets.&lt;/li&gt;&lt;li&gt;The dock stays put when another app hides the nav bar.&lt;/li&gt;&lt;li&gt;Smoother Now page swipe, icon long-press and leaving the icon picker with Home.&lt;/li&gt;&lt;li&gt;Safer backups: hand-edited files restore, location stays out.&lt;/li&gt;&lt;li&gt;Home items no longer stack or shrink after grid and dock changes.&lt;/li&gt;&lt;li&gt;Now in Portuguese; better German and Russian.&lt;/li&gt;&lt;li&gt;Fixed: many small bugs found in a full code review.&lt;/li&gt;&lt;/ul&gt;</content>
+  </entry>
+  <entry>
+    <title>Vulcan 0.33</title>
+    <id>https://vulcanlauncher.dev/changelog#v0.33</id>
+    <link href="https://vulcanlauncher.dev/changelog#v0.33"/>
+    <updated>2026-11-24T00:00:00Z</updated>
+    <content type="html">&lt;ul&gt;&lt;li&gt;Now in French; Polish, German, Russian and Spanish complete.&lt;/li&gt;&lt;li&gt;New: separate top and bottom page padding; any widget shrinks to one grid step.&lt;/li&gt;&lt;li&gt;Drawer folders show badges, update live and open the group editor.&lt;/li&gt;&lt;li&gt;Shortcuts get App info and notifications.&lt;/li&gt;&lt;li&gt;Old and photo icons reshaped as on Nova, with a per-icon switch.&lt;/li&gt;&lt;li&gt;A restore, import or reset saves a backup first.&lt;/li&gt;&lt;li&gt;Less memory for icons.&lt;/li&gt;&lt;li&gt;Fixed: crashes and lost layouts found in a full code review.&lt;/li&gt;&lt;/ul&gt;</content>
+  </entry>
+  <entry>
+    <title>Vulcan 0.32</title>
+    <id>https://vulcanlauncher.dev/changelog#v0.32</id>
+    <link href="https://vulcanlauncher.dev/changelog#v0.32"/>
+    <updated>2026-11-22T00:00:00Z</updated>
+    <content type="html">&lt;ul&gt;&lt;li&gt;New: Page padding, with a preview, for the sides and the ends.&lt;/li&gt;&lt;li&gt;New: resize Now page widget cards; hold one to remove it.&lt;/li&gt;&lt;li&gt;Now in Spanish; better German and Russian.&lt;/li&gt;&lt;li&gt;Dragging an icon on home no longer shrinks the page until you reach the top.&lt;/li&gt;&lt;li&gt;Old icons with see-through gaps show whole instead of cropped.&lt;/li&gt;&lt;li&gt;Rounded widget corners work on widgets with their own card.&lt;/li&gt;&lt;li&gt;Settings no longer drag home away when you go Home.&lt;/li&gt;&lt;li&gt;Fixed: home squashing under the keyboard; folders closing for the flashlight.&lt;/li&gt;&lt;/ul&gt;</content>
+  </entry>
+  <entry>
+    <title>Vulcan 0.31.3</title>
+    <id>https://vulcanlauncher.dev/changelog#v0.31.3</id>
+    <link href="https://vulcanlauncher.dev/changelog#v0.31.3"/>
+    <updated>2026-11-18T00:00:00Z</updated>
+    <content type="html">&lt;ul&gt;&lt;li&gt;Polish the last four days&amp;#x27; changes&lt;/li&gt;&lt;li&gt;Keep shortcuts working after a restore and while work apps are paused&lt;/li&gt;&lt;li&gt;Edit apps inside home screen folders&lt;/li&gt;&lt;li&gt;Reshape plated and gradient legacy icons&lt;/li&gt;&lt;/ul&gt;</content>
+  </entry>
+  <entry>
+    <title>Vulcan 0.31.2</title>
+    <id>https://vulcanlauncher.dev/changelog#v0.31.2</id>
+    <link href="https://vulcanlauncher.dev/changelog#v0.31.2"/>
+    <updated>2026-11-17T00:00:00Z</updated>
+    <content type="html">&lt;ul&gt;&lt;li&gt;Smoother drawer search: no more stutter while typing.&lt;/li&gt;&lt;li&gt;No stutter going Home after changing settings.&lt;/li&gt;&lt;li&gt;Home closes open pickers, such as the icon pack grid.&lt;/li&gt;&lt;li&gt;Old-style icons fill the icon shape with their own colour.&lt;/li&gt;&lt;li&gt;Folder labels can be turned off; hidden folder names hide the ⋮ too.&lt;/li&gt;&lt;li&gt;Drawer rows go up to 12. Tabs wrap only with Infinite scroll.&lt;/li&gt;&lt;li&gt;Apps of a paused work profile are greyed out.&lt;/li&gt;&lt;/ul&gt;</content>
+  </entry>
+  <entry>
+    <title>Vulcan 0.31.1</title>
+    <id>https://vulcanlauncher.dev/changelog#v0.31.1</id>
+    <link href="https://vulcanlauncher.dev/changelog#v0.31.1"/>
+    <updated>2026-11-17T00:00:00Z</updated>
+    <content type="html">&lt;ul&gt;&lt;li&gt;Fix: choosing an icon from an icon pack no longer crashes the launcher.&lt;/li&gt;&lt;li&gt;Drawer rows fade at the edges; the selected tab is filled.&lt;/li&gt;&lt;li&gt;Pages and the Now page keep the wallpaper and hide home behind them.&lt;/li&gt;&lt;li&gt;Folders follow the icon shape on new installs.&lt;/li&gt;&lt;li&gt;Arrange apps by dragging. Icon shapes show previews.&lt;/li&gt;&lt;li&gt;Clearer locked Private tab, sheets, swatches and wording.&lt;/li&gt;&lt;li&gt;Night mode moves into Look &amp;amp; feel.&lt;/li&gt;&lt;/ul&gt;</content>
+  </entry>
+  <entry>
+    <title>Vulcan 0.31</title>
+    <id>https://vulcanlauncher.dev/changelog#v0.31</id>
+    <link href="https://vulcanlauncher.dev/changelog#v0.31"/>
+    <updated>2026-11-16T00:00:00Z</updated>
+    <content type="html">&lt;ul&gt;&lt;li&gt;Widget stacks: drop a widget on one of the same size, swipe to flip.&lt;/li&gt;&lt;li&gt;Add your own Now page cards: a row of apps or a widget.&lt;/li&gt;&lt;li&gt;Gestures and icon swipes can open app shortcuts.&lt;/li&gt;&lt;li&gt;App drawer: separate Tabs and Folders pages, Wrap or Scroll tab bar.&lt;/li&gt;&lt;li&gt;One colour picker for every colour; new folder and badge shapes.&lt;/li&gt;&lt;li&gt;Search in the activity picker. Calendar icons show today&amp;#x27;s date.&lt;/li&gt;&lt;li&gt;Fixes: badges, folder window colour and name, overlay dock, widget sizes, drawer scrolling and tab swipes.&lt;/li&gt;&lt;/ul&gt;</content>
+  </entry>
+  <entry>
+    <title>Vulcan 0.30.1</title>
+    <id>https://vulcanlauncher.dev/changelog#v0.30.1</id>
+    <link href="https://vulcanlauncher.dev/changelog#v0.30.1"/>
+    <updated>2026-11-11T00:00:00Z</updated>
+    <content type="html">&lt;ul&gt;&lt;li&gt;Give the designer button a soft glow&lt;/li&gt;&lt;li&gt;Add a designer call to action to the home page&lt;/li&gt;&lt;li&gt;Point site links at vulcanlauncher.dev&lt;/li&gt;&lt;li&gt;Site: designer page with live preview, looks, shuffle and undo&lt;/li&gt;&lt;li&gt;Drop the Now page calendar window and Calendars picker&lt;/li&gt;&lt;li&gt;Drawer tabs that follow the finger, drag to reorder, Now page cards&lt;/li&gt;&lt;li&gt;Fix effect crash, folder swipe, keyboard, widget resize, label alignment&lt;/li&gt;&lt;li&gt;Add 0.29 keys: icon_from_app, action_locklayout, action_work, action_open_folder, no_work_profile&lt;/li&gt;&lt;/ul&gt;</content>
+  </entry>
+  <entry>
+    <title>Vulcan 0.30</title>
+    <id>https://vulcanlauncher.dev/changelog#v0.30</id>
+    <link href="https://vulcanlauncher.dev/changelog#v0.30"/>
+    <updated>2026-11-09T00:00:00Z</updated>
+    <content type="html">&lt;ul&gt;&lt;li&gt;Prepared for Google Play with Android 16 support.&lt;/li&gt;&lt;li&gt;Updated Back navigation for the app drawer and settings.&lt;/li&gt;&lt;li&gt;Added an offline privacy policy in Settings &amp;gt; About.&lt;/li&gt;&lt;li&gt;Clarified optional accessibility access before opening Android settings.&lt;/li&gt;&lt;/ul&gt;</content>
+  </entry>
+  <entry>
+    <title>Vulcan 0.28</title>
+    <id>https://vulcanlauncher.dev/changelog#v0.28</id>
+    <link href="https://vulcanlauncher.dev/changelog#v0.28"/>
+    <updated>2026-11-04T00:00:00Z</updated>
+    <content type="html">&lt;ul&gt;&lt;li&gt;Smarter drawer search: typo and initials matching, app shortcuts, Android settings, calculations, timers and alarms.&lt;/li&gt;&lt;li&gt;Optional themed icons on Android 13 and later.&lt;/li&gt;&lt;li&gt;Copy drawer folders to home. Smart folders categorize more apps and can be topped up.&lt;/li&gt;&lt;li&gt;Fix crashes from malformed restored backups and refresh open folders after removing an app.&lt;/li&gt;&lt;/ul&gt;</content>
+  </entry>
+</feed>

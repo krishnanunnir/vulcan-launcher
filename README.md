@@ -7,11 +7,11 @@
 **A full launcher under 1 MB.**<br>
 Grids, gestures, icon packs, widgets and smart search, with no libraries and no internet access.
 
-### 0.7 MB download · 0 third-party libraries · 0 network permissions
+### 0.8 MB download · 0 third-party libraries · 0 network permissions
 
 [![Latest release](https://img.shields.io/github/v/release/krishnanunnir/vulcan-launcher?label=release&color=E8721C)](https://github.com/krishnanunnir/vulcan-launcher/releases/latest)
-[![Android 8+](https://img.shields.io/badge/Android-8%2B-4E8F3A?logo=android&logoColor=white)](docs/GUIDE.md#install)
-[![No internet permission](https://img.shields.io/badge/internet%20permission-none-2A2A28)](docs/PERMISSIONS.md)
+[![Android 8+](https://img.shields.io/badge/Android-8%2B-4E8F3A?logo=android&logoColor=white)](https://vulcanlauncher.dev/download)
+[![No internet permission](https://img.shields.io/badge/internet%20permission-none-2A2A28)](https://vulcanlauncher.dev/permissions)
 [![License: MIT](https://img.shields.io/github/license/krishnanunnir/vulcan-launcher?color=595752)](LICENSE)
 
 <a href="https://f-droid.org/packages/dev.vulcanlauncher/"><img src="https://f-droid.org/badge/get-it-on.png" height="66" alt="Get it on F-Droid"></a>
@@ -38,15 +38,16 @@ Grids, gestures, icon packs, widgets and smart search, with no libraries and no 
 - **Notification badges:** dots, counts or the notification's own picture on app icons.
 - **Now page:** date, music, upcoming events, favourite contacts and cards of your own.
 - **Import and backups:** bring your home screen, app drawer, gestures and icon shape across from Nova, Lawnchair or Octopi, and back up, send or share your whole setup, or open a backup straight from your file manager.
-- **Private by design:** no internet permission, no ads, no analytics. [What each permission is for](docs/PERMISSIONS.md).
+- **Private by design:** no internet permission, no ads, no analytics. [What each permission is for](https://vulcanlauncher.dev/permissions).
 
 ## Install
 
-Get it from [F-Droid](https://f-droid.org/packages/dev.vulcanlauncher/), [Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/krishnanunnir/vulcan-launcher) or as an [APK](https://github.com/krishnanunnir/vulcan-launcher/releases/latest/download/vulcan-launcher.apk) (Android 8+), then press **Home** and pick **Vulcan → Always**. Coming from another launcher? See the [guide](docs/GUIDE.md#coming-from-another-launcher).
+Get it from [F-Droid](https://f-droid.org/packages/dev.vulcanlauncher/), [Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/krishnanunnir/vulcan-launcher) or as an [APK](https://github.com/krishnanunnir/vulcan-launcher/releases/latest/download/vulcan-launcher.apk) (Android 8+), then press **Home** and pick **Vulcan → Always**. Coming from another launcher? See the [migration guide](https://vulcanlauncher.dev/migrate).
 
 ## Learn more
 
-- [Website](https://vulcanlauncher.dev/): overview, [Vulcan vs Nova](https://vulcanlauncher.dev/nova-alternative), [Nova 8.9.4 privacy analysis](https://vulcanlauncher.dev/nova-launcher-privacy), [migration guide](https://vulcanlauncher.dev/migrate), [download & APK verification](https://vulcanlauncher.dev/download), [changelog](https://vulcanlauncher.dev/changelog), [Vulcan Designer](https://vulcanlauncher.dev/design/), and [wallpapers](https://vulcanlauncher.dev/wallpapers)
+- [Website](https://vulcanlauncher.dev/): overview, [Vulcan vs Nova](https://vulcanlauncher.dev/nova-alternative), [Nova 8.9.4 privacy analysis](https://vulcanlauncher.dev/nova-launcher-privacy), [migration guide](https://vulcanlauncher.dev/migrate), [de-Googled Android guide](https://vulcanlauncher.dev/degoogled-android-launcher), [download & APK verification](https://vulcanlauncher.dev/download), [changelog](https://vulcanlauncher.dev/changelog) ([Atom feed](https://vulcanlauncher.dev/feed.xml)), [Vulcan Designer](https://vulcanlauncher.dev/design/), and [wallpapers](https://vulcanlauncher.dev/wallpapers)
+- [Offline Cards gallery](https://addon.vulcanlauncher.dev/) and [Alloy native Android widgets](https://alloy.vulcanlauncher.dev/)
 - [Guide](docs/GUIDE.md) ([web](https://vulcanlauncher.dev/guide)): install options, importing from another launcher, sharing a style, AI-assisted layouts, what Vulcan won't do
 - [Privacy and permissions](docs/PERMISSIONS.md) ([web](https://vulcanlauncher.dev/permissions)) and [privacy policy](https://vulcanlauncher.dev/privacy)
 - [Building from source](docs/BUILDING.md) and [architecture](docs/ARCHITECTURE.md)

@@ -12,7 +12,7 @@
 <meta property="og:description" content="Static analysis of Nova 8.9.4's ads, trackers, and 8-hour activity log compared with Vulcan's 0.7 MB offline Android launcher.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://vulcanlauncher.dev/nova-alternative">
-<meta property="og:image" content="https://vulcanlauncher.dev/og-card.png">
+<meta property="og:image" content="https://vulcanlauncher.dev/og-nova-alternative.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -20,15 +20,14 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Vulcan vs Nova Launcher — Open-Source Alternative (No Ads)">
 <meta name="twitter:description" content="Compare Nova Launcher 8.9.4's telemetry and ads against Vulcan's 0.7 MB offline open-source Android launcher.">
-<meta name="twitter:image" content="https://vulcanlauncher.dev/og-card.png">
+<meta name="twitter:image" content="https://vulcanlauncher.dev/og-nova-alternative.png">
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
 <meta name="theme-color" content="#FFFFFF">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="site.css?v=2">
+<link rel="preload" as="font" href="fonts/figtree-latin.woff2" type="font/woff2" crossorigin>
+<link rel="alternate" type="application/atom+xml" title="Vulcan Releases" href="feed.xml">
+<link rel="stylesheet" href="site.css?v=3">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -52,7 +51,7 @@
       "datePublished": "2026-12-10",
       "dateModified": "2026-12-10",
       "inLanguage": "en",
-      "image": ["https://vulcanlauncher.dev/og-card.png"],
+      "image": ["https://vulcanlauncher.dev/og-nova-alternative.png"],
       "author": { "@type": "Person", "name": "Krishnanunni R", "url": "https://github.com/krishnanunnir" },
       "publisher": {
         "@type": "Organization",
@@ -305,7 +304,7 @@
     <div class="footer-grid">
       <div class="footer-col">
         <h3>Vulcan</h3>
-        <p style="margin:0;max-width:34ch;">Open-source Android home screen in 0.7&nbsp;MB. Zero third-party libraries, zero network permissions, MIT license.</p>
+        <p style="margin:0;max-width:34ch;">Open-source Android home screen under 1&nbsp;MB. Zero third-party libraries, zero network permissions, MIT license.</p>
       </div>
       <div class="footer-col">
         <h3>Nova &amp; Guides</h3>
@@ -313,6 +312,7 @@
           <li><a href="nova-alternative">Vulcan vs Nova Launcher</a></li>
           <li><a href="nova-launcher-privacy">Nova 8.9.4 privacy analysis</a></li>
           <li><a href="migrate">Import from Nova, Lawnchair &amp; Octopi</a></li>
+          <li><a href="degoogled-android-launcher">De-Googled Android launcher</a></li>
           <li><a href="guide">Complete feature guide</a></li>
         </ul>
       </div>
@@ -323,6 +323,8 @@
           <li><a href="privacy">Privacy policy</a></li>
           <li><a href="design/">Vulcan Designer</a></li>
           <li><a href="wallpapers">Free Android wallpapers</a></li>
+          <li><a href="https://addon.vulcanlauncher.dev/">Offline Cards gallery</a></li>
+          <li><a href="https://alloy.vulcanlauncher.dev/">Alloy native widgets</a></li>
         </ul>
       </div>
       <div class="footer-col">
@@ -330,6 +332,7 @@
         <ul>
           <li><a href="download">Download &amp; APK verification</a></li>
           <li><a href="changelog">Release changelog</a></li>
+          <li><a href="feed.xml">Atom release feed</a></li>
           <li><a href="https://github.com/krishnanunnir/vulcan-launcher">Source on GitHub</a></li>
           <li><a href="https://f-droid.org/packages/dev.vulcanlauncher/">F-Droid package</a></li>
           <li><a href="https://discord.gg/SH4R7ERCVK">Discord</a></li>

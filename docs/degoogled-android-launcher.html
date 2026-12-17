@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>De-Googled Android Launcher — GrapheneOS, LineageOS &amp; F-Droid</title>
+<meta name="description" content="Offline open-source Android launcher for GrapheneOS, LineageOS, and F-Droid: zero INTERNET permission, zero Google Play Services, and reproducible builds.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://vulcanlauncher.dev/degoogled-android-launcher">
+<meta property="og:site_name" content="Vulcan">
+<meta property="og:title" content="De-Googled Android Launcher — GrapheneOS, LineageOS &amp; F-Droid">
+<meta property="og:description" content="Zero INTERNET permission, zero Google Play Services, and reproducible F-Droid builds in a sub-1 MB open-source Android launcher.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://vulcanlauncher.dev/degoogled-android-launcher">
+<meta property="og:image" content="https://vulcanlauncher.dev/og-degoogled.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Vulcan offline Android launcher for GrapheneOS, LineageOS, and F-Droid">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="De-Googled Android Launcher — GrapheneOS, LineageOS &amp; F-Droid">
+<meta name="twitter:description" content="Zero INTERNET permission, zero GMS, and reproducible F-Droid builds for GrapheneOS, LineageOS, and CalyxOS.">
+<meta name="twitter:image" content="https://vulcanlauncher.dev/og-degoogled.png">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="preload" as="font" href="fonts/figtree-latin.woff2" type="font/woff2" crossorigin>
+<link rel="alternate" type="application/atom+xml" title="Vulcan Releases" href="feed.xml">
+<link rel="stylesheet" href="site.css?v=3">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://vulcanlauncher.dev/degoogled-android-launcher#webpage",
+      "url": "https://vulcanlauncher.dev/degoogled-android-launcher",
+      "name": "De-Googled Android Launcher — GrapheneOS, LineageOS & F-Droid",
+      "inLanguage": "en",
+      "isPartOf": { "@id": "https://vulcanlauncher.dev/#website" },
+      "breadcrumb": { "@id": "https://vulcanlauncher.dev/degoogled-android-launcher#breadcrumb" },
+      "mainEntity": { "@id": "https://vulcanlauncher.dev/degoogled-android-launcher#article" }
+    },
+    {
+      "@type": "TechArticle",
+      "@id": "https://vulcanlauncher.dev/degoogled-android-launcher#article",
+      "mainEntityOfPage": { "@id": "https://vulcanlauncher.dev/degoogled-android-launcher#webpage" },
+      "headline": "De-Googled Android Launcher for GrapheneOS, LineageOS, and F-Droid",
+      "description": "How Vulcan runs completely offline on de-Googled Android ROMs with zero INTERNET permission, zero Google Play Services dependencies, and reproducible F-Droid builds.",
+      "datePublished": "2026-12-17",
+      "dateModified": "2026-12-17",
+      "image": ["https://vulcanlauncher.dev/og-degoogled.png"],
+      "author": { "@type": "Person", "name": "Krishnanunni R", "url": "https://github.com/krishnanunnir" },
+      "publisher": {
+        "@type": "Organization",
+        "@id": "https://vulcanlauncher.dev/#organization",
+        "name": "Vulcan",
+        "url": "https://vulcanlauncher.dev/",
+        "logo": { "@type": "ImageObject", "url": "https://vulcanlauncher.dev/icon.png", "width": 512, "height": 512 }
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://vulcanlauncher.dev/degoogled-android-launcher#breadcrumb",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://vulcanlauncher.dev/" },
+        { "@type": "ListItem", "position": 2, "name": "De-Googled Android", "item": "https://vulcanlauncher.dev/degoogled-android-launcher" }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="./"><img src="icon.svg" width="30" height="30" alt="">Vulcan</a>
+    <nav class="main-nav" aria-label="Primary">
+      <a href="nova-alternative">Vs Nova</a>
+      <a href="migrate">Migrate</a>
+      <a href="guide">Guide</a>
+      <a href="permissions">Permissions</a>
+      <a href="design/">Designer</a>
+      <a href="download">Download</a>
+    </nav>
+  </header>
+  <nav class="crumb" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="./">Home</a></li>
+      <li aria-current="page">De-Googled Android</li>
+    </ol>
+  </nav>
+</div>
+
+<main>
+  <div class="wrap page-hero">
+    <p class="kicker">GrapheneOS · LineageOS · CalyxOS · F-Droid</p>
+    <h1>Built for Android without Google.</h1>
+    <p class="lede">Vulcan ships with zero Google Play Services dependencies, zero third-party runtime libraries, and no <code>INTERNET</code> permission. Every feature — search, gestures, Private Space, icon packs, and JSON backups — works locally on your phone.</p>
+    <div class="actions">
+      <a class="pill go" href="https://f-droid.org/packages/dev.vulcanlauncher/">Get it on F-Droid</a>
+      <a class="pill" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/krishnanunnir/vulcan-launcher">Add to Obtainium</a>
+      <a class="pill" href="download">Download &amp; verify APK</a>
+    </div>
+    <p class="meta-line">Verified on Android 8–17 · Package <code>dev.vulcanlauncher</code> · <a href="permissions">Inspect every permission</a>.</p>
+  </div>
+
+  <section class="well">
+    <div class="wrap prose">
+      <h2>Why a launcher matters on a de-Googled phone</h2>
+      <p>Your home screen sees every app you install, every time you unlock the phone, and everything you type into search. On GrapheneOS, LineageOS, CalyxOS, or /e/OS, installing a closed-source launcher with ad SDKs or cloud telemetry undoes the rest of your privacy setup.</p>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Property</th>
+              <th>Vulcan</th>
+              <th>Why it matters</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th><code>android.permission.INTERNET</code></th>
+              <td><strong>Not declared</strong></td>
+              <td>Enforced by Android itself — no Network toggle or firewall workaround required.</td>
+            </tr>
+            <tr>
+              <th>Google Play Services / microG</th>
+              <td><strong>Zero dependency</strong></td>
+              <td>Runs identically with or without sandboxed Play Services or microG.</td>
+            </tr>
+            <tr>
+              <th>Third-party runtime SDKs</th>
+              <td><strong>0 libraries</strong></td>
+              <td>Built directly on Android platform APIs in Kotlin (~0.8&nbsp;MB APK).</td>
+            </tr>
+            <tr>
+              <th>F-Droid reproducibility</th>
+              <td><strong>Reproducible build</strong></td>
+              <td>F-Droid compiles from source and compares against the upstream signed release.</td>
+            </tr>
+            <tr>
+              <th>Private Space &amp; work profiles</th>
+              <td><strong>Supported</strong></td>
+              <td>Works with Android 15+ Private Space and standard work-profile apps in the drawer.</td>
+            </tr>
+            <tr>
+              <th>Backups &amp; sharing</th>
+              <td><strong>Plain local JSON</strong></td>
+              <td>Export, diff, version-control, or import from Nova, Lawnchair, and Octopi offline.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap prose">
+      <h2>Verify it before you trust it</h2>
+      <p>You do not need to take our word for it. Check any release APK with <code>aapt2</code> and inspect the reproducible build record on F-Droid:</p>
+      <pre><code>aapt2 dump permissions vulcan-launcher.apk
+# android.permission.INTERNET is absent</code></pre>
+      <p>GitHub Releases and Obtainium builds are signed with SHA-256 certificate fingerprint:</p>
+      <pre><code>da454f94a59d15cb8b6119483d05cfb971a2c61c8695ba5f53f80b7c9fcaa555</code></pre>
+      <p>Check F-Droid's independent verification status at <a href="https://verification.f-droid.org/packages/dev.vulcanlauncher/">verification.f-droid.org/packages/dev.vulcanlauncher</a>, or read the full <a href="permissions">permissions audit</a> covering every optional permission and when it is asked.</p>
+
+      <h2>Who it is for — and who it is not for</h2>
+      <p><strong>Good fit:</strong> people on GrapheneOS, LineageOS, CalyxOS, /e/OS, or stock Android who want Nova-level customization (grids up to 12×12, stacked widgets, drawer tabs and folders, two-finger gestures, icon packs, offline smart search with math, unit conversions, and timers) without giving a home screen network access.</p>
+      <p><strong>Not a fit if you need:</strong> Google Discover on the leftmost page, live cloud weather fetched by the launcher itself, or cloud-synced setups. Vulcan stays offline by design — if you want weather on your home screen, place a widget from a weather app you trust (or build a local widget in <a href="https://alloy.vulcanlauncher.dev/">Alloy</a>).</p>
+    </div>
+  </section>
+
+  <section class="well">
+    <div class="wrap">
+      <h2>Keep reading</h2>
+      <div class="related-grid">
+        <a class="related-card" href="permissions">
+          <b>Full permissions audit</b>
+          <span>Every optional Android permission Vulcan can request and how to check the manifest.</span>
+        </a>
+        <a class="related-card" href="download">
+          <b>Download &amp; verify APK</b>
+          <span>Install via F-Droid, Obtainium, or GitHub Releases and verify signatures.</span>
+        </a>
+        <a class="related-card" href="nova-alternative">
+          <b>Vulcan vs Nova Launcher</b>
+          <span>Feature parity and privacy comparison with Nova Launcher 8.9.4.</span>
+        </a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div class="footer-col">
+        <h3>Vulcan</h3>
+        <p style="margin:0;max-width:34ch;">Open-source Android home screen under 1&nbsp;MB. Zero third-party libraries, zero network permissions, MIT license.</p>
+      </div>
+      <div class="footer-col">
+        <h3>Nova &amp; Guides</h3>
+        <ul>
+          <li><a href="nova-alternative">Vulcan vs Nova Launcher</a></li>
+          <li><a href="nova-launcher-privacy">Nova 8.9.4 privacy analysis</a></li>
+          <li><a href="migrate">Import from Nova, Lawnchair &amp; Octopi</a></li>
+          <li><a href="degoogled-android-launcher">De-Googled Android launcher</a></li>
+          <li><a href="guide">Complete feature guide</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>Privacy &amp; Tools</h3>
+        <ul>
+          <li><a href="permissions">Permissions explained</a></li>
+          <li><a href="privacy">Privacy policy</a></li>
+          <li><a href="design/">Vulcan Designer</a></li>
+          <li><a href="wallpapers">Free Android wallpapers</a></li>
+          <li><a href="https://addon.vulcanlauncher.dev/">Offline Cards gallery</a></li>
+          <li><a href="https://alloy.vulcanlauncher.dev/">Alloy native widgets</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>Download &amp; Source</h3>
+        <ul>
+          <li><a href="download">Download &amp; APK verification</a></li>
+          <li><a href="changelog">Release changelog</a></li>
+          <li><a href="feed.xml">Atom release feed</a></li>
+          <li><a href="https://github.com/krishnanunnir/vulcan-launcher">Source on GitHub</a></li>
+          <li><a href="https://f-droid.org/packages/dev.vulcanlauncher/">F-Droid package</a></li>
+          <li><a href="https://discord.gg/SH4R7ERCVK">Discord</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>Vulcan · MIT license. Not affiliated with Nova Launcher.</span>
+      <span><a href="./">Home</a> · <a href="privacy">Privacy policy</a> · <a href="changelog">Changelog</a> · <a href="sitemap.xml">Sitemap</a></span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

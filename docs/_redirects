@@ -1,0 +1,14 @@
+/benchmark /nova-alternative 301
+/benchmark.html /nova-alternative 301
+/cards https://addon.vulcanlauncher.dev/ 301
+/cards/* https://addon.vulcanlauncher.dev/ 301
+/privacy.html /privacy 301
+/nova-alternative.html /nova-alternative 301
+/nova-launcher-privacy.html /nova-launcher-privacy 301
+/migrate.html /migrate 301
+/download.html /download 301
+/changelog.html /changelog 301
+/guide.html /guide 301
+/permissions.html /permissions 301
+/wallpapers.html /wallpapers 301
+/degoogled-android-launcher.html /degoogled-android-launcher 301
