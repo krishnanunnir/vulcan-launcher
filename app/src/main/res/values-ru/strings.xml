@@ -1155,4 +1155,13 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="quick_system">Системный</string>
     <string name="quick_grid">Сетка</string>
     <string name="quick_pages">Страницы</string>
+    <string name="drawerStyle_pages_info">Страницы перелистываются по горизонтали, как на главном экране</string>
+    <string name="drawer_grid_portrait">Портретная ориентация</string>
+    <string name="drawer_grid_landscape">Альбомная ориентация</string>
+    <string name="drawer_grid_land_auto">Автоматически</string>
+    <string name="drawer_grid_land_auto_info">%1$d × %2$d, на основе портретной сетки</string>
+    <string name="drawer_grid_land_portrait">Используется, только если ориентация экрана — автоматическая или альбомная</string>
+    <string name="drawerAnim_slide">Сдвиг вверх</string>
+    <string name="drawerAnim_zoom">Масштабирование</string>
+    <string name="drawerAnim_fade">Плавное появление и исчезновение</string>
 </resources>

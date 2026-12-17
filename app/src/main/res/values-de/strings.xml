@@ -1104,4 +1104,13 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="quick_system">System</string>
     <string name="quick_grid">Raster</string>
     <string name="quick_pages">Seiten</string>
+    <string name="drawerStyle_pages_info">Seitlich blätterbare Seiten wie auf dem Startbildschirm</string>
+    <string name="drawer_grid_portrait">Hochformat</string>
+    <string name="drawer_grid_landscape">Querformat</string>
+    <string name="drawer_grid_land_auto">Automatisch</string>
+    <string name="drawer_grid_land_auto_info">%1$d × %2$d, basierend auf dem Hochformat-Raster</string>
+    <string name="drawer_grid_land_portrait">Wird nur verwendet, wenn die Bildschirmausrichtung auf Automatisch oder Querformat eingestellt ist</string>
+    <string name="drawerAnim_slide">Nach oben schieben</string>
+    <string name="drawerAnim_zoom">Zoom</string>
+    <string name="drawerAnim_fade">Ein-/Ausblenden</string>
 </resources>
