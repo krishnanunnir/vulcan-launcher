@@ -1215,4 +1215,26 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="search_buttons_info">Du kannst bis zu zwei Schaltflächen am Ende der Suchleiste hinzufügen; ihre Reihenfolge entspricht der Reihenfolge, in der du sie auswählst</string>
     <string name="search_maps_any">Karten-App</string>
     <string name="search_video_any">Video-App</string>
+    <string name="set_searchIcons">Symbole der Suchleiste</string>
+    <string name="set_legacyIcons">Android-7.1-Symbole</string>
+    <string name="set_legacyIcons_info">Das ältere quadratische oder runde App-Symbol verwenden, falls vorhanden</string>
+    <string name="shape_custom">Eigene Form</string>
+    <string name="sheet_custom_shape">Eigene Form</string>
+    <string name="bring_to_front">In den Vordergrund</string>
+    <string name="send_to_back">In den Hintergrund</string>
+    <string name="review_row_settings">Geänderte Einstellungen</string>
+    <string name="review_row_settings_left">Übrige Einstellungen</string>
+    <string name="reset_icons">Benutzerdefinierte Symbole zurücksetzen</string>
+    <plurals name="reset_icons_info">
+        <item quantity="one">%d von dir ausgewähltes Symbol</item>
+        <item quantity="other">%d von dir ausgewählte Symbole</item>
+    </plurals>
+    <plurals name="reset_icons_title">
+        <item quantity="one">Benutzerdefiniertes Symbol (%d) zurücksetzen?</item>
+        <item quantity="other">Benutzerdefinierte Symbole (%d) zurücksetzen?</item>
+    </plurals>
+    <string name="reset_icons_body">Jedes Symbol erhält wieder das Symbol aus deinem Icon-Pack oder das eigene App-Symbol. Namen und andere Änderungen bleiben erhalten.</string>
+    <string name="reset_icons_ok">Symbole zurücksetzen</string>
+    <string name="shape_preview_legacy">Android-7.1-Symbol</string>
+    <string name="shape_summary_legacy">Android-7.1-Symbole</string>
 </resources>

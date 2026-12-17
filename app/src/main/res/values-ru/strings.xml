@@ -1266,4 +1266,30 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="search_buttons_info">Можно добавить до двух кнопок в конец поисковой панели; их порядок соответствует последовательности выбора</string>
     <string name="search_maps_any">Приложение для карт</string>
     <string name="search_video_any">Приложение для видео</string>
+    <string name="set_searchIcons">Значки поисковой панели</string>
+    <string name="set_legacyIcons">Значки Android 7.1</string>
+    <string name="set_legacyIcons_info">Использовать старый квадратный или круглый значок приложения, если он имеется</string>
+    <string name="shape_custom">Своя форма</string>
+    <string name="sheet_custom_shape">Своя форма</string>
+    <string name="bring_to_front">На передний план</string>
+    <string name="send_to_back">На задний план</string>
+    <string name="review_row_settings">Изменённые настройки</string>
+    <string name="review_row_settings_left">Остальные настройки</string>
+    <string name="reset_icons">Сбросить пользовательские значки</string>
+    <plurals name="reset_icons_info">
+        <item quantity="one">%d выбранный тобой значок</item>
+        <item quantity="few">%d выбранных тобой значка</item>
+        <item quantity="many">%d выбранных тобой значков</item>
+        <item quantity="other">%d выбранных тобой значков</item>
+    </plurals>
+    <plurals name="reset_icons_title">
+        <item quantity="one">Сбросить %d пользовательский значок?</item>
+        <item quantity="few">Сбросить %d пользовательских значка?</item>
+        <item quantity="many">Сбросить %d пользовательских значков?</item>
+        <item quantity="other">Сбросить пользовательские значки (%d)?</item>
+    </plurals>
+    <string name="reset_icons_body">Каждый значок будет заменён на соответствующий значок из твоего набора значков или на собственный значок приложения. Названия и другие изменения сохранятся.</string>
+    <string name="reset_icons_ok">Сбросить значки</string>
+    <string name="shape_preview_legacy">Значок Android 7.1</string>
+    <string name="shape_summary_legacy">Значки Android 7.1</string>
 </resources>
