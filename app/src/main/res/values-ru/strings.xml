@@ -1205,4 +1205,23 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="set_dockInfinite">Бесконечная прокрутка</string>
     <string name="set_dockInfinite_info">После последней страницы дока прокрутка возвращается к первой.</string>
     <string name="dock_infinite_single_page">Добавь вторую страницу дока, чтобы прокрутка стала циклической.</string>
+    <string name="statusBar_solid">Непрозрачная</string>
+    <string name="statusBar_shadow">Тень</string>
+    <string name="darkStatusIcons_auto">Авто</string>
+    <string name="darkStatusIcons_off">Светлые</string>
+    <string name="darkStatusIcons_on">Тёмные</string>
+    <string name="hideClock_on">На всех страницах</string>
+    <string name="status_bar_no_clock_page">Без часов на странице по умолчанию</string>
+    <string name="status_bar_shown_auto">Показана · автоматический выбор цвета значков</string>
+    <string name="status_bar_solid_auto">Непрозрачная · автоматический выбор цвета значков</string>
+    <string name="status_bar_solid_light">Непрозрачная · светлые значки</string>
+    <string name="status_bar_solid_dark">Непрозрачная · тёмные значки</string>
+    <string name="status_bar_icons_auto_info">Тёмные или светлые — в зависимости от того, какой вариант лучше виден на фоне</string>
+    <string name="status_bar_solid_toggle">Непрозрачные панели</string>
+    <string name="status_bar_solid_info">Заливает строку состояния и панель навигации цветом темы вместо отображения обоев.</string>
+    <string name="status_bar_shadow_toggle">Затемнение по краям</string>
+    <string name="status_bar_shadow_info">Затемняет верхнюю и нижнюю части главного экрана, чтобы значки строки состояния и навигации были видны на светлых обоях.</string>
+    <string name="status_bar_shadow_auto">Показана с тенью · автоматический выбор цвета значков</string>
+    <string name="status_bar_shadow_light">Показана с тенью · светлые значки</string>
+    <string name="status_bar_shadow_dark">Показана с тенью · тёмные значки</string>
 </resources>

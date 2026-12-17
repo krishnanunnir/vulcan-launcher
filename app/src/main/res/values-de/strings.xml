@@ -1154,4 +1154,23 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="set_dockInfinite">Endloses Scrollen</string>
     <string name="set_dockInfinite_info">Nach der letzten Dock-Seite geht es auf der ersten weiter.</string>
     <string name="dock_infinite_single_page">Füge eine zweite Dock-Seite hinzu, damit das Scrollen endlos weitergeht.</string>
+    <string name="statusBar_solid">Deckend</string>
+    <string name="statusBar_shadow">Schatten</string>
+    <string name="darkStatusIcons_auto">Automatisch</string>
+    <string name="darkStatusIcons_off">Hell</string>
+    <string name="darkStatusIcons_on">Dunkel</string>
+    <string name="hideClock_on">Alle Seiten</string>
+    <string name="status_bar_no_clock_page">Keine Uhr auf der Standardseite</string>
+    <string name="status_bar_shown_auto">Sichtbar · automatische Symbolfarben</string>
+    <string name="status_bar_solid_auto">Deckend · automatische Symbolfarben</string>
+    <string name="status_bar_solid_light">Deckend · helle Symbole</string>
+    <string name="status_bar_solid_dark">Deckend · dunkle Symbole</string>
+    <string name="status_bar_icons_auto_info">Dunkel oder hell – je nachdem, was sich vom Hintergrund besser abhebt.</string>
+    <string name="status_bar_solid_toggle">Deckende Leisten</string>
+    <string name="status_bar_solid_info">Färbt Status- und Navigationsleiste in der Hintergrundfarbe des Themes, statt das Hintergrundbild durchscheinen zu lassen.</string>
+    <string name="status_bar_shadow_toggle">Schatten an den Rändern</string>
+    <string name="status_bar_shadow_info">Verdunkelt den oberen und unteren Bereich des Startbildschirms, damit Status- und Navigationssymbole auch auf hellen Hintergrundbildern gut erkennbar sind.</string>
+    <string name="status_bar_shadow_auto">Sichtbar mit Schatten · automatische Symbolfarben</string>
+    <string name="status_bar_shadow_light">Sichtbar mit Schatten · helle Symbole</string>
+    <string name="status_bar_shadow_dark">Sichtbar mit Schatten · dunkle Symbole</string>
 </resources>
