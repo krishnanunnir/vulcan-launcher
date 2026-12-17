@@ -1173,4 +1173,22 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="status_bar_shadow_auto">Sichtbar mit Schatten · automatische Symbolfarben</string>
     <string name="status_bar_shadow_light">Sichtbar mit Schatten · helle Symbole</string>
     <string name="status_bar_shadow_dark">Sichtbar mit Schatten · dunkle Symbole</string>
+    <string name="corners">Ecken</string>
+    <string name="night_icon">Symbol für den Nachtmodus</string>
+    <string name="night_icon_same">Wie das Tagessymbol</string>
+    <string name="night_icon_same_option">Wie tagsüber</string>
+    <string name="theme_system">Systemfarben</string>
+    <string name="same_as_accent">Wie die Akzentfarbe</string>
+    <string name="surface_text_follows">Die Textfarbe wechselt passend zum Hintergrund zwischen hell und dunkel.</string>
+    <string name="reset_day_colors">Tagesfarben zurücksetzen</string>
+    <string name="reset_night_colors">Nachtfarben zurücksetzen</string>
+    <string name="custom_colors_day_night">Tag: %1$d · Nacht: %2$d</string>
+    <string name="night_surface_hint">Damit die App-Übersicht oder die Seite „Jetzt“ im Nachtmodus hell bleibt, weise der jeweiligen Ansicht in den Farbeinstellungen eine Nachtfarbe zu.</string>
+    <string name="widget_padding">Innenabstand</string>
+    <string name="widget_pad_same">Wie bei anderen Widgets (%1$s)</string>
+    <string name="menu_color">Farbe</string>
+    <string name="widget_color">Widget-Farbe</string>
+    <string name="widget_color_phone">Farben des Smartphones</string>
+    <string name="widget_color_sample">Widgets mit dem Android-Farbschema verwenden diese Palette.</string>
+    <string name="same_as_home_dp">Wie auf dem Startbildschirm · %1$d dp</string>
 </resources>

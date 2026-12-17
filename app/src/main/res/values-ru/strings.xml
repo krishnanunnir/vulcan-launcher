@@ -1224,4 +1224,22 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="status_bar_shadow_auto">Показана с тенью · автоматический выбор цвета значков</string>
     <string name="status_bar_shadow_light">Показана с тенью · светлые значки</string>
     <string name="status_bar_shadow_dark">Показана с тенью · тёмные значки</string>
+    <string name="corners">Углы</string>
+    <string name="night_icon">Значок для ночного режима</string>
+    <string name="night_icon_same">Как дневной значок</string>
+    <string name="night_icon_same_option">Как днём</string>
+    <string name="theme_system">Системные цвета</string>
+    <string name="same_as_accent">Как акцентный цвет</string>
+    <string name="surface_text_follows">Цвет текста автоматически меняется на светлый или тёмный в зависимости от фона.</string>
+    <string name="reset_day_colors">Сбросить дневные цвета</string>
+    <string name="reset_night_colors">Сбросить ночные цвета</string>
+    <string name="custom_colors_day_night">День: %1$d · ночь: %2$d</string>
+    <string name="night_surface_hint">Чтобы меню приложений или страница «Сейчас» оставались светлыми в ночном режиме, назначь им ночной цвет в настройках цветов.</string>
+    <string name="widget_padding">Внутренние отступы</string>
+    <string name="widget_pad_same">Как у других виджетов (%1$s)</string>
+    <string name="menu_color">Цвет</string>
+    <string name="widget_color">Цвет виджета</string>
+    <string name="widget_color_phone">Цвета телефона</string>
+    <string name="widget_color_sample">Эту палитру используют виджеты с системной цветовой схемой Android.</string>
+    <string name="same_as_home_dp">Как на главном экране · %1$d dp</string>
 </resources>
