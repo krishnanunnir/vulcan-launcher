@@ -1290,4 +1290,17 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
         <item quantity="other">%1$d Widgets</item>
     </plurals>
     <string name="review_widget_unavailable">Auf diesem Smartphone nicht verfügbar</string>
+    <string name="orientation_auto_info">Dreht sich mit dem Smartphone, wenn die automatische Drehung in Android aktiviert ist</string>
+    <string name="preview_grid3">Raster 3×3</string>
+    <string name="percent">%1$d%%</string>
+    <string name="swipe_down_action">Aktion beim Wischen nach unten</string>
+    <string name="lock_sheet_info">Symbole, Widgets und Seiten bleiben an ihrem Platz. Entsperre das Layout, um sie zu verschieben, hinzuzufügen oder zu entfernen.</string>
+    <string name="lock_relock">Beim Verlassen des Startbildschirms erneut sperren</string>
+    <string name="lock_relock_info">Wenn eine App, die Übersicht der zuletzt verwendeten Apps oder die Einstellungen geöffnet werden oder sich der Bildschirm ausschaltet</string>
+    <string name="system_settings">Systemeinstellungen</string>
+    <string name="tile_store">App-Store</string>
+    <string name="set_indicatorColor">Indikatorfarbe</string>
+    <string name="indicatorColor_labels">Wie die Beschriftungen</string>
+    <string name="set_dockPadding">Innenabstand des Docks</string>
+    <string name="padding_top_bottom">Oben und unten</string>
 </resources>

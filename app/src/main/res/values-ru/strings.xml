@@ -1353,4 +1353,17 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
         <item quantity="other">%1$d виджетов</item>
     </plurals>
     <string name="review_widget_unavailable">Недоступны на этом телефоне</string>
+    <string name="orientation_auto_info">Поворачивается вместе с телефоном, если в Android включён автоповорот</string>
+    <string name="preview_grid3">Сетка 3×3</string>
+    <string name="percent">%1$d%%</string>
+    <string name="swipe_down_action">Действие при свайпе вниз</string>
+    <string name="lock_sheet_info">Значки, виджеты и страницы останутся на своих местах. Разблокируй макет, чтобы перемещать, добавлять или удалять их.</string>
+    <string name="lock_relock">Повторно блокировать при уходе с главного экрана</string>
+    <string name="lock_relock_info">После запуска приложения, открытия списка недавних приложений или настроек либо выключения экрана</string>
+    <string name="system_settings">Системные настройки</string>
+    <string name="tile_store">Магазин</string>
+    <string name="set_indicatorColor">Цвет индикатора</string>
+    <string name="indicatorColor_labels">Как у подписей</string>
+    <string name="set_dockPadding">Внутренние отступы дока</string>
+    <string name="padding_top_bottom">Сверху и снизу</string>
 </resources>
