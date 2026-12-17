@@ -1242,4 +1242,21 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="widget_color_phone">Цвета телефона</string>
     <string name="widget_color_sample">Эту палитру используют виджеты с системной цветовой схемой Android.</string>
     <string name="same_as_home_dp">Как на главном экране · %1$d dp</string>
+    <string name="set_drawerGridLand">Сетка в альбомной ориентации</string>
+    <string name="set_drawerAnim">Анимация открытия</string>
+    <string name="set_drawerInfinite">Бесконечная прокрутка</string>
+    <string name="set_drawerInfinite_info">После последней вкладки или страницы прокрутка возвращается к началу</string>
+    <string name="role_drawer">Фон меню приложений</string>
+    <string name="role_drawerAccent">Акцентный цвет меню приложений</string>
+    <string name="tab_bar_equal">Равная ширина</string>
+    <string name="tab_bar_underline">Подчёркивание</string>
+    <string name="tab_bar_off">Скрыта</string>
+    <string name="tab_bar_scroll_info">Одна прокручиваемая строка</string>
+    <string name="tab_bar_wrap_info">Столько строк, сколько нужно</string>
+    <string name="tab_bar_equal_info">Одинаковая ширина для всех вкладок</string>
+    <string name="tab_bar_underline_info">Только названия, линия под активной вкладкой</string>
+    <string name="tab_bar_off_info">Переключай вкладки горизонтальным свайпом</string>
+    <string name="isolate_tabs_bar_hidden">Не действует, когда панель вкладок скрыта: переключаться между вкладками можно только свайпом</string>
+    <string name="set_isolateTabs">Переключение только через панель вкладок</string>
+    <string name="set_isolateTabs_info">Переключение вкладок только нажатием на панель, без горизонтального свайпа</string>
 </resources>

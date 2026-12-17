@@ -1179,7 +1179,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="night_icon_same_option">Wie tagsüber</string>
     <string name="theme_system">Systemfarben</string>
     <string name="same_as_accent">Wie die Akzentfarbe</string>
-    <string name="surface_text_follows">Die Textfarbe wechselt passend zum Hintergrund zwischen hell und dunkel.</string>
+    <string name="surface_text_follows">Die Textfarbe wechselt passend zum Hintergrund zwischen hell und dunkel</string>
     <string name="reset_day_colors">Tagesfarben zurücksetzen</string>
     <string name="reset_night_colors">Nachtfarben zurücksetzen</string>
     <string name="custom_colors_day_night">Tag: %1$d · Nacht: %2$d</string>
@@ -1189,6 +1189,23 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="menu_color">Farbe</string>
     <string name="widget_color">Widget-Farbe</string>
     <string name="widget_color_phone">Farben des Smartphones</string>
-    <string name="widget_color_sample">Widgets mit dem Android-Farbschema verwenden diese Palette.</string>
+    <string name="widget_color_sample">Widgets mit dem Android-Farbschema verwenden diese Palette</string>
     <string name="same_as_home_dp">Wie auf dem Startbildschirm · %1$d dp</string>
+    <string name="set_drawerGridLand">Raster im Querformat</string>
+    <string name="set_drawerAnim">Öffnungsanimation</string>
+    <string name="set_drawerInfinite">Endloses Scrollen</string>
+    <string name="set_drawerInfinite_info">Nach dem letzten Tab oder der letzten Seite springt die Navigation wieder an den Anfang</string>
+    <string name="role_drawer">Hintergrund der App-Übersicht</string>
+    <string name="role_drawerAccent">Akzentfarbe der App-Übersicht</string>
+    <string name="tab_bar_equal">Gleich breite Tabs</string>
+    <string name="tab_bar_underline">Unterstrichen</string>
+    <string name="tab_bar_off">Ausgeblendet</string>
+    <string name="tab_bar_scroll_info">Eine scrollende Zeile</string>
+    <string name="tab_bar_wrap_info">So viele Zeilen wie nötig</string>
+    <string name="tab_bar_equal_info">Alle Tabs sind gleich breit</string>
+    <string name="tab_bar_underline_info">Nur Tab-Namen, eine Linie unter dem aktiven Tab</string>
+    <string name="tab_bar_off_info">Seitlich wischen, um zwischen Tabs zu wechseln</string>
+    <string name="isolate_tabs_bar_hidden">Bei ausgeblendeter Tab-Leiste deaktiviert: Zwischen Tabs kann nur durch Wischen gewechselt werden</string>
+    <string name="set_isolateTabs">Tabs nur über die Tab-Leiste wechseln</string>
+    <string name="set_isolateTabs_info">Tabs nur durch Tippen auf die Tab-Leiste wechseln, nicht durch seitliches Wischen</string>
 </resources>
