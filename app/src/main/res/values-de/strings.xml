@@ -1128,4 +1128,8 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="popup_place_drawer">App-Übersicht</string>
     <string name="popup_item_hide">Aus der App-Übersicht ausblenden</string>
     <string name="popup_item_store">Store-Seite</string>
+    <string name="badgeColor_icon">Vom App-Symbol</string>
+    <string name="notification_badge">Benachrichtigungsindikator</string>
+    <string name="badge_shown_for">Wird angezeigt, wenn %1$s Benachrichtigungen hat</string>
+    <string name="badge_hidden_for">Für %1$s ausgeblendet</string>
 </resources>

@@ -1179,4 +1179,8 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="popup_place_drawer">Меню приложений</string>
     <string name="popup_item_hide">Скрыть из меню приложений</string>
     <string name="popup_item_store">Страница в магазине</string>
+    <string name="badgeColor_icon">Из значка приложения</string>
+    <string name="notification_badge">Индикатор уведомлений</string>
+    <string name="badge_shown_for">Показывается, если у %1$s есть уведомления</string>
+    <string name="badge_hidden_for">Скрыт для %1$s</string>
 </resources>
