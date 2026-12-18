@@ -3,6 +3,7 @@ package dev.vulcanlauncher.home
 import android.graphics.drawable.Drawable
 import dev.vulcanlauncher.BadgeService
 import dev.vulcanlauncher.MainActivity
+import dev.vulcanlauncher.badgeCount
 import dev.vulcanlauncher.icons.IconImage
 import dev.vulcanlauncher.model.BadgeMode
 import dev.vulcanlauncher.model.badgeMode
@@ -30,7 +31,7 @@ class Badges(private val a: MainActivity) {
         val hidden = a.repo.hiddenBadges
         if ('|' !in keys) {
             val list = if (keys in hidden) null else BadgeService.byPackage[keys]
-            image.badgeCount = list?.size ?: 0
+            image.badgeCount = list?.sumOf { it.badgeCount() } ?: 0
             image.badgeIcon =
                 if (mode == BadgeMode.DYNAMIC)
                     list?.firstOrNull()?.let { n ->
@@ -48,7 +49,7 @@ class Badges(private val a: MainActivity) {
         for (k in parts) {
             if (k in hidden) continue
             val list = BadgeService.byPackage[k] ?: continue
-            count += list.size
+            count += list.sumOf { it.badgeCount() }
             if (firstNotif == null && list.isNotEmpty()) {
                 firstKey = k
                 firstNotif = list[0]
