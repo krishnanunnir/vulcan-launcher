@@ -672,6 +672,8 @@
     <string name="drag_to_reorder">Drag to reorder</string>
     <string name="tab_all_hide">Hide this tab</string>
     <string name="tab_all_hide_info">Apps in no other tab are still found by search</string>
+    <string name="tab_all_includes_grouped">Includes apps in other tabs</string>
+    <string name="tab_all_uncategorized">Uncategorized apps only</string>
     <string name="tab_all_needs_tab">Add a tab first: the drawer needs one tab to show</string>
     <string name="move_apps_title">Move them here?</string>
     <plurals name="move_apps_message">

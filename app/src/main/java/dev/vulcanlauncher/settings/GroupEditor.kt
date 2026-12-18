@@ -932,7 +932,9 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
     val allRow =
         row(
                 allTabName(),
-                null,
+                getString(
+                    if (looks.on("keepInAll")) R.string.tab_all_includes_grouped else R.string.tab_all_uncategorized,
+                ),
                 allShown,
                 {
                     if (allShown && !hasVisibleTab) toast(getString(R.string.tab_all_needs_tab))
