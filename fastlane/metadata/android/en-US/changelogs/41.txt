@@ -1,0 +1,5 @@
+- Redesigned Backup & restore with daily slots, restore confirmation, and optional backup folder for sync apps
+- App drawer search bar now matches your Search bar color and opacity
+- Missed calls badge your default dialer, unread badges count individual messages, and drawer badges refresh while closed
+- Fixed monochrome icons (like Food You) turning black, single-page wallpaper framing, and widget padding after updates
+- Updated Dutch, German, Polish, Portuguese, Russian, and all 9 locales
