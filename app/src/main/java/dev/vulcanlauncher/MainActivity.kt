@@ -70,6 +70,8 @@ import dev.vulcanlauncher.home.searchBar
 import dev.vulcanlauncher.home.showUndo
 import dev.vulcanlauncher.home.showWelcome
 import dev.vulcanlauncher.home.takeCloseContract
+import dev.vulcanlauncher.home.wallpaperOffset
+import dev.vulcanlauncher.home.wallpaperStep
 import dev.vulcanlauncher.home.welcome
 import dev.vulcanlauncher.home.welcomeBack
 import dev.vulcanlauncher.home.welcoming
@@ -1467,6 +1469,10 @@ class MainActivity : VulcanActivity() {
         else {
             chrome.reconcile(snapAnimations = true)
             depth.applySystemBarAppearance(force = true)
+            // The first build scrolls to its page before the window has a token, so that offset was dropped, and a
+            // home that never scrolls (one page) sent none until something rebuilt it: the wallpaper sat wherever it
+            // was left (#253). Here rather than on attach: Android passes on only what a window on screen sends.
+            wallpaperScroll(workspace.current.toFloat())
         }
     }
 
@@ -2219,20 +2225,14 @@ class MainActivity : VulcanActivity() {
     private fun wallpaperScroll(pos: Float) {
         val n = pageLayout.pages
         val token = window.decorView.windowToken ?: return
-        val f = if (n > 1) (pos / (n - 1)).coerceIn(0f, 1f) else 0.5f
-        val x =
-            when (looks.str("wallpaperScroll")) {
-                "off" -> 0.5f
-                "reverse" -> 1 - f
-                else -> f
-            }
         val wm = wallpaperManager
         // As Launcher3: the steps change only with the page count, so they're set then rather than every scroll frame.
         if (n != wallpaperPages) {
-            wm.setWallpaperOffsetSteps(if (n > 1) 1f / (n - 1) else 1f, 1f)
+            wm.setWallpaperOffsetSteps(wallpaperStep(n), 1f)
             wallpaperPages = n
         }
-        wm.setWallpaperOffsets(token, x, 0.5f)
+        val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        wm.setWallpaperOffsets(token, wallpaperOffset(pos, n, looks.str("wallpaperScroll"), rtl), 0.5f)
     }
 
     /**

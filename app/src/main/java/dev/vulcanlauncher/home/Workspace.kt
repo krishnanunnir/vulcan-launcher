@@ -93,6 +93,21 @@ fun rubberBand(over: Float, limit: Float) =
     if (limit <= 0f) 0f else Math.copySign(limit * (1 - 1 / (abs(over) * 0.55f / limit + 1)), over)
 
 /**
+ * Where the wallpaper sits at workspace position [pos] of [pages] pages, for `WallpaperManager.setWallpaperOffsets`: 0
+ * its near edge, 1 its far one. A wallpaper that doesn't scroll (one page, or [mode] "off") stays where the system puts
+ * it with no launcher's say, which is how its picker framed it: the left edge, the right one in [rtl]. Half-way showed
+ * it shifted off the picked framing by half its spare width (#253).
+ */
+fun wallpaperOffset(pos: Float, pages: Int, mode: String, rtl: Boolean): Float {
+    if (pages <= 1 || mode == "off") return if (rtl) 1f else 0f
+    val f = (pos / (pages - 1)).coerceIn(0f, 1f)
+    return if (mode == "reverse") 1 - f else f
+}
+
+/** The offset between two pages. None with one page: a step of 1 told the wallpaper there are two (#253). */
+fun wallpaperStep(pages: Int) = if (pages > 1) 1f / (pages - 1) else 0f
+
+/**
  * Horizontally paged screens (home pages, dock pages, drawer pages). Turning pages is a child's claim on home's touch
  * ([HomeTouch]): past its slop sideways it calls requestDisallowInterceptTouchEvent. Swipes up and down, double taps
  * and two-finger gestures are home's root's. Reports the swipes past the first and last page ("swipeRight",
