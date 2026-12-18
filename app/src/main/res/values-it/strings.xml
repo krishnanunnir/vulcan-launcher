@@ -681,27 +681,19 @@
     <string name="work_refused">Android non ha modificato il profilo di lavoro</string>
     <string name="no_flashlight">Nessuna torcia disponibile al momento</string>
     <string name="name">Nome</string>
-    <string name="backup_panel_save">Salva</string>
-    <string name="backup_panel_restore">Ripristina</string>
-    <string name="backup_panel_other">Altri launcher</string>
     <string name="backup_panel_reset">Ricomincia da capo</string>
     <string name="backup_to_file">Salva un backup</string>
-    <string name="backup_to_file_info">Il tuo layout e tutte le impostazioni in un unico file a tua scelta</string>
     <string name="restore_from_file">Ripristina da un file</string>
-    <string name="restore_from_file_info">Sostituisce il layout e le impostazioni attuali con quelli contenuti in un file di backup</string>
-    <string name="restore_auto">Backup automatico</string>
     <string name="restore_auto_info">Salvato %1$s</string>
     <string name="restore_auto_none">Nessun backup automatico disponibile</string>
     <string name="restore_auto_none_info">Vulcan ne salva uno al giorno su questo telefono e conserva gli ultimi tre</string>
     <string name="restore_auto_confirm">Sostituire il layout e le impostazioni con il backup automatico del %1$s?</string>
     <string name="restore">Ripristina</string>
     <string name="share_style_link">Condividi come URL</string>
-    <string name="share_style_info">Copia o invia le tue impostazioni tramite un link Designer</string>
     <string name="share_style_message">Il link include le impostazioni supportate che hai modificato rispetto ai valori predefiniti. Non include le app, i widget o gli elementi della schermata Home.</string>
     <string name="share_style_copy">Copia link</string>
     <string name="share_style_send">Condividi</string>
     <string name="apply_style_link">Importa da URL</string>
-    <string name="apply_style_info">Incolla un link di Vulcan o Vulcan Designer</string>
     <string name="apply_style_hint">Incolla il link dello stile</string>
     <string name="apply_style_paste">Incolla</string>
     <string name="apply_style_review">Rivedi</string>
@@ -715,8 +707,6 @@
         <item quantity="other">Applicare %1$d impostazioni da questo link? Gli elementi della schermata Home resteranno salvati, anche se le modifiche alla griglia potrebbero spostarli.</item>
     </plurals>
     <string name="import_launcher_backup">Importa da un altro launcher</string>
-    <string name="import_launcher_backup_info">Un file di backup di %1$s</string>
-    <string name="reset_defaults_info">Rimuove tutte le impostazioni e l’intero layout della schermata Home</string>
     <string name="perm_intro">Vulcan non si connette mai a Internet. Queste autorizzazioni permettono di aggiungere funzionalità, che funzioneranno tutte soltanto dopo aver concesso le relative autorizzazioni nelle impostazioni di Android.</string>
     <string name="perm_count">%1$d di %2$d consentite</string>
     <string name="perm_notifications">Accesso alle notifiche</string>

@@ -697,27 +697,19 @@
     <string name="work_refused">System Android nie zmienił stanu profilu służbowego</string>
     <string name="no_flashlight">Latarka jest obecnie niedostępna</string>
     <string name="name">Nazwa</string>
-    <string name="backup_panel_save">Zapisz</string>
-    <string name="backup_panel_restore">Przywróć</string>
-    <string name="backup_panel_other">Inne launchery</string>
     <string name="backup_panel_reset">Zacznij od nowa</string>
     <string name="backup_to_file">Zapisz kopię zapasową</string>
-    <string name="backup_to_file_info">Twój układ i wszystkie ustawienia w jednym wybranym pliku</string>
     <string name="restore_from_file">Przywróć z pliku</string>
-    <string name="restore_from_file_info">Zastępuje Twój układ i ustawienia danymi z kopii zapasowej</string>
-    <string name="restore_auto">Automatyczna kopia zapasowa</string>
     <string name="restore_auto_info">Zapisano %1$s</string>
     <string name="restore_auto_none">Brak automatycznych kopii zapasowych</string>
     <string name="restore_auto_none_info">Vulcan zapisuje jedną kopię dziennie na tym telefonie i przechowuje trzy ostatnie</string>
     <string name="restore_auto_confirm">Zastąpić układ i ustawienia automatyczną kopią zapasową z dnia %1$s?</string>
     <string name="restore">Przywróć</string>
     <string name="share_style_link">Udostępnij jako adres URL</string>
-    <string name="share_style_info">Skopiuj lub wyślij ustawienia jako link Designer</string>
     <string name="share_style_message">Link zawiera obsługiwane ustawienia, które zostały zmienione względem domyślnych. Nie obejmuje on aplikacji, widżetów ani elementów ekranu głównego.</string>
     <string name="share_style_copy">Kopiuj link</string>
     <string name="share_style_send">Udostępnij</string>
     <string name="apply_style_link">Importuj z adresu URL</string>
-    <string name="apply_style_info">Wklej link z aplikacji Vulcan lub narzędzia Vulcan Designer</string>
     <string name="apply_style_hint">Wklej link do stylu</string>
     <string name="apply_style_paste">Wklej</string>
     <string name="apply_style_review">Podgląd</string>
@@ -733,8 +725,6 @@
         <item quantity="other">Zastosować %1$d ustawienia z tego linku? Elementy ekranu głównego pozostaną zapisane, ale zmiana siatki może je przesunąć.</item>
     </plurals>
     <string name="import_launcher_backup">Importuj z innego launchera</string>
-    <string name="import_launcher_backup_info">Plik kopii zapasowej z %1$s</string>
-    <string name="reset_defaults_info">Usuwa wszystkie ustawienia oraz cały układ ekranu głównego</string>
     <string name="perm_intro">Vulcan nigdy nie łączy się z internetem. Poniższe opcje pozwalają mu na więcej, a każda z nich działa dopiero po wyrażeniu zgody w ustawieniach systemu Android.</string>
     <string name="perm_count">Dozwolone: %1$d z %2$d</string>
     <string name="perm_notifications">Dostęp do powiadomień</string>

@@ -683,27 +683,19 @@
     <string name="work_refused">Android heeft het werkprofiel niet gewijzigd</string>
     <string name="no_flashlight">Er is momenteel geen zaklamp beschikbaar</string>
     <string name="name">Naam</string>
-    <string name="backup_panel_save">Redden</string>
-    <string name="backup_panel_restore">Herstellen</string>
-    <string name="backup_panel_other">Andere draagraketten</string>
     <string name="backup_panel_reset">Begin opnieuw</string>
     <string name="backup_to_file">Bewaar een back-up</string>
-    <string name="backup_to_file_info">Jouw lay-out en elke instelling, in één bestand naar keuze</string>
     <string name="restore_from_file">Herstellen vanuit een bestand</string>
-    <string name="restore_from_file_info">Vervangt uw lay-out en instellingen door die in een back-upbestand</string>
-    <string name="restore_auto">Automatische back-up</string>
     <string name="restore_auto_info">%1$s opgeslagen</string>
     <string name="restore_auto_none">Er zijn nog geen automatische back-ups</string>
     <string name="restore_auto_none_info">Vulcan bewaart er één per dag op deze telefoon en bewaart de laatste drie</string>
     <string name="restore_auto_confirm">De lay-out en instellingen vervangen door de automatische back-up van %1$s?</string>
     <string name="restore">Herstellen</string>
     <string name="share_style_link">Deel als URL</string>
-    <string name="share_style_info">Kopieer of verzend uw instellingen als Designer-link</string>
     <string name="share_style_message">De link bevat ondersteunde instellingen die u hebt gewijzigd ten opzichte van de standaardwaarden. Het laat uw apps, widgets en startschermitems achterwege.</string>
     <string name="share_style_copy">Kopieer link</string>
     <string name="share_style_send">Deel</string>
     <string name="apply_style_link">Importeren vanaf URL</string>
-    <string name="apply_style_info">Plak een link van Vulcan of Vulcan Designer</string>
     <string name="apply_style_hint">Plak de stijllink</string>
     <string name="apply_style_paste">Plakken</string>
     <string name="apply_style_review">Beoordeling</string>
@@ -717,8 +709,6 @@
         <item quantity="other">%1$d-instellingen toepassen via deze link? Uw startschermitems blijven opgeslagen, hoewel rasterwijzigingen deze kunnen verplaatsen.</item>
     </plurals>
     <string name="import_launcher_backup">Importeren vanuit een ander opstartprogramma</string>
-    <string name="import_launcher_backup_info">Een back-upbestand van %1$s</string>
-    <string name="reset_defaults_info">Verwijdert elke instelling en de volledige lay-out van het startscherm</string>
     <string name="perm_intro">Vulcan gaat nooit online. Deze laten het meer doen, en ze werken allemaal alleen nadat je dit hebt toegestaan ​​in de Android-instellingen.</string>
     <string name="perm_count">%1$d of %2$d toegestaan</string>
     <string name="perm_notifications">Toegang tot meldingen</string>

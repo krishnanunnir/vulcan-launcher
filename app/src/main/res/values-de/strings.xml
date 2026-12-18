@@ -479,23 +479,15 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="action_torch">Taschenlampe ein/aus</string>
     <string name="no_flashlight">Taschenlampe gerade nicht verfügbar</string>
     <string name="name">Name</string>
-    <string name="backup_panel_save">Sichern</string>
-    <string name="backup_panel_restore">Wiederherstellen</string>
-    <string name="backup_panel_other">Andere Launcher</string>
     <string name="backup_panel_reset">Neu beginnen</string>
     <string name="backup_to_file">Sicherung speichern</string>
-    <string name="backup_to_file_info">Dein Layout und alle Einstellungen in einer Datei deiner Wahl</string>
     <string name="restore_from_file">Aus Datei wiederherstellen</string>
-    <string name="restore_from_file_info">Ersetzt Layout und Einstellungen durch die der Sicherung</string>
-    <string name="restore_auto">Automatische Sicherung</string>
     <string name="restore_auto_info">Gespeichert: %1$s</string>
     <string name="restore_auto_none">Noch keine automatischen Sicherungen</string>
     <string name="restore_auto_none_info">Vulcan speichert täglich eine auf diesem Gerät und behält die letzten drei</string>
     <string name="restore_auto_confirm">Layout und Einstellungen durch die automatische Sicherung vom %1$s ersetzen?</string>
     <string name="restore">Wiederherstellen</string>
     <string name="import_launcher_backup">Aus anderem Launcher importieren</string>
-    <string name="import_launcher_backup_info">Eine Sicherungsdatei von %1$s</string>
-    <string name="reset_defaults_info">Entfernt alle Einstellungen und das gesamte Startbildschirm-Layout</string>
     <string name="perm_intro">Vulcan geht nie online. Mit diesen Berechtigungen kann Vulcan mehr. Jede davon wird erst wirksam, wenn du sie in den Android-Einstellungen erteilst.</string>
     <string name="perm_count">%1$d von %2$d erlaubt</string>
     <string name="perm_notifications">Benachrichtigungszugriff</string>
@@ -730,12 +722,10 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
         <item quantity="other">%1$d dieser Apps sind auch in anderen Gruppen.</item>
     </plurals>
     <string name="share_style_link">Als Link teilen</string>
-    <string name="share_style_info">Kopiere oder sende deine Einstellungen als Designer-Link</string>
     <string name="share_style_message">Der Link enthält nur unterstützte Einstellungen, deren Werte du gegenüber den Standardwerten geändert hast. Apps, Widgets und Elemente des Startbildschirms sind nicht enthalten.</string>
     <string name="share_style_copy">Link kopieren</string>
     <string name="share_style_send">Teilen</string>
     <string name="apply_style_link">Aus einem Link importieren</string>
-    <string name="apply_style_info">Füge einen Link aus Vulcan oder dem Vulcan Designer ein</string>
     <string name="apply_style_hint">Stil-Link einfügen</string>
     <string name="apply_style_paste">Einfügen</string>
     <string name="apply_style_review">Prüfen</string>

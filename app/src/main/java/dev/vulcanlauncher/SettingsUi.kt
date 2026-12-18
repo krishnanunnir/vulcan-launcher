@@ -14,10 +14,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import dev.vulcanlauncher.drawer.EASE
 import dev.vulcanlauncher.home.granted
-import dev.vulcanlauncher.home.nowCards
 import dev.vulcanlauncher.home.readForReview
 import dev.vulcanlauncher.home.showImport
-import dev.vulcanlauncher.home.showQuickStart
 import dev.vulcanlauncher.icons.SHAPES
 import dev.vulcanlauncher.icons.SHAPE_NAMES
 import dev.vulcanlauncher.icons.customCorners
@@ -27,7 +25,6 @@ import dev.vulcanlauncher.importer.MAX_BACKUP_BYTES
 import dev.vulcanlauncher.importer.RESTORING_WIDGETS
 import dev.vulcanlauncher.importer.isJsonText
 import dev.vulcanlauncher.importer.readAtMost
-import dev.vulcanlauncher.importer.withLaunchers
 import dev.vulcanlauncher.model.BADGES
 import dev.vulcanlauncher.model.Choice
 import dev.vulcanlauncher.model.DEFAULT_PAGE_CHOICE
@@ -71,9 +68,11 @@ import dev.vulcanlauncher.model.scheduleName
 import dev.vulcanlauncher.settings.COLORS
 import dev.vulcanlauncher.settings.CONTRIBUTORS_PAGE
 import dev.vulcanlauncher.settings.ICON_PACK_PAGE
+import dev.vulcanlauncher.settings.backupPage
 import dev.vulcanlauncher.settings.badgesPage
 import dev.vulcanlauncher.settings.colorsLink
 import dev.vulcanlauncher.settings.colorsPage
+import dev.vulcanlauncher.settings.confirmRestoreFile
 import dev.vulcanlauncher.settings.contributorsPage
 import dev.vulcanlauncher.settings.dockAfterLaunchRow
 import dev.vulcanlauncher.settings.dockBackgroundRow
@@ -112,12 +111,10 @@ import dev.vulcanlauncher.settings.lookIconShapeRow
 import dev.vulcanlauncher.settings.lookNightModeRow
 import dev.vulcanlauncher.settings.lookWiggleRow
 import dev.vulcanlauncher.settings.nowPage
-import dev.vulcanlauncher.settings.pasteStyle
 import dev.vulcanlauncher.settings.pickTheme
 import dev.vulcanlauncher.settings.popupItemsRow
 import dev.vulcanlauncher.settings.popupStyleRow
 import dev.vulcanlauncher.settings.searchEngineRow
-import dev.vulcanlauncher.settings.shareStyle
 import dev.vulcanlauncher.settings.sheetToggle
 import dev.vulcanlauncher.settings.tabsLink
 import dev.vulcanlauncher.settings.tabsPage
@@ -132,9 +129,6 @@ import dev.vulcanlauncher.ui.readAsSwitch
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tonalButton
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlin.math.roundToInt
 import org.json.JSONObject
 
@@ -393,7 +387,7 @@ class SettingsActivity : VulcanActivity() {
                 }
                     .onSuccess { toast(R.string.backup_saved) }
                     .onFailure { toast(R.string.backup_failed, it.message) }
-            MainActivity.REQ_RESTORE -> restoreBackup(uri, ::restartHome)
+            MainActivity.REQ_RESTORE -> confirmRestoreFile(uri)
             MainActivity.REQ_BACKUP_FOLDER ->
                 runCatching { store.setBackupFolder(uri) }
                     .onFailure { toast(R.string.backup_folder_failed) }
@@ -1078,179 +1072,6 @@ internal fun SettingsActivity.applyChoice(c: Choice, value: String) {
 }
 
 // ---- Backup, permissions ----
-
-/** The backup "Save a backup" writes, handed to an app through Android's share sheet (BackupProvider). */
-private fun SettingsActivity.sendBackup() {
-    val name = "vulcan-backup-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())}.json"
-    runCatching { BackupProvider.save(this, name, store.export(home.repo.apps.values.toList()).toByteArray()) }
-        .onSuccess { uri ->
-            val send =
-                Intent(Intent.ACTION_SEND)
-                    .setType("application/json")
-                    .putExtra(Intent.EXTRA_STREAM, uri)
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    .apply { clipData = android.content.ClipData.newUri(contentResolver, name, uri) }
-            // Not Vulcan's own "Restore in Vulcan": it refuses Vulcan's providers, this one included.
-            val chooser =
-                Intent.createChooser(send, getString(R.string.backup_send))
-                    .putExtra(
-                        Intent.EXTRA_EXCLUDE_COMPONENTS,
-                        arrayOf(android.content.ComponentName(this, EntryActivity::class.java)),
-                    )
-            runCatching { startActivity(chooser) }.onFailure { toast(R.string.no_app_handles) }
-        }
-        .onFailure { toast(R.string.backup_failed, it.message) }
-}
-
-@Suppress("DEPRECATION")
-private fun SettingsActivity.backupPage(list: LinearLayout) {
-    fun row(icon: String, title: Int, info: CharSequence, onClick: ((View) -> Unit)?) =
-        listItem(symbol(icon, m3.onPrimaryContainer), getString(title), info, tonalIcon = true, onClick = onClick)
-    fun pickFile(req: Int) = runCatching {
-        startActivityForResult(
-            Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),
-            req,
-        )
-    }
-        .onFailure { toast(R.string.no_app_handles) }
-    // The folder the daily automatic backups also go to (#256), picked once: Android keeps the access.
-    fun pickFolder() = runCatching {
-        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), MainActivity.REQ_BACKUP_FOLDER)
-    }
-        .onFailure { toast(R.string.no_app_handles) }
-    val folderName = store.backupFolder?.let { store.backupFolderName ?: "" }
-    val folderSaved = store.backupFolderSaved
-    val folderInfo =
-        when {
-            folderName == null -> getString(R.string.backup_folder_info)
-            folderSaved < 0 -> getString(R.string.backup_folder_info_failed, folderName)
-            folderSaved == 0L -> folderName
-            else ->
-                getString(
-                    R.string.backup_folder_info_on,
-                    folderName,
-                    SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(Date(folderSaved)),
-                )
-        }
-    panel(
-        list,
-        getString(R.string.backup_panel_save),
-        listOf(
-            row("download", R.string.backup_to_file, getString(R.string.backup_to_file_info)) {
-                runCatching {
-                    startActivityForResult(
-                        Intent(Intent.ACTION_CREATE_DOCUMENT)
-                            .addCategory(Intent.CATEGORY_OPENABLE)
-                            .setType("application/json")
-                            .putExtra(
-                                Intent.EXTRA_TITLE,
-                                "vulcan-backup-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())}.json",
-                            ),
-                        MainActivity.REQ_BACKUP,
-                    )
-                }
-                    .onFailure { toast(R.string.no_app_handles) }
-            },
-            // The same file, handed to an app (mail, chat, cloud) without picking a folder first.
-            row("archive", R.string.backup_send, getString(R.string.backup_send_info)) { sendBackup() },
-            row("link", R.string.share_style_link, getString(R.string.share_style_info)) { shareStyle() },
-            row("folder", R.string.backup_folder, folderInfo) {
-                if (folderName == null) pickFolder()
-                else
-                    dialog()
-                        .setTitle(R.string.backup_folder)
-                        .setMessage(getString(R.string.backup_folder_on, folderName))
-                        .setPositiveButton(R.string.backup_folder_change) { _, _ -> pickFolder() }
-                        .setNeutralButton(R.string.backup_folder_stop) { _, _ ->
-                            store.setBackupFolder(null)
-                            refresh()
-                        }
-                        .setNegativeButton(R.string.cancel, null)
-                        .show()
-            },
-        ),
-    )
-    val autos = store.autoBackups.filter { it.exists() }
-    val autoRows =
-        autos
-            .map { f ->
-                val saved = SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(Date(f.lastModified()))
-                row("clock", R.string.restore_auto, getString(R.string.restore_auto_info, saved)) {
-                    dialog()
-                        .setMessage(getString(R.string.restore_auto_confirm, saved))
-                        .setPositiveButton(R.string.restore) { _, _ ->
-                            val h = MainActivity.running?.get()?.takeUnless { it.isDestroyed }
-                            if (h == null) {
-                                finish()
-                                return@setPositiveButton
-                            }
-                            runCatching { store.import(f.readText(), h.repo::mainActivity) }
-                                .onSuccess {
-                                    if (it.replacedLayout) {
-                                        h.widgetFlow.dropForeignWidgets()
-                                        toastMissing()
-                                    }
-                                    h.repinShortcuts()
-                                    restartHome()
-                                }
-                                .onFailure { toast(getString(R.string.restore_failed, it.message)) }
-                        }
-                        .setNegativeButton(R.string.cancel, null)
-                        .show()
-                }
-            }
-            .ifEmpty {
-                listOf(row("clock", R.string.restore_auto_none, getString(R.string.restore_auto_none_info), null))
-            }
-    panel(
-        list,
-        getString(R.string.backup_panel_restore),
-        listOf(
-            row("refresh", R.string.restore_from_file, getString(R.string.restore_from_file_info)) {
-                pickFile(MainActivity.REQ_RESTORE)
-            },
-            row("link", R.string.apply_style_link, getString(R.string.apply_style_info)) { pasteStyle() },
-            // Nova's quick start sits here too: the first run's Make it yours, over home.
-            row("sparkle", R.string.quick_start, getString(R.string.quick_start_info)) {
-                home.showQuickStart()
-                finish()
-            },
-        ) + autoRows,
-    )
-    panel(
-        list,
-        getString(R.string.backup_panel_other),
-        listOf(
-            row("archive", R.string.import_launcher_backup, withLaunchers(R.string.import_launcher_backup_info)) {
-                pickFile(MainActivity.REQ_DOC)
-            },
-        ),
-    )
-    panel(
-        list,
-        getString(R.string.backup_panel_reset),
-        listOf(
-            row("delete", R.string.reset_defaults, getString(R.string.reset_defaults_info)) {
-                dialog()
-                    .setMessage(R.string.reset_confirm)
-                    .setPositiveButton(R.string.reset) { _, _ ->
-                        val h = MainActivity.running?.get()?.takeUnless { it.isDestroyed }
-                        if (h == null) {
-                            finish()
-                            return@setPositiveButton
-                        }
-                        val nowWidgetIds = h.nowCards().flatMap { it.widgetIds }
-                        store
-                            .reset() // first: its automatic backup notes each widget's provider, which goes with the ID
-                        (h.items.flatMap { it.widgetIds } + nowWidgetIds).forEach(h.host::deleteAppWidgetId)
-                        restartHome()
-                    }
-                    .setNegativeButton(R.string.cancel, null)
-                    .show()
-            },
-        ),
-    )
-}
 
 /**
  * Says how many restored icons home is about to drop because their apps aren't installed; the backup file still has

@@ -685,27 +685,19 @@
     <string name="work_refused">O Android não alterou o perfil de trabalho</string>
     <string name="no_flashlight">Nenhuma lanterna disponível no momento</string>
     <string name="name">Nome</string>
-    <string name="backup_panel_save">Salvar</string>
-    <string name="backup_panel_restore">Restaurar</string>
-    <string name="backup_panel_other">Outros launchers</string>
     <string name="backup_panel_reset">Recomeçar</string>
     <string name="backup_to_file">Salvar um backup</string>
-    <string name="backup_to_file_info">Seu layout e todas as configurações, em um arquivo à sua escolha</string>
     <string name="restore_from_file">Restaurar de um arquivo</string>
-    <string name="restore_from_file_info">Substitui seu layout e configurações pelos de um arquivo de backup</string>
-    <string name="restore_auto">Backup automático</string>
     <string name="restore_auto_info">Salvo %1$s</string>
     <string name="restore_auto_none">Nenhum backup automático ainda</string>
     <string name="restore_auto_none_info">O Vulcan salva um por dia neste telefone e mantém os três últimos</string>
     <string name="restore_auto_confirm">Substituir o layout e as configurações pelo backup automático de %1$s?</string>
     <string name="restore">Restaurar</string>
     <string name="share_style_link">Compartilhar como URL</string>
-    <string name="share_style_info">Copie ou envie suas configurações como um link do Designer</string>
     <string name="share_style_message">O link contém as configurações compatíveis alteradas em relação ao padrão. Ele não inclui seus aplicativos, widgets e itens da tela inicial.</string>
     <string name="share_style_copy">Copiar link</string>
     <string name="share_style_send">Compartilhar</string>
     <string name="apply_style_link">Importar de URL</string>
-    <string name="apply_style_info">Cole um link do Vulcan ou do Vulcan Designer</string>
     <string name="apply_style_hint">Cole o link de estilo</string>
     <string name="apply_style_paste">Colar</string>
     <string name="apply_style_review">Revisar</string>
@@ -719,8 +711,6 @@
         <item quantity="other">Aplicar %1$d configurações deste link? Seus itens da tela inicial permanecem salvos, embora alterações na grade possam movê-los.</item>
     </plurals>
     <string name="import_launcher_backup">Importar de outro launcher</string>
-    <string name="import_launcher_backup_info">Um arquivo de backup do %1$s</string>
-    <string name="reset_defaults_info">Remove todas as configurações e todo o layout da tela inicial</string>
     <string name="perm_intro">O Vulcan nunca se conecta à internet. Estas permissões permitem que ele faça mais, e cada uma funciona somente após você autorizá-la nas configurações do Android.</string>
     <string name="perm_count">%1$d de %2$d permitidas</string>
     <string name="perm_notifications">Acesso às notificações</string>

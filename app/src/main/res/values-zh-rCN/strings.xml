@@ -677,27 +677,19 @@
     <string name="work_refused">Android 未更改工作资料状态</string>
     <string name="no_flashlight">手电筒暂不可用</string>
     <string name="name">名称</string>
-    <string name="backup_panel_save">保存</string>
-    <string name="backup_panel_restore">恢复</string>
-    <string name="backup_panel_other">其他启动器</string>
     <string name="backup_panel_reset">重置</string>
     <string name="backup_to_file">保存备份</string>
-    <string name="backup_to_file_info">将布局和所有设置保存到你选择的文件中</string>
     <string name="restore_from_file">从文件恢复</string>
-    <string name="restore_from_file_info">用备份文件中的布局和设置替换当前配置</string>
-    <string name="restore_auto">自动备份</string>
     <string name="restore_auto_info">保存于 %1$s</string>
     <string name="restore_auto_none">暂无自动备份</string>
     <string name="restore_auto_none_info">Vulcan 每天在此手机上保存一份备份，并保留最近三份。</string>
     <string name="restore_auto_confirm">要用 %1$s 的自动备份替换当前布局和设置吗？</string>
     <string name="restore">恢复</string>
     <string name="share_style_link">以链接形式分享</string>
-    <string name="share_style_info">以 Designer 链接的形式复制或发送设置</string>
     <string name="share_style_message">链接仅包含受支持且不同于默认值的设置，不包含应用、小组件或主屏幕项目。</string>
     <string name="share_style_copy">复制链接</string>
     <string name="share_style_send">分享</string>
     <string name="apply_style_link">从链接导入</string>
-    <string name="apply_style_info">粘贴来自 Vulcan 或 Vulcan Designer 的链接</string>
     <string name="apply_style_hint">粘贴样式链接</string>
     <string name="apply_style_paste">粘贴</string>
     <string name="apply_style_review">查看更改</string>
@@ -710,8 +702,6 @@
         <item quantity="other">要应用此链接中的 %1$d 项设置吗？主屏幕项目会保留，但网格变更可能会移动它们的位置。</item>
     </plurals>
     <string name="import_launcher_backup">从其他启动器导入</string>
-    <string name="import_launcher_backup_info">来自 %1$s 的备份文件</string>
-    <string name="reset_defaults_info">清除所有设置和整个主屏幕布局</string>
     <string name="perm_intro">Vulcan 从不联网。以下权限可提供更多功能，且都需要你在 Android 设置中允许后才会生效。</string>
     <string name="perm_count">已允许 %1$d 项，共 %2$d 项</string>
     <string name="perm_notifications">通知使用权</string>

@@ -29,6 +29,11 @@ private const val DESIGNER = "https://vulcanlauncher.dev/design/"
 private const val MAX_PAYLOAD = 8192
 private val styleUrl = Regex("https://vulcanlauncher\\.dev/design/?#s=([A-Za-z0-9_-]+)")
 
+/** Counts how many portable settings differ from their defaults and would be encoded in [styleLink]. */
+fun shareableStyleCount(value: (Choice) -> String): Int = LOOKS.count { choice ->
+    value(choice).let { v -> v != choice.default && choice.shareable(v) }
+}
+
 /** A Designer #s link holds a UTF-8 JSON object encoded as unpadded URL-safe Base64. */
 fun styleLink(value: (Choice) -> String): String {
     val settings = JSONObject()
@@ -81,19 +86,90 @@ fun readStyleLink(text: String): Map<String, String>? {
     }
 }
 
+internal fun SettingsActivity.copyStyleLink(url: String) {
+    getSystemService(ClipboardManager::class.java)
+        .setPrimaryClip(ClipData.newPlainText(getString(R.string.share_style_link), url))
+    if (Build.VERSION.SDK_INT < 33) toast(R.string.copied)
+}
+
+internal fun SettingsActivity.sendStyleLink(url: String) {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
+    runCatching { startActivity(Intent.createChooser(send, getString(R.string.share_style_link))) }
+        .onFailure { toast(R.string.no_app_handles) }
+}
+
 fun SettingsActivity.shareStyle() {
     val url = styleLink { looks[it] }
     dialog()
         .setTitle(R.string.share_style_link)
         .setMessage(R.string.share_style_message)
-        .setPositiveButton(R.string.share_style_send) { _, _ ->
-            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
-            startActivity(Intent.createChooser(send, getString(R.string.share_style_link)))
-        }
-        .setNeutralButton(R.string.share_style_copy) { _, _ ->
-            getSystemService(ClipboardManager::class.java)
-                .setPrimaryClip(ClipData.newPlainText(getString(R.string.share_style_link), url))
-            if (Build.VERSION.SDK_INT < 33) toast(R.string.copied)
+        .setPositiveButton(R.string.share_style_send) { _, _ -> sendStyleLink(url) }
+        .setNeutralButton(R.string.share_style_copy) { _, _ -> copyStyleLink(url) }
+        .setNegativeButton(R.string.cancel, null)
+        .show()
+}
+
+/**
+ * Validates [raw] as a style link, computes its diff against current [looks], and opens the per-setting confirmation
+ * dialog. Calls [onInvalid] on malformed input and [onProceed] before showing the review dialog (so a caller sheet can
+ * dismiss itself).
+ */
+internal fun SettingsActivity.reviewStyleLink(
+    raw: String,
+    onInvalid: (String) -> Unit,
+    onProceed: () -> Unit,
+) {
+    val settings = readStyleLink(raw)
+    if (settings == null) {
+        onInvalid(getString(R.string.apply_style_invalid))
+        return
+    }
+    onProceed()
+    val changes = settings.filter { (key, value) ->
+        !looks.str(key).equals(value, ignoreCase = value.startsWith("#"))
+    }
+    if (changes.isEmpty()) {
+        toast(R.string.apply_style_no_changes)
+        return
+    }
+    dialog()
+        .setTitle(R.string.apply_style_link)
+        // Each change by name: a link from anyone can change the grid, orientation or gestures, not just colours.
+        .setMessage(
+            resources.getQuantityString(R.plurals.apply_style_confirm, changes.size, changes.size) +
+                "\n\n" +
+                changes.entries.joinToString("\n") { (k, v) ->
+                    LOOKS.first { it.key == k }
+                        .let { c ->
+                            val shown =
+                                if (c.action) actionName(v, home.repo::appLabel)
+                                else if (c.isSchedule) scheduleName(v) ?: v else choiceValueName(c, v)
+                            "${getString(c.title)}: $shown"
+                        }
+                },
+        )
+        .setPositiveButton(R.string.apply_style_apply) { _, _ ->
+            looks.applyStyle(changes)
+            changed()
+            toast(R.string.apply_style_done)
+            val perms = buildList {
+                if (changes["contactSearch"] == "on" || changes["nowContacts"] == "on")
+                    add(android.Manifest.permission.READ_CONTACTS)
+                if (changes["nowCalendar"] == "on" || changes["calendarSearch"] == "on")
+                    add(android.Manifest.permission.READ_CALENDAR)
+                if (changes["nightMode"] == "sun") add(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+            }
+                .filterNot(::granted)
+            if (perms.isNotEmpty()) requestPermissionsSafely(perms.toTypedArray(), MainActivity.REQ_PERMISSION)
+            if (
+                changes["hideClock"].let { it == "on" || it == "page" } &&
+                    !granted(android.Manifest.permission.WRITE_SECURE_SETTINGS)
+            )
+                dialog()
+                    .setTitle(R.string.setup_needed)
+                    .setMessage(getString(R.string.hide_clock_help, packageName))
+                    .setPositiveButton(R.string.ok, null)
+                    .show()
         }
         .setNegativeButton(R.string.cancel, null)
         .show()
@@ -130,59 +206,6 @@ fun SettingsActivity.pasteStyle() {
         }
     }
     picker.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-        val settings = readStyleLink(link.text.toString())
-        if (settings == null) {
-            link.error = getString(R.string.apply_style_invalid)
-            return@setOnClickListener
-        }
-        picker.dismiss()
-        val changes = settings.filter { (key, value) ->
-            !looks.str(key).equals(value, ignoreCase = value.startsWith("#"))
-        }
-        if (changes.isEmpty()) {
-            toast(R.string.apply_style_no_changes)
-            return@setOnClickListener
-        }
-        dialog()
-            .setTitle(R.string.apply_style_link)
-            // Each change by name: a link from anyone can change the grid, orientation or gestures, not just colours.
-            .setMessage(
-                resources.getQuantityString(R.plurals.apply_style_confirm, changes.size, changes.size) +
-                    "\n\n" +
-                    changes.entries.joinToString("\n") { (k, v) ->
-                        LOOKS.first { it.key == k }
-                            .let { c ->
-                                val shown =
-                                    if (c.action) actionName(v, home.repo::appLabel)
-                                    else if (c.isSchedule) scheduleName(v) ?: v else choiceValueName(c, v)
-                                "${getString(c.title)}: $shown"
-                            }
-                    },
-            )
-            .setPositiveButton(R.string.apply_style_apply) { _, _ ->
-                looks.applyStyle(changes)
-                changed()
-                toast(R.string.apply_style_done)
-                val perms = buildList {
-                    if (changes["contactSearch"] == "on" || changes["nowContacts"] == "on")
-                        add(android.Manifest.permission.READ_CONTACTS)
-                    if (changes["nowCalendar"] == "on" || changes["calendarSearch"] == "on")
-                        add(android.Manifest.permission.READ_CALENDAR)
-                    if (changes["nightMode"] == "sun") add(android.Manifest.permission.ACCESS_COARSE_LOCATION)
-                }
-                    .filterNot(::granted)
-                if (perms.isNotEmpty()) requestPermissionsSafely(perms.toTypedArray(), MainActivity.REQ_PERMISSION)
-                if (
-                    changes["hideClock"].let { it == "on" || it == "page" } &&
-                        !granted(android.Manifest.permission.WRITE_SECURE_SETTINGS)
-                )
-                    dialog()
-                        .setTitle(R.string.setup_needed)
-                        .setMessage(getString(R.string.hide_clock_help, packageName))
-                        .setPositiveButton(R.string.ok, null)
-                        .show()
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+        reviewStyleLink(link.text.toString(), onInvalid = { link.error = it }, onProceed = { picker.dismiss() })
     }
 }

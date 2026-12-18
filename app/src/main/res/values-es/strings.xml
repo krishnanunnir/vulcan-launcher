@@ -635,27 +635,19 @@
     <string name="work_resumed">Perfil de trabajo activado</string>
     <string name="no_flashlight">La linterna no está disponible en este momento</string>
     <string name="name">Nombre</string>
-    <string name="backup_panel_save">Guardar</string>
-    <string name="backup_panel_restore">Restaurar</string>
-    <string name="backup_panel_other">Otros launchers</string>
     <string name="backup_panel_reset">Empezar de cero</string>
     <string name="backup_to_file">Guardar copia de seguridad</string>
-    <string name="backup_to_file_info">Tu diseño y todos los ajustes, en un archivo que eliges tú</string>
     <string name="restore_from_file">Restaurar desde un archivo</string>
-    <string name="restore_from_file_info">Sustituye tu diseño y tus ajustes por los de una copia de seguridad</string>
-    <string name="restore_auto">Copia de seguridad automática</string>
     <string name="restore_auto_info">Guardada el %1$s</string>
     <string name="restore_auto_none">Aún no hay copias de seguridad automáticas</string>
     <string name="restore_auto_none_info">Vulcan guarda una al día en este teléfono y conserva las tres últimas</string>
     <string name="restore_auto_confirm">¿Sustituir el diseño y los ajustes por la copia de seguridad automática del %1$s?</string>
     <string name="restore">Restaurar</string>
     <string name="share_style_link">Compartir como URL</string>
-    <string name="share_style_info">Copia o envía tus ajustes como un enlace de Vulcan Designer</string>
     <string name="share_style_message">El enlace incluye los ajustes compatibles que has cambiado respecto a los predeterminados. No incluye tus aplicaciones, widgets ni elementos de la pantalla de inicio.</string>
     <string name="share_style_copy">Copiar enlace</string>
     <string name="share_style_send">Compartir</string>
     <string name="apply_style_link">Importar desde URL</string>
-    <string name="apply_style_info">Pega un enlace de Vulcan o de Vulcan Designer</string>
     <string name="apply_style_hint">Pega el enlace del estilo</string>
     <string name="apply_style_paste">Pegar</string>
     <string name="apply_style_review">Revisar</string>
@@ -670,8 +662,6 @@
         <item quantity="many">¿Aplicar %1$d ajustes de este enlace? Los elementos de tu pantalla de inicio se conservan, aunque los cambios en la cuadrícula pueden moverlos.</item>
     </plurals>
     <string name="import_launcher_backup">Importar desde otro launcher</string>
-    <string name="import_launcher_backup_info">Un archivo de copia de seguridad de %1$s</string>
-    <string name="reset_defaults_info">Borra todos los ajustes y todo el diseño de la pantalla de inicio</string>
     <string name="perm_intro">Vulcan nunca se conecta a internet. Estos permisos le permiten hacer más cosas, y cada uno solo funciona después de que lo concedas en los ajustes de Android.</string>
     <string name="perm_count">%1$d de %2$d permitidos</string>
     <string name="perm_notifications">Acceso a las notificaciones</string>

@@ -680,27 +680,19 @@
     <string name="work_refused">Android n’a pas modifié le profil professionnel</string>
     <string name="no_flashlight">Aucune lampe torche disponible pour le moment</string>
     <string name="name">Nom</string>
-    <string name="backup_panel_save">Enregistrer</string>
-    <string name="backup_panel_restore">Restaurer</string>
-    <string name="backup_panel_other">Autres lanceurs</string>
     <string name="backup_panel_reset">Recommencer</string>
     <string name="backup_to_file">Enregistrer une sauvegarde</string>
-    <string name="backup_to_file_info">Votre disposition et tous les paramètres, dans un fichier de votre choix</string>
     <string name="restore_from_file">Restaurer depuis un fichier</string>
-    <string name="restore_from_file_info">Remplace votre disposition et vos paramètres par ceux d’un fichier de sauvegarde</string>
-    <string name="restore_auto">Sauvegarde automatique</string>
     <string name="restore_auto_info">Enregistrée %1$s</string>
     <string name="restore_auto_none">Aucune sauvegarde automatique pour l’instant</string>
     <string name="restore_auto_none_info">Vulcan en enregistre une par jour sur ce téléphone et conserve les trois dernières</string>
     <string name="restore_auto_confirm">Remplacer la disposition et les paramètres par la sauvegarde automatique du %1$s ?</string>
     <string name="restore">Restaurer</string>
     <string name="share_style_link">Partager sous forme de lien</string>
-    <string name="share_style_info">Copiez ou envoyez vos paramètres sous forme de lien Designer</string>
     <string name="share_style_message">Le lien contient les paramètres pris en charge que vous avez modifiés par rapport aux valeurs par défaut. Il exclut vos applis, widgets et éléments de l’écran d’accueil.</string>
     <string name="share_style_copy">Copier le lien</string>
     <string name="share_style_send">Partager</string>
     <string name="apply_style_link">Importer depuis une URL</string>
-    <string name="apply_style_info">Collez un lien depuis Vulcan ou Vulcan Designer</string>
     <string name="apply_style_hint">Collez le lien du style</string>
     <string name="apply_style_paste">Coller</string>
     <string name="apply_style_review">Vérifier</string>
@@ -714,8 +706,6 @@
         <item quantity="other">Appliquer %1$d réglages de ce lien ? Vos éléments de l’écran d’accueil restent enregistrés, mais les changements de grille peuvent les déplacer.</item>
     </plurals>
     <string name="import_launcher_backup">Importer depuis un autre lanceur</string>
-    <string name="import_launcher_backup_info">Un fichier de sauvegarde de %1$s</string>
-    <string name="reset_defaults_info">Supprime tous les paramètres et toute la disposition de l’écran d’accueil</string>
     <string name="perm_intro">Vulcan ne va jamais en ligne. Ces autorisations lui permettent d’en faire plus, et chacune ne s’active qu’après votre accord dans les paramètres Android.</string>
     <string name="perm_count">%1$d sur %2$d autorisées</string>
     <string name="perm_notifications">Accès aux notifications</string>

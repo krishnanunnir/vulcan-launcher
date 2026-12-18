@@ -484,23 +484,15 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="action_torch">Фонарик вкл/выкл</string>
     <string name="no_flashlight">Фонарик сейчас недоступен</string>
     <string name="name">Название</string>
-    <string name="backup_panel_save">Сохранение</string>
-    <string name="backup_panel_restore">Восстановление</string>
-    <string name="backup_panel_other">Другие лаунчеры</string>
     <string name="backup_panel_reset">С чистого листа</string>
     <string name="backup_to_file">Сохранить копию</string>
-    <string name="backup_to_file_info">Макет и все настройки в одном файле — сохраните куда удобно</string>
     <string name="restore_from_file">Восстановить из файла</string>
-    <string name="restore_from_file_info">Заменяет текущий макет и настройки данными из резервной копии</string>
-    <string name="restore_auto">Автоматическая копия</string>
     <string name="restore_auto_info">Сохранена %1$s</string>
     <string name="restore_auto_none">Автоматических копий пока нет</string>
     <string name="restore_auto_none_info">Vulcan сохраняет по одной резервной копии в день и хранит три последние копии.</string>
     <string name="restore_auto_confirm">Заменить макет и настройки автоматической копией от %1$s?</string>
     <string name="restore">Восстановить</string>
     <string name="import_launcher_backup">Импорт из другого лаунчера</string>
-    <string name="import_launcher_backup_info">Файл резервной копии %1$s</string>
-    <string name="reset_defaults_info">Удаляет все настройки и весь макет главного экрана</string>
     <string name="perm_intro">Vulcan никогда не подключается к интернету. Эти разрешения расширяют его возможности, но каждое начинает действовать только после того, как вы предоставите его в настройках Android.</string>
     <string name="perm_count">Разрешено: %1$d из %2$d</string>
     <string name="perm_notifications">Доступ к уведомлениям</string>
@@ -757,12 +749,10 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
         <item quantity="other">%1$d из этих приложений уже есть в других группах.</item>
     </plurals>
     <string name="share_style_link">Поделиться ссылкой</string>
-    <string name="share_style_info">Скопируйте или отправьте ссылку с настройками в формате Designer</string>
     <string name="share_style_message">Ссылка содержит только поддерживаемые настройки, которые вы изменили по сравнению со значениями по умолчанию. Приложения, виджеты и элементы главного экрана в неё не входят.</string>
     <string name="share_style_copy">Скопировать ссылку</string>
     <string name="share_style_send">Поделиться</string>
     <string name="apply_style_link">Импорт по ссылке</string>
-    <string name="apply_style_info">Вставьте ссылку из Vulcan или Vulcan Designer</string>
     <string name="apply_style_hint">Вставьте ссылку на стиль</string>
     <string name="apply_style_paste">Вставить</string>
     <string name="apply_style_review">Проверить</string>

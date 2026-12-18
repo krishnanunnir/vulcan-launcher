@@ -41,6 +41,17 @@ class StyleLinkTest {
         assertEquals(setOf("accent"), data.keys().asSequence().toSet())
         assertEquals("#4287F5", data.getString("accent"))
         assertEquals(emptyMap<String, String>(), readStyleLink(styleLink { it.default }))
+        assertEquals(0, shareableStyleCount { it.default })
+        assertEquals(
+            1,
+            shareableStyleCount { choice ->
+                when (choice.key) {
+                    "accent" -> "#4287F5"
+                    "g_swipeDown" -> "app:example/Main/0"
+                    else -> choice.default
+                }
+            },
+        )
     }
 
     @Test
