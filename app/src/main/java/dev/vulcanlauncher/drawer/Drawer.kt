@@ -1225,6 +1225,10 @@ class Drawer(private val a: MainActivity) {
         closed(release = false)
         if (!a.looks.on("rememberPosition")) forgetPosition()
         if (inputs() != shown) refresh()
+        if (badgesStale) {
+            badgesStale = false
+            drawBadges()
+        }
     }
 
     internal fun opened() {
@@ -1737,13 +1741,21 @@ class Drawer(private val a: MainActivity) {
         }
     }
 
+    /** Badges changed while the drawer was hidden, where nothing redraws them: the next open does (#254). */
+    private var badgesStale = false
+
     fun refreshBadges() {
-        if (!visible) return
+        badgesStale = !visible
+        if (visible) drawBadges()
+    }
+
+    private fun drawBadges() {
         fun walk(v: View) {
             if (v is IconView) a.badges.show(v.image, if (showBadges) v.badgeKey else "")
             else if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
         }
-        if (pager.isShown) walk(pager) else grid.invalidateViews()
+        // As showEntries: pages, or the list. Not isShown, which is false as the drawer opens, before its root shows.
+        if (style == DrawerStyle.PAGES && pager.visibility == View.VISIBLE) walk(pager) else grid.invalidateViews()
         walk(frequentRow)
     }
 
