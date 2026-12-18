@@ -250,25 +250,44 @@ fun legacyFill(px: IntArray, n: Int, shape: BooleanArray = circleMask(n)): Legac
     }
     // A white plate with a solid icon inside: the system's (EMUI puts every unthemed icon on one, #92). Peel it, and
     // fill the shape on the inner icon's own edge colour, if that icon is an icon shape, not a mark on the plate.
+    // Don't peel a normal white icon with transparent margins (extent < 0.85), or a monochrome black-on-white emblem
+    // (Food You, #259): filling the shape black erases its silhouette and leaves only its white cutouts.
     if (
         outer == null ||
             (outer.color shr 16 and 0xFF >= 230 && outer.color shr 8 and 0xFF >= 230 && outer.color and 0xFF >= 230)
     ) {
-        val inner = px.copyOf().also { peelPlate(it, n) }
-        fun opaque(a: IntArray): Int {
-            var count = 0
-            for (p in a) if (p ushr 24 > 200) count++
-            return count
-        }
         val extent = visibleExtentPx(px, n)
-        val peeled =
-            solidEdge(inner, n, n / 32)
-                ?.takeIf { extent != null && it.second < extent * 0.9f && opaque(px) - opaque(inner) >= n * n / 4 }
-                ?.let { (fill, e) -> LegacyFill(fill, e, peel = true) }
-        if (peeled != null && iconBody(inner, n) { it != 0 }) {
-            // Judged as drawn, without the rim the plate blended into it (reshaped() peels with a grow too).
-            val drawn = px.copyOf().also { peelPlate(it, n, grow = maxOf(1, n / 48)) }
-            if (keepsArt(drawn, n, peeled.extent, shape)) return peeled
+        if (extent != null && extent >= 0.85f) {
+            val inner = px.copyOf().also { peelPlate(it, n) }
+            fun opaque(a: IntArray): Int {
+                var count = 0
+                for (p in a) if (p ushr 24 > 200) count++
+                return count
+            }
+            fun hasColor(a: IntArray): Boolean {
+                var total = 0
+                var colored = 0
+                for (p in a) {
+                    if (p ushr 24 <= 200) continue
+                    total++
+                    val r = p shr 16 and 0xFF
+                    val g = p shr 8 and 0xFF
+                    val b = p and 0xFF
+                    if (maxOf(r, g, b) - minOf(r, g, b) >= 24) colored++
+                }
+                return total > 0 && colored * 50 >= total
+            }
+            val peeled =
+                solidEdge(inner, n, n / 32)
+                    ?.takeIf {
+                        it.second < extent * 0.9f && opaque(px) - opaque(inner) >= n * n / 4 && hasColor(inner)
+                    }
+                    ?.let { (fill, e) -> LegacyFill(fill, e, peel = true) }
+            if (peeled != null && iconBody(inner, n) { it != 0 }) {
+                // Judged as drawn, without the rim the plate blended into it (reshaped() peels with a grow too).
+                val drawn = px.copyOf().also { peelPlate(it, n, grow = maxOf(1, n / 48)) }
+                if (keepsArt(drawn, n, peeled.extent, shape)) return peeled
+            }
         }
     }
     if (outer != null) return outer.takeIf { fills(px, it) { p -> p ushr 24 >= 250 } }
@@ -960,7 +979,7 @@ fun snapshot(w: Int, h: Int, draw: (Canvas) -> Unit): Bitmap {
  * Vulcan's APK mtime keeps the disk cache warm across ordinary app updates, avoiding a 15–30 MB `.apk mmap` burst from
  * re-opening every installed app's APK on the first launch after an update.
  */
-private const val ICON_CACHE_VERSION = 1
+private const val ICON_CACHE_VERSION = 2
 
 /**
  * Each app's finished icon and label on disk, as Launcher3's IconCache keeps them. Asking the app itself opens its APK,

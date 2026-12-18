@@ -216,6 +216,20 @@ class OfflineFeaturesTest {
         val (c2, _, p2) = legacyFill(cross, n)!!
         assertEquals(-1, c2)
         assertFalse(p2)
+        // A monochrome black silhouette with white cutouts on a white background (Food You, #259) must keep its white
+        // background instead of peeling into a solid black shape.
+        val monoEmblem =
+            IntArray(n * n) { i ->
+                when {
+                    inBox(i, 13, 18) -> -1
+                    inBox(i, 9, 22) -> 0xFF000000.toInt()
+                    inBox(i, 1, 30) -> -1
+                    else -> 0
+                }
+            }
+        val (c3, _, p3) = legacyFill(monoEmblem, n)!!
+        assertEquals(-1, c3)
+        assertFalse(p3)
     }
 
     @Test
