@@ -56,6 +56,13 @@ fun MainActivity.searchBar(): View {
     }
 }
 
+/** Ink that reads on a search bar of [color]: [behind]'s where the bar is mostly see-through, else dark on light. */
+fun searchInk(color: Int, behind: Int): Int =
+    if (color ushr 24 < SEARCH_SEE_THROUGH) behind else if (isLight(color)) 0xFF2A2A28.toInt() else Color.WHITE
+
+private fun isLight(color: Int) =
+    (color shr 16 and 0xFF) * 0.299 + (color shr 8 and 0xFF) * 0.587 + (color and 0xFF) * 0.114 > 150
+
 /**
  * Vulcan's search pill, [height] tall, as Search bar's style and colour draw it: a tap opens the drawer's search, its
  * mic voice search. Home's bar and the Now page's search card.
@@ -65,14 +72,8 @@ fun MainActivity.searchPill(height: Float, palette: Palette = m3): LinearLayout 
     val color = themed("searchColor", palette.surface)
     val alpha = Color.alpha(color)
     val translucent = !system && alpha < 255
-    val light = Color.red(color) * 0.299 + Color.green(color) * 0.587 + Color.blue(color) * 0.114 > 150
-    val ink =
-        when {
-            system -> palette.onSurface
-            alpha < SEARCH_SEE_THROUGH -> Color.WHITE
-            light -> 0xFF2A2A28.toInt()
-            else -> Color.WHITE
-        }
+    val light = isLight(color)
+    val ink = if (system) palette.onSurface else searchInk(color, Color.WHITE)
     val ink2 = if (system) palette.onSurfaceVariant else ink and 0xFFFFFF or 0xB3000000.toInt()
     val radius =
         when (looks.str("searchStyle")) {

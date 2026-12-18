@@ -14,6 +14,7 @@ import dev.vulcanlauncher.home.indicatorSpacing
 import dev.vulcanlauncher.home.releasePage
 import dev.vulcanlauncher.home.releaseVelocity
 import dev.vulcanlauncher.home.rubberBand
+import dev.vulcanlauncher.home.searchInk
 import dev.vulcanlauncher.home.snapDuration
 import dev.vulcanlauncher.home.unwrap
 import dev.vulcanlauncher.home.wallpaperOffset
@@ -419,5 +420,12 @@ class DrawerTabsLayoutTest {
             ),
             twoRowsRtl.chips,
         )
+    }
+
+    @Test
+    fun searchBarInkReadsOnItsColour() {
+        assertEquals(0xFF2A2A28.toInt(), searchInk(0xFFFFFFFF.toInt(), 0x11111111)) // a light bar: dark ink
+        assertEquals(-1, searchInk(0xFF202020.toInt(), 0x11111111)) // a dark bar: white ink
+        assertEquals(0x11111111, searchInk(0x40FFFFFF, 0x11111111)) // see-through: the ink of what is behind
     }
 }

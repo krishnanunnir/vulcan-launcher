@@ -34,6 +34,7 @@ import dev.vulcanlauncher.home.launch
 import dev.vulcanlauncher.home.openFolder
 import dev.vulcanlauncher.home.openFolderWindow
 import dev.vulcanlauncher.home.refreshOverlay
+import dev.vulcanlauncher.home.searchInk
 import dev.vulcanlauncher.icons.IconStyle
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.icons.ShapePlaceholderDrawable
@@ -592,8 +593,11 @@ class Drawer(private val a: MainActivity) {
     /** How much of the bottom inset is the keyboard's: see [applyInsets]. */
     private var keyboard = 0
     private val index = LetterIndex()
-    private val searchIcon =
-        android.widget.ImageView(a).apply { setImageDrawable(a.symbol("search", m3.onSurfaceVariant)) }
+    /** Search bar → Colour, when it sets one: the bar here wears it too, opacity and all, as the Now page's (#168). */
+    private val barColor = if (a.looks.str("searchColor") == "system") null else a.looks.color("searchColor")
+    private val barInk = barColor?.let { searchInk(it, m3.onSurface) } ?: m3.onSurface
+    private val barInk2 = if (barColor == null) m3.onSurfaceVariant else barInk and 0xFFFFFF or 0xB3000000.toInt()
+    private val searchIcon = android.widget.ImageView(a).apply { setImageDrawable(a.symbol("search", barInk2)) }
     private val pager = Workspace(a)
     /** Page to land on after a tab change in horizontal pages mode (`0` = first, `Int.MAX_VALUE` = last). */
     private var pendingPage: Int? = null
@@ -617,8 +621,8 @@ class Drawer(private val a: MainActivity) {
             hint = a.getString(R.string.search_apps)
             textSize = if (style == DrawerStyle.GLASS || style == DrawerStyle.HOUSING) 15f else 16f
             setSingleLine()
-            setTextColor(m3.onSurface)
-            setHintTextColor(m3.onSurfaceVariant)
+            setTextColor(barInk)
+            setHintTextColor(barInk2)
             background = null
             setPadding(0, 0, 0, 0)
             imeOptions =
@@ -646,14 +650,14 @@ class Drawer(private val a: MainActivity) {
             if (housing && android.os.Build.VERSION.SDK_INT >= 29)
                 textCursorDrawable =
                     android.graphics.drawable.GradientDrawable().apply {
-                        setColor(m3.onSurface)
+                        setColor(barInk)
                         setSize((2 * a.dp).toInt(), (20 * a.dp).toInt())
                     }
             // Housing: the search glyph lights in the signal colour while the field is live.
             // While it's live it holds the screen's one signal, so the letter index gives its dot up.
             setOnFocusChangeListener { _, f ->
                 if (housing) {
-                    searchIcon.setImageDrawable(a.symbol("search", if (f) m3.signalInk else m3.onSurfaceVariant))
+                    searchIcon.setImageDrawable(a.symbol("search", if (f) m3.signalInk else barInk2))
                 }
                 index.invalidate()
                 if (!f && barOff && text.isBlank()) searchBar.visibility = View.GONE
@@ -827,7 +831,15 @@ class Drawer(private val a: MainActivity) {
                     LinearLayout(a).apply {
                         gravity = Gravity.CENTER_VERTICAL
                         background =
-                            if (housing) a.well(24 * a.dp, m3.well, m3.dark)
+                            if (barColor != null)
+                                // A bar too faint to see keeps a hairline, as home's.
+                                a.rounded(
+                                    barColor,
+                                    (if (housing) 24 else 28) * a.dp,
+                                    if (barColor ushr 24 < 40) barInk and 0xFFFFFF or 0x33000000 else 0,
+                                    a.dp,
+                                )
+                            else if (housing) a.well(24 * a.dp, m3.well, m3.dark)
                             else if (glass)
                                 a.rounded(
                                     if (m3.dark) 0x1FFFFFFF else 0x8CFFFFFF.toInt(),
@@ -840,8 +852,7 @@ class Drawer(private val a: MainActivity) {
                         addView(searchIcon, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = pad })
                         // The bar's full height, so the field TalkBack focuses is a 48 dp target too.
                         addView(search, LinearLayout.LayoutParams(0, -1, 1f))
-                        menuButton =
-                            a.iconButton("more", a.getString(R.string.more_options), m3.onSurfaceVariant) { menu() }
+                        menuButton = a.iconButton("more", a.getString(R.string.more_options), barInk2) { menu() }
                         addView(menuButton)
                         setOnClickListener { focusSearch() }
                         if (barOff) visibility = View.GONE
