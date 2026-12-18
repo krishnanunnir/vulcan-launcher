@@ -619,6 +619,14 @@ class StoreTest {
     }
 
     @Test
+    fun backupFolderBelongsToThisPhone() {
+        // Access this phone was given: never written into a backup or read from one, and a restore leaves it alone.
+        assertTrue(PASSING_STATE.containsAll(BACKUP_FOLDER_KEYS))
+        assertFalse(restoredKey("data", BACKUP_FOLDER))
+        assertTrue(KEPT_ON_RESTORE.getValue("data").containsAll(BACKUP_FOLDER_KEYS))
+    }
+
+    @Test
     fun legacyVulcanCardsAreDroppedCleanlyOnDecodeAndRestore() {
         val backup =
             org.json.JSONObject(

@@ -178,6 +178,7 @@ class MainActivity : VulcanActivity() {
         const val REQ_ACTION_SHORTCUT = 11
         const val REQ_VOICE = 12
         const val REQ_SAVE_APK = 13
+        const val REQ_BACKUP_FOLDER = 14
         /** The live launcher activity, for the on-device check (androidTest/DeviceCheck). */
         var running: java.lang.ref.WeakReference<MainActivity>? = null
         private val autoBackupWorker =
@@ -1352,6 +1353,7 @@ class MainActivity : VulcanActivity() {
             if (!auto.exists() || System.currentTimeMillis() - auto.lastModified() > 24 * 3600_000L)
                 runCatching { s.rotateAutoBackup() }
                     .onFailure { android.util.Log.w("Vulcan", "automatic backup failed", it) }
+            s.copyAutoBackupsToFolder() // only when the folder's copies are the older ones
         }
     }
 

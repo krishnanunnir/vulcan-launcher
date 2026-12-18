@@ -394,6 +394,23 @@ class SettingsActivity : VulcanActivity() {
                     .onSuccess { toast(R.string.backup_saved) }
                     .onFailure { toast(R.string.backup_failed, it.message) }
             MainActivity.REQ_RESTORE -> restoreBackup(uri, ::restartHome)
+            MainActivity.REQ_BACKUP_FOLDER ->
+                runCatching { store.setBackupFolder(uri) }
+                    .onFailure { toast(R.string.backup_folder_failed) }
+                    .onSuccess {
+                        refresh()
+                        // The copies go there now, so a folder that can't be written says so while the user is here.
+                        Thread {
+                            runCatching { if (!store.autoBackups[0].exists()) store.rotateAutoBackup() }
+                            val ok = store.copyAutoBackupsToFolder()
+                            runOnUiThread {
+                                if (isFinishing || isDestroyed) return@runOnUiThread
+                                toast(if (ok) R.string.backup_folder_saved else R.string.backup_folder_failed)
+                                refresh()
+                            }
+                        }
+                            .start()
+                    }
             // The same review (and widget) steps as the first run, over home: settings closes onto them.
             MainActivity.REQ_DOC ->
                 h.readForReview(uri)?.let {
@@ -1096,6 +1113,25 @@ private fun SettingsActivity.backupPage(list: LinearLayout) {
         )
     }
         .onFailure { toast(R.string.no_app_handles) }
+    // The folder the daily automatic backups also go to (#256), picked once: Android keeps the access.
+    fun pickFolder() = runCatching {
+        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), MainActivity.REQ_BACKUP_FOLDER)
+    }
+        .onFailure { toast(R.string.no_app_handles) }
+    val folderName = store.backupFolder?.let { store.backupFolderName ?: "" }
+    val folderSaved = store.backupFolderSaved
+    val folderInfo =
+        when {
+            folderName == null -> getString(R.string.backup_folder_info)
+            folderSaved < 0 -> getString(R.string.backup_folder_info_failed, folderName)
+            folderSaved == 0L -> folderName
+            else ->
+                getString(
+                    R.string.backup_folder_info_on,
+                    folderName,
+                    SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(Date(folderSaved)),
+                )
+        }
     panel(
         list,
         getString(R.string.backup_panel_save),
@@ -1118,6 +1154,20 @@ private fun SettingsActivity.backupPage(list: LinearLayout) {
             // The same file, handed to an app (mail, chat, cloud) without picking a folder first.
             row("archive", R.string.backup_send, getString(R.string.backup_send_info)) { sendBackup() },
             row("link", R.string.share_style_link, getString(R.string.share_style_info)) { shareStyle() },
+            row("folder", R.string.backup_folder, folderInfo) {
+                if (folderName == null) pickFolder()
+                else
+                    dialog()
+                        .setTitle(R.string.backup_folder)
+                        .setMessage(getString(R.string.backup_folder_on, folderName))
+                        .setPositiveButton(R.string.backup_folder_change) { _, _ -> pickFolder() }
+                        .setNeutralButton(R.string.backup_folder_stop) { _, _ ->
+                            store.setBackupFolder(null)
+                            refresh()
+                        }
+                        .setNegativeButton(R.string.cancel, null)
+                        .show()
+            },
         ),
     )
     val autos = store.autoBackups.filter { it.exists() }

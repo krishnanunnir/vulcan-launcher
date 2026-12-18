@@ -843,6 +843,15 @@
     <string name="open_backup_label">Restore in Vulcan</string>
     <string name="backup_send">Send a backup</string>
     <string name="backup_send_info">Your layout and every setting, sent to an app you choose</string>
+    <string name="backup_folder">Folder for automatic backups</string>
+    <string name="backup_folder_info">Also keep the daily copies in a folder you choose, for a sync app or your phone\'s file backup. Not encrypted.</string>
+    <string name="backup_folder_info_on">%1$s · last saved %2$s</string>
+    <string name="backup_folder_info_failed">%1$s · couldn\'t save there. Tap to choose the folder again.</string>
+    <string name="backup_folder_on">The daily automatic backups are also saved to %1$s. The copies already there stay if you stop.</string>
+    <string name="backup_folder_change">Choose another</string>
+    <string name="backup_folder_stop">Stop</string>
+    <string name="backup_folder_saved">Automatic backups saved to the folder</string>
+    <string name="backup_folder_failed">Couldn\'t save to that folder</string>
     <string name="restore_from_file">Restore from a file</string>
     <string name="restore_from_file_info">Replaces your layout and settings with the ones in a backup file</string>
     <string name="restore_auto">Automatic backup</string>

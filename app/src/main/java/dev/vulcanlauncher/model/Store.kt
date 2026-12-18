@@ -1,6 +1,7 @@
 package dev.vulcanlauncher.model
 
 import android.content.Context
+import android.provider.DocumentsContract
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.home.WELCOME
 import dev.vulcanlauncher.home.WELCOME_IMPORT
@@ -675,6 +676,99 @@ class Store(private val context: Context) {
 
     fun putObj(key: String, o: JSONObject) = data.edit().putString(key, o.toString()).apply()
 
+    /** The folder (a document tree the user picked) the automatic backups are also written to, or null (#256). */
+    val backupFolder: String?
+        get() = data.getString(BACKUP_FOLDER, null)
+
+    /** [backupFolder]'s name, as the user sees it. */
+    val backupFolderName: String?
+        get() = data.getString(BACKUP_FOLDER_NAME, null)
+
+    /** When [backupFolder] was last written (ms); -1 when the last try failed, 0 before the first. */
+    val backupFolderSaved: Long
+        get() = data.getString(BACKUP_FOLDER_SAVED, null)?.toLongOrNull() ?: 0
+
+    /** Takes [tree] as [backupFolder], with access Android keeps across restarts; null stops and gives it back. */
+    fun setBackupFolder(tree: android.net.Uri?) {
+        val cr = context.contentResolver
+        val rw =
+            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        val old = backupFolder
+        tree?.let { cr.takePersistableUriPermission(it, rw) }
+        if (old != null && old != tree?.toString())
+            runCatching { cr.releasePersistableUriPermission(android.net.Uri.parse(old), rw) }
+        val name = tree?.let {
+            runCatching {
+                val dir = DocumentsContract.buildDocumentUriUsingTree(it, DocumentsContract.getTreeDocumentId(it))
+                cr.query(dir, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) c.getString(0) else null
+                }
+            }
+                .getOrNull() ?: DocumentsContract.getTreeDocumentId(it).substringAfterLast(':')
+        }
+        data
+            .edit()
+            .apply {
+                putData(BACKUP_FOLDER, tree?.toString())
+                putData(BACKUP_FOLDER_NAME, name)
+                remove(BACKUP_FOLDER_SAVED)
+            }
+            .apply()
+    }
+
+    /**
+     * Writes the automatic backups into [backupFolder] too, under their own names, when its copies are the older: the
+     * phone's file backup or a sync app then takes them off the device, where a reset or a lost phone can't reach.
+     * False when the folder couldn't be written (it is gone, or its access was taken back); the next call tries again.
+     */
+    fun copyAutoBackupsToFolder(): Boolean =
+        synchronized(autoBackupLock) {
+            val tree = backupFolder?.let(android.net.Uri::parse) ?: return true
+            val files = autoBackups.filter { it.exists() }
+            if (files.isEmpty() || backupFolderSaved >= files[0].lastModified()) return true
+            val cr = context.contentResolver
+            // ponytail: each copy is written in place, so a write cut short leaves that one damaged until the next
+            // run (the copies inside Vulcan stay whole). Upgrade to write-then-rename if a folder app is seen to do it.
+            val ok = runCatching {
+                val dir = DocumentsContract.getTreeDocumentId(tree)
+                val there = HashMap<String, String>() // name to document ID
+                cr.query(
+                        DocumentsContract.buildChildDocumentsUriUsingTree(tree, dir),
+                        arrayOf(
+                            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                        ),
+                        null,
+                        null,
+                        null,
+                    )
+                    ?.use { c -> while (c.moveToNext()) there[c.getString(0)] = c.getString(1) }
+                // Oldest first, as the rotation: the newest copy is the last one replaced.
+                for (f in files.asReversed()) {
+                    val doc =
+                        there[f.name]?.let { DocumentsContract.buildDocumentUriUsingTree(tree, it) }
+                            ?: DocumentsContract.createDocument(
+                                cr,
+                                DocumentsContract.buildDocumentUriUsingTree(tree, dir),
+                                "application/json",
+                                f.name,
+                            )
+                            ?: throw java.io.IOException("Could not create ${f.name}")
+                    (cr.openOutputStream(doc, "wt") ?: throw java.io.IOException("Could not open ${f.name}")).use {
+                        it.write(f.readBytes())
+                    }
+                    // A folder app that took the write and kept nothing (#167): not a backup.
+                    if (cr.openFileDescriptor(doc, "r")?.use { it.statSize } == 0L)
+                        throw java.io.IOException("${f.name} is empty")
+                }
+            }
+                .onFailure { android.util.Log.w("Vulcan", "backup folder: not saved", it) }
+                .isSuccess
+            data.edit().putString(BACKUP_FOLDER_SAVED, if (ok) System.currentTimeMillis().toString() else "-1").apply()
+            ok
+        }
+
     /**
      * Whole configuration as one readable JSON document (see [readableBackup]), for backup files. [apps] are listed in
      * it so whoever edits the file knows what is installed.
@@ -877,6 +971,13 @@ val BACKUP_HOW_TO =
         "Widgets can't be made from this file; add them on the phone.",
     )
 
+const val BACKUP_FOLDER = "backupFolder"
+const val BACKUP_FOLDER_NAME = "backupFolderName"
+const val BACKUP_FOLDER_SAVED = "backupFolderSaved"
+
+/** data keys of the folder the automatic backups also go to: access this phone was given, so never in a backup. */
+val BACKUP_FOLDER_KEYS = setOf(BACKUP_FOLDER, BACKUP_FOLDER_NAME, BACKUP_FOLDER_SAVED)
+
 /**
  * The readable backup document. [apps]: (label, package, activity) to profile serial of each installed app. [text]
  * reads a string resource: setting titles and value names are in the phone's language.
@@ -896,7 +997,7 @@ val PASSING_STATE =
         RESTORING_WIDGETS,
         REPIN_SHORTCUTS,
         dev.vulcanlauncher.L10n.PREF_LANGUAGE,
-    )
+    ) + BACKUP_FOLDER_KEYS
 
 /** Legacy v0.35 Vulcan Card keys ignored on export and restore now that Cards live in a separate app. */
 private val LEGACY_CARD_DATA_KEYS = setOf("cards", "cardParams", "cardState")
@@ -951,9 +1052,15 @@ val DEVICE_KEYS = setOf("lat", "lon", "clockHiddenByUs")
  */
 val KEPT_ON_RESET = mapOf("looks" to setOf("clockHiddenByUs"), "data" to setOf(dev.vulcanlauncher.L10n.PREF_LANGUAGE))
 
-/** What a full restore leaves as it was: [KEPT_ON_RESET], and the widget replacing the search bar, bound here. */
+/**
+ * What a full restore leaves as it was: [KEPT_ON_RESET], the widget replacing the search bar, bound here, and the
+ * folder the automatic backups also go to.
+ */
 val KEPT_ON_RESTORE =
-    mapOf("looks" to setOf("clockHiddenByUs"), "data" to setOf(dev.vulcanlauncher.L10n.PREF_LANGUAGE, "searchWidgetId"))
+    mapOf(
+        "looks" to setOf("clockHiddenByUs"),
+        "data" to setOf(dev.vulcanlauncher.L10n.PREF_LANGUAGE, "searchWidgetId") + BACKUP_FOLDER_KEYS,
+    )
 
 /**
  * Whether a restore writes [key] of preference file [file]. Passing state (a widget mid-setup, a welcome step) belongs
