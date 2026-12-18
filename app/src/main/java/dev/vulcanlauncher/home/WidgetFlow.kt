@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Color
@@ -148,6 +149,7 @@ class WidgetFlow(private val a: MainActivity) {
     private fun style(id: Int, hv: AppWidgetHostView, info: AppWidgetProviderInfo, pad: Float, tint: String) {
         val d = AppWidgetHostView.getDefaultPaddingForWidget(a, info.provider, null)
         val p = Rect((d.left * pad).toInt(), (d.top * pad).toInt(), (d.right * pad).toInt(), (d.bottom * pad).toInt())
+        (hv as? WidgetHostView)?.pad = p
         if (p != Rect(hv.paddingLeft, hv.paddingTop, hv.paddingRight, hv.paddingBottom)) {
             hv.setPadding(p.left, p.top, p.right, p.bottom)
             reportSize(hv, d) // the room inside changed, and the layout listener only sees the frame's size
@@ -973,5 +975,19 @@ fun <G, W> filterWidgets(
         val all = widgetsOf(g)
         if (matchScore(appName(g), q) > 0) g to all
         else all.filter { matchScore(widgetLabel(it), q) > 0 }.takeIf { it.isNotEmpty() }?.let { g to it }
+    }
+}
+
+/**
+ * A widget's view that keeps the padding Vulcan gave it. Android puts its own back whenever the widget's provider
+ * changes (its app is updated), with no word to the launcher: the widget then sat in less room than the size its app
+ * had been told, drawn too large and cut off, until Vulcan restarted (#248).
+ */
+class WidgetHostView(context: Context) : AppWidgetHostView(context) {
+    var pad: Rect? = null
+
+    override fun setAppWidget(appWidgetId: Int, info: AppWidgetProviderInfo?) {
+        super.setAppWidget(appWidgetId, info)
+        pad?.let { setPadding(it.left, it.top, it.right, it.bottom) }
     }
 }

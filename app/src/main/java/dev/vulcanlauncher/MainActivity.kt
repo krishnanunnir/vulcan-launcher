@@ -4,7 +4,9 @@ import android.annotation.SuppressLint
 import android.app.WallpaperManager
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
@@ -48,6 +50,7 @@ import dev.vulcanlauncher.home.OverlayHost
 import dev.vulcanlauncher.home.OverlayKind
 import dev.vulcanlauncher.home.PageMove
 import dev.vulcanlauncher.home.WidgetFlow
+import dev.vulcanlauncher.home.WidgetHostView
 import dev.vulcanlauncher.home.Workspace
 import dev.vulcanlauncher.home.answerClose
 import dev.vulcanlauncher.home.clockView
@@ -461,7 +464,11 @@ class MainActivity : VulcanActivity() {
         store.adoptPages() // an install from before 0.16 has just had its page count written to looks
         markWelcome()
         awm = AppWidgetManager.getInstance(this)
-        host = AppWidgetHost(this, HOST_ID)
+        host =
+            object : AppWidgetHost(this, HOST_ID) {
+                override fun onCreateView(context: Context, id: Int, info: AppWidgetProviderInfo?) =
+                    WidgetHostView(context)
+            }
         repo.onDateIconsChanged = {
             if (!isDestroyed) {
                 cutTouch()
