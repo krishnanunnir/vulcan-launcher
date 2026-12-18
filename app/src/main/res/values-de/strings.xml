@@ -1252,7 +1252,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="share">Teilen</string>
     <string name="open_backup_label">In Vulcan wiederherstellen</string>
     <string name="backup_send">Backup senden</string>
-    <string name="backup_send_info">Dein Layout und alle Einstellungen werden an eine App deiner Wahl gesendet</string>
     <string name="set_popupStyle">Stil des Popup-Menüs</string>
     <string name="set_popupItems">Aktionen im Popup-Menü</string>
     <string name="set_longMenu">Menütaste gedrückt halten</string>
@@ -1293,4 +1292,98 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="indicatorColor_labels">Wie die Beschriftungen</string>
     <string name="set_dockPadding">Innenabstand des Docks</string>
     <string name="padding_top_bottom">Oben und unten</string>
+
+    <string name="tab_all_includes_grouped">Zeigt auch Apps aus anderen Tabs</string>
+    <string name="tab_all_uncategorized">Nur unkategorisierte Apps</string>
+    <string name="backup_panel_auto">Automatische Sicherungen</string>
+    <string name="backup_panel_manual">Manuelle Sicherung</string>
+    <string name="backup_panel_style_migration">Stil &amp; Migration</string>
+    <string name="backup_daily_title">Tägliche Sicherungen</string>
+    <string name="backup_daily_none_summary">Noch keine Kopien · Speichert 1× täglich</string>
+    <string name="backup_daily_stage_policy">1× täglich · behält letzte 3</string>
+    <string name="backup_daily_mirrored">Gespiegelt in %1$s</string>
+    <string name="backup_daily_folder_err">Ordner prüfen</string>
+    <string name="backup_daily_phone_only">Nur auf diesem Gerät</string>
+    <string name="backup_daily_restore_title">Tägliche Sicherung wiederherstellen?</string>
+    <string name="backup_slot_latest">Aktuellste</string>
+    <string name="backup_slot_num">Slot %1$d</string>
+    <string name="backup_slot_waiting">Wartet</string>
+    <string name="backup_slot_empty">Leer</string>
+    <string name="backup_copy_latest">Aktuellste Tageskopie</string>
+    <string name="backup_copy_previous">Vorherige Kopie</string>
+    <string name="backup_copy_oldest">Älteste behaltene Kopie</string>
+    <string name="backup_folder_title">Sicherungsordner</string>
+    <string name="backup_folder_off_summary">Aus · Extrakopien für eine Sync-App</string>
+    <string name="backup_folder_on_summary">%1$s · Gespeichert %2$s</string>
+    <string name="backup_folder_err_summary">%1$s · Speichern fehlgeschlagen</string>
+    <string name="backup_folder_node_phone">Dieses Gerät</string>
+    <string name="backup_folder_none">Kein Ordner</string>
+    <string name="backup_folder_stage_tap">Tippen zum Wählen</string>
+    <string name="backup_folder_stage_pending">Bereit</string>
+    <string name="backup_folder_stage_err">Schreibfehler</string>
+    <string name="backup_folder_stage_note">Unverschlüsseltes JSON · Für Sync-Apps</string>
+    <string name="backup_status_synced">Synchronisiert</string>
+    <string name="backup_status_reconnect">Neu verbinden</string>
+    <string name="backup_status_ready">Bereit</string>
+    <string name="backup_status_off">Aus</string>
+    <string name="backup_folder_choose">Ordner wählen</string>
+    <string name="backup_folder_choose_info">Android behält den Zugriff nach Neustarts</string>
+    <string name="backup_action_choose">Wählen</string>
+    <string name="backup_folder_change_title">Anderen Ordner wählen</string>
+    <string name="backup_folder_reconnect">Ordner neu verbinden</string>
+    <string name="backup_folder_change_info">Neuen Speicherort für tägliche Kopien wählen</string>
+    <string name="backup_action_change">Ändern</string>
+    <string name="backup_folder_stop_title">Speichern im Ordner beenden</string>
+    <string name="backup_folder_stop_info">Vorhandene Dateien in %1$s bleiben erhalten</string>
+    <string name="backup_folder_stop">Beenden</string>
+    <string name="backup_folder_saved">Automatische Sicherungen im Ordner gespeichert</string>
+    <string name="backup_folder_failed">Speichern in diesem Ordner fehlgeschlagen</string>
+    <string name="backup_save_summary">Als Datei speichern oder an App senden</string>
+    <string name="backup_save_stage_title">Aktuelle Vulcan-Einrichtung</string>
+    <string name="backup_save_stage_sub">Vollständiges Offline-Backup (.json) · Layout, Ordner, Widgets &amp; Einstellungen</string>
+    <string name="backup_save_file_card">In Datei speichern</string>
+    <string name="backup_save_file_card_info">Ordner auf diesem Gerät wählen</string>
+    <string name="backup_send_card">An App senden</string>
+    <string name="backup_send_card_info">Mail, Chat oder Cloud-Speicher</string>
+    <string name="backup_restore_file_summary">Vulcan-Sicherung (.json)</string>
+    <string name="restore_file_confirm_named">Layout und Einstellungen durch %1$s ersetzen? Vulcan legt vorher eine automatische Kopie deiner aktuellen Einrichtung an.</string>
+    <string name="restore_file_confirm">Layout und Einstellungen durch diese Sicherungsdatei ersetzen? Vulcan legt vorher eine automatische Kopie deiner aktuellen Einrichtung an.</string>
+    <string name="backup_style_links">Stil-Links</string>
+    <string name="backup_style_default_summary">Standardeinstellungen · URL importieren</string>
+    <string name="backup_style_default_pill">Standard</string>
+    <string name="backup_style_stage_note">Nur Einstellungen · Ohne Apps &amp; Widgets</string>
+    <string name="backup_style_offline">Offline-URL</string>
+    <string name="backup_style_tab_share">URL teilen</string>
+    <string name="backup_style_tab_import">URL importieren</string>
+    <string name="backup_style_copy_info">In die Zwischenablage</string>
+    <string name="backup_style_send_info">An eine App senden</string>
+    <string name="backup_style_paste_info">Aus der Zwischenablage</string>
+    <string name="backup_style_review_btn">Änderungen prüfen</string>
+    <string name="backup_style_review_info">Vorschau vor Übernahme</string>
+    <string name="backup_quick_start_summary">Farben, Nachtmodus und App-Drawer</string>
+    <string name="backup_reset_summary">Löscht Layout und alle Einstellungen</string>
+    <plurals name="backup_daily_summary">
+        <item quantity="one">%1$d Kopie · Zuletzt gespeichert %2$s</item>
+        <item quantity="other">%1$d Kopien · Zuletzt gespeichert %2$s</item>
+    </plurals>
+    <plurals name="backup_folder_node_copies">
+        <item quantity="one">%1$d Tageskopie</item>
+        <item quantity="other">%1$d Tageskopien</item>
+    </plurals>
+    <plurals name="backup_chip_pages">
+        <item quantity="one">%1$d Seite</item>
+        <item quantity="other">%1$d Seiten</item>
+    </plurals>
+    <plurals name="backup_chip_items">
+        <item quantity="one">%1$d Element</item>
+        <item quantity="other">%1$d Elemente</item>
+    </plurals>
+    <plurals name="backup_chip_settings">
+        <item quantity="one">%1$d Einstellung</item>
+        <item quantity="other">%1$d Einstellungen</item>
+    </plurals>
+    <plurals name="backup_style_summary">
+        <item quantity="one">%1$d Einstellung · URL teilen oder importieren</item>
+        <item quantity="other">%1$d Einstellungen · URL teilen oder importieren</item>
+    </plurals>
 </resources>

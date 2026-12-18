@@ -841,4 +841,98 @@
         <item quantity="one">%1$d sur %2$d écran</item>
         <item quantity="other">%1$d sur %2$d écrans</item>
     </plurals>
+
+    <string name="tab_all_includes_grouped">Inclut les applis des autres onglets</string>
+    <string name="tab_all_uncategorized">Uniquement les applis non classées</string>
+    <string name="backup_panel_auto">Sauvegardes automatiques</string>
+    <string name="backup_panel_manual">Sauvegarde manuelle</string>
+    <string name="backup_panel_style_migration">Style &amp; migration</string>
+    <string name="backup_daily_title">Sauvegardes quotidiennes</string>
+    <string name="backup_daily_none_summary">Aucune copie · Enregistre une fois par jour</string>
+    <string name="backup_daily_stage_policy">1/jour · garde les 3 dernières</string>
+    <string name="backup_daily_mirrored">Copiée dans %1$s</string>
+    <string name="backup_daily_folder_err">Dossier à vérifier</string>
+    <string name="backup_daily_phone_only">Téléphone uniquement</string>
+    <string name="backup_daily_restore_title">Restaurer la sauvegarde quotidienne ?</string>
+    <string name="backup_slot_latest">Dernière</string>
+    <string name="backup_slot_num">Emplacement %1$d</string>
+    <string name="backup_slot_waiting">En attente</string>
+    <string name="backup_slot_empty">Vide</string>
+    <string name="backup_copy_latest">Dernière copie quotidienne</string>
+    <string name="backup_copy_previous">Copie précédente</string>
+    <string name="backup_copy_oldest">Plus ancienne copie conservée</string>
+    <string name="backup_folder_title">Dossier de sauvegarde</string>
+    <string name="backup_folder_off_summary">Désactivé · Copies supplémentaires pour une appli de synchro</string>
+    <string name="backup_folder_on_summary">%1$s · Enregistrée %2$s</string>
+    <string name="backup_folder_err_summary">%1$s · Échec de l’enregistrement</string>
+    <string name="backup_folder_node_phone">Ce téléphone</string>
+    <string name="backup_folder_none">Aucun dossier</string>
+    <string name="backup_folder_stage_tap">Appuyer pour choisir</string>
+    <string name="backup_folder_stage_pending">Prêt</string>
+    <string name="backup_folder_stage_err">Écriture impossible</string>
+    <string name="backup_folder_stage_note">JSON non chiffré · Pour applis de synchro</string>
+    <string name="backup_status_synced">Synchronisé</string>
+    <string name="backup_status_reconnect">Reconnecter</string>
+    <string name="backup_status_ready">Prêt</string>
+    <string name="backup_status_off">Désactivé</string>
+    <string name="backup_folder_choose">Choisir un dossier</string>
+    <string name="backup_folder_choose_info">Android conserve l’accès après redémarrage</string>
+    <string name="backup_action_choose">Choisir</string>
+    <string name="backup_folder_change_title">Choisir un autre dossier</string>
+    <string name="backup_folder_reconnect">Reconnecter le dossier</string>
+    <string name="backup_folder_change_info">Choisir un nouvel emplacement pour les copies quotidiennes</string>
+    <string name="backup_action_change">Changer</string>
+    <string name="backup_folder_stop_title">Arrêter la copie dans le dossier</string>
+    <string name="backup_folder_stop_info">Les fichiers existants dans %1$s restent en place</string>
+    <string name="backup_folder_stop">Arrêter</string>
+    <string name="backup_folder_saved">Sauvegardes automatiques enregistrées dans le dossier</string>
+    <string name="backup_folder_failed">Impossible d’enregistrer dans ce dossier</string>
+    <string name="backup_save_summary">Enregistrer dans un fichier ou envoyer à une appli</string>
+    <string name="backup_save_stage_title">Configuration Vulcan actuelle</string>
+    <string name="backup_save_stage_sub">Sauvegarde hors ligne complète (.json) · Disposition, dossiers, widgets &amp; paramètres</string>
+    <string name="backup_save_file_card">Enregistrer dans un fichier</string>
+    <string name="backup_save_file_card_info">Choisir un dossier sur ce téléphone</string>
+    <string name="backup_send_card">Envoyer à une appli</string>
+    <string name="backup_send_card_info">E-mail, messagerie ou cloud</string>
+    <string name="backup_restore_file_summary">Sauvegarde Vulcan (.json)</string>
+    <string name="restore_file_confirm_named">Remplacer votre disposition et vos paramètres par %1$s ? Vulcan conserve d’abord une copie automatique de votre configuration actuelle.</string>
+    <string name="restore_file_confirm">Remplacer votre disposition et vos paramètres par ce fichier de sauvegarde ? Vulcan conserve d’abord une copie automatique de votre configuration actuelle.</string>
+    <string name="backup_style_links">Liens de style</string>
+    <string name="backup_style_default_summary">Paramètres par défaut · Importer une URL</string>
+    <string name="backup_style_default_pill">Par défaut</string>
+    <string name="backup_style_stage_note">Paramètres uniquement · Exclut applis &amp; widgets</string>
+    <string name="backup_style_offline">URL hors ligne</string>
+    <string name="backup_style_tab_share">Partager l’URL</string>
+    <string name="backup_style_tab_import">Importer l’URL</string>
+    <string name="backup_style_copy_info">Dans le presse-papiers</string>
+    <string name="backup_style_send_info">Envoyer à une appli</string>
+    <string name="backup_style_paste_info">Depuis le presse-papiers</string>
+    <string name="backup_style_review_btn">Vérifier les modifications</string>
+    <string name="backup_style_review_info">Aperçu avant d’appliquer</string>
+    <string name="backup_quick_start_summary">Couleurs, mode nuit et tiroir</string>
+    <string name="backup_reset_summary">Efface la disposition et tous les paramètres</string>
+    <plurals name="backup_daily_summary">
+        <item quantity="one">%1$d copie · Dernière enregistrée %2$s</item>
+        <item quantity="other">%1$d copies · Dernière enregistrée %2$s</item>
+    </plurals>
+    <plurals name="backup_folder_node_copies">
+        <item quantity="one">%1$d copie quotidienne</item>
+        <item quantity="other">%1$d copies quotidiennes</item>
+    </plurals>
+    <plurals name="backup_chip_pages">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
+    <plurals name="backup_chip_items">
+        <item quantity="one">%1$d élément</item>
+        <item quantity="other">%1$d éléments</item>
+    </plurals>
+    <plurals name="backup_chip_settings">
+        <item quantity="one">%1$d paramètre</item>
+        <item quantity="other">%1$d paramètres</item>
+    </plurals>
+    <plurals name="backup_style_summary">
+        <item quantity="one">%1$d paramètre · Partager ou importer une URL</item>
+        <item quantity="other">%1$d paramètres · Partager ou importer une URL</item>
+    </plurals>
 </resources>

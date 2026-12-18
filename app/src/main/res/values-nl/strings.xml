@@ -830,11 +830,9 @@
     <string name="name">Naam</string>
     <string name="backup_panel_reset">Begin opnieuw</string>
     <string name="backup_to_file">Bewaar een back-up</string>
-    <string name="backup_to_file_info">Uw lay-out en elke instelling, in één bestand naar keuze</string>
     <!-- The name under Vulcan's icon in Android's "Open with" list and share sheet, for a backup file. -->
     <string name="open_backup_label">Herstellen in Vulcan</string>
     <string name="backup_send">Back-up verzenden</string>
-    <string name="backup_send_info">Verstuur de lay-out en alle instellingen via een app naar keuze</string>
     <string name="restore_from_file">Herstellen vanuit een bestand</string>
     <string name="restore_auto_info">%1$s opgeslagen</string>
     <string name="restore_auto_none">Er zijn nog geen automatische back-ups</string>
@@ -859,8 +857,6 @@
         <item quantity="other">%1$d-instellingen toepassen via deze link? Uw startschermitems blijven opgeslagen, hoewel rasterwijzigingen deze kunnen verplaatsen.</item>
     </plurals>
     <string name="import_launcher_backup">Importeren vanuit een andere launcher</string>
-    <string name="import_launcher_backup_info">Een back-upbestand van %1$s</string>
-    <string name="reset_defaults_info">Verwijdert elke instelling en de volledige lay-out van het startscherm</string>
     <string name="perm_intro">Vulcan gaat nooit online. Deze laten het meer doen, en ze werken allemaal alleen nadat u dit hebt toegestaan ​​in de Android-instellingen.</string>
     <string name="perm_count">%1$d of %2$d toegestaan</string>
     <string name="perm_notifications">Meldingen</string>
@@ -1306,4 +1302,98 @@
     <string name="isolate_tabs_bar_hidden">Uitgeschakeld wanneer de tabbalk verborgen is: vegen is de enige manier om tussen tabbladen te schakelen</string>
     <string name="set_isolateTabs">Tabs isoleren</string>
     <string name="set_isolateTabs_info">Schakel alleen tussen tabbladen door op de tabbalk te tikken, niet door zijwaarts te vegen</string>
+
+    <string name="tab_all_includes_grouped">Inclusief apps in andere tabbladen</string>
+    <string name="tab_all_uncategorized">Alleen niet-ingedeelde apps</string>
+    <string name="backup_panel_auto">Automatische back-ups</string>
+    <string name="backup_panel_manual">Handmatige back-up</string>
+    <string name="backup_panel_style_migration">Stijl &amp; migratie</string>
+    <string name="backup_daily_title">Dagelijkse back-ups</string>
+    <string name="backup_daily_none_summary">Nog geen kopieën · Slaat 1× per dag op</string>
+    <string name="backup_daily_stage_policy">1/dag · bewaart laatste 3</string>
+    <string name="backup_daily_mirrored">Gespiegeld naar %1$s</string>
+    <string name="backup_daily_folder_err">Map vereist aandacht</string>
+    <string name="backup_daily_phone_only">Alleen op telefoon</string>
+    <string name="backup_daily_restore_title">Dagelijkse back-up herstellen?</string>
+    <string name="backup_slot_latest">Nieuwste</string>
+    <string name="backup_slot_num">Slot %1$d</string>
+    <string name="backup_slot_waiting">Wachten</string>
+    <string name="backup_slot_empty">Leeg</string>
+    <string name="backup_copy_latest">Nieuwste dagelijkse kopie</string>
+    <string name="backup_copy_previous">Vorige kopie</string>
+    <string name="backup_copy_oldest">Oudste bewaarde kopie</string>
+    <string name="backup_folder_title">Back-upmap</string>
+    <string name="backup_folder_off_summary">Uit · Extra kopieën voor een sync-app</string>
+    <string name="backup_folder_on_summary">%1$s · Opgeslagen %2$s</string>
+    <string name="backup_folder_err_summary">%1$s · Kon niet opslaan</string>
+    <string name="backup_folder_node_phone">Deze telefoon</string>
+    <string name="backup_folder_none">Geen map</string>
+    <string name="backup_folder_stage_tap">Tik om te kiezen</string>
+    <string name="backup_folder_stage_pending">Klaar</string>
+    <string name="backup_folder_stage_err">Kon niet schrijven</string>
+    <string name="backup_folder_stage_note">Onversleutelde JSON · Voor sync-apps</string>
+    <string name="backup_status_synced">Gesynchroniseerd</string>
+    <string name="backup_status_reconnect">Opnieuw verbinden</string>
+    <string name="backup_status_ready">Klaar</string>
+    <string name="backup_status_off">Uit</string>
+    <string name="backup_folder_choose">Kies een map</string>
+    <string name="backup_folder_choose_info">Android behoudt toegang na herstart</string>
+    <string name="backup_action_choose">Kiezen</string>
+    <string name="backup_folder_change_title">Kies een andere map</string>
+    <string name="backup_folder_reconnect">Map opnieuw verbinden</string>
+    <string name="backup_folder_change_info">Kies een nieuwe locatie voor dagelijkse kopieën</string>
+    <string name="backup_action_change">Wijzigen</string>
+    <string name="backup_folder_stop_title">Stoppen met opslaan in map</string>
+    <string name="backup_folder_stop_info">Bestaande bestanden in %1$s blijven staan</string>
+    <string name="backup_folder_stop">Stoppen</string>
+    <string name="backup_folder_saved">Automatische back-ups opgeslagen in de map</string>
+    <string name="backup_folder_failed">Kon niet opslaan in die map</string>
+    <string name="backup_save_summary">Opslaan als bestand of verzenden naar een app</string>
+    <string name="backup_save_stage_title">Huidige Vulcan-instelling</string>
+    <string name="backup_save_stage_sub">Volledige offline back-up (.json) · Indeling, mappen, widgets &amp; instellingen</string>
+    <string name="backup_save_file_card">Opslaan als bestand</string>
+    <string name="backup_save_file_card_info">Kies een map op deze telefoon</string>
+    <string name="backup_send_card">Verzenden naar een app</string>
+    <string name="backup_send_card_info">Mail, chat of cloudopslag</string>
+    <string name="backup_restore_file_summary">Vulcan-back-up (.json)</string>
+    <string name="restore_file_confirm_named">Je indeling en instellingen vervangen door %1$s? Vulcan bewaart eerst een automatische kopie van je huidige instelling.</string>
+    <string name="restore_file_confirm">Je indeling en instellingen vervangen door dit back-upbestand? Vulcan bewaart eerst een automatische kopie van je huidige instelling.</string>
+    <string name="backup_style_links">Stijllinks</string>
+    <string name="backup_style_default_summary">Standaardinstellingen · Importeer een URL</string>
+    <string name="backup_style_default_pill">Standaard</string>
+    <string name="backup_style_stage_note">Alleen instellingen · Zonder apps &amp; widgets</string>
+    <string name="backup_style_offline">Offline URL</string>
+    <string name="backup_style_tab_share">Deel URL</string>
+    <string name="backup_style_tab_import">Importeer URL</string>
+    <string name="backup_style_copy_info">Naar klembord</string>
+    <string name="backup_style_send_info">Verzenden naar een app</string>
+    <string name="backup_style_paste_info">Vanaf klembord</string>
+    <string name="backup_style_review_btn">Wijzigingen bekijken</string>
+    <string name="backup_style_review_info">Voorbeeld vóór toepassen</string>
+    <string name="backup_quick_start_summary">Kleuren, nachtmodus en app-lade</string>
+    <string name="backup_reset_summary">Wist indeling en alle instellingen</string>
+    <plurals name="backup_daily_summary">
+        <item quantity="one">%1$d kopie · Laatst opgeslagen %2$s</item>
+        <item quantity="other">%1$d kopieën · Laatst opgeslagen %2$s</item>
+    </plurals>
+    <plurals name="backup_folder_node_copies">
+        <item quantity="one">%1$d dagelijkse kopie</item>
+        <item quantity="other">%1$d dagelijkse kopieën</item>
+    </plurals>
+    <plurals name="backup_chip_pages">
+        <item quantity="one">%1$d pagina</item>
+        <item quantity="other">%1$d pagina’s</item>
+    </plurals>
+    <plurals name="backup_chip_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <plurals name="backup_chip_settings">
+        <item quantity="one">%1$d instelling</item>
+        <item quantity="other">%1$d instellingen</item>
+    </plurals>
+    <plurals name="backup_style_summary">
+        <item quantity="one">%1$d instelling · Deel of importeer URL</item>
+        <item quantity="other">%1$d instellingen · Deel of importeer URL</item>
+    </plurals>
 </resources>

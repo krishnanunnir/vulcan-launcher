@@ -1002,4 +1002,92 @@
     <string name="action_open_app_info">启动任意已安装的应用</string>
     <string name="action_shortcut_info">直接拨号、新建标签页、撰写邮件等</string>
     <string name="action_jump_page_info">直接切换到指定的主屏幕页面</string>
+
+    <string name="tab_all_includes_grouped">包含其他标签页中的应用</string>
+    <string name="tab_all_uncategorized">仅显示未分类的应用</string>
+    <string name="backup_panel_auto">自动备份</string>
+    <string name="backup_panel_manual">手动备份</string>
+    <string name="backup_panel_style_migration">样式与迁移</string>
+    <string name="backup_daily_title">每日备份</string>
+    <string name="backup_daily_none_summary">暂无副本 · 每日保存一次</string>
+    <string name="backup_daily_stage_policy">每日 1 次 · 保留最近 3 份</string>
+    <string name="backup_daily_mirrored">已同步到 %1$s</string>
+    <string name="backup_daily_folder_err">文件夹需要处理</string>
+    <string name="backup_daily_phone_only">仅保存在本机</string>
+    <string name="backup_daily_restore_title">恢复每日备份？</string>
+    <string name="backup_slot_latest">最新</string>
+    <string name="backup_slot_num">槽位 %1$d</string>
+    <string name="backup_slot_waiting">等待中</string>
+    <string name="backup_slot_empty">空</string>
+    <string name="backup_copy_latest">最新每日副本</string>
+    <string name="backup_copy_previous">上一份副本</string>
+    <string name="backup_copy_oldest">保留的最早副本</string>
+    <string name="backup_folder_title">备份文件夹</string>
+    <string name="backup_folder_off_summary">已关闭 · 供同步应用使用的额外副本</string>
+    <string name="backup_folder_on_summary">%1$s · 保存于 %2$s</string>
+    <string name="backup_folder_err_summary">%1$s · 保存失败</string>
+    <string name="backup_folder_node_phone">此手机</string>
+    <string name="backup_folder_none">未选择文件夹</string>
+    <string name="backup_folder_stage_tap">点击选择</string>
+    <string name="backup_folder_stage_pending">就绪</string>
+    <string name="backup_folder_stage_err">无法写入</string>
+    <string name="backup_folder_stage_note">未加密 JSON · 供同步应用使用</string>
+    <string name="backup_status_synced">已同步</string>
+    <string name="backup_status_reconnect">重新连接</string>
+    <string name="backup_status_ready">就绪</string>
+    <string name="backup_status_off">已关闭</string>
+    <string name="backup_folder_choose">选择文件夹</string>
+    <string name="backup_folder_choose_info">重启后 Android 仍会保留访问权限</string>
+    <string name="backup_action_choose">选择</string>
+    <string name="backup_folder_change_title">选择其他文件夹</string>
+    <string name="backup_folder_reconnect">重新连接文件夹</string>
+    <string name="backup_folder_change_info">为每日副本选择新的保存位置</string>
+    <string name="backup_action_change">更改</string>
+    <string name="backup_folder_stop_title">停止保存到文件夹</string>
+    <string name="backup_folder_stop_info">%1$s 中的现有文件将保留</string>
+    <string name="backup_folder_stop">停止</string>
+    <string name="backup_folder_saved">自动备份已保存到文件夹</string>
+    <string name="backup_folder_failed">无法保存到该文件夹</string>
+    <string name="backup_save_summary">保存到文件或发送到其他应用</string>
+    <string name="backup_save_stage_title">当前 Vulcan 配置</string>
+    <string name="backup_save_stage_sub">完整离线备份 (.json) · 布局、文件夹、小组件和设置</string>
+    <string name="backup_save_file_card">保存到文件</string>
+    <string name="backup_save_file_card_info">选择此手机上的文件夹</string>
+    <string name="backup_send_card">发送到应用</string>
+    <string name="backup_send_card_info">邮件、聊天或网盘</string>
+    <string name="backup_restore_file_summary">Vulcan 备份 (.json)</string>
+    <string name="restore_file_confirm_named">要使用 %1$s 替换您的布局和设置吗？Vulcan 会先自动保存一份当前配置的副本。</string>
+    <string name="restore_file_confirm">要使用此备份文件替换您的布局和设置吗？Vulcan 会先自动保存一份当前配置的副本。</string>
+    <string name="backup_style_links">样式链接</string>
+    <string name="backup_style_default_summary">默认设置 · 导入链接</string>
+    <string name="backup_style_default_pill">默认</string>
+    <string name="backup_style_stage_note">仅含设置 · 不含应用和小组件</string>
+    <string name="backup_style_offline">离线链接</string>
+    <string name="backup_style_tab_share">分享链接</string>
+    <string name="backup_style_tab_import">导入链接</string>
+    <string name="backup_style_copy_info">复制到剪贴板</string>
+    <string name="backup_style_send_info">发送到应用</string>
+    <string name="backup_style_paste_info">从剪贴板粘贴</string>
+    <string name="backup_style_review_btn">查看更改</string>
+    <string name="backup_style_review_info">应用前先预览</string>
+    <string name="backup_quick_start_summary">颜色、夜间模式与抽屉</string>
+    <string name="backup_reset_summary">清除布局与所有设置</string>
+    <plurals name="backup_daily_summary">
+        <item quantity="other">%1$d 份副本 · 上次保存 %2$s</item>
+    </plurals>
+    <plurals name="backup_folder_node_copies">
+        <item quantity="other">%1$d 份每日副本</item>
+    </plurals>
+    <plurals name="backup_chip_pages">
+        <item quantity="other">%1$d 页</item>
+    </plurals>
+    <plurals name="backup_chip_items">
+        <item quantity="other">%1$d 项</item>
+    </plurals>
+    <plurals name="backup_chip_settings">
+        <item quantity="other">%1$d 项设置</item>
+    </plurals>
+    <plurals name="backup_style_summary">
+        <item quantity="other">%1$d 项设置 · 分享或导入链接</item>
+    </plurals>
 </resources>

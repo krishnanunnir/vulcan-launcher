@@ -813,11 +813,9 @@
     <string name="name">Nazwa</string>
     <string name="backup_panel_reset">Zacznij od nowa</string>
     <string name="backup_to_file">Zapisz kopię zapasową</string>
-    <string name="backup_to_file_info">Twój układ i wszystkie ustawienia w jednym wybranym pliku</string>
     <!-- The name under Vulcan's icon in Android's "Open with" list and share sheet, for a backup file. -->
     <string name="open_backup_label">Przywróć w Vulcan</string>
     <string name="backup_send">Wyślij kopię zapasową</string>
-    <string name="backup_send_info">Twój układ i wszystkie ustawienia wysłane do wybranej aplikacji</string>
     <string name="restore_from_file">Przywróć z pliku</string>
     <string name="restore_auto_info">Zapisano %1$s</string>
     <string name="restore_auto_none">Brak automatycznych kopii zapasowych</string>
@@ -1342,4 +1340,110 @@
     <string name="isolate_tabs_bar_hidden">Wyłączone, gdy pasek zakładek jest ukryty: przesuwanie to jedyny sposób zmiany zakładek</string>
     <string name="set_isolateTabs">Izoluj zakładki</string>
     <string name="set_isolateTabs_info">Przełączaj zakładki tylko przez dotknięcie paska zakładek, bez przesuwania na boki</string>
-    </resources>
+    
+    <string name="tab_all_includes_grouped">Zawiera aplikacje z innych zakładek</string>
+    <string name="tab_all_uncategorized">Tylko nieskategoryzowane aplikacje</string>
+    <string name="backup_panel_auto">Automatyczne kopie</string>
+    <string name="backup_panel_manual">Ręczna kopia</string>
+    <string name="backup_panel_style_migration">Styl i migracja</string>
+    <string name="backup_daily_title">Codzienne kopie</string>
+    <string name="backup_daily_none_summary">Brak kopii · Zapisuje raz dziennie</string>
+    <string name="backup_daily_stage_policy">1/dzień · zachowuje 3 ostatnie</string>
+    <string name="backup_daily_mirrored">Kopiowane do %1$s</string>
+    <string name="backup_daily_folder_err">Folder wymaga uwagi</string>
+    <string name="backup_daily_phone_only">Tylko w telefonie</string>
+    <string name="backup_daily_restore_title">Przywrócić codzienną kopię?</string>
+    <string name="backup_slot_latest">Najnowsza</string>
+    <string name="backup_slot_num">Slot %1$d</string>
+    <string name="backup_slot_waiting">Oczekuje</string>
+    <string name="backup_slot_empty">Pusty</string>
+    <string name="backup_copy_latest">Najnowsza codzienna kopia</string>
+    <string name="backup_copy_previous">Poprzednia kopia</string>
+    <string name="backup_copy_oldest">Najstarsza zachowana kopia</string>
+    <string name="backup_folder_title">Folder kopii</string>
+    <string name="backup_folder_off_summary">Wył. · Dodatkowe kopie dla aplikacji synchronizacji</string>
+    <string name="backup_folder_on_summary">%1$s · Zapisano %2$s</string>
+    <string name="backup_folder_err_summary">%1$s · Nie udało się zapisać</string>
+    <string name="backup_folder_node_phone">Ten telefon</string>
+    <string name="backup_folder_none">Brak folderu</string>
+    <string name="backup_folder_stage_tap">Dotknij, aby wybrać</string>
+    <string name="backup_folder_stage_pending">Gotowe</string>
+    <string name="backup_folder_stage_err">Błąd zapisu</string>
+    <string name="backup_folder_stage_note">Niezaszyfrowany JSON · Dla aplikacji synchronizacji</string>
+    <string name="backup_status_synced">Zsynchronizowano</string>
+    <string name="backup_status_reconnect">Połącz ponownie</string>
+    <string name="backup_status_ready">Gotowe</string>
+    <string name="backup_status_off">Wył.</string>
+    <string name="backup_folder_choose">Wybierz folder</string>
+    <string name="backup_folder_choose_info">Android zachowuje dostęp po restarcie</string>
+    <string name="backup_action_choose">Wybierz</string>
+    <string name="backup_folder_change_title">Wybierz inny folder</string>
+    <string name="backup_folder_reconnect">Połącz folder ponownie</string>
+    <string name="backup_folder_change_info">Wybierz nową lokalizację dla codziennych kopii</string>
+    <string name="backup_action_change">Zmień</string>
+    <string name="backup_folder_stop_title">Przestań zapisywać w folderze</string>
+    <string name="backup_folder_stop_info">Istniejące pliki w %1$s pozostaną na miejscu</string>
+    <string name="backup_folder_stop">Zatrzymaj</string>
+    <string name="backup_folder_saved">Automatyczne kopie zapisano w folderze</string>
+    <string name="backup_folder_failed">Nie udało się zapisać w tym folderze</string>
+    <string name="backup_save_summary">Zapisz w pliku lub wyślij do aplikacji</string>
+    <string name="backup_save_stage_title">Bieżąca konfiguracja Vulcan</string>
+    <string name="backup_save_stage_sub">Pełna kopia offline (.json) · Układ, foldery, widżety i ustawienia</string>
+    <string name="backup_save_file_card">Zapisz w pliku</string>
+    <string name="backup_save_file_card_info">Wybierz folder w tym telefonie</string>
+    <string name="backup_send_card">Wyślij do aplikacji</string>
+    <string name="backup_send_card_info">Poczta, czat lub chmura</string>
+    <string name="backup_restore_file_summary">Kopia Vulcan (.json)</string>
+    <string name="restore_file_confirm_named">Zastąpić układ i ustawienia plikiem %1$s? Vulcan najpierw zapisze automatyczną kopię obecnej konfiguracji.</string>
+    <string name="restore_file_confirm">Zastąpić układ i ustawienia tym plikiem kopii? Vulcan najpierw zapisze automatyczną kopię obecnej konfiguracji.</string>
+    <string name="backup_style_links">Linki do stylów</string>
+    <string name="backup_style_default_summary">Ustawienia domyślne · Importuj URL</string>
+    <string name="backup_style_default_pill">Domyślne</string>
+    <string name="backup_style_stage_note">Tylko ustawienia · Bez aplikacji i widżetów</string>
+    <string name="backup_style_offline">URL offline</string>
+    <string name="backup_style_tab_share">Udostępnij URL</string>
+    <string name="backup_style_tab_import">Importuj URL</string>
+    <string name="backup_style_copy_info">Do schowka</string>
+    <string name="backup_style_send_info">Wyślij do aplikacji</string>
+    <string name="backup_style_paste_info">Ze schowka</string>
+    <string name="backup_style_review_btn">Przejrzyj zmiany</string>
+    <string name="backup_style_review_info">Podgląd przed zastosowaniem</string>
+    <string name="backup_quick_start_summary">Kolory, tryb nocny i szuflada</string>
+    <string name="backup_reset_summary">Czyści układ i wszystkie ustawienia</string>
+    <plurals name="backup_daily_summary">
+        <item quantity="one">%1$d kopia · Ostatnio zapisano %2$s</item>
+        <item quantity="few">%1$d kopie · Ostatnio zapisano %2$s</item>
+        <item quantity="many">%1$d kopii · Ostatnio zapisano %2$s</item>
+        <item quantity="other">%1$d kopii · Ostatnio zapisano %2$s</item>
+    </plurals>
+    <plurals name="backup_folder_node_copies">
+        <item quantity="one">%1$d codzienna kopia</item>
+        <item quantity="few">%1$d codzienne kopie</item>
+        <item quantity="many">%1$d codziennych kopii</item>
+        <item quantity="other">%1$d codziennych kopii</item>
+    </plurals>
+    <plurals name="backup_chip_pages">
+        <item quantity="one">%1$d strona</item>
+        <item quantity="few">%1$d strony</item>
+        <item quantity="many">%1$d stron</item>
+        <item quantity="other">%1$d stron</item>
+    </plurals>
+    <plurals name="backup_chip_items">
+        <item quantity="one">%1$d element</item>
+        <item quantity="few">%1$d elementy</item>
+        <item quantity="many">%1$d elementów</item>
+        <item quantity="other">%1$d elementów</item>
+    </plurals>
+    <plurals name="backup_chip_settings">
+        <item quantity="one">%1$d ustawienie</item>
+        <item quantity="few">%1$d ustawienia</item>
+        <item quantity="many">%1$d ustawień</item>
+        <item quantity="other">%1$d ustawień</item>
+    </plurals>
+    <plurals name="backup_style_summary">
+        <item quantity="one">%1$d ustawienie · Udostępnij lub importuj URL</item>
+        <item quantity="few">%1$d ustawienia · Udostępnij lub importuj URL</item>
+        <item quantity="many">%1$d ustawień · Udostępnij lub importuj URL</item>
+        <item quantity="other">%1$d ustawień · Udostępnij lub importuj URL</item>
+    </plurals>
+</resources>
