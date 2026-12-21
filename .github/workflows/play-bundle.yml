@@ -1,59 +1,30 @@
-# Google Play bundle, started by hand only (Actions → Play bundle → Run workflow): builds the signed .aab for an
-# existing release tag with the same CI key as auto-release.yml, checks the key, and keeps the .aab as a run artifact
-# (not on the public release) for upload in Play Console. Nothing is uploaded to Play from here.
+# Temporary (branch tmp/play-aab-0.37.1 only): copies the verified .aab from Play bundle run 50714885845 onto a
+# throwaway orphan branch so it can be fetched over git for upload in Play Console. Both branches are deleted after.
 name: Play bundle
 
 on:
   workflow_dispatch:
     inputs:
-      tag: { description: "Release tag to build, e.g. v0.37.1", required: true, default: "v0.37.1" }
+      tag: { description: "unused here", required: false, default: "v0.37.1" }
 
 permissions:
-  contents: read
+  contents: write
+  actions: read
 
 jobs:
-  bundle:
+  copy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with: { ref: "refs/tags/${{ inputs.tag }}" }
-
-      # JDK 21 matches F-Droid's build server (docs/BUILDING.md).
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: "21" }
-
-      - name: Build signed AAB
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
-            "$RUNNER_TEMP/release.jks" "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > keystore.properties
-          ./gradlew --no-daemon clean testDebugUnitTest bundleRelease
-          cp app/build/outputs/bundle/release/app-release.aab vulcan-launcher.aab
-          sha256sum vulcan-launcher.aab > SHA256SUMS
-          rm keystore.properties "$RUNNER_TEMP/release.jks"
-
-      # Same key as the GitHub and F-Droid APKs (RELEASE_CERT_SHA256 in auto-release.yml), so Play App Signing can
-      # enroll the existing key and Play builds update over existing installs.
-      - name: Verify signing key
-        env: { RELEASE_CERT_SHA256: da454f94a59d15cb8b6119483d05cfb971a2c61c8695ba5f53f80b7c9fcaa555 }
-        run: |
-          certs=$(keytool -printcert -jarfile vulcan-launcher.aab)
-          echo "$certs"
-          got=$(sed -nE 's/^[[:space:]]*SHA256: //p' <<<"$certs" | tr -d ':' | tr 'A-F' 'a-f' | sort -u)
-          if [ "$got" != "$RELEASE_CERT_SHA256" ]; then
-            echo "::error::Signed with $got, expected $RELEASE_CERT_SHA256"; exit 1
-          fi
-
-      - uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
-          name: vulcan-launcher-${{ inputs.tag }}-aab
-          path: |
-            vulcan-launcher.aab
-            SHA256SUMS
-          retention-days: 14
-          if-no-files-found: error
+          name: vulcan-launcher-v0.37.1-aab
+          run-id: 50714885845
+          github-token: ${{ github.token }}
+          path: out
+      - name: Push to orphan branch
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cd out && sha256sum -c SHA256SUMS
+          git init -q -b main . && git add -f vulcan-launcher.aab SHA256SUMS
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -q -m "Play bundle v0.37.1 (temporary)"
+          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" HEAD:refs/heads/tmp/play-aab-0.37.1-out
