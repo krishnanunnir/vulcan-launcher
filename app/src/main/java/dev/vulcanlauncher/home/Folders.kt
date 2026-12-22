@@ -794,6 +794,12 @@ fun MainActivity.setFolderChildren(old: Item, children: List<Item>) {
     }
 }
 
+/**
+ * Room in dp around the grid of an open folder. As Nova: none in the pop-up and bottom card, whose cells already hold
+ * 18 dp either side of each icon; full screen keeps 16 off the edges.
+ */
+fun folderPadding(full: Boolean) = if (full) 16 else 0
+
 /** Start of a [size] span centred on [center], kept within [min]..[max] (or at [min] if it doesn't fit). */
 fun spanAround(center: Int, size: Int, min: Int, max: Int) = (center - size / 2).coerceIn(min, maxOf(min, max - size))
 
@@ -879,13 +885,14 @@ fun MainActivity.openFolderWindow(
             insets.right,
             dockR?.takeIf { it.width() <= it.height() }?.left,
         )
-    // Within the safe horizontal span, less the window's margins and padding (16 dp each side).
+    val pad = folderPadding(full)
+    // Within the safe horizontal span, less the window's margins (16 dp each side) and padding.
     val (cols, cellW) =
         folderGrid(
             children.size,
             folderIconPx + (36 * dp).toInt(),
             folderIconPx + (8 * dp).toInt(),
-            maxOf(0, right - left - (64 * dp).toInt()),
+            maxOf(0, right - left - ((32 + 2 * pad) * dp).toInt()),
             looks.str("folderCols").toIntOrNull(),
             landscape = landscape,
         )
@@ -896,7 +903,7 @@ fun MainActivity.openFolderWindow(
     val margin = (16 * dp).toInt()
     // The window's padding, name, page dots (when paged) and (outside fullscreen) outer margins.
     val chrome =
-        ((32 +
+        ((2 * pad +
                 (if (horizontal) 18 else 0) +
                 (if (looks.str("folderNames") == "off") 0 else 48) +
                 (if (full) 0 else 32)) * dp)
@@ -1191,7 +1198,7 @@ fun MainActivity.openFolderWindow(
             isClickable = true
             // Full screen: name and icons centred, within reach of the thumb as in the pop-up; a long folder scrolls.
             if (full) gravity = Gravity.CENTER_VERTICAL
-            val p = (16 * dp).toInt()
+            val p = (pad * dp).toInt()
             setPadding(
                 p + if (full) insets.left else 0,
                 p + if (full) insets.top else 0,
@@ -1230,7 +1237,7 @@ fun MainActivity.openFolderWindow(
             }
             if (titlePos != "top") addView(footer)
         }
-    val w = cols * cellW + (32 * dp).toInt()
+    val w = cols * cellW + 2 * (pad * dp).toInt()
     val spot =
         if (full || atBottom || anchor == null) null
         else {
