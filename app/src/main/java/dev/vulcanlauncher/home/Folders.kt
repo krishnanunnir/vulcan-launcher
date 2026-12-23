@@ -97,8 +97,8 @@ fun folderPreview(style: String, n: Int, firstBig: Boolean): List<Slot> {
         }
         "stack" -> List(minOf(n, 3)) { Slot(0.42f + 0.08f * it, 0.42f + 0.08f * it, 0.56f) }
         "line" -> List(minOf(n, 3)) { Slot(0.2f + 0.3f * it, 0.5f, 0.28f) }
-        "fan" ->
-            listOf(Slot(0.5f, 0.52f, 0.52f), Slot(0.36f, 0.56f, 0.48f, -18f), Slot(0.64f, 0.56f, 0.48f, 18f)).take(n)
+        // As Nova: the first in front, the next two upright behind it, reaching the folder's edges.
+        "fan" -> listOf(Slot(0.5f, 0.5f, 0.6f), Slot(0.76f, 0.5f, 0.48f), Slot(0.24f, 0.5f, 0.48f)).take(n)
         "radial" ->
             List(minOf(n, 6)) {
                 val a = -Math.PI / 2 + 2 * Math.PI * it / minOf(n, 6)
