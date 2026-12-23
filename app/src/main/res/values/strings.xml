@@ -57,6 +57,7 @@
     
     <string name="set_lockLayout">Lock layout</string>
     <string name="set_widgetOverlap">Widget overlap when placing</string>
+    <string name="set_stackEffect">Widget stack animation</string>
     <string name="set_pageMargin">Page padding</string>
     <string name="padding_sides">Left &amp; right</string>
     <string name="padding_top">Top</string>
@@ -267,6 +268,7 @@
     <string name="effect_simple">Simple</string>
     <string name="effect_cube">Cube</string>
     <string name="effect_flip">Flip</string>
+    <string name="stackEffect_slide">Slide</string>
     <string name="effect_flipvertical">Flip vertical</string>
     <string name="effect_glass">Glass</string>
     <string name="effect_accordion">Accordion</string>
