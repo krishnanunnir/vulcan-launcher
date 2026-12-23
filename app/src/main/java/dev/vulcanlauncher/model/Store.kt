@@ -713,8 +713,41 @@ class Store(private val context: Context) {
                 putData(BACKUP_FOLDER, tree?.toString())
                 putData(BACKUP_FOLDER_NAME, name)
                 remove(BACKUP_FOLDER_SAVED)
+                // Stopping ends the encryption too: a folder picked later starts plain until a passphrase is set.
+                if (tree == null) remove(BACKUP_FOLDER_KEY)
             }
             .apply()
+        if (tree == null) dropFolderKey()
+    }
+
+    /** Whether the copies in [backupFolder] are encrypted with a passphrase (#256). */
+    val backupFolderEncrypted: Boolean
+        get() = data.getString(BACKUP_FOLDER_KEY, null) != null
+
+    /**
+     * Encrypted, but the key can't be opened (Android Keystore lost the key that protects it): nothing is written to
+     * the folder until the passphrase is set again, rather than the copies going out plain.
+     */
+    val backupFolderKeyLost: Boolean
+        get() = data.getString(BACKUP_FOLDER_KEY, null)?.let { unwrapFolderKey(it) == null } ?: false
+
+    /**
+     * Encrypts the copies in [backupFolder] with [passphrase] from the next write on, or writes them plain again when
+     * null. Either way the copies there are written again at the next [copyAutoBackupsToFolder]. Derives the key, which
+     * takes about a second: call it off the UI thread.
+     */
+    fun setBackupPassphrase(passphrase: CharArray?) {
+        val stored = passphrase?.let { wrapFolderKey(newBackupKey(it)) }
+        synchronized(autoBackupLock) {
+            data
+                .edit()
+                .apply {
+                    putData(BACKUP_FOLDER_KEY, stored)
+                    remove(BACKUP_FOLDER_SAVED)
+                }
+                .commit()
+        }
+        if (stored == null) dropFolderKey()
     }
 
     /**
@@ -727,6 +760,14 @@ class Store(private val context: Context) {
             val tree = backupFolder?.let(android.net.Uri::parse) ?: return true
             val files = autoBackups.filter { it.exists() }
             if (files.isEmpty() || backupFolderSaved >= files[0].lastModified()) return true
+            val sealWith =
+                data.getString(BACKUP_FOLDER_KEY, null)?.let {
+                    unwrapFolderKey(it)
+                        ?: run {
+                            data.edit().putString(BACKUP_FOLDER_SAVED, "-1").apply()
+                            return false
+                        }
+                }
             val cr = context.contentResolver
             // ponytail: each copy is written in place, so a write cut short leaves that one damaged until the next
             // run (the copies inside Vulcan stay whole). Upgrade to write-then-rename if a folder app is seen to do it.
@@ -756,7 +797,7 @@ class Store(private val context: Context) {
                             )
                             ?: throw java.io.IOException("Could not create ${f.name}")
                     (cr.openOutputStream(doc, "wt") ?: throw java.io.IOException("Could not open ${f.name}")).use {
-                        it.write(f.readBytes())
+                        it.write(sealWith?.let { k -> sealBackup(f.readText(), k).toByteArray() } ?: f.readBytes())
                     }
                     // A folder app that took the write and kept nothing (#167): not a backup.
                     if (cr.openFileDescriptor(doc, "r")?.use { it.statSize } == 0L)
@@ -975,8 +1016,14 @@ const val BACKUP_FOLDER = "backupFolder"
 const val BACKUP_FOLDER_NAME = "backupFolderName"
 const val BACKUP_FOLDER_SAVED = "backupFolderSaved"
 
-/** data keys of the folder the automatic backups also go to: access this phone was given, so never in a backup. */
-val BACKUP_FOLDER_KEYS = setOf(BACKUP_FOLDER, BACKUP_FOLDER_NAME, BACKUP_FOLDER_SAVED)
+/** The key the folder's copies are encrypted with, itself encrypted by Android Keystore (see FolderKey.kt). */
+const val BACKUP_FOLDER_KEY = "backupFolderKey"
+
+/**
+ * data keys of the folder the automatic backups also go to: access this phone was given and the key it holds, so never
+ * in a backup.
+ */
+val BACKUP_FOLDER_KEYS = setOf(BACKUP_FOLDER, BACKUP_FOLDER_NAME, BACKUP_FOLDER_SAVED, BACKUP_FOLDER_KEY)
 
 /**
  * The readable backup document. [apps]: (label, package, activity) to profile serial of each installed app. [text]

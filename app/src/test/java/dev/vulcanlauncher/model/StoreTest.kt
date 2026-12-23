@@ -624,6 +624,9 @@ class StoreTest {
         assertTrue(PASSING_STATE.containsAll(BACKUP_FOLDER_KEYS))
         assertFalse(restoredKey("data", BACKUP_FOLDER))
         assertTrue(KEPT_ON_RESTORE.getValue("data").containsAll(BACKUP_FOLDER_KEYS))
+        // The folder copies' key too: a backup never carries it, and a restore keeps this phone's (#256).
+        assertTrue(BACKUP_FOLDER_KEY in BACKUP_FOLDER_KEYS)
+        assertFalse(restoredKey("data", BACKUP_FOLDER_KEY))
     }
 
     @Test
