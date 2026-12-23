@@ -23,12 +23,14 @@ import dev.vulcanlauncher.importer.RESTORING_WIDGETS
 import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.editLayout
+import dev.vulcanlauncher.model.fillSlot
 import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.model.itemsFromJson
 import dev.vulcanlauncher.model.itemsToJson
 import dev.vulcanlauncher.model.labelOrder
 import dev.vulcanlauncher.model.matchScore
 import dev.vulcanlauncher.model.restoredWidgets
+import dev.vulcanlauncher.model.spots
 import dev.vulcanlauncher.model.withWidgets
 import dev.vulcanlauncher.ui.legend
 import dev.vulcanlauncher.ui.listItem
@@ -239,18 +241,24 @@ class WidgetFlow(private val a: MainActivity) {
     /** Which widget of each stack shows, by the stack's first widget id; back to the first after a restart. */
     private val stackShown = HashMap<Int, Int>()
 
-    /** The widget a stack shows now (a lone widget's own). */
-    fun shownWidget(item: Item) = item.widgetIds.getOrElse(stackShown[item.widgetId] ?: 0) { item.widgetId }
+    /** The widget a stack shows now (a lone widget's own), or -1 while it shows a spot to add one again. */
+    fun shownWidget(item: Item) =
+        (listOf(item) + item.children).getOrNull(stackShown[item.widgetId] ?: 0)?.widgetId ?: item.widgetId
 
+    /** A widget's stack, or a restored stack's spots (see [restoredWidgets]), one shown at a time. */
     fun stackView(item: Item): View? {
         val shown =
-            item.widgetIds.mapNotNull { id ->
-                widgetView(Item(0, 0, 0, widgetId = id, pad = item.pad, tint = item.tint))?.let { id to it }
+            (listOf(item) + item.children).withIndex().mapNotNull { (n, e) ->
+                when {
+                    e.isWidgetSlot ->
+                        widgetSlotView(e.copy(page = item.page, x = item.x, y = item.y, w = item.w, h = item.h))
+                    else -> widgetView(Item(0, 0, 0, widgetId = e.widgetId, pad = item.pad, tint = item.tint))
+                }?.let { n to it }
             }
         if (shown.size < 2) return shown.firstOrNull()?.second
-        val start = shown.indexOfFirst { it.first == shownWidget(item) }.coerceAtLeast(0)
-        return WidgetStack(a, shown.map { it.second }, start, a.looks.color("labelColor")) {
-            stackShown[item.widgetId] = item.widgetIds.indexOf(shown[it].first)
+        val start = if (item.isWidget) shown.indexOfFirst { it.first == (stackShown[item.widgetId] ?: 0) } else 0
+        return WidgetStack(a, shown.map { it.second }, start.coerceAtLeast(0), a.looks.color("labelColor")) {
+            if (item.isWidget) stackShown[item.widgetId] = shown[it].first
         }
     }
 
@@ -268,7 +276,7 @@ class WidgetFlow(private val a: MainActivity) {
 
     /** Takes the shown widget out of its stack to the first free spot (this page first), as a widget of its own. */
     fun unstack(item: Item) {
-        val id = shownWidget(item)
+        val id = shownWidget(item).takeIf { it != -1 } ?: return // a spot stays in its stack
         val cols = a.looks.cols * a.sub
         val rows = a.looks.rows * a.sub
         // A dock stack counts whole dock columns: on home it takes sub-cells.
@@ -701,7 +709,7 @@ class WidgetFlow(private val a: MainActivity) {
      */
     fun restoreNextWidget() {
         if (!a.store.data.getBoolean(RESTORING_WIDGETS, false)) return
-        val next = a.items.firstOrNull { it.isWidgetSlot && slotKey(it) !in skippedSlots && slotProvider(it) != null }
+        val next = a.items.flatMap { it.spots }.firstOrNull { slotKey(it) !in skippedSlots && slotProvider(it) != null }
         if (next != null) {
             restoreWidget(next)
             return
@@ -729,7 +737,7 @@ class WidgetFlow(private val a: MainActivity) {
      */
     private val skippedSlots = HashSet<String>()
 
-    private fun slotKey(slot: Item) = "${slot.page} ${slot.x} ${slot.y}"
+    private fun slotKey(slot: Item) = "${slot.page} ${slot.x} ${slot.y} ${slot.pkg}/${slot.cls} ${slot.user}"
 
     /** Backed out of a widget's setup screen: drop that widget, keep its spot, and go on to the next one. */
     fun skipWidget() {
@@ -823,13 +831,11 @@ class WidgetFlow(private val a: MainActivity) {
         }
         pendingSlot?.let { slot ->
             pendingSlot = null
-            val i = a.items.indexOfFirst { it.isWidgetSlot && it.page == slot.page && it.x == slot.x && it.y == slot.y }
-            if (i < 0) a.host.deleteAppWidgetId(id)
-            else
-                a.replace(
-                    i,
-                    Item(slot.page, slot.x, slot.y, slot.w, slot.h, widgetId = id, pad = slot.pad, tint = slot.tint),
-                )
+            val i =
+                a.items.indexOfFirst {
+                    it.page == slot.page && it.x == slot.x && it.y == slot.y && it.fillSlot(slot, id) != null
+                }
+            if (i < 0) a.host.deleteAppWidgetId(id) else a.replace(i, a.items[i].fillSlot(slot, id)!!)
             restoreNextWidget()
             return
         }

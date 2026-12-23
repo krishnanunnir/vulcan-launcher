@@ -2079,7 +2079,8 @@ class MainActivity : VulcanActivity() {
     fun itemView(item: Item, style: IconStyle, badge: BadgeStyle = badgeStyle()): View? {
         if (item.isWidget)
             return if (item.children.isEmpty()) widgetFlow.widgetView(item) else widgetFlow.stackView(item)
-        if (item.isWidgetSlot) return widgetFlow.widgetSlotView(item)
+        if (item.isWidgetSlot)
+            return if (item.children.isEmpty()) widgetFlow.widgetSlotView(item) else widgetFlow.stackView(item)
         if (item.isClock) return clockView()
         val (label, icon) = resolve(item) ?: return null
         val key =
