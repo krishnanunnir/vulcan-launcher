@@ -1,5 +1,6 @@
 package dev.vulcanlauncher
 
+import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.drawable.GradientDrawable
@@ -52,6 +53,7 @@ import dev.vulcanlauncher.model.Reload
 import dev.vulcanlauncher.model.SEARCH_GROUP
 import dev.vulcanlauncher.model.SECTIONS
 import dev.vulcanlauncher.model.TABS_GROUP
+import dev.vulcanlauncher.model.WrongPassphraseException
 import dev.vulcanlauncher.model.actionName
 import dev.vulcanlauncher.model.choiceName
 import dev.vulcanlauncher.model.choiceValueName
@@ -60,10 +62,12 @@ import dev.vulcanlauncher.model.groupsFromJson
 import dev.vulcanlauncher.model.groupsToJson
 import dev.vulcanlauncher.model.importedLayout
 import dev.vulcanlauncher.model.isDock
+import dev.vulcanlauncher.model.isEncryptedBackup
 import dev.vulcanlauncher.model.isSchedule
 import dev.vulcanlauncher.model.mergedGroups
 import dev.vulcanlauncher.model.missingApps
 import dev.vulcanlauncher.model.name
+import dev.vulcanlauncher.model.openBackup
 import dev.vulcanlauncher.model.scheduleName
 import dev.vulcanlauncher.settings.COLORS
 import dev.vulcanlauncher.settings.CONTRIBUTORS_PAGE
@@ -121,6 +125,7 @@ import dev.vulcanlauncher.settings.tabsPage
 import dev.vulcanlauncher.ui.PANEL_RADIUS
 import dev.vulcanlauncher.ui.PANEL_REST
 import dev.vulcanlauncher.ui.Toggle
+import dev.vulcanlauncher.ui.field
 import dev.vulcanlauncher.ui.housing
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.legend
@@ -1131,15 +1136,78 @@ private fun SettingsActivity.openBackup(name: String, fileName: String) {
         .start()
 }
 
-/** Restores a backup or applies an older style file, then [restart] rebuilds home. */
+/**
+ * Restores a backup or applies an older style file, then [restart] rebuilds home. A backup encrypted with a passphrase
+ * (a backup folder's copy, #256) asks for it first.
+ */
 fun VulcanActivity.restoreBackup(uri: android.net.Uri, restart: () -> Unit) {
     runCatching {
         val stream = contentResolver.openInputStream(uri) ?: throw java.io.IOException("Could not open file")
-        store.import(
-            stream.use { it.readAtMost(MAX_BACKUP_BYTES, getString(R.string.backup_too_large)) }.decodeToString(),
-            home.repo::mainActivity,
-        )
+        stream.use { it.readAtMost(MAX_BACKUP_BYTES, getString(R.string.backup_too_large)) }.decodeToString()
     }
+        .onSuccess { text ->
+            if (isEncryptedBackup(text)) askPassphrase(text, restart) else importBackup(text, restart)
+        }
+        .onFailure { toast(R.string.restore_failed, it.message) }
+}
+
+/** Asks for the passphrase of encrypted backup [text]; a wrong one says so and lets the user try again. */
+private fun VulcanActivity.askPassphrase(text: String, restart: () -> Unit) {
+    val input =
+        field("", getString(R.string.backup_passphrase)).apply {
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+    val box =
+        android.widget.FrameLayout(this).apply {
+            val p = (24 * dp).toInt()
+            setPadding(p, (12 * dp).toInt(), p, (4 * dp).toInt())
+            addView(input, android.widget.FrameLayout.LayoutParams(-1, -2))
+        }
+    val d =
+        dialog()
+            .setTitle(R.string.restore_encrypted_title)
+            .setMessage(R.string.restore_encrypted_message)
+            .setView(box)
+            .setPositiveButton(R.string.restore, null)
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    val ok = d.getButton(AlertDialog.BUTTON_POSITIVE)
+    ok.setOnClickListener {
+        val pass = CharArray(input.length()).also { input.text.getChars(0, input.length(), it, 0) }
+        if (pass.isEmpty()) return@setOnClickListener
+        ok.isEnabled = false
+        input.error = null
+        d.setMessage(getString(R.string.restore_encrypted_opening))
+        Thread {
+            val opened = runCatching { openBackup(text, pass) }
+            pass.fill(' ')
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                opened
+                    .onSuccess {
+                        d.dismiss()
+                        importBackup(it, restart)
+                    }
+                    .onFailure { e ->
+                        if (e is WrongPassphraseException) {
+                            ok.isEnabled = true
+                            d.setMessage(getString(R.string.restore_encrypted_message))
+                            input.error = getString(R.string.backup_passphrase_wrong)
+                            input.selectAll()
+                        } else {
+                            d.dismiss()
+                            toast(R.string.restore_failed, e.message)
+                        }
+                    }
+            }
+        }
+            .start()
+    }
+}
+
+/** Puts backup [text] in place of the current setup, then [restart] rebuilds home. */
+private fun VulcanActivity.importBackup(text: String, restart: () -> Unit) {
+    runCatching { store.import(text, home.repo::mainActivity) }
         .onSuccess { result ->
             if (result.rejected.isNotEmpty()) toast(R.string.skipped_settings, result.rejected.joinToString())
             // Widget IDs belong to the install that made them; drop the ones this install doesn't own.

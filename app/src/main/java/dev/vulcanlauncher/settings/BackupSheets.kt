@@ -463,6 +463,8 @@ private fun SettingsActivity.confirmRestoreAuto(file: File, saved: String, onRes
 private fun SettingsActivity.showBackupFolderSheet() {
     val autos = store.autoBackups.filter { it.exists() }
     val (fState, fName, fSaved) = folderState()
+    val encrypted = store.backupFolderEncrypted
+    val keyLost = encrypted && store.backupFolderKeyLost
     var sheetDlg: AlertDialog? = null
 
     val phoneNode =
@@ -558,7 +560,14 @@ private fun SettingsActivity.showBackupFolderSheet() {
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(0, (8 * dp).roundToInt(), 0, 0)
                     addView(
-                        text(getString(R.string.backup_folder_stage_note), 11f, m3.onSurfaceVariant),
+                        text(
+                            getString(
+                                if (encrypted) R.string.backup_folder_stage_note_encrypted
+                                else R.string.backup_folder_stage_note
+                            ),
+                            11f,
+                            m3.onSurfaceVariant,
+                        ),
                         LinearLayout.LayoutParams(0, -2, 1f),
                     )
                     addView(
@@ -596,15 +605,47 @@ private fun SettingsActivity.showBackupFolderSheet() {
                     pickFolder()
                 },
                 actionPillRow(
-                    title = getString(R.string.backup_folder_stop_title),
-                    summary = getString(R.string.backup_folder_stop_info, fName),
-                    pill = getString(R.string.backup_folder_stop),
-                ) {
-                    store.setBackupFolder(null)
-                    sheetDlg?.dismiss()
-                    refresh()
-                },
-            )
+                        title = getString(R.string.backup_encrypt_title),
+                        summary =
+                            getString(
+                                when {
+                                    keyLost -> R.string.backup_encrypt_lost_info
+                                    encrypted -> R.string.backup_encrypt_on_info
+                                    else -> R.string.backup_encrypt_off_info
+                                }
+                            ),
+                        pill =
+                            getString(
+                                if (encrypted && !keyLost) R.string.backup_action_change else R.string.backup_action_set
+                            ),
+                        accentPill = keyLost,
+                    ) {
+                        sheetDlg?.dismiss()
+                        askFolderPassphrase()
+                    }
+                    .apply { if (keyLost) tintRowSummary(m3.error) },
+            ) +
+                listOfNotNull(
+                    if (!encrypted) null
+                    else
+                        actionPillRow(
+                            title = getString(R.string.backup_encrypt_stop_title),
+                            summary = getString(R.string.backup_encrypt_stop_info),
+                            pill = getString(R.string.backup_folder_stop),
+                        ) {
+                            sheetDlg?.dismiss()
+                            confirmStopEncrypting(fName.orEmpty())
+                        },
+                    actionPillRow(
+                        title = getString(R.string.backup_folder_stop_title),
+                        summary = getString(R.string.backup_folder_stop_info, fName),
+                        pill = getString(R.string.backup_folder_stop),
+                    ) {
+                        store.setBackupFolder(null)
+                        sheetDlg?.dismiss()
+                        refresh()
+                    },
+                )
         }
 
     val root =
@@ -617,6 +658,89 @@ private fun SettingsActivity.showBackupFolderSheet() {
             )
         }
     sheetDlg = compositeSheet(R.string.backup_folder_title, root, staged = false)
+}
+
+/**
+ * Asks for a new passphrase (twice) for the backup folder's copies, then writes them again encrypted with it (#256).
+ * Deriving the key takes about a second, so it runs off the UI thread.
+ */
+private fun SettingsActivity.askFolderPassphrase() {
+    fun passField(hint: Int) =
+        field("", getString(hint)).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+    val first = passField(R.string.backup_passphrase)
+    val again = passField(R.string.backup_passphrase_again)
+    val box =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val p = (24 * dp).roundToInt()
+            setPadding(p, (12 * dp).roundToInt(), p, (4 * dp).roundToInt())
+            addView(first, LinearLayout.LayoutParams(-1, -2))
+            addView(again, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (12 * dp).roundToInt() })
+        }
+    val d =
+        dialog()
+            .setTitle(R.string.backup_encrypt_title)
+            .setMessage(R.string.backup_encrypt_message)
+            .setView(box)
+            .setPositiveButton(R.string.save, null)
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    d.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    val save = d.getButton(AlertDialog.BUTTON_POSITIVE)
+    save.setOnClickListener {
+        fun chars(f: android.widget.EditText) = CharArray(f.length()).also { f.text.getChars(0, f.length(), it, 0) }
+        val pass = chars(first)
+        val repeat = chars(again)
+        val problem =
+            when {
+                pass.size < 8 -> R.string.backup_passphrase_short
+                !pass.contentEquals(repeat) -> R.string.backup_passphrase_mismatch
+                else -> null
+            }
+        repeat.fill(' ')
+        if (problem != null) {
+            pass.fill(' ')
+            (if (problem == R.string.backup_passphrase_short) first else again).error = getString(problem)
+            return@setOnClickListener
+        }
+        save.isEnabled = false
+        d.setMessage(getString(R.string.backup_encrypt_saving))
+        Thread {
+            val set = runCatching { store.setBackupPassphrase(pass) }
+            pass.fill(' ')
+            val ok = set.isSuccess && store.copyAutoBackupsToFolder()
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                d.dismiss()
+                toast(if (ok) R.string.backup_encrypt_saved else R.string.backup_folder_failed)
+                refresh()
+            }
+        }
+            .start()
+    }
+}
+
+/** Confirms, then writes the backup folder's copies plain again from now on. */
+private fun SettingsActivity.confirmStopEncrypting(folder: String) {
+    dialog()
+        .setTitle(R.string.backup_encrypt_stop_title)
+        .setMessage(getString(R.string.backup_encrypt_stop_confirm, folder))
+        .setNegativeButton(R.string.cancel, null)
+        .setPositiveButton(R.string.backup_folder_stop) { _, _ ->
+            Thread {
+                store.setBackupPassphrase(null)
+                val ok = store.copyAutoBackupsToFolder()
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    toast(if (ok) R.string.backup_folder_saved else R.string.backup_folder_failed)
+                    refresh()
+                }
+            }
+                .start()
+        }
+        .show()
 }
 
 // ---- Sheet 3: Save a backup ----
