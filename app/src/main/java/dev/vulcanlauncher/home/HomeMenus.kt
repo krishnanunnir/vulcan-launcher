@@ -184,7 +184,7 @@ class HomeMenus(private val a: MainActivity) {
                         }
                             .onFailure { a.toast(R.string.cant_open, widget!!.loadLabel(a.packageManager)) }
                     }
-                if (!locked && item.isWidget && item.children.isNotEmpty())
+                if (!locked && item.isWidget && item.children.isNotEmpty() && a.widgetFlow.shownWidget(item) != -1)
                     tile("widgets", a.getString(R.string.unstack)) { a.widgetFlow.unstack(item) }
                 if (!locked && item.isWidget) {
                     tile("padding", a.getString(R.string.widget_padding)) { a.padWidget(item) }

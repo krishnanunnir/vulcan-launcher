@@ -83,21 +83,78 @@ data class Item(
 
     /** A widget's ids, the rest of its stack included (in [children]); none for anything else. */
     val widgetIds
-        get() = if (isWidget) listOf(widgetId) + children.map { it.widgetId } else emptyList()
+        get() = if (isWidget) listOf(widgetId) + children.filter { it.isWidget }.map { it.widgetId } else emptyList()
+}
+
+/**
+ * The spots this item holds that add a widget again, its own and its stack's, each at the item's place (as a restore
+ * leaves them: see [restoredWidgets]). None for anything else.
+ */
+val Item.spots: List<Item>
+    get() =
+        (if (isWidgetSlot) listOf(copy(children = emptyList())) else emptyList()) +
+            (if (isWidget || isWidgetSlot) children.filter { it.isWidgetSlot } else emptyList()).map {
+                it.copy(page = page, x = x, y = y, w = w, h = h)
+            }
+
+/**
+ * This item with [id], a new widget from [slot]'s provider, in place of the first of its [spots] that adds that widget:
+ * its own spot, or one in its stack. Null when it has no such spot.
+ */
+fun Item.fillSlot(slot: Item, id: Int): Item? {
+    fun adds(s: Item) = s.isWidgetSlot && s.pkg == slot.pkg && s.cls == slot.cls && s.user == slot.user
+    if (adds(this)) return Item(page, x, y, w, h, widgetId = id, children = children, pad = pad, tint = tint)
+    val n = children.indexOfFirst(::adds).takeIf { it >= 0 && (isWidget || isWidgetSlot) } ?: return null
+    val rest = children.filterIndexed { i, _ -> i != n }
+    val added = Item(0, 0, 0, widgetId = id, pad = children[n].pad, tint = children[n].tint)
+    // A stack's widgets come first, then its spots; on a spot's own stack, the first widget added fronts it.
+    return if (isWidget) copy(children = rest.filter { it.isWidget } + added + rest.filter { it.isWidgetSlot })
+    else
+        Item(
+            page,
+            x,
+            y,
+            w,
+            h,
+            widgetId = id,
+            children = listOf(copy(page = 0, x = 0, y = 0, w = 1, h = 1, children = emptyList())) + rest,
+            pad = pad,
+            tint = tint,
+        )
 }
 
 /**
  * This widget holding the stack [ids] (the first one fronts it in the layout), or null when none are left. A widget in
- * [known] keeps its own entry, so its padding and colour come back when it leaves the stack.
+ * [known] keeps its own entry, so its padding and colour come back when it leaves the stack. The spots in [known] stay
+ * in the stack after its widgets; with no widget left, the first of them fronts it.
  */
-fun Item.withWidgets(ids: List<Int>, known: List<Item> = children): Item? =
-    ids.firstOrNull()?.let {
+fun Item.withWidgets(ids: List<Int>, known: List<Item> = children): Item? {
+    val spots = known.filter { it.isWidgetSlot }
+    return ids.firstOrNull()?.let {
         copy(
             widgetId = it,
             children =
-                ids.drop(1).map { id -> known.firstOrNull { k -> k.widgetId == id } ?: Item(0, 0, 0, widgetId = id) },
+                ids.drop(1).map { id -> known.firstOrNull { k -> k.widgetId == id } ?: Item(0, 0, 0, widgetId = id) } +
+                    spots,
         )
     }
+        ?: spots.firstOrNull()?.let { s ->
+            Item(
+                page,
+                x,
+                y,
+                w,
+                h,
+                s.pkg,
+                s.cls,
+                user = s.user,
+                action = WIDGET_SLOT,
+                children = spots.drop(1),
+                pad = s.pad,
+                tint = s.tint,
+            )
+        }
+}
 
 /** A widget (and its stack) as entries in another stack, each with its own padding and colour. */
 val Item.stacked
@@ -112,41 +169,26 @@ fun keepWidgets(items: List<Item>, valid: (Int) -> Boolean): List<Item> = items.
  * A restored layout's widgets. An ID [provider] ("pkg/cls", null when gone) still knows stays, and the front one only
  * as the widget the backup noted (IDs are small numbers; another phone's can name a different widget here). A widget
  * left with none, whose noted provider [canAdd] takes, becomes a spot to add it again: an import or reset freed its ID.
+ * In a stack, each such widget becomes a spot of its own in the stack, so the whole stack can be added again.
  */
 fun restoredWidgets(items: List<Item>, provider: (Int) -> String?, canAdd: (Item) -> Boolean): List<Item> =
     items.mapNotNull { i ->
         if (!i.isWidget) return@mapNotNull i
-        val notedById =
-            (listOf(i) + i.children).associate { w ->
-                w.widgetId to (if (w.pkg.isEmpty()) null else "${w.pkg}/${w.cls}")
-            }
-        val noted = notedById[i.widgetId]
-        val frontMismatch = noted != null && provider(i.widgetId).let { it != null && it != noted }
-        val ids =
-            i.widgetIds.filter { id ->
-                val actual = provider(id) ?: return@filter false
-                val expected = notedById[id]
-                if (expected != null) actual == expected else !frontMismatch
-            }
-        // ponytail: a stack whose IDs are all gone comes back as its front widget's spot only; note each one's provider
-        // if missed
-        i.copy(pkg = "", cls = "", user = 0).withWidgets(ids)
-            ?: Item(
-                    i.page,
-                    i.x,
-                    i.y,
-                    i.w,
-                    i.h,
-                    i.pkg,
-                    i.cls,
-                    user = i.user,
-                    action = WIDGET_SLOT,
-                    pad = i.pad,
-                    tint = i.tint,
-                )
-                .takeIf {
-                    noted != null && canAdd(it)
-                }
+        fun noted(w: Item) = if (w.pkg.isEmpty()) null else "${w.pkg}/${w.cls}"
+        val frontMismatch = noted(i) != null && provider(i.widgetId).let { it != null && it != noted(i) }
+        fun stays(w: Item): Boolean {
+            if (!w.isWidget) return false
+            val actual = provider(w.widgetId) ?: return false
+            val expected = noted(w)
+            return if (expected != null) actual == expected else !frontMismatch
+        }
+        val (kept, gone) = (listOf(i) + i.children).partition(::stays)
+        val spots = gone.mapNotNull { w ->
+            Item(0, 0, 0, pkg = w.pkg, cls = w.cls, user = w.user, action = WIDGET_SLOT, pad = w.pad, tint = w.tint)
+                .takeIf { noted(w) != null && canAdd(it) }
+        }
+        i.copy(pkg = "", cls = "", user = 0, children = emptyList())
+            .withWidgets(kept.map { it.widgetId }, i.children.filter { it.isWidget } + spots)
     }
 
 fun appKey(pkg: String, cls: String, user: Long) = "$pkg/$cls/$user"

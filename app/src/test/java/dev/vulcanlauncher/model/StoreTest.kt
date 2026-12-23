@@ -190,9 +190,10 @@ class StoreTest {
             emptyList<Item>(),
             restore(listOf(Item(0, 0, 0, pkg = "p", cls = "W", widgetId = 5)), canAdd = false),
         )
-        // A stack keeps what's left of it.
+        // A stack keeps what's left of it, and the widget it lost comes back as a spot in it.
         val stack = Item(0, 0, 0, pkg = "p", cls = "W", widgetId = 5).withWidgets(listOf(5, 8))!!
         assertEquals(listOf(8), restore(listOf(stack))[0].widgetIds)
+        assertEquals(listOf("p/W"), restore(listOf(stack))[0].spots.map { "${it.pkg}/${it.cls}" })
         // A cross-device stack with mismatched child providers does not adopt foreign widgets.
         val foreignStack =
             Item(
@@ -205,6 +206,63 @@ class StoreTest {
                 children = listOf(Item(0, 0, 0, pkg = "r", cls = "Z", widgetId = 7)),
             )
         assertEquals(WIDGET_SLOT, restore(listOf(foreignStack))[0].action)
+    }
+
+    @Test
+    fun restoredStacksComeBackSpotBySpot() {
+        // A stack of three whose IDs are all gone (#293): one spot fronts it, the other two stay stacked behind it.
+        val backup =
+            Item(
+                1,
+                2,
+                3,
+                4,
+                2,
+                pkg = "p",
+                cls = "W",
+                widgetId = 5,
+                children =
+                    listOf(
+                        Item(0, 0, 0, pkg = "p", cls = "W", widgetId = 6, pad = 0),
+                        Item(0, 0, 0, pkg = "q", cls = "V", user = 10, widgetId = 7),
+                    ),
+            )
+        val spots = restoredWidgets(listOf(backup), { null }) { true }.single()
+        assertEquals(WIDGET_SLOT, spots.action)
+        assertEquals(emptyList<Int>(), spots.widgetIds)
+        assertEquals(listOf("p/W", "p/W", "q/V"), spots.spots.map { "${it.pkg}/${it.cls}" })
+        // Each spot is at the stack's place, with its widget's own profile and padding.
+        assertEquals(listOf(Item(1, 2, 3, 4, 2)), spots.spots.map { Item(it.page, it.x, it.y, it.w, it.h) }.distinct())
+        assertEquals(listOf(0L, 0L, 10L), spots.spots.map { it.user })
+        assertEquals(listOf(-1, 0, -1), spots.spots.map { it.pad })
+        // A spot whose app can't add it is dropped, as a lone one is.
+        assertEquals(
+            2,
+            restoredWidgets(listOf(backup), { null }) { it.pkg == "p" }.single().spots.size,
+        )
+        // Adding them one by one rebuilds the stack in place: widgets first, then the spots still to add.
+        val q = spots.spots[2]
+        val one = spots.fillSlot(spots.spots[0], 20)!!
+        assertEquals(listOf(20), one.widgetIds)
+        assertEquals(Item(1, 2, 3, 4, 2), Item(one.page, one.x, one.y, one.w, one.h))
+        val two = one.fillSlot(q, 21)!!
+        assertEquals(listOf(20, 21), two.widgetIds)
+        assertEquals(listOf("p/W"), two.spots.map { "${it.pkg}/${it.cls}" })
+        val three = two.fillSlot(two.spots[0], 22)!!
+        assertEquals(listOf(20, 21, 22), three.widgetIds)
+        assertEquals(emptyList<Item>(), three.spots)
+        assertEquals(0, three.children.last().pad) // the widget added keeps its own padding for when it leaves
+        // A spot behind the front one, added first, fronts the stack; the front spot waits behind it.
+        val back = spots.fillSlot(q, 30)!!
+        assertEquals(listOf(30), back.widgetIds)
+        assertEquals(listOf("p/W", "p/W"), back.spots.map { "${it.pkg}/${it.cls}" })
+        // Nothing to fill for a widget it doesn't hold.
+        assertEquals(null, spots.fillSlot(Item(0, 0, 0, pkg = "r", cls = "Z", action = WIDGET_SLOT), 40))
+        // The spots survive the sweep of dead widget IDs, and a backup of the half-rebuilt stack.
+        assertEquals(two.spots, keepWidgets(listOf(two)) { true }.single().spots)
+        assertEquals(listOf("p/W"), keepWidgets(listOf(two)) { false }.single().spots.map { "${it.pkg}/${it.cls}" })
+        assertEquals(listOf(two), itemsFromJson(itemsToJson(listOf(two))))
+        assertEquals(two.spots, restoredWidgets(listOf(two), { "x/Y" }) { true }.single().spots)
     }
 
     @Test
