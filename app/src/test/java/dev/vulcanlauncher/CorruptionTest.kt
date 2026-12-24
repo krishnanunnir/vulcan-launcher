@@ -13,16 +13,21 @@ import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.MAX_CELL
 import dev.vulcanlauncher.model.WORK_AT
+import dev.vulcanlauncher.model.bookmarksFromJson
 import dev.vulcanlauncher.model.dataTypeFixes
 import dev.vulcanlauncher.model.dataValue
 import dev.vulcanlauncher.model.decodeBackup
 import dev.vulcanlauncher.model.decodeLayout
 import dev.vulcanlauncher.model.groupsFromJson
+import dev.vulcanlauncher.model.historyFromJson
 import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.model.itemsToJson
 import dev.vulcanlauncher.model.layoutIn
 import dev.vulcanlauncher.model.name
+import dev.vulcanlauncher.model.nicknamesFromJson
+import dev.vulcanlauncher.model.notesFromJson
 import dev.vulcanlauncher.model.readableBackup
+import dev.vulcanlauncher.model.searchConfigFromJson
 import kotlin.random.Random
 import org.json.JSONArray
 import org.json.JSONObject
@@ -347,5 +352,23 @@ class CorruptionTest {
         val decoded = decodeBackup(raw)
         assertTrue("BOM backup should decode cleanly: ${decoded.dropped}", decoded.value != null)
         assertEquals("5", decoded.value!!.first["looks"]?.get("cols"))
+    }
+
+    @Test
+    fun corruptedSearchDataNeverThrows() {
+        val r = Random(9)
+        val cfgSample =
+            """{"engineOrder":["google","yt"],"enabled":{"reddit":false},"customEngines":[{"id":"custom:1","name":"GH","url":"https://github.com/search?q=%s","aliases":["gh"]}],"suffixAliases":true}"""
+        val nickSample = """[{"target":"a/A/0","kind":"app","label":"App","nicknames":["x"],"trigger":"go"}]"""
+        val bmSample = """[{"id":"b1","title":"Site","url":"https://example.com","folder":"Dev"}]"""
+        val noteSample = """[{"id":"n1","title":"T","body":"B","updatedAt":123}]"""
+        val histSample = """[{"kind":"query","value":"maps","label":"maps","ts":123}]"""
+        repeat(1000) {
+            searchConfigFromJson(corrupt(cfgSample, r))
+            nicknamesFromJson(corrupt(nickSample, r))
+            bookmarksFromJson(corrupt(bmSample, r))
+            notesFromJson(corrupt(noteSample, r))
+            historyFromJson(corrupt(histSample, r))
+        }
     }
 }

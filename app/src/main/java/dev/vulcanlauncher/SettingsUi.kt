@@ -68,6 +68,9 @@ import dev.vulcanlauncher.model.scheduleName
 import dev.vulcanlauncher.settings.COLORS
 import dev.vulcanlauncher.settings.CONTRIBUTORS_PAGE
 import dev.vulcanlauncher.settings.ICON_PACK_PAGE
+import dev.vulcanlauncher.settings.SEARCH_ALIASES_PAGE
+import dev.vulcanlauncher.settings.SEARCH_ENGINES_PAGE
+import dev.vulcanlauncher.settings.SEARCH_NOTES_PAGE
 import dev.vulcanlauncher.settings.backupPage
 import dev.vulcanlauncher.settings.badgesPage
 import dev.vulcanlauncher.settings.colorsLink
@@ -105,6 +108,7 @@ import dev.vulcanlauncher.settings.homeTransitionRow
 import dev.vulcanlauncher.settings.homeWallpaperScrollRow
 import dev.vulcanlauncher.settings.homeWidgetFrameRow
 import dev.vulcanlauncher.settings.iconPackPage
+import dev.vulcanlauncher.settings.importBookmarksHtml
 import dev.vulcanlauncher.settings.lookAppAnimRow
 import dev.vulcanlauncher.settings.lookIconPackRow
 import dev.vulcanlauncher.settings.lookIconShapeRow
@@ -114,7 +118,13 @@ import dev.vulcanlauncher.settings.nowPage
 import dev.vulcanlauncher.settings.pickTheme
 import dev.vulcanlauncher.settings.popupItemsRow
 import dev.vulcanlauncher.settings.popupStyleRow
+import dev.vulcanlauncher.settings.searchAliasesLink
+import dev.vulcanlauncher.settings.searchAliasesPage
 import dev.vulcanlauncher.settings.searchEngineRow
+import dev.vulcanlauncher.settings.searchEnginesLink
+import dev.vulcanlauncher.settings.searchEnginesPage
+import dev.vulcanlauncher.settings.searchNotesLink
+import dev.vulcanlauncher.settings.searchNotesPage
 import dev.vulcanlauncher.settings.sheetToggle
 import dev.vulcanlauncher.settings.tabsLink
 import dev.vulcanlauncher.settings.tabsPage
@@ -160,6 +170,9 @@ private val PARENT =
         DOCK_GROUP to HOME,
         TABS_GROUP to DRAWER,
         DRAWER_FOLDERS to DRAWER,
+        SEARCH_ENGINES_PAGE to SEARCH_GROUP,
+        SEARCH_ALIASES_PAGE to SEARCH_GROUP,
+        SEARCH_NOTES_PAGE to SEARCH_GROUP,
     )
 
 private fun depth(page: String) =
@@ -411,6 +424,7 @@ class SettingsActivity : VulcanActivity() {
                     h.showImport(it)
                     finish()
                 }
+            MainActivity.REQ_IMPORT_BOOKMARKS -> importBookmarksHtml(uri)
         }
     }
 }
@@ -439,6 +453,9 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
         TABS_GROUP -> tabsPage(list)
         DRAWER_FOLDERS -> foldersPage(list)
         CONTRIBUTORS_PAGE -> contributorsPage(list)
+        SEARCH_ENGINES_PAGE -> searchEnginesPage(list)
+        SEARCH_ALIASES_PAGE -> searchAliasesPage(list)
+        SEARCH_NOTES_PAGE -> searchNotesPage(list)
         else -> settingsCategory(page, list)
     }
     val maxW = (640 * dp).roundToInt()
@@ -469,6 +486,9 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
                         BACKUP -> R.string.backup_restore
                         PERMISSIONS -> R.string.permissions
                         CONTRIBUTORS_PAGE -> R.string.contributors
+                        SEARCH_ENGINES_PAGE -> R.string.search_engines_page
+                        SEARCH_ALIASES_PAGE -> R.string.search_aliases_page
+                        SEARCH_NOTES_PAGE -> R.string.search_notes_page
                         else -> GROUP_TITLES.getValue(page)
                     },
                 ),
@@ -960,8 +980,11 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
             "popupStyle" -> popupStyleRow()
             "popupItems" -> popupItemsRow()
             "wiggle" -> lookWiggleRow()
-            // Consolidated Search & Gestures rows (SearchNowSheets.kt, GestureSheets.kt)
+            // Consolidated Search & Gestures rows (SearchNowSheets.kt, GestureSheets.kt, SearchSettingsPages.kt)
             "searchEngine" -> searchEngineRow()
+            "@searchEnginesBar" -> searchEnginesLink()
+            "@searchAliases" -> searchAliasesLink()
+            "@searchBookmarksNotes" -> searchNotesLink()
             "homeFirst" -> homeFirstRow()
             "@hidden" ->
                 listItem(

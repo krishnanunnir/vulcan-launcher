@@ -1053,7 +1053,8 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                         "calendarSearch",
                         "hiddenSearch",
                     ),
-                R.string.sec_web_search to listOf("webSearch", "searchEngine"),
+                R.string.sec_web_search to listOf("webSearch", "searchEngine", "@searchEnginesBar"),
+                R.string.sec_search_power to listOf("@searchAliases", "@searchBookmarksNotes"),
             ),
         LOOK to
             listOf(

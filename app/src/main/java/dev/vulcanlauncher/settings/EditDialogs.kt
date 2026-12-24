@@ -16,6 +16,7 @@ import dev.vulcanlauncher.icons.imageIcon
 import dev.vulcanlauncher.icons.loadIconPack
 import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.Item
+import dev.vulcanlauncher.model.NicknameEntry
 import dev.vulcanlauncher.model.NightMode
 import dev.vulcanlauncher.model.actionName
 import dev.vulcanlauncher.model.appKey
@@ -41,6 +42,8 @@ data class ItemEdit(
     val swipeDown: String? = null,
     val nightIcon: String? = null,
     val badge: Boolean? = null,
+    val nicknames: String? = null,
+    val trigger: String? = null,
 )
 
 /**
@@ -63,6 +66,8 @@ fun MainActivity.editDialog(
     var swipeDownV = edit.swipeDown ?: ""
     var nightV = edit.nightIcon ?: ""
     var badgeV = edit.badge ?: true
+    var nickV = edit.nicknames ?: ""
+    var trigV = edit.trigger ?: ""
     val pad = (24 * dp).toInt()
     val box =
         LinearLayout(this).apply {
@@ -163,6 +168,46 @@ fun MainActivity.editDialog(
                     pickIcon(folder, getString(R.string.night_icon_same_option), onNightPicked)
                 },
             )
+        if (edit.nicknames != null) {
+            val summary =
+                listOfNotNull(
+                        nickV.takeIf { it.isNotBlank() }?.let { getString(R.string.search_nickname_summary, it) },
+                        trigV.takeIf { it.isNotBlank() }?.let { getString(R.string.search_trigger_summary, it) },
+                    )
+                    .joinToString(" · ")
+                    .ifEmpty { getString(R.string.search_nickname_none) }
+            rows.addView(
+                listItem(symbol("tag"), getString(R.string.search_edit_nickname), summary) {
+                    val p = (24 * dp).toInt()
+                    val g = (12 * dp).toInt()
+                    val nf = field(nickV, getString(R.string.search_nickname_hint))
+                    val tf = field(trigV, getString(R.string.search_trigger_hint))
+                    val form =
+                        LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                            setPadding(p, g, p, 0)
+                            addView(nf, LinearLayout.LayoutParams(-1, -2))
+                            addView(tf, LinearLayout.LayoutParams(-1, -2).apply { topMargin = g })
+                        }
+                    sheet()
+                        .setTitle(R.string.search_edit_nickname)
+                        .setView(form)
+                        .setPositiveButton(R.string.ok) { _, _ ->
+                            nickV =
+                                nf.text
+                                    .toString()
+                                    .split(',')
+                                    .map { it.trim() }
+                                    .filter { it.isNotEmpty() }
+                                    .joinToString(", ")
+                            trigV = tf.text.toString().trim().lowercase().filter { !it.isWhitespace() }
+                            fillRows()
+                        }
+                        .setNegativeButton(R.string.cancel, null)
+                        .show()
+                },
+            )
+        }
         // Only while badges are on, as there is nothing to hide otherwise.
         if (edit.badge != null && looks.badgeMode().shows) {
             val who = { name.text.toString().trim().ifEmpty { defaultLabel } }
@@ -212,6 +257,8 @@ fun MainActivity.editDialog(
                     swipeDownV.takeIf { edit.swipeDown != null },
                     nightV.takeIf { edit.nightIcon != null },
                     badgeV.takeIf { edit.badge != null },
+                    nickV.takeIf { edit.nicknames != null },
+                    trigV.takeIf { edit.trigger != null },
                 ),
             )
         }
@@ -319,6 +366,7 @@ fun MainActivity.editItem(
 /** Drawer edits apply to the app everywhere it has no home-screen override. */
 fun MainActivity.editApp(app: App) {
     val c = repo.customs.optJSONObject(app.key)
+    val existingNick = store.nicknames().firstOrNull { it.kind == "app" && it.target == app.key }
     editDialog(
         getString(R.string.edit_app),
         ItemEdit(
@@ -326,6 +374,8 @@ fun MainActivity.editApp(app: App) {
             c?.optString("icon") ?: "",
             nightIcon = c?.optString("night") ?: "",
             badge = badgeOn(app.key),
+            nicknames = existingNick?.nicknames?.joinToString(", ").orEmpty(),
+            trigger = existingNick?.trigger.orEmpty(),
         ),
         app.info.label.toString(),
         { ic -> icons.get(app.pkg, app.cls, ic, older = { repo.older(app) }) { app.info.getBadgedIcon(0) } },
@@ -337,6 +387,17 @@ fun MainActivity.editApp(app: App) {
             if (e.nightIcon.isNullOrEmpty()) entry.remove("night") else entry.put("night", e.nightIcon)
             if (e.badge == false) entry.put("badge", false) else entry.remove("badge")
             store.putObj("custom", repo.customs)
+        }
+        if (e.nicknames != null || e.trigger != null) {
+            val nicks = e.nicknames.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+            val trig = e.trigger.orEmpty().trim().lowercase().filter { !it.isWhitespace() }
+            val rest = store.nicknames().filterNot { it.kind == "app" && it.target == app.key }
+            val updated =
+                if (nicks.isEmpty() && trig.isEmpty()) rest
+                else
+                    listOf(NicknameEntry(app.key, "app", e.label.ifEmpty { app.info.label.toString() }, nicks, trig)) +
+                        rest
+            store.saveNicknames(updated)
         }
         repo.loadApps(listOf(app.pkg))
         drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }

@@ -179,6 +179,7 @@ class MainActivity : VulcanActivity() {
         const val REQ_VOICE = 12
         const val REQ_SAVE_APK = 13
         const val REQ_BACKUP_FOLDER = 14
+        const val REQ_IMPORT_BOOKMARKS = 15
         /** The live launcher activity, for the on-device check (androidTest/DeviceCheck). */
         var running: java.lang.ref.WeakReference<MainActivity>? = null
         private val autoBackupWorker =
@@ -1432,8 +1433,14 @@ class MainActivity : VulcanActivity() {
         // Every resume, not only the first: a restyle or memory pressure may have emptied the cache since. Last, so a
         // rebuild above can't drop it with the views it replaced.
         afterLayout(root) { repo.warm { resumed } }
-        // Settings asked for from outside: App info, Vulcan's icon shortcut or a backup opened from another app.
+        // Settings or search asked for from outside: App info, icon shortcuts, backups, QS tile, Assistant or text
+        // share.
         EntryActivity.take()?.let { showSettings(it.page, opened = it.name, openedFile = it.file) }
+        EntryActivity.takeSearch()?.let { req ->
+            if (!welcoming) {
+                if (req.query.isNotEmpty()) drawer.searchFor(req.query) else drawer.show(true)
+            }
+        }
     }
 
     /** Takes [items] from the store, where PinActivity may have added something meanwhile. */
@@ -1585,6 +1592,7 @@ class MainActivity : VulcanActivity() {
             // The welcome (or an import's review) covers home: a panel opened now would sit over it, and Back would
             // step the hidden welcome.
             welcoming -> {}
+            EntryActivity.hasPendingSearch() -> {}
             homeMenus.menu != null -> homeMenus.closeMenu()
             overlay != null -> closeOverlay()
             drawerOrNull?.visible == true -> drawerOrNull?.hide()

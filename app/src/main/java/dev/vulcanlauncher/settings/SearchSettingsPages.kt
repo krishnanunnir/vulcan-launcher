@@ -1,0 +1,678 @@
+package dev.vulcanlauncher.settings
+
+import android.app.AlertDialog
+import android.content.Intent
+import android.net.Uri
+import android.text.InputType
+import android.view.Gravity
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import dev.vulcanlauncher.MainActivity
+import dev.vulcanlauncher.R
+import dev.vulcanlauncher.SettingsActivity
+import dev.vulcanlauncher.drawer.installedBrowsers
+import dev.vulcanlauncher.importer.readAtMost
+import dev.vulcanlauncher.model.BookmarkItem
+import dev.vulcanlauncher.model.CustomSearchEngine
+import dev.vulcanlauncher.model.NicknameEntry
+import dev.vulcanlauncher.model.NoteItem
+import dev.vulcanlauncher.model.SEARCH_ENGINES
+import dev.vulcanlauncher.model.SearchConfig
+import dev.vulcanlauncher.model.SearchEngineDef
+import dev.vulcanlauncher.model.SearchScope
+import dev.vulcanlauncher.model.mergeBookmarks
+import dev.vulcanlauncher.model.normalizeEngineTemplate
+import dev.vulcanlauncher.model.normalizeUrlInput
+import dev.vulcanlauncher.model.parseChromeBookmarksHtml
+import dev.vulcanlauncher.model.urlLabel
+import dev.vulcanlauncher.panel
+import dev.vulcanlauncher.showPage
+import dev.vulcanlauncher.ui.Toggle
+import dev.vulcanlauncher.ui.field
+import dev.vulcanlauncher.ui.listItem
+import dev.vulcanlauncher.ui.pickList
+import dev.vulcanlauncher.ui.readAsSwitch
+import dev.vulcanlauncher.ui.rounded
+import dev.vulcanlauncher.ui.symbol
+import dev.vulcanlauncher.ui.text
+import kotlin.math.roundToInt
+
+/** Settings subpages under Search (Pattern #12 tonal icon-well CRUD subpages). */
+const val SEARCH_ENGINES_PAGE = "SearchEngines"
+const val SEARCH_ALIASES_PAGE = "SearchAliases"
+const val SEARCH_NOTES_PAGE = "SearchBookmarksNotes"
+
+private const val MAX_BOOKMARKS_HTML_BYTES = 4L * 1024L * 1024L
+
+fun SettingsActivity.searchEnginesLink() =
+    listItem(
+        symbol("globe", m3.onPrimaryContainer),
+        getString(R.string.search_engines_page),
+        getString(R.string.search_engines_page_info),
+        tonalIcon = true,
+    ) {
+        showPage(SEARCH_ENGINES_PAGE)
+    }
+
+fun SettingsActivity.searchAliasesLink() =
+    listItem(
+        symbol("tag", m3.onPrimaryContainer),
+        getString(R.string.search_aliases_page),
+        getString(R.string.search_aliases_page_info),
+        tonalIcon = true,
+    ) {
+        showPage(SEARCH_ALIASES_PAGE)
+    }
+
+fun SettingsActivity.searchNotesLink() =
+    listItem(
+        symbol("bookmark", m3.onPrimaryContainer),
+        getString(R.string.search_notes_page),
+        getString(R.string.search_notes_page_info),
+        tonalIcon = true,
+    ) {
+        showPage(SEARCH_NOTES_PAGE)
+    }
+
+private fun SettingsActivity.saveSearchConfigAndRefresh(config: SearchConfig) {
+    store.saveSearchConfig(config)
+    MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.drawerOrNull?.invalidate()
+    refresh()
+}
+
+private fun SettingsActivity.primaryEngineKey(): String {
+    val cur = looks.str("searchEngine")
+    return if (cur in SEARCH_ENGINES && cur != "browser") cur else "google"
+}
+
+// ---- Subpage 1: Search engines & bar ----
+
+fun SettingsActivity.searchEnginesPage(list: LinearLayout) {
+    val config = store.searchConfig()
+    val primaryId = primaryEngineKey()
+    val all = config.allEngines()
+    val builtins = all.filterNot { it.custom }
+    val customs = config.customEngines
+
+    list.addView(
+        text(getString(R.string.search_engine_bar_info), 13.5f, m3.onSurfaceVariant).apply {
+            setPaddingRelative(
+                (24 * dp).roundToInt(),
+                (8 * dp).roundToInt(),
+                (24 * dp).roundToInt(),
+                (4 * dp).roundToInt(),
+            )
+        },
+    )
+
+    val customRows =
+        customs.map { ce ->
+            val aliasStr =
+                ce.aliases
+                    .takeIf { it.isNotEmpty() }
+                    ?.let { getString(R.string.search_engine_aliases_label, it.joinToString(", ")) }
+                    ?: getString(R.string.search_engine_no_aliases)
+            listItem(symbol("globe"), ce.name, "${urlLabel(ce.urlTemplate)} · $aliasStr") {
+                editCustomEngineSheet(config, ce)
+            }
+        } +
+            listOf(
+                listItem(
+                    symbol("add", m3.onPrimaryContainer),
+                    getString(R.string.search_add_engine),
+                    tonalIcon = true,
+                ) {
+                    editCustomEngineSheet(config, null)
+                },
+            )
+    panel(list, getString(R.string.sec_search_engines_custom), customRows)
+
+    val builtinRows = builtins.mapIndexed { idx, eng ->
+        val on = config.isEnabled(eng, primaryId)
+        val aliases = config.aliasesOf(eng)
+        val summary =
+            if (aliases.isEmpty()) getString(R.string.search_engine_no_aliases)
+            else getString(R.string.search_engine_aliases_label, aliases.joinToString(", "))
+        val toggle = Toggle(this, on)
+        toggle.setOnClickListener {
+            toggle.checked = !toggle.checked
+            val next = config.copy(enabledOverrides = config.enabledOverrides + (eng.id to toggle.checked))
+            saveSearchConfigAndRefresh(next)
+        }
+        listItem(symbol(eng.symbol), eng.name, summary, trailing = toggle) {
+            engineOptionsSheet(config, eng, builtins, idx)
+        }
+    }
+    panel(list, getString(R.string.sec_search_engines_builtin), builtinRows)
+}
+
+private fun SettingsActivity.engineOptionsSheet(
+    config: SearchConfig,
+    eng: SearchEngineDef,
+    orderedBuiltins: List<SearchEngineDef>,
+    index: Int,
+) {
+    val actions = ArrayList<Pair<String, () -> Unit>>()
+    actions += getString(R.string.search_engine_edit_aliases) to { editEngineAliasesSheet(config, eng) }
+    if (index > 0) {
+        actions +=
+            getString(R.string.search_engine_move_up) to
+                {
+                    val ids = config.allEngines().map { it.id }.toMutableList()
+                    val cur = ids.indexOf(eng.id)
+                    if (cur > 0) {
+                        ids[cur] = ids[cur - 1].also { ids[cur - 1] = ids[cur] }
+                        saveSearchConfigAndRefresh(config.copy(engineOrder = ids))
+                    }
+                }
+    }
+    if (index < orderedBuiltins.lastIndex) {
+        actions +=
+            getString(R.string.search_engine_move_down) to
+                {
+                    val ids = config.allEngines().map { it.id }.toMutableList()
+                    val cur = ids.indexOf(eng.id)
+                    if (cur in 0 until ids.lastIndex) {
+                        ids[cur] = ids[cur + 1].also { ids[cur + 1] = ids[cur] }
+                        saveSearchConfigAndRefresh(config.copy(engineOrder = ids))
+                    }
+                }
+    }
+    sheet()
+        .setTitle(eng.name)
+        .setItems(actions.map { it.first }.toTypedArray()) { _, i -> actions[i].second() }
+        .setNegativeButton(R.string.cancel, null)
+        .show()
+}
+
+private fun SettingsActivity.editEngineAliasesSheet(config: SearchConfig, eng: SearchEngineDef) {
+    val current = config.aliasesOf(eng).joinToString(", ")
+    val input = field(current, getString(R.string.search_engine_aliases_hint))
+    val box =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val p = (24 * dp).roundToInt()
+            setPadding(p, (12 * dp).roundToInt(), p, 0)
+            addView(input, LinearLayout.LayoutParams(-1, -2))
+        }
+    sheet()
+        .setTitle(eng.name)
+        .setView(box)
+        .setPositiveButton(R.string.save) { _, _ ->
+            val parsed = input.text.toString().split(',', ' ').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+            saveSearchConfigAndRefresh(config.copy(engineAliases = config.engineAliases + (eng.id to parsed)))
+        }
+        .setNegativeButton(R.string.cancel, null)
+        .show()
+}
+
+private fun SettingsActivity.editCustomEngineSheet(config: SearchConfig, existing: CustomSearchEngine?) {
+    val pad = (24 * dp).roundToInt()
+    val gap = (12 * dp).roundToInt()
+    val nameField = field(existing?.name.orEmpty(), getString(R.string.search_engine_name_hint))
+    val urlField =
+        field(existing?.urlTemplate.orEmpty(), getString(R.string.search_engine_url_hint)).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+        }
+    val aliasField =
+        field(existing?.aliases?.joinToString(", ").orEmpty(), getString(R.string.search_engine_aliases_hint))
+    val browsers = installedBrowsers(packageManager)
+    var chosenBrowser = existing?.browserPkg.orEmpty()
+    val browserRow =
+        listItem(
+            symbol("globe"),
+            getString(R.string.search_engine_browser),
+            browsers.firstOrNull { it.first == chosenBrowser }?.second
+                ?: getString(R.string.search_engine_browser_default),
+        ) {
+            val labels = listOf(getString(R.string.search_engine_browser_default)) + browsers.map { it.second }
+            val currentIdx =
+                if (chosenBrowser.isEmpty()) 0
+                else (browsers.indexOfFirst { it.first == chosenBrowser } + 1).coerceAtLeast(0)
+            sheet()
+                .setTitle(R.string.search_engine_browser)
+                .setSingleChoiceItems(labels.toTypedArray(), currentIdx) { d, i ->
+                    chosenBrowser = if (i == 0) "" else browsers[i - 1].first
+                    (((it as LinearLayout).getChildAt(1) as LinearLayout).getChildAt(1) as android.widget.TextView)
+                        .text = labels[i]
+                    d.dismiss()
+                }
+                .show()
+        }
+    val box =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, gap, pad, 0)
+            addView(nameField, LinearLayout.LayoutParams(-1, -2))
+            addView(urlField, LinearLayout.LayoutParams(-1, -2).apply { topMargin = gap })
+            addView(aliasField, LinearLayout.LayoutParams(-1, -2).apply { topMargin = gap })
+            addView(
+                browserRow,
+                LinearLayout.LayoutParams(-1, -2).apply {
+                    topMargin = gap
+                    marginStart = (-16 * dp).roundToInt()
+                    marginEnd = -pad
+                },
+            )
+        }
+    val b =
+        sheet()
+            .setTitle(if (existing == null) R.string.search_add_engine else R.string.search_edit_engine)
+            .setView(ScrollView(this).apply { addView(box) })
+            .setPositiveButton(R.string.save, null)
+            .setNegativeButton(R.string.cancel, null)
+    if (existing != null) {
+        b.setNeutralButton(R.string.remove) { _, _ ->
+            saveSearchConfigAndRefresh(
+                config.copy(customEngines = config.customEngines.filterNot { it.id == existing.id }),
+            )
+        }
+    }
+    val d = b.show()
+    d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        val name = nameField.text.toString().trim()
+        val url = normalizeEngineTemplate(urlField.text.toString())
+        if (name.isEmpty() || url == null) {
+            toast(getString(R.string.engine_custom_invalid))
+            return@setOnClickListener
+        }
+        val aliases =
+            aliasField.text.toString().split(',', ' ').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        val item =
+            CustomSearchEngine(
+                id = existing?.id ?: "custom:${System.currentTimeMillis()}",
+                name = name,
+                urlTemplate = url,
+                aliases = aliases,
+                browserPkg = chosenBrowser,
+            )
+        val updated = config.customEngines.filterNot { existing != null && it.id == existing.id } + item
+        saveSearchConfigAndRefresh(config.copy(customEngines = updated))
+        d.dismiss()
+    }
+}
+
+// ---- Subpage 2: Aliases, nicknames & history ----
+
+fun SettingsActivity.searchAliasesPage(list: LinearLayout) {
+    val config = store.searchConfig()
+    val historyCount = store.searchHistory().size
+
+    fun toggleRow(titleRes: Int, infoRes: Int, checked: Boolean, onToggle: (Boolean) -> Unit): android.view.View {
+        val t = Toggle(this, checked)
+        return listItem(null, getString(titleRes), getString(infoRes), trailing = t) {
+                t.checked = !t.checked
+                onToggle(t.checked)
+            }
+            .apply { readAsSwitch(t) }
+    }
+
+    val behaviorRows =
+        listOf(
+            toggleRow(R.string.search_usage_ranking, R.string.search_usage_ranking_info, config.usageRanking) { on ->
+                saveSearchConfigAndRefresh(config.copy(usageRanking = on))
+            },
+            toggleRow(R.string.search_suffix_aliases, R.string.search_suffix_aliases_info, config.suffixAliases) { on ->
+                saveSearchConfigAndRefresh(config.copy(suffixAliases = on))
+            },
+            toggleRow(R.string.search_save_history, R.string.search_save_history_info, config.saveHistory) { on ->
+                saveSearchConfigAndRefresh(config.copy(saveHistory = on))
+            },
+            listItem(
+                symbol("delete"),
+                getString(R.string.search_clear_history_now),
+                if (historyCount == 0) getString(R.string.none) else historyCount.toString(),
+            ) {
+                store.clearSearchHistory()
+                toast(R.string.search_history_cleared)
+                refresh()
+            },
+        )
+    panel(list, getString(R.string.sec_search_behavior), behaviorRows)
+
+    val scopes =
+        listOf(
+            SearchScope.APPS to R.string.search_scope_apps,
+            SearchScope.CONTACTS to R.string.search_scope_contacts,
+            SearchScope.SETTINGS to R.string.search_scope_settings,
+            SearchScope.CALENDAR to R.string.search_scope_calendar,
+            SearchScope.BOOKMARKS to R.string.search_scope_bookmarks,
+            SearchScope.NOTES to R.string.search_scope_notes,
+            SearchScope.SHORTCUTS to R.string.search_scope_shortcuts,
+            SearchScope.WORLD_CLOCK to R.string.search_scope_clock,
+        )
+    val aliasRows = scopes.map { (scope, titleRes) ->
+        val cur = config.aliasesOf(scope)
+        val summary =
+            if (cur.isEmpty()) getString(R.string.search_engine_no_aliases)
+            else getString(R.string.search_engine_aliases_label, cur.joinToString(", "))
+        listItem(symbol("tag"), getString(titleRes), summary) {
+            editSectionAliasSheet(config, scope, getString(titleRes))
+        }
+    }
+    panel(list, getString(R.string.sec_search_section_aliases), aliasRows)
+
+    val nicknames = store.nicknames()
+    val nickRows =
+        nicknames.map { entry ->
+            val parts =
+                listOfNotNull(
+                    entry.nicknames
+                        .takeIf { it.isNotEmpty() }
+                        ?.let {
+                            getString(R.string.search_nickname_summary, it.joinToString(", "))
+                        },
+                    entry.trigger.takeIf { it.isNotEmpty() }?.let { getString(R.string.search_trigger_summary, it) },
+                )
+            val displayTitle =
+                if (entry.kind == "app") home.repo.appLabel(entry.target) ?: entry.label.ifEmpty { entry.target }
+                else entry.label.ifEmpty { entry.target }
+            listItem(symbol("tag"), displayTitle, parts.joinToString(" · ")) {
+                editNicknameEntrySheet(entry)
+            }
+        } +
+            listOf(
+                listItem(
+                    symbol("add", m3.onPrimaryContainer),
+                    getString(R.string.search_add_app_nickname),
+                    if (nicknames.isEmpty()) getString(R.string.search_nicknames_empty) else null,
+                    tonalIcon = true,
+                ) {
+                    pickAppForNickname()
+                },
+            )
+    panel(list, getString(R.string.sec_search_nicknames), nickRows)
+}
+
+private fun SettingsActivity.editSectionAliasSheet(config: SearchConfig, scope: SearchScope, title: String) {
+    val input = field(config.aliasesOf(scope).joinToString(", "), getString(R.string.search_engine_aliases_hint))
+    val box =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val p = (24 * dp).roundToInt()
+            setPadding(p, (12 * dp).roundToInt(), p, 0)
+            addView(input, LinearLayout.LayoutParams(-1, -2))
+        }
+    sheet()
+        .setTitle(title)
+        .setView(box)
+        .setPositiveButton(R.string.save) { _, _ ->
+            val parsed = input.text.toString().split(',', ' ').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+            saveSearchConfigAndRefresh(config.copy(sectionAliases = config.sectionAliases + (scope to parsed)))
+        }
+        .setNegativeButton(R.string.cancel, null)
+        .show()
+}
+
+private fun SettingsActivity.pickAppForNickname() {
+    val apps = home.repo.apps.values.sortedBy { home.repo.label(it).lowercase() }
+    val rows = apps.map { home.repo.icon(it) to home.repo.label(it) }
+    pickList(getString(R.string.search_add_app_nickname), rows, appIcon = true, search = true) { i ->
+        val app = apps[i]
+        val existing = store.nicknames().firstOrNull { it.kind == "app" && it.target == app.key }
+        editNicknameEntrySheet(existing ?: NicknameEntry(app.key, "app", home.repo.label(app)))
+    }
+}
+
+private fun SettingsActivity.editNicknameEntrySheet(entry: NicknameEntry) {
+    val pad = (24 * dp).roundToInt()
+    val gap = (12 * dp).roundToInt()
+    val nickField = field(entry.nicknames.joinToString(", "), getString(R.string.search_nickname_hint))
+    val trigField = field(entry.trigger, getString(R.string.search_trigger_hint))
+    val box =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, gap, pad, 0)
+            addView(nickField, LinearLayout.LayoutParams(-1, -2))
+            addView(trigField, LinearLayout.LayoutParams(-1, -2).apply { topMargin = gap })
+        }
+    val b =
+        sheet()
+            .setTitle(entry.label.ifEmpty { getString(R.string.search_edit_nickname) })
+            .setView(ScrollView(this).apply { addView(box) })
+            .setPositiveButton(R.string.save) { _, _ ->
+                val nicks = nickField.text.toString().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+                val trig = trigField.text.toString().trim().lowercase().filter { !it.isWhitespace() }
+                val rest = store.nicknames().filterNot { it.kind == entry.kind && it.target == entry.target }
+                val updated =
+                    if (nicks.isEmpty() && trig.isEmpty()) rest
+                    else listOf(entry.copy(nicknames = nicks, trigger = trig)) + rest
+                store.saveNicknames(updated)
+                MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.drawerOrNull?.invalidate()
+                toast(R.string.search_nickname_saved)
+                refresh()
+            }
+            .setNegativeButton(R.string.cancel, null)
+    if (entry.nicknames.isNotEmpty() || entry.trigger.isNotEmpty()) {
+        b.setNeutralButton(R.string.remove) { _, _ ->
+            store.saveNicknames(store.nicknames().filterNot { it.kind == entry.kind && it.target == entry.target })
+            MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.drawerOrNull?.invalidate()
+            refresh()
+        }
+    }
+    b.show()
+}
+
+// ---- Subpage 3: Bookmarks & quick notes (with Chrome HTML bookmark import via SAF) ----
+
+fun SettingsActivity.searchNotesPage(list: LinearLayout) {
+    val config = store.searchConfig()
+    val bookmarks = store.bookmarks()
+    val notes = store.notes()
+
+    val bmToggle = Toggle(this, config.searchBookmarks)
+    val bmToggleRow =
+        listItem(null, getString(R.string.search_enable_bookmarks), trailing = bmToggle) {
+                bmToggle.checked = !bmToggle.checked
+                saveSearchConfigAndRefresh(config.copy(searchBookmarks = bmToggle.checked))
+            }
+            .apply { readAsSwitch(bmToggle) }
+
+    val bmRows =
+        listOf(
+            bmToggleRow,
+            listItem(symbol("add", m3.onPrimaryContainer), getString(R.string.search_bookmark_new), tonalIcon = true) {
+                editBookmarkSheet(null)
+            },
+            listItem(
+                symbol("download", m3.onPrimaryContainer),
+                getString(R.string.search_import_bookmarks),
+                getString(R.string.search_import_bookmarks_info),
+                tonalIcon = true,
+            ) {
+                val intent =
+                    Intent(Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("text/html")
+                        .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/html", "application/xhtml+xml", "*/*"))
+                runCatching {
+                    @Suppress("DEPRECATION") startActivityForResult(intent, MainActivity.REQ_IMPORT_BOOKMARKS)
+                }
+                    .onFailure { toast(R.string.no_app_handles) }
+            },
+        ) +
+            if (bookmarks.isEmpty()) {
+                listOf(listItem(null, getString(R.string.search_bookmarks_empty), onClick = null))
+            } else {
+                bookmarks.take(40).map { bm ->
+                    val sub = if (bm.folder.isNotEmpty()) "${bm.folder} · ${urlLabel(bm.url)}" else urlLabel(bm.url)
+                    listItem(symbol("bookmark"), bm.title, sub) { editBookmarkSheet(bm) }
+                }
+            }
+    panel(list, getString(R.string.sec_search_bookmarks), bmRows)
+
+    val noteToggle = Toggle(this, config.searchNotes)
+    val noteToggleRow =
+        listItem(null, getString(R.string.search_enable_notes), trailing = noteToggle) {
+                noteToggle.checked = !noteToggle.checked
+                saveSearchConfigAndRefresh(config.copy(searchNotes = noteToggle.checked))
+            }
+            .apply { readAsSwitch(noteToggle) }
+
+    val noteRows =
+        listOf(
+            noteToggleRow,
+            listItem(symbol("add", m3.onPrimaryContainer), getString(R.string.search_note_new), tonalIcon = true) {
+                editNoteSheet(null)
+            },
+        ) +
+            if (notes.isEmpty()) {
+                listOf(listItem(null, getString(R.string.search_notes_empty), onClick = null))
+            } else {
+                notes.take(40).map { note ->
+                    listItem(
+                        symbol("note"),
+                        note.headline.ifBlank { getString(R.string.search_badge_note) },
+                        note.preview.ifEmpty { null },
+                    ) {
+                        editNoteSheet(note)
+                    }
+                }
+            }
+    panel(list, getString(R.string.sec_search_notes), noteRows)
+}
+
+/** Handles SAF HTML document selection for Chrome/Firefox exported bookmarks.html. */
+fun SettingsActivity.importBookmarksHtml(uri: Uri) {
+    val tooLarge = getString(R.string.backup_too_large)
+    Thread {
+        val result = runCatching {
+            val stream = contentResolver.openInputStream(uri) ?: throw java.io.IOException("Could not open file")
+            val html = stream.use { it.readAtMost(MAX_BOOKMARKS_HTML_BYTES, tooLarge) }.decodeToString()
+            parseChromeBookmarksHtml(html)
+        }
+        runOnUiThread {
+            if (isFinishing || isDestroyed) return@runOnUiThread
+            result
+                .onSuccess { parsed ->
+                    val (merged, added) = mergeBookmarks(store.bookmarks(), parsed)
+                    if (added > 0) {
+                        store.saveBookmarks(merged)
+                        MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.drawerOrNull?.invalidate()
+                        toast(resources.getQuantityString(R.plurals.search_bookmarks_imported, added, added))
+                        refresh()
+                    } else {
+                        toast(R.string.search_bookmarks_none_new)
+                    }
+                }
+                .onFailure { toast(R.string.restore_failed, it.message) }
+        }
+    }
+        .start()
+}
+
+private fun SettingsActivity.editBookmarkSheet(existing: BookmarkItem?) {
+    val pad = (24 * dp).roundToInt()
+    val gap = (12 * dp).roundToInt()
+    val titleField = field(existing?.title.orEmpty(), getString(R.string.search_bookmark_title_hint))
+    val urlField =
+        field(existing?.url.orEmpty(), getString(R.string.search_bookmark_url_hint)).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+        }
+    val folderField = field(existing?.folder.orEmpty(), getString(R.string.search_bookmark_folder_hint))
+    val box =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, gap, pad, 0)
+            addView(titleField, LinearLayout.LayoutParams(-1, -2))
+            addView(urlField, LinearLayout.LayoutParams(-1, -2).apply { topMargin = gap })
+            addView(folderField, LinearLayout.LayoutParams(-1, -2).apply { topMargin = gap })
+        }
+    val b =
+        sheet()
+            .setTitle(if (existing == null) R.string.search_bookmark_new else R.string.search_edit)
+            .setView(ScrollView(this).apply { addView(box) })
+            .setPositiveButton(R.string.save, null)
+            .setNegativeButton(R.string.cancel, null)
+    if (existing != null) {
+        b.setNeutralButton(R.string.remove) { _, _ ->
+            store.saveBookmarks(store.bookmarks().filterNot { it.id == existing.id })
+            MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.drawerOrNull?.invalidate()
+            refresh()
+        }
+    }
+    val d = b.show()
+    d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        val url = normalizeUrlInput(urlField.text.toString())
+        if (url == null) {
+            toast(R.string.open_website_invalid)
+            return@setOnClickListener
+        }
+        val title = titleField.text.toString().trim().ifEmpty { urlLabel(url) }
+        val folder = folderField.text.toString().trim()
+        val list = store.bookmarks().filterNot { existing != null && it.id == existing.id }
+        val item =
+            BookmarkItem(
+                id = existing?.id ?: "bm_${System.currentTimeMillis()}",
+                title = title,
+                url = url,
+                folder = folder,
+                createdAt = existing?.createdAt ?: System.currentTimeMillis(),
+            )
+        store.saveBookmarks(listOf(item) + list.filterNot { it.url.equals(url, ignoreCase = true) })
+        MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.drawerOrNull?.invalidate()
+        d.dismiss()
+        refresh()
+    }
+}
+
+private fun SettingsActivity.editNoteSheet(existing: NoteItem?) {
+    val pad = (24 * dp).roundToInt()
+    val gap = (12 * dp).roundToInt()
+    val titleField = field(existing?.title.orEmpty(), getString(R.string.search_note_title_hint))
+    val bodyField =
+        EditText(this).apply {
+            setText(existing?.body.orEmpty())
+            hint = getString(R.string.search_note_body_hint)
+            inputType =
+                InputType.TYPE_CLASS_TEXT or
+                    InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                    InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            minLines = 4
+            maxLines = 10
+            textSize = 15f
+            setTextColor(m3.onSurface)
+            setHintTextColor(m3.onSurfaceVariant)
+            val p = (14 * dp).roundToInt()
+            setPadding(p, p, p, p)
+            gravity = Gravity.TOP or Gravity.START
+            background = rounded(0, 8 * dp, m3.outline, dp)
+        }
+    val box =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, gap, pad, 0)
+            addView(titleField, LinearLayout.LayoutParams(-1, -2))
+            addView(bodyField, LinearLayout.LayoutParams(-1, -2).apply { topMargin = gap })
+        }
+    val b =
+        sheet()
+            .setTitle(if (existing == null) R.string.search_note_new else R.string.search_badge_note)
+            .setView(ScrollView(this).apply { addView(box) })
+            .setPositiveButton(R.string.save) { _, _ ->
+                val title = titleField.text.toString().trim()
+                val body = bodyField.text.toString().trim()
+                if (title.isEmpty() && body.isEmpty()) return@setPositiveButton
+                val list = store.notes().filterNot { existing != null && it.id == existing.id }
+                val item =
+                    NoteItem(
+                        id = existing?.id ?: "note_${System.currentTimeMillis()}",
+                        title = title,
+                        body = body,
+                        updatedAt = System.currentTimeMillis(),
+                    )
+                store.saveNotes(listOf(item) + list)
+                MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.drawerOrNull?.invalidate()
+                refresh()
+            }
+            .setNegativeButton(R.string.cancel, null)
+    if (existing != null) {
+        b.setNeutralButton(R.string.remove) { _, _ ->
+            store.saveNotes(store.notes().filterNot { it.id == existing.id })
+            MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.drawerOrNull?.invalidate()
+            refresh()
+        }
+    }
+    b.show()
+}

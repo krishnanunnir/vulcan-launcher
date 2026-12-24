@@ -414,6 +414,65 @@ class Symbol(private val name: String, private val color: Int, private val size:
                 c.drawOval(RectF(8f, 3f, 16f, 21f), paint.apply { style = Paint.Style.STROKE })
                 line(3f, 12f, 21f, 12f)
             }
+            "bookmark" -> poly(6.5f, 4f, 17.5f, 4f, 17.5f, 20f, 12f, 16f, 6.5f, 20f, close = true)
+            "note" -> {
+                rect(4.5f, 3.5f, 19.5f, 20.5f, 2f)
+                line(8f, 8.5f, 16f, 8.5f)
+                line(8f, 12.5f, 16f, 12.5f)
+                line(8f, 16.5f, 13f, 16.5f)
+            }
+            "copy" -> {
+                rect(8.5f, 8.5f, 19.5f, 20.5f, 2f)
+                poly(5.5f, 15.5f, 4.5f, 15.5f, 4.5f, 4.5f, 15.5f, 4.5f, 15.5f, 5.5f)
+            }
+            "phone" ->
+                path {
+                    moveTo(6.5f, 4.5f)
+                    lineTo(9.5f, 4.5f)
+                    lineTo(10.8f, 8.5f)
+                    lineTo(8.8f, 10.2f)
+                    quadTo(10.2f, 13.8f, 13.8f, 15.2f)
+                    lineTo(15.5f, 13.2f)
+                    lineTo(19.5f, 14.5f)
+                    lineTo(19.5f, 17.5f)
+                    quadTo(19.5f, 19.8f, 17.2f, 19.8f)
+                    quadTo(6.2f, 18.8f, 4.2f, 6.8f)
+                    quadTo(4.2f, 4.5f, 6.5f, 4.5f)
+                    close()
+                }
+            "message" -> {
+                path {
+                    moveTo(4.5f, 6f)
+                    lineTo(19.5f, 6f)
+                    lineTo(19.5f, 16.5f)
+                    lineTo(9.5f, 16.5f)
+                    lineTo(5.5f, 20f)
+                    lineTo(5.5f, 16.5f)
+                    lineTo(4.5f, 16.5f)
+                    close()
+                }
+                line(8.5f, 10f, 15.5f, 10f)
+                line(8.5f, 13f, 13.5f, 13f)
+            }
+            "calendar" -> {
+                rect(4f, 5.5f, 20f, 20f, 2f)
+                line(4f, 10f, 20f, 10f)
+                line(8.5f, 3.5f, 8.5f, 7f)
+                line(15.5f, 3.5f, 15.5f, 7f)
+                dot(8.5f, 14f, 1.1f)
+                dot(12f, 14f, 1.1f)
+                dot(15.5f, 14f, 1.1f)
+            }
+            "filter" -> poly(4f, 5.5f, 20f, 5.5f, 14f, 12.5f, 14f, 19f, 10f, 17.5f, 10f, 12.5f, close = true)
+            "history" -> {
+                arc(4.5f, 4.5f, 19.5f, 19.5f, -40f, 290f)
+                poly(4f, 6.5f, 4.5f, 11f, 9f, 10f)
+                poly(12f, 8f, 12f, 12.5f, 15f, 14.5f)
+            }
+            "tag" -> {
+                poly(4f, 12f, 12f, 4f, 20f, 4f, 20f, 12f, 12f, 20f, close = true)
+                dot(16f, 8f, 1.3f)
+            }
             else -> dot(12f, 12f, 4f)
         }
         canvas.restore()
