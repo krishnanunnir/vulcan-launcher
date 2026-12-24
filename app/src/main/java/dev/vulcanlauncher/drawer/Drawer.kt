@@ -2033,7 +2033,13 @@ class Drawer(private val a: MainActivity) {
                         s.vulcanRich(pq, parsed.scope == SearchScope.SETTINGS)
                     } else emptyList()
 
-                val syncRows = engineRows + noteRows + bookmarkRows + placesRows + settingRows + vulcanRows
+                val commandRows =
+                    if (parsed.engine == null && parsed.scope == SearchScope.ALL) {
+                        s.commandsRich(q, config) { invalidate() }
+                    } else emptyList()
+
+                val syncRows =
+                    engineRows + commandRows + noteRows + bookmarkRows + placesRows + settingRows + vulcanRows
                 searchPanel.renderRich(answers, emptyList(), syncRows)
 
                 // Compact search engine bar above keyboard when Web search is enabled (or Store fallback when empty).
@@ -2060,6 +2066,7 @@ class Drawer(private val a: MainActivity) {
                             return@laterRich
                         val merged =
                             engineRows +
+                                commandRows +
                                 shortcuts +
                                 noteRows +
                                 bookmarkRows +

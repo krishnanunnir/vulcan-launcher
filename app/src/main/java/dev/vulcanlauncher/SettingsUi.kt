@@ -69,6 +69,7 @@ import dev.vulcanlauncher.settings.COLORS
 import dev.vulcanlauncher.settings.CONTRIBUTORS_PAGE
 import dev.vulcanlauncher.settings.ICON_PACK_PAGE
 import dev.vulcanlauncher.settings.SEARCH_ALIASES_PAGE
+import dev.vulcanlauncher.settings.SEARCH_COMMANDS_PAGE
 import dev.vulcanlauncher.settings.SEARCH_ENGINES_PAGE
 import dev.vulcanlauncher.settings.SEARCH_NOTES_PAGE
 import dev.vulcanlauncher.settings.backupPage
@@ -120,6 +121,8 @@ import dev.vulcanlauncher.settings.popupItemsRow
 import dev.vulcanlauncher.settings.popupStyleRow
 import dev.vulcanlauncher.settings.searchAliasesLink
 import dev.vulcanlauncher.settings.searchAliasesPage
+import dev.vulcanlauncher.settings.searchCommandsLink
+import dev.vulcanlauncher.settings.searchCommandsPage
 import dev.vulcanlauncher.settings.searchEngineRow
 import dev.vulcanlauncher.settings.searchEnginesLink
 import dev.vulcanlauncher.settings.searchEnginesPage
@@ -173,6 +176,7 @@ private val PARENT =
         SEARCH_ENGINES_PAGE to SEARCH_GROUP,
         SEARCH_ALIASES_PAGE to SEARCH_GROUP,
         SEARCH_NOTES_PAGE to SEARCH_GROUP,
+        SEARCH_COMMANDS_PAGE to SEARCH_GROUP,
     )
 
 private fun depth(page: String) =
@@ -456,6 +460,7 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
         SEARCH_ENGINES_PAGE -> searchEnginesPage(list)
         SEARCH_ALIASES_PAGE -> searchAliasesPage(list)
         SEARCH_NOTES_PAGE -> searchNotesPage(list)
+        SEARCH_COMMANDS_PAGE -> searchCommandsPage(list)
         else -> settingsCategory(page, list)
     }
     val maxW = (640 * dp).roundToInt()
@@ -489,6 +494,7 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
                         SEARCH_ENGINES_PAGE -> R.string.search_engines_page
                         SEARCH_ALIASES_PAGE -> R.string.search_aliases_page
                         SEARCH_NOTES_PAGE -> R.string.search_notes_page
+                        SEARCH_COMMANDS_PAGE -> R.string.search_commands_page
                         else -> GROUP_TITLES.getValue(page)
                     },
                 ),
@@ -985,6 +991,7 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
             "@searchEnginesBar" -> searchEnginesLink()
             "@searchAliases" -> searchAliasesLink()
             "@searchBookmarksNotes" -> searchNotesLink()
+            "@searchCommands" -> searchCommandsLink()
             "homeFirst" -> homeFirstRow()
             "@hidden" ->
                 listItem(

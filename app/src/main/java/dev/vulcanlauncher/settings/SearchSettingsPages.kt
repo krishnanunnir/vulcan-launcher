@@ -1,8 +1,11 @@
 package dev.vulcanlauncher.settings
 
 import android.app.AlertDialog
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.text.InputType
 import android.view.Gravity
 import android.widget.EditText
@@ -14,18 +17,24 @@ import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.drawer.installedBrowsers
 import dev.vulcanlauncher.importer.readAtMost
 import dev.vulcanlauncher.model.BookmarkItem
+import dev.vulcanlauncher.model.CommandKind
 import dev.vulcanlauncher.model.CustomSearchEngine
 import dev.vulcanlauncher.model.NicknameEntry
 import dev.vulcanlauncher.model.NoteItem
 import dev.vulcanlauncher.model.SEARCH_ENGINES
+import dev.vulcanlauncher.model.SearchCommand
 import dev.vulcanlauncher.model.SearchConfig
 import dev.vulcanlauncher.model.SearchEngineDef
 import dev.vulcanlauncher.model.SearchScope
 import dev.vulcanlauncher.model.mergeBookmarks
 import dev.vulcanlauncher.model.normalizeEngineTemplate
 import dev.vulcanlauncher.model.normalizeUrlInput
+import dev.vulcanlauncher.model.parseActivityTarget
 import dev.vulcanlauncher.model.parseChromeBookmarksHtml
+import dev.vulcanlauncher.model.parseCommandAliases
+import dev.vulcanlauncher.model.resolveCommandUri
 import dev.vulcanlauncher.model.urlLabel
+import dev.vulcanlauncher.model.validateCommandTarget
 import dev.vulcanlauncher.panel
 import dev.vulcanlauncher.showPage
 import dev.vulcanlauncher.ui.Toggle
@@ -42,6 +51,7 @@ import kotlin.math.roundToInt
 const val SEARCH_ENGINES_PAGE = "SearchEngines"
 const val SEARCH_ALIASES_PAGE = "SearchAliases"
 const val SEARCH_NOTES_PAGE = "SearchBookmarksNotes"
+const val SEARCH_COMMANDS_PAGE = "SearchCommands"
 
 private const val MAX_BOOKMARKS_HTML_BYTES = 4L * 1024L * 1024L
 
@@ -73,6 +83,16 @@ fun SettingsActivity.searchNotesLink() =
         tonalIcon = true,
     ) {
         showPage(SEARCH_NOTES_PAGE)
+    }
+
+fun SettingsActivity.searchCommandsLink() =
+    listItem(
+        symbol("bolt", m3.onPrimaryContainer),
+        getString(R.string.search_commands_page),
+        getString(R.string.search_commands_page_info),
+        tonalIcon = true,
+    ) {
+        showPage(SEARCH_COMMANDS_PAGE)
     }
 
 private fun SettingsActivity.saveSearchConfigAndRefresh(config: SearchConfig) {
@@ -675,4 +695,230 @@ private fun SettingsActivity.editNoteSheet(existing: NoteItem?) {
         }
     }
     b.show()
+}
+
+// ---- Subpage 4: Custom commands & deep links ----
+
+fun SettingsActivity.searchCommandsPage(list: LinearLayout) {
+    val commands = store.searchCommands()
+    list.addView(
+        text(getString(R.string.search_commands_info), 13f, m3.onSurfaceVariant).apply {
+            setPadding((20 * dp).toInt(), (4 * dp).toInt(), (20 * dp).toInt(), (12 * dp).toInt())
+        },
+    )
+
+    val addRows =
+        listOf(
+            listItem(
+                symbol("bolt", m3.onPrimaryContainer),
+                getString(R.string.search_command_add_uri),
+                getString(R.string.search_command_add_uri_info),
+                tonalIcon = true,
+            ) {
+                showCommandEditor(existing = null, defaultKind = CommandKind.URI)
+            },
+            listItem(
+                symbol("apps", m3.onPrimaryContainer),
+                getString(R.string.search_command_add_activity),
+                getString(R.string.search_command_add_activity_info),
+                tonalIcon = true,
+            ) {
+                pickExportedActivityForCommand()
+            },
+        )
+    panel(list, getString(R.string.search_command_new), addRows)
+
+    if (commands.isNotEmpty()) {
+        val rows = commands.map { cmd ->
+            val icon =
+                if (cmd.kind == CommandKind.ACTIVITY) {
+                    parseActivityTarget(cmd.target)?.first?.let { pkg ->
+                        runCatching { packageManager.getApplicationIcon(pkg) }.getOrNull()
+                    } ?: symbol("apps", m3.onSurfaceVariant)
+                } else symbol("bolt", m3.onSurfaceVariant)
+            val sub = buildString {
+                if (cmd.aliases.isNotEmpty()) append(cmd.aliases.joinToString(", ") + " · ")
+                append(cmd.target)
+            }
+            listItem(icon, cmd.name, sub) { showCommandEditor(existing = cmd, defaultKind = cmd.kind) }
+        }
+        panel(list, getString(R.string.search_command_saved), rows)
+    } else {
+        val starters =
+            listOf(
+                SearchCommand(
+                    id = "starter_mail",
+                    name = getString(R.string.search_command_starter_mail),
+                    kind = CommandKind.URI,
+                    target = "mailto:%s",
+                    aliases = listOf("mail"),
+                ),
+                SearchCommand(
+                    id = "starter_geo",
+                    name = getString(R.string.search_command_starter_geo),
+                    kind = CommandKind.URI,
+                    target = "geo:0,0?q=%s",
+                    aliases = listOf("geo"),
+                ),
+            )
+        val starterRows = starters.map { s ->
+            listItem(
+                symbol("add", m3.onSurfaceVariant),
+                s.name,
+                "${s.aliases.joinToString(", ")} · ${s.target}",
+            ) {
+                val saved = s.copy(id = "cmd_${System.currentTimeMillis()}")
+                store.saveSearchCommands(store.searchCommands() + saved)
+                MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.drawerOrNull?.invalidate()
+                refresh()
+            }
+        }
+        panel(list, getString(R.string.search_command_starters), starterRows)
+    }
+}
+
+private fun SettingsActivity.pickExportedActivityForCommand() {
+    val apps = home.repo.apps.values.sortedBy { home.repo.label(it).lowercase() }
+    pickList(
+        getString(R.string.search_command_add_activity),
+        apps.map { home.repo.icon(it) to home.repo.label(it) },
+        appIcon = true,
+        search = true,
+    ) { idx ->
+        val app = apps[idx]
+        val appName = home.repo.label(app)
+        val info = runCatching {
+            if (Build.VERSION.SDK_INT >= 33)
+                packageManager.getPackageInfo(
+                    app.pkg,
+                    PackageManager.PackageInfoFlags.of(PackageManager.GET_ACTIVITIES.toLong()),
+                )
+            else @Suppress("DEPRECATION") packageManager.getPackageInfo(app.pkg, PackageManager.GET_ACTIVITIES)
+        }
+            .getOrNull()
+        val exported = info?.activities.orEmpty().filter { it.exported && it.enabled && it.name.isNotBlank() }
+        if (exported.isEmpty()) {
+            toast(R.string.search_command_no_activities, appName)
+            return@pickList
+        }
+        val appIcon = home.repo.icon(app)
+        pickList(
+            appName,
+            exported.map { act ->
+                val shortName = act.name.removePrefix(app.pkg).removePrefix(".")
+                val label = runCatching { act.loadLabel(packageManager).toString() }.getOrDefault(shortName)
+                val display = if (label.isNotBlank() && label != appName) "$label ($shortName)" else shortName
+                appIcon to display
+            },
+            appIcon = true,
+            search = true,
+        ) { actIdx ->
+            val act = exported[actIdx]
+            val shortName = act.name.removePrefix(app.pkg).removePrefix(".")
+            val label = runCatching { act.loadLabel(packageManager).toString() }.getOrDefault(shortName)
+            val prefillName =
+                if (label.isNotBlank() && label != appName) "$appName · $label" else "$appName · $shortName"
+            showCommandEditor(
+                existing = null,
+                defaultKind = CommandKind.ACTIVITY,
+                prefillName = prefillName,
+                prefillTarget = "${app.pkg}/${act.name}",
+            )
+        }
+    }
+}
+
+private fun SettingsActivity.showCommandEditor(
+    existing: SearchCommand?,
+    defaultKind: CommandKind,
+    prefillName: String = "",
+    prefillTarget: String = "",
+) {
+    val kind = existing?.kind ?: defaultKind
+    val pad = (20 * dp).roundToInt()
+    val gap = (12 * dp).roundToInt()
+    val nameField = field(existing?.name ?: prefillName, getString(R.string.search_command_name_hint))
+    val targetField =
+        field(
+                existing?.target ?: prefillTarget,
+                getString(
+                    if (kind == CommandKind.ACTIVITY) R.string.search_command_activity_hint
+                    else R.string.search_command_uri_hint,
+                ),
+            )
+            .apply {
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+                isSingleLine = true
+            }
+    val aliasField =
+        field(existing?.aliases?.joinToString(", ").orEmpty(), getString(R.string.search_command_aliases_hint))
+    val box =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, gap, pad, 0)
+            addView(nameField, LinearLayout.LayoutParams(-1, -2))
+            addView(targetField, LinearLayout.LayoutParams(-1, -2).apply { topMargin = gap })
+            addView(aliasField, LinearLayout.LayoutParams(-1, -2).apply { topMargin = gap })
+        }
+    val builder =
+        sheet()
+            .setTitle(if (existing == null) R.string.search_command_new else R.string.search_command_edit)
+            .setView(ScrollView(this).apply { addView(box) })
+            .setPositiveButton(R.string.save, null)
+            .setNegativeButton(R.string.cancel, null)
+    if (existing != null) {
+        builder.setNeutralButton(R.string.remove) { _, _ ->
+            store.saveSearchCommands(store.searchCommands().filterNot { it.id == existing.id })
+            MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.drawerOrNull?.invalidate()
+            refresh()
+        }
+    } else {
+        builder.setNeutralButton(R.string.search_command_test, null)
+    }
+    val dialog = builder.create()
+    dialog.setOnShowListener {
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val name = nameField.text.toString().trim()
+            val target = validateCommandTarget(kind, targetField.text.toString())
+            if (name.isEmpty() || target == null) {
+                toast(R.string.search_command_invalid)
+                return@setOnClickListener
+            }
+            val aliases = parseCommandAliases(aliasField.text.toString())
+            val updated =
+                SearchCommand(
+                    id = existing?.id ?: "cmd_${System.currentTimeMillis()}",
+                    name = name,
+                    kind = kind,
+                    target = target,
+                    aliases = aliases,
+                )
+            val rest = store.searchCommands().filterNot { existing != null && it.id == existing.id }
+            store.saveSearchCommands(rest + updated)
+            MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.drawerOrNull?.invalidate()
+            dialog.dismiss()
+            refresh()
+        }
+        if (existing == null) {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                val target = validateCommandTarget(kind, targetField.text.toString())
+                if (target == null) {
+                    toast(R.string.search_command_invalid)
+                    return@setOnClickListener
+                }
+                val intent =
+                    when (kind) {
+                        CommandKind.URI ->
+                            Intent(Intent.ACTION_VIEW, Uri.parse(resolveCommandUri(target, "test")))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        CommandKind.ACTIVITY -> {
+                            val (pkg, cls) = parseActivityTarget(target) ?: return@setOnClickListener
+                            Intent().setComponent(ComponentName(pkg, cls)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                    }
+                runCatching { startActivity(intent) }.onFailure { toast(R.string.no_app_handles) }
+            }
+        }
+    }
+    dialog.show()
 }
