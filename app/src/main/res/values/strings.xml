@@ -1553,4 +1553,15 @@
     <string name="page_overlay">Display over other apps</string>
     <string name="page_unknown_apps">Install unknown apps</string>
     <string name="page_android_settings">Android settings</string>
+    <string name="clipboard_label">Clipboard</string>
+    <string name="clipboard_open_url">Open %1$s</string>
+    <string name="clipboard_call_number">Call %1$s</string>
+    <string name="clipboard_action_save">Save</string>
+    <string name="clipboard_action_sms">SMS</string>
+    <string name="clipboard_action_inspect">Inspect</string>
+    <string name="clipboard_dismiss">Dismiss clipboard suggestion</string>
+    <string name="clipboard_copied">Copied %1$s</string>
+    <string name="now_notes_bookmarks">Notes &amp; bookmarks</string>
+    <string name="now_notes_hide">Hide Notes &amp; bookmarks</string>
+    <string name="now_add_note">Add note</string>
 </resources>

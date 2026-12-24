@@ -622,6 +622,7 @@ class Drawer(private val a: MainActivity) {
     private var explicitScope: SearchScope = SearchScope.ALL
     private var lastParsed: ParsedQuery? = null
     private var lastAnswers: List<RichHit.Answer> = emptyList()
+    private var dismissedClipHash: Int? = null
     private val searchPanel = SearchPanel(a, m3) { if (search.hasFocus()) hideKeyboard() }
     private lateinit var clearButton: View
     private lateinit var micButton: View
@@ -977,6 +978,7 @@ class Drawer(private val a: MainActivity) {
                     }
                 if (!bottomBar) {
                     addView(bar, barParams)
+                    addView(searchPanel.clipboardBar, LinearLayout.LayoutParams(-1, -2))
                     addView(searchPanel.historyBar, LinearLayout.LayoutParams(-1, -2))
                 }
                 val tabTop = if (bottomBar || bottomControls) pad / 2 else (tabMetrics.topPadDp * a.dp).toInt()
@@ -1017,6 +1019,7 @@ class Drawer(private val a: MainActivity) {
                 addView(searchPanel.engineBar, LinearLayout.LayoutParams(-1, -2))
                 if (bottomBar) {
                     addView(searchPanel.historyBar, LinearLayout.LayoutParams(-1, -2))
+                    addView(searchPanel.clipboardBar, LinearLayout.LayoutParams(-1, -2))
                     addView(bar, barParams)
                 }
                 // setProgress fades this sheet and each of its parts. Drawn as overlapping, every faded part would
@@ -1841,6 +1844,7 @@ class Drawer(private val a: MainActivity) {
     }
 
     private fun updateHistoryStrip() {
+        updateClipboardStrip()
         if (search.text.isNotEmpty() || explicitScope != SearchScope.ALL || !search.hasFocus()) {
             searchPanel.historyBar.visibility = View.GONE
             return
@@ -1868,6 +1872,110 @@ class Drawer(private val a: MainActivity) {
             },
         )
     }
+
+    private fun updateClipboardStrip() {
+        if (!visible || !a.looks.on("quickAnswers") || search.text.isNotEmpty() || explicitScope != SearchScope.ALL) {
+            searchPanel.clipboardBar.visibility = View.GONE
+            return
+        }
+        val clipText = readSafeClipboardText()
+        if (clipText == null || clipText.hashCode() == dismissedClipHash) {
+            searchPanel.clipboardBar.visibility = View.GONE
+            return
+        }
+        val hit = dev.vulcanlauncher.model.classifyClipboard(clipText)
+        if (hit == null) {
+            searchPanel.clipboardBar.visibility = View.GONE
+            return
+        }
+        val copyResult: (String) -> Unit = { value ->
+            a.getSystemService(android.content.ClipboardManager::class.java)
+                ?.setPrimaryClip(android.content.ClipData.newPlainText("Vulcan", value))
+            a.toast(R.string.clipboard_copied, value)
+        }
+        val inspectInSearch: (String) -> Unit = { raw ->
+            search.setText(raw)
+            search.setSelection(raw.length)
+            search.requestFocus()
+        }
+        searchPanel.renderClipboardBar(
+            hit = hit,
+            onPrimary = { h ->
+                when (h) {
+                    is dev.vulcanlauncher.model.ClipboardHit.ColorHit -> copyResult(h.preview.hex)
+                    is dev.vulcanlauncher.model.ClipboardHit.UrlHit -> {
+                        runCatching {
+                            a.startActivity(
+                                android.content
+                                    .Intent(
+                                        android.content.Intent.ACTION_VIEW,
+                                        android.net.Uri.parse(h.url),
+                                    )
+                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                            .onFailure { a.toast(R.string.no_app_handles) }
+                    }
+                    is dev.vulcanlauncher.model.ClipboardHit.PhoneHit -> {
+                        runCatching {
+                            a.startActivity(
+                                android.content
+                                    .Intent(
+                                        android.content.Intent.ACTION_DIAL,
+                                        android.net.Uri.parse("tel:${h.number}"),
+                                    )
+                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                            .onFailure { a.toast(R.string.no_app_handles) }
+                    }
+                    is dev.vulcanlauncher.model.ClipboardHit.UnitHit -> copyResult(h.conversion)
+                    is dev.vulcanlauncher.model.ClipboardHit.CalcHit -> copyResult(h.result)
+                    is dev.vulcanlauncher.model.ClipboardHit.DateHit -> copyResult(h.result.copyValue)
+                    is dev.vulcanlauncher.model.ClipboardHit.ClockHit ->
+                        copyResult("${h.result.city}: ${h.result.timeText}")
+                }
+            },
+            onSecondary = { h ->
+                when (h) {
+                    is dev.vulcanlauncher.model.ClipboardHit.UrlHit ->
+                        searcher().showBookmarkEditor(null, prefill = h.url) { refresh() }
+                    is dev.vulcanlauncher.model.ClipboardHit.PhoneHit -> {
+                        runCatching {
+                            a.startActivity(
+                                android.content
+                                    .Intent(
+                                        android.content.Intent.ACTION_SENDTO,
+                                        android.net.Uri.parse("smsto:${h.number}"),
+                                    )
+                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                            .onFailure { a.toast(R.string.no_app_handles) }
+                    }
+                    else -> inspectInSearch(h.rawText)
+                }
+            },
+            onDismiss = {
+                dismissedClipHash = clipText.hashCode()
+                searchPanel.clipboardBar.visibility = View.GONE
+            },
+        )
+    }
+
+    private fun readSafeClipboardText(): String? = runCatching {
+        val cm = a.getSystemService(android.content.ClipboardManager::class.java) ?: return@runCatching null
+        if (!cm.hasPrimaryClip()) return@runCatching null
+        val desc = cm.primaryClipDescription ?: return@runCatching null
+        if (
+            android.os.Build.VERSION.SDK_INT >= 33 &&
+                desc.extras?.getBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, false) == true
+        ) {
+            return@runCatching null
+        }
+        cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(a)?.toString()
+    }
+        .getOrNull()
 
     private fun primaryEngineId(): String {
         val cur = a.looks.str("searchEngine")

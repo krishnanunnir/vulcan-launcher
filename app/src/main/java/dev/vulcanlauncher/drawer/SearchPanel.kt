@@ -13,6 +13,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
+import dev.vulcanlauncher.model.ClipboardHit
 import dev.vulcanlauncher.model.SearchConfig
 import dev.vulcanlauncher.model.SearchEngineDef
 import dev.vulcanlauncher.model.SearchHistoryEntry
@@ -103,6 +104,14 @@ internal class SearchPanel(
             addView(historyRow, FrameLayout.LayoutParams(-2, -2))
         }
 
+    val clipboardBar: LinearLayout =
+        LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(pad, (4 * dp).roundToInt(), pad, (4 * dp).roundToInt())
+            visibility = View.GONE
+        }
+
     val hasRichContent: Boolean
         get() = richList.childCount > 0
 
@@ -113,6 +122,7 @@ internal class SearchPanel(
         richScroll.visibility = View.GONE
         engineBar.visibility = View.GONE
         historyBar.visibility = View.GONE
+        clipboardBar.visibility = View.GONE
     }
 
     /** Moves hardware-keyboard selection by [delta] (+1 down, -1 up); returns true if selection moved inside panel. */
@@ -682,6 +692,165 @@ internal class SearchPanel(
         rowViews += row to { r.onClick(row) }
         return row
     }
+
+    /** Renders a quiet dismissible Appliance contextual pill for an actionable foreground clipboard item. */
+    fun renderClipboardBar(
+        hit: ClipboardHit?,
+        onPrimary: (ClipboardHit) -> Unit,
+        onSecondary: ((ClipboardHit) -> Unit)?,
+        onDismiss: () -> Unit,
+    ) {
+        clipboardBar.removeAllViews()
+        if (hit == null) {
+            clipboardBar.visibility = View.GONE
+            return
+        }
+        val (titleText, subText, secondaryLabel, iconView) =
+            when (hit) {
+                is ClipboardHit.ColorHit ->
+                    Quad(
+                        hit.preview.hex,
+                        "${a.getString(R.string.clipboard_label)} · ${hit.preview.rgbText}",
+                        a.getString(R.string.clipboard_action_inspect),
+                        View(a).apply {
+                            background =
+                                a.rounded(hit.preview.argb, 12 * dp, stroke = m3.outlineVariant, strokeWidth = dp)
+                        },
+                    )
+                is ClipboardHit.UrlHit ->
+                    Quad(
+                        a.getString(R.string.clipboard_open_url, hit.label),
+                        a.getString(R.string.clipboard_label),
+                        a.getString(R.string.clipboard_action_save),
+                        ImageView(a).apply {
+                            setImageDrawable(a.symbol("globe", m3.onSurfaceVariant, 18f))
+                            scaleType = ImageView.ScaleType.CENTER
+                        },
+                    )
+                is ClipboardHit.PhoneHit ->
+                    Quad(
+                        a.getString(R.string.clipboard_call_number, hit.number),
+                        a.getString(R.string.clipboard_label),
+                        a.getString(R.string.clipboard_action_sms),
+                        ImageView(a).apply {
+                            setImageDrawable(a.symbol("phone", m3.onSurfaceVariant, 18f))
+                            scaleType = ImageView.ScaleType.CENTER
+                        },
+                    )
+                is ClipboardHit.UnitHit ->
+                    Quad(
+                        hit.conversion,
+                        "${a.getString(R.string.clipboard_label)} · ${hit.raw}",
+                        a.getString(R.string.clipboard_action_inspect),
+                        ImageView(a).apply {
+                            setImageDrawable(a.symbol("sparkle", m3.onSurfaceVariant, 18f))
+                            scaleType = ImageView.ScaleType.CENTER
+                        },
+                    )
+                is ClipboardHit.CalcHit ->
+                    Quad(
+                        "= ${hit.result}",
+                        "${a.getString(R.string.clipboard_label)} · ${hit.raw}",
+                        a.getString(R.string.clipboard_action_inspect),
+                        ImageView(a).apply {
+                            setImageDrawable(a.symbol("sparkle", m3.onSurfaceVariant, 18f))
+                            scaleType = ImageView.ScaleType.CENTER
+                        },
+                    )
+                is ClipboardHit.DateHit ->
+                    Quad(
+                        hit.result.headline,
+                        "${a.getString(R.string.clipboard_label)} · ${hit.raw}",
+                        a.getString(R.string.clipboard_action_inspect),
+                        ImageView(a).apply {
+                            setImageDrawable(a.symbol("calendar", m3.onSurfaceVariant, 18f))
+                            scaleType = ImageView.ScaleType.CENTER
+                        },
+                    )
+                is ClipboardHit.ClockHit ->
+                    Quad(
+                        "${hit.result.city} · ${hit.result.timeText}",
+                        "${a.getString(R.string.clipboard_label)} · ${hit.result.detail}",
+                        a.getString(R.string.clipboard_action_inspect),
+                        ImageView(a).apply {
+                            setImageDrawable(a.symbol("clock", m3.onSurfaceVariant, 18f))
+                            scaleType = ImageView.ScaleType.CENTER
+                        },
+                    )
+            }
+
+        val pill =
+            LinearLayout(a).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding((12 * dp).roundToInt(), (8 * dp).roundToInt(), (6 * dp).roundToInt(), (8 * dp).roundToInt())
+                background =
+                    a.pressable(
+                        if (m3.housing) a.housingFace(m3.raised, 16 * dp)
+                        else a.rounded(m3.raised, 16 * dp, stroke = m3.outlineVariant, strokeWidth = maxOf(1f, dp / 2)),
+                        16 * dp,
+                    )
+                elevation = PANEL_REST * dp
+                setOnClickListener { onPrimary(hit) }
+
+                addView(
+                    iconView,
+                    LinearLayout.LayoutParams((24 * dp).roundToInt(), (24 * dp).roundToInt()).apply {
+                        marginEnd = (10 * dp).roundToInt()
+                    },
+                )
+                addView(
+                    LinearLayout(a).apply {
+                        orientation = LinearLayout.VERTICAL
+                        addView(
+                            a.text(titleText, 14f, m3.onSurface, medium = true).apply {
+                                maxLines = 1
+                                ellipsize = TextUtils.TruncateAt.END
+                            },
+                        )
+                        addView(
+                            a.text(subText, 11f, m3.onSurfaceVariant).apply {
+                                maxLines = 1
+                                ellipsize = TextUtils.TruncateAt.END
+                            },
+                        )
+                    },
+                    LinearLayout.LayoutParams(0, -2, 1f),
+                )
+                if (onSecondary != null && secondaryLabel != null) {
+                    val secBtn =
+                        a.text(secondaryLabel, 12f, m3.onSurface, medium = true).apply {
+                            val hp = (10 * dp).roundToInt()
+                            val vp = (5 * dp).roundToInt()
+                            setPadding(hp, vp, hp, vp)
+                            background = a.pressable(a.rounded(m3.well, 12 * dp), 12 * dp)
+                            setOnClickListener { onSecondary(hit) }
+                        }
+                    addView(
+                        secBtn,
+                        LinearLayout.LayoutParams(-2, -2).apply { marginStart = (8 * dp).roundToInt() },
+                    )
+                }
+                val dismissBtn =
+                    ImageView(a).apply {
+                        setImageDrawable(a.symbol("close", m3.onSurfaceVariant, 16f))
+                        contentDescription = a.getString(R.string.clipboard_dismiss)
+                        scaleType = ImageView.ScaleType.CENTER
+                        background = a.pressable(null, 16 * dp)
+                        setOnClickListener { onDismiss() }
+                    }
+                addView(
+                    dismissBtn,
+                    LinearLayout.LayoutParams((32 * dp).roundToInt(), (32 * dp).roundToInt()).apply {
+                        marginStart = (4 * dp).roundToInt()
+                    },
+                )
+            }
+        clipboardBar.addView(pill, LinearLayout.LayoutParams(-1, -2))
+        clipboardBar.visibility = View.VISIBLE
+    }
+
+    private data class Quad(val title: String, val sub: String, val secondary: String?, val icon: View)
 
     /** Pressable row background with a subtle highlight when selected via hardware keyboard. */
     private fun rowBackground(): android.graphics.drawable.Drawable {
