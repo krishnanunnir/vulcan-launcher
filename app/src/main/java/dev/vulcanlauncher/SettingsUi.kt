@@ -100,6 +100,7 @@ import dev.vulcanlauncher.settings.homeIndicatorRow
 import dev.vulcanlauncher.settings.homeOrientationRow
 import dev.vulcanlauncher.settings.homePagesRow
 import dev.vulcanlauncher.settings.homeSearchBarRow
+import dev.vulcanlauncher.settings.homeStackEffectRow
 import dev.vulcanlauncher.settings.homeStatusBarRow
 import dev.vulcanlauncher.settings.homeTransitionRow
 import dev.vulcanlauncher.settings.homeWallpaperScrollRow
@@ -924,6 +925,7 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
             "scrollEffect" -> homeTransitionRow()
             "wallpaperScroll" -> homeWallpaperScrollRow()
             "widgetRadius+widgetPadding+widgetOverlap" -> homeWidgetFrameRow()
+            "stackEffect" -> homeStackEffectRow()
             "statusBar+darkStatusIcons+hideClock" -> homeStatusBarRow()
             "orientation" -> homeOrientationRow()
             "@dock" ->

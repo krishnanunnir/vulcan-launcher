@@ -80,6 +80,25 @@ fun pageTransform(effect: String, o: Float): PageTransform {
     }
 }
 
+/** How a widget stack turns to its next widget (Settings, Home screen, Widget stack animation). */
+val STACK_EFFECTS = listOf("flip", "slide", "cube")
+
+/**
+ * How a stacked widget [o] widths from showing is drawn with stack [effect]: "flip" turns it on its centre in place,
+ * the way the finger moves; "slide" moves it sideways; "cube" turns it round the edge it shares with its neighbour.
+ * Pages sit side by side and a stack's widgets all in one place, so [PageTransform.tx] here counts from that place.
+ */
+fun stackTransform(effect: String, o: Float): PageTransform {
+    val t =
+        when (effect) {
+            "slide" -> IDENTITY_TRANSFORM
+            "cube" -> pageTransform("cube", o)
+            // The page turn reversed, to follow the finger; 0f - keeps an unturned 0 from becoming -0.
+            else -> pageTransform("flip", o).let { it.copy(rotationY = 0f - it.rotationY) }
+        }
+    return t.copy(tx = o + t.tx)
+}
+
 fun View.applyTransform(t: PageTransform) {
     if (t === IDENTITY_TRANSFORM) {
         if (rotationX != 0f) rotationX = 0f

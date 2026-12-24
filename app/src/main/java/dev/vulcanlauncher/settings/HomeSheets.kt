@@ -1742,6 +1742,16 @@ fun SettingsActivity.homeTransitionRow(): View {
     }
 }
 
+/** Widget stack animation: three short choices, so a segmented row (pattern 04). */
+fun SettingsActivity.homeStackEffectRow(): View {
+    val c = choiceOf("stackEffect")!!
+    val options = c.values.indices.map { choiceName(c, it) }
+    return segmentedRow(getString(c.title), options, c.values.indexOf(looks[c]).coerceAtLeast(0)) {
+        applyChoice(c, c.values[it])
+        changed()
+    }
+}
+
 // ---- 8. Home: Wallpaper scrolling ----
 
 fun SettingsActivity.homeWallpaperScrollRow(): View {

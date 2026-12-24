@@ -8,6 +8,7 @@ import dev.vulcanlauncher.home.FOLDER_BGS
 import dev.vulcanlauncher.home.FOLDER_BG_NAMES
 import dev.vulcanlauncher.home.PREVIEWS
 import dev.vulcanlauncher.home.PREVIEW_NAMES
+import dev.vulcanlauncher.home.STACK_EFFECTS
 import dev.vulcanlauncher.icons.SHAPES
 import dev.vulcanlauncher.icons.SHAPE_NAMES
 import dev.vulcanlauncher.icons.customCorners
@@ -469,6 +470,15 @@ val LOOKS =
         ),
         onOff(HOME, "lockLayout", R.string.set_lockLayout, false),
         onOff(HOME, "widgetOverlap", R.string.set_widgetOverlap, false),
+        // How a widget stack turns to its next widget (#290): in place by default, as the old slide, or as a cube.
+        Choice(
+            HOME,
+            "stackEffect",
+            R.string.set_stackEffect,
+            "flip",
+            STACK_EFFECTS,
+            listOf(R.string.effect_flip, R.string.stackEffect_slide, R.string.effect_cube),
+        ),
         // 0: the widget keeps its own corners.
         Choice(
             HOME,
@@ -997,6 +1007,7 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                 R.string.sec_widgets_status to
                     listOf(
                         "widgetRadius+widgetPadding+widgetOverlap",
+                        "stackEffect",
                         "glanceStyle",
                         "statusBar+darkStatusIcons+hideClock",
                     ),

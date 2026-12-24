@@ -51,7 +51,8 @@
             "glanceStyle",
             "widgetRadius",
             "widgetPadding",
-            "widgetOverlap"
+            "widgetOverlap",
+            "stackEffect"
           ],
           "title": "Widgets & clock"
         },
@@ -4725,6 +4726,21 @@
             "150",
             "175",
             "200"
+          ]
+        },
+        "stackEffect": {
+          "default": "flip",
+          "x-names": {
+            "flip": "Flip",
+            "slide": "Slide",
+            "cube": "Cube"
+          },
+          "description": "Home screen. Values: flip (Flip), slide (Slide), cube (Cube).",
+          "title": "Widget stack animation",
+          "enum": [
+            "flip",
+            "slide",
+            "cube"
           ]
         },
         "widgetRadius": {

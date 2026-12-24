@@ -77,15 +77,16 @@ open class WidgetFrame(context: Context) : FrameLayout(context) {
 }
 
 /**
- * Widgets stacked in one spot: one shows, and a sideways swipe brings the next, wrapping round. Up and down stay with
- * the widget (a scrolling list) and the home screen. [shown] starts showing; [onFlip] gets the index now shown. [dot]:
- * the dots' colour.
+ * Widgets stacked in one spot: one shows, and a sideways swipe brings the next, wrapping round, as [effect] (one of
+ * [STACK_EFFECTS]) draws it. Up and down stay with the widget (a scrolling list) and the home screen. [shown] starts
+ * showing; [onFlip] gets the index now shown. [dot]: the dots' colour.
  */
 class WidgetStack(
     context: Context,
     private val frames: List<View>,
     private var shown: Int,
     private val dot: Int,
+    private val effect: String,
     private val onFlip: (Int) -> Unit,
 ) : WidgetFrame(context) {
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
@@ -104,21 +105,22 @@ class WidgetStack(
             // long-press.
             f.setOnLongClickListener(null)
             f.isLongClickable = false
-            f.translationX = 0f
+            f.applyTransform(IDENTITY_TRANSFORM) // left part way through a turn by the stack it was in before a rebuild
             f.visibility = if (i == shown) VISIBLE else INVISIBLE
             addView(f, LayoutParams(-1, -1))
         }
         setWillNotDraw(false)
     }
 
-    /** How far the shown widget is pulled sideways; the neighbour it reveals follows it in. */
+    /** How far the shown widget is pulled sideways; the neighbour it reveals follows it in, as [effect] draws them. */
     private var offset = 0f
         set(v) {
             field = v
             val n = frames.size
             val next = if (v < 0) (shown + 1) % n else (shown - 1 + n) % n
+            val o = if (width > 0) v / width else 0f
             frames.forEachIndexed { i, f ->
-                f.translationX = if (i == shown) v else v + if (v < 0) width else -width
+                f.applyTransform(stackTransform(effect, if (i == shown) o else o + if (v < 0) 1f else -1f))
                 f.visibility = if (i == shown || i == next && v != 0f) VISIBLE else INVISIBLE
             }
         }
