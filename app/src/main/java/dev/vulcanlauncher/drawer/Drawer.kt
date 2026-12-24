@@ -1448,8 +1448,15 @@ class Drawer(private val a: MainActivity) {
         private val snapshot = a.repo.apps
         private val o = a.looks.drawerOrdering()
         private val spaces = a.repo.spaces
+        private val mindful = a.store.mindfulConfig()
         private val unlisted =
-            snapshot.values.filterNot { spaces.shows(it, Surface.DRAWER, hidden, showHidden) }.map { it.key }.toSet()
+            snapshot.values
+                .filterNot {
+                    spaces.shows(it, Surface.DRAWER, hidden, showHidden) &&
+                        !dev.vulcanlauncher.model.isFocusHidden(mindful, it.key)
+                }
+                .map { it.key }
+                .toSet()
         private val order = a.store.strings("drawerOrder").toList()
         // Each label once: a comparator's selector runs on every comparison. Skip firstInstallTime unless sorting by
         // install date (avoids one PackageManager binder call per app).
@@ -1492,7 +1499,12 @@ class Drawer(private val a: MainActivity) {
                     frequentApps(
                             a.store.strings("favourites").toList(),
                             snapshot.keys.associateWith { launches.optInt(it) },
-                            { k -> a.repo.app(k)?.let { spaces.shows(it, Surface.SUGGEST, hidden) } == true },
+                            { k ->
+                                a.repo.app(k)?.let {
+                                    spaces.shows(it, Surface.SUGGEST, hidden) &&
+                                        !dev.vulcanlauncher.model.isFocusHidden(mindful, k)
+                                } == true
+                            },
                             gridCols,
                             a.store.unsuggested(),
                         )
@@ -2147,6 +2159,7 @@ class Drawer(private val a: MainActivity) {
                             accessibleActions(this, { bound[this]?.let { app -> a.homeMenus.showPopup(this, app) } })
                         }
                 bound[v] = e.app
+                v.image.dimmed = dev.vulcanlauncher.model.isFocusDimmed(a.store.mindfulConfig(), e.app.key)
                 if (showBadges) a.badges.show(v.image, badgeKey)
                 // Always decode cache misses off the UI thread at visible priority so drawer open, tab switches and
                 // search never stall a frame. Apply any synchronous hit immediately; reveal async hits with a short

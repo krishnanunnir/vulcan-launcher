@@ -1070,6 +1070,7 @@ class HomeMenus(private val a: MainActivity) {
                             a.layoutLock.lock()
                             a.toast(R.string.layout_locked)
                         }
+                    "focus" -> a.toggleFocusMode()
                     "work" -> toggleWork()
                     "homesettings" -> startAny(*homeSettingsIntents())
                 }

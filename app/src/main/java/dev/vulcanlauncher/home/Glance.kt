@@ -15,6 +15,8 @@ import android.widget.TextView
 import dev.vulcanlauncher.BadgeService
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
+import dev.vulcanlauncher.settings.MINDFUL_PAGE
+import dev.vulcanlauncher.showSettings
 import dev.vulcanlauncher.ui.text
 import java.util.Date
 
@@ -268,6 +270,9 @@ private fun MainActivity.glanceStatus(): Pair<String, (() -> Unit)?>? {
                     }
                 }
         }
+    if (store.mindfulConfig().focusActive) {
+        return getString(R.string.glance_focus_active) to { showSettings(MINDFUL_PAGE) }
+    }
     val b = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null
     val level =
         b.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) * 100 /

@@ -24,6 +24,7 @@ import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.folderSwipeOpens
 import dev.vulcanlauncher.model.shortcutCode
+import dev.vulcanlauncher.model.shouldPauseApp
 import kotlin.math.hypot
 
 // Starting what a home or drawer icon stands for: an app, a shortcut, an activity, an action or a folder.
@@ -53,7 +54,11 @@ fun MainActivity.open(item: Item, v: View?) {
 private fun MainActivity.unavailableToast(item: Item) =
     repo.appInfo(item)?.let { toast(R.string.app_unavailable, it.loadLabel(packageManager)) }
 
-fun MainActivity.launch(a: App, v: View?) {
+fun MainActivity.launch(a: App, v: View?, skipPause: Boolean = false) {
+    if (!skipPause && shouldPauseApp(store.mindfulConfig(), a.key)) {
+        showMindfulPause(a, v)
+        return
+    }
     var target = a
     val opts = launchOptions(v)
     val rect = bounds(v)

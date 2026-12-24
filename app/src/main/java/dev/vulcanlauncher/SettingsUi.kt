@@ -68,6 +68,7 @@ import dev.vulcanlauncher.model.scheduleName
 import dev.vulcanlauncher.settings.COLORS
 import dev.vulcanlauncher.settings.CONTRIBUTORS_PAGE
 import dev.vulcanlauncher.settings.ICON_PACK_PAGE
+import dev.vulcanlauncher.settings.MINDFUL_PAGE
 import dev.vulcanlauncher.settings.backupPage
 import dev.vulcanlauncher.settings.badgesPage
 import dev.vulcanlauncher.settings.colorsLink
@@ -110,6 +111,8 @@ import dev.vulcanlauncher.settings.lookIconPackRow
 import dev.vulcanlauncher.settings.lookIconShapeRow
 import dev.vulcanlauncher.settings.lookNightModeRow
 import dev.vulcanlauncher.settings.lookWiggleRow
+import dev.vulcanlauncher.settings.mindfulLink
+import dev.vulcanlauncher.settings.mindfulPage
 import dev.vulcanlauncher.settings.nowPage
 import dev.vulcanlauncher.settings.pickTheme
 import dev.vulcanlauncher.settings.popupItemsRow
@@ -158,6 +161,7 @@ private val PARENT =
         COLORS to LOOK,
         ICON_PACK_PAGE to LOOK,
         DOCK_GROUP to HOME,
+        MINDFUL_PAGE to HOME,
         TABS_GROUP to DRAWER,
         DRAWER_FOLDERS to DRAWER,
     )
@@ -438,6 +442,7 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
         PERMISSIONS -> permissionsPage(list)
         TABS_GROUP -> tabsPage(list)
         DRAWER_FOLDERS -> foldersPage(list)
+        MINDFUL_PAGE -> mindfulPage(list)
         CONTRIBUTORS_PAGE -> contributorsPage(list)
         else -> settingsCategory(page, list)
     }
@@ -468,6 +473,7 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
                         ICON_PACK_PAGE -> R.string.set_iconPack
                         BACKUP -> R.string.backup_restore
                         PERMISSIONS -> R.string.permissions
+                        MINDFUL_PAGE -> R.string.mindful_settings_title
                         CONTRIBUTORS_PAGE -> R.string.contributors
                         else -> GROUP_TITLES.getValue(page)
                     },
@@ -975,6 +981,7 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
             "@tabs" -> tabsLink()
             "@folders" -> foldersLink()
             "@colors" -> colorsLink()
+            "@mindful" -> mindfulLink()
             else -> byKey[key]?.let(::row)
         }?.apply { if (tag == null) tag = key }
     val sections = SECTIONS[group] ?: return panel(list, null, choices.map(::row))

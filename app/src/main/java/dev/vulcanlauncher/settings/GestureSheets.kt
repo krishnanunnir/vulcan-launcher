@@ -55,6 +55,7 @@ internal val GESTURE_LAUNCHER_ACTIONS =
         "widgets",
         "wallpaper",
         "locklayout",
+        "focus",
         "private",
     )
 

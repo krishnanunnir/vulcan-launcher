@@ -175,6 +175,11 @@ class ShapePlaceholderDrawable(private val shape: String, color: Int) : Drawable
     @Deprecated("Required override") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
 }
 
+private val FOCUS_DIM_FILTER by
+    lazy(LazyThreadSafetyMode.PUBLICATION) {
+        android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) })
+    }
+
 /** The icon drawn with an optional drop shadow and notification badge. */
 class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, val badgeStyle: BadgeStyle) :
     View(context) {
@@ -233,6 +238,14 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
             invalidate()
         }
 
+    /** Renders the app icon desaturated and dimmed (used during Focus Mode without mutating cached bitmaps). */
+    var dimmed: Boolean = false
+        set(v) {
+            if (field == v) return
+            field = v
+            invalidate()
+        }
+
     private val badgeOutline = badgeOutline(badgeStyle.shape, badgeStyle.pos)
     private val badgeRect = android.graphics.Rect()
     private var badgePath: android.graphics.Path? = null // rebuilt only when the badge moves or resizes
@@ -272,7 +285,17 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
             }
         }
         icon.setBounds(l, t, l + s, t + s)
-        if (swayX == 0f && swayY == 0f) icon.draw(canvas) else drawSwayed(canvas, l, t, s)
+        if (dimmed) {
+            val prevFilter = icon.colorFilter
+            val prevAlpha = icon.alpha
+            icon.colorFilter = FOCUS_DIM_FILTER
+            icon.alpha = 128
+            if (swayX == 0f && swayY == 0f) icon.draw(canvas) else drawSwayed(canvas, l, t, s)
+            icon.colorFilter = prevFilter
+            icon.alpha = prevAlpha
+        } else {
+            if (swayX == 0f && swayY == 0f) icon.draw(canvas) else drawSwayed(canvas, l, t, s)
+        }
         if (badgeCount <= 0 || badgeStyle.style == BadgeMode.OFF) return
         val r = s * 0.16f * badgeStyle.scale * (if (badgeStyle.style == BadgeMode.DOTS) 0.8f else 1.25f)
         // Sits half off the icon's corner; IconView lets it draw past the image (#82).

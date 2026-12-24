@@ -40,6 +40,7 @@ val ACTION_LIST =
         Action("wallpaper", R.string.action_wallpaper, "image"),
         Action("torch", R.string.action_torch, "flashlight"),
         Action("locklayout", R.string.action_locklayout, "lock"),
+        Action("focus", R.string.action_focus_mode, "moon"),
         Action("work", R.string.action_work, "person"),
         Action("private", R.string.action_private, "lock"),
         Action("homesettings", R.string.default_home, "home"),
