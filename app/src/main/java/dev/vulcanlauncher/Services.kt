@@ -2,13 +2,23 @@ package dev.vulcanlauncher
 
 import android.accessibilityservice.AccessibilityService
 import android.app.Notification
+import android.app.PendingIntent
 import android.app.Person
+import android.app.RemoteInput
+import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.telecom.TelecomManager
 import android.view.accessibility.AccessibilityEvent
+import dev.vulcanlauncher.home.balActivityOptions
+import dev.vulcanlauncher.model.LiveOtp
+import dev.vulcanlauncher.model.extractOtpCode
+import dev.vulcanlauncher.model.extractTimerText
+import dev.vulcanlauncher.model.isLiveOtp
 
 private const val TELECOM_PKG = "com.android.server.telecom"
 private const val PHONE_PKG = "com.android.phone"
@@ -95,14 +105,105 @@ private fun samePerson(a: Person, b: Person): Boolean {
     return !an.isNullOrEmpty() && an == bn
 }
 
-/** Notification access (the user turns it on): keeps the active notifications for badges and the long-press menu. */
+/** Whether a notification action accepts an inline direct reply via [RemoteInput]. */
+fun Notification.Action.hasRemoteInput(): Boolean = !remoteInputs.isNullOrEmpty()
+
+/** Sends an inline quick reply for a notification [action] without opening the source app. */
+fun sendNotificationReply(context: Context, action: Notification.Action, replyText: String): Boolean {
+    val inputs = action.remoteInputs?.takeIf { it.isNotEmpty() } ?: return false
+    val pi = action.actionIntent ?: return false
+    val results = Bundle().apply { for (input in inputs) putCharSequence(input.resultKey, replyText) }
+    val fillIn = Intent()
+    RemoteInput.addResultsToIntent(inputs, fillIn, results)
+    return runCatching {
+        val opts = balActivityOptions()
+        if (opts != null && Build.VERSION.SDK_INT >= 34) pi.send(context, 0, fillIn, null, null, null, opts)
+        else pi.send(context, 0, fillIn)
+    }
+        .isSuccess
+}
+
+/** Notification access (the user turns it on): keeps active notifications in memory for badges, Glance and Now. */
 class BadgeService : NotificationListenerService() {
     companion object {
         var instance: BadgeService? = null
         /** Package → its notifications that badge (see [badges]). */
         var byPackage: Map<String, List<StatusBarNotification>> = emptyMap()
+        /** Active notifications kept strictly in memory (never written to disk). */
+        @Volatile var activeAll: List<StatusBarNotification> = emptyList()
+        /** Newest unexpired OTP extracted from an active notification (strictly in memory). */
+        @Volatile private var liveOtp: LiveOtp? = null
+        private val dismissedOtpKeys = LinkedHashSet<String>()
         /** Called with the packages whose notifications changed. */
         var onChange: (Set<String>) -> Unit = {}
+
+        /** Returns the live verification code if still within [dev.vulcanlauncher.model.OTP_TTL_MS] and undismissed. */
+        fun currentOtp(nowMs: Long = System.currentTimeMillis()): LiveOtp? {
+            val otp = liveOtp
+            return if (isLiveOtp(otp, nowMs, dismissedOtpKeys)) otp else null
+        }
+
+        /** Marks a live OTP key dismissed (e.g. after copying) and notifies home listeners. */
+        fun dismissOtp(key: String) {
+            synchronized(dismissedOtpKeys) {
+                dismissedOtpKeys.add(key)
+                while (dismissedOtpKeys.size > 32) {
+                    val it = dismissedOtpKeys.iterator()
+                    if (it.hasNext()) {
+                        it.next()
+                        it.remove()
+                    }
+                }
+            }
+            if (liveOtp?.key == key) liveOtp = null
+            onChange(emptySet())
+        }
+
+        /** Active ongoing timer or stopwatch reading from clock notifications, paired with its tap intent. */
+        fun activeTimer(elapsedRealtimeMs: Long = SystemClock.elapsedRealtime()): Pair<String, PendingIntent?>? {
+            for (sbn in activeAll) {
+                val n = sbn.notification ?: continue
+                if (n.flags and Notification.FLAG_ONGOING_EVENT == 0) continue
+                val extras = n.extras ?: continue
+                val title = runCatching {
+                    extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+                }
+                    .getOrNull()
+                    .orEmpty()
+                val body = runCatching {
+                    extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+                }
+                    .getOrNull()
+                    .orEmpty()
+                val usesChrono = extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false)
+                val countDown =
+                    Build.VERSION.SDK_INT >= 24 && extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN, false)
+                val baseMs =
+                    if (usesChrono && n.`when` > 0L) elapsedRealtimeMs + (n.`when` - System.currentTimeMillis()) else 0L
+                val reading =
+                    extractTimerText(sbn.packageName, title, body, baseMs, usesChrono, countDown, elapsedRealtimeMs)
+                if (reading != null) return reading to n.contentIntent
+            }
+            return null
+        }
+
+        /** Newest clearable, non-summary notifications suitable for the Now page Notifications card. */
+        fun activeInboxNotifications(max: Int = 4): List<StatusBarNotification> =
+            activeAll
+                .asSequence()
+                .filter { sbn ->
+                    val n = sbn.notification ?: return@filter false
+                    if (!sbn.isClearable || n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return@filter false
+                    val extras = n.extras ?: return@filter false
+                    runCatching {
+                            !(extras.getCharSequence(Notification.EXTRA_TITLE).isNullOrEmpty() &&
+                                extras.getCharSequence(Notification.EXTRA_TEXT).isNullOrEmpty())
+                        }
+                        .getOrDefault(false)
+                }
+                .sortedByDescending { it.postTime }
+                .take(max)
+                .toList()
     }
 
     private val um by lazy { getSystemService(android.os.UserManager::class.java) }
@@ -125,6 +226,9 @@ class BadgeService : NotificationListenerService() {
         instance = null
         val old = byPackage.keys
         byPackage = emptyMap()
+        activeAll = emptyList()
+        liveOtp = null
+        synchronized(dismissedOtpKeys) { dismissedOtpKeys.clear() }
         onChange(old)
     }
 
@@ -180,10 +284,43 @@ class BadgeService : NotificationListenerService() {
     private fun refresh() {
         val old = byPackage
         val defaultDialer = runCatching { telecom?.defaultDialerPackage }.getOrNull()?.takeIf { it.isNotEmpty() }
+        val all = runCatching { activeNotifications.orEmpty().toList() }.getOrDefault(emptyList())
+        activeAll = all
+        val nowMs = System.currentTimeMillis()
+        val dismissed = synchronized(dismissedOtpKeys) { dismissedOtpKeys.toSet() }
+        liveOtp =
+            all.asSequence()
+                .filter { sbn ->
+                    val n = sbn.notification ?: return@filter false
+                    n.flags and Notification.FLAG_GROUP_SUMMARY == 0 && sbn.key !in dismissed
+                }
+                .sortedByDescending { it.postTime }
+                .mapNotNull { sbn ->
+                    val extras = sbn.notification?.extras ?: return@mapNotNull null
+                    val title = runCatching {
+                        extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+                    }
+                        .getOrNull()
+                        .orEmpty()
+                    val body = runCatching {
+                        extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+                    }
+                        .getOrNull()
+                        .orEmpty()
+                    val code = extractOtpCode(title, body) ?: return@mapNotNull null
+                    val sender = title.ifEmpty {
+                        runCatching {
+                                packageManager
+                                    .getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0))
+                                    .toString()
+                            }
+                            .getOrDefault(sbn.packageName)
+                    }
+                    LiveOtp(code, sender, sbn.key, sbn.postTime).takeIf { isLiveOtp(it, nowMs, dismissed) }
+                }
+                .firstOrNull()
         byPackage =
-            runCatching { activeNotifications.orEmpty() }
-                .getOrDefault(emptyArray())
-                .filter(::badges)
+            all.filter(::badges)
                 // A profile's notifications under "pkg#serial" (AppRepo.badgeKey), the personal ones under the package
                 // alone; system Telecom missed calls route to the default dialer (#257).
                 .groupBy { sbn ->
