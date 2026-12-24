@@ -1564,4 +1564,25 @@
     <string name="now_notes_bookmarks">Notes &amp; bookmarks</string>
     <string name="now_notes_hide">Hide Notes &amp; bookmarks</string>
     <string name="now_add_note">Add note</string>
+    <string name="search_cat_commands">Commands</string>
+    <string name="search_commands_page">Custom commands &amp; deep links</string>
+    <string name="search_commands_page_info">Searchable URI deep links and exported app activities</string>
+    <string name="search_commands_info" formatted="false">Run custom URI deep links (with optional %s for a typed query, like obsidian://search?query=%s or mailto:%s) or launch exported activities of installed apps right from Search.</string>
+    <string name="search_command_add_uri">Add URI / deep-link command</string>
+    <string name="search_command_add_uri_info">Custom scheme, mailto:, geo:, or web deep link</string>
+    <string name="search_command_add_activity">Pick exported app activity</string>
+    <string name="search_command_add_activity_info">Launch a specific screen inside an installed app</string>
+    <string name="search_command_new">New command</string>
+    <string name="search_command_edit">Edit command</string>
+    <string name="search_command_name_hint">Name (e.g. Obsidian Search)</string>
+    <string name="search_command_uri_hint" formatted="false">URI (e.g. obsidian://search?query=%s)</string>
+    <string name="search_command_activity_hint">Component (pkg/class)</string>
+    <string name="search_command_aliases_hint">Aliases (comma-separated, e.g. ob, vault)</string>
+    <string name="search_command_invalid">Enter a valid name and target (unsafe schemes like javascript: or file: are blocked)</string>
+    <string name="search_command_test">Test</string>
+    <string name="search_command_no_activities">No exported activities found in %1$s</string>
+    <string name="search_command_starters">Starter examples</string>
+    <string name="search_command_saved">Saved commands</string>
+    <string name="search_command_starter_mail">Compose email</string>
+    <string name="search_command_starter_geo">Open coordinates in Maps</string>
 </resources>

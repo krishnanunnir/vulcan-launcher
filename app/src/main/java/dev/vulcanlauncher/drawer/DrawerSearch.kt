@@ -2,6 +2,7 @@ package dev.vulcanlauncher.drawer
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.ContentUris
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -31,6 +32,7 @@ import dev.vulcanlauncher.icons.flatIcon
 import dev.vulcanlauncher.model.BookmarkItem
 import dev.vulcanlauncher.model.Choice
 import dev.vulcanlauncher.model.Command
+import dev.vulcanlauncher.model.CommandKind
 import dev.vulcanlauncher.model.GROUP_TITLES
 import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.GroupType
@@ -40,6 +42,7 @@ import dev.vulcanlauncher.model.NicknameEntry
 import dev.vulcanlauncher.model.NoteItem
 import dev.vulcanlauncher.model.PAGE_CHOICES
 import dev.vulcanlauncher.model.ParsedQuery
+import dev.vulcanlauncher.model.SearchCommand
 import dev.vulcanlauncher.model.SearchConfig
 import dev.vulcanlauncher.model.SearchEngineDef
 import dev.vulcanlauncher.model.SearchHistoryEntry
@@ -54,15 +57,19 @@ import dev.vulcanlauncher.model.dateCalc
 import dev.vulcanlauncher.model.dockIndex
 import dev.vulcanlauncher.model.engineSearchUrl
 import dev.vulcanlauncher.model.isDock
+import dev.vulcanlauncher.model.matchCustomCommands
 import dev.vulcanlauncher.model.matchNormalized
 import dev.vulcanlauncher.model.normalizeUrlInput
+import dev.vulcanlauncher.model.parseActivityTarget
 import dev.vulcanlauncher.model.phoneNumber
 import dev.vulcanlauncher.model.recordHistory
+import dev.vulcanlauncher.model.resolveCommandUri
 import dev.vulcanlauncher.model.searchBookmarks
 import dev.vulcanlauncher.model.searchForm
 import dev.vulcanlauncher.model.searchGroups
 import dev.vulcanlauncher.model.searchHomeFolders
 import dev.vulcanlauncher.model.searchNotes
+import dev.vulcanlauncher.model.takesArgument
 import dev.vulcanlauncher.model.urlLabel
 import dev.vulcanlauncher.model.webLink
 import dev.vulcanlauncher.model.worldClock
@@ -80,6 +87,7 @@ import kotlin.math.roundToInt
 /** Category header grouping for rich search rows. */
 internal enum class HitCategory(val titleRes: Int) {
     ENGINE(R.string.search_cat_engine),
+    COMMAND(R.string.search_cat_commands),
     SHORTCUT(R.string.search_cat_shortcuts),
     NOTE(R.string.search_cat_notes),
     BOOKMARK(R.string.search_cat_bookmarks),
@@ -1035,6 +1043,81 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                 )
         }
         return out
+    }
+
+    /** User-defined URI deep-link & exported Activity commands matching [rawQuery]. */
+    fun commandsRich(rawQuery: String, config: SearchConfig, onMutate: () -> Unit): List<RichHit.Row> {
+        val commands = a.store.searchCommands()
+        if (commands.isEmpty()) return emptyList()
+        val matches = matchCustomCommands(commands, rawQuery, config.suffixAliases).take(5)
+        return matches.map { m ->
+            val cmd = m.command
+            val resolvedUri = if (cmd.kind == CommandKind.URI) resolveCommandUri(cmd.target, m.argument) else cmd.target
+            val sub = buildString {
+                if (m.argument.isNotEmpty() && cmd.takesArgument()) append(resolvedUri)
+                else {
+                    if (cmd.aliases.isNotEmpty()) append(cmd.aliases.joinToString(", ") + " · ")
+                    append(cmd.target)
+                }
+            }
+            val icon =
+                if (cmd.kind == CommandKind.ACTIVITY) {
+                    parseActivityTarget(cmd.target)?.first?.let { pkg ->
+                        runCatching { a.packageManager.getApplicationIcon(pkg) }.getOrNull()
+                    }
+                } else null
+            RichHit.Row(
+                category = HitCategory.COMMAND,
+                title = if (m.argument.isNotEmpty() && cmd.takesArgument()) "${cmd.name}: ${m.argument}" else cmd.name,
+                subtitle = sub,
+                icon = icon,
+                symbol = if (icon == null) "bolt" else null,
+                onClick = { launchCustomCommand(cmd, m.argument) },
+                onLongClick = { v -> commandMenu(v, cmd, onMutate) },
+            )
+        }
+    }
+
+    private fun launchCustomCommand(cmd: SearchCommand, argument: String) {
+        when (cmd.kind) {
+            CommandKind.URI -> {
+                val uriStr = resolveCommandUri(cmd.target, argument)
+                recordOpened("command", uriStr, cmd.name)
+                startSafe(
+                    Intent(Intent.ACTION_VIEW, Uri.parse(uriStr)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    cmd.name,
+                )
+            }
+            CommandKind.ACTIVITY -> {
+                val (pkg, cls) =
+                    parseActivityTarget(cmd.target)
+                        ?: run {
+                            a.toast(R.string.cant_open_activity)
+                            return
+                        }
+                recordOpened("command", cmd.target, cmd.name)
+                startSafe(
+                    Intent().setComponent(ComponentName(pkg, cls)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    cmd.name,
+                )
+            }
+        }
+    }
+
+    private fun commandMenu(anchor: View, cmd: SearchCommand, onMutate: () -> Unit) {
+        val entries =
+            listOf(
+                Triple("settings", a.getString(R.string.edit)) {
+                    a.showSettings(dev.vulcanlauncher.settings.SEARCH_COMMANDS_PAGE)
+                },
+                Triple("delete", a.getString(R.string.remove)) {
+                    a.store.saveSearchCommands(a.store.searchCommands().filterNot { it.id == cmd.id })
+                    onMutate()
+                },
+            )
+        a.homeMenus.showMenu(a.homeMenus.screenRect(anchor), narrow = true) {
+            with(a.homeMenus) { addActions(entries, 4, emptySet()) }
+        }
     }
 
     /** Local bookmarks search + quick-add in browse mode (`b `). */

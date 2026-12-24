@@ -688,6 +688,11 @@ class Store(private val context: Context) {
 
     fun saveNotes(items: List<NoteItem>) = edit { data.putString(SEARCH_NOTES_KEY, notesToJson(items)) }
 
+    fun searchCommands(): List<SearchCommand> = commandsFromJson(data.getString(SEARCH_COMMANDS_KEY, null))
+
+    fun saveSearchCommands(items: List<SearchCommand>) =
+        edit { data.putString(SEARCH_COMMANDS_KEY, commandsToJson(items)) }
+
     /** Local-only search history (in `usage`, never exported to backups unless explicitly copied). */
     fun searchHistory(): List<SearchHistoryEntry> = historyFromJson(usage.getString(SEARCH_HISTORY_KEY, null))
 
@@ -1331,6 +1336,7 @@ private val JSON_DATA_KEYS =
         SEARCH_NICKNAMES_KEY,
         SEARCH_BOOKMARKS_KEY,
         SEARCH_NOTES_KEY,
+        SEARCH_COMMANDS_KEY,
     )
 
 /** data keys read with getBoolean, which throws on text: on every start, for a hand-edited "hideWorkTab": "on". */
