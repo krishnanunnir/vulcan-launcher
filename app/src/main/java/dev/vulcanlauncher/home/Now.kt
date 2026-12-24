@@ -2,6 +2,7 @@ package dev.vulcanlauncher.home
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Notification
 import android.content.ComponentName
 import android.content.ContentUris
 import android.content.Intent
@@ -12,6 +13,8 @@ import android.media.session.PlaybackState
 import android.net.Uri
 import android.provider.CalendarContract
 import android.provider.ContactsContract
+import android.service.notification.StatusBarNotification
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -27,17 +30,21 @@ import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.drawer.EASE
+import dev.vulcanlauncher.hasRemoteInput
 import dev.vulcanlauncher.icons.IconStyle
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.Surface
+import dev.vulcanlauncher.model.formatOtpDisplay
 import dev.vulcanlauncher.model.itemsFromJson
 import dev.vulcanlauncher.model.itemsToJson
+import dev.vulcanlauncher.sendNotificationReply
 import dev.vulcanlauncher.settings.Reorder
 import dev.vulcanlauncher.settings.appSwitches
 import dev.vulcanlauncher.settings.askName
 import dev.vulcanlauncher.settings.moveItem
 import dev.vulcanlauncher.ui.Palette
+import dev.vulcanlauncher.ui.field
 import dev.vulcanlauncher.ui.holdBuzz
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.onHold
@@ -64,7 +71,10 @@ internal fun datePattern(skeleton: String) =
     android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), skeleton)
 
 /** The Now page's cards, in their default order. The date and time always lead, above them. */
-val NOW_CARDS = listOf("media", "calendar", "contacts", "apps")
+val NOW_CARDS = listOf("media", "notifications", "calendar", "contacts", "apps")
+
+/** data key: hides the Now page's Notifications card when "on". */
+const val NOW_NOTIF_HIDDEN = "nowNotifHidden"
 
 /**
  * The card order saved as "a,b,c" over the built-in and [custom] cards: unknown ids dropped, cards it doesn't name
@@ -134,22 +144,34 @@ fun nowCardSteps(dp: Float, minDp: Int) =
  */
 fun MainActivity.addNowCard() {
     val search = nowCards().none { it.action == NOW_SEARCH }
-    val names =
-        listOfNotNull(R.string.now_card_apps, R.string.now_card_widget, R.string.sec_search_bar.takeIf { search })
+    val hiddenNotifs = BadgeService.instance != null && store.data.getString(NOW_NOTIF_HIDDEN, null) == "on"
+    val choices = buildList {
+        add("apps" to R.string.now_card_apps)
+        add("widget" to R.string.now_card_widget)
+        if (search) add("search" to R.string.sec_search_bar)
+        if (hiddenNotifs) add("notifications" to R.string.now_notifications)
+    }
     sheet()
         .setTitle(R.string.now_add_card)
-        .setItems(names.map(::getString).toTypedArray()) { _, which ->
-            if (which == 1) {
-                widgetFlow.pickWidget(toNow = true)
-                return@setItems
-            }
-            // Under the clock, where Nova's sits; it moves as any card.
-            if (which == 2) {
-                val order = nowOrder(store.data.getString(NOW_ORDER, null), nowCards().map(::nowCardId))
-                saveNowCards(nowCards() + Item(0, 0, 0, action = NOW_SEARCH))
-                store.data.edit().putString(NOW_ORDER, (listOf(NOW_SEARCH) + order).joinToString(",")).apply()
-                reopenNow()
-                return@setItems
+        .setItems(choices.map { getString(it.second) }.toTypedArray()) { _, which ->
+            when (choices[which].first) {
+                "widget" -> {
+                    widgetFlow.pickWidget(toNow = true)
+                    return@setItems
+                }
+                // Under the clock, where Nova's sits; it moves as any card.
+                "search" -> {
+                    val order = nowOrder(store.data.getString(NOW_ORDER, null), nowCards().map(::nowCardId))
+                    saveNowCards(nowCards() + Item(0, 0, 0, action = NOW_SEARCH))
+                    store.data.edit().putString(NOW_ORDER, (listOf(NOW_SEARCH) + order).joinToString(",")).apply()
+                    reopenNow()
+                    return@setItems
+                }
+                "notifications" -> {
+                    store.data.edit().remove(NOW_NOTIF_HIDDEN).apply()
+                    reopenNow()
+                    return@setItems
+                }
             }
             // As Nova's new drawer tab: name it, then tick its apps in the same list (icons, search) drawer groups use.
             askName(getString(R.string.now_card_apps)) { name ->
@@ -314,8 +336,67 @@ private fun MainActivity.buildNow(): NowPanel {
                         setTextColor(m3.onSurfaceVariant)
                     },
                 )
+                nextAlarmInfo()?.let { (alarmTime, openAlarm) ->
+                    addView(
+                        text("⏰  $alarmTime", 13f, m3.onSurfaceVariant, medium = true).apply {
+                            setPadding(0, (6 * dp).toInt(), (8 * dp).toInt(), (4 * dp).toInt())
+                            background = pressable(null, 8 * dp)
+                            setOnClickListener { openAlarm() }
+                        },
+                        LinearLayout.LayoutParams(-2, -2),
+                    )
+                }
             },
         )
+
+    // Live in-memory verification code card: disappears automatically after 2 minutes or once copied/dismissed.
+    BadgeService.currentOtp()?.let { otp ->
+        val otpBody =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(
+                    LinearLayout(context).apply {
+                        gravity = Gravity.CENTER_VERTICAL
+                        addView(
+                            LinearLayout(context).apply {
+                                orientation = LinearLayout.VERTICAL
+                                addView(
+                                    text(formatOtpDisplay(otp.code), 24f, m3.onSurface, medium = true).apply {
+                                        letterSpacing = 0.08f
+                                    },
+                                )
+                                if (otp.sender.isNotBlank())
+                                    addView(
+                                        text(otp.sender, 13f, m3.onSurfaceVariant).apply {
+                                            maxLines = 1
+                                            ellipsize = TextUtils.TruncateAt.END
+                                        },
+                                    )
+                            },
+                            LinearLayout.LayoutParams(0, -2, 1f),
+                        )
+                        addView(
+                            tonalButton(getString(R.string.now_otp_copy), m3) {
+                                copyOtpToClipboard(this@buildNow, otp.code)
+                                BadgeService.dismissOtp(otp.key)
+                                toast(R.string.otp_copied, otp.code)
+                                glance.update()
+                                reopenNow()
+                            },
+                        )
+                        addView(
+                            iconButton("close", getString(R.string.now_otp_dismiss), m3.onSurfaceVariant) {
+                                BadgeService.dismissOtp(otp.key)
+                                glance.update()
+                                reopenNow()
+                            },
+                            LinearLayout.LayoutParams(-2, -2).apply { marginStart = pad / 4 },
+                        )
+                    },
+                )
+            }
+        list.addView(card(getString(R.string.now_otp_title), otpBody))
+    }
 
     // As Nova's "show when media is playing": a card with nothing to show stays away, so the page keeps only what's
     // live.
@@ -451,6 +532,130 @@ private fun MainActivity.buildNow(): NowPanel {
             )
         }
         return card(if (compact) null else getString(R.string.now_media), body, menu)
+    }
+
+    fun notifications(): View? {
+        if (BadgeService.instance == null) return null
+        if (store.data.getString(NOW_NOTIF_HIDDEN, null) == "on") return null
+        val active = BadgeService.activeInboxNotifications(max = 4)
+        if (active.isEmpty()) return null
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        active.forEachIndexed { idx, sbn ->
+            val n = sbn.notification ?: return@forEachIndexed
+            val extras = n.extras
+            val title = runCatching {
+                extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+            }
+                .getOrNull()
+                .orEmpty()
+            val message = runCatching {
+                extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+            }
+                .getOrNull()
+                .orEmpty()
+            val appIcon =
+                runCatching { packageManager.getApplicationIcon(sbn.packageName) }.getOrNull()
+                    ?: symbol("notifications", m3.onSurfaceVariant, 20f)
+            val actions = n.actions?.filter { !it.title.isNullOrBlank() && it.actionIntent != null }?.take(3).orEmpty()
+            if (idx > 0) {
+                body.addView(
+                    View(this).apply { setBackgroundColor(m3.outlineVariant) },
+                    LinearLayout.LayoutParams(-1, maxOf(1, (dp / 2).roundToInt())).apply {
+                        topMargin = pad / 2
+                        bottomMargin = pad / 2
+                    },
+                )
+            }
+            body.addView(
+                LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(
+                        LinearLayout(context).apply {
+                            gravity = Gravity.CENTER_VERTICAL
+                            background = pressable(null, 8 * dp)
+                            setOnClickListener {
+                                runCatching { n.contentIntent?.sendAllowed() }
+                                closeOverlay(animate = false)
+                            }
+                            addView(
+                                ImageView(context).apply { setImageDrawable(appIcon) },
+                                LinearLayout.LayoutParams((28 * dp).toInt(), (28 * dp).toInt()).apply {
+                                    marginEnd = pad * 3 / 4
+                                },
+                            )
+                            addView(
+                                LinearLayout(context).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    if (title.isNotEmpty())
+                                        addView(
+                                            text(title, 15f, m3.onSurface, medium = true).apply {
+                                                maxLines = 1
+                                                ellipsize = TextUtils.TruncateAt.END
+                                            },
+                                        )
+                                    if (message.isNotEmpty())
+                                        addView(
+                                            text(message, 13f, m3.onSurfaceVariant).apply {
+                                                maxLines = 2
+                                                ellipsize = TextUtils.TruncateAt.END
+                                            },
+                                        )
+                                },
+                                LinearLayout.LayoutParams(0, -2, 1f),
+                            )
+                            addView(
+                                iconButton("close", getString(R.string.notif_dismiss), m3.onSurfaceVariant) {
+                                    BadgeService.instance?.cancelNotification(sbn.key)
+                                    later(180L) { if (this@buildNow.overlay?.kind == OverlayKind.NOW) reopenNow() }
+                                },
+                            )
+                        },
+                    )
+                    if (actions.isNotEmpty()) {
+                        val chips =
+                            LinearLayout(context).apply {
+                                orientation = LinearLayout.HORIZONTAL
+                                setPadding((36 * dp).toInt(), (6 * dp).toInt(), 0, 0)
+                                actions.forEachIndexed { ai, act ->
+                                    addView(
+                                        notificationActionChip(act, m3) {
+                                            if (act.hasRemoteInput()) {
+                                                showQuickReplySheet(sbn, act) {
+                                                    later(250L) {
+                                                        if (this@buildNow.overlay?.kind == OverlayKind.NOW) reopenNow()
+                                                    }
+                                                }
+                                            } else {
+                                                runCatching { act.actionIntent.sendAllowed() }
+                                                later(250L) {
+                                                    if (this@buildNow.overlay?.kind == OverlayKind.NOW) reopenNow()
+                                                }
+                                            }
+                                        },
+                                        LinearLayout.LayoutParams(-2, -2).apply {
+                                            if (ai > 0) marginStart = (6 * dp).toInt()
+                                        },
+                                    )
+                                }
+                            }
+                        addView(
+                            HorizontalScrollView(context).apply {
+                                isHorizontalScrollBarEnabled = false
+                                addView(chips)
+                            },
+                        )
+                    }
+                },
+            )
+        }
+        val menu =
+            listOf(
+                entry("hide", getString(R.string.now_notifications_hide)) {
+                    store.data.edit().putString(NOW_NOTIF_HIDDEN, "on").apply()
+                    reopenNow()
+                },
+            )
+        return card(getString(R.string.now_notifications), body, menu)
     }
 
     fun calendar(): View? {
@@ -728,6 +933,7 @@ private fun MainActivity.buildNow(): NowPanel {
     val shown = order.mapNotNull { id ->
         when {
             id == "media" -> media()
+            id == "notifications" -> notifications()
             id == "calendar" -> calendar()
             id == "contacts" -> contacts()
             id == "apps" -> apps()
@@ -1122,3 +1328,73 @@ private fun MainActivity.contactView(m3: Palette, name: String, photo: String?, 
         )
         setOnClickListener { onClick() }
     }
+
+/** Compact Appliance action key for a notification action (Reply, Mark as read, etc.). */
+internal fun MainActivity.notificationActionChip(
+    action: Notification.Action,
+    m3: Palette,
+    onClick: () -> Unit,
+): View =
+    text(action.title?.toString().orEmpty().trim(), 12f, m3.onSurface, medium = true).apply {
+        val hPad = (12 * dp).toInt()
+        val vPad = (6 * dp).toInt()
+        setPadding(hPad, vPad, hPad, vPad)
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+        background =
+            pressable(rounded(m3.raised, 14 * dp, stroke = m3.outlineVariant, strokeWidth = maxOf(1f, dp / 2)), 14 * dp)
+        setOnClickListener { onClick() }
+    }
+
+/** Bottom-sheet quick-reply form sending a [Notification.Action]'s [android.app.RemoteInput] directly. */
+internal fun MainActivity.showQuickReplySheet(
+    sbn: StatusBarNotification,
+    action: Notification.Action,
+    onSent: () -> Unit = {},
+) {
+    val extras = sbn.notification?.extras
+    val sender = runCatching { extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString() }.getOrNull().orEmpty()
+    val preview = runCatching { extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString() }.getOrNull().orEmpty()
+    val hint =
+        action.remoteInputs?.firstOrNull()?.label?.toString()?.takeIf { it.isNotBlank() }
+            ?: getString(R.string.notif_reply_hint)
+    val input =
+        field("", hint).apply {
+            isSingleLine = false
+            maxLines = 4
+            inputType =
+                android.text.InputType.TYPE_CLASS_TEXT or
+                    android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
+                    android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+    val box =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val p = (20 * dp).toInt()
+            setPadding(p, (8 * dp).toInt(), p, (4 * dp).toInt())
+            if (preview.isNotEmpty())
+                addView(
+                    text(preview, 13f, m3.onSurfaceVariant).apply {
+                        maxLines = 3
+                        ellipsize = TextUtils.TruncateAt.END
+                        setPadding(0, 0, 0, (12 * dp).toInt())
+                    },
+                )
+            addView(input)
+        }
+    sheet()
+        .setTitle(sender.ifEmpty { action.title?.toString() ?: getString(R.string.now_notifications) })
+        .setView(box)
+        .setNegativeButton(R.string.cancel, null)
+        .setPositiveButton(R.string.notif_reply_send) { _, _ ->
+            val msg = input.text?.toString()?.trim().orEmpty()
+            if (msg.isEmpty()) return@setPositiveButton
+            if (sendNotificationReply(this, action, msg)) {
+                toast(R.string.notif_reply_sent)
+                onSent()
+            } else {
+                toast(R.string.notif_reply_failed)
+            }
+        }
+        .show()
+}

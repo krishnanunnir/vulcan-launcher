@@ -1,11 +1,19 @@
 package dev.vulcanlauncher.home
 
 import android.Manifest
+import android.app.AlarmManager
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.ContentUris
+import android.content.Context
 import android.content.Intent
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.os.Build
+import android.os.PersistableBundle
+import android.provider.AlarmClock
 import android.provider.CalendarContract
 import android.view.Gravity
 import android.view.View
@@ -15,6 +23,8 @@ import android.widget.TextView
 import dev.vulcanlauncher.BadgeService
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
+import dev.vulcanlauncher.model.OTP_TTL_MS
+import dev.vulcanlauncher.model.nextAlarmWithinWindow
 import dev.vulcanlauncher.ui.text
 import java.util.Date
 
@@ -158,11 +168,12 @@ class Glance(private val a: MainActivity) {
 
     /** The number of the latest lookup. */
     @Volatile private var asked = 0
+    private var expiryTask: Runnable? = null
 
     /**
-     * Refreshes the glance status line: what's playing, else the next event today, else charging, else nothing. The
-     * last answer is shown at once (a clock just rendered keeps its line), and the new one is looked up off the UI
-     * thread.
+     * Refreshes the glance status line: live OTP, media playing, active timer, next event today, next alarm within 24h,
+     * else charging, else nothing. The last answer is shown at once (a clock just rendered keeps its line), and the new
+     * one is looked up off the UI thread.
      */
     fun update() {
         if (a.clocks.isEmpty()) return
@@ -171,10 +182,16 @@ class Glance(private val a: MainActivity) {
         glanceWorker.execute {
             if (asked != mine) return@execute // a newer update is queued behind this one
             val s = runCatching { a.glanceStatus() }.getOrNull()
+            val otpLeftMs =
+                BadgeService.currentOtp()?.let {
+                    (it.postTime + OTP_TTL_MS - System.currentTimeMillis()).coerceAtLeast(1L)
+                }
             a.runOnUiThread {
                 if (asked == mine && !a.isDestroyed) {
                     status = s
                     show(s)
+                    expiryTask?.let(a::cancelLater)
+                    expiryTask = otpLeftMs?.let { ms -> a.later(ms + 500L) { update() } }
                 }
             }
         }
@@ -191,7 +208,40 @@ class Glance(private val a: MainActivity) {
     }
 }
 
+/** Copies a verification code to the clipboard, marking it sensitive on Android 13+ so the system hides it. */
+internal fun copyOtpToClipboard(context: Context, code: String) {
+    val cm = context.getSystemService(ClipboardManager::class.java) ?: return
+    val clip = ClipData.newPlainText(context.getString(R.string.now_otp_title), code)
+    if (Build.VERSION.SDK_INT >= 33) {
+        clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
+    }
+    cm.setPrimaryClip(clip)
+}
+
+/** Formats the next scheduled alarm when it rings within 24 hours, paired with its open action. */
+internal fun MainActivity.nextAlarmInfo(): Pair<String, () -> Unit>? {
+    val alarm = runCatching { getSystemService(AlarmManager::class.java)?.nextAlarmClock }.getOrNull() ?: return null
+    if (!nextAlarmWithinWindow(alarm.triggerTime, System.currentTimeMillis())) return null
+    val timeText = android.text.format.DateFormat.getTimeFormat(this).format(Date(alarm.triggerTime))
+    val open: () -> Unit = {
+        val sent = alarm.showIntent?.let { runCatching { it.sendAllowed() }.isSuccess } == true
+        if (!sent)
+            runCatching { startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+    return timeText to open
+}
+
 private fun MainActivity.glanceStatus(): Pair<String, (() -> Unit)?>? {
+    // Live OTP (strictly in-memory for 2 min via opt-in NotificationListenerService).
+    BadgeService.currentOtp()?.let { otp ->
+        return getString(R.string.glance_otp, otp.code) to
+            {
+                copyOtpToClipboard(this, otp.code)
+                BadgeService.dismissOtp(otp.key)
+                toast(R.string.otp_copied, otp.code)
+                glance.update()
+            }
+    }
     // Media sessions are readable only with notification access (the badge service).
     runCatching {
         getSystemService(MediaSessionManager::class.java)
@@ -216,6 +266,16 @@ private fun MainActivity.glanceStatus(): Pair<String, (() -> Unit)?>? {
                     Unit
                 }
         }
+    // Active timer or stopwatch from ongoing clock notifications (uses existing NotificationListenerService).
+    BadgeService.activeTimer()?.let { (reading, intent) ->
+        return "⏱  $reading" to
+            intent?.let { pi ->
+                {
+                    runCatching { pi.sendAllowed() }
+                    Unit
+                }
+            }
+    }
     if (granted(Manifest.permission.READ_CALENDAR))
         runCatching {
             val now = System.currentTimeMillis()
@@ -268,6 +328,10 @@ private fun MainActivity.glanceStatus(): Pair<String, (() -> Unit)?>? {
                     }
                 }
         }
+    // Next alarm within 24 hours (AlarmManager.getNextAlarmClock requires no permission).
+    nextAlarmInfo()?.let { (timeText, open) ->
+        return "⏰  $timeText" to open
+    }
     val b = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null
     val level =
         b.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) * 100 /

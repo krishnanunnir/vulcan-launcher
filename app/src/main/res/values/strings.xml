@@ -1400,4 +1400,16 @@
     <string name="isolate_tabs_bar_hidden">Off while the tab bar is hidden: swiping is the only way between tabs</string>
     <string name="set_isolateTabs">Isolate tabs</string>
     <string name="set_isolateTabs_info">Switch tabs only by tapping the tab bar, not by swiping sideways</string>
+    <string name="glance_otp">OTP · %1$s</string>
+    <string name="otp_copied">Copied %1$s</string>
+    <string name="now_otp_title">Verification code</string>
+    <string name="now_otp_copy">Copy</string>
+    <string name="now_otp_dismiss">Dismiss</string>
+    <string name="now_notifications">Notifications</string>
+    <string name="now_notifications_hide">Hide notifications card</string>
+    <string name="notif_reply_hint">Reply…</string>
+    <string name="notif_reply_send">Send</string>
+    <string name="notif_reply_sent">Reply sent</string>
+    <string name="notif_reply_failed">Couldn\'t send reply</string>
+    <string name="notif_dismiss">Dismiss notification</string>
 </resources>

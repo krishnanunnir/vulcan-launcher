@@ -27,6 +27,7 @@ import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.activityName
 import dev.vulcanlauncher.drawer.EASE
+import dev.vulcanlauncher.hasRemoteInput
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.menuX
 import dev.vulcanlauncher.model.App
@@ -133,6 +134,35 @@ class HomeMenus(private val a: MainActivity) {
                         long = { BadgeService.instance?.cancelNotification(n.key) },
                     ) {
                         runCatching { n.notification.contentIntent?.sendAllowed() }
+                    }
+                    val actions =
+                        n.notification.actions
+                            ?.filter { !it.title.isNullOrBlank() && it.actionIntent != null }
+                            ?.take(3)
+                            .orEmpty()
+                    if (actions.isNotEmpty()) {
+                        rows +=
+                            android.widget.HorizontalScrollView(a).apply {
+                                isHorizontalScrollBarEnabled = false
+                                val strip =
+                                    LinearLayout(a).apply {
+                                        orientation = LinearLayout.HORIZONTAL
+                                        setPadding((14 * a.dp).toInt(), 0, (14 * a.dp).toInt(), (8 * a.dp).toInt())
+                                        actions.forEachIndexed { idx, act ->
+                                            addView(
+                                                a.notificationActionChip(act, a.m3) {
+                                                    closeMenu()
+                                                    if (act.hasRemoteInput()) a.showQuickReplySheet(n, act)
+                                                    else runCatching { act.actionIntent.sendAllowed() }
+                                                },
+                                                LinearLayout.LayoutParams(-2, -2).apply {
+                                                    if (idx > 0) marginStart = (6 * a.dp).toInt()
+                                                },
+                                            )
+                                        }
+                                    }
+                                addView(strip)
+                            }
                     }
                 }
         }
