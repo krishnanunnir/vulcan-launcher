@@ -158,4 +158,124 @@ class SearchTest {
         assertNull(webLink("google maps"))
         assertNull(webLink("wifi"))
     }
+
+    @Test
+    fun advancedCalculator() {
+        assertEquals(12.0, calc("sqrt(144)")!!, 1e-9)
+        assertEquals(14.0, calc("2(3+4)")!!, 1e-9)
+        assertEquals(45.0, calc("(2+3)(4+5)")!!, 1e-9)
+        assertEquals(2 * Math.PI, calc("2pi")!!, 1e-9)
+        assertEquals(0.5, calc("sin(30)")!!, 1e-9)
+        assertEquals(1.0, calc("cos(0)")!!, 1e-9)
+        assertEquals(2.0, calc("log(100)")!!, 1e-9)
+        assertEquals(5.0, calc("abs(-5)")!!, 1e-9)
+        assertEquals(3500.0, calc("1,000 + 2,500")!!, 1e-9)
+        assertEquals(2.5, calc("1,5+1")!!, 1e-9)
+        // Bare words must not trigger calculator so app search works cleanly.
+        assertNull(calc("e"))
+        assertNull(calc("pi"))
+        assertNull(calc("sin"))
+        assertNull(calc("log"))
+    }
+
+    @Test
+    fun expandedUnits() {
+        assertEquals("1 gb = 1000 mb", convert("1 gb in mb"))
+        assertEquals("1 gib = 1024 mib", convert("1 gib to mib"))
+        assertEquals("2 h = 120 min", convert("2 h in min"))
+        assertEquals("1 ha = 10000 m2", convert("1 ha in m2"))
+        assertEquals("180 deg = 3.142 rad", convert("180 deg in rad"))
+        assertEquals("1 kwh = 3600 kj", convert("1 kwh to kj"))
+        assertEquals("1 atm = 101.3 kpa", convert("1 atm in kpa"))
+        assertEquals("2.4 ghz = 2400 mhz", convert("2.4 ghz in mhz"))
+        assertEquals("100 w = 0.1 kw", convert("100 w -> kw"))
+        assertEquals("5 lbs = 2.268 kgs", convert("5 lbs in kgs"))
+    }
+
+    @Test
+    fun bareTimerAndAlarmCommands() {
+        assertEquals(Command.Timer(900), bareCommand("15 min"))
+        assertEquals(Command.Timer(5400), bareCommand("1h 30m"))
+        assertEquals(Command.Timer(90), bareCommand("90 sec"))
+        assertEquals(Command.Alarm(14, 45), bareCommand("2:45pm"))
+        assertEquals(Command.Alarm(7, 0), bareCommand("7am"))
+        assertEquals(Command.Alarm(19, 30), bareCommand("19:30"))
+        assertNull(bareCommand("42"))
+        assertNull(bareCommand("2048"))
+        assertNull(bareCommand("25:00"))
+        assertNull(bareCommand("13pm"))
+    }
+
+    @Test
+    fun dateAndTimeCalculator() {
+        val now = java.time.ZonedDateTime.of(2026, 3, 5, 10, 0, 0, 0, java.time.ZoneOffset.UTC)
+        assertEquals("Fri, Jun 5, 2026", dateCalc("in 3 months", now)!!.headline)
+        assertEquals("Mon, Mar 2, 2026", dateCalc("3 days ago", now)!!.headline)
+        assertEquals("8:00 PM", dateCalc("3 hours after 5pm", now)!!.headline)
+        assertEquals("8:45 AM", dateCalc("45 min before 9:30am", now)!!.headline)
+        assertEquals("8 hours", dateCalc("9am to 5pm", now)!!.headline)
+        assertEquals("8 hours", dateCalc("10pm to 6am", now)!!.headline)
+        assertEquals("15 days", dateCalc("March 5 to March 20", now)!!.headline)
+        assertEquals("295 days", dateCalc("days until Dec 25", now)!!.headline)
+        assertNull(dateCalc("hello world", now))
+    }
+
+    @Test
+    fun offlineWorldClock() {
+        val instant = java.time.Instant.parse("2026-06-15T12:00:00Z")
+        val utc = java.time.ZoneId.of("UTC")
+        val tokyo = worldClock("time in tokyo", instant, utc)!!
+        assertEquals("Asia/Tokyo", tokyo.zoneId)
+        assertEquals("9:00 PM", tokyo.timeText)
+        assertEquals("Europe/London", worldClock("london time", instant, utc)!!.zoneId)
+        assertEquals("America/New_York", worldClock("nyc", instant, utc, force = true)!!.zoneId)
+        assertNull(worldClock("tokyo", instant, utc, force = false))
+    }
+
+    @Test
+    fun colorVisualizer() {
+        val c1 = colorQuery("#E8721C")!!
+        assertEquals("#E8721C", c1.hex)
+        assertEquals("rgb(232, 114, 28)", c1.rgbText)
+        assertEquals(0xFFE8721C.toInt(), c1.argb)
+        val c2 = colorQuery("#f0a")!!
+        assertEquals("#FF00AA", c2.hex)
+        val c3 = colorQuery("rgb(255, 0, 0)")!!
+        assertEquals("#FF0000", c3.hex)
+        assertEquals("hsl(0, 100%, 50%)", c3.hslText)
+        val c4 = colorQuery("hsl(120, 100%, 50%)")!!
+        assertEquals("#00FF00", c4.hex)
+        assertNull(colorQuery("#12345"))
+        assertNull(colorQuery("rgb(300, 0, 0)"))
+    }
+
+    @Test
+    fun rankedAppSearchBoostsUsageAndMatchesNicknames() {
+        val apps = listOf("Calendar", "Calculator", "Camera", "BankingApp")
+        val launches = mapOf("Camera" to 40, "Calculator" to 10, "Calendar" to 2)
+        val nicks = mapOf("BankingApp" to listOf("pay", "wallet"))
+        val res =
+            searchOrderRanked(
+                apps,
+                ::searchForm,
+                { nicks[it].orEmpty() },
+                { launches[it] ?: 0 },
+                { if (it == "Calculator") 5 else 0 },
+                searchForm("ca"),
+                boostUsage = true,
+            )
+        // Recency wins first, then launch count, then drawer order — all within equal score bucket 5.
+        assertEquals(listOf("Calculator", "Camera", "Calendar"), res)
+        val nickHit =
+            searchOrderRanked(
+                apps,
+                ::searchForm,
+                { nicks[it].orEmpty() },
+                { 0 },
+                { 0 },
+                searchForm("wallet"),
+                boostUsage = true,
+            )
+        assertEquals(listOf("BankingApp"), nickHit)
+    }
 }
