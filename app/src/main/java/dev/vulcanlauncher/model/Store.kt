@@ -507,6 +507,10 @@ class Store(private val context: Context) {
     fun suggest(key: String, on: Boolean) =
         usage.edit().putStringSet("unsuggested", if (on) unsuggested() - key else unsuggested() + key).apply()
 
+    fun pieConfig(): PieConfig = decodePieConfig(data.getString(PIE_CONFIG_KEY, null))
+
+    fun savePieConfig(config: PieConfig) = data.edit().putString(PIE_CONFIG_KEY, encodePieConfig(config)).apply()
+
     /** Changes whenever a launch is counted or an app kept out: the most used order and frequent row depend on it. */
     val usageState: Any?
         get() = usage.getString("launches", null) to unsuggested()
@@ -1004,7 +1008,17 @@ private val LEGACY_CARD_DATA_KEYS = setOf("cards", "cardParams", "cardState")
 
 /** data keys whose stored string value is JSON (not plain user text like allTabName). */
 private val JSON_DATA_KEYS =
-    setOf("hidden", "favourites", "groups", "custom", "launches", "unsuggested", "drawerOrder", "nowCustom")
+    setOf(
+        "hidden",
+        "favourites",
+        "groups",
+        "custom",
+        "launches",
+        "unsuggested",
+        "drawerOrder",
+        "nowCustom",
+        PIE_CONFIG_KEY,
+    )
 
 /** data keys read with getBoolean, which throws on text: on every start, for a hand-edited "hideWorkTab": "on". */
 val DATA_FLAGS =

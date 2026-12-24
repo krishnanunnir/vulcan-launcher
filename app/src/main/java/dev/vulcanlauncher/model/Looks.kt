@@ -1072,7 +1072,7 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
             ),
         GESTURES to
             listOf(
-                R.string.sec_buttons to listOf("homeButton", "homeFirst", "longMenu"),
+                R.string.sec_buttons to listOf("homeButton", "homeFirst", "longMenu", "@pieMenu"),
                 R.string.sec_swipes to
                     listOf(
                         "g_swipeUp",

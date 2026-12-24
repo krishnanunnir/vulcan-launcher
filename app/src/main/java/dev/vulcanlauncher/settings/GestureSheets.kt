@@ -46,6 +46,7 @@ import kotlin.math.roundToInt
 internal val GESTURE_LAUNCHER_ACTIONS =
     listOf(
         "drawer",
+        "pie",
         "now",
         "search",
         "defaultpage",

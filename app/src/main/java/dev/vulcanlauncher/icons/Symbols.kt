@@ -414,6 +414,13 @@ class Symbol(private val name: String, private val color: Int, private val size:
                 c.drawOval(RectF(8f, 3f, 16f, 21f), paint.apply { style = Paint.Style.STROKE })
                 line(3f, 12f, 21f, 12f)
             }
+            "pie" -> {
+                circle(12f, 12f, 9f)
+                circle(12f, 12f, 3.2f)
+                line(12f, 3f, 12f, 8.8f)
+                line(19.8f, 16.5f, 14.8f, 13.6f)
+                line(4.2f, 16.5f, 9.2f, 13.6f)
+            }
             else -> dot(12f, 12f, 4f)
         }
         canvas.restore()

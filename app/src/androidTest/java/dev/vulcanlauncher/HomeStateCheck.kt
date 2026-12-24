@@ -18,6 +18,7 @@ import dev.vulcanlauncher.home.OverlayKind
 import dev.vulcanlauncher.home.openFolder
 import dev.vulcanlauncher.home.showNow
 import dev.vulcanlauncher.home.showOverview
+import dev.vulcanlauncher.home.showPieMenu
 import dev.vulcanlauncher.home.showResize
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.model.App
@@ -125,6 +126,7 @@ class HomeStateCheck(private val test: Instrumentation) {
                         a.showResize(v.parent as CellLayout, action, v, 1, 1)
                     },
                 OverlayKind.NOW to { a.showNow(slide = false) },
+                OverlayKind.PIE to { a.showPieMenu() },
                 OverlayKind.MENU to { a.homeMenus.showPopup(a.views.getValue(action), action) },
             )
 

@@ -1400,4 +1400,27 @@
     <string name="isolate_tabs_bar_hidden">Off while the tab bar is hidden: swiping is the only way between tabs</string>
     <string name="set_isolateTabs">Isolate tabs</string>
     <string name="set_isolateTabs_info">Switch tabs only by tapping the tab bar, not by swiping sideways</string>
+    <string name="action_pie_menu">Pie quick-launch menu</string>
+    <string name="pie_settings_title">Pie quick-launch menu</string>
+    <string name="pie_settings_info">Assign Pie quick-launch menu to any gesture to open a one-handed radial ring of your favourite apps and actions.</string>
+    <string name="pie_summary_auto">%1$d slots · Auto-filled from frequent apps</string>
+    <string name="pie_summary_assigned">%1$d slots · %2$d custom</string>
+    <string name="pie_edit">Edit pie menu</string>
+    <string name="pie_center_hint">Pie</string>
+    <string name="sec_pie_dial">Dial layout</string>
+    <string name="sec_pie_slots">Slots (clockwise from top)</string>
+    <string name="sec_pie_actions">Quick actions</string>
+    <string name="pie_slot_count">Number of slots</string>
+    <string name="pie_slot_n">Slot %1$d</string>
+    <string name="pie_slot_auto">Auto · %1$s</string>
+    <string name="pie_slot_empty">Auto-filled from frequent apps</string>
+    <string name="pie_pick_app">Choose app</string>
+    <string name="pie_pick_action">Choose launcher action</string>
+    <string name="pie_slot_reset_auto">Reset to auto-fill</string>
+    <string name="pie_fill_frequent">Fill from frequent apps</string>
+    <string name="pie_fill_frequent_info">Lock your current top apps into every slot</string>
+    <string name="pie_preview_now">Try pie menu now</string>
+    <string name="pie_preview_now_info">Open the radial dial on your home screen</string>
+    <string name="pie_clear_all">Reset all slots</string>
+    <string name="pie_clear_all_info">Let every slot auto-fill from frequent apps</string>
 </resources>
