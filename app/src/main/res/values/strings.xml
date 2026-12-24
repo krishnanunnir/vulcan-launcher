@@ -1400,4 +1400,43 @@
     <string name="isolate_tabs_bar_hidden">Off while the tab bar is hidden: swiping is the only way between tabs</string>
     <string name="set_isolateTabs">Isolate tabs</string>
     <string name="set_isolateTabs_info">Switch tabs only by tapping the tab bar, not by swiping sideways</string>
+    <string name="action_focus_mode">Toggle Focus mode</string>
+    <string name="focus_tile_label">Vulcan Focus</string>
+    <string name="focus_mode_on">Focus mode on</string>
+    <string name="focus_mode_off">Focus mode off</string>
+    <string name="glance_focus_active">Focus</string>
+    <string name="mindful_settings_title">Mindful pause &amp; Focus</string>
+    <string name="mindful_settings_info">Add a calm countdown before opening chosen apps, or switch on Focus mode to dim or hide distractions locally without extra permissions.</string>
+    <string name="mindful_summary_off">Off · Pause or dim distracting apps</string>
+    <string name="mindful_summary_paused">%1$d apps paused · %2$d s</string>
+    <string name="mindful_summary_focus_on">Focus mode on · %1$d apps filtered</string>
+    <string name="sec_mindful_pause">Mindful pause</string>
+    <string name="sec_focus_mode">Focus mode</string>
+    <string name="mindful_pause_toggle">Pause before opening</string>
+    <string name="mindful_pause_toggle_info">Show a short countdown and today\'s open count before launching selected apps</string>
+    <string name="mindful_delay_label">Pause length</string>
+    <string name="mindful_seconds_short">%1$d s</string>
+    <string name="mindful_paused_apps">Paused apps</string>
+    <string name="mindful_none_selected">None selected</string>
+    <plurals name="mindful_apps_count">
+        <item quantity="one">%1$d app</item>
+        <item quantity="other">%1$d apps</item>
+    </plurals>
+    <string name="focus_mode_toggle">Focus mode</string>
+    <string name="focus_mode_toggle_info">Dim or hide chosen distracting apps and pause them if opened from search</string>
+    <string name="focus_style_label">Distracting apps</string>
+    <string name="focus_style_dim">Dim</string>
+    <string name="focus_style_hide">Hide</string>
+    <string name="focus_apps_title">Focus mode apps</string>
+    <string name="focus_mode_tile_tip">Tip: assign Toggle Focus mode to any gesture, or add the Vulcan Focus tile in Android Quick Settings.</string>
+    <string name="mindful_pause_heading">Open %1$s?</string>
+    <string name="mindful_first_today">First time today</string>
+    <plurals name="mindful_opened_today">
+        <item quantity="one">Opened %1$d time today</item>
+        <item quantity="other">Opened %1$d times today</item>
+    </plurals>
+    <string name="mindful_focus_active_badge">Focus mode</string>
+    <string name="mindful_breathe_prompt">Take a moment before switching apps.</string>
+    <string name="mindful_stay_here">Stay here</string>
+    <string name="mindful_open_anyway">Open anyway</string>
 </resources>

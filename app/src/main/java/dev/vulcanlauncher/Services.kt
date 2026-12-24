@@ -9,6 +9,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.telecom.TelecomManager
 import android.view.accessibility.AccessibilityEvent
+import dev.vulcanlauncher.home.refreshForFocusMode
 
 private const val TELECOM_PKG = "com.android.server.telecom"
 private const val PHONE_PKG = "com.android.phone"
@@ -232,4 +233,39 @@ class ActionService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
 
     override fun onInterrupt() {}
+}
+
+/**
+ * Quick Settings tile (user-added from the Android Quick Settings editor): toggles Vulcan's Focus Mode without
+ * requiring any extra permissions.
+ */
+class FocusTileService : android.service.quicksettings.TileService() {
+    override fun onStartListening() {
+        syncTile(dev.vulcanlauncher.model.Store(this).mindfulConfig().focusActive)
+    }
+
+    override fun onClick() {
+        val store = dev.vulcanlauncher.model.Store(this)
+        val next = store.mindfulConfig().let { it.copy(focusActive = !it.focusActive) }
+        store.saveMindfulConfig(next)
+        syncTile(next.focusActive)
+        MainActivity.running
+            ?.get()
+            ?.takeUnless { it.isDestroyed }
+            ?.let { home ->
+                home.runOnUiThread { if (!home.isDestroyed) home.refreshForFocusMode() }
+            }
+    }
+
+    private fun syncTile(active: Boolean) {
+        qsTile?.apply {
+            state =
+                if (active) android.service.quicksettings.Tile.STATE_ACTIVE
+                else android.service.quicksettings.Tile.STATE_INACTIVE
+            if (Build.VERSION.SDK_INT >= 29) {
+                subtitle = getString(if (active) R.string.on else R.string.off)
+            }
+            updateTile()
+        }
+    }
 }

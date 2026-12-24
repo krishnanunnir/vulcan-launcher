@@ -496,8 +496,19 @@ class Store(private val context: Context) {
     /** How often each app (by key) was opened. */
     fun launches() = runCatching { JSONObject(usage.getString("launches", "{}")!!) }.getOrElse { JSONObject() }
 
-    fun countLaunch(key: String) =
-        launches().let { usage.edit().putString("launches", it.put(key, it.optInt(key) + 1).toString()).apply() }
+    fun countLaunch(key: String) {
+        val nextAll = launches().put(key, launches().optInt(key) + 1).toString()
+        val (nextDaily, _) = incrementDailyLaunch(usage.getString(DAILY_LAUNCHES_KEY, null), localDayKey(), key)
+        usage.edit().putString("launches", nextAll).putString(DAILY_LAUNCHES_KEY, nextDaily).apply()
+    }
+
+    fun dailyLaunches(key: String): Int =
+        dailyLaunchCount(usage.getString(DAILY_LAUNCHES_KEY, null), localDayKey(), key)
+
+    fun mindfulConfig(): MindfulConfig = decodeMindfulConfig(data.getString(MINDFUL_CONFIG_KEY, null))
+
+    fun saveMindfulConfig(config: MindfulConfig) =
+        data.edit().putString(MINDFUL_CONFIG_KEY, encodeMindfulConfig(config)).apply()
 
     fun saveLaunches(o: JSONObject) = usage.edit().putString("launches", o.toString()).apply()
 
@@ -1004,7 +1015,17 @@ private val LEGACY_CARD_DATA_KEYS = setOf("cards", "cardParams", "cardState")
 
 /** data keys whose stored string value is JSON (not plain user text like allTabName). */
 private val JSON_DATA_KEYS =
-    setOf("hidden", "favourites", "groups", "custom", "launches", "unsuggested", "drawerOrder", "nowCustom")
+    setOf(
+        "hidden",
+        "favourites",
+        "groups",
+        "custom",
+        "launches",
+        "unsuggested",
+        "drawerOrder",
+        "nowCustom",
+        MINDFUL_CONFIG_KEY,
+    )
 
 /** data keys read with getBoolean, which throws on text: on every start, for a hand-edited "hideWorkTab": "on". */
 val DATA_FLAGS =

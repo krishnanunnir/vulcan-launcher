@@ -1000,7 +1000,7 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                         "glanceStyle",
                         "statusBar+darkStatusIcons+hideClock",
                     ),
-                R.string.sec_behavior_orientation to listOf("autoAdd", "lockLayout", "orientation"),
+                R.string.sec_behavior_orientation to listOf("autoAdd", "lockLayout", "orientation", "@mindful"),
             ),
         DOCK_GROUP to
             listOf(

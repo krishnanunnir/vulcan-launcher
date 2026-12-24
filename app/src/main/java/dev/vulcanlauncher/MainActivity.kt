@@ -2086,6 +2086,11 @@ class MainActivity : VulcanActivity() {
             if (item.folder) item.children.joinToString("|") { repo.badgeKey(it.pkg, it.user) }
             else repo.badgeKey(item.pkg, item.user)
         return IconView(this, label, icon, style, badge, key).apply {
+            if (item.isApp) {
+                val mindful = store.mindfulConfig()
+                if (dev.vulcanlauncher.model.isFocusHidden(mindful, item.appKey)) visibility = View.INVISIBLE
+                image.dimmed = dev.vulcanlauncher.model.isFocusDimmed(mindful, item.appKey)
+            }
             contentDescription = label.ifEmpty { if (item.folder) getString(R.string.folder) else label }
             setOnClickListener { open(item, it) }
             onSwipe =
