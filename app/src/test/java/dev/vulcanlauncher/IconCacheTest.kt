@@ -2,6 +2,8 @@ package dev.vulcanlauncher
 
 import dev.vulcanlauncher.icons.apkSourcePath
 import dev.vulcanlauncher.icons.cachedFileMtime
+import dev.vulcanlauncher.icons.iconStamp
+import dev.vulcanlauncher.icons.overlayPaths
 import dev.vulcanlauncher.model.ICON_PRIORITY_PREFETCH
 import dev.vulcanlauncher.model.ICON_PRIORITY_VISIBLE
 import dev.vulcanlauncher.model.ICON_PRIORITY_WARM
@@ -10,6 +12,7 @@ import dev.vulcanlauncher.model.compareIconTasks
 import dev.vulcanlauncher.model.memoryBudget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -107,5 +110,29 @@ class IconCacheTest {
             },
         )
         assertEquals(1, stats)
+    }
+
+    @Test
+    fun aCachedIconIsStampedWithEveryInputItIsDrawnFrom() {
+        fun stamp(
+            apk: String = "/a.apk",
+            mtime: Long = 1,
+            overlays: String = "",
+            night: Boolean = false,
+            looks: String = "L",
+        ) = iconStamp(apk, mtime, "build", overlays, night, looks)
+        val base = stamp()
+        assertEquals(base, stamp())
+        assertNotEquals("app updated", base, stamp(mtime = 2))
+        // A theme overlay turned on or off with the launcher stopped (#270).
+        assertNotEquals("overlay on", base, stamp(overlays = "overlayPaths=[/data/resource-cache/blue.frro];"))
+        assertNotEquals("night", base, stamp(night = true))
+        // Looks carries the pack (its update time and version code), the themed colours and the custom icon.
+        assertNotEquals("pack or theme", base, stamp(looks = "L2"))
+    }
+
+    @Test
+    fun anAppWithoutInfoHasNoOverlays() {
+        assertEquals("", overlayPaths(null))
     }
 }
