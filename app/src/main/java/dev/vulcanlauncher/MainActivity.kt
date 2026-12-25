@@ -315,7 +315,11 @@ class MainActivity : VulcanActivity() {
     override val handOffs =
         HandOffs(
             read = { store.data.getString(HAND_OFF, null) },
-            write = { store.edit { data.putString(HAND_OFF, it) } },
+            // Committed synchronously so the record survives a process kill right after launching the other app (#297).
+            write = {
+                runCatching { store.edit(sync = true) { data.putString(HAND_OFF, it) } }
+                    .onFailure { e -> android.util.Log.w("Vulcan", "hand-off not saved", e) }
+            },
             ended = ::handedBack,
         )
     val drag = DragController(this)
