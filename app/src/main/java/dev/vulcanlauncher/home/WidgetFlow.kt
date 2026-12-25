@@ -22,7 +22,6 @@ import dev.vulcanlauncher.R
 import dev.vulcanlauncher.importer.RESTORING_WIDGETS
 import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.Item
-import dev.vulcanlauncher.model.editLayout
 import dev.vulcanlauncher.model.fillSlot
 import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.model.itemsFromJson
@@ -67,15 +66,14 @@ class WidgetFlow(private val a: MainActivity) {
     var pendingWidget: Pair<Int, AppWidgetProviderInfo>? = null
         set(v) {
             field = v
-            a.store.data
-                .edit()
-                .putString(
+            a.store.edit {
+                data.putString(
                     "pendingWidget",
                     v?.let {
                         "${it.first} ${it.second.provider.flattenToString()} ${a.um.getSerialNumberForUser(it.second.profile)}"
                     } ?: "",
                 )
-                .apply()
+            }
         }
 
     /** Kept across render(), so a widget isn't inflated again (and reset) whenever any item changes. */
@@ -309,7 +307,7 @@ class WidgetFlow(private val a: MainActivity) {
             widgetFrames.remove(old)
             a.host.deleteAppWidgetId(old)
         }
-        a.store.data.edit().apply { if (id > 0) putInt(SEARCH_WIDGET_ID, id) else remove(SEARCH_WIDGET_ID) }.apply()
+        a.store.edit { data.apply { if (id > 0) putInt(SEARCH_WIDGET_ID, id) else remove(SEARCH_WIDGET_ID) } }
         a.rebuild()
     }
 
@@ -344,11 +342,7 @@ class WidgetFlow(private val a: MainActivity) {
             else if (a.store.data.getBoolean("widgetToNow", false)) WidgetTarget.NOW else WidgetTarget.HOME
         }
         set(v) {
-            a.store.data
-                .edit()
-                .putString("widgetTarget", v.key)
-                .putBoolean("widgetToNow", v == WidgetTarget.NOW)
-                .apply()
+            a.store.edit { data.putString("widgetTarget", v.key).putBoolean("widgetToNow", v == WidgetTarget.NOW) }
         }
 
     /**
@@ -687,7 +681,7 @@ class WidgetFlow(private val a: MainActivity) {
                 .takeIf { it.isNotEmpty() }
                 ?.let { runCatching { itemsFromJson(it).firstOrNull() }.getOrNull() }
         set(v) {
-            a.store.data.edit().putString("pendingSlot", v?.let { itemsToJson(listOf(it)) } ?: "").apply()
+            a.store.edit { data.putString("pendingSlot", v?.let { itemsToJson(listOf(it)) } ?: "") }
         }
 
     /** Puts a new widget from the same provider into an imported widget's spot. */
@@ -715,7 +709,7 @@ class WidgetFlow(private val a: MainActivity) {
             return
         }
         skippedSlots.clear()
-        a.store.data.edit().remove(RESTORING_WIDGETS).apply()
+        a.store.edit { data.remove(RESTORING_WIDGETS) }
         a.refreshWelcome()
     }
 
@@ -860,7 +854,7 @@ class WidgetFlow(private val a: MainActivity) {
         pendingWidget?.let { a.host.deleteAppWidgetId(it.first) }
         pendingWidget = null
         pendingSlot = null
-        a.store.data.edit().remove(RESTORING_WIDGETS).apply()
+        a.store.edit { data.remove(RESTORING_WIDGETS) }
         a.refreshWelcome()
     }
 
@@ -907,39 +901,6 @@ class WidgetFlow(private val a: MainActivity) {
                 a.replace(at, item.copy(w = w, h = h))
             }
             .show()
-    }
-
-    /**
-     * After a restore: widget IDs belong to the install that made them. The ones this install doesn't own (another
-     * phone's, or freed by an import or reset since) become spots that add the same widget again, when its app is
-     * installed.
-     */
-    fun dropForeignWidgets() {
-        val s = a.looks.sub // the restored setting; load converts the restored layout to it
-        val providerOf: (Int) -> String? = {
-            a.awm.getAppWidgetInfo(it)?.provider?.let { p -> "${p.packageName}/${p.className}" }
-        }
-        a.store.editLayout(s) { l ->
-            l.copy(items = restoredWidgets(l.items, providerOf) { slotProvider(it) != null })
-        }
-        val homeWidgetIds = a.store.load(s).items.flatMap { it.widgetIds }.toSet()
-        val cards = a.nowCards()
-        val keptCards = cards.filter { c ->
-            if (!c.isWidget) true
-            else {
-                val live = providerOf(c.widgetId)
-                live != null &&
-                    c.pkg.isNotEmpty() &&
-                    c.cls.isNotEmpty() &&
-                    live == "${c.pkg}/${c.cls}" &&
-                    c.widgetId !in homeWidgetIds
-            }
-        }
-        if (keptCards.size != cards.size) a.saveNowCards(keptCards)
-        val searchId = searchBarWidgetId
-        if (searchId > 0 && (providerOf(searchId) == null || searchId in homeWidgetIds)) {
-            a.store.data.edit().remove(SEARCH_WIDGET_ID).apply()
-        }
     }
 }
 

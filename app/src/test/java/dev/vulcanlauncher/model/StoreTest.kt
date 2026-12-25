@@ -718,4 +718,110 @@ class StoreTest {
         assertFalse(restoredKey("data", "cardParams"))
         assertFalse(restoredKey("data", "cardState"))
     }
+
+    // ---- Saved state has one write path (editSaved) ----
+
+    @Test
+    fun anEditAfterAnExternalWriteKeepsIt() {
+        val f = FakeFiles()
+        // Each edit reads the layout as stored now, under the lock: never a copy read before the other wrote.
+        val add = { label: String ->
+            editSaved(f::get) {
+                val items = itemsFromJson(current("layout").getString("items", "[]")!!)
+                file("layout").putString("items", itemsToJson(items + Item(0, items.size, 0, label = label)))
+            }
+        }
+        val rev = Store.layoutRevision.get()
+        add("pinned") // PinActivity, from a Store of its own
+        add("home") // then home's next edit
+        assertEquals(listOf("pinned", "home"), itemsFromJson(f["layout"].getString("items", null)!!).map { it.label })
+        // The revision home checks moves once per layout write, and not for other files.
+        assertEquals(rev + 2, Store.layoutRevision.get())
+        editSaved(f::get) { data.putString("hidden", "[]") }
+        assertEquals(rev + 2, Store.layoutRevision.get())
+    }
+
+    @Test
+    fun aChangeThatFailsPartwayLeavesEveryFileAsItWas() {
+        val f = FakeFiles()
+        f["layout"].map["items"] = "[old]"
+        f["data"].map["hidden"] = "[old]"
+        f["data"].failCommit = true
+        val rev = Store.layoutRevision.get()
+        // The layout's commit lands, data's fails: the layout is put back too.
+        assertThrows(NotSavedException::class.java) {
+            editSaved(f::get, sync = true) {
+                file("layout").putString("items", "[new]")
+                data.putString("hidden", "[new]").putString("added", "x")
+            }
+        }
+        assertEquals(mapOf("items" to "[old]"), f["layout"].all)
+        assertEquals(mapOf("hidden" to "[old]"), f["data"].all)
+        assertEquals(rev, Store.layoutRevision.get())
+        // A change that throws before it's done commits nothing.
+        f["data"].failCommit = false
+        assertThrows(IllegalStateException::class.java) {
+            editSaved(f::get) {
+                file("layout").putString("items", "[half]")
+                error("cut short")
+            }
+        }
+        assertEquals(mapOf("items" to "[old]"), f["layout"].all)
+    }
+
+    @Test
+    fun aBackupDuringAnImportNeverSeesHalfOfIt() {
+        val f = FakeFiles()
+        val inside = java.util.concurrent.CountDownLatch(1)
+        val import = Thread {
+            editSaved(f::get, sync = true) {
+                file("layout").putString("items", "[imported]")
+                inside.countDown()
+                Thread.sleep(100)
+                data.putString("groups", "[imported]")
+            }
+        }
+        import.start()
+        inside.await()
+        // The automatic backup reads under the same lock (Store.rotateAutoBackup): it waits for the whole import.
+        val seen =
+            editSaved(f::get) {
+                current("layout").getString("items", null) to current("data").getString("groups", null)
+            }
+        import.join()
+        assertEquals("[imported]" to "[imported]", seen)
+    }
+
+    @Test
+    fun aRestoreKeepsOnlyTheWidgetIdsThisInstallOwns() {
+        val f = FakeFiles()
+        f["data"].map["searchWidgetId"] = 7
+        f["data"].map["pendingWidget"] = "3 p/W 0"
+        val mine = Item(0, 0, 0, 2, 2, "p", "W", widgetId = 5)
+        val foreign = Item(0, 2, 0, 2, 2, "p", "W", widgetId = 987654)
+        val cards =
+            listOf(Item(0, 0, 0, pkg = "p", cls = "W", widgetId = 6), Item(0, 0, 0, pkg = "p", cls = "W", widgetId = 9))
+        val files =
+            mapOf(
+                "layout" to layoutFile(listOf(mine, foreign), 1, 1, 0),
+                "looks" to mapOf("cols" to "5"),
+                "data" to mapOf(dev.vulcanlauncher.home.NOW_CUSTOM to itemsToJson(cards)),
+            )
+        editSaved(f::get, sync = true) {
+            restore(files, true, { id -> if (id in listOf(5, 6, 7)) "p/W" else null }, { true })
+        }
+        val items = itemsFromJson(f["layout"].getString("items", null)!!)
+        // Another phone's ID became a spot to add the widget again; this install's stays.
+        assertEquals(listOf(5), items.flatMap { it.widgetIds })
+        assertTrue(items.any { it.action == WIDGET_SLOT })
+        assertEquals(
+            listOf(6),
+            itemsFromJson(f["data"].getString(dev.vulcanlauncher.home.NOW_CUSTOM, null)!!).map { it.widgetId },
+        )
+        // Bound here and on no item: kept. The passing state of before goes, and the shortcuts are pinned again.
+        assertEquals(7, f["data"].map["searchWidgetId"])
+        assertFalse("pendingWidget" in f["data"].map)
+        assertEquals(true, f["data"].map[REPIN_SHORTCUTS])
+        assertEquals("5", f["looks"].map["cols"])
+    }
 }

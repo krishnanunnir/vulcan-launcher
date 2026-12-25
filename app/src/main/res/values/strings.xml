@@ -745,6 +745,7 @@
     <string name="import_damaged">This file is damaged or incomplete. Copy it again.</string>
     <string name="auto_backup_not_saved">The automatic backup couldn’t be saved</string>
     <string name="restore_not_saved">The restored setup couldn’t be saved</string>
+    <string name="reset_not_saved">The reset couldn’t be saved. Nothing was changed</string>
     <string name="app_name" translatable="false">Vulcan</string>
     <string name="badge_service_label">Vulcan badges</string>
     <string name="action_service_label">Vulcan actions</string>
@@ -759,6 +760,14 @@
     <plurals name="created_folders">
         <item quantity="one">Created %1$d folder</item>
         <item quantity="other">Created %1$d folders</item>
+    </plurals>
+    <plurals name="restore_dropped">
+        <item quantity="one">%1$d home item couldn’t be read and was left out (%2$s)</item>
+        <item quantity="other">%1$d home items couldn’t be read and were left out (%2$s)</item>
+    </plurals>
+    <plurals name="restore_repaired">
+        <item quantity="one">%1$d home item was off the grid and was moved onto it</item>
+        <item quantity="other">%1$d home items were off the grid and were moved onto it</item>
     </plurals>
     <plurals name="restore_missing">
         <item quantity="one">%1$d icon was left out: its app isn\'t installed. Restore again once it is.</item>

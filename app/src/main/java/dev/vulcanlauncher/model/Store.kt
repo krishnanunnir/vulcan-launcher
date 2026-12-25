@@ -1,8 +1,10 @@
 package dev.vulcanlauncher.model
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.provider.DocumentsContract
 import dev.vulcanlauncher.R
+import dev.vulcanlauncher.home.NOW_CUSTOM
 import dev.vulcanlauncher.home.WELCOME
 import dev.vulcanlauncher.home.WELCOME_IMPORT
 import dev.vulcanlauncher.home.scaleItems
@@ -255,7 +257,7 @@ fun wellFormed(i: Item): Item? {
 /** Reads a string field from JSON, treating explicit JSON `null` as empty instead of Android's literal `"null"`. */
 private fun JSONObject.str(key: String): String = if (isNull(key)) "" else optString(key)
 
-private fun itemFromJson(o: JSONObject): Item =
+private fun itemFromJson(o: JSONObject, dropped: MutableList<String>? = null, name: String = ""): Item =
     Item(
         o.getInt("page"),
         o.getInt("x"),
@@ -270,7 +272,12 @@ private fun itemFromJson(o: JSONObject): Item =
         o.str("action"),
         o.optBoolean("folder"),
         o.optJSONArray("children")?.let { a ->
-            (0 until a.length()).mapNotNull { runCatching { itemFromJson(a.getJSONObject(it)) }.getOrNull() }
+            (0 until a.length()).mapNotNull { n ->
+                // fallback: a child that can't be read is left out of its folder, and said in dropped
+                runCatching { itemFromJson(a.getJSONObject(n), dropped, "$name child $n") }
+                    .getOrNull()
+                    .also { if (it == null) dropped?.add("$name child $n") }
+            }
         } ?: emptyList(),
         o.str("label"),
         o.str("icon"),
@@ -287,7 +294,8 @@ fun decodeItems(a: JSONArray): Decoded<List<Item>> {
     val repaired = ArrayList<String>()
     val items =
         (0 until a.length()).mapNotNull { n ->
-            val raw = runCatching { itemFromJson(a.getJSONObject(n)) }.getOrNull()
+            // fallback: an item that can't be read is left out, and said in dropped
+            val raw = runCatching { itemFromJson(a.getJSONObject(n), dropped, "item $n") }.getOrNull()
             val item = raw?.let(::wellFormed)
             if (item == null) dropped += "item $n" else if (item != raw) repaired += "item $n"
             item
@@ -322,6 +330,7 @@ fun decodeLayout(
     val v = (version as? String)?.toIntOrNull() ?: 1
     if (v > readable) return Decoded(null, listOf("layout version $v"))
     val list =
+        // fallback: said, in dropped
         (items as? String)?.let { runCatching { JSONArray(it) }.getOrNull() } ?: return Decoded(null, listOf("items"))
     val d = decodeItems(list)
     val s = (sub as? String)?.toIntOrNull()
@@ -486,19 +495,106 @@ fun layoutIn(items: List<Item>, saved: Int?, current: Int): List<Item> =
         else -> scaleItems(items, -(saved / current))
     }
 
+/** Held by every write to saved state ([editSaved]) and to the automatic backups, in every Store and activity. */
+private val SAVED_LOCK = Any()
+
+/**
+ * One change to saved state, made inside [editSaved]: each preference file it [file]s is edited, and all of them are
+ * committed when the block returns. What a file holds now is [current]: under the lock, nobody else writes meanwhile.
+ */
+class SavedEdit internal constructor(private val prefs: (String) -> SharedPreferences) {
+    private val editors = LinkedHashMap<String, SharedPreferences.Editor>()
+
+    /** The layout saved by [saveLayout], with its subgrid factor. */
+    var savedLayout: Pair<PageLayout, Int>? = null
+        private set
+
+    /** The editor of preference file [name] (`layout`, `looks`, `data` or `usage`). */
+    fun file(name: String): SharedPreferences.Editor = editors.getOrPut(name) { prefs(name).edit() }
+
+    /** Preference file [name] as stored now, before this edit. */
+    fun current(name: String): SharedPreferences = prefs(name)
+
+    val looks
+        get() = file("looks")
+
+    val data
+        get() = file("data")
+
+    val usage
+        get() = file("usage")
+
+    /** Saves [layout], its home positions in subgrid factor [sub]: the items, page count and default page together. */
+    fun saveLayout(layout: PageLayout, sub: Int) {
+        file("layout").apply { layoutFile(layout.items, sub, layout.pages, layout.defaultPage).forEach(::putString) }
+        savedLayout = layout to sub
+    }
+
+    /**
+     * Commits every file touched. One file and not [sync]: applied (in memory now, on disk soon, as SharedPreferences
+     * does). Otherwise each is committed to disk, and a failed commit puts back the ones before it and throws: a change
+     * to several files lands whole or not at all.
+     */
+    internal fun commit(sync: Boolean) {
+        if (editors.isEmpty()) return
+        if (!sync && editors.size == 1) editors.values.single().apply()
+        else {
+            val before = editors.keys.associateWith { prefs(it).all }
+            val done = ArrayList<String>()
+            for ((name, e) in editors) {
+                if (!e.commit()) {
+                    (done + name).forEach { n ->
+                        prefs(n).edit().clear().apply { before.getValue(n).forEach { (k, v) -> putAny(k, v) } }.commit()
+                    }
+                    throw NotSavedException(name)
+                }
+                done += name
+            }
+        }
+        if ("layout" in editors) Store.layoutRevision.incrementAndGet()
+    }
+}
+
+/** Stores [v] whatever SharedPreferences type it is, as [SharedPreferences.getAll] gave it. */
+@Suppress("UNCHECKED_CAST")
+private fun SharedPreferences.Editor.putAny(k: String, v: Any?) {
+    when (v) {
+        is Boolean -> putBoolean(k, v)
+        is Int -> putInt(k, v)
+        is Long -> putLong(k, v)
+        is Float -> putFloat(k, v)
+        is Set<*> -> putStringSet(k, v as Set<String>)
+        null -> remove(k)
+        else -> putString(k, v.toString())
+    }
+}
+
+/**
+ * The one write path for saved state: the `layout`, `looks`, `data` and `usage` preferences ([prefs] by name). Holds
+ * one lock, runs [edit] on the state as stored now, never a copy read earlier, commits every file it touched together
+ * ([SavedEdit.commit], always to disk when [sync]), and bumps [Store.layoutRevision] once when the layout was one of
+ * them. The automatic backups are written under the same lock, so one never holds half a change.
+ */
+fun <T> editSaved(prefs: (String) -> SharedPreferences, sync: Boolean = false, edit: SavedEdit.() -> T): T =
+    synchronized(SAVED_LOCK) { SavedEdit(prefs).let { e -> e.edit().also { e.commit(sync) } } }
+
+/** [editSaved] on this app's preference files. */
+fun <T> Context.editSaved(sync: Boolean = false, edit: SavedEdit.() -> T): T =
+    editSaved({ getSharedPreferences(it, Context.MODE_PRIVATE) }, sync, edit)
+
 /**
  * Everything is stored as strings in SharedPreferences files: `layout` (home items), `looks` (settings), `data` (hidden
  * apps, drawer groups, custom app edits) and `usage` (launch counts: written on every app launch, so kept apart from
- * what the user set up).
+ * what the user set up). Every write goes through [edit] ([editSaved]).
  */
 class Store(private val context: Context) {
     private val prefs = context.getSharedPreferences("layout", Context.MODE_PRIVATE)
     val data =
-        context.getSharedPreferences("data", Context.MODE_PRIVATE)!!.apply {
-            val fix = dataTypeFixes(all)
+        context.getSharedPreferences("data", Context.MODE_PRIVATE)!!.also { d ->
+            val fix = dataTypeFixes(d.all)
             if (fix.isNotEmpty()) {
                 android.util.Log.w("Vulcan", "data: retyped ${fix.keys}")
-                edit().apply { fix.forEach { (k, v) -> putData(k, v) } }.commit()
+                context.editSaved(sync = true) { fix.forEach { (k, v) -> file("data").putData(k, v) } }
             }
         }
 
@@ -513,41 +609,58 @@ class Store(private val context: Context) {
     }
 
     /**
-     * Launch counts and "Don't suggest" live in `usage`, while backups carry them in `data`: move them over on start
-     * and after a restore.
+     * The one way saved state changes ([editSaved]): [edit] runs under the one lock on the state as stored now, and
+     * what it touched is committed together.
+     */
+    fun <T> edit(sync: Boolean = false, edit: SavedEdit.() -> T): T =
+        synchronized(SAVED_LOCK) {
+            var saved: Pair<PageLayout, Int>? = null
+            context
+                .editSaved(sync) { edit().also { saved = savedLayout } }
+                .also { saved?.let { (l, sub) -> layoutCache = LayoutCache(prefs.all, sub, l, true) } }
+        }
+
+    /**
+     * Code outside home (PinActivity, an import) changes the layout here: [change] gets it as stored now, in subgrid
+     * factor [sub], and its result is held to the stored layout's rules ([checked]).
+     */
+    fun editLayout(sub: Int, change: (PageLayout) -> PageLayout) = edit {
+        saveLayout(change(load(sub)).checked(), sub)
+    }
+
+    /**
+     * Launch counts and "Don't suggest" live in `usage`, while backups carry them in `data`: an install from before
+     * moves them over on start, in one edit (a restore puts them in `usage` itself, [restore]).
      */
     private fun adoptLaunches() {
-        if (data.contains("launches")) {
-            (data.all["launches"] as? String)?.let { old ->
-                usage.edit().putString("launches", old).commit()
-                data.edit().remove("launches").commit()
-            }
-        }
-        if (data.contains("unsuggested")) {
-            val raw = data.all["unsuggested"] as? String
-            val set =
-                raw?.let { runCatching { JSONArray(it) }.getOrNull() }
-                    ?.let { a ->
-                        (0 until a.length()).mapNotNull { a.optString(it).takeIf(String::isNotEmpty) }.toSet()
-                    }
-            if (set != null) usage.edit().putStringSet("unsuggested", set).commit()
-            data.edit().remove("unsuggested").commit()
+        if (!data.contains("launches") && !data.contains("unsuggested")) return
+        edit(sync = true) {
+            (current("data").all["launches"] as? String)?.let { usage.putString("launches", it) }
+            unsuggestedSet(current("data").all["unsuggested"])?.let { usage.putStringSet("unsuggested", it) }
+            data.remove("launches").remove("unsuggested")
         }
     }
 
     /** How often each app (by key) was opened. */
-    fun launches() = runCatching { JSONObject(usage.getString("launches", "{}")!!) }.getOrElse { JSONObject() }
+    fun launches() =
+    // fallback: counts that don't parse count as none; the next launch writes them afresh
+    runCatching {
+        JSONObject(usage.getString("launches", "{}")!!)
+    }
+        .getOrElse { JSONObject() }
 
-    fun countLaunch(key: String) =
-        launches().let { usage.edit().putString("launches", it.put(key, it.optInt(key) + 1).toString()).apply() }
+    fun countLaunch(key: String) = edit {
+        launches().let { usage.putString("launches", it.put(key, it.optInt(key) + 1).toString()) }
+    }
 
-    fun saveLaunches(o: JSONObject) = usage.edit().putString("launches", o.toString()).apply()
+    fun saveLaunches(o: JSONObject) = edit { usage.putString("launches", o.toString()) }
 
     /** Apps kept out of the drawer's frequent row ("Don't suggest"), by key; next to the counts it overrides. */
     fun unsuggested(): Set<String> = usage.getStringSet("unsuggested", null)?.toSet().orEmpty()
 
-    fun suggest(key: String, on: Boolean) =
-        usage.edit().putStringSet("unsuggested", if (on) unsuggested() - key else unsuggested() + key).apply()
+    fun suggest(key: String, on: Boolean) = edit {
+        usage.putStringSet("unsuggested", if (on) unsuggested() - key else unsuggested() + key)
+    }
 
     /** Changes whenever a launch is counted or an app kept out: the most used order and frequent row depend on it. */
     val usageState: Any?
@@ -581,7 +694,12 @@ class Store(private val context: Context) {
                 return it.layout
             }
         val l =
-            loadLayout(all, autoBackups.asSequence().map { f -> runCatching { f.readText() }.getOrDefault("") }, sub)
+            loadLayout(
+                all,
+                // fallback: a backup that can't be read is passed over for the next one
+                autoBackups.asSequence().map { f -> runCatching { f.readText() }.getOrDefault("") },
+                sub,
+            )
         if (l.repaired.isNotEmpty()) android.util.Log.w("Vulcan", "layout: repaired ${l.repaired}")
         l.setAside?.let { setAside(it, all["items"]?.toString() ?: "", l.why) }
         layoutCache = LayoutCache(all, sub, l.layout, !l.standIn)
@@ -590,32 +708,27 @@ class Store(private val context: Context) {
 
     /**
      * Moves the page count and default page from `looks`, where they were before layout version 3, into the layout
-     * ([pageAdoption]). The layout is committed before `looks` lets them go, so an interruption leaves them in both,
-     * never neither. [restored]: a settings-only restore just put them in `looks`, and they replace the layout's.
+     * ([pageAdoption]), in one edit of both files.
      */
-    fun adoptPages(restored: Boolean = false) {
-        val looks = context.getSharedPreferences("looks", Context.MODE_PRIVATE)
-        if (PAGE_KEYS.none(looks::contains)) return
-        val old = PAGE_KEYS.associateWith { looks.getString(it, null) }.filterValues { it != null }
-        if (old.isEmpty()) return
-        val all = prefs.all
-        when (pageAdoption(all["version"], layoutReadable, restored)) {
-            PageAdoption.WAIT -> return
-            PageAdoption.MOVE ->
-                prefs
-                    .edit()
-                    .apply {
+    fun adoptPages() {
+        if (PAGE_KEYS.none(context.getSharedPreferences("looks", Context.MODE_PRIVATE)::contains)) return
+        edit(sync = true) {
+            val old = PAGE_KEYS.associateWith { current("looks").getString(it, null) }.filterValues { it != null }
+            if (old.isEmpty()) return@edit
+            val all = current("layout").all
+            when (pageAdoption(all["version"], layoutReadable, restored = false)) {
+                PageAdoption.WAIT -> return@edit
+                PageAdoption.MOVE ->
+                    file("layout").apply {
                         old.forEach { (k, v) -> putString(k, v) }
-                        // Only bump to version 3 once pages is present (or on restore), so a pre-0.16 upgrade with
-                        // only defaultPage set can still adopt PRE_NOVA_DEFAULTS["pages"] right after Store.<init>.
-                        if ("pages" in old || all.containsKey("pages") || restored) {
-                            putString("version", LAYOUT_VERSION.toString())
-                        }
+                        // Only bump to version 3 once pages is present, so a pre-0.16 upgrade with only defaultPage
+                        // set can still adopt PRE_NOVA_DEFAULTS["pages"] right after Store.<init>.
+                        if ("pages" in old || all.containsKey("pages")) putString("version", LAYOUT_VERSION.toString())
                     }
-                    .commit()
-            PageAdoption.DROP -> {}
+                PageAdoption.DROP -> {}
+            }
+            old.keys.forEach(looks::remove)
         }
-        looks.edit().apply { old.keys.forEach(::remove) }.commit()
     }
 
     /**
@@ -634,89 +747,120 @@ class Store(private val context: Context) {
             return decodeLayout(all["items"] ?: "[]", all["version"], all["sub"]).value != null
         }
 
-    private fun setAside(name: String, raw: String, why: List<String>) {
-        android.util.Log.w("Vulcan", "layout: set aside in $name, can't read $why")
-        runCatching { File(context.filesDir, name).writeAtomically(raw) }
-            .onFailure { android.util.Log.e("Vulcan", "layout: can't keep $name", it) }
-    }
+    private fun setAside(name: String, raw: String, why: List<String>) =
+        synchronized(SAVED_LOCK) {
+            android.util.Log.w("Vulcan", "layout: set aside in $name, can't read $why")
+            runCatching { File(context.filesDir, name).writeAtomically(raw) }
+                .onFailure { android.util.Log.e("Vulcan", "layout: can't keep $name", it) }
+        }
 
     /**
-     * Saves [layout], its home positions in subgrid factor [sub], in one edit: the items, page count and default page
-     * can't be stored out of step. Strings only, so backups round-trip them.
+     * Writes today's automatic backup, keeping the two before it, unless the newest is younger than [olderThan] ms. A
+     * setup already kept moves to the front instead of taking a second slot, so restoring back and forth between
+     * backups can't push out the last different one. Under the lock every edit holds ([editSaved]), so it never holds
+     * half of one. False when nothing was written: a stand-in layout, or a backup young enough.
      */
-    fun save(layout: PageLayout, sub: Int) {
-        val encoded = layoutFile(layout.items, sub, layout.pages, layout.defaultPage)
-        prefs.edit().apply { encoded.forEach { (k, v) -> putString(k, v) } }.apply()
-        layoutCache = LayoutCache(prefs.all, sub, layout, true)
-        layoutRevision.incrementAndGet()
-    }
-
-    /**
-     * Writes today's automatic backup, keeping the two before it. A setup already kept moves to the front instead of
-     * taking a second slot, so restoring back and forth between backups can't push out the last different one.
-     */
-    fun rotateAutoBackup() =
-        synchronized(autoBackupLock) {
-            // A stand-in isn't backed up: the backups are what it came from, and the stored text is kept in its
-            // set-aside
-            // file.
-            if (!layoutReadable) return
-            val old =
-                autoBackups.mapNotNull { f -> runCatching { f.readText() to f.lastModified() }.getOrNull() }.toMap()
-            val now = export()
-            val newest = runCatching { autoBackups[0].readText() }.getOrNull()
-            // Unchanged since the newest: it is dated now instead, or the daily check (MainActivity.onStop) would rerun
-            // on every stop while a kept backup that moved to the front shows its old date. If only launch counts
-            // changed, refresh slot 0 in place so launching apps doesn't churn older distinct backups out of the ring.
-            if (newest == now) {
-                autoBackups[0].setLastModified(System.currentTimeMillis())
-                return
-            }
-            if (newest != null && backupIdentity(newest) == backupIdentity(now)) {
-                val tmp = File(autoBackups[0].path + ".tmp")
-                try {
-                    tmp.writeSynced(now)
-                    tmp.moveTo(autoBackups[0])
-                } catch (e: Exception) {
-                    throw IllegalStateException(context.getString(R.string.auto_backup_not_saved), e)
-                } finally {
-                    tmp.delete()
-                }
-                return
-            }
-            val texts = rotatedBackups(now, old.keys.toList(), autoBackups.size)
-            // All written whole and synced before any replaces a file: a write cut short (a full disk) must not stand
-            // as a backup or lose one. A kept backup keeps its date: the list in Settings tells them apart by it.
-            val tmps = autoBackups.take(texts.size).map { File(it.path + ".tmp") }
+    fun rotateAutoBackup(olderThan: Long = 0): Boolean =
+        synchronized(SAVED_LOCK) {
+            val newestFile = autoBackups[0]
+            if (
+                olderThan > 0 &&
+                    newestFile.exists() &&
+                    System.currentTimeMillis() - newestFile.lastModified() <= olderThan
+            )
+                return false
+            val moves = stageAutoBackup() ?: return false
             try {
-                texts.zip(tmps).forEach { (text, tmp) ->
-                    tmp.writeSynced(text)
-                    old[text]?.let(tmp::setLastModified)
-                }
-                // Rename oldest slot first so slot 0 is never overwritten before its previous copy lands in slot 1.
-                tmps.zip(autoBackups).asReversed().forEach { (tmp, f) -> tmp.moveTo(f) }
-            } catch (e: Exception) {
-                throw IllegalStateException(context.getString(R.string.auto_backup_not_saved), e)
+                placeAutoBackup(moves)
             } finally {
-                tmps.forEach {
-                    it.delete()
-                } // what was moved into place is no longer there; nothing half-written is left behind
+                moves.forEach { it.first.delete() }
+            }
+            true
+        }
+
+    /**
+     * Writes the automatic backup of the setup as stored now into temp files, whole and synced, without replacing any
+     * backup yet: [placeAutoBackup] moves them into their slots. Null for a stand-in layout, which isn't backed up (the
+     * backups are what it came from, and the stored text is kept in its set-aside file). Throws when they can't be
+     * written, leaving the backups as they were.
+     */
+    private fun stageAutoBackup(): List<Pair<File, File>>? {
+        if (!layoutReadable) return null
+        val newestFile = autoBackups[0]
+        val old =
+            // fallback: a backup that can't be read takes no slot; the rotation writes over it
+            autoBackups.mapNotNull { f -> runCatching { f.readText() to f.lastModified() }.getOrNull() }.toMap()
+        val now = export()
+        // fallback: an unreadable newest backup is a missing one
+        val newest = runCatching { newestFile.readText() }.getOrNull()
+        // Unchanged since the newest: it is dated now instead, or the daily check (MainActivity.onStop) would rerun on
+        // every stop while a kept backup that moved to the front shows its old date. If only launch counts changed,
+        // slot 0 is refreshed in place so launching apps doesn't churn older distinct backups out of the ring.
+        if (newest == now) {
+            newestFile.setLastModified(System.currentTimeMillis())
+            return emptyList()
+        }
+        val texts =
+            if (newest != null && backupIdentity(newest) == backupIdentity(now)) listOf(now)
+            else rotatedBackups(now, old.keys.toList(), autoBackups.size)
+        // All written whole and synced before any replaces a file: a write cut short (a full disk) must not stand as a
+        // backup or lose one. A kept backup keeps its date: the list in Settings tells them apart by it.
+        val moves = autoBackups.take(texts.size).map { File(it.path + ".tmp") to it }
+        try {
+            texts.zip(moves).forEach { (text, m) ->
+                m.first.writeSynced(text)
+                old[text]?.let(m.first::setLastModified)
+            }
+        } catch (e: Exception) {
+            moves.forEach { it.first.delete() }
+            throw IllegalStateException(context.getString(R.string.auto_backup_not_saved), e)
+        }
+        return moves
+    }
+
+    /** Moves backups written by [stageAutoBackup] into their slots, oldest first: slot 0 is replaced last. */
+    private fun placeAutoBackup(moves: List<Pair<File, File>>) =
+        try {
+            moves.asReversed().forEach { (tmp, f) -> tmp.moveTo(f) }
+        } catch (e: Exception) {
+            throw IllegalStateException(context.getString(R.string.auto_backup_not_saved), e)
+        }
+
+    /**
+     * A change that replaces the setup (a restore, an import, a reset), as one edit committed to disk: what it replaces
+     * is written as an automatic backup first, and that backup takes its slot only once the change is committed. When
+     * the backup can't be written, throws and changes nothing, unless [backupRequired] is false: then it goes on, and
+     * why is the second value (also when the backup couldn't take its slot after the commit).
+     */
+    fun <T> replace(backupRequired: Boolean = true, change: SavedEdit.() -> T): Pair<T, Throwable?> =
+        synchronized(SAVED_LOCK) {
+            val staged = runCatching { stageAutoBackup() }
+            if (backupRequired) staged.getOrThrow()
+            val moves = staged.getOrNull().orEmpty()
+            try {
+                val result = edit(sync = true, change)
+                result to (staged.exceptionOrNull() ?: runCatching { placeAutoBackup(moves) }.exceptionOrNull())
+            } finally {
+                moves.forEach { it.first.delete() }
             }
         }
 
     // Lenient: a restored or hand-edited value of the wrong type reads as empty instead of crashing home on every
     // start.
     fun strings(key: String): MutableSet<String> =
+        // fallback: a value that isn't a JSON list reads as empty (see above)
         (runCatching { JSONArray(data.getString(key, "[]")) }.getOrNull() ?: JSONArray()).let { a ->
             (0 until a.length()).mapNotNull { a.opt(it) as? String }.toMutableSet()
         }
 
-    fun putStrings(key: String, set: Collection<String>) =
-        data.edit().putString(key, JSONArray(set.toList()).toString()).apply()
+    fun putStrings(key: String, set: Collection<String>) = edit {
+        data.putString(key, JSONArray(set.toList()).toString())
+    }
 
+    // fallback: a value that isn't a JSON object reads as empty, as strings does
     fun obj(key: String) = runCatching { JSONObject(data.getString(key, "{}")!!) }.getOrElse { JSONObject() }
 
-    fun putObj(key: String, o: JSONObject) = data.edit().putString(key, o.toString()).apply()
+    fun putObj(key: String, o: JSONObject) = edit { data.putString(key, o.toString()) }
 
     /** The folder (a document tree the user picked) the automatic backups are also written to, or null (#256). */
     val backupFolder: String?
@@ -741,6 +885,7 @@ class Store(private val context: Context) {
         if (old != null && old != tree?.toString())
             runCatching { cr.releasePersistableUriPermission(android.net.Uri.parse(old), rw) }
         val name = tree?.let {
+            // fallback: a folder whose name can't be asked goes by its document ID
             runCatching {
                 val dir = DocumentsContract.buildDocumentUriUsingTree(it, DocumentsContract.getTreeDocumentId(it))
                 cr.query(dir, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
@@ -749,26 +894,31 @@ class Store(private val context: Context) {
             }
                 .getOrNull() ?: DocumentsContract.getTreeDocumentId(it).substringAfterLast(':')
         }
-        data
-            .edit()
-            .apply {
-                putData(BACKUP_FOLDER, tree?.toString())
-                putData(BACKUP_FOLDER_NAME, name)
-                remove(BACKUP_FOLDER_SAVED)
-            }
-            .apply()
+        edit {
+            data.putData(BACKUP_FOLDER, tree?.toString())
+            data.putData(BACKUP_FOLDER_NAME, name)
+            data.remove(BACKUP_FOLDER_SAVED)
+        }
     }
 
     /**
      * Writes the automatic backups into [backupFolder] too, under their own names, when its copies are the older: the
      * phone's file backup or a sync app then takes them off the device, where a reset or a lost phone can't reach.
-     * False when the folder couldn't be written (it is gone, or its access was taken back); the next call tries again.
+     * Gives how many it wrote (0: no folder, nothing newer, or no backup yet), or null when the folder couldn't be
+     * written (it is gone, or its access was taken back); the next call tries again. The backups are read under the
+     * saved-state lock and written to the folder outside it, so its I/O never holds up an edit.
      */
-    fun copyAutoBackupsToFolder(): Boolean =
-        synchronized(autoBackupLock) {
-            val tree = backupFolder?.let(android.net.Uri::parse) ?: return true
-            val files = autoBackups.filter { it.exists() }
-            if (files.isEmpty() || backupFolderSaved >= files[0].lastModified()) return true
+    fun copyAutoBackupsToFolder(): Int? =
+        synchronized(FOLDER_LOCK) {
+            val started = System.currentTimeMillis()
+            val (folder, copies) =
+                synchronized(SAVED_LOCK) {
+                    val folder = backupFolder ?: return 0
+                    val files = autoBackups.filter { it.exists() }
+                    if (files.isEmpty() || backupFolderSaved >= files[0].lastModified()) return 0
+                    folder to files.map { it.name to it.readBytes() }
+                }
+            val tree = android.net.Uri.parse(folder)
             val cr = context.contentResolver
             // ponytail: each copy is written in place, so a write cut short leaves that one damaged until the next
             // run (the copies inside Vulcan stay whole). Upgrade to write-then-rename if a folder app is seen to do it.
@@ -787,28 +937,29 @@ class Store(private val context: Context) {
                     )
                     ?.use { c -> while (c.moveToNext()) there[c.getString(0)] = c.getString(1) }
                 // Oldest first, as the rotation: the newest copy is the last one replaced.
-                for (f in files.asReversed()) {
+                for ((name, bytes) in copies.asReversed()) {
                     val doc =
-                        there[f.name]?.let { DocumentsContract.buildDocumentUriUsingTree(tree, it) }
+                        there[name]?.let { DocumentsContract.buildDocumentUriUsingTree(tree, it) }
                             ?: DocumentsContract.createDocument(
                                 cr,
                                 DocumentsContract.buildDocumentUriUsingTree(tree, dir),
                                 "application/json",
-                                f.name,
+                                name,
                             )
-                            ?: throw java.io.IOException("Could not create ${f.name}")
-                    (cr.openOutputStream(doc, "wt") ?: throw java.io.IOException("Could not open ${f.name}")).use {
-                        it.write(f.readBytes())
+                            ?: throw java.io.IOException("Could not create $name")
+                    (cr.openOutputStream(doc, "wt") ?: throw java.io.IOException("Could not open $name")).use {
+                        it.write(bytes)
                     }
                     // A folder app that took the write and kept nothing (#167): not a backup.
                     if (cr.openFileDescriptor(doc, "r")?.use { it.statSize } == 0L)
-                        throw java.io.IOException("${f.name} is empty")
+                        throw java.io.IOException("$name is empty")
                 }
             }
                 .onFailure { android.util.Log.w("Vulcan", "backup folder: not saved", it) }
                 .isSuccess
-            data.edit().putString(BACKUP_FOLDER_SAVED, if (ok) System.currentTimeMillis().toString() else "-1").apply()
-            ok
+            // Not for a folder picked meanwhile: its copies are still to be written.
+            edit { if (backupFolder == folder) data.putString(BACKUP_FOLDER_SAVED, if (ok) "$started" else "-1") }
+            if (ok) copies.size else null
         }
 
     /**
@@ -861,6 +1012,7 @@ class Store(private val context: Context) {
                     .mapValues { (k, v) ->
                         val raw = v.toString()
                         if (k == "nowCustom")
+                            // fallback: cards that don't parse go into the backup as stored
                             runCatching { itemsToJson(itemsFromJson(raw).map(::annotateWidget)) }.getOrDefault(raw)
                         else raw
                     } +
@@ -884,11 +1036,21 @@ class Store(private val context: Context) {
             .toString(2)
     }
 
-    data class RestoreResult(val replacedLayout: Boolean, val rejected: List<String>)
+    /**
+     * What a restore did: whether it [replacedLayout], the "key=value" settings it [rejected], and the home items it
+     * [dropped] (couldn't read) or [repaired] (held to the grid), as "item 3" or "item 3 child 1".
+     */
+    data class RestoreResult(
+        val replacedLayout: Boolean,
+        val rejected: List<String>,
+        val dropped: List<String> = emptyList(),
+        val repaired: List<String> = emptyList(),
+    )
 
     /**
-     * Replaces the configuration from a backup, or merges the settings from an older Designer style file. [cls] finds
-     * the main activity for apps written without one. Throws on an unrecognised file.
+     * Replaces the configuration from a backup, or merges the settings from an older Designer style file, in one edit
+     * ([restore]) after the automatic backup of what it replaces. [cls] finds the main activity for apps written
+     * without one. Throws on an unrecognised file, and when either can't be saved, leaving the setup as it was.
      */
     fun import(json: String, cls: (pkg: String, user: Long) -> String? = { _, _ -> null }): RestoreResult {
         // Read the whole file before writing anything, so a bad one leaves the current setup untouched.
@@ -898,75 +1060,141 @@ class Store(private val context: Context) {
                 ?: throw IllegalArgumentException(
                     backup.dropped.firstOrNull() ?: context.getString(notBackupReason(json)),
                 )
-        // ponytail: three commits, not one transaction; an I/O failure between them can mix old and new files (each
-        // failed commit throws, and the auto-backup just written restores the rest). Upgrade if a mixed restore is ever
-        // reported.
         val replacedLayout = "layout" in files
-        // What's about to be replaced stays restorable from Settings. It throws, and nothing is replaced, if it can't
-        // be saved.
-        if (replacedLayout) rotateAutoBackup()
-        val kept = kept(KEPT_ON_RESTORE)
-        for ((name, values) in files) {
-            context
-                .getSharedPreferences(name, Context.MODE_PRIVATE)
-                .edit()
-                .apply {
-                    if (replacedLayout) {
-                        clear()
-                        kept[name]?.forEach { (k, v) -> putData(k, v) }
-                    }
-                    // data keeps its flags as booleans; the backup has them as "true"/"false"
-                    values.forEach { (k, v) ->
-                        if (restoredKey(name, k)) {
-                            if (name == "data") putData(k, dataValue(k, v)) else putString(k, v)
-                        }
-                    }
+        return try {
+            // What's about to be replaced stays restorable from Settings: nothing is replaced if it can't be saved.
+            // shortcut: a backup that can't take its slot after the restore is committed (a failed rename) only logs.
+            replace(backupRequired = replacedLayout) {
+                    restore(files, layoutReadable, ::widgetProvider, ::canAddWidget)
+                    RestoreResult(replacedLayout, rejected, backup.dropped, backup.repaired)
                 }
-                .commit()
-                .let { ok -> check(ok) { context.getString(R.string.restore_not_saved) } }
+                .also { (_, e) ->
+                    if (replacedLayout && e != null) android.util.Log.w("Vulcan", "restore: not backed up", e)
+                }
+                .first
+        } catch (e: NotSavedException) {
+            throw IllegalStateException(context.getString(R.string.restore_not_saved), e)
         }
-        if (replacedLayout) {
-            usage.edit().clear().commit()
-            layoutRevision.incrementAndGet()
-        }
-        adoptLaunches()
-        // A settings-only file (a style file) still sets them, now on the current layout.
-        adoptPages(restored = true)
-        return RestoreResult(replacedLayout, rejected)
     }
 
-    /** Clears everything, after saving what was there as an automatic backup (best effort: the reset was asked for). */
-    fun reset() = runCatching {
-        rotateAutoBackup()
-    }
-        .let { _ ->
-            val kept = kept(KEPT_ON_RESET)
-            (FILES + "usage").forEach {
-                context
-                    .getSharedPreferences(it, Context.MODE_PRIVATE)
-                    .edit()
-                    .apply {
-                        clear()
-                        kept[it]?.forEach { (k, v) -> putData(k, v) }
-                    }
-                    .commit()
+    /** The provider ("pkg/cls") of widget [id] on this install, or null when it has none. */
+    fun widgetProvider(id: Int): String? =
+        android.appwidget.AppWidgetManager.getInstance(context).getAppWidgetInfo(id)?.provider?.let {
+            "${it.packageName}/${it.className}"
+        }
+
+    /** Whether widget spot [slot]'s provider is installed for its profile, so it can be added again. */
+    fun canAddWidget(slot: Item): Boolean {
+        val user = context.getSystemService(android.os.UserManager::class.java).getUserForSerialNumber(slot.user)
+        val c = android.content.ComponentName(slot.pkg, slot.cls)
+        return user != null &&
+            // fallback: a profile Vulcan can't read (locked) has no provider to offer; its spot goes
+            runCatching {
+                android.appwidget.AppWidgetManager.getInstance(context).getInstalledProvidersForProfile(user)
             }
-            runCatching { File(context.filesDir, "vulcan-cards.json").delete() }
-            layoutRevision.incrementAndGet()
-        }
-
-    /** The current values of [keys] (preference file to its keys), as stored. */
-    private fun kept(keys: Map<String, Set<String>>) = keys.mapValues { (name, ks) ->
-        context.getSharedPreferences(name, Context.MODE_PRIVATE).all.filterKeys { it in ks }
+                .getOrNull()
+                .orEmpty()
+                .any { it.provider == c }
     }
+
+    /**
+     * Clears everything in one edit, after saving what was there as an automatic backup. The reset was asked for, so it
+     * goes on without one: why is returned (null: backed up). Files beside the preferences go once it is committed.
+     */
+    fun reset(): Throwable? =
+        replace(backupRequired = false) { clearKeeping(FILES + "usage", KEPT_ON_RESET) }
+            .second
+            .also { File(context.filesDir, "vulcan-cards.json").delete() }
 
     companion object {
         val FILES = listOf("layout", "looks", "data")
         /** Monotonic counter bumped whenever stored layout changes, so home knows if another activity wrote it. */
         val layoutRevision = java.util.concurrent.atomic.AtomicLong(0L)
-        private val autoBackupLock = Any()
+        /** Held while the backups are written into the backup folder, outside [SAVED_LOCK]. */
+        private val FOLDER_LOCK = Any()
     }
 }
+
+/** "Don't suggest" as a backup has it (a JSON list of app keys), or null when it isn't one. */
+private fun unsuggestedSet(raw: Any?): Set<String>? =
+    // fallback: a list that doesn't parse is left out, as a value home can't read
+    (raw as? String)
+        ?.let { runCatching { JSONArray(it) }.getOrNull() }
+        ?.let { a ->
+            (0 until a.length()).mapNotNull { a.optString(it).takeIf(String::isNotEmpty) }.toSet()
+        }
+
+/** Empties preference files [names], keeping what [keep] names (file to keys) as it is stored now. */
+fun SavedEdit.clearKeeping(names: List<String>, keep: Map<String, Set<String>>) = names.forEach { n ->
+    val kept = current(n).all.filterKeys { it in keep[n].orEmpty() }
+    file(n).clear().also { e -> kept.forEach { (k, v) -> e.putData(k, v) } }
+}
+
+/**
+ * Puts backup [files] (see [decodeBackup]) in place of what is stored, in this one edit. With a layout every file is
+ * replaced, but for [KEPT_ON_RESTORE]; without (a style file) its settings are merged, and its page count and default
+ * page go onto the stored layout when that is [layoutReadable]. Launch counts go to `usage`. Widget IDs belong to the
+ * install that made them: the layout's that [provider] ("pkg/cls" of an ID here) doesn't know become spots where
+ * [canAdd] takes them ([restoredWidgets]), such a Now card goes, and so does a search-bar widget an item now holds.
+ * Restored shortcuts are marked to be pinned again ([REPIN_SHORTCUTS]).
+ */
+fun SavedEdit.restore(
+    files: Map<String, Map<String, String>>,
+    layoutReadable: Boolean,
+    provider: (Int) -> String?,
+    canAdd: (Item) -> Boolean,
+) {
+    val whole = "layout" in files
+    if (whole) clearKeeping(Store.FILES + "usage", KEPT_ON_RESTORE)
+    var homeIds = emptySet<Int>()
+    files["layout"]?.let { l ->
+        val items = restoredWidgets(itemsFromJson(l.getValue("items")), provider, canAdd)
+        homeIds = items.flatMap { it.widgetIds }.toSet()
+        file("layout").apply {
+            l.forEach { (k, v) -> putString(k, v) }
+            putString("items", itemsToJson(items))
+        }
+    }
+    files["looks"]?.forEach { (k, v) ->
+        if (!restoredKey("looks", k)) return@forEach
+        if (!whole && k in PAGE_KEYS && layoutReadable) {
+            file("layout").putString(k, v).putString("version", LAYOUT_VERSION.toString())
+            looks.remove(k)
+        } else looks.putString(k, v)
+    }
+    files["data"]?.forEach { (k, v) ->
+        if (!restoredKey("data", k)) return@forEach
+        when (k) {
+            "launches" -> usage.putString(k, v)
+            "unsuggested" -> unsuggestedSet(v)?.let { usage.putStringSet(k, it) }
+            NOW_CUSTOM ->
+                data.putString(
+                    k,
+                    // fallback: cards that don't parse are kept as they are; home reads them as none
+                    runCatching {
+                            itemsToJson(
+                                itemsFromJson(v).filter { c ->
+                                    !c.isWidget ||
+                                        (c.pkg.isNotEmpty() &&
+                                            provider(c.widgetId) == "${c.pkg}/${c.cls}" &&
+                                            c.widgetId !in homeIds)
+                                },
+                            )
+                        }
+                        .getOrDefault(v),
+                )
+            else -> data.putData(k, dataValue(k, v))
+        }
+    }
+    if (whole) {
+        data.putBoolean(REPIN_SHORTCUTS, true)
+        val searchId = current("data").all["searchWidgetId"] as? Int ?: -1
+        if (searchId > 0 && (provider(searchId) == null || searchId in homeIds)) data.remove("searchWidgetId")
+    }
+}
+
+/** A commit of saved state that failed ([SavedEdit.commit]); what it had committed before is put back. */
+class NotSavedException(file: String) : IllegalStateException("$file not saved")
 
 // ---- Readable backup (format 2): meant to be read and written by people and AI assistants ----
 
@@ -1151,6 +1379,7 @@ fun File.moveTo(to: File) {
 }
 
 /** A backup's content ignoring launch counts (`data.launches`), so daily app launches don't churn backup slots. */
+// fallback: text that isn't JSON is its own identity
 fun backupIdentity(text: String): String = runCatching {
     JSONObject(text).apply { optJSONObject("data")?.remove("launches") }.toString()
 }
@@ -1202,6 +1431,7 @@ fun readableBackup(
                     val parsed =
                         if (k !in JSON_DATA_KEYS) null
                         else
+                            // fallback: a value that doesn't parse is written as the string it is
                             runCatching {
                                 val t = v.trim()
                                 when {
@@ -1267,17 +1497,28 @@ typealias BackupFiles = Pair<Map<String, Map<String, String>>, List<String>>
  * null for a file this build can't restore, with why in dropped (empty: not a Vulcan backup at all).
  */
 fun decodeBackup(text: String, cls: (pkg: String, user: Long) -> String? = { _, _ -> null }): Decoded<BackupFiles> =
-    runCatching {
-        // Not JSON at all (cut short, binary, an array): no reason, the parser's own text is no message to show
-        // (notBackupReason says which).
-        val root = runCatching { JSONObject(text.removePrefix("\uFEFF")) }.getOrNull() ?: return Decoded(null)
-        when (root.optString("format")) {
-            "vulcan-backup-2" -> Decoded(readableBackupFiles(root, cls))
-            "vulcan-backup-1" -> Decoded(legacyBackupFiles(root))
-            else -> Decoded<BackupFiles>(null)
-        }
+// fallback: why the file can't be restored is the result, in dropped
+runCatching {
+    // Not JSON at all (cut short, binary, an array): no reason, the parser's own text is no message to show
+    // (notBackupReason says which).
+    // fallback: (see above)
+    val root = runCatching { JSONObject(text.removePrefix("\uFEFF")) }.getOrNull() ?: return Decoded(null)
+    when (root.optString("format")) {
+        "vulcan-backup-2" -> lostItems(root).let { Decoded(readableBackupFiles(root, cls), it.dropped, it.repaired) }
+        "vulcan-backup-1" -> lostItems(root).let { Decoded(legacyBackupFiles(root), it.dropped, it.repaired) }
+        else -> Decoded<BackupFiles>(null)
     }
+}
     .getOrElse { Decoded(null, listOf(it.message ?: it.toString())) }
+
+/** The home items backup [root] holds that decoding drops or repairs ([decodeItems]), for the restore to say. */
+private fun lostItems(root: JSONObject): Decoded<Unit> = runCatching {
+    val a =
+        root.optJSONObject("home")?.optJSONArray("items") ?: JSONArray(root.getJSONObject("layout").getString("items"))
+    decodeItems(a).let { Decoded(Unit, it.dropped, it.repaired) }
+}
+// fallback: a backup without home items (a style file) loses none
+.getOrDefault(Decoded(Unit))
 
 /** Why [decodeBackup] refused [text] without a reason of its own, as a string resource (#167). */
 fun notBackupReason(text: String): Int {
@@ -1286,6 +1527,7 @@ fun notBackupReason(text: String): Int {
         t.isEmpty() -> R.string.backup_empty
         // A zip: Lawnchair's and Nova's backups are.
         t.startsWith("PK") -> R.string.backup_other_launcher
+        // fallback: not JSON is not a newer backup
         runCatching { JSONObject(t).optString("format") }
             .getOrNull()
             ?.let { it.startsWith("vulcan-backup-") && it !in listOf("vulcan-backup-1", "vulcan-backup-2") } == true ->

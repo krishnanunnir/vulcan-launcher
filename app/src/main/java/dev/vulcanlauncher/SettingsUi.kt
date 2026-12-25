@@ -45,17 +45,19 @@ import dev.vulcanlauncher.model.LOOKS_BY_KEY
 import dev.vulcanlauncher.model.NIGHT_MODES
 import dev.vulcanlauncher.model.NIGHT_MODE_NAMES
 import dev.vulcanlauncher.model.NOW
+import dev.vulcanlauncher.model.NotSavedException
 import dev.vulcanlauncher.model.PAGES_CHOICE
 import dev.vulcanlauncher.model.PAGE_CHOICES
 import dev.vulcanlauncher.model.PAGE_KEYS
 import dev.vulcanlauncher.model.Reload
 import dev.vulcanlauncher.model.SEARCH_GROUP
 import dev.vulcanlauncher.model.SECTIONS
+import dev.vulcanlauncher.model.Store
 import dev.vulcanlauncher.model.TABS_GROUP
 import dev.vulcanlauncher.model.actionName
+import dev.vulcanlauncher.model.checked
 import dev.vulcanlauncher.model.choiceName
 import dev.vulcanlauncher.model.choiceValueName
-import dev.vulcanlauncher.model.editLayout
 import dev.vulcanlauncher.model.groupsFromJson
 import dev.vulcanlauncher.model.groupsToJson
 import dev.vulcanlauncher.model.importedLayout
@@ -130,6 +132,7 @@ import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tonalButton
 import kotlin.math.roundToInt
+import org.json.JSONArray
 import org.json.JSONObject
 
 // Settings: a screen of its own (SettingsActivity), as Launcher3's: categories, then one page per category. Picking a
@@ -396,10 +399,17 @@ class SettingsActivity : VulcanActivity() {
                         // The copies go there now, so a folder that can't be written says so while the user is here.
                         Thread {
                             runCatching { if (!store.autoBackups[0].exists()) store.rotateAutoBackup() }
-                            val ok = store.copyAutoBackupsToFolder()
+                            val copied = store.copyAutoBackupsToFolder()
                             runOnUiThread {
                                 if (isFinishing || isDestroyed) return@runOnUiThread
-                                toast(if (ok) R.string.backup_folder_saved else R.string.backup_folder_failed)
+                                // "Saved" only for copies really written; none means there was no backup to copy.
+                                toast(
+                                    when {
+                                        copied == null -> R.string.backup_folder_failed
+                                        copied == 0 -> R.string.auto_backup_not_saved
+                                        else -> R.string.backup_folder_saved
+                                    },
+                                )
                                 refresh()
                             }
                         }
@@ -1077,6 +1087,16 @@ internal fun SettingsActivity.applyChoice(c: Choice, value: String) {
  * Says how many restored icons home is about to drop because their apps aren't installed; the backup file still has
  * them.
  */
+/** What a restore left out or changed ([Store.RestoreResult]), and the apps its icons wait for. */
+fun VulcanActivity.toastRestored(result: Store.RestoreResult) {
+    if (result.rejected.isNotEmpty()) toast(R.string.skipped_settings, result.rejected.joinToString())
+    result.dropped.size.let { n ->
+        if (n > 0) toast(resources.getQuantityString(R.plurals.restore_dropped, n, n, result.dropped.joinToString()))
+    }
+    result.repaired.size.let { n -> if (n > 0) toast(resources.getQuantityString(R.plurals.restore_repaired, n, n)) }
+    if (result.replacedLayout) toastMissing()
+}
+
 fun VulcanActivity.toastMissing() {
     val n = missingApps(store.load(looks.sub).items, home.repo::uninstalled)
     if (n > 0) toast(resources.getQuantityString(R.plurals.restore_missing, n, n))
@@ -1141,12 +1161,8 @@ fun VulcanActivity.restoreBackup(uri: android.net.Uri, restart: () -> Unit) {
         )
     }
         .onSuccess { result ->
-            if (result.rejected.isNotEmpty()) toast(R.string.skipped_settings, result.rejected.joinToString())
-            // Widget IDs belong to the install that made them; drop the ones this install doesn't own.
-            if (result.replacedLayout) {
-                home.widgetFlow.dropForeignWidgets()
-                toastMissing()
-            }
+            // Widget IDs this install doesn't own became spots in the restore itself (Store.import).
+            toastRestored(result)
             // Android opens a shortcut only for the launcher that pinned it: after a fresh install, none are.
             home.repinShortcuts()
             restart()
@@ -1339,21 +1355,11 @@ fun VulcanActivity.importNote(backup: ImportedBackup): ImportNote {
 
 /**
  * Stores an imported layout and its settings in place of the current ones, and adds its drawer to this one (tabs and
- * folders by name, hidden apps, app names); home is rebuilt after (restart).
+ * folders by name, hidden apps, app names), in one edit; home is rebuilt after (restart). False, with a message and
+ * nothing changed, when it can't be saved.
  */
-fun VulcanActivity.applyImport(backup: ImportedBackup) {
+fun VulcanActivity.applyImport(backup: ImportedBackup): Boolean {
     val (layout, settings) = backup.layout to backup.settings
-    // The home this replaces stays restorable from Settings; like Store.import, nothing is replaced if that can't be
-    // saved.
-    runCatching { store.rotateAutoBackup() }
-        .onFailure {
-            toast(R.string.import_failed, it.message)
-            return
-        }
-    home.items.flatMap { it.widgetIds }.forEach(home.host::deleteAppWidgetId)
-    // The page count goes with the items, below.
-    settings.forEach { (k, v) -> if (k !in PAGE_KEYS) looks[k] = v }
-    looks["subgrid"] = if (layout.subgrid) "on" else "off"
     val drawer = backup.drawer
     // A Nova drawer-only custom icon writes into Vulcan's app-wide `custom` map; pin imported home/dock items that had
     // no home custom icon to their app's own icon so they don't inherit the drawer icon.
@@ -1366,40 +1372,60 @@ fun VulcanActivity.applyImport(backup: ImportedBackup) {
         else item.copy(icon = icon, children = children)
     }
     val importedItems = if (drawer.icons.isEmpty()) layout.items else layout.items.map(::keepOwnIcon)
-    store.editLayout(if (layout.subgrid) 2 else 1) {
-        importedLayout(
-            importedItems,
-            settings["pages"]?.toIntOrNull(),
-            settings["defaultPage"]?.toIntOrNull() ?: it.defaultPage,
-        )
-    }
-    store.data
-        .edit()
-        .apply {
+    val sub = if (layout.subgrid) 2 else 1
+    val oldIds = home.items.flatMap { it.widgetIds }
+    val saved = runCatching {
+        // The home this replaces stays restorable from Settings; like Store.import, nothing is replaced if that
+        // can't be saved.
+        store.replace {
+            // The page count goes with the items, below.
+            settings.forEach { (k, v) -> if (k !in PAGE_KEYS) looks.putString(k, v) }
+            looks.putString("subgrid", if (layout.subgrid) "on" else "off")
+            val imported =
+                importedLayout(
+                    importedItems,
+                    settings["pages"]?.toIntOrNull(),
+                    settings["defaultPage"]?.toIntOrNull() ?: store.load(sub).defaultPage,
+                )
+            saveLayout(imported.checked(), sub)
             if (drawer.groups.isNotEmpty())
-                putString(
+                data.putString(
                     "groups",
                     groupsToJson(mergedGroups(groupsFromJson(store.data.getString("groups", "[]")!!), drawer.groups)),
                 )
-            if (layout.widgets > 0) putBoolean(RESTORING_WIDGETS, true)
+            if (layout.widgets > 0) data.putBoolean(RESTORING_WIDGETS, true)
+            if (drawer.hidden.isNotEmpty())
+                data.putString("hidden", JSONArray((store.strings("hidden") + drawer.hidden).toList()).toString())
+            if (drawer.labels.isNotEmpty() || drawer.icons.isNotEmpty())
+                data.putString(
+                    "custom",
+                    store
+                        .obj("custom")
+                        .apply {
+                            drawer.labels.forEach { (key, label) ->
+                                put(key, (optJSONObject(key) ?: JSONObject().put("icon", "")).put("label", label))
+                            }
+                            drawer.icons.forEach { (key, icon) ->
+                                put(key, (optJSONObject(key) ?: JSONObject().put("label", "")).put("icon", icon))
+                            }
+                        }
+                        .toString(),
+                )
         }
-        .commit()
-    if (drawer.hidden.isNotEmpty()) store.putStrings("hidden", store.strings("hidden") + drawer.hidden)
-    if (drawer.labels.isNotEmpty() || drawer.icons.isNotEmpty())
-        store.putObj(
-            "custom",
-            store.obj("custom").apply {
-                drawer.labels.forEach { (key, label) ->
-                    put(key, (optJSONObject(key) ?: JSONObject().put("icon", "")).put("label", label))
-                }
-                drawer.icons.forEach { (key, icon) ->
-                    put(key, (optJSONObject(key) ?: JSONObject().put("label", "")).put("icon", icon))
-                }
-            },
+    }
+    saved.exceptionOrNull()?.let {
+        toast(
+            R.string.import_failed,
+            (it as? NotSavedException)?.let { getString(R.string.restore_not_saved) } ?: it.message,
         )
+        return false
+    }
+    // Only now that the imported home is stored: the widgets of the one it replaced go.
+    (oldIds - store.load(sub).items.flatMap { it.widgetIds }.toSet()).forEach(home.host::deleteAppWidgetId)
     // The same pins as these, from what was just stored; it waits for onResume when Vulcan isn't the default home app
     // yet.
     home.repinShortcuts()
+    return true
 }
 
 /** What Vulcan may reach outside itself, each with its state; a row opens the Android page that changes it. */

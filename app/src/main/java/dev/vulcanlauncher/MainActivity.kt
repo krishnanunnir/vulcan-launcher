@@ -408,7 +408,7 @@ class MainActivity : VulcanActivity() {
                     }
                     val searchId = widgetFlow.searchBarWidgetId
                     if (searchId > 0 && searchId !in ids) {
-                        store.data.edit().remove(dev.vulcanlauncher.home.SEARCH_WIDGET_ID).apply()
+                        store.edit { data.remove(dev.vulcanlauncher.home.SEARCH_WIDGET_ID) }
                         rebuild()
                     }
                     // Widget IDs no item holds (the process died mid-flow, a pin failed, an undo bar was cut short)
@@ -789,7 +789,6 @@ class MainActivity : VulcanActivity() {
         repo.night = night
         applyOrientation()
         repo.loadApps(prefetched = prefetchedApps)
-        val rev = Store.layoutRevision.get()
         // Items of apps uninstalled while the launcher wasn't running (no callback came) would hold their cells unseen.
         var next =
             fit(
@@ -814,7 +813,6 @@ class MainActivity : VulcanActivity() {
                 ?.let { next = next.copy(items = next.items + it.copy(action = "clock")) }
         }
         editLayout(redraw = false, automatic = true) { next }
-        if (loadedRevision < rev) loadedRevision = rev
     }
 
     /** Transparent system bars, home drawn behind them and into the notch. */
@@ -1349,10 +1347,9 @@ class MainActivity : VulcanActivity() {
         // Runs off the UI thread so disk reads, writes and fsync never stall onStop.
         val s = store
         autoBackupWorker.execute {
-            val auto = s.autoBackups[0]
-            if (!auto.exists() || System.currentTimeMillis() - auto.lastModified() > 24 * 3600_000L)
-                runCatching { s.rotateAutoBackup() }
-                    .onFailure { android.util.Log.w("Vulcan", "automatic backup failed", it) }
+            // The age is checked under the lock the write takes, so a restore or reset meanwhile can't slip between.
+            runCatching { s.rotateAutoBackup(olderThan = 24 * 3600_000L) }
+                .onFailure { android.util.Log.w("Vulcan", "automatic backup failed", it) }
             s.copyAutoBackupsToFolder() // only when the folder's copies are the older ones
         }
     }
@@ -1436,11 +1433,9 @@ class MainActivity : VulcanActivity() {
         EntryActivity.take()?.let { showSettings(it.page, opened = it.name, openedFile = it.file) }
     }
 
-    /** Takes [items] from the store, where PinActivity may have added something meanwhile. */
+    /** Takes [items] from the store, where PinActivity may have added something meanwhile ([editLayout] reads it). */
     private fun reloadItems() {
-        val rev = Store.layoutRevision.get()
-        editLayout(automatic = true) { fit(store.load(sub)) }
-        if (loadedRevision < rev) loadedRevision = rev
+        editLayout(automatic = true) { it }
     }
 
     /**
@@ -1696,13 +1691,19 @@ class MainActivity : VulcanActivity() {
      */
     fun editLayout(redraw: Boolean = true, automatic: Boolean = false, edit: (PageLayout) -> PageLayout): PageLayout {
         val was = pageLayout
-        val next = edit(was).checked()
+        val next = store.edit {
+            // Another activity (PinActivity, a restore) wrote since home last read it: the edit applies to what is
+            // stored now, never to the copy held here.
+            val base = if (loadedRevision != Store.layoutRevision.get()) fit(store.load(sub)) else was
+            val n = edit(base).checked()
+            val saves = n != base && savesNow(automatic, store::layoutReadable)
+            if (saves) saveLayout(n, sub)
+            // Under the lock, so nobody writes between: the commit bumps the revision once, for this save.
+            loadedRevision = Store.layoutRevision.get() + if (saves) 1 else 0
+            n
+        }
         if (next == was) return was
         pageLayout = next
-        if (savesNow(automatic, store::layoutReadable)) {
-            store.save(next, sub)
-            loadedRevision = Store.layoutRevision.get()
-        }
         if (redraw) {
             if (next.pages != was.pages) rebuild() else if (next.items != was.items) render()
         }
@@ -2252,10 +2253,10 @@ class MainActivity : VulcanActivity() {
      */
     fun repinShortcuts() {
         if (!runCatching { launcherApps.hasShortcutHostPermission() }.getOrDefault(false)) {
-            store.data.edit().putBoolean(REPIN_SHORTCUTS, true).apply()
+            store.edit { data.putBoolean(REPIN_SHORTCUTS, true) }
             return
         }
-        store.data.edit().remove(REPIN_SHORTCUTS).apply()
+        store.edit { data.remove(REPIN_SHORTCUTS) }
         pinsByApp(store.load(looks.sub).items, settingActions()).forEach { (key, ids) ->
             um.getUserForSerialNumber(key.second)?.let { u ->
                 runCatching { launcherApps.pinShortcuts(key.first, ids, u) }

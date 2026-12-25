@@ -19,7 +19,6 @@ import dev.vulcanlauncher.R
 import dev.vulcanlauncher.drawer.EASE
 import dev.vulcanlauncher.icons.snapshot
 import dev.vulcanlauncher.model.MAX_PAGES
-import dev.vulcanlauncher.model.editLayout
 import dev.vulcanlauncher.ui.holdBuzz
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded

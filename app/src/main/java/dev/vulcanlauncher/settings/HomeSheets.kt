@@ -2853,13 +2853,12 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                         applyChoice(sizeChoice, sizeChoice.values[sizeIdx])
                         applyChoice(labelsChoice, labelsVal)
                         applyChoice(padChoice, "${padX}x$padY")
-                        store.data
-                            .edit()
-                            .putInt(
+                        store.edit {
+                            data.putInt(
                                 dev.vulcanlauncher.model.DEFAULT_DOCK_PAGE,
                                 defaultDock.coerceIn(0, maxOf(0, dockPages - 1)),
                             )
-                            .apply()
+                        }
                         dev.vulcanlauncher.MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.stale = true
                         changed()
                     }

@@ -98,12 +98,6 @@ fun PageLayout.checked(): PageLayout {
     return PageLayout(items.mapNotNull(::wellFormed), n, defaultPage.coerceIn(0, n - 1))
 }
 
-/**
- * An edit of the stored layout made outside home (PinActivity, a widget restore): load, [edit], check, save in one
- * write.
- */
-fun Store.editLayout(sub: Int, edit: (PageLayout) -> PageLayout) = save(edit(load(sub)).checked(), sub)
-
 /** [items] with every icon picked in Edit back to its default, folders' apps too, and how many there were. */
 fun withoutCustomIcons(items: List<Item>): Pair<List<Item>, Int> {
     var n = 0

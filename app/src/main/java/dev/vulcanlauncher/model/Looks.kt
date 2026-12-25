@@ -1116,14 +1116,16 @@ val PRE_NOVA_DEFAULTS =
 
 /** Settings in their own SharedPreferences. Changing one rebuilds home (MainActivity.rebuild). */
 class Looks(context: Context) {
+    private val app = context.applicationContext ?: context
     /** Where the page settings live since layout version 3 ([Store.adoptPages]). */
     private val layout = context.getSharedPreferences("layout", Context.MODE_PRIVATE)
     private val prefs =
         context.getSharedPreferences("looks", Context.MODE_PRIVATE).apply {
             // Before 0.16 the home button had its own values; "default" is now the "defaultpage" action.
-            if (getString("homeButton", null) == "default") edit().putString("homeButton", "defaultpage").apply()
+            if (getString("homeButton", null) == "default")
+                app.editSaved { looks.putString("homeButton", "defaultpage") }
             // folderNames grew from on/off to off/top/bottom; legacy "on" sits at the bottom as before.
-            if (getString("folderNames", null) == "on") edit().putString("folderNames", "bottom").apply()
+            if (getString("folderNames", null) == "on") app.editSaved { looks.putString("folderNames", "bottom") }
         }
 
     /**
@@ -1133,7 +1135,10 @@ class Looks(context: Context) {
     fun adoptDefaults(upgrade: Boolean) {
         if (listOf("defaults", "defaults032", "defaults0362", "defaults0362Dock", "colors0362").all(prefs::contains))
             return
-        val e = prefs.edit()
+        app.editSaved { adoptDefaults(looks, upgrade) }
+    }
+
+    private fun adoptDefaults(e: android.content.SharedPreferences.Editor, upgrade: Boolean) {
         if (!prefs.contains("defaults")) {
             e.putString("defaults", "nova")
             if (upgrade)
@@ -1164,17 +1169,17 @@ class Looks(context: Context) {
             e.putString("colors0362", "on")
             nightColorCopy(prefs.all).forEach { (k, v) -> e.putString(k, v) }
         }
-        e.apply()
     }
 
     operator fun get(c: Choice): String = prefs.getString(c.key, c.default)!!
 
-    operator fun set(c: Choice, value: String) = prefs.edit().putString(c.key, value).apply()
+    operator fun set(c: Choice, value: String) = app.editSaved { looks.putString(c.key, value) }
 
-    operator fun set(key: String, value: String) = prefs.edit().putString(key, value).apply()
+    operator fun set(key: String, value: String) = app.editSaved { looks.putString(key, value) }
 
-    fun applyStyle(settings: Map<String, String>) =
-        prefs.edit().apply { settings.forEach { (k, v) -> putString(k, v) } }.apply()
+    fun applyStyle(settings: Map<String, String>) = app.editSaved {
+        settings.forEach { (k, v) -> looks.putString(k, v) }
+    }
 
     /** Every stored value, to tell whether any changed. */
     fun all(): Map<String, *> = prefs.all
@@ -1182,7 +1187,7 @@ class Looks(context: Context) {
     /** A stored value that isn't a [Choice] (cached location), or null. */
     fun raw(key: String): String? = prefs.getString(key, null)
 
-    fun remove(keys: List<String>) = prefs.edit().apply { keys.forEach(::remove) }.apply()
+    fun remove(keys: List<String>) = app.editSaved { keys.forEach(looks::remove) }
 
     /** The user's colours ([COLOR_ROLES], [SURFACE_ROLES]) set for the light look, or the dark one ([dark]). */
     fun colors(dark: Boolean) =

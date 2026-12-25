@@ -78,7 +78,7 @@ private val ARRIVE = PathInterpolator(0.05f, 0.7f, 0.1f, 1f)
 
 /** Before the first build: a fresh install gets the welcome. Installs from before it existed never do. */
 fun MainActivity.markWelcome() {
-    if (store.isNew && !store.data.contains(WELCOME)) store.data.edit().putBoolean(WELCOME, true).apply()
+    if (store.isNew && !store.data.contains(WELCOME)) store.edit { data.putBoolean(WELCOME, true) }
 }
 
 val MainActivity.welcome
@@ -113,7 +113,9 @@ private const val WELCOME_PICKS = "welcomePicks"
 fun MainActivity.showQuickStart() {
     root.findViewWithTag<View>(WELCOME)?.let(root::removeView)
     if (drawerOrNull?.visible == true) drawerOrNull?.hide(animate = false)
-    store.data.edit().putBoolean(WELCOME, true).putString(WELCOME_STEP, QUICK_START).remove(WELCOME_PICKS).commit()
+    store.edit(sync = true) {
+        data.putBoolean(WELCOME, true).putString(WELCOME_STEP, QUICK_START).remove(WELCOME_PICKS)
+    }
     addWelcome(WelcomeView(this))
 }
 
@@ -303,7 +305,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
         }
 
     private fun savePicks() =
-        a.store.data.edit().putString(WELCOME_PICKS, org.json.JSONObject(picks as Map<*, *>).toString()).apply()
+        a.store.edit { data.putString(WELCOME_PICKS, org.json.JSONObject(picks as Map<*, *>).toString()) }
 
     init {
         tag = WELCOME
@@ -741,15 +743,15 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                 primary(R.string.import_) {
                     // Allowed already: home puts the widgets back on its own (onResume), with nothing to explain.
                     val bindable = layout.widgets > 0 && a.widgetFlow.mayBindWidgets(layout.items)
-                    a.applyImport(backup)
+                    if (!a.applyImport(backup)) return@primary // said why; the review stays
                     if (layout.widgets == 0 || bindable) begin()
                     else { // home rebuilt, then the widgets step
-                        a.store.data
-                            .edit()
-                            .putBoolean(WELCOME, true)
-                            .putString(WELCOME_STEP, "widgets")
-                            .putBoolean(WELCOME_IMPORT, importOnly)
-                            .commit()
+                        a.store.edit(sync = true) {
+                            data
+                                .putBoolean(WELCOME, true)
+                                .putString(WELCOME_STEP, "widgets")
+                                .putBoolean(WELCOME_IMPORT, importOnly)
+                        }
                         a.recreate()
                     }
                 },
@@ -930,7 +932,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
         if (to !in steps.indices || to == at && !again) return
         val forward = to > at
         at = to
-        a.store.data.edit().putString(WELCOME_STEP, steps[at]).apply()
+        a.store.edit { data.putString(WELCOME_STEP, steps[at]) }
         if (steps[at] != "review") {
             steps.remove("review")
             picked = null
@@ -956,7 +958,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
 
     /** The widgets stay "Tap to add" spots, and nothing asks for them later on its own. */
     private fun skipWidgets() {
-        a.store.data.edit().remove(RESTORING_WIDGETS).apply()
+        a.store.edit { data.remove(RESTORING_WIDGETS) }
         finish()
     }
 
@@ -991,13 +993,9 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
     private fun pick(key: String) = a.pickDocument(key)
 
     private fun done() =
-        a.store.data
-            .edit()
-            .putBoolean(WELCOME, false)
-            .remove(WELCOME_STEP)
-            .remove(WELCOME_IMPORT)
-            .remove(WELCOME_PICKS)
-            .commit()
+        a.store.edit(sync = true) {
+            data.putBoolean(WELCOME, false).remove(WELCOME_STEP).remove(WELCOME_IMPORT).remove(WELCOME_PICKS)
+        }
 
     /** An import or restore went through: home starts again from what was stored, without the welcome. */
     private fun begin() {

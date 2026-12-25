@@ -348,4 +348,20 @@ class CorruptionTest {
         assertTrue("BOM backup should decode cleanly: ${decoded.dropped}", decoded.value != null)
         assertEquals("5", decoded.value!!.first["looks"]?.get("cols"))
     }
+
+    @Test
+    fun aRestoreSaysWhichItemsItLeftOut() {
+        val o = JSONObject(format2)
+        val items = o.getJSONObject("home").getJSONArray("items")
+        val n = items.length()
+        items.put(JSONObject().put("page", "nope"))
+        val kids =
+            JSONArray()
+                .put(JSONObject().put("page", 0).put("x", 0).put("y", 0).put("action", "lock"))
+                .put(JSONObject().put("page", "bad"))
+        items.put(JSONObject().put("page", 0).put("x", 0).put("y", 6).put("folder", true).put("children", kids))
+        val d = decodeBackup(o.toString())
+        assertTrue(d.value != null)
+        assertEquals(listOf("item $n", "item ${n + 1} child 1"), d.dropped)
+    }
 }

@@ -37,7 +37,7 @@ import dev.vulcanlauncher.model.choiceName
 import dev.vulcanlauncher.model.choiceOf
 import dev.vulcanlauncher.panel
 import dev.vulcanlauncher.restoreBackup
-import dev.vulcanlauncher.toastMissing
+import dev.vulcanlauncher.toastRestored
 import dev.vulcanlauncher.ui.field
 import dev.vulcanlauncher.ui.housingFace
 import dev.vulcanlauncher.ui.pressable
@@ -272,7 +272,15 @@ private fun SettingsActivity.confirmReset() {
                 return@setPositiveButton
             }
             val nowWidgetIds = h.nowCards().flatMap { it.widgetIds }
-            store.reset() // first: its automatic backup notes each widget's provider, which goes with the ID
+            // First: its automatic backup notes each widget's provider, which goes with the ID.
+            val notBackedUp = runCatching {
+                store.reset()
+            }
+                .getOrElse {
+                    toast(getString(R.string.reset_not_saved))
+                    return@setPositiveButton
+                }
+            if (notBackedUp != null) toast(getString(R.string.auto_backup_not_saved))
             (h.items.flatMap { it.widgetIds } + nowWidgetIds).forEach(h.host::deleteAppWidgetId)
             restartHome()
         }
@@ -445,10 +453,7 @@ private fun SettingsActivity.confirmRestoreAuto(file: File, saved: String, onRes
             runCatching { store.import(file.readText(), h.repo::mainActivity) }
                 .onSuccess {
                     onRestored()
-                    if (it.replacedLayout) {
-                        h.widgetFlow.dropForeignWidgets()
-                        toastMissing()
-                    }
+                    toastRestored(it)
                     h.repinShortcuts()
                     restartHome()
                 }
