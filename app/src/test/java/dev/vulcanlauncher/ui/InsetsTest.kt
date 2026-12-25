@@ -96,7 +96,10 @@ class InsetsTest {
      */
     @Test
     fun onlyInsetsKtReadsThePlatform() {
-        val apis = Regex("""systemWindowInset|stableInset|getInsetsIgnoringVisibility|rootWindowInsets""")
+        val apis =
+            Regex(
+                """[sS]ystemWindowInset|stableInset|getInsets(?:IgnoringVisibility)?\(|rootWindowInsets|displayCutout|tappableElementInsets""",
+            )
         val sources =
             java.io.File("src/main/java").walk().filter { it.extension == "kt" && it.name != "Insets.kt" }.toList()
         assertTrue(sources.size > 50)

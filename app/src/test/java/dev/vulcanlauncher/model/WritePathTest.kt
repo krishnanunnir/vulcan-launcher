@@ -19,7 +19,7 @@ class WritePathTest {
 
     @Test
     fun savedStateIsWrittenOnlyThroughTheEditPath() {
-        val raw = Regex("""\.edit\(\)|\bstore\.save\(""")
+        val raw = Regex("""\bedit\s*\(\s*(?:commit\s*=\s*)?(?:true|false)?\s*\)|::edit\b|\bstore\.save\(""")
         val found =
             sources()
                 .filter { (path, _) -> path !in editPath }

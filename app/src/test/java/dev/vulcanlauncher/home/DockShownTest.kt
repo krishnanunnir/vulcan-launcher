@@ -53,7 +53,10 @@ class DockShownTest {
                 .filter { it.extension == "kt" && it.name != "Looks.kt" }
                 .flatMap { f ->
                     f.readLines()
-                        .filter { Regex("""looks\.dockOn\b""").containsMatchIn(it) && !it.trimStart().startsWith("*") }
+                        .filter {
+                            Regex("""looks\.dockOn\b|looks\.on\("dock"\)""").containsMatchIn(it) &&
+                                !it.trimStart().startsWith("*")
+                        }
                         .map { f.name to it.trim() }
                 }
                 .toMutableList()

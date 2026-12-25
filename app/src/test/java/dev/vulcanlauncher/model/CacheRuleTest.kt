@@ -94,7 +94,7 @@ class CacheRuleTest {
     private fun caches(root: File): Set<String> {
         val decl =
             Regex("""^\s*(?:(?:private|internal|protected|public|override|lateinit|@Volatile)\s+)*va[lr]\s+(\w+)""")
-        val kind = Regex("""\b(\w*HashMap|LruCache|mutableMapOf)\b""")
+        val kind = Regex("""\b(\w*HashMap|LruCache|mutableMapOf|SparseArray|ArrayMap|TreeMap)\b""")
         val header = Regex("""(?<![:.\w])(class|interface)\s+\w|\bobject\b""")
         val out = HashSet<String>()
         root

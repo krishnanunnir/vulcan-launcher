@@ -143,7 +143,9 @@ class HandOffTest {
         // widget bind is a hand-off too, routed through HandOffs.
         val allowed = setOf("home/HandOff.kt", "MainActivity.kt", "SettingsUi.kt", "PinActivity.kt")
         val call =
-            Regex("\\b(startActivityForResult|startIntentSenderForResult|startAppWidgetConfigureActivityForResult)\\(")
+            Regex(
+                "\\b(startActivityForResult|startActivityIfNeeded|startIntentSenderForResult|startAppWidgetConfigureActivityForResult)\\(",
+            )
         val answer = Regex("\\bonActivityResult\\(")
         val code = Regex("\\bREQ_[A-Z_]+\\s*=")
         val root = File("src/main/java/dev/vulcanlauncher")
