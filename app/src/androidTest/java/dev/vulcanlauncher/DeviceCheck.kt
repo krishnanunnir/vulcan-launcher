@@ -624,14 +624,30 @@ class DeviceCheck : Instrumentation() {
             expect("second Back closes Reach Deck", a.overlay == null)
 
             // 3. Continuous double-tap-hold-glide opens continuously and cancels cleanly on cutTouch / Back.
-            tap(cx, cy)
+            // Dispatch the first tap's DOWN+UP atomically on the main thread so slow emulator scheduling cannot stretch
+            // a single tap past longPress timeout.
+            runOnMainSync {
+                val t = SystemClock.uptimeMillis()
+                val d1 = event(t, MotionEvent.ACTION_DOWN, listOf(cx to cy))
+                a.window.decorView.dispatchTouchEvent(d1)
+                d1.recycle()
+                val u1 = event(t, MotionEvent.ACTION_UP, listOf(cx to cy))
+                a.window.decorView.dispatchTouchEvent(u1)
+                u1.recycle()
+            }
             SystemClock.sleep(60)
             val down = SystemClock.uptimeMillis()
             send(event(down, MotionEvent.ACTION_DOWN, listOf(cx to cy)))
-            SystemClock.sleep(300)
+            SystemClock.sleep(350)
+            var contNow = false
+            var ovNow: Any? = null
+            runOnMainSync {
+                contNow = a.reach.continuousActive
+                ovNow = a.overlay?.kind
+            }
             expect(
-                "double-tap-hold activates continuous Reach Deck",
-                a.reach.continuousActive && a.overlay?.kind == dev.vulcanlauncher.home.OverlayKind.REACH,
+                "double-tap-hold activates continuous Reach Deck (cont=$contNow ov=$ovNow)",
+                contNow && ovNow == dev.vulcanlauncher.home.OverlayKind.REACH,
             )
             send(event(down, MotionEvent.ACTION_MOVE, listOf(cx + 24f to cy - 30f)))
             SystemClock.sleep(100)
