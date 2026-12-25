@@ -30,6 +30,11 @@ import dev.vulcanlauncher.EntryActivity
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
+import dev.vulcanlauncher.home.REQ_BACKUP
+import dev.vulcanlauncher.home.REQ_BACKUP_FOLDER
+import dev.vulcanlauncher.home.REQ_DOC
+import dev.vulcanlauncher.home.REQ_RESTORE
+import dev.vulcanlauncher.home.launch
 import dev.vulcanlauncher.home.nowCards
 import dev.vulcanlauncher.home.showQuickStart
 import dev.vulcanlauncher.importer.importLaunchers
@@ -88,24 +93,16 @@ private fun formatShortDay(ms: Long): String = SimpleDateFormat("d MMM", Locale.
 
 private fun formatShortTime(ms: Long): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(ms))
 
-@Suppress("DEPRECATION")
-private fun SettingsActivity.pickFile(req: Int) = runCatching {
-    startActivityForResult(
-        Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),
-        req,
-    )
-}
-    .onFailure { toast(R.string.no_app_handles) }
+private fun SettingsActivity.pickFile(req: Int) =
+    handOffs.launch(this, req, Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"))
 
-@Suppress("DEPRECATION")
-private fun SettingsActivity.pickFolder() = runCatching {
-    startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), MainActivity.REQ_BACKUP_FOLDER)
-}
-    .onFailure { toast(R.string.no_app_handles) }
+private fun SettingsActivity.pickFolder() =
+    handOffs.launch(this, REQ_BACKUP_FOLDER, Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
 
-@Suppress("DEPRECATION")
-private fun SettingsActivity.createBackupFile() = runCatching {
-    startActivityForResult(
+private fun SettingsActivity.createBackupFile() =
+    handOffs.launch(
+        this,
+        REQ_BACKUP,
         Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType("application/json")
@@ -113,10 +110,7 @@ private fun SettingsActivity.createBackupFile() = runCatching {
                 Intent.EXTRA_TITLE,
                 "vulcan-backup-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())}.json",
             ),
-        MainActivity.REQ_BACKUP,
     )
-}
-    .onFailure { toast(R.string.no_app_handles) }
 
 /** The backup "Send to an app" writes, handed to another app through Android's share sheet (BackupProvider). */
 internal fun SettingsActivity.sendBackup() {
@@ -209,7 +203,7 @@ internal fun SettingsActivity.backupPage(list: LinearLayout) {
                 getString(R.string.backup_restore_file_summary),
                 restoreThumbDrawable(),
             ) {
-                pickFile(MainActivity.REQ_RESTORE)
+                pickFile(REQ_RESTORE)
             },
         ),
     )
@@ -227,7 +221,7 @@ internal fun SettingsActivity.backupPage(list: LinearLayout) {
                 showStyleLinksSheet()
             },
             thumbRow(getString(R.string.import_launcher_backup), importLaunchers(), importLauncherThumbDrawable()) {
-                pickFile(MainActivity.REQ_DOC)
+                pickFile(REQ_DOC)
             },
         ),
     )

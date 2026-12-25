@@ -8,6 +8,10 @@ import android.content.pm.LauncherApps
 import android.os.Bundle
 import android.os.UserManager
 import android.widget.Toast
+import dev.vulcanlauncher.home.HandOffEnd
+import dev.vulcanlauncher.home.HandOffs
+import dev.vulcanlauncher.home.REQ_BIND
+import dev.vulcanlauncher.home.launch
 import dev.vulcanlauncher.home.targetCells
 import dev.vulcanlauncher.home.widgetSpan
 import dev.vulcanlauncher.model.Item
@@ -32,6 +36,13 @@ class PinActivity : Activity() {
 
     /** The widget request and the ID reserved for it, while Android asks whether Vulcan may add widgets. */
     private var binding: Pair<LauncherApps.PinItemRequest, Int>? = null
+    private var handOff: String? = null
+    private val handOffs =
+        HandOffs(
+            read = { handOff },
+            write = { handOff = it },
+            ended = { _, end, _ -> bound(end == HandOffEnd.DELIVERED) },
+        )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -92,27 +103,25 @@ class PinActivity : Activity() {
         // ponytail: not kept across a restart of this activity under Android's question; the Add dialog then shows
         // again and home's sweep frees the ID.
         binding = req to id
-        runCatching {
-            @Suppress("DEPRECATION")
-            startActivityForResult(
-                Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
-                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider)
-                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, info.profile),
-                MainActivity.REQ_BIND,
-            )
-        }
-            .onFailure {
-                host.deleteAppWidgetId(id)
-                finish()
-            }
+        handOffs.launch(
+            this,
+            REQ_BIND,
+            Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, info.profile),
+        )
     }
 
     @Deprecated("Deprecated in Java")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) =
+        handOffs.result(requestCode, resultCode == RESULT_OK, data)
+
+    /** Android's question was answered ([ok]: allowed), or couldn't be asked: the widget is added or its ID freed. */
+    private fun bound(ok: Boolean) {
         val (req, id) = binding ?: return
         binding = null
-        if (resultCode == RESULT_OK && req.isValid) addPinned(this, req, id)
+        if (ok && req.isValid) addPinned(this, req, id)
         else AppWidgetHost(this, MainActivity.HOST_ID).deleteAppWidgetId(id)
         finish()
     }

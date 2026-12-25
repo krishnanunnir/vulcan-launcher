@@ -22,6 +22,7 @@ import dev.vulcanlauncher.icons.IconImage
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.Item
+import dev.vulcanlauncher.model.LEGACY_INTENT
 import dev.vulcanlauncher.model.folderSwipeOpens
 import dev.vulcanlauncher.model.shortcutCode
 import kotlin.math.hypot
@@ -193,4 +194,79 @@ private const val CIRCLE_HOLD_MS = 4000L
 private fun bounds(v: View?): Rect? = v?.let {
     val loc = IntArray(2).also { l -> it.getLocationOnScreen(l) }
     Rect(loc[0], loc[1], loc[0] + it.width, loc[1] + it.height)
+}
+
+/** A shortcut made the way apps did before Android 8 (Tasker's tasks): its "intent:" action, name and icon (#260). */
+data class LegacyShortcut(val code: String, val label: String, val icon: String)
+
+/**
+ * The pre-Android 8 shortcut in an "add a shortcut" screen's answer [data]: EXTRA_SHORTCUT_INTENT, its name and its
+ * icon, which is copied into Vulcan's files. Null without one, or when it would open one of Vulcan's own screens.
+ */
+@Suppress("DEPRECATION")
+fun android.content.Context.legacyShortcut(data: Intent): LegacyShortcut? {
+    val target =
+        runCatching { data.getParcelableExtra<Intent>(Intent.EXTRA_SHORTCUT_INTENT) }.getOrNull()?.let(::untrusted)
+            ?: return null
+    if (target.component?.packageName == packageName || target.`package` == packageName) return null
+    val name = runCatching { data.getStringExtra(Intent.EXTRA_SHORTCUT_NAME) }.getOrNull().orEmpty().take(200)
+    val icon = runCatching {
+        data.getParcelableExtra<android.graphics.Bitmap>(Intent.EXTRA_SHORTCUT_ICON)
+            ?: data.getParcelableExtra<Intent.ShortcutIconResource>(Intent.EXTRA_SHORTCUT_ICON_RESOURCE)?.let {
+                val res = packageManager.getResourcesForApplication(it.packageName)
+                res.getDrawable(res.getIdentifier(it.resourceName, null, null), null).toBitmap()
+            }
+    }
+        .getOrNull()
+        ?.let(::saveShortcutIcon)
+    return LegacyShortcut(
+        LEGACY_INTENT + target.toUri(0),
+        name.ifEmpty { getString(R.string.app_shortcut) },
+        icon.orEmpty(),
+    )
+}
+
+/**
+ * [i] as it may be started: what the other app returned and nothing more, so no URI grants, selector or clip data ride
+ * along, and it starts in a task of its own.
+ */
+private fun untrusted(i: Intent) =
+    Intent(i).apply {
+        selector = null
+        clipData = null
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK
+    }
+
+private fun android.graphics.drawable.Drawable.toBitmap(): android.graphics.Bitmap {
+    val side = 192
+    val b = android.graphics.Bitmap.createBitmap(side, side, android.graphics.Bitmap.Config.ARGB_8888)
+    setBounds(0, 0, side, side)
+    draw(android.graphics.Canvas(b))
+    return b
+}
+
+/** Writes a legacy shortcut's icon into Vulcan's files, as a custom icon ("uri:file://…") the item wears. */
+// ponytail: the file stays when its shortcut is removed (a few KB each); sweep files/shortcut-icons against the
+// layout if people add many.
+private fun android.content.Context.saveShortcutIcon(b: android.graphics.Bitmap): String? = runCatching {
+    val dir = java.io.File(filesDir, "shortcut-icons").apply { mkdirs() }
+    val f = java.io.File(dir, "${java.util.UUID.randomUUID()}.png")
+    f.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    "uri:" + android.net.Uri.fromFile(f)
+}
+    .getOrNull()
+
+/** Opens a legacy shortcut's "intent:" [code], read again as untrusted (it may come from a backup). */
+fun MainActivity.startLegacyShortcut(code: String) {
+    val i =
+        runCatching { Intent.parseUri(code.removePrefix(LEGACY_INTENT), 0) }.getOrNull()?.let(::untrusted)
+            ?: return toast(R.string.shortcut_unavailable)
+    val target = i.component?.packageName ?: i.`package` ?: i.resolveActivity(packageManager)?.packageName
+    if (target == null || target == packageName) return toast(R.string.shortcut_unavailable)
+    runCatching { startActivity(i) }
+        .onSuccess { leftForApp() }
+        .onFailure {
+            android.util.Log.w("Vulcan", "can't start legacy shortcut", it)
+            toast(R.string.shortcut_unavailable)
+        }
 }

@@ -977,13 +977,11 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
             if (
                 roles != null &&
                     roles.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME) &&
-                    runCatching {
-                        a.startActivityForResult(
-                            roles.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME),
-                            MainActivity.REQ_HOME,
-                        )
-                    }
-                        .isSuccess
+                    a.handOffs.launch(
+                        a,
+                        REQ_HOME,
+                        roles.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME),
+                    )
             )
                 return
         }

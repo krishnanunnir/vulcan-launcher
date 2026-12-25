@@ -20,6 +20,7 @@ import dev.vulcanlauncher.model.ACTIONS
 import dev.vulcanlauncher.model.ACTION_NAMES
 import dev.vulcanlauncher.model.ACTION_SYMBOLS
 import dev.vulcanlauncher.model.Choice
+import dev.vulcanlauncher.model.LEGACY_INTENT
 import dev.vulcanlauncher.model.actionName
 import dev.vulcanlauncher.model.choiceOf
 import dev.vulcanlauncher.model.urlAction
@@ -86,7 +87,7 @@ private fun actionSymbolName(code: String): String =
     when {
         code.startsWith("page:") -> "carousel"
         code.startsWith("app:") -> "apps"
-        code.startsWith("shortcut:") -> "link"
+        code.startsWith("shortcut:") || code.startsWith(LEGACY_INTENT) -> "link"
         code.startsWith("url:") -> "globe"
         else -> ACTION_SYMBOLS[code] ?: "close"
     }
@@ -208,6 +209,7 @@ private fun SettingsActivity.openGestureActionSheet(c: Choice) {
             current in GESTURE_SYSTEM_ACTIONS -> 1
             current.startsWith("app:") ||
                 current.startsWith("shortcut:") ||
+                current.startsWith(LEGACY_INTENT) ||
                 current.startsWith("page:") ||
                 current.startsWith("url:") -> 2
             else -> 0

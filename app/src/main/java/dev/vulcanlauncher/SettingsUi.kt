@@ -13,6 +13,16 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import dev.vulcanlauncher.drawer.EASE
+import dev.vulcanlauncher.home.HAND_OFF
+import dev.vulcanlauncher.home.HandOff
+import dev.vulcanlauncher.home.HandOffEnd
+import dev.vulcanlauncher.home.HandOffs
+import dev.vulcanlauncher.home.REQ_ACTION_SHORTCUT
+import dev.vulcanlauncher.home.REQ_BACKUP
+import dev.vulcanlauncher.home.REQ_BACKUP_FOLDER
+import dev.vulcanlauncher.home.REQ_DOC
+import dev.vulcanlauncher.home.REQ_PERMISSION
+import dev.vulcanlauncher.home.REQ_RESTORE
 import dev.vulcanlauncher.home.granted
 import dev.vulcanlauncher.home.readForReview
 import dev.vulcanlauncher.home.showImport
@@ -213,8 +223,13 @@ class SettingsActivity : VulcanActivity() {
     private var userLeft = false
     internal var pendingBackup: Pair<String, String>? = null
 
+    /** Settings' open hand-off (a file or folder picker), kept across a rotation; without home, Settings closes. */
+    private var handOff: String? = null
+    override val handOffs = HandOffs(read = { handOff }, write = { handOff = it }, ended = ::handedBack)
+
     override fun onCreate(state: android.os.Bundle?) {
         super.onCreate(state)
+        handOff = state?.getString(HAND_OFF)
         val h = MainActivity.running?.get()
         if (h == null || h.isDestroyed) {
             finish()
@@ -320,6 +335,7 @@ class SettingsActivity : VulcanActivity() {
 
     override fun onSaveInstanceState(out: android.os.Bundle) {
         super.onSaveInstanceState(out)
+        out.putString(HAND_OFF, handOff)
         page?.let {
             out.putString("page", it)
             out.putInt("scroll", scroll?.scrollY ?: 0)
@@ -370,15 +386,18 @@ class SettingsActivity : VulcanActivity() {
 
     @Deprecated("Plain Activity result API is fine without androidx")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        val h = MainActivity.running?.get()?.takeUnless { it.isDestroyed }
-        if (h == null) {
-            finish()
-            return
-        }
-        if (shortcutMade(requestCode, resultCode, data)) return
-        val uri = data?.data?.takeIf { resultCode == RESULT_OK } ?: return
-        when (requestCode) {
-            MainActivity.REQ_BACKUP -> runCatching {
+        if (MainActivity.running?.get()?.takeUnless { it.isDestroyed } == null) return finish()
+        handOffs.result(requestCode, resultCode == RESULT_OK, data)
+    }
+
+    /** Every way one of Settings' hand-offs ends, once each. */
+    private fun handedBack(handOff: HandOff, end: HandOffEnd, data: Intent?) {
+        if (handOff.code == REQ_ACTION_SHORTCUT) return shortcutMade(end == HandOffEnd.DELIVERED, data, end)
+        if (end == HandOffEnd.FAILED) return toast(R.string.no_app_handles)
+        val uri = data?.data?.takeIf { end == HandOffEnd.DELIVERED } ?: return
+        val h = home
+        when (handOff.code) {
+            REQ_BACKUP -> runCatching {
                     val bytes = store.export(h.repo.apps.values.toList()).toByteArray()
                     val out =
                         contentResolver.openOutputStream(uri, "wt") ?: throw java.io.IOException("Could not open file")
@@ -390,8 +409,8 @@ class SettingsActivity : VulcanActivity() {
                 }
                     .onSuccess { toast(R.string.backup_saved) }
                     .onFailure { toast(R.string.backup_failed, it.message) }
-            MainActivity.REQ_RESTORE -> confirmRestoreFile(uri)
-            MainActivity.REQ_BACKUP_FOLDER ->
+            REQ_RESTORE -> confirmRestoreFile(uri)
+            REQ_BACKUP_FOLDER ->
                 runCatching { store.setBackupFolder(uri) }
                     .onFailure { toast(R.string.backup_folder_failed) }
                     .onSuccess {
@@ -416,7 +435,7 @@ class SettingsActivity : VulcanActivity() {
                             .start()
                     }
             // The same review (and widget) steps as the first run, over home: settings closes onto them.
-            MainActivity.REQ_DOC ->
+            REQ_DOC ->
                 h.readForReview(uri)?.let {
                     h.showImport(it)
                     finish()
@@ -1077,7 +1096,7 @@ internal fun SettingsActivity.applyChoice(c: Choice, value: String) {
                 .setMessage(getString(R.string.hide_clock_help, packageName))
                 .setPositiveButton(R.string.ok, null)
                 .show()
-        perm != null && !granted(perm) -> requestPermissionsSafely(arrayOf(perm), MainActivity.REQ_PERMISSION)
+        perm != null && !granted(perm) -> requestPermissionsSafely(arrayOf(perm), REQ_PERMISSION)
     }
 }
 

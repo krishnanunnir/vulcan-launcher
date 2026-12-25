@@ -38,6 +38,10 @@ import dev.vulcanlauncher.home.Depth
 import dev.vulcanlauncher.home.DragController
 import dev.vulcanlauncher.home.FolderFx
 import dev.vulcanlauncher.home.Glance
+import dev.vulcanlauncher.home.HAND_OFF
+import dev.vulcanlauncher.home.HandOff
+import dev.vulcanlauncher.home.HandOffEnd
+import dev.vulcanlauncher.home.HandOffs
 import dev.vulcanlauncher.home.HomeChrome
 import dev.vulcanlauncher.home.HomeMenus
 import dev.vulcanlauncher.home.HomeRoot
@@ -49,6 +53,15 @@ import dev.vulcanlauncher.home.NowPanel
 import dev.vulcanlauncher.home.OverlayHost
 import dev.vulcanlauncher.home.OverlayKind
 import dev.vulcanlauncher.home.PageMove
+import dev.vulcanlauncher.home.REQ_ACTION_SHORTCUT
+import dev.vulcanlauncher.home.REQ_BIND
+import dev.vulcanlauncher.home.REQ_CONFIG
+import dev.vulcanlauncher.home.REQ_DOC
+import dev.vulcanlauncher.home.REQ_ICON
+import dev.vulcanlauncher.home.REQ_PERMISSION
+import dev.vulcanlauncher.home.REQ_SAVE_APK
+import dev.vulcanlauncher.home.REQ_SHORTCUT
+import dev.vulcanlauncher.home.REQ_VOICE
 import dev.vulcanlauncher.home.WidgetFlow
 import dev.vulcanlauncher.home.WidgetHostView
 import dev.vulcanlauncher.home.Workspace
@@ -61,6 +74,8 @@ import dev.vulcanlauncher.home.firstFreeSpot
 import dev.vulcanlauncher.home.fitItems
 import dev.vulcanlauncher.home.folderIcon
 import dev.vulcanlauncher.home.granted
+import dev.vulcanlauncher.home.launch
+import dev.vulcanlauncher.home.legacyShortcut
 import dev.vulcanlauncher.home.markWelcome
 import dev.vulcanlauncher.home.nowCards
 import dev.vulcanlauncher.home.open
@@ -90,6 +105,7 @@ import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.AppRepo
 import dev.vulcanlauncher.model.DockBg
 import dev.vulcanlauncher.model.Item
+import dev.vulcanlauncher.model.LEGACY_INTENT
 import dev.vulcanlauncher.model.LOOKS
 import dev.vulcanlauncher.model.Looks
 import dev.vulcanlauncher.model.NightMode
@@ -165,20 +181,6 @@ fun dockHousingRadiusDp(hasSearchInDock: Boolean): Float = if (hasSearchInDock) 
 class MainActivity : VulcanActivity() {
     companion object {
         const val HOST_ID = 1024
-        const val REQ_BIND = 1
-        const val REQ_CONFIG = 2
-        const val REQ_SHORTCUT = 3
-        const val REQ_BACKUP = 4
-        const val REQ_RESTORE = 5
-        const val REQ_ICON = 6
-        const val REQ_RECONFIG = 7
-        const val REQ_DOC = 8
-        const val REQ_PERMISSION = 9
-        const val REQ_HOME = 10
-        const val REQ_ACTION_SHORTCUT = 11
-        const val REQ_VOICE = 12
-        const val REQ_SAVE_APK = 13
-        const val REQ_BACKUP_FOLDER = 14
         /** The live launcher activity, for the on-device check (androidTest/DeviceCheck). */
         var running: java.lang.ref.WeakReference<MainActivity>? = null
         private val autoBackupWorker =
@@ -306,6 +308,14 @@ class MainActivity : VulcanActivity() {
     val folderFx = FolderFx(this)
     val homeMenus = HomeMenus(this)
     val layoutLock = LayoutLock(this)
+
+    /** The other app's screen home waits on (a widget's setup, a picker), kept in data across a process death. */
+    override val handOffs =
+        HandOffs(
+            read = { store.data.getString(HAND_OFF, null) },
+            write = { store.edit { data.putString(HAND_OFF, it) } },
+            ended = ::handedBack,
+        )
     val drag = DragController(this)
     val barHidden
         get() = chrome.barHidden
@@ -314,28 +324,26 @@ class MainActivity : VulcanActivity() {
     val iconViews = ArrayList<IconView>()
     /** Gets the gallery picker's image for the open edit dialog, which a restart closes (see [restarted]). */
     private var onPickedImage: ((Uri) -> Unit)? = null
-    /**
-     * What the open document picker is for, as a key the welcome knows: kept across a restart (onSaveInstanceState).
-     */
-    private var pickingDocument: String? = null
 
-    /** Opens the document picker for the welcome's [key]; the file comes back in onActivityResult. */
-    @Suppress("DEPRECATION")
+    /**
+     * Opens the document picker for the welcome's [key] (the hand-off's payload); the file comes back in [handedBack].
+     */
     fun pickDocument(key: String) {
-        pickingDocument = key
-        startActivityForResult(
-            Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),
+        handOffs.launch(
+            this,
             REQ_DOC,
+            Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),
+            key,
         )
     }
 
     /** Opens the gallery picker; [onPicked] gets the image. */
-    @Suppress("DEPRECATION")
     fun pickImage(onPicked: (Uri) -> Unit) {
         onPickedImage = onPicked
-        startActivityForResult(
-            Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),
+        handOffs.launch(
+            this,
             REQ_ICON,
+            Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),
         )
     }
 
@@ -426,9 +434,7 @@ class MainActivity : VulcanActivity() {
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        pickingDocument = savedInstanceState?.getString("pickingDocument")
         layoutLock.restore(savedInstanceState)
-        homeMenus.restore(savedInstanceState)
         if (handOffToHome()) return
         if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             // Debug builds only: log main-thread disk and network access, and leaked activities and registrations.
@@ -482,31 +488,6 @@ class MainActivity : VulcanActivity() {
         savedInstanceState?.getBundle("drawer")?.let { if (!welcoming) drawer.restore(it) }
         // On the window, once: it outlives every root a rebuild puts in it, and coverDock reads the current views.
         window.decorView.viewTreeObserver.addOnGlobalLayoutListener(coverDockListener)
-        store.data
-            .getString("pendingWidget", "")!!
-            .split(" ")
-            .takeIf { it.size in 2..3 }
-            ?.let { parts ->
-                val id = parts[0].toIntOrNull() ?: return@let
-                val c = ComponentName.unflattenFromString(parts[1]) ?: return@let
-                val serial = parts.getOrNull(2)?.toLongOrNull()
-                val profile = serial?.let { um.getUserForSerialNumber(it) }
-                val providers =
-                    if (profile != null)
-                        runCatching { awm.getInstalledProvidersForProfile(profile) }.getOrDefault(emptyList())
-                    else
-                        launcherApps.profiles.flatMap { u ->
-                            runCatching { awm.getInstalledProvidersForProfile(u) }.getOrDefault(emptyList())
-                        }
-                providers.firstOrNull { it.provider == c }?.let { widgetFlow.pendingWidget = id to it }
-            }
-        // A fresh start gets no result for a setup begun before it (a reboot or crash mid-setup): let that widget go,
-        // or its spot would catch the next widget added and an import's restore would never resume.
-        if (savedInstanceState == null && widgetFlow.pendingWidget != null) {
-            widgetFlow.pendingWidget?.let { host.deleteAppWidgetId(it.first) }
-            widgetFlow.pendingWidget = null
-            widgetFlow.pendingSlot = null
-        }
         // A widget whose ID is gone (its app uninstalled while Vulcan wasn't running) has no view, but would hold its
         // cells. Deferred past the first frame so cold start skips the AppWidgetService binder round-trip and JSON
         // parse of Now cards. Not tied to home's lifetime so an early rebuild can't drop it.
@@ -532,7 +513,8 @@ class MainActivity : VulcanActivity() {
             registerListeners()
             // Just imported: put the widgets back (not when a restore was already under way and this is its restart).
             // While the welcome shows, its widgets step starts this instead, after saying what Android will ask.
-            if (!isDestroyed && widgetFlow.pendingWidget == null && !welcoming) widgetFlow.restoreNextWidget()
+            if (!isDestroyed && handOffs.current == null && !widgetFlow.settingUp && !welcoming)
+                widgetFlow.restoreNextWidget()
         }
     }
 
@@ -1240,31 +1222,7 @@ class MainActivity : VulcanActivity() {
         outState.putInt("page", workspace.current)
         // Only for a recreate: after a process death, Home lands on home, as it does when the drawer was left open.
         if (isChangingConfigurations) drawerOrNull?.save(outState)
-        outState.putString("pickingDocument", pickingDocument)
         layoutLock.save(outState)
-        homeMenus.save(outState)
-    }
-
-    // Home's own pickers and setup flows (requestCode >= 0; a plain startActivity passes -1) don't end an unlock.
-    @Deprecated("Plain Activity result API is fine without androidx")
-    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
-        if (requestCode >= 0) layoutLock.awaitingResult = true
-        super.startActivityForResult(intent, requestCode, options)
-    }
-
-    // AppWidgetHost.startAppWidgetConfigureActivityForResult comes this way.
-    @Deprecated("Plain Activity result API is fine without androidx")
-    override fun startIntentSenderForResult(
-        intent: android.content.IntentSender,
-        requestCode: Int,
-        fillInIntent: Intent?,
-        flagsMask: Int,
-        flagsValues: Int,
-        extraFlags: Int,
-        options: Bundle?,
-    ) {
-        if (requestCode >= 0) layoutLock.awaitingResult = true
-        super.startIntentSenderForResult(intent, requestCode, fillInIntent, flagsMask, flagsValues, extraFlags, options)
     }
 
     override fun onDestroy() {
@@ -1404,6 +1362,7 @@ class MainActivity : VulcanActivity() {
         endCircle()
         // A copy opened from another launcher before Vulcan became the default one.
         if (handOffToHome()) return
+        handOffs.expire() // after onActivityResult, which a restarted home gets before this
         val firstResume = !coldResumed
         coldResumed = true
         if (!firstResume) (root as? HomeRoot)?.checkDefaultHome()
@@ -2051,6 +2010,7 @@ class MainActivity : VulcanActivity() {
                                     item.action.startsWith("page:") -> "carousel"
                                     item.action.startsWith("app:") -> "apps"
                                     item.action.startsWith("url:") -> "globe"
+                                    item.action.startsWith(LEGACY_INTENT) -> "link"
                                     else -> ACTION_SYMBOLS[item.action] ?: "bolt"
                                 },
                             ))
@@ -2268,39 +2228,20 @@ class MainActivity : VulcanActivity() {
     // ---- Activity results ----
 
     @Deprecated("Plain Activity result API is fine without androidx")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        layoutLock.awaitingResult = false
-        if (shortcutMade(requestCode, resultCode, data)) return
-        val ok = resultCode == RESULT_OK
-        when (requestCode) {
-            REQ_BIND -> if (ok) widgetFlow.configureWidget() else widgetFlow.cancelWidget()
-            REQ_CONFIG ->
-                if (ok) widgetFlow.placeWidget()
-                else if (widgetFlow.pendingSlot != null) widgetFlow.skipWidget() else widgetFlow.cancelWidget()
-            REQ_SHORTCUT ->
-                if (ok && data != null) {
-                    val req = launcherApps.getPinItemRequest(data)
-                    // ponytail: pre-Android 8 style EXTRA_SHORTCUT_INTENT results aren't stored; every current app uses
-                    // pin requests
-                    // The user can change the default Home app while the external picker is open.
-                    val added =
-                        try {
-                            req != null && addPinned(this, req)
-                        } catch (_: SecurityException) {
-                            toast(R.string.shortcut_requires_home)
-                            false
-                        }
-                    if (added) reloadItems()
-                }
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) =
+        handOffs.result(requestCode, resultCode == RESULT_OK, data)
+
+    /** Every way one of home's hand-offs ends, once each: answered, said no, never opened, or given up. */
+    private fun handedBack(h: HandOff, end: HandOffEnd, data: Intent?) {
+        val ok = end == HandOffEnd.DELIVERED
+        when (h.code) {
+            REQ_BIND,
+            REQ_CONFIG -> widgetFlow.setupEnded(h, end)
+            REQ_ACTION_SHORTCUT -> shortcutMade(ok, data, end)
+            REQ_SHORTCUT -> if (ok && data != null) addShortcut(data)
             REQ_DOC ->
-                data
-                    ?.data
-                    ?.takeIf { ok }
-                    ?.let { uri ->
-                        if (pickingDocument?.let { welcome?.picked(it, uri) } != true) restarted()
-                    }
-                    .also { pickingDocument = null }
-            REQ_SAVE_APK -> homeMenus.apkPicked(data?.data?.takeIf { ok })
+                data?.data?.takeIf { ok }?.let { uri -> if (welcome?.picked(h.payload, uri) != true) restarted() }
+            REQ_SAVE_APK -> homeMenus.apkPicked(h.payload, data?.data?.takeIf { ok }, end)
             REQ_VOICE ->
                 data
                     ?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)
@@ -2319,7 +2260,28 @@ class MainActivity : VulcanActivity() {
                         callback?.invoke(uri) ?: restarted()
                     }
             }
+        // REQ_RECONFIG and REQ_HOME: the answer changes nothing here; the widget redraws itself, onResume checks home.
         }
+    }
+
+    /** An app's own "add a shortcut" screen answered: with a pin request, or as before Android 8 (#260). */
+    private fun addShortcut(data: Intent) {
+        val req = launcherApps.getPinItemRequest(data)
+        if (req == null) {
+            legacyShortcut(data)?.let {
+                addItem(Item(0, 0, 0, sub, sub, action = it.code, label = it.label, icon = it.icon))
+            }
+            return
+        }
+        // The user can change the default Home app while the external picker is open.
+        val added =
+            try {
+                addPinned(this, req)
+            } catch (_: SecurityException) {
+                toast(R.string.shortcut_requires_home)
+                false
+            }
+        if (added) reloadItems()
     }
 }
 

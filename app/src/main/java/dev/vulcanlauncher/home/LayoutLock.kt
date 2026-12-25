@@ -21,9 +21,6 @@ import dev.vulcanlauncher.ui.tick
 class LayoutLock(private val a: MainActivity) {
     private var unlockedForNow = false
 
-    /** Home is behind a picker or flow it opened for a result (a widget's setup, an image): that isn't leaving it. */
-    var awaitingResult = false
-
     val locked
         get() = a.looks.on("lockLayout") && !unlockedForNow
 
@@ -37,9 +34,12 @@ class LayoutLock(private val a: MainActivity) {
         a.looks["lockLayout"] = "on"
     }
 
-    /** onStop: home went out of sight. [rotating]: only recreated for a configuration change. */
+    /**
+     * onStop: home went out of sight. [rotating]: only recreated for a configuration change. Behind a screen home
+     * opened for its answer (a widget's setup, an image) it hasn't been left.
+     */
     fun leftHome(rotating: Boolean) {
-        if (!rotating && !awaitingResult) unlockedForNow = false
+        if (!rotating && a.handOffs.current == null) unlockedForNow = false
     }
 
     fun save(out: Bundle) = out.putBoolean("unlockedForNow", unlockedForNow)

@@ -6,11 +6,12 @@ import android.content.Intent
 import android.os.Build
 import android.text.InputType
 import android.widget.LinearLayout
-import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
+import dev.vulcanlauncher.home.REQ_PERMISSION
 import dev.vulcanlauncher.home.granted
 import dev.vulcanlauncher.model.Choice
+import dev.vulcanlauncher.model.LEGACY_INTENT
 import dev.vulcanlauncher.model.LOOKS
 import dev.vulcanlauncher.model.accepts
 import dev.vulcanlauncher.model.actionName
@@ -51,6 +52,7 @@ fun styleLink(value: (Choice) -> String): String {
 private fun Choice.shareable(value: String) =
     !value.startsWith("app:") &&
         !value.startsWith("shortcut:") &&
+        !value.startsWith(LEGACY_INTENT) &&
         !value.startsWith("url:") &&
         (!value.startsWith("#") || value.length == 7 || (takesAlpha && value.length == 9)) &&
         accepts(value)
@@ -160,7 +162,7 @@ internal fun SettingsActivity.reviewStyleLink(
                 if (changes["nightMode"] == "sun") add(android.Manifest.permission.ACCESS_COARSE_LOCATION)
             }
                 .filterNot(::granted)
-            if (perms.isNotEmpty()) requestPermissionsSafely(perms.toTypedArray(), MainActivity.REQ_PERMISSION)
+            if (perms.isNotEmpty()) requestPermissionsSafely(perms.toTypedArray(), REQ_PERMISSION)
             if (
                 changes["hideClock"].let { it == "on" || it == "page" } &&
                     !granted(android.Manifest.permission.WRITE_SECURE_SETTINGS)
