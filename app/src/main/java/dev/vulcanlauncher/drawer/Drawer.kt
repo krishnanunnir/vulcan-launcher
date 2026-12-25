@@ -581,14 +581,16 @@ class Drawer(private val a: MainActivity) {
     private val stackFromBottom = a.looks.str("fillFromBottom") == "on" && style != DrawerStyle.PAGES
     /** As Nova: the grid's height holds this many rows; the icons shrink to fit if they must. */
     private val rows = drawerGridRows(a.looks, screen)
-    /** A row's height, which neither the keyboard nor a search moves (DrawerCells.kt). */
-    private val cells = DrawerCells(style, rows)
+    /** A row's height, which neither the keyboard nor a search moves, and a column's width (DrawerCells.kt). */
+    private val cells = DrawerCells(style, rows, cols)
+    /** The least the list keeps at each side: the paged style's results none, as its pages have none. */
+    private val gridSide = if (style == DrawerStyle.PAGES) 0 else ((if (bottomBar) 12 else 8) * a.dp).toInt()
     /**
      * The cells' area (px) as last laid out, inside the grid's side padding: 0 high until measured, and in the list
      * style, whose rows wrap. Settings divides it by the columns and rows it's about to save, for its size hint.
      */
     val cellArea
-        get() = content.width - grid.paddingLeft - grid.paddingRight to rows * cells.rowHeight
+        get() = cols * cells.columnWidth to rows * cells.rowHeight
 
     /** How much of the bottom inset is the keyboard's: see [applyInsets]. */
     private var keyboard = 0
@@ -775,8 +777,9 @@ class Drawer(private val a: MainActivity) {
     private fun searching() = search.text.isNotBlank() || barOff && searchBar.visibility == View.VISIBLE
 
     /**
-     * The list area: the grid, or the paged style's pager. The one place the row height is measured, before either
-     * measures its rows, from the height and the keyboard's inset of the same pass.
+     * The list area: the grid, or the paged style's pager. The one place the cells are measured, before either measures
+     * its rows, from the size and the keyboard's inset of the same pass: on every pass, so a new width re-centres the
+     * columns.
      */
     private val content =
         object : FrameLayout(a) {
@@ -785,7 +788,12 @@ class Drawer(private val a: MainActivity) {
                     val list: View = if (style == DrawerStyle.PAGES) pager else grid
                     val had = cells.rowHeight > 0
                     val area = MeasureSpec.getSize(heightSpec) - list.paddingTop - list.paddingBottom
-                    val changed = cells.measure(area, keyboard, searching())
+                    val column = cells.columnWidth
+                    val changed = cells.measure(MeasureSpec.getSize(widthSpec), gridSide, area, keyboard, searching())
+                    if (cells.columnWidth != column) {
+                        grid.lay()
+                        peek.lay()
+                    }
                     // The pages keep their rows' height whatever the keyboard leaves; this area clips the rest.
                     if (style == DrawerStyle.PAGES && cells.rowHeight > 0)
                         pager.layoutParams.height = rows * cells.rowHeight
@@ -974,12 +982,12 @@ class Drawer(private val a: MainActivity) {
     private val gripArea = 28 * a.dp
 
     /**
-     * System insets: the housing sheet starts below the status bar, over a dimmed home. [keyboard] is how much of [b]
-     * is the keyboard's, which the row height must not follow.
+     * System insets (ui/Insets.kt): the housing sheet starts below the status bar, over a dimmed home. The keyboard's
+     * part of the bottom is kept apart, as the row height must not follow it.
      */
-    fun applyInsets(l: Int, t: Int, r: Int, b: Int, keyboard: Int) {
-        this.keyboard = keyboard
-        root.setPadding(l, t + if (housing) (sheetGap + gripArea).toInt() else 0, r, b)
+    fun applyInsets(s: dev.vulcanlauncher.ui.SystemInsets) {
+        keyboard = s.keyboard
+        root.setPadding(s.left, s.top + if (housing) (sheetGap + gripArea).toInt() else 0, s.right, s.bottom)
     }
 
     /**
@@ -1030,14 +1038,19 @@ class Drawer(private val a: MainActivity) {
         @Deprecated("Required override") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
     }
 
-    /** The list's layout, shared by the swipe's neighbouring tab so the two line up. */
+    /**
+     * The list's layout, shared by the swipe's neighbouring tab so the two line up. The columns are the cells' own
+     * (DrawerCells.kt), not GridView's stretch, which kept the width of the first measure (#264).
+     */
     private fun GridView.lay() {
         numColumns = cols
+        stretchMode = GridView.NO_STRETCH
+        horizontalSpacing = 0
+        if (cells.columnWidth > 0) columnWidth = cells.columnWidth
         // Grid styles: the row height holds the air between rows.
         verticalSpacing = if (style == DrawerStyle.LIST) (16 * a.dp).toInt() else 0
-        // The paged style's results: no side padding, as its pages have none, so the columns stay where they were.
-        val side = if (style == DrawerStyle.PAGES) 0 else ((if (bottomBar) 12 else 8) * a.dp).toInt()
-        setPaddingRelative(side, (if (bottomBar) 16 * a.dp else 8 * a.dp).toInt(), side, (8 * a.dp).toInt())
+        val (start, end) = if (cells.columnWidth > 0) cells.startPad to cells.endPad else gridSide to gridSide
+        setPaddingRelative(start, (if (bottomBar) 16 * a.dp else 8 * a.dp).toInt(), end, (8 * a.dp).toInt())
         clipToPadding = false
     }
 
@@ -1662,7 +1675,7 @@ class Drawer(private val a: MainActivity) {
                                 GlyphIcon(m3.primaryContainer, m3.onPrimaryContainer, symbol = "folder"),
                             ) {
                                 if (isDock(f.page)) {
-                                    if (a.looks.dockOn) a.dock.snapTo(dockIndex(f.page), animate = false)
+                                    if (a.chrome.dockShown) a.dock.snapTo(dockIndex(f.page), animate = false)
                                 } else a.workspace.snapTo(f.page, animate = false)
                                 a.openFolder(f)
                             }

@@ -11,10 +11,10 @@ import dev.vulcanlauncher.PersonaCardProvider
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.ui.iconButton
+import dev.vulcanlauncher.ui.padForInsets
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.text
-import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** Native, scalable biography around the artwork; the share control stays under the thumb. */
@@ -90,32 +90,7 @@ internal class PersonaProfile(private val activity: SettingsActivity, val person
             },
             LayoutParams(-1, -2),
         )
-        @Suppress("DEPRECATION")
-        setOnApplyWindowInsetsListener { _, insets ->
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                val sys =
-                    insets.getInsets(
-                        android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout(),
-                    )
-                setPadding(sys.left, sys.top, sys.right, sys.bottom)
-            } else if (android.os.Build.VERSION.SDK_INT >= 28) {
-                val cutout = insets.displayCutout
-                setPadding(
-                    max(insets.systemWindowInsetLeft, cutout?.safeInsetLeft ?: 0),
-                    max(insets.systemWindowInsetTop, cutout?.safeInsetTop ?: 0),
-                    max(insets.systemWindowInsetRight, cutout?.safeInsetRight ?: 0),
-                    insets.systemWindowInsetBottom,
-                )
-            } else {
-                setPadding(
-                    insets.systemWindowInsetLeft,
-                    insets.systemWindowInsetTop,
-                    insets.systemWindowInsetRight,
-                    insets.systemWindowInsetBottom,
-                )
-            }
-            insets
-        }
+        padForInsets()
     }
 
     private inner class ProfileContent : LinearLayout(activity) {

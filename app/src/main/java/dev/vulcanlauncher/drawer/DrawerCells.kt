@@ -5,9 +5,10 @@ import dev.vulcanlauncher.model.DrawerStyle
 import dev.vulcanlauncher.model.Looks
 import dev.vulcanlauncher.model.landGridOf
 
-// The one owner of the drawer's cells: how many fit, and how tall a row is in every style. The height is the list
-// area's at rest (keyboard down, no search under way) split into rows, and neither the keyboard nor a search moves
-// it. Two copies of this rule once disagreed (#151: the grid kept its rows while the keyboard was up, the paged style
+// The one owner of the drawer's cells: how many fit, how tall a row is and how wide a column, in every style. The
+// height is the list area's at rest (keyboard down, no search under way) split into rows, and neither the keyboard nor
+// a search moves it; the width is the area's now, split evenly into columns. Two copies of this rule once disagreed
+// (#151: the grid kept its rows while the keyboard was up, the paged style
 // split whatever height was left, so its icons shrank and lost their labels); DrawerCellsTest fails the build if a
 // second copy comes back.
 
@@ -54,15 +55,49 @@ internal fun drawerRowHeight(
         else -> (area + keyboard) / rows
     }
 
-/** Holds the row height of one drawer. Only [measure] changes it, so no other file can decide it. */
-internal class DrawerCells(private val style: DrawerStyle, val rows: Int) {
+/**
+ * Columns across a list area [width] px wide with at least [side] px each side: (column width, start padding). The
+ * columns take the whole width between the sides and what doesn't divide is split between the two, so the margins are
+ * equal whatever width the area has now (#264: the grid kept the columns of an earlier, narrower width, all the slack
+ * on one side).
+ */
+internal fun drawerColumns(width: Int, cols: Int, side: Int): Pair<Int, Int> {
+    if (width <= 2 * side || cols <= 0) return 0 to side
+    val column = (width - 2 * side) / cols
+    return column to side + (width - 2 * side - column * cols) / 2
+}
+
+/**
+ * Holds the cells of one drawer: its [rows], a row's height, a column's width and the side paddings that centre them.
+ * Only [measure] changes them, so no other file can decide them.
+ */
+internal class DrawerCells(private val style: DrawerStyle, val rows: Int, private val cols: Int) {
     var rowHeight = 0
         private set
 
-    /** The list area was measured: see [drawerRowHeight]. True when the row height changed. */
-    fun measure(area: Int, keyboard: Int, searching: Boolean): Boolean {
+    var columnWidth = 0
+        private set
+
+    /** Side padding: the end's is the start's or a pixel more, and the columns fill exactly what's between. */
+    var startPad = 0
+        private set
+
+    var endPad = 0
+        private set
+
+    /**
+     * The list area was measured, [width] across with [side] px kept at each side, [area] high: see [drawerRowHeight]
+     * and [drawerColumns]. True when the row height changed.
+     */
+    fun measure(width: Int, side: Int, area: Int, keyboard: Int, searching: Boolean): Boolean {
         val was = rowHeight
         rowHeight = drawerRowHeight(was, style, area, keyboard, searching, rows)
+        if (width > 0) {
+            val (column, start) = drawerColumns(width, cols, side)
+            columnWidth = column
+            startPad = start
+            endPad = if (column > 0) width - start - column * cols else side
+        }
         return rowHeight != was
     }
 }

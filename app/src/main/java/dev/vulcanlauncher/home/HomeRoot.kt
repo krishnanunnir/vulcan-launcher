@@ -8,6 +8,7 @@ import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.icons.IconView
+import dev.vulcanlauncher.ui.systemInsets
 
 /**
  * Home's root: the pages, the drawer, the drop bar and whatever is open over them. It decides who owns each touch
@@ -213,9 +214,11 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
 
     /** A DOWN in the strips where the system's gestures always win (API 30+): no claimant, the system takes it. */
     private fun inGestureStrip(ev: MotionEvent): Boolean {
-        if (android.os.Build.VERSION.SDK_INT < 30) return false
-        val m = rootWindowInsets?.getInsets(android.view.WindowInsets.Type.mandatorySystemGestures()) ?: return false
-        return ev.x < m.left || ev.x >= width - m.right || ev.y < m.top || ev.y >= height - m.bottom
+        val m = systemInsets()
+        return ev.x < m.gestureLeft ||
+            ev.x >= width - m.gestureRight ||
+            ev.y < m.gestureTop ||
+            ev.y >= height - m.gestureBottom
     }
 
     // A claimant owns the touch: Android cancels every child that had it.

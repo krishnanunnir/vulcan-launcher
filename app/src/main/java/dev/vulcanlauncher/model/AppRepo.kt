@@ -57,6 +57,12 @@ fun resolveAppKey(key: String, activeKeys: Set<String>): String? {
     return soleByPkgUser(activeKeys) { it }[pkg to serial]
 }
 
+/**
+ * The profile serial an icon's badge key ([AppRepo.badgeKey]) names, or null for the user's own profile and for a
+ * folder's joined keys: an icon shows its profile's badge from this, so no icon is loaded with one baked in (#320).
+ */
+fun badgeKeyProfile(key: String): Long? = if ('|' in key) null else key.substringAfter('#', "").toLongOrNull()
+
 /** Rebinds stale `<activity-alias>` classes on home/dock items and folder children using [resolve]. */
 fun rebindItems(items: List<Item>, resolve: (String) -> String?): Pair<List<Item>, Boolean> {
     var changed = false
@@ -650,10 +656,7 @@ class AppRepo(
     // iconCache under appKey + "#off" if a page of them ever shows up slow.
     fun unavailableFace(item: Item, custom: String): Pair<CharSequence, Drawable>? {
         val info = appInfo(item) ?: return null
-        val d =
-            icons.get(item.pkg, item.cls, custom) {
-                packageManager.getUserBadgedIcon(packageManager.getApplicationIcon(info), userOf(item.user))
-            }
+        val d = icons.get(item.pkg, item.cls, custom) { packageManager.getApplicationIcon(info) }
         // A custom icon is one drawable shared by every item that wears it: grey a copy.
         return info.loadLabel(packageManager) to greyed(d.constantState?.newDrawable(resources) ?: d)
     }
@@ -675,12 +678,15 @@ class AppRepo(
             else icons.custom(custom) ?: checkNotNull(loadIcon(a)),
         )
 
-    /** [a]'s own icon (with pack, shape, date icon and profile badge), ignoring any drawer-level custom icon. */
+    /**
+     * [a]'s own icon (with pack, shape and date icon), ignoring any drawer-level custom icon. Plain: IconImage draws
+     * the profile badge over it.
+     */
     private fun loadOwnIcon(a: App): Drawable {
         val dated = dateIcons["${a.pkg}/${a.cls}"]?.takeIf { a.info.user == Process.myUserHandle() }
         val day = if (dated != null || "${a.pkg}/${a.cls}" in icons.calendars) today() else 0
         return icons.get(a.pkg, a.cls, "", day, { older(a) }.takeIf { dated == null }) {
-            dated?.takeIf { it != 0 }?.let { dateIcon(a, it, day) } ?: a.info.getBadgedIcon(0)
+            dated?.takeIf { it != 0 }?.let { dateIcon(a, it, day) } ?: a.info.getIcon(0)
         }
     }
 
@@ -711,8 +717,7 @@ class AppRepo(
         }
         val key = "${item.user}/${item.pkg}/${item.shortcutId}"
         val live = s?.let {
-            runCatching { launcherApps.getShortcutBadgedIconDrawable(it, resources.displayMetrics.densityDpi) }
-                .getOrNull()
+            runCatching { launcherApps.getShortcutIconDrawable(it, resources.displayMetrics.densityDpi) }.getOrNull()
         }
         if (live != null) {
             live.constantState?.let { shortcutFaces[key] = it } ?: return applyGrey(live)
@@ -765,7 +770,7 @@ class AppRepo(
                 hardware(
                     appCache.icon(a, if (day == 0) custom else "$custom|day$day") {
                         (icons.get(a.pkg, a.cls, custom, day, { older(a) }.takeIf { dated == null }) {
-                                dated?.takeIf { it != 0 }?.let { dateIcon(a, it, day) } ?: a.info.getBadgedIcon(0)
+                                dated?.takeIf { it != 0 }?.let { dateIcon(a, it, day) } ?: a.info.getIcon(0)
                             } as BitmapDrawable)
                             .bitmap
                     },
