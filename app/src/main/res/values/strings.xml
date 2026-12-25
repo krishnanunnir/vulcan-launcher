@@ -1408,7 +1408,7 @@
     <string name="reach_move_left">Move Reach Deck to left side</string>
     <string name="reach_move_right">Move Reach Deck to right side</string>
     <string name="reach_page_legend">Reach · Page %1$d</string>
-    <string name="reach_page_of_legend">Reach · Page %1$d of %2$d</string>
+    <string name="reach_page_of_legend">Reach · Page %1$d/%2$d</string>
     <string name="reach_dock_legend">Reach · Dock</string>
     <string name="reach_folder_legend">Folder · %1$s</string>
     <string name="reach_folder_page_legend">%1$s · %2$d/%3$d</string>

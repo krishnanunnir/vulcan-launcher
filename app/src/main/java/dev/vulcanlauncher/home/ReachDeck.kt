@@ -481,39 +481,36 @@ private class ReachPanel(
         enterAnim = null
         plate.animate().cancel()
         reticleView.animate().cancel()
+        plate.alpha = 1f
         if (!animOn) {
-            plate.alpha = 1f
             plate.translationY = 0f
             plate.scaleX = 1f
             plate.scaleY = 1f
             reticleView.alpha = 1f
             return
         }
-        plate.alpha = 0f
-        plate.translationY = 18 * dp
-        plate.scaleX = 0.94f
-        plate.scaleY = 0.94f
+        // Machined Braun housing enters solid opaque (never ghostly translucent) with a crisp physical corner slide,
+        // avoiding any offscreen alpha layer overhead or frame-drop translucency artifacts.
+        plate.translationY = 24 * dp
+        plate.scaleX = 0.95f
+        plate.scaleY = 0.95f
         reticleView.alpha = 0f
-        // Drive enter with a synchronous main-thread ValueAnimator (not RenderThread ViewPropertyAnimator) so low-fps
-        // displays never stall mid-fade leaving the opaque Braun housing translucent.
         enterAnim =
             ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 170
+                duration = 165
                 interpolator = DecelerateInterpolator()
                 addUpdateListener { va ->
                     val f = va.animatedValue as Float
-                    plate.alpha = f
-                    plate.translationY = (1f - f) * 18 * dp
-                    val s = 0.94f + 0.06f * f
+                    plate.translationY = (1f - f) * 24 * dp
+                    val s = 0.95f + 0.05f * f
                     plate.scaleX = s
                     plate.scaleY = s
-                    reticleView.alpha = (f * 1.15f).coerceAtMost(1f)
+                    reticleView.alpha = f
                 }
                 addListener(
                     object : AnimatorListenerAdapter() {
                         override fun onAnimationEnd(animation: Animator) {
                             enterAnim = null
-                            plate.alpha = 1f
                             plate.translationY = 0f
                             plate.scaleX = 1f
                             plate.scaleY = 1f

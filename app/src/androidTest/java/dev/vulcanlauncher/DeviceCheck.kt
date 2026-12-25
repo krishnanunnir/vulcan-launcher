@@ -537,11 +537,12 @@ class DeviceCheck : Instrumentation() {
                     label = "Work",
                     children = apps.take(2).map { Item(0, 0, 0, pkg = it.pkg, cls = it.cls, user = it.serial) },
                 )
+            val app2 = Item(0, 2, 0, pkg = apps[1].pkg, cls = apps[1].cls, user = apps[1].serial)
             runOnMainSync {
                 a.overlays.closeAll()
                 a.looks["g_doubleTap"] = "reach"
                 a.looks["lockLayout"] = "off"
-                a.editLayout(redraw = false) { dev.vulcanlauncher.model.PageLayout(listOf(folder), 2, 0) }
+                a.editLayout(redraw = false) { dev.vulcanlauncher.model.PageLayout(listOf(folder, app2), 2, 0) }
                 a.rebuild()
             }
             SystemClock.sleep(800)
