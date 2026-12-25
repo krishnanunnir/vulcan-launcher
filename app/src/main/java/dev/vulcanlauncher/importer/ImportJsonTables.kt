@@ -252,11 +252,11 @@ fun octopiGestures(screen: JSONObject): Pair<Map<String, String>, Int> =
  * Octopi's drawer from [tables]: the apps it hid and the nicknames it gave them. [serialOf] as for [jsonTablesToRows].
  */
 fun jsonTablesDrawer(tables: Map<String, String>, serialOf: (Int) -> Long): ImportedDrawer {
-    val items = runCatching {
-        JSONArray(tables["DrawerItem"] ?: "[]")
-    }
-        .getOrDefault(JSONArray())
-        .let { a -> (0 until minOf(a.length(), MAX_IMPORT_ROWS)).mapNotNull(a::optJSONObject) }
+    // A DrawerItem table that doesn't parse is a damaged backup: it fails the import rather than read as no drawer.
+    val items =
+        JSONArray(tables["DrawerItem"] ?: "[]").let { a ->
+            (0 until minOf(a.length(), MAX_IMPORT_ROWS)).mapNotNull(a::optJSONObject)
+        }
     fun key(o: JSONObject): String? {
         val user =
             Regex("\\d+").find(o.optString("profile"))?.value?.toIntOrNull()?.let(serialOf)?.takeIf { it >= 0 } ?: 0L
@@ -288,6 +288,7 @@ object JsonTablesFormat : BackupFormat {
                 .map { (k, v) -> k.removeSuffix(".txt") to v.decodeToString() }
                 .toMap()
         val serialOf = { id: Int ->
+            // fallback: a user this phone doesn't have is -1, which no app key holds
             runCatching { users.getSerialNumberForUser(UserHandle.getUserHandleForUid(id * 100_000)) }.getOrDefault(-1L)
         }
         val (rows, ranks, settings, left) = jsonTablesToRows(tables, serialOf)

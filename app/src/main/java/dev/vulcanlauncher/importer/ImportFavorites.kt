@@ -42,12 +42,14 @@ private fun <T> withDatabase(context: Context, db: ByteArray, read: (SQLiteDatab
 fun readFavorites(context: Context, db: ByteArray): Pair<List<ImportRow>, Map<Long, Int>> =
     withDatabase(context, db) { sql ->
         val ranks = HashMap<Long, Int>()
+        // fallback: a database without the table orders pages by screen _id; a damaged one is not read
         runCatching {
             sql.rawQuery("SELECT _id, screenRank FROM workspaceScreens ORDER BY screenRank", null).use { c ->
                 var i = 0
                 while (c.moveToNext()) ranks[c.getLong(0)] = i++
             }
         }
+            .unlessCorrupt {}
         val rows = ArrayList<ImportRow>()
         sql.rawQuery("SELECT * FROM favorites LIMIT $MAX_IMPORT_ROWS", null).use { c ->
             fun s(n: String) = c.getColumnIndex(n).let { if (it < 0 || c.isNull(it)) "" else c.getString(it) }
@@ -251,15 +253,21 @@ class NovaTables(
 /** More than any icon Nova saves (2 to 10 KB): a bigger image isn't kept. */
 private const val MAX_ICON_BYTES = 1 shl 20
 
-/** [NovaTables] from database [db]; each part empty for a database without it. */
+/** This result's value, or [fallback]'s when it failed, but for a damaged database: that is thrown. */
+fun <T> Result<T>.unlessCorrupt(fallback: () -> T): T = getOrElse {
+    if (it is SQLiteDatabaseCorruptException) throw it else fallback()
+}
+
+/** [NovaTables] from database [db]; each part empty for a database without it. Throws when it is damaged. */
 fun readNovaTables(context: Context, db: ByteArray): NovaTables =
     withDatabase(context, db) { sql ->
+        // fallback: a table this Nova version doesn't have reads as empty; a damaged database is not read
         fun <T> rows(query: String, row: (android.database.Cursor) -> T): List<T> = runCatching {
             sql.rawQuery("$query LIMIT $MAX_IMPORT_ROWS", null).use { c ->
                 buildList { while (c.moveToNext()) add(row(c)) }
             }
         }
-            .getOrDefault(emptyList())
+            .unlessCorrupt { emptyList() }
         fun android.database.Cursor.s(i: Int) = if (isNull(i)) "" else getString(i)
         // By name, as columns come and go between Nova versions.
         fun android.database.Cursor.str(n: String) = getColumnIndex(n).let { if (it < 0) "" else s(it) }
@@ -298,7 +306,11 @@ fun readNovaTables(context: Context, db: ByteArray): NovaTables =
                         )
                 }
                 .toMap(),
-            rows("SELECT _id, source, icon FROM customIcons") { c ->
+            // An image too big to keep is left in the database, so it can't fill the cursor's window: only its row
+            // goes.
+            rows(
+                    "SELECT _id, source, CASE WHEN LENGTH(icon) <= $MAX_ICON_BYTES THEN icon END FROM customIcons",
+                ) { c ->
                     c.getLong(0) to NovaIcon(c.s(1), c.getBlob(2)?.takeIf { it.size <= MAX_ICON_BYTES })
                 }
                 .toMap(),
@@ -319,6 +331,7 @@ private const val IMPORTED_ICONS = "imported-icons"
  */
 // shortcut: an image stays when the import is cancelled or the icon is changed later (a few KB each); prune by the
 // icons in use if that ever adds up.
+// fallback: an image that can't be saved leaves the item its app's own icon
 private fun saveIcon(dir: File, png: ByteArray): String? = runCatching {
     val hash = MessageDigest.getInstance("SHA-256").digest(png).take(12).joinToString("") { "%02x".format(it) }
     val f = File(dir.apply { mkdirs() }, "$hash.png")
@@ -365,12 +378,13 @@ fun readLawnchairPrefsDb(
     serial: (Long) -> Long?,
 ): Pair<List<Group>, Map<String, String>> =
     withDatabase(context, db) { sql ->
+        // fallback: a table this Lawnchair version doesn't have reads as empty; a damaged database is not read
         fun <T> rows(query: String, row: (android.database.Cursor) -> T): List<T> = runCatching {
             sql.rawQuery("$query LIMIT $MAX_IMPORT_ROWS", null).use { c ->
                 buildList { while (c.moveToNext()) add(row(c)) }
             }
         }
-            .getOrElse { if (it is SQLiteDatabaseCorruptException) throw it else emptyList() }
+            .unlessCorrupt { emptyList() }
         lawnchairFolders(
             rows("SELECT id, title FROM Folders ORDER BY rank, id") { it.getLong(0) to (it.getString(1) ?: "") },
             rows("SELECT folderId, item_info FROM FolderItems ORDER BY folderId, rank") {
@@ -450,6 +464,7 @@ fun novaAction(value: String): String? {
         return NOVA_ACTIONS[it.groupValues[1]]
     }
     val raw = Regex(";component=([^;]+);").find(intent)?.groupValues?.get(1) ?: return null
+    // fallback: a malformed %xx is read as written
     val component = runCatching { java.net.URLDecoder.decode(raw.replace("+", "%2B"), "UTF-8") }.getOrDefault(raw)
     if (component.startsWith("com.teslacoilsw.launcher/"))
         return "settings".takeIf { component.endsWith("SettingsActivity") }
@@ -940,7 +955,8 @@ open class FavoritesFormat(override val name: Int, private val prefs: List<Strin
     override fun read(context: Context, archive: BackupArchive): ImportedBackup {
         val (db, loaded) =
             favoritesDbs(archive).firstNotNullOfOrNull { candidate ->
-                runCatching { readFavorites(context, candidate) }.getOrNull()?.let { candidate to it }
+                // fallback: a database without a favorites table is another file; a damaged one fails the import
+                runCatching { readFavorites(context, candidate) }.unlessCorrupt { null }?.let { candidate to it }
             }
                 // A database without a layout table isn't a launcher backup at all.
                 ?: throw ImportProblem(context.withLaunchers(R.string.not_launcher_backup))

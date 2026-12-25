@@ -129,6 +129,7 @@ private val LAWNCHAIR_ACTIONS =
 fun Context.userSerial(id: Long): Long? =
     if (id !in 0..Int.MAX_VALUE / 100_000L) null // a user's uids start at id × 100000
     else
+        // fallback: a user this phone doesn't have is null
         runCatching {
             getSystemService(UserManager::class.java)
                 .getSerialNumberForUser(UserHandle.getUserHandleForUid((id * 100_000L).toInt()))
@@ -141,6 +142,7 @@ fun Context.userSerial(id: Long): Long? =
  * [serial] maps the app's user (see [userSerial]).
  */
 fun lawnchairAction(value: String, serial: (Long) -> Long?): String? {
+    // fallback: a gesture value that isn't JSON does nothing, as one this build doesn't know
     val o = runCatching { org.json.JSONObject(value) }.getOrNull() ?: return null
     val type = o.optString("type")
     return if (type == "openApp")
@@ -150,6 +152,7 @@ fun lawnchairAction(value: String, serial: (Long) -> Long?): String? {
 
 /** The names the user gave apps in Lawnchair (pref_appNameMap, JSON {"pkg/cls#user": name}) by app key. */
 fun lawnchairNames(json: String?, serial: (Long) -> Long?): Map<String, String> {
+    // fallback: names that aren't JSON stay behind
     val o = json?.let { runCatching { org.json.JSONObject(it) }.getOrNull() } ?: return emptyMap()
     return o.keys()
         .asSequence()
@@ -185,7 +188,8 @@ private const val APP_SWIPE_UP = ":SWIPE_UP"
 fun lawnchairOwn(b: ByteArray?, serial: (Long) -> Long?): LawnchairOwn {
     b ?: return LawnchairOwn()
     val (strings, bools) =
-        runCatching { dataStoreStrings(b) to dataStoreInts(b, 1) }.getOrNull() ?: return LawnchairOwn(damaged = true)
+    // fallback: said, as damaged
+    runCatching { dataStoreStrings(b) to dataStoreInts(b, 1) }.getOrNull() ?: return LawnchairOwn(damaged = true)
     val first = strings.mapNotNull { (k, v) -> v.firstOrNull()?.let { k to it } }.toMap()
     val (gestures, left) = gestureSettings(first, LAWNCHAIR_GESTURES) { lawnchairAction(it, serial) }
     // Vulcan has no Back gesture: one set to do something stays behind.
@@ -231,6 +235,7 @@ fun infoPbSettings(info: ByteArray, prefsXml: String, dataStore: ByteArray?): Ma
         grid?.long(2)?.toInt()?.takeIf { it > 0 }
             ?: prefs["migration_src_hotseat_count"]?.toIntOrNull()
             ?: prefs["pref_hotseatColumns"]?.toIntOrNull()
+    // fallback: a DataStore file that doesn't parse leaves these settings at Vulcan's (lawnchairOwn says it's damaged)
     val ints = dataStore?.let { runCatching { dataStoreInts(it) }.getOrNull() }.orEmpty()
     val bools = dataStore?.let { runCatching { dataStoreInts(it, 1) }.getOrNull() }.orEmpty()
     fun onOff(key: String) = bools[key]?.let { if (it != 0) "on" else "off" }
@@ -279,7 +284,9 @@ object InfoPbFormat : BackupFormat {
         val keepInDrawer = prefs["pref_hideFolderApps"] == "false"
         val extra =
             archive["preferences"]?.let { runCatching { readLawnchairPrefsDb(context, it, keepInDrawer, serial) } }
-        val (folders, icons) = extra?.getOrNull() ?: (emptyList<Group>() to emptyMap())
+        // fallback: a preferences database that can't be read leaves its folders and icons behind; a damaged one fails
+        // the import
+        val (folders, icons) = extra?.unlessCorrupt { null } ?: (emptyList<Group>() to emptyMap())
         val dockCols = settings["dockCols"]?.toInt() ?: 5
         // An app's own swipe-up, on each of its icons.
         val swiped = rows.map { r ->
