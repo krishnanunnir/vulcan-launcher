@@ -1742,11 +1742,11 @@ class Drawer(private val a: MainActivity) {
         if (missing != null) a.repo.prefetchIcons(missing) { prefetchGen == gen && !flinging }
     }
 
-    /** Something it shows changed: rebuilt now if open, else on the next open. */
+    /**
+     * Something it shows changed: redrawn now if open, else on the next open. Its lists rebuild on their own when what
+     * they read moved ([baseInputs], with the model's version), so they aren't dropped here.
+     */
     fun invalidate() {
-        cachedBaseInputs = null
-        cachedLists = null
-        lastFrequentKeys = null
         if (visible) refresh()
         else {
             shown = null
