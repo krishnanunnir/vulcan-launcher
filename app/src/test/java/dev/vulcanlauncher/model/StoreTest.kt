@@ -685,11 +685,30 @@ class StoreTest {
     }
 
     @Test
-    fun handOffStaysOutOfBackupsAndSurvivesRestore() {
+    fun handOffStaysOutOfBackupsAndClearsOnFullRestore() {
         val key = dev.vulcanlauncher.home.HAND_OFF
         assertTrue(key in PASSING_STATE)
         assertFalse(restoredKey("data", key))
-        assertTrue(key in KEPT_ON_RESTORE.getValue("data"))
+        assertFalse(key in KEPT_ON_RESTORE.getValue("data"))
+        val f = FakeFiles()
+        f["data"].map[key] = "2 1000 {\"id\":42}"
+        val files = mapOf("layout" to layoutFile(emptyList(), 1, 1, 0), "looks" to emptyMap(), "data" to emptyMap())
+        editSaved(f::get, sync = true) { restore(files, true, { null }, { false }) }
+        assertFalse(key in f["data"].map)
+    }
+
+    @Test
+    fun clearKeepingNotifiesRemovedModelKeysOnPreApi30() {
+        val f = FakeFiles()
+        f["data"].map["hidden"] = "[\"a/A/0\"]"
+        f["data"].map["custom"] = "{\"a/A/0\":{\"label\":\"X\"}}"
+        f["data"].map[dev.vulcanlauncher.L10n.PREF_LANGUAGE] = "fr"
+        val notified = ArrayList<String?>()
+        f["data"].registerOnSharedPreferenceChangeListener { _, k -> notified += k }
+        editSaved(f::get, sync = true) { clearKeeping(listOf("data"), KEPT_ON_RESET) }
+        assertEquals(mapOf(dev.vulcanlauncher.L10n.PREF_LANGUAGE to "fr"), f["data"].all)
+        assertTrue("hidden should notify listener on API 26-29, got $notified", "hidden" in notified)
+        assertTrue("custom should notify listener on API 26-29, got $notified", "custom" in notified)
     }
 
     @Test

@@ -284,7 +284,12 @@ fun MainActivity.editItem(
         ),
         default,
         // The day icon, even at night: the night one has its own row.
-        { ic -> resolve(item.copy(icon = ic, nightIcon = ""))?.second },
+        { ic ->
+            resolve(item.copy(icon = ic, nightIcon = ""))?.second?.let { d ->
+                if (item.folder) d
+                else dev.vulcanlauncher.icons.withProfileBadge(this, d, repo.badgeKey(item.pkg, item.user))
+            }
+        },
         item.folder,
         own,
         item.pkg.takeIf { item.isApp },

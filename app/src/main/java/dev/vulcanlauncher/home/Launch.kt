@@ -239,6 +239,38 @@ private fun untrusted(i: Intent) =
 
 private const val SHORTCUT_ICON_MAX_PX = 192
 
+/**
+ * Target `(width, height)` for a saved shortcut icon capped at [maxPx] on its longer side while preserving aspect
+ * ratio; null for non-positive dimensions.
+ */
+fun scaledShortcutSize(width: Int, height: Int, maxPx: Int = SHORTCUT_ICON_MAX_PX): Pair<Int, Int>? {
+    if (width <= 0 || height <= 0 || maxPx <= 0) return null
+    val max = maxOf(width, height)
+    if (max <= maxPx) return width to height
+    val w = (width.toLong() * maxPx / max).toInt().coerceAtLeast(1)
+    val h = (height.toLong() * maxPx / max).toInt().coerceAtLeast(1)
+    return w to h
+}
+
+/**
+ * Writes a shortcut PNG into [dir] using [write], deleting the file and returning null if [write] returns false or
+ * throws so failed saves never leave 0-byte orphan PNGs behind.
+ */
+fun writeShortcutPng(dir: java.io.File, write: (java.io.OutputStream) -> Boolean): java.io.File? {
+    dir.mkdirs()
+    val f = java.io.File(dir, "${java.util.UUID.randomUUID()}.png")
+    return try {
+        val ok = f.outputStream().use(write)
+        if (!ok) {
+            f.delete()
+            null
+        } else f
+    } catch (_: Exception) {
+        f.delete()
+        null
+    }
+}
+
 private fun android.graphics.drawable.Drawable.toBitmap(): android.graphics.Bitmap {
     val side = SHORTCUT_ICON_MAX_PX
     val b = android.graphics.Bitmap.createBitmap(side, side, android.graphics.Bitmap.Config.ARGB_8888)
@@ -251,20 +283,25 @@ private fun android.graphics.drawable.Drawable.toBitmap(): android.graphics.Bitm
 // ponytail: the file stays when its shortcut is removed (a few KB each); sweep files/shortcut-icons against the
 // layout if people add many.
 private fun android.content.Context.saveShortcutIcon(b: android.graphics.Bitmap): String? = runCatching {
-    val max = maxOf(b.width, b.height)
-    val out =
-        if (max > SHORTCUT_ICON_MAX_PX) {
-            val w = (b.width * SHORTCUT_ICON_MAX_PX / max).coerceAtLeast(1)
-            val h = (b.height * SHORTCUT_ICON_MAX_PX / max).coerceAtLeast(1)
-            android.graphics.Bitmap.createScaledBitmap(b, w, h, true)
-        } else b
+    if (b.isRecycled) return@runCatching null
+    val (w, h) = scaledShortcutSize(b.width, b.height) ?: return@runCatching null
+    val sw =
+        if (b.config == android.graphics.Bitmap.Config.HARDWARE)
+            b.copy(android.graphics.Bitmap.Config.ARGB_8888, false) ?: return@runCatching null
+        else b
     try {
-        val dir = java.io.File(filesDir, "shortcut-icons").apply { mkdirs() }
-        val f = java.io.File(dir, "${java.util.UUID.randomUUID()}.png")
-        f.outputStream().use { out.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-        "uri:" + android.net.Uri.fromFile(f)
+        val out =
+            if (w != sw.width || h != sw.height) android.graphics.Bitmap.createScaledBitmap(sw, w, h, true) else sw
+        try {
+            writeShortcutPng(java.io.File(filesDir, "shortcut-icons")) {
+                    out.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                }
+                ?.let { "uri:" + android.net.Uri.fromFile(it) }
+        } finally {
+            if (out !== sw) out.recycle()
+        }
     } finally {
-        if (out !== b) out.recycle()
+        if (sw !== b) sw.recycle()
     }
 }
     .getOrNull()

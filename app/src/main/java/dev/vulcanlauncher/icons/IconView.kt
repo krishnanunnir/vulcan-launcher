@@ -579,6 +579,7 @@ class IconView(
     style: IconStyle,
     badge: BadgeStyle,
     badgeKey: String,
+    private val showProfile: Boolean = true,
 ) : LinearLayout(context) {
     var badgeKey = badgeKey
         private set
@@ -612,11 +613,12 @@ class IconView(
     init {
         orientation = if (style.horizontal) HORIZONTAL else VERTICAL
         gravity = if (style.horizontal) Gravity.CENTER_VERTICAL else Gravity.CENTER
-        contentDescription = profileLabel(context, label, badgeKey)
+        val profileKey = if (showProfile) badgeKey else ""
+        contentDescription = profileLabel(context, label, profileKey)
         clipChildren = false // the badge pokes past the icon's corner
         addView(image, LayoutParams(sizePx, sizePx))
         text?.let { addView(it) }
-        image.profile = profileBadge(context, badgeKey)
+        image.profile = profileBadge(context, profileKey)
     }
 
     /** TalkBack reads the badge's count too, which is otherwise only pixels. */
@@ -654,10 +656,11 @@ class IconView(
         if (image.scaleX != 1f) image.scaleX = 1f
         if (image.scaleY != 1f) image.scaleY = 1f
         text?.let { if (it.text != label) it.text = label }
-        contentDescription = profileLabel(context, label, badgeKey)
+        val profileKey = if (showProfile) badgeKey else ""
+        contentDescription = profileLabel(context, label, profileKey)
         image.icon = icon
         this.badgeKey = badgeKey
-        image.profile = profileBadge(context, badgeKey)
+        image.profile = profileBadge(context, profileKey)
         if (visibility != VISIBLE) visibility = VISIBLE
     }
 
@@ -709,13 +712,51 @@ class IconView(
 fun profileBadgeOnLeft(rtl: Boolean, hasBadge: Boolean, badgePos: String): Boolean =
     if (rtl) !(hasBadge && badgePos == "bottomLeft") else (hasBadge && badgePos == "bottomRight")
 
-/** Each profile's badge by `(serial, densityDpi)`, shared by every icon in it (UI thread). */
-private val profileBadges = HashMap<Pair<Long, Int>, Drawable?>()
+/**
+ * Each profile's badge by `(serial, densityDpi, uiModeNight)`, shared by every icon in it (UI thread). Cleared on
+ * memory pressure ([clearProfileCaches]).
+ */
+private val profileBadges = HashMap<Triple<Long, Int, Int>, Drawable?>()
+
+/**
+ * Each profile's TalkBack label template `(prefix, suffix)` by `(serial, localeTag)` (UI thread), so [IconView.bind]
+ * never runs UserManager / PackageManager Binder IPCs while scrolling the drawer.
+ */
+private val profileLabelTemplates = HashMap<Pair<Long, String>, Pair<String, String>?>()
+
+/** Releases cached profile badges and TalkBack label templates under memory pressure. UI thread only. */
+fun clearProfileCaches() {
+    profileBadges.clear()
+    profileLabelTemplates.clear()
+}
+
+private const val PROFILE_LABEL_SENTINEL = "__VULCAN_LABEL__"
+
+/**
+ * Splits Android's badged sentinel [formatted] into `(prefix, suffix)` around [sentinel], or null when [formatted]
+ * leaves it unchanged or omits [sentinel].
+ */
+fun parseProfileLabelTemplate(
+    formatted: CharSequence,
+    sentinel: String = PROFILE_LABEL_SENTINEL,
+): Pair<String, String>? {
+    val s = formatted.toString()
+    val at = s.indexOf(sentinel)
+    if (at < 0) return null
+    val prefix = s.substring(0, at)
+    val suffix = s.substring(at + sentinel.length)
+    return if (prefix.isEmpty() && suffix.isEmpty()) null else prefix to suffix
+}
+
+/** Applies a cached `(prefix, suffix)` [template] to [label], returning [label] unchanged when null or empty. */
+fun formatProfileLabel(label: CharSequence, template: Pair<String, String>?): CharSequence =
+    if (template == null || label.isEmpty()) label else "${template.first}$label${template.second}"
 
 /** The badge of the profile [badgeKey] names ([badgeKeyProfile]), null for the user's own. */
 private fun profileBadge(context: Context, badgeKey: String): Drawable? {
     val serial = badgeKeyProfile(badgeKey) ?: return null
-    val key = serial to context.resources.displayMetrics.densityDpi
+    val night = context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+    val key = Triple(serial, context.resources.displayMetrics.densityDpi, night)
     if (key !in profileBadges)
         profileBadges[key] =
             context.getSystemService(android.os.UserManager::class.java).getUserForSerialNumber(serial)?.let { user ->
@@ -740,41 +781,60 @@ private fun profileBadge(context: Context, badgeKey: String): Drawable? {
 private fun profileLabel(context: Context, label: CharSequence, badgeKey: String): CharSequence {
     if (label.isEmpty()) return label
     val serial = badgeKeyProfile(badgeKey) ?: return label
-    val user =
-        context.getSystemService(android.os.UserManager::class.java).getUserForSerialNumber(serial) ?: return label
-    return runCatching { context.packageManager.getUserBadgedLabel(label, user) }.getOrDefault(label)
+    val key = serial to context.resources.configuration.locales.toLanguageTags()
+    if (key !in profileLabelTemplates) {
+        profileLabelTemplates[key] =
+            context.getSystemService(android.os.UserManager::class.java).getUserForSerialNumber(serial)?.let { user ->
+                runCatching { context.packageManager.getUserBadgedLabel(PROFILE_LABEL_SENTINEL, user) }
+                    .getOrNull()
+                    ?.let(::parseProfileLabelTemplate)
+            }
+    }
+    return formatProfileLabel(label, profileLabelTemplates[key])
 }
 
 /**
  * Draws [icon] with [badgeKey]'s profile badge over its bottom-end corner, for surfaces outside [IconView] (widget
- * picker headers, app pickers, edit previews, #320). Returns [icon] unchanged for the user's own profile.
+ * picker headers, app pickers, edit previews, #320). Returns [icon] unchanged for the user's own profile. Clones both
+ * drawables when possible so alpha, colorFilter and bounds never mutate shared cache entries.
  */
 fun withProfileBadge(context: Context, icon: Drawable, badgeKey: String): Drawable {
-    val badge = profileBadge(context, badgeKey) ?: return icon
-    val rtl = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+    val sharedBadge = profileBadge(context, badgeKey) ?: return icon
+    val res = context.resources
+    val ownIcon = icon.constantState?.newDrawable(res)?.mutate()
+    val base = ownIcon ?: icon
+    val ownBadge = sharedBadge.constantState?.newDrawable(res)?.mutate()
+    val badge = ownBadge ?: sharedBadge
+    val rtl = res.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
     return object : Drawable() {
         override fun draw(canvas: Canvas) {
             val b = bounds
             val s = minOf(b.width(), b.height())
             if (s <= 0) return
-            icon.bounds = b
-            icon.draw(canvas)
+            val oldIconBounds = if (ownIcon == null) android.graphics.Rect(base.bounds) else null
+            val oldBadgeBounds = if (ownBadge == null) android.graphics.Rect(badge.bounds) else null
+            base.bounds = b
+            base.draw(canvas)
             val size = (s * 0.4f).toInt()
             val x = if (rtl) b.left else b.right - size
             badge.setBounds(x, b.bottom - size, x + size, b.bottom)
             badge.draw(canvas)
+            if (oldIconBounds != null) base.bounds = oldIconBounds
+            if (oldBadgeBounds != null) badge.bounds = oldBadgeBounds
         }
 
-        override fun getIntrinsicWidth() = icon.intrinsicWidth
+        override fun getIntrinsicWidth() = base.intrinsicWidth
 
-        override fun getIntrinsicHeight() = icon.intrinsicHeight
+        override fun getIntrinsicHeight() = base.intrinsicHeight
 
         override fun setAlpha(alpha: Int) {
-            icon.alpha = alpha
+            ownIcon?.alpha = alpha
+            ownBadge?.alpha = alpha
         }
 
         override fun setColorFilter(filter: android.graphics.ColorFilter?) {
-            icon.colorFilter = filter
+            ownIcon?.colorFilter = filter
+            ownBadge?.colorFilter = filter
         }
 
         @Deprecated("Required override") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT

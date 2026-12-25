@@ -1124,10 +1124,15 @@ private fun unsuggestedSet(raw: Any?): Set<String>? =
             (0 until a.length()).mapNotNull { a.optString(it).takeIf(String::isNotEmpty) }.toSet()
         }
 
-/** Empties preference files [names], keeping what [keep] names (file to keys) as it is stored now. */
+/**
+ * Empties preference files [names], keeping what [keep] names (file to keys) as it is stored now. Removes each dropped
+ * key explicitly rather than calling `clear()`, so `OnSharedPreferenceChangeListener` receives per-key notices on
+ * Android 8–10 (API 26–29) as well as Android 11+.
+ */
 fun SavedEdit.clearKeeping(names: List<String>, keep: Map<String, Set<String>>) = names.forEach { n ->
-    val kept = current(n).all.filterKeys { it in keep[n].orEmpty() }
-    file(n).clear().also { e -> kept.forEach { (k, v) -> e.putData(k, v) } }
+    val kept = keep[n].orEmpty()
+    val e = file(n)
+    current(n).all.keys.forEach { k -> if (k !in kept) e.remove(k) }
 }
 
 /**
@@ -1326,18 +1331,14 @@ val DEVICE_KEYS = setOf("lat", "lon", "clockHiddenByUs")
 val KEPT_ON_RESET = mapOf("looks" to setOf("clockHiddenByUs"), "data" to setOf(dev.vulcanlauncher.L10n.PREF_LANGUAGE))
 
 /**
- * What a full restore leaves as it was: [KEPT_ON_RESET], the widget replacing the search bar, bound here, an in-flight
- * hand-off record, and the folder the automatic backups also go to.
+ * What a full restore leaves as it was: [KEPT_ON_RESET], the widget replacing the search bar, bound here, and the
+ * folder the automatic backups also go to. Any prior [dev.vulcanlauncher.home.HAND_OFF] targeted the replaced layout
+ * and is cleared along with other [PASSING_STATE].
  */
 val KEPT_ON_RESTORE =
     mapOf(
         "looks" to setOf("clockHiddenByUs"),
-        "data" to
-            setOf(
-                dev.vulcanlauncher.L10n.PREF_LANGUAGE,
-                "searchWidgetId",
-                dev.vulcanlauncher.home.HAND_OFF,
-            ) + BACKUP_FOLDER_KEYS,
+        "data" to setOf(dev.vulcanlauncher.L10n.PREF_LANGUAGE, "searchWidgetId") + BACKUP_FOLDER_KEYS,
     )
 
 /**

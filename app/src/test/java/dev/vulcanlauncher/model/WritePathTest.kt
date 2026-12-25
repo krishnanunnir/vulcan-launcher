@@ -17,16 +17,25 @@ class WritePathTest {
     /** The one file that may open a SharedPreferences editor: the edit path itself ([SavedEdit], [editSaved]). */
     private val editPath = setOf("model/Store.kt")
 
+    private val raw =
+        Regex(
+            """(?<!\bstore)\.edit\s*\(\s*(?:commit\s*=\s*)?(?:true|false)?\s*\)|\.edit\s*\(\s*commit\s*=|(?<!\bstore)(?:\w+|\))::edit\b|\bstore\.save\(""",
+        )
+
     @Test
     fun savedStateIsWrittenOnlyThroughTheEditPath() {
-        val raw = Regex("""\bedit\s*\(\s*(?:commit\s*=\s*)?(?:true|false)?\s*\)|::edit\b|\bstore\.save\(""")
         val found =
             sources()
                 .filter { (path, _) -> path !in editPath }
                 .flatMap { (path, lines) ->
                     lines
                         .withIndex()
-                        .filter { (_, l) -> raw.containsMatchIn(l) }
+                        .filter { (_, l) ->
+                            val trimmed = l.trimStart()
+                            !trimmed.startsWith("*") &&
+                                !trimmed.startsWith("/*") &&
+                                raw.containsMatchIn(l.substringBefore("//"))
+                        }
                         .map { (n, l) -> "$path:${n + 1}: ${l.trim()}" }
                 }
                 .toList()
@@ -35,6 +44,19 @@ class WritePathTest {
             emptyList<String>(),
             found,
         )
+    }
+
+    @Test
+    fun rawEditorPatternMatchesAliasesWithoutFalsePositives() {
+        assertEquals(true, raw.containsMatchIn("""prefs.edit().putString("k", "v").apply()"""))
+        assertEquals(true, raw.containsMatchIn("""prefs.edit(commit = true) { putString("k", "v") }"""))
+        assertEquals(true, raw.containsMatchIn("""prefs.edit(true) { putString("k", "v") }"""))
+        assertEquals(true, raw.containsMatchIn("""val fn = prefs::edit"""))
+        assertEquals(true, raw.containsMatchIn("""store.save(items)"""))
+        assertEquals(false, raw.containsMatchIn("""store.edit { data.putString("k", "v") }"""))
+        assertEquals(false, raw.containsMatchIn("""store.edit(sync = true) { data.putString("k", "v") }"""))
+        assertEquals(false, raw.containsMatchIn("""store.edit(true) { data.putString("k", "v") }"""))
+        assertEquals(false, raw.containsMatchIn("""fun edit() {}"""))
     }
 
     @Test

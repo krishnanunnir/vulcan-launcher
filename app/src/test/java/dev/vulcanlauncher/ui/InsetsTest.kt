@@ -90,20 +90,37 @@ class InsetsTest {
         assertEquals(listOf(1, 2, 3, 4), listOf(r.gestureLeft, r.gestureTop, r.gestureRight, r.gestureBottom))
     }
 
+    private val platformApis =
+        Regex(
+            """\b(?:get)?[sS]ystemWindowInset|\b(?:get)?[sS]tableInset|\bgetInsets(?:IgnoringVisibility)?\(|\b(?:get)?[rR]ootWindowInsets\b|\b(?:get)?[dD]isplayCutout\b|\b(?:get)?[tT]appableElementInsets\b|\b(?:get)?[sS]ystemGestureInsets\b|\b(?:get)?[mM]andatorySystemGestureInsets\b""",
+        )
+
     /**
      * Nothing but Insets.kt reads the platform's insets. A second reader is how the drawer came to take the visible
      * bottom (the keyboard in it, the bar gone when hidden) while home took the stable one.
      */
     @Test
     fun onlyInsetsKtReadsThePlatform() {
-        val apis =
-            Regex(
-                """[sS]ystemWindowInset|stableInset|getInsets(?:IgnoringVisibility)?\(|rootWindowInsets|displayCutout|tappableElementInsets""",
-            )
         val sources =
             java.io.File("src/main/java").walk().filter { it.extension == "kt" && it.name != "Insets.kt" }.toList()
         assertTrue(sources.size > 50)
-        val found = sources.flatMap { f -> apis.findAll(f.readText()).map { "${f.name}: ${it.value}" } }
+        val found = sources.flatMap { f ->
+            f.readLines()
+                .filterNot { it.trimStart().let { t -> t.startsWith("*") || t.startsWith("/*") } }
+                .flatMap { line -> platformApis.findAll(line.substringBefore("//")).map { "${f.name}: ${it.value}" } }
+        }
         assertEquals("$found", emptyList<String>(), found)
+    }
+
+    @Test
+    fun platformInsetPatternCatchesJavaGettersAndIgnoresCutoutMode() {
+        assertTrue(platformApis.containsMatchIn("insets.getSystemWindowInsetBottom()"))
+        assertTrue(platformApis.containsMatchIn("insets.getStableInsetBottom()"))
+        assertTrue(platformApis.containsMatchIn("view.getRootWindowInsets()"))
+        assertTrue(platformApis.containsMatchIn("insets.getDisplayCutout()"))
+        assertTrue(platformApis.containsMatchIn("insets.getTappableElementInsets()"))
+        assertTrue(platformApis.containsMatchIn("insets.systemGestureInsets"))
+        assertTrue(platformApis.containsMatchIn("insets.getMandatorySystemGestureInsets()"))
+        assertEquals(false, platformApis.containsMatchIn("layoutInDisplayCutoutMode = SHORT_EDGES"))
     }
 }

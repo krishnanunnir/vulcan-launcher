@@ -100,6 +100,29 @@ class HandOffs(
     }
 }
 
+/**
+ * Persists [value] for home's open hand-off (#297): a non-null record is committed synchronously so it survives a
+ * process kill right after launching the other app, falling back to an async write on commit failure so in-memory state
+ * stays intact rather than rolling back to null. Clearing ([value] == null) uses an async write so returning from
+ * another app never blocks the UI thread on fsync or rolls a finished hand-off back into memory.
+ */
+fun persistHandOff(
+    value: String?,
+    syncWrite: (String) -> Unit,
+    asyncWrite: (String?) -> Unit,
+    onSyncFailure: (Throwable) -> Unit = {},
+) {
+    if (value == null) {
+        asyncWrite(null)
+        return
+    }
+    runCatching { syncWrite(value) }
+        .onFailure { e ->
+            onSyncFailure(e)
+            asyncWrite(value)
+        }
+}
+
 /** Opens [intent] for its answer, as hand-off [code]. False when nothing could open it. */
 @Suppress("DEPRECATION")
 fun HandOffs.launch(activity: Activity, code: Int, intent: Intent, payload: String = "") =

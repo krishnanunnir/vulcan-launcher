@@ -30,9 +30,15 @@ class FakePrefs : SharedPreferences {
 
     override fun edit(): SharedPreferences.Editor = Editor()
 
-    override fun registerOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener) {}
+    private val listeners = ArrayList<SharedPreferences.OnSharedPreferenceChangeListener>()
 
-    override fun unregisterOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener) {}
+    override fun registerOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener) {
+        synchronized(map) { if (l !in listeners) listeners += l }
+    }
+
+    override fun unregisterOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener) {
+        synchronized(map) { listeners.remove(l) }
+    }
 
     private inner class Editor : SharedPreferences.Editor {
         private val puts = LinkedHashMap<String, Any?>()
@@ -61,11 +67,30 @@ class FakePrefs : SharedPreferences {
             return !failCommit
         }
 
-        override fun apply() =
-            synchronized(map) {
-                if (clear) map.clear()
-                puts.forEach { (k, v) -> if (v == null) map.remove(k) else map[k] = v }
-            }
+        /**
+         * Models Android 8–10 (API 26–29) SharedPreferencesImpl.commitToMemory: `clear()` wipes the map without
+         * emitting per-key notices or `null`, while explicit `put*`/`remove` notify listeners for modified keys.
+         */
+        override fun apply() {
+            val notified: List<Pair<SharedPreferences.OnSharedPreferenceChangeListener, String>> =
+                synchronized(map) {
+                    val changed = ArrayList<String>()
+                    if (clear) map.clear()
+                    puts.forEach { (k, v) ->
+                        if (v == null) {
+                            if (map.containsKey(k)) {
+                                map.remove(k)
+                                changed += k
+                            }
+                        } else if (map[k] != v) {
+                            map[k] = v
+                            changed += k
+                        }
+                    }
+                    listeners.flatMap { l -> changed.map { k -> l to k } }
+                }
+            notified.forEach { (l, k) -> l.onSharedPreferenceChanged(this@FakePrefs, k) }
+        }
     }
 }
 

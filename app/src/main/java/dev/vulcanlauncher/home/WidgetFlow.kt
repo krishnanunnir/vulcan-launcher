@@ -509,9 +509,12 @@ class WidgetFlow(private val a: MainActivity) {
         val list = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         val scroll = android.widget.ScrollView(a).apply { addView(list) }
         val iconsByGroup = groups.associateWith { (key, _, _) ->
-            ownerOf(key)?.let {
-                dev.vulcanlauncher.icons.withProfileBadge(a, a.repo.icon(it), a.repo.badgeKey(it.pkg, it.serial))
-            } ?: runCatching { a.packageManager.getApplicationIcon(key.first) }.getOrNull()
+            val base =
+                ownerOf(key)?.let(a.repo::icon)
+                    ?: runCatching { a.packageManager.getApplicationIcon(key.first) }.getOrNull()
+            base?.let {
+                dev.vulcanlauncher.icons.withProfileBadge(a, it, a.repo.badgeKey(key.first, a.repo.serial(key.second)))
+            }
         }
         var close = {}
         fun fill(query: String) {

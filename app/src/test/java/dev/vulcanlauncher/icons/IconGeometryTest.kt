@@ -52,6 +52,22 @@ class IconGeometryTest {
         assertEquals(true, profileBadgeOnLeft(rtl = true, hasBadge = true, badgePos = "bottomRight"))
     }
 
+    @Test
+    fun profileLabelTemplateExtractsPrefixAndSuffix() {
+        val workPrefix = parseProfileLabelTemplate("Work __VULCAN_LABEL__")
+        assertEquals("Work " to "", workPrefix)
+        assertEquals("Work Chrome", formatProfileLabel("Chrome", workPrefix))
+
+        val suffixLocale = parseProfileLabelTemplate("__VULCAN_LABEL__ (Work)")
+        assertEquals("" to " (Work)", suffixLocale)
+        assertEquals("Chrome (Work)", formatProfileLabel("Chrome", suffixLocale))
+
+        assertNull(parseProfileLabelTemplate("__VULCAN_LABEL__"))
+        assertNull(parseProfileLabelTemplate("Work"))
+        assertEquals("Chrome", formatProfileLabel("Chrome", null))
+        assertEquals("", formatProfileLabel("", workPrefix))
+    }
+
     /**
      * Android's badged icons shrink the icon to fit the badge inside it (#320) and hide that it is adaptive: icons load
      * plain and IconImage draws the profile badge over them.

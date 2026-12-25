@@ -39,7 +39,9 @@ class CacheRuleTest {
             "icons/Icons.kt:parsedPacks" to "parsed packs keyed by package, update time and system colours",
             "icons/Icons.kt:shapeOutlines" to "immutable input: a shape's outline by its name",
             "icons/IconView.kt:profileBadges" to
-                "a profile's badge by serial and densityDpi (serial never reused; density refreshes on wm density)",
+                "a profile's badge by serial, densityDpi and uiModeNight; cleared in clearProfileCaches() on trim",
+            "icons/IconView.kt:profileLabelTemplates" to
+                "a profile's TalkBack label template by serial and locale; cleared in clearProfileCaches() on trim",
             "model/Store.kt:editors" to "view-local: one SavedEdit's open editors, committed and dropped with it",
             "icons/Icons.kt:map" to "immutable input: an IconPack's parsed appfilter",
             "icons/Icons.kt:calendars" to "immutable input: an IconPack's parsed calendar entries",
@@ -87,6 +89,18 @@ class CacheRuleTest {
         assertEquals(emptySet<String>(), drawnFrom(customs, setOf("com.z")))
     }
 
+    @Test
+    fun cacheKindMatchesSparseArrayVariants() {
+        val kind = cacheKind
+        assertEquals(true, kind.containsMatchIn("LongSparseArray<String>()"))
+        assertEquals(true, kind.containsMatchIn("SparseIntArray()"))
+        assertEquals(true, kind.containsMatchIn("SparseBooleanArray()"))
+        assertEquals(true, kind.containsMatchIn("SparseLongArray()"))
+        assertEquals(true, kind.containsMatchIn("ArrayMap<String, Int>()"))
+    }
+
+    private val cacheKind = Regex("""\b(\w*HashMap|LruCache|mutableMapOf|\w*Sparse\w*Array|ArrayMap|TreeMap)\b""")
+
     /**
      * `File.kt:name` of each map field (a class's or the file's, not a function's local) and each `getOrPut` receiver.
      * A line scan: strings and comments are blanked, and braces tell a class body from a function's.
@@ -94,7 +108,7 @@ class CacheRuleTest {
     private fun caches(root: File): Set<String> {
         val decl =
             Regex("""^\s*(?:(?:private|internal|protected|public|override|lateinit|@Volatile)\s+)*va[lr]\s+(\w+)""")
-        val kind = Regex("""\b(\w*HashMap|LruCache|mutableMapOf|SparseArray|ArrayMap|TreeMap)\b""")
+        val kind = cacheKind
         val header = Regex("""(?<![:.\w])(class|interface)\s+\w|\bobject\b""")
         val out = HashSet<String>()
         root

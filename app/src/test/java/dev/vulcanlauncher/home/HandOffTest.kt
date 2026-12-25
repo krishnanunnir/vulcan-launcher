@@ -136,6 +136,57 @@ class HandOffTest {
         assertNull(HandOff.decode(null))
     }
 
+    @Test
+    fun failedSyncCommitDoesNotDoubleFireOrDropInProcessHandOff() {
+        val files = dev.vulcanlauncher.model.FakeFiles()
+        var clock = 1_000L
+        val ends = ArrayList<Pair<HandOff, HandOffEnd>>()
+        var syncWrites = 0
+        var syncFailures = 0
+        val flows =
+            HandOffs(
+                read = { files["data"].getString(HAND_OFF, null) },
+                write = { v ->
+                    persistHandOff(
+                        v,
+                        syncWrite = { encoded ->
+                            syncWrites++
+                            dev.vulcanlauncher.model.editSaved(files::get, sync = true) {
+                                data.putString(HAND_OFF, encoded)
+                            }
+                        },
+                        asyncWrite = { next ->
+                            dev.vulcanlauncher.model.editSaved(files::get) {
+                                if (next == null) data.remove(HAND_OFF) else data.putString(HAND_OFF, next)
+                            }
+                        },
+                        onSyncFailure = { syncFailures++ },
+                    )
+                },
+                now = { clock },
+                ended = { h, end, _ -> ends += h to end },
+            )
+        // 1) Clearing on delivery uses async write (never fsyncs on UI thread and never rolls back into memory).
+        assertTrue(flows.start(REQ_CONFIG, "{\"id\":42}") {})
+        assertEquals(1, syncWrites)
+        files["data"].failCommit = true
+        flows.result(REQ_CONFIG, ok = true, data = null)
+        assertEquals(1, syncWrites)
+        assertNull("HAND_OFF must be cleared in memory even if disk sync would fail", flows.current)
+        clock += HANDOFF_MAX_AGE + 1
+        flows.expire()
+        assertEquals(1, ends.size)
+
+        // 2) Starting when sync commit fails falls back to async write so the live process still delivers the answer.
+        ends.clear()
+        assertTrue(flows.start(REQ_BIND, "{\"id\":43}") {})
+        assertEquals(2, syncWrites)
+        assertEquals(1, syncFailures)
+        assertEquals(REQ_BIND, flows.current?.code)
+        flows.result(REQ_BIND, ok = true, data = null)
+        assertEquals(listOf(HandOff(REQ_BIND, "{\"id\":43}", clock) to HandOffEnd.DELIVERED), ends)
+    }
+
     /** The guard: a hand-off started or answered anywhere else would bypass the flow and its handlers again. */
     @Test
     fun onlyTheFlowStartsHandOffs() {

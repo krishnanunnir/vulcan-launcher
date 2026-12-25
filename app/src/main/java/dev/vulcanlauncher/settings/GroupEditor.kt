@@ -316,14 +316,23 @@ fun VulcanActivity.arrangeApps(
             a11yLabel = getString(R.string.a11y_folder_item, label)
             icon = drawerFolderIcon(g)
         }
-        iv = IconView(this, label, icon, iconStyle, offBadges, app?.let { home.repo.badgeKey(it.pkg, it.serial) } ?: "")
+        iv =
+            IconView(
+                this,
+                label,
+                icon,
+                iconStyle,
+                offBadges,
+                app?.let { home.repo.badgeKey(it.pkg, it.serial) } ?: "",
+                showProfile = app != null,
+            )
         if (listMode) {
             LinearLayout(this).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = (56 * dp).toInt()
                 setPaddingRelative((16 * dp).toInt(), (6 * dp).toInt(), (4 * dp).toInt(), (6 * dp).toInt())
                 isFocusable = true
-                contentDescription = a11yLabel
+                contentDescription = if (app != null) iv.contentDescription else a11yLabel
                 iv.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
                 addView(iv, LinearLayout.LayoutParams(0, -2, 1f))
                 if (order.size > 1) {
@@ -336,7 +345,7 @@ fun VulcanActivity.arrangeApps(
             iv.apply {
                 setPadding((4 * dp).toInt(), (6 * dp).toInt(), (4 * dp).toInt(), (6 * dp).toInt())
                 isFocusable = true
-                contentDescription = a11yLabel
+                if (app == null) contentDescription = a11yLabel
             }
         }
     }

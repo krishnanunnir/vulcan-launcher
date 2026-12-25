@@ -315,10 +315,24 @@ class MainActivity : VulcanActivity() {
     override val handOffs =
         HandOffs(
             read = { store.data.getString(HAND_OFF, null) },
-            // Committed synchronously so the record survives a process kill right after launching the other app (#297).
-            write = {
-                runCatching { store.edit(sync = true) { data.putString(HAND_OFF, it) } }
-                    .onFailure { e -> android.util.Log.w("Vulcan", "hand-off not saved", e) }
+            write = { v ->
+                dev.vulcanlauncher.home.persistHandOff(
+                    v,
+                    syncWrite = { encoded ->
+                        // Deliberate main-thread sync commit so the record survives a process kill right after
+                        // launching the other app (#297).
+                        val policy = android.os.StrictMode.allowThreadDiskWrites()
+                        try {
+                            store.edit(sync = true) { data.putString(HAND_OFF, encoded) }
+                        } finally {
+                            android.os.StrictMode.setThreadPolicy(policy)
+                        }
+                    },
+                    asyncWrite = { next ->
+                        store.edit { if (next == null) data.remove(HAND_OFF) else data.putString(HAND_OFF, next) }
+                    },
+                    onSyncFailure = { e -> android.util.Log.w("Vulcan", "hand-off not saved", e) },
+                )
             },
             ended = ::handedBack,
         )
@@ -1281,6 +1295,7 @@ class MainActivity : VulcanActivity() {
         if (::icons.isInitialized) icons.trim(all = complete || activeCount == 0)
         nowAhead.clear()
         dev.vulcanlauncher.icons.IconImage.clearShadows()
+        dev.vulcanlauncher.icons.clearProfileCaches()
         badges.clear()
         drawerOrNull?.let { it.trimMemory(releaseViews = !it.visible) }
     }
@@ -1298,6 +1313,7 @@ class MainActivity : VulcanActivity() {
                 repo.evictAllIcons()
                 if (::icons.isInitialized && activeCount == 0) icons.dropPacks()
                 dev.vulcanlauncher.icons.IconImage.clearShadows()
+                dev.vulcanlauncher.icons.clearProfileCaches()
                 badges.clear()
                 nowAhead.clear()
             }
@@ -2008,7 +2024,7 @@ class MainActivity : VulcanActivity() {
         val key =
             if (item.folder) item.children.joinToString("|") { repo.badgeKey(it.pkg, it.user) }
             else repo.badgeKey(item.pkg, item.user)
-        return IconView(this, label, icon, style, badge, key).apply {
+        return IconView(this, label, icon, style, badge, key, showProfile = !item.folder).apply {
             if (label.isEmpty() && item.folder) contentDescription = getString(R.string.folder)
             setOnClickListener { open(item, it) }
             onSwipe =

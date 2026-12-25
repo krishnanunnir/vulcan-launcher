@@ -33,8 +33,8 @@ class ModelSignalTest {
         assertTrue(body("model/AppRepo.kt", "loadApps").contains("changed()"))
         assertTrue("icon style", body("model/AppRepo.kt", "restyle").contains("changed()"))
         assertTrue("night", body("model/AppRepo.kt", "night").contains("changed()"))
-        // Hidden apps and custom names or icons, however they're written.
-        assertTrue(body("model/AppRepo.kt", "storeListener").contains("MODEL_KEYS) changed()"))
+        // Hidden apps and custom names or icons, however they're written (including API 30+ clear() notices).
+        assertTrue(body("model/AppRepo.kt", "storeListener").contains("key == null || key in MODEL_KEYS) changed()"))
         assertTrue("hidden" in MODEL_KEYS && "custom" in MODEL_KEYS)
         // Home's receivers: the date, with or without dated icons; profiles and packages through loadApps.
         assertTrue("date", body("MainActivity.kt", "dateReceiver").substringBefore("return").contains("repo.changed()"))
