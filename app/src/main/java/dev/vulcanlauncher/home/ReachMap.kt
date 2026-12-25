@@ -342,20 +342,35 @@ fun reachDeckBounds(
 
     val desiredW = (if (landscape) 236f else 244f) * dp
     val maxW = (availW - 2 * edgeMargin).coerceAtLeast(1)
-    val width =
-        desiredW.roundToInt().coerceIn(minOf((180 * dp).roundToInt(), maxW), minOf((268 * dp).roundToInt(), maxW))
+    val minW = minOf((196 * dp).roundToInt(), maxW)
+    var width = desiredW.roundToInt().coerceIn(minW, minOf((268 * dp).roundToInt(), maxW))
 
     val chromePx = (chromeHeightDp * dp).roundToInt()
-    val wellW = (width - (20 * dp).roundToInt()).coerceAtLeast((80 * dp).roundToInt())
-    val targetWellH = (wellW / gridAspect.coerceIn(0.66f, 1.08f)).roundToInt()
+    val shortPortrait = !landscape && availH / dp < 560f
+    val heightShare =
+        when {
+            landscape -> 0.86f
+            shortPortrait -> 0.66f
+            else -> 0.58f
+        }
     val maxTotalH =
         minOf(
-                (availH * (if (landscape) 0.86f else 0.58f)).roundToInt(),
+                (availH * heightShare).roundToInt(),
                 availH - bottomMargin - (12 * dp).roundToInt(),
             )
             .coerceAtLeast((160 * dp).roundToInt().coerceAtMost(availH))
     val minWellH = (108 * dp).roundToInt().coerceAtMost(maxOf(1, maxTotalH - chromePx))
+    val clampedAspect = gridAspect.coerceIn(0.66f, 1.08f)
+    val wellW0 = (width - (20 * dp).roundToInt()).coerceAtLeast((80 * dp).roundToInt())
+    val targetWellH = (wellW0 / clampedAspect).roundToInt()
     val wellH = targetWellH.coerceIn(minWellH, maxOf(minWellH, maxTotalH - chromePx))
+    // On short displays where height was clamped below the grid's natural aspect, narrow width proportionally so
+    // miniature keycaps stay square-ish instead of flattening into horizontal pills.
+    val maxWellAspect = (clampedAspect * 1.25f).coerceIn(0.85f, 1.35f)
+    val maxPropW = (wellH * maxWellAspect).roundToInt() + (20 * dp).roundToInt()
+    if (width > maxPropW) {
+        width = maxPropW.coerceIn(minW, maxW)
+    }
     val totalH = (chromePx + wellH).coerceAtMost(availH)
 
     val left =

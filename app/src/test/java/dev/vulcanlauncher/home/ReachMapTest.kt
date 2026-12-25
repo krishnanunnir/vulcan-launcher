@@ -235,7 +235,8 @@ class ReachMapTest {
         assertTrue(land.top >= 72 && land.top + land.height <= 1080 - 48)
         assertTrue(land.wellHeight >= (108 * 3f).toInt())
 
-        // Tiny screen 480x800 @ 1.5x never clips or throws.
+        // Tiny screen 480x800 @ 1.5x never clips, never throws, and keeps the well proportional instead of squishing
+        // keycaps into flat horizontal pills.
         val tiny =
             reachDeckBounds(
                 rootW = 480,
@@ -251,6 +252,8 @@ class ReachMapTest {
             )
         assertTrue(tiny.width <= 480 && tiny.height <= 800 - 36 - 72)
         assertTrue(tiny.top >= 36 && tiny.left >= 0)
+        val tinyWellRatio = (tiny.width - 20 * 1.5f) / tiny.wellHeight.toFloat()
+        assertTrue("Expected non-squished tiny well ratio, got $tinyWellRatio", tinyWellRatio <= 1.25f)
     }
 
     @Test

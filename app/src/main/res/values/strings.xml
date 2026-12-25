@@ -1416,7 +1416,7 @@
     <string name="reach_empty_legend">Reach · Empty</string>
     <string name="reach_empty_page">Empty page</string>
     <string name="reach_empty_pages_hint">Tap or swipe dots below for other pages</string>
-    <string name="reach_empty_single_hint">Add apps to your home screen to reach them here</string>
+    <string name="reach_empty_single_hint">Add apps to home to reach them</string>
     <string name="reach_release_close">Release to close</string>
     <string name="reach_cancelled">Cancelled</string>
     <string name="reach_slide_back_hint">Slide back into the pad to aim</string>

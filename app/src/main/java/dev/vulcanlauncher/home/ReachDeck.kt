@@ -1,5 +1,7 @@
 package dev.vulcanlauncher.home
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.pm.ShortcutInfo
@@ -211,6 +213,7 @@ private class ReachPanel(
     private var everAimedInWell = false
     private var wellAspect = 0.72f
     private var clockTickTimer: Runnable? = null
+    private var enterAnim: ValueAnimator? = null
 
     // Real home-screen icon currently popped to 1.08× under the Signal Orange reticle.
     private var highlightedView: View? = null
@@ -474,47 +477,59 @@ private class ReachPanel(
     }
 
     fun animateEnter() {
-        if (!animOn) return
+        enterAnim?.cancel()
+        enterAnim = null
         plate.animate().cancel()
         reticleView.animate().cancel()
+        if (!animOn) {
+            plate.alpha = 1f
+            plate.translationY = 0f
+            plate.scaleX = 1f
+            plate.scaleY = 1f
+            reticleView.alpha = 1f
+            return
+        }
         plate.alpha = 0f
         plate.translationY = 18 * dp
         plate.scaleX = 0.94f
         plate.scaleY = 0.94f
         reticleView.alpha = 0f
-        // Start after the first layout pass so positionPlate() never races with ViewPropertyAnimator, and pin exact
-        // final values in withEndAction so dropped frames never leave the Braun housing translucent.
-        a.afterLayout(this) {
-            if (!isAttachedToWindow) return@afterLayout
-            plate
-                .animate()
-                .alpha(1f)
-                .translationY(0f)
-                .scaleX(1f)
-                .scaleY(1f)
-                .setDuration(170)
-                .setInterpolator(DecelerateInterpolator())
-                .withEndAction {
-                    plate.alpha = 1f
-                    plate.translationY = 0f
-                    plate.scaleX = 1f
-                    plate.scaleY = 1f
-                    plate.invalidate()
+        // Drive enter with a synchronous main-thread ValueAnimator (not RenderThread ViewPropertyAnimator) so low-fps
+        // displays never stall mid-fade leaving the opaque Braun housing translucent.
+        enterAnim =
+            ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 170
+                interpolator = DecelerateInterpolator()
+                addUpdateListener { va ->
+                    val f = va.animatedValue as Float
+                    plate.alpha = f
+                    plate.translationY = (1f - f) * 18 * dp
+                    val s = 0.94f + 0.06f * f
+                    plate.scaleX = s
+                    plate.scaleY = s
+                    reticleView.alpha = (f * 1.15f).coerceAtMost(1f)
                 }
-                .start()
-            reticleView
-                .animate()
-                .alpha(1f)
-                .setDuration(140)
-                .withEndAction {
-                    reticleView.alpha = 1f
-                    reticleView.invalidate()
-                }
-                .start()
-        }
+                addListener(
+                    object : AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(animation: Animator) {
+                            enterAnim = null
+                            plate.alpha = 1f
+                            plate.translationY = 0f
+                            plate.scaleX = 1f
+                            plate.scaleY = 1f
+                            reticleView.alpha = 1f
+                            plate.invalidate()
+                            this@ReachPanel.invalidate()
+                        }
+                    },
+                )
+                start()
+            }
     }
 
     fun animateExit(done: () -> Unit) {
+        enterAnim?.cancel()
+        enterAnim = null
         clearHighlight()
         if (!animOn) {
             done()
@@ -590,6 +605,8 @@ private class ReachPanel(
     }
 
     fun cleanup() {
+        enterAnim?.cancel()
+        enterAnim = null
         cancelTimers()
         clearHighlight()
         reticleView.stopAnim()
@@ -1792,7 +1809,7 @@ private class ReachPanel(
             }
 
             // 2. Miniature raised Braun keycaps for every occupied item (2-tone top-lit rim + bottom shade).
-            val corner = (if (mode == ReachMode.FOLDER) 11f else 7f) * dp
+            val baseCorner = (if (mode == ReachMode.FOLDER) 11f else 7f) * dp
             val dark = a.m3.dark
             val topRimColor = blend(a.m3.raised, Color.WHITE, if (dark) 0.16f else 0.78f)
             val shadeColor =
@@ -1806,6 +1823,7 @@ private class ReachPanel(
                     fl + slot.box.right * fw,
                     ft + slot.box.bottom * fh,
                 )
+                val corner = min(baseCorner, min(tmpRect.width(), tmpRect.height()) * 0.24f)
 
                 // Subtle 1dp bottom drop bevel in housing mode so keycaps feel physically proud of the well.
                 if (a.m3.housing && !active) {
