@@ -1270,7 +1270,7 @@ private class ReachPanel(
                 }
             }
         }
-        if (targetView == null || targetItem == null || !targetView.isAttachedToWindow || targetView.width <= 0) {
+        if (targetItem == null || targetView == null || !targetView.isAttachedToWindow || targetView.width <= 0) {
             reticleView.setTarget(null, animate = animate)
             return
         }
