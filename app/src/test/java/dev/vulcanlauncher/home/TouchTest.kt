@@ -31,6 +31,11 @@ class TouchTest {
         var pullToSearch = false
         var tabs = false
         var items = emptyList<Pair<Float, Float>>() // icons at (x, y) ± 50, where a tap is the icon's
+        var reachArmed = false
+        var reachContinuous = false
+        var reachHoldStarted = 0
+        var reachHoldCancelled = 0
+        val reachEvents = mutableListOf<Int>()
         val did = mutableListOf<String>()
         val pulls = mutableListOf<Pair<Float, Boolean>>()
         val closes = mutableListOf<Pair<Float, Boolean>>()
@@ -89,6 +94,26 @@ class TouchTest {
 
         override fun gesture(name: String) {
             did += name
+        }
+
+        override fun reachArmed() = reachArmed
+
+        override fun reachContinuous() = reachContinuous
+
+        override fun reachStartHold(x: Float, y: Float) {
+            reachHoldStarted++
+        }
+
+        override fun reachCancelHold() {
+            reachHoldCancelled++
+        }
+
+        override fun reachEvent(action: Int, x: Float, y: Float) {
+            reachEvents += action
+            if (action == ACTION_UP || action == ACTION_CANCEL) {
+                reachContinuous = false
+                overlay = false
+            }
         }
     }
 
@@ -771,5 +796,62 @@ class TouchTest {
         home.shows = HomeShows.DRAWER_MOVING
         ev(ACTION_UP, 502f, 1502f)
         assertTrue(home.did.isEmpty())
+    }
+
+    // --- Reach Deck continuous double-tap-hold-glide ---
+
+    @Test
+    fun reachDoubleTapHoldClaimsTouchAndDeliversGlideAndRelease() {
+        home.reachArmed = true
+        tap(500f, 1500f)
+        ev(ACTION_DOWN, 502f, 1502f)
+        assertEquals(1, home.reachHoldStarted)
+        // Hold timer fires at 180 ms: opens Reach Deck overlay in continuous mode.
+        home.reachContinuous = true
+        home.overlay = true
+        assertEquals("reach", ev(ACTION_MOVE, 520f, 1460f)?.name)
+        assertEquals("reach", ev(ACTION_MOVE, 560f, 1420f)?.name)
+        assertEquals("reach", ev(ACTION_UP, 560f, 1420f)?.name)
+        assertEquals(listOf(ACTION_MOVE, ACTION_MOVE, ACTION_UP), home.reachEvents)
+        // Continuous glide owns the lift; doubleTap must NOT also fire on top of it.
+        assertTrue(home.did.isEmpty())
+        assertFalse(home.reachContinuous)
+    }
+
+    @Test
+    fun reachQuickDoubleTapCancelsHoldAndFiresNormalDoubleTap() {
+        home.reachArmed = true
+        tap(500f, 1500f)
+        tap(502f, 1502f)
+        assertEquals(1, home.reachHoldStarted)
+        assertTrue(home.reachHoldCancelled > 0)
+        assertTrue(home.reachEvents.isEmpty())
+        assertEquals(listOf("doubleTap"), home.did)
+    }
+
+    @Test
+    fun reachDoubleTapThenSwipeUpCancelsHoldAndKeepsDoubleTapUpGesture() {
+        home.reachArmed = true
+        tap(500f, 1500f)
+        assertEquals("home gestures", swipe(500f, 1500f, 0f, -400f))
+        assertTrue(home.reachEvents.isEmpty())
+        assertEquals(listOf("doubleTapUp"), home.did)
+    }
+
+    @Test
+    fun reachContinuousGlideCutByHomeOrBackDeliversCancelAndDropsRestOfTouch() {
+        home.reachArmed = true
+        tap(500f, 1500f)
+        ev(ACTION_DOWN, 502f, 1502f)
+        home.reachContinuous = true
+        home.overlay = true
+        assertEquals("reach", ev(ACTION_MOVE, 530f, 1470f)?.name)
+        assertTrue(touch.arbiter.cut())
+        assertEquals(listOf(ACTION_MOVE, ACTION_CANCEL), home.reachEvents)
+        assertFalse(home.reachContinuous)
+        // Subsequent finger moves after cut reach nobody.
+        ev(ACTION_MOVE, 540f, 1400f)
+        ev(ACTION_UP, 540f, 1400f)
+        assertEquals(listOf(ACTION_MOVE, ACTION_CANCEL), home.reachEvents)
     }
 }

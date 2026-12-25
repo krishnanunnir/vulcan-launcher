@@ -47,6 +47,7 @@ internal val GESTURE_LAUNCHER_ACTIONS =
     listOf(
         "drawer",
         "now",
+        "reach",
         "search",
         "defaultpage",
         "previews",

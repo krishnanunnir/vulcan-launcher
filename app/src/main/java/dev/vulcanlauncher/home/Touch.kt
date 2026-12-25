@@ -229,6 +229,18 @@ interface HomeTouchEnv {
 
     /** A home gesture by name ("swipeUp", "doubleTap", "pinchIn", …; see GESTURE_KEYS). */
     fun gesture(name: String)
+
+    /** True when Double tap is bound to Reach Deck and home can arm a continuous double-tap-hold-glide. */
+    fun reachArmed(): Boolean = false
+
+    /** True once the double-tap-hold timer opened Reach Deck in continuous glide mode. */
+    fun reachContinuous(): Boolean = false
+
+    fun reachStartHold(x: Float, y: Float) {}
+
+    fun reachCancelHold() {}
+
+    fun reachEvent(action: Int, x: Float, y: Float) {}
 }
 
 /**
@@ -262,11 +274,23 @@ class HomeTouch(
     fun clearTap() {
         lastTapUp = Long.MIN_VALUE / 2
         doubleTapDown = false
+        env.reachCancelHold()
     }
 
     fun feed(t: Touch, blocked: Boolean = false): Claimant? {
         if (t.action == MotionEvent.ACTION_DOWN) start(t, blocked)
-        else if (hypot(t.x - downX, t.y - downY) > slop) tapMoved = true
+        else {
+            if (hypot(t.x - downX, t.y - downY) > slop) tapMoved = true
+            if (
+                !env.reachContinuous() &&
+                    (tapMoved ||
+                        t.action == MotionEvent.ACTION_UP ||
+                        t.action == MotionEvent.ACTION_CANCEL ||
+                        t.pointers > 1)
+            ) {
+                env.reachCancelHold()
+            }
+        }
         return arbiter.feed(t, blocked)
     }
 
@@ -282,6 +306,8 @@ class HomeTouch(
                 t.time - lastTapUp in 0 until doubleTapTimeout &&
                 hypot(t.x - lastTapX, t.y - lastTapY) < slop * 6
         lastTapUp = Long.MIN_VALUE / 2 // set again by this touch's UP only if it is a tap
+        reachClaimed = false
+        if (doubleTapDown && env.reachArmed()) env.reachStartHold(t.x, t.y) else env.reachCancelHold()
         overlayAtDown = false
         swipe = null
         swipeDown = null
@@ -298,8 +324,27 @@ class HomeTouch(
         multi = MULTI_IDLE
     }
 
+    // Continuous double-tap-hold-glide into Reach Deck: once the hold timer activates Reach Deck, this claimant owns
+    // the rest of the stroke (MOVE/UP/CANCEL) cleanly without overlay swallowing it.
+    private var reachClaimed = false
+    private val reach =
+        Claimant(
+            "reach",
+            {
+                reachClaimed = false
+                doubleTapDown && env.reachArmed()
+            },
+        ) { t ->
+            if (!reachClaimed) {
+                if (!env.reachContinuous()) return@Claimant false
+                reachClaimed = true
+            }
+            env.reachEvent(t.action, t.x, t.y)
+            true
+        }
+
     // Opened by this same touch (a hold's menu, the overview): the rest of the touch is swallowed, not a drawer pull
-    // or swipe over it. Not while a drag waits: moving on lifts it.
+    // or swipe over it. Not while a drag waits or Reach Deck holds a continuous glide.
     private var overlayAtDown = false
     private val overlay =
         Claimant(
@@ -309,7 +354,7 @@ class HomeTouch(
                 true
             },
         ) {
-            env.overlayOpen() && !overlayAtDown && !env.dragPending()
+            env.overlayOpen() && !overlayAtDown && !env.dragPending() && !env.reachContinuous()
         }
 
     private val drag =
@@ -581,7 +626,7 @@ class HomeTouch(
     }
 
     private val claimants =
-        listOf(overlay, drag, drawerMoving, drawerClose, drawerTabs, iconSwipe, drawerPull, gestures)
+        listOf(reach, overlay, drag, drawerMoving, drawerClose, drawerTabs, iconSwipe, drawerPull, gestures)
 
     private companion object {
         const val NONE = 0

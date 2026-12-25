@@ -1033,6 +1033,7 @@ class HomeMenus(private val a: MainActivity) {
                         if (a.repo.spaces.privateUser == null) a.toast(R.string.private_not_set_up)
                         else a.drawer.showTab("private")
                     "now" -> if (a.looks.on("nowPage")) a.showNow()
+                    "reach" -> a.reach.open()
                     "search" -> a.drawer.show(true)
                     "notifications" ->
                         statusBar("expandNotificationsPanel", AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)

@@ -192,7 +192,7 @@ fun landGridOf(v: String): Pair<Int, Int>? {
 
 /** The home search bar's logo, and the buttons a bar can hold at its end. */
 val SEARCH_LOGOS = listOf("search", "vulcan", "none")
-val SEARCH_BUTTONS = listOf("voice", "assistant", "drawer")
+val SEARCH_BUTTONS = listOf("voice", "assistant", "drawer", "reach")
 
 /** "logo:button,button": a logo, then up to two different buttons in the order they show. */
 private val SEARCH_ICON_VALUES = SEARCH_LOGOS.flatMap { logo ->
