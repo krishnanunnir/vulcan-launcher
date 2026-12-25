@@ -24,6 +24,9 @@ class IconGridActivity : VulcanActivity() {
     override val home
         get() = checkNotNull(MainActivity.running?.get())
 
+    /** It opens no other app's screen for an answer, so none is ever open. */
+    override val handOffs = dev.vulcanlauncher.home.HandOffs(read = { null }, write = {}, ended = { _, _, _ -> })
+
     private val loader =
         java.util.concurrent
             .ThreadPoolExecutor(

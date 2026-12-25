@@ -6,9 +6,9 @@ import android.content.Intent
 import android.os.Build
 import android.text.InputType
 import android.widget.LinearLayout
-import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
+import dev.vulcanlauncher.home.REQ_PERMISSION
 import dev.vulcanlauncher.home.granted
 import dev.vulcanlauncher.model.Choice
 import dev.vulcanlauncher.model.LOOKS
@@ -160,7 +160,7 @@ internal fun SettingsActivity.reviewStyleLink(
                 if (changes["nightMode"] == "sun") add(android.Manifest.permission.ACCESS_COARSE_LOCATION)
             }
                 .filterNot(::granted)
-            if (perms.isNotEmpty()) requestPermissionsSafely(perms.toTypedArray(), MainActivity.REQ_PERMISSION)
+            if (perms.isNotEmpty()) requestPermissionsSafely(perms.toTypedArray(), REQ_PERMISSION)
             if (
                 changes["hideClock"].let { it == "on" || it == "page" } &&
                     !granted(android.Manifest.permission.WRITE_SECURE_SETTINGS)

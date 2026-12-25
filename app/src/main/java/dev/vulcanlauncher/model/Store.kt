@@ -942,7 +942,7 @@ fun Item.toReadable(): JSONObject {
 
 /**
  * Whether setting [this] can take [v]: one of its values, any #RRGGBB / #AARRGGBB colour, a custom icon shape, a night
- * schedule time ("22:30"), a custom search engine's address, or a page/app/shortcut/url action.
+ * schedule time ("22:30"), a custom search engine's address, or a page/app/shortcut/intent/url action.
  */
 fun Choice.accepts(v: String) =
     v in values ||
@@ -989,6 +989,8 @@ val PASSING_STATE =
         "welcomeStep",
         "welcomeImport",
         "welcomePicks",
+        dev.vulcanlauncher.home.HAND_OFF,
+        // A widget's setup before 0.37.2 kept these; an install upgraded mid-setup may still hold them.
         "pendingWidget",
         "pendingSlot",
         "widgetToNow",

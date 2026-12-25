@@ -288,8 +288,7 @@ private fun MainActivity.buildNow(): NowPanel {
     fun text(s: CharSequence, size: Float = 15f) = text(s, size, m3.onSurface)
     fun action(label: String, onClick: () -> Unit) =
         LinearLayout(this).apply { addView(tonalButton(label, m3, onClick)) }
-    fun ask(permission: String, why: String) =
-        action(why) { requestPermissions(arrayOf(permission), MainActivity.REQ_PERMISSION) }
+    fun ask(permission: String, why: String) = action(why) { requestPermissions(arrayOf(permission), REQ_PERMISSION) }
 
     if (looks.on("nowClock"))
         list.addView(

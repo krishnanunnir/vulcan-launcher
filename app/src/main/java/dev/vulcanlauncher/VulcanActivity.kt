@@ -13,6 +13,10 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.Toast
+import dev.vulcanlauncher.home.HandOffEnd
+import dev.vulcanlauncher.home.HandOffs
+import dev.vulcanlauncher.home.REQ_ACTION_SHORTCUT
+import dev.vulcanlauncher.home.launch
 import dev.vulcanlauncher.model.ACTIONS
 import dev.vulcanlauncher.model.ACTION_NAMES
 import dev.vulcanlauncher.model.ACTION_SYMBOLS
@@ -435,40 +439,36 @@ abstract class VulcanActivity : Activity() {
                 else
                     makers[i - listed.size].activityInfo.let { a ->
                         onShortcutMade = onPicked
-                        runCatching {
-                            startActivityForResult(
-                                android.content
-                                    .Intent(android.content.Intent.ACTION_CREATE_SHORTCUT)
-                                    .setComponent(android.content.ComponentName(a.packageName, a.name)),
-                                MainActivity.REQ_ACTION_SHORTCUT,
-                            )
-                        }
-                            .onFailure {
-                                onShortcutMade = null
-                                toast(R.string.shortcut_unavailable)
-                            }
+                        handOffs.launch(
+                            this,
+                            REQ_ACTION_SHORTCUT,
+                            android.content
+                                .Intent(android.content.Intent.ACTION_CREATE_SHORTCUT)
+                                .setComponent(android.content.ComponentName(a.packageName, a.name)),
+                        )
                     }
             }
         }
     }
 
+    /** The hand-offs this activity waits on: home's outlive its process, Settings' its rotations. */
+    abstract val handOffs: HandOffs
+
     /**
-     * Takes the result of the shortcut screen [pickShortcut] opened; false for any other result. Accepting pins it.
-     * ponytail: the waiting callback is lost if this activity is rebuilt meanwhile (rotation), so the pick is dropped.
+     * The end of the shortcut screen [pickShortcut] opened ([ok]: it answered). Accepting a pin request pins it; a
+     * failed launch says so. ponytail: the waiting callback is lost if this activity is rebuilt meanwhile (rotation),
+     * so the pick is dropped.
      */
-    fun shortcutMade(requestCode: Int, resultCode: Int, data: android.content.Intent?): Boolean {
-        if (requestCode != MainActivity.REQ_ACTION_SHORTCUT) return false
-        val done = onShortcutMade.also { onShortcutMade = null } ?: return true
-        val req =
-            data
-                ?.takeIf { resultCode == RESULT_OK }
-                ?.let { runCatching { home.launcherApps.getPinItemRequest(it) }.getOrNull() } ?: return true
-        val s = req.shortcutInfo ?: return true
+    fun shortcutMade(ok: Boolean, data: android.content.Intent?, end: HandOffEnd) {
+        val done = onShortcutMade.also { onShortcutMade = null } ?: return
+        if (end == HandOffEnd.FAILED) return toast(R.string.shortcut_unavailable)
+        if (!ok || data == null) return
+        val req = runCatching { home.launcherApps.getPinItemRequest(data) }.getOrNull() ?: return
+        val s = req.shortcutInfo ?: return
         // The default home app can change while the other app's screen is open.
         if (runCatching { req.accept() }.getOrDefault(false))
             done(shortcutCode(s.`package`, s.id, home.um.getSerialNumberForUser(s.userHandle)))
         else toast(R.string.shortcut_requires_home)
-        return true
     }
 
     /**

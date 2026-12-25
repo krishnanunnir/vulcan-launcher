@@ -39,6 +39,8 @@ import dev.vulcanlauncher.ui.seedWidgetColors
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import kotlin.math.ceil
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** Where a widget being added will land once Android's bind and setup screens return (#146, #185). */
 enum class WidgetTarget(val key: String) {
@@ -54,27 +56,28 @@ enum class WidgetTarget(val key: String) {
 const val SEARCH_WIDGET_ID = "searchWidgetId"
 
 /**
+ * A widget being added: its [id], provider, where it lands, and the imported spot it fills ([slot], during a restore,
+ * with the spots already [skipped]).
+ */
+class WidgetSetup(
+    val id: Int,
+    val info: AppWidgetProviderInfo,
+    val target: WidgetTarget,
+    val slot: Item?,
+    val skipped: Set<String>,
+)
+
+/**
  * Home-screen widgets: their views and stacks, and the pick, bind, configure and place flow. Owns the state of a widget
- * mid-setup.
+ * mid-setup: [setup] while home holds it, the hand-off's payload while Android's bind or the widget's setup screen is
+ * open, as the launcher can be killed meanwhile (#297).
  */
 class WidgetFlow(private val a: MainActivity) {
-    /**
-     * The widget being bound or configured. Saved, because the launcher can be killed while the other app's screen is
-     * open.
-     */
-    var pendingWidget: Pair<Int, AppWidgetProviderInfo>? = null
-        set(v) {
-            field = v
-            a.store.data
-                .edit()
-                .putString(
-                    "pendingWidget",
-                    v?.let {
-                        "${it.first} ${it.second.provider.flattenToString()} ${a.um.getSerialNumberForUser(it.second.profile)}"
-                    } ?: "",
-                )
-                .apply()
-        }
+    private var setup: WidgetSetup? = null
+
+    /** A widget is between its steps here (waiting for home's first layout to be placed). */
+    val settingUp
+        get() = setup != null
 
     /** Kept across render(), so a widget isn't inflated again (and reset) whenever any item changes. */
     private val widgetFrames = HashMap<Int, WidgetFrame>()
@@ -324,24 +327,14 @@ class WidgetFlow(private val a: MainActivity) {
         a.store.load(a.sub).items.forEach { addAll(it.widgetIds) }
         a.nowCards().forEach { addAll(it.widgetIds) }
         addAll(undoWidgetIds)
-        pendingWidget?.first?.let(::add)
+        setup?.id?.let(::add)
+        a.handOffs.current
+            ?.takeIf { it.code == REQ_BIND || it.code == REQ_CONFIG }
+            ?.let { h ->
+                runCatching { JSONObject(h.payload).getInt("id") }.getOrNull()?.let(::add)
+            }
         searchBarWidgetId.takeIf { it > 0 }?.let(::add)
     }
-
-    /** Where the widget being added will land, persisted across activity restarts during bind/configure. */
-    private var widgetTarget: WidgetTarget
-        get() {
-            val saved = a.store.data.getString("widgetTarget", null)
-            return if (saved != null) WidgetTarget.of(saved)
-            else if (a.store.data.getBoolean("widgetToNow", false)) WidgetTarget.NOW else WidgetTarget.HOME
-        }
-        set(v) {
-            a.store.data
-                .edit()
-                .putString("widgetTarget", v.key)
-                .putBoolean("widgetToNow", v == WidgetTarget.NOW)
-                .apply()
-        }
 
     /**
      * Every profile's widget providers: installedProviders lists only this user's, which leaves work-profile widgets
@@ -379,8 +372,6 @@ class WidgetFlow(private val a: MainActivity) {
             a.layoutLock.ask()
             return
         }
-        widgetTarget = target
-        pendingSlot = null // a spot whose setup never reported back must not catch this widget
         val order = labelOrder()
         val page = a.pages[a.workspace.current]
         fun ownerOf(key: Pair<String, android.os.UserHandle>) =
@@ -482,7 +473,7 @@ class WidgetFlow(private val a: MainActivity) {
                 setOnClickListener {
                     if (d.isShowing) {
                         d.dismiss()
-                        addWidget(info)
+                        addWidget(info, target)
                     }
                 }
             }
@@ -597,15 +588,11 @@ class WidgetFlow(private val a: MainActivity) {
         d = a.sheet().setTitle(R.string.widgets).setView(content).create().also { it.show() }
     }
 
-    /** Runs an app's own "add a shortcut" screen; the pin request it answers with comes back as REQ_SHORTCUT. */
+    /** Runs an app's own "add a shortcut" screen; the shortcut it answers with comes back as REQ_SHORTCUT. */
     fun createShortcut(info: ActivityInfo) {
         if (!a.launcherApps.hasShortcutHostPermission()) return a.toast(R.string.shortcut_requires_home)
-        runCatching {
-            a.startActivityForResult(
-                Intent(Intent.ACTION_CREATE_SHORTCUT).setComponent(ComponentName(info.packageName, info.name)),
-                MainActivity.REQ_SHORTCUT,
-            )
-        }
+        val intent = Intent(Intent.ACTION_CREATE_SHORTCUT).setComponent(ComponentName(info.packageName, info.name))
+        if (!a.handOffs.launch(a, REQ_SHORTCUT, intent)) a.toast(R.string.shortcut_unavailable)
     }
 
     /** The provider an imported widget's spot asks for, if its app is installed. */
@@ -668,20 +655,6 @@ class WidgetFlow(private val a: MainActivity) {
         }
     }
 
-    /**
-     * An imported widget's spot while its new widget goes through Android's bind and setup screens; kept across
-     * restarts.
-     */
-    var pendingSlot: Item?
-        get() =
-            a.store.data
-                .getString("pendingSlot", "")!!
-                .takeIf { it.isNotEmpty() }
-                ?.let { runCatching { itemsFromJson(it).firstOrNull() }.getOrNull() }
-        set(v) {
-            a.store.data.edit().putString("pendingSlot", v?.let { itemsToJson(listOf(it)) } ?: "").apply()
-        }
-
     /** Puts a new widget from the same provider into an imported widget's spot. */
     private fun restoreWidget(slot: Item) {
         val info =
@@ -690,9 +663,7 @@ class WidgetFlow(private val a: MainActivity) {
                     a.toast(R.string.widget_slot_missing_toast)
                     return
                 }
-        pendingSlot = slot
-        widgetTarget = WidgetTarget.HOME // left set by a Now or search-bar picker that was backed out of
-        addWidget(info)
+        addWidget(info, WidgetTarget.HOME, slot)
     }
 
     /**
@@ -732,65 +703,96 @@ class WidgetFlow(private val a: MainActivity) {
     private fun slotKey(slot: Item) = "${slot.page} ${slot.x} ${slot.y}"
 
     /** Backed out of a widget's setup screen: drop that widget, keep its spot, and go on to the next one. */
-    fun skipWidget() {
-        pendingWidget?.let { a.host.deleteAppWidgetId(it.first) }
-        pendingWidget = null
-        pendingSlot?.let { skippedSlots += slotKey(it) }
-        pendingSlot = null
+    private fun skipWidget(s: WidgetSetup) {
+        a.host.deleteAppWidgetId(s.id)
+        s.slot?.let { skippedSlots += slotKey(it) }
         restoreNextWidget()
     }
 
-    private fun addWidget(info: AppWidgetProviderInfo) {
-        val id = a.host.allocateAppWidgetId()
-        pendingWidget = id to info
-        if (a.awm.bindAppWidgetIdIfAllowed(id, info.profile, info.provider, null)) configureWidget()
-        else
-            runCatching {
-                a.startActivityForResult(
-                    Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
-                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider)
-                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, info.profile),
-                    MainActivity.REQ_BIND,
-                )
-            }
-                .onFailure { cancelWidget() }
+    private fun addWidget(info: AppWidgetProviderInfo, target: WidgetTarget, slot: Item? = null) {
+        val s = WidgetSetup(a.host.allocateAppWidgetId(), info, target, slot, skippedSlots.toSet())
+        if (a.awm.bindAppWidgetIdIfAllowed(s.id, info.profile, info.provider, null)) return configureWidget(s)
+        a.handOffs.launch(
+            a,
+            REQ_BIND,
+            Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, s.id)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, info.profile),
+            encode(s),
+        )
     }
 
-    fun configureWidget() {
-        val (id, info) = pendingWidget ?: return
-        // A setup screen that's missing or closed to us throws: the widget is then placed without it. As Launcher3, one
-        // the
-        // widget marks optional is skipped when it can be opened later (Settings in the widget's menu).
+    private fun configureWidget(s: WidgetSetup) {
+        // As Launcher3, a setup screen the widget marks optional is skipped when it can be opened later (Settings in
+        // the widget's menu).
         val optional =
-            android.os.Build.VERSION.SDK_INT >= 31 &&
-                info.widgetFeatures.let { f ->
+            Build.VERSION.SDK_INT >= 31 &&
+                s.info.widgetFeatures.let { f ->
                     f and AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL != 0 &&
                         f and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0
                 }
-        if (
-            info.configure == null ||
-                optional ||
-                runCatching {
-                    a.host.startAppWidgetConfigureActivityForResult(
-                        a,
-                        id,
-                        0,
-                        MainActivity.REQ_CONFIG,
-                        balActivityOptions(),
-                    )
-                }
-                    .isFailure
-        )
-            placeWidget()
+        if (s.info.configure == null || optional) placeWidget(s)
+        else a.handOffs.launchWidgetSetup(a, a.host, s.id, REQ_CONFIG, encode(s))
     }
 
-    fun placeWidget() {
-        val (id, info) = pendingWidget ?: return
+    /**
+     * How a widget's bind or setup hand-off ([h]) ended. A setup screen that's missing or closed to us is skipped: the
+     * widget is placed without it. One given up (no answer came) frees its ID; an imported spot then waits for a tap.
+     */
+    fun setupEnded(h: HandOff, end: HandOffEnd) {
+        val s =
+            decode(h.payload)
+                ?: return run {
+                    runCatching { JSONObject(h.payload).getInt("id") }.getOrNull()?.let(a.host::deleteAppWidgetId)
+                }
+        skippedSlots += s.skipped
+        when {
+            end == HandOffEnd.EXPIRED -> a.host.deleteAppWidgetId(s.id)
+            h.code == REQ_BIND -> if (end == HandOffEnd.DELIVERED) configureWidget(s) else cancelWidget(s)
+            end == HandOffEnd.CANCELLED -> if (s.slot != null) skipWidget(s) else cancelWidget(s)
+            else -> placeWidget(s)
+        }
+    }
+
+    /** [s] as a hand-off's payload: it must outlive the process while Android's screen is open. */
+    private fun encode(s: WidgetSetup) =
+        JSONObject()
+            .put("id", s.id)
+            .put("provider", s.info.provider.flattenToString())
+            .put("user", a.um.getSerialNumberForUser(s.info.profile))
+            .put("target", s.target.key)
+            .put("slot", s.slot?.let { itemsToJson(listOf(it)) } ?: "")
+            .put("skipped", JSONArray(s.skipped))
+            .toString()
+
+    /** A hand-off's payload as the widget it was for; null when its provider has gone meanwhile. */
+    private fun decode(payload: String): WidgetSetup? = runCatching {
+        val o = JSONObject(payload)
+        val c = ComponentName.unflattenFromString(o.getString("provider"))!!
+        val profile = a.um.getUserForSerialNumber(o.getLong("user"))
+        val candidates =
+            if (profile != null)
+                runCatching { a.awm.getInstalledProvidersForProfile(profile) }.getOrDefault(emptyList())
+            else providers()
+        val skipped = o.getJSONArray("skipped")
+        WidgetSetup(
+            o.getInt("id"),
+            candidates.first { it.provider == c },
+            WidgetTarget.of(o.getString("target")),
+            o.getString("slot").takeIf { it.isNotEmpty() }?.let { itemsFromJson(it).firstOrNull() },
+            (0 until skipped.length()).map(skipped::getString).toSet(),
+        )
+    }
+        .getOrNull()
+
+    private fun placeWidget(s: WidgetSetup) {
+        val (id, info) = s.id to s.info
         val page = a.pages[a.workspace.current]
         // After a restart the result arrives before the first layout; with no cell size yet the widget would fill the
         // page.
         if (page.width == 0) {
+            setup = s
             // On the window, not the page: a rebuild before the first layout replaces the page, and its listener with
             // it.
             val window = a.window.decorView
@@ -800,16 +802,14 @@ class WidgetFlow(private val a: MainActivity) {
                         window.viewTreeObserver.removeOnGlobalLayoutListener(this)
                         // After this layout pass: views added during it (the widget, and render()'s dock) were never
                         // laid out.
-                        window.post { if (!a.isDestroyed) placeWidget() }
+                        window.post { if (!a.isDestroyed) placeWidget(s) }
                     }
                 },
             )
             return
         }
-        pendingWidget = null
-        val target = widgetTarget
-        widgetTarget = WidgetTarget.HOME
-        when (target) {
+        setup = null
+        when (s.target) {
             WidgetTarget.NOW -> {
                 a.saveNowCards(a.nowCards() + Item(0, 0, 0, widgetId = id))
                 if (a.overlay?.kind == OverlayKind.NOW) a.reopenNow()
@@ -821,8 +821,7 @@ class WidgetFlow(private val a: MainActivity) {
             }
             WidgetTarget.HOME -> {}
         }
-        pendingSlot?.let { slot ->
-            pendingSlot = null
+        s.slot?.let { slot ->
             val i = a.items.indexOfFirst { it.isWidgetSlot && it.page == slot.page && it.x == slot.x && it.y == slot.y }
             if (i < 0) a.host.deleteAppWidgetId(id)
             else
@@ -850,10 +849,8 @@ class WidgetFlow(private val a: MainActivity) {
         }
     }
 
-    fun cancelWidget() {
-        pendingWidget?.let { a.host.deleteAppWidgetId(it.first) }
-        pendingWidget = null
-        pendingSlot = null
+    private fun cancelWidget(s: WidgetSetup) {
+        a.host.deleteAppWidgetId(s.id)
         a.store.data.edit().remove(RESTORING_WIDGETS).apply()
         a.refreshWelcome()
     }
