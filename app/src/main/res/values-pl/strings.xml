@@ -665,8 +665,6 @@
     <string name="drag_to_reorder">Przeciągnij, aby zmienić kolejność</string>
     <string name="tab_all_hide">Ukryj tę zakładkę</string>
     <string name="tab_all_hide_info">Aplikacje spoza innych zakładek nadal można znaleźć przez wyszukiwarkę</string>
-    <string name="tab_all_includes_grouped">Zawiera aplikacje z innych kart</string>
-    <string name="tab_all_uncategorized">Tylko aplikacje bez kategorii</string>
     <string name="tab_all_needs_tab">Najpierw dodaj zakładkę: szuflada wymaga co najmniej jednej zakładki</string>
     <string name="move_apps_title">Przenieść je tutaj?</string>
     <plurals name="move_apps_message">
@@ -845,16 +843,6 @@
     <!-- The name under Vulcan's icon in Android's "Open with" list and share sheet, for a backup file. -->
     <string name="open_backup_label">Przywróć w Vulcan</string>
     <string name="backup_send">Wyślij kopię zapasową</string>
-    <string name="backup_send_info">Twój układ i wszystkie ustawienia wysłane do wybranej aplikacji</string>
-    <string name="backup_folder">Folder automatycznych kopii zapasowych</string>
-    <string name="backup_folder_info">Zapisuj codzienne kopie również w wybranym folderze na potrzeby aplikacji do synchronizacji lub kopii zapasowej plików telefonu. Bez szyfrowania.</string>
-    <string name="backup_folder_info_on">%1$s · ostatni zapis %2$s</string>
-    <string name="backup_folder_info_failed">%1$s · nie udało się tam zapisać. Dotknij, aby ponownie wybrać folder.</string>
-    <string name="backup_folder_on">Codzienne automatyczne kopie zapasowe są również zapisywane w %1$s. Istniejące już tam kopie pozostaną, jeśli zatrzymasz tę funkcję.</string>
-    <string name="backup_folder_change">Wybierz inny</string>
-    <string name="backup_folder_stop">Zatrzymaj</string>
-    <string name="backup_folder_saved">Automatyczne kopie zapasowe zapisano w folderze</string>
-    <string name="backup_folder_failed">Nie udało się zapisać w tym folderze</string>
     <string name="restore_from_file">Przywróć z pliku</string>
     <string name="restore_auto_info">Zapisano %1$s</string>
     <string name="restore_auto_none">Brak automatycznych kopii zapasowych</string>
@@ -1282,7 +1270,6 @@
     <string name="launchAnim_zoom_info">Powiększa okno z dotkniętej ikony</string>
     <string name="launchAnim_reveal_info">Otwiera się od krawędzi ikony</string>
     <string name="launchAnim_circle_info">Okrąg w kolorze ikony wypełnia ekran</string>
-    <string name="launchAnim_reveal_info">Okrągłe odsłonięcie rozchodzące się od ikony</string>
     <string name="launchAnim_fade_info">Płynne przenikanie do okna aplikacji</string>
     <string name="launchAnim_slideup_info">Płynnie wysuwa się od dolnej krawędzi</string>
     <string name="launchAnim_slideleft_info">Wsuwa się od prawej krawędzi</string>
@@ -1485,5 +1472,29 @@
         <item quantity="few">%1$d ustawienia · Udostępnij lub importuj URL</item>
         <item quantity="many">%1$d ustawień · Udostępnij lub importuj URL</item>
         <item quantity="other">%1$d ustawień · Udostępnij lub importuj URL</item>
+    </plurals>
+    <string name="drawerStyle_pages_info">Poziome strony przewijane jak ekran główny</string>
+    <string name="lock_sheet_info">Ikony, widżety i strony pozostają na swoich miejscach. Odblokuj, aby je przenosić, dodawać lub usuwać.</string>
+    <string name="reset_not_saved">Nie udało się zapisać resetowania. Nic nie zmieniono</string>
+    <string name="import_unreadable">Vulcan nie może odczytać tej kopii zapasowej (%1$s)</string>
+    <string name="review_wallpaper">Vulcan zachowuje tapetę Twojego telefonu</string>
+    <string name="review_damaged">Część tej kopii zapasowej jest uszkodzona, więc niektóre elementy zostaną pominięte. Sprawdź podgląd przed importem.</string>
+    <plurals name="more_apps_count">
+        <item quantity="one">Jeszcze %d aplikacja</item>
+        <item quantity="few">Jeszcze %d aplikacje</item>
+        <item quantity="many">Jeszcze %d aplikacji</item>
+        <item quantity="other">Jeszcze %d aplikacji</item>
+    </plurals>
+    <plurals name="restore_dropped">
+        <item quantity="one">Nie udało się odczytać %1$d elementu ekranu głównego i został pominięty (%2$s)</item>
+        <item quantity="few">Nie udało się odczytać %1$d elementów ekranu głównego i zostały pominięte (%2$s)</item>
+        <item quantity="many">Nie udało się odczytać %1$d elementów ekranu głównego i zostały pominięte (%2$s)</item>
+        <item quantity="other">Nie udało się odczytać %1$d elementów ekranu głównego i zostały pominięte (%2$s)</item>
+    </plurals>
+    <plurals name="restore_repaired">
+        <item quantity="one">%1$d element ekranu głównego znajdował się poza siatką i został na nią przeniesiony</item>
+        <item quantity="few">%1$d elementy ekranu głównego znajdowały się poza siatką i zostały na nią przeniesione</item>
+        <item quantity="many">%1$d elementów ekranu głównego znajdowało się poza siatką i zostało na nią przeniesionych</item>
+        <item quantity="other">%1$d elementów ekranu głównego znajdowało się poza siatką i zostało na nią przeniesionych</item>
     </plurals>
 </resources>

@@ -1386,4 +1386,13 @@
         <item quantity="one">%1$d paramètre · Partager ou importer une URL</item>
         <item quantity="other">%1$d paramètres · Partager ou importer une URL</item>
     </plurals>
+    <string name="reset_not_saved">Impossible d\'enregistrer la réinitialisation. Rien n\'a été modifié</string>
+    <plurals name="restore_dropped">
+        <item quantity="one">%1$d élément de l\'écran d\'accueil n\'a pas pu être lu et a été ignoré (%2$s)</item>
+        <item quantity="other">%1$d éléments de l\'écran d\'accueil n\'ont pas pu être lus et ont été ignorés (%2$s)</item>
+    </plurals>
+    <plurals name="restore_repaired">
+        <item quantity="one">%1$d élément de l\'écran d\'accueil était hors de la grille et y a été replacé</item>
+        <item quantity="other">%1$d éléments de l\'écran d\'accueil étaient hors de la grille et y ont été replacés</item>
+    </plurals>
 </resources>

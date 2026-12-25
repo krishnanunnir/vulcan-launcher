@@ -1461,4 +1461,17 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
         <item quantity="many">%1$d настроек · Поделиться или импортировать URL</item>
         <item quantity="other">%1$d настроек · Поделиться или импортировать URL</item>
     </plurals>
+    <string name="reset_not_saved">Не удалось сохранить сброс. Ничего не изменено</string>
+    <plurals name="restore_dropped">
+        <item quantity="one">%1$d элемент рабочего стола не удалось прочитать, он был пропущен (%2$s)</item>
+        <item quantity="few">%1$d элемента рабочего стола не удалось прочитать, они были пропущены (%2$s)</item>
+        <item quantity="many">%1$d элементов рабочего стола не удалось прочитать, они были пропущены (%2$s)</item>
+        <item quantity="other">%1$d элементов рабочего стола не удалось прочитать, они были пропущены (%2$s)</item>
+    </plurals>
+    <plurals name="restore_repaired">
+        <item quantity="one">%1$d элемент рабочего стола находился за пределами сетки и был перемещён на неё</item>
+        <item quantity="few">%1$d элемента рабочего стола находились за пределами сетки и были перемещены на неё</item>
+        <item quantity="many">%1$d элементов рабочего стола находились за пределами сетки и были перемещены на неё</item>
+        <item quantity="other">%1$d элементов рабочего стола находились за пределами сетки и были перемещены на неё</item>
+    </plurals>
 </resources>

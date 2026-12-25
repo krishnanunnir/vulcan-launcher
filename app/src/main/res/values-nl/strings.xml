@@ -1050,10 +1050,6 @@
     <string name="status_bar_wall_light">Lichte achtergrond</string>
     <string name="status_bar_hidden_unused">Wordt niet gebruikt terwijl de statusbalk verborgen is</string>
     <string name="status_bar_shown_light">Getoond · Lichte iconen</string>
-    <string name="status_bar_shown_dark">Getoond · Donkere iconen</string>
-    <string name="status_bar_no_clock">Geen klok</string>
-    <string name="sheet_dock_icons">Iconen en lay-out</string>
-    <string name="dock_off_unused">Wordt niet gebruikt terwijl het dock is uitgeschakeld</string>
     <string name="status_bar_shown_dark">Tonen · Donkere iconen</string>
     <string name="status_bar_no_clock">Geen klok</string>
     <string name="status_bar_no_clock_page">Geen klok op de standaardpagina</string>
@@ -1395,5 +1391,14 @@
     <plurals name="backup_style_summary">
         <item quantity="one">%1$d instelling · Deel of importeer URL</item>
         <item quantity="other">%1$d instellingen · Deel of importeer URL</item>
+    </plurals>
+    <string name="reset_not_saved">De reset kon niet worden opgeslagen. Er is niets gewijzigd</string>
+    <plurals name="restore_dropped">
+        <item quantity="one">%1$d startschermitem kon niet worden gelezen en is weggelaten (%2$s)</item>
+        <item quantity="other">%1$d startschermitems konden niet worden gelezen en zijn weggelaten (%2$s)</item>
+    </plurals>
+    <plurals name="restore_repaired">
+        <item quantity="one">%1$d startschermitem viel buiten het raster en is erin geplaatst</item>
+        <item quantity="other">%1$d startschermitems vielen buiten het raster en zijn erin geplaatst</item>
     </plurals>
 </resources>

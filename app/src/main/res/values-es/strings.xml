@@ -1406,4 +1406,13 @@
         <item quantity="many">%1$d ajustes · Compartir o importar URL</item>
         <item quantity="other">%1$d ajustes · Compartir o importar URL</item>
     </plurals>
+    <string name="reset_not_saved">No se pudo guardar el restablecimiento. No se ha cambiado nada</string>
+    <plurals name="restore_dropped">
+        <item quantity="one">No se pudo leer %1$d elemento de inicio y se omitió (%2$s)</item>
+        <item quantity="other">No se pudieron leer %1$d elementos de inicio y se omitieron (%2$s)</item>
+    </plurals>
+    <plurals name="restore_repaired">
+        <item quantity="one">%1$d elemento de inicio estaba fuera de la cuadrícula y se movió dentro</item>
+        <item quantity="other">%1$d elementos de inicio estaban fuera de la cuadrícula y se movieron dentro</item>
+    </plurals>
 </resources>

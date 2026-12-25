@@ -1394,4 +1394,13 @@
         <item quantity="one">%1$d configuração · Compartilhar ou importar URL</item>
         <item quantity="other">%1$d configurações · Compartilhar ou importar URL</item>
     </plurals>
+    <string name="reset_not_saved">Não foi possível salvar a redefinição. Nada foi alterado</string>
+    <plurals name="restore_dropped">
+        <item quantity="one">%1$d item da tela inicial não pôde ser lido e foi deixado de fora (%2$s)</item>
+        <item quantity="other">%1$d itens da tela inicial não puderam ser lidos e foram deixados de fora (%2$s)</item>
+    </plurals>
+    <plurals name="restore_repaired">
+        <item quantity="one">%1$d item da tela inicial estava fora da grade e foi movido para dentro dela</item>
+        <item quantity="other">%1$d itens da tela inicial estavam fora da grade e foram movidos para dentro dela</item>
+    </plurals>
 </resources>

@@ -1386,4 +1386,13 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
         <item quantity="one">%1$d Einstellung · URL teilen oder importieren</item>
         <item quantity="other">%1$d Einstellungen · URL teilen oder importieren</item>
     </plurals>
+    <string name="reset_not_saved">Das Zurücksetzen konnte nicht gespeichert werden. Es wurde nichts geändert</string>
+    <plurals name="restore_dropped">
+        <item quantity="one">%1$d Startbildschirm-Element konnte nicht gelesen werden und wurde ausgelassen (%2$s)</item>
+        <item quantity="other">%1$d Startbildschirm-Elemente konnten nicht gelesen werden und wurden ausgelassen (%2$s)</item>
+    </plurals>
+    <plurals name="restore_repaired">
+        <item quantity="one">%1$d Startbildschirm-Element lag außerhalb des Rasters und wurde hineinverschoben</item>
+        <item quantity="other">%1$d Startbildschirm-Elemente lagen außerhalb des Rasters und wurden hineinverschoben</item>
+    </plurals>
 </resources>

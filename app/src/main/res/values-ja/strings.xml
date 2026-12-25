@@ -61,8 +61,6 @@
     <string name="padding_sides">左右</string>
     <string name="padding_top">上</string>
     <string name="padding_bottom">下</string>
-    <string name="padding_value" translatable="false">%1$d × %2$d dp</string>
-    <string name="padding_value_ends" translatable="false">%1$d × %2$d / %3$d dp</string>
     <string name="set_widgetRadius">ウィジェットの角丸半径</string>
     <string name="set_widgetPadding">ウィジェット余白</string>
     <string name="set_autoAdd">新しいアプリのアイコンをホーム画面に追加</string>
@@ -637,7 +635,6 @@
     <string name="now_add_card">カードを追加</string>
     <string name="now_card_apps">アプリ</string>
     <string name="now_card_widget">ウィジェット</string>
-    <string name="now_card_height" translatable="false">%1$d dp</string>
     <string name="now_frequent">よく使うもの</string>
     <string name="now_media_compact">コンパクト表示</string>
     <string name="now_media_full">全表示</string>
@@ -745,7 +742,6 @@
     <string name="import_damaged">このファイルは破損しているか不完全です。もう一度コピーしてください。</string>
     <string name="auto_backup_not_saved">自動バックアップを保存できませんでした</string>
     <string name="restore_not_saved">復元した設定を保存できませんでした</string>
-    <string name="app_name" translatable="false">Vulcan</string>
     <string name="badge_service_label">Vulcan バッジ</string>
     <string name="action_service_label">Vulcan アクション</string>
     <plurals name="filter_icons">
@@ -1011,10 +1007,6 @@
     <string name="widget_slot_describe">%1$sウィジェットを追加</string>
     <string name="review_title">%1$sのホーム画面</string>
     <string name="review_another">別のファイルを選ぶ</string>
-    <string name="format_nova" translatable="false">Nova</string>
-    <string name="format_lawnchair" translatable="false">Lawnchair</string>
-    <string name="format_octopi" translatable="false">Octopi</string>
-    <string name="format_launcher3" translatable="false">Launcher3</string>
     <string name="import_is_vulcan">これはVulcanのバックアップです。「ファイルから復元」を使ってください。</string>
     <string name="import_unreadable">この%1$sのバックアップをVulcanで読み取れません</string>
     <string name="import_no_layout">この%1$sのバックアップにはホーム画面が含まれていません</string>
@@ -1400,4 +1392,11 @@
     <string name="isolate_tabs_bar_hidden">タブバーが非表示の間はオフ: タブ間の移動はスワイプのみです</string>
     <string name="set_isolateTabs">タブを分離</string>
     <string name="set_isolateTabs_info">横スワイプではなく、タブバーをタップしたときだけタブを切り替える</string>
+    <string name="reset_not_saved">リセットを保存できませんでした。何も変更されていません</string>
+    <plurals name="restore_dropped">
+        <item quantity="other">ホームの%1$d件の項目を読み込めなかったため除外しました（%2$s）</item>
+    </plurals>
+    <plurals name="restore_repaired">
+        <item quantity="other">グリッド外にあったホームの%1$d件の項目をグリッド内に移動しました</item>
+    </plurals>
 </resources>
