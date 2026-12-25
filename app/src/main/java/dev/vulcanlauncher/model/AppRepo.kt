@@ -14,6 +14,7 @@ import android.os.UserManager
 import dev.vulcanlauncher.icons.AppCache
 import dev.vulcanlauncher.icons.HARDWARE_ICONS
 import dev.vulcanlauncher.icons.Icons
+import dev.vulcanlauncher.icons.appIconTarget
 import dev.vulcanlauncher.icons.olderIcon
 import dev.vulcanlauncher.icons.today
 import org.json.JSONObject
@@ -146,6 +147,18 @@ private const val ICON_LOG = "VulcanIcons"
 /** The `data` keys that are model inputs, so writing one moves [AppRepo.version] on: hidden apps, custom edits. */
 internal val MODEL_KEYS = setOf("hidden", "custom")
 
+/** The packages of the apps in [customs] whose custom icon, day or night, shows one of [pkgs]' icons. */
+internal fun drawnFrom(customs: org.json.JSONObject, pkgs: Set<String>): Set<String> =
+    customs
+        .keys()
+        .asSequence()
+        .filter { k ->
+            val c = customs.optJSONObject(k)
+            c != null && (appIconTarget(c.optString("icon")) in pkgs || appIconTarget(c.optString("night")) in pkgs)
+        }
+        .map { it.substringBefore('/') }
+        .toSet()
+
 /** About 1% of usable RAM, bounded on both small and large devices. Keep the existing stretch-effect policy. */
 fun memoryBudget(totalMemBytes: Long, lowRam: Boolean): MemoryBudget {
     val tier =
@@ -265,11 +278,14 @@ class AppRepo(
         }
 
     private fun invalidatePackages(packages: Set<String>) {
+        // An app showing another's icon ("app:" custom icon) changes with that app.
+        val all = packages + synchronized(customs) { drawnFrom(customs, packages) }
         synchronized(this) {
             generation++
-            iconCache.snapshot().keys.filter { it.substringBefore('/') in packages }.forEach(iconCache::remove)
+            iconCache.snapshot().keys.filter { it.substringBefore('/') in all }.forEach(iconCache::remove)
         }
-        appCache.forget(packages)
+        appCache.forget(all)
+        icons.forgetApps(packages)
         rewarm()
     }
 

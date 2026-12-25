@@ -1001,6 +1001,10 @@ internal fun apkSourcePath(sourceDir: String?, publicSourceDir: String?): String
 internal fun iconStamp(apk: String, mtime: Long, build: String, overlays: String, night: Boolean, looks: String) =
     "$apk|$mtime|$build|v$ICON_CACHE_VERSION|$overlays|${if (night) "night" else "day"}|$looks"
 
+/** The package whose icon a custom icon shows ("app:pkg/cls"), or null: that app is one of its inputs. */
+fun appIconTarget(custom: String): String? =
+    custom.takeIf { it.startsWith("app:") }?.removePrefix("app:")?.substringBefore('/')?.takeIf { it.isNotEmpty() }
+
 /**
  * The resource overlays applied to an app, as its [android.content.pm.ApplicationInfo.dump] lists them (`overlayPaths`,
  * Android 12+, and the older `resourceDirs`): the fields themselves aren't public, and Android blocks reading
@@ -1030,6 +1034,7 @@ internal fun cachedFileMtime(
 ): Long = if (path.isNullOrEmpty()) 0L else cache.getOrPut(path) { stat(path) }
 
 class AppCache(context: Context, private val looks: String) {
+    private val pm = context.packageManager
     private val dir = File(context.cacheDir, "apps")
     private val labelsFile = File(dir, "labels.bin")
     private val locale = context.resources.configuration.locales.toLanguageTags()
@@ -1056,6 +1061,13 @@ class AppCache(context: Context, private val looks: String) {
         sourcePath(a).let { apk ->
             iconStamp(apk, mtime(apk), android.os.Build.FINGERPRINT, overlayPaths(a.info.applicationInfo), night, extra)
         }
+
+    /** The APK of the app a custom icon shows ([appIconTarget]): its update redraws this icon too. */
+    private fun drawnFrom(custom: String): String {
+        val pkg = appIconTarget(custom) ?: return ""
+        val apk = runCatching { pm.getApplicationInfo(pkg, 0).let { apkSourcePath(it.sourceDir, it.publicSourceDir) } }
+        return "|$pkg@${mtime(apk.getOrNull())}"
+    }
 
     private fun loadLabels(): java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>> {
         val map = java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>>()
@@ -1106,7 +1118,7 @@ class AppCache(context: Context, private val looks: String) {
 
     fun icon(a: App, custom: String, make: () -> Bitmap): Bitmap {
         val f = File(dir, name(a.key) + (if (night) NIGHT else "") + ".png")
-        val s = stamp(a, "$looks|$custom")
+        val s = stamp(a, "$looks|$custom${drawnFrom(custom)}")
         if (!forgotten.containsKey(a.pkg)) {
             read(f, s) { stream ->
                     val opts =
@@ -1520,11 +1532,15 @@ class Icons(private val context: Context, private val looks: Looks) {
 
     /**
      * Item-level custom icons drawn so far, by their custom string: home re-resolves every item on each render, and an
-     * image or pack icon costs a decode. Held for this [Icons], so it already matches the settings that shape them.
-     * ponytail: an "app:" icon whose target app changes keeps the old face until home rebuilds; drop entries on a
-     * package change if that shows.
+     * image or pack icon costs a decode. Held for this [Icons], so it already matches the settings that shape them; an
+     * "app:" icon, drawn from another app, is dropped when that app changes ([forgetApps]).
      */
     private val customs = android.util.LruCache<String, Drawable>(32)
+
+    /** Drops the custom icons drawn from [pkgs]' own icons, which changed. */
+    fun forgetApps(pkgs: Set<String>) {
+        for (k in customs.snapshot().keys) if (appIconTarget(k) in pkgs) customs.remove(k)
+    }
 
     /** Releases parsed icon packs without evicting active custom icons (used when cold misses settle). */
     fun dropPacks(): Boolean {
