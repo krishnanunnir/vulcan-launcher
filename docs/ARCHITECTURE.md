@@ -94,6 +94,16 @@ Treat RAM and APK size as **generous ceilings**, not a race to zero. Slightly hi
 
 For repeatable checks on a disposable emulator, run `DeviceCheck` with `-e check iconcache` for pressure and the warm pass and `-e check iconbench` for two passes over all launcher entries. The benchmark clears the memory cache, requests icons in batches of 24 and reports misses and retained bytes. Run once to populate disk before comparing builds. Its timings measure requests and callbacks, not frame times.
 
+## Caches
+
+A cache that outlives one draw knows everything it depends on. Without that rule a cache shows what was true when it was filled: a Now page with an app just disabled (#300), a theme overlay's icon after the theme was turned off (#270), a chat badge with no face (#277).
+
+1. **Keyed by, or stamped with, all of its inputs.** The disk icon cache (`AppCache`) stamps each entry with the app's APK and its mtime, its resource overlays, day or night, `ICON_CACHE_VERSION`, the system build and `Icons.signature` (pack, its update time and version code, shape options, size, themed and system colours, the adaptive-icon mask), and the custom icon. An `app:` custom icon also takes the other app's APK. A dynamic badge's face is keyed by notification key and post time. Bump `ICON_CACHE_VERSION` when drawing changes.
+2. **One change signal for the model.** `AppRepo.version` moves with every package, profile (Private Space locked or unlocked), hidden-app, custom name or icon, icon style, night and date event: `loadApps`, `restyle` and `night` call `changed()`, a store listener does for the `hidden` and `custom` data keys (`MODEL_KEYS`), and home's date receiver does. A cache that shows model data holds the version it was built at and drops itself when it differs: the Now page built ahead (`NowAhead`), the drawer's lists (`baseInputs`). Don't add a clear at each event; read the version. Badge updates don't move it: badge faces are keyed by their own inputs, and the Now page's media card is rebuilt on its own notice.
+3. **A reused view starts clean.** A view reused from a cache or moved into a new parent without a rebuild (a widget frame into a stack, a kept frame after a render) resets its per-gesture and per-bind state when it is taken off and when the touch ends, not only on its next DOWN, which a frame in a stack never sees (#296). A stack has one look: its padding and colour style every widget in it, so a preview styles every widget too (#303).
+
+`CacheRuleTest` lists every map field and `getOrPut` cache in the app's code with its inputs and how it is dropped (the version or its event, with its views, or an input that can't change). A new one fails the test until it is listed. `ModelSignalTest` checks each event moves the signal, and `IconCacheTest` the stamp's inputs.
+
 ## Drag and drop
 
 This uses the framework's `View.startDragAndDrop`. The payload says what's moving: a home item, an app from the drawer, an item out of a folder, or an app shortcut from the long-press menu. A drag that barely moves is a long-press and opens the menu instead. Dropping an app-like payload on another merges them into a folder; otherwise the drop needs free cells, unless widget overlap is on.
