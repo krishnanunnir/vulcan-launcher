@@ -31,6 +31,7 @@ import dev.vulcanlauncher.menuX
 import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.Item
+import dev.vulcanlauncher.model.LEGACY_INTENT
 import dev.vulcanlauncher.model.Outcome
 import dev.vulcanlauncher.model.labelOrder
 import dev.vulcanlauncher.model.name
@@ -984,6 +985,7 @@ class HomeMenus(private val a: MainActivity) {
                     ?: a.toast(R.string.app_not_installed)
             action.startsWith("shortcut:") ->
                 shortcutAction(action)?.let { (p, id, u) -> a.startShortcut(p, id, a.repo.userOf(u), null) }
+            action.startsWith(LEGACY_INTENT) -> a.startLegacyShortcut(action)
             action.startsWith("url:") ->
                 urlAction(action)?.let { url ->
                     runCatching {

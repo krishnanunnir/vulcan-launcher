@@ -17,6 +17,7 @@ import dev.vulcanlauncher.home.HandOffEnd
 import dev.vulcanlauncher.home.HandOffs
 import dev.vulcanlauncher.home.REQ_ACTION_SHORTCUT
 import dev.vulcanlauncher.home.launch
+import dev.vulcanlauncher.home.legacyShortcut
 import dev.vulcanlauncher.model.ACTIONS
 import dev.vulcanlauncher.model.ACTION_NAMES
 import dev.vulcanlauncher.model.ACTION_SYMBOLS
@@ -456,14 +457,18 @@ abstract class VulcanActivity : Activity() {
 
     /**
      * The end of the shortcut screen [pickShortcut] opened ([ok]: it answered). Accepting a pin request pins it; a
-     * failed launch says so. ponytail: the waiting callback is lost if this activity is rebuilt meanwhile (rotation),
-     * so the pick is dropped.
+     * pre-Android 8 answer becomes an "intent:" action (#260); a failed launch says so. ponytail: the waiting callback
+     * is lost if this activity is rebuilt meanwhile (rotation), so the pick is dropped.
      */
     fun shortcutMade(ok: Boolean, data: android.content.Intent?, end: HandOffEnd) {
         val done = onShortcutMade.also { onShortcutMade = null } ?: return
         if (end == HandOffEnd.FAILED) return toast(R.string.shortcut_unavailable)
         if (!ok || data == null) return
-        val req = runCatching { home.launcherApps.getPinItemRequest(data) }.getOrNull() ?: return
+        val req = runCatching { home.launcherApps.getPinItemRequest(data) }.getOrNull()
+        if (req == null) {
+            legacyShortcut(data)?.let { done(it.code) }
+            return
+        }
         val s = req.shortcutInfo ?: return
         // The default home app can change while the other app's screen is open.
         if (runCatching { req.accept() }.getOrDefault(false))

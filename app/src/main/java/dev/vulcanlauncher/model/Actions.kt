@@ -64,6 +64,7 @@ fun actionName(code: String, text: (Int, Array<Any>) -> String, appLabel: (Strin
                 arrayOf(appLabel(code.removePrefix("app:")) ?: text(R.string.action_app_fallback, arrayOf())),
             )
         code.startsWith("shortcut:") -> appLabel(code) ?: text(R.string.app_shortcut, arrayOf())
+        code.startsWith(LEGACY_INTENT) -> text(R.string.app_shortcut, arrayOf())
         code.startsWith("url:") ->
             urlAction(code)?.let { text(R.string.action_open_url, arrayOf(urlLabel(it))) }
                 ?: text(R.string.open_website_item, arrayOf())
@@ -77,6 +78,11 @@ fun actionName(code: String, text: (Int, Array<Any>) -> String, appLabel: (Strin
 fun folderSwipeOpens(swipe: String, global: Boolean) = swipe == "folder" || swipe.isEmpty() && global
 
 fun shortcutCode(pkg: String, id: String, user: Long) = "shortcut:$pkg/$id/$user"
+
+/** A pre-Android 8 shortcut's action: "intent:" and the Intent.toUri(0) of what its app returned (#260). */
+const val LEGACY_INTENT = "intent:"
+
+fun legacyIntentCode(code: String) = code.startsWith("$LEGACY_INTENT#Intent;") && code.endsWith(";end")
 
 /** "shortcut:pkg/id/user" as (package, shortcut id, user serial); the id may itself hold "/". */
 fun shortcutAction(code: String): Triple<String, String, Long>? {

@@ -955,6 +955,7 @@ fun Choice.accepts(v: String) =
             (Regex("page:[0-8]").matches(v) ||
                 Regex("app:[^/]+/[^/]+/\\d+").matches(v) ||
                 shortcutAction(v) != null ||
+                legacyIntentCode(v) ||
                 urlAction(v) != null))
 
 val BACKUP_HOW_TO =

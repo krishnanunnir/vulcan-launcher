@@ -75,6 +75,7 @@ import dev.vulcanlauncher.home.fitItems
 import dev.vulcanlauncher.home.folderIcon
 import dev.vulcanlauncher.home.granted
 import dev.vulcanlauncher.home.launch
+import dev.vulcanlauncher.home.legacyShortcut
 import dev.vulcanlauncher.home.markWelcome
 import dev.vulcanlauncher.home.nowCards
 import dev.vulcanlauncher.home.open
@@ -104,6 +105,7 @@ import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.AppRepo
 import dev.vulcanlauncher.model.DockBg
 import dev.vulcanlauncher.model.Item
+import dev.vulcanlauncher.model.LEGACY_INTENT
 import dev.vulcanlauncher.model.LOOKS
 import dev.vulcanlauncher.model.Looks
 import dev.vulcanlauncher.model.NightMode
@@ -2007,6 +2009,7 @@ class MainActivity : VulcanActivity() {
                                     item.action.startsWith("page:") -> "carousel"
                                     item.action.startsWith("app:") -> "apps"
                                     item.action.startsWith("url:") -> "globe"
+                                    item.action.startsWith(LEGACY_INTENT) -> "link"
                                     else -> ACTION_SYMBOLS[item.action] ?: "bolt"
                                 },
                             ))
@@ -2259,11 +2262,15 @@ class MainActivity : VulcanActivity() {
         }
     }
 
-    /** An app's own "add a shortcut" screen answered with a pin request. */
+    /** An app's own "add a shortcut" screen answered: with a pin request, or as before Android 8 (#260). */
     private fun addShortcut(data: Intent) {
-        // ponytail: pre-Android 8 style EXTRA_SHORTCUT_INTENT results aren't stored; every current app uses
-        // pin requests
-        val req = launcherApps.getPinItemRequest(data) ?: return
+        val req = launcherApps.getPinItemRequest(data)
+        if (req == null) {
+            legacyShortcut(data)?.let {
+                addItem(Item(0, 0, 0, sub, sub, action = it.code, label = it.label, icon = it.icon))
+            }
+            return
+        }
         // The user can change the default Home app while the external picker is open.
         val added =
             try {
