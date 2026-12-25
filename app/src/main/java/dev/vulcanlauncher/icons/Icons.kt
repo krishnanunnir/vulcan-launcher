@@ -979,19 +979,52 @@ fun snapshot(w: Int, h: Int, draw: (Canvas) -> Unit): Bitmap {
  * Vulcan's APK mtime keeps the disk cache warm across ordinary app updates, avoiding a 15–30 MB `.apk mmap` burst from
  * re-opening every installed app's APK on the first launch after an update.
  */
-private const val ICON_CACHE_VERSION = 2
+private const val ICON_CACHE_VERSION = 3
 
 /**
  * Each app's finished icon and label on disk, as Launcher3's IconCache keeps them. Asking the app itself opens its APK,
  * and its resource table stays mapped until a GC (Gmail's is 10 MB): with this, a start opens only apps that changed.
- * An entry holds while the app's APK, [ICON_CACHE_VERSION] and the system build match, and [looks] ([Icons.signature])
- * or the locale.
+ * An entry holds while its [iconStamp] matches: the app's APK, its resource overlays, day or night,
+ * [ICON_CACHE_VERSION], the system build and [looks] ([Icons.signature]); a label, while the APK, build and locale do.
  */
 /**
  * Resolves an app's APK path for cache stamping; archived or cross-profile apps can report a null [sourceDir] (#167).
  */
 internal fun apkSourcePath(sourceDir: String?, publicSourceDir: String?): String =
     sourceDir?.takeIf { it.isNotEmpty() } ?: publicSourceDir?.takeIf { it.isNotEmpty() }.orEmpty()
+
+/**
+ * The stamp an app's cached icon must match: everything the icon is drawn from. Its APK and the system build, the
+ * runtime resource overlays applied to it ([overlays]: a theme can recolour an app without updating it, #270), day or
+ * night (an app's resources can differ), and [looks] ([Icons.signature] and the app's custom icon).
+ */
+internal fun iconStamp(apk: String, mtime: Long, build: String, overlays: String, night: Boolean, looks: String) =
+    "$apk|$mtime|$build|v$ICON_CACHE_VERSION|$overlays|${if (night) "night" else "day"}|$looks"
+
+/** The package whose icon a custom icon shows ("app:pkg/cls"), or null: that app is one of its inputs. */
+fun appIconTarget(custom: String): String? =
+    custom.takeIf { it.startsWith("app:") }?.removePrefix("app:")?.substringBefore('/')?.takeIf { it.isNotEmpty() }
+
+/**
+ * The resource overlays applied to an app, as its [android.content.pm.ApplicationInfo.dump] lists them (`overlayPaths`,
+ * Android 12+, and the older `resourceDirs`): the fields themselves aren't public, and Android blocks reading
+ * `overlayPaths` by reflection. ponytail: paths only; an overlay rebuilt in place under the same path (a Monet colour
+ * change) is caught by the system colours in [Icons.signature], not here.
+ */
+internal fun overlayPaths(info: android.content.pm.ApplicationInfo?): String {
+    if (info == null) return ""
+    val out = StringBuilder()
+    runCatching {
+        info.dump(
+            { line ->
+                val l = line.trim()
+                if (l.startsWith("overlayPaths=") || l.startsWith("resourceDirs=")) out.append(l).append(';')
+            },
+            "",
+        )
+    }
+    return out.toString()
+}
 
 /** Looks up or caches [path]'s mtime without ever passing a null or empty key to [ConcurrentHashMap] (#167). */
 internal fun cachedFileMtime(
@@ -1001,9 +1034,13 @@ internal fun cachedFileMtime(
 ): Long = if (path.isNullOrEmpty()) 0L else cache.getOrPut(path) { stat(path) }
 
 class AppCache(context: Context, private val looks: String) {
+    private val pm = context.packageManager
     private val dir = File(context.cacheDir, "apps")
     private val labelsFile = File(dir, "labels.bin")
     private val locale = context.resources.configuration.locales.toLanguageTags()
+    /** Home's night mode: icons are kept apart per mode, so a day/night flip draws neither again. */
+    private val night =
+        context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
     /** Cached APK modification timestamps so stamp() doesn't stat() every APK on every label and icon read. */
     private val mtimes = java.util.concurrent.ConcurrentHashMap<String, Long>()
     /** All app labels kept in one compact file on disk and loaded once, avoiding hundreds of file opens per start. */
@@ -1021,9 +1058,16 @@ class AppCache(context: Context, private val looks: String) {
     private fun labelStamp(a: App) = sourcePath(a).let { "$it|${mtime(it)}|${android.os.Build.FINGERPRINT}|$locale" }
 
     private fun stamp(a: App, extra: String) =
-        sourcePath(a).let {
-            "$it|${mtime(it)}|${android.os.Build.FINGERPRINT}|v$ICON_CACHE_VERSION|$extra"
+        sourcePath(a).let { apk ->
+            iconStamp(apk, mtime(apk), android.os.Build.FINGERPRINT, overlayPaths(a.info.applicationInfo), night, extra)
         }
+
+    /** The APK of the app a custom icon shows ([appIconTarget]): its update redraws this icon too. */
+    private fun drawnFrom(custom: String): String {
+        val pkg = appIconTarget(custom) ?: return ""
+        val apk = runCatching { pm.getApplicationInfo(pkg, 0).let { apkSourcePath(it.sourceDir, it.publicSourceDir) } }
+        return "|$pkg@${mtime(apk.getOrNull())}"
+    }
 
     private fun loadLabels(): java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>> {
         val map = java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>>()
@@ -1073,8 +1117,8 @@ class AppCache(context: Context, private val looks: String) {
     }
 
     fun icon(a: App, custom: String, make: () -> Bitmap): Bitmap {
-        val f = File(dir, name(a.key) + ".png")
-        val s = stamp(a, "$looks|$custom")
+        val f = File(dir, name(a.key) + (if (night) NIGHT else "") + ".png")
+        val s = stamp(a, "$looks|$custom${drawnFrom(custom)}")
         if (!forgotten.containsKey(a.pkg)) {
             read(f, s) { stream ->
                     val opts =
@@ -1150,7 +1194,7 @@ class AppCache(context: Context, private val looks: String) {
                         n != "date-icons.bin" &&
                         n != PACK_CALENDARS &&
                         !n.endsWith(".tmp") &&
-                        (n.endsWith(".label") || n.substringBeforeLast('.') !in names)
+                        (n.endsWith(".label") || n.substringBeforeLast('.').removeSuffix(NIGHT) !in names)
                 )
                     f.delete()
             }
@@ -1177,6 +1221,8 @@ class AppCache(context: Context, private val looks: String) {
     }
 
     companion object {
+        /** Ends a night icon's file name, before `.png`. */
+        private const val NIGHT = "~night"
         private val writer =
             java.util.concurrent
                 .ThreadPoolExecutor(
@@ -1237,10 +1283,20 @@ class Icons(private val context: Context, private val looks: Looks) {
             }
         }
 
-    private val packUpdated: Long? =
+    /** The active pack's install: when it was last updated and its version code. */
+    private val packUpdated: String? =
         packPkg
             .takeIf { it.isNotEmpty() }
-            ?.let { runCatching { context.packageManager.getPackageInfo(it, 0).lastUpdateTime }.getOrNull() }
+            ?.let {
+                runCatching {
+                    val p = context.packageManager.getPackageInfo(it, 0)
+                    @Suppress("DEPRECATION")
+                    val code = if (android.os.Build.VERSION.SDK_INT >= 28) p.longVersionCode else p.versionCode.toLong()
+                    // A reinstall of another build can keep the update time; the version code tells them apart.
+                    "${p.lastUpdateTime}/$code"
+                }
+                    .getOrNull()
+            }
 
     /**
      * The active pack's date icons (`<calendar>`), as [IconPack.calendars]. Kept on disk under the pack's version, so
@@ -1303,9 +1359,8 @@ class Icons(private val context: Context, private val looks: Looks) {
 
     /**
      * Everything that shapes an icon here, for [AppCache]: the pack and its version, the options, the size, the themed
-     * colours, the system's own colours and its adaptive-icon mask, which a theme can change. Dark mode only through
-     * the themed colours: with it in, every day/night flip redrew every icon. ponytail: an app's own night icon variant
-     * (rare) shows after its next update; key the cache per mode if one matters.
+     * colours, the system's own colours and its adaptive-icon mask, which a theme can change. Not day or night:
+     * [AppCache] keeps each mode's icons apart, so a flip doesn't change this and drop every icon held.
      */
     val signature: String =
         listOf(
@@ -1477,11 +1532,15 @@ class Icons(private val context: Context, private val looks: Looks) {
 
     /**
      * Item-level custom icons drawn so far, by their custom string: home re-resolves every item on each render, and an
-     * image or pack icon costs a decode. Held for this [Icons], so it already matches the settings that shape them.
-     * ponytail: an "app:" icon whose target app changes keeps the old face until home rebuilds; drop entries on a
-     * package change if that shows.
+     * image or pack icon costs a decode. Held for this [Icons], so it already matches the settings that shape them; an
+     * "app:" icon, drawn from another app, is dropped when that app changes ([forgetApps]).
      */
     private val customs = android.util.LruCache<String, Drawable>(32)
+
+    /** Drops the custom icons drawn from [pkgs]' own icons, which changed. */
+    fun forgetApps(pkgs: Set<String>) {
+        for (k in customs.snapshot().keys) if (appIconTarget(k) in pkgs) customs.remove(k)
+    }
 
     /** Releases parsed icon packs without evicting active custom icons (used when cold misses settle). */
     fun dropPacks(): Boolean {
