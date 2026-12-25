@@ -62,6 +62,7 @@ Settings are declared once, as `Choice` entries in `LOOKS` (`Looks.kt`): stored 
 - After every model change `render()` calls `refreshOverlay()`: an open folder refills from its data, or closes once the folder is gone. Nothing refills a panel by hand.
 - `rebuild()` starts with one `teardown()`: it closes every overlay (their `closed` callbacks run, so a pending rename is kept), resets drag and depth, hides the drawer and ends home's `Lifetime`.
 - Work deferred against home goes through the lifetime, so a rebuild drops it: `later(ms) {}` for a posted runnable or timer (cancel with `cancelLater`), `lifetime.token()` checked in an animator's update and end or in an async result, and `afterLayout(view) {}` for work that needs a view measured (#70, #111, #117). Long-press timers also check the view still has a parent and window focus. Three waits are left unbound on purpose: a widget being placed (it survives a rebuild), the undo bar's timeout (it finishes a removal) and the Now page's background build (it touches no old views).
+- **Every hand-off to another app is one tracked flow** (`home/HandOff.kt`). Whenever home or Settings opens another app's screen and waits for its answer (a widget's bind or setup, a shortcut maker, an image or document picker, voice, saving an APK, a backup file), it goes through `handOffs.launch` or `launchWidgetSetup`. That records one `HandOff`: its `REQ_` code, the payload its answer needs, and when it started, recorded only once the launch returned. Home keeps it in `data`, because `MainActivity` is `stateNotNeeded` and a killed home starts with no saved state, while the answer still comes. Each way it ends reaches the activity's `handedBack` once: the answer (`DELIVERED`), Back or a no (`CANCELLED`), a launch that threw (`FAILED`, handled at once), or `EXPIRED`, given up on `onResume` after 30 minutes with no answer, or when a newer hand-off starts. Its handler undoes what the flow holds (a widget ID). Nothing else keeps an "awaiting result" flag: the layout lock reads `handOffs.current`. `HandOffTest.onlyTheFlowStartsHandOffs` fails on a `startActivityForResult`, `startIntentSenderForResult` or `onActivityResult`, or on a new `REQ_` constant, anywhere else.
 
 ## Who owns a touch
 
@@ -100,7 +101,7 @@ This uses the framework's `View.startDragAndDrop`. The payload says what's movin
 
 ## Widgets
 
-The flow is pick, bind (silently, or through Android's permission prompt), configure, then place. Cancelling at any step frees the widget ID, and so does startup for any ID no item holds. The widget mid-setup is saved, so its result still lands if the launcher is killed meanwhile. Resizing stays within the provider's limits.
+The flow is pick, bind (silently, or through Android's permission prompt), configure, then place. Cancelling at any step frees the widget ID, and so does startup for any ID no item holds. Bind and configure are hand-offs (below): the widget mid-setup is their payload, so its result still lands if the launcher is killed meanwhile, and restoring a backup's widgets goes through the same steps. Resizing stays within the provider's limits.
 
 ## Tests
 
