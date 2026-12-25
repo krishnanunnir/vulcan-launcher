@@ -144,23 +144,35 @@ class ReachMapTest {
         // Pulling finger far outside capture radius disarms cleanly (returns null to cancel continuous glide).
         assertNull(nearestReachSlot(listOf(a, b), 0.5f, -0.55f, currentId = 0, aspect = 1f))
         assertNull(nearestReachSlot(emptyList(), 0.5f, 0.5f, currentId = null, aspect = 1f))
+
+        // Stationary tap mode uses a tight maxSnapDist so tapping far-away empty page space never launches a distant
+        // dock app.
+        val dockOnly = listOf(ReachSlot(0, app(0, 0, "dock"), ReachSlotKind.APP, ReachBox(0.05f, 0.85f, 0.25f, 0.98f)))
+        assertNull(nearestReachSlot(dockOnly, 0.15f, 0.10f, currentId = 0, aspect = 0.7f, maxSnapDist = 0.16f))
+        assertEquals(
+            0,
+            nearestReachSlot(dockOnly, 0.15f, 0.78f, currentId = null, aspect = 0.7f, maxSnapDist = 0.16f)?.id,
+        )
     }
 
     @Test
-    fun folderLayoutAdaptsGridAndPaginatesLargeFolders() {
+    fun folderLayoutAdaptsGridMaintainsSquareKeycapsAndPaginatesLargeFolders() {
         val empty = layoutFolderSlots(emptyList())
         assertTrue(empty.slots.isEmpty())
         assertEquals(1, empty.pageCount)
 
-        val small = layoutFolderSlots(List(3) { app(0, 0, "p$it") })
+        val small = layoutFolderSlots(List(3) { app(0, 0, "p$it") }, wellAspect = 0.7f)
         assertEquals(2, small.cols)
         assertEquals(2, small.rows)
         assertEquals(1, small.pageCount)
         assertEquals(3, small.slots.size)
         // Last row of 1 item in 2-col layout is horizontally centred.
         assertEquals(0.5f, small.slots[2].box.cx, 1e-4f)
+        // Visual pixel aspect (box.width * wellAspect / box.height) stays near 1:1 square in a portrait well.
+        val pixelRatio = (small.slots[0].box.width * 0.7f) / small.slots[0].box.height
+        assertTrue("Expected near-square folder tile, got $pixelRatio", pixelRatio in 0.92f..1.08f)
 
-        val large = layoutFolderSlots(List(22) { app(0, 0, "p$it") }, page = 1)
+        val large = layoutFolderSlots(List(22) { app(0, 0, "p$it") }, page = 1, wellAspect = 0.7f)
         assertEquals(2, large.pageCount)
         assertEquals(1, large.page)
         assertEquals(6, large.slots.size)
@@ -259,6 +271,16 @@ class ReachMapTest {
         assertEquals(0, reachStepPage(2, 1, pageCount = 3, infinite = true))
         assertEquals(0, reachStepPage(0, -1, pageCount = 3, infinite = false))
         assertEquals(2, reachStepPage(2, 1, pageCount = 3, infinite = false))
+
+        // Speaker-grille tap: tapping right of the clustered dots steps +1 (not skipping Page 2!), tapping a specific
+        // dot jumps directly to it.
+        assertEquals(1, grilleTapTarget(x = 160f, width = 195f, count = 3, current = 0, gapPx = 20f, infinite = false))
+        assertEquals(0, grilleTapTarget(x = 20f, width = 195f, count = 3, current = 1, gapPx = 20f, infinite = false))
+        assertEquals(
+            2,
+            grilleTapTarget(x = 117.5f, width = 195f, count = 3, current = 0, gapPx = 20f, infinite = false),
+        )
+        assertEquals(2, grilleTapTarget(x = 20f, width = 195f, count = 3, current = 0, gapPx = 20f, infinite = true))
 
         // Reticle around an edge-hugging top-left icon clamps safely inside status bar and screen edges.
         val r =

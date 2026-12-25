@@ -546,6 +546,31 @@ class DeviceCheck : Instrumentation() {
             }
             SystemClock.sleep(800)
 
+            fun checkA11y(tag: String, root: android.view.View) {
+                val bad = ArrayList<String>()
+                runOnMainSync {
+                    for (v in all(root)) {
+                        if (v.visibility != android.view.View.VISIBLE || (!v.isClickable && !v.isLongClickable))
+                            continue
+                        val wDp = v.width / a.dp
+                        val hDp = v.height / a.dp
+                        val hasLabel =
+                            !v.contentDescription.isNullOrEmpty() ||
+                                (v is android.widget.TextView && !v.text.isNullOrEmpty()) ||
+                                all(v).any {
+                                    it.visibility == android.view.View.VISIBLE &&
+                                        (!it.contentDescription.isNullOrEmpty() ||
+                                            (it is android.widget.TextView && !it.text.isNullOrEmpty()))
+                                }
+                        if (!hasLabel) bad += "unlabeled ${v.javaClass.simpleName}"
+                        if (wDp < 47.5f || hDp < 47.5f) {
+                            bad += "small ${v.javaClass.simpleName} ${wDp.toInt()}x${hDp.toInt()}dp"
+                        }
+                    }
+                }
+                expect("a11y $tag clean (${bad.joinToString()})", bad.isEmpty())
+            }
+
             // 1. Quick double-tap on empty space opens Reach Deck.
             val cx = a.root.width * 0.5f
             val cy = a.root.height * 0.55f
@@ -554,6 +579,22 @@ class DeviceCheck : Instrumentation() {
             tap(cx, cy)
             SystemClock.sleep(450)
             expect("quick double-tap opens Reach Deck", a.overlay?.kind == dev.vulcanlauncher.home.OverlayKind.REACH)
+            a.overlay?.view?.let { checkA11y("home", it) }
+
+            // 1b. Hand-flip persists choice and updates content description.
+            val swapBtn =
+                all(a.overlay!!.view).filterIsInstance<android.widget.ImageView>().firstOrNull {
+                    it.contentDescription == a.getString(R.string.reach_move_left) ||
+                        it.contentDescription == a.getString(R.string.reach_move_right)
+                }
+            expect("hand-flip control present", swapBtn != null)
+            if (swapBtn != null) {
+                val before = a.store.data.getString("reachHand", null)
+                runOnMainSync { swapBtn.performClick() }
+                SystemClock.sleep(250)
+                val after = a.store.data.getString("reachHand", null)
+                expect("hand-flip persists reachHand ($before -> $after)", after != null && after != before)
+            }
 
             // 2. Folder dive via Open button -> Back steps to Home grid -> Back closes Reach Deck.
             val openBtn =
@@ -569,6 +610,7 @@ class DeviceCheck : Instrumentation() {
                         it.contentDescription == a.getString(R.string.reach_return_home)
                     }
                 expect("folder dive switches footer to Grid", gridBtn != null)
+                a.overlay?.view?.let { checkA11y("folder", it) }
                 sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                 SystemClock.sleep(300)
                 expect(

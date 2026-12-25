@@ -12,6 +12,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.InsetDrawable
 import android.os.Bundle
 import android.service.notification.StatusBarNotification
 import android.text.TextUtils
@@ -207,6 +208,9 @@ private class ReachPanel(
     private var folderLayout = layoutFolderSlots(emptyList(), 0, rtl)
     private var activeSlot: ReachSlot? = null
     private var disarmed = false
+    private var everAimedInWell = false
+    private var wellAspect = 0.72f
+    private var clockTickTimer: Runnable? = null
 
     // Real home-screen icon currently popped to 1.08× under the Signal Orange reticle.
     private var highlightedView: View? = null
@@ -272,7 +276,8 @@ private class ReachPanel(
             }
         subtitleLabel =
             a.text("", 11.5f, a.m3.onSurfaceVariant).apply {
-                setSingleLine()
+                minLines = 1
+                maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             }
         closeBtn =
@@ -292,9 +297,9 @@ private class ReachPanel(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPaddingRelative(
-                    (12 * dp).roundToInt(),
+                    (16 * dp).roundToInt(),
+                    (11 * dp).roundToInt(),
                     (6 * dp).roundToInt(),
-                    (4 * dp).roundToInt(),
                     (4 * dp).roundToInt(),
                 )
                 addView(
@@ -326,7 +331,7 @@ private class ReachPanel(
                         )
                         addView(
                             subtitleLabel,
-                            LinearLayout.LayoutParams(-1, (16 * dp).roundToInt()),
+                            LinearLayout.LayoutParams(-1, -2),
                         )
                     },
                     LinearLayout.LayoutParams(0, -2, 1f),
@@ -379,16 +384,20 @@ private class ReachPanel(
         contextBtn =
             a.legend("", 10.5f, a.m3.onSurface).apply {
                 gravity = Gravity.CENTER
-                minWidth = (48 * dp).roundToInt()
+                minWidth = (52 * dp).roundToInt()
+                maxWidth = (108 * dp).roundToInt()
                 minimumHeight = (48 * dp).roundToInt()
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
-                val hp = (10 * dp).roundToInt()
+                val hp = (12 * dp).roundToInt()
                 setPaddingRelative(hp, 0, hp, 0)
                 val bg =
-                    if (a.m3.housing) a.housingFace(a.m3.raised, 14 * dp)
-                    else a.rounded(a.m3.raised, 14 * dp, a.m3.outlineVariant, dp)
-                background = a.pressable(bg, 14 * dp)
+                    if (a.m3.housing) a.housingFace(a.m3.raised, 12 * dp)
+                    else a.rounded(a.m3.raised, 12 * dp, a.m3.outlineVariant, dp)
+                // Inset the visible machined key 6dp top/bottom inside the 48dp touch target so it sits concentrically
+                // inside the 24dp outer housing plate corner.
+                val insetY = (6 * dp).roundToInt()
+                background = InsetDrawable(a.pressable(bg, 12 * dp), 0, insetY, 0, insetY)
                 setOnClickListener { onContextButton() }
             }
 
@@ -397,10 +406,10 @@ private class ReachPanel(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPaddingRelative(
-                    (4 * dp).roundToInt(),
-                    (2 * dp).roundToInt(),
-                    (8 * dp).roundToInt(),
-                    (4 * dp).roundToInt(),
+                    (6 * dp).roundToInt(),
+                    0,
+                    (12 * dp).roundToInt(),
+                    (6 * dp).roundToInt(),
                 )
                 addView(
                     handBtn,
@@ -576,6 +585,21 @@ private class ReachPanel(
         edgeDwellDir = 0
         a.cancelLater(holdActionsTimer)
         holdActionsTimer = null
+        a.cancelLater(clockTickTimer)
+        clockTickTimer = null
+    }
+
+    private fun scheduleClockTick() {
+        a.cancelLater(clockTickTimer)
+        clockTickTimer = null
+        if (mode != ReachMode.HOME || homeLayout.slots.none { it.kind == ReachSlotKind.CLOCK }) return
+        val msToNextMin = (60_000L - (System.currentTimeMillis() % 60_000L)).coerceIn(1_000L, 60_000L) + 150L
+        clockTickTimer =
+            a.later(msToNextMin) {
+                clockTickTimer = null
+                blueprintView.invalidate()
+                scheduleClockTick()
+            }
     }
 
     private fun positionPlate(animate: Boolean) {
@@ -613,6 +637,18 @@ private class ReachPanel(
             wlp.height = bounds.wellHeight
             wellContainer.layoutParams = wlp
         }
+        val innerW = (bounds.width - (38 * dp).roundToInt()).coerceAtLeast(1)
+        val innerH = (bounds.wellHeight - (18 * dp).roundToInt()).coerceAtLeast(1)
+        val nextAspect = innerW.toFloat() / innerH.toFloat()
+        if (abs(nextAspect - wellAspect) > 0.02f) {
+            wellAspect = nextAspect
+            if (mode == ReachMode.FOLDER) {
+                openFolder?.let { folder ->
+                    folderLayout = layoutFolderSlots(folder.children, openFolderPage, rtl, wellAspect = wellAspect)
+                    blueprintView.invalidate()
+                }
+            }
+        }
 
         if (animate && animOn && oldLeft != bounds.left && oldLeft > 0) {
             plate.translationX = (oldLeft - bounds.left).toFloat()
@@ -625,6 +661,7 @@ private class ReachPanel(
         controller.saveHand(rightHand)
         updateHandDescription()
         positionPlate(animate = true)
+        blueprintView.invalidate()
     }
 
     private fun updateHandDescription() {
@@ -651,7 +688,7 @@ private class ReachPanel(
             )
 
         openFolder?.let { folder ->
-            folderLayout = layoutFolderSlots(folder.children, openFolderPage, rtl)
+            folderLayout = layoutFolderSlots(folder.children, openFolderPage, rtl, wellAspect = wellAspect)
             openFolderPage = folderLayout.page
         }
 
@@ -685,6 +722,7 @@ private class ReachPanel(
         syncWellModeViews()
         syncReticle(animate = false)
         updateReadout()
+        scheduleClockTick()
         blueprintView.invalidate()
         grilleView.invalidate()
     }
@@ -831,7 +869,7 @@ private class ReachPanel(
         val inShortcuts = mode == ReachMode.SHORTCUTS
         blueprintView.visibility = if (inShortcuts) GONE else VISIBLE
         shortcutsScroll.visibility = if (inShortcuts) VISIBLE else GONE
-        grilleView.visibility = if (inShortcuts) INVISIBLE else VISIBLE
+        grilleView.syncAccessibility(!inShortcuts)
         updateContextButton()
     }
 
@@ -1050,7 +1088,7 @@ private class ReachPanel(
                 } else null
             shortcutsBox.addView(
                 shortcutRow(
-                    icon = a.symbol("notifications", signalColor, 20f),
+                    icon = a.symbol("notifications", a.m3.onSurface, 20f),
                     title = title.ifEmpty { a.getString(R.string.reach_notification) },
                     summary = body.ifEmpty { null },
                     trailing = dismissBtn,
@@ -1173,15 +1211,18 @@ private class ReachPanel(
                 layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = (5 * dp).roundToInt() }
             }
 
-    private fun targetViewForReticle(): View? =
+    private fun targetItemForReticle(): Item? =
         when (mode) {
-            ReachMode.HOME -> activeSlot?.item?.let { a.views[it] }
-            ReachMode.FOLDER -> openFolder?.let { a.views[it] }
-            ReachMode.SHORTCUTS -> (returnToFolder ?: shortcutsItem)?.let { a.views[it] }
+            ReachMode.HOME -> activeSlot?.item
+            ReachMode.FOLDER -> openFolder
+            ReachMode.SHORTCUTS -> returnToFolder ?: shortcutsItem
         }
 
+    private fun targetViewForReticle(): View? = targetItemForReticle()?.let { a.views[it] }
+
     private fun syncReticle(animate: Boolean) {
-        val targetView = if (disarmed) null else targetViewForReticle()
+        val targetItem = if (disarmed) null else targetItemForReticle()
+        val targetView = targetItem?.let { a.views[it] }
         if (targetView !== highlightedView) {
             clearHighlight()
             if (targetView != null) {
@@ -1193,16 +1234,35 @@ private class ReachPanel(
                 }
             }
         }
-        if (targetView == null || !targetView.isAttachedToWindow || targetView.width <= 0) {
+        if (targetView == null || targetItem == null || !targetView.isAttachedToWindow || targetView.width <= 0) {
             reticleView.setTarget(null, animate = animate)
             return
         }
-        val loc = IntArray(2).also(targetView::getLocationInWindow)
         val rootLoc = IntArray(2).also(a.root::getLocationInWindow)
         val rw = if (width > 0) width else a.root.width
         val rh = if (height > 0) height else a.root.height
-        val l = (loc[0] - rootLoc[0]).toFloat()
-        val t = (loc[1] - rootLoc[1]).toFloat()
+
+        // Compute settled, unscaled bounds in HomeRoot coordinates so both mid-scroll workspace page flips and the
+        // 1.08× pop animation never shift or clamp the Signal Orange reticle off-target.
+        val pageView = if (!isDock(targetItem.page)) a.pages.getOrNull(targetItem.page) else null
+        val l: Float
+        val t: Float
+        if (pageView != null && targetView.parent === pageView && a.workspace.width > 0) {
+            val wsLoc = IntArray(2).also(a.workspace::getLocationInWindow)
+            l =
+                (wsLoc[0] - rootLoc[0]) +
+                    (pageView.left - targetItem.page * a.workspace.width) +
+                    targetView.left.toFloat()
+            t = (wsLoc[1] - rootLoc[1]) + pageView.top + targetView.top.toFloat()
+        } else {
+            val loc = IntArray(2).also(targetView::getLocationInWindow)
+            val scaledW = targetView.width * targetView.scaleX
+            val scaledH = targetView.height * targetView.scaleY
+            val cx = (loc[0] - rootLoc[0]) + scaledW * 0.5f
+            val cy = (loc[1] - rootLoc[1]) + scaledH * 0.5f
+            l = cx - targetView.width * 0.5f
+            t = cy - targetView.height * 0.5f
+        }
         val clamped =
             reticleRect(
                 left = l,
@@ -1376,16 +1436,23 @@ private class ReachPanel(
         val bx = rootX - (loc[0] - rootLoc[0])
         val by = rootY - (loc[1] - rootLoc[1])
         when (action) {
-            MotionEvent.ACTION_MOVE -> blueprintView.handleGlidePoint(bx, by, allowDwell = true)
+            MotionEvent.ACTION_MOVE -> {
+                val aimed = blueprintView.handleGlidePoint(bx, by, allowDwell = true, glide = true)
+                if (aimed) everAimedInWell = true
+            }
             MotionEvent.ACTION_UP -> {
                 continuousGlide = false
                 cancelTimers()
                 val slot = activeSlot
                 when {
+                    // User held slightly past 180 ms outside the corner well and lifted without gliding in:
+                    // keep Reach Deck open in interactive mode rather than snapping shut unexpectedly.
+                    !everAimedInWell -> {
+                        disarmed = false
+                        rebuildModel(selectDefault = true)
+                    }
                     disarmed || slot == null -> a.closeOverlay()
                     mode == ReachMode.HOME && slot.kind == ReachSlotKind.FOLDER -> {
-                        // Released on a folder before dwell completed: open it in-place for a quick
-                        // tap!
                         enterFolder(slot.item, 0, buzz = true)
                     }
                     else -> launchItem(slot.item)
@@ -1524,6 +1591,7 @@ private class ReachPanel(
         private var downY = 0f
         private var moved = false
         private var longFired = false
+        private var downHitSlot = false
 
         init {
             isFocusable = true
@@ -1539,7 +1607,7 @@ private class ReachPanel(
 
         private fun fieldHeight() = (height - 2 * padPx).coerceAtLeast(1f)
 
-        fun handleGlidePoint(px: Float, py: Float, allowDwell: Boolean) {
+        fun handleGlidePoint(px: Float, py: Float, allowDwell: Boolean, glide: Boolean): Boolean {
             val fw = fieldWidth()
             val fh = fieldHeight()
             val nx = (px - fieldLeft()) / fw
@@ -1552,17 +1620,19 @@ private class ReachPanel(
                     ny = ny,
                     currentId = activeSlot?.id,
                     aspect = fw / fh,
+                    maxSnapDist = if (glide) Float.MAX_VALUE else 0.16f,
                 )
             if (resolved == null) {
-                setActiveSlot(null, wasDisarmed = slots.isNotEmpty())
+                if (glide) setActiveSlot(null, wasDisarmed = slots.isNotEmpty())
                 updateEdgeDwell(0.5f, 0.5f)
-                return
+                return false
             }
             setActiveSlot(resolved, wasDisarmed = false)
             if (allowDwell) {
                 if (mode == ReachMode.HOME && resolved.kind == ReachSlotKind.FOLDER) armFolderDwell(resolved)
                 updateEdgeDwell(nx, ny)
             }
+            return true
         }
 
         @SuppressLint("ClickableViewAccessibility")
@@ -1574,8 +1644,8 @@ private class ReachPanel(
                     downY = ev.y
                     moved = false
                     longFired = false
-                    handleGlidePoint(ev.x, ev.y, allowDwell = false)
-                    val downSlot = activeSlot
+                    downHitSlot = handleGlidePoint(ev.x, ev.y, allowDwell = false, glide = false)
+                    val downSlot = if (downHitSlot) activeSlot else null
                     a.cancelLater(holdActionsTimer)
                     if (downSlot != null) {
                         holdActionsTimer =
@@ -1600,7 +1670,7 @@ private class ReachPanel(
                         a.cancelLater(holdActionsTimer)
                         holdActionsTimer = null
                     }
-                    handleGlidePoint(ev.x, ev.y, allowDwell = moved)
+                    if (moved) handleGlidePoint(ev.x, ev.y, allowDwell = true, glide = true)
                     return true
                 }
                 MotionEvent.ACTION_UP -> {
@@ -1616,6 +1686,8 @@ private class ReachPanel(
                     edgeDwellTimer = null
                     edgeDwellDir = 0
                     if (longFired) return true
+                    // Stationary tap in empty drafting space far from any icon: never launch a distant app.
+                    if (!moved && !downHitSlot) return true
                     val slot = activeSlot
                     if (disarmed) {
                         disarmed = false
@@ -1663,13 +1735,13 @@ private class ReachPanel(
                 return
             }
 
-            // 1. Subtle drafting-grid dots & dock separator in HOME mode.
+            // 1. Crisp drafting-grid dots & engraved dock divider rule in HOME mode.
             if (mode == ReachMode.HOME) {
-                dotPaint.color = a.m3.outlineVariant and 0xFFFFFF or 0x99000000.toInt()
+                dotPaint.color = a.m3.onSurfaceVariant and 0xFFFFFF or 0x47000000
                 val cols = homeLayout.gridCols
                 val rows = homeLayout.gridRows
                 val homeH = fh * homeLayout.homeArea.height
-                val dotR = 1.35f * dp
+                val dotR = 1.45f * dp
                 for (r in 0 until rows) {
                     val cy = ft + (r + 0.5f) / rows * homeH
                     for (c in 0 until cols) {
@@ -1679,8 +1751,8 @@ private class ReachPanel(
                 }
                 homeLayout.separatorY?.let { sep ->
                     val sy = ft + sep * fh
-                    rulePaint.color = a.m3.outlineVariant and 0xFFFFFF or 0xB3000000.toInt()
-                    rulePaint.strokeWidth = maxOf(1f, 0.85f * dp)
+                    rulePaint.color = a.m3.onSurfaceVariant and 0xFFFFFF or 0x42000000
+                    rulePaint.strokeWidth = maxOf(1f, 0.9f * dp)
                     canvas.drawLine(fl + 4 * dp, sy, fl + fw - 4 * dp, sy, rulePaint)
                 }
                 homeLayout.dockArea?.let { da ->
@@ -1693,11 +1765,12 @@ private class ReachPanel(
                 }
             }
 
-            // 2. Miniature raised keycaps for every occupied item.
-            val corner = (if (mode == ReachMode.FOLDER) 10f else 6.5f) * dp
+            // 2. Miniature raised Braun keycaps for every occupied item (2-tone top-lit rim + bottom shade).
+            val corner = (if (mode == ReachMode.FOLDER) 11f else 7f) * dp
             val dark = a.m3.dark
-            val topRimColor = blend(a.m3.raised, Color.WHITE, if (dark) 0.16f else 0.72f)
-            val restStroke = if (a.m3.housing) topRimColor else a.m3.outlineVariant
+            val topRimColor = blend(a.m3.raised, Color.WHITE, if (dark) 0.16f else 0.78f)
+            val shadeColor =
+                if (a.m3.housing) blend(a.m3.well, Color.BLACK, if (dark) 0.42f else 0.18f) else a.m3.outlineVariant
 
             for (slot in slots) {
                 val active = !disarmed && activeSlot?.id == slot.id
@@ -1707,6 +1780,14 @@ private class ReachPanel(
                     fl + slot.box.right * fw,
                     ft + slot.box.bottom * fh,
                 )
+
+                // Subtle 1dp bottom drop bevel in housing mode so keycaps feel physically proud of the well.
+                if (a.m3.housing && !active) {
+                    keyFill.color = shadeColor
+                    tmpRect.offset(0f, 1.1f * dp)
+                    canvas.drawRoundRect(tmpRect, corner, corner, keyFill)
+                    tmpRect.offset(0f, -1.1f * dp)
+                }
 
                 // Keycap plate
                 keyFill.color = a.m3.raised
@@ -1718,7 +1799,7 @@ private class ReachPanel(
                     signalStroke.strokeWidth = 2.1f * dp
                     canvas.drawRoundRect(tmpRect, corner, corner, signalStroke)
                 } else {
-                    keyRim.color = restStroke
+                    keyRim.color = if (a.m3.housing) topRimColor else a.m3.outlineVariant
                     keyRim.strokeWidth = maxOf(1f, 0.9f * dp)
                     canvas.drawRoundRect(tmpRect, corner, corner, keyRim)
                 }
@@ -1762,8 +1843,15 @@ private class ReachPanel(
             when (slot.kind) {
                 ReachSlotKind.CLOCK -> {
                     inkPaint.color = a.m3.onSurface
-                    inkPaint.textSize = min(h * 0.48f, 12.5f * dp).coerceAtLeast(8f * dp)
                     val time = DateFormat.getTimeFormat(a).format(Date())
+                    var size = min(h * 0.48f, 12.5f * dp).coerceAtLeast(8f * dp)
+                    inkPaint.textSize = size
+                    val maxW = (w - 10 * dp).coerceAtLeast(12 * dp)
+                    val measured = inkPaint.measureText(time)
+                    if (measured > maxW && measured > 0f) {
+                        size = (size * (maxW / measured)).coerceAtLeast(7.5f * dp)
+                        inkPaint.textSize = size
+                    }
                     canvas.drawText(
                         time,
                         rect.centerX(),
@@ -1848,16 +1936,13 @@ private class ReachPanel(
                         icon.draw(canvas)
                     }
                     if (slot.kind == ReachSlotKind.FOLDER) {
-                        // Tiny machined bottom-right folder tick mark so folders are
-                        // distinguishable at miniature
-                        // scale.
-                        dotPaint.color = a.m3.onSurfaceVariant and 0xFFFFFF or 0xAA000000.toInt()
-                        canvas.drawCircle(
-                            rect.right - 4 * dp,
-                            rect.bottom - 4 * dp,
-                            1.4f * dp,
-                            dotPaint,
-                        )
+                        // Machined top-edge folder notch bar so folders are instantly legible at miniature scale.
+                        val barW = min(w * 0.34f, 10 * dp)
+                        val barH = 2.2f * dp
+                        val bx = rect.left + 4.5f * dp
+                        val by = rect.top + 3.2f * dp
+                        pipPaint.color = a.m3.onSurfaceVariant and 0xFFFFFF or 0xCC000000.toInt()
+                        canvas.drawRoundRect(bx, by, bx + barW, by + barH, barH * 0.5f, barH * 0.5f, pipPaint)
                     }
                 }
             }
@@ -1883,14 +1968,24 @@ private class ReachPanel(
         private var swiped = false
 
         init {
-            isFocusable = true
-            isClickable = true
+            syncAccessibility(visibleMode = true)
         }
 
         private fun pageCount(): Int =
             if (mode == ReachMode.FOLDER) folderLayout.pageCount else a.pages.size.coerceAtLeast(1)
 
         private fun currentPage(): Int = if (mode == ReachMode.FOLDER) openFolderPage else a.workspace.current
+
+        private fun dotGapPx(n: Int): Float = min(13 * dp, (width - 12 * dp) / maxOf(1, n))
+
+        fun syncAccessibility(visibleMode: Boolean) {
+            val active = visibleMode && pageCount() > 1
+            visibility = if (active) VISIBLE else INVISIBLE
+            isClickable = active
+            isFocusable = active
+            importantForAccessibility = if (active) IMPORTANT_FOR_ACCESSIBILITY_YES else IMPORTANT_FOR_ACCESSIBILITY_NO
+            invalidate()
+        }
 
         override fun getContentDescription(): CharSequence =
             a.getString(R.string.page_of, currentPage() + 1, pageCount())
@@ -1925,7 +2020,8 @@ private class ReachPanel(
 
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouchEvent(ev: MotionEvent): Boolean {
-            if (pageCount() <= 1) return false
+            val n = pageCount()
+            if (n <= 1) return false
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = ev.x
@@ -1942,9 +2038,9 @@ private class ReachPanel(
                 }
                 MotionEvent.ACTION_UP -> {
                     if (!swiped) {
-                        val n = pageCount()
-                        val idx = ((ev.x / width.coerceAtLeast(1)) * n).toInt().coerceIn(0, n - 1)
-                        if (idx == currentPage()) stepPage(if (ev.x >= width / 2f) 1 else -1) else jumpToPage(idx)
+                        val infinite = mode == ReachMode.HOME && a.workspace.infinite
+                        val next = grilleTapTarget(ev.x, width.toFloat(), n, currentPage(), dotGapPx(n), infinite)
+                        jumpToPage(next)
                     }
                     return true
                 }
@@ -1954,15 +2050,17 @@ private class ReachPanel(
 
         override fun onDraw(canvas: Canvas) {
             val n = pageCount()
+            if (n <= 1) return
             val cur = currentPage()
-            val gap = min(12 * dp, (width - 12 * dp) / maxOf(1, n))
+            val gap = dotGapPx(n)
             val x0 = width / 2f - (n - 1) * gap / 2f
             val cy = height / 2f
+            // Equal-diameter Braun speaker-grille holes: current dot darkens without changing size (DESIGN.md).
+            val r = 2.5f * dp
             for (i in 0 until n) {
                 val active = i == cur
-                dotPaint.color =
-                    if (active) a.m3.onSurface else a.m3.onSurfaceVariant and 0xFFFFFF or 0x66000000.toInt()
-                canvas.drawCircle(x0 + i * gap, cy, (if (active) 3.1f else 2.2f) * dp, dotPaint)
+                dotPaint.color = if (active) a.m3.onSurface else a.m3.onSurfaceVariant and 0xFFFFFF or 0x61000000
+                canvas.drawCircle(x0 + i * gap, cy, r, dotPaint)
             }
         }
     }

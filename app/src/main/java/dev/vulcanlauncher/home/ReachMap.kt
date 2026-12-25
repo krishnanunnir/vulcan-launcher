@@ -195,6 +195,7 @@ fun layoutFolderSlots(
     page: Int = 0,
     rtl: Boolean = false,
     pad: Float = 0.024f,
+    wellAspect: Float = 1f,
 ): ReachFolderLayout {
     if (children.isEmpty()) return ReachFolderLayout(emptyList(), 1, 1, 0, 1)
     val pageCount = (children.size + REACH_FOLDER_PAGE_MAX - 1) / REACH_FOLDER_PAGE_MAX
@@ -210,24 +211,28 @@ fun layoutFolderSlots(
             else -> 4
         }
     val rows = (n + cols - 1) / cols
-    // Keep sparse folders vertically balanced instead of stretching 1-row tiles across the whole well height.
-    val gridRows = maxOf(rows, minOf(cols, 3))
-    val topOffset = ((gridRows - rows) * 0.5f) / gridRows
+    // Keep folder keycaps visually square across portrait and landscape wells instead of stretching vertically.
+    val safeAspect = wellAspect.coerceIn(0.45f, 2.2f)
+    val cellW = minOf(1f / cols, (1f / rows) / safeAspect)
+    val cellH = (cellW * safeAspect).coerceAtMost(1f / rows)
+    val totalGridH = cellH * rows
+    val topOffset = ((1f - totalGridH) * 0.5f).coerceAtLeast(0f)
 
     val slots = ArrayList<ReachSlot>(n)
     for ((i, child) in slice.withIndex()) {
         val r = i / cols
         val rawC = i % cols
         val inRow = if (r == rows - 1) n - r * cols else cols
-        val rowShift = (cols - inRow) * 0.5f
-        val cVisual = if (rtl) (cols - 1 - rawC - rowShift) else (rawC + rowShift)
+        val rowW = cellW * inRow
+        val rowLeft = ((1f - rowW) * 0.5f).coerceAtLeast(0f)
+        val cVisual = if (rtl) (inRow - 1 - rawC) else rawC
 
-        val rawL = cVisual / cols
-        val rawR = (cVisual + 1f) / cols
-        val rawT = topOffset + r.toFloat() / gridRows
-        val rawB = topOffset + (r + 1f) / gridRows
-        val insetX = minOf(pad, (rawR - rawL) * 0.14f)
-        val insetY = minOf(pad, (rawB - rawT) * 0.14f)
+        val rawL = rowLeft + cVisual * cellW
+        val rawR = rawL + cellW
+        val rawT = topOffset + r * cellH
+        val rawB = rawT + cellH
+        val insetX = minOf(pad, (rawR - rawL) * 0.11f)
+        val insetY = minOf(pad * safeAspect, (rawB - rawT) * 0.11f)
 
         slots +=
             ReachSlot(
@@ -259,6 +264,7 @@ fun nearestReachSlot(
     aspect: Float,
     hysteresis: Float = 0.78f,
     maxOutDist: Float = 0.38f,
+    maxSnapDist: Float = Float.MAX_VALUE,
 ): ReachSlot? {
     if (slots.isEmpty()) return null
     val sx = aspect.coerceIn(0.35f, 3f)
@@ -300,7 +306,8 @@ fun nearestReachSlot(
         }
     }
 
-    if (cur != null && best != null && cur.id != best.id && bestDist > curDist * hysteresis) {
+    if (bestDist > maxSnapDist) return null
+    if (cur != null && best != null && cur.id != best.id && bestDist > curDist * hysteresis && curDist <= maxSnapDist) {
         return cur
     }
     return best
@@ -398,6 +405,27 @@ fun reachStepPage(page: Int, dir: Int, pageCount: Int, infinite: Boolean): Int {
     if (pageCount <= 1 || dir == 0) return page.coerceIn(0, maxOf(0, pageCount - 1))
     val next = page + dir
     return if (infinite) ((next % pageCount) + pageCount) % pageCount else next.coerceIn(0, pageCount - 1)
+}
+
+/**
+ * Resolves a tap at horizontal pixel [x] inside the Braun speaker-grille page strip of width [width]:
+ * - Tapping directly on a drawn dot jumps to that page (or steps +1/-1 if tapping the already-current dot).
+ * - Tapping in the open zone to the left or right of the clustered dots steps cleanly by `-1` or `+1` instead of
+ *   skipping middle pages.
+ */
+fun grilleTapTarget(x: Float, width: Float, count: Int, current: Int, gapPx: Float, infinite: Boolean): Int {
+    if (count <= 1 || width <= 0f) return current.coerceIn(0, maxOf(0, count - 1))
+    val x0 = width * 0.5f - (count - 1) * gapPx * 0.5f
+    val xEnd = x0 + (count - 1) * gapPx
+    val half = gapPx * 0.5f
+    return when {
+        x < x0 - half -> reachStepPage(current, -1, count, infinite)
+        x > xEnd + half -> reachStepPage(current, 1, count, infinite)
+        else -> {
+            val idx = ((x - x0) / gapPx.coerceAtLeast(1f)).roundToInt().coerceIn(0, count - 1)
+            if (idx == current) reachStepPage(current, if (x >= width * 0.5f) 1 else -1, count, infinite) else idx
+        }
+    }
 }
 
 /**
