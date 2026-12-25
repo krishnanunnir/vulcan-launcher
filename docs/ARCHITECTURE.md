@@ -36,7 +36,7 @@ One Kotlin file per area (home grid, drawer, settings, icons, theme, Now page, N
 - `WidgetFlow` (`widgetFlow`): widget views and stacks, and the pick, bind, configure and place steps of adding one.
 - `DragController` (`drag`): drag and drop, the drop bar, and the shrunk-page states with their extra pages.
 - `HomeMenus` (`homeMenus`): the long-press menu, the home overview and menu, and the actions a gesture or menu row runs.
-- `Drawer` (`drawer`): the app drawer's tabs, pages and app grid. Its open and close motion is in `DrawerMotion`, what search finds besides apps in `DrawerSearch`, and tabs and folders as data in `Groups.kt`. How many cells fit and how tall a row is, in every drawer style, is decided in `DrawerCells.kt` only: the row height is the list area's at rest split into rows, and neither the keyboard nor a search moves it (#151). The paged style shows a typed query's results as a scrolling list.
+- `Drawer` (`drawer`): the app drawer's tabs, pages and app grid. Its open and close motion is in `DrawerMotion`, what search finds besides apps in `DrawerSearch`, and tabs and folders as data in `Groups.kt`. How many cells fit, how tall a row is and how wide a column, in every drawer style, is decided in `DrawerCells.kt` only: the row height is the list area's at rest split into rows, and neither the keyboard nor a search moves it (#151). The paged style shows a typed query's results as a scrolling list.
 - `FolderFx` (`folderFx`): the folder window.
 
 Settings are split by job: `SettingsUi.kt` (the screen and its pages), `settings/EditDialogs.kt` (an item's label, icon and swipe), `IconGrid.kt` (an icon pack's grid, its own activity) and `GroupEditor.kt` (app pickers, drawer tabs and folders).
@@ -68,6 +68,7 @@ Settings are declared once, as `Choice` entries in `LOOKS` (`Looks.kt`): stored 
 A value worked out from settings, the screen or the platform has one function that computes it, and every surface reads that function. Two copies of a rule drift apart, and the bug shows only where they meet.
 
 - **System insets**: `systemInsets` (`ui/Insets.kt`) gives the sides clear of bars and cutout, the navigation bar's height whether or not it shows (`bars`, #124; the window's stable bottom before Android 11, #142), the keyboard's part beyond it and the gesture strips. Home, the drawer, sheets, the icon grid and the persona page all read it; `InsetsTest` fails the build if `systemWindowInset`, `stableInset`, `getInsetsIgnoringVisibility` or `rootWindowInsets` appears anywhere else.
+- **Drawer cells**: `DrawerCells` (`drawer/DrawerCells.kt`) decides the rows, a row's height and a column's width with the side paddings that centre the columns, from the list area left after the drawer's own chrome (search, tabs, frequent row, page indicator, insets), on every measure. The grid uses its column width instead of GridView's stretch, which kept the width of the first measure (#264).
 
 ## Who owns a touch
 
