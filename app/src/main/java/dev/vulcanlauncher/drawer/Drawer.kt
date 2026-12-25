@@ -974,12 +974,12 @@ class Drawer(private val a: MainActivity) {
     private val gripArea = 28 * a.dp
 
     /**
-     * System insets: the housing sheet starts below the status bar, over a dimmed home. [keyboard] is how much of [b]
-     * is the keyboard's, which the row height must not follow.
+     * System insets (ui/Insets.kt): the housing sheet starts below the status bar, over a dimmed home. The keyboard's
+     * part of the bottom is kept apart, as the row height must not follow it.
      */
-    fun applyInsets(l: Int, t: Int, r: Int, b: Int, keyboard: Int) {
-        this.keyboard = keyboard
-        root.setPadding(l, t + if (housing) (sheetGap + gripArea).toInt() else 0, r, b)
+    fun applyInsets(s: dev.vulcanlauncher.ui.SystemInsets) {
+        keyboard = s.keyboard
+        root.setPadding(s.left, s.top + if (housing) (sheetGap + gripArea).toInt() else 0, s.right, s.bottom)
     }
 
     /**

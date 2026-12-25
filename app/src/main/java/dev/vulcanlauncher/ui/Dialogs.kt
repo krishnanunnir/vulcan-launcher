@@ -89,20 +89,8 @@ fun VulcanActivity.styleDialog(d: AlertDialog, sheet: Boolean = false) {
                 }
                 decorView.setOnApplyWindowInsetsListener { v, insets ->
                     refocus = v.findFocus() ?: refocus
-                    val side =
-                        insets.getInsets(
-                            android.view.WindowInsets.Type.systemBars() or
-                                android.view.WindowInsets.Type.displayCutout(),
-                        )
-                    val bottom =
-                        insets
-                            .getInsets(
-                                android.view.WindowInsets.Type.navigationBars() or
-                                    android.view.WindowInsets.Type.displayCutout() or
-                                    android.view.WindowInsets.Type.ime(),
-                            )
-                            .bottom
-                    v.setPadding(side.left, v.paddingTop, side.right, pad + bottom)
+                    val s = v.systemInsets(insets)
+                    v.setPadding(s.left, v.paddingTop, s.right, pad + s.bottom)
                     insets
                 }
             }

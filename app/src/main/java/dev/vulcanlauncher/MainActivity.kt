@@ -120,6 +120,7 @@ import dev.vulcanlauncher.ui.housing
 import dev.vulcanlauncher.ui.housingFace
 import dev.vulcanlauncher.ui.onHold
 import dev.vulcanlauncher.ui.semBlur
+import dev.vulcanlauncher.ui.systemInsets
 import dev.vulcanlauncher.ui.viewBlur
 import dev.vulcanlauncher.ui.well
 
@@ -272,7 +273,8 @@ class MainActivity : VulcanActivity() {
         private set
 
     private var _drawer: Drawer? = null
-    private var lastDrawerInsets: IntArray? = null
+    /** Home's window insets as last applied (ui/Insets.kt), for a drawer built after them. */
+    private var lastInsets: dev.vulcanlauncher.ui.SystemInsets? = null
 
     /** The drawer if already built for the current home, or null while home hasn't needed it yet. */
     val drawerOrNull: Drawer?
@@ -291,7 +293,7 @@ class MainActivity : VulcanActivity() {
         if (hasRoot && ::content.isInitialized) {
             val idx = root.indexOfChild(content).let { if (it >= 0) it + 1 else root.childCount }
             root.addView(d.root, idx.coerceAtMost(root.childCount))
-            lastDrawerInsets?.let { ins -> d.applyInsets(ins[0], ins[1], ins[2], ins[3], ins[4]) }
+            lastInsets?.let(d::applyInsets)
         }
         return d
     }
@@ -608,7 +610,7 @@ class MainActivity : VulcanActivity() {
         // Its open or close animator would go on writing the new home's alpha until it ended.
         drawerOrNull?.hide(animate = false)
         _drawer = null
-        lastDrawerInsets = null
+        lastInsets = null
         deferredItems = emptyList()
         deferredRender?.let {
             if (hasRoot) root.removeCallbacks(it)
@@ -750,7 +752,7 @@ class MainActivity : VulcanActivity() {
             false,
         ) // faded as the drawer opens: no full-screen offscreen buffer (see Drawer.root)
         _drawer = null
-        lastDrawerInsets = null
+        lastInsets = null
         // Likewise swipe right on the first page pulls the Now page in under the finger.
         if (looks.str("g_swipeRight") == "now") workspace.onEdgePull = ::pullNow
         drag.dropBar = dropBar()
@@ -1155,68 +1157,25 @@ class MainActivity : VulcanActivity() {
             addView(content)
             solid.forEach { (v, g) -> addView(v, FrameLayout.LayoutParams(-1, 0, g)) }
             addView(drag.dropBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
-            setOnApplyWindowInsetsListener { _, ins ->
-                // LAYOUT_STABLE keeps reporting the status bar while it's hidden: only stay clear of a notch then.
-                val top =
-                    if (!barHidden) ins.systemWindowInsetTop
-                    else if (android.os.Build.VERSION.SDK_INT >= 28) ins.displayCutout?.safeInsetTop ?: 0 else 0
+            setOnApplyWindowInsetsListener { r, ins ->
+                val s = r.systemInsets(ins, statusHidden = barHidden)
                 val behind = looks.on("dockBehindNav") && looks.dockOn && !floatingDock && !landscape && solid.isEmpty()
                 // The keyboard (renaming a folder) mustn't squash home: only the drawer and the folder card move for
                 // it.
-                // Ignoring visibility: another app's popup that hides the nav bar must not drop the dock (#124).
-                val bars =
-                    if (android.os.Build.VERSION.SDK_INT >= 30)
-                        ins.getInsetsIgnoringVisibility(android.view.WindowInsets.Type.systemBars()).bottom
-                    // Before Android 11 the insets reaching this view have lost their stable part (0 on Android 10,
-                    // #142); the window's own still have it. In split screen the decor already stops above the bar.
-                    else if (isInMultiWindowMode) ins.stableInsetBottom
-                    else window.decorView.rootWindowInsets?.stableInsetBottom ?: ins.stableInsetBottom
-                content.setPadding(ins.systemWindowInsetLeft, top, ins.systemWindowInsetRight, if (behind) 0 else bars)
+                content.setPadding(s.left, s.top, s.right, if (behind) 0 else s.bars)
                 solid.forEach { (v, g) ->
-                    v.layoutParams = v.layoutParams.apply { height = if (g == Gravity.TOP) top else bars }
+                    v.layoutParams = v.layoutParams.apply { height = if (g == Gravity.TOP) s.top else s.bars }
                 }
                 shade.forEach { (v, g) ->
                     v.layoutParams =
                         v.layoutParams.apply {
-                            height = if (g == Gravity.TOP) top + (64 * dp).toInt() else bars + (96 * dp).toInt()
+                            height = if (g == Gravity.TOP) s.top + (64 * dp).toInt() else s.bars + (96 * dp).toInt()
                         }
                 }
-                dockBox.setPadding(0, 0, 0, if (behind) bars else 0)
-                val kb = maxOf(0, ins.systemWindowInsetBottom - bars)
-                lastDrawerInsets =
-                    intArrayOf(
-                        ins.systemWindowInsetLeft,
-                        top,
-                        ins.systemWindowInsetRight,
-                        ins.systemWindowInsetBottom,
-                        kb,
-                    )
-                drawerOrNull?.applyInsets(
-                    ins.systemWindowInsetLeft,
-                    top,
-                    ins.systemWindowInsetRight,
-                    ins.systemWindowInsetBottom,
-                    keyboard = kb,
-                )
-                val safeLeft: Int
-                val safeRight: Int
-                if (android.os.Build.VERSION.SDK_INT >= 30) {
-                    val side =
-                        ins.getInsets(
-                            android.view.WindowInsets.Type.systemBars() or
-                                android.view.WindowInsets.Type.displayCutout(),
-                        )
-                    safeLeft = side.left
-                    safeRight = side.right
-                } else if (android.os.Build.VERSION.SDK_INT >= 28) {
-                    val cutout = ins.displayCutout
-                    safeLeft = maxOf(ins.systemWindowInsetLeft, cutout?.safeInsetLeft ?: 0)
-                    safeRight = maxOf(ins.systemWindowInsetRight, cutout?.safeInsetRight ?: 0)
-                } else {
-                    safeLeft = ins.systemWindowInsetLeft
-                    safeRight = ins.systemWindowInsetRight
-                }
-                insets.set(safeLeft, top, safeRight, ins.systemWindowInsetBottom)
+                dockBox.setPadding(0, 0, 0, if (behind) s.bars else 0)
+                lastInsets = s
+                drawerOrNull?.applyInsets(s)
+                insets.set(s.left, s.top, s.right, s.bottom)
                 padDropBar()
                 ins
             }

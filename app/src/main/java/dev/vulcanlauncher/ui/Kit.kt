@@ -544,8 +544,7 @@ fun VulcanActivity.snackbar(message: String, millis: Long = 2500, onTimeout: () 
         bar,
         FrameLayout.LayoutParams(w, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             // Settings doesn't keep [insets]; the window's own say where the navigation bar is.
-            @Suppress("DEPRECATION") val nav = maxOf(insets.bottom, root.rootWindowInsets?.systemWindowInsetBottom ?: 0)
-            bottomMargin = nav + (16 * dp).toInt()
+            bottomMargin = maxOf(insets.bottom, root.systemInsets().bottom) + (16 * dp).toInt()
         },
     )
     bar.translationY = 24 * dp

@@ -63,6 +63,12 @@ Settings are declared once, as `Choice` entries in `LOOKS` (`Looks.kt`): stored 
 - `rebuild()` starts with one `teardown()`: it closes every overlay (their `closed` callbacks run, so a pending rename is kept), resets drag and depth, hides the drawer and ends home's `Lifetime`.
 - Work deferred against home goes through the lifetime, so a rebuild drops it: `later(ms) {}` for a posted runnable or timer (cancel with `cancelLater`), `lifetime.token()` checked in an animator's update and end or in an async result, and `afterLayout(view) {}` for work that needs a view measured (#70, #111, #117). Long-press timers also check the view still has a parent and window focus. Three waits are left unbound on purpose: a widget being placed (it survives a rebuild), the undo bar's timeout (it finishes a removal) and the Now page's background build (it touches no old views).
 
+## One source for each derived value
+
+A value worked out from settings, the screen or the platform has one function that computes it, and every surface reads that function. Two copies of a rule drift apart, and the bug shows only where they meet.
+
+- **System insets**: `systemInsets` (`ui/Insets.kt`) gives the sides clear of bars and cutout, the navigation bar's height whether or not it shows (`bars`, #124; the window's stable bottom before Android 11, #142), the keyboard's part beyond it and the gesture strips. Home, the drawer, sheets, the icon grid and the persona page all read it; `InsetsTest` fails the build if `systemWindowInset`, `stableInset`, `getInsetsIgnoringVisibility` or `rootWindowInsets` appears anywhere else.
+
 ## Who owns a touch
 
 Every touch on home has exactly one owner, fixed by the first claim (`Touch.kt`, `HomeRoot`). Home's root sees each event first and feeds it to `HomeTouch`, a pure state machine with ordered claimants: overlay, drag, drawer moving, drawer close, drawer tabs, icon swipe, drawer pull, home gestures. Each claimant is two lambdas, `may` (asked at DOWN) and `claims` (asked on each event until one says yes). Once a claimant has it, the root intercepts and Android cancels every child that had the touch.

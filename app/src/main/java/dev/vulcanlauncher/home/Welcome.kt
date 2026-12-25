@@ -55,6 +55,7 @@ import dev.vulcanlauncher.settings.groupIcon
 import dev.vulcanlauncher.settings.radioAccessibility
 import dev.vulcanlauncher.ui.SIGNAL
 import dev.vulcanlauncher.ui.confirm
+import dev.vulcanlauncher.ui.systemInsets
 import dev.vulcanlauncher.ui.tick
 import dev.vulcanlauncher.ui.withAlpha
 import kotlin.math.pow
@@ -318,9 +319,10 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
             },
             LayoutParams(minOf(resources.displayMetrics.widthPixels, px(460f)), -1, Gravity.CENTER_HORIZONTAL),
         )
-        setOnApplyWindowInsetsListener { _, ins ->
-            topInset = ins.systemWindowInsetTop
-            stage.setPadding(px(28f), 0, px(28f), ins.systemWindowInsetBottom + px(20f))
+        setOnApplyWindowInsetsListener { v, ins ->
+            val s = v.systemInsets(ins)
+            topInset = s.top
+            stage.setPadding(px(28f), 0, px(28f), s.bottom + px(20f))
             post { place(animate = false) }
             ins
         }
