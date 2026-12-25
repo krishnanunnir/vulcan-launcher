@@ -117,7 +117,7 @@
     <string name="set_drawerAnim">Animatie bij openen</string>
     <string name="drawerAnim_slide">Omhoog schuiven</string>
     <string name="drawerAnim_zoom">Zoomen</string>
-    <string name="drawerAnim_fade">Vervaagd</string>
+    <string name="drawerAnim_fade">Vervagen</string>
     <string name="set_drawerInfinite">Oneindig scrollen</string>
     <string name="set_drawerInfinite_info">Ga vanuit de laatste pagina (tab) terug naar het eerste</string>
     <string name="set_drawerIconSize">Grootte iconen</string>
@@ -180,12 +180,12 @@
     <string name="reshape_icon">Icoon opnieuw vormgeven</string>
     <string name="set_autogen">Iconen thematiseren als ze niet in het iconenpakket zitten</string>
     <string name="set_normalize">Grootte van de iconen normaliseren</string>
-    <string name="set_themedIcons">Thematische iconen</string>
-    <string name="set_themedIcons_info">Iconen in één kleur in de kleuren van uw achtergrond, voor apps die er één hebben (Android 13+)</string>
+    <string name="set_themedIcons">Iconen in stijl van thema</string>
+    <string name="set_themedIcons_info">Iconen in de kleur van uw achtergrond, voor apps die een monochroom icoon hebben (Android 13+)</string>
     <string name="set_iconShadow">Schaduw voor iconen</string>
     <string name="set_legacyIcons">Android 7.1-iconen</string>
     <string name="set_legacyIcons_info">Gebruik de oudere vierkante of ronde iconen van apps indien beschikbaar</string>
-    <string name="set_wiggle">Beweeg de iconen tijdens slepen en neerzetten</string>
+    <string name="set_wiggle">De iconen bewegen tijdens slepen en neerzetten</string>
     <string name="wiggle_off_info">Iconen blijven stilstaan</string>
     <string name="wiggle_held">Vastgepakt icoon</string>
     <string name="wiggle_held_info">De afbeelding verandert van vorm tijdens het verslepen</string>
@@ -201,11 +201,11 @@
     <string name="launchAnim_slideleft">Naar links schuiven</string>
     <string name="launchAnim_none">Geen</string>
     <string name="set_accent">Themakleur</string>
-    <string name="set_blur">Vervaag het startscherm achter panelen</string>
+    <string name="set_blur">Het startscherm achter panelen vervagen</string>
     <string name="set_blur_info">Vereist Android 12+</string>
-    <string name="set_popupShortcuts">App-snelkoppelingen in het lang ingedrukt houden van het menu</string>
-    <string name="set_popupNotifications">Meldingen in menu lang indrukken</string>
-    <string name="set_undoBar">Toon ongedaan maken na het verwijderen van een item</string>
+    <string name="set_popupShortcuts">App-snelkoppelingen in het contextmenu</string>
+    <string name="set_popupNotifications">Meldingen in contextmenu</string>
+    <string name="set_undoBar">Ongedaan maken tonen na het verwijderen van een item</string>
     <string name="set_popupStyle">Popup-stijl</string>
     <string name="popupStyle_rounded">Afgerond</string>
     <string name="popupStyle_separate">Losgemaakt</string>
@@ -402,7 +402,7 @@
     <string name="group_dock">Dock</string>
     <string name="group_drawer">App-overzicht</string>
     <string name="group_folders">Mappen</string>
-    <string name="group_look">Kijk &amp; voel</string>
+    <string name="group_look">Uiterlijk</string>
     <string name="group_night">Nachtmodus</string>
     <string name="group_badges">Meldingsbadges</string>
     <string name="group_gestures">Gebaren en invoer</string>
@@ -412,7 +412,7 @@
     <string name="action_app_fallback">app</string>
     <string name="ok">OK</string>
     <string name="cancel">Annuleren</string>
-    <string name="save">Redden</string>
+    <string name="save">Opslaan</string>
     <string name="back">Terug</string>
     <string name="settings">Instellingen</string>
     <string name="cat_home">Raster, dock, labels, scrollen en widgets</string>
@@ -478,7 +478,7 @@
     <string name="persona_bug_hunter_signature">Een scherp oog, een duidelijk rapport en nog één test.</string>
     <string name="persona_refiner">De verfijner</string>
     <string name="persona_refiner_line">Zorgt ervoor dat de kleine dingen goed aanvoelen.</string>
-    <string name="persona_refiner_signature">Vraagt ​​altijd hoe het voelt onder uw duim.</string>
+    <string name="persona_refiner_signature">Vraagt ​​altijd of alles goed aanvoelt.</string>
     <string name="persona_hint">Tik op een bijdrager om hun persona te ontmoeten.</string>
     <string name="persona_close">Dichtbij</string>
     <string name="persona_share">Persona delen</string>
@@ -860,7 +860,7 @@
     <string name="perm_intro">Vulcan gaat nooit online. Deze laten het meer doen, en ze werken allemaal alleen nadat u dit hebt toegestaan ​​in de Android-instellingen.</string>
     <string name="perm_count">%1$d of %2$d toegestaan</string>
     <string name="perm_notifications">Meldingen</string>
-    <string name="perm_notifications_info">Badges en meldingen in het lang ingedrukt houden-menu</string>
+    <string name="perm_notifications_info">Badges en meldingen in het contextmenu</string>
     <string name="perm_accessibility">Toegankelijkheid</string>
     <string name="perm_accessibility_info">Schermvergrendeling, recente apps en het aan/uit-menu via gebaren</string>
     <string name="perm_default">Standaard startscherm-app</string>
@@ -934,8 +934,8 @@
     <string name="review_damaged">Part of this backup is damaged, so some of it stays behind. Check the preview before you import.</string>
     <plurals name="review_tabs"><item quantity="one">Tabblad %1$d</item><item quantity="other">%1$d tabbladen</item></plurals>
     <plurals name="review_gestures"><item quantity="one">%1$d gebaar</item><item quantity="other">%1$d gebaren</item></plurals>
-    <string name="review_comes_over">Komt langs</string>
-    <string name="review_stays_behind">Blijft achter</string>
+    <string name="review_comes_over">Wordt overgenomen</string>
+    <string name="review_stays_behind">Valt weg</string>
     <string name="review_row_home">Startscherm</string>
     <string name="review_where">%1$s, waar ze waren</string>
     <string name="review_row_dock">Dock</string>
@@ -1036,7 +1036,7 @@
     <string name="icon_size_fits">Geeft %1$d dp weer op je %2$d × %3$d raster. Met minder kolommen of rijen, of zonder labels, blijft er ruimte over voor grotere iconen.</string>
     <!-- The same for the dock: 74 dp, 5 columns. -->
     <string name="dock_icon_size_fits">Wordt getoond met %1$d dp in je %2$d-koloms dock. Met minder kolommen blijft er ruimte over voor grotere iconen.</string>
-    <string name="sheet_home_search_bar">Zoekbalk voor thuis</string>
+    <string name="sheet_home_search_bar">Zoekbalk voor startscherm</string>
     <string name="search_bar_off_unused">Wordt niet gebruikt terwijl de zoekbalk is uitgeschakeld</string>
     <string name="indicator_tap_preview">Tik op het voorbeeld om door pagina\'s te bladeren · Pagina %1$d van 3</string>
     <string name="indicator_plain_info">Gelijke stippen; actieve pagina licht op</string>
@@ -1083,14 +1083,14 @@
     <string name="sample_app_maps">Kaarten</string>
     <string name="sample_app_music">Muziek</string>
     <string name="sample_app_clock">Klok</string>
-    <string name="sample_clock_date">ma, 7 dec</string>
-    <string name="sheet_drawer_style">Ladestijl en dekking</string>
+    <string name="sample_clock_date">Ma, 7 dec</string>
+    <string name="sheet_drawer_style">Stijl en dekking</string>
     <string name="sheet_drawer_grid">Raster en iconen</string>
-    <string name="sheet_drawer_search">Lade zoeken</string>
+    <string name="sheet_drawer_search">Zoeken in app-overzicht</string>
     <string name="drawer_opacity_fixed">Op stijl opgelost</string>
     <string name="drawer_fast_scroll_pages">Niet gebruikt op horizontale pagina\'s</string>
     <string name="drawer_arrange_manual_hint">Sleep apps naar de gewenste volgorde</string>
-    <string name="drawer_label_same_as_home">Hetzelfde als thuis</string>
+    <string name="drawer_label_same_as_home">Hetzelfde als startscherm</string>
     <string name="same_as_home_dp">Gelijk aan startscherm · %1$d dp</string>
     <string name="drawer_search_off_unused">Wordt niet gebruikt terwijl de zoekbalk is uitgeschakeld</string>
     <string name="pages_default_summary">Pagina %1$d van %2$d</string>
@@ -1175,8 +1175,8 @@
     <string name="iconPack_active_tag">Actief</string>
     <string name="iconPack_uncovered_short">Onbedekt</string>
     <string name="iconPack_autogen_short">Auto-thema ontdekt</string>
-    <string name="iconPack_autogen_title">Thema blootgelegde iconen</string>
-    <string name="iconPack_autogen_info">Stijlen-apps die dit pakket niet bevat</string>
+    <string name="iconPack_autogen_title">Onbekende iconen stileren</string>
+    <string name="iconPack_autogen_info">Voor apps die niet in dit pakket zijn opgenomen</string>
     <string name="iconPack_autogen_unused">Wordt alleen gebruikt als een aangepast iconenpakket is geselecteerd</string>
     <string name="iconPack_none_installed">Installeer een iconenpakket uit uw app store en het zal hier verschijnen.</string>
     <string name="sec_icon_pack_builtin">Ingebouwd</string>
@@ -1243,7 +1243,7 @@
     <string name="language_system">Systeemstandaard</string>
 
     <!-- Drawer folders nested in tabs (#208) -->
-    <string name="folder_tab">Lade tabblad</string>
+    <string name="folder_tab">Tabblad</string>
     <string name="folder_tab_default">Standaard (%1$s)</string>
     <string name="folder_in_tab">%1$s · %2$s</string>
 
