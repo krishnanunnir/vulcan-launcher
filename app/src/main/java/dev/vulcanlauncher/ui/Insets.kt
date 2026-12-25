@@ -87,7 +87,18 @@ fun resolveInsets(raw: RawInsets, statusHidden: Boolean = false): SystemInsets {
 /** [ins] (a listener's, or this view's window's) as [RawInsets]: the only place that reads the platform's. */
 @Suppress("DEPRECATION")
 fun View.readInsets(ins: WindowInsets): RawInsets {
-    val cutout = if (Build.VERSION.SDK_INT >= 28) ins.displayCutout else null
+    var cutoutLeft = 0
+    var cutoutTop = 0
+    var cutoutRight = 0
+    var cutoutBottom = 0
+    if (Build.VERSION.SDK_INT >= 28) {
+        ins.displayCutout?.let { c ->
+            cutoutLeft = c.safeInsetLeft
+            cutoutTop = c.safeInsetTop
+            cutoutRight = c.safeInsetRight
+            cutoutBottom = c.safeInsetBottom
+        }
+    }
     val multiWindow = (context as? android.app.Activity)?.isInMultiWindowMode == true
     if (Build.VERSION.SDK_INT >= 30) {
         val bars = ins.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars())
@@ -98,10 +109,10 @@ fun View.readInsets(ins: WindowInsets): RawInsets {
             top = bars.top,
             right = bars.right,
             bottom = bars.bottom,
-            cutoutLeft = cutout?.safeInsetLeft ?: 0,
-            cutoutTop = cutout?.safeInsetTop ?: 0,
-            cutoutRight = cutout?.safeInsetRight ?: 0,
-            cutoutBottom = cutout?.safeInsetBottom ?: 0,
+            cutoutLeft = cutoutLeft,
+            cutoutTop = cutoutTop,
+            cutoutRight = cutoutRight,
+            cutoutBottom = cutoutBottom,
             ime = ins.getInsets(WindowInsets.Type.ime()).bottom,
             multiWindow = multiWindow,
             gestureLeft = gestures.left,
@@ -116,10 +127,10 @@ fun View.readInsets(ins: WindowInsets): RawInsets {
         top = ins.systemWindowInsetTop,
         right = ins.systemWindowInsetRight,
         bottom = ins.systemWindowInsetBottom,
-        cutoutLeft = cutout?.safeInsetLeft ?: 0,
-        cutoutTop = cutout?.safeInsetTop ?: 0,
-        cutoutRight = cutout?.safeInsetRight ?: 0,
-        cutoutBottom = cutout?.safeInsetBottom ?: 0,
+        cutoutLeft = cutoutLeft,
+        cutoutTop = cutoutTop,
+        cutoutRight = cutoutRight,
+        cutoutBottom = cutoutBottom,
         stableBottom = ins.stableInsetBottom,
         windowStableBottom = rootWindowInsets?.stableInsetBottom,
         multiWindow = multiWindow,

@@ -69,7 +69,7 @@ class Badges(private val a: MainActivity) {
 
     /** The newest message's sender's picture, in a MessagingStyle chat. */
     private fun sender(n: Notification): android.graphics.drawable.Icon? {
-        if (Build.VERSION.SDK_INT < 28) return null
+        if (Build.VERSION.SDK_INT < 30) return null
         val raw = n.extras?.getParcelableArray(Notification.EXTRA_MESSAGES) ?: return null
         return Notification.MessagingStyle.Message.getMessagesFromBundleArray(raw).asReversed().firstNotNullOfOrNull {
             it.senderPerson?.icon
