@@ -475,21 +475,43 @@ private class ReachPanel(
 
     fun animateEnter() {
         if (!animOn) return
+        plate.animate().cancel()
+        reticleView.animate().cancel()
         plate.alpha = 0f
         plate.translationY = 18 * dp
         plate.scaleX = 0.94f
         plate.scaleY = 0.94f
-        plate
-            .animate()
-            .alpha(1f)
-            .translationY(0f)
-            .scaleX(1f)
-            .scaleY(1f)
-            .setDuration(170)
-            .setInterpolator(DecelerateInterpolator())
-            .start()
         reticleView.alpha = 0f
-        reticleView.animate().alpha(1f).setDuration(140).start()
+        // Start after the first layout pass so positionPlate() never races with ViewPropertyAnimator, and pin exact
+        // final values in withEndAction so dropped frames never leave the Braun housing translucent.
+        a.afterLayout(this) {
+            if (!isAttachedToWindow) return@afterLayout
+            plate
+                .animate()
+                .alpha(1f)
+                .translationY(0f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(170)
+                .setInterpolator(DecelerateInterpolator())
+                .withEndAction {
+                    plate.alpha = 1f
+                    plate.translationY = 0f
+                    plate.scaleX = 1f
+                    plate.scaleY = 1f
+                    plate.invalidate()
+                }
+                .start()
+            reticleView
+                .animate()
+                .alpha(1f)
+                .setDuration(140)
+                .withEndAction {
+                    reticleView.alpha = 1f
+                    reticleView.invalidate()
+                }
+                .start()
+        }
     }
 
     fun animateExit(done: () -> Unit) {
@@ -1369,10 +1391,11 @@ private class ReachPanel(
 
     private fun stepPage(dir: Int) {
         if (mode == ReachMode.FOLDER) {
-            val folder = openFolder ?: return
+            if (openFolder == null) return
             val next = reachStepPage(openFolderPage, dir, folderLayout.pageCount, infinite = false)
             if (next != openFolderPage) {
                 openFolderPage = next
+                activeSlot = null
                 tick()
                 rebuildModel(selectDefault = !continuousGlide)
             }
@@ -1381,6 +1404,7 @@ private class ReachPanel(
         if (a.pages.size <= 1) return
         val next = reachStepPage(a.workspace.current, dir, a.pages.size, a.workspace.infinite)
         if (next != a.workspace.current) {
+            activeSlot = null
             tick()
             a.workspace.snapTo(next, animate = animOn)
             rebuildModel(selectDefault = !continuousGlide)
@@ -1392,6 +1416,7 @@ private class ReachPanel(
             val safe = target.coerceIn(0, maxOf(0, folderLayout.pageCount - 1))
             if (safe != openFolderPage) {
                 openFolderPage = safe
+                activeSlot = null
                 tick()
                 rebuildModel(selectDefault = true)
             }
@@ -1399,6 +1424,7 @@ private class ReachPanel(
         }
         val safe = target.coerceIn(0, maxOf(0, a.pages.size - 1))
         if (safe != a.workspace.current) {
+            activeSlot = null
             tick()
             a.workspace.snapTo(safe, animate = animOn)
             rebuildModel(selectDefault = true)
@@ -1477,7 +1503,7 @@ private class ReachPanel(
                 style = Paint.Style.STROKE
                 strokeCap = Paint.Cap.ROUND
                 strokeJoin = Paint.Join.ROUND
-                color = 0x88000000.toInt()
+                color = 0xA6000000.toInt()
             }
         private val signalPaint =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {

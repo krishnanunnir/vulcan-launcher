@@ -1439,8 +1439,8 @@
     <string name="reach_open_target">Open %1$s</string>
     <string name="reach_item_menu">More options</string>
     <plurals name="reach_folder_apps">
-        <item quantity="one">%1$d app · Tap or hold to open</item>
-        <item quantity="other">%1$d apps · Tap or hold to open</item>
+        <item quantity="one">%1$d app · Tap to open</item>
+        <item quantity="other">%1$d apps · Tap to open</item>
     </plurals>
     <plurals name="reach_unread_count">
         <item quantity="one">%1$d unread notification</item>
