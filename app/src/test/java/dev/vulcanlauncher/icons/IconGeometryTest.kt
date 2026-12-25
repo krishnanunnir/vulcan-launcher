@@ -39,6 +39,19 @@ class IconGeometryTest {
         assertNull(badgeKeyProfile(""))
     }
 
+    @Test
+    fun profileBadgeFollowsRtlAndClearsNotificationDot() {
+        // LTR: bottom-right by default, shifts to bottom-left only while an active badge occupies bottom-right.
+        assertEquals(false, profileBadgeOnLeft(rtl = false, hasBadge = false, badgePos = "bottomRight"))
+        assertEquals(true, profileBadgeOnLeft(rtl = false, hasBadge = true, badgePos = "bottomRight"))
+        assertEquals(false, profileBadgeOnLeft(rtl = false, hasBadge = true, badgePos = "topRight"))
+        assertEquals(false, profileBadgeOnLeft(rtl = false, hasBadge = true, badgePos = "bottomLeft"))
+        // RTL: bottom-left by default, shifts to bottom-right only while an active badge occupies bottom-left.
+        assertEquals(true, profileBadgeOnLeft(rtl = true, hasBadge = false, badgePos = "bottomLeft"))
+        assertEquals(false, profileBadgeOnLeft(rtl = true, hasBadge = true, badgePos = "bottomLeft"))
+        assertEquals(true, profileBadgeOnLeft(rtl = true, hasBadge = true, badgePos = "bottomRight"))
+    }
+
     /**
      * Android's badged icons shrink the icon to fit the badge inside it (#320) and hide that it is adaptive: icons load
      * plain and IconImage draws the profile badge over them.

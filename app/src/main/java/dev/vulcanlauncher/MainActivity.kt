@@ -2009,7 +2009,7 @@ class MainActivity : VulcanActivity() {
             if (item.folder) item.children.joinToString("|") { repo.badgeKey(it.pkg, it.user) }
             else repo.badgeKey(item.pkg, item.user)
         return IconView(this, label, icon, style, badge, key).apply {
-            contentDescription = label.ifEmpty { if (item.folder) getString(R.string.folder) else label }
+            if (label.isEmpty() && item.folder) contentDescription = getString(R.string.folder)
             setOnClickListener { open(item, it) }
             onSwipe =
                 when {

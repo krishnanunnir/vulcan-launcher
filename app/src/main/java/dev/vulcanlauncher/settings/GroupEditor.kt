@@ -139,7 +139,11 @@ fun VulcanActivity.appSwitches(
                             )
                     }
                 return listItem(
-                        home.repo.icon(app),
+                        dev.vulcanlauncher.icons.withProfileBadge(
+                            this@appSwitches,
+                            home.repo.icon(app),
+                            home.repo.badgeKey(app.pkg, app.serial),
+                        ),
                         if (home.repo.spaces.isWork(app)) getString(R.string.work_app, home.repo.label(app))
                         else home.repo.label(app),
                         others[app.key]?.let { getString(R.string.in_groups, it.joinToString()) },
@@ -312,7 +316,7 @@ fun VulcanActivity.arrangeApps(
             a11yLabel = getString(R.string.a11y_folder_item, label)
             icon = drawerFolderIcon(g)
         }
-        iv = IconView(this, label, icon, iconStyle, offBadges, "")
+        iv = IconView(this, label, icon, iconStyle, offBadges, app?.let { home.repo.badgeKey(it.pkg, it.serial) } ?: "")
         if (listMode) {
             LinearLayout(this).apply {
                 gravity = Gravity.CENTER_VERTICAL
@@ -1036,7 +1040,15 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
     val cells =
         previewSlice(home.drawer.homeList(), { it is Drawer.Entry.FolderE }, 4, 2).mapNotNull {
             when (it) {
-                is Drawer.Entry.AppE -> Cell(home.repo.label(it.app), home.repo.icon(it.app))
+                is Drawer.Entry.AppE ->
+                    Cell(
+                        home.repo.label(it.app),
+                        dev.vulcanlauncher.icons.withProfileBadge(
+                            this,
+                            home.repo.icon(it.app),
+                            home.repo.badgeKey(it.app.pkg, it.app.serial),
+                        ),
+                    )
                 is Drawer.Entry.FolderE -> Cell(it.group.name, groupIcon(it.group.apps))
                 else -> null
             }
@@ -1600,7 +1612,15 @@ fun VulcanActivity.deleteGroup(g: Group) {
                 .take(6)
                 .forEach { app ->
                     addView(
-                        ImageView(context).apply { setImageDrawable(home.repo.icon(app)) },
+                        ImageView(context).apply {
+                            setImageDrawable(
+                                dev.vulcanlauncher.icons.withProfileBadge(
+                                    context,
+                                    home.repo.icon(app),
+                                    home.repo.badgeKey(app.pkg, app.serial),
+                                ),
+                            )
+                        },
                         LinearLayout.LayoutParams((28 * dp).toInt(), (28 * dp).toInt()).apply {
                             marginEnd = (6 * dp).toInt()
                         },

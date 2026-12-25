@@ -332,8 +332,11 @@ abstract class VulcanActivity : Activity() {
         this@VulcanActivity.pickList(
             title,
             list.map {
-                repo.icon(it) to
-                    if (repo.spaces.isWork(it)) getString(R.string.work_app, repo.label(it)) else repo.label(it)
+                dev.vulcanlauncher.icons.withProfileBadge(
+                    this@VulcanActivity,
+                    repo.icon(it),
+                    repo.badgeKey(it.pkg, it.serial),
+                ) to if (repo.spaces.isWork(it)) getString(R.string.work_app, repo.label(it)) else repo.label(it)
             },
             appIcon = true,
         ) {

@@ -283,9 +283,10 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
         icon.setBounds(l, t, l + s, t + s)
         if (swayX == 0f && swayY == 0f) icon.draw(canvas) else drawSwayed(canvas, l, t, s)
         profile?.let {
-            // Bottom right, as Android puts it, or bottom left when the notification badge sits there.
             val b = (s * 0.4f).toInt()
-            val x = if (badgeStyle.style != BadgeMode.OFF && badgeStyle.pos == "bottomRight") l else l + s - b
+            val hasBadge = badgeCount > 0 && badgeStyle.style != BadgeMode.OFF
+            val onLeft = profileBadgeOnLeft(layoutDirection == LAYOUT_DIRECTION_RTL, hasBadge, badgeStyle.pos)
+            val x = if (onLeft) l else l + s - b
             it.setBounds(x, t + s - b, x + b, t + s)
             it.draw(canvas)
         }
@@ -611,7 +612,7 @@ class IconView(
     init {
         orientation = if (style.horizontal) HORIZONTAL else VERTICAL
         gravity = if (style.horizontal) Gravity.CENTER_VERTICAL else Gravity.CENTER
-        contentDescription = label
+        contentDescription = profileLabel(context, label, badgeKey)
         clipChildren = false // the badge pokes past the icon's corner
         addView(image, LayoutParams(sizePx, sizePx))
         text?.let { addView(it) }
@@ -653,7 +654,7 @@ class IconView(
         if (image.scaleX != 1f) image.scaleX = 1f
         if (image.scaleY != 1f) image.scaleY = 1f
         text?.let { if (it.text != label) it.text = label }
-        contentDescription = label
+        contentDescription = profileLabel(context, label, badgeKey)
         image.icon = icon
         this.badgeKey = badgeKey
         image.profile = profileBadge(context, badgeKey)
@@ -701,14 +702,22 @@ class IconView(
     }
 }
 
-/** Each profile's badge by serial, shared by every icon in it (UI thread). */
-private val profileBadges = HashMap<Long, Drawable?>()
+/**
+ * Whether the profile badge sits at the bottom-left corner of an icon: bottom-end by default (right in LTR, left in
+ * RTL), flipped to the opposite bottom corner when an active notification badge occupies that corner (#320).
+ */
+fun profileBadgeOnLeft(rtl: Boolean, hasBadge: Boolean, badgePos: String): Boolean =
+    if (rtl) !(hasBadge && badgePos == "bottomLeft") else (hasBadge && badgePos == "bottomRight")
+
+/** Each profile's badge by `(serial, densityDpi)`, shared by every icon in it (UI thread). */
+private val profileBadges = HashMap<Pair<Long, Int>, Drawable?>()
 
 /** The badge of the profile [badgeKey] names ([badgeKeyProfile]), null for the user's own. */
 private fun profileBadge(context: Context, badgeKey: String): Drawable? {
     val serial = badgeKeyProfile(badgeKey) ?: return null
-    if (serial !in profileBadges)
-        profileBadges[serial] =
+    val key = serial to context.resources.displayMetrics.densityDpi
+    if (key !in profileBadges)
+        profileBadges[key] =
             context.getSystemService(android.os.UserManager::class.java).getUserForSerialNumber(serial)?.let { user ->
                 // The badge alone: Android draws it into a blank square's bitmap, filling it.
                 val n = 128
@@ -724,5 +733,50 @@ private fun profileBadge(context: Context, badgeKey: String): Drawable? {
                     0,
                 )
             }
-    return profileBadges[serial]
+    return profileBadges[key]
+}
+
+/** TalkBack label badged for [badgeKey]'s profile (e.g. "Work Chrome"), or [label] for the user's own profile. */
+private fun profileLabel(context: Context, label: CharSequence, badgeKey: String): CharSequence {
+    if (label.isEmpty()) return label
+    val serial = badgeKeyProfile(badgeKey) ?: return label
+    val user =
+        context.getSystemService(android.os.UserManager::class.java).getUserForSerialNumber(serial) ?: return label
+    return runCatching { context.packageManager.getUserBadgedLabel(label, user) }.getOrDefault(label)
+}
+
+/**
+ * Draws [icon] with [badgeKey]'s profile badge over its bottom-end corner, for surfaces outside [IconView] (widget
+ * picker headers, app pickers, edit previews, #320). Returns [icon] unchanged for the user's own profile.
+ */
+fun withProfileBadge(context: Context, icon: Drawable, badgeKey: String): Drawable {
+    val badge = profileBadge(context, badgeKey) ?: return icon
+    val rtl = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+    return object : Drawable() {
+        override fun draw(canvas: Canvas) {
+            val b = bounds
+            val s = minOf(b.width(), b.height())
+            if (s <= 0) return
+            icon.bounds = b
+            icon.draw(canvas)
+            val size = (s * 0.4f).toInt()
+            val x = if (rtl) b.left else b.right - size
+            badge.setBounds(x, b.bottom - size, x + size, b.bottom)
+            badge.draw(canvas)
+        }
+
+        override fun getIntrinsicWidth() = icon.intrinsicWidth
+
+        override fun getIntrinsicHeight() = icon.intrinsicHeight
+
+        override fun setAlpha(alpha: Int) {
+            icon.alpha = alpha
+        }
+
+        override fun setColorFilter(filter: android.graphics.ColorFilter?) {
+            icon.colorFilter = filter
+        }
+
+        @Deprecated("Required override") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+    }
 }

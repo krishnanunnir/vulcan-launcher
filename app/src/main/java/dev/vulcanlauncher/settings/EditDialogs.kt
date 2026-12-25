@@ -328,7 +328,13 @@ fun MainActivity.editApp(app: App) {
             badge = badgeOn(app.key),
         ),
         app.info.label.toString(),
-        { ic -> icons.get(app.pkg, app.cls, ic, older = { repo.older(app) }) { app.info.getIcon(0) } },
+        { ic ->
+            dev.vulcanlauncher.icons.withProfileBadge(
+                this,
+                icons.get(app.pkg, app.cls, ic, older = { repo.older(app) }) { app.info.getIcon(0) },
+                repo.badgeKey(app.pkg, app.serial),
+            )
+        },
         pkg = app.pkg,
     ) { e ->
         synchronized(repo.customs) {

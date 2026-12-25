@@ -944,7 +944,12 @@ class HomeMenus(private val a: MainActivity) {
                                 summaries = named.map { it.first.name.substringAfterLast('.').substringAfterLast('$') },
                                 search = true,
                                 keys = named.map { it.first.name },
-                                headerIcon = a.repo.icon(app),
+                                headerIcon =
+                                    dev.vulcanlauncher.icons.withProfileBadge(
+                                        a,
+                                        a.repo.icon(app),
+                                        a.repo.badgeKey(app.pkg, app.serial),
+                                    ),
                                 count = { n ->
                                     if (n == rows.size) a.resources.getQuantityString(R.plurals.screens, n, n)
                                     else
