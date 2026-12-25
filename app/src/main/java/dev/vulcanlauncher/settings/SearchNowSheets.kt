@@ -199,7 +199,7 @@ private fun SettingsActivity.hiddenMediaRow(enabled: Boolean): View? {
     }
     val footer = text(getString(R.string.now_media_hidden_info), 13f, m3.onSurfaceVariant)
     return wrappingChipsRow(getString(R.string.now_media_hidden), names, -1, enabled, footer) { i ->
-        store.data.edit().putString(NOW_MEDIA_HIDDEN, (hidden - hidden[i]).joinToString(",")).apply()
+        store.edit { data.putString(NOW_MEDIA_HIDDEN, (hidden - hidden[i]).joinToString(",")) }
         refresh()
     }
 }

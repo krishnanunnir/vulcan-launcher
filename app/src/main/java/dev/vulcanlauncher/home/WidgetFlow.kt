@@ -22,13 +22,14 @@ import dev.vulcanlauncher.R
 import dev.vulcanlauncher.importer.RESTORING_WIDGETS
 import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.Item
-import dev.vulcanlauncher.model.editLayout
+import dev.vulcanlauncher.model.fillSlot
 import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.model.itemsFromJson
 import dev.vulcanlauncher.model.itemsToJson
 import dev.vulcanlauncher.model.labelOrder
 import dev.vulcanlauncher.model.matchScore
 import dev.vulcanlauncher.model.restoredWidgets
+import dev.vulcanlauncher.model.spots
 import dev.vulcanlauncher.model.withWidgets
 import dev.vulcanlauncher.ui.legend
 import dev.vulcanlauncher.ui.listItem
@@ -65,15 +66,14 @@ class WidgetFlow(private val a: MainActivity) {
     var pendingWidget: Pair<Int, AppWidgetProviderInfo>? = null
         set(v) {
             field = v
-            a.store.data
-                .edit()
-                .putString(
+            a.store.edit {
+                data.putString(
                     "pendingWidget",
                     v?.let {
                         "${it.first} ${it.second.provider.flattenToString()} ${a.um.getSerialNumberForUser(it.second.profile)}"
                     } ?: "",
                 )
-                .apply()
+            }
         }
 
     /** Kept across render(), so a widget isn't inflated again (and reset) whenever any item changes. */
@@ -239,18 +239,24 @@ class WidgetFlow(private val a: MainActivity) {
     /** Which widget of each stack shows, by the stack's first widget id; back to the first after a restart. */
     private val stackShown = HashMap<Int, Int>()
 
-    /** The widget a stack shows now (a lone widget's own). */
-    fun shownWidget(item: Item) = item.widgetIds.getOrElse(stackShown[item.widgetId] ?: 0) { item.widgetId }
+    /** The widget a stack shows now (a lone widget's own), or -1 while it shows a spot to add one again. */
+    fun shownWidget(item: Item) =
+        (listOf(item) + item.children).getOrNull(stackShown[item.widgetId] ?: 0)?.widgetId ?: item.widgetId
 
+    /** A widget's stack, or a restored stack's spots (see [restoredWidgets]), one shown at a time. */
     fun stackView(item: Item): View? {
         val shown =
-            item.widgetIds.mapNotNull { id ->
-                widgetView(Item(0, 0, 0, widgetId = id, pad = item.pad, tint = item.tint))?.let { id to it }
+            (listOf(item) + item.children).withIndex().mapNotNull { (n, e) ->
+                when {
+                    e.isWidgetSlot ->
+                        widgetSlotView(e.copy(page = item.page, x = item.x, y = item.y, w = item.w, h = item.h))
+                    else -> widgetView(Item(0, 0, 0, widgetId = e.widgetId, pad = item.pad, tint = item.tint))
+                }?.let { n to it }
             }
         if (shown.size < 2) return shown.firstOrNull()?.second
-        val start = shown.indexOfFirst { it.first == shownWidget(item) }.coerceAtLeast(0)
-        return WidgetStack(a, shown.map { it.second }, start, a.looks.color("labelColor")) {
-            stackShown[item.widgetId] = item.widgetIds.indexOf(shown[it].first)
+        val start = if (item.isWidget) shown.indexOfFirst { it.first == (stackShown[item.widgetId] ?: 0) } else 0
+        return WidgetStack(a, shown.map { it.second }, start.coerceAtLeast(0), a.looks.color("labelColor")) {
+            if (item.isWidget) stackShown[item.widgetId] = shown[it].first
         }
     }
 
@@ -268,7 +274,7 @@ class WidgetFlow(private val a: MainActivity) {
 
     /** Takes the shown widget out of its stack to the first free spot (this page first), as a widget of its own. */
     fun unstack(item: Item) {
-        val id = shownWidget(item)
+        val id = shownWidget(item).takeIf { it != -1 } ?: return // a spot stays in its stack
         val cols = a.looks.cols * a.sub
         val rows = a.looks.rows * a.sub
         // A dock stack counts whole dock columns: on home it takes sub-cells.
@@ -301,7 +307,7 @@ class WidgetFlow(private val a: MainActivity) {
             widgetFrames.remove(old)
             a.host.deleteAppWidgetId(old)
         }
-        a.store.data.edit().apply { if (id > 0) putInt(SEARCH_WIDGET_ID, id) else remove(SEARCH_WIDGET_ID) }.apply()
+        a.store.edit { data.apply { if (id > 0) putInt(SEARCH_WIDGET_ID, id) else remove(SEARCH_WIDGET_ID) } }
         a.rebuild()
     }
 
@@ -336,11 +342,7 @@ class WidgetFlow(private val a: MainActivity) {
             else if (a.store.data.getBoolean("widgetToNow", false)) WidgetTarget.NOW else WidgetTarget.HOME
         }
         set(v) {
-            a.store.data
-                .edit()
-                .putString("widgetTarget", v.key)
-                .putBoolean("widgetToNow", v == WidgetTarget.NOW)
-                .apply()
+            a.store.edit { data.putString("widgetTarget", v.key).putBoolean("widgetToNow", v == WidgetTarget.NOW) }
         }
 
     /**
@@ -679,7 +681,7 @@ class WidgetFlow(private val a: MainActivity) {
                 .takeIf { it.isNotEmpty() }
                 ?.let { runCatching { itemsFromJson(it).firstOrNull() }.getOrNull() }
         set(v) {
-            a.store.data.edit().putString("pendingSlot", v?.let { itemsToJson(listOf(it)) } ?: "").apply()
+            a.store.edit { data.putString("pendingSlot", v?.let { itemsToJson(listOf(it)) } ?: "") }
         }
 
     /** Puts a new widget from the same provider into an imported widget's spot. */
@@ -701,13 +703,13 @@ class WidgetFlow(private val a: MainActivity) {
      */
     fun restoreNextWidget() {
         if (!a.store.data.getBoolean(RESTORING_WIDGETS, false)) return
-        val next = a.items.firstOrNull { it.isWidgetSlot && slotKey(it) !in skippedSlots && slotProvider(it) != null }
+        val next = a.items.flatMap { it.spots }.firstOrNull { slotKey(it) !in skippedSlots && slotProvider(it) != null }
         if (next != null) {
             restoreWidget(next)
             return
         }
         skippedSlots.clear()
-        a.store.data.edit().remove(RESTORING_WIDGETS).apply()
+        a.store.edit { data.remove(RESTORING_WIDGETS) }
         a.refreshWelcome()
     }
 
@@ -729,7 +731,7 @@ class WidgetFlow(private val a: MainActivity) {
      */
     private val skippedSlots = HashSet<String>()
 
-    private fun slotKey(slot: Item) = "${slot.page} ${slot.x} ${slot.y}"
+    private fun slotKey(slot: Item) = "${slot.page} ${slot.x} ${slot.y} ${slot.pkg}/${slot.cls} ${slot.user}"
 
     /** Backed out of a widget's setup screen: drop that widget, keep its spot, and go on to the next one. */
     fun skipWidget() {
@@ -823,13 +825,11 @@ class WidgetFlow(private val a: MainActivity) {
         }
         pendingSlot?.let { slot ->
             pendingSlot = null
-            val i = a.items.indexOfFirst { it.isWidgetSlot && it.page == slot.page && it.x == slot.x && it.y == slot.y }
-            if (i < 0) a.host.deleteAppWidgetId(id)
-            else
-                a.replace(
-                    i,
-                    Item(slot.page, slot.x, slot.y, slot.w, slot.h, widgetId = id, pad = slot.pad, tint = slot.tint),
-                )
+            val i =
+                a.items.indexOfFirst {
+                    it.page == slot.page && it.x == slot.x && it.y == slot.y && it.fillSlot(slot, id) != null
+                }
+            if (i < 0) a.host.deleteAppWidgetId(id) else a.replace(i, a.items[i].fillSlot(slot, id)!!)
             restoreNextWidget()
             return
         }
@@ -854,7 +854,7 @@ class WidgetFlow(private val a: MainActivity) {
         pendingWidget?.let { a.host.deleteAppWidgetId(it.first) }
         pendingWidget = null
         pendingSlot = null
-        a.store.data.edit().remove(RESTORING_WIDGETS).apply()
+        a.store.edit { data.remove(RESTORING_WIDGETS) }
         a.refreshWelcome()
     }
 
@@ -901,39 +901,6 @@ class WidgetFlow(private val a: MainActivity) {
                 a.replace(at, item.copy(w = w, h = h))
             }
             .show()
-    }
-
-    /**
-     * After a restore: widget IDs belong to the install that made them. The ones this install doesn't own (another
-     * phone's, or freed by an import or reset since) become spots that add the same widget again, when its app is
-     * installed.
-     */
-    fun dropForeignWidgets() {
-        val s = a.looks.sub // the restored setting; load converts the restored layout to it
-        val providerOf: (Int) -> String? = {
-            a.awm.getAppWidgetInfo(it)?.provider?.let { p -> "${p.packageName}/${p.className}" }
-        }
-        a.store.editLayout(s) { l ->
-            l.copy(items = restoredWidgets(l.items, providerOf) { slotProvider(it) != null })
-        }
-        val homeWidgetIds = a.store.load(s).items.flatMap { it.widgetIds }.toSet()
-        val cards = a.nowCards()
-        val keptCards = cards.filter { c ->
-            if (!c.isWidget) true
-            else {
-                val live = providerOf(c.widgetId)
-                live != null &&
-                    c.pkg.isNotEmpty() &&
-                    c.cls.isNotEmpty() &&
-                    live == "${c.pkg}/${c.cls}" &&
-                    c.widgetId !in homeWidgetIds
-            }
-        }
-        if (keptCards.size != cards.size) a.saveNowCards(keptCards)
-        val searchId = searchBarWidgetId
-        if (searchId > 0 && (providerOf(searchId) == null || searchId in homeWidgetIds)) {
-            a.store.data.edit().remove(SEARCH_WIDGET_ID).apply()
-        }
     }
 }
 

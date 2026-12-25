@@ -1478,4 +1478,12 @@ class LauncherImportTest {
         assertEquals("defaultPage" to "0", novaDefaultPage("0", emptyMap()))
         for (bad in listOf(null, "", "x", "-1")) assertEquals(null, novaDefaultPage(bad, pages))
     }
+
+    @Test
+    fun aDamagedOctopiDrawerFailsTheImport() {
+        // Before, it read as a drawer with nothing hidden and no names, and the import went on without them.
+        assertThrows(org.json.JSONException::class.java) {
+            jsonTablesDrawer(mapOf("DrawerItem" to """[{"componentName":"com.c/com.c.Cal","hid""")) { 0L }
+        }
+    }
 }

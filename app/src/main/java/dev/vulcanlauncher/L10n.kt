@@ -17,6 +17,7 @@ import android.os.LocaleList
 import android.util.AttributeSet
 import android.util.DisplayMetrics
 import android.util.TypedValue
+import dev.vulcanlauncher.model.editSaved
 import java.io.BufferedInputStream
 import java.io.DataInputStream
 import java.io.InputStream
@@ -155,11 +156,7 @@ object L10n {
         }
         legacyTag = clean
         legacyTagLoaded = true
-        context
-            .getSharedPreferences("data", Context.MODE_PRIVATE)
-            .edit()
-            .apply { if (clean == null) remove(PREF_LANGUAGE) else putString(PREF_LANGUAGE, clean) }
-            .apply()
+        context.editSaved { if (clean == null) data.remove(PREF_LANGUAGE) else data.putString(PREF_LANGUAGE, clean) }
     }
 
     /** Every bundled language tag ("en" first, then sorted BCP-47 tags from `assets/l10n/index`). */

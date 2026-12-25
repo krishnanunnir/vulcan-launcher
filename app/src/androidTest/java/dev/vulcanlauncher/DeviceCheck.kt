@@ -28,7 +28,7 @@ import kotlin.math.sin
  * -e check homestate for overlays across rebuilds, -e check touch for who owns each touch, -e check drawercells for the
  * drawer's cell size through a search) Disposable emulator only: -e check issues / openissues [-e cases '#33,#34']
  * (issue audits), -e check persona, -e check iconcache for app switches and pressure during disk warmup, -e check
- * review for the 0.36 review fixes.
+ * review for the 0.36 review fixes, -e check writepath for saved state's one write path.
  */
 class DeviceCheck : Instrumentation() {
     private var mode = "gestures"
@@ -308,13 +308,14 @@ class DeviceCheck : Instrumentation() {
     override fun onStart() {
         // These replace home, wipe settings or uninstall apps: never on a phone someone uses.
         val emulator = Build.HARDWARE == "ranchu" || Build.HARDWARE == "goldfish"
-        if (mode in setOf("review", "issues", "openissues", "persona", "pages") && !emulator)
+        if (mode in setOf("review", "issues", "openissues", "persona", "pages", "writepath") && !emulator)
             return finish(1, Bundle().apply { putString("stream", "-e check $mode runs on an emulator only\n") })
         if (mode == "iconbench") return iconBench()
         if (mode == "iconcache") return iconCacheCheck()
         if (mode == "openissues") return OpenIssueAuditCheck(this, issueCases).run()
         if (mode == "persona") return PersonaCheck(this).run()
         if (mode == "issues") return IssueReproCheck(this, issueCases).run()
+        if (mode == "writepath") return WritePathCheck(this).run()
         if (mode == "import") return importCheck()
         if (mode == "importer") return importerCheck()
         if (mode == "readable") return readableCheck()

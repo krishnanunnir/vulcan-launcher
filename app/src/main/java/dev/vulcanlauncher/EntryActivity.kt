@@ -57,13 +57,16 @@ class EntryActivity : Activity() {
 
         /**
          * Cleans up leftover `cache/backup-open/` copies once per cold process start (e.g. after process death while a
-         * restore confirmation was showing), preserving any file currently queued in [pending].
+         * restore confirmation was showing). Only copies older than this process: one made since may already have been
+         * handed on ([take]) and still be read.
          */
         fun clearStaleOnStart(context: Context) {
             if (!clearedOnStart.compareAndSet(false, true)) return
-            val keep = pending?.file
+            val started =
+                System.currentTimeMillis() -
+                    (android.os.SystemClock.uptimeMillis() - android.os.Process.getStartUptimeMillis())
             val d = File(context.cacheDir, "backup-open")
-            if (d.isFile) d.delete() else d.listFiles()?.forEach { if (it.name != keep) it.delete() }
+            if (d.isFile) d.delete() else d.listFiles()?.forEach { if (it.lastModified() < started) it.delete() }
         }
     }
 

@@ -435,13 +435,13 @@ fun VulcanActivity.saveGroups(saved: List<Group>, renamed: Pair<String, String>?
     val newAt = workAtAfter(tabs(store.groups()), tabs(groups), at)
     val order = store.strings("drawerOrder").toList()
     val newOrder = foldersInOrder(order, groups, renamed)
-    store.data
-        .edit()
-        .putString("groups", groupsToJson(groups))
-        .apply { if (newAt != at) putInt(WORK_AT, newAt) }
-        .apply { if (newOrder != order) putString("drawerOrder", org.json.JSONArray(newOrder).toString()) }
-        .apply { if (groups.none { it.type == GroupType.TAB && !it.hidden }) remove(ALL_HIDDEN) }
-        .apply()
+    store.edit {
+        data
+            .putString("groups", groupsToJson(groups))
+            .apply { if (newAt != at) putInt(WORK_AT, newAt) }
+            .apply { if (newOrder != order) putString("drawerOrder", org.json.JSONArray(newOrder).toString()) }
+            .apply { if (groups.none { it.type == GroupType.TAB && !it.hidden }) remove(ALL_HIDDEN) }
+    }
     home.drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
     (this as? SettingsActivity)?.takeIf { it.page == TABS_GROUP || it.page == DRAWER_FOLDERS }?.refresh()
 }
@@ -939,7 +939,7 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
                 {
                     if (allShown && !hasVisibleTab) toast(getString(R.string.tab_all_needs_tab))
                     else {
-                        store.data.edit().putBoolean(ALL_HIDDEN, allShown).apply()
+                        store.edit { data.putBoolean(ALL_HIDDEN, allShown) }
                         home.drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
                         refresh()
                     }
@@ -970,7 +970,7 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
                 null,
                 workShown,
                 {
-                    store.data.edit().putBoolean(WORK_HIDDEN, workShown).apply()
+                    store.edit { data.putBoolean(WORK_HIDDEN, workShown) }
                     home.drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
                     refresh()
                 },
@@ -1004,7 +1004,7 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
             else
                 moveWithWork(now.filter { it.type == GroupType.TAB }.map { it.name }, workAt, from, to).let {
                     (order, at) ->
-                    store.data.edit().putInt(WORK_AT, at).apply()
+                    store.edit { data.putInt(WORK_AT, at) }
                     saveGroups(withTabOrder(now, order))
                 }
         }
@@ -1550,7 +1550,7 @@ fun VulcanActivity.editAllTab() {
     if (!allHidden && hasVisibleTab)
         rows.addView(
             listItem(symbol("hide"), getString(R.string.tab_all_hide), getString(R.string.tab_all_hide_info)) {
-                store.data.edit().putBoolean(ALL_HIDDEN, true).apply()
+                store.edit { data.putBoolean(ALL_HIDDEN, true) }
                 d.dismiss()
             },
         )
@@ -1575,13 +1575,12 @@ fun VulcanActivity.editAllTab() {
     d.setOnDismissListener {
         if (isDestroyed) return@setOnDismissListener
         val typed = name.text.toString().trim()
-        store.data
-            .edit()
-            .also {
+        store.edit {
+            data.also {
                 it.putData(ALL_NAME, typed.takeIf { t -> t.isNotEmpty() && t != getString(R.string.tab_all) })
                 it.putData(ALL_COLOR, color)
             }
-            .apply()
+        }
         home.drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
         (this as? SettingsActivity)?.refresh()
     }

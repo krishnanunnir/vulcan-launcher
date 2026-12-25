@@ -524,7 +524,7 @@ class AppRepo(
     private fun rebindStoredData(appeared: Set<String>) {
         val groups = store.groups()
         val (nextGroups, groupsChanged) = rebindGroups(groups, ::resolveKey)
-        if (groupsChanged) store.data.edit().putString("groups", groupsToJson(nextGroups)).apply()
+        if (groupsChanged) store.edit { data.putString("groups", groupsToJson(nextGroups)) }
         val hiddenResolve: (String) -> String? = { k -> resolveKey(k)?.takeIf { it == k || it in appeared } }
         for (listKey in listOf("hidden", "favourites", "drawerOrder")) {
             val current = store.strings(listKey).toList()

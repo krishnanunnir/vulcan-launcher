@@ -35,7 +35,6 @@ import dev.vulcanlauncher.icons.Symbol
 import dev.vulcanlauncher.icons.shapePath
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.badgeMode
-import dev.vulcanlauncher.model.editLayout
 import dev.vulcanlauncher.model.labelOrder
 import dev.vulcanlauncher.model.takeFromFolder
 import dev.vulcanlauncher.settings.appSwitches

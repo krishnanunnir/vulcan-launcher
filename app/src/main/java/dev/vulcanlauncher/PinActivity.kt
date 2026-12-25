@@ -13,7 +13,6 @@ import dev.vulcanlauncher.home.widgetSpan
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.Looks
 import dev.vulcanlauncher.model.Store
-import dev.vulcanlauncher.model.editLayout
 
 /**
  * Accepts "add to home screen" requests from other apps (pinned shortcuts and widgets) and places them on the first

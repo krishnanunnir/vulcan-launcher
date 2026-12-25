@@ -66,6 +66,7 @@ const val ITEM_OWN = -1
 fun intentComponent(intent: String): Pair<String, String>? {
     val body = intent.indexOf("#Intent;").let { if (it >= 0) intent.substring(it) else intent }
     val raw = Regex("(?:^|;)component=([^;]+)").find(body)?.groupValues?.get(1) ?: return null
+    // fallback: a malformed %xx is read as written
     val c = runCatching { java.net.URLDecoder.decode(raw.replace("+", "%2B"), "UTF-8") }.getOrDefault(raw)
     val pkg = c.substringBefore("/")
     val cls = c.substringAfter("/", "")
@@ -79,7 +80,7 @@ fun intentShortcut(intent: String): Pair<String, String>? {
     val id = Regex("(?:^|;)S\\.shortcut_id=([^;]+)").find(body)?.groupValues?.get(1) ?: return null
     val pkg =
         Regex("(?:^|;)package=([^;]+)").find(body)?.groupValues?.get(1) ?: intentComponent(intent)?.first ?: return null
-    // A malformed %xx drops this shortcut, not the whole import.
+    // fallback: a malformed %xx drops this shortcut, not the whole import.
     return runCatching { pkg to java.net.URLDecoder.decode(id.replace("+", "%2B"), "UTF-8") }.getOrNull()
 }
 

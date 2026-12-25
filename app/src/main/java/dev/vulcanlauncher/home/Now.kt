@@ -113,7 +113,7 @@ fun MainActivity.nowCards(): List<Item> = runCatching {
 }
     .getOrDefault(emptyList())
 
-fun MainActivity.saveNowCards(cards: List<Item>) = store.data.edit().putString(NOW_CUSTOM, itemsToJson(cards)).apply()
+fun MainActivity.saveNowCards(cards: List<Item>) = store.edit { data.putString(NOW_CUSTOM, itemsToJson(cards)) }
 
 /**
  * A widget card's height is saved as its item's h, in steps of this many dp. 1, the default, is the widget's own
@@ -147,7 +147,7 @@ fun MainActivity.addNowCard() {
             if (which == 2) {
                 val order = nowOrder(store.data.getString(NOW_ORDER, null), nowCards().map(::nowCardId))
                 saveNowCards(nowCards() + Item(0, 0, 0, action = NOW_SEARCH))
-                store.data.edit().putString(NOW_ORDER, (listOf(NOW_SEARCH) + order).joinToString(",")).apply()
+                store.edit { data.putString(NOW_ORDER, (listOf(NOW_SEARCH) + order).joinToString(",")) }
                 reopenNow()
                 return@setItems
             }
@@ -424,10 +424,9 @@ private fun MainActivity.buildNow(): NowPanel {
         val menu = buildList {
             add(
                 entry("resize", getString(if (compact) R.string.now_media_full else R.string.now_media_compact)) {
-                    store.data
-                        .edit()
-                        .apply { if (compact) remove(NOW_MEDIA_COMPACT) else putString(NOW_MEDIA_COMPACT, "on") }
-                        .apply()
+                    store.edit {
+                        data.apply { if (compact) remove(NOW_MEDIA_COMPACT) else putString(NOW_MEDIA_COMPACT, "on") }
+                    }
                     reopenNow()
                 },
             )
@@ -445,7 +444,7 @@ private fun MainActivity.buildNow(): NowPanel {
             }
             add(
                 entry("hide", getString(R.string.now_media_hide, app)) {
-                    store.data.edit().putString(NOW_MEDIA_HIDDEN, (hidden + c.packageName).joinToString(",")).apply()
+                    store.edit { data.putString(NOW_MEDIA_HIDDEN, (hidden + c.packageName).joinToString(",")) }
                     reopenNow()
                 },
             )
@@ -594,7 +593,7 @@ private fun MainActivity.buildNow(): NowPanel {
         val top = nowApps(pins, frequent).mapNotNull(repo.apps::get)
         if (top.isEmpty()) return null
         fun pin(keys: List<String>) {
-            store.data.edit().putString(NOW_PINNED, keys.joinToString(",")).apply()
+            store.edit { data.putString(NOW_PINNED, keys.joinToString(",")) }
             reopenNow()
         }
         // As Nova's pinned row: pinned apps lead, in the order you give them; frequent ones fill the rest.
@@ -741,10 +740,9 @@ private fun MainActivity.buildNow(): NowPanel {
     // Hold a card (its title or any part that isn't a button) and drag it to a new place; the order is kept.
     val reorder =
         Reorder(this, shown.map { it.second }) { from, to ->
-            store.data
-                .edit()
-                .putString(NOW_ORDER, reorderWithin(order, shown.map { it.first }, from, to).joinToString(","))
-                .apply()
+            store.edit {
+                data.putString(NOW_ORDER, reorderWithin(order, shown.map { it.first }, from, to).joinToString(","))
+            }
             reopenNow()
         }
     val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop

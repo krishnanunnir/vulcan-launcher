@@ -190,9 +190,10 @@ class StoreTest {
             emptyList<Item>(),
             restore(listOf(Item(0, 0, 0, pkg = "p", cls = "W", widgetId = 5)), canAdd = false),
         )
-        // A stack keeps what's left of it.
+        // A stack keeps what's left of it, and the widget it lost comes back as a spot in it.
         val stack = Item(0, 0, 0, pkg = "p", cls = "W", widgetId = 5).withWidgets(listOf(5, 8))!!
         assertEquals(listOf(8), restore(listOf(stack))[0].widgetIds)
+        assertEquals(listOf("p/W"), restore(listOf(stack))[0].spots.map { "${it.pkg}/${it.cls}" })
         // A cross-device stack with mismatched child providers does not adopt foreign widgets.
         val foreignStack =
             Item(
@@ -205,6 +206,63 @@ class StoreTest {
                 children = listOf(Item(0, 0, 0, pkg = "r", cls = "Z", widgetId = 7)),
             )
         assertEquals(WIDGET_SLOT, restore(listOf(foreignStack))[0].action)
+    }
+
+    @Test
+    fun restoredStacksComeBackSpotBySpot() {
+        // A stack of three whose IDs are all gone (#293): one spot fronts it, the other two stay stacked behind it.
+        val backup =
+            Item(
+                1,
+                2,
+                3,
+                4,
+                2,
+                pkg = "p",
+                cls = "W",
+                widgetId = 5,
+                children =
+                    listOf(
+                        Item(0, 0, 0, pkg = "p", cls = "W", widgetId = 6, pad = 0),
+                        Item(0, 0, 0, pkg = "q", cls = "V", user = 10, widgetId = 7),
+                    ),
+            )
+        val spots = restoredWidgets(listOf(backup), { null }) { true }.single()
+        assertEquals(WIDGET_SLOT, spots.action)
+        assertEquals(emptyList<Int>(), spots.widgetIds)
+        assertEquals(listOf("p/W", "p/W", "q/V"), spots.spots.map { "${it.pkg}/${it.cls}" })
+        // Each spot is at the stack's place, with its widget's own profile and padding.
+        assertEquals(listOf(Item(1, 2, 3, 4, 2)), spots.spots.map { Item(it.page, it.x, it.y, it.w, it.h) }.distinct())
+        assertEquals(listOf(0L, 0L, 10L), spots.spots.map { it.user })
+        assertEquals(listOf(-1, 0, -1), spots.spots.map { it.pad })
+        // A spot whose app can't add it is dropped, as a lone one is.
+        assertEquals(
+            2,
+            restoredWidgets(listOf(backup), { null }) { it.pkg == "p" }.single().spots.size,
+        )
+        // Adding them one by one rebuilds the stack in place: widgets first, then the spots still to add.
+        val q = spots.spots[2]
+        val one = spots.fillSlot(spots.spots[0], 20)!!
+        assertEquals(listOf(20), one.widgetIds)
+        assertEquals(Item(1, 2, 3, 4, 2), Item(one.page, one.x, one.y, one.w, one.h))
+        val two = one.fillSlot(q, 21)!!
+        assertEquals(listOf(20, 21), two.widgetIds)
+        assertEquals(listOf("p/W"), two.spots.map { "${it.pkg}/${it.cls}" })
+        val three = two.fillSlot(two.spots[0], 22)!!
+        assertEquals(listOf(20, 21, 22), three.widgetIds)
+        assertEquals(emptyList<Item>(), three.spots)
+        assertEquals(0, three.children.last().pad) // the widget added keeps its own padding for when it leaves
+        // A spot behind the front one, added first, fronts the stack; the front spot waits behind it.
+        val back = spots.fillSlot(q, 30)!!
+        assertEquals(listOf(30), back.widgetIds)
+        assertEquals(listOf("p/W", "p/W"), back.spots.map { "${it.pkg}/${it.cls}" })
+        // Nothing to fill for a widget it doesn't hold.
+        assertEquals(null, spots.fillSlot(Item(0, 0, 0, pkg = "r", cls = "Z", action = WIDGET_SLOT), 40))
+        // The spots survive the sweep of dead widget IDs, and a backup of the half-rebuilt stack.
+        assertEquals(two.spots, keepWidgets(listOf(two)) { true }.single().spots)
+        assertEquals(listOf("p/W"), keepWidgets(listOf(two)) { false }.single().spots.map { "${it.pkg}/${it.cls}" })
+        assertEquals(listOf(two), itemsFromJson(itemsToJson(listOf(two))))
+        assertEquals(two.spots, restoredWidgets(listOf(two), { "x/Y" }) { true }.single().spots)
     }
 
     @Test
@@ -659,5 +717,111 @@ class StoreTest {
         assertFalse(restoredKey("data", "cards"))
         assertFalse(restoredKey("data", "cardParams"))
         assertFalse(restoredKey("data", "cardState"))
+    }
+
+    // ---- Saved state has one write path (editSaved) ----
+
+    @Test
+    fun anEditAfterAnExternalWriteKeepsIt() {
+        val f = FakeFiles()
+        // Each edit reads the layout as stored now, under the lock: never a copy read before the other wrote.
+        val add = { label: String ->
+            editSaved(f::get) {
+                val items = itemsFromJson(current("layout").getString("items", "[]")!!)
+                file("layout").putString("items", itemsToJson(items + Item(0, items.size, 0, label = label)))
+            }
+        }
+        val rev = Store.layoutRevision.get()
+        add("pinned") // PinActivity, from a Store of its own
+        add("home") // then home's next edit
+        assertEquals(listOf("pinned", "home"), itemsFromJson(f["layout"].getString("items", null)!!).map { it.label })
+        // The revision home checks moves once per layout write, and not for other files.
+        assertEquals(rev + 2, Store.layoutRevision.get())
+        editSaved(f::get) { data.putString("hidden", "[]") }
+        assertEquals(rev + 2, Store.layoutRevision.get())
+    }
+
+    @Test
+    fun aChangeThatFailsPartwayLeavesEveryFileAsItWas() {
+        val f = FakeFiles()
+        f["layout"].map["items"] = "[old]"
+        f["data"].map["hidden"] = "[old]"
+        f["data"].failCommit = true
+        val rev = Store.layoutRevision.get()
+        // The layout's commit lands, data's fails: the layout is put back too.
+        assertThrows(NotSavedException::class.java) {
+            editSaved(f::get, sync = true) {
+                file("layout").putString("items", "[new]")
+                data.putString("hidden", "[new]").putString("added", "x")
+            }
+        }
+        assertEquals(mapOf("items" to "[old]"), f["layout"].all)
+        assertEquals(mapOf("hidden" to "[old]"), f["data"].all)
+        assertEquals(rev, Store.layoutRevision.get())
+        // A change that throws before it's done commits nothing.
+        f["data"].failCommit = false
+        assertThrows(IllegalStateException::class.java) {
+            editSaved(f::get) {
+                file("layout").putString("items", "[half]")
+                error("cut short")
+            }
+        }
+        assertEquals(mapOf("items" to "[old]"), f["layout"].all)
+    }
+
+    @Test
+    fun aBackupDuringAnImportNeverSeesHalfOfIt() {
+        val f = FakeFiles()
+        val inside = java.util.concurrent.CountDownLatch(1)
+        val import = Thread {
+            editSaved(f::get, sync = true) {
+                file("layout").putString("items", "[imported]")
+                inside.countDown()
+                Thread.sleep(100)
+                data.putString("groups", "[imported]")
+            }
+        }
+        import.start()
+        inside.await()
+        // The automatic backup reads under the same lock (Store.rotateAutoBackup): it waits for the whole import.
+        val seen =
+            editSaved(f::get) {
+                current("layout").getString("items", null) to current("data").getString("groups", null)
+            }
+        import.join()
+        assertEquals("[imported]" to "[imported]", seen)
+    }
+
+    @Test
+    fun aRestoreKeepsOnlyTheWidgetIdsThisInstallOwns() {
+        val f = FakeFiles()
+        f["data"].map["searchWidgetId"] = 7
+        f["data"].map["pendingWidget"] = "3 p/W 0"
+        val mine = Item(0, 0, 0, 2, 2, "p", "W", widgetId = 5)
+        val foreign = Item(0, 2, 0, 2, 2, "p", "W", widgetId = 987654)
+        val cards =
+            listOf(Item(0, 0, 0, pkg = "p", cls = "W", widgetId = 6), Item(0, 0, 0, pkg = "p", cls = "W", widgetId = 9))
+        val files =
+            mapOf(
+                "layout" to layoutFile(listOf(mine, foreign), 1, 1, 0),
+                "looks" to mapOf("cols" to "5"),
+                "data" to mapOf(dev.vulcanlauncher.home.NOW_CUSTOM to itemsToJson(cards)),
+            )
+        editSaved(f::get, sync = true) {
+            restore(files, true, { id -> if (id in listOf(5, 6, 7)) "p/W" else null }, { true })
+        }
+        val items = itemsFromJson(f["layout"].getString("items", null)!!)
+        // Another phone's ID became a spot to add the widget again; this install's stays.
+        assertEquals(listOf(5), items.flatMap { it.widgetIds })
+        assertTrue(items.any { it.action == WIDGET_SLOT })
+        assertEquals(
+            listOf(6),
+            itemsFromJson(f["data"].getString(dev.vulcanlauncher.home.NOW_CUSTOM, null)!!).map { it.widgetId },
+        )
+        // Bound here and on no item: kept. The passing state of before goes, and the shortcuts are pinned again.
+        assertEquals(7, f["data"].map["searchWidgetId"])
+        assertFalse("pendingWidget" in f["data"].map)
+        assertEquals(true, f["data"].map[REPIN_SHORTCUTS])
+        assertEquals("5", f["looks"].map["cols"])
     }
 }
