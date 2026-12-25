@@ -618,7 +618,6 @@ class MainActivity : VulcanActivity() {
         depth.reset()
         chrome.reset()
         nowAhead.clear()
-        badges.clear()
         widgetFlow.keepViews(emptySet()) // build() reloads the apps, which drops the cached icons
         lifetime.end()
     }
