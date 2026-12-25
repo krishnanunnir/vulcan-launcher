@@ -237,8 +237,10 @@ private fun untrusted(i: Intent) =
         flags = Intent.FLAG_ACTIVITY_NEW_TASK
     }
 
+private const val SHORTCUT_ICON_MAX_PX = 192
+
 private fun android.graphics.drawable.Drawable.toBitmap(): android.graphics.Bitmap {
-    val side = 192
+    val side = SHORTCUT_ICON_MAX_PX
     val b = android.graphics.Bitmap.createBitmap(side, side, android.graphics.Bitmap.Config.ARGB_8888)
     setBounds(0, 0, side, side)
     draw(android.graphics.Canvas(b))
@@ -249,10 +251,21 @@ private fun android.graphics.drawable.Drawable.toBitmap(): android.graphics.Bitm
 // ponytail: the file stays when its shortcut is removed (a few KB each); sweep files/shortcut-icons against the
 // layout if people add many.
 private fun android.content.Context.saveShortcutIcon(b: android.graphics.Bitmap): String? = runCatching {
-    val dir = java.io.File(filesDir, "shortcut-icons").apply { mkdirs() }
-    val f = java.io.File(dir, "${java.util.UUID.randomUUID()}.png")
-    f.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-    "uri:" + android.net.Uri.fromFile(f)
+    val max = maxOf(b.width, b.height)
+    val out =
+        if (max > SHORTCUT_ICON_MAX_PX) {
+            val w = (b.width * SHORTCUT_ICON_MAX_PX / max).coerceAtLeast(1)
+            val h = (b.height * SHORTCUT_ICON_MAX_PX / max).coerceAtLeast(1)
+            android.graphics.Bitmap.createScaledBitmap(b, w, h, true)
+        } else b
+    try {
+        val dir = java.io.File(filesDir, "shortcut-icons").apply { mkdirs() }
+        val f = java.io.File(dir, "${java.util.UUID.randomUUID()}.png")
+        f.outputStream().use { out.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        "uri:" + android.net.Uri.fromFile(f)
+    } finally {
+        if (out !== b) out.recycle()
+    }
 }
     .getOrNull()
 
