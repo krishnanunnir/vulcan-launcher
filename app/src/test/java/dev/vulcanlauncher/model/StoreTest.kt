@@ -685,6 +685,14 @@ class StoreTest {
     }
 
     @Test
+    fun handOffStaysOutOfBackupsAndSurvivesRestore() {
+        val key = dev.vulcanlauncher.home.HAND_OFF
+        assertTrue(key in PASSING_STATE)
+        assertFalse(restoredKey("data", key))
+        assertTrue(key in KEPT_ON_RESTORE.getValue("data"))
+    }
+
+    @Test
     fun legacyVulcanCardsAreDroppedCleanlyOnDecodeAndRestore() {
         val backup =
             org.json.JSONObject(

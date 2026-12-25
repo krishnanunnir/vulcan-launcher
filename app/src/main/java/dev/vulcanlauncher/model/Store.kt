@@ -1326,13 +1326,18 @@ val DEVICE_KEYS = setOf("lat", "lon", "clockHiddenByUs")
 val KEPT_ON_RESET = mapOf("looks" to setOf("clockHiddenByUs"), "data" to setOf(dev.vulcanlauncher.L10n.PREF_LANGUAGE))
 
 /**
- * What a full restore leaves as it was: [KEPT_ON_RESET], the widget replacing the search bar, bound here, and the
- * folder the automatic backups also go to.
+ * What a full restore leaves as it was: [KEPT_ON_RESET], the widget replacing the search bar, bound here, an in-flight
+ * hand-off record, and the folder the automatic backups also go to.
  */
 val KEPT_ON_RESTORE =
     mapOf(
         "looks" to setOf("clockHiddenByUs"),
-        "data" to setOf(dev.vulcanlauncher.L10n.PREF_LANGUAGE, "searchWidgetId") + BACKUP_FOLDER_KEYS,
+        "data" to
+            setOf(
+                dev.vulcanlauncher.L10n.PREF_LANGUAGE,
+                "searchWidgetId",
+                dev.vulcanlauncher.home.HAND_OFF,
+            ) + BACKUP_FOLDER_KEYS,
     )
 
 /**
