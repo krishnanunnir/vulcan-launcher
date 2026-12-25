@@ -18,6 +18,7 @@ import android.widget.TextView
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.home.CellLayout
 import dev.vulcanlauncher.model.BadgeMode
+import dev.vulcanlauncher.model.badgeKeyProfile
 import dev.vulcanlauncher.ui.onColor
 
 /** How an icon looks on one surface (home, dock, drawer, folder). */
@@ -233,6 +234,14 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
             invalidate()
         }
 
+    /** The work (or other) profile's badge, drawn over the icon's bottom corner at its edge (#320). */
+    var profile: Drawable? = null
+        set(v) {
+            if (field === v) return
+            field = v
+            invalidate()
+        }
+
     private val badgeOutline = badgeOutline(badgeStyle.shape, badgeStyle.pos)
     private val badgeRect = android.graphics.Rect()
     private var badgePath: android.graphics.Path? = null // rebuilt only when the badge moves or resizes
@@ -273,6 +282,13 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
         }
         icon.setBounds(l, t, l + s, t + s)
         if (swayX == 0f && swayY == 0f) icon.draw(canvas) else drawSwayed(canvas, l, t, s)
+        profile?.let {
+            // Bottom right, as Android puts it, or bottom left when the notification badge sits there.
+            val b = (s * 0.4f).toInt()
+            val x = if (badgeStyle.style != BadgeMode.OFF && badgeStyle.pos == "bottomRight") l else l + s - b
+            it.setBounds(x, t + s - b, x + b, t + s)
+            it.draw(canvas)
+        }
         if (badgeCount <= 0 || badgeStyle.style == BadgeMode.OFF) return
         val r = s * 0.16f * badgeStyle.scale * (if (badgeStyle.style == BadgeMode.DOTS) 0.8f else 1.25f)
         // Sits half off the icon's corner; IconView lets it draw past the image (#82).
@@ -599,6 +615,7 @@ class IconView(
         clipChildren = false // the badge pokes past the icon's corner
         addView(image, LayoutParams(sizePx, sizePx))
         text?.let { addView(it) }
+        image.profile = profileBadge(context, badgeKey)
     }
 
     /** TalkBack reads the badge's count too, which is otherwise only pixels. */
@@ -639,6 +656,7 @@ class IconView(
         contentDescription = label
         image.icon = icon
         this.badgeKey = badgeKey
+        image.profile = profileBadge(context, badgeKey)
         if (visibility != VISIBLE) visibility = VISIBLE
     }
 
@@ -681,4 +699,30 @@ class IconView(
             .setInterpolator(android.view.animation.DecelerateInterpolator())
             .start()
     }
+}
+
+/** Each profile's badge by serial, shared by every icon in it (UI thread). */
+private val profileBadges = HashMap<Long, Drawable?>()
+
+/** The badge of the profile [badgeKey] names ([badgeKeyProfile]), null for the user's own. */
+private fun profileBadge(context: Context, badgeKey: String): Drawable? {
+    val serial = badgeKeyProfile(badgeKey) ?: return null
+    if (serial !in profileBadges)
+        profileBadges[serial] =
+            context.getSystemService(android.os.UserManager::class.java).getUserForSerialNumber(serial)?.let { user ->
+                // The badge alone: Android draws it into a blank square's bitmap, filling it.
+                val n = 128
+                val blank =
+                    android.graphics.drawable.BitmapDrawable(
+                        context.resources,
+                        Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888),
+                    )
+                context.packageManager.getUserBadgedDrawableForDensity(
+                    blank,
+                    user,
+                    android.graphics.Rect(0, 0, n, n),
+                    0,
+                )
+            }
+    return profileBadges[serial]
 }

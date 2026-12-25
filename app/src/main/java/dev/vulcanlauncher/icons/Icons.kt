@@ -184,8 +184,12 @@ fun shapePath(shape: String, b: Rect): Path =
     shapeOutline(shape)?.let { outlinePath(it, b) }
         ?: Path(AdaptiveIconDrawable(ColorDrawable(0), ColorDrawable(0)).apply { bounds = b }.iconMask)
 
-/** Visible part of an icon box that legacy icons are scaled to fill when normalizing. */
-const val NORMAL_FILL = 0.84f
+/**
+ * The inset that scales a legacy or pack icon whose visible part is [iconExtent] of its box to [shapeExtent], the
+ * visible extent of the shape adaptive icons are clipped to, so both show at one size (#322). Clamped so a tiny icon
+ * isn't blown up past 1.5× or a full one shrunk away.
+ */
+fun normalInset(iconExtent: Float, shapeExtent: Float) = ((1 - shapeExtent / iconExtent) / 2).coerceIn(-0.25f, 0.4f)
 
 /**
  * Size of the visible content of an [n]×[n] alpha map (row-major) as a fraction of the box: the larger of its width and
@@ -979,7 +983,7 @@ fun snapshot(w: Int, h: Int, draw: (Canvas) -> Unit): Bitmap {
  * Vulcan's APK mtime keeps the disk cache warm across ordinary app updates, avoiding a 15–30 MB `.apk mmap` burst from
  * re-opening every installed app's APK on the first launch after an update.
  */
-private const val ICON_CACHE_VERSION = 2
+private const val ICON_CACHE_VERSION = 3
 
 /**
  * Each app's finished icon and label on disk, as Launcher3's IconCache keeps them. Asking the app itself opens its APK,
@@ -1407,6 +1411,9 @@ class Icons(private val context: Context, private val looks: Looks) {
         BooleanArray(n * n) { px[it] ushr 24 >= 128 }
     }
 
+    /** How much of the box the shape shows: what [normalized] scales legacy and pack icons to. */
+    private val shapeExtent by lazy { visibleExtent(shapeMask.map { if (it) 255 else 0 }, 64) ?: 1f }
+
     /**
      * A legacy icon as an adaptive one, so the shape clips it: an icon shape that loses none of its art fills the
      * shape, its edge stretched out ([legacyFill]); any other sits on a plate ([plateTint]). Returns the drawable plus
@@ -1462,7 +1469,7 @@ class Icons(private val context: Context, private val looks: Looks) {
         return AdaptiveIconDrawable(ColorDrawable(color), BitmapDrawable(context.resources, layer)) to layer
     }
 
-    /** Scales a legacy icon so its visible (non-transparent) part fills [NORMAL_FILL] of the icon box. */
+    /** Scales a legacy icon so its visible (non-transparent) part is as wide as the shape's ([normalInset]). */
     private fun normalized(icon: Drawable): Drawable {
         val n = 64
         val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
@@ -1471,8 +1478,7 @@ class Icons(private val context: Context, private val looks: Looks) {
         val px = IntArray(n * n).also { bmp.getPixels(it, 0, n, 0, 0, n, n) }
         bmp.recycle()
         val extent = visibleExtentPx(px, n) ?: return icon
-        val inset = ((1 - NORMAL_FILL / extent) / 2).coerceIn(-0.25f, 0.4f)
-        return InsetDrawable(icon, inset)
+        return InsetDrawable(icon, normalInset(extent, shapeExtent))
     }
 
     /**
