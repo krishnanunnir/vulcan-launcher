@@ -61,8 +61,7 @@ fun closeTarget(items: List<Item>, pkg: String, cls: String, user: Long, pages: 
  */
 fun MainActivity.answerClose(c: CloseContract) {
     if (welcoming || looks.str("launchAnim") == "none") return
-    val dockShown = looks.dockOn != chrome.dockToggled
-    val pages = listOfNotNull(workspace.current, if (dockShown) -1 - dock.current else null)
+    val pages = listOfNotNull(workspace.current, if (chrome.dockShown) -1 - dock.current else null)
     val item =
         closeTarget(items, c.component.packageName, c.component.className, um.getSerialNumberForUser(c.user), pages)
             ?: return

@@ -69,6 +69,7 @@ A value worked out from settings, the screen or the platform has one function th
 
 - **System insets**: `systemInsets` (`ui/Insets.kt`) gives the sides clear of bars and cutout, the navigation bar's height whether or not it shows (`bars`, #124; the window's stable bottom before Android 11, #142), the keyboard's part beyond it and the gesture strips. Home, the drawer, sheets, the icon grid and the persona page all read it; `InsetsTest` fails the build if `systemWindowInset`, `stableInset`, `getInsetsIgnoringVisibility` or `rootWindowInsets` appears anywhere else.
 - **Drawer cells**: `DrawerCells` (`drawer/DrawerCells.kt`) decides the rows, a row's height and a column's width with the side paddings that centre the columns, from the list area left after the drawer's own chrome (search, tabs, frequent row, page indicator, insets), on every measure. The grid uses its column width instead of GridView's stretch, which kept the width of the first measure (#264).
+- **Dock shown**: `HomeChrome.dockShown` (`dockShown` in `home/HomeChrome.kt`) is the Dock setting flipped by the Toggle dock gesture. Code that means "showing now" (Home's return to the default pages, the close animation's target, the drop bar's reserve) reads it; a raw `looks.dockOn` means the setting (space kept for the dock, settings rows). `DockShownTest` lists every raw read with its label (#302).
 
 ## Who owns a touch
 

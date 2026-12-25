@@ -1673,7 +1673,7 @@ class Drawer(private val a: MainActivity) {
                                 GlyphIcon(m3.primaryContainer, m3.onPrimaryContainer, symbol = "folder"),
                             ) {
                                 if (isDock(f.page)) {
-                                    if (a.looks.dockOn) a.dock.snapTo(dockIndex(f.page), animate = false)
+                                    if (a.chrome.dockShown) a.dock.snapTo(dockIndex(f.page), animate = false)
                                 } else a.workspace.snapTo(f.page, animate = false)
                                 a.openFolder(f)
                             }

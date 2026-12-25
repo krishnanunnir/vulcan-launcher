@@ -1130,9 +1130,7 @@ class MainActivity : VulcanActivity() {
         fun padDropBar() {
             val base = drag.dropBar.paddingBottom
             val dockReserve =
-                if (landscape && looks.dockOn && dockBox.visibility == View.VISIBLE)
-                    dockBox.width + if (floatingDock) (14 * dp).toInt() else 0
-                else 0
+                if (landscape && chrome.dockShown) dockBox.width + if (floatingDock) (14 * dp).toInt() else 0 else 0
             drag.dropBar.setPadding(insets.left + base, insets.top + base, insets.right + base + dockReserve, base)
         }
         if (landscape) {
@@ -1554,7 +1552,7 @@ class MainActivity : VulcanActivity() {
                 val offHome = workspace.current != main
                 // A dock that isn't showing (Toggle dock flips the setting) isn't seen to move: it doesn't take the
                 // press.
-                val offDock = looks.dockOn != chrome.dockToggled && looks.dockPages > 1 && dock.current != dockDefault
+                val offDock = chrome.dockShown && looks.dockPages > 1 && dock.current != dockDefault
                 if (looks.on("homeFirst") && (offHome || offDock)) goDefaultPages() else homeMenus.perform(action)
             }
         }
@@ -1597,7 +1595,7 @@ class MainActivity : VulcanActivity() {
     fun goDefaultPages() {
         val main = pageLayout.defaultPage.coerceAtMost(pageLayout.pages - 1)
         workspace.snapTo(main)
-        if (looks.dockOn && looks.dockPages > 1) dock.snapTo(defaultDockPage())
+        if (chrome.dockShown && looks.dockPages > 1) dock.snapTo(defaultDockPage())
     }
 
     /**
