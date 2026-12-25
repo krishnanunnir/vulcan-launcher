@@ -266,10 +266,13 @@ class AppRepo(
         version++
     }
 
-    /** Hidden apps and custom names or icons are model inputs however they're written: a menu, Settings, a restore. */
+    /**
+     * Hidden apps and custom names or icons are model inputs however they're written: a menu, Settings, a restore. `key
+     * == null` is Android 11+'s notice for `Editor.clear()` (reset or full restore).
+     */
     private val storeListener =
         android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key in MODEL_KEYS) changed()
+            if (key == null || key in MODEL_KEYS) changed()
         }
 
     init {
