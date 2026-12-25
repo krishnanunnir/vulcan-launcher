@@ -38,6 +38,9 @@ class CacheRuleTest {
             "icons/Icons.kt:builtIcons" to "shaped and action icons by their spec, per Icons (its settings)",
             "icons/Icons.kt:parsedPacks" to "parsed packs keyed by package, update time and system colours",
             "icons/Icons.kt:shapeOutlines" to "immutable input: a shape's outline by its name",
+            "icons/IconView.kt:profileBadges" to
+                "immutable input: a profile's badge by its serial, which Android never reuses for another profile",
+            "model/Store.kt:editors" to "view-local: one SavedEdit's open editors, committed and dropped with it",
             "icons/Icons.kt:map" to "immutable input: an IconPack's parsed appfilter",
             "icons/Icons.kt:calendars" to "immutable input: an IconPack's parsed calendar entries",
             "icons/IconView.kt:badgeOutlines" to "immutable input: a badge outline by shape and corner",
