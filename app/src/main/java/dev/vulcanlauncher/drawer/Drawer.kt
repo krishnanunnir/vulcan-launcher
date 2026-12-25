@@ -1415,6 +1415,8 @@ class Drawer(private val a: MainActivity) {
     /** What [Lists] reads; unchanged while typing search or switching tabs, so neither re-sorts or re-parses JSON. */
     private fun baseInputs() =
         listOf(
+            // Apps, profiles, hidden apps, custom names and icons, the date (docs/ARCHITECTURE.md, Caches).
+            a.repo.version,
             a.repo.apps,
             a.store.data.all,
             usage(),

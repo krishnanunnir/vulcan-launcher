@@ -1848,6 +1848,7 @@ class MainActivity : VulcanActivity() {
     private val dateReceiver =
         object : android.content.BroadcastReceiver() {
             override fun onReceive(c: android.content.Context, i: Intent) {
+                repo.changed() // the date is a model input (the Now page's day), with or without dated icons
                 val dated = repo.datedPackages
                 if (dated.isEmpty()) return
                 cutTouch()

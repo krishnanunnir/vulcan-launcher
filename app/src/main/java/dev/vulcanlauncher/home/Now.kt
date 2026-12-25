@@ -188,14 +188,22 @@ const val NOW_ORDER = "nowOrder"
 private const val NOW_FRESH_MS = 5 * 60_000L
 
 /**
+ * Whether a Now page built at [builtAt] (uptime ms) from model [builtVersion] may still be shown at [now] with the
+ * model at [version]: its apps, profiles, hidden apps, names and date are the model's, its calendar and media drift
+ * with time.
+ */
+fun nowStillFresh(builtAt: Long, builtVersion: Long, now: Long, version: Long) =
+    builtVersion == version && now - builtAt < NOW_FRESH_MS
+
+/**
  * Builds the Now page ahead, once home has been quiet for a moment, so the swipe that opens it only slides it in. Built
  * inside that swipe's first touch event, its widget, calendar, contacts and media calls took 12–21 ms: dropped frames.
  * Called when home resumes, after the page closes and when notifications (media) change; each call starts over. Home
  * keeps one, as `nowAhead`.
  */
 class NowAhead(private val a: MainActivity) {
-    /** The page built ahead, and when. */
-    private var ready: Pair<Long, NowPanel>? = null
+    /** The page built ahead, when, and from which model [dev.vulcanlauncher.model.AppRepo.version]. */
+    private var ready: Triple<Long, Long, NowPanel>? = null
     private val builder = Runnable { build() }
 
     private fun scheduleBuild() {
@@ -219,12 +227,16 @@ class NowAhead(private val a: MainActivity) {
     /** [prepare]'s delayed build; not while the page is open (a widget's frame can only be in one page). */
     private fun build() {
         if (a.overlay?.kind == OverlayKind.NOW || a.isFinishing || a.isDestroyed || !a.looks.on("nowPage")) return
-        ready = android.os.SystemClock.uptimeMillis() to a.buildNow()
+        val version = a.repo.version
+        ready = Triple(android.os.SystemClock.uptimeMillis(), version, a.buildNow())
     }
 
-    /** The page built ahead if it's still fresh, else null. Either way it's used up. */
+    /** The page built ahead if it's still fresh ([nowStillFresh]), else null. Either way it's used up. */
     fun take(): NowPanel? =
-        ready?.takeIf { android.os.SystemClock.uptimeMillis() - it.first < NOW_FRESH_MS }?.second.also { ready = null }
+        ready
+            ?.takeIf { nowStillFresh(it.first, it.second, android.os.SystemClock.uptimeMillis(), a.repo.version) }
+            ?.third
+            .also { ready = null }
 }
 
 fun MainActivity.showNow(slide: Boolean = true) {

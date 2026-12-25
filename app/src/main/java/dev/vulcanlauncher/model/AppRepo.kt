@@ -143,6 +143,9 @@ private const val MIB = 1024 * 1024
 /** The logcat tag icon decodes are counted under. */
 private const val ICON_LOG = "VulcanIcons"
 
+/** The `data` keys that are model inputs, so writing one moves [AppRepo.version] on: hidden apps, custom edits. */
+internal val MODEL_KEYS = setOf("hidden", "custom")
+
 /** About 1% of usable RAM, bounded on both small and large devices. Keep the existing stretch-effect policy. */
 fun memoryBudget(totalMemBytes: Long, lowRam: Boolean): MemoryBudget {
     val tier =
@@ -209,6 +212,7 @@ class AppRepo(
             appCache = AppCache(context, icons.signature)
             generation++
             restyled = true
+            changed()
         }
 
     /** Device RAM tier and cache retention ceilings, queried once at startup. */
@@ -221,8 +225,37 @@ class AppRepo(
 
     /** [restyle] changed how icons look, and [loadApps] hasn't dropped the old ones yet. */
     private var restyled = false
-    /** Invalidation and publication share the same lock. Never hold it across disk I/O or rendering. */
+    /**
+     * The icon cache's publication token: invalidation and publication share the same lock. Never hold it across disk
+     * I/O or rendering. Moves with every [version] change that touches icons, and on memory pressure.
+     */
     @Volatile private var generation = 0L
+
+    /**
+     * The model's one change signal. Every event that changes which apps show or how (packages, profiles and Private
+     * Space, hidden apps, custom names and icons, icon style, night, the date) moves it on. A cache that outlives one
+     * draw is stamped with it and drops what it holds when it differs (docs/ARCHITECTURE.md, Caches).
+     */
+    @Volatile
+    var version = 0L
+        private set
+
+    /**
+     * Moves [version] on. UI thread. [loadApps], [restyle], [night] and the stored inputs call it; the date from home.
+     */
+    fun changed() {
+        version++
+    }
+
+    /** Hidden apps and custom names or icons are model inputs however they're written: a menu, Settings, a restore. */
+    private val storeListener =
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key in MODEL_KEYS) changed()
+        }
+
+    init {
+        store.data.registerOnSharedPreferenceChangeListener(storeListener)
+    }
 
     /** Also ends a [warm] pass: memory pressure calls this, so nothing loads again until home next comes forward. */
     fun evictAllIcons() =
@@ -300,6 +333,7 @@ class AppRepo(
                 for (k in customs.keys()) if (!customs.optJSONObject(k)?.optString("night").isNullOrEmpty())
                     iconCache.remove(k)
             }
+            changed()
             rewarm()
         }
 
@@ -336,6 +370,7 @@ class AppRepo(
 
     fun destroy() {
         destroyed = true
+        store.data.unregisterOnSharedPreferenceChangeListener(storeListener)
         pendingPrefetch.clear()
         dateIconsVerify?.let(ui::removeCallbacks)
         dateIconsVerify = null
@@ -513,6 +548,7 @@ class AppRepo(
             val changedSet = if (changed is Set<String>) changed else changed.toSet()
             invalidatePackages(changedSet)
         }
+        changed()
         rewarm()
     }
 
