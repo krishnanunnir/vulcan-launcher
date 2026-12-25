@@ -86,6 +86,7 @@ class WidgetFlow(private val a: MainActivity) {
     fun keepViews(ids: Set<Int>) {
         widgetFrames.keys.retainAll(ids)
         tints.keys.retainAll(ids)
+        stackShown.keys.retainAll(ids)
     }
 
     /** The colour each kept widget view was last recoloured from ("" the phone's), so it's redrawn only on a change. */
@@ -137,11 +138,16 @@ class WidgetFlow(private val a: MainActivity) {
         return WidgetFrame(a).apply { addView(hv) }.also { widgetFrames[id] = it }
     }
 
-    /** Shows [item]'s widget with [pct] percent of Android's padding, before it is saved. */
+    /**
+     * Shows [item]'s widget with [pct] percent of Android's padding, before it is saved: every widget of a stack, which
+     * has one look ([stackView]), so the one it shows changes too, not only its first (#303).
+     */
     fun previewPadding(item: Item, pct: Int) {
-        val hv = widgetFrames[item.widgetId]?.getChildAt(0) as? AppWidgetHostView ?: return
-        val info = a.awm.getAppWidgetInfo(item.widgetId) ?: return
-        style(item.widgetId, hv, info, pct / 100f, item.tint)
+        for (id in item.widgetIds) {
+            val hv = widgetFrames[id]?.getChildAt(0) as? AppWidgetHostView ?: continue
+            val info = a.awm.getAppWidgetInfo(id) ?: continue
+            style(id, hv, info, pct / 100f, item.tint)
+        }
     }
 
     /** [hv]'s padding, [pad] times Android's own, and on Android 12+ its colours from [tint] when that changed. */
@@ -242,6 +248,10 @@ class WidgetFlow(private val a: MainActivity) {
     /** The widget a stack shows now (a lone widget's own). */
     fun shownWidget(item: Item) = item.widgetIds.getOrElse(stackShown[item.widgetId] ?: 0) { item.widgetId }
 
+    /**
+     * A stack has one look: its padding and colour (the stack item's) style every widget in it, whichever shows. Each
+     * widget's own entry ([Item.children]) is kept only for when it leaves the stack ([unstack]).
+     */
     fun stackView(item: Item): View? {
         val shown =
             item.widgetIds.mapNotNull { id ->

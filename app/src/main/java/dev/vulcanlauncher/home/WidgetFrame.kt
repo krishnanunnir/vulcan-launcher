@@ -48,7 +48,8 @@ open class WidgetFrame(context: Context) : FrameLayout(context) {
                         }
                     // However this touch ends, even unseen here (taken by home's root, or the frame moved away), no
                     // long-press after it.
-                    home.whenTouchEnds { cancelPress() }
+                    // home's root runs it after the UP reached us, so a fired hold still kept the widget from it.
+                    home.whenTouchEnds { endPress() }
                 }
             }
             MotionEvent.ACTION_MOVE -> if (abs(ev.x - downX) > slop || abs(ev.y - downY) > slop) cancelPress()
@@ -68,10 +69,17 @@ open class WidgetFrame(context: Context) : FrameLayout(context) {
         longPress = null
     }
 
-    // Taken off home mid-press by a render, which moves the frame without a rebuild: its touch ends unseen, so the
-    // long-press must not fire when the frame is put back.
-    override fun onDetachedFromWindow() {
+    /** The press is over: no long-press after it, and the next touch reaches the widget (not reset on a MOVE). */
+    private fun endPress() {
         cancelPress()
+        fired = false
+    }
+
+    // Taken off home mid-press by a render, or moved into a stack, without a rebuild: its touch ends unseen, so the
+    // long-press must not fire when the frame is put back, and a hold that fired must not keep taking its touches. A
+    // frame in a stack never sees the DOWN that otherwise resets it (#296).
+    override fun onDetachedFromWindow() {
+        endPress()
         super.onDetachedFromWindow()
     }
 }
