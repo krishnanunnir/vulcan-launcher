@@ -1,0 +1,6 @@
+- Restoring a backup now brings back every widget in a widget stack, not just the front one
+- Legacy app shortcuts (like Tasker) now work on home and gestures
+- Dynamic badges now show chat sender avatars (like Google Messages) and refresh per message
+- Full-size work-profile icons with badge on top, and matching sizes across adaptive and icon-pack icons
+- Fixed drawer centering, nav-bar overlap, stale icons and Now page, and restore/widget bugs
+- Added Japanese and updated all 10 locales
