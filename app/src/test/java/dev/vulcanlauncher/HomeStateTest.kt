@@ -18,9 +18,23 @@ class HomeStateTest {
     @Test
     fun lightPanelsDarkenTheStatusIcons() {
         assertTrue(
-            lightStatusIcons(1f, darkTheme = false, over = OverlayKind.FOLDER, housingDrawer = true, forceDark = false),
+            lightStatusIcons(
+                1f,
+                darkTheme = false,
+                over = OverlayKind.FOLDER,
+                housingDrawer = true,
+                forceDark = false,
+            ),
         )
-        assertTrue(lightStatusIcons(1f, darkTheme = false, over = null, housingDrawer = false, forceDark = false))
+        assertTrue(
+            lightStatusIcons(
+                1f,
+                darkTheme = false,
+                over = null,
+                housingDrawer = false,
+                forceDark = false,
+            ),
+        )
         // Under halfway, or a dark theme: light icons.
         assertFalse(
             lightStatusIcons(
@@ -32,7 +46,13 @@ class HomeStateTest {
             ),
         )
         assertFalse(
-            lightStatusIcons(1f, darkTheme = true, over = OverlayKind.NOW, housingDrawer = false, forceDark = false),
+            lightStatusIcons(
+                1f,
+                darkTheme = true,
+                over = OverlayKind.NOW,
+                housingDrawer = false,
+                forceDark = false,
+            ),
         )
     }
 
@@ -47,8 +67,17 @@ class HomeStateTest {
                 forceDark = false,
             ),
         )
-        assertFalse(lightStatusIcons(1f, darkTheme = false, over = null, housingDrawer = true, forceDark = false))
-        // The housing rule is the drawer's: a fullscreen panel over home darkens them, while a popup/bottom folder
+        assertFalse(
+            lightStatusIcons(
+                1f,
+                darkTheme = false,
+                over = null,
+                housingDrawer = true,
+                forceDark = false,
+            ),
+        )
+        // The housing rule is the drawer's: a fullscreen panel over home darkens them, while a
+        // popup/bottom folder
         // over the housing drawer leaves the dimmed dark strip above the sheet exposed (F236-17).
         assertFalse(
             lightStatusIcons(
@@ -61,16 +90,37 @@ class HomeStateTest {
             ),
         )
         assertTrue(
-            lightStatusIcons(1f, darkTheme = false, over = OverlayKind.RESIZE, housingDrawer = true, forceDark = false),
+            lightStatusIcons(
+                1f,
+                darkTheme = false,
+                over = OverlayKind.RESIZE,
+                housingDrawer = true,
+                forceDark = false,
+            ),
         )
         assertTrue(
-            lightStatusIcons(0f, darkTheme = true, over = OverlayKind.OVERVIEW, housingDrawer = true, forceDark = true),
+            lightStatusIcons(
+                0f,
+                darkTheme = true,
+                over = OverlayKind.OVERVIEW,
+                housingDrawer = true,
+                forceDark = true,
+            ),
         )
     }
 
     @Test
     fun onlyTheOverviewUsesADarkScrim() {
         assertEquals(listOf(OverlayKind.OVERVIEW), OverlayKind.entries.filter { it.darkScrim })
+    }
+
+    @Test
+    fun reachDeckKeepsHomeSharpAndFullBrightnessBehindReticle() {
+        val s = reconcileHomeChrome(baseChrome().copy(overlayKind = OverlayKind.REACH))
+        assertEquals(1f, s.contentAlpha)
+        assertEquals(0f, s.depth)
+        assertTrue(s.dockVisible)
+        assertFalse(OverlayKind.REACH.darkScrim)
     }
 
     private fun baseChrome() =
@@ -119,7 +169,12 @@ class HomeStateTest {
     fun drawerClosingOrGoneNeverClobbersOverviewOrNowContentVisibility() {
         val overviewWithDrawer =
             reconcileHomeChrome(
-                baseChrome().copy(overlayKind = OverlayKind.OVERVIEW, drawerVisible = true, drawerProgress = 0.2f),
+                baseChrome()
+                    .copy(
+                        overlayKind = OverlayKind.OVERVIEW,
+                        drawerVisible = true,
+                        drawerProgress = 0.2f,
+                    ),
             )
         assertEquals(0f, overviewWithDrawer.contentAlpha)
         assertEquals(1f, overviewWithDrawer.depth)

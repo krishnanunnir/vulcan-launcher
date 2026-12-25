@@ -61,6 +61,16 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
                 a.drawer.followTabs(dx, end, vx, cancelled)
 
             override fun gesture(name: String) = a.homeMenus.perform(a.looks.str("g_$name"))
+
+            override fun reachArmed() = a.reach.armed()
+
+            override fun reachContinuous() = a.reach.continuousActive
+
+            override fun reachStartHold(x: Float, y: Float) = a.reach.startHold(x, y)
+
+            override fun reachCancelHold() = a.reach.cancelHold()
+
+            override fun reachEvent(action: Int, x: Float, y: Float) = a.reach.onContinuousEvent(action, x, y)
         }
 
     val touch =

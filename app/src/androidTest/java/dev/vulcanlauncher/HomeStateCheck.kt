@@ -125,6 +125,7 @@ class HomeStateCheck(private val test: Instrumentation) {
                         a.showResize(v.parent as CellLayout, action, v, 1, 1)
                     },
                 OverlayKind.NOW to { a.showNow(slide = false) },
+                OverlayKind.REACH to { a.reach.open() },
                 OverlayKind.MENU to { a.homeMenus.showPopup(a.views.getValue(action), action) },
             )
 

@@ -32,7 +32,7 @@ Grids, gestures, icon packs, widgets and smart search, with no libraries and no 
 - **Your layout:** grids up to 12×12, up to 9 pages with transition effects, widgets you can resize, stack, overlap or place in the dock, a replaceable home search bar, a multi-page dock with a default page, and a layout lock that can relock itself.
 - **App drawer:** a vertical grid, a list or horizontal pages, with search, tabs, nested drawer folders, favourites, a frequently used row and hidden apps.
 - **Smarter search:** forgives typos, matches initials, finds shortcuts, settings and contacts, does sums and unit conversions, sets timers and alarms.
-- **Gestures:** swipe, double-tap, pinch, or swipe and rotate with two fingers to open apps, websites, shortcuts, Private Space, notifications, the flashlight or the screen lock.
+- **Gestures & Reach Deck:** swipe, double-tap, pinch, or swipe and rotate with two fingers to open apps, websites, shortcuts, Private Space, notifications, the flashlight or the screen lock. Double-tap (or double-tap and hold) for **Reach Deck**, a thumb-corner miniature of your actual home screen that magnetically snaps across occupied icons with a live reticle above, dives into folders in place, previews notifications and shortcuts, flips widget stacks and scrubs pages one-handed.
 - **Your look:** icon packs, themed icons, shapes, custom icons and labels, folder previews, app launch animations (and apps that close back into their icon), per-app language picker, night mode on a schedule.
 - **Notification badges:** dots, counts or the notification's own picture on app icons.
 - **Now page:** date, music, upcoming events, favourite contacts and cards of your own.

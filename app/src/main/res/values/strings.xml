@@ -1400,4 +1400,50 @@
     <string name="isolate_tabs_bar_hidden">Off while the tab bar is hidden: swiping is the only way between tabs</string>
     <string name="set_isolateTabs">Isolate tabs</string>
     <string name="set_isolateTabs_info">Switch tabs only by tapping the tab bar, not by swiping sideways</string>
+
+    <!-- Reach Deck -->
+    <string name="action_reach">Reach Deck</string>
+    <string name="reach_close">Close Reach Deck</string>
+    <string name="reach_blueprint_desc">Home screen reach map</string>
+    <string name="reach_move_left">Move Reach Deck to left side</string>
+    <string name="reach_move_right">Move Reach Deck to right side</string>
+    <string name="reach_page_legend">Reach · Page %1$d</string>
+    <string name="reach_page_of_legend">Reach · Page %1$d/%2$d</string>
+    <string name="reach_dock_legend">Reach · Dock</string>
+    <string name="reach_folder_legend">Folder · %1$s</string>
+    <string name="reach_folder_page_legend">%1$s · %2$d/%3$d</string>
+    <string name="reach_shortcuts">Shortcuts</string>
+    <string name="reach_empty_legend">Reach · Empty</string>
+    <string name="reach_empty_page">Empty page</string>
+    <string name="reach_empty_pages_hint">Tap or swipe dots below for other pages</string>
+    <string name="reach_empty_single_hint">Add apps to home to reach them</string>
+    <string name="reach_release_close">Release to close</string>
+    <string name="reach_cancelled">Cancelled</string>
+    <string name="reach_slide_back_hint">Slide back into the pad to aim</string>
+    <string name="reach_glide_hint">Glide or tap an icon to open</string>
+    <string name="reach_tap_or_hold_hint">Tap to open · Hold for actions</string>
+    <string name="reach_release_open">Release to open</string>
+    <string name="reach_shortcuts_hint">Tap a shortcut or action</string>
+    <string name="reach_open_clock">Tap to open Clock</string>
+    <string name="reach_open_widget_app">Tap to open app</string>
+    <string name="reach_widget_stack_status">Widget %1$d of %2$d · Tap to flip</string>
+    <string name="reach_actions">Actions</string>
+    <string name="reach_open">Open</string>
+    <string name="reach_next">Next</string>
+    <string name="reach_next_widget">Next widget in stack</string>
+    <string name="reach_grid">Grid</string>
+    <string name="reach_back">Back</string>
+    <string name="reach_return_home">Return to home grid</string>
+    <string name="reach_notification">Notification</string>
+    <string name="reach_dismiss_notification">Dismiss notification</string>
+    <string name="reach_open_target">Open %1$s</string>
+    <string name="reach_item_menu">More options</string>
+    <plurals name="reach_folder_apps">
+        <item quantity="one">%1$d app · Tap to open</item>
+        <item quantity="other">%1$d apps · Tap to open</item>
+    </plurals>
+    <plurals name="reach_unread_count">
+        <item quantity="one">%1$d unread notification</item>
+        <item quantity="other">%1$d unread notifications</item>
+    </plurals>
 </resources>

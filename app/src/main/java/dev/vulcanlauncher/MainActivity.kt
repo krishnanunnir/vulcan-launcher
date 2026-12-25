@@ -49,6 +49,7 @@ import dev.vulcanlauncher.home.NowPanel
 import dev.vulcanlauncher.home.OverlayHost
 import dev.vulcanlauncher.home.OverlayKind
 import dev.vulcanlauncher.home.PageMove
+import dev.vulcanlauncher.home.ReachDeck
 import dev.vulcanlauncher.home.WidgetFlow
 import dev.vulcanlauncher.home.WidgetHostView
 import dev.vulcanlauncher.home.Workspace
@@ -383,6 +384,7 @@ class MainActivity : VulcanActivity() {
     val nowAhead = NowAhead(this)
     val glance = Glance(this)
     val badges = Badges(this)
+    val reach = ReachDeck(this)
     /** Notifications come in bursts (a busy chat): the glance line and the Now page follow once the burst settles. */
     private var notifyQueued = false
     private val notified = Runnable {
@@ -516,6 +518,7 @@ class MainActivity : VulcanActivity() {
                 if (pkgs.isNotEmpty()) {
                     badges.update(pkgs)
                     drawerOrNull?.refreshBadges()
+                    reach.refreshBadges()
                 }
                 // Also with no badge change: a player whose channel shows no dot still changes the glance line. Not
                 // pushed
@@ -619,6 +622,7 @@ class MainActivity : VulcanActivity() {
         chrome.reset()
         nowAhead.clear()
         badges.clear()
+        reach.reset()
         widgetFlow.keepViews(emptySet()) // build() reloads the apps, which drops the cached icons
         lifetime.end()
     }

@@ -414,6 +414,21 @@ class Symbol(private val name: String, private val color: Int, private val size:
                 c.drawOval(RectF(8f, 3f, 16f, 21f), paint.apply { style = Paint.Style.STROKE })
                 line(3f, 12f, 21f, 12f)
             }
+            // Reach Deck: precision rangefinder corner frame with a thumb-corner target dot.
+            "reach" -> {
+                poly(4f, 8.5f, 4f, 4f, 8.5f, 4f)
+                poly(15.5f, 4f, 20f, 4f, 20f, 8.5f)
+                poly(20f, 15.5f, 20f, 20f, 15.5f, 20f)
+                poly(8.5f, 20f, 4f, 20f, 4f, 15.5f)
+                dot(12f, 12f, 2.3f)
+            }
+            // Swap side (left / right thumb corner).
+            "swap" -> {
+                line(5f, 8.5f, 19f, 8.5f)
+                poly(15.5f, 5f, 19f, 8.5f, 15.5f, 12f)
+                line(19f, 15.5f, 5f, 15.5f)
+                poly(8.5f, 12f, 5f, 15.5f, 8.5f, 19f)
+            }
             else -> dot(12f, 12f, 4f)
         }
         canvas.restore()

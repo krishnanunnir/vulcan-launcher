@@ -596,7 +596,8 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -616,7 +617,8 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -657,7 +659,8 @@
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
             "private": "Private Space",
-            "homesettings": "Default home app"
+            "homesettings": "Default home app",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -665,6 +668,7 @@
                 "none",
                 "drawer",
                 "now",
+                "reach",
                 "notifications",
                 "quicksettings",
                 "togglebar",
@@ -704,14 +708,15 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), reach (Reach Deck), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Two finger swipe down"
         },
         "autoAdd": {
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -752,7 +757,8 @@
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
             "private": "Private Space",
-            "homesettings": "Default home app"
+            "homesettings": "Default home app",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -760,6 +766,7 @@
                 "none",
                 "drawer",
                 "now",
+                "reach",
                 "notifications",
                 "quicksettings",
                 "togglebar",
@@ -799,11 +806,11 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), reach (Reach Deck), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Swipe up"
         },
         "g_doubleTap": {
-          "default": "none",
+          "default": "reach",
           "x-names": {
             "voice": "Voice search",
             "settings": "Launcher settings",
@@ -827,7 +834,8 @@
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
             "private": "Private Space",
-            "homesettings": "Default home app"
+            "homesettings": "Default home app",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -835,6 +843,7 @@
                 "none",
                 "drawer",
                 "now",
+                "reach",
                 "notifications",
                 "quicksettings",
                 "togglebar",
@@ -874,7 +883,7 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), reach (Reach Deck), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Double tap"
         },
         "dockColor": {
@@ -893,7 +902,8 @@
             "#1E88E5": "Blue",
             "#FDD835": "Yellow",
             "#000000": "Black",
-            "#8E24AA": "Purple"
+            "#8E24AA": "Purple",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -926,7 +936,8 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -946,7 +957,8 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -1009,7 +1021,8 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -1029,7 +1042,8 @@
           "default": "on",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -1049,7 +1063,8 @@
           "default": "on",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -1069,7 +1084,8 @@
           "default": "on",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -1089,7 +1105,8 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -1109,7 +1126,8 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -1129,7 +1147,8 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -1149,7 +1168,8 @@
           "default": "on",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -1325,7 +1345,8 @@
           "default": "on",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -1346,7 +1367,8 @@
           "x-names": {
             "off": "Off",
             "held": "Held icon",
-            "on": "All icons"
+            "on": "All icons",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -1380,7 +1402,8 @@
             "circle": "Round",
             "tapered": "Cropped",
             "crop": "Crop",
-            "pentagon": "Pentagon"
+            "pentagon": "Pentagon",
+            "reach": "Reach Deck"
           },
           "description": "Look & feel. Values: system (System default), circle (Round), square (Square), rounded (Rounded square), squircle (Squircle), teardrop (Teardrop), pebble (Pebble), flower (Flower), vessel (Vessel), tapered (Cropped), crop (Crop), pentagon (Pentagon), hexagon (Hexagon), heptagon (Heptagon), octagon (Octagon). Or your own: custom: then each corner clockwise from top-left, r (round), s (squircle) or c (cut) and its size, 0 to 50 percent of the icon, such as custom:r30,r30,s20,c0.",
           "title": "Icon shape",
@@ -1479,7 +1502,8 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -1499,7 +1523,8 @@
           "default": "on",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -1534,7 +1559,8 @@
           "default": "on",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -1601,7 +1627,8 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -1621,7 +1648,8 @@
           "default": "on",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -1693,7 +1721,8 @@
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
             "private": "Private Space",
-            "homesettings": "Default home app"
+            "homesettings": "Default home app",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -1701,6 +1730,7 @@
                 "none",
                 "drawer",
                 "now",
+                "reach",
                 "notifications",
                 "quicksettings",
                 "togglebar",
@@ -1740,7 +1770,7 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), reach (Reach Deck), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Two finger rotation (counterclockwise)"
         },
         "g_pinchOut": {
@@ -1768,7 +1798,8 @@
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
             "private": "Private Space",
-            "homesettings": "Default home app"
+            "homesettings": "Default home app",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -1776,6 +1807,7 @@
                 "none",
                 "drawer",
                 "now",
+                "reach",
                 "notifications",
                 "quicksettings",
                 "togglebar",
@@ -1815,14 +1847,15 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), reach (Reach Deck), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Pinch out"
         },
         "webSearch": {
           "default": "on",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -1842,7 +1875,8 @@
           "default": "on",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -1883,7 +1917,8 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -1903,7 +1938,8 @@
           "default": "on",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -1945,7 +1981,8 @@
             "9": "9:00",
             "20": "20:00",
             "10": "10:00",
-            "21": "21:00"
+            "21": "21:00",
+            "reach": "Reach Deck"
           },
           "description": "Look & feel. A time of day, \"22:30\", or a whole hour, \"22\".",
           "title": "Schedule end",
@@ -1988,7 +2025,8 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -2008,7 +2046,8 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -2028,7 +2067,8 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -2048,7 +2088,8 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -2068,7 +2109,8 @@
           "default": "on",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -2110,7 +2152,8 @@
             "9": "9:00",
             "20": "20:00",
             "10": "10:00",
-            "21": "21:00"
+            "21": "21:00",
+            "reach": "Reach Deck"
           },
           "description": "Look & feel. A time of day, \"22:30\", or a whole hour, \"22\".",
           "title": "Schedule start",
@@ -2153,7 +2196,8 @@
           "default": "on",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -2173,7 +2217,8 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -2193,7 +2238,8 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -2264,7 +2310,8 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -2327,7 +2374,8 @@
             "#1E88E5": "Blue",
             "#3949AB": "Indigo",
             "#8E24AA": "Purple",
-            "#D81B60": "Pink"
+            "#D81B60": "Pink",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -2398,7 +2446,8 @@
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
             "private": "Private Space",
-            "homesettings": "Default home app"
+            "homesettings": "Default home app",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -2406,6 +2455,7 @@
                 "none",
                 "drawer",
                 "now",
+                "reach",
                 "notifications",
                 "quicksettings",
                 "togglebar",
@@ -2445,7 +2495,7 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), reach (Reach Deck), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Swipe left (last page)"
         },
         "drawerSort": {
@@ -2471,7 +2521,8 @@
           "default": "on",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -2491,7 +2542,8 @@
           "default": "on",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -2511,7 +2563,8 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -2577,7 +2630,8 @@
             "#1E88E5": "Blue",
             "#FDD835": "Yellow",
             "#000000": "Black",
-            "#8E24AA": "Purple"
+            "#8E24AA": "Purple",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -2658,7 +2712,8 @@
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
             "private": "Private Space",
-            "homesettings": "Default home app"
+            "homesettings": "Default home app",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -2666,6 +2721,7 @@
                 "none",
                 "drawer",
                 "now",
+                "reach",
                 "notifications",
                 "quicksettings",
                 "togglebar",
@@ -2705,7 +2761,7 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), reach (Reach Deck), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Double tap + swipe down"
         },
         "glanceStyle": {
@@ -2727,7 +2783,8 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -2832,7 +2889,8 @@
             "#1E88E5": "Blue",
             "#3949AB": "Indigo",
             "#8E24AA": "Purple",
-            "#D81B60": "Pink"
+            "#D81B60": "Pink",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -2924,7 +2982,8 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -2993,7 +3052,8 @@
           "default": "on",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -3044,7 +3104,8 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -3085,7 +3146,8 @@
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
             "private": "Private Space",
-            "homesettings": "Default home app"
+            "homesettings": "Default home app",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -3093,6 +3155,7 @@
                 "none",
                 "drawer",
                 "now",
+                "reach",
                 "notifications",
                 "quicksettings",
                 "togglebar",
@@ -3132,14 +3195,15 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), reach (Reach Deck), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Two finger rotation (clockwise)"
         },
         "nowPage": {
           "default": "on",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -3180,7 +3244,8 @@
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
             "private": "Private Space",
-            "homesettings": "Default home app"
+            "homesettings": "Default home app",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -3188,6 +3253,7 @@
                 "none",
                 "drawer",
                 "now",
+                "reach",
                 "notifications",
                 "quicksettings",
                 "togglebar",
@@ -3227,7 +3293,7 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), reach (Reach Deck), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Home button"
         },
         "g_swipeUp2": {
@@ -3255,7 +3321,8 @@
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
             "private": "Private Space",
-            "homesettings": "Default home app"
+            "homesettings": "Default home app",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -3263,6 +3330,7 @@
                 "none",
                 "drawer",
                 "now",
+                "reach",
                 "notifications",
                 "quicksettings",
                 "togglebar",
@@ -3302,7 +3370,7 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), reach (Reach Deck), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Two finger swipe up"
         },
         "g_swipeRight": {
@@ -3330,7 +3398,8 @@
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
             "private": "Private Space",
-            "homesettings": "Default home app"
+            "homesettings": "Default home app",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -3338,6 +3407,7 @@
                 "none",
                 "drawer",
                 "now",
+                "reach",
                 "notifications",
                 "quicksettings",
                 "togglebar",
@@ -3377,7 +3447,7 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), reach (Reach Deck), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Swipe right (first page)"
         },
         "pages": {
@@ -3422,7 +3492,8 @@
           "x-names": {
             "auto": "Auto",
             "off": "Light",
-            "on": "Dark"
+            "on": "Dark",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -3455,7 +3526,8 @@
             "#1E88E5": "Blue",
             "#FDD835": "Yellow",
             "#000000": "Black",
-            "#8E24AA": "Purple"
+            "#8E24AA": "Purple",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -3525,7 +3597,8 @@
             "#1E88E5": "Blue",
             "#FDD835": "Yellow",
             "#000000": "Black",
-            "#8E24AA": "Purple"
+            "#8E24AA": "Purple",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -3579,7 +3652,8 @@
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
             "private": "Private Space",
-            "homesettings": "Default home app"
+            "homesettings": "Default home app",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -3587,6 +3661,7 @@
                 "none",
                 "drawer",
                 "now",
+                "reach",
                 "notifications",
                 "quicksettings",
                 "togglebar",
@@ -3626,14 +3701,15 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), reach (Reach Deck), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Pinch in"
         },
         "folderSwipe": {
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -3653,7 +3729,8 @@
           "default": "on",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -3696,7 +3773,8 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -3716,7 +3794,8 @@
           "default": "on",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -3771,7 +3850,8 @@
           "x-names": {
             "off": "Off",
             "page": "Default page",
-            "on": "All pages"
+            "on": "All pages",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -3792,7 +3872,8 @@
           "default": "on",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -3812,7 +3893,8 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -3832,7 +3914,8 @@
           "default": "on",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -3852,7 +3935,8 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -3872,7 +3956,8 @@
           "default": "off",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -4856,7 +4941,8 @@
           "x-names": {
             "off": "Off",
             "on": "Apps",
-            "shortcuts": "Apps and shortcuts"
+            "shortcuts": "Apps and shortcuts",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -4877,7 +4963,8 @@
           "default": "on",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -4918,7 +5005,8 @@
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
             "private": "Private Space",
-            "homesettings": "Default home app"
+            "homesettings": "Default home app",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -4926,6 +5014,7 @@
                 "none",
                 "drawer",
                 "now",
+                "reach",
                 "notifications",
                 "quicksettings",
                 "togglebar",
@@ -4965,14 +5054,15 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. A keyboard's Menu key held on home; a press opens the home menu. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
+          "description": "Gestures & inputs. A keyboard's Menu key held on home; a press opens the home menu. Values: none (Nothing), drawer (App drawer), now (Now page), reach (Reach Deck), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Menu key, held"
         },
         "haptics": {
           "default": "on",
           "x-names": {
             "off": "Off",
-            "on": "On"
+            "on": "On",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -5013,7 +5103,8 @@
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
             "private": "Private Space",
-            "homesettings": "Default home app"
+            "homesettings": "Default home app",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -5021,6 +5112,7 @@
                 "none",
                 "drawer",
                 "now",
+                "reach",
                 "notifications",
                 "quicksettings",
                 "togglebar",
@@ -5060,7 +5152,7 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), reach (Reach Deck), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Swipe down"
         },
         "labelSize": {
@@ -5122,7 +5214,8 @@
             "#1E88E5": "Blue",
             "#FDD835": "Yellow",
             "#000000": "Black",
-            "#8E24AA": "Purple"
+            "#8E24AA": "Purple",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -5258,39 +5351,60 @@
         },
         "searchIcons": {
           "default": "search:voice",
-          "description": "Home screen. Values: logo:buttons. The logo is search (Magnifier), vulcan (Vulcan) or none; then up to two buttons, comma-separated in order, of voice (Voice search), assistant (Assistant) and drawer (App drawer).",
+          "description": "Home screen. Values: logo:buttons. The logo is search (Magnifier), vulcan (Vulcan) or none; then up to two buttons, comma-separated in order, of voice (Voice search), assistant (Assistant), drawer (App drawer) and reach (Reach Deck).",
           "title": "Search bar icons",
           "enum": [
             "search:",
             "search:voice",
             "search:assistant",
             "search:drawer",
+            "search:reach",
             "search:voice,assistant",
             "search:voice,drawer",
+            "search:voice,reach",
             "search:assistant,voice",
             "search:assistant,drawer",
+            "search:assistant,reach",
             "search:drawer,voice",
             "search:drawer,assistant",
+            "search:drawer,reach",
+            "search:reach,voice",
+            "search:reach,assistant",
+            "search:reach,drawer",
             "vulcan:",
             "vulcan:voice",
             "vulcan:assistant",
             "vulcan:drawer",
+            "vulcan:reach",
             "vulcan:voice,assistant",
             "vulcan:voice,drawer",
+            "vulcan:voice,reach",
             "vulcan:assistant,voice",
             "vulcan:assistant,drawer",
+            "vulcan:assistant,reach",
             "vulcan:drawer,voice",
             "vulcan:drawer,assistant",
+            "vulcan:drawer,reach",
+            "vulcan:reach,voice",
+            "vulcan:reach,assistant",
+            "vulcan:reach,drawer",
             "none:",
             "none:voice",
             "none:assistant",
             "none:drawer",
+            "none:reach",
             "none:voice,assistant",
             "none:voice,drawer",
+            "none:voice,reach",
             "none:assistant,voice",
             "none:assistant,drawer",
+            "none:assistant,reach",
             "none:drawer,voice",
-            "none:drawer,assistant"
+            "none:drawer,assistant",
+            "none:drawer,reach",
+            "none:reach,voice",
+            "none:reach,assistant",
+            "none:reach,drawer"
           ]
         },
         "cols": {
@@ -5335,7 +5449,8 @@
             "google": "Google",
             "ecosia": "Ecosia",
             "brave": "Brave Search",
-            "bing": "Bing"
+            "bing": "Bing",
+            "reach": "Reach Deck"
           },
           "description": "Search. Values: browser (Default web search app), google (Google), duckduckgo (DuckDuckGo), bing (Bing), startpage (Startpage), ecosia (Ecosia), brave (Brave Search), or url: and a web address with %s where the words go (url:https://example.com/?q=%s).",
           "title": "Web search with",
@@ -5382,7 +5497,8 @@
             "notifications": "Expand notifications",
             "toggledock": "Toggle dock",
             "private": "Private Space",
-            "homesettings": "Default home app"
+            "homesettings": "Default home app",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -5390,6 +5506,7 @@
                 "none",
                 "drawer",
                 "now",
+                "reach",
                 "notifications",
                 "quicksettings",
                 "togglebar",
@@ -5429,7 +5546,7 @@
               "type": "string"
             }
           ],
-          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
+          "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), reach (Reach Deck), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
           "title": "Double tap + swipe up"
         },
         "fillFromBottom": {
@@ -5437,7 +5554,8 @@
           "x-names": {
             "off": "Off",
             "controls": "Bottom tabs, top-to-bottom list",
-            "on": "Bottom tabs, fill from bottom"
+            "on": "Bottom tabs, fill from bottom",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -5515,7 +5633,8 @@
             "#FDD835": "Yellow",
             "#000000": "Black",
             "#8E24AA": "Purple",
-            "wallpaper": "Wallpaper"
+            "wallpaper": "Wallpaper",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -5562,7 +5681,8 @@
             "#1E88E5": "Blue",
             "#FDD835": "Yellow",
             "#000000": "Black",
-            "#8E24AA": "Purple"
+            "#8E24AA": "Purple",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {
@@ -5628,7 +5748,8 @@
             "21": "21 sp",
             "22": "22 sp",
             "23": "23 sp",
-            "24": "24 sp"
+            "24": "24 sp",
+            "reach": "Reach Deck"
           },
           "anyOf": [
             {

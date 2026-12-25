@@ -165,6 +165,16 @@ class WidgetStack(
         return true
     }
 
+    /** Currently shown widget index (`0..stackSize - 1`) and total widgets in this stack. */
+    val stackIndex: Int
+        get() = shown
+
+    val stackSize: Int
+        get() = frames.size
+
+    /** Advances this stack to the next widget, wrapping around. */
+    fun flipNext() = flipTo(shown + 1)
+
     /**
      * Shows widget [to] at once (TalkBack's scroll actions, which its touch exploration needs instead of the swipe).
      */

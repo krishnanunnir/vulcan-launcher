@@ -323,6 +323,7 @@ class DeviceCheck : Instrumentation() {
         if (mode == "pull") return PullCheck(this).run()
         if (mode == "touch") return TouchCheck(this).run()
         if (mode == "drawercells") return DrawerCellsCheck(this).run()
+        if (mode == "reach") return reachCheck()
         if (mode == "wrap") return wrapCheck(launch())
         if (mode == "drawerhot") return drawerHotPathCheck(launch())
         if (mode == "review") return ReviewCheck(this).run().let { (code, out) -> finish(code, out) }
@@ -504,6 +505,174 @@ class DeviceCheck : Instrumentation() {
                 }
             backup.edit().clear().commit()
         }
+        finish(
+            if (failures == 0) Activity.RESULT_OK else Activity.RESULT_CANCELED,
+            Bundle().apply { putString("stream", log.toString()) },
+        )
+    }
+
+    /**
+     * -e check reach: verifies Reach Deck end-to-end with real touches — quick double-tap open, continuous
+     * double-tap-hold-glide + clean cancel, folder dive + Back step-out, and hand-flip persistence.
+     */
+    private fun reachCheck() {
+        a = launch()
+        val prefs = targetContext.getSharedPreferences("looks", Context.MODE_PRIVATE)
+        val savedLooks = prefs.all.toMap()
+        val savedLayout = a.pageLayout
+        val savedHand = a.store.data.getString("reachHand", null)
+        try {
+            val apps =
+                a.repo.apps.values
+                    .filter { it.serial == a.repo.apps.values.first().serial }
+                    .distinctBy { it.pkg }
+                    .take(3)
+            check(apps.size >= 2) { "Needs at least 2 installed apps" }
+            val folder =
+                Item(
+                    0,
+                    0,
+                    0,
+                    folder = true,
+                    label = "Work",
+                    children = apps.take(2).map { Item(0, 0, 0, pkg = it.pkg, cls = it.cls, user = it.serial) },
+                )
+            val app2 = Item(0, 2, 0, pkg = apps[1].pkg, cls = apps[1].cls, user = apps[1].serial)
+            runOnMainSync {
+                a.overlays.closeAll()
+                a.looks["g_doubleTap"] = "reach"
+                a.looks["lockLayout"] = "off"
+                a.editLayout(redraw = false) { dev.vulcanlauncher.model.PageLayout(listOf(folder, app2), 2, 0) }
+                a.rebuild()
+            }
+            SystemClock.sleep(800)
+
+            fun checkA11y(tag: String, root: android.view.View) {
+                val bad = ArrayList<String>()
+                runOnMainSync {
+                    for (v in all(root)) {
+                        if (v.visibility != android.view.View.VISIBLE || (!v.isClickable && !v.isLongClickable))
+                            continue
+                        val wDp = v.width / a.dp
+                        val hDp = v.height / a.dp
+                        val hasLabel =
+                            !v.contentDescription.isNullOrEmpty() ||
+                                (v is android.widget.TextView && !v.text.isNullOrEmpty()) ||
+                                all(v).any {
+                                    it.visibility == android.view.View.VISIBLE &&
+                                        (!it.contentDescription.isNullOrEmpty() ||
+                                            (it is android.widget.TextView && !it.text.isNullOrEmpty()))
+                                }
+                        if (!hasLabel) bad += "unlabeled ${v.javaClass.simpleName}"
+                        if (wDp < 47.5f || hDp < 47.5f) {
+                            bad += "small ${v.javaClass.simpleName} ${wDp.toInt()}x${hDp.toInt()}dp"
+                        }
+                    }
+                }
+                expect("a11y $tag clean (${bad.joinToString()})", bad.isEmpty())
+            }
+
+            // 1. Quick double-tap on empty space opens Reach Deck.
+            val cx = a.root.width * 0.5f
+            val cy = a.root.height * 0.55f
+            tap(cx, cy)
+            SystemClock.sleep(60)
+            tap(cx, cy)
+            SystemClock.sleep(450)
+            expect("quick double-tap opens Reach Deck", a.overlay?.kind == dev.vulcanlauncher.home.OverlayKind.REACH)
+            a.overlay?.view?.let { checkA11y("home", it) }
+
+            // 1b. Hand-flip persists choice and updates content description.
+            val swapBtn =
+                all(a.overlay!!.view).filterIsInstance<android.widget.ImageView>().firstOrNull {
+                    it.contentDescription == a.getString(R.string.reach_move_left) ||
+                        it.contentDescription == a.getString(R.string.reach_move_right)
+                }
+            expect("hand-flip control present", swapBtn != null)
+            if (swapBtn != null) {
+                val before = a.store.data.getString("reachHand", null)
+                runOnMainSync { swapBtn.performClick() }
+                SystemClock.sleep(250)
+                val after = a.store.data.getString("reachHand", null)
+                expect("hand-flip persists reachHand ($before -> $after)", after != null && after != before)
+            }
+
+            // 2. Folder dive via Open button -> Back steps to Home grid -> Back closes Reach Deck.
+            val openBtn =
+                all(a.overlay!!.view).filterIsInstance<android.widget.TextView>().firstOrNull {
+                    it.contentDescription == a.getString(R.string.action_open_folder)
+                }
+            expect("folder Open control present", openBtn != null)
+            if (openBtn != null) {
+                runOnMainSync { openBtn.performClick() }
+                SystemClock.sleep(300)
+                val gridBtn =
+                    all(a.overlay!!.view).filterIsInstance<android.widget.TextView>().firstOrNull {
+                        it.contentDescription == a.getString(R.string.reach_return_home)
+                    }
+                expect("folder dive switches footer to Grid", gridBtn != null)
+                a.overlay?.view?.let { checkA11y("folder", it) }
+                sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                SystemClock.sleep(300)
+                expect(
+                    "first Back returns from Folder to Reach Home",
+                    a.overlay?.kind == dev.vulcanlauncher.home.OverlayKind.REACH,
+                )
+            }
+            sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            SystemClock.sleep(300)
+            expect("second Back closes Reach Deck", a.overlay == null)
+
+            // 3. Continuous double-tap-hold-glide opens continuously and cancels cleanly on cutTouch / Back.
+            // Dispatch the first tap's DOWN+UP atomically on the main thread so slow emulator scheduling cannot stretch
+            // a single tap past longPress timeout.
+            runOnMainSync {
+                val t = SystemClock.uptimeMillis()
+                val d1 = event(t, MotionEvent.ACTION_DOWN, listOf(cx to cy))
+                a.window.decorView.dispatchTouchEvent(d1)
+                d1.recycle()
+                val u1 = event(t, MotionEvent.ACTION_UP, listOf(cx to cy))
+                a.window.decorView.dispatchTouchEvent(u1)
+                u1.recycle()
+            }
+            SystemClock.sleep(60)
+            val down = SystemClock.uptimeMillis()
+            send(event(down, MotionEvent.ACTION_DOWN, listOf(cx to cy)))
+            SystemClock.sleep(350)
+            var contNow = false
+            var ovNow: Any? = null
+            runOnMainSync {
+                contNow = a.reach.continuousActive
+                ovNow = a.overlay?.kind
+            }
+            expect(
+                "double-tap-hold activates continuous Reach Deck (cont=$contNow ov=$ovNow)",
+                contNow && ovNow == dev.vulcanlauncher.home.OverlayKind.REACH,
+            )
+            send(event(down, MotionEvent.ACTION_MOVE, listOf(cx + 24f to cy - 30f)))
+            SystemClock.sleep(100)
+            sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            send(event(down, MotionEvent.ACTION_UP, listOf(cx + 24f to cy - 30f)))
+            SystemClock.sleep(300)
+            expect("Back mid-glide cancels continuous mode cleanly", !a.reach.continuousActive && a.overlay == null)
+        } catch (e: Throwable) {
+            failures++
+            log.append("ERROR ${e.stackTraceToString()}\n")
+        } finally {
+            runOnMainSync {
+                a.overlays.closeAll()
+                prefs.edit().clear().apply { savedLooks.forEach { (k, v) -> putString(k, v.toString()) } }.commit()
+                a.store.data
+                    .edit()
+                    .apply {
+                        if (savedHand == null) remove("reachHand") else putString("reachHand", savedHand)
+                    }
+                    .commit()
+                a.editLayout(redraw = false) { savedLayout }
+                a.rebuild()
+            }
+        }
+        log.append(if (failures == 0) "REACH DECK CHECK PASSED\n" else "$failures FAILED\n")
         finish(
             if (failures == 0) Activity.RESULT_OK else Activity.RESULT_CANCELED,
             Bundle().apply { putString("stream", log.toString()) },
