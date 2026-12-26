@@ -105,31 +105,45 @@ class IconGeometryTest {
         val padded = makeBadge(glyphHalfW = 0.55f, glyphHalfH = 0.52f)
         assertNull(computeProfileBadgeFit(padded, n))
 
-        // Android 15–17 clone badge (two overlapping circles spanning 2..22 in 24×24) is scaled inside the plate.
-        val clone = IntArray(n * n) { i ->
-            val x = i % n
-            val y = i / n
-            val u = x / (n - 1f) * 24f
-            val v = y / (n - 1f) * 24f
-            val inGlyph =
-                kotlin.math.hypot(u - 14.5f, v - 9.5f) <= 7.5f || kotlin.math.hypot(u - 9.5f, v - 14.5f) <= 7.5f
-            val inPlate = kotlin.math.hypot(x - c, y - c) <= r
-            when {
-                inGlyph -> 0xFF444746.toInt()
-                inPlate -> plate
-                else -> 0
+        // Already-padded badge with a semi-transparent outer shadow/rim must not be double-shrunk.
+        val paddedWithRim =
+            padded.copyOf().also { px ->
+                for (y in 0 until n) {
+                    for (x in 0 until n) {
+                        val d = kotlin.math.hypot(x - c, y - c)
+                        if (d in (r - 1f)..(r + 1.5f) && px[y * n + x] == 0) px[y * n + x] = 0x90000000.toInt()
+                    }
+                }
             }
-        }
+        assertNull(computeProfileBadgeFit(paddedWithRim, n))
+
+        // Android 15–17 clone badge (two overlapping circles spanning 2..22 in 24×24) is scaled inside the plate.
+        val clone =
+            IntArray(n * n) { i ->
+                val x = i % n
+                val y = i / n
+                val u = x / (n - 1f) * 24f
+                val v = y / (n - 1f) * 24f
+                val inGlyph =
+                    kotlin.math.hypot(u - 14.5f, v - 9.5f) <= 7.5f || kotlin.math.hypot(u - 9.5f, v - 14.5f) <= 7.5f
+                val inPlate = kotlin.math.hypot(x - c, y - c) <= r
+                when {
+                    inGlyph -> 0xFF444746.toInt()
+                    inPlate -> plate
+                    else -> 0
+                }
+            }
         val cloneFit = computeProfileBadgeFit(clone, n)
         assertEquals(plate, cloneFit?.plateColor)
         assertEquals(0.80f, cloneFit!!.glyphScale, 0.03f)
 
         // Transparent badge with no circular plate is left untouched.
-        val bare = IntArray(n * n) { i ->
-            val dx = kotlin.math.abs(i % n - c)
-            val dy = kotlin.math.abs(i / n - c)
-            if (dx <= r * 0.8f && dy <= r * 0.8f) blue else 0
-        }
+        val bare =
+            IntArray(n * n) { i ->
+                val dx = kotlin.math.abs(i % n - c)
+                val dy = kotlin.math.abs(i / n - c)
+                if (dx <= r * 0.8f && dy <= r * 0.8f) blue else 0
+            }
         assertNull(computeProfileBadgeFit(bare, n))
 
         // Square OEM plate is left untouched.

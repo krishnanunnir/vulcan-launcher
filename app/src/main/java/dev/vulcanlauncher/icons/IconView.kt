@@ -955,7 +955,7 @@ fun computeProfileBadgeFit(pixels: IntArray, n: Int): ProfileBadgeFit? {
             val d = kotlin.math.hypot(x - c, dy)
             if (diff <= 24) {
                 if (d > plateRadius) plateRadius = d
-            } else if (diff >= 48) {
+            } else if (diff >= 48 && p ushr 24 >= 220) {
                 if (d > maxGlyphRadius) maxGlyphRadius = d
             }
         }
@@ -973,45 +973,60 @@ fun computeProfileBadgeFit(pixels: IntArray, n: Int): ProfileBadgeFit? {
  * Refits [raw] onto a circular plate matching AOSP's `ic_corp_icon_badge` proportions (with a soft drop shadow and
  * hairline rim) when its glyph overflows the system badge circle. Leaves already-padded or non-circular badges as-is.
  */
-private fun normalizeProfileBadge(res: android.content.res.Resources, raw: Drawable): Drawable {
+internal fun normalizeProfileBadge(
+    res: android.content.res.Resources,
+    raw: Drawable,
+    fallbackSize: Int = 128,
+): Drawable {
+    val existing =
+        (raw as? android.graphics.drawable.BitmapDrawable)?.bitmap?.takeIf {
+            !it.isRecycled && it.config != Bitmap.Config.HARDWARE && it.width > 0 && it.width == it.height
+        }
     val src =
-        (raw as? android.graphics.drawable.BitmapDrawable)
-            ?.bitmap
-            ?.takeIf { !it.isRecycled && it.config != Bitmap.Config.HARDWARE && it.width > 0 && it.width == it.height }
-            ?: return raw
-    val size = src.width
-    val px = IntArray(size * size)
-    src.getPixels(px, 0, size, 0, 0, size, size)
-    val fit = computeProfileBadgeFit(px, size) ?: return raw
-    val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(out)
-    val cx = size / 2f
-    val cy = size / 2f - size * 0.015f
-    val outR = size * PROFILE_BADGE_OUT_RADIUS_RATIO
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    // Soft downward drop shadow matching AOSP ic_corp_icon_badge_shadow.
-    paint.color = 0x0F000000
-    for (dy in floatArrayOf(0.005f, 0.012f, 0.020f, 0.028f)) {
-        canvas.drawCircle(cx, cy + size * dy, outR, paint)
+        existing
+            ?: Bitmap.createBitmap(fallbackSize, fallbackSize, Bitmap.Config.ARGB_8888).also { bmp ->
+                val old = android.graphics.Rect(raw.bounds)
+                raw.setBounds(0, 0, fallbackSize, fallbackSize)
+                raw.draw(Canvas(bmp))
+                raw.bounds = old
+            }
+    try {
+        val size = src.width
+        val px = IntArray(size * size)
+        src.getPixels(px, 0, size, 0, 0, size, size)
+        val fit = computeProfileBadgeFit(px, size) ?: return raw
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val cx = size / 2f
+        val cy = size / 2f - size * 0.015f
+        val outR = size * PROFILE_BADGE_OUT_RADIUS_RATIO
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        // Soft downward drop shadow matching AOSP ic_corp_icon_badge_shadow.
+        paint.color = 0x0F000000
+        for (dy in floatArrayOf(0.005f, 0.012f, 0.020f, 0.028f)) {
+            canvas.drawCircle(cx, cy + size * dy, outR, paint)
+        }
+        paint.color = fit.plateColor
+        canvas.drawCircle(cx, cy, outR, paint)
+        val drawScale = fit.glyphScale * (outR / fit.plateRadius)
+        canvas.save()
+        canvas.translate(cx, cy)
+        canvas.scale(drawScale, drawScale)
+        canvas.translate(-cx, -size / 2f)
+        canvas.drawBitmap(src, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        canvas.restore()
+        val lum =
+            (android.graphics.Color.red(fit.plateColor) * 299 +
+                android.graphics.Color.green(fit.plateColor) * 587 +
+                android.graphics.Color.blue(fit.plateColor) * 114) / 1000
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = maxOf(1f, outR * 0.025f)
+        paint.color = if (lum >= 128) 0x1A000000 else 0x26FFFFFF
+        canvas.drawCircle(cx, cy, outR, paint)
+        return android.graphics.drawable.BitmapDrawable(res, out)
+    } finally {
+        if (existing == null) src.recycle()
     }
-    paint.color = fit.plateColor
-    canvas.drawCircle(cx, cy, outR, paint)
-    val drawScale = fit.glyphScale * (outR / fit.plateRadius)
-    canvas.save()
-    canvas.translate(cx, cy)
-    canvas.scale(drawScale, drawScale)
-    canvas.translate(-cx, -size / 2f)
-    canvas.drawBitmap(src, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-    canvas.restore()
-    val lum =
-        (android.graphics.Color.red(fit.plateColor) * 299 +
-            android.graphics.Color.green(fit.plateColor) * 587 +
-            android.graphics.Color.blue(fit.plateColor) * 114) / 1000
-    paint.style = Paint.Style.STROKE
-    paint.strokeWidth = maxOf(1f, outR * 0.025f)
-    paint.color = if (lum >= 128) 0x1A000000 else 0x26FFFFFF
-    canvas.drawCircle(cx, cy, outR, paint)
-    return android.graphics.drawable.BitmapDrawable(res, out)
 }
 
 /** The badge of the profile [badgeKey] names ([badgeKeyProfile]), null for the user's own. */

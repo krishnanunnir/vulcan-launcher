@@ -731,6 +731,69 @@ class OpenIssueAuditCheck(private val t: Instrumentation, cases: String = "") {
                 }
                 note("#282", if (matchedColor) "NOT_REPRODUCED" else "REPRODUCED", "matchedRedLabel=$matchedColor")
             }
+            case("#320") {
+                val sysRes = android.content.res.Resources.getSystem()
+                val bgId = sysRes.getIdentifier("ic_corp_badge_color", "drawable", "android")
+                val fgId = sysRes.getIdentifier("ic_corp_badge_case", "drawable", "android")
+                val n = 128
+                val rawBmp = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888)
+                val c = android.graphics.Canvas(rawBmp)
+                if (bgId != 0) {
+                    sysRes.getDrawable(bgId, null)?.apply {
+                        setBounds(0, 0, n, n)
+                        draw(c)
+                    }
+                }
+                if (fgId != 0) {
+                    sysRes.getDrawable(fgId, null)?.apply {
+                        setBounds(0, 0, n, n)
+                        draw(c)
+                    }
+                }
+                val rawPx = IntArray(n * n).also { rawBmp.getPixels(it, 0, n, 0, 0, n, n) }
+                val rawFit = dev.vulcanlauncher.icons.computeProfileBadgeFit(rawPx, n)
+                val normalized =
+                    dev.vulcanlauncher.icons.normalizeProfileBadge(
+                        a.resources,
+                        android.graphics.drawable.BitmapDrawable(a.resources, rawBmp),
+                    )
+                val outBmp = (normalized as? android.graphics.drawable.BitmapDrawable)?.bitmap
+                val outFit = outBmp?.let { b ->
+                    val px = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
+                    dev.vulcanlauncher.icons.computeProfileBadgeFit(px, b.width)
+                }
+                // Save visual before/after composite on both green and white circular icons.
+                val preview = android.graphics.Bitmap.createBitmap(440, 440, android.graphics.Bitmap.Config.ARGB_8888)
+                val pc = android.graphics.Canvas(preview)
+                pc.drawColor(0xFF14181F.toInt())
+                val iconP = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                for ((row, iconColor) in listOf(0xFF25D366.toInt(), 0xFFFFFFFF.toInt()).withIndex()) {
+                    for ((idx, badge) in
+                        listOf(
+                                android.graphics.drawable.BitmapDrawable(a.resources, rawBmp),
+                                normalized,
+                            )
+                            .withIndex()) {
+                        val left = 45 + idx * 220
+                        val top = 45 + row * 220
+                        val s = 130
+                        iconP.color = iconColor
+                        pc.drawCircle(left + s / 2f, top + s / 2f, s / 2f, iconP)
+                        val b = (s * 0.4f).toInt()
+                        badge.setBounds(left + s - b, top + s - b, left + s, top + s)
+                        badge.draw(pc)
+                    }
+                }
+                java.io.File(out, "320-before-after.png").outputStream().use {
+                    preview.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                }
+                val ok = rawFit != null && rawFit.glyphScale in 0.60f..0.75f && outBmp != null && outFit == null
+                note(
+                    "#320",
+                    if (ok) "NOT_REPRODUCED" else "REPRODUCED",
+                    "bgId=$bgId fgId=$fgId rawScale=${rawFit?.glyphScale} outNeedsRefit=${outFit != null}",
+                )
+            }
             case("#269") {
                 setup("drawerStyle" to "grid")
                 val sample =
