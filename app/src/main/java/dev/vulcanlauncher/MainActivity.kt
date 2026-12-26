@@ -615,6 +615,29 @@ class MainActivity : VulcanActivity() {
     private var receiversRegistered = false
     private var packageFallbackRegistered = false
     private var themeObserversRegistered = false
+    private var alloyObserverRegistered = false
+
+    private val alloyObserver =
+        object : android.database.ContentObserver(mainHandler) {
+            override fun onChange(selfChange: Boolean) {
+                if (looks.iconPack == dev.vulcanlauncher.icons.ALLOY_PKG && !isDestroyed) {
+                    stale = true
+                    if (hasWindowFocus()) {
+                        mainHandler.removeCallbacks(rebuildStale)
+                        mainHandler.post(rebuildStale)
+                    }
+                }
+            }
+        }
+
+    private fun ensureAlloyObserver() {
+        if (alloyObserverRegistered || isDestroyed) return
+        if (packageManager.resolveContentProvider(dev.vulcanlauncher.icons.ALLOY_ICONS_AUTHORITY, 0) == null) return
+        runCatching {
+            contentResolver.registerContentObserver(dev.vulcanlauncher.icons.alloyIconsInfoUri(), false, alloyObserver)
+            alloyObserverRegistered = true
+        }
+    }
 
     private fun stashShortcutAction(i: Intent?): String? {
         if (i?.action != ActionShortcutActivity.ACTION_RUN) return null
@@ -801,6 +824,7 @@ class MainActivity : VulcanActivity() {
                 themeObserversRegistered = true
             }
         }
+        ensureAlloyObserver()
     }
 
     private val screenOffReceiver =
@@ -1038,6 +1062,7 @@ class MainActivity : VulcanActivity() {
         lastConfigThemeToken = configThemeToken(resources.configuration.toString())
         icons = Icons(this, looks)
         repo.restyle(icons, force = forceIcons)
+        if (looks.iconPack == dev.vulcanlauncher.icons.ALLOY_PKG) ensureAlloyObserver()
         recolor()
         repo.night = night
         applyOrientation()
@@ -1508,6 +1533,10 @@ class MainActivity : VulcanActivity() {
         if (themeObserversRegistered) {
             themeObserversRegistered = false
             runCatching { contentResolver.unregisterContentObserver(themeSettingsObserver) }
+        }
+        if (alloyObserverRegistered) {
+            alloyObserverRegistered = false
+            runCatching { contentResolver.unregisterContentObserver(alloyObserver) }
         }
         appsCallback.cancel()
         // A copy left over from before Vulcan became the home app must not take the live one's badge updates away.
