@@ -262,7 +262,9 @@ class SearchTileService : android.service.quicksettings.TileService() {
                 )
             startActivityAndCollapse(pi)
         } else {
-            @Suppress("DEPRECATION") startActivityAndCollapse(intent)
+            // Before API 34 the Intent form is the only one; lint's check ignores the version guard.
+            @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated") @Suppress("DEPRECATION")
+            startActivityAndCollapse(intent)
         }
     }
 }
