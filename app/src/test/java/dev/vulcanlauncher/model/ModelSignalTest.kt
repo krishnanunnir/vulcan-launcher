@@ -45,7 +45,10 @@ class ModelSignalTest {
     @Test
     fun cachesThatShowTheModelCheckTheSignal() {
         assertTrue("Now page built ahead", body("home/Now.kt", "take").contains("a.repo.version"))
-        assertTrue("drawer lists", body("drawer/Drawer.kt", "baseInputs").contains("a.repo.version"))
+        val drawerInputs = body("drawer/Drawer.kt", "baseInputs")
+        assertTrue("drawer lists model version", drawerInputs.contains("a.repo.version"))
+        assertTrue("drawer lists data revision", drawerInputs.contains("Store.dataRevision.get()"))
+        assertTrue("drawer lists looks revision", drawerInputs.contains("Store.looksRevision.get()"))
     }
 
     @Test

@@ -480,7 +480,7 @@ fun MainActivity.mergeIntoFolder(target: Item, child: Item, payload: Any?): Bool
     editLayout(redraw = false) { it.copy(items = rest) }
     root.confirm()
     folderFx.settleNext(merged, 1.3f)
-    render()
+    renderEdit()
     return true
 }
 

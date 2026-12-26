@@ -851,4 +851,20 @@ class StoreTest {
         assertEquals(true, f["data"].map[REPIN_SHORTCUTS])
         assertEquals("5", f["looks"].map["cols"])
     }
+
+    @Test
+    fun editSavedBumpsOnlyTouchedFileRevisions() {
+        val f = FakeFiles()
+        val l0 = Store.layoutRevision.get()
+        val k0 = Store.looksRevision.get()
+        val d0 = Store.dataRevision.get()
+        editSaved(f::get) { data.putString("groups", "[]") }
+        assertEquals(l0, Store.layoutRevision.get())
+        assertEquals(k0, Store.looksRevision.get())
+        assertEquals(d0 + 1, Store.dataRevision.get())
+        editSaved(f::get) { looks.putString("cols", "5") }
+        assertEquals(l0, Store.layoutRevision.get())
+        assertEquals(k0 + 1, Store.looksRevision.get())
+        assertEquals(d0 + 1, Store.dataRevision.get())
+    }
 }

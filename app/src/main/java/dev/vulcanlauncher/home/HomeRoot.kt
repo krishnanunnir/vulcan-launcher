@@ -155,10 +155,15 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
     var defaultHome = true
 
     fun checkDefaultHome() {
-        if (android.os.Build.VERSION.SDK_INT >= 29)
-            defaultHome =
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            val held =
                 a.getSystemService(android.app.role.RoleManager::class.java)
                     .isRoleHeld(android.app.role.RoleManager.ROLE_HOME)
+            if (held != defaultHome) {
+                defaultHome = held
+                invalidate()
+            }
+        }
     }
 
     private val band = android.graphics.Rect()

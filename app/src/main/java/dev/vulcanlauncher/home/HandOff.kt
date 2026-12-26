@@ -20,6 +20,7 @@ const val REQ_ACTION_SHORTCUT = 11
 const val REQ_VOICE = 12
 const val REQ_SAVE_APK = 13
 const val REQ_BACKUP_FOLDER = 14
+const val REQ_IMPORT_BOOKMARKS = 15
 
 /** data key: home's open hand-off ([HandOff.encode]). */
 const val HAND_OFF = "handOff"

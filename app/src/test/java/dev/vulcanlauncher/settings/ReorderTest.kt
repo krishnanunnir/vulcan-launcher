@@ -80,7 +80,7 @@ class ReorderTest {
     @Test
     fun nowCardOrder() {
         assertEquals(NOW_CARDS, nowOrder(null))
-        assertEquals(listOf("apps", "media", "calendar", "contacts"), nowOrder("apps,bogus,media"))
+        assertEquals(listOf("apps", "media", "calendar", "contacts", "notes"), nowOrder("apps,bogus,media"))
         // Your own cards join the order: new ones at the end, a removed one's id dropped.
         val w = Item(0, 0, 0, widgetId = 12)
         val a = Item(0, 0, 0, children = listOf(Item(0, 0, 0, pkg = "p", cls = "c")))
@@ -93,7 +93,7 @@ class ReorderTest {
         assertTrue(nowCardId(a) != nowCardId(Item(0, 0, 0, children = listOf(Item(0, 0, 0, pkg = "q", cls = "c")))))
         // Moving among the cards shown leaves the hidden ones where they were.
         assertEquals(
-            listOf("apps", "calendar", "media", "contacts"),
+            listOf("apps", "calendar", "media", "notes", "contacts"),
             reorderWithin(NOW_CARDS, listOf("media", "contacts", "apps"), 2, 0),
         )
     }

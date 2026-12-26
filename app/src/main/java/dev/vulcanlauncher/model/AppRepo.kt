@@ -31,20 +31,22 @@ fun parseAppKey(key: String): Triple<String, String, Long>? {
 }
 
 /**
- * Indexes items by `(pkg, serial)` keeping only packages with a single active launcher activity in that profile.
- * Packages with multiple simultaneous launcher activities are omitted so alias fallback never guesses between them.
+ * A present key with a null value means several activities share this package and profile. It is installed, but a
+ * renamed activity cannot safely be inferred.
  */
-fun <T> soleByPkgUser(items: Iterable<T>, keyOf: (T) -> String): Map<Pair<String, Long>, T> {
+internal fun <T : Any> packageIndex(
+    items: Iterable<T>,
+    keyOf: (T) -> Pair<String, Long>?,
+): Map<Pair<String, Long>, T?> {
     val seen = HashMap<Pair<String, Long>, T?>()
     for (item in items) {
-        val (pkg, _, serial) = parseAppKey(keyOf(item)) ?: continue
-        val k = pkg to serial
+        val k = keyOf(item) ?: continue
         seen[k] = if (k in seen) null else item
     }
-    val out = HashMap<Pair<String, Long>, T>(seen.size)
-    for ((k, v) in seen) if (v != null) out[k] = v
-    return out
+    return seen
 }
+
+private fun packageKey(key: String) = parseAppKey(key)?.let { it.first to it.third }
 
 /**
  * Resolves a stored app key against [activeKeys]: returns [key] if still active, or the sole active key for the same
@@ -54,7 +56,7 @@ fun <T> soleByPkgUser(items: Iterable<T>, keyOf: (T) -> String): Map<Pair<String
 fun resolveAppKey(key: String, activeKeys: Set<String>): String? {
     if (key in activeKeys) return key
     val (pkg, _, serial) = parseAppKey(key) ?: return null
-    return soleByPkgUser(activeKeys) { it }[pkg to serial]
+    return packageIndex(activeKeys, ::packageKey)[pkg to serial]
 }
 
 /**
@@ -70,8 +72,9 @@ fun rebindItems(items: List<Item>, resolve: (String) -> String?): Pair<List<Item
         val nextChildren = if (item.children.isEmpty()) item.children else item.children.map(::walk)
         var next = if (nextChildren !== item.children) item.copy(children = nextChildren) else item
         if (next.isApp) {
-            val resolved = resolve(next.appKey)
-            val newCls = resolved?.let(::parseAppKey)?.second
+            val key = next.appKey
+            val resolved = resolve(key)
+            val newCls = if (resolved == null || resolved == key) null else parseAppKey(resolved)?.second
             if (newCls != null && newCls != next.cls) {
                 next = next.copy(cls = newCls)
                 changed = true
@@ -313,11 +316,8 @@ class AppRepo(
     var apps = mapOf<String, App>()
         private set
 
-    /**
-     * Sole active launcher activity per `(pkg, serial)`, used to resolve stale `<activity-alias>` keys (#187, #200).
-     * Packages with multiple simultaneous launcher activities are omitted so lookups never guess between them.
-     */
-    @Volatile private var singleByPkgUser = mapOf<Pair<String, Long>, App>()
+    /** Built once per filtered app snapshot. Ambiguous aliases keep their package key. */
+    @Volatile private var byPackage = mapOf<Pair<String, Long>, App?>()
 
     /**
      * Resolves [key] to an active app key: exact match first, otherwise the sole active activity for the same package
@@ -326,15 +326,14 @@ class AppRepo(
     fun resolveKey(key: String): String? {
         if (key in apps) return key
         val (pkg, _, serial) = parseAppKey(key) ?: return null
-        return singleByPkgUser[pkg to serial]?.key
+        return byPackage[pkg to serial]?.key
     }
 
     /** Looks up an active [App] by stored key, falling back to a single active alias in the same package/profile. */
-    fun app(key: String): App? =
-        apps[key] ?: parseAppKey(key)?.let { (pkg, _, serial) -> singleByPkgUser[pkg to serial] }
+    fun app(key: String): App? = apps[key] ?: parseAppKey(key)?.let { (pkg, _, serial) -> byPackage[pkg to serial] }
 
     /** Looks up an active [App] for [item], falling back to a single active alias in the same package/profile. */
-    fun app(item: Item): App? = apps[item.appKey] ?: singleByPkgUser[item.pkg to item.user]
+    fun app(item: Item): App? = apps[item.appKey] ?: byPackage[item.pkg to item.user]
 
     @Volatile
     var customs = JSONObject()
@@ -425,6 +424,39 @@ class AppRepo(
             ),
         )
 
+    private fun verifyDateIcons(delay: Long) {
+        val task = Runnable {
+            if (destroyed) return@Runnable
+            val ver = dateIconsVersion
+            maintenanceLoader.execute {
+                if (destroyed) return@execute
+                val fresh = runCatching { queryAllDateIcons() }.getOrNull() ?: return@execute
+                ui.post {
+                    if (destroyed) return@post
+                    if (dateIconsVersion != ver) {
+                        // A package changed during the scan. Re-query instead of publishing stale results.
+                        verifyDateIcons(0L)
+                        return@post
+                    }
+                    if (fresh != dateIcons) {
+                        val diffPkgs =
+                            (fresh.keys + dateIcons.keys)
+                                .filter { fresh[it] != dateIcons[it] }
+                                .mapTo(HashSet()) { it.substringBefore('/') }
+                        dateIcons = fresh
+                        dateIconsVersion++
+                        invalidatePackages(diffPkgs)
+                        changed()
+                        onDateIconsChanged?.invoke()
+                    } else if (delay != 0L) return@post
+                    writeDateIconsCache(fresh)
+                }
+            }
+        }
+        dateIconsVerify = task
+        ui.postDelayed(task, delay)
+    }
+
     private fun readDateIconsCache(): Map<String, Int>? = runCatching {
         if (!dateIconsFile.exists()) return null
         java.io.DataInputStream(dateIconsFile.inputStream().buffered()).use { s ->
@@ -486,10 +518,10 @@ class AppRepo(
                 } // one binder call per profile, not per app
                 .filter { it.pkg != context.packageName }
                 .associateBy { it.key }
-        val singles = soleByPkgUser(loaded.values) { it.key }
+        val packages = packageIndex(loaded.values) { it.pkg to it.serial }
         val appeared = if (apps.isEmpty()) emptySet() else loaded.keys - apps.keys
         apps = loaded
-        singleByPkgUser = singles
+        byPackage = packages
         val customsWere = customs.toString()
         customs = store.obj("custom")
         rebindStoredData(appeared)
@@ -521,40 +553,10 @@ class AppRepo(
             }
         } else if (!dateIconsLoaded) {
             val cached = readDateIconsCache()
-            if (cached != null) {
-                dateIcons = cached
-                dateIconsLoaded = true
-                val ver = dateIconsVersion
-                // Verify off the UI thread on the background maintenance lane so cold start skips the full
-                // GET_META_DATA binder scan and visible drawer icon decodes can never stall behind it.
-                val task = Runnable {
-                    if (destroyed) return@Runnable
-                    maintenanceLoader.execute {
-                        if (destroyed) return@execute
-                        val fresh = runCatching { queryAllDateIcons() }.getOrNull() ?: return@execute
-                        ui.post {
-                            if (destroyed || dateIconsVersion != ver || fresh == dateIcons) return@post
-                            val diffPkgs = HashSet<String>()
-                            for (k in dateIcons.keys) if (fresh[k] != dateIcons[k]) diffPkgs.add(k.substringBefore('/'))
-                            for (k in fresh.keys) if (dateIcons[k] != fresh[k]) diffPkgs.add(k.substringBefore('/'))
-                            dateIcons = fresh
-                            dateIconsVersion++
-                            if (diffPkgs.isNotEmpty()) {
-                                invalidatePackages(diffPkgs)
-                                onDateIconsChanged?.invoke()
-                            }
-                            writeDateIconsCache(fresh)
-                        }
-                    }
-                }
-                dateIconsVerify = task
-                ui.postDelayed(task, 4000L)
-            } else {
-                dateIcons = queryAllDateIcons()
-                dateIconsLoaded = true
-                dateIconsVersion++
-                writeDateIconsCache(dateIcons)
-            }
+            dateIconsLoaded = true
+            if (cached != null) dateIcons = cached
+            // A miss uses ordinary icons until the scan completes. Never scan all packages during Home inflation.
+            verifyDateIcons(if (cached == null) 0L else 4000L)
         }
         if (changed == null) {
             // Held icons stay good unless their style or a custom icon (a restored backup) changed.
@@ -622,7 +624,7 @@ class AppRepo(
      * there, so its icon comes back when the app does.
      */
     fun uninstalled(item: Item): Boolean {
-        if (apps.values.any { it.pkg == item.pkg && it.serial == item.user }) return false
+        if ((item.pkg to item.user) in byPackage) return false
         val user = um.getUserForSerialNumber(item.user) ?: return true
         // A profile Vulcan can't ask about (Private Space while another launcher is the default home) answers "not
         // found" for everything.
@@ -796,6 +798,8 @@ class AppRepo(
 
     @Volatile private var warmSeq = 0
     @Volatile private var warmNeeded: (() -> Boolean)? = null
+    @Volatile private var warmedGen = -1L
+    @Volatile private var warmedApps: Map<String, App>? = null
 
     /** The list or the icons held changed under a [warm] pass, which stops it: start it again, from any thread. */
     private fun rewarm() {
@@ -813,6 +817,7 @@ class AppRepo(
         warmNeeded = stillNeeded
         val gen = generation
         val list = apps
+        if (gen == warmedGen && list === warmedApps) return
         val seq = ++warmSeq
         val remaining = list.values.iterator()
         // Stop short of full: hardware row padding can make an allocation larger than its pixels, and a put past the
@@ -820,7 +825,15 @@ class AppRepo(
         val minBytes = icons.size * icons.size * 5
         fun active() = !destroyed && generation == gen && apps === list && warmSeq == seq && stillNeeded()
         fun next() {
-            if (!active() || !remaining.hasNext() || iconCache.maxSize() - iconCache.size() < minBytes) return
+            if (!active()) return
+            if (!remaining.hasNext()) {
+                if (list.keys.all(::isIconCached)) {
+                    warmedGen = gen
+                    warmedApps = list
+                }
+                return
+            }
+            if (iconCache.maxSize() - iconCache.size() < minBytes) return
             iconLoader.execute(
                 IconTask(ICON_PRIORITY_WARM, taskSeq.incrementAndGet()) {
                     if (!active()) return@IconTask
