@@ -94,6 +94,7 @@ import dev.vulcanlauncher.home.welcome
 import dev.vulcanlauncher.home.welcomeBack
 import dev.vulcanlauncher.home.welcoming
 import dev.vulcanlauncher.home.withoutFolderChild
+import dev.vulcanlauncher.icons.ACTION_OVERLAY_CHANGED
 import dev.vulcanlauncher.icons.ACTION_SAMSUNG_THEME_APPLY
 import dev.vulcanlauncher.icons.AOSP_THEME_CUSTOMIZATION_KEY
 import dev.vulcanlauncher.icons.BadgeStyle
@@ -575,6 +576,28 @@ class MainActivity : VulcanActivity() {
             }
         }
 
+    /** AOSP RRO overlay changes (`android.intent.action.OVERLAY_CHANGED` with `package:<target>` URI). */
+    private val overlayReceiver =
+        object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                if (isDestroyed) return
+                val pkg = i.data?.schemeSpecificPart.orEmpty()
+                if (pkg.isEmpty() || pkg == "android" || pkg == packageName || pkg == looks.iconPack) {
+                    forceIconRefresh = true
+                    stale = true
+                    if (resumed) {
+                        mainHandler.removeCallbacks(rebuildStale)
+                        mainHandler.post(rebuildStale)
+                    }
+                } else {
+                    cutTouch()
+                    repo.loadApps(listOf(pkg))
+                    drawerOrNull?.invalidate()
+                    render()
+                }
+            }
+        }
+
     private val themeReceiver =
         object : android.content.BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
@@ -640,6 +663,11 @@ class MainActivity : VulcanActivity() {
         if (android.os.Build.VERSION.SDK_INT >= 33)
             registerReceiver(profileReceiver, profileFilter, RECEIVER_NOT_EXPORTED)
         else registerReceiver(profileReceiver, profileFilter)
+        // AOSP RRO overlay changes carry a `package:<target>` data URI, so they need their own IntentFilter.
+        val overlayFilter = android.content.IntentFilter(ACTION_OVERLAY_CHANGED).apply { addDataScheme("package") }
+        if (android.os.Build.VERSION.SDK_INT >= 33)
+            registerReceiver(overlayReceiver, overlayFilter, RECEIVER_NOT_EXPORTED)
+        else registerReceiver(overlayReceiver, overlayFilter)
         // OEM theme broadcasts (Samsung ThemeCenter's THEME_APPLY, MIUI/Huawei/ColorOS) come from system theme apps,
         // so Android 14+ requires RECEIVER_EXPORTED to deliver them (#270).
         val themeFilter =
@@ -1314,6 +1342,7 @@ class MainActivity : VulcanActivity() {
             launcherApps.unregisterCallback(appsCallback)
             unregisterReceiver(dateReceiver)
             unregisterReceiver(profileReceiver)
+            unregisterReceiver(overlayReceiver)
             unregisterReceiver(themeReceiver)
         }
         if (themeObserversRegistered) {

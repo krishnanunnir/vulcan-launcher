@@ -464,6 +464,7 @@
     <string name="choose_hidden_apps">Choose hidden apps</string>
     <string name="default_page_one">Add a page to choose one</string>
     <string name="restart">Restart launcher</string>
+    <string name="restart_info">Reloads home and refreshes cached icons</string>
     <string name="about">About</string>
     <string name="contributors">Contributors</string>
     <string name="contrib_info">The people who build Vulcan</string>

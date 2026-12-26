@@ -382,9 +382,19 @@ class SettingsActivity : VulcanActivity() {
             .show()
     }
 
-    /** After a restore, an import or a reset: home starts again from what was stored, and settings closes. */
-    fun restartHome() {
-        MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.recreate()
+    /**
+     * After a restore, an import, a reset or manual restart: home starts again from what was stored, and settings
+     * closes. [clearIconCache] also wipes the disk and RAM icon caches so any OEM theme engine refreshes cleanly
+     * (#270).
+     */
+    fun restartHome(clearIconCache: Boolean = false) {
+        MainActivity.running
+            ?.get()
+            ?.takeUnless { it.isDestroyed }
+            ?.let {
+                if (clearIconCache) it.repo.clearDiskIcons()
+                it.recreate()
+            }
         finish()
     }
 
@@ -754,8 +764,13 @@ private fun SettingsActivity.settingsHome(page: LinearLayout): (String) -> Unit 
                 runCatching { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
                     .onFailure { toast(R.string.no_app_handles) }
             },
-            listItem(symbol("refresh", m3.onPrimaryContainer), getString(R.string.restart), null, tonalIcon = true) {
-                restartHome()
+            listItem(
+                symbol("refresh", m3.onPrimaryContainer),
+                getString(R.string.restart),
+                getString(R.string.restart_info),
+                tonalIcon = true,
+            ) {
+                restartHome(clearIconCache = true)
             },
             listItem(
                 symbol("person", m3.onPrimaryContainer),

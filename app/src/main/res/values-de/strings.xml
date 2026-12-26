@@ -284,6 +284,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="resize">Größe ändern</string>
     <string name="resize_current">%1$s (aktuell)</string>
     <string name="restart">Launcher neu starten</string>
+    <string name="restart_info">Lädt den Startbildschirm neu und aktualisiert zwischengespeicherte Symbole</string>
     <string name="restore_failed">Wiederherstellung fehlgeschlagen: %1$s</string>
     <string name="save">Speichern</string>
     <string name="search">Suchen</string>

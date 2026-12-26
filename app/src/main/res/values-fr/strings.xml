@@ -461,6 +461,7 @@
     <string name="choose_hidden_apps">Choisir les applis masquées</string>
     <string name="default_page_one">Ajoutez une page pour pouvoir en choisir une</string>
     <string name="restart">Redémarrer le lanceur</string>
+    <string name="restart_info">Recharge l\'accueil et actualise les icônes en cache</string>
     <string name="about">À propos</string>
     <string name="contributors">Contributeurs</string>
     <string name="contrib_info">Les personnes qui font Vulcan</string>

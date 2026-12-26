@@ -284,6 +284,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="resize">Изменить размер</string>
     <string name="resize_current">%1$s (текущее)</string>
     <string name="restart">Перезапустить лаунчер</string>
+    <string name="restart_info">Перезагружает рабочий стол и обновляет кэшированные значки</string>
     <string name="restore_failed">Не удалось восстановить: %1$s</string>
     <string name="save">Сохранить</string>
     <string name="search">Поиск</string>

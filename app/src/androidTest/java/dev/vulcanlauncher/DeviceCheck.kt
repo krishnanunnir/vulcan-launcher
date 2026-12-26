@@ -274,6 +274,17 @@ class DeviceCheck : Instrumentation() {
             expect("THEME_APPLY bumps model version", repo.version > beforeVersion)
             expect("THEME_APPLY replaces held icon", repo.cachedIcon(again) !== beforeIcon)
         }
+        // Manual Restart launcher clears both RAM and disk icon PNGs while keeping labels.bin intact (#270).
+        val cacheDir = java.io.File(targetContext.cacheDir, "apps")
+        runOnMainSync { repo.clearDiskIcons() }
+        val clearDeadline = SystemClock.uptimeMillis() + 5_000
+        while (
+            cacheDir.listFiles()?.any { it.name.endsWith(".png") } == true && SystemClock.uptimeMillis() < clearDeadline
+        ) SystemClock.sleep(50)
+        runOnMainSync {
+            expect("clearDiskIcons empties RAM cache", repo.apps.keys.none(repo::isIconCached))
+            expect("clearDiskIcons removes disk PNGs", cacheDir.listFiles()?.none { it.name.endsWith(".png") } != false)
+        }
         finish(
             if (failures == 0) Activity.RESULT_OK else Activity.RESULT_CANCELED,
             Bundle().apply { putString("stream", log.toString()) },

@@ -457,6 +457,7 @@
     <string name="choose_hidden_apps">Elegir aplicaciones ocultas</string>
     <string name="default_page_one">Añade una página para poder elegirla</string>
     <string name="restart">Reiniciar el launcher</string>
+    <string name="restart_info">Recarga la pantalla de inicio y actualiza los iconos en caché</string>
     <string name="about">Acerca de</string>
     <string name="contributors">Colaboradores</string>
     <string name="contrib_info">Las personas que crean Vulcan</string>

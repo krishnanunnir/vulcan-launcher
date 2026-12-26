@@ -284,7 +284,7 @@ class AppRepo(
         }
     }
 
-    /** Drops all cached icons from RAM and disk (used when an opaque OEM theme broadcast arrives, #270). */
+    /** Drops all cached icons from RAM and disk (used for opaque OEM theme broadcasts and manual restart, #270). */
     fun clearDiskIcons() {
         synchronized(this) {
             generation++
@@ -293,6 +293,15 @@ class AppRepo(
         }
         if (::appCache.isInitialized) appCache.clearIcons()
         clearParsedPacks()
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            IconImage.clearShadows()
+            clearProfileCaches()
+        } else {
+            ui.post {
+                IconImage.clearShadows()
+                clearProfileCaches()
+            }
+        }
     }
 
     /** Device RAM tier and cache retention ceilings, queried once at startup. */

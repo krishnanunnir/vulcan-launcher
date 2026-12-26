@@ -461,6 +461,7 @@
     <string name="choose_hidden_apps">Kies verborgen apps</string>
     <string name="default_page_one">Voeg een pagina toe om er een te kiezen</string>
     <string name="restart">Vulcan herstarten</string>
+    <string name="restart_info">Laadt het startscherm opnieuw en vernieuwt gecachete pictogrammen</string>
     <string name="about">Over</string>
     <string name="contributors">Bijdragers</string>
     <string name="contrib_info">De mensen die Vulcan hebben gebouwd</string>

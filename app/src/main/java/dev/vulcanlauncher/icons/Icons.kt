@@ -1055,6 +1055,9 @@ internal const val SAMSUNG_THEMEPARK_STATE_FILE = "/data/overlays/themepark/stat
 internal const val SAMSUNG_MAIN_PACKAGES_DIR = "/data/overlays/main_packages/"
 internal const val AOSP_THEME_CUSTOMIZATION_KEY = "theme_customization_overlay_packages"
 
+/** Broadcast sent by Android's `OverlayManagerService` whenever an RRO overlay changes (`package:<target>` URI). */
+const val ACTION_OVERLAY_CHANGED = "android.intent.action.OVERLAY_CHANGED"
+
 /** Broadcast sent by Samsung ThemeCenter whenever a Galaxy Theme or Theme Park icon pack is applied or edited. */
 const val ACTION_SAMSUNG_THEME_APPLY = "com.samsung.android.theme.themecenter.THEME_APPLY"
 
@@ -1496,8 +1499,6 @@ class AppCache(context: Context, private val looks: String) {
     /** Packages with pending async disk deletion so an immediate UI redraw never reads a stale PNG (#187). */
     private val forgetSeq = java.util.concurrent.atomic.AtomicLong(0L)
     private val forgotten = java.util.concurrent.ConcurrentHashMap<String, Long>()
-    /** Count of pending full-disk icon clears so immediate redraws never read PNGs about to be deleted. */
-    private val clearingIcons = java.util.concurrent.atomic.AtomicInteger(0)
 
     /** Drops every cached icon PNG on disk (keeping labels and metadata), for opaque OEM theme broadcasts (#270). */
     fun clearIcons() {
@@ -1593,6 +1594,12 @@ class AppCache(context: Context, private val looks: String) {
     companion object {
         /** Ends a night icon's file name, before `.png`. */
         private const val NIGHT = "~night"
+        /**
+         * Shared count of pending full-disk icon clears across [AppCache] instances (matching [writer]), so a clear
+         * immediately followed by `restyle()` or `MainActivity.recreate()` never lets the new instance read a PNG still
+         * queued for deletion.
+         */
+        private val clearingIcons = java.util.concurrent.atomic.AtomicInteger(0)
         private val writer =
             java.util.concurrent
                 .ThreadPoolExecutor(

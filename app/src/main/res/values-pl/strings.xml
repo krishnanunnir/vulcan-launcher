@@ -461,6 +461,7 @@
     <string name="choose_hidden_apps">Wybierz ukryte aplikacje</string>
     <string name="default_page_one">Dodaj stronę, aby wybrać domyślną</string>
     <string name="restart">Uruchom ponownie launcher</string>
+    <string name="restart_info">Przeładowuje ekran główny i odświeża ikony w pamięci podręcznej</string>
     <string name="about">O aplikacji</string>
     <string name="contributors">Twórcy</string>
     <string name="contrib_info">Ludzie, którzy tworzą Vulcan</string>

@@ -383,6 +383,7 @@
     <string name="choose_hidden_apps">选择要隐藏的应用</string>
     <string name="default_page_one">再添加一个页面即可选择默认页面</string>
     <string name="restart">重启启动器</string>
+    <string name="restart_info">重新加载主屏幕并刷新缓存的图标</string>
     <string name="about">关于</string>
     <string name="contributors">贡献者</string>
     <string name="contrib_info">共同打造 Vulcan 的人们</string>

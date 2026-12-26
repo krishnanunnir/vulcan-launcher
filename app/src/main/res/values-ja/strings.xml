@@ -462,6 +462,7 @@
     <string name="choose_hidden_apps">非表示アプリを選択</string>
     <string name="default_page_one">ページを追加すると選択できます</string>
     <string name="restart">ランチャーを再起動</string>
+    <string name="restart_info">ホーム画面を再読み込みし、キャッシュされたアイコンを更新します</string>
     <string name="about">情報</string>
     <string name="contributors">貢献者</string>
     <string name="contrib_info">Vulcanを作っている人たち</string>
