@@ -1085,7 +1085,6 @@
     <string name="sample_app_clock">Relógio</string>
     <string name="sample_clock_date">Seg, 7 de dez</string>
     <string name="sheet_drawer_style">Estilo &amp; opacidade da gaveta</string>
-    <string name="sheet_drawer_grid">Grade &amp; ícones</string>
     <string name="sheet_drawer_search">Pesquisa da gaveta</string>
     <string name="drawer_opacity_fixed">Fixa pelo estilo</string>
     <string name="drawer_fast_scroll_pages">Não usado em Páginas horizontais</string>

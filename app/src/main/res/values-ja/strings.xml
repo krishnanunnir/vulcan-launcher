@@ -1178,7 +1178,6 @@
     <string name="sample_app_clock">時計</string>
     <string name="sample_clock_date">12月7日（月）</string>
     <string name="sheet_drawer_style">ドロワーのスタイルと不透明度</string>
-    <string name="sheet_drawer_grid">グリッドとアイコン</string>
     <string name="sheet_drawer_search">ドロワー検索</string>
     <string name="drawer_opacity_fixed">スタイルで固定</string>
     <string name="drawer_fast_scroll_pages">横ページでは使用されません</string>

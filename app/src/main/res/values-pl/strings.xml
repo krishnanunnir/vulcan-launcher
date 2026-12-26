@@ -1141,7 +1141,6 @@
     <string name="sample_app_clock">Zegar</string>
     <string name="sample_clock_date">pon., 7 gru</string>
     <string name="sheet_drawer_style">Styl i przezroczystość szuflady</string>
-    <string name="sheet_drawer_grid">Siatka i ikony</string>
     <string name="sheet_drawer_search">Wyszukiwanie w szufladzie</string>
     <string name="drawer_opacity_fixed">Ustalona przez styl</string>
     <string name="drawer_fast_scroll_pages">Nieużywane przy stronach poziomych</string>

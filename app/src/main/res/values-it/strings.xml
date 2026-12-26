@@ -885,7 +885,6 @@
     <string name="sample_app_clock">Orologio</string>
     <string name="sample_clock_date">Lun, 7 Dec</string>
     <string name="sheet_drawer_style">Stile e opacità del drawer</string>
-    <string name="sheet_drawer_grid">Griglia e icone</string>
     <string name="sheet_drawer_search">Ricerca del drawer</string>
     <string name="drawer_opacity_fixed">Conforme allo stile</string>
     <string name="drawer_fast_scroll_pages">Non in uso nelle pagine orizzontali</string>

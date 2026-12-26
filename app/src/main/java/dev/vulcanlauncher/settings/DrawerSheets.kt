@@ -197,8 +197,11 @@ fun SettingsActivity.drawerStyleOpacityRow(): View {
     }
 }
 
-/** Drawer grid columns/rows, icon size, labels toggle, and label size consolidated into one row + live sheet. */
-fun SettingsActivity.drawerGridIconsRow(): View {
+/**
+ * The drawer's Grid row (columns, rows, landscape grid) or, with [icons], its Icons & labels row (icon size, labels,
+ * label size). Both share one live preview, since the grid decides how large icons can show.
+ */
+fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
     val colsChoice = choiceOf("drawerCols")!!
     val rowsChoice = choiceOf("drawerRows")!!
     val iconChoice = choiceOf("drawerIconSize")!!
@@ -215,8 +218,11 @@ fun SettingsActivity.drawerGridIconsRow(): View {
     val homeLabelSp = looks.int("labelSize")
 
     val summary = buildList {
-        add("$currentCols × $currentRows")
-        currentLand?.let { (c, r) -> add("${getString(R.string.drawer_grid_landscape)} $c × $r") }
+        if (!icons) {
+            add("$currentCols × $currentRows")
+            currentLand?.let { (c, r) -> add("${getString(R.string.drawer_grid_landscape)} $c × $r") }
+            return@buildList
+        }
         add("$currentIconSize dp")
         if (!currentLabels) {
             add("${getString(R.string.set_drawerLabels)}: ${getString(R.string.off)}")
@@ -229,10 +235,12 @@ fun SettingsActivity.drawerGridIconsRow(): View {
 
     val thumb =
         canvasDrawable(44f, 34f) { c, w, h ->
-            drawDrawerGridThumb(c, w, h, currentCols, currentRows, currentLabels)
+            if (icons) drawDrawerIconThumb(c, w, h, currentIconSize, currentLabels)
+            else drawDrawerGridThumb(c, w, h, currentCols, currentRows, currentLabels)
         }
+    val title = if (icons) R.string.sheet_icons_labels else R.string.sheet_tab_grid
 
-    return thumbRow(getString(R.string.sheet_drawer_grid), summary, thumb) {
+    return thumbRow(getString(title), summary, thumb) {
         var colsIdx = colsChoice.values.indexOf(looks[colsChoice]).coerceAtLeast(0)
         var rowsIdx = rowsChoice.values.indexOf(looks[rowsChoice]).coerceAtLeast(0)
         var iconIdx = iconChoice.values.indexOf(looks[iconChoice]).coerceAtLeast(0)
@@ -365,7 +373,7 @@ fun SettingsActivity.drawerGridIconsRow(): View {
                 ownStart = iconChoice.values.indexOf(looks.int("iconSize").toString()).coerceAtLeast(1),
                 homeText = "${looks.int("iconSize")} dp",
                 readout = { sizeName(iconChoice, it) },
-                note = sizeHint,
+                note = if (icons) sizeHint else null,
             ) { i ->
                 iconIdx = i
                 redraw()
@@ -457,22 +465,29 @@ fun SettingsActivity.drawerGridIconsRow(): View {
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(sheetPreviewStage(preview, wallpaper = false), LinearLayout.LayoutParams(-1, -2))
-                addView(
-                    sheetPanel(listOf(iconSlider, labelsToggle, labelSizeSlot)),
-                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10 * dp).roundToInt() },
-                )
-                // The tabbed deck goes last: it keeps the taller tab's height, and that spare room belongs at the end.
-                addView(tabsHolder, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (14 * dp).roundToInt() })
-                addView(deck, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10 * dp).roundToInt() })
+                val gap = { top: Float ->
+                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = (top * dp).roundToInt() }
+                }
+                if (icons) {
+                    addView(sheetPanel(listOf(iconSlider, labelsToggle, labelSizeSlot)), gap(10f))
+                } else {
+                    addView(tabsHolder, gap(14f))
+                    addView(deck, gap(10f))
+                    // More columns or rows can shrink the icons: say so here too.
+                    addView(sizeHint, gap(6f))
+                }
             }
 
-        compositeSheet(R.string.sheet_drawer_grid, body, staged = true) {
-            applyChoice(colsChoice, colsChoice.values[colsIdx])
-            applyChoice(rowsChoice, rowsChoice.values[rowsIdx])
-            applyChoice(landChoice, if (landAuto) "auto" else "${land.first}x${land.second}")
-            applyChoice(iconChoice, iconChoice.values[iconIdx])
-            applyChoice(labelsChoice, if (labelsOn) "on" else "off")
-            applyChoice(labelSizeChoice, labelSizeChoice.values[labelSizeIdx])
+        compositeSheet(title, body, staged = true) {
+            if (icons) {
+                applyChoice(iconChoice, iconChoice.values[iconIdx])
+                applyChoice(labelsChoice, if (labelsOn) "on" else "off")
+                applyChoice(labelSizeChoice, labelSizeChoice.values[labelSizeIdx])
+            } else {
+                applyChoice(colsChoice, colsChoice.values[colsIdx])
+                applyChoice(rowsChoice, rowsChoice.values[rowsIdx])
+                applyChoice(landChoice, if (landAuto) "auto" else "${land.first}x${land.second}")
+            }
             changed()
         }
     }
@@ -1067,6 +1082,19 @@ private fun SettingsActivity.drawDrawerGridThumb(
             }
         }
     }
+}
+
+/** Mini 44×34 dp thumbnail: one drawer icon at its size, with a label bar when labels are on. */
+private fun SettingsActivity.drawDrawerIconThumb(c: Canvas, w: Float, h: Float, iconDp: Int, labels: Boolean) {
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = m3.onSurface }
+    val size = (11f + ((iconDp - 32f) / 64f).coerceIn(0f, 1f) * 8f) * dp
+    val cy = if (labels) h * 0.42f else h * 0.5f
+    val rad = size * 0.28f
+    c.drawRoundRect(w / 2f - size / 2f, cy - size / 2f, w / 2f + size / 2f, cy + size / 2f, rad, rad, paint)
+    if (!labels) return
+    paint.color = withAlpha(m3.onSurfaceVariant, 0x8C)
+    val y = cy + size / 2f + 3f * dp
+    c.drawRoundRect(w / 2f - 8 * dp, y, w / 2f + 8 * dp, y + 2f * dp, dp, dp, paint)
 }
 
 /** Mini drawer schematic showing the signal-orange search bar in its resolved position (top / bottom / off). */

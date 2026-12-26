@@ -1084,7 +1084,6 @@
     <string name="sample_app_clock">Klok</string>
     <string name="sample_clock_date">Ma, 7 dec</string>
     <string name="sheet_drawer_style">Stijl en dekking</string>
-    <string name="sheet_drawer_grid">Raster en iconen</string>
     <string name="sheet_drawer_search">Zoeken in app-overzicht</string>
     <string name="drawer_opacity_fixed">Op stijl opgelost</string>
     <string name="drawer_fast_scroll_pages">Niet gebruikt op horizontale pagina\'s</string>

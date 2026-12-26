@@ -1094,7 +1094,6 @@
     <string name="sample_app_clock">Reloj</string>
     <string name="sample_clock_date">lun, 7 dic</string>
     <string name="sheet_drawer_style">Estilo y opacidad del cajón</string>
-    <string name="sheet_drawer_grid">Cuadrícula e iconos</string>
     <string name="sheet_drawer_search">Búsqueda del cajón</string>
     <string name="drawer_opacity_fixed">Fijada por el estilo</string>
     <string name="drawer_fast_scroll_pages">No se usa en Páginas horizontales</string>

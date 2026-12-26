@@ -887,7 +887,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="sec_drawer_appearance">Aussehen und Layout</string>
     <string name="sec_drawer_browsing">Navigation und Sortierung</string>
     <string name="sec_drawer_groups">Gruppen und Apps</string>
-    <string name="sheet_drawer_grid">Raster und Symbole</string>
     <string name="sheet_drawer_search">Suche in der App-Übersicht</string>
     <string name="sheet_drawer_style">Stil und Transparenz der App-Übersicht</string>
     <string name="folder_clip_info">Vorschau-Symbole auf die Form des Ordners zuschneiden</string>

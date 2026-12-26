@@ -1195,7 +1195,6 @@
     <string name="sample_app_clock">Clock</string>
     <string name="sample_clock_date">Mon, 7 Dec</string>
     <string name="sheet_drawer_style">Drawer style &amp; opacity</string>
-    <string name="sheet_drawer_grid">Grid &amp; icons</string>
     <string name="sheet_drawer_search">Drawer search</string>
     <string name="drawer_opacity_fixed">Fixed by style</string>
     <string name="drawer_fast_scroll_pages">Not used in Horizontal pages</string>

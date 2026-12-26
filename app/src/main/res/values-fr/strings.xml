@@ -1095,7 +1095,6 @@
     <string name="sample_app_clock">Horloge</string>
     <string name="sample_clock_date">lun. 7 déc.</string>
     <string name="sheet_drawer_style">Style &amp; opacité du tiroir</string>
-    <string name="sheet_drawer_grid">Grille &amp; icônes</string>
     <string name="sheet_drawer_search">Recherche du tiroir</string>
     <string name="drawer_opacity_fixed">Fixée par le style</string>
     <string name="drawer_fast_scroll_pages">Non utilisé avec les pages horizontales</string>

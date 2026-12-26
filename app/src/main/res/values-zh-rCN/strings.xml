@@ -872,7 +872,6 @@
     <string name="sample_app_clock">时钟</string>
     <string name="sample_clock_date">12 月 7 日，周一</string>
     <string name="sheet_drawer_style">抽屉样式与不透明度</string>
-    <string name="sheet_drawer_grid">网格与图标</string>
     <string name="sheet_drawer_search">抽屉搜索</string>
     <string name="drawer_opacity_fixed">由样式决定</string>
     <string name="drawer_fast_scroll_pages">水平分页时不生效</string>

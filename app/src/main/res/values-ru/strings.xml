@@ -928,7 +928,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="sec_drawer_appearance">Внешний вид и расположение</string>
     <string name="sec_drawer_browsing">Просмотр и сортировка</string>
     <string name="sec_drawer_groups">Группы и приложения</string>
-    <string name="sheet_drawer_grid">Сетка и значки</string>
     <string name="sheet_drawer_search">Поиск в меню приложений</string>
     <string name="sheet_drawer_style">Стиль и прозрачность меню приложений</string>
     <string name="folder_clip_info">Обрезать значки в предпросмотре по форме папки</string>

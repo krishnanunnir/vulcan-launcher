@@ -35,6 +35,7 @@ The rules a new setting follows so it looks and reads like the rest without a de
 6. **Thumbnails tell rows apart.** Two rows on one page never share a picture: draw what the row changes (Dock Background draws the bar alone, Popup actions the action tiles). A dark wallpaper tile means "how it looks on home"; a light tile is a diagram. "None" or "Off" is drawn as what you'd then see (icons on bare wallpaper, a still icon), never as an empty box.
 7. **Names say what they do.** A setting's title names the thing and where it is ("Swipe-up arrow above the dock"); option names are parallel and short ("Tabs and apps at top" / "Tabs at bottom"). An option that still needs a sentence gets one line under its name in the picker (`OPTION_INFO` in `SettingsUi.kt`) instead of a sentence for a name. "From the theme" is the one name for a colour that follows the theme.
 8. **Sections earn their place.** Put a setting in the section where it reads naturally on the page; don't open a one-row section for it.
+9. **A sheet fits one screen.** If a sheet's controls scroll past the buttons on a phone, split it into two rows that share the preview (App drawer's Grid and Icons & labels both come from `drawerGridIconsRow(icons)`), and use the same row names the other pages use.
 
 ---
 
