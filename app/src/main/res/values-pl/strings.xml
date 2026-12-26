@@ -654,6 +654,7 @@
     <string name="item_removed">Element został usunięty</string>
     <string name="undo">Cofnij</string>
     <string name="search_apps">Szukaj aplikacji</string>
+    <string name="search_scope_hint">Szukaj: %1$s</string>
     <string name="search_widgets">Szukaj widżetów i skrótów</string>
     <string name="widgets_no_match">Brak pasujących widżetów</string>
     <string name="search_list">Szukaj</string>

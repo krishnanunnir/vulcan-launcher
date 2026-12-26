@@ -52,6 +52,7 @@ import dev.vulcanlauncher.model.ParsedQuery
 import dev.vulcanlauncher.model.SEARCH_ENGINES
 import dev.vulcanlauncher.model.SORT_NAMES
 import dev.vulcanlauncher.model.SearchConfig
+import dev.vulcanlauncher.model.SearchEngineDef
 import dev.vulcanlauncher.model.SearchScope
 import dev.vulcanlauncher.model.Section
 import dev.vulcanlauncher.model.SortKey
@@ -621,6 +622,16 @@ class Drawer(private val a: MainActivity) {
             setOnClickListener { clearScope() }
         }
     private var explicitScope: SearchScope = SearchScope.ALL
+    /** An engine alias typed at the start ("yt lo-fi") moves here and into the chip, leaving just the query typed. */
+    private var explicitEngine: SearchEngineDef? = null
+
+    private fun pinned() = explicitScope != SearchScope.ALL || explicitEngine != null
+
+    private fun unpin() {
+        explicitScope = SearchScope.ALL
+        explicitEngine = null
+    }
+
     private var lastParsed: ParsedQuery? = null
     private var lastAnswers: List<RichHit.Answer> = emptyList()
     private var dismissedClipHash: Int? = null
@@ -671,7 +682,7 @@ class Drawer(private val a: MainActivity) {
                         if (clearing) return
                         val raw = s?.toString().orEmpty()
                         // Instant-launch trigger: only when typing forward with a trailing space.
-                        if (raw.length > prevLen && explicitScope == SearchScope.ALL) {
+                        if (raw.length > prevLen && !pinned()) {
                             matchTrigger(raw, a.store.nicknames())?.let { hit ->
                                 if (searcher().launchTrigger(hit)) {
                                     clearing = true
@@ -686,6 +697,7 @@ class Drawer(private val a: MainActivity) {
                             }
                         }
                         refresh()
+                        if (raw.length > prevLen && !pinned()) pinTypedAlias(raw)
                     }
                 },
             )
@@ -695,9 +707,15 @@ class Drawer(private val a: MainActivity) {
                 when (keyCode) {
                     android.view.KeyEvent.KEYCODE_DPAD_DOWN -> searchPanel.moveSelection(1)
                     android.view.KeyEvent.KEYCODE_DPAD_UP -> searchPanel.moveSelection(-1)
+                    // Backspace in an empty field takes the filter chip off, as in a browser's address bar.
+                    android.view.KeyEvent.KEYCODE_DEL ->
+                        if (text.isEmpty() && pinned()) {
+                            clearScope()
+                            true
+                        } else false
                     android.view.KeyEvent.KEYCODE_ESCAPE -> {
-                        if (text.isNotEmpty() || explicitScope != SearchScope.ALL) {
-                            explicitScope = SearchScope.ALL
+                        if (text.isNotEmpty() || pinned()) {
+                            unpin()
                             text.clear()
                             refresh()
                         } else hide()
@@ -710,7 +728,7 @@ class Drawer(private val a: MainActivity) {
             setOnEditorActionListener { _, _, event ->
                 if (event != null && event.action != android.view.KeyEvent.ACTION_DOWN)
                     return@setOnEditorActionListener true
-                if (search.text.isNotBlank() || explicitScope != SearchScope.ALL) {
+                if (search.text.isNotBlank() || pinned()) {
                     val parsed = lastParsed
                     when {
                         searchPanel.activateSelected(fallbackFirst = false) -> {}
@@ -744,7 +762,7 @@ class Drawer(private val a: MainActivity) {
                 index.invalidate()
                 updateBarChrome()
                 updateHistoryStrip()
-                if (!f && barOff && text.isBlank() && explicitScope == SearchScope.ALL) searchBar.visibility = View.GONE
+                if (!f && barOff && text.isBlank() && !pinned()) searchBar.visibility = View.GONE
             }
         }
 
@@ -856,8 +874,7 @@ class Drawer(private val a: MainActivity) {
     private val motion = DrawerMotion(a, this)
 
     /** A search is under way: a query is typed, a filter scope is set, or the hidden bar is showing for one. */
-    private fun searching() =
-        search.text.isNotBlank() || explicitScope != SearchScope.ALL || barOff && searchBar.visibility == View.VISIBLE
+    private fun searching() = search.text.isNotBlank() || pinned() || barOff && searchBar.visibility == View.VISIBLE
 
     /**
      * The list area: the grid, or the paged style's pager. The one place the cells are measured, before either measures
@@ -958,7 +975,7 @@ class Drawer(private val a: MainActivity) {
                         addView(search, LinearLayout.LayoutParams(0, -1, 1f))
                         clearButton =
                             a.iconButton("close", a.getString(R.string.search_clear), barInk2) {
-                                    explicitScope = SearchScope.ALL
+                                    unpin()
                                     allAppsFor = null
                                     search.text.clear()
                                     refresh()
@@ -1417,7 +1434,7 @@ class Drawer(private val a: MainActivity) {
         show(false)
         if (barOff) searchBar.visibility = View.VISIBLE
         search.setText(text)
-        search.setSelection(text.length)
+        search.setSelection(search.text.length)
     }
 
     /**
@@ -1448,7 +1465,7 @@ class Drawer(private val a: MainActivity) {
         if (text.isNotEmpty()) {
             if (barOff) searchBar.visibility = View.VISIBLE
             search.setText(text)
-            search.setSelection(text.length)
+            search.setSelection(search.text.length)
         }
         motion.openNow()
     }
@@ -1465,7 +1482,7 @@ class Drawer(private val a: MainActivity) {
         flinging = false
         found?.forget()
         showHidden = false
-        explicitScope = SearchScope.ALL
+        unpin()
         allAppsFor = null
         lastParsed = null
         lastAnswers = emptyList()
@@ -1576,7 +1593,7 @@ class Drawer(private val a: MainActivity) {
         )
 
     /** What [refresh] reads; when it's unchanged, opening the drawer reuses what's already built. */
-    private fun inputs() = baseInputs() + listOf(tab, search.text.toString(), explicitScope)
+    private fun inputs() = baseInputs() + listOf(tab, search.text.toString(), explicitScope, explicitEngine?.id)
 
     /**
      * Launch counts matter to the most-used order and the frequent row; otherwise every launch rebuilt the drawer on
@@ -1804,6 +1821,7 @@ class Drawer(private val a: MainActivity) {
                     ) {
                         a.homeMenus.closeMenu()
                         explicitScope = scope
+                        explicitEngine = null
                         allAppsFor = null
                         focusSearch()
                         refresh()
@@ -1815,8 +1833,8 @@ class Drawer(private val a: MainActivity) {
 
     private fun clearScope() {
         val parsed = lastParsed
-        if (explicitScope != SearchScope.ALL) {
-            explicitScope = SearchScope.ALL
+        if (pinned()) {
+            unpin()
         } else if (parsed?.aliasUsed != null) {
             // Strip alias token from search text while preserving the actual query.
             clearing = true
@@ -1833,12 +1851,13 @@ class Drawer(private val a: MainActivity) {
 
     private fun updateBarChrome(parsed: ParsedQuery? = lastParsed) {
         val hasText = search.text.isNotEmpty()
-        val hasScope = explicitScope != SearchScope.ALL || parsed?.aliasUsed != null
+        val hasScope = pinned() || parsed?.aliasUsed != null
         clearButton.visibility = if (hasText || hasScope) View.VISIBLE else View.GONE
         micButton.visibility = if (!hasText && !hasScope && search.hasFocus()) View.VISIBLE else View.GONE
         menuButton.visibility = if (!hasText && !hasScope) View.VISIBLE else View.GONE
         val chipName =
             when {
+                explicitEngine != null -> explicitEngine!!.name
                 explicitScope != SearchScope.ALL -> scopeName(explicitScope)
                 parsed?.engine != null -> parsed.engine.name
                 parsed != null && parsed.scope != SearchScope.ALL -> scopeName(parsed.scope)
@@ -1851,11 +1870,41 @@ class Drawer(private val a: MainActivity) {
         } else {
             scopeChip.visibility = View.GONE
         }
+        // The empty field names what a pinned filter searches: "Search YouTube", "Search Notes".
+        val pinnedName = explicitEngine?.name ?: explicitScope.takeIf { it != SearchScope.ALL }?.let(::scopeName)
+        search.hint =
+            if (pinnedName != null) a.getString(R.string.search_scope_hint, pinnedName)
+            else a.getString(R.string.search_apps)
+    }
+
+    /**
+     * A section or engine alias typed at the start ("c mom", "yt lo-fi", "n ") moves into the chip, so the field holds
+     * only the query and the alias isn't shown twice. A suffix alias ("lo-fi yt") stays typed: it's chosen late.
+     */
+    private fun pinTypedAlias(raw: String) {
+        val p = lastParsed ?: return
+        val alias = p.aliasUsed ?: return
+        val head = raw.trimStart().lowercase()
+        val colon = head.startsWith("$alias:")
+        if (!colon && !head.startsWith("$alias ")) return
+        // "c " alone could still become an app's name ("C Calc"): wait until the next word rules that out.
+        if (!colon && p.query.isEmpty() && cachedLists?.searchable.orEmpty().any { it.second.startsWith("$alias ") })
+            return
+        if (p.engine != null) explicitEngine = p.engine
+        else if (p.scope != SearchScope.ALL) explicitScope = p.scope else return
+        clearing = true
+        try {
+            search.setText(p.query)
+            search.setSelection(p.query.length)
+        } finally {
+            clearing = false
+        }
+        refresh()
     }
 
     private fun updateHistoryStrip() {
         updateClipboardStrip()
-        if (search.text.isNotEmpty() || explicitScope != SearchScope.ALL || !search.hasFocus()) {
+        if (search.text.isNotEmpty() || pinned() || !search.hasFocus()) {
             searchPanel.historyBar.visibility = View.GONE
             return
         }
@@ -1867,7 +1916,7 @@ class Drawer(private val a: MainActivity) {
             onSelect = { entry ->
                 searcher().openHistoryEntry(entry) { q ->
                     search.setText(q)
-                    search.setSelection(q.length)
+                    search.setSelection(search.text.length)
                 }
             },
             onRemove = { entry ->
@@ -1884,7 +1933,7 @@ class Drawer(private val a: MainActivity) {
     }
 
     private fun updateClipboardStrip() {
-        if (!visible || !a.looks.on("quickAnswers") || search.text.isNotEmpty() || explicitScope != SearchScope.ALL) {
+        if (!visible || !a.looks.on("quickAnswers") || search.text.isNotEmpty() || pinned()) {
             searchPanel.clipboardBar.visibility = View.GONE
             return
         }
@@ -1901,7 +1950,7 @@ class Drawer(private val a: MainActivity) {
         val copyResult: (String) -> Unit = { value -> searcher().copyText(value) }
         val inspectInSearch: (String) -> Unit = { raw ->
             search.setText(raw)
-            search.setSelection(raw.length)
+            search.setSelection(search.text.length)
             search.requestFocus()
         }
         searchPanel.renderClipboardBar(
@@ -2064,7 +2113,7 @@ class Drawer(private val a: MainActivity) {
         scrollDir = if (stackFromBottom) -1 else 1
         val base = baseInputs()
         val rawQ = search.text.toString()
-        shown = base + listOf(tab, rawQ, explicitScope)
+        shown = base + listOf(tab, rawQ, explicitScope, explicitEngine?.id)
         val q = rawQ.trim()
         val lists =
             if (base == cachedBaseInputs && cachedLists != null) cachedLists!!
@@ -2086,17 +2135,24 @@ class Drawer(private val a: MainActivity) {
                     groups.none { it.name == tab && it.type == GroupType.TAB }
         )
             tab = homeTab
-        val activeSearch = q.isNotEmpty() || explicitScope != SearchScope.ALL
+        val activeSearch = q.isNotEmpty() || pinned()
         var expandedApps = false
         entries =
             if (activeSearch) {
                 val s = searcher()
                 val config = lists.searchConfig
                 val parsed =
-                    parseSearchQuery(rawQ, config, explicitScope, primaryEngineId()) { t ->
-                        val k = searchForm(t).replace(" ", "")
-                        lists.searchable.any { it.second.replace(" ", "").startsWith(k) }
-                    }
+                    parseSearchQuery(
+                        rawQ,
+                        config,
+                        explicitScope,
+                        primaryEngineId(),
+                        isAppName = { t ->
+                            val k = searchForm(t).replace(" ", "")
+                            lists.searchable.any { it.second.replace(" ", "").startsWith(k) }
+                        },
+                        explicitEngine = explicitEngine,
+                    )
                 lastParsed = parsed
                 val pq = parsed.query
                 val sq = searchForm(pq)
@@ -2142,7 +2198,7 @@ class Drawer(private val a: MainActivity) {
                             onOpenFolder = { g -> open(Entry.FolderE(g), null) },
                             onOpenTab = { t ->
                                 tab = t
-                                explicitScope = SearchScope.ALL
+                                unpin()
                                 search.setText("")
                             },
                         )
@@ -2259,12 +2315,21 @@ class Drawer(private val a: MainActivity) {
         index.visibility = if (!activeSearch && entries.size > cols * rows) View.VISIBLE else View.GONE
         val shown = lastParsed?.query?.ifEmpty { q } ?: q
         val scope = lastParsed?.scope ?: SearchScope.ALL
+        val scopeOff =
+            scope == SearchScope.CONTACTS && !contactsReady() || scope == SearchScope.CALENDAR && !calendarReady()
+        // Its search is off: the message itself opens Settings › Search to turn it on.
+        if (scopeOff) {
+            val key = if (scope == SearchScope.CONTACTS) "contactSearch" else "calendarSearch"
+            empty.setOnClickListener {
+                a.showSettings(dev.vulcanlauncher.model.SEARCH_GROUP, key)
+                closeOnStop = true
+            }
+        } else empty.setOnClickListener(null)
+        empty.isClickable = scopeOff
         empty.text =
             when {
                 // A filter with nothing found says why: its search is off or not allowed, or there's nothing in it.
-                scope == SearchScope.CONTACTS && !contactsReady() ||
-                    scope == SearchScope.CALENDAR && !calendarReady() ->
-                    a.getString(R.string.search_scope_off, scopeName(scope))
+                scopeOff -> a.getString(R.string.search_scope_off, scopeName(scope))
                 scope != SearchScope.ALL && shown.isEmpty() ->
                     a.getString(R.string.search_scope_empty, scopeName(scope))
                 else -> a.getString(R.string.no_apps_match, shown)
@@ -2617,7 +2682,7 @@ class Drawer(private val a: MainActivity) {
 
     /** Puts [entries] on show. The paged style has pages for its apps and a scrolling list for a query's results. */
     private fun showEntries() {
-        val list = style != DrawerStyle.PAGES || search.text.isNotBlank() || explicitScope != SearchScope.ALL
+        val list = style != DrawerStyle.PAGES || search.text.isNotBlank() || pinned()
         if (style == DrawerStyle.PAGES) {
             // Each search starts at its first result, not where the last one was left.
             if (list && grid.visibility != View.VISIBLE) forgetScroll = true

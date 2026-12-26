@@ -658,6 +658,7 @@
     <string name="item_removed">項目を削除しました</string>
     <string name="undo">元に戻す</string>
     <string name="search_apps">アプリを検索</string>
+    <string name="search_scope_hint">%1$sを検索</string>
     <string name="search_widgets">ウィジェットとショートカットを検索</string>
     <string name="widgets_no_match">一致するウィジェットがありません</string>
     <string name="search_list">検索</string>

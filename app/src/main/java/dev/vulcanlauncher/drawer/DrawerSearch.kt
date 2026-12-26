@@ -768,18 +768,26 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
         val eng = parsed.engine ?: return emptyList()
         if (parsed.query.isEmpty()) return emptyList()
         val label = a.getString(R.string.search_engine_for, eng.name, parsed.query)
+        // Say "Open in browser" only where a tap really goes there; where it opens the engine's app, the globe does.
+        val url = engineSearchUrl(eng, parsed.query)
+        val inApp =
+            url.startsWith("geo:") ||
+                url.startsWith("market:") ||
+                eng.browserPkg.isEmpty() && eng.appPackages.any(::isInstalled)
         return listOf(
             RichHit.Row(
                 category = HitCategory.ENGINE,
                 title = label,
-                subtitle = a.getString(R.string.search_open_browser),
+                subtitle = if (inApp) "" else a.getString(R.string.search_open_browser),
                 symbol = eng.symbol,
                 onClick = { launchEngine(eng, parsed.query, forceBrowser = false) },
                 onLongClick = { launchEngine(eng, parsed.query, forceBrowser = true) },
                 trailingAction =
-                    HitAction(a.getString(R.string.search_open_browser), symbol = "globe") {
-                        launchEngine(eng, parsed.query, forceBrowser = true)
-                    },
+                    if (!inApp) null
+                    else
+                        HitAction(a.getString(R.string.search_open_browser), symbol = "globe") {
+                            launchEngine(eng, parsed.query, forceBrowser = true)
+                        },
             ),
         )
     }

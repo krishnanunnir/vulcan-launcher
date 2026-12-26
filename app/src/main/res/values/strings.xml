@@ -661,6 +661,7 @@
     <string name="item_removed">Item removed</string>
     <string name="undo">Undo</string>
     <string name="search_apps">Search apps</string>
+    <string name="search_scope_hint">Search %1$s</string>
     <string name="search_widgets">Search widgets and shortcuts</string>
     <string name="widgets_no_match">No matching widgets</string>
     <string name="search_list">Search</string>

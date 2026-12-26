@@ -5,6 +5,7 @@ import android.app.Instrumentation
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.View
 import android.widget.EditText
 import android.widget.TextView
@@ -66,6 +67,17 @@ class SearchCheck(private val test: Instrumentation) {
         SystemClock.sleep(300)
     }
 
+    /** Types [q] from a clean field with no filter pinned, as a fresh search starts. */
+    private fun fresh(q: String) {
+        ui {
+            a.drawer.javaClass.getDeclaredMethod("unpin").apply { isAccessible = true }.invoke(a.drawer)
+            search.setText("")
+        }
+        type(q)
+    }
+
+    private fun fieldText() = onUi { search.text.toString() }
+
     /** Every shown text in the rich results. */
     private fun richTexts() = onUi {
         all(richScroll).filter { it is TextView && it.isShown }.joinToString(" | ") { (it as TextView).text }
@@ -94,7 +106,7 @@ class SearchCheck(private val test: Instrumentation) {
             type("time in tokyo")
             expect("world clock answers time in tokyo", poll { "Tokyo" in richTexts() })
 
-            type("yt lo-fi")
+            fresh("yt lo-fi")
             expect("yt alias picks YouTube", parsed?.engine?.id == "youtube")
             expect(
                 "its chip shows and names it for TalkBack",
@@ -102,9 +114,15 @@ class SearchCheck(private val test: Instrumentation) {
                     chip.isShown && chip.contentDescription?.contains("YouTube") == true
                 },
             )
+            expect("the alias moves into the chip, the field keeps \"lo-fi\"", fieldText() == "lo-fi")
+            ui { search.setText("") }
+            expect("the empty field says what it searches", onUi { search.hint.contains("YouTube") })
+            ui { search.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL)) }
+            test.waitForIdleSync()
+            expect("backspace in the empty field takes the chip off", onUi { !chip.isShown })
 
-            type("play:store")
-            expect("colon form always forces the alias", parsed?.engine?.id == "play")
+            fresh("play:store")
+            expect("colon form always forces the alias", parsed?.engine?.id == "play" && fieldText() == "store")
 
             // An installed app whose name starts with an alias word stays an app search (#: play store, map my run).
             val aliases = setOf("c", "s", "n", "b", "yt", "g", "m", "w", "r", "play", "store", "maps", "cal", "note")
@@ -114,15 +132,18 @@ class SearchCheck(private val test: Instrumentation) {
                 .firstOrNull { l -> ' ' in l && l.substringBefore(' ').lowercase() in aliases }
             if (spaced == null) log.append("SKIP alias vs app name: no app here starts with an alias word\n")
             else {
-                type(spaced)
-                expect("\"$spaced\" stays an app search", parsed?.engine == null && appsShown() > 0)
+                fresh(spaced)
+                expect(
+                    "\"$spaced\" stays an app search",
+                    parsed?.engine == null && appsShown() > 0 && fieldText() == spaced,
+                )
             }
 
-            type("n ")
+            fresh("n ")
             expect("trailing-space alias browses Notes", parsed?.browseSection == true)
 
+            fresh("settings")
             // An app and settings rows together: the apps sit in a one-row strip of the drawer's own row height.
-            type("settings")
             if (poll { onUi { richScroll.isShown } } && appsShown() > 0) {
                 val (content, row) =
                     onUi {
@@ -151,11 +172,11 @@ class SearchCheck(private val test: Instrumentation) {
                     "#zzzzzz",
                     "rgb(999,999,999)",
                 )) {
-                type(q)
+                fresh(q)
             }
             expect("hostile queries leave the launcher up", onUi { !a.isDestroyed && a.drawer.visible })
 
-            type("")
+            fresh("")
             expect("clearing hides rich results and the chip", poll { onUi { !richScroll.isShown && !chip.isShown } })
 
             // Selected text handed in from another app opens the drawer on it.
@@ -171,6 +192,24 @@ class SearchCheck(private val test: Instrumentation) {
             expect(
                 "selected text opens the drawer searching it",
                 poll(6000) { onUi { a.drawer.visible && search.text.toString() == "5 km in mi" } },
+            )
+
+            // Handed in with an alias: the alias moves into the chip as the text lands (it once crashed the launcher).
+            ui { a.drawer.hide(false) }
+            SystemClock.sleep(400)
+            context.startActivity(
+                Intent(Intent.ACTION_PROCESS_TEXT)
+                    .setClassName(context, "dev.vulcanlauncher.EntryActivity")
+                    .setType("text/plain")
+                    .putExtra(Intent.EXTRA_PROCESS_TEXT, "yt lo-fi")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            expect(
+                "selected \"yt lo-fi\" opens on YouTube with \"lo-fi\" typed",
+                poll(6000) {
+                    onUi { !a.isDestroyed && a.drawer.visible && search.text.toString() == "lo-fi" } &&
+                        parsed?.engine?.id == "youtube"
+                },
             )
         } catch (e: Throwable) {
             failures++

@@ -657,6 +657,7 @@
     <string name="item_removed">Item verwijderd</string>
     <string name="undo">Ongedaan maken</string>
     <string name="search_apps">Apps zoeken</string>
+    <string name="search_scope_hint">Zoeken in %1$s</string>
     <string name="search_widgets">Widgets en koppelingen zoeken</string>
     <string name="widgets_no_match">Geen overeenkomende widgets</string>
     <string name="search_list">Zoeken</string>

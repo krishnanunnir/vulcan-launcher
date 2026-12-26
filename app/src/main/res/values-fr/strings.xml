@@ -657,6 +657,7 @@
     <string name="item_removed">Élément supprimé</string>
     <string name="undo">Annuler</string>
     <string name="search_apps">Rechercher des applis</string>
+    <string name="search_scope_hint">Rechercher dans %1$s</string>
     <string name="search_widgets">Rechercher des widgets et des raccourcis</string>
     <string name="widgets_no_match">Aucun widget correspondant</string>
     <string name="search_list">Rechercher</string>

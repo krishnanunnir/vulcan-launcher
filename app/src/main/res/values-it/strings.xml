@@ -543,6 +543,7 @@
     <string name="item_removed">Elemento rimosso</string>
     <string name="undo">Annulla</string>
     <string name="search_apps">Cerca app</string>
+    <string name="search_scope_hint">Cerca in %1$s</string>
     <string name="search_list">Cerca</string>
     <string name="more_options">Altre opzioni</string>
     <string name="folder_select_apps">Seleziona app</string>

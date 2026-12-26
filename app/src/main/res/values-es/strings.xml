@@ -655,6 +655,7 @@
     <string name="item_removed">Elemento quitado</string>
     <string name="undo">Deshacer</string>
     <string name="search_apps">Buscar aplicaciones</string>
+    <string name="search_scope_hint">Buscar en %1$s</string>
     <string name="search_widgets">Buscar widgets y accesos directos</string>
     <string name="widgets_no_match">Ningún widget coincide</string>
     <string name="search_list">Buscar</string>
