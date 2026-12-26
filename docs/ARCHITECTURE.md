@@ -48,7 +48,7 @@ Settings are declared once, as `Choice` entries in `LOOKS` (`Looks.kt`): stored 
 ## Data flow
 
 1. `pageLayout` in `MainActivity` (a `PageLayout`: the items, the page count and the default page) is the single source of truth, and `editLayout { layout -> layout' }` is the only way to change it: the edit is a pure function, its result is held to the stored layout's rules (`checked`), saved in one write with the three together (layout version 3), then home is rebuilt if the page count changed or redrawn if only the items did. `items` is read-only outside it. Code outside home (PinActivity, a widget restore, an import) uses `Store.editLayout`. Only one activity edits the layout: a second one started outside the home task hands off to the home one and finishes. While home shows a stand-in for a stored layout it can't read, an edit marked `automatic` (the load on start, package sweeps) changes home only; the user's first edit saves over the stored text. The page count and default page were settings in `looks` before version 3; `Store.adoptPages` moves them once a readable layout is stored (`pageAdoption`).
-2. Rendering rebuilds the views from `items`; widget views are kept and re-attached so widgets don't reload.
+2. `HomeRenderer` owns mounting and deferred work. For local edits, `renderEdit()` compares the ordered items on each home and dock page with the last mounted layout. It remounts changed pages and preserves the other views and their bindings. A pending first draw or a changed `AppRepo.version` forces a full render. Call `render()` for non-layout changes such as package or icon updates. `HomeLayout` builds the page container and drop bar.
 3. Apps that are missing for now (mid-update, disabled, on an unmounted SD card) are skipped, never deleted. Items are removed only when Android says the package or profile is gone for good.
 4. Items that no longer fit a smaller grid, dock or page count stay stored and come back when it grows.
 5. The layout file records its own format version and subgrid factor, so it reads correctly whatever the settings say. If it can't be read, the launcher falls back to the newest readable automatic backup; a single bad item is dropped on its own. A layout from a newer build is kept in `files/layout-v<N>.json`, never read as this build's.
@@ -120,6 +120,8 @@ A cache that outlives one draw knows everything it depends on. Without that rule
 This uses the framework's `View.startDragAndDrop`. The payload says what's moving: a home item, an app from the drawer, an item out of a folder, or an app shortcut from the long-press menu. A drag that barely moves is a long-press and opens the menu instead. Dropping an app-like payload on another merges them into a folder; otherwise the drop needs free cells, unless widget overlap is on.
 
 ## Widgets
+
+If a provider view throws during traversal, `WidgetHostView` posts the system error view after traversal. The next update retries the same widget ID. The layout stays intact.
 
 The flow is pick, bind (silently, or through Android's permission prompt), configure, then place. Cancelling at any step frees the widget ID, and so does startup for any ID no item holds. Bind and configure are hand-offs (below): the widget mid-setup is their payload, so its result still lands if the launcher is killed meanwhile, and restoring a backup's widgets goes through the same steps. Resizing stays within the provider's limits.
 

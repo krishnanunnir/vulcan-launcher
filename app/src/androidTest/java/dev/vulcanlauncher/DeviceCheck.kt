@@ -320,6 +320,8 @@ class DeviceCheck : Instrumentation() {
         if (mode == "importer") return importerCheck()
         if (mode == "readable") return readableCheck()
         if (mode == "pages") return OverviewCheck(this).run()
+        if (mode == "render" && emulator) return renderCheck(launch())
+        if (mode == "widgetfailure") return widgetFailureCheck(launch())
         if (mode == "homestate") return HomeStateCheck(this).run()
         if (mode == "pull") return PullCheck(this).run()
         if (mode == "touch") return TouchCheck(this).run()

@@ -576,6 +576,8 @@ class DragController(private val a: MainActivity) {
         setHomeState(HomeState.NORMAL)
         src.alpha = 1f
         val moved = dragMoved
+        // Successful cell drops already mounted the result. Remove targets and cancellations still need cleanup.
+        val rendered = dropped
         val payload = dragPayload
         // Posted: adding or removing views while ENDED is still being dispatched throws
         // ConcurrentModificationException in ViewGroup.dispatchDragEvent.
@@ -584,7 +586,7 @@ class DragController(private val a: MainActivity) {
             if (!moved && src.isAttachedToWindow) {
                 if (a.homeMenus.menu == null) a.homeMenus.showPopup(src, payload)
             } else {
-                a.render()
+                if (!rendered) a.render()
                 settleDragPages()
             }
         }
@@ -953,7 +955,7 @@ class DragController(private val a: MainActivity) {
                     onto.withWidgets(onto.widgetIds + moving.widgetIds, onto.children + moving.stacked)!!
             }
             a.root.confirm()
-            a.render()
+            a.renderEdit()
             return true
         }
         val spot = landing(cell, px, py, payload) ?: return false
@@ -977,7 +979,7 @@ class DragController(private val a: MainActivity) {
         }
         a.root.tick()
         if (placed.isShortcut) a.syncPins(placed.pkg, placed.user)
-        a.render()
+        a.renderEdit()
         return true
     }
 }

@@ -425,6 +425,39 @@ class AppRepo(
             ),
         )
 
+    private fun verifyDateIcons(delay: Long) {
+        val task = Runnable {
+            if (destroyed) return@Runnable
+            val ver = dateIconsVersion
+            maintenanceLoader.execute {
+                if (destroyed) return@execute
+                val fresh = runCatching { queryAllDateIcons() }.getOrNull() ?: return@execute
+                ui.post {
+                    if (destroyed) return@post
+                    if (dateIconsVersion != ver) {
+                        // A package changed during the scan. Re-query instead of publishing stale results.
+                        verifyDateIcons(0L)
+                        return@post
+                    }
+                    if (fresh != dateIcons) {
+                        val diffPkgs =
+                            (fresh.keys + dateIcons.keys)
+                                .filter { fresh[it] != dateIcons[it] }
+                                .mapTo(HashSet()) { it.substringBefore('/') }
+                        dateIcons = fresh
+                        dateIconsVersion++
+                        invalidatePackages(diffPkgs)
+                        changed()
+                        onDateIconsChanged?.invoke()
+                    } else if (delay != 0L) return@post
+                    writeDateIconsCache(fresh)
+                }
+            }
+        }
+        dateIconsVerify = task
+        ui.postDelayed(task, delay)
+    }
+
     private fun readDateIconsCache(): Map<String, Int>? = runCatching {
         if (!dateIconsFile.exists()) return null
         java.io.DataInputStream(dateIconsFile.inputStream().buffered()).use { s ->
@@ -521,40 +554,10 @@ class AppRepo(
             }
         } else if (!dateIconsLoaded) {
             val cached = readDateIconsCache()
-            if (cached != null) {
-                dateIcons = cached
-                dateIconsLoaded = true
-                val ver = dateIconsVersion
-                // Verify off the UI thread on the background maintenance lane so cold start skips the full
-                // GET_META_DATA binder scan and visible drawer icon decodes can never stall behind it.
-                val task = Runnable {
-                    if (destroyed) return@Runnable
-                    maintenanceLoader.execute {
-                        if (destroyed) return@execute
-                        val fresh = runCatching { queryAllDateIcons() }.getOrNull() ?: return@execute
-                        ui.post {
-                            if (destroyed || dateIconsVersion != ver || fresh == dateIcons) return@post
-                            val diffPkgs = HashSet<String>()
-                            for (k in dateIcons.keys) if (fresh[k] != dateIcons[k]) diffPkgs.add(k.substringBefore('/'))
-                            for (k in fresh.keys) if (dateIcons[k] != fresh[k]) diffPkgs.add(k.substringBefore('/'))
-                            dateIcons = fresh
-                            dateIconsVersion++
-                            if (diffPkgs.isNotEmpty()) {
-                                invalidatePackages(diffPkgs)
-                                onDateIconsChanged?.invoke()
-                            }
-                            writeDateIconsCache(fresh)
-                        }
-                    }
-                }
-                dateIconsVerify = task
-                ui.postDelayed(task, 4000L)
-            } else {
-                dateIcons = queryAllDateIcons()
-                dateIconsLoaded = true
-                dateIconsVersion++
-                writeDateIconsCache(dateIcons)
-            }
+            dateIconsLoaded = true
+            if (cached != null) dateIcons = cached
+            // A miss uses ordinary icons until the scan completes. Never scan all packages during Home inflation.
+            verifyDateIcons(if (cached == null) 0L else 4000L)
         }
         if (changed == null) {
             // Held icons stay good unless their style or a custom icon (a restored backup) changed.
