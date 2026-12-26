@@ -738,13 +738,9 @@ class Drawer(private val a: MainActivity) {
             ),
             LinearLayout.LayoutParams(0, -2, 1f),
         )
-        // Install apps into the space: Android opens the app store inside it. Hidden with no store installed.
-        // ponytail: checks for a store in the main profile, not the space; a store only in the space hides the button.
-        val hasStore =
-            a.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MARKET), 0) !=
-                null
+        // Install apps into the space: Android opens the app store inside it (null if no store is available there).
         val market =
-            if (!locked && hasStore && android.os.Build.VERSION.SDK_INT >= 35)
+            if (!locked && android.os.Build.VERSION.SDK_INT >= 35)
                 a.repo.spaces.privateUser?.let { u ->
                     runCatching { a.launcherApps.getAppMarketActivityIntent(null, u) }.getOrNull()
                 }
@@ -1486,7 +1482,7 @@ class Drawer(private val a: MainActivity) {
         private val work = snapshot.values.filter { spaces.isWork(it) }.map { it.key }.toSet()
         val workTab = a.workTabShown() && work.isNotEmpty()
         private val private = snapshot.values.filter { spaces.isPrivate(it) }.map { it.key }.toSet()
-        val privateTab = spaces.privateUser != null
+        val privateTab = spaces.privateTabShown
         // All apps can be hidden while there's a tab to show instead; its folders then show on that tab.
         val homeTab =
             groups.firstOrNull { it.type == GroupType.TAB }?.takeIf { a.store.data.getBoolean(ALL_HIDDEN, false) }?.name
@@ -2225,14 +2221,19 @@ class Drawer(private val a: MainActivity) {
         val icons = MutableList(minOf(previewLimit, apps.size)) { a.repo.cachedIcon(apps[it]) ?: placeholder }
         val view =
             IconView(
-                a,
-                group.name,
-                a.folderFace(icons, m3.surfaceHigh),
-                iconStyle,
-                badgeStyle,
-                keys,
-                showProfile = false,
-            )
+                    a,
+                    group.name,
+                    a.folderFace(icons, m3.surfaceHigh),
+                    iconStyle,
+                    badgeStyle,
+                    keys,
+                    showProfile = false,
+                )
+                .apply {
+                    contentDescription =
+                        if (group.name.isEmpty()) a.getString(R.string.folder)
+                        else a.getString(R.string.a11y_folder_item, group.name)
+                }
         if (showBadges) a.badges.show(view.image, keys)
         accessibleActions(view, { a.homeMenus.showPopup(view, group) })
         if (icons.none { it === placeholder }) return view

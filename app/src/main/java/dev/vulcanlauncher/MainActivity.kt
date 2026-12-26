@@ -146,7 +146,7 @@ import dev.vulcanlauncher.ui.blend
 import dev.vulcanlauncher.ui.housing
 import dev.vulcanlauncher.ui.housingFace
 import dev.vulcanlauncher.ui.onHold
-import dev.vulcanlauncher.ui.semBlur
+import dev.vulcanlauncher.ui.setSemBlurWithAlpha
 import dev.vulcanlauncher.ui.systemInsets
 import dev.vulcanlauncher.ui.viewBlur
 import dev.vulcanlauncher.ui.well
@@ -210,6 +210,8 @@ class MainActivity : VulcanActivity() {
                     }
                 }
                 .apply { allowCoreThreadTimeOut(true) }
+        private val wallpaperThread = android.os.HandlerThread("vulcan-wallpaper").apply { start() }
+        private val wallpaperWorker = android.os.Handler(wallpaperThread.looper)
     }
 
     override val home
@@ -1007,7 +1009,7 @@ class MainActivity : VulcanActivity() {
                                 cornerRadius = 32 * dp
                                 setStroke(maxOf(1, (dp / 2).toInt()), 0x2EFFFFFF)
                             }
-                    if (viewBlur) semBlur((24 * dp).toInt(), c or 0x33000000, 32 * dp)
+                    if (viewBlur) setSemBlurWithAlpha((24 * dp).toInt(), c or 0x33000000, 32 * dp)
                 } else if (bg != DockBg.NONE)
                     background =
                         GradientDrawable().apply {
@@ -1342,6 +1344,7 @@ class MainActivity : VulcanActivity() {
             rebuild(forceIcons = force)
         }
         chrome.reconcile(snapAnimations = true)
+        BadgeService.rebindIfDropped(this)
         // The system answers with every widget's waiting update at once; too big a reply throws, and home must still
         // open.
         // Once more a moment later, or widgets would stay frozen until the next start.
@@ -1787,16 +1790,22 @@ class MainActivity : VulcanActivity() {
                 cutTouch()
                 reloadItems()
                 reload(listOf(pkg))
+                // Personal profile only: never leak Private Space or Work installs onto the public home screen.
                 // Not twice: a second MainActivity, or an app that was removed and came back, already has its icon.
-                if (looks.on("autoAdd") && store.layoutReadable)
-                    repo
-                        .activities(pkg, user)
-                        .filter { app ->
+                if (looks.on("autoAdd") && store.layoutReadable && user == android.os.Process.myUserHandle()) {
+                    val acts = repo.activities(pkg, user)
+                    val primary =
+                        packageManager.getLaunchIntentForPackage(pkg)?.component?.className?.let { mainCls ->
+                            acts.firstOrNull { it.cls == mainCls }
+                        } ?: acts.firstOrNull()
+                    if (
+                        primary != null &&
                             items.none { i ->
-                                (i.children + i).any { it.pkg == app.pkg && it.cls == app.cls && it.user == app.serial }
+                                (i.children + i).any { it.pkg == primary.pkg && it.user == primary.serial }
                             }
-                        }
-                        .forEach { addToHome(it, quiet = true) }
+                    )
+                        addToHome(primary, quiet = true)
+                }
             }
 
             // Uninstalled (an update is onPackageChanged): its icons go too, or they'd hold their cells invisibly. The
@@ -2156,11 +2165,18 @@ class MainActivity : VulcanActivity() {
             return if (item.children.isEmpty()) widgetFlow.widgetSlotView(item) else widgetFlow.stackView(item)
         if (item.isClock) return clockView()
         val (label, icon) = resolve(item) ?: return null
+        fun badgeKeyOf(it: Item): String {
+            val base = repo.badgeKey(it.pkg, it.user)
+            return if (it.isShortcut && base.isNotEmpty()) "$base/${it.shortcutId}" else base
+        }
         val key =
-            if (item.folder) item.children.joinToString("|") { repo.badgeKey(it.pkg, it.user) }
-            else repo.badgeKey(item.pkg, item.user)
+            if (item.folder)
+                item.children.mapNotNull { badgeKeyOf(it).takeIf(String::isNotEmpty) }.distinct().joinToString("|")
+            else badgeKeyOf(item)
         return IconView(this, label, icon, style, badge, key, showProfile = !item.folder).apply {
-            if (label.isEmpty() && item.folder) contentDescription = getString(R.string.folder)
+            if (item.folder)
+                contentDescription =
+                    if (label.isEmpty()) getString(R.string.folder) else getString(R.string.a11y_folder_item, label)
             setOnClickListener { open(item, it) }
             onSwipe =
                 when {
@@ -2302,20 +2318,30 @@ class MainActivity : VulcanActivity() {
         if (hasFlag != barHidden) applyBar()
     }
 
-    private var wallpaperPages = -1
+    @Volatile private var wallpaperPages = -1
     private val wallpaperManager by lazy(LazyThreadSafetyMode.NONE) { WallpaperManager.getInstance(this) }
+
+    private data class WallpaperReq(val token: android.os.IBinder, val pages: Int, val offset: Float)
+
+    private val pendingWallpaper = java.util.concurrent.atomic.AtomicReference<WallpaperReq?>(null)
+    private val sendWallpaper = Runnable {
+        val req = pendingWallpaper.getAndSet(null) ?: return@Runnable
+        val wm = wallpaperManager
+        if (req.pages != wallpaperPages) {
+            runCatching { wm.setWallpaperOffsetSteps(wallpaperStep(req.pages), 1f) }
+            wallpaperPages = req.pages
+        }
+        runCatching { wm.setWallpaperOffsets(req.token, req.offset, 0.5f) }
+    }
 
     private fun wallpaperScroll(pos: Float) {
         val n = pageLayout.pages
         val token = window.decorView.windowToken ?: return
-        val wm = wallpaperManager
-        // As Launcher3: the steps change only with the page count, so they're set then rather than every scroll frame.
-        if (n != wallpaperPages) {
-            wm.setWallpaperOffsetSteps(wallpaperStep(n), 1f)
-            wallpaperPages = n
-        }
         val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        wm.setWallpaperOffsets(token, wallpaperOffset(pos, n, looks.str("wallpaperScroll"), rtl), 0.5f)
+        val offset = wallpaperOffset(pos, n, looks.str("wallpaperScroll"), rtl)
+        if (pendingWallpaper.getAndSet(WallpaperReq(token, n, offset)) == null) {
+            wallpaperWorker.post(sendWallpaper)
+        }
     }
 
     /**

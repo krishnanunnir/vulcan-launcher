@@ -292,20 +292,31 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
         }
         if (badgeCount <= 0 || badgeStyle.style == BadgeMode.OFF) return
         val r = s * 0.16f * badgeStyle.scale * (if (badgeStyle.style == BadgeMode.DOTS) 0.8f else 1.25f)
+        val dyn = badgeIcon
+        val showsDyn = badgeStyle.style == BadgeMode.DYNAMIC && dyn != null
+        val text =
+            if (!showsDyn && badgeStyle.style != BadgeMode.DOTS) (if (badgeCount > 99) "99+" else "$badgeCount")
+            else null
+        val halfW =
+            if (text != null) {
+                paint.textSize = r * 1.2f
+                paint.typeface = Typeface.DEFAULT_BOLD
+                maxOf(r, paint.measureText(text) / 2f + r * 0.45f)
+            } else r
         // Sits half off the icon's corner; IconView lets it draw past the image (#82).
         // In the first or last column a 64 dp icon is 4 dp from the screen edge, which cut the badge off: it moves in
         // to fit.
         val over = r * 0.55f
         val cx =
-            if (badgeStyle.pos.endsWith("Right")) l + s - r + minOf(over, width - l - s + roomRight.toFloat())
-            else l + r - minOf(over, l + roomLeft.toFloat())
+            if (badgeStyle.pos.endsWith("Right")) l + s - halfW + minOf(over, width - l - s + roomRight.toFloat())
+            else l + halfW - minOf(over, l + roomLeft.toFloat())
         // Vertically only as far as its own view's blank space, or it covers the label of the row above (or its own).
         val cy =
             if (badgeStyle.pos.startsWith("top")) t + r - minOf(r * 0.55f, roomUp.toFloat())
             else t + s - r + minOf(r * 0.55f, roomDown.toFloat())
-        val l2 = (cx - r).toInt()
+        val l2 = (cx - halfW).toInt()
         val t2 = (cy - r).toInt()
-        val r2 = (cx + r).toInt()
+        val r2 = (cx + halfW).toInt()
         val b2 = (cy + r).toInt()
         if (
             badgePath == null ||
@@ -315,19 +326,23 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
                 badgeRect.bottom != b2
         ) {
             badgeRect.set(l2, t2, r2, b2)
-            badgePath = outlinePath(badgeOutline, badgeRect)
+            badgePath =
+                if (halfW > r + 0.5f)
+                    android.graphics.Path().apply {
+                        addRoundRect(android.graphics.RectF(badgeRect), r, r, android.graphics.Path.Direction.CW)
+                    }
+                else outlinePath(badgeOutline, badgeRect)
         }
         val path = badgePath!!
-        val dyn = badgeIcon
-        if (badgeStyle.style == BadgeMode.DYNAMIC && dyn != null) {
-            dyn.bounds = badgeRect
+        if (showsDyn) {
+            dyn!!.bounds = badgeRect
             canvas.save()
             canvas.clipPath(path)
             dyn.draw(canvas)
             canvas.restore()
             return
         }
-        val fill = if (badgeStyle.fromIcon) iconColor() else badgeStyle.color
+        val fill = if (badgeStyle.fromIcon) iconColorAsync(badgeStyle.color) else badgeStyle.color
         paint.color = fill
         canvas.drawPath(path, paint)
         if (badgeStyle.fromIcon) {
@@ -338,13 +353,13 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
             canvas.drawPath(path, paint)
             paint.style = Paint.Style.FILL
         }
-        if (badgeStyle.style != BadgeMode.DOTS) {
+        if (text != null) {
             paint.color = onColor(fill) // readable on a bright badge (#82), by the same contrast rule as the rest
             paint.textAlign = Paint.Align.CENTER
             paint.textSize = r * 1.2f
             paint.typeface = Typeface.DEFAULT_BOLD
             canvas.drawText(
-                if (badgeCount > 99) "99+" else "$badgeCount",
+                text,
                 cx,
                 cy - (paint.ascent() + paint.descent()) / 2,
                 paint,
@@ -385,8 +400,47 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
     /** [icon]'s [mainColor], found once per icon drawable (icons are shared) from a 16 px copy. UI thread only. */
     fun iconColor(): Int = iconColors.getOrPut(icon) { mainColor(pixels16()) }
 
+    /**
+     * Non-blocking [iconColor] for [onDraw]: returns the cached colour or fast-paths software bitmaps immediately, and
+     * offloads GPU-backed `HARDWARE` icons to [shadowWorker] so [onDraw] never blocks on
+     * `HardwareRenderer.syncAndDraw`.
+     */
+    private fun iconColorAsync(fallback: Int): Int {
+        iconColors[icon]?.let {
+            return it
+        }
+        val bmp = (icon as? android.graphics.drawable.BitmapDrawable)?.bitmap
+        if (bmp != null && !bmp.isRecycled && bmp.config != Bitmap.Config.HARDWARE) {
+            return mainColor(bitmapPixels16(bmp)).also { iconColors[icon] = it }
+        }
+        val d = icon
+        if (colorWaiters.containsKey(d)) {
+            val list = colorWaiters[d]!!
+            if (list.none { it.get() === this }) list += java.lang.ref.WeakReference(this)
+            return fallback
+        }
+        val list = ArrayList<java.lang.ref.WeakReference<IconImage>>(2)
+        list += java.lang.ref.WeakReference(this)
+        colorWaiters[d] = list
+        if (bmp != null && !bmp.isRecycled) {
+            shadowWorker.execute {
+                val c = runCatching { mainColor(bitmapPixels16(bmp)) }.getOrNull() ?: fallback
+                ui.post { finishColor(d, c) }
+            }
+        } else {
+            // Non-BitmapDrawable (e.g. FolderDrawable): defer past the active draw pass so onDraw stays unblocked.
+            ui.post {
+                val c = runCatching { mainColor(pixels16()) }.getOrNull() ?: fallback
+                finishColor(d, c)
+            }
+        }
+        return fallback
+    }
+
     /** [icon] as 16×16 pixels. */
     private fun pixels16(): IntArray {
+        val bmp = (icon as? android.graphics.drawable.BitmapDrawable)?.bitmap
+        if (bmp != null && !bmp.isRecycled) return bitmapPixels16(bmp)
         val old = android.graphics.Rect(icon.bounds)
         // A software canvas refuses icons held by the GPU only (HARDWARE_ICONS), a folder's too: drawn as a window is.
         val shot =
@@ -395,11 +449,11 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
                 icon.draw(it)
             }
         icon.bounds = old
-        val bmp =
+        val sw =
             if (shot.config != Bitmap.Config.HARDWARE) shot
             else shot.copy(Bitmap.Config.ARGB_8888, false).also { shot.recycle() }
-        val px = IntArray(16 * 16).also { bmp.getPixels(it, 0, 16, 0, 0, 16, 16) }
-        bmp.recycle()
+        val px = IntArray(16 * 16).also { sw.getPixels(it, 0, 16, 0, 0, 16, 16) }
+        sw.recycle()
         return px
     }
 
@@ -410,6 +464,22 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
             Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN) }
         private const val SHADOW_PX = 64
         private val iconColors = java.util.WeakHashMap<Drawable, Int>()
+        private val colorWaiters =
+            java.util.WeakHashMap<Drawable, MutableList<java.lang.ref.WeakReference<IconImage>>>()
+
+        private fun bitmapPixels16(src: Bitmap): IntArray {
+            val sw = if (src.config == Bitmap.Config.HARDWARE) src.copy(Bitmap.Config.ARGB_8888, false) else src
+            val small = Bitmap.createScaledBitmap(sw, 16, 16, true)
+            val px = IntArray(16 * 16).also { small.getPixels(it, 0, 16, 0, 0, 16, 16) }
+            if (small !== sw) small.recycle()
+            if (sw !== src) sw.recycle()
+            return px
+        }
+
+        private fun finishColor(d: Drawable, color: Int) {
+            iconColors[d] = color
+            colorWaiters.remove(d)?.forEach { it.get()?.invalidate() }
+        }
 
         /**
          * Blurred ALPHA_8 shadow plus the offset returned by [Bitmap.extractAlpha] relative to the [SHADOW_PX] core.

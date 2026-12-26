@@ -3,8 +3,13 @@ package dev.vulcanlauncher
 import android.accessibilityservice.AccessibilityService
 import android.app.Notification
 import android.app.Person
+import android.content.ComponentName
+import android.content.Context
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.HandlerThread
+import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.telecom.TelecomManager
@@ -95,33 +100,56 @@ private fun samePerson(a: Person, b: Person): Boolean {
     return !an.isNullOrEmpty() && an == bn
 }
 
+/**
+ * Whether a notification passes the group-summary filter: a [Notification.FLAG_GROUP_SUMMARY] is suppressed only when
+ * at least one child notification in the same [groupKey] is present (otherwise standalone summaries like "5 new emails"
+ * would never badge).
+ */
+internal fun keepGroupSummary(
+    isGroupSummary: Boolean,
+    groupKey: String?,
+    groupsWithChildren: Set<String>,
+): Boolean = !isGroupSummary || groupKey == null || groupKey !in groupsWithChildren
+
 /** Notification access (the user turns it on): keeps the active notifications for badges and the long-press menu. */
 class BadgeService : NotificationListenerService() {
     companion object {
-        var instance: BadgeService? = null
+        @Volatile var instance: BadgeService? = null
         /** Package → its notifications that badge (see [badges]). */
-        var byPackage: Map<String, List<StatusBarNotification>> = emptyMap()
+        @Volatile var byPackage: Map<String, List<StatusBarNotification>> = emptyMap()
         /** Called with the packages whose notifications changed. */
-        var onChange: (Set<String>) -> Unit = {}
+        @Volatile var onChange: (Set<String>) -> Unit = {}
+
+        /** Asks Android to rebind the listener if notification access is granted but the OS dropped the binding. */
+        fun rebindIfDropped(context: Context) {
+            if (instance != null) return
+            val cn = ComponentName(context, BadgeService::class.java)
+            val enabled = runCatching {
+                Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners").orEmpty()
+            }
+                .getOrDefault("")
+            val full = cn.flattenToString()
+            val short = cn.flattenToShortString()
+            if (enabled.split(':').any { it == full || it == short }) {
+                runCatching { requestRebind(cn) }
+            }
+        }
     }
 
     private val um by lazy { getSystemService(android.os.UserManager::class.java) }
     private val telecom by lazy { getSystemService(TelecomManager::class.java) }
-    private val main = android.os.Handler(android.os.Looper.getMainLooper())
-    private var refreshQueued = false
-    private val refreshNow = Runnable {
-        refreshQueued = false
-        refresh()
-    }
+    private val workerThread = HandlerThread("vulcan-badges").apply { start() }
+    private val worker = Handler(workerThread.looper)
+    private val refreshNow = Runnable { refresh() }
 
     override fun onListenerConnected() {
         instance = this
-        refresh()
+        worker.removeCallbacks(refreshNow)
+        worker.post(refreshNow)
     }
 
     override fun onListenerDisconnected() {
-        main.removeCallbacks(refreshNow)
-        refreshQueued = false
+        worker.removeCallbacks(refreshNow)
         instance = null
         val old = byPackage.keys
         byPackage = emptyMap()
@@ -129,8 +157,8 @@ class BadgeService : NotificationListenerService() {
     }
 
     override fun onDestroy() {
-        main.removeCallbacks(refreshNow)
-        refreshQueued = false
+        worker.removeCallbacks(refreshNow)
+        workerThread.quitSafely()
         if (instance === this) instance = null
         super.onDestroy()
     }
@@ -142,10 +170,8 @@ class BadgeService : NotificationListenerService() {
     override fun onNotificationRankingUpdate(rankingMap: RankingMap) = scheduleRefresh()
 
     private fun scheduleRefresh() {
-        if (!refreshQueued) {
-            refreshQueued = true
-            main.postDelayed(refreshNow, 100)
-        }
+        worker.removeCallbacks(refreshNow)
+        worker.postDelayed(refreshNow, 100)
     }
 
     private val ranking = Ranking()
@@ -155,13 +181,14 @@ class BadgeService : NotificationListenerService() {
 
     /**
      * Launcher3's rule: ongoing notifications badge too (Sunup's foreground service, #82), except on the legacy
-     * "Miscellaneous" channel; the channel's "Show dot" switch, group summaries and empty notifications don't. System
-     * Telecom missed calls bypass Telecom's own `canShowBadge` (OEM skins often turn it off since Telecom has no
-     * launcher icon, #257).
+     * "Miscellaneous" channel; the channel's "Show dot" switch, group summaries with children and empty notifications
+     * don't. System Telecom missed calls bypass Telecom's own `canShowBadge` (OEM skins often turn it off since Telecom
+     * has no launcher icon, #257).
      */
-    private fun badges(sbn: StatusBarNotification): Boolean {
+    private fun badges(sbn: StatusBarNotification, groupsWithChildren: Set<String>): Boolean {
         val n = sbn.notification ?: return false
-        if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return false
+        val isSummary = n.flags and Notification.FLAG_GROUP_SUMMARY != 0
+        if (!keepGroupSummary(isSummary, sbn.groupKey, groupsWithChildren)) return false
         val hasRank = currentRanking?.getRanking(sbn.key, ranking) == true
         val chId = if (hasRank) ranking.channel?.id else n.channelId
         val missedCall = isTelecomMissedCall(sbn.packageName, sbn.isClearable, n.category, sbn.tag, chId)
@@ -171,8 +198,8 @@ class BadgeService : NotificationListenerService() {
         } else if (!sbn.isClearable) return false
         val extras = n.extras ?: return false
         return runCatching {
-                !(extras.getCharSequence(Notification.EXTRA_TITLE).isNullOrEmpty() &&
-                    extras.getCharSequence(Notification.EXTRA_TEXT).isNullOrEmpty())
+                !(extras.getCharSequence(Notification.EXTRA_TITLE).isNullOrBlank() &&
+                    extras.getCharSequence(Notification.EXTRA_TEXT).isNullOrBlank())
             }
             .getOrDefault(false)
     }
@@ -180,10 +207,17 @@ class BadgeService : NotificationListenerService() {
     private fun refresh() {
         val old = byPackage
         val defaultDialer = runCatching { telecom?.defaultDialerPackage }.getOrNull()?.takeIf { it.isNotEmpty() }
-        byPackage =
-            runCatching { activeNotifications.orEmpty() }
-                .getOrDefault(emptyArray())
-                .filter(::badges)
+        val active = runCatching { activeNotifications.orEmpty() }.getOrDefault(emptyArray())
+        val groupsWithChildren = HashSet<String>()
+        for (sbn in active) {
+            val n = sbn.notification ?: continue
+            if (n.flags and Notification.FLAG_GROUP_SUMMARY == 0) {
+                sbn.groupKey?.let(groupsWithChildren::add)
+            }
+        }
+        val next =
+            active
+                .filter { badges(it, groupsWithChildren) }
                 // A profile's notifications under "pkg#serial" (AppRepo.badgeKey), the personal ones under the package
                 // alone; system Telecom missed calls route to the default dialer (#257).
                 .groupBy { sbn ->
@@ -199,10 +233,11 @@ class BadgeService : NotificationListenerService() {
                     if (sbn.user == android.os.Process.myUserHandle()) pkg
                     else "$pkg#${um.getSerialNumberForUser(sbn.user)}"
                 }
+        byPackage = next
         // As Launcher3's notification dots: only the packages that changed (including in-place count updates) redraw.
         fun ids(m: Map<String, List<StatusBarNotification>>, p: String) =
             m[p]?.map { Triple(it.key, it.postTime, it.badgeCount()) }
-        onChange((old.keys + byPackage.keys).filterTo(HashSet()) { ids(old, it) != ids(byPackage, it) })
+        onChange((old.keys + next.keys).filterTo(HashSet()) { ids(old, it) != ids(next, it) })
     }
 }
 

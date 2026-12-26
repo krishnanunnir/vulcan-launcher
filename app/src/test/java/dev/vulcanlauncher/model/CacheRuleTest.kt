@@ -52,6 +52,8 @@ class CacheRuleTest {
             "icons/Icons.kt:calendars" to "immutable input: an IconPack's parsed calendar entries",
             "icons/IconView.kt:badgeOutlines" to "immutable input: a badge outline by shape and corner",
             "icons/IconView.kt:iconColors" to "immutable input: a drawable's colour, by the drawable (weak keys)",
+            "icons/IconView.kt:colorWaiters" to
+                "view-local: views waiting on an icon's colour being computed (weak keys)",
             "icons/IconView.kt:shadows" to "immutable input: a drawable's shadow, by the drawable (weak keys)",
             "icons/IconView.kt:shadowWaiters" to "view-local: views waiting on a shadow being drawn (weak keys)",
             // Home's views and their state, dropped with the views.
