@@ -45,6 +45,8 @@
     <string name="search_logo_vulcan">Vulcan</string>
     <string name="search_buttons">Buttons</string>
     <string name="search_buttons_info">Up to two, at the end, in the order you tap them</string>
+    <string name="search_tab_place">Position &amp; shape</string>
+    <string name="search_tab_inside">Logo &amp; buttons</string>
     <string name="searchStyle_rect">Rectangle</string>
     <string name="searchStyle_rounded">Rounded</string>
     <string name="searchStyle_pill">Pill</string>

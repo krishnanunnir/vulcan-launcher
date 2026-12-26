@@ -45,6 +45,8 @@
     <string name="search_logo_vulcan">Vulcan</string>
     <string name="search_buttons">ボタン</string>
     <string name="search_buttons_info">最大2つ、末尾に、タップした順に表示</string>
+    <string name="search_tab_place">位置と形</string>
+    <string name="search_tab_inside">ロゴとボタン</string>
     <string name="searchStyle_rect">長方形</string>
     <string name="searchStyle_rounded">角丸</string>
     <string name="searchStyle_pill">カプセル型</string>

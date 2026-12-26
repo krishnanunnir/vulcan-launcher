@@ -1151,6 +1151,8 @@
     <string name="search_logo_vulcan">Vulcan</string>
     <string name="search_buttons">Pulsanti</string>
     <string name="search_buttons_info">Fino a due, alla fine, nell\'ordine in cui li tocchi</string>
+    <string name="search_tab_place">Posizione e forma</string>
+    <string name="search_tab_inside">Logo e pulsanti</string>
     <string name="statusBar_solid">Piena</string>
     <string name="statusBar_shadow">Ombra</string>
     <string name="darkStatusIcons_auto">Automatico</string>

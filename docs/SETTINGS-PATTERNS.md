@@ -36,6 +36,10 @@ The rules a new setting follows so it looks and reads like the rest without a de
 7. **Names say what they do.** A setting's title names the thing and where it is ("Swipe-up arrow above the dock"); option names are parallel and short ("Tabs and apps at top" / "Tabs at bottom"). An option that still needs a sentence gets one line under its name in the picker (`OPTION_INFO` in `SettingsUi.kt`) instead of a sentence for a name. "From the theme" is the one name for a colour that follows the theme.
 8. **Sections earn their place.** Put a setting in the section where it reads naturally on the page; don't open a one-row section for it.
 9. **A sheet fits one screen.** If a sheet's controls scroll past the buttons on a phone, split it into two rows that share the preview (App drawer's Grid and Icons & labels both come from `drawerGridIconsRow(icons)`), and use the same row names the other pages use.
+   - **Long option lists:** past about eight picture options, use a three-wide `visualCardGrid` instead of a `visualRadioList` (Transition effect's thirteen effects).
+   - **Two groups of controls:** split them with `sheetTabs` under one shared preview (Home search bar: Position & shape · Logo & buttons).
+   - **Colours:** the `ColorEditor` shows colour families, then the shades of the picked family, never every tone at once.
+10. **A row that opens a page ends in ›** (`pageArrow()`), so it reads apart from rows that open a sheet (Dock, Tabs, Drawer folders, Custom colors).
 
 ---
 

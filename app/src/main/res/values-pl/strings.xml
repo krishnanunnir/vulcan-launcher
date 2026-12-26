@@ -44,6 +44,8 @@
     <string name="search_logo_vulcan">Vulcan</string>
     <string name="search_buttons">Przyciski</string>
     <string name="search_buttons_info">Maksymalnie dwa, w kolejności ich dotknięcia</string>
+    <string name="search_tab_place">Położenie i kształt</string>
+    <string name="search_tab_inside">Logo i przyciski</string>
     <string name="searchStyle_rect">Prostokąt</string>
     <string name="searchStyle_rounded">Zaokrąglony</string>
     <string name="searchStyle_pill">Pigułka</string>

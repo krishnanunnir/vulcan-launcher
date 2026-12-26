@@ -124,6 +124,7 @@ import dev.vulcanlauncher.settings.lookIconShapeRow
 import dev.vulcanlauncher.settings.lookNightModeRow
 import dev.vulcanlauncher.settings.lookWiggleRow
 import dev.vulcanlauncher.settings.nowPage
+import dev.vulcanlauncher.settings.pageArrow
 import dev.vulcanlauncher.settings.pickTheme
 import dev.vulcanlauncher.settings.popupItemsRow
 import dev.vulcanlauncher.settings.popupStyleRow
@@ -987,6 +988,7 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
                     symbol("dock", m3.onPrimaryContainer),
                     getString(R.string.group_dock),
                     getString(R.string.cat_dock),
+                    pageArrow(),
                     tonalIcon = true,
                 ) {
                     showPage(DOCK_GROUP)

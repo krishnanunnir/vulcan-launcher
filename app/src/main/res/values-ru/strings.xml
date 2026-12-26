@@ -1253,6 +1253,8 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="search_logo_vulcan">Vulcan</string>
     <string name="search_buttons">Кнопки</string>
     <string name="search_buttons_info">Можно добавить до двух кнопок в конец поисковой панели; их порядок соответствует последовательности выбора</string>
+    <string name="search_tab_place">Положение и форма</string>
+    <string name="search_tab_inside">Логотип и кнопки</string>
     <string name="search_maps_any">Приложение для карт</string>
     <string name="search_video_any">Приложение для видео</string>
     <string name="set_searchIcons">Значки поисковой панели</string>

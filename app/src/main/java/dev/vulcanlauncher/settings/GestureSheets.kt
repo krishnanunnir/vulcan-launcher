@@ -360,7 +360,10 @@ private fun SettingsActivity.openGestureActionSheet(c: Choice) {
                         if (pair.size == 1) {
                             addView(
                                 View(context),
-                                LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = gap },
+                                // Match the card's height: a 1 px spacer collapsed the row, and the last card with it.
+                                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                                    marginStart = gap
+                                },
                             )
                         }
                     },

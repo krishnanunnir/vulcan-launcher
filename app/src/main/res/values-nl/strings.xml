@@ -44,6 +44,8 @@
     <string name="search_logo_vulcan">Vulcan</string>
     <string name="search_buttons">Knoppen</string>
     <string name="search_buttons_info">Maximaal twee, in de volgorde waarop ze worden aangeklikt</string>
+    <string name="search_tab_place">Positie en vorm</string>
+    <string name="search_tab_inside">Logo en knoppen</string>
     <string name="searchStyle_rect">Rechthoek</string>
     <string name="searchStyle_rounded">Afgerond</string>
     <string name="searchStyle_pill">Pil</string>

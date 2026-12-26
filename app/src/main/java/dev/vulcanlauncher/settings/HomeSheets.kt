@@ -1094,6 +1094,8 @@ fun SettingsActivity.homeSearchBarRow(): View {
         val placementOptions = barChoice.values.indices.map { choiceName(barChoice, it) }
         val styleOptions = styleChoice.values.indices.map { choiceName(styleChoice, it) }
 
+        // Two tabs, so the sheet fits one screen: where the bar sits and its shape, then what's inside it.
+        var tab = 0
         lateinit var rebuildControls: () -> Unit
         rebuildControls = {
             val active = placement != "off"
@@ -1115,64 +1117,84 @@ fun SettingsActivity.homeSearchBarRow(): View {
                     if (!active) addView(disabledNote(getString(R.string.search_bar_off_unused)))
                 }
 
+            val placeRows = {
+                listOf(
+                    wrappingChipsRow(
+                        getString(barChoice.title),
+                        placementOptions,
+                        barChoice.values.indexOf(placement).coerceAtLeast(0),
+                    ) { i ->
+                        placement = barChoice.values[i]
+                        preview.invalidate()
+                        rebuildControls()
+                    },
+                    styleRow,
+                )
+            }
+            val insideRows = {
+                listOf(
+                    wrappingChipsRow(
+                        getString(R.string.search_logo),
+                        SEARCH_LOGOS.map {
+                            getString(
+                                when (it) {
+                                    "search" -> R.string.search_logo_search
+                                    "vulcan" -> R.string.search_logo_vulcan
+                                    else -> R.string.none
+                                },
+                            )
+                        },
+                        SEARCH_LOGOS.indexOf(logo),
+                        enabled = active,
+                    ) { i ->
+                        logo = SEARCH_LOGOS[i]
+                        preview.invalidate()
+                        rebuildControls()
+                    },
+                    // Up to two, in the order tapped: a third tap lets go of the first.
+                    wrappingChipsRow(
+                        getString(R.string.search_buttons),
+                        SEARCH_BUTTONS.map { actionName(it) },
+                        -1,
+                        enabled = active,
+                        footer = text(getString(R.string.search_buttons_info), 13f, m3.onSurfaceVariant),
+                        picked = buttons.map(SEARCH_BUTTONS::indexOf).toSet(),
+                    ) { i ->
+                        val b = SEARCH_BUTTONS[i]
+                        buttons = if (b in buttons) buttons - b else (buttons + b).takeLast(2)
+                        preview.invalidate()
+                        rebuildControls()
+                    },
+                    colorLinkRow(
+                        colorChoice,
+                        colorVal,
+                        enabled = active,
+                        disabledSummary = getString(R.string.search_bar_off_unused),
+                    ) { picked ->
+                        colorVal = picked
+                        preview.invalidate()
+                        rebuildControls()
+                    },
+                )
+            }
             controlsHolder.removeAllViews()
             controlsHolder.addView(
-                sheetPanel(
-                    listOf(
-                        wrappingChipsRow(
-                            getString(barChoice.title),
-                            placementOptions,
-                            barChoice.values.indexOf(placement).coerceAtLeast(0),
-                        ) { i ->
-                            placement = barChoice.values[i]
-                            preview.invalidate()
+                LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(
+                        sheetTabs(
+                            listOf(getString(R.string.search_tab_place), getString(R.string.search_tab_inside)),
+                            tab,
+                        ) { next ->
+                            tab = next
                             rebuildControls()
                         },
-                        styleRow,
-                        wrappingChipsRow(
-                            getString(R.string.search_logo),
-                            SEARCH_LOGOS.map {
-                                getString(
-                                    when (it) {
-                                        "search" -> R.string.search_logo_search
-                                        "vulcan" -> R.string.search_logo_vulcan
-                                        else -> R.string.none
-                                    },
-                                )
-                            },
-                            SEARCH_LOGOS.indexOf(logo),
-                            enabled = active,
-                        ) { i ->
-                            logo = SEARCH_LOGOS[i]
-                            preview.invalidate()
-                            rebuildControls()
-                        },
-                        // Up to two, in the order tapped: a third tap lets go of the first.
-                        wrappingChipsRow(
-                            getString(R.string.search_buttons),
-                            SEARCH_BUTTONS.map { actionName(it) },
-                            -1,
-                            enabled = active,
-                            footer = text(getString(R.string.search_buttons_info), 13f, m3.onSurfaceVariant),
-                            picked = buttons.map(SEARCH_BUTTONS::indexOf).toSet(),
-                        ) { i ->
-                            val b = SEARCH_BUTTONS[i]
-                            buttons = if (b in buttons) buttons - b else (buttons + b).takeLast(2)
-                            preview.invalidate()
-                            rebuildControls()
-                        },
-                        colorLinkRow(
-                            colorChoice,
-                            colorVal,
-                            enabled = active,
-                            disabledSummary = getString(R.string.search_bar_off_unused),
-                        ) { picked ->
-                            colorVal = picked
-                            preview.invalidate()
-                            rebuildControls()
-                        },
-                    ),
-                ),
+                    )
+                    addView(
+                        sheetPanel(if (tab == 0) placeRows() else insideRows()),
+                        LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10 * dp).roundToInt() },
+                    )
+                },
                 FrameLayout.LayoutParams(-1, -2),
             )
         }
@@ -1732,15 +1754,10 @@ fun SettingsActivity.homeTransitionRow(): View {
     val cur = looks[c]
     return thumbRow(getString(c.title), valueName(c), transitionGraphic(cur, 44f, 34f)) {
         var dlg: AlertDialog? = null
-        val items =
-            c.values.mapIndexed { i, key ->
-                VisualRadioItem(
-                    title = choiceName(c, i),
-                    drawable = transitionGraphic(key, 44f, 28f),
-                )
-            }
+        // Thirteen effects: a three-wide card grid fits one screen where a list of thirteen rows scrolled.
+        val items = c.values.mapIndexed { i, key -> VisualCardItem(choiceName(c, i), transitionGraphic(key, 44f, 28f)) }
         val list =
-            visualRadioList(items, c.values.indexOf(cur).coerceAtLeast(0)) { i ->
+            visualCardGrid(items, c.values.indexOf(cur).coerceAtLeast(0)) { i ->
                 applyChoice(c, c.values[i])
                 dlg?.dismiss()
                 changed()

@@ -703,7 +703,13 @@ fun SettingsActivity.tabsLink(): View {
     val summary =
         if (names.size <= 3) names.joinToString()
         else getString(R.string.names_and_more, names.take(3).joinToString(), names.size - 3)
-    return listItem(symbol("tabs", m3.onPrimaryContainer), getString(R.string.group_tabs), summary, tonalIcon = true) {
+    return listItem(
+        symbol("tabs", m3.onPrimaryContainer),
+        getString(R.string.group_tabs),
+        summary,
+        pageArrow(),
+        tonalIcon = true,
+    ) {
         showPage(TABS_GROUP)
     }
 }
@@ -715,6 +721,7 @@ fun SettingsActivity.foldersLink(): View {
         getString(R.string.group_drawer_folders),
         if (folders.isEmpty()) getString(R.string.folders_none)
         else resources.getQuantityString(R.plurals.folders_count, folders.size, folders.size),
+        pageArrow(),
         tonalIcon = folders.isEmpty(),
         appIcon = folders.isNotEmpty(),
     ) {

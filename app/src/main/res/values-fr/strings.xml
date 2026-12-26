@@ -44,6 +44,8 @@
     <string name="search_logo_vulcan">Vulcan</string>
     <string name="search_buttons">Boutons</string>
     <string name="search_buttons_info">Jusqu’à deux, à la fin, dans l’ordre où vous les touchez</string>
+    <string name="search_tab_place">Position et forme</string>
+    <string name="search_tab_inside">Logo et boutons</string>
     <string name="searchStyle_rect">Rectangle</string>
     <string name="searchStyle_rounded">Arrondie</string>
     <string name="searchStyle_pill">Pilule</string>

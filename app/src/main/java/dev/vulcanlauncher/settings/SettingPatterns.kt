@@ -33,6 +33,7 @@ import dev.vulcanlauncher.ui.onColor
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.readAsSwitch
 import dev.vulcanlauncher.ui.rounded
+import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tick
 import dev.vulcanlauncher.ui.well
@@ -582,7 +583,8 @@ data class VisualRadioItem(val title: String, val summary: String? = null, val d
 
 /**
  * Pattern #14: Normal single-column radio option list where every choice carries a drawn graphic on the right. Ideal
- * for 4–13 visual choices or longer German/Russian option names.
+ * for 4–8 visual choices or longer German/Russian option names; past that, a [visualCardGrid] keeps the sheet on one
+ * screen.
  */
 fun SettingsActivity.visualRadioList(
     items: List<VisualRadioItem>,
@@ -1064,3 +1066,12 @@ fun SettingsActivity.compositeSheet(
     }
     return builder.show()
 }
+
+/** The › at the end of a row that opens another page, so it reads apart from rows that open a sheet. */
+fun SettingsActivity.pageArrow(): View =
+    android.widget.ImageView(this).apply {
+        setImageDrawable(symbol("right", m3.onSurfaceVariant))
+        if (layoutDirection == View.LAYOUT_DIRECTION_RTL) scaleX = -1f
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        layoutParams = android.widget.LinearLayout.LayoutParams((24 * dp).roundToInt(), (24 * dp).roundToInt())
+    }

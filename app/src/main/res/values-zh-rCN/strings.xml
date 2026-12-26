@@ -1096,6 +1096,8 @@
     <string name="search_logo_vulcan">Vulcan</string>
     <string name="search_buttons">按钮</string>
     <string name="search_buttons_info">最多两个，位于末端，按点按顺序排列</string>
+    <string name="search_tab_place">位置和形状</string>
+    <string name="search_tab_inside">徽标和按钮</string>
     <string name="statusBar_solid">纯色</string>
     <string name="statusBar_shadow">阴影</string>
     <string name="darkStatusIcons_auto">自动</string>
