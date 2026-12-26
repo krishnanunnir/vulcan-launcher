@@ -25,7 +25,8 @@ class CacheRuleTest {
             "drawer/Drawer.kt:built" to
                 "one tab's sorted list, inside Lists, which baseInputs() (the version) rebuilds",
             "drawer/Drawer.kt:bound" to "view-local: which app a recycled cell shows now (weak keys)",
-            "drawer/DrawerSearch.kt:places" to "who answers each search kind; cleared once per drawer opening",
+            "drawer/DrawerSearch.kt:installedCache" to
+                "whether a messenger or engine app is installed, by package; cleared once per drawer opening",
             "home/Badges.kt:icons" to
                 "a badge's face, by notification key and post time; dropped with the notification",
             // Disk icons and what draws them.
@@ -60,6 +61,8 @@ class CacheRuleTest {
             "SettingsUi.kt:leftAt" to "where each settings page was scrolled; positions, not model data",
             // Locals of one call, and keys that can't change.
             "importer/ImportInfoPb.kt:out" to "a local of one parse",
+            "drawer/DrawerSearch.kt:phonesById" to "a local of one contacts query",
+            "drawer/DrawerSearch.kt:mimeDataById" to "a local of one contacts query",
             "model/Actions.kt:localeSorts" to "immutable input: a collator by locale",
         )
 

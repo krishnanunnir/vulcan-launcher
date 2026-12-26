@@ -64,7 +64,10 @@ internal fun datePattern(skeleton: String) =
     android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), skeleton)
 
 /** The Now page's cards, in their default order. The date and time always lead, above them. */
-val NOW_CARDS = listOf("media", "calendar", "contacts", "apps")
+val NOW_CARDS = listOf("media", "calendar", "contacts", "notes", "apps")
+
+/** data key: hides the Now page's Notes & bookmarks card when "on". */
+const val NOW_NOTES_HIDDEN = "nowNotesHidden"
 
 /**
  * The card order saved as "a,b,c" over the built-in and [custom] cards: unknown ids dropped, cards it doesn't name
@@ -134,22 +137,36 @@ fun nowCardSteps(dp: Float, minDp: Int) =
  */
 fun MainActivity.addNowCard() {
     val search = nowCards().none { it.action == NOW_SEARCH }
-    val names =
-        listOfNotNull(R.string.now_card_apps, R.string.now_card_widget, R.string.sec_search_bar.takeIf { search })
+    val hiddenNotes =
+        store.data.getString(NOW_NOTES_HIDDEN, null) == "on" &&
+            (store.notes().isNotEmpty() || store.bookmarks().isNotEmpty())
+    val choices = buildList {
+        add("apps" to R.string.now_card_apps)
+        add("widget" to R.string.now_card_widget)
+        if (search) add("search" to R.string.sec_search_bar)
+        if (hiddenNotes) add("notes" to R.string.now_notes_bookmarks)
+    }
     sheet()
         .setTitle(R.string.now_add_card)
-        .setItems(names.map(::getString).toTypedArray()) { _, which ->
-            if (which == 1) {
-                widgetFlow.pickWidget(toNow = true)
-                return@setItems
-            }
-            // Under the clock, where Nova's sits; it moves as any card.
-            if (which == 2) {
-                val order = nowOrder(store.data.getString(NOW_ORDER, null), nowCards().map(::nowCardId))
-                saveNowCards(nowCards() + Item(0, 0, 0, action = NOW_SEARCH))
-                store.edit { data.putString(NOW_ORDER, (listOf(NOW_SEARCH) + order).joinToString(",")) }
-                reopenNow()
-                return@setItems
+        .setItems(choices.map { getString(it.second) }.toTypedArray()) { _, which ->
+            when (choices[which].first) {
+                "widget" -> {
+                    widgetFlow.pickWidget(toNow = true)
+                    return@setItems
+                }
+                // Under the clock, where Nova's sits; it moves as any card.
+                "search" -> {
+                    val order = nowOrder(store.data.getString(NOW_ORDER, null), nowCards().map(::nowCardId))
+                    saveNowCards(nowCards() + Item(0, 0, 0, action = NOW_SEARCH))
+                    store.edit { data.putString(NOW_ORDER, (listOf(NOW_SEARCH) + order).joinToString(",")) }
+                    reopenNow()
+                    return@setItems
+                }
+                "notes" -> {
+                    store.edit { data.remove(NOW_NOTES_HIDDEN) }
+                    reopenNow()
+                    return@setItems
+                }
             }
             // As Nova's new drawer tab: name it, then tick its apps in the same list (icons, search) drawer groups use.
             askName(getString(R.string.now_card_apps)) { name ->
@@ -593,6 +610,126 @@ private fun MainActivity.buildNow(): NowPanel {
         return card(getString(R.string.now_favourites), HorizontalScrollView(this).apply { addView(row) })
     }
 
+    fun notesAndBookmarks(): View? {
+        if (store.data.getString(NOW_NOTES_HIDDEN, null) == "on") return null
+        val notes = store.notes().sortedByDescending { it.updatedAt }.take(3)
+        val bookmarks = store.bookmarks().take(3)
+        if (notes.isEmpty() && bookmarks.isEmpty()) return null
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        for (note in notes) {
+            body.addView(
+                LinearLayout(this).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, pad / 3, 0, pad / 3)
+                    background = pressable(null, 8 * dp)
+                    addView(
+                        ImageView(context).apply { setImageDrawable(symbol("note", m3.onSurfaceVariant, 20f)) },
+                        LinearLayout.LayoutParams((28 * dp).toInt(), (28 * dp).toInt()).apply {
+                            marginEnd = pad * 3 / 4
+                        },
+                    )
+                    addView(
+                        LinearLayout(context).apply {
+                            orientation = LinearLayout.VERTICAL
+                            addView(
+                                text(note.title.ifBlank { note.body }, 15f, m3.onSurface, medium = true).apply {
+                                    maxLines = 1
+                                    ellipsize = android.text.TextUtils.TruncateAt.END
+                                },
+                            )
+                            if (note.body.isNotBlank() && note.title.isNotBlank())
+                                addView(
+                                    text(note.body, 13f, m3.onSurfaceVariant).apply {
+                                        maxLines = 1
+                                        ellipsize = android.text.TextUtils.TruncateAt.END
+                                    },
+                                )
+                        },
+                        LinearLayout.LayoutParams(0, -2, 1f),
+                    )
+                    setOnClickListener {
+                        val copyText = note.body.ifBlank { note.title }
+                        getSystemService(android.content.ClipboardManager::class.java)
+                            ?.setPrimaryClip(android.content.ClipData.newPlainText(note.title, copyText))
+                        // Android 13+ confirms a copy itself.
+                        if (android.os.Build.VERSION.SDK_INT < 33)
+                            toast(R.string.clipboard_copied, note.title.ifBlank { copyText.take(24) })
+                    }
+                },
+            )
+        }
+        for (bm in bookmarks) {
+            body.addView(
+                LinearLayout(this).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, pad / 3, 0, pad / 3)
+                    background = pressable(null, 8 * dp)
+                    addView(
+                        ImageView(context).apply { setImageDrawable(symbol("bookmark", m3.onSurfaceVariant, 20f)) },
+                        LinearLayout.LayoutParams((28 * dp).toInt(), (28 * dp).toInt()).apply {
+                            marginEnd = pad * 3 / 4
+                        },
+                    )
+                    addView(
+                        LinearLayout(context).apply {
+                            orientation = LinearLayout.VERTICAL
+                            addView(
+                                text(bm.title.ifBlank { bm.url }, 15f, m3.onSurface).apply {
+                                    maxLines = 1
+                                    ellipsize = android.text.TextUtils.TruncateAt.END
+                                },
+                            )
+                            addView(
+                                text(dev.vulcanlauncher.model.urlLabel(bm.url), 12f, m3.onSurfaceVariant).apply {
+                                    maxLines = 1
+                                    ellipsize = android.text.TextUtils.TruncateAt.END
+                                },
+                            )
+                        },
+                        LinearLayout.LayoutParams(0, -2, 1f),
+                    )
+                    setOnClickListener {
+                        runCatching {
+                            startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse(bm.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                            .onFailure { toast(R.string.no_app_handles) }
+                    }
+                },
+            )
+        }
+        body.addView(
+            action(getString(R.string.now_add_note)) {
+                    askName(getString(R.string.now_add_note)) { bodyText ->
+                        val trimmed = bodyText.trim()
+                        if (trimmed.isNotEmpty()) {
+                            val next =
+                                listOf(
+                                    dev.vulcanlauncher.model.NoteItem(
+                                        id = "n-${System.currentTimeMillis()}",
+                                        title = trimmed.take(40),
+                                        body = trimmed,
+                                        updatedAt = System.currentTimeMillis(),
+                                    ),
+                                ) + store.notes()
+                            store.saveNotes(next)
+                            reopenNow()
+                        }
+                    }
+                }
+                .apply { setPadding(0, pad / 2, 0, 0) },
+        )
+        val menu =
+            listOf(
+                entry("hide", getString(R.string.now_notes_hide)) {
+                    store.edit { data.putString(NOW_NOTES_HIDDEN, "on") }
+                    reopenNow()
+                },
+            )
+        return card(getString(R.string.now_notes_bookmarks), body, menu)
+    }
+
     fun apps(): View? {
         if (!looks.on("nowApps")) return null
         val counts = launches()
@@ -740,6 +877,7 @@ private fun MainActivity.buildNow(): NowPanel {
             id == "media" -> media()
             id == "calendar" -> calendar()
             id == "contacts" -> contacts()
+            id == "notes" -> notesAndBookmarks()
             id == "apps" -> apps()
             else -> cards.firstOrNull { nowCardId(it) == id }?.let(::custom)
         }?.let { id to it }

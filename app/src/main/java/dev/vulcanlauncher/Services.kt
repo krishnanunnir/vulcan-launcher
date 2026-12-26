@@ -233,3 +233,38 @@ class ActionService : AccessibilityService() {
 
     override fun onInterrupt() {}
 }
+
+/**
+ * Quick Settings tile (user-added from the Android Quick Settings editor): opens Vulcan Search from any app without
+ * requiring an overlay permission.
+ */
+class SearchTileService : android.service.quicksettings.TileService() {
+    override fun onStartListening() {
+        qsTile?.apply {
+            state = android.service.quicksettings.Tile.STATE_INACTIVE
+            updateTile()
+        }
+    }
+
+    override fun onClick() {
+        val intent =
+            android.content
+                .Intent(this, EntryActivity::class.java)
+                .setAction(EntryActivity.OPEN_SEARCH)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (Build.VERSION.SDK_INT >= 34) {
+            val pi =
+                android.app.PendingIntent.getActivity(
+                    this,
+                    0,
+                    intent,
+                    android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+                )
+            startActivityAndCollapse(pi)
+        } else {
+            // Before API 34 the Intent form is the only one; lint's check ignores the version guard.
+            @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated") @Suppress("DEPRECATION")
+            startActivityAndCollapse(intent)
+        }
+    }
+}

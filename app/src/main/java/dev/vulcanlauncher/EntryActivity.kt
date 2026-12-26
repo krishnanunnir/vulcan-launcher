@@ -24,6 +24,8 @@ class EntryActivity : Activity() {
     companion object {
         /** The icon shortcut "Default home app" (shortcuts.xml). */
         const val HOME_SETTINGS = "dev.vulcanlauncher.action.HOME_SETTINGS"
+        /** Opens drawer search directly: used by the Quick Settings tile, icon shortcut and Assistant hook. */
+        const val OPEN_SEARCH = "dev.vulcanlauncher.action.OPEN_SEARCH"
 
         private val OPEN_NAME = Regex("open-[0-9a-f-]+\\.tmp")
         private val clearedOnStart = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -31,10 +33,19 @@ class EntryActivity : Activity() {
         /** One incoming backup open request handed from [EntryActivity] to [MainActivity] -> [SettingsActivity]. */
         data class Pending(val page: String, val name: String?, val file: String?)
 
+        /** One incoming search request handed from [EntryActivity] to [MainActivity] -> [Drawer]. */
+        data class PendingSearch(val query: String)
+
         /** The settings page to open and the backup opened (display name + cache filename), until home next shows. */
         @Volatile private var pending: Pending? = null
 
+        @Volatile private var pendingSearch: PendingSearch? = null
+
         fun take(): Pending? = pending.also { pending = null }
+
+        fun takeSearch(): PendingSearch? = pendingSearch.also { pendingSearch = null }
+
+        fun hasPendingSearch(): Boolean = pendingSearch != null
 
         private fun openDir(context: Context): File {
             val d = File(context.cacheDir, "backup-open")
@@ -102,8 +113,23 @@ class EntryActivity : Activity() {
                 if (!startFirst(*homeSettingsIntents())) toast(getString(R.string.no_app_handles))
                 finish()
             }
-            Intent.ACTION_VIEW,
-            Intent.ACTION_SEND -> receive()
+            OPEN_SEARCH,
+            Intent.ACTION_ASSIST -> openSearch(applicationContext, "")
+            Intent.ACTION_PROCESS_TEXT -> {
+                val selected = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()?.trim().orEmpty()
+                openSearch(applicationContext, selected.take(200))
+            }
+            Intent.ACTION_SEND -> {
+                // Plain text came through "Search in Vulcan" only (backups are JSON or zip): a shared .txt file with no
+                // text is nothing to search, never a backup to import.
+                if (intent.type == "text/plain") {
+                    val shared = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
+                    if (shared.isEmpty()) finish() else openSearch(applicationContext, shared.take(200))
+                } else {
+                    receive()
+                }
+            }
+            Intent.ACTION_VIEW -> receive()
             else -> finish()
         }
     }
@@ -174,6 +200,15 @@ class EntryActivity : Activity() {
      */
     private fun openSettings(app: Context, page: String, opened: String?, openedFile: String? = null) {
         pending = Pending(page, opened, openedFile)
+        app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        finish()
+    }
+
+    /**
+     * Home opens drawer search with [query] (or keyboard ready when blank) when it next shows (MainActivity.onResume).
+     */
+    private fun openSearch(app: Context, query: String) {
+        pendingSearch = PendingSearch(query)
         app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         finish()
     }
