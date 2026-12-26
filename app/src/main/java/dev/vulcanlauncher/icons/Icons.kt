@@ -762,14 +762,58 @@ private const val PACK_CALENDARS = "pack-calendars.bin"
 /** Today's day of the month, the one a date icon shows. */
 fun today() = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH)
 
-/** Installed icon packs (the two common theme intent actions) as package → label. */
+const val ALLOY_PKG = "dev.vulcanlauncher.alloy"
+const val ALLOY_ICONS_AUTHORITY = "dev.vulcanlauncher.alloy.icons"
+
+fun alloyIconsInfoUri(): Uri = Uri.parse("content://$ALLOY_ICONS_AUTHORITY/info")
+
+/** Alloy's live icon pack revision and display label, or null when Alloy isn't installed or doesn't expose it. */
+fun alloyIconInfo(context: Context): Pair<String, String>? = runCatching {
+    if (context.packageManager.resolveContentProvider(ALLOY_ICONS_AUTHORITY, 0) == null) return null
+    context.contentResolver.query(alloyIconsInfoUri(), null, null, null, null)?.use { c ->
+        if (!c.moveToFirst()) return null
+        val rev = c.getString(0)?.takeIf { it.isNotEmpty() } ?: return null
+        val name = c.getString(1)?.takeIf { it.isNotEmpty() } ?: "Alloy"
+        rev to name
+    }
+}
+    .getOrNull()
+
+/** Parses Alloy's `mappings.json` into `(components, calendars)` maps. */
+fun readAlloyMappings(json: String): Pair<Map<String, String>, Map<String, String>> {
+    val root = org.json.JSONObject(json)
+    val map = HashMap<String, String>()
+    root.optJSONObject("components")?.let { comps ->
+        val keys = comps.keys()
+        while (keys.hasNext()) {
+            val comp = keys.next()
+            val arr = comps.optJSONArray(comp) ?: continue
+            val glyph = arr.optString(0).takeIf { it.isNotEmpty() } ?: continue
+            map.putIfAbsent(comp, glyph)
+        }
+    }
+    val calendars = HashMap<String, String>()
+    root.optJSONObject("calendars")?.let { cals ->
+        val keys = cals.keys()
+        while (keys.hasNext()) {
+            val comp = keys.next()
+            val prefix = cals.optString(comp).takeIf { it.isNotEmpty() } ?: continue
+            calendars.putIfAbsent(comp, prefix)
+        }
+    }
+    return map to calendars
+}
+
+/** Installed icon packs (the two common theme intent actions, plus Alloy's live provider) as package → label. */
 fun iconPacks(context: Context): List<Pair<String, String>> {
     val pm = context.packageManager
-    return listOf("org.adw.launcher.THEMES", "com.novalauncher.THEME")
-        .flatMap { pm.queryIntentActivities(Intent(it), 0) }
-        .distinctBy { it.activityInfo.packageName }
-        .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
-        .sortedWith(compareBy(labelOrder()) { it.second })
+    val adw =
+        listOf("org.adw.launcher.THEMES", "com.novalauncher.THEME")
+            .flatMap { pm.queryIntentActivities(Intent(it), 0) }
+            .distinctBy { it.activityInfo.packageName }
+            .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
+    val alloy = alloyIconInfo(context)?.let { listOf(ALLOY_PKG to it.second) } ?: emptyList()
+    return (alloy + adw).distinctBy { it.first }.sortedWith(compareBy(labelOrder()) { it.second })
 }
 
 /**
@@ -785,8 +829,10 @@ class IconPack(
     val mask: String?,
     val upon: String?,
     val scale: Float,
+    private val loader: ((String) -> Drawable?)? = null,
 ) {
     fun drawable(name: String): Drawable? {
+        if (loader != null) return loader.invoke(name)
         val id = res.getIdentifier(name, "drawable", pkg)
         return if (id == 0) null else runCatching { res.getDrawable(id, null) }.getOrNull()
     }
@@ -797,12 +843,14 @@ class IconPack(
      */
     val names by lazy {
         val listed = ArrayList<String>()
-        runCatching {
-            readPackXml(res, pkg, "drawable") { p ->
-                while (p.next() != XmlPullParser.END_DOCUMENT) if (
-                    p.eventType == XmlPullParser.START_TAG && p.name == "item"
-                )
-                    p.getAttributeValue(null, "drawable")?.let(listed::add)
+        if (loader == null) {
+            runCatching {
+                readPackXml(res, pkg, "drawable") { p ->
+                    while (p.next() != XmlPullParser.END_DOCUMENT) if (
+                        p.eventType == XmlPullParser.START_TAG && p.name == "item"
+                    )
+                        p.getAttributeValue(null, "drawable")?.let(listed::add)
+                }
             }
         }
         (map.values + listed).distinct().sorted()
@@ -884,6 +932,35 @@ private fun readPackXml(res: Resources, pkg: String, name: String, read: (XmlPul
 private val parsedPacks = object : android.util.LruCache<String, Pair<String, IconPack>>(4) {}
 
 fun loadIconPack(context: Context, pkg: String): IconPack? = runCatching {
+    if (pkg == ALLOY_PKG) {
+        val rev = alloyIconInfo(context)?.first ?: return null
+        val version = "alloy|$rev"
+        parsedPacks
+            .get(pkg)
+            ?.takeIf { it.first == version }
+            ?.let {
+                return it.second
+            }
+        val json =
+            context.contentResolver
+                .openInputStream(Uri.parse("content://$ALLOY_ICONS_AUTHORITY/mappings"))
+                ?.bufferedReader()
+                ?.use { it.readText() } ?: return null
+        val (map, calendars) = readAlloyMappings(json)
+        val appCtx = context.applicationContext ?: context
+        return IconPack(pkg, appCtx.resources, map, calendars, emptyList(), null, null, 1f) { name ->
+                runCatching {
+                    val uri = Uri.parse("content://$ALLOY_ICONS_AUTHORITY/icon/$name?size=192")
+                    appCtx.contentResolver.openInputStream(uri)?.use { stream ->
+                        android.graphics.BitmapFactory.decodeStream(stream)?.let { bmp ->
+                            BitmapDrawable(appCtx.resources, bmp)
+                        }
+                    }
+                }
+                    .getOrNull()
+            }
+            .also { parsedPacks.put(pkg, version to it) }
+    }
     val cfg = context.resources.configuration
     val night = cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK
     val version =
@@ -1287,7 +1364,7 @@ class Icons(private val context: Context, private val looks: Looks) {
             }
         }
 
-    /** The active pack's install: when it was last updated and its version code. */
+    /** The active pack's install: when it was last updated and its version code (plus Alloy's live style rev). */
     private val packUpdated: String? =
         packPkg
             .takeIf { it.isNotEmpty() }
@@ -1296,8 +1373,9 @@ class Icons(private val context: Context, private val looks: Looks) {
                     val p = context.packageManager.getPackageInfo(it, 0)
                     @Suppress("DEPRECATION")
                     val code = if (android.os.Build.VERSION.SDK_INT >= 28) p.longVersionCode else p.versionCode.toLong()
+                    val alloyRev = if (it == ALLOY_PKG) alloyIconInfo(context)?.first?.let { r -> "/$r" } ?: "" else ""
                     // A reinstall of another build can keep the update time; the version code tells them apart.
-                    "${p.lastUpdateTime}/$code"
+                    "${p.lastUpdateTime}/$code$alloyRev"
                 }
                     .getOrNull()
             }

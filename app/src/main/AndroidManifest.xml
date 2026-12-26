@@ -37,6 +37,8 @@
         <intent>
             <action android:name="com.novalauncher.THEME" />
         </intent>
+        <!-- Alloy live icon pack provider, listed in Settings → Icon pack when Alloy is installed. -->
+        <provider android:authorities="dev.vulcanlauncher.alloy.icons" />
         <!-- Widget providers, for apps with widgets but no icon of their own (Android's Battery widget): without this the
              widget list leaves them out, and an imported one can't be made again. -->
         <intent>
