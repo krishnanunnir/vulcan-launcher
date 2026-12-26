@@ -431,16 +431,20 @@ class Drawer(private val a: MainActivity) {
         a.style("drawer").let {
             // Glass: quieter labels (smaller, slightly see-through) so the icons carry the screen.
             val quiet = style == DrawerStyle.GLASS
+            val customLabelColor = a.looks.str("drawerLabelColor") != "system"
+            val labelInk =
+                if (customLabelColor) a.looks.color("drawerLabelColor")
+                else if (quiet) m3.onSurface and 0xFFFFFF or 0xD9000000.toInt() else m3.onSurface
             IconStyle(
                 it.sizePx,
                 it.labels || style == DrawerStyle.LIST,
                 if (quiet) it.labelSize - 1 else it.labelSize,
-                if (quiet) m3.onSurface and 0xFFFFFF or 0xD9000000.toInt() else m3.onSurface,
+                labelInk,
                 // Home's label shadow where the wallpaper shows through behind light labels, as in folders.
                 folderLabelShadow(
                     a.looks.on("labelShadow"),
                     if (quiet) 0 else if (style == DrawerStyle.HOUSING) 100 else a.looks.int("drawerAlpha"),
-                    m3.onSurface,
+                    labelInk,
                 ),
                 it.iconShadow,
                 horizontal = style == DrawerStyle.LIST,

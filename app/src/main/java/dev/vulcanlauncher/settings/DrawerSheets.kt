@@ -208,6 +208,7 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
     val iconChoice = choiceOf("drawerIconSize")!!
     val labelsChoice = choiceOf("drawerLabels")!!
     val labelSizeChoice = choiceOf("drawerLabelSize")!!
+    val labelColorChoice = choiceOf("drawerLabelColor")!!
     val landChoice = choiceOf("drawerGridLand")!!
 
     val currentCols = looks.int("drawerCols")
@@ -216,6 +217,7 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
     val currentIconSize = looks.iconDp("drawerIconSize")
     val currentLabels = looks.on("drawerLabels")
     val currentLabelSizeVal = looks[labelSizeChoice]
+    val currentLabelColorVal = looks[labelColorChoice]
     val homeLabelSp = looks.int("labelSize")
 
     val summary = buildList {
@@ -227,9 +229,15 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
         add("$currentIconSize dp")
         if (!currentLabels) {
             add("${getString(R.string.set_drawerLabels)}: ${getString(R.string.off)}")
-        } else if (currentLabelSizeVal != "home") {
-            val idx = labelSizeChoice.values.indexOf(currentLabelSizeVal)
-            add(if (idx >= 0) choiceName(labelSizeChoice, idx) else "$currentLabelSizeVal sp")
+        } else {
+            if (currentLabelSizeVal != "home") {
+                val idx = labelSizeChoice.values.indexOf(currentLabelSizeVal)
+                add(if (idx >= 0) choiceName(labelSizeChoice, idx) else "$currentLabelSizeVal sp")
+            }
+            if (currentLabelColorVal != "system") {
+                val idx = labelColorChoice.values.indexOf(currentLabelColorVal)
+                add(if (idx >= 0) choiceName(labelColorChoice, idx) else currentLabelColorVal)
+            }
         }
     }
         .joinToString(" · ")
@@ -247,8 +255,15 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
         var iconIdx = iconChoice.values.indexOf(looks[iconChoice]).coerceAtLeast(0)
         var labelsOn = currentLabels
         var labelSizeIdx = labelSizeChoice.values.indexOf(currentLabelSizeVal).coerceAtLeast(0)
+        var labelColorVal = currentLabelColorVal
         var tab = 0
         var landAuto = currentLand == null
+
+        fun resolveDrawerLabelInk(key: String): Int =
+            if (key == "system") withAlpha(m3.onSurfaceVariant, 0x8C)
+            else
+                runCatching { android.graphics.Color.parseColor(key) }
+                    .getOrDefault(withAlpha(m3.onSurfaceVariant, 0x8C))
 
         fun labelSizeReadout(i: Int): String {
             val v = labelSizeChoice.values[i]
@@ -261,7 +276,7 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
             val iconDp = iconChoice.values[iconIdx].toIntOrNull() ?: looks.int("iconSize")
             val rawLabel = labelSizeChoice.values[labelSizeIdx]
             val labelSp = rawLabel.toIntOrNull() ?: homeLabelSp
-            return DrawerGridSpec(cols, rows, iconDp, labelsOn, labelSp)
+            return DrawerGridSpec(cols, rows, iconDp, labelsOn, labelSp, resolveDrawerLabelInk(labelColorVal))
         }
 
         // The drawer's cells as they'll be: its grid area now, split by the columns and rows set here, as the drawer
@@ -317,6 +332,24 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
         }
 
         val labelSizeSlot = FrameLayout(this)
+        val labelColorSlot = FrameLayout(this)
+
+        fun rebuildLabelColorRow() {
+            labelColorSlot.removeAllViews()
+            labelColorSlot.addView(
+                colorLinkRow(
+                    labelColorChoice,
+                    labelColorVal,
+                    enabled = labelsOn,
+                    disabledSummary = getString(R.string.labels_off_unused),
+                ) { picked ->
+                    labelColorVal = picked
+                    rebuildLabelColorRow()
+                    redraw()
+                },
+                FrameLayout.LayoutParams(-1, -2),
+            )
+        }
 
         fun rebuildLabelSizeRow() {
             labelSizeSlot.removeAllViews()
@@ -340,6 +373,7 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
         }
 
         rebuildLabelSizeRow()
+        rebuildLabelColorRow()
 
         val colsSlider =
             sheetSlider(
@@ -387,6 +421,7 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
             ) { on ->
                 labelsOn = on
                 rebuildLabelSizeRow()
+                rebuildLabelColorRow()
                 redraw()
             }
 
@@ -470,7 +505,7 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
                     LinearLayout.LayoutParams(-1, -2).apply { topMargin = (top * dp).roundToInt() }
                 }
                 if (icons) {
-                    addView(sheetPanel(listOf(iconSlider, labelsToggle, labelSizeSlot)), gap(10f))
+                    addView(sheetPanel(listOf(iconSlider, labelsToggle, labelSizeSlot, labelColorSlot)), gap(10f))
                 } else {
                     addView(tabsHolder, gap(14f))
                     addView(deck, gap(10f))
@@ -484,6 +519,7 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
                 applyChoice(iconChoice, iconChoice.values[iconIdx])
                 applyChoice(labelsChoice, if (labelsOn) "on" else "off")
                 applyChoice(labelSizeChoice, labelSizeChoice.values[labelSizeIdx])
+                applyChoice(labelColorChoice, labelColorVal)
             } else {
                 applyChoice(colsChoice, colsChoice.values[colsIdx])
                 applyChoice(rowsChoice, rowsChoice.values[rowsIdx])
@@ -1375,6 +1411,7 @@ private data class DrawerGridSpec(
     val iconDp: Int,
     val labels: Boolean,
     val labelSp: Int,
+    val labelColor: Int,
 )
 
 /** Live miniature drawer grid preview inside [drawerGridIconsRow] sheet. */
@@ -1396,7 +1433,7 @@ private class DrawerGridPreviewView(
     }
 
     override fun onDraw(canvas: Canvas) {
-        val (cols, rows, iconDp, labels, labelSp) = spec()
+        val (cols, rows, iconDp, labels, labelSp, labelColor) = spec()
         val m3 = a.m3
         val frameW = minOf(width.toFloat() - 8 * dp, 200 * dp)
         val frameH = height.toFloat() - 4 * dp
@@ -1449,7 +1486,7 @@ private class DrawerGridPreviewView(
                 canvas.drawRoundRect(r, iconRad, iconRad, paint)
 
                 if (labels && ch >= 9 * dp) {
-                    paint.color = withAlpha(m3.onSurfaceVariant, 0x8C)
+                    paint.color = labelColor
                     val lw = (cw * (0.50f + labelFrac * 0.34f)).coerceAtMost(cw - 2 * dp).coerceAtLeast(3 * dp)
                     val ly = iconTop + iconSize + labelGap
                     r.set(cx - lw / 2f, ly, cx + lw / 2f, (ly + labelH).coerceAtMost(cellTop + ch - 0.5f * dp))

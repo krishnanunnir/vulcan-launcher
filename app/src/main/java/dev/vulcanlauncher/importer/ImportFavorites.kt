@@ -660,7 +660,7 @@ val NOVA_DEFAULTS =
         "drawer_style" to "VERTICAL",
         "drawer_searchbar_position" to "TOP",
         "searchbar_placement" to "DOCK_BELOW_ICONS",
-        "drawer_show_keyboard_by_default" to "true",
+        "drawer_show_keyboard_by_default" to "false",
         "drawer_predictive_apps" to "true",
         "drawer_predictive_shortcuts" to "true",
         "drawer_animation" to "SLIDE",

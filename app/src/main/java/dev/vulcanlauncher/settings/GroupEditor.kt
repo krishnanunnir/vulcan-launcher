@@ -1149,7 +1149,8 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
     }
     val reorder =
         Reorder(this, rows) { from, to -> saveGroups(reorderGroups(store.groups(), GroupType.FOLDER, from, to)) }
-    if (rows.size > 1) rows.forEach { (it as LinearLayout).addView(reorder.handle(it)) }
+    if (rows.size > 1 && looks.drawerOrdering().sort == dev.vulcanlauncher.model.DrawerSort.MANUAL)
+        rows.forEach { (it as LinearLayout).addView(reorder.handle(it)) }
     // Two ways to add, side by side.
     fun add(icon: String, label: Int, onClick: () -> Unit) =
         text(getString(label), 14f, m3.primary, medium = true).apply {

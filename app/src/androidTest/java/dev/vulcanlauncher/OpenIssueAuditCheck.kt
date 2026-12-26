@@ -15,16 +15,25 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.GridView
 import android.widget.TextView
+import dev.vulcanlauncher.home.NowPanel
 import dev.vulcanlauncher.home.closeOverlay
+import dev.vulcanlauncher.home.pullNow
+import dev.vulcanlauncher.home.showNow
 import dev.vulcanlauncher.home.showOverview
 import dev.vulcanlauncher.icons.IconView
+import dev.vulcanlauncher.icons.iconPacks
+import dev.vulcanlauncher.icons.loadIconPack
+import dev.vulcanlauncher.model.BADGES
 import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.LOOKS
 import dev.vulcanlauncher.model.PageLayout
+import dev.vulcanlauncher.settings.ICON_PACK_PAGE
 import dev.vulcanlauncher.settings.addToGroup
 import dev.vulcanlauncher.settings.saveGroups
+import dev.vulcanlauncher.ui.viewBlur
+import dev.vulcanlauncher.ui.windowBlur
 import java.io.File
 
 /**
@@ -581,6 +590,237 @@ class OpenIssueAuditCheck(private val t: Instrumentation, cases: String = "") {
                     "DESIGN_ONLY",
                     "Folder picker displayed; issue requests icons and visual polish, with no broken add-to-group operation reported",
                 )
+            }
+            case("#299") {
+                setup("nowPage" to "on")
+                var panel: NowPanel? = null
+                var width = 0
+                ui {
+                    a.showNow(slide = false)
+                    panel = a.overlay?.view as? NowPanel
+                    width = a.root.width
+                    panel?.progress = 0.8f
+                    panel?.settle(open = false)
+                }
+                SystemClock.sleep(50)
+                ui { a.pullNow(width * 0.45f, 0f, end = false) }
+                SystemClock.sleep(450)
+                var stillOpen = false
+                var finalProgress = -1f
+                var closing = false
+                ui {
+                    stillOpen = a.overlay?.view === panel
+                    finalProgress = panel?.progress ?: -1f
+                    closing = panel?.isClosing == true
+                }
+                val ok = stillOpen && !closing && finalProgress > 0.35f
+                note(
+                    "#299",
+                    if (ok) "NOT_REPRODUCED" else "REPRODUCED",
+                    "stillOpen=$stillOpen closing=$closing finalProgress=$finalProgress",
+                )
+            }
+            case("#267") {
+                val apps = a.repo.apps.values.filter { !a.repo.spaces.isPrivate(it) }.take(6)
+                for (mode in listOf("clock", "date")) {
+                    setup("cols" to "4", "rows" to "5", "glanceStyle" to mode)
+                    ui {
+                        val clock = Item(0, 0, 0, 2, 1, action = "clock")
+                        val icons =
+                            listOf(
+                                Item(0, 2, 0, 1, 1, apps[0].pkg, apps[0].cls, user = apps[0].serial),
+                                Item(0, 3, 0, 1, 1, apps[1].pkg, apps[1].cls, user = apps[1].serial),
+                                Item(0, 0, 1, 1, 1, apps[2].pkg, apps[2].cls, user = apps[2].serial),
+                                Item(0, 1, 1, 1, 1, apps[3].pkg, apps[3].cls, user = apps[3].serial),
+                            )
+                        a.editLayout { PageLayout(listOf(clock) + icons, 1, 0) }
+                    }
+                    settle(500)
+                    shot("267-$mode")
+                    var detail = ""
+                    var clipped = false
+                    ui {
+                        val cell = a.pages.first()
+                        val clockView = (0 until cell.childCount).map { cell.getChildAt(it) }.first { it !is IconView }
+                        val iconView =
+                            (0 until cell.childCount).map { cell.getChildAt(it) }.first { it is IconView } as IconView
+                        val cr = Rect().also { clockView.getGlobalVisibleRect(it) }
+                        val ir = Rect().also { iconView.getGlobalVisibleRect(it) }
+                        val iImg = Rect().also { iconView.image.getGlobalVisibleRect(it) }
+                        val tvs = all(clockView).filterIsInstance<TextView>()
+                        val tvInfo =
+                            tvs.joinToString("; ") { tv ->
+                                val tr = Rect().also { tv.getGlobalVisibleRect(it) }
+                                val lay = tv.layout
+                                val lines = tv.lineCount
+                                val ell =
+                                    if (lay != null && lines > 0) (0 until lines).sumOf { lay.getEllipsisCount(it) }
+                                    else -1
+                                val drawnEnd = if (lay != null && lines > 0) lay.getLineEnd(lines - 1) else -1
+                                val len = tv.text?.length ?: 0
+                                val visH = tr.height()
+                                val layH = lay?.height ?: 0
+                                if (
+                                    tv.visibility == View.VISIBLE &&
+                                        tv.tag != "status" &&
+                                        (ell > 0 || (drawnEnd in 0 until len) || layH > visH + 2)
+                                ) {
+                                    clipped = true
+                                }
+                                "'${tv.text}' vis=${tv.visibility} rect=$tr lines=$lines ell=$ell drawn=$drawnEnd/$len layH=$layH visH=$visH"
+                            }
+                        detail = "clockRect=$cr iconRect=$ir iconImgRect=$iImg children=[$tvInfo]"
+                    }
+                    note("#267/$mode", if (clipped) "REPRODUCED" else "MEASURED", detail)
+                }
+                // Also test date-only on a cramped 5x7 grid where 2x1 cells are short and narrow.
+                setup("cols" to "5", "rows" to "7", "glanceStyle" to "date")
+                ui {
+                    val clock = Item(0, 0, 0, 2, 1, action = "clock")
+                    val icons =
+                        listOf(
+                            Item(0, 2, 0, 1, 1, apps[0].pkg, apps[0].cls, user = apps[0].serial),
+                            Item(0, 3, 0, 1, 1, apps[1].pkg, apps[1].cls, user = apps[1].serial),
+                        )
+                    a.editLayout { PageLayout(listOf(clock) + icons, 1, 0) }
+                }
+                settle(500)
+                shot("267-date-cramped")
+                var crampedDetail = ""
+                var crampedClipped = false
+                ui {
+                    val cell = a.pages.first()
+                    val clockView = (0 until cell.childCount).map { cell.getChildAt(it) }.first { it !is IconView }
+                    val tvs = all(clockView).filterIsInstance<TextView>()
+                    crampedDetail =
+                        tvs.joinToString("; ") { tv ->
+                            val tr = Rect().also { tv.getGlobalVisibleRect(it) }
+                            val lay = tv.layout
+                            val lines = tv.lineCount
+                            val ell =
+                                if (lay != null && lines > 0) (0 until lines).sumOf { lay.getEllipsisCount(it) } else -1
+                            val drawnEnd = if (lay != null && lines > 0) lay.getLineEnd(lines - 1) else -1
+                            val len = tv.text?.length ?: 0
+                            val layH = lay?.height ?: 0
+                            if (
+                                tv.visibility == View.VISIBLE &&
+                                    tv.tag != "status" &&
+                                    (ell > 0 || (drawnEnd in 0 until len) || layH > tr.height() + 2)
+                            ) {
+                                crampedClipped = true
+                            }
+                            "'${tv.text}' sp=${tv.textSize / a.resources.displayMetrics.scaledDensity} lines=$lines ell=$ell drawn=$drawnEnd/$len layH=$layH visH=${tr.height()}"
+                        }
+                }
+                note("#267/date-cramped", if (crampedClipped) "REPRODUCED" else "MEASURED", crampedDetail)
+            }
+            case("#282") {
+                setup("drawerStyle" to "grid", "drawerLabelColor" to "#E53935")
+                ui { a.drawer.show(false) }
+                settle(500)
+                shot("282-drawer-label-color")
+                var matchedColor = false
+                ui {
+                    val firstLabel =
+                        all(grid()).filterIsInstance<IconView>().firstOrNull()?.let { iv ->
+                            all(iv).filterIsInstance<TextView>().firstOrNull()
+                        }
+                    matchedColor = firstLabel?.currentTextColor == android.graphics.Color.parseColor("#E53935")
+                }
+                note("#282", if (matchedColor) "NOT_REPRODUCED" else "REPRODUCED", "matchedRedLabel=$matchedColor")
+            }
+            case("#289") {
+                for ((styleName, alpha) in listOf("list" to "50", "glass" to "100")) {
+                    setup("blur" to "on", "drawerStyle" to styleName, "drawerAlpha" to alpha)
+                    ui { a.drawer.show(false) }
+                    settle(600)
+                    shot("289-$styleName")
+                    var detail = ""
+                    ui {
+                        val attrs = a.window.attributes
+                        val flag = (attrs.flags and android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND) != 0
+                        val r = if (android.os.Build.VERSION.SDK_INT >= 31) attrs.blurBehindRadius else -1
+                        val cw =
+                            if (android.os.Build.VERSION.SDK_INT >= 31) a.windowManager.isCrossWindowBlurEnabled
+                            else false
+                        detail =
+                            "windowBlur=${a.windowBlur} viewBlur=${a.viewBlur} crossWindow=$cw flagBlurBehind=$flag radius=$r depth=${a.depth.value} contentAlpha=${a.content.alpha} rootBg=${a.drawer.root.background}"
+                    }
+                    note("#289/$styleName", "MEASURED", detail)
+                }
+            }
+            case("#291") {
+                setup()
+                val packs = iconPacks(a)
+                val act =
+                    t.startActivitySync(
+                        Intent(a, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    ) as SettingsActivity
+                settings = act
+                ui { act.showPage(ICON_PACK_PAGE) }
+                settle(2000)
+                shot("291-icon-pack-page")
+                var detail = "packs=${packs.map { it.first }}"
+                for ((pkg, _) in packs) {
+                    val p = loadIconPack(a, pkg)
+                    detail += " | $pkg(map=${p?.map?.size},back=${p?.back?.size})"
+                }
+                note("#291", "MEASURED", detail)
+                ui { act.finish() }
+                settings = null
+            }
+            case("#292") {
+                setup("badges" to "dynamic")
+                val act =
+                    t.startActivitySync(
+                        Intent(a, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    ) as SettingsActivity
+                settings = act
+                ui { act.showPage(BADGES) }
+                settle(500)
+                shot("292-badges-page")
+                var detail = ""
+                ui {
+                    val cn = android.content.ComponentName(act, BadgeService::class.java)
+                    val granted =
+                        act.getSystemService(android.app.NotificationManager::class.java)
+                            .isNotificationListenerAccessGranted(cn)
+                    val hasBanner =
+                        all(act.window.decorView).filterIsInstance<TextView>().any {
+                            it.isShown && it.text?.toString() == act.getString(R.string.badges_perm_title)
+                        }
+                    detail =
+                        "listenerGranted=$granted bannerShown=$hasBanner serviceConnected=${BadgeService.instance != null}"
+                }
+                note("#292", "MEASURED", detail)
+                ui { act.finish() }
+                settings = null
+            }
+            case("#279") {
+                setup("drawerStyle" to "pages", "scrollEffect" to "cube", "drawerInfinite" to "on")
+                ui { a.drawer.show(false) }
+                settle(500)
+                shot("279-paged-rest")
+                val r = bounds(a.drawer.root)
+                val from = point((r.right * 0.85f).toInt(), r.centerY())
+                val to = point((r.right * 0.15f).toInt(), r.centerY())
+                val time = SystemClock.uptimeMillis()
+                event(time, MotionEvent.ACTION_DOWN, from.exactCenterX(), from.exactCenterY())
+                for (i in 1..8) {
+                    val f = i / 16f
+                    event(
+                        time,
+                        MotionEvent.ACTION_MOVE,
+                        from.exactCenterX() + (to.exactCenterX() - from.exactCenterX()) * f,
+                        from.exactCenterY(),
+                    )
+                    SystemClock.sleep(20)
+                }
+                shot("279-paged-mid")
+                event(time, MotionEvent.ACTION_UP, to.exactCenterX(), to.exactCenterY())
+                settle(400)
+                shot("279-paged-after")
+                note("#279", "MEASURED", "Captured paged drawer rest, mid-swipe, and after-swipe with cube effect")
             }
         } finally {
             runCatching {

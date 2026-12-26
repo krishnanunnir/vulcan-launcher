@@ -63,7 +63,7 @@ import dev.vulcanlauncher.ui.tick
 import dev.vulcanlauncher.ui.well
 import java.lang.ref.WeakReference
 import java.util.Locale
-import kotlin.math.abs
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.roundToInt
 
 /**
@@ -167,6 +167,24 @@ private fun SettingsActivity.collectSampleApps(limit: Int = 5): List<SampleApp> 
     return ordered.take(limit)
 }
 
+/** Renders [drawable] once into a small [sizePx]-square bitmap, catching pack errors and OOM (#291). */
+private fun SettingsActivity.flattenPreview(drawable: Drawable?, sizePx: Int): Drawable? {
+    if (drawable == null || sizePx <= 0) return null
+    return try {
+        val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        try {
+            drawable.setBounds(0, 0, sizePx, sizePx)
+            drawable.draw(Canvas(bmp))
+            android.graphics.drawable.BitmapDrawable(resources, bmp)
+        } catch (_: Throwable) {
+            bmp.recycle()
+            null
+        }
+    } catch (_: Throwable) {
+        null
+    }
+}
+
 private fun SettingsActivity.clippedDrawableView(
     drawable: Drawable?,
     shape: String,
@@ -175,7 +193,18 @@ private fun SettingsActivity.clippedDrawableView(
 ): ImageView =
     ImageView(this).apply {
         val px = (sizeDp * dp).roundToInt()
-        val copy = drawable?.constantState?.newDrawable(resources)?.mutate() ?: drawable
+        // Never pass Vulcan's resources to a third-party icon pack's ConstantState.newDrawable(resources), which can
+        // throw Resources.NotFoundException for vector/adaptive pack drawables (#291).
+        val copy =
+            if (drawable is android.graphics.drawable.BitmapDrawable) {
+                drawable.constantState?.newDrawable(resources)?.mutate() ?: drawable
+            } else {
+                try {
+                    drawable?.constantState?.newDrawable()?.mutate() ?: drawable
+                } catch (_: Throwable) {
+                    drawable
+                }
+            }
         setImageDrawable(
             canvasDrawable(sizeDp, sizeDp) { canvas, w, h ->
                 val rect = Rect(0, 0, w.roundToInt(), h.roundToInt())
@@ -183,8 +212,13 @@ private fun SettingsActivity.clippedDrawableView(
                 canvas.save()
                 canvas.clipPath(path)
                 if (copy != null) {
-                    copy.setBounds(0, 0, w.roundToInt(), h.roundToInt())
-                    copy.draw(canvas)
+                    try {
+                        copy.setBounds(0, 0, w.roundToInt(), h.roundToInt())
+                        copy.draw(canvas)
+                    } catch (_: Throwable) {
+                        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fallbackColor }
+                        canvas.drawRect(0f, 0f, w, h, p)
+                    }
                 } else {
                     val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fallbackColor }
                     canvas.drawRect(0f, 0f, w, h, p)
@@ -218,35 +252,53 @@ private fun SettingsActivity.themedVariant(raw: Drawable): Drawable {
 
 private fun SettingsActivity.autogenPreview(pack: IconPack, raw: Drawable, pkg: String, sizePx: Int): Drawable {
     if (pack.back.isEmpty()) return raw
-    val back = pack.drawable(pack.back[abs(pkg.hashCode() % pack.back.size)]) ?: return raw
-    val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-    val c = Canvas(bmp)
-    back.setBounds(0, 0, sizePx, sizePx)
-    back.draw(c)
-    val inner = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-    val ic = Canvas(inner)
-    val pad = ((1f - pack.scale) * sizePx / 2f).toInt().coerceIn(0, sizePx / 3)
-    val copy = raw.constantState?.newDrawable(resources)?.mutate() ?: raw
-    copy.setBounds(pad, pad, sizePx - pad, sizePx - pad)
-    copy.draw(ic)
-    pack.mask
-        ?.let { pack.drawable(it) }
-        ?.let { mask ->
-            val maskBmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-            mask.setBounds(0, 0, sizePx, sizePx)
-            mask.draw(Canvas(maskBmp))
-            ic.drawBitmap(maskBmp, 0f, 0f, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) })
-            maskBmp.recycle()
+    return try {
+        val back = pack.drawable(pack.back[Math.floorMod(pkg.hashCode(), pack.back.size)]) ?: return raw
+        val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val inner = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        try {
+            val c = Canvas(bmp)
+            back.setBounds(0, 0, sizePx, sizePx)
+            back.draw(c)
+            val ic = Canvas(inner)
+            val pad = ((1f - pack.scale) * sizePx / 2f).toInt().coerceIn(0, sizePx / 3)
+            val copy = runCatching { raw.constantState?.newDrawable()?.mutate() }.getOrNull() ?: raw
+            copy.setBounds(pad, pad, sizePx - pad, sizePx - pad)
+            copy.draw(ic)
+            pack.mask
+                ?.let { pack.drawable(it) }
+                ?.let { mask ->
+                    val maskBmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+                    try {
+                        mask.setBounds(0, 0, sizePx, sizePx)
+                        mask.draw(Canvas(maskBmp))
+                        ic.drawBitmap(
+                            maskBmp,
+                            0f,
+                            0f,
+                            Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) },
+                        )
+                    } finally {
+                        maskBmp.recycle()
+                    }
+                }
+            c.drawBitmap(inner, 0f, 0f, null)
+            pack.upon
+                ?.let { pack.drawable(it) }
+                ?.let { upon ->
+                    upon.setBounds(0, 0, sizePx, sizePx)
+                    upon.draw(c)
+                }
+            android.graphics.drawable.BitmapDrawable(resources, bmp)
+        } catch (_: Throwable) {
+            bmp.recycle()
+            raw
+        } finally {
+            inner.recycle()
         }
-    c.drawBitmap(inner, 0f, 0f, null)
-    inner.recycle()
-    pack.upon
-        ?.let { pack.drawable(it) }
-        ?.let { upon ->
-            upon.setBounds(0, 0, sizePx, sizePx)
-            upon.draw(c)
-        }
-    return android.graphics.drawable.BitmapDrawable(resources, bmp)
+    } catch (_: Throwable) {
+        raw
+    }
 }
 
 private fun SettingsActivity.iconPackThumbDrawable(activePkg: String, themed: Boolean): Drawable {
@@ -317,8 +369,10 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
     var themedOn = looks.on("themedIcons") && Build.VERSION.SDK_INT >= 33
     var autogenOn = looks.on("autogen")
 
-    val loadedPacks = LinkedHashMap<String, IconPack?>()
+    // Store only tiny flattened preview bitmaps per pack, never full IconPack maps/AssetManagers, so scrolling through
+    // dozens of installed icon packs never hits OOM (#291).
     val previewCache = LinkedHashMap<String, List<Pair<Drawable?, String>>>()
+    val loadGen = AtomicInteger(0)
     val host = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     list.addView(host, LinearLayout.LayoutParams(-1, -2))
 
@@ -475,7 +529,7 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
         var uncoveredSample: SampleApp? = null
         for (s in curSamples) {
             val resName = loaded.map["${s.app.pkg}/${s.app.cls}"]
-            val dr = resName?.let { loaded.drawable(it) }
+            val dr = resName?.let { name -> flattenPreview(loaded.drawable(name), iconPx) }
             if (dr != null && matched.size < 4) {
                 matched += dr to s.label
             } else if (dr == null && uncoveredSample == null) {
@@ -485,21 +539,23 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
         if (matched.size < 4) {
             for (name in loaded.map.values) {
                 if (matched.size >= 4) break
-                val dr = loaded.drawable(name) ?: continue
+                val dr = flattenPreview(loaded.drawable(name), iconPx) ?: continue
                 matched += dr to ""
             }
         }
         while (matched.size < 4) {
             val s = curSamples.getOrNull(matched.size)
-            matched += (s?.raw) to (s?.label ?: "")
+            matched += flattenPreview(s?.raw, iconPx) to (s?.label ?: "")
         }
         val uncApp = uncoveredSample ?: curSamples.lastOrNull()
         val uncDrawable =
             if (uncApp != null) {
                 val base = if (useThemed) themedVariant(uncApp.raw) else uncApp.raw
-                if (useAutogen && loaded.back.isNotEmpty()) {
-                    autogenPreview(loaded, base, uncApp.app.pkg, iconPx)
-                } else base
+                val rendered =
+                    if (useAutogen && loaded.back.isNotEmpty()) {
+                        autogenPreview(loaded, base, uncApp.app.pkg, iconPx)
+                    } else base
+                flattenPreview(rendered, iconPx)
             } else null
         return matched + listOf(uncDrawable to getString(R.string.iconPack_uncovered_short))
     }
@@ -588,27 +644,35 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
         }
     }
 
-    fun recomputePackPreviewsAsync() {
+    fun loadPackPreviewsAsync(gen: Int, curSamples: List<SampleApp>, useAutogen: Boolean, useThemed: Boolean) {
         val actRef = WeakReference(this)
-        val curSamples = samples
-        val curAutogen = autogenOn
-        val curThemed = themedOn
-        val snapshot = loadedPacks.entries.map { it.key to it.value }
         PACK_LOADER.execute {
-            for ((pkg, loaded) in snapshot) {
-                val act = actRef.get() ?: return@execute
-                if (act.isDestroyed || !host.isAttachedToWindow) return@execute
-                val icons = act.run { buildPackPreviewIcons(loaded, curSamples, curAutogen, curThemed) }
-                val label = installedPacks.firstOrNull { it.first == pkg }?.second ?: pkg
+            for ((pkg, label) in installedPacks) {
+                if (loadGen.get() != gen) return@execute
+                val a = actRef.get() ?: return@execute
+                if (a.isDestroyed) return@execute
+                val icons =
+                    try {
+                        val activePack = runCatching { a.home.repo.activeIconPack }.getOrNull()
+                        val pack = if (activePack?.pkg == pkg) activePack else loadIconPack(a, pkg)
+                        a.run { buildPackPreviewIcons(pack, curSamples, useAutogen, useThemed) }
+                    } catch (_: Throwable) {
+                        a.run { buildPackPreviewIcons(null, curSamples, useAutogen, useThemed) }
+                    }
                 MAIN_HANDLER.post {
                     val ui = actRef.get() ?: return@post
-                    if (!ui.isDestroyed && host.isAttachedToWindow) {
+                    if (!ui.isDestroyed && host.isAttachedToWindow && loadGen.get() == gen) {
                         previewCache[pkg] = icons
                         refreshPackCard(pkg, label)
                     }
                 }
             }
         }
+    }
+
+    fun recomputePackPreviewsAsync() {
+        val gen = loadGen.incrementAndGet()
+        loadPackPreviewsAsync(gen, samples, autogenOn, themedOn)
     }
 
     refreshOptions = {
@@ -675,33 +739,20 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
     refreshOptions()
 
     // Load sample icons and installed icon packs off the UI thread so the page opens with zero main-thread disk I/O.
+    val initialGen = loadGen.incrementAndGet()
     val actRef = WeakReference(this)
     PACK_LOADER.execute {
         val act = actRef.get() ?: return@execute
-        if (act.isDestroyed) return@execute
-        val loadedSamples = act.collectSampleApps(5)
+        if (act.isDestroyed || loadGen.get() != initialGen) return@execute
+        val loadedSamples = runCatching { act.collectSampleApps(5) }.getOrDefault(emptyList())
         MAIN_HANDLER.post {
             val ui = actRef.get() ?: return@post
-            if (!ui.isDestroyed && host.isAttachedToWindow) {
+            if (!ui.isDestroyed && host.isAttachedToWindow && loadGen.get() == initialGen) {
                 samples = loadedSamples
                 refreshBuiltins()
             }
         }
-        for ((pkg, label) in installedPacks) {
-            val a = actRef.get() ?: return@execute
-            if (a.isDestroyed) return@execute
-            val activePack = runCatching { a.home.repo.activeIconPack }.getOrNull()
-            val pack = if (activePack?.pkg == pkg) activePack else loadIconPack(a, pkg)
-            val icons = buildPackPreviewIcons(pack, loadedSamples, autogenOn, themedOn)
-            MAIN_HANDLER.post {
-                val ui = actRef.get() ?: return@post
-                if (!ui.isDestroyed && host.isAttachedToWindow) {
-                    loadedPacks[pkg] = pack
-                    previewCache[pkg] = icons
-                    refreshPackCard(pkg, label)
-                }
-            }
-        }
+        act.run { loadPackPreviewsAsync(initialGen, loadedSamples, autogenOn, themedOn) }
     }
 }
 

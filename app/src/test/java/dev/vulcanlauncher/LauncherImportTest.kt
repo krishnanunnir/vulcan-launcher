@@ -1141,7 +1141,7 @@ class LauncherImportTest {
                 "dockAfterLaunch" to "stay",
                 "dragZoom" to "off",
                 "drawerInfinite" to "off",
-                "showKeyboard" to "on",
+                "showKeyboard" to "off",
                 "frequent" to "shortcuts", // the apps row and its suggested shortcuts
                 "fastScroll" to "on",
                 "rememberPosition" to "off",
