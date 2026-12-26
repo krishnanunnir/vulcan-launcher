@@ -228,14 +228,47 @@ private fun nearPrefixRange(src: String, start: Int, end: Int, s: String, max: I
     return false
 }
 
+private val NUMBER_TOKEN_RE = Regex("\\d+(?:[.,]\\d+)*")
+
+/**
+ * Normalizes a numeric token's decimal/thousands separators for [calc] and [convert]: supports US (`1,000`, `1,234.5`),
+ * Indian (`1,00,000`) and European (`1,5`, `1.234,5`) formats while keeping `1,5` as `1.5`.
+ */
+internal fun normalizeNumberToken(token: String): String {
+    val lastComma = token.lastIndexOf(',')
+    val lastDot = token.lastIndexOf('.')
+    return when {
+        lastComma >= 0 && lastDot >= 0 ->
+            if (lastComma > lastDot) token.replace(".", "").replace(',', '.') else token.replace(",", "")
+        lastComma >= 0 -> {
+            val commaCount = token.count { it == ',' }
+            if (commaCount > 1) token.replace(",", "")
+            else {
+                val before = token.substring(0, lastComma)
+                val after = token.substring(lastComma + 1)
+                if (after.length == 3 && before.length in 1..3 && before != "0") before + after else "$before.$after"
+            }
+        }
+        lastDot >= 0 && token.count { it == '.' } > 1 -> token.replace(".", "")
+        else -> token
+    }
+}
+
 /**
  * The value of [q] when it's a sum: numbers, + − × ÷ ^ %, and brackets. Null for anything else, a bare number included
  * (that's a search for an app with a number in its name).
  */
 fun calc(q: String): Double? {
-    val s = q.replace(" ", "").replace('×', '*').replace('÷', '/').replace('−', '-').replace(',', '.')
-    if (s.isEmpty() || s.any { it !in "0123456789.+-*/^%()" } || s.none { it in "+-*/^%" } || s.none { it.isDigit() })
+    val raw = q.replace(" ", "").replace('×', '*').replace('÷', '/').replace('−', '-')
+    if (
+        raw.isEmpty() ||
+            raw.any { it !in "0123456789.,+-*/^%()" } ||
+            raw.none { it in "+-*/^%" } ||
+            raw.none { it.isDigit() }
+    )
         return null
+    val s = NUMBER_TOKEN_RE.replace(raw) { normalizeNumberToken(it.value) }.replace(',', '.')
+    if (s.any { it !in "0123456789.+-*/^%()" }) return null
     var i = 0
     fun peek() = s.getOrNull(i)
     lateinit var sum: () -> Double
@@ -392,7 +425,7 @@ private val UNITS: Map<String, Unit> = buildMap {
     add("temp", 1.0, "f", "°f", "fahrenheit")
     add("temp", 2.0, "k", "kelvin")
 }
-private val CONVERT = Regex("^(-?\\d+(?:[.,]\\d+)?)\\s*([a-z°/]+)\\s+(?:in|to)\\s+([a-z°/]+)$")
+private val CONVERT = Regex("^(-?\\d+(?:[.,]\\d+)*)\\s*([a-z°/]+)\\s+(?:in|to)\\s+([a-z°/]+)$")
 
 /**
  * "5 km in mi" → "5 km = 3.107 mi": lengths, weights, volumes, speeds and temperatures. Null for anything else.
@@ -408,7 +441,8 @@ fun convert(q: String): String? {
     val from = UNITS[fromName] ?: return null
     val to = UNITS[toName] ?: return null
     if (from.kind != to.kind || from.size == to.size) return null
-    val v = num.replace(',', '.').toDouble()
+    val sign = if (num.startsWith('-')) "-" else ""
+    val v = (sign + normalizeNumberToken(num.removePrefix("-"))).toDoubleOrNull() ?: return null
     if (!v.isFinite()) return null
     val out =
         if (from.kind == "temp") {
@@ -425,7 +459,11 @@ fun convert(q: String): String? {
             }
         } else v * from.size / to.size
     if (!out.isFinite()) return null
-    return "${calcText(v)} $fromName = ${java.math.BigDecimal.valueOf(out).round(java.math.MathContext(4)).stripTrailingZeros().toPlainString()} $toName"
+    val formatted =
+        if (kotlin.math.abs(out) >= 10_000.0 && kotlin.math.abs(out) < 1e15 && out == Math.rint(out))
+            java.math.BigDecimal.valueOf(out.toLong()).toPlainString()
+        else java.math.BigDecimal.valueOf(out).round(java.math.MathContext(4)).stripTrailingZeros().toPlainString()
+    return "${calcText(v)} $fromName = $formatted $toName"
 }
 
 /** [q] when it's a phone number to call (7 to 15 digits, maybe a leading +, spaces, dashes or brackets), else null. */

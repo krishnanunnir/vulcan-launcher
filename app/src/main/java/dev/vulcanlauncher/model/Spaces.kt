@@ -88,24 +88,50 @@ fun shows(surface: Surface, kind: Profile, hidden: Boolean, reveal: Boolean = fa
 class Spaces(private val um: UserManager, private val launcherApps: LauncherApps, private val store: Store) {
     @Volatile private var kinds = emptyMap<UserHandle, Profile>()
     @Volatile private var states = emptyMap<UserHandle, SpaceState>()
+    @Volatile
+    var privateEntryHidden = false
+        private set
+
     // ponytail: kept in memory only, so after a restart the first press of the work switch learns it again.
     private val refused = HashSet<UserHandle>()
 
     /** Reads every profile's kind and state; [AppRepo.loadApps] calls it, so both are as of the app list on screen. */
     fun load(profiles: List<UserHandle>) {
+        val samsung = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
         // hashCode is the user id: UserHandle has no public getter for it.
         kinds = profiles.associateWith { u ->
             if (u in refused) Profile.CLONE
-            else
-                profileOf(
-                    u == Process.myUserHandle(),
+            else {
+                val type =
                     if (Build.VERSION.SDK_INT >= 35)
                         runCatching { launcherApps.getLauncherUserInfo(u)?.userType }.getOrNull()
-                    else null,
-                    u.hashCode(),
+                    else null
+                val kind = profileOf(u == Process.myUserHandle(), type, u.hashCode())
+                // Samsung One UI 8 exposes Secure Folder as USER_TYPE_PROFILE_PRIVATE with zero apps to third-party
+                // launchers; treat an unlocked empty Samsung private profile as CLONE so no dead Private tab appears.
+                if (
+                    kind == Profile.PRIVATE &&
+                        samsung &&
+                        !um.isQuietModeEnabled(u) &&
+                        runCatching { launcherApps.getActivityList(null, u).isEmpty() }.getOrDefault(false)
                 )
+                    Profile.CLONE
+                else kind
+            }
         }
         states = profiles.associateWith(::stateNow)
+        privateEntryHidden =
+            Build.VERSION.SDK_INT >= 36 &&
+                privateUser?.let { u ->
+                    runCatching {
+                            launcherApps
+                                .getLauncherUserInfo(u)
+                                ?.userConfig
+                                ?.getBoolean(android.content.pm.LauncherUserInfo.PRIVATE_SPACE_ENTRYPOINT_HIDDEN) ==
+                                true
+                        }
+                        .getOrDefault(false)
+                } ?: false
     }
 
     /** Asked of Android now, for a profile [load] may not have seen. */
@@ -125,6 +151,12 @@ class Spaces(private val um: UserManager, private val launcherApps: LauncherApps
     /** A locked Private Space shows none of its apps, anywhere. */
     val privateLocked
         get() = privateUser?.let { state(it) != SpaceState.ON } ?: false
+
+    /**
+     * Whether Private Space's entry point should be shown in the drawer (hidden on Android 16 when locked & hidden).
+     */
+    val privateTabShown
+        get() = privateUser != null && !(privateLocked && privateEntryHidden)
 
     val work
         get() = kinds.filterValues { it == Profile.WORK }.keys

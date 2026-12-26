@@ -86,6 +86,12 @@ class SearchTest {
         assertEquals(94.8, calc("100 - 20% - 5")!!, 1e-9)
         assertEquals(3.0, calc("+1+2")!!, 0.0)
         assertEquals(2.5, calc("1,5+1")!!, 0.0)
+        assertEquals(1500.0, calc("1,000 + 500")!!, 0.0)
+        assertEquals(1235.5, calc("1,234.5 + 1")!!, 0.0)
+        assertEquals(1235.5, calc("1.234,5 + 1")!!, 0.0)
+        assertEquals(500000.0, calc("1,000,000 / 2")!!, 0.0)
+        assertEquals(100500.0, calc("1,00,000 + 500")!!, 0.0)
+        assertEquals(1.125, calc("0,125 + 1")!!, 1e-9)
         assertNull(calc("(1+2"))
         assertNull(calc("42")) // a number alone isn't a sum
         assertNull(calc("2048 game"))
@@ -132,6 +138,8 @@ class SearchTest {
         assertEquals("2 cups = 473.2 ml", convert("2 cups in ml"))
         assertEquals("1 lb = 453.6 g", convert("1 lb to g"))
         assertEquals("100 kmh = 62.14 mph", convert("100 kmh in mph"))
+        assertEquals("12345 km = 12345000 m", convert("12345 km in m"))
+        assertEquals("1000 m = 1 km", convert("1,000 m in km"))
         assertNull(convert("5 km in kg")) // not the same kind
         assertNull(convert("5 km in km"))
         assertNull(convert("km in mi"))

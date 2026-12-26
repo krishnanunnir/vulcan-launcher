@@ -763,11 +763,18 @@ private const val PACK_CALENDARS = "pack-calendars.bin"
 /** Today's day of the month, the one a date icon shows. */
 fun today() = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH)
 
-/** Installed icon packs (the two common theme intent actions) as package → label. */
+/** Installed icon packs (ADW, Nova, GO and Apex theme intent actions) as package → label. */
 fun iconPacks(context: Context): List<Pair<String, String>> {
     val pm = context.packageManager
-    return listOf("org.adw.launcher.THEMES", "com.novalauncher.THEME")
-        .flatMap { pm.queryIntentActivities(Intent(it), 0) }
+    val intents =
+        listOf(
+            Intent("org.adw.launcher.THEMES"),
+            Intent("com.novalauncher.THEME"),
+            Intent("com.gau.go.launcherex.theme"),
+            Intent(Intent.ACTION_MAIN).addCategory("com.anddoes.launcher.THEME"),
+        )
+    return intents
+        .flatMap { pm.queryIntentActivities(it, 0) }
         .distinctBy { it.activityInfo.packageName }
         .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
         .sortedWith(compareBy(labelOrder()) { it.second })
@@ -783,28 +790,44 @@ class IconPack(
     val map: Map<String, String>,
     val calendars: Map<String, String>,
     val back: List<String>,
-    val mask: String?,
-    val upon: String?,
+    val masks: List<String>,
+    val upons: List<String>,
     val scale: Float,
 ) {
+    val mask: String?
+        get() = masks.firstOrNull()
+
+    val upon: String?
+        get() = upons.firstOrNull()
+
+    /** Fallback from package name → first mapped drawable, so apps that rename their launcher activity stay themed. */
+    val packageFallback: Map<String, String> by lazy {
+        HashMap<String, String>().also { out ->
+            for ((comp, name) in map) out.putIfAbsent(comp.substringBefore('/'), name)
+        }
+    }
+
     fun drawable(name: String): Drawable? {
         val id = res.getIdentifier(name, "drawable", pkg)
         return if (id == 0) null else runCatching { res.getDrawable(id, null) }.getOrNull()
     }
 
     /**
-     * Every icon for the "choose icon" picker: the pack's drawable.xml catalogue, all its categories, plus whatever
-     * appfilter maps. Icons the pack offers but maps to no app are only in the catalogue.
+     * Every icon for the "choose icon" picker: the pack's drawable.xml (or drawables.xml) catalogue, all its
+     * categories, plus whatever appfilter maps. Icons the pack offers but maps to no app are only in the catalogue.
      */
     val names by lazy {
         val listed = ArrayList<String>()
-        runCatching {
-            readPackXml(res, pkg, "drawable") { p ->
-                while (p.next() != XmlPullParser.END_DOCUMENT) if (
-                    p.eventType == XmlPullParser.START_TAG && p.name == "item"
-                )
-                    p.getAttributeValue(null, "drawable")?.let(listed::add)
+        for (catalog in listOf("drawable", "drawables")) {
+            val read = runCatching {
+                readPackXml(res, pkg, catalog) { p ->
+                    while (p.next() != XmlPullParser.END_DOCUMENT) if (
+                        p.eventType == XmlPullParser.START_TAG && p.name == "item"
+                    )
+                        p.getAttributeValue(null, "drawable")?.let(listed::add)
+                }
             }
+            if (read.isSuccess && listed.isNotEmpty()) break
         }
         (map.values + listed).distinct().sorted()
     }
@@ -815,20 +838,27 @@ class Appfilter(
     val map: MutableMap<String, String> = HashMap(),
     val calendars: MutableMap<String, String> = HashMap(),
     val back: MutableList<String> = ArrayList(),
-    var mask: String? = null,
-    var upon: String? = null,
+    val masks: MutableList<String> = ArrayList(),
+    val upons: MutableList<String> = ArrayList(),
     var scale: Float = 1f,
-)
+) {
+    val mask: String?
+        get() = masks.firstOrNull()
+
+    val upon: String?
+        get() = upons.firstOrNull()
+}
 
 /**
  * Reads appfilter.xml from [p] into [into], the one decoder for it: a pack is someone else's file. An entry without a
  * readable component or a drawable is skipped, the first entry for a component wins, and a scale that isn't a positive
- * number is 1. A malformed tag throws, with what was read before it kept in [into]: [readPackXml] stops there.
+ * number is 1 (positive scales are clamped to 0.3..1 so a factor > 1 can't invert padding). A malformed tag throws,
+ * with what was read before it kept in [into]: [readPackXml] stops there.
  */
 fun readAppfilter(p: XmlPullParser, into: Appfilter = Appfilter()): Appfilter = into.apply {
     while (p.next() != XmlPullParser.END_DOCUMENT) {
         if (p.eventType != XmlPullParser.START_TAG) continue
-        fun attrs() = (0 until p.attributeCount).map { p.getAttributeValue(it) }
+        fun attrs() = (0 until p.attributeCount).map { p.getAttributeValue(it) }.filter { it.isNotEmpty() }
         when (p.name) {
             "item" -> {
                 val c = parseComponent(p.getAttributeValue(null, "component") ?: continue) ?: continue
@@ -840,19 +870,23 @@ fun readAppfilter(p: XmlPullParser, into: Appfilter = Appfilter()): Appfilter = 
                 calendars.putIfAbsent(c, p.getAttributeValue(null, "prefix") ?: continue)
             }
             "iconback" -> back += attrs()
-            "iconmask" -> mask = attrs().firstOrNull()
-            "iconupon" -> upon = attrs().firstOrNull()
-            // NaN, 0 or less turned the theming pad inside out.
+            "iconmask" -> masks += attrs()
+            "iconupon" -> upons += attrs()
+            // NaN, 0 or less turned the theming pad inside out; factors > 1 would produce negative padding.
             "scale" ->
-                scale = p.getAttributeValue(null, "factor")?.toFloatOrNull()?.takeIf { it > 0f && it.isFinite() } ?: 1f
+                scale =
+                    p.getAttributeValue(null, "factor")
+                        ?.toFloatOrNull()
+                        ?.takeIf { it > 0f && it.isFinite() }
+                        ?.coerceIn(0.3f, 1f) ?: 1f
         }
     }
 }
 
 /**
- * Runs [read] over an icon pack's res/xml/[name].xml, or assets/[name].xml for packs that ship it there, and closes it.
- * A malformed tag ends the read but keeps what [read] took before it: one bad entry mustn't drop a whole pack. Throws
- * only when the file isn't there.
+ * Runs [read] over an icon pack's res/xml/[name].xml, res/raw/[name].xml, or assets/[name].xml for packs that ship it
+ * there, and closes it. A malformed tag ends the read but keeps what [read] took before it: one bad entry mustn't drop
+ * a whole pack. Throws only when the file isn't there.
  */
 private fun readPackXml(res: Resources, pkg: String, name: String, read: (XmlPullParser) -> Unit) {
     fun safely(p: XmlPullParser) =
@@ -861,19 +895,27 @@ private fun readPackXml(res: Resources, pkg: String, name: String, read: (XmlPul
         } catch (e: Exception) {
             android.util.Log.w("Vulcan", "icon pack $pkg: $name.xml stops early", e)
         }
-    val id = res.getIdentifier(name, "xml", pkg)
-    if (id != 0)
-        res.getXml(id).let { p ->
+    val xmlId = res.getIdentifier(name, "xml", pkg)
+    if (xmlId != 0) {
+        res.getXml(xmlId).let { p ->
             try {
                 safely(p)
             } finally {
                 p.close()
             }
         }
-    else
-        res.assets.open("$name.xml").use { s ->
+        return
+    }
+    val rawId = res.getIdentifier(name, "raw", pkg)
+    if (rawId != 0) {
+        res.openRawResource(rawId).use { s ->
             safely(XmlPullParserFactory.newInstance().newPullParser().apply { setInput(s, null) })
         }
+        return
+    }
+    res.assets.open("$name.xml").use { s ->
+        safely(XmlPullParserFactory.newInstance().newPullParser().apply { setInput(s, null) })
+    }
 }
 
 /**
@@ -910,10 +952,13 @@ fun loadIconPack(context: Context, pkg: String): IconPack? = runCatching {
         ?.let {
             return it.second
         }
-    val res = context.packageManager.getResourcesForApplication(pkg)
+    // Match Vulcan's chosen day/night configuration rather than the phone's system night mode.
+    val res =
+        runCatching { context.createPackageContext(pkg, 0).createConfigurationContext(cfg).resources }.getOrNull()
+            ?: context.packageManager.getResourcesForApplication(pkg)
     val filter = Appfilter()
     readPackXml(res, pkg, "appfilter") { readAppfilter(it, filter) }
-    IconPack(pkg, res, filter.map, filter.calendars, filter.back, filter.mask, filter.upon, filter.scale).also {
+    IconPack(pkg, res, filter.map, filter.calendars, filter.back, filter.masks, filter.upons, filter.scale).also {
         parsedPacks.put(pkg, version to it)
     }
 }
@@ -1727,6 +1772,7 @@ class Icons(private val context: Context, private val looks: Looks) {
         val themed =
             p?.calendars?.get("$pkg/$cls")?.let { p.drawable(it + day) }
                 ?: p?.map?.get("$pkg/$cls")?.let { p.drawable(it) }
+                ?: p?.packageFallback?.get(pkg)?.let { p.drawable(it) }
         var icon = themed ?: base()
         if (themed == null && older != null && icon is AdaptiveIconDrawable && looks.on("legacyIcons")) {
             val themes = themeColors != null && android.os.Build.VERSION.SDK_INT >= 33 && icon.monochrome != null
@@ -1741,7 +1787,12 @@ class Icons(private val context: Context, private val looks: Looks) {
                         mono.mutate().apply { setTint(themeColors.second) },
                     )
             }
-        if (themed == null && p != null && looks.on("autogen") && p.back.isNotEmpty())
+        if (
+            themed == null &&
+                p != null &&
+                looks.on("autogen") &&
+                (p.back.isNotEmpty() || p.masks.isNotEmpty() || p.upons.isNotEmpty())
+        )
             autogen(icon, pkg, p)?.let {
                 return it
             }
@@ -2007,41 +2058,60 @@ class Icons(private val context: Context, private val looks: Looks) {
     /** ADW-style theming for apps the pack doesn't list: back plate, masked and scaled icon, overlay. */
     private fun autogen(icon: Drawable, pkg: String, p: IconPack): Drawable? {
         // abs of the remainder, not of the hash: abs(Int.MIN_VALUE) stays negative; this keeps every other app's pick.
-        val back = p.drawable(p.back[abs(pkg.hashCode() % p.back.size)]) ?: return null
+        fun pick(list: List<String>) = if (list.isEmpty()) null else p.drawable(list[abs(pkg.hashCode() % list.size)])
+        val back = pick(p.back)
+        val mask = pick(p.masks)
+        val upon = pick(p.upons)
+        if (back == null && mask == null && upon == null) return null
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        back.setBounds(0, 0, size, size)
-        back.draw(c)
+        back?.let {
+            it.setBounds(0, 0, size, size)
+            it.draw(c)
+        }
         val inner = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val ic = Canvas(inner)
-        val pad = ((1 - p.scale) * size / 2).toInt()
+        val pad = ((1 - p.scale.coerceIn(0.3f, 1f)) * size / 2).toInt()
         icon.setBounds(pad, pad, size - pad, size - pad)
         icon.draw(ic)
-        p.mask
-            ?.let { p.drawable(it) }
-            ?.let { m ->
-                m.setBounds(0, 0, size, size)
-                val maskBmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-                try {
-                    m.draw(Canvas(maskBmp))
-                    ic.drawBitmap(
-                        maskBmp,
-                        0f,
-                        0f,
-                        Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) },
-                    )
-                } finally {
-                    maskBmp.recycle()
-                }
+        mask?.let { m ->
+            m.setBounds(0, 0, size, size)
+            val maskBmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            try {
+                m.draw(Canvas(maskBmp))
+                val mode = if (maskDrawsShape(maskBmp)) PorterDuff.Mode.DST_IN else PorterDuff.Mode.DST_OUT
+                ic.drawBitmap(maskBmp, 0f, 0f, Paint().apply { xfermode = PorterDuffXfermode(mode) })
+            } finally {
+                maskBmp.recycle()
             }
+        }
         c.drawBitmap(inner, 0f, 0f, null)
         inner.recycle()
-        p.upon
-            ?.let { p.drawable(it) }
-            ?.let {
-                it.setBounds(0, 0, size, size)
-                it.draw(c)
-            }
+        upon?.let {
+            it.setBounds(0, 0, size, size)
+            it.draw(c)
+        }
         return BitmapDrawable(context.resources, bmp)
     }
+}
+
+/**
+ * Whether an icon pack's `iconmask` draws the kept shape (opaque center, transparent corners → `DST_IN`) rather than
+ * the cut-away border (transparent center, opaque corners → `DST_OUT`).
+ */
+internal fun maskDrawsShape(cornersAlpha: IntArray, centerAlpha: Int): Boolean =
+    centerAlpha > 128 && cornersAlpha.all { it < 128 }
+
+private fun maskDrawsShape(bmp: Bitmap): Boolean {
+    val w = bmp.width
+    val h = bmp.height
+    if (w < 3 || h < 3) return false
+    val corners =
+        intArrayOf(
+            bmp.getPixel(0, 0) ushr 24,
+            bmp.getPixel(w - 1, 0) ushr 24,
+            bmp.getPixel(0, h - 1) ushr 24,
+            bmp.getPixel(w - 1, h - 1) ushr 24,
+        )
+    return maskDrawsShape(corners, bmp.getPixel(w / 2, h / 2) ushr 24)
 }

@@ -76,7 +76,7 @@ fun snapDuration(dist: Int, width: Int, velocity: Float, minFlingV: Float, minSn
     val half = width / 2f
     val ratio = minOf(1f, dist / width.toFloat())
     val distance = half + half * sin((ratio - 0.5f) * 0.3f * Math.PI.toFloat() / 2)
-    return 4 * (1000 * distance / maxOf(minSnapV, abs(velocity))).roundToInt().toLong()
+    return (4 * (1000 * distance / maxOf(minSnapV, abs(velocity))).roundToInt().toLong()).coerceAtMost(750L)
 }
 
 /** Launcher3's SCROLL curve: quintic ease-out, so a snapped page lands softly. */

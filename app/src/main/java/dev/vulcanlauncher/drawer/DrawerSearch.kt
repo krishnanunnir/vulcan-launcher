@@ -109,10 +109,19 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
         }
     }
 
-    /** Up to four matching contacts, when contact search is on and the user granted access. Off the UI thread. */
+    /** Up to four matching contacts, ranked by exact/prefix match then starred, off the UI thread. */
     private fun contacts(q: String): List<Drawer.Entry> {
         if (!a.looks.on("contactSearch") || !a.granted(android.Manifest.permission.READ_CONTACTS)) return emptyList()
-        val out = ArrayList<Drawer.Entry>()
+        data class Hit(
+            val name: String,
+            val photoUri: String?,
+            val uri: android.net.Uri,
+            val exact: Boolean,
+            val score: Int,
+            val starred: Boolean,
+        )
+        val hits = ArrayList<Hit>()
+        val nq = searchForm(q)
         runCatching {
             a.contentResolver
                 .query(
@@ -120,21 +129,39 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                         android.provider.ContactsContract.Contacts.CONTENT_FILTER_URI,
                         android.net.Uri.encode(q),
                     ),
-                    arrayOf("_id", "lookup", "display_name", "photo_thumb_uri"),
+                    arrayOf("_id", "lookup", "display_name", "photo_thumb_uri", "starred"),
                     null,
                     null,
                     null,
                 )
                 ?.use { c ->
-                    while (c.moveToNext() && out.size < 4) {
+                    while (c.moveToNext() && hits.size < 64) {
                         val uri =
                             android.provider.ContactsContract.Contacts.getLookupUri(c.getLong(0), c.getString(1))
                                 ?: continue
-                        out += Drawer.Entry.ContactE(c.getString(2) ?: "", photo(c.getString(3)), uri)
+                        val name = c.getString(2) ?: ""
+                        val exact = nq.isNotEmpty() && searchForm(name) == nq
+                        hits +=
+                            Hit(
+                                name,
+                                c.getString(3),
+                                uri,
+                                exact,
+                                dev.vulcanlauncher.model.matchScore(name, q),
+                                c.getInt(4) != 0,
+                            )
                     }
                 }
         }
-        return out
+        return hits
+            .sortedWith(
+                compareByDescending<Hit> { it.exact }
+                    .thenByDescending { it.score }
+                    .thenByDescending { it.starred }
+                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name },
+            )
+            .take(4)
+            .map { Drawer.Entry.ContactE(it.name, photo(it.photoUri), it.uri) }
     }
 
     /**

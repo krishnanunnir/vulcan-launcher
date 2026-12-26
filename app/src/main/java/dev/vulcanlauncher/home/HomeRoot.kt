@@ -100,7 +100,15 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
         }
         velocity?.addMovement(ev)
         pointer.onEvent(ev)
-        val two = ev.pointerCount >= 2
+        var secondIdx = -1
+        if (ev.pointerCount >= 2) {
+            for (i in 0 until ev.pointerCount) {
+                if (ev.getPointerId(i) != pointer.id) {
+                    secondIdx = i
+                    break
+                }
+            }
+        }
         touch.feed(
             Touch(
                 action,
@@ -108,8 +116,8 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
                 pointer.y,
                 ev.eventTime,
                 ev.pointerCount,
-                if (two) ev.getX(1) else 0f,
-                if (two) ev.getY(1) else 0f,
+                if (secondIdx >= 0) ev.getX(secondIdx) else 0f,
+                if (secondIdx >= 0) ev.getY(secondIdx) else 0f,
             ),
             blocked = action == MotionEvent.ACTION_DOWN && (inGestureStrip(ev) || a.welcoming),
         ) // the welcome or an import's review covers home: none of its gestures
@@ -212,13 +220,17 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
         super.onDetachedFromWindow()
     }
 
-    /** A DOWN in the strips where the system's gestures always win (API 30+): no claimant, the system takes it. */
+    /**
+     * A DOWN in the strips where the system's gestures always win (API 30+): no claimant, the system takes it. When
+     * default home is showing normally, Vulcan excludes the full screen from system Back, so left/right edges stay
+     * active for home swipes.
+     */
     private fun inGestureStrip(ev: MotionEvent): Boolean {
         val m = systemInsets()
-        return ev.x < m.gestureLeft ||
-            ev.x >= width - m.gestureRight ||
-            ev.y < m.gestureTop ||
-            ev.y >= height - m.gestureBottom
+        val verticalEdge = ev.y < m.gestureTop || ev.y >= height - m.gestureBottom
+        if (verticalEdge) return true
+        val ownsHorizontalEdges = defaultHome && lastExclNormal == true
+        return !ownsHorizontalEdges && (ev.x < m.gestureLeft || ev.x >= width - m.gestureRight)
     }
 
     // A claimant owns the touch: Android cancels every child that had it.

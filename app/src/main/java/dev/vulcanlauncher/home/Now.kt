@@ -124,9 +124,14 @@ const val NOW_CARD_STEP = 8
 /** The least height of a widget card, in dp, when the widget doesn't resize vertically. */
 const val NOW_CARD_MIN = 48
 
-/** The steps of a widget card [dp] tall: the nearest, and never under [minDp]. */
-fun nowCardSteps(dp: Float, minDp: Int) =
-    maxOf((dp / NOW_CARD_STEP).roundToInt(), (minDp + NOW_CARD_STEP - 1) / NOW_CARD_STEP)
+/** The greatest height of a widget card, in dp, so dragging can't produce runaway cards. */
+const val NOW_CARD_MAX = 960
+
+/** The steps of a widget card [dp] tall: the nearest, clamped to [minDp]..[maxDp]. */
+fun nowCardSteps(dp: Float, minDp: Int, maxDp: Int = NOW_CARD_MAX) =
+    (dp / NOW_CARD_STEP)
+        .roundToInt()
+        .coerceIn((minDp + NOW_CARD_STEP - 1) / NOW_CARD_STEP, maxOf(minDp, maxDp) / NOW_CARD_STEP)
 
 /**
  * Adds a card of apps picked from a list, of a widget (through the widget picker, see placeWidget), or the search bar
@@ -346,49 +351,85 @@ private fun MainActivity.buildNow(): NowPanel {
                 },
             )
         val hidden = csv(store.data.getString(NOW_MEDIA_HIDDEN, null))
-        val c = sessions.getOrNull()?.firstOrNull { it.packageName !in hidden } ?: return null
+        val active = sessions.getOrNull()?.filter { it.packageName !in hidden }.orEmpty()
+        val c =
+            active.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+                ?: active.firstOrNull()
+                ?: return null
         // One line, as Nova's compact card: the song, and play/pause only.
         val compact = store.data.getString(NOW_MEDIA_COMPACT, null) == "on"
+        fun mediaTitle(m: android.media.MediaMetadata?): String? =
+            m?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() }
+        fun mediaArtist(m: android.media.MediaMetadata?): String =
+            (m?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)?.takeIf { it.isNotBlank() }
+                    ?: m?.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM_ARTIST)?.takeIf { it.isNotBlank() })
+                .orEmpty()
+        fun mediaArt(m: android.media.MediaMetadata?): android.graphics.Bitmap? {
+            val raw =
+                m?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART)
+                    ?: m?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ART)
+                    ?: return null
+            val side = maxOf(raw.width, raw.height)
+            if (side <= 256) return raw
+            val scale = 256f / side
+            return android.graphics.Bitmap.createScaledBitmap(
+                raw,
+                maxOf(1, (raw.width * scale).toInt()),
+                maxOf(1, (raw.height * scale).toInt()),
+                true,
+            )
+        }
         val md = c.metadata
-        val title = md?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE)
-        val artist = md?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST).orEmpty()
+        val title = mediaTitle(md)
+        val artist = mediaArtist(md)
+        if (title == null && artist.isEmpty()) return null
         val art = (if (compact) 32 * dp else 56 * dp).toInt()
+        lateinit var artView: ImageView
+        lateinit var titleView: TextView
+        lateinit var artistView: TextView
+        lateinit var playBtn: ImageView
+        var on = c.playbackState?.state == PlaybackState.STATE_PLAYING
+        fun updatePlayIcon() {
+            playBtn.setImageDrawable(symbol(if (on) "pause" else "play", m3.onPrimary))
+            playBtn.contentDescription = getString(if (on) R.string.media_pause else R.string.media_play)
+        }
         val body =
             LinearLayout(this).apply {
                 gravity = Gravity.CENTER_VERTICAL
-                md?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART)?.let { bitmap ->
-                    addView(
-                        ImageView(context).apply {
-                            setImageBitmap(bitmap)
-                            scaleType = ImageView.ScaleType.CENTER_CROP
-                            background = rounded(m3.surfaceHigh, (if (compact) 8 else 12) * dp)
-                            clipToOutline = true
-                        },
-                        LinearLayout.LayoutParams(art, art).apply { marginEnd = if (compact) pad * 3 / 4 else pad },
-                    )
-                }
+                artView =
+                    ImageView(context).apply {
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        background = rounded(m3.surfaceHigh, (if (compact) 8 else 12) * dp)
+                        clipToOutline = true
+                        val bmp = mediaArt(md)
+                        setImageBitmap(bmp)
+                        visibility = if (bmp != null) View.VISIBLE else View.GONE
+                    }
+                addView(
+                    artView,
+                    LinearLayout.LayoutParams(art, art).apply { marginEnd = if (compact) pad * 3 / 4 else pad },
+                )
                 addView(
                     LinearLayout(context).apply {
                         orientation = if (compact) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
                         gravity = if (compact) Gravity.CENTER_VERTICAL else Gravity.NO_GRAVITY
-                        addView(
+                        titleView =
                             text(title ?: getString(R.string.now_playing), if (compact) 15f else 16f).apply {
                                 maxLines = 1
                                 ellipsize = android.text.TextUtils.TruncateAt.END
-                            },
-                        )
-                        addView(
+                            }
+                        addView(titleView)
+                        artistView =
                             text(artist, 14f).apply {
                                 maxLines = 1
                                 ellipsize = android.text.TextUtils.TruncateAt.END
                                 setTextColor(m3.onSurfaceVariant)
                                 if (compact) setPadding(pad / 2, 0, 0, 0)
-                            },
-                        )
+                            }
+                        addView(artistView)
                     },
                     LinearLayout.LayoutParams(0, -2, 1f),
                 )
-                val playing = c.playbackState?.state == PlaybackState.STATE_PLAYING
                 if (!compact)
                     addView(
                         iconButton("prev", getString(R.string.media_previous), m3.onSurfaceVariant) {
@@ -397,26 +438,18 @@ private fun MainActivity.buildNow(): NowPanel {
                     )
                 // The play/pause button is the card's filled primary action.
                 val button = ((if (compact) 40 else 48) * dp).toInt()
-                addView(
+                playBtn =
                     ImageView(context).apply {
-                        // The player reports its new state later than the tap, so the button follows the tap, not the
-                        // player.
-                        var on = playing
-                        fun show() {
-                            setImageDrawable(symbol(if (on) "pause" else "play", m3.onPrimary))
-                            contentDescription = getString(if (on) R.string.media_pause else R.string.media_play)
-                        }
-                        show()
                         scaleType = ImageView.ScaleType.CENTER
                         background = pressable(rounded(m3.primary, button / 2f), button / 2f, m3.onPrimary)
                         setOnClickListener {
                             if (on) c.transportControls.pause() else c.transportControls.play()
                             on = !on
-                            show()
+                            updatePlayIcon()
                         }
-                    },
-                    LinearLayout.LayoutParams(button, button),
-                )
+                    }
+                updatePlayIcon()
+                addView(playBtn, LinearLayout.LayoutParams(button, button))
                 if (!compact)
                     addView(
                         iconButton("next", getString(R.string.media_next), m3.onSurfaceVariant) {
@@ -424,6 +457,34 @@ private fun MainActivity.buildNow(): NowPanel {
                         },
                     )
                 setOnClickListener { c.sessionActivity?.let { runCatching { it.sendAllowed() } } }
+                val cb =
+                    object : android.media.session.MediaController.Callback() {
+                        override fun onMetadataChanged(metadata: android.media.MediaMetadata?) {
+                            val nextTitle = mediaTitle(metadata)
+                            val nextArtist = mediaArtist(metadata)
+                            titleView.text = nextTitle ?: getString(R.string.now_playing)
+                            artistView.text = nextArtist
+                            val bmp = mediaArt(metadata)
+                            artView.setImageBitmap(bmp)
+                            artView.visibility = if (bmp != null) View.VISIBLE else View.GONE
+                        }
+
+                        override fun onPlaybackStateChanged(state: PlaybackState?) {
+                            on = state?.state == PlaybackState.STATE_PLAYING
+                            updatePlayIcon()
+                        }
+                    }
+                addOnAttachStateChangeListener(
+                    object : View.OnAttachStateChangeListener {
+                        override fun onViewAttachedToWindow(v: View) {
+                            runCatching { c.registerCallback(cb) }
+                        }
+
+                        override fun onViewDetachedFromWindow(v: View) {
+                            runCatching { c.unregisterCallback(cb) }
+                        }
+                    },
+                )
             }
         holdsToo += body
         val song = listOfNotNull(title, artist.ifEmpty { null })
@@ -475,7 +536,8 @@ private fun MainActivity.buildNow(): NowPanel {
         val uri =
             CalendarContract.Instances.CONTENT_URI.buildUpon()
                 .also {
-                    ContentUris.appendId(it, now)
+                    // Start a day earlier so all-day events stored in UTC midnights don't vanish early west of UTC.
+                    ContentUris.appendId(it, now - 86_400_000L)
                     ContentUris.appendId(it, now + 7 * 86_400_000L)
                 }
                 .build()
@@ -515,7 +577,10 @@ private fun MainActivity.buildNow(): NowPanel {
                     while (c.moveToNext() && body.childCount < 5) {
                         val id = c.getLong(0)
                         val allDay = c.getInt(4) == 1
-                        if (allDay && c.getLong(3) <= todayUtc) continue // ended before today
+                        val end = c.getLong(3)
+                        if (allDay) {
+                            if (end <= todayUtc) continue // ended before today
+                        } else if (end <= now) continue // timed event from yesterday/earlier already ended
                         val whenText =
                             if (allDay) getString(R.string.now_all_day, dayFmt.format(Date(c.getLong(2))))
                             else fmt.format(Date(c.getLong(2)))
@@ -1101,6 +1166,7 @@ private fun MainActivity.contactView(m3: Palette, name: String, photo: String?, 
         addView(
             if (photo != null)
                 ImageView(context).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
                     setImageURI(Uri.parse(photo))
                     clipToOutline = true
                     background =

@@ -205,11 +205,26 @@ class BoundaryTest {
         assertEquals(mapOf("a/a.A" to "x", "b/b.B" to "b"), f.map)
         assertEquals(listOf("b1", "b2"), f.back)
         assertEquals(1f, f.scale)
-        for ((v, want) in listOf("0.8" to 0.8f, "0" to 1f, "-2" to 1f, "Infinity" to 1f, "x" to 1f)) assertEquals(
+        for ((v, want) in
+            listOf(
+                "0.8" to 0.8f,
+                "1.5" to 1f,
+                "0.1" to 0.3f,
+                "0" to 1f,
+                "-2" to 1f,
+                "Infinity" to 1f,
+                "x" to 1f,
+            )) assertEquals(
             v,
             want,
             appfilter("""<resources><scale factor="$v"/></resources>""").scale,
         )
+        val multi =
+            appfilter("""<resources><iconmask img1="m1" img2="m2"/><iconupon img1="u1" img2="u2"/></resources>""")
+        assertEquals(listOf("m1", "m2"), multi.masks)
+        assertEquals(listOf("u1", "u2"), multi.upons)
+        assertTrue(dev.vulcanlauncher.icons.maskDrawsShape(intArrayOf(0, 0, 0, 0), 255))
+        org.junit.Assert.assertFalse(dev.vulcanlauncher.icons.maskDrawsShape(intArrayOf(255, 255, 255, 255), 0))
     }
 
     @Test

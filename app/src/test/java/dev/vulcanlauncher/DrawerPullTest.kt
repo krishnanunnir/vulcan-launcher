@@ -150,6 +150,15 @@ class PagingTest {
             snapDuration(500, 1000, 300f, 250f, 1500f),
             snapDuration(500, 1000, 1500f, 250f, 1500f),
         ) // floored at the minimum snap speed
+        // Wide/tablet screens never exceed 750 ms.
+        assertTrue(snapDuration(1500, 3000, 1500f, 250f, 1500f) <= 750L)
+        assertEquals(0, dev.vulcanlauncher.ui.semBlurStep(0))
+        assertEquals(1, dev.vulcanlauncher.ui.semBlurStep(3))
+        assertEquals(16, dev.vulcanlauncher.ui.semBlurStep(23))
+        assertEquals(
+            dev.vulcanlauncher.home.NOW_CARD_MAX / dev.vulcanlauncher.home.NOW_CARD_STEP,
+            dev.vulcanlauncher.home.nowCardSteps(5000f, 48),
+        )
     }
 
     @Test

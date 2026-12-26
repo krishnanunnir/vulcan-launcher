@@ -116,7 +116,9 @@ class TouchArbiter(
  * on from where the lifted one was instead of jumping to the new finger (as Launcher3's swipe detector does).
  */
 class PointerTrack {
-    private var id = -1
+    var id = -1
+        private set
+
     private var ox = 0f
     private var oy = 0f
     var x = 0f

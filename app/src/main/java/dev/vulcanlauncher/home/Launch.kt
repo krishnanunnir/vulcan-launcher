@@ -1,7 +1,5 @@
 package dev.vulcanlauncher.home
 
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.app.ActivityOptions
 import android.app.PendingIntent
@@ -146,16 +144,18 @@ fun MainActivity.launchOptions(v: View?): Bundle? =
         else -> null
     }
 
-/** The Circle disc's animator while the disc is over home. */
-private var circle: ValueAnimator? = null
+/** Active Circle launch overlay cleanup (cancels the expand animator and removes the disc). */
+private var clearCircle: (() -> Unit)? = null
 
 /** Home is covered (stopped) or back (resumed): the Circle disc comes off. */
-fun endCircle() = circle?.end()
+fun endCircle() {
+    clearCircle?.invoke()
+}
 
 /**
  * Circle (Nova's CIRCLE): a disc in the colour of [v]'s icon grows from it over home while the app fades in on top
- * ([R.anim.circle_in]). On the window's overlay, which outlives a rebuild, so the animator's end takes it off: at
- * [endCircle], or after [CIRCLE_HOLD_MS] if home is never covered.
+ * ([R.anim.circle_in]). Runs a 250 ms expand animator and holds via a zero-cost delayed cleanup until [endCircle] or
+ * [CIRCLE_HOLD_MS] so it never spins a 4-second per-frame animator.
  */
 private fun MainActivity.circleFrom(v: View) {
     endCircle()
@@ -168,25 +168,27 @@ private fun MainActivity.circleFrom(v: View) {
     val to = hypot(maxOf(cx, root.width - cx).toFloat(), maxOf(cy, root.height - cy).toFloat())
     val disc = ShapeDrawable(OvalShape()).apply { paint.color = (icon as? IconImage)?.iconColor() ?: m3.signal }
     root.overlay.add(disc)
-    // Grows for 250 ms, then holds under the app until it covers home: a cold app can take seconds.
     val grow = DecelerateInterpolator()
-    circle =
+    lateinit var cleanup: () -> Unit
+    val timeout = Runnable { cleanup() }
+    val anim =
         ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = CIRCLE_HOLD_MS
+            duration = 250L
+            interpolator = grow
             addUpdateListener {
-                val r = (from + (to - from) * grow.getInterpolation(minOf(1f, it.currentPlayTime / 250f))).toInt()
+                val r = (from + (to - from) * (it.animatedValue as Float)).toInt()
                 disc.setBounds(cx - r, cy - r, cx + r, cy + r)
             }
-            addListener(
-                object : AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(animation: Animator) {
-                        root.overlay.remove(disc)
-                        if (circle === animation) circle = null
-                    }
-                },
-            )
             start()
         }
+    cleanup = {
+        root.removeCallbacks(timeout)
+        anim.cancel()
+        root.overlay.remove(disc)
+        if (clearCircle === cleanup) clearCircle = null
+    }
+    clearCircle = cleanup
+    root.postDelayed(timeout, CIRCLE_HOLD_MS)
 }
 
 private const val CIRCLE_HOLD_MS = 4000L
