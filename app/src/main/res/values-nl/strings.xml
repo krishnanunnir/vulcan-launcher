@@ -528,6 +528,10 @@
     <string name="icon_from_app">Het icoon van een andere app</string>
     <string name="icon">Icon</string>
     <string name="icon_pack_unreadable">Kan dit iconenpakket niet lezen</string>
+    <string name="apply_icon_pack">Iconenpakket toepassen</string>
+    <string name="apply_icon_pack_confirm">%1$s gebruiken voor app-iconen in Vulcan?</string>
+    <string name="icon_pack_applied">%1$s toegepast</string>
+    <string name="copy_diagnostics">Diagnostische gegevens kopiëren</string>
     <string name="hide_apps">Verberg apps</string>
     <string name="new_tab">Nieuw tabblad</string>
     <string name="new_folder">Nieuwe map</string>

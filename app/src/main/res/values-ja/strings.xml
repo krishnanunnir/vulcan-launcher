@@ -529,6 +529,10 @@
     <string name="icon_from_app">別のアプリのアイコン</string>
     <string name="icon">アイコン</string>
     <string name="icon_pack_unreadable">このアイコンパックを読み取れません</string>
+    <string name="apply_icon_pack">アイコンパックを適用</string>
+    <string name="apply_icon_pack_confirm">Vulcan のアプリアイコンに %1$s を使いますか？</string>
+    <string name="icon_pack_applied">%1$s を適用しました</string>
+    <string name="copy_diagnostics">診断情報をコピー</string>
     <string name="hide_apps">アプリを非表示</string>
     <string name="new_tab">新しいタブ</string>
     <string name="new_folder">新しいフォルダ</string>

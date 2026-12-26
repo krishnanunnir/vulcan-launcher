@@ -528,6 +528,10 @@
     <string name="icon_from_app">Ikona innej aplikacji</string>
     <string name="icon">Ikona</string>
     <string name="icon_pack_unreadable">Nie można odczytać tego pakietu ikon</string>
+    <string name="apply_icon_pack">Zastosuj pakiet ikon</string>
+    <string name="apply_icon_pack_confirm">Użyć %1$s jako ikon aplikacji w Vulcan?</string>
+    <string name="icon_pack_applied">Zastosowano: %1$s</string>
+    <string name="copy_diagnostics">Kopiuj dane diagnostyczne</string>
     <string name="hide_apps">Ukryj aplikacje</string>
     <string name="new_tab">Nowa zakładka</string>
     <string name="new_folder">Nowy folder</string>

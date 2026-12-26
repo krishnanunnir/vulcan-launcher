@@ -174,6 +174,10 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="icon_from_gallery">Изображение из галереи</string>
     <string name="icon_from_pack">Из %1$s</string>
     <string name="icon_pack_unreadable">"Не удаётся прочитать этот набор значков"</string>
+    <string name="apply_icon_pack">Применить набор значков</string>
+    <string name="apply_icon_pack_confirm">Использовать %1$s для значков приложений в Vulcan?</string>
+    <string name="icon_pack_applied">Применено: %1$s</string>
+    <string name="copy_diagnostics">Скопировать диагностику</string>
     <string name="import_">Импортировать</string>
     <string name="import_failed">Не удалось импортировать: %1$s</string>
     <string name="indicator_dots">Точки</string>

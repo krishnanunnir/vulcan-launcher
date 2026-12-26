@@ -1,0 +1,6 @@
+- Widgets: smoother stacks and resizing; size and look kept through the dock and stacks
+- Icons follow Samsung Theme Park, Material You and system themes
+- Clearer Settings with picture cards and sheets that fit one screen
+- Rotation no longer rebuilds home
+- Better search, badges, Private Space and Nova import
+- Android 17: tapping widgets opens apps again
