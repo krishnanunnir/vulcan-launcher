@@ -826,6 +826,7 @@
     <string name="set_drawerSearch">Search bar</string>
     <string name="drawerSearch_style">Follows the drawer style</string>
     <string name="labelSize_home">Same as home screen</string>
+    <string name="size_own">Own size</string>
     <string name="action_torch">Toggle flashlight</string>
     <string name="action_locklayout">Lock or unlock layout</string>
     <string name="action_work">Pause or resume work apps</string>
@@ -1254,14 +1255,13 @@
     <string name="badge_sample_messages">Messages</string>
     <string name="badge_sample_mail">Mail</string>
     <string name="badge_sample_calendar">Calendar</string>
-    <string name="badges_preview_off">Badges are off — icons stay clean</string>
     <string name="badges_preview_dynamic">Shows notification picture when available; falls back to color</string>
     <string name="badges_perm_title">Notification access needed</string>
     <string name="badges_perm_info">Allow Vulcan to read unread counts for badges</string>
 
     <!-- Look & feel consolidated sheets -->
     <string name="sec_colors_night">Colors &amp; night mode</string>
-    <string name="sec_motion_blur">Motion &amp; blur</string>
+    <string name="sec_motion_blur">Motion, blur &amp; haptics</string>
     <string name="sheet_icon_shape_style">Icon shape &amp; style</string>
     <string name="reset_icons">Undo custom icons</string>
     <plurals name="reset_icons_info">
@@ -1279,7 +1279,6 @@
     <string name="iconPack_system_info">Built-in Android app icons</string>
     <string name="iconPack_themed">System themed</string>
     <string name="iconPack_themed_info">Wallpaper monochrome icons (Android 13+)</string>
-    <string name="iconPack_active_tag">Active</string>
     <string name="iconPack_uncovered_short">Uncovered</string>
     <string name="iconPack_autogen_short">Auto-theme uncovered</string>
     <string name="iconPack_autogen_title">Theme uncovered icons</string>
@@ -1327,7 +1326,6 @@
     <string name="sec_taps">Taps</string>
     <string name="sec_pinch_rotate">Pinch &amp; rotate</string>
     <string name="sec_preview">Preview</string>
-    <string name="sec_feel">Feel</string>
     <string name="home_first_title">Default page first</string>
     <string name="home_first_info">Second press runs %1$s</string>
     <string name="home_first_unused">Only used when Home button runs another action</string>
@@ -1365,7 +1363,7 @@
     <string name="color_opacity">Opacity</string>
 
     <!-- Bottom drawer modes (#180) -->
-    <string name="fillFromBottom_off">Top</string>
+    <string name="fillFromBottom_off">Tabs and apps at top</string>
     <string name="fillFromBottom_controls">Tabs at bottom</string>
     <string name="fillFromBottom_on">Tabs at bottom, apps fill upward</string>
 

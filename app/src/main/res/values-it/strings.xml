@@ -672,6 +672,7 @@
     <string name="set_drawerSearch">Barra di ricerca</string>
     <string name="drawerSearch_style">Segue lo stile del drawer</string>
     <string name="labelSize_home">Come nella schermata Home</string>
+    <string name="size_own">Dimensione personalizzata</string>
     <string name="action_torch">Attiva o disattiva la torcia</string>
     <string name="action_locklayout">Blocca o sblocca il layout</string>
     <string name="action_work">Sospendi o riattiva le app di lavoro</string>
@@ -943,21 +944,19 @@
     <string name="badge_sample_messages">Messaggi</string>
     <string name="badge_sample_mail">Mail</string>
     <string name="badge_sample_calendar">Calendario</string>
-    <string name="badges_preview_off">I badge sono disattivati — le icone restano pulite</string>
     <string name="badges_preview_dynamic">Mostra l’immagine di notifica quando disponibile; altrimenti utilizza un colore</string>
     <string name="badges_perm_title">È necessario l’accesso alle notifiche</string>
     <string name="badges_perm_info">Consenti a Vulcan di leggere il numero di elementi non letti per i badge</string>
 
     <!-- Look & feel consolidated sheets -->
     <string name="sec_colors_night">Colori e Modalità notturna</string>
-    <string name="sec_motion_blur">Movimento e sfocatura</string>
+    <string name="sec_motion_blur">Movimento, sfocatura e vibrazione</string>
     <string name="sheet_icon_shape_style">Forma dell’icona e stile</string>
     <string name="tab_icon_shape">Forma</string>
     <string name="tab_icon_legacy_shadow">Legacy e ombra</string>
     <string name="iconPack_system_info">Icone delle app integrate di Android</string>
     <string name="iconPack_themed">Tema di sistema</string>
     <string name="iconPack_themed_info">Icone monocromatiche dello sfondo (Android 13+)</string>
-    <string name="iconPack_active_tag">Attive</string>
     <string name="iconPack_uncovered_short">Non incluse</string>
     <string name="iconPack_autogen_short">Adatta automaticamente quelle non incluse</string>
     <string name="iconPack_autogen_title">Adatta le icone non incluse nel tema</string>
@@ -1002,7 +1001,6 @@
     <string name="sec_taps">Tocchi</string>
     <string name="sec_pinch_rotate">Pizzica e ruota</string>
     <string name="sec_preview">Anteprima</string>
-    <string name="sec_feel">Tatto</string>
     <string name="home_first_title">Prima la pagina predefinita</string>
     <string name="home_first_info">La seconda pressione esegue %1$s</string>
     <string name="home_first_unused">In uso soltanto quando al pulsante Home è assegnata un’altra azione</string>
@@ -1040,7 +1038,7 @@
     <string name="color_opacity">Opacità</string>
 
     <!-- Bottom drawer modes (#180) -->
-    <string name="fillFromBottom_off">In alto</string>
+    <string name="fillFromBottom_off">Schede e app in alto</string>
     <string name="fillFromBottom_controls">Schede in basso</string>
     <string name="fillFromBottom_on">Schede in basso, app dal basso verso l’alto</string>
 

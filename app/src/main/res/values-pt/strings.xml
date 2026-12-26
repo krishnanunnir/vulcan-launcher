@@ -811,6 +811,7 @@
     <string name="set_drawerSearch">Barra de pesquisa</string>
     <string name="drawerSearch_style">Segue o estilo da gaveta</string>
     <string name="labelSize_home">Igual à tela inicial</string>
+    <string name="size_own">Tamanho próprio</string>
     <string name="action_torch">Alternar lanterna</string>
     <string name="action_locklayout">Bloquear ou desbloquear layout</string>
     <string name="action_work">Pausar ou retomar aplicativos de trabalho</string>
@@ -1145,14 +1146,13 @@
     <string name="badge_sample_messages">Mensagens</string>
     <string name="badge_sample_mail">Correspondência</string>
     <string name="badge_sample_calendar">Calendário</string>
-    <string name="badges_preview_off">Emblemas desativados — ícones continuam limpos</string>
     <string name="badges_preview_dynamic">Mostra a imagem da notificação quando disponível; caso contrário, usa cor</string>
     <string name="badges_perm_title">Acesso às notificações necessário</string>
     <string name="badges_perm_info">Permitir que o Vulcan leia contagens de não lidos para os emblemas</string>
 
     <!-- Look & feel consolidated sheets -->
     <string name="sec_colors_night">Cores &amp; modo noturno</string>
-    <string name="sec_motion_blur">Movimento &amp; borrão</string>
+    <string name="sec_motion_blur">Movimento, desfoque e vibração</string>
     <string name="sheet_icon_shape_style">Formato de ícone &amp; estilo</string>
 	<string name="reset_icons">Desfazer ícones personalizados</string>
     <plurals name="reset_icons_info">
@@ -1170,7 +1170,6 @@
     <string name="iconPack_system_info">Ícones nativos do Android</string>
     <string name="iconPack_themed">Tema do sistema</string>
     <string name="iconPack_themed_info">Ícones monocromáticos do papel de parede (Android 13+)</string>
-    <string name="iconPack_active_tag">Ativo</string>
     <string name="iconPack_uncovered_short">Sem recorte</string>
     <string name="iconPack_autogen_short">Autoaplicar tema sem recorte</string>
     <string name="iconPack_autogen_title">Tematizar ícones sem recorte</string>
@@ -1218,7 +1217,6 @@
     <string name="sec_taps">Toques</string>
     <string name="sec_pinch_rotate">Pinça &amp; girar</string>
     <string name="sec_preview">Prévia</string>
-    <string name="sec_feel">Toque</string>
     <string name="home_first_title">Página padrão primeiro</string>
     <string name="home_first_info">Segundo toque executa %1$s</string>
     <string name="home_first_unused">Usado apenas quando o botão Início executa outra ação</string>
@@ -1256,7 +1254,7 @@
     <string name="color_opacity">Opacidade</string>
 
 	<!-- Bottom drawer modes (#180) -->
-    <string name="fillFromBottom_off">No topo</string>
+    <string name="fillFromBottom_off">Abas e apps no topo</string>
     <string name="fillFromBottom_controls">Abas embaixo</string>
     <string name="fillFromBottom_on">Abas embaixo, apps preenchem para cima</string>
 

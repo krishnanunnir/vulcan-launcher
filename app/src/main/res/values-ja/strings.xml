@@ -813,6 +813,7 @@
     <string name="set_drawerSearch">検索バー</string>
     <string name="drawerSearch_style">ドロワーのスタイルに従う</string>
     <string name="labelSize_home">ホーム画面と同じ</string>
+    <string name="size_own">カスタムサイズ</string>
     <string name="action_torch">ライトのオン／オフ</string>
     <string name="action_locklayout">レイアウトのロック／ロック解除</string>
     <string name="action_work">仕事用アプリの一時停止／再開</string>
@@ -1237,14 +1238,13 @@
     <string name="badge_sample_messages">メッセージ</string>
     <string name="badge_sample_mail">メール</string>
     <string name="badge_sample_calendar">カレンダー</string>
-    <string name="badges_preview_off">バッジはオフ — アイコンはすっきりしたまま</string>
     <string name="badges_preview_dynamic">利用可能な場合は通知画像を表示し、なければ色で表示</string>
     <string name="badges_perm_title">通知へのアクセスが必要</string>
     <string name="badges_perm_info">バッジ用に未読数を読み取ることを Vulcan に許可</string>
 
     <!-- Look & feel consolidated sheets -->
     <string name="sec_colors_night">色と夜間モード</string>
-    <string name="sec_motion_blur">動きとぼかし</string>
+    <string name="sec_motion_blur">動き、ぼかし、触覚</string>
     <string name="sheet_icon_shape_style">アイコンの形とスタイル</string>
     <string name="reset_icons">カスタムアイコンを取り消す</string>
     <plurals name="reset_icons_info">
@@ -1262,7 +1262,6 @@
     <string name="iconPack_system_info">Android 内蔵のアプリアイコン</string>
     <string name="iconPack_themed">システムテーマ</string>
     <string name="iconPack_themed_info">壁紙に合わせたモノクロアイコン（Android 13+）</string>
-    <string name="iconPack_active_tag">使用中</string>
     <string name="iconPack_uncovered_short">未対応</string>
     <string name="iconPack_autogen_short">未対応分を自動テーマ化</string>
     <string name="iconPack_autogen_title">未対応アイコンをテーマ化</string>
@@ -1310,7 +1309,6 @@
     <string name="sec_taps">タップ</string>
     <string name="sec_pinch_rotate">ピンチと回転</string>
     <string name="sec_preview">プレビュー</string>
-    <string name="sec_feel">操作感</string>
     <string name="home_first_title">まずデフォルトページへ</string>
     <string name="home_first_info">2 回目の押下で %1$s を実行</string>
     <string name="home_first_unused">ホームボタンが別のアクションを実行する場合にのみ使用</string>
@@ -1348,7 +1346,7 @@
     <string name="color_opacity">不透明度</string>
 
     <!-- Bottom drawer modes (#180) -->
-    <string name="fillFromBottom_off">上</string>
+    <string name="fillFromBottom_off">タブとアプリを上に</string>
     <string name="fillFromBottom_controls">タブを下に</string>
     <string name="fillFromBottom_on">タブを下に、アプリは下から並ぶ</string>
 

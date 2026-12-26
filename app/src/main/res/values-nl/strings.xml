@@ -810,6 +810,7 @@
     <string name="set_drawerSearch">Zoekbalk</string>
     <string name="drawerSearch_style">Volgt de stijl van het app-overzicht</string>
     <string name="labelSize_home">Hetzelfde als het startscherm</string>
+    <string name="size_own">Eigen grootte</string>
     <string name="action_torch">Schakel zaklamp in</string>
     <string name="action_locklayout">Vergrendel of ontgrendel de lay-out</string>
     <string name="action_work">Werk-apps pauzeren of hervatten</string>
@@ -1143,14 +1144,13 @@
     <string name="badge_sample_messages">Berichten</string>
     <string name="badge_sample_mail">Mail</string>
     <string name="badge_sample_calendar">Agenda</string>
-    <string name="badges_preview_off">Badges zijn uitgeschakeld – iconen blijven schoon</string>
     <string name="badges_preview_dynamic">Toont meldingsafbeelding indien beschikbaar; valt terug op kleur</string>
     <string name="badges_perm_title">Toegang tot meldingen vereist</string>
     <string name="badges_perm_info">Laat Vulcan het aantal ongelezen badges lezen</string>
 
     <!-- Look & feel consolidated sheets -->
     <string name="sec_colors_night">Kleuren en nachtmodus</string>
-    <string name="sec_motion_blur">Beweging en onscherpte</string>
+    <string name="sec_motion_blur">Beweging, vervaging en haptiek</string>
     <string name="sheet_icon_shape_style">Vorm en stijl iconen</string>
     <string name="reset_icons">Aangepaste iconen ongedaan maken</string>
     <plurals name="reset_icons_info">
@@ -1168,7 +1168,6 @@
     <string name="iconPack_system_info">Ingebouwde iconen</string>
     <string name="iconPack_themed">Systeemthema</string>
     <string name="iconPack_themed_info">Achtergrond monochrome iconen (Android 13+)</string>
-    <string name="iconPack_active_tag">Actief</string>
     <string name="iconPack_uncovered_short">Onbedekt</string>
     <string name="iconPack_autogen_short">Auto-thema ontdekt</string>
     <string name="iconPack_autogen_title">Onbekende iconen stileren</string>
@@ -1216,7 +1215,6 @@
     <string name="sec_taps">Kranen</string>
     <string name="sec_pinch_rotate">Knijpen en draaien</string>
     <string name="sec_preview">Voorbeeld</string>
-    <string name="sec_feel">Gevoel</string>
     <string name="home_first_title">Standaardpagina eerst</string>
     <string name="home_first_info">Bij de tweede keer drukken wordt %1$s weergegeven</string>
     <string name="home_first_unused">Wordt alleen gebruikt wanneer de Home-knop een andere actie uitvoert</string>
@@ -1254,7 +1252,7 @@
     <string name="color_opacity">Dekking</string>
 
     <!-- Bottom drawer modes (#180) -->
-    <string name="fillFromBottom_off">Boven</string>
+    <string name="fillFromBottom_off">Tabbladen en apps bovenaan</string>
     <string name="fillFromBottom_controls">Tabbladen onderaan</string>
     <string name="fillFromBottom_on">Tabbladen onderaan, apps vullen naar boven</string>
 

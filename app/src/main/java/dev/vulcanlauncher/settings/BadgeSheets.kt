@@ -343,9 +343,10 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
                     },
                     LinearLayout.LayoutParams(-1, -2),
                 )
+                // Off: no caption, the note under the style cards already says so.
                 val caption =
                     when (mode) {
-                        BadgeMode.OFF -> getString(R.string.badges_preview_off)
+                        BadgeMode.OFF -> null
                         BadgeMode.DYNAMIC -> getString(R.string.badges_preview_dynamic)
                         else ->
                             listOf(
@@ -356,12 +357,13 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
                                 )
                                 .joinToString(" · ")
                     }
-                addView(
-                    text(caption, 11.5f, withAlpha(Color.WHITE, 0xCC)).apply {
-                        gravity = Gravity.CENTER
-                        setPadding(0, (4 * dp).roundToInt(), 0, 0)
-                    },
-                )
+                if (caption != null)
+                    addView(
+                        text(caption, 11.5f, withAlpha(Color.WHITE, 0xCC)).apply {
+                            gravity = Gravity.CENTER
+                            setPadding(0, (4 * dp).roundToInt(), 0, 0)
+                        },
+                    )
             }
         previewHolder.removeAllViews()
         previewHolder.addView(

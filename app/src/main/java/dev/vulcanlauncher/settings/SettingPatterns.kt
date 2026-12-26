@@ -275,24 +275,13 @@ fun SettingsActivity.segmentedRow(
     }
 
 /**
- * The one "selected" look for text chips and option keys (#4): a filled ink face when picked, a plain outline when not,
- * and a dashed outline for one option that can't be picked right now. A whole row that doesn't apply keeps solid,
- * fainter outlines.
+ * The one "selected" look for text chips and option keys: a latched key in ink when picked, a plain outline when not,
+ * and a fainter outline (with fainter ink) for an option or a whole row that can't be picked right now.
  */
-internal fun SettingsActivity.chipFace(
-    selected: Boolean,
-    enabled: Boolean,
-    dashed: Boolean = false,
-    radius: Float = 12 * dp,
-): Drawable =
+internal fun SettingsActivity.chipFace(selected: Boolean, enabled: Boolean, radius: Float = 12 * dp): Drawable =
     when {
         selected && enabled -> rounded(tabFill(), radius)
         selected -> rounded(m3.surfaceHighest, radius)
-        dashed ->
-            GradientDrawable().apply {
-                cornerRadius = radius
-                setStroke(maxOf(1, dp.roundToInt()), m3.outline, 4 * dp, 3 * dp)
-            }
         else -> rounded(0, radius, if (enabled) m3.outline else m3.outlineVariant)
     }
 
@@ -386,33 +375,42 @@ fun SettingsActivity.wrappingChipsRow(
         options.forEachIndexed { i, label ->
             val selected = picked?.contains(i) ?: (i == chosen)
             val enabled = enabled && i !in disabled
-            val bg = chipFace(selected, enabled, dashed = i in disabled)
+            val bg = chipFace(selected, enabled)
+            // A several-of chip always carries its check, invisible until picked, so picking doesn't widen the chip
+            // and reflow the row under the finger.
+            val face: CharSequence =
+                if (picked == null) label
+                else
+                    android.text.SpannableString("✓  $label").apply {
+                        if (!selected)
+                            setSpan(
+                                android.text.style.ForegroundColorSpan(Color.TRANSPARENT),
+                                0,
+                                1,
+                                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                            )
+                    }
             val chip =
-                text(
-                        if (selected && picked != null) "✓  $label" else label,
-                        13.5f,
-                        chipInk(selected, enabled),
-                        medium = true,
+                text(face, 13.5f, chipInk(selected, enabled), medium = true).apply {
+                    contentDescription = label
+                    gravity = Gravity.CENTER
+                    minimumHeight = (48 * dp).roundToInt()
+                    setPaddingRelative(
+                        (13 * dp).roundToInt(),
+                        (6 * dp).roundToInt(),
+                        (13 * dp).roundToInt(),
+                        (6 * dp).roundToInt(),
                     )
-                    .apply {
-                        gravity = Gravity.CENTER
-                        minimumHeight = (48 * dp).roundToInt()
-                        setPaddingRelative(
-                            (13 * dp).roundToInt(),
-                            (6 * dp).roundToInt(),
-                            (13 * dp).roundToInt(),
-                            (6 * dp).roundToInt(),
-                        )
-                        background = if (enabled) pressable(bg, 12 * dp) else bg
-                        isEnabled = enabled
-                        radioAccessibility(selected, checkBox = picked != null)
-                        setOnClickListener {
-                            if (enabled) {
-                                tick()
-                                onPick(i)
-                            }
+                    background = if (enabled) pressable(bg, 12 * dp) else bg
+                    isEnabled = enabled
+                    radioAccessibility(selected, checkBox = picked != null)
+                    setOnClickListener {
+                        if (enabled) {
+                            tick()
+                            onPick(i)
                         }
                     }
+                }
             flow.addView(chip)
         }
         addView(flow, LinearLayout.LayoutParams(-1, -2))
@@ -807,9 +805,10 @@ fun VulcanActivity.sheetSlider(
 }
 
 /**
- * A size that can follow home's (#5): a "Same as home screen" switch, and the slider for an own size only while that's
- * off, so no slider stop has to mean "follow home". [values] are the choice's and [homeValue] the one that follows home
- * ("64 dp" in [homeText]). Switching it off starts at [ownStart], an index into [values]. [onPick] gets the new index.
+ * A size that can follow home's: one chip row named by the setting (Off when [offValue] is given, Same as home screen,
+ * Own size) and a slider for Own size only, so no slider stop has to mean "off" or "follow home". [values] are the
+ * choice's, [homeValue] the one that follows home ("64 dp" in [homeText]). Picking Own size starts at [ownStart], an
+ * index into [values] that is neither of those. [onPick] gets the new index.
  */
 fun SettingsActivity.sameAsHomeSlider(
     title: CharSequence,
@@ -822,27 +821,40 @@ fun SettingsActivity.sameAsHomeSlider(
     enabled: Boolean = true,
     disabledSummary: String? = null,
     note: View? = null,
+    offValue: String? = null,
     onPick: (Int) -> Unit,
 ): View {
     val homeIdx = values.indexOf(homeValue)
-    val own = values.indices.filter { it != homeIdx }
+    val offIdx = offValue?.let(values::indexOf) ?: -1
+    val own = values.indices.filter { it != homeIdx && it != offIdx }
     var idx = initial
-    var lastOwn = if (initial == homeIdx) ownStart else initial
+    var lastOwn = if (initial in own) initial else ownStart
+    // The chips, in order: what each one sets.
+    val modes = listOfNotNull(offIdx.takeIf { it >= 0 }, homeIdx, -1)
+    val names =
+        listOfNotNull(
+            if (offIdx >= 0) getString(R.string.off) else null,
+            getString(R.string.labelSize_home),
+            getString(R.string.size_own),
+        )
     val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     fun build() {
         box.removeAllViews()
-        val follows = idx == homeIdx
-        val summary =
-            if (!enabled && disabledSummary != null) disabledSummary
-            else getString(R.string.labelSize_home) + if (follows) " · $homeText" else ""
+        val isOwn = idx in own
+        val footer =
+            when {
+                !enabled && disabledSummary != null -> disabledSummary
+                idx == homeIdx -> homeText
+                else -> null
+            }?.let { text(it, 13f, m3.onSurfaceVariant) }
         box.addView(
-            sheetToggle(title, summary, checked = follows, enabled = enabled) { on ->
-                idx = if (on) homeIdx else lastOwn
+            wrappingChipsRow(title, names, if (isOwn) modes.lastIndex else modes.indexOf(idx), enabled, footer) { i ->
+                idx = if (modes[i] == -1) lastOwn else modes[i]
                 onPick(idx)
                 build()
             },
         )
-        if (!follows && enabled) {
+        if (isOwn && enabled) {
             box.addView(
                 sheetSlider(
                     title,
@@ -850,7 +862,7 @@ fun SettingsActivity.sameAsHomeSlider(
                     own.lastIndex,
                     own.indexOf(idx).coerceAtLeast(0),
                     note = note,
-                    label = "",
+                    label = getString(R.string.size_own),
                 ) { i, valView ->
                     idx = own[i]
                     lastOwn = idx

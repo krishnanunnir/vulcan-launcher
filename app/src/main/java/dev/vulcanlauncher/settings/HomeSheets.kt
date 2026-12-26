@@ -2780,7 +2780,9 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                                     values = labelsChoice.values,
                                     homeValue = "on",
                                     initial = labelsChoice.values.indexOf(labelsVal).coerceAtLeast(0),
-                                    ownStart = 0,
+                                    ownStart =
+                                        labelsChoice.values.indexOf(looks.int("labelSize").toString()).coerceAtLeast(2),
+                                    offValue = "off",
                                     homeText = "${looks.int("labelSize")} sp",
                                     readout = { dockLabelName(labelsChoice, labelsChoice.values[it]) },
                                 ) { i ->
@@ -2918,21 +2920,13 @@ fun SettingsActivity.dockBackgroundRow(): View {
             val p = Paint(Paint.ANTI_ALIAS_FLAG)
             drawDuskBg(c, w, h, 6 * dp, p)
             val barH = h * 0.44f
-            val sidePad = if (bg.floats || bg == DockBg.NONE) 4 * dp else 0f
-            val top = h - barH - (if (bg.floats || bg == DockBg.NONE) 4 * dp else 0f)
+            val sidePad = if (bg.floats) 4 * dp else 0f
+            val top = h - barH - (if (bg.floats) 4 * dp else 0f)
             val barRect = RectF(sidePad, top, w - sidePad, top + barH)
-            if (bg == DockBg.NONE) {
-                // No background: a dashed outline where the bar would be, so "None" isn't drawn as a bar.
-                p.style = Paint.Style.STROKE
-                p.strokeWidth = maxOf(1f, dp)
-                p.color = 0x99FFFFFF.toInt()
-                p.pathEffect = android.graphics.DashPathEffect(floatArrayOf(3 * dp, 2.5f * dp), 0f)
-                c.drawRoundRect(barRect, 5 * dp, 5 * dp, p)
-                p.pathEffect = null
-                p.style = Paint.Style.FILL
-            } else drawDockBar(c, barRect, bg, colorVal, alphaPct, shadowOn, p)
-            // The row's own thumbnail is the bar alone, so it doesn't look like Icons & padding above it.
-            if (!icons) return@canvasDrawable
+            drawDockBar(c, barRect, bg, colorVal, alphaPct, shadowOn, p)
+            // The row's own thumbnail is the bar alone, so it doesn't look like Icons & padding above it; with no
+            // background there's no bar to show, so None is the icons straight on the wallpaper.
+            if (!icons && bg != DockBg.NONE) return@canvasDrawable
             val count = 4
             val step = (barRect.width() - 6 * dp) / count
             val iconS = minOf(step * 0.68f, barH * 0.56f)

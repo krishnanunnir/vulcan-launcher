@@ -10,7 +10,7 @@ Reference catalogue of UI control patterns for Vulcan's Settings (`SettingsUi.kt
 
 Every pattern below must obey these invariants:
 
-1. **Raised or Recessed:** Every panel and selectable key is either a raised face (`1 dp` top-lit rim, `2 dp` rest / `8 dp` lift) or a recessed well. No decorative gradients or Material You tonal selection pills.
+1. **Raised or Recessed:** Every panel is either a raised face (`1 dp` top-lit rim, `2 dp` rest / `8 dp` lift) or a recessed well. No decorative gradients or Material You tonal selection pills.
 2. **One Signal:** Signal orange (`#E8721C` / custom accent) marks the single live control or active indicator dot — never small body text on a light surface (fails WCAG AA).
 3. **Ink Not Accent:** Dialog/sheet actions (`Cancel`, `Done`, `OK`), section legends, and carets stay in legend ink. Switch green marks checked/on states only.
 4. **One Color Sheet:** Every color setting opens the shared `ColorEditor` sheet (`settings/ColorEditor.kt`). Do not build a second color picker or duplicate swatch strip that bypasses it.
@@ -22,6 +22,19 @@ Every pattern below must obey these invariants:
    - **Never stack two pill bars on one sheet:** If a composite sheet uses a 2-tab switcher (`Grid | Padding`, `Size | Font & color`, `Layout | Background`, `Style | Layout`), render the tab bar as a recessed well + raised key (`sheetTabs`) and use visual cards, switches, or steppers inside it.
    - **Never resize a tabbed sheet when switching tabs:** Always place tab pages inside `sheetTabDeck(...)` (`FrameLayout` with `measureAllChildren = true`) so the sheet height stays locked to the tallest tab and never jumps under the user's finger.
    - Inactive dependent rows stay readable using AA-muted secondary text explaining *why* they don't apply (never `alpha = 0.5f` on clickable rows).
+
+## Settings Design Language
+
+The rules a new setting follows so it looks and reads like the rest without a design pass. Each names the helper that already does it; reuse the helper rather than redrawing the look.
+
+1. **One selected look (The Latched Key Rule, DESIGN.md).** A picked text chip is latched: filled with legend ink (`tabFill()`), label in `onColor`. Unpicked is a plain `outline` stroke. The segmented control latches the same way. Picture cards show the choice with a `2 dp` legend-ink rim (`visualCardGrid`). Never mark a selection with switch green, signal orange, a grey well or a ✓ under a card. Helpers: `chipFace` / `chipInk`, `wrappingChipsRow`, `visualCardGrid`.
+2. **Several-of rows** pass `picked` to `wrappingChipsRow`: each chip carries its ✓, invisible until picked, so the row never reflows under the finger, and TalkBack reads the plain label.
+3. **Unavailable, two ways.** One option that can't be picked right now: a fainter outline and secondary ink (`disabled = setOf(i)`), with the reason in the row's footer. A whole row that doesn't apply: the same faint look, `enabled = false`, and a reason line. Never a grey well, never `alpha`.
+4. **Fold, don't grey, a dead block.** When a master style is off and three or more controls under it do nothing (Badges), fold them away behind one line saying what turns them on, and add their keys to `FOCUS_FALLBACK` (`Looks.kt`) so search lands on the master row. One or two dependent controls stay, muted, with their reason.
+5. **Follow-home sizes** use `sameAsHomeSlider`: a chip row named by the setting (Off where labels can be hidden, Same as home screen, Own size), with the slider only for Own size. No slider stop may mean "off" or "follow home".
+6. **Thumbnails tell rows apart.** Two rows on one page never share a picture: draw what the row changes (Dock Background draws the bar alone, Popup actions the action tiles). A dark wallpaper tile means "how it looks on home"; a light tile is a diagram. "None" or "Off" is drawn as what you'd then see (icons on bare wallpaper, a still icon), never as an empty box.
+7. **Names say what they do.** A setting's title names the thing and where it is ("Swipe-up arrow above the dock"); option names are parallel and short ("Tabs and apps at top" / "Tabs at bottom"). An option that still needs a sentence gets one line under its name in the picker (`OPTION_INFO` in `SettingsUi.kt`) instead of a sentence for a name. "From the theme" is the one name for a colour that follows the theme.
+8. **Sections earn their place.** Put a setting in the section where it reads naturally on the page; don't open a one-row section for it.
 
 ---
 

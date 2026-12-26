@@ -481,6 +481,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="set_drawerSearch">Панель поиска</string>
     <string name="drawerSearch_style">Как задано стилем</string>
     <string name="labelSize_home">Как на главном экране</string>
+    <string name="size_own">Свой размер</string>
     <string name="action_torch">Фонарик вкл/выкл</string>
     <string name="no_flashlight">Фонарик сейчас недоступен</string>
     <string name="name">Название</string>
@@ -995,7 +996,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="gesture_swiperight_sub">С первой страницы</string>
     <string name="sec_pinch_rotate">Сведение, разведение и поворот</string>
     <string name="sec_preview">Предпросмотр</string>
-    <string name="sec_feel">Отклик</string>
     <string name="sec_swipes">Свайпы</string>
     <string name="sec_taps">Касания</string>
     <string name="badges_numeric_short">Числовой</string>
@@ -1003,12 +1003,10 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="badge_sample_messages">Сообщения</string>
     <string name="badge_sample_mail">Почта</string>
     <string name="badge_sample_calendar">Календарь</string>
-    <string name="badges_preview_off">Отключены — значки приложений остаются без отметок</string>
     <string name="badges_preview_dynamic">Показывает изображение из уведомления, если оно доступно; иначе используется цвет</string>
     <string name="badges_perm_title">Требуется доступ к уведомлениям</string>
     <string name="badges_perm_info">Разрешите Vulcan получать количество непрочитанных уведомлений для отображения на значках приложений</string>
 <string name="icon_first_app">Значок первого приложения</string>
-    <string name="iconPack_active_tag">Активный</string>
     <string name="iconPack_autogen_short">Автооформление остальных</string>
     <string name="iconPack_autogen_title">Оформлять значки вне набора</string>
     <string name="iconPack_autogen_info">Оформляет значки приложений, которых нет в этом наборе</string>
@@ -1032,7 +1030,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="night_schedule_unused">Время начала и окончания используется только при выборе режима «По расписанию».</string>
     <string name="night_sun_note">Для определения местного времени заката и рассвета используется приблизительное местоположение устройства.</string>
     <string name="sec_colors_night">Цвета и ночной режим</string>
-    <string name="sec_motion_blur">Движение и размытие</string>
+    <string name="sec_motion_blur">Анимация, размытие и вибрация</string>
     <string name="launchAnim_system_info">Стандартная анимация запуска приложений Android</string>
     <string name="launchAnim_zoom_info">Приложение открывается с увеличением от нажатого значка</string>
     <string name="launchAnim_reveal_info">Круговое раскрытие, начинающееся от значка приложения</string>
@@ -1087,7 +1085,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="search_bar_restore">Восстановить поиск Vulcan</string>
     <string name="search_bar_home_menu">Меню главного экрана</string>
     <string name="color_opacity">Непрозрачность</string>
-    <string name="fillFromBottom_off">Сверху</string>
+    <string name="fillFromBottom_off">Вкладки и приложения сверху</string>
     <string name="fillFromBottom_controls">Вкладки внизу</string>
     <string name="fillFromBottom_on">Вкладки внизу, приложения снизу вверх</string>
     <string name="set_defaultDockPage">Страница дока по умолчанию</string>

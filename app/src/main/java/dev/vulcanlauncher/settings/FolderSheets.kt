@@ -1387,7 +1387,8 @@ fun SettingsActivity.folderLabelsRow(): View {
                 values = sizeSliderValues,
                 homeValue = "home",
                 initial = sizeSliderValues.indexOf(sizeVal).coerceAtLeast(0),
-                ownStart = sizeSliderValues.indexOf(looks.int("labelSize").toString()).coerceAtLeast(0),
+                ownStart = sizeSliderValues.indexOf(looks.int("labelSize").toString()).coerceAtLeast(2),
+                offValue = "off",
                 homeText = "${looks.int("labelSize")} sp",
                 readout = { shortSizeLabel(sizeSliderValues[it]) },
             ) { idx ->

@@ -809,6 +809,7 @@
     <string name="set_drawerSearch">Barra de búsqueda</string>
     <string name="drawerSearch_style">Según el estilo del cajón</string>
     <string name="labelSize_home">Igual que en la pantalla de inicio</string>
+    <string name="size_own">Tamaño propio</string>
     <string name="action_torch">Encender o apagar la linterna</string>
     <string name="action_locklayout">Bloquear o desbloquear el diseño</string>
     <string name="action_work">Pausar o reanudar las aplicaciones de trabajo</string>
@@ -1156,12 +1157,11 @@
     <string name="badge_sample_messages">Mensajes</string>
     <string name="badge_sample_mail">Correo</string>
     <string name="badge_sample_calendar">Calendario</string>
-    <string name="badges_preview_off">Las insignias están desactivadas: los iconos quedan limpios</string>
     <string name="badges_preview_dynamic">Muestra la imagen de la notificación si está disponible; si no, un color</string>
     <string name="badges_perm_title">Se necesita acceso a las notificaciones</string>
     <string name="badges_perm_info">Permite que Vulcan lea el número de notificaciones sin leer para las insignias</string>
     <string name="sec_colors_night">Colores y modo nocturno</string>
-    <string name="sec_motion_blur">Movimiento y desenfoque</string>
+    <string name="sec_motion_blur">Movimiento, desenfoque y vibración</string>
     <string name="sheet_icon_shape_style">Forma y estilo de los iconos</string>
     <string name="reset_icons">Deshacer iconos personalizados</string>
     <plurals name="reset_icons_info">
@@ -1181,7 +1181,6 @@
     <string name="iconPack_system_info">Iconos de aplicaciones integrados de Android</string>
     <string name="iconPack_themed">Con el tema del sistema</string>
     <string name="iconPack_themed_info">Iconos monocromos según el fondo (Android 13+)</string>
-    <string name="iconPack_active_tag">Activo</string>
     <string name="iconPack_uncovered_short">Sin cubrir</string>
     <string name="iconPack_autogen_short">Tema automático para los no cubiertos</string>
     <string name="iconPack_autogen_title">Aplicar el tema a los iconos no cubiertos</string>
@@ -1227,7 +1226,6 @@
     <string name="sec_taps">Toques</string>
     <string name="sec_pinch_rotate">Pellizco y rotación</string>
     <string name="sec_preview">Vista previa</string>
-    <string name="sec_feel">Tacto</string>
     <string name="home_first_title">Primero la página predeterminada</string>
     <string name="home_first_info">La segunda pulsación ejecuta %1$s</string>
     <string name="home_first_unused">Solo se usa cuando el botón de inicio ejecuta otra acción</string>
@@ -1255,7 +1253,7 @@
     <string name="search_bar_restore">Restaurar la búsqueda de Vulcan</string>
     <string name="search_bar_home_menu">Menú de la pantalla de inicio</string>
     <string name="color_opacity">Opacidad</string>
-    <string name="fillFromBottom_off">Arriba</string>
+    <string name="fillFromBottom_off">Pestañas y apps arriba</string>
     <string name="fillFromBottom_controls">Pestañas abajo</string>
     <string name="fillFromBottom_on">Pestañas abajo, apps desde abajo</string>
     <string name="set_defaultDockPage">Página del dock predeterminada</string>

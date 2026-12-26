@@ -466,7 +466,6 @@ val LOOKS =
             "style",
             listOf("style", "clock", "date"),
             listOf(R.string.glanceStyle_theme, R.string.glanceStyle_clock, R.string.glanceStyle_date),
-            info = R.string.glanceStyle_info,
         ),
         onOff(HOME, "lockLayout", R.string.set_lockLayout, false),
         onOff(HOME, "widgetOverlap", R.string.set_widgetOverlap, false),
@@ -807,6 +806,8 @@ val LOOKS =
         onOff(LOOK, "iconShadow", R.string.set_iconShadow, false),
         // Nova's Icon style › Android 7.1 icons: an app's older bitmap, where it ships one (icons/OlderIcons.kt).
         onOff(LOOK, "legacyIcons", R.string.set_legacyIcons, false, R.string.set_legacyIcons_info),
+        // Vulcan's own ticks and its long-press buzz; Android's Touch feedback still wins when that is off.
+        onOff(LOOK, "haptics", R.string.set_haptics, true, R.string.set_haptics_info, reload = Reload.LIVE),
         // Off; the held icon's picture sways in its shape (Nova's adaptive-icon animation, home/SwayShadow.kt); every
         // icon on the page rocks ("on", the old switch's value).
         Choice(
@@ -964,8 +965,6 @@ val LOOKS =
                 action = true,
                 reload = Reload.LIVE,
             ),
-            // Vulcan's own ticks and its long-press buzz; Android's Touch feedback still wins when that is off.
-            onOff(GESTURES, "haptics", R.string.set_haptics, true, R.string.set_haptics_info, reload = Reload.LIVE),
         )
 
 /** O(1) lookup of [LOOKS] by setting key, avoiding a linear scan on every setting read. */
@@ -1061,7 +1060,7 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                 R.string.sec_icons to
                     listOf("iconPack+themedIcons+autogen", "shape+reshape+normalize+iconShadow+legacyIcons"),
                 R.string.sec_colors_night to listOf("accent", "@colors", "nightMode+nightStart+nightEnd"),
-                R.string.sec_motion_blur to listOf("launchAnim", "wiggle", "blur"),
+                R.string.sec_motion_blur to listOf("launchAnim", "wiggle", "blur", "haptics"),
                 R.string.sec_popups to
                     listOf("popupShortcuts", "popupNotifications", "popupStyle", "popupItems", "dragZoom", "undoBar"),
             ),
@@ -1085,7 +1084,6 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                     ),
                 R.string.sec_taps to listOf("g_doubleTap", "g_doubleTapUp", "g_doubleTapDown"),
                 R.string.sec_pinch_rotate to listOf("g_pinchIn", "g_pinchOut", "g_rotateCw", "g_rotateCcw"),
-                R.string.sec_feel to listOf("haptics"),
             ),
     )
 
@@ -1100,6 +1098,10 @@ val FOCUS_TARGET: Map<String, String> =
         .filter { '+' in it }
         .flatMap { token -> token.split('+').map { member -> member to token } }
         .toMap()
+
+/** Rows that fold away while their master setting is off: search lands on the master row instead. */
+val FOCUS_FALLBACK: Map<String, String> =
+    listOf("badgePos", "badgeShape", "badgeSize", "badgeColor").associateWith { "badges" }
 
 /**
  * Defaults before 0.16, for settings whose default changed then. "glance" on becomes a clock item

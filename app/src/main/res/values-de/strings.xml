@@ -476,6 +476,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="set_drawerSearch">Suchleiste</string>
     <string name="drawerSearch_style">Wo der Stil sie platziert</string>
     <string name="labelSize_home">Wie Startbildschirm</string>
+    <string name="size_own">Eigene Größe</string>
     <string name="action_torch">Taschenlampe ein/aus</string>
     <string name="no_flashlight">Taschenlampe gerade nicht verfügbar</string>
     <string name="name">Name</string>
@@ -946,7 +947,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="gesture_swiperight_sub">Von der ersten Seite</string>
     <string name="sec_pinch_rotate">Zoomen und Drehen</string>
     <string name="sec_preview">Vorschau</string>
-    <string name="sec_feel">Haptik</string>
     <string name="sec_swipes">Wischgesten</string>
     <string name="sec_taps">Tippen</string>
     <string name="badges_numeric_short">Numerisch</string>
@@ -954,12 +954,10 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="badge_sample_messages">Nachrichten</string>
     <string name="badge_sample_mail">E-Mail</string>
     <string name="badge_sample_calendar">Kalender</string>
-    <string name="badges_preview_off">Benachrichtigungs-Badges sind deaktiviert – App-Symbole bleiben ohne Markierungen</string>
     <string name="badges_preview_dynamic">Zeigt das Benachrichtigungsbild, sofern verfügbar; andernfalls wird eine Farbe verwendet</string>
     <string name="badges_perm_title">Zugriff auf Benachrichtigungen erforderlich</string>
     <string name="badges_perm_info">Erlaube Vulcan, die Anzahl ungelesener Benachrichtigungen für Badges abzurufen</string>
     <string name="icon_first_app">Symbol der ersten App</string>
-    <string name="iconPack_active_tag">Aktiv</string>
     <string name="iconPack_autogen_short">Übrige automatisch gestalten</string>
     <string name="iconPack_autogen_title">Nicht enthaltene Symbole gestalten</string>
     <string name="iconPack_autogen_info">Gestaltet die Symbole von Apps, die in diesem Paket nicht enthalten sind</string>
@@ -983,7 +981,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="night_schedule_unused">Die Zeitangaben für Beginn und Ende werden nur verwendet, wenn der Nachtmodus auf „Zeitplan“ eingestellt ist.</string>
     <string name="night_sun_note">Der ungefähre Standort des Geräts wird verwendet, um die lokalen Sonnenuntergangs- und Sonnenaufgangszeiten zu bestimmen.</string>
     <string name="sec_colors_night">Farben und Nachtmodus</string>
-    <string name="sec_motion_blur">Bewegung und Unschärfe</string>
+    <string name="sec_motion_blur">Bewegung, Unschärfe &amp; Haptik</string>
     <string name="launchAnim_system_info">Standardmäßige Android-App-Startanimation</string>
     <string name="launchAnim_zoom_info">Vergrößert sich ausgehend vom angetippten App-Symbol</string>
     <string name="launchAnim_reveal_info">Kreisförmiger Übergang, der sich vom App-Symbol aus ausbreitet</string>
@@ -1038,7 +1036,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="search_bar_restore">Vulcan-Suche wiederherstellen</string>
     <string name="search_bar_home_menu">Startbildschirm-Menü</string>
     <string name="color_opacity">Deckkraft</string>
-    <string name="fillFromBottom_off">Oben</string>
+    <string name="fillFromBottom_off">Tabs und Apps oben</string>
     <string name="fillFromBottom_controls">Tabs unten</string>
     <string name="fillFromBottom_on">Tabs unten, Apps füllen von unten</string>
     <string name="set_defaultDockPage">Standardseite des Docks</string>

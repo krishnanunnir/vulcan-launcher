@@ -397,20 +397,6 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
                         },
                         LinearLayout.LayoutParams(0, -2, 1f),
                     )
-                    // Only the chosen pack carries a pill; the sections already say which packs are built in.
-                    if (active)
-                        addView(
-                            text(getString(R.string.iconPack_active_tag), 11f, onColor(m3.on), medium = true).apply {
-                                background = rounded(m3.on, 99 * dp)
-                                setPadding(
-                                    (9 * dp).roundToInt(),
-                                    (3 * dp).roundToInt(),
-                                    (9 * dp).roundToInt(),
-                                    (3 * dp).roundToInt(),
-                                )
-                            },
-                            LinearLayout.LayoutParams(-2, -2).apply { marginStart = (8 * dp).roundToInt() },
-                        )
                 },
             )
 

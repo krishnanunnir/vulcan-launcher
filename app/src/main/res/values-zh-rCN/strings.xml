@@ -668,6 +668,7 @@
     <string name="set_drawerSearch">搜索栏</string>
     <string name="drawerSearch_style">跟随抽屉样式</string>
     <string name="labelSize_home">与主屏幕相同</string>
+    <string name="size_own">自定义大小</string>
     <string name="action_torch">打开或关闭手电筒</string>
     <string name="action_locklayout">锁定或解锁布局</string>
     <string name="action_work">暂停或恢复工作应用</string>
@@ -926,21 +927,19 @@
     <string name="badge_sample_messages">短信</string>
     <string name="badge_sample_mail">邮件</string>
     <string name="badge_sample_calendar">日历</string>
-    <string name="badges_preview_off">角标已关闭，图标保持简洁</string>
     <string name="badges_preview_dynamic">有通知图片时显示图片，否则显示纯色角标</string>
     <string name="badges_perm_title">需要通知使用权</string>
     <string name="badges_perm_info">允许 Vulcan 读取未读通知数，以显示角标</string>
 
     <!-- Look & feel consolidated sheets -->
     <string name="sec_colors_night">颜色与夜间模式</string>
-    <string name="sec_motion_blur">动效与模糊</string>
+    <string name="sec_motion_blur">动效、模糊和触感</string>
     <string name="sheet_icon_shape_style">图标形状与样式</string>
     <string name="tab_icon_shape">形状</string>
     <string name="tab_icon_legacy_shadow">旧版图标与阴影</string>
     <string name="iconPack_system_info">使用应用自带的默认图标</string>
     <string name="iconPack_themed">系统主题图标</string>
     <string name="iconPack_themed_info">壁纸配色的单色图标（Android 13+）</string>
-    <string name="iconPack_active_tag">使用中</string>
     <string name="iconPack_uncovered_short">未覆盖</string>
     <string name="iconPack_autogen_short">自动为未覆盖的图标应用主题</string>
     <string name="iconPack_autogen_title">为未覆盖的图标应用主题</string>
@@ -985,7 +984,6 @@
     <string name="sec_taps">点按</string>
     <string name="sec_pinch_rotate">捏合与旋转</string>
     <string name="sec_preview">预览</string>
-    <string name="sec_feel">触感</string>
     <string name="home_first_title">优先返回默认页面</string>
     <string name="home_first_info">再次按下执行“%1$s”</string>
     <string name="home_first_unused">仅在主屏幕按钮设为执行其他操作时生效</string>
@@ -1288,7 +1286,7 @@
     <string name="search_bar_restore">恢复 Vulcan 搜索</string>
     <string name="search_bar_home_menu">主屏幕菜单</string>
     <string name="color_opacity">不透明度</string>
-    <string name="fillFromBottom_off">顶部</string>
+    <string name="fillFromBottom_off">标签和应用在顶部</string>
     <string name="fillFromBottom_controls">标签在底部</string>
     <string name="fillFromBottom_on">标签在底部，应用从下往上排列</string>
     <string name="set_defaultDockPage">默认底栏页面</string>
