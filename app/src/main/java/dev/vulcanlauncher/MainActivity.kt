@@ -1521,7 +1521,12 @@ class MainActivity : VulcanActivity() {
             // The welcome (or an import's review) covers home: a panel opened now would sit over it, and Back would
             // step the hidden welcome.
             welcoming -> {}
-            EntryActivity.hasPendingSearch() -> {}
+            // A search asked for from outside (tile, assistant, shared text) opens the drawer in onResume: only close
+            // what would sit over it.
+            EntryActivity.hasPendingSearch() -> {
+                if (homeMenus.menu != null) homeMenus.closeMenu()
+                if (overlay != null) closeOverlay()
+            }
             homeMenus.menu != null -> homeMenus.closeMenu()
             overlay != null -> closeOverlay()
             drawerOrNull?.visible == true -> drawerOrNull?.hide()

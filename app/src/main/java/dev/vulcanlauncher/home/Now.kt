@@ -651,7 +651,9 @@ private fun MainActivity.buildNow(): NowPanel {
                         val copyText = note.body.ifBlank { note.title }
                         getSystemService(android.content.ClipboardManager::class.java)
                             ?.setPrimaryClip(android.content.ClipData.newPlainText(note.title, copyText))
-                        toast(R.string.clipboard_copied, note.title.ifBlank { copyText.take(24) })
+                        // Android 13+ confirms a copy itself.
+                        if (android.os.Build.VERSION.SDK_INT < 33)
+                            toast(R.string.clipboard_copied, note.title.ifBlank { copyText.take(24) })
                     }
                 },
             )

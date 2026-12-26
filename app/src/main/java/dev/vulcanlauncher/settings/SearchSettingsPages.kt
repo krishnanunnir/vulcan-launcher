@@ -795,7 +795,11 @@ private fun SettingsActivity.pickExportedActivityForCommand() {
             else @Suppress("DEPRECATION") packageManager.getPackageInfo(app.pkg, PackageManager.GET_ACTIVITIES)
         }
             .getOrNull()
-        val exported = info?.activities.orEmpty().filter { it.exported && it.enabled && it.name.isNotBlank() }
+        // A permission-guarded activity would only ever answer "can't open".
+        val exported =
+            info?.activities.orEmpty().filter {
+                it.exported && it.enabled && it.permission == null && it.name.isNotBlank()
+            }
         if (exported.isEmpty()) {
             toast(R.string.search_command_no_activities, appName)
             return@pickList

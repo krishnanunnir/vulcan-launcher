@@ -481,9 +481,10 @@ fun parseSearchQuery(
     isAppName: (String) -> Boolean = { false },
 ): ParsedQuery {
     val trimmed = raw.trim()
-    if (trimmed.isEmpty()) return ParsedQuery(raw, "", explicitScope)
+    // A filter picked with nothing typed browses its section, as "c " does.
+    if (trimmed.isEmpty()) return ParsedQuery(raw, "", explicitScope, browseSection = explicitScope != SearchScope.ALL)
     if (explicitScope != SearchScope.ALL) {
-        return ParsedQuery(raw, trimmed, scope = explicitScope, browseSection = false)
+        return ParsedQuery(raw, trimmed, scope = explicitScope, browseSection = trimmed.isEmpty())
     }
 
     // Only engines that are on: a turned-off engine's alias is a plain word again.

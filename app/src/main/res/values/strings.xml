@@ -1585,4 +1585,7 @@
     <string name="search_command_saved">Saved commands</string>
     <string name="search_command_starter_mail">Compose email</string>
     <string name="search_command_starter_geo">Open coordinates in Maps</string>
+    <string name="search_clear_filter">Clear %1$s filter</string>
+    <string name="search_scope_empty">Nothing in %1$s yet</string>
+    <string name="search_scope_off">%1$s search is off. Turn it on in Settings › Search.</string>
 </resources>

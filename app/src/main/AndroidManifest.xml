@@ -112,9 +112,10 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
-        <!-- The ways in from outside: the settings button on Android's App info page, the icon shortcuts, and a
-             backup opened or shared from another app. Shows nothing; ignores what it's sent past the one content: URI,
-             and only brings home up with a request of its own, so settings stays unexported. -->
+        <!-- The ways in from outside: the settings button on Android's App info page, the icon shortcuts, a backup
+             opened or shared from another app, and text to search (selected or shared text, the assistant, the Quick
+             Settings tile). Shows nothing; reads only the one content: URI or up to 200 characters of text, and only
+             brings home up with a request of its own, so settings stays unexported and nothing runs without a tap. -->
         <activity
             android:name=".EntryActivity"
             android:exported="true"

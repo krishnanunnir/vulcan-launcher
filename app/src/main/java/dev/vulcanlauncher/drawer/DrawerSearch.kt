@@ -1004,7 +1004,8 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
         onOpenFolder: (Group) -> Unit,
         onOpenTab: (String) -> Unit,
     ): List<RichHit.Row> {
-        if (q.length < 2) return emptyList()
+        // One letter is enough, as before: folders and tabs are few, and named by the user.
+        if (q.isEmpty()) return emptyList()
         val out = ArrayList<RichHit.Row>()
         for (g in searchGroups(groups, q)) {
             if (g.type == GroupType.FOLDER) {
@@ -1557,6 +1558,8 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
     fun openHistoryEntry(entry: SearchHistoryEntry, onFillQuery: (String) -> Unit) {
         when (entry.kind) {
             "query" -> onFillQuery(entry.value)
+            // The command's own row, found by its name, runs it: the saved target is checked again there.
+            "command" -> onFillQuery(entry.label)
             "app" -> a.repo.app(entry.value)?.let { a.launch(it, null) }
             "setting" -> startSafe(Intent(entry.value), entry.label)
             "bookmark" -> startSafe(Intent(Intent.ACTION_VIEW, Uri.parse(entry.value)), entry.label)

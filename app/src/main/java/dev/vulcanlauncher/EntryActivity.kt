@@ -120,9 +120,11 @@ class EntryActivity : Activity() {
                 openSearch(applicationContext, selected.take(200))
             }
             Intent.ACTION_SEND -> {
-                if (intent.type == "text/plain" && !intent.hasExtra(Intent.EXTRA_STREAM)) {
+                // Plain text came through "Search in Vulcan" only (backups are JSON or zip): a shared .txt file with no
+                // text is nothing to search, never a backup to import.
+                if (intent.type == "text/plain") {
                     val shared = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
-                    openSearch(applicationContext, shared.take(200))
+                    if (shared.isEmpty()) finish() else openSearch(applicationContext, shared.take(200))
                 } else {
                     receive()
                 }

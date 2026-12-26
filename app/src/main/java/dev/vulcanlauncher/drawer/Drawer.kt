@@ -30,6 +30,7 @@ import dev.vulcanlauncher.home.folderFace
 import dev.vulcanlauncher.home.folderLabelShadow
 import dev.vulcanlauncher.home.folderPreview
 import dev.vulcanlauncher.home.glassTint
+import dev.vulcanlauncher.home.granted
 import dev.vulcanlauncher.home.launch
 import dev.vulcanlauncher.home.openFolderWindow
 import dev.vulcanlauncher.home.refreshOverlay
@@ -863,6 +864,9 @@ class Drawer(private val a: MainActivity) {
      * its rows, from the size and the keyboard's inset of the same pass: on every pass, so a new width re-centres the
      * columns.
      */
+    /** The search split that waited for the first row height ([updateSearchSplit]), run once it's measured. */
+    private var splitAgain: (() -> Unit)? = null
+
     private val content =
         object : FrameLayout(a) {
             override fun onMeasure(widthSpec: Int, heightSpec: Int) {
@@ -881,6 +885,7 @@ class Drawer(private val a: MainActivity) {
                         pager.layoutParams.height = rows * cells.rowHeight
                     // Rows on show are laid out again without being bound again, and would keep the old height.
                     if (changed && had && grid.isShown) a.afterLayout(this) { grid.invalidateViews() }
+                    if (!had && cells.rowHeight > 0) splitAgain?.let { again -> a.afterLayout(this) { again() } }
                 }
                 super.onMeasure(widthSpec, heightSpec)
             }
@@ -1756,6 +1761,10 @@ class Drawer(private val a: MainActivity) {
             orderKeys(lists.of(t), a.looks.drawerOrdering().place == FolderPlace.WITH_APPS)
         }
 
+    private fun contactsReady() = a.looks.on("contactSearch") && a.granted(android.Manifest.permission.READ_CONTACTS)
+
+    private fun calendarReady() = a.looks.on("calendarSearch") && a.granted(android.Manifest.permission.READ_CALENDAR)
+
     private fun scopeName(scope: SearchScope): String =
         a.getString(
             when (scope) {
@@ -1828,15 +1837,16 @@ class Drawer(private val a: MainActivity) {
         clearButton.visibility = if (hasText || hasScope) View.VISIBLE else View.GONE
         micButton.visibility = if (!hasText && !hasScope && search.hasFocus()) View.VISIBLE else View.GONE
         menuButton.visibility = if (!hasText && !hasScope) View.VISIBLE else View.GONE
-        val chipLabel =
+        val chipName =
             when {
-                explicitScope != SearchScope.ALL -> "${scopeName(explicitScope).uppercase()} ×"
-                parsed?.engine != null -> "${parsed.engine.name.uppercase()} ×"
-                parsed != null && parsed.scope != SearchScope.ALL -> "${scopeName(parsed.scope).uppercase()} ×"
+                explicitScope != SearchScope.ALL -> scopeName(explicitScope)
+                parsed?.engine != null -> parsed.engine.name
+                parsed != null && parsed.scope != SearchScope.ALL -> scopeName(parsed.scope)
                 else -> null
             }
-        if (chipLabel != null) {
-            scopeChip.text = chipLabel
+        if (chipName != null) {
+            scopeChip.text = "${chipName.uppercase(java.util.Locale.getDefault())} ×"
+            scopeChip.contentDescription = a.getString(R.string.search_clear_filter, chipName)
             scopeChip.visibility = View.VISIBLE
         } else {
             scopeChip.visibility = View.GONE
@@ -1888,11 +1898,7 @@ class Drawer(private val a: MainActivity) {
             searchPanel.clipboardBar.visibility = View.GONE
             return
         }
-        val copyResult: (String) -> Unit = { value ->
-            a.getSystemService(android.content.ClipboardManager::class.java)
-                ?.setPrimaryClip(android.content.ClipData.newPlainText("Vulcan", value))
-            a.toast(R.string.clipboard_copied, value)
-        }
+        val copyResult: (String) -> Unit = { value -> searcher().copyText(value) }
         val inspectInSearch: (String) -> Unit = { raw ->
             search.setText(raw)
             search.setSelection(raw.length)
@@ -1973,9 +1979,18 @@ class Drawer(private val a: MainActivity) {
         ) {
             return@runCatching null
         }
-        cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(a)?.toString()
+        // Reading the clip makes Android 12+ say "Vulcan pasted from your clipboard": read each copy once, not on every
+        // drawer opening. The description, which carries the copy's time, is read without that notice.
+        if (desc.timestamp == clipStamp) return@runCatching clipCache
+        clipStamp = desc.timestamp
+        clipCache = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(a)?.toString()
+        clipCache
     }
         .getOrNull()
+
+    /** The last clip read and its copy time ([readSafeClipboardText]). */
+    private var clipStamp = -1L
+    private var clipCache: String? = null
 
     private fun primaryEngineId(): String {
         val cur = a.looks.str("searchEngine")
@@ -1989,6 +2004,13 @@ class Drawer(private val a: MainActivity) {
     private fun updateSearchSplit(searching: Boolean, hasApps: Boolean, hasRich: Boolean, expandedApps: Boolean) {
         val contentLp = content.layoutParams as? LinearLayout.LayoutParams ?: return
         val richLp = searchPanel.richScroll.layoutParams as? LinearLayout.LayoutParams ?: return
+        // The strip is one row high, so the row height must come from the full list area first (#151): until it's known
+        // (a rebuilt drawer opened straight into a query), the apps get the whole area and the split waits for it.
+        val rowUnknown = cells.rowHeight <= 0 && style != DrawerStyle.LIST
+        splitAgain =
+            if (rowUnknown && searching && hasApps && hasRich && !expandedApps) {
+                { updateSearchSplit(searching, hasApps, hasRich, expandedApps) }
+            } else null
         when {
             !searching || !hasRich -> {
                 content.visibility = View.VISIBLE
@@ -2008,7 +2030,7 @@ class Drawer(private val a: MainActivity) {
                     searchPanel.richScroll.layoutParams = richLp
                 }
             }
-            expandedApps -> {
+            expandedApps || rowUnknown -> {
                 content.visibility = View.VISIBLE
                 if (contentLp.height != 0 || contentLp.weight != 1f) {
                     contentLp.height = 0
@@ -2235,7 +2257,18 @@ class Drawer(private val a: MainActivity) {
         grid.isStackFromBottom = stackFromBottom || bottomBar && activeSearch && !hasRich
         // No index for a list that fits on one screen: the bar would have nothing to jump to.
         index.visibility = if (!activeSearch && entries.size > cols * rows) View.VISIBLE else View.GONE
-        empty.text = a.getString(R.string.no_apps_match, lastParsed?.query?.ifEmpty { q } ?: q)
+        val shown = lastParsed?.query?.ifEmpty { q } ?: q
+        val scope = lastParsed?.scope ?: SearchScope.ALL
+        empty.text =
+            when {
+                // A filter with nothing found says why: its search is off or not allowed, or there's nothing in it.
+                scope == SearchScope.CONTACTS && !contactsReady() ||
+                    scope == SearchScope.CALENDAR && !calendarReady() ->
+                    a.getString(R.string.search_scope_off, scopeName(scope))
+                scope != SearchScope.ALL && shown.isEmpty() ->
+                    a.getString(R.string.search_scope_empty, scopeName(scope))
+                else -> a.getString(R.string.no_apps_match, shown)
+            }
         empty.visibility = if (activeSearch && entries.isEmpty() && !hasRich) View.VISIBLE else View.GONE
         // The user's tabs with Work at its place among them, hidden tabs counted so hiding one doesn't move Work.
         buildTabs(groups, lists.tabOrder, lists.privateTab, !activeSearch)
