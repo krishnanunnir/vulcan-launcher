@@ -900,6 +900,120 @@ fun parseProfileLabelTemplate(
 fun formatProfileLabel(label: CharSequence, template: Pair<String, String>?): CharSequence =
     if (template == null || label.isEmpty()) label else "${template.first}$label${template.second}"
 
+/** Normalized geometry for refitting an oversized profile badge glyph onto a circular plate (#320). */
+data class ProfileBadgeFit(val plateColor: Int, val plateRadius: Float, val glyphScale: Float)
+
+private const val PROFILE_BADGE_MAX_GLYPH_RATIO = 0.80f
+private const val PROFILE_BADGE_TARGET_GLYPH_RATIO = 0.74f
+private const val PROFILE_BADGE_OUT_RADIUS_RATIO = 0.46875f // 60/128 → 0.375× icon in the 0.4× slot (AOSP 24/64)
+
+/**
+ * Inspects an [n]×[n] ARGB bitmap from `getUserBadgedDrawableForDensity` and returns refit parameters when its glyph
+ * crowds or overflows a circular plate (as Android's 24×24 `ic_corp_badge_case` does on `ic_corp_badge_color`, #320).
+ * Returns `null` when there is no uniform circular plate or the glyph already fits comfortably inside it.
+ */
+fun computeProfileBadgeFit(pixels: IntArray, n: Int): ProfileBadgeFit? {
+    if (n <= 0 || pixels.size < n * n) return null
+    val c = (n - 1) / 2f
+    val minRing = n * 0.425f
+    val maxRing = n * 0.49f
+    val counts = HashMap<Int, Int>()
+    var opaqueRing = 0
+    for (y in 0 until n) {
+        val dy = y - c
+        for (x in 0 until n) {
+            val p = pixels[y * n + x]
+            if (p ushr 24 < 200) continue
+            val d = kotlin.math.hypot(x - c, dy)
+            if (d in minRing..maxRing) {
+                val rgb = p or (0xFF shl 24)
+                counts[rgb] = (counts[rgb] ?: 0) + 1
+                opaqueRing++
+            }
+        }
+    }
+    if (opaqueRing == 0) return null
+    val best = counts.maxBy { it.value }
+    if (best.value * 2 < opaqueRing) return null
+    val plateColor = best.key
+    val pr = plateColor shr 16 and 0xFF
+    val pg = plateColor shr 8 and 0xFF
+    val pb = plateColor and 0xFF
+    var plateRadius = 0f
+    var maxGlyphRadius = 0f
+    for (y in 0 until n) {
+        val dy = y - c
+        for (x in 0 until n) {
+            val p = pixels[y * n + x]
+            if (p ushr 24 < 128) continue
+            val diff =
+                maxOf(
+                    kotlin.math.abs((p shr 16 and 0xFF) - pr),
+                    kotlin.math.abs((p shr 8 and 0xFF) - pg),
+                    kotlin.math.abs((p and 0xFF) - pb),
+                )
+            val d = kotlin.math.hypot(x - c, dy)
+            if (diff <= 24) {
+                if (d > plateRadius) plateRadius = d
+            } else if (diff >= 48) {
+                if (d > maxGlyphRadius) maxGlyphRadius = d
+            }
+        }
+    }
+    if (plateRadius <= 0f || plateRadius > n * 0.54f) return null
+    if (maxGlyphRadius <= plateRadius * PROFILE_BADGE_MAX_GLYPH_RATIO) return null
+    return ProfileBadgeFit(
+        plateColor = plateColor,
+        plateRadius = plateRadius,
+        glyphScale = (plateRadius * PROFILE_BADGE_TARGET_GLYPH_RATIO) / maxGlyphRadius,
+    )
+}
+
+/**
+ * Refits [raw] onto a circular plate matching AOSP's `ic_corp_icon_badge` proportions (with a soft drop shadow and
+ * hairline rim) when its glyph overflows the system badge circle. Leaves already-padded or non-circular badges as-is.
+ */
+private fun normalizeProfileBadge(res: android.content.res.Resources, raw: Drawable): Drawable {
+    val src =
+        (raw as? android.graphics.drawable.BitmapDrawable)
+            ?.bitmap
+            ?.takeIf { !it.isRecycled && it.config != Bitmap.Config.HARDWARE && it.width > 0 && it.width == it.height }
+            ?: return raw
+    val size = src.width
+    val px = IntArray(size * size)
+    src.getPixels(px, 0, size, 0, 0, size, size)
+    val fit = computeProfileBadgeFit(px, size) ?: return raw
+    val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(out)
+    val cx = size / 2f
+    val cy = size / 2f - size * 0.015f
+    val outR = size * PROFILE_BADGE_OUT_RADIUS_RATIO
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    // Soft downward drop shadow matching AOSP ic_corp_icon_badge_shadow.
+    paint.color = 0x0F000000
+    for (dy in floatArrayOf(0.005f, 0.012f, 0.020f, 0.028f)) {
+        canvas.drawCircle(cx, cy + size * dy, outR, paint)
+    }
+    paint.color = fit.plateColor
+    canvas.drawCircle(cx, cy, outR, paint)
+    val drawScale = fit.glyphScale * (outR / fit.plateRadius)
+    canvas.save()
+    canvas.translate(cx, cy)
+    canvas.scale(drawScale, drawScale)
+    canvas.translate(-cx, -size / 2f)
+    canvas.drawBitmap(src, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    canvas.restore()
+    val lum =
+        (android.graphics.Color.red(fit.plateColor) * 299 +
+            android.graphics.Color.green(fit.plateColor) * 587 +
+            android.graphics.Color.blue(fit.plateColor) * 114) / 1000
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = maxOf(1f, outR * 0.025f)
+    paint.color = if (lum >= 128) 0x1A000000 else 0x26FFFFFF
+    canvas.drawCircle(cx, cy, outR, paint)
+    return android.graphics.drawable.BitmapDrawable(res, out)
+}
+
 /** The badge of the profile [badgeKey] names ([badgeKeyProfile]), null for the user's own. */
 private fun profileBadge(context: Context, badgeKey: String): Drawable? {
     val serial = badgeKeyProfile(badgeKey) ?: return null
@@ -915,12 +1029,14 @@ private fun profileBadge(context: Context, badgeKey: String): Drawable? {
                         context.resources,
                         Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888),
                     )
-                context.packageManager.getUserBadgedDrawableForDensity(
-                    blank,
-                    user,
-                    android.graphics.Rect(0, 0, n, n),
-                    0,
-                )
+                val raw =
+                    context.packageManager.getUserBadgedDrawableForDensity(
+                        blank,
+                        user,
+                        android.graphics.Rect(0, 0, n, n),
+                        0,
+                    )
+                normalizeProfileBadge(context.resources, raw)
             }
     return profileBadges[key]
 }

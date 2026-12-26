@@ -68,6 +68,75 @@ class IconGeometryTest {
         assertEquals("", formatProfileLabel("", workPrefix))
     }
 
+    @Test
+    fun profileBadgeFitShrinksOverflowingGlyphAndLeavesPaddedBadgeAlone() {
+        val n = 128
+        val c = (n - 1) / 2f
+        val r = n / 2f
+        val plate = 0xFFFCFCFC.toInt()
+        val blue = 0xFF1A73E8.toInt()
+
+        fun makeBadge(glyphHalfW: Float, glyphHalfH: Float, squarePlate: Boolean = false): IntArray {
+            val px = IntArray(n * n)
+            for (y in 0 until n) {
+                for (x in 0 until n) {
+                    val dx = kotlin.math.abs(x - c)
+                    val dy = kotlin.math.abs(y - c)
+                    val inPlate = if (squarePlate) true else kotlin.math.hypot(dx, dy) <= r
+                    val inGlyph = dx <= glyphHalfW * r && dy <= glyphHalfH * r
+                    px[y * n + x] =
+                        when {
+                            inGlyph -> blue
+                            inPlate -> plate
+                            else -> 0
+                        }
+                }
+            }
+            return px
+        }
+
+        // Android 14–17 work badge: 24×24 briefcase (2..22 × 2..21) overflows the 20×20 white circle (~1.12R corner).
+        val overflowing = makeBadge(glyphHalfW = 10f / 12f, glyphHalfH = 9f / 12f)
+        val fit = computeProfileBadgeFit(overflowing, n)
+        assertEquals(plate, fit?.plateColor)
+        assertEquals(0.66f, fit!!.glyphScale, 0.02f)
+
+        // Already-padded badge (like AOSP ic_corp_icon_badge at 0.66×) is left untouched.
+        val padded = makeBadge(glyphHalfW = 0.55f, glyphHalfH = 0.52f)
+        assertNull(computeProfileBadgeFit(padded, n))
+
+        // Android 15–17 clone badge (two overlapping circles spanning 2..22 in 24×24) is scaled inside the plate.
+        val clone = IntArray(n * n) { i ->
+            val x = i % n
+            val y = i / n
+            val u = x / (n - 1f) * 24f
+            val v = y / (n - 1f) * 24f
+            val inGlyph =
+                kotlin.math.hypot(u - 14.5f, v - 9.5f) <= 7.5f || kotlin.math.hypot(u - 9.5f, v - 14.5f) <= 7.5f
+            val inPlate = kotlin.math.hypot(x - c, y - c) <= r
+            when {
+                inGlyph -> 0xFF444746.toInt()
+                inPlate -> plate
+                else -> 0
+            }
+        }
+        val cloneFit = computeProfileBadgeFit(clone, n)
+        assertEquals(plate, cloneFit?.plateColor)
+        assertEquals(0.80f, cloneFit!!.glyphScale, 0.03f)
+
+        // Transparent badge with no circular plate is left untouched.
+        val bare = IntArray(n * n) { i ->
+            val dx = kotlin.math.abs(i % n - c)
+            val dy = kotlin.math.abs(i / n - c)
+            if (dx <= r * 0.8f && dy <= r * 0.8f) blue else 0
+        }
+        assertNull(computeProfileBadgeFit(bare, n))
+
+        // Square OEM plate is left untouched.
+        val square = makeBadge(glyphHalfW = 0.8f, glyphHalfH = 0.8f, squarePlate = true)
+        assertNull(computeProfileBadgeFit(square, n))
+    }
+
     /**
      * Android's badged icons shrink the icon to fit the badge inside it (#320) and hide that it is adaptive: icons load
      * plain and IconImage draws the profile badge over them.
