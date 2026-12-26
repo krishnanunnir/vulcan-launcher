@@ -53,8 +53,7 @@
     <string name="set_glanceStyle">Estilo del reloj</string>
     <string name="glanceStyle_clock">Reloj grande y fecha</string>
     <string name="glanceStyle_date">Solo la fecha</string>
-    <string name="glanceStyle_theme">Automático</string>
-    <string name="glanceStyle_info">Reloj grande con el tema Appliance, fecha con los demás</string>
+    <string name="glanceStyle_theme">Del tema</string>
     <string name="clock">Reloj</string>
 
     <string name="set_lockLayout">Bloquear diseño</string>
@@ -1254,9 +1253,14 @@
     <string name="search_bar_restore">Restaurar la búsqueda de Vulcan</string>
     <string name="search_bar_home_menu">Menú de la pantalla de inicio</string>
     <string name="color_opacity">Opacidad</string>
-    <string name="fillFromBottom_off">Pestañas y apps arriba</string>
+    <string name="fillFromBottom_off">Todo arriba</string>
     <string name="fillFromBottom_controls">Pestañas abajo</string>
-    <string name="fillFromBottom_on">Pestañas abajo, apps desde abajo</string>
+    <string name="fillFromBottom_on">Todo abajo</string>
+    <string name="fillFromBottom_off_info">La barra de pestañas y las primeras apps quedan arriba del cajón</string>
+    <string name="fillFromBottom_controls_info">La barra de pestañas baja bajo tu pulgar; las apps siguen empezando arriba</string>
+    <string name="fillFromBottom_on_info">La barra de pestañas y las apps quedan abajo, bajo tu pulgar; las apps se llenan hacia arriba</string>
+    <string name="glanceStyle_now_clock">Ahora reloj grande</string>
+    <string name="glanceStyle_now_date">Ahora fecha</string>
     <string name="set_defaultDockPage">Página del dock predeterminada</string>
     <string name="action_private">Espacio privado</string>
     <string name="private_not_set_up">El espacio privado no está configurado en este dispositivo</string>

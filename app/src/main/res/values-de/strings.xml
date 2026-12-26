@@ -793,8 +793,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="tab_private_fixed">Immer nach dem Tab „Alle Apps“</string>
     <string name="work_paused">Arbeitsprofil pausiert</string>
     <string name="work_resumed">Arbeitsprofil aktiviert</string>
-    <string name="glanceStyle_theme">Automatisch</string>
-    <string name="glanceStyle_info">Große Uhr beim Appliance-Design, sonst nur das Datum</string>
+    <string name="glanceStyle_theme">Aus dem Theme</string>
     <plurals name="restore_missing">
         <item quantity="one">%1$d Symbol wurde ausgelassen: Die zugehörige App ist nicht installiert. Stelle die Sicherung erneut wieder her, sobald sie installiert ist.</item>
         <item quantity="other">%1$d Symbole wurden ausgelassen: Die zugehörigen Apps sind nicht installiert. Stelle die Sicherung erneut wieder her, sobald sie installiert sind.</item>
@@ -1035,9 +1034,14 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="search_bar_restore">Vulcan-Suche wiederherstellen</string>
     <string name="search_bar_home_menu">Startbildschirm-Menü</string>
     <string name="color_opacity">Deckkraft</string>
-    <string name="fillFromBottom_off">Tabs und Apps oben</string>
+    <string name="fillFromBottom_off">Alles oben</string>
     <string name="fillFromBottom_controls">Tabs unten</string>
-    <string name="fillFromBottom_on">Tabs unten, Apps füllen von unten</string>
+    <string name="fillFromBottom_on">Alles unten</string>
+    <string name="fillFromBottom_off_info">Die Tableiste und die ersten Apps stehen oben in der App-Übersicht</string>
+    <string name="fillFromBottom_controls_info">Die Tableiste rückt unter den Daumen, die Apps beginnen weiter oben</string>
+    <string name="fillFromBottom_on_info">Die Tableiste und die Apps stehen unten unter dem Daumen, die Apps füllen nach oben</string>
+    <string name="glanceStyle_now_clock">Jetzt große Uhr</string>
+    <string name="glanceStyle_now_date">Jetzt Datum</string>
     <string name="set_defaultDockPage">Standardseite des Docks</string>
     <string name="action_private">Privater Bereich</string>
     <string name="private_not_set_up">Der private Bereich ist auf diesem Gerät nicht eingerichtet</string>

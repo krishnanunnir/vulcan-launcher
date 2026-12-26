@@ -53,8 +53,7 @@
     <string name="set_glanceStyle">Styl zegara</string>
     <string name="glanceStyle_clock">Duży zegar i data</string>
     <string name="glanceStyle_date">Tylko data</string>
-    <string name="glanceStyle_theme">Automatycznie</string>
-    <string name="glanceStyle_info">Duży zegar w motywie Appliance, data w pozostałych</string>
+    <string name="glanceStyle_theme">Z motywu</string>
     <string name="clock">Zegar</string>
 
     <string name="set_lockLayout">Zablokuj układ</string>
@@ -1322,9 +1321,14 @@
     <string name="color_opacity">Nieprzezroczystość</string>
 
     <!-- Bottom drawer modes (#180) -->
-    <string name="fillFromBottom_off">Karty i aplikacje na górze</string>
+    <string name="fillFromBottom_off">Wszystko na górze</string>
     <string name="fillFromBottom_controls">Karty na dole</string>
-    <string name="fillFromBottom_on">Karty na dole, aplikacje od dołu</string>
+    <string name="fillFromBottom_on">Wszystko na dole</string>
+    <string name="fillFromBottom_off_info">Pasek kart i pierwsze aplikacje są na górze szuflady</string>
+    <string name="fillFromBottom_controls_info">Pasek kart schodzi pod kciuk; aplikacje nadal zaczynają się u góry</string>
+    <string name="fillFromBottom_on_info">Pasek kart i aplikacje są na dole, pod kciukiem; aplikacje wypełniają się w górę</string>
+    <string name="glanceStyle_now_clock">Teraz duży zegar</string>
+    <string name="glanceStyle_now_date">Teraz data</string>
     
     <!-- Default dock page (#203) & Action URIs (#165, #149) -->
     <string name="set_defaultDockPage">Domyślna strona docku</string>

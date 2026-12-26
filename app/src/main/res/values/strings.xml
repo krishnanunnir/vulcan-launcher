@@ -54,8 +54,7 @@
     <string name="set_glanceStyle">Clock style</string>
     <string name="glanceStyle_clock">Big clock and date</string>
     <string name="glanceStyle_date">Date only</string>
-    <string name="glanceStyle_theme">Automatic</string>
-    <string name="glanceStyle_info">Big clock on the Appliance theme, date on others</string>
+    <string name="glanceStyle_theme">From the theme</string>
     <string name="clock">Clock</string>
     
     <string name="set_lockLayout">Lock layout</string>
@@ -1364,9 +1363,14 @@
     <string name="color_opacity">Opacity</string>
 
     <!-- Bottom drawer modes (#180) -->
-    <string name="fillFromBottom_off">Tabs and apps at top</string>
+    <string name="fillFromBottom_off">All at top</string>
     <string name="fillFromBottom_controls">Tabs at bottom</string>
-    <string name="fillFromBottom_on">Tabs at bottom, apps fill upward</string>
+    <string name="fillFromBottom_on">All at bottom</string>
+    <string name="fillFromBottom_off_info">The tab bar and the first apps sit at the top of the drawer</string>
+    <string name="fillFromBottom_controls_info">The tab bar moves under your thumb; apps still start at the top</string>
+    <string name="fillFromBottom_on_info">The tab bar and the apps sit at the bottom, under your thumb; apps fill upward</string>
+    <string name="glanceStyle_now_clock">Big clock now</string>
+    <string name="glanceStyle_now_date">Date now</string>
 
     <!-- Default dock page (#203) & Action URIs (#165, #149) -->
     <string name="set_defaultDockPage">Default dock page</string>

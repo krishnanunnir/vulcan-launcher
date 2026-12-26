@@ -53,8 +53,7 @@
     <string name="set_glanceStyle">Style d’horloge</string>
     <string name="glanceStyle_clock">Grande horloge et date</string>
     <string name="glanceStyle_date">Date seule</string>
-    <string name="glanceStyle_theme">Automatique</string>
-    <string name="glanceStyle_info">Grande horloge avec le thème Appliance, date avec les autres</string>
+    <string name="glanceStyle_theme">Depuis le thème</string>
     <string name="clock">Horloge</string>
 
     <string name="set_lockLayout">Verrouiller la disposition</string>
@@ -1249,9 +1248,14 @@
     <string name="search_bar_restore">Rétablir la recherche de Vulcan</string>
     <string name="search_bar_home_menu">Menu de l’écran d’accueil</string>
     <string name="color_opacity">Opacité</string>
-    <string name="fillFromBottom_off">Onglets et apps en haut</string>
+    <string name="fillFromBottom_off">Tout en haut</string>
     <string name="fillFromBottom_controls">Onglets en bas</string>
-    <string name="fillFromBottom_on">Onglets en bas, apps remplies vers le haut</string>
+    <string name="fillFromBottom_on">Tout en bas</string>
+    <string name="fillFromBottom_off_info">La barre d’onglets et les premières apps sont en haut du tiroir</string>
+    <string name="fillFromBottom_controls_info">La barre d’onglets passe sous le pouce ; les apps commencent toujours en haut</string>
+    <string name="fillFromBottom_on_info">La barre d’onglets et les apps sont en bas, sous le pouce ; les apps se remplissent vers le haut</string>
+    <string name="glanceStyle_now_clock">Grande horloge pour l’instant</string>
+    <string name="glanceStyle_now_date">Date pour l’instant</string>
     <string name="set_defaultDockPage">Page du dock par défaut</string>
     <string name="action_private">Espace privé</string>
     <string name="private_not_set_up">L’espace privé n’est pas configuré sur cet appareil</string>

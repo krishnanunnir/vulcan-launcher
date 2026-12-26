@@ -828,8 +828,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="tab_private_fixed">Всегда после вкладки «Все приложения»</string>
     <string name="work_paused">Рабочий профиль приостановлен</string>
     <string name="work_resumed">Рабочий профиль включён</string>
-    <string name="glanceStyle_theme">Автоматически</string>
-    <string name="glanceStyle_info">Большие часы в теме Appliance, дата в остальных</string>
+    <string name="glanceStyle_theme">Из темы</string>
     <plurals name="restore_missing">
         <item quantity="one">Пропущен %1$d значок: его приложение не установлено. Восстановите копию ещё раз, когда оно будет установлено.</item>
         <item quantity="few">Пропущено %1$d значка: их приложения не установлены. Восстановите копию ещё раз, когда они будут установлены.</item>
@@ -1084,9 +1083,14 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="search_bar_restore">Восстановить поиск Vulcan</string>
     <string name="search_bar_home_menu">Меню главного экрана</string>
     <string name="color_opacity">Непрозрачность</string>
-    <string name="fillFromBottom_off">Вкладки и приложения сверху</string>
+    <string name="fillFromBottom_off">Всё сверху</string>
     <string name="fillFromBottom_controls">Вкладки внизу</string>
-    <string name="fillFromBottom_on">Вкладки внизу, приложения снизу вверх</string>
+    <string name="fillFromBottom_on">Всё внизу</string>
+    <string name="fillFromBottom_off_info">Панель вкладок и первые приложения стоят вверху меню приложений</string>
+    <string name="fillFromBottom_controls_info">Панель вкладок опускается под большой палец, приложения по-прежнему начинаются сверху</string>
+    <string name="fillFromBottom_on_info">Панель вкладок и приложения стоят внизу, под большим пальцем; приложения заполняются вверх</string>
+    <string name="glanceStyle_now_clock">Сейчас большие часы</string>
+    <string name="glanceStyle_now_date">Сейчас дата</string>
     <string name="set_defaultDockPage">Страница дока по умолчанию</string>
     <string name="action_private">Частное пространство</string>
     <string name="private_not_set_up">Частное пространство не настроено на этом устройстве</string>

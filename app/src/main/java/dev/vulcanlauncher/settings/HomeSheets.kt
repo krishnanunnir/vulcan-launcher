@@ -72,7 +72,7 @@ import kotlin.math.roundToInt
 
 private val DUSK_TOP = 0xFF33404E.toInt()
 private val DUSK_BOTTOM = 0xFF1E232B.toInt()
-private val SAMPLE_ICON_COLORS =
+internal val SAMPLE_ICON_COLORS =
     intArrayOf(
         0xFFE06D44.toInt(),
         0xFF3D998A.toInt(),
@@ -1763,6 +1763,70 @@ fun SettingsActivity.homeTransitionRow(): View {
                 changed()
             }
         dlg = compositeSheet(R.string.set_scrollEffect, list, staged = false)
+    }
+}
+
+// ---- 7b. Home: Clock style ----
+
+/** The clock item on a dusk home tile: a big clock over the date, or the date alone. */
+private fun SettingsActivity.clockGraphic(big: Boolean, wDp: Float, hDp: Float): Drawable =
+    canvasDrawable(wDp, hDp) { c, w, h ->
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        drawDuskBg(c, w, h, 7 * dp, p)
+        p.textAlign = Paint.Align.CENTER
+        val s = w / (72 * dp)
+        val date = getString(R.string.sample_clock_date)
+        if (big) {
+            p.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            p.textSize = 22 * dp * s
+            p.color = 0xFFF1F3F6.toInt()
+            c.drawText("12:30", w / 2, h * 0.5f, p)
+            p.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            p.textSize = 7.5f * dp * s
+            p.color = 0xFFC9D2DE.toInt()
+            c.drawText(date, w / 2, h * 0.7f, p)
+        } else {
+            p.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            p.textSize = 10 * dp * s
+            p.color = 0xFFF1F3F6.toInt()
+            c.drawText(date, w / 2, h * 0.46f, p)
+            p.color = 0xFF6F7C8E.toInt()
+            c.drawRoundRect(w * 0.3f, h * 0.56f, w * 0.7f, h * 0.56f + 2.5f * dp * s, dp, dp, p)
+        }
+        // A row of app icons along the bottom, so the tile reads as home; too small to see on the row's thumbnail.
+        if (wDp >= 60) {
+            for (i in 0 until 4) {
+                p.color = SAMPLE_ICON_COLORS[i]
+                c.drawCircle(w * (0.2f + i * 0.2f), h * 0.88f, 2.8f * dp, p)
+            }
+        }
+    }
+
+fun SettingsActivity.homeClockStyleRow(): View {
+    val c = choiceOf("glanceStyle")!!
+    val cur = looks[c]
+    // What "From the theme" gives right now, as the clock item decides it (Glance.kt).
+    fun big(key: String) =
+        when (key) {
+            "clock" -> true
+            "date" -> false
+            else -> m3.housing
+        }
+    val themeNow = getString(if (m3.housing) R.string.glanceStyle_now_clock else R.string.glanceStyle_now_date)
+    return thumbRow(getString(c.title), valueName(c), clockGraphic(big(cur), 44f, 34f)) {
+        var dlg: AlertDialog? = null
+        val items =
+            c.values.mapIndexed { i, key ->
+                val name = choiceName(c, i)
+                VisualCardItem(if (key == "style") "$name\n$themeNow" else name, clockGraphic(big(key), 72f, 52f))
+            }
+        val grid =
+            visualCardGrid(items, c.values.indexOf(cur).coerceAtLeast(0)) { i ->
+                applyChoice(c, c.values[i])
+                dlg?.dismiss()
+                changed(c.reload)
+            }
+        dlg = compositeSheet(c.title, grid, staged = false)
     }
 }
 

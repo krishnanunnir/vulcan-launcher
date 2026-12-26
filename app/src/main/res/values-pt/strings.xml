@@ -54,8 +54,7 @@
     <string name="set_glanceStyle">Estilo do relógio</string>
     <string name="glanceStyle_clock">Relógio grande e data</string>
     <string name="glanceStyle_date">Apenas data</string>
-    <string name="glanceStyle_theme">Automático</string>
-    <string name="glanceStyle_info">Relógio grande no tema Appliance, data nos outros</string>
+    <string name="glanceStyle_theme">Do tema</string>
     <string name="clock">Relógio</string>
     
     <string name="set_lockLayout">Bloquear layout</string>
@@ -1255,9 +1254,14 @@
     <string name="color_opacity">Opacidade</string>
 
 	<!-- Bottom drawer modes (#180) -->
-    <string name="fillFromBottom_off">Abas e apps no topo</string>
+    <string name="fillFromBottom_off">Tudo no topo</string>
     <string name="fillFromBottom_controls">Abas embaixo</string>
-    <string name="fillFromBottom_on">Abas embaixo, apps preenchem para cima</string>
+    <string name="fillFromBottom_on">Tudo embaixo</string>
+    <string name="fillFromBottom_off_info">A barra de abas e os primeiros apps ficam no topo da gaveta</string>
+    <string name="fillFromBottom_controls_info">A barra de abas desce para baixo do polegar; os apps ainda começam no topo</string>
+    <string name="fillFromBottom_on_info">A barra de abas e os apps ficam embaixo, sob o polegar; os apps preenchem para cima</string>
+    <string name="glanceStyle_now_clock">Agora relógio grande</string>
+    <string name="glanceStyle_now_date">Agora data</string>
 
 	<!-- Default dock page (#203) & Action URIs (#165, #149) -->
     <string name="set_defaultDockPage">Página padrão da dock</string>

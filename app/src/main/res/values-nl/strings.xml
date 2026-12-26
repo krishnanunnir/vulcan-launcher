@@ -53,8 +53,7 @@
     <string name="set_glanceStyle">Klokstijl</string>
     <string name="glanceStyle_clock">Grote klok en datum</string>
     <string name="glanceStyle_date">Alleen datum</string>
-    <string name="glanceStyle_theme">Automatisch</string>
-    <string name="glanceStyle_info">Grote klok bij het Appliance-thema, datum bij de andere</string>
+    <string name="glanceStyle_theme">Vanuit het thema</string>
     <string name="clock">Klok</string>
     
     <string name="set_lockLayout">Indeling vergrendelen</string>
@@ -1253,9 +1252,14 @@
     <string name="color_opacity">Dekking</string>
 
     <!-- Bottom drawer modes (#180) -->
-    <string name="fillFromBottom_off">Tabbladen en apps bovenaan</string>
+    <string name="fillFromBottom_off">Alles bovenaan</string>
     <string name="fillFromBottom_controls">Tabbladen onderaan</string>
-    <string name="fillFromBottom_on">Tabbladen onderaan, apps vullen naar boven</string>
+    <string name="fillFromBottom_on">Alles onderaan</string>
+    <string name="fillFromBottom_off_info">De tabbalk en de eerste apps staan bovenaan de lade</string>
+    <string name="fillFromBottom_controls_info">De tabbalk zakt onder je duim; apps beginnen nog bovenaan</string>
+    <string name="fillFromBottom_on_info">De tabbalk en de apps staan onderaan, onder je duim; apps vullen naar boven</string>
+    <string name="glanceStyle_now_clock">Nu grote klok</string>
+    <string name="glanceStyle_now_date">Nu datum</string>
 
     <!-- Default dock page (#203) & Action URIs (#165, #149) -->
     <string name="set_defaultDockPage">Standaard dockpagina</string>

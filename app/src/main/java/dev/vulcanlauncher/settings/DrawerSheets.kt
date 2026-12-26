@@ -31,6 +31,7 @@ import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tick
 import dev.vulcanlauncher.ui.well
+import dev.vulcanlauncher.valueName
 import kotlin.math.roundToInt
 
 /**
@@ -1462,5 +1463,87 @@ private class DrawerGridPreviewView(
         paint.color = m3.outlineVariant
         r.set(left, top, right, bottom)
         canvas.drawRoundRect(r, corner, corner, paint)
+    }
+}
+
+// ---- Tabs & list position ----
+
+/**
+ * A tiny drawer: the ink strip is the tab bar, the light line the search, the dots apps. [mode] is "fillFromBottom":
+ * "off" everything at the top, "controls" the tab bar at the bottom, "on" the apps packed above it too.
+ */
+private fun SettingsActivity.drawerLayoutGraphic(mode: String, wDp: Float, hDp: Float): Drawable =
+    canvasDrawable(wDp, hDp) { c, w, h ->
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val small = wDp < 40
+        p.color = m3.raised
+        c.drawRoundRect(0f, 0f, w, h, 6 * dp, 6 * dp, p)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = dp
+        p.color = m3.outline
+        c.drawRoundRect(dp / 2, dp / 2, w - dp / 2, h - dp / 2, 6 * dp, 6 * dp, p)
+        p.style = Paint.Style.FILL
+        val pad = (if (small) 4 else 5) * dp
+        val tabH = (if (small) 3.5f else 6f) * dp
+        val top = mode == "off"
+        val tabY = if (top) pad else h - pad - tabH
+        p.color = m3.onSurface
+        c.drawRoundRect(pad, tabY, w - pad, tabY + tabH, tabH / 2, tabH / 2, p)
+        // The search line sits on the inner side of the tab bar; the thumbnail leaves it out.
+        val searchY = if (top) tabY + tabH + 3 * dp else tabY - 3 * dp - 3 * dp
+        if (!small) {
+            p.color = m3.outlineVariant
+            c.drawRoundRect(pad, searchY, w - pad, searchY + 3 * dp, 1.5f * dp, 1.5f * dp, p)
+        }
+        val rows = if (small) 2 else 3
+        val cols = 4
+        val r = (if (small) 1.8f else 3f) * dp
+        val gap = (if (small) 5.5f else 9f) * dp
+        val firstY =
+            when (mode) {
+                "on" -> (if (small) tabY - 4 * dp else searchY - 6 * dp) - (rows - 1) * gap - r
+                "off" -> (if (small) tabY + tabH + 4.5f * dp else searchY + 3 * dp + 7 * dp)
+                else -> pad + r + 2 * dp
+            }
+        val bw = w - 2 * pad
+        for (j in 0 until rows) for (i in 0 until cols) {
+            p.color = SAMPLE_ICON_COLORS[(i + j * cols) % SAMPLE_ICON_COLORS.size]
+            c.drawCircle(pad + bw * (i + 0.5f) / cols, firstY + j * gap, r, p)
+        }
+    }
+
+fun SettingsActivity.drawerTabsPositionRow(): View {
+    val c = choiceOf("fillFromBottom")!!
+    val cur = looks[c]
+    fun info(key: String) =
+        getString(
+            when (key) {
+                "off" -> R.string.fillFromBottom_off_info
+                "controls" -> R.string.fillFromBottom_controls_info
+                else -> R.string.fillFromBottom_on_info
+            },
+        )
+    return thumbRow(getString(c.title), valueName(c), drawerLayoutGraphic(cur, 34f, 30f)) {
+        var dlg: android.app.AlertDialog? = null
+        val items =
+            c.values.mapIndexed { i, key -> VisualCardItem(choiceName(c, i), drawerLayoutGraphic(key, 44f, 74f)) }
+        val content =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(
+                    visualCardGrid(items, c.values.indexOf(cur).coerceAtLeast(0)) { i ->
+                        applyChoice(c, c.values[i])
+                        dlg?.dismiss()
+                        changed(c.reload)
+                    },
+                )
+                // The picked option in a full sentence: the picture says where things go, this says why.
+                addView(
+                    text(info(cur), 13f, m3.onSurfaceVariant).apply {
+                        setPadding((4 * dp).roundToInt(), (10 * dp).roundToInt(), (4 * dp).roundToInt(), 0)
+                    },
+                )
+            }
+        dlg = compositeSheet(c.title, content, staged = false)
     }
 }

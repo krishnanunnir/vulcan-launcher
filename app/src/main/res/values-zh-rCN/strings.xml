@@ -44,8 +44,7 @@
     <string name="set_glanceStyle">时钟样式</string>
     <string name="glanceStyle_clock">大时钟和日期</string>
     <string name="glanceStyle_date">仅日期</string>
-    <string name="glanceStyle_theme">自动</string>
-    <string name="glanceStyle_info">Appliance 主题显示大时钟，其他主题显示日期</string>
+    <string name="glanceStyle_theme">来自主题</string>
     <string name="clock">时钟</string>
 
     <string name="set_lockLayout">锁定布局</string>
@@ -1287,9 +1286,14 @@
     <string name="search_bar_restore">恢复 Vulcan 搜索</string>
     <string name="search_bar_home_menu">主屏幕菜单</string>
     <string name="color_opacity">不透明度</string>
-    <string name="fillFromBottom_off">标签和应用在顶部</string>
+    <string name="fillFromBottom_off">全部在顶部</string>
     <string name="fillFromBottom_controls">标签在底部</string>
-    <string name="fillFromBottom_on">标签在底部，应用从下往上排列</string>
+    <string name="fillFromBottom_on">全部在底部</string>
+    <string name="fillFromBottom_off_info">标签栏和前几个应用位于抽屉顶部</string>
+    <string name="fillFromBottom_controls_info">标签栏移到拇指下方，应用仍从顶部开始</string>
+    <string name="fillFromBottom_on_info">标签栏和应用都在底部，拇指可及，应用从下往上排列</string>
+    <string name="glanceStyle_now_clock">当前为大时钟</string>
+    <string name="glanceStyle_now_date">当前为日期</string>
     <string name="set_defaultDockPage">默认底栏页面</string>
     <string name="action_private">私密空间</string>
     <string name="private_not_set_up">此设备尚未设置私密空间</string>

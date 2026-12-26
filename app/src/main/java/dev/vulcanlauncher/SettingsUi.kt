@@ -97,6 +97,7 @@ import dev.vulcanlauncher.settings.drawerGridIconsRow
 import dev.vulcanlauncher.settings.drawerSearchRow
 import dev.vulcanlauncher.settings.drawerSortRow
 import dev.vulcanlauncher.settings.drawerStyleOpacityRow
+import dev.vulcanlauncher.settings.drawerTabsPositionRow
 import dev.vulcanlauncher.settings.folderGridRow
 import dev.vulcanlauncher.settings.folderIconRow
 import dev.vulcanlauncher.settings.folderLabelsRow
@@ -105,6 +106,7 @@ import dev.vulcanlauncher.settings.foldersLink
 import dev.vulcanlauncher.settings.foldersPage
 import dev.vulcanlauncher.settings.gestureActionRow
 import dev.vulcanlauncher.settings.hideAppsMenu
+import dev.vulcanlauncher.settings.homeClockStyleRow
 import dev.vulcanlauncher.settings.homeDefaultPageRow
 import dev.vulcanlauncher.settings.homeFirstRow
 import dev.vulcanlauncher.settings.homeGridPaddingRow
@@ -881,36 +883,13 @@ private fun SettingsActivity.nameplate() =
             }
     }
 
-/** A line under one option's name in its picker, for a name that can't say it all ("Automatic"). */
-private val OPTION_INFO = mapOf(("glanceStyle" to "style") to R.string.glanceStyle_info)
-
 /** Android 17 ignores `icon_blacklist`'s `clock` token, so Hide the status bar clock is hidden on API 37+. */
 private fun SettingsActivity.shows(c: Choice) = c.key != "hideClock" || android.os.Build.VERSION.SDK_INT < 37
 
 private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout) {
     val choices = LOOKS.filter { it.group == group && shows(it) }
     fun pickNamed(c: Choice) {
-        // An option whose name needs a line of explanation gets it under the name, in the summary style.
-        val names =
-            c.values.indices.map { i ->
-                val name = choiceName(c, i)
-                val info = OPTION_INFO[c.key to c.values[i]] ?: return@map name
-                android.text.SpannableString("$name\n${getString(info)}").apply {
-                    val from = name.length + 1
-                    setSpan(
-                        android.text.style.RelativeSizeSpan(0.8f),
-                        from,
-                        length,
-                        android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
-                    )
-                    setSpan(
-                        android.text.style.ForegroundColorSpan(m3.onSurfaceVariant),
-                        from,
-                        length,
-                        android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
-                    )
-                }
-            }
+        val names = c.values.indices.map { i -> choiceName(c, i) }
         val checked = c.values.indexOf(looks[c])
         val onPick =
             android.content.DialogInterface.OnClickListener { d, j ->
@@ -979,6 +958,7 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
             "@defaultPage" -> homeDefaultPageRow().apply { tag = "defaultPage" }
             "indicator+indicatorColor" -> homeIndicatorRow()
             "scrollEffect" -> homeTransitionRow()
+            "glanceStyle" -> homeClockStyleRow()
             "wallpaperScroll" -> homeWallpaperScrollRow()
             "widgetRadius+widgetPadding+widgetOverlap" -> homeWidgetFrameRow()
             "statusBar+darkStatusIcons+hideClock" -> homeStatusBarRow()
@@ -1004,6 +984,7 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
             "drawerSearch+pullToSearch+showKeyboard" -> drawerSearchRow()
             "drawerAnim" -> drawerAnimRow()
             "drawerSort" -> drawerSortRow()
+            "fillFromBottom" -> drawerTabsPositionRow()
             "frequent" -> drawerFrequentRow()
             "fastScroll" -> drawerFastScrollRow()
             // Consolidated Folders rows (FolderSheets.kt)

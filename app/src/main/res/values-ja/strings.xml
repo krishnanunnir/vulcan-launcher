@@ -54,8 +54,7 @@
     <string name="set_glanceStyle">時計スタイル</string>
     <string name="glanceStyle_clock">大きな時計と日付</string>
     <string name="glanceStyle_date">日付のみ</string>
-    <string name="glanceStyle_theme">自動</string>
-    <string name="glanceStyle_info">Appliance テーマでは大きな時計、その他では日付</string>
+    <string name="glanceStyle_theme">テーマから</string>
     <string name="clock">時計</string>
     
     <string name="set_lockLayout">レイアウトをロック</string>
@@ -1347,9 +1346,14 @@
     <string name="color_opacity">不透明度</string>
 
     <!-- Bottom drawer modes (#180) -->
-    <string name="fillFromBottom_off">タブとアプリを上に</string>
+    <string name="fillFromBottom_off">すべて上</string>
     <string name="fillFromBottom_controls">タブを下に</string>
-    <string name="fillFromBottom_on">タブを下に、アプリは下から並ぶ</string>
+    <string name="fillFromBottom_on">すべて下</string>
+    <string name="fillFromBottom_off_info">タブバーと最初のアプリがドロワーの上に並びます</string>
+    <string name="fillFromBottom_controls_info">タブバーが親指の下に移り、アプリは上から並びます</string>
+    <string name="fillFromBottom_on_info">タブバーとアプリが親指の届く下に並び、アプリは下から上へ並びます</string>
+    <string name="glanceStyle_now_clock">現在は大きな時計</string>
+    <string name="glanceStyle_now_date">現在は日付</string>
 
     <!-- Default dock page (#203) & Action URIs (#165, #149) -->
     <string name="set_defaultDockPage">デフォルトのドックページ</string>

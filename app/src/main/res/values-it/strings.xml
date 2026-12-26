@@ -44,8 +44,7 @@
     <string name="set_glanceStyle">Stile dell’orologio</string>
     <string name="glanceStyle_clock">Orologio grande e data</string>
     <string name="glanceStyle_date">Solo data</string>
-    <string name="glanceStyle_theme">Automatico</string>
-    <string name="glanceStyle_info">Orologio grande con il tema Appliance, data con gli altri</string>
+    <string name="glanceStyle_theme">Dal tema</string>
     <string name="clock">Orologio</string>
     
     <string name="set_lockLayout">Blocca layout</string>
@@ -1037,9 +1036,14 @@
     <string name="color_opacity">Opacità</string>
 
     <!-- Bottom drawer modes (#180) -->
-    <string name="fillFromBottom_off">Schede e app in alto</string>
+    <string name="fillFromBottom_off">Tutto in alto</string>
     <string name="fillFromBottom_controls">Schede in basso</string>
-    <string name="fillFromBottom_on">Schede in basso, app dal basso verso l’alto</string>
+    <string name="fillFromBottom_on">Tutto in basso</string>
+    <string name="fillFromBottom_off_info">La barra delle schede e le prime app stanno in alto nel drawer</string>
+    <string name="fillFromBottom_controls_info">La barra delle schede scende sotto il pollice; le app partono ancora dall’alto</string>
+    <string name="fillFromBottom_on_info">La barra delle schede e le app stanno in basso, sotto il pollice; le app si riempiono verso l’alto</string>
+    <string name="glanceStyle_now_clock">Ora orologio grande</string>
+    <string name="glanceStyle_now_date">Ora data</string>
 
     <!-- Default dock page (#203) & Action URIs (#165, #149) -->
     <string name="set_defaultDockPage">Pagina predefinita del dock</string>
