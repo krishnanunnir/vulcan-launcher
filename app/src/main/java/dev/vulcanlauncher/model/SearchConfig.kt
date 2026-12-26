@@ -477,6 +477,8 @@ fun parseSearchQuery(
     raw: String,
     config: SearchConfig,
     explicitScope: SearchScope = SearchScope.ALL,
+    primaryEngineId: String = "",
+    isAppName: (String) -> Boolean = { false },
 ): ParsedQuery {
     val trimmed = raw.trim()
     if (trimmed.isEmpty()) return ParsedQuery(raw, "", explicitScope)
@@ -484,7 +486,8 @@ fun parseSearchQuery(
         return ParsedQuery(raw, trimmed, scope = explicitScope, browseSection = false)
     }
 
-    val engines = config.allEngines()
+    // Only engines that are on: a turned-off engine's alias is a plain word again.
+    val engines = config.activeEngines(primaryEngineId)
     val sectionMap = HashMap<String, SearchScope>()
     for (scope in SearchScope.entries) {
         if (scope == SearchScope.ALL) continue
@@ -511,8 +514,12 @@ fun parseSearchQuery(
         }
     }
 
-    // 2. Prefix with space: "c mom", "yt lo-fi", or trailing space alone ("c ", "s ") to browse a section.
+    // A spaced alias never takes an app's name: "play store", "map my run" and "sticky note" stay app searches. The
+    // colon form ("play:store") still forces the alias.
     val firstSpace = trimmed.indexOfFirst(Char::isWhitespace)
+    if (firstSpace > 0 && isAppName(trimmed)) return ParsedQuery(raw, trimmed, SearchScope.ALL)
+
+    // 2. Prefix with space: "c mom", "yt lo-fi", or trailing space alone ("c ", "s ") to browse a section.
     if (firstSpace in 1..16) {
         val tok = trimmed.substring(0, firstSpace).lowercase()
         val rest = trimmed.substring(firstSpace + 1).trim()
@@ -810,7 +817,7 @@ fun searchNotes(notes: List<NoteItem>, q: String): List<NoteItem> {
 // ---- Local Search History (stored in `usage` prefs, strictly opt-in) ----
 
 data class SearchHistoryEntry(
-    val kind: String, // "query", "app", "setting", "bookmark", "note", "contact"
+    val kind: String, // "query", "app", "setting", "bookmark", "note", "contact", "command"
     val value: String,
     val label: String,
     val timestamp: Long = 0L,
@@ -825,8 +832,9 @@ fun historyFromJson(raw: String?): List<SearchHistoryEntry> {
     for (i in 0 until arr.length()) {
         val o = arr.optJSONObject(i) ?: continue
         val kind =
-            o.optString("kind").trim().takeIf { it in listOf("query", "app", "setting", "bookmark", "note", "contact") }
-                ?: continue
+            o.optString("kind").trim().takeIf {
+                it in listOf("query", "app", "setting", "bookmark", "note", "contact", "command")
+            } ?: continue
         val value = o.optString("value").trim().take(200)
         if (value.isEmpty()) continue
         val label = o.optString("label").trim().take(120).ifEmpty { value }

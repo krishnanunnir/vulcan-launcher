@@ -300,16 +300,26 @@ private fun nearPrefixRange(src: String, start: Int, end: Int, s: String, max: I
 
 private val THOUSANDS_RE = Regex("\\b\\d{1,3}(,\\d{3})+(\\.\\d+)?\\b")
 
+/** The device's digit-grouping character: `,` in English, `.` or a space in much of Europe. */
+fun localGrouping(): Char = java.text.DecimalFormatSymbols.getInstance().groupingSeparator
+
+/**
+ * Drops thousands commas ("1,000 + 2,500") only where a comma groups digits ([grouping]); elsewhere "1,500" is a
+ * decimal comma (1.5) and is left for the caller. A leading 0 ("0,125") is never a thousands group.
+ */
+fun stripThousands(s: String, grouping: Char): String =
+    if (grouping != ',') s
+    else THOUSANDS_RE.replace(s) { if (it.value.startsWith("0")) it.value else it.value.replace(",", "") }
+
 /**
  * The value of [q] when it's a math expression: numbers, `+ − × ÷ ^ % ()`, implicit multiplication (`2(3+4)`, `2pi`),
  * constants (`pi`, `π`, `e`), and functions (`sqrt`, `abs`, `sin`, `cos`, `tan` in degrees, `ln`, `log`, `round`,
  * `floor`, `ceil`). Null for anything else, bare numbers or bare words (`e`, `pi`) included so app searches stay clean.
  */
-fun calc(q: String): Double? {
+fun calc(q: String, grouping: Char = localGrouping()): Double? {
     val raw = q.trim()
     if (raw.isEmpty()) return null
-    // Strip thousands separators ("1,000 + 2,500") before mapping European decimal comma ("1,5+1").
-    val grouped = THOUSANDS_RE.replace(raw) { it.value.replace(",", "") }
+    val grouped = stripThousands(raw, grouping)
     val s =
         grouped
             .replace(" ", "")
@@ -553,7 +563,9 @@ private val UNITS: Map<String, Unit> = buildMap {
     add("mass", 0.001, "mg", "milligram", "milligrams")
     add("mass", 1.0, "g", "gram", "grams")
     add("mass", 1000.0, "kg", "kgs", "kilo", "kilos", "kilogram", "kilograms")
-    add("mass", 1_000_000.0, "t", "tonne", "tonnes", "ton", "tons")
+    add("mass", 1_000_000.0, "t", "tonne", "tonnes")
+    // A plain "ton" means the US short ton to most who type it; "tonne" is the metric one.
+    add("mass", 907_184.74, "ton", "tons")
     add("mass", 28.349523125, "oz", "ounce", "ounces")
     add("mass", 453.59237, "lb", "lbs", "pound", "pounds")
     add("mass", 6350.29318, "st", "stone", "stones")
@@ -651,8 +663,8 @@ private val CONVERT = Regex("^(-?\\d+(?:[.,]\\d+)?)\\s*([a-z°²0-9/]+)\\s+(?:in
  * "5 km in mi" → "5 km = 3.107 mi": lengths, weights, volumes, speeds and temperatures. Null for anything else.
  * ponytail: English unit names only; add translated ones if non-English users ask.
  */
-fun convert(q: String): String? {
-    val trimmed = q.trim()
+fun convert(q: String, grouping: Char = localGrouping()): String? {
+    val trimmed = stripThousands(q.trim(), grouping)
     if (trimmed.length < 5) return null
     val c0 = trimmed[0]
     if (c0 !in '0'..'9' && c0 != '-') return null
@@ -1073,7 +1085,11 @@ fun worldClock(
                     }
             (matchedKey ?: matched.first) to matched.second
         } else return null
-    val zone = runCatching { ZoneId.of(zoneId) }.getOrNull() ?: return null
+    // Older tzdata (before 2022b) knows Kyiv only by its old id.
+    val zone =
+        runCatching { ZoneId.of(zoneId) }.getOrNull()
+            ?: runCatching { ZoneId.of(zoneId.replace("Kyiv", "Kiev")) }.getOrNull()
+            ?: return null
     val zoned = now.atZone(zone)
     val localZoned = now.atZone(localZone)
     val timeText = zoned.format(DateTimeFormatter.ofPattern("h:mm a", Locale.US))

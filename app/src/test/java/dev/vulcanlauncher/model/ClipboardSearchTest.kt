@@ -47,4 +47,24 @@ class ClipboardSearchTest {
         assertNull(classifyClipboard("line 1\nline 2", fixedNow))
         assertNull(classifyClipboard("https://example.com/" + "a".repeat(MAX_CLIPBOARD_QUERY_CHARS), fixedNow))
     }
+
+    @Test
+    fun copiedDatesCodesAndFileNamesStayQuiet() {
+        for (clip in
+            listOf(
+                "12/25/2024",
+                "2024-01-15",
+                "12-05-2024",
+                "1234567",
+                "378282246310005",
+                "node.js",
+                "report.pdf",
+                "Mr.Smith",
+                "3/4",
+            )) {
+            assertNull(clip, classifyClipboard(clip, fixedNow))
+        }
+        assertTrue(classifyClipboard("9876543210", fixedNow) is ClipboardHit.PhoneHit)
+        assertTrue(classifyClipboard("example.com", fixedNow) is ClipboardHit.UrlHit)
+    }
 }

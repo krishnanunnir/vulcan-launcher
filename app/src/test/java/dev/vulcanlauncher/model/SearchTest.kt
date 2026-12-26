@@ -278,4 +278,14 @@ class SearchTest {
             )
         assertEquals(listOf("BankingApp"), nickHit)
     }
+
+    @Test
+    fun aCommaGroupsThousandsOnlyWhereTheLocaleSaysSo() {
+        assertEquals(1501.0, calc("1,500+1", ',')!!, 1e-9)
+        assertEquals(2.5, calc("1,500+1", '.')!!, 1e-9)
+        assertEquals(1.0, calc("0,125*8", ',')!!, 1e-9)
+        assertEquals("1000 m = 1 km", convert("1,000 m in km", ','))
+        assertEquals("1 m = 0.001 km", convert("1,000 m in km", '.'))
+        assertEquals("1 ton = 907.2 kg", convert("1 ton in kg"))
+    }
 }

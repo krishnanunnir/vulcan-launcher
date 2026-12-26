@@ -2070,7 +2070,11 @@ class Drawer(private val a: MainActivity) {
             if (activeSearch) {
                 val s = searcher()
                 val config = lists.searchConfig
-                val parsed = parseSearchQuery(rawQ, config, explicitScope)
+                val parsed =
+                    parseSearchQuery(rawQ, config, explicitScope, primaryEngineId()) { t ->
+                        val k = searchForm(t).replace(" ", "")
+                        lists.searchable.any { it.second.replace(" ", "").startsWith(k) }
+                    }
                 lastParsed = parsed
                 val pq = parsed.query
                 val sq = searchForm(pq)

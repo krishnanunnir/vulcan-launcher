@@ -174,4 +174,29 @@ class SearchConfigTest {
         assertEquals(emptyList<NoteItem>(), notesFromJson("""[{"title":"","body":""}]"""))
         assertEquals(emptyList<SearchHistoryEntry>(), historyFromJson("[]"))
     }
+
+    @Test
+    fun spacedAliasesLeaveAppNamesAlone() {
+        val cfg = SearchConfig()
+        val apps = listOf("playstore", "mapmyrun", "stickynotes")
+        val isApp = { t: String -> apps.any { it.startsWith(t.lowercase().replace(" ", "")) } }
+        for (q in listOf("play store", "map my run", "sticky note")) {
+            val p = parseSearchQuery(q, cfg, isAppName = isApp)
+            assertEquals(q, null, p.engine)
+            assertEquals(q, SearchScope.ALL, p.scope)
+            assertEquals(q, q, p.query)
+        }
+        // Not an app: the alias still works, and the colon form always does.
+        assertEquals("yt", parseSearchQuery("yt lo-fi", cfg, isAppName = isApp).aliasUsed)
+        assertEquals("play", parseSearchQuery("play:store", cfg, isAppName = isApp).aliasUsed)
+    }
+
+    @Test
+    fun aTurnedOffEnginesAliasIsAPlainWord() {
+        val brave = SearchConfig().allEngines().first { it.id == "brave" }
+        val off = SearchConfig(enabledOverrides = mapOf(brave.id to false))
+        assertEquals(null, parseSearchQuery("br radio", off).engine)
+        val on = SearchConfig(enabledOverrides = mapOf(brave.id to true))
+        assertEquals("brave", parseSearchQuery("br radio", on).engine?.id)
+    }
 }
