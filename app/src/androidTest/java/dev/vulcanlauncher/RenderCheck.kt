@@ -20,6 +20,14 @@ fun Instrumentation.renderCheck(a: MainActivity) {
                 List(36) { i ->
                     Item(i / 12, i % 4 * a.sub, (i % 12) / 4 * a.sub, action = "drawer", label = "Test $i")
                 }
+            val single = icons.take(12)
+            a.editLayout { PageLayout(single, 1, 0) }
+            a.flushDeferredRender()
+            val changed = single.first().copy(label = "Changed")
+            a.replace(0, changed)
+            check(single.first() !in a.views && a.views.size == single.size)
+            check(a.viewItems[a.views.getValue(changed)] == changed)
+            check(a.iconViews.size == single.size)
             a.editLayout { PageLayout(icons, 3, 0) }
             a.flushDeferredRender()
             check(a.views.size == icons.size)
