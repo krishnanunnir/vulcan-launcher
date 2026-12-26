@@ -154,14 +154,6 @@ class Symbol(private val name: String, private val color: Int, private val size:
                     9.4f,
                     close = true,
                 )
-            "tune" -> {
-                line(4f, 7f, 13f, 7f)
-                line(19f, 7f, 20f, 7f)
-                circle(16f, 7f, 2.5f)
-                line(4f, 17f, 5f, 17f)
-                line(11f, 17f, 20f, 17f)
-                circle(8f, 17f, 2.5f)
-            }
             "sort" -> {
                 line(4f, 7f, 20f, 7f)
                 line(4f, 12f, 15f, 12f)

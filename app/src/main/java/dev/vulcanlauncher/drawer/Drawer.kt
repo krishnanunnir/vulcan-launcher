@@ -611,7 +611,7 @@ class Drawer(private val a: MainActivity) {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
     private val filterButton =
-        a.iconButton("tune", a.getString(R.string.search_filter), barInk2) { showScopeMenu() }
+        a.iconButton("filter", a.getString(R.string.search_filter), barInk2) { showScopeMenu() }
             .apply { visibility = View.GONE }
     /**
      * The pinned filter: a soft pill in sentence case with a round ×. It fills the bar's height, so the whole height is
@@ -1854,7 +1854,7 @@ class Drawer(private val a: MainActivity) {
                 SearchScope.SHORTCUTS to "bolt",
                 SearchScope.WORLD_CLOCK to "clock",
             )
-        a.homeMenus.showMenu(a.homeMenus.screenRect(searchIcon), narrow = true) {
+        a.homeMenus.showMenu(a.homeMenus.screenRect(filterButton), narrow = true) {
             for ((scope, sym) in scopes) {
                 val selected = explicitScope == scope
                 addView(

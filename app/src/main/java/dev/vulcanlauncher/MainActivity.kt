@@ -173,6 +173,21 @@ fun menuX(left: Int, right: Int, w: Int, width: Int, margin: Int) =
     (if (left + w <= width - margin) left else right - w).coerceIn(margin, maxOf(margin, width - w - margin))
 
 /**
+ * A menu's top and height between [top] and [bottom]: above its anchor if it fits, else below, else on the roomier side
+ * cut to fit (it scrolls), so it never covers its anchor, as it did over the search bar with the keyboard up.
+ */
+fun menuY(anchorTop: Int, anchorBottom: Int, h: Int, top: Int, bottom: Int, margin: Int): Pair<Int, Int> {
+    val above = anchorTop - margin - top
+    val below = bottom - anchorBottom - margin
+    return when {
+        h <= above -> anchorTop - margin - h to h
+        h <= below -> anchorBottom + margin to h
+        above >= below -> top to above.coerceAtLeast(0)
+        else -> anchorBottom + margin to below.coerceAtLeast(0)
+    }
+}
+
+/**
  * Corner radius in dp for the Housing dock: a full pill for a single-row (or side-column) dock, or a 32 dp rounded
  * housing when the home search bar is stacked inside the dock box so outer icons and search bar corners never clip past
  * semicircular ends.

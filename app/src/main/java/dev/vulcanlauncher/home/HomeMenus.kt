@@ -28,6 +28,7 @@ import dev.vulcanlauncher.activityName
 import dev.vulcanlauncher.drawer.EASE
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.menuX
+import dev.vulcanlauncher.menuY
 import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.Item
@@ -349,14 +350,18 @@ class HomeMenus(private val a: MainActivity) {
             }
         content.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
         val maxH = maxOf((120 * a.dp).toInt(), a.root.height - a.insets.top - a.insets.bottom - 2 * margin)
-        val h = minOf(content.measuredHeight, maxH)
         val x = menuX(anchor.left, anchor.right, w, a.root.width, margin)
         // As Launcher3: above the anchor if there's room, else below.
-        val above = anchor.top - h - margin
-        val y =
-            if (above >= a.insets.top) above
-            else minOf(anchor.bottom + margin, maxOf(a.insets.top, a.root.height - a.insets.bottom - h))
-        val up = y > above
+        val (y, h) =
+            menuY(
+                anchor.top,
+                anchor.bottom,
+                minOf(content.measuredHeight, maxH),
+                a.insets.top,
+                a.root.height - a.insets.bottom,
+                margin,
+            )
+        val up = y >= anchor.bottom
         // As Nova: an arrow joins the menu to its anchor, in the menu's own glass (or housing) with its hairline edge.
         // Its base overlaps the panel by the edge's width, covering the edge there so the two read as one shape.
         // ponytail: on Samsung's blur the arrow is the glass tint without the blur behind it; close, not identical.
@@ -406,7 +411,7 @@ class HomeMenus(private val a: MainActivity) {
         val shade =
             FrameLayout(a).apply {
                 // Separate panels cast their shadows past the card's edges; a menu that scrolls keeps its clip.
-                if (separate && content.measuredHeight <= maxH) {
+                if (separate && content.measuredHeight <= h) {
                     clipChildren = false
                     card.clipChildren = false
                 }
