@@ -1172,6 +1172,7 @@ class LauncherImportTest {
                 "folderScroll" to "horizontal",
                 "folderPreview" to "grid",
                 "folderClip" to "on",
+                "folderFirstBig" to "off",
                 "dockBg" to "none",
                 "dockPages" to "1",
                 "wallpaperScroll" to "on",
@@ -1268,6 +1269,7 @@ class LauncherImportTest {
                 "folderBg" to "circle",
                 "folderPreview" to "grid3",
                 "folderClip" to "off",
+                "folderFirstBig" to "off",
                 "dockBg" to "rounded",
                 "dockBehindNav" to "on",
             ),
@@ -1485,5 +1487,77 @@ class LauncherImportTest {
         assertThrows(org.json.JSONException::class.java) {
             jsonTablesDrawer(mapOf("DrawerItem" to """[{"componentName":"com.c/com.c.Cal","hid""")) { 0L }
         }
+    }
+
+    @Test
+    fun novaFolderFirstBigNoWidgetPaddingDrawerFoldersAndWorkSwipes() {
+        // 1. folder_icon_config field 6 maps to folderFirstBig.
+        val firstBigOn = novaLooks(mapOf("folder_icon_config" to "CIRCLE:GRID:true:#ffffffff:160:false:true"))
+        assertEquals("on", firstBigOn["folderFirstBig"])
+        val firstBigOff = novaLooks(mapOf("folder_icon_config" to "CIRCLE:GRID:true:#ffffffff:160:false:false"))
+        assertEquals("off", firstBigOff["folderFirstBig"])
+
+        // 2. novaFlags & 1 (NO_WIDGET_PADDING) sets Item.pad = 0 on imported widget slots.
+        val wRows =
+            listOf(
+                ImportRow(1, "", "", -100, 0, 0.0, 0.0, 2.0, 2.0, 4, 0, 0, provider = "com.w/.NoPad"),
+                ImportRow(2, "", "", -100, 0, 2.0, 0.0, 2.0, 2.0, 4, 0, 0, provider = "com.w/.DefaultPad"),
+            )
+        val (flagged, _) =
+            novaRows(wRows, mapOf(1L to NovaExtra(flags = 1), 2L to NovaExtra(flags = 0)), emptySet(), { "" }, 5)
+        val wItems = importToItems(flagged, emptyMap(), 5).items
+        assertEquals(0, wItems.first { it.cls == "com.w.NoPad" }.pad)
+        assertEquals(-1, wItems.first { it.cls == "com.w.DefaultPad" }.pad)
+
+        // 3. Drawer folders placed on home ("pkg/FOLDER:<id>") expand into real home folders.
+        val folderRef =
+            ImportRow(
+                10,
+                "",
+                "#Intent;component=com.teslacoilsw.launcher/FOLDER:7;end",
+                -100,
+                0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                0,
+                0,
+                0,
+            )
+        val drawerFolders = mapOf(7L to ("Social" to listOf("com.a/com.a.Main/0", "com.b/com.b.Main/12")))
+        val (expanded, _) = novaRows(listOf(folderRef), emptyMap(), emptySet(), { "" }, 5, drawerFolders)
+        val homeFolder = importToItems(expanded, emptyMap(), 5).items.single()
+        assertTrue(homeFolder.folder)
+        assertEquals("Social", homeFolder.label)
+        assertEquals(listOf("com.a/com.a.Main/0", "com.b/com.b.Main/12"), homeFolder.children.map { it.appKey })
+
+        // 4. Drawer folders nested inside a tab keep Group.tab pointing to that tab.
+        val drawer =
+            novaDrawer(
+                listOf(
+                    NovaGroup(1L, "Work Tab", "TAB_APP_GROUP", 0, 262914),
+                    NovaGroup(7L, "Tools", "FOLDER_APP_GROUP", 1, 262914, hideApps = true),
+                ),
+                listOf(
+                    1L to "com.teslacoilsw.launcher/FOLDER:7#-1",
+                    7L to "com.t/.Tool#0",
+                ),
+                emptyList(),
+            )
+        val tabGroup = drawer.groups.first { it.type == GroupType.TAB }
+        val nestedFolder = drawer.groups.first { it.type == GroupType.FOLDER }
+        assertEquals("Work Tab", tabGroup.name)
+        assertEquals("Work Tab", nestedFolder.tab)
+
+        // 5. Work-profile serial on Nova swipe actions is preserved.
+        assertEquals(
+            "app:com.mail/com.mail.Inbox/12",
+            novaAction("Inbox\$#Intent;component=com.mail/.Inbox;end 12"),
+        )
+        assertEquals(
+            "app:com.mail/com.mail.Inbox/11",
+            novaAction("#Intent;component=com.mail/.Inbox;l.profile=11;end"),
+        )
     }
 }

@@ -50,6 +50,8 @@ data class ImportRow(
     val swipeDown: String = "",
     /** The Vulcan action an app or shortcut row is (another launcher's own action, such as opening its drawer). */
     val action: String = "",
+    /** Widget padding override (0 for Nova's NO_WIDGET_PADDING flag, -1 to follow global widgetPadding). */
+    val pad: Int = -1,
 )
 
 // ImportRow.itemType, numbered as Launcher3 does (7 and up are each launcher's own).
@@ -215,7 +217,8 @@ fun importToItems(
                         )
                 }
                 ITEM_WIDGET,
-                ITEM_CUSTOM_WIDGET -> widgetSlot(r.provider, r.profileId)
+                ITEM_CUSTOM_WIDGET ->
+                    widgetSlot(r.provider, r.profileId)?.let { if (r.pad >= 0) it.copy(pad = r.pad) else it }
                 else -> leaf(r)
             }
         if (base == null) {
