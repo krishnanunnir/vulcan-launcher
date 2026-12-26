@@ -379,6 +379,11 @@ class ParityTest {
             folderPreview("grid", 3, false).map { it.cx to it.cy },
         )
         assertEquals(0.56f, folderPreview("grid", 3, true)[0].size)
+        // Fan, as Nova: upright, the front icon biggest, the pair behind it level and reaching the folder's edges.
+        val (front, right, left) = folderPreview("fan", 3, false)
+        assertEquals(Slot(0.5f, 0.5f, 0.6f), front)
+        assertEquals(1f, right.cx + right.size / 2, 0.001f)
+        assertEquals(0f, left.cx - left.size / 2, 0.001f)
         assertTrue(folderPreview("grid", 0, false).isEmpty())
         assertTrue(folderPreview("grid3", 0, false).isEmpty())
     }
