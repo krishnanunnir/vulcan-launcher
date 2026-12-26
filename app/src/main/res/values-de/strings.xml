@@ -24,6 +24,7 @@
     <string name="action_service_description">Ermöglicht Vulcan, per Geste den Bildschirm zu sperren sowie zuletzt verwendete Apps, Schnelleinstellungen und das Ein/Aus-Menü zu öffnen. Der Dienst liest keine Bildschirminhalte.</string>
     <string name="action_service_label">Vulcan-Aktionen</string>
     <string name="action_settings">Launcher-Einstellungen</string>
+    <string name="action_homemenu">Startbildschirm-Menü</string>
     <string name="action_togglebar">Statusleiste umschalten</string>
     <string name="action_toggledock">Dock umschalten</string>
     <string name="action_voice">Sprachsuche</string>
@@ -173,6 +174,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="icon_default_option">Standardsymbol</string>
     <string name="icon_from_gallery">Bild aus der Galerie</string>
     <string name="icon_from_pack">Aus %1$s</string>
+    <string name="icon_pack_matches">Passende Paket-Symbole</string>
     <string name="icon_pack_unreadable">"Dieses Symbolpaket kann nicht gelesen werden"</string>
     <string name="apply_icon_pack">Symbolpaket anwenden</string>
     <string name="apply_icon_pack_confirm">%1$s für App-Symbole in Vulcan verwenden?</string>

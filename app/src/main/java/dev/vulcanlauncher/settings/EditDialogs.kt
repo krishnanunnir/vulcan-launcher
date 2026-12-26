@@ -4,6 +4,8 @@ import android.content.Intent
 import android.graphics.drawable.Drawable
 import android.provider.Settings
 import android.view.Gravity
+import android.view.View
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -23,12 +25,14 @@ import dev.vulcanlauncher.model.badgeMode
 import dev.vulcanlauncher.model.nightMode
 import dev.vulcanlauncher.ui.Toggle
 import dev.vulcanlauncher.ui.field
+import dev.vulcanlauncher.ui.legend
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.pickList
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.readAsSwitch
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.symbol
+import dev.vulcanlauncher.ui.text
 import org.json.JSONObject
 
 // Editing one item or app: its label, icon, swipe actions, night icon and badge, and the icon pickers.
@@ -56,6 +60,7 @@ fun MainActivity.editDialog(
     folder: Boolean = false,
     defaultIcon: String = "",
     pkg: String? = null,
+    appComponent: Pair<String, String>? = null,
     onSave: (ItemEdit) -> Unit,
 ) {
     var iconV = edit.icon
@@ -100,7 +105,7 @@ fun MainActivity.editDialog(
         show()
         reshapeRow()
     }
-    iconView.setOnClickListener { pickIcon(folder, onPicked = onIconPicked) }
+    iconView.setOnClickListener { pickIcon(folder, appComponent = appComponent, onPicked = onIconPicked) }
     box.addView(
         LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -160,7 +165,7 @@ fun MainActivity.editDialog(
                                 }
                             },
                 ) {
-                    pickIcon(folder, getString(R.string.night_icon_same_option), onNightPicked)
+                    pickIcon(folder, getString(R.string.night_icon_same_option), appComponent, onNightPicked)
                 },
             )
         // Only while badges are on, as there is nothing to hide otherwise.
@@ -293,6 +298,7 @@ fun MainActivity.editItem(
         item.folder,
         own,
         item.pkg.takeIf { item.isApp },
+        (item.pkg to item.cls).takeIf { item.isApp },
     ) { e ->
         var clearedDrawerCustom = false
         if (own.isNotEmpty() && e.icon == own)
@@ -344,6 +350,7 @@ fun MainActivity.editApp(app: App) {
             )
         },
         pkg = app.pkg,
+        appComponent = app.pkg to app.cls,
     ) { e ->
         synchronized(repo.customs) {
             val entry = repo.customs.optJSONObject(app.key) ?: JSONObject().also { repo.customs.put(app.key, it) }
@@ -358,10 +365,65 @@ fun MainActivity.editApp(app: App) {
     }
 }
 
-/** [default] names the first choice, which picks "". */
+/** Opens the icon picker directly for [item] (e.g. holding the Edit tile in a popup menu, #272). */
+fun MainActivity.pickItemIcon(
+    item: Item,
+    replace: (Item) -> Unit = { new ->
+        items.indexOf(item).takeIf { it >= 0 }?.let { replace(it, new) }
+    },
+) {
+    val own = if (item.isApp) "app:${item.pkg}/${item.cls}" else ""
+    pickIcon(item.folder, appComponent = (item.pkg to item.cls).takeIf { item.isApp }) { chosen ->
+        val resolved = chosen.ifEmpty { own }
+        var clearedDrawerCustom = false
+        if (own.isNotEmpty() && resolved == own)
+            synchronized(repo.customs) {
+                    repo.customs
+                        .optJSONObject(item.appKey)
+                        ?.takeIf { it.optString("icon").isNotEmpty() }
+                        ?.also {
+                            it.put("icon", "")
+                            store.putObj("custom", repo.customs)
+                        }
+                }
+                ?.let {
+                    clearedDrawerCustom = true
+                    repo.loadApps(listOf(item.pkg))
+                    drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
+                }
+        val next = item.copy(icon = if (resolved == own) "" else resolved)
+        replace(next)
+        if (clearedDrawerCustom && next == item) render()
+    }
+}
+
+/** Opens the icon picker directly for drawer [app] (e.g. holding the Edit tile in a popup menu, #272). */
+fun MainActivity.pickAppIcon(app: App) {
+    pickIcon(appComponent = app.pkg to app.cls) { chosen ->
+        synchronized(repo.customs) {
+            val entry = repo.customs.optJSONObject(app.key) ?: JSONObject().also { repo.customs.put(app.key, it) }
+            entry.put("icon", chosen)
+            store.putObj("custom", repo.customs)
+        }
+        repo.loadApps(listOf(app.pkg))
+        drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
+        render()
+    }
+}
+
+private val packMatchLoader =
+    java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "vulcan-pack-match").apply { isDaemon = true }
+    }
+
+/**
+ * [default] names the first choice, which picks "". When [appComponent] is set and icon packs are installed, a
+ * horizontal strip at the top shows each pack's default icon for that app for 1-tap selection (#275).
+ */
 fun MainActivity.pickIcon(
     folder: Boolean = false,
     default: String = getString(R.string.icon_default_option),
+    appComponent: Pair<String, String>? = null,
     onPicked: (String) -> Unit,
 ) {
     val packs = iconPacks(this)
@@ -375,7 +437,7 @@ fun MainActivity.pickIcon(
             } +
             (symbol("apps") to getString(R.string.icon_from_app)) +
             (symbol("image") to getString(R.string.icon_from_gallery))
-    pickList(getString(R.string.icon), rows) { i ->
+    fun handlePick(i: Int) {
         when {
             i == 0 -> onPicked("")
             folder && i == 1 -> onPicked("first")
@@ -383,6 +445,111 @@ fun MainActivity.pickIcon(
             i == packs.size + 1 + firstApp ->
                 pickApp(getString(R.string.icon_from_app)) { onPicked("app:${it.pkg}/${it.cls}") }
             else -> pickImage { onPicked("uri:$it") }
+        }
+    }
+    if (appComponent == null || packs.isEmpty()) {
+        pickList(getString(R.string.icon), rows, onPick = ::handlePick)
+        return
+    }
+    val hPad = (24 * dp).toInt()
+    val stripBox =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+    val stripRow =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(hPad, (4 * dp).toInt(), hPad, (8 * dp).toInt())
+        }
+    stripBox.addView(
+        legend(getString(R.string.icon_pack_matches), 11f).apply {
+            setPadding(hPad, (8 * dp).toInt(), hPad, (4 * dp).toInt())
+        },
+    )
+    stripBox.addView(
+        HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(stripRow)
+        },
+    )
+    stripBox.addView(
+        View(this).apply {
+            setBackgroundColor(m3.outlineVariant)
+            layoutParams =
+                LinearLayout.LayoutParams(-1, maxOf(1, (dp / 2).toInt())).apply {
+                    setMargins(hPad, (4 * dp).toInt(), hPad, (4 * dp).toInt())
+                }
+        },
+    )
+    val content =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(stripBox)
+        }
+    lateinit var dlg: android.app.AlertDialog
+    rows.forEachIndexed { i, (icon, label) ->
+        content.addView(
+            listItem(icon, label, dense = true) {
+                    dlg.dismiss()
+                    handlePick(i)
+                }
+                .apply { setPadding(hPad, paddingTop, hPad, paddingBottom) },
+        )
+    }
+    dlg =
+        sheet()
+            .setTitle(R.string.icon)
+            .setView(ScrollView(this).apply { addView(content) })
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    val alive = lifetime.token()
+    val (targetPkg, targetCls) = appComponent
+    packMatchLoader.execute {
+        val matches = packs.mapNotNull { (packPkg, packName) ->
+            val pack = loadIconPack(applicationContext, packPkg) ?: return@mapNotNull null
+            val drawableName = pack.matchDrawable(targetPkg, targetCls) ?: return@mapNotNull null
+            val icon = icons.custom("pack:$packPkg:$drawableName") ?: return@mapNotNull null
+            Triple(packName, "pack:$packPkg:$drawableName", icon)
+        }
+        if (matches.isEmpty()) return@execute
+        later {
+            if (!alive() || !dlg.isShowing) return@later
+            val tileW = (72 * dp).toInt()
+            val iconSize = (44 * dp).toInt()
+            val tilePad = (6 * dp).toInt()
+            matches.forEach { (packName, code, drawable) ->
+                stripRow.addView(
+                    LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER_HORIZONTAL
+                        setPadding(tilePad, tilePad, tilePad, tilePad)
+                        background = pressable(rounded(m3.surfaceHighest, 14 * dp), 14 * dp)
+                        addView(
+                            ImageView(context).apply {
+                                setImageDrawable(drawable)
+                                scaleType = ImageView.ScaleType.FIT_CENTER
+                            },
+                            LinearLayout.LayoutParams(iconSize, iconSize),
+                        )
+                        addView(
+                            text(packName, 11f, m3.onSurfaceVariant).apply {
+                                gravity = Gravity.CENTER
+                                maxLines = 1
+                                ellipsize = android.text.TextUtils.TruncateAt.END
+                                setPadding(0, (4 * dp).toInt(), 0, 0)
+                            },
+                            LinearLayout.LayoutParams(-1, -2),
+                        )
+                        setOnClickListener {
+                            dlg.dismiss()
+                            onPicked(code)
+                        }
+                    },
+                    LinearLayout.LayoutParams(tileW, -2).apply { marginEnd = (8 * dp).toInt() },
+                )
+            }
+            stripBox.visibility = View.VISIBLE
         }
     }
 }

@@ -370,6 +370,7 @@
     <string name="action_lock">Blokada ekranu</string>
     <string name="action_power">Menu zasilania</string>
     <string name="action_settings">Ustawienia launchera</string>
+    <string name="action_homemenu">Menu ekranu głównego</string>
     <string name="action_widgets">Dodaj widżet</string>
     <string name="action_wallpaper">Tapeta</string>
     <string name="gesture_swipeup">Przesunięcie w górę</string>
@@ -524,6 +525,7 @@
     <string name="icon_default_option">Ikona domyślna</string>
     <string name="icon_first_app">Ikona pierwszej aplikacji</string>
     <string name="icon_from_pack">Z pakietu %1$s</string>
+    <string name="icon_pack_matches">Pasujące ikony z pakietów</string>
     <string name="icon_from_gallery">Obraz z galerii</string>
     <string name="icon_from_app">Ikona innej aplikacji</string>
     <string name="icon">Ikona</string>

@@ -129,11 +129,12 @@ fun SettingsActivity.colorsPage(list: LinearLayout, restoring: Boolean) {
             null,
             getString(title),
             set[key]?.let { c ->
-                if (SURFACE_ROLES.none { it.first == key } || key == "drawerAccent") hex(c)
+                val label = hexArgb(c, allowAlpha = key == "now")
+                if (SURFACE_ROLES.none { it.first == key } || key == "drawerAccent") label
                 else
                     getString(
                         if (onColor(c) == Color.WHITE) R.string.color_on_dark else R.string.color_on_light,
-                        hex(c),
+                        label,
                     )
             } ?: getString(unset),
             trailing = dot(now),
@@ -326,6 +327,7 @@ private fun SettingsActivity.editColor(key: String, title: Int, dark: Boolean) {
     val accent = looks.str("accent")
     val set = looks.colors(dark)
     val surface = SURFACE_ROLES.any { it.first == key }
+    val allowAlpha = key == "now"
     val bg = if (key == "now") "now" else "drawer"
     /** The look being edited with role [key] in colour [c], or as the theme has it with null. */
     fun look(c: Int?): Palette {
@@ -337,13 +339,26 @@ private fun SettingsActivity.editColor(key: String, title: Int, dark: Boolean) {
         return surfaceColors(dark, day, night, bg, "drawerAccent".takeIf { bg == "drawer" })?.let(::ownPalette) ?: base
     }
     val themed = look(null)
-    val theme = if (key == "drawerAccent") themed.signal else if (surface) themed.surface else themed.role(key)
+    val rawTheme = if (key == "drawerAccent") themed.signal else if (surface) themed.surface else themed.role(key)
+    val theme = if (allowAlpha) (rawTheme and 0xFFFFFF) or 0xF5000000.toInt() else rawTheme
+    val storedRaw = looks.raw(colorKey(key, dark))?.trim().orEmpty()
+    val start =
+        set[key]?.let { c ->
+            if (!allowAlpha || storedRaw.removePrefix("#").length == 8) c else (c and 0xFFFFFF) or 0xF5000000.toInt()
+        } ?: theme
+    val previewHost: View =
+        if (!allowAlpha) preview
+        else
+            android.widget.FrameLayout(this).apply {
+                background = rounded(blend(themed.surface, themed.signal, 0.22f), 16 * dp)
+                addView(preview)
+            }
     val sample =
-        if (!surface || key == "drawerAccent") preview
+        if (!surface || key == "drawerAccent") previewHost
         else
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(preview)
+                addView(previewHost)
                 addView(
                     text(getString(R.string.surface_text_follows), 13f, m3.onSurfaceVariant).apply {
                         setPadding(0, (8 * dp).toInt(), 0, 0)
@@ -352,19 +367,23 @@ private fun SettingsActivity.editColor(key: String, title: Int, dark: Boolean) {
             }
     colorSheet(
         title,
-        set[key] ?: theme,
+        start,
         key !in set,
         theme,
         if (key == "drawerAccent") R.string.same_as_accent else R.string.color_from_theme,
         sample,
-        { paintScheme(look(it)) },
+        { c ->
+            paintScheme(look(c))
+            if (allowAlpha) preview.background = rounded(c, 16 * dp)
+        },
+        allowAlpha = allowAlpha,
     ) { c ->
         fun save(c: Int) {
-            looks[colorKey(key, dark)] = hex(c)
+            looks[colorKey(key, dark)] = hexArgb(c, allowAlpha)
             changed()
         }
         // Following the theme, or picking its colour again: keep following it rather than pinning its current colour.
-        if (c == null || hex(c) == hex(theme)) {
+        if (c == null || hexArgb(c, allowAlpha) == hexArgb(theme, allowAlpha)) {
             looks.remove(listOf(colorKey(key, dark)))
             changed()
             return@colorSheet

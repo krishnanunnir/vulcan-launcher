@@ -22,11 +22,13 @@ import dev.vulcanlauncher.home.pageTransform
 import dev.vulcanlauncher.home.removePage
 import dev.vulcanlauncher.home.resolveFolderIconDp
 import dev.vulcanlauncher.home.resolveFolderIconTint
+import dev.vulcanlauncher.home.resolveNowBackground
 import dev.vulcanlauncher.home.scaleItems
 import dev.vulcanlauncher.home.settlePages
 import dev.vulcanlauncher.home.sharedLabelSp
 import dev.vulcanlauncher.home.spanAround
 import dev.vulcanlauncher.icons.SHAPES
+import dev.vulcanlauncher.icons.matchPackDrawable
 import dev.vulcanlauncher.model.ACTIONS
 import dev.vulcanlauncher.model.ACTION_NAMES
 import dev.vulcanlauncher.model.COLOR_NAMES
@@ -371,10 +373,16 @@ class ParityTest {
                 assertEquals(w.second, g.cy, 0.001f)
             }
         }
-        // 3×3: the rows in use are centred, and so is a short last row (L4-08).
+        // 3×3: 4 or fewer icons scale up to the 2×2 preview so small folders fill the frame (#274).
         near(listOf(0.5f to 0.5f), folderPreview("grid3", 1, false))
-        near(listOf(0.37f to 0.5f, 0.63f to 0.5f), folderPreview("grid3", 2, false))
-        near(listOf(0.24f to 0.37f, 0.5f to 0.37f, 0.76f to 0.37f, 0.5f to 0.63f), folderPreview("grid3", 4, false))
+        near(listOf(0.29f to 0.5f, 0.71f to 0.5f), folderPreview("grid3", 2, false))
+        near(listOf(0.5f to 0.29f, 0.29f to 0.71f, 0.71f to 0.71f), folderPreview("grid3", 3, false))
+        near(listOf(0.29f to 0.29f, 0.71f to 0.29f, 0.29f to 0.71f, 0.71f to 0.71f), folderPreview("grid3", 4, false))
+        // 5+: 3×3 grid with rows centred and a short last row centred (L4-08).
+        near(
+            listOf(0.24f to 0.37f, 0.5f to 0.37f, 0.76f to 0.37f, 0.37f to 0.63f, 0.63f to 0.63f),
+            folderPreview("grid3", 5, false),
+        )
         near(
             List(9) { floatArrayOf(0.24f, 0.5f, 0.76f).let { c -> c[it % 3] to c[it / 3] } },
             folderPreview("grid3", 9, false),
@@ -525,6 +533,24 @@ class ParityTest {
         assertEquals(0x33FFFFFF, resolveFolderIconTint("#33FFFFFF", 0xFF112233.toInt(), 100, parse))
         // Corrupt color falls back cleanly to open window.
         assertEquals(0xE6112233.toInt(), resolveFolderIconTint("bogus", 0xFF112233.toInt(), 100, parse))
+
+        // Now page background opacity (#168): explicit #AARRGGBB keeps alpha; opaque #RRGGBB and unset stay 96% (0xF5).
+        assertEquals(0xF5112233.toInt(), resolveNowBackground(null, 0xFF112233.toInt(), parse))
+        assertEquals(0xF5E53935.toInt(), resolveNowBackground("#E53935", 0xFF112233.toInt(), parse))
+        assertEquals(0x66000000, resolveNowBackground("#66000000", 0xFF112233.toInt(), parse))
+        assertEquals(0x00112233, resolveNowBackground("#00112233", 0xFF112233.toInt(), parse))
+        assertEquals(0xF5112233.toInt(), resolveNowBackground("bogus", 0xFF112233.toInt(), parse))
+
+        // Icon pack default matching (#275): calendar icon first (when present), then exact component, then package
+        // fallback.
+        val map = mapOf("com.a/com.a.Main" to "ic_a", "com.b/com.b.Old" to "ic_b")
+        val cals = mapOf("com.cal/com.cal.Main" to "cal_")
+        val fallback = mapOf("com.a" to "ic_a", "com.b" to "ic_b")
+        assertEquals("ic_a", matchPackDrawable(map, cals, fallback, "com.a", "com.a.Main", 15))
+        assertEquals("ic_b", matchPackDrawable(map, cals, fallback, "com.b", "com.b.New", 15))
+        assertEquals("cal_15", matchPackDrawable(map, cals, fallback, "com.cal", "com.cal.Main", 15))
+        assertEquals(null, matchPackDrawable(map, cals, fallback, "com.cal", "com.cal.Main", 15) { false })
+        assertEquals(null, matchPackDrawable(map, cals, fallback, "com.missing", "com.missing.Main", 15))
 
         // Open folder icon size: "home" follows home icon size, explicit dp is clamped 32..96.
         assertEquals(64, resolveFolderIconDp("home", 64))

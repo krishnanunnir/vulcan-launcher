@@ -24,6 +24,7 @@
     <string name="action_service_description">Позволяет Vulcan блокировать экран жестом, а также открывать недавние приложения, быстрые настройки и меню питания. Не читает содержимое экрана.</string>
     <string name="action_service_label">Действия Vulcan</string>
     <string name="action_settings">Настройки лаунчера</string>
+    <string name="action_homemenu">Меню главного экрана</string>
     <string name="action_togglebar">Переключить строку состояния</string>
     <string name="action_toggledock">Переключить док</string>
     <string name="action_voice">Голосовой поиск</string>
@@ -173,6 +174,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="icon_default_option">Значок по умолчанию</string>
     <string name="icon_from_gallery">Изображение из галереи</string>
     <string name="icon_from_pack">Из %1$s</string>
+    <string name="icon_pack_matches">Подходящие значки из наборов</string>
     <string name="icon_pack_unreadable">"Не удаётся прочитать этот набор значков"</string>
     <string name="apply_icon_pack">Применить набор значков</string>
     <string name="apply_icon_pack_confirm">Использовать %1$s для значков приложений в Vulcan?</string>

@@ -292,6 +292,7 @@
     <string name="action_lock">锁屏</string>
     <string name="action_power">电源菜单</string>
     <string name="action_settings">启动器设置</string>
+    <string name="action_homemenu">主屏幕菜单</string>
     <string name="action_widgets">添加小组件</string>
     <string name="action_wallpaper">壁纸</string>
     <string name="gesture_swipeup">上滑</string>
@@ -438,6 +439,7 @@
     <string name="icon_default_option">默认图标</string>
     <string name="icon_first_app">第一个应用的图标</string>
     <string name="icon_from_pack">来自 %1$s</string>
+    <string name="icon_pack_matches">匹配的图标包图标</string>
     <string name="icon_from_gallery">相册中的图片</string>
     <string name="icon_from_app">其他应用的图标</string>
     <string name="icon">图标</string>

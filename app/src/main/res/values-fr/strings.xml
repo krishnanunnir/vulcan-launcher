@@ -370,6 +370,7 @@
     <string name="action_lock">Verrouillage de l’écran</string>
     <string name="action_power">Menu d’alimentation</string>
     <string name="action_settings">Paramètres du lanceur</string>
+    <string name="action_homemenu">Menu de l'écran d'accueil</string>
     <string name="action_widgets">Ajouter un widget</string>
     <string name="action_wallpaper">Fond d’écran</string>
     <string name="gesture_swipeup">Balayer vers le haut</string>
@@ -524,6 +525,7 @@
     <string name="icon_default_option">Icône par défaut</string>
     <string name="icon_first_app">Icône de la première appli</string>
     <string name="icon_from_pack">Depuis %1$s</string>
+    <string name="icon_pack_matches">Icônes correspondantes des packs</string>
     <string name="icon_from_gallery">Image de la galerie</string>
     <string name="icon_from_app">Icône d’une autre appli</string>
     <string name="icon">Icône</string>

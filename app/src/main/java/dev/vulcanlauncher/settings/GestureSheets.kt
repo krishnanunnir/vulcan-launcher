@@ -53,6 +53,7 @@ internal val GESTURE_LAUNCHER_ACTIONS =
         "previews",
         "toggledock",
         "settings",
+        "homemenu",
         "widgets",
         "wallpaper",
         "locklayout",

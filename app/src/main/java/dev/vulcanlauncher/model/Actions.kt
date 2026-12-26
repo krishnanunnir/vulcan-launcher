@@ -36,6 +36,7 @@ val ACTION_LIST =
         Action("lock", R.string.action_lock, "lock"),
         Action("power", R.string.action_power, "power"),
         Action("settings", R.string.action_settings, "settings"),
+        Action("homemenu", R.string.action_homemenu, "more"),
         Action("widgets", R.string.action_widgets, "widgets"),
         Action("wallpaper", R.string.action_wallpaper, "image"),
         Action("torch", R.string.action_torch, "flashlight"),

@@ -86,15 +86,18 @@ fun folderPreview(style: String, n: Int, firstBig: Boolean): List<Slot> {
         return listOf(Slot(0.5f, 0.42f, 0.56f)) +
             listOf(Slot(0.25f, 0.82f, 0.26f), Slot(0.5f, 0.82f, 0.26f), Slot(0.75f, 0.82f, 0.26f)).take(n - 1)
     return when (style) {
-        // The rows in use sit in the middle and a short last row is centred, as in the 2×2 preview (L4-08).
-        "grid3" -> {
-            val shown = minOf(n, MAX_FOLDER_PREVIEW)
-            val rows = (shown + 2) / 3
-            List(shown) { i ->
-                val inRow = if (i / 3 == rows - 1) shown - (rows - 1) * 3 else 3
-                Slot(0.5f + 0.26f * (i % 3 - (inRow - 1) / 2f), 0.5f + 0.26f * (i / 3 - (rows - 1) / 2f), 0.24f)
+        // For 4 or fewer icons, scale up to the 2×2 preview so small folders don't leave empty 3×3 columns (#274).
+        // For 5+, rows sit in the middle and a short last row is centred (L4-08).
+        "grid3" ->
+            if (n <= 4) folderPreview("grid", n, false)
+            else {
+                val shown = minOf(n, MAX_FOLDER_PREVIEW)
+                val rows = (shown + 2) / 3
+                List(shown) { i ->
+                    val inRow = if (i / 3 == rows - 1) shown - (rows - 1) * 3 else 3
+                    Slot(0.5f + 0.26f * (i % 3 - (inRow - 1) / 2f), 0.5f + 0.26f * (i / 3 - (rows - 1) / 2f), 0.24f)
+                }
             }
-        }
         "stack" -> List(minOf(n, 3)) { Slot(0.42f + 0.08f * it, 0.42f + 0.08f * it, 0.56f) }
         "line" -> List(minOf(n, 3)) { Slot(0.2f + 0.3f * it, 0.5f, 0.28f) }
         "fan" ->

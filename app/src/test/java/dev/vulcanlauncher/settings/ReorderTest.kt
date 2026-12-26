@@ -13,6 +13,7 @@ import dev.vulcanlauncher.home.reorderWithin
 import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.Item
+import dev.vulcanlauncher.model.allAtAfter
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -53,6 +54,27 @@ class ReorderTest {
                 Group("B", GroupType.TAB, emptyList()),
             )
         assertEquals(listOf("B", "F", "A"), withTabOrder(g, listOf("B", "A")).map { it.name })
+    }
+
+    @Test
+    fun allAppsTabMovesAmongTabs() {
+        val tabs = listOf("A", "B", "C")
+        // Default: All apps first, then Work, then user tabs.
+        assertEquals(listOf(ALL_SLOT, WORK_SLOT, "A", "B", "C"), withBuiltInTabs(tabs, 0, 0))
+        // Without Work visible: drag A above All apps -> A leads, All apps moves after A.
+        val (t1, all1, work1) = moveBuiltInTabs(tabs, 0, 0, hasWork = false, from = 1, to = 0)
+        assertEquals(listOf("A", "B", "C"), t1)
+        assertEquals(listOf("A", ALL_SLOT, "B", "C"), withBuiltInTabs(t1, all1, work1).filter { it != WORK_SLOT })
+        // Drag All apps back to top -> allAt resets cleanly to 0.
+        val (t2, all2, work2) = moveBuiltInTabs(t1, all1, work1, hasWork = false, from = 1, to = 0)
+        assertEquals(0, all2)
+        assertEquals(listOf(ALL_SLOT, "A", "B", "C"), withBuiltInTabs(t2, all2, work2).filter { it != WORK_SLOT })
+        // With Work visible: drag Work before All apps -> Work leads.
+        val (t3, all3, work3) = moveBuiltInTabs(tabs, 0, 0, hasWork = true, from = 1, to = 0)
+        assertEquals(listOf(WORK_SLOT, ALL_SLOT, "A", "B", "C"), withBuiltInTabs(t3, all3, work3))
+        // Deleting a tab before All apps pulls allAt forward cleanly.
+        assertEquals(1, allAtAfter(listOf("A", "B", "C"), listOf("B", "C"), allAt = 2, workAt = 0))
+        assertEquals(2, allAtAfter(listOf("A", "B", "C"), listOf("A", "C"), allAt = 2, workAt = 0))
     }
 
     @Test

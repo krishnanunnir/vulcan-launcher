@@ -53,6 +53,7 @@ import dev.vulcanlauncher.model.Section
 import dev.vulcanlauncher.model.SortKey
 import dev.vulcanlauncher.model.Surface
 import dev.vulcanlauncher.model.TABS_GROUP
+import dev.vulcanlauncher.model.allAt
 import dev.vulcanlauncher.model.allTabColor
 import dev.vulcanlauncher.model.allTabName
 import dev.vulcanlauncher.model.dockIndex
@@ -79,6 +80,7 @@ import dev.vulcanlauncher.model.tabApps
 import dev.vulcanlauncher.model.tabFolders
 import dev.vulcanlauncher.model.workAt
 import dev.vulcanlauncher.model.workTabShown
+import dev.vulcanlauncher.settings.ALL_SLOT
 import dev.vulcanlauncher.settings.WORK_SLOT
 import dev.vulcanlauncher.settings.arrangeTab
 import dev.vulcanlauncher.settings.chooseFavourites
@@ -88,7 +90,7 @@ import dev.vulcanlauncher.settings.editGroup
 import dev.vulcanlauncher.settings.hideAppsMenu
 import dev.vulcanlauncher.settings.saveGroups
 import dev.vulcanlauncher.settings.sortDrawerFolder
-import dev.vulcanlauncher.settings.withWorkSlot
+import dev.vulcanlauncher.settings.withBuiltInTabs
 import dev.vulcanlauncher.showSettings
 import dev.vulcanlauncher.ui.attachImeBottomAnimation
 import dev.vulcanlauncher.ui.divider
@@ -462,6 +464,8 @@ class Drawer(private val a: MainActivity) {
     private val showBadges = badgeStyle.style.shows
     private var entries = listOf<Entry>()
     private var tab = ""
+    private var tabInitialized = false
+    private var defaultTab = ""
     private var showHidden = false
     private var found: DrawerSearch? = null
 
@@ -1310,7 +1314,7 @@ class Drawer(private val a: MainActivity) {
      * (#111).
      */
     private fun forgetPosition() {
-        tab = homeTab
+        tab = defaultTab
         if (style == DrawerStyle.PAGES) {
             pager.snapTo(0, animate = false)
             pageIndicator?.position = 0f
@@ -1352,6 +1356,7 @@ class Drawer(private val a: MainActivity) {
     fun showTab(targetTab: String) {
         restoreScroll = -1
         tab = targetTab
+        tabInitialized = true
         search.setText("")
         prepare()
         if (tab != targetTab) {
@@ -1570,19 +1575,38 @@ class Drawer(private val a: MainActivity) {
         val workTab = a.workTabShown() && work.isNotEmpty()
         private val private = snapshot.values.filter { spaces.isPrivate(it) }.map { it.key }.toSet()
         val privateTab = spaces.privateTabShown
-        // All apps can be hidden while there's a tab to show instead; its folders then show on that tab.
-        val homeTab =
-            groups.firstOrNull { it.type == GroupType.TAB }?.takeIf { a.store.data.getBoolean(ALL_HIDDEN, false) }?.name
-                ?: ""
+        val allShown = !a.store.data.getBoolean(ALL_HIDDEN, false) || groups.none { it.type == GroupType.TAB }
+        // All apps can be hidden while there's a tab to show instead; unassigned folders then show on that tab.
+        val homeTab = if (allShown) "" else groups.firstOrNull { it.type == GroupType.TAB }?.name ?: ""
         private val keepInAll = a.looks.on("keepInAll")
         private val keys = snapshot.keys.toList()
+        /** Full visible tab order in bar sequence, including All apps, Private, Work, and custom tabs (#261). */
         val tabOrder: List<String> by
             lazy(LazyThreadSafetyMode.NONE) {
                 val shownTabs = groups.filter { it.type == GroupType.TAB }.map { it.name }.toSet()
-                withWorkSlot(allGroups.filter { it.type == GroupType.TAB }.map { it.name }, a.store.data.workAt())
-                    .filter { if (it == WORK_SLOT) workTab else it in shownTabs }
-                    .map { if (it == WORK_SLOT) "work" else it }
+                val base =
+                    withBuiltInTabs(
+                            allGroups.filter { it.type == GroupType.TAB }.map { it.name },
+                            a.store.data.allAt(),
+                            a.store.data.workAt(),
+                        )
+                        .flatMap { slot ->
+                            when (slot) {
+                                ALL_SLOT ->
+                                    listOfNotNull(
+                                        "".takeIf { allShown },
+                                        "private".takeIf { allShown && privateTab },
+                                    )
+                                WORK_SLOT -> listOfNotNull("work".takeIf { workTab })
+                                else -> listOfNotNull(slot.takeIf { it in shownTabs })
+                            }
+                        }
+                base + listOfNotNull("private".takeIf { !allShown && privateTab })
             }
+        /** First visible tab in the bar: opened by default when the drawer opens (#261). */
+        val defaultTab: String
+            get() = tabOrder.firstOrNull() ?: homeTab
+
         val frequentList: List<App> by
             lazy(LazyThreadSafetyMode.NONE) {
                 if (a.looks.str("frequent") == "off") emptyList()
@@ -1658,7 +1682,7 @@ class Drawer(private val a: MainActivity) {
                 tabApps(keys, groups, t, unlisted, keepInAll, work, workTab, private, homeTab).mapNotNull { k ->
                     snapshot[k]?.let { Entry.AppE(it) to ranked(k, ranks) }
                 }
-            val visibleTabs = tabOrder.toSet()
+            val visibleTabs = tabOrder.filter { it.isNotEmpty() && it != "private" }.toSet()
             val folders =
                 if (t == "private") emptyList()
                 else
@@ -1706,16 +1730,21 @@ class Drawer(private val a: MainActivity) {
                 }
         val groups = lists.groups
         homeTab = lists.homeTab
+        defaultTab = lists.defaultTab
+        if (!tabInitialized) {
+            tab = defaultTab
+            tabInitialized = true
+        }
         if (
             tab == "work" && !lists.workTab ||
                 tab == "private" && !lists.privateTab ||
-                tab == "" && homeTab != "" ||
+                tab == "" && !lists.allShown ||
                 tab.isNotEmpty() &&
                     tab != "work" &&
                     tab != "private" &&
                     groups.none { it.name == tab && it.type == GroupType.TAB }
         )
-            tab = homeTab
+            tab = defaultTab
         entries =
             if (q.isNotEmpty()) {
                 val s = searcher()
@@ -1802,8 +1831,8 @@ class Drawer(private val a: MainActivity) {
         index.visibility = if (q.isEmpty() && entries.size > cols * rows) View.VISIBLE else View.GONE
         empty.text = a.getString(R.string.no_apps_match, q)
         empty.visibility = if (q.isNotEmpty() && entries.none { it !is Entry.WebE }) View.VISIBLE else View.GONE
-        // The user's tabs with Work at its place among them, hidden tabs counted so hiding one doesn't move Work.
-        buildTabs(groups, lists.tabOrder, lists.privateTab, q.isEmpty())
+        // All visible tabs in bar order, including All apps, Private, Work, and custom tabs (#261).
+        buildTabs(groups, lists.tabOrder, q.isEmpty())
         // Locked, the centred lock takes over; the bar (state, install, lock) is for the open space.
         val locked = a.repo.spaces.privateLocked
         if (q.isEmpty() && tab == "private" && locked) ensurePrivateLockedView().visibility = View.VISIBLE
@@ -1935,7 +1964,7 @@ class Drawer(private val a: MainActivity) {
         // The chip and the tick come as the finger lets go, not after the slide: switching fast felt laggy (#97).
         if (landed != null) {
             tab = landed
-            cachedLists?.let { buildTabs(it.groups, it.tabOrder, it.privateTab, search.text.isBlank()) }
+            cachedLists?.let { buildTabs(it.groups, it.tabOrder, search.text.isBlank()) }
             root.tick()
         }
         val alive = a.lifetime.token()
@@ -1969,18 +1998,23 @@ class Drawer(private val a: MainActivity) {
         animation.start()
     }
 
-    /** [order]: the tab keys after All apps and Private, "work" among the user's tab names. */
-    private fun buildTabs(groups: List<Group>, order: List<String>, privateTab: Boolean, show: Boolean) {
+    /** [order]: all visible tab keys in bar order ("", "private", "work", and user tab names). */
+    private fun buildTabs(groups: List<Group>, order: List<String>, show: Boolean) {
         if (!show) {
             if (tabScroll.visibility != View.GONE) tabScroll.visibility = View.GONE
             if (tabKeys.isNotEmpty()) tabKeys = emptyList()
             return
         }
         tabs.removeAllViews()
-        val names =
-            (if (homeTab == "") listOf("" to a.allTabName()) else emptyList()) +
-                (if (privateTab) listOf("private" to a.getString(R.string.tab_private)) else emptyList()) +
-                order.map { it to if (it == "work") a.getString(R.string.tab_work) else it }
+        val names = order.map { key ->
+            key to
+                when (key) {
+                    "" -> a.allTabName()
+                    "private" -> a.getString(R.string.tab_private)
+                    "work" -> a.getString(R.string.tab_work)
+                    else -> key
+                }
+        }
         tabScroll.visibility = if (names.size > 1 && !tabBarOff) View.VISIBLE else View.GONE
         tabKeys = if (names.size > 1) names.map { it.first } else emptyList()
         if (tabBarOff) return
