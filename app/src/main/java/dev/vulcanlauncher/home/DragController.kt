@@ -576,6 +576,8 @@ class DragController(private val a: MainActivity) {
         setHomeState(HomeState.NORMAL)
         src.alpha = 1f
         val moved = dragMoved
+        // Successful cell drops already mounted the result. Remove targets and cancellations still need cleanup.
+        val rendered = dropped
         val payload = dragPayload
         // Posted: adding or removing views while ENDED is still being dispatched throws
         // ConcurrentModificationException in ViewGroup.dispatchDragEvent.
@@ -584,7 +586,7 @@ class DragController(private val a: MainActivity) {
             if (!moved && src.isAttachedToWindow) {
                 if (a.homeMenus.menu == null) a.homeMenus.showPopup(src, payload)
             } else {
-                a.render()
+                if (!rendered) a.render()
                 settleDragPages()
             }
         }

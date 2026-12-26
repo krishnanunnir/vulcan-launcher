@@ -167,12 +167,14 @@ class WidgetFlow(private val a: MainActivity) {
         }
         // Android 17 refuses a launcher's widget colours (see HomeMenus' Color).
         if (Build.VERSION.SDK_INT < 31 || Build.VERSION.SDK_INT > 36 || (tints[id] ?: "") == tint) return
-        tints[id] = tint
         val seed = runCatching { Color.parseColor(tint) }.getOrNull()
         // Android writes the colours as a small overlay file, and only from the main thread.
         val policy = android.os.StrictMode.allowThreadDiskWrites()
         try {
             if (seed != null) hv.setColorResources(seedWidgetColors(seed)) else hv.resetColorResources()
+            tints[id] = tint
+        } catch (e: RuntimeException) {
+            android.util.Log.w("Vulcan", "Widget $id rejected colours", e)
         } finally {
             android.os.StrictMode.setThreadPolicy(policy)
         }
@@ -186,9 +188,13 @@ class WidgetFlow(private val a: MainActivity) {
         val h = ((hv.height - hv.paddingTop - hv.paddingBottom + d.top + d.bottom) / a.dp).toInt()
         if (w <= 0 || h <= 0) return
         // Android 12+: the size list, which widgets with a layout per size choose from (the old call sends none).
-        if (android.os.Build.VERSION.SDK_INT >= 31)
-            hv.updateAppWidgetSize(android.os.Bundle(), listOf(android.util.SizeF(w.toFloat(), h.toFloat())))
-        else hv.updateAppWidgetSize(null, w, h, w, h)
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 31)
+                hv.updateAppWidgetSize(android.os.Bundle(), listOf(android.util.SizeF(w.toFloat(), h.toFloat())))
+            else hv.updateAppWidgetSize(null, w, h, w, h)
+        } catch (e: RuntimeException) {
+            android.util.Log.w("Vulcan", "Widget ${hv.appWidgetId} rejected size", e)
+        }
     }
 
     /**
@@ -1075,6 +1081,63 @@ private class WidgetClickContext(base: Context) : android.content.ContextWrapper
  * overwrite the host view's outlineProvider without changing bounds.
  */
 class WidgetHostView(context: Context) : AppWidgetHostView(context) {
+    // RemoteViews can fail long after inflation. Keep Android's content attached for the next reapply.
+    private var fallback: View? = null
+
+    private fun failed(e: RuntimeException) {
+        if (fallback != null) return
+        android.util.Log.w("Vulcan", "Cannot display widget $appWidgetId", e)
+        val error = getErrorView()
+        fallback = error
+        // Never change the child list during traversal. A newer provider update may win this race.
+        post {
+            if (fallback === error) {
+                for (i in 0 until childCount) getChildAt(i).visibility = GONE
+                addView(error)
+            }
+        }
+    }
+
+    override fun updateAppWidget(views: android.widget.RemoteViews?) {
+        fallback?.let {
+            fallback = null
+            removeView(it)
+            for (i in 0 until childCount) getChildAt(i).visibility = VISIBLE
+        }
+        try {
+            super.updateAppWidget(views)
+        } catch (e: RuntimeException) {
+            failed(e)
+        }
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        try {
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        } catch (e: RuntimeException) {
+            failed(e)
+            setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.getSize(heightMeasureSpec))
+        }
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        try {
+            super.onLayout(changed, left, top, right, bottom)
+        } catch (e: RuntimeException) {
+            failed(e)
+        }
+    }
+
+    override fun dispatchDraw(canvas: android.graphics.Canvas) {
+        val save = canvas.saveCount
+        try {
+            super.dispatchDraw(canvas)
+        } catch (e: RuntimeException) {
+            canvas.restoreToCount(save)
+            failed(e)
+        }
+    }
+
     var pad: Rect? = null
     private var lockedOutline: android.view.ViewOutlineProvider? = null
 

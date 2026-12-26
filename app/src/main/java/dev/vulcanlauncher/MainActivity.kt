@@ -881,16 +881,19 @@ class MainActivity : VulcanActivity() {
     ) {
         loadItems(prefetchedApps, forceIcons = forceIcons)
         val startPage = (initialPage ?: pageLayout.defaultPage).coerceIn(0, pageLayout.pages - 1)
-        // Warm only the visible start page and dock page 0 icons (reversed so worker and forward render() don't
+        val startDock = defaultDockPage()
+        // Warm only the visible start page and selected dock icons (reversed so worker and forward render() don't
         // collide on the same first items, plus folder previews) while window styling and views build (~8 ms).
         val visibleApps =
             items
                 .asSequence()
-                .filter { it.page == startPage || (isDock(it.page) && dockIndex(it.page) == 0) }
+                .filter { it.page == startPage || (isDock(it.page) && dockIndex(it.page) == startDock) }
                 .flatMap { item ->
                     when {
                         item.folder && item.icon.isEmpty() ->
-                            item.children.asSequence().take(6).filter { it.isApp && it.icon.isEmpty() }
+                            item.children.asSequence().take(dev.vulcanlauncher.home.MAX_FOLDER_PREVIEW).filter {
+                                it.isApp && it.icon.isEmpty()
+                            }
                         item.folder && item.icon == "first" ->
                             item.children.asSequence().take(1).filter { it.isApp && it.icon.isEmpty() }
                         item.isApp && item.icon.isEmpty() -> sequenceOf(item)
