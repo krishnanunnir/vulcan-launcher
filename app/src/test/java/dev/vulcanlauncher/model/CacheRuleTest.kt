@@ -27,6 +27,8 @@ class CacheRuleTest {
             "drawer/Drawer.kt:bound" to "view-local: which app a recycled cell shows now (weak keys)",
             "drawer/DrawerSearch.kt:installedCache" to
                 "whether a messenger or engine app is installed, by package; cleared once per drawer opening",
+            "drawer/DrawerSearch.kt:shortcutIcons" to
+                "a shortcut's rendered search icon, by profile/pkg/id/px; cleared once per drawer opening",
             "home/Badges.kt:icons" to
                 "a badge's face, by notification key and post time; dropped with the notification",
             // Disk icons and what draws them.

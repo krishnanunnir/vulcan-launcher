@@ -1628,9 +1628,9 @@ class Drawer(private val a: MainActivity) {
             // Apps, profiles, hidden apps, custom names and icons, the date (docs/ARCHITECTURE.md, Caches).
             a.repo.version,
             a.repo.apps,
-            a.store.data.all,
+            dev.vulcanlauncher.model.Store.dataRevision.get(),
             usage(),
-            a.looks.all(),
+            dev.vulcanlauncher.model.Store.looksRevision.get(),
             a.repo.spaces.privateUser,
             a.repo.spaces.privateLocked,
             showHidden,

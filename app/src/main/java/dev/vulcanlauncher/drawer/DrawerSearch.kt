@@ -293,8 +293,31 @@ private val SETTINGS_PAGES: List<SettingTarget> =
         ),
     )
 
-/** One worker for the whole process: a drawer is built again on every rebuild, and a thread each would outlive it. */
-private val searchWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
+/** Expiring single-thread worker for drawer search: reclaims its native thread stack after 10 s idle (#198). */
+private val searchWorker =
+    java.util.concurrent
+        .ThreadPoolExecutor(
+            1,
+            1,
+            10L,
+            java.util.concurrent.TimeUnit.SECONDS,
+            java.util.concurrent.LinkedBlockingQueue(),
+        ) { r ->
+            Thread(r, "vulcan-search").apply {
+                isDaemon = true
+                priority = Thread.NORM_PRIORITY - 1
+            }
+        }
+        .apply { allowCoreThreadTimeOut(true) }
+
+/** Coalescing window for slow off-thread search providers while typing multi-character queries. */
+private const val LATER_RICH_DELAY_MS = 48L
+
+/** Subsample factor for a [width]×[height] contact photo rendered inside a [targetPx] avatar, or 0 if invalid. */
+internal fun contactPhotoSampleSize(width: Int, height: Int, targetPx: Int): Int {
+    if (width <= 0 || height <= 0) return 0
+    return dev.vulcanlauncher.icons.sampleSize(minOf(width, height), targetPx.coerceAtLeast(1))
+}
 
 private val WHATSAPP_PKGS = listOf("com.whatsapp", "com.whatsapp.w4b")
 private val TELEGRAM_PKGS = listOf("org.telegram.messenger", "org.thunderdog.challegram")
@@ -325,10 +348,14 @@ fun installedBrowsers(pm: PackageManager): List<Pair<String, String>> {
 internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vulcanlauncher.ui.Palette) {
     /** Bumped on every query: work for an older one is skipped, and its results are dropped. */
     @Volatile private var asked = 0
+    private val uiHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var pendingLater: Runnable? = null
 
     /** Drops what [laterRich] has under way; the next results come from a new query. */
     fun cancel() {
         asked++
+        pendingLater?.let(uiHandler::removeCallbacks)
+        pendingLater = null
     }
 
     /** Installed-package checks for messenger and engine apps, reset on [forget]; read on the worker and UI thread. */
@@ -367,6 +394,8 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
         done: (List<RichHit.Row>, List<RichHit.Contact>, List<RichHit.Row>) -> Unit,
     ) {
         val mine = ++asked
+        pendingLater?.let(uiHandler::removeCallbacks)
+        pendingLater = null
         val scope = parsed.scope
         val q = parsed.query
         val browse = parsed.browseSection
@@ -374,18 +403,28 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
         val wantContacts = scope == SearchScope.ALL || scope == SearchScope.CONTACTS
         val wantCalendar = scope == SearchScope.ALL || scope == SearchScope.CALENDAR
         if (!wantShortcuts && !wantContacts && !wantCalendar) return
-        searchWorker.execute {
-            if (asked != mine) return@execute
-            val shortcuts =
-                if (wantShortcuts) runCatching { shortcutsRich(q, shown, iconPx, browse) }.getOrDefault(emptyList())
-                else emptyList()
-            if (asked != mine) return@execute
-            val contacts =
-                if (wantContacts) runCatching { contactsRich(q, browse) }.getOrDefault(emptyList()) else emptyList()
-            if (asked != mine) return@execute
-            val events =
-                if (wantCalendar) runCatching { eventsRich(q, browse) }.getOrDefault(emptyList()) else emptyList()
-            a.runOnUiThread { if (asked == mine) done(shortcuts, contacts, events) }
+        val dispatch = Runnable {
+            pendingLater = null
+            if (asked != mine) return@Runnable
+            searchWorker.execute {
+                if (asked != mine) return@execute
+                val shortcuts =
+                    if (wantShortcuts) runCatching { shortcutsRich(q, shown, iconPx, browse) }.getOrDefault(emptyList())
+                    else emptyList()
+                if (asked != mine) return@execute
+                val contacts =
+                    if (wantContacts) runCatching { contactsRich(q, browse) }.getOrDefault(emptyList()) else emptyList()
+                if (asked != mine) return@execute
+                val events =
+                    if (wantCalendar) runCatching { eventsRich(q, browse) }.getOrDefault(emptyList()) else emptyList()
+                a.runOnUiThread { if (asked == mine) done(shortcuts, contacts, events) }
+            }
+        }
+        if (!browse && q.isNotEmpty()) {
+            pendingLater = dispatch
+            uiHandler.postDelayed(dispatch, LATER_RICH_DELAY_MS)
+        } else {
+            dispatch.run()
         }
     }
 
@@ -1372,6 +1411,8 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
 
     /** Every app's shortcuts, read on the first search after the drawer opens and dropped when it closes. */
     @Volatile private var shortcuts: List<android.content.pm.ShortcutInfo>? = null
+    /** Rendered shortcut icons for the current drawer opening (`user/pkg/id@px`), cleared in [forget] on close. */
+    private val shortcutIcons = java.util.concurrent.ConcurrentHashMap<String, Drawable>()
     /** Bumped by [forget]: a read that was under way then is of the drawer's last opening, and isn't kept. */
     @Volatile private var opening = 0
 
@@ -1379,7 +1420,22 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
         cancel()
         opening++
         shortcuts = null
+        shortcutIcons.clear()
         installedCache.clear()
+    }
+
+    private fun cachedShortcutIcon(
+        s: android.content.pm.ShortcutInfo,
+        iconPx: Int,
+        openToken: Int,
+    ): Drawable {
+        val key = "${s.userHandle.hashCode()}/${s.`package`}/${s.id}@$iconPx"
+        shortcutIcons[key]?.let {
+            return it
+        }
+        val rendered = flatIcon(a, a.repo.shortcutIcon(s), iconPx)
+        if (opening == openToken && shortcutIcons.size < 32) shortcutIcons.putIfAbsent(key, rendered)
+        return shortcutIcons[key] ?: rendered
     }
 
     /** Up to 5 matching app shortcuts (up to 10 in Shortcuts scope), off the UI thread. */
@@ -1419,7 +1475,7 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                 category = HitCategory.SHORTCUT,
                 title = s.shortLabel?.toString().orEmpty(),
                 subtitle = appName,
-                icon = flatIcon(a, a.repo.shortcutIcon(s), iconPx),
+                icon = cachedShortcutIcon(s, iconPx, now),
                 onClick = { v -> a.startShortcut(s.`package`, s.id, s.userHandle, v) },
             )
         }
@@ -1583,8 +1639,16 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
 
     private fun photo(uri: String?) = uri?.let { p ->
         runCatching {
-            a.contentResolver.openInputStream(Uri.parse(p))!!.use {
-                BitmapFactory.decodeStream(it)?.let { b -> BitmapDrawable(a.resources, b) }
+            val parsed = Uri.parse(p)
+            val target = maxOf(1, (40 * a.dp).roundToInt())
+            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            a.contentResolver.openInputStream(parsed)?.use { BitmapFactory.decodeStream(it, null, opts) }
+            val sample = contactPhotoSampleSize(opts.outWidth, opts.outHeight, target)
+            if (sample <= 0) return@runCatching null
+            opts.inSampleSize = sample
+            opts.inJustDecodeBounds = false
+            a.contentResolver.openInputStream(parsed)?.use {
+                BitmapFactory.decodeStream(it, null, opts)?.let { b -> BitmapDrawable(a.resources, b) }
             }
         }
             .getOrNull()

@@ -552,6 +552,8 @@ class SavedEdit internal constructor(private val prefs: (String) -> SharedPrefer
             }
         }
         if ("layout" in editors) Store.layoutRevision.incrementAndGet()
+        if ("looks" in editors) Store.looksRevision.incrementAndGet()
+        if ("data" in editors) Store.dataRevision.incrementAndGet()
     }
 }
 
@@ -664,7 +666,7 @@ class Store(private val context: Context) {
 
     /** Changes whenever a launch is counted or an app kept out: the most used order and frequent row depend on it. */
     val usageState: Any?
-        get() = usage.getString("launches", null) to unsuggested()
+        get() = usage.getString("launches", null) to usage.getStringSet("unsuggested", null)
 
     // ---- Super Search config, nicknames, bookmarks, notes (backed up in `data`) and opt-in local history (`usage`)
     // ----
@@ -1146,6 +1148,12 @@ class Store(private val context: Context) {
         val FILES = listOf("layout", "looks", "data")
         /** Monotonic counter bumped whenever stored layout changes, so home knows if another activity wrote it. */
         val layoutRevision = java.util.concurrent.atomic.AtomicLong(0L)
+        /**
+         * Monotonic counter bumped whenever `looks` settings change, so caches skip cloning `SharedPreferences.all`.
+         */
+        val looksRevision = java.util.concurrent.atomic.AtomicLong(0L)
+        /** Monotonic counter bumped whenever `data` changes, so caches skip cloning `SharedPreferences.all`. */
+        val dataRevision = java.util.concurrent.atomic.AtomicLong(0L)
         /** Held while the backups are written into the backup folder, outside [SAVED_LOCK]. */
         private val FOLDER_LOCK = Any()
     }

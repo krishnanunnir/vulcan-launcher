@@ -325,4 +325,13 @@ class SearchTest {
         assertEquals("1 m = 0.001 km", convert("1,000 m in km", '.'))
         assertEquals("1 ton = 907.2 kg", convert("1 ton in kg"))
     }
+
+    @Test
+    fun contactPhotoSubsamplingBoundsAvatarDecode() {
+        assertEquals(0, dev.vulcanlauncher.drawer.contactPhotoSampleSize(0, 120, 120))
+        assertEquals(0, dev.vulcanlauncher.drawer.contactPhotoSampleSize(120, -1, 120))
+        assertEquals(1, dev.vulcanlauncher.drawer.contactPhotoSampleSize(96, 96, 120))
+        assertEquals(4, dev.vulcanlauncher.drawer.contactPhotoSampleSize(512, 512, 120))
+        assertEquals(16, dev.vulcanlauncher.drawer.contactPhotoSampleSize(2400, 3200, 120))
+    }
 }

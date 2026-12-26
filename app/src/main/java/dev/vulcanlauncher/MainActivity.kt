@@ -210,6 +210,12 @@ class MainActivity : VulcanActivity() {
                     }
                 }
                 .apply { allowCoreThreadTimeOut(true) }
+        private val wallpaperThread = android.os.HandlerThread("vulcan-wallpaper").apply { start() }
+        private val wallpaperWorker = android.os.Handler(wallpaperThread.looper)
+    }
+
+    internal fun runWallpaperTask(task: Runnable) {
+        wallpaperWorker.post(task)
     }
 
     override val home
@@ -1100,6 +1106,8 @@ class MainActivity : VulcanActivity() {
         mainHandler.removeCallbacks(notified)
         mainHandler.removeCallbacks(sweepWidgets)
         mainHandler.removeCallbacks(listenAgain)
+        window.decorView.removeCallbacks(checkHomeRole)
+        depth.watchWallpaper(false)
         homeMenus.torchWatch?.let {
             getSystemService(android.hardware.camera2.CameraManager::class.java).unregisterTorchCallback(it)
         }
@@ -1142,6 +1150,7 @@ class MainActivity : VulcanActivity() {
         }
         if ((overlay?.view as? NowPanel)?.isClosing == true) closeOverlay(animate = false)
         layoutLock.leftHome(rotating = isChangingConfigurations)
+        depth.watchWallpaper(false)
         chrome.leftHome()
         chrome.reconcile(snapAnimations = true)
         // An ordinary app switch keeps every icon, the icon pack and the drawer as they are, so coming back and opening
@@ -1203,7 +1212,9 @@ class MainActivity : VulcanActivity() {
     var resumed = false
         private set
 
-    private var coldResumed = false
+    private val checkHomeRole = Runnable {
+        if (!isDestroyed) (root as? HomeRoot)?.checkDefaultHome()
+    }
 
     override fun onResume() {
         super.onResume()
@@ -1213,16 +1224,14 @@ class MainActivity : VulcanActivity() {
         // A copy opened from another launcher before Vulcan became the default one.
         if (handOffToHome()) return
         handOffs.expire() // after onActivityResult, which a restarted home gets before this
-        val firstResume = !coldResumed
-        coldResumed = true
-        if (!firstResume) (root as? HomeRoot)?.checkDefaultHome()
         updateLocation()
         if (themeChanged()) rebuild()
         refreshWelcome()
         setClockHidden(true)
         depth.watchWallpaper(true)
         glance.update()
-        if (firstResume) window.decorView.post { if (!isDestroyed) (root as? HomeRoot)?.checkDefaultHome() }
+        window.decorView.removeCallbacks(checkHomeRole)
+        window.decorView.post(checkHomeRole)
         // PinActivity may have added an item while we were in the background or recreating; skip only when the stored
         // layout revision hasn't changed since we last loaded or saved it.
         if (loadedRevision != Store.layoutRevision.get()) reloadItems()
@@ -1277,7 +1286,6 @@ class MainActivity : VulcanActivity() {
         super.onPause()
         resumed = false
         setClockHidden(false)
-        depth.watchWallpaper(false)
         cutTouch()
     }
 
@@ -1977,20 +1985,31 @@ class MainActivity : VulcanActivity() {
         if (hasFlag != barHidden) applyBar()
     }
 
-    private var wallpaperPages = -1
-    private val wallpaperManager by lazy(LazyThreadSafetyMode.NONE) { WallpaperManager.getInstance(this) }
+    @Volatile private var wallpaperPages = -1
+    private val wallpaperManager by lazy(LazyThreadSafetyMode.NONE) { WallpaperManager.getInstance(applicationContext) }
+
+    private data class WallpaperReq(val token: android.os.IBinder, val pages: Int, val offset: Float)
+
+    private val pendingWallpaper = java.util.concurrent.atomic.AtomicReference<WallpaperReq?>(null)
+    private val sendWallpaper = Runnable {
+        val req = pendingWallpaper.getAndSet(null) ?: return@Runnable
+        val wm = wallpaperManager
+        // As Launcher3: the steps change only with the page count, so they're set then rather than every scroll frame.
+        if (req.pages != wallpaperPages) {
+            runCatching { wm.setWallpaperOffsetSteps(wallpaperStep(req.pages), 1f) }
+            wallpaperPages = req.pages
+        }
+        runCatching { wm.setWallpaperOffsets(req.token, req.offset, 0.5f) }
+    }
 
     private fun wallpaperScroll(pos: Float) {
         val n = pageLayout.pages
         val token = window.decorView.windowToken ?: return
-        val wm = wallpaperManager
-        // As Launcher3: the steps change only with the page count, so they're set then rather than every scroll frame.
-        if (n != wallpaperPages) {
-            wm.setWallpaperOffsetSteps(wallpaperStep(n), 1f)
-            wallpaperPages = n
-        }
         val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        wm.setWallpaperOffsets(token, wallpaperOffset(pos, n, looks.str("wallpaperScroll"), rtl), 0.5f)
+        val offset = wallpaperOffset(pos, n, looks.str("wallpaperScroll"), rtl)
+        if (pendingWallpaper.getAndSet(WallpaperReq(token, n, offset)) == null) {
+            wallpaperWorker.post(sendWallpaper)
+        }
     }
 
     /**

@@ -798,6 +798,8 @@ class AppRepo(
 
     @Volatile private var warmSeq = 0
     @Volatile private var warmNeeded: (() -> Boolean)? = null
+    @Volatile private var warmedGen = -1L
+    @Volatile private var warmedApps: Map<String, App>? = null
 
     /** The list or the icons held changed under a [warm] pass, which stops it: start it again, from any thread. */
     private fun rewarm() {
@@ -815,6 +817,7 @@ class AppRepo(
         warmNeeded = stillNeeded
         val gen = generation
         val list = apps
+        if (gen == warmedGen && list === warmedApps) return
         val seq = ++warmSeq
         val remaining = list.values.iterator()
         // Stop short of full: hardware row padding can make an allocation larger than its pixels, and a put past the
@@ -822,7 +825,15 @@ class AppRepo(
         val minBytes = icons.size * icons.size * 5
         fun active() = !destroyed && generation == gen && apps === list && warmSeq == seq && stillNeeded()
         fun next() {
-            if (!active() || !remaining.hasNext() || iconCache.maxSize() - iconCache.size() < minBytes) return
+            if (!active()) return
+            if (!remaining.hasNext()) {
+                if (list.keys.all(::isIconCached)) {
+                    warmedGen = gen
+                    warmedApps = list
+                }
+                return
+            }
+            if (iconCache.maxSize() - iconCache.size() < minBytes) return
             iconLoader.execute(
                 IconTask(ICON_PRIORITY_WARM, taskSeq.incrementAndGet()) {
                     if (!active()) return@IconTask
