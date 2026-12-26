@@ -173,6 +173,21 @@ fun menuX(left: Int, right: Int, w: Int, width: Int, margin: Int) =
     (if (left + w <= width - margin) left else right - w).coerceIn(margin, maxOf(margin, width - w - margin))
 
 /**
+ * A menu's top and height between [top] and [bottom]: above its anchor if it fits, else below, else on the roomier side
+ * cut to fit (it scrolls), so it never covers its anchor, as it did over the search bar with the keyboard up.
+ */
+fun menuY(anchorTop: Int, anchorBottom: Int, h: Int, top: Int, bottom: Int, margin: Int): Pair<Int, Int> {
+    val above = anchorTop - margin - top
+    val below = bottom - anchorBottom - margin
+    return when {
+        h <= above -> anchorTop - margin - h to h
+        h <= below -> anchorBottom + margin to h
+        above >= below -> top to above.coerceAtLeast(0)
+        else -> anchorBottom + margin to below.coerceAtLeast(0)
+    }
+}
+
+/**
  * Corner radius in dp for the Housing dock: a full pill for a single-row (or side-column) dock, or a 32 dp rounded
  * housing when the home search bar is stacked inside the dock box so outer icons and search bar corners never clip past
  * semicircular ends.
@@ -1393,8 +1408,14 @@ class MainActivity : VulcanActivity() {
         // Every resume, not only the first: a restyle or memory pressure may have emptied the cache since. Last, so a
         // rebuild above can't drop it with the views it replaced.
         afterLayout(root) { repo.warm { resumed } }
-        // Settings asked for from outside: App info, Vulcan's icon shortcut or a backup opened from another app.
+        // Settings or search asked for from outside: App info, icon shortcuts, backups, QS tile, Assistant or text
+        // share.
         EntryActivity.take()?.let { showSettings(it.page, opened = it.name, openedFile = it.file) }
+        EntryActivity.takeSearch()?.let { req ->
+            if (!welcoming) {
+                if (req.query.isNotEmpty()) drawer.searchFor(req.query) else drawer.show(true)
+            }
+        }
     }
 
     /** Takes [items] from the store, where PinActivity may have added something meanwhile ([editLayout] reads it). */
@@ -1544,6 +1565,12 @@ class MainActivity : VulcanActivity() {
             // The welcome (or an import's review) covers home: a panel opened now would sit over it, and Back would
             // step the hidden welcome.
             welcoming -> {}
+            // A search asked for from outside (tile, assistant, shared text) opens the drawer in onResume: only close
+            // what would sit over it.
+            EntryActivity.hasPendingSearch() -> {
+                if (homeMenus.menu != null) homeMenus.closeMenu()
+                if (overlay != null) closeOverlay()
+            }
             homeMenus.menu != null -> homeMenus.closeMenu()
             overlay != null -> closeOverlay()
             drawerOrNull?.visible == true -> drawerOrNull?.hide()

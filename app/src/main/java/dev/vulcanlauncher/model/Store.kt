@@ -666,6 +666,42 @@ class Store(private val context: Context) {
     val usageState: Any?
         get() = usage.getString("launches", null) to unsuggested()
 
+    // ---- Super Search config, nicknames, bookmarks, notes (backed up in `data`) and opt-in local history (`usage`)
+    // ----
+
+    fun searchConfig(): SearchConfig = searchConfigFromJson(data.getString(SEARCH_CONFIG_KEY, null))
+
+    fun saveSearchConfig(config: SearchConfig) = edit { data.putString(SEARCH_CONFIG_KEY, searchConfigToJson(config)) }
+
+    fun nicknames(): List<NicknameEntry> = nicknamesFromJson(data.getString(SEARCH_NICKNAMES_KEY, null))
+
+    fun saveNicknames(entries: List<NicknameEntry>) = edit {
+        data.putString(SEARCH_NICKNAMES_KEY, nicknamesToJson(entries))
+    }
+
+    fun bookmarks(): List<BookmarkItem> = bookmarksFromJson(data.getString(SEARCH_BOOKMARKS_KEY, null))
+
+    fun saveBookmarks(items: List<BookmarkItem>) = edit { data.putString(SEARCH_BOOKMARKS_KEY, bookmarksToJson(items)) }
+
+    fun notes(): List<NoteItem> = notesFromJson(data.getString(SEARCH_NOTES_KEY, null))
+
+    fun saveNotes(items: List<NoteItem>) = edit { data.putString(SEARCH_NOTES_KEY, notesToJson(items)) }
+
+    fun searchCommands(): List<SearchCommand> = commandsFromJson(data.getString(SEARCH_COMMANDS_KEY, null))
+
+    fun saveSearchCommands(items: List<SearchCommand>) = edit {
+        data.putString(SEARCH_COMMANDS_KEY, commandsToJson(items))
+    }
+
+    /** Local-only search history (in `usage`, never exported to backups unless explicitly copied). */
+    fun searchHistory(): List<SearchHistoryEntry> = historyFromJson(usage.getString(SEARCH_HISTORY_KEY, null))
+
+    fun saveSearchHistory(entries: List<SearchHistoryEntry>) = edit {
+        usage.putString(SEARCH_HISTORY_KEY, historyToJson(entries))
+    }
+
+    fun clearSearchHistory() = edit { usage.remove(SEARCH_HISTORY_KEY) }
+
     /** Nothing saved yet: first run, or after a reset. */
     val isNew
         get() = !prefs.contains("items")
@@ -1280,9 +1316,29 @@ val PASSING_STATE =
 /** Legacy v0.35 Vulcan Card keys ignored on export and restore now that Cards live in a separate app. */
 private val LEGACY_CARD_DATA_KEYS = setOf("cards", "cardParams", "cardState")
 
+const val SEARCH_CONFIG_KEY = "searchConfig"
+const val SEARCH_NICKNAMES_KEY = "searchNicknames"
+const val SEARCH_BOOKMARKS_KEY = "searchBookmarks"
+const val SEARCH_NOTES_KEY = "searchNotes"
+const val SEARCH_HISTORY_KEY = "searchHistory"
+
 /** data keys whose stored string value is JSON (not plain user text like allTabName). */
 private val JSON_DATA_KEYS =
-    setOf("hidden", "favourites", "groups", "custom", "launches", "unsuggested", "drawerOrder", "nowCustom")
+    setOf(
+        "hidden",
+        "favourites",
+        "groups",
+        "custom",
+        "launches",
+        "unsuggested",
+        "drawerOrder",
+        "nowCustom",
+        SEARCH_CONFIG_KEY,
+        SEARCH_NICKNAMES_KEY,
+        SEARCH_BOOKMARKS_KEY,
+        SEARCH_NOTES_KEY,
+        SEARCH_COMMANDS_KEY,
+    )
 
 /** data keys read with getBoolean, which throws on text: on every start, for a hand-edited "hideWorkTab": "on". */
 val DATA_FLAGS =

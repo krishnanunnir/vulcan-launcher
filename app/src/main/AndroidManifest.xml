@@ -60,13 +60,30 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="market" />
         </intent>
-        <!-- Maps and video apps, offered by drawer search with "Offer a web search" (DrawerSearch.elsewhereHits). -->
+        <!-- Browsers, maps, video, music, store and messaging apps used by drawer search hand-offs. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="geo" />
         </intent>
         <package android:name="com.google.android.youtube" />
         <package android:name="app.revanced.android.youtube" />
+        <package android:name="com.github.libretube" />
+        <package android:name="org.schabi.newpipe" />
+        <package android:name="com.spotify.music" />
+        <package android:name="org.fdroid.fdroid" />
+        <package android:name="org.fdroid.basic" />
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+        <package android:name="org.telegram.messenger" />
+        <package android:name="org.thunderdog.challegram" />
+        <package android:name="org.thoughtcrime.securesms" />
+        <package android:name="com.google.android.apps.meetings" />
+        <package android:name="com.google.android.apps.tachyon" />
     </queries>
 
     <application
@@ -97,9 +114,10 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
-        <!-- The ways in from outside: the settings button on Android's App info page, the icon shortcuts, and a
-             backup opened or shared from another app. Shows nothing; ignores what it's sent past the one content: URI,
-             and only brings home up with a request of its own, so settings stays unexported. -->
+        <!-- The ways in from outside: the settings button on Android's App info page, the icon shortcuts, a backup
+             opened or shared from another app, and text to search (selected or shared text, the assistant, the Quick
+             Settings tile). Shows nothing; reads only the one content: URI or up to 200 characters of text, and only
+             brings home up with a request of its own, so settings stays unexported and nothing runs without a tap. -->
         <activity
             android:name=".EntryActivity"
             android:exported="true"
@@ -116,6 +134,16 @@
                 <data android:mimeType="application/json" />
                 <data android:mimeType="application/zip" />
                 <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+            <intent-filter android:label="@string/search_in_vulcan">
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
 
@@ -185,6 +213,18 @@
                 <action android:name="android.accessibilityservice.AccessibilityService" />
             </intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/action_service" />
+        </service>
+
+        <!-- Quick Settings tile: user-added in Android's Quick Settings shade to launch Vulcan Search anywhere. -->
+        <service
+            android:name=".SearchTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_search"
+            android:label="@string/search_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
         </service>
     </application>
 </manifest>
