@@ -746,6 +746,28 @@ class StoreTest {
         assertFalse(restoredKey("data", "cardState"))
     }
 
+    @Test
+    fun blankStoreRecoveryRestoresUnlessItemsExistOrUserReset() {
+        val backup =
+            readableBackup(
+                    mapOf("cols" to "6"),
+                    listOf(Item(0, 0, 0, pkg = "a", cls = "A")),
+                    1,
+                    emptyMap(),
+                    emptyList(),
+                ) {
+                    "s$it"
+                }
+                .toString()
+        val recovered = blankStoreRecovery(hasItems = false, userReset = false, backups = sequenceOf("", backup))
+        assertTrue(recovered != null && "layout" in recovered && recovered["looks"]?.get("cols") == "6")
+        assertEquals(null, blankStoreRecovery(hasItems = true, userReset = false, backups = sequenceOf(backup)))
+        assertEquals(null, blankStoreRecovery(hasItems = false, userReset = true, backups = sequenceOf(backup)))
+        assertEquals(null, blankStoreRecovery(hasItems = false, userReset = false, backups = sequenceOf("", "{bad")))
+        assertTrue(USER_RESET in PASSING_STATE)
+        assertFalse(restoredKey("data", USER_RESET))
+    }
+
     // ---- Saved state has one write path (editSaved) ----
 
     @Test

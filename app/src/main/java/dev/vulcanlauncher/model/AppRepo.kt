@@ -647,23 +647,21 @@ class AppRepo(
     private fun rebindStoredData(appeared: Set<String>) {
         val groups = store.groups()
         val (nextGroups, groupsChanged) = rebindGroups(groups, ::resolveKey)
-        if (groupsChanged) store.edit { data.putString("groups", groupsToJson(nextGroups)) }
         val hiddenResolve: (String) -> String? = { k -> resolveKey(k)?.takeIf { it == k || it in appeared } }
+        val listUpdates = LinkedHashMap<String, List<String>>()
         for (listKey in listOf("hidden", "favourites", "drawerOrder")) {
             val current = store.strings(listKey).toList()
             val (next, changed) = rebindKeys(current, if (listKey == "hidden") hiddenResolve else ::resolveKey)
-            if (changed) store.putStrings(listKey, next)
+            if (changed) listUpdates[listKey] = next
         }
         val customKeys = customs.keys().asSequence().toSet()
         val customMoves = rebindKeyMap(customKeys, ::resolveKey)
-        if (customMoves.isNotEmpty()) {
-            val nextCustom = JSONObject(customs.toString())
-            for ((oldKey, newKey) in customMoves) {
-                nextCustom.put(newKey, nextCustom.remove(oldKey))
-            }
-            customs = nextCustom
-            store.putObj("custom", nextCustom)
-        }
+        val nextCustom =
+            if (customMoves.isNotEmpty()) {
+                JSONObject(customs.toString()).also { o ->
+                    for ((oldKey, newKey) in customMoves) o.put(newKey, o.remove(oldKey))
+                }
+            } else null
         val launches = store.launches()
         val launchKeys = launches.keys().asSequence().toSet()
         var launchesChanged = false
@@ -675,7 +673,39 @@ class AppRepo(
             if (count > 0) launches.put(r, launches.optInt(r) + count)
             launchesChanged = true
         }
-        if (launchesChanged) store.saveLaunches(launches)
+        val unsuggested = store.unsuggested().toList()
+        val (nextUnsuggested, unsuggestedChanged) = rebindKeys(unsuggested, ::resolveKey)
+        val nowPinned = dev.vulcanlauncher.home.csv(store.data.getString(dev.vulcanlauncher.home.NOW_PINNED, null))
+        val (nextNowPinned, nowPinnedChanged) = rebindKeys(nowPinned, ::resolveKey)
+        val nowCustomRaw = store.data.getString(dev.vulcanlauncher.home.NOW_CUSTOM, null)
+        val nextNowCustom = nowCustomRaw?.let { raw ->
+            runCatching {
+                val cards = itemsFromJson(raw)
+                val (rebound, changed) = rebindItems(cards, ::resolveKey)
+                if (changed) itemsToJson(rebound) else null
+            }
+                .getOrNull()
+        }
+        if (
+            !groupsChanged &&
+                listUpdates.isEmpty() &&
+                nextCustom == null &&
+                !launchesChanged &&
+                !unsuggestedChanged &&
+                !nowPinnedChanged &&
+                nextNowCustom == null
+        )
+            return
+        if (nextCustom != null) customs = nextCustom
+        store.edit {
+            if (groupsChanged) data.putString("groups", groupsToJson(nextGroups))
+            listUpdates.forEach { (k, v) -> data.putString(k, org.json.JSONArray(v).toString()) }
+            if (nextCustom != null) data.putString("custom", nextCustom.toString())
+            if (launchesChanged) usage.putString("launches", launches.toString())
+            if (unsuggestedChanged) usage.putStringSet("unsuggested", nextUnsuggested.toSet())
+            if (nowPinnedChanged) data.putString(dev.vulcanlauncher.home.NOW_PINNED, nextNowPinned.joinToString(","))
+            if (nextNowCustom != null) data.putString(dev.vulcanlauncher.home.NOW_CUSTOM, nextNowCustom)
+        }
     }
 
     /**

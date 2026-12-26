@@ -896,7 +896,7 @@ class HomeMenus(private val a: MainActivity) {
                             }
                                 .getOrNull()
                                 .orEmpty()
-                                .filter { it.exported }
+                                .filter { it.exported && it.isEnabled }
                             // An activity without a label of its own shows the app's ("Settings" a hundred times): name
                             // it from its class.
                             val appLabel = acts.firstOrNull()?.applicationInfo?.loadLabel(a.packageManager)?.toString()

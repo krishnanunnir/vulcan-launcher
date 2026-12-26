@@ -527,6 +527,7 @@ class SavedEdit internal constructor(private val prefs: (String) -> SharedPrefer
     /** Saves [layout], its home positions in subgrid factor [sub]: the items, page count and default page together. */
     fun saveLayout(layout: PageLayout, sub: Int) {
         file("layout").apply { layoutFile(layout.items, sub, layout.pages, layout.defaultPage).forEach(::putString) }
+        if (current("data").contains(USER_RESET)) data.remove(USER_RESET)
         savedLayout = layout to sub
     }
 
@@ -604,8 +605,29 @@ class Store(private val context: Context) {
         }
 
     init {
+        recoverBlankStore()
         adoptLaunches()
         adoptPages()
+    }
+
+    /**
+     * If `layout.xml` was discarded by Android (truncated/corrupt) while automatic backups survive on disk, restore the
+     * newest valid automatic backup instead of treating the phone as a fresh install and overwriting with defaults.
+     * Skips recovery after an explicit [reset] ([USER_RESET]).
+     */
+    private fun recoverBlankStore() {
+        val files =
+            blankStoreRecovery(
+                hasItems = !isNew,
+                userReset = data.getBoolean(USER_RESET, false),
+                // fallback: a backup that can't be read is passed over for the next one
+                backups = autoBackups.asSequence().map { f -> runCatching { f.readText() }.getOrDefault("") },
+            ) ?: return
+        runCatching {
+            edit(sync = true) { restore(files, layoutReadable = true, ::widgetProvider, ::canAddWidget) }
+            android.util.Log.w("Vulcan", "store: recovered blank layout from auto-backup")
+        }
+            .onFailure { android.util.Log.w("Vulcan", "store: blank recovery failed", it) }
     }
 
     /**
@@ -1102,7 +1124,10 @@ class Store(private val context: Context) {
      * goes on without one: why is returned (null: backed up). Files beside the preferences go once it is committed.
      */
     fun reset(): Throwable? =
-        replace(backupRequired = false) { clearKeeping(FILES + "usage", KEPT_ON_RESET) }
+        replace(backupRequired = false) {
+                clearKeeping(FILES + "usage", KEPT_ON_RESET)
+                data.putBoolean(USER_RESET, true)
+            }
             .second
             .also { File(context.filesDir, "vulcan-cards.json").delete() }
 
@@ -1258,6 +1283,25 @@ val BACKUP_FOLDER_KEYS = setOf(BACKUP_FOLDER, BACKUP_FOLDER_NAME, BACKUP_FOLDER_
  * The readable backup document. [apps]: (label, package, activity) to profile serial of each installed app. [text]
  * reads a string resource: setting titles and value names are in the phone's language.
  */
+/** data key: set by [Store.reset] so blank-store recovery doesn't undo an intentional reset. */
+const val USER_RESET = "userReset"
+
+/**
+ * When `layout` lost its saved `"items"` (for instance after Android discarded a truncated XML file) and it wasn't an
+ * intentional [Store.reset] ([userReset]), returns the first readable backup's files so startup restores instead of
+ * wiping home with defaults.
+ */
+fun blankStoreRecovery(
+    hasItems: Boolean,
+    userReset: Boolean,
+    backups: Sequence<String>,
+): Map<String, Map<String, String>>? {
+    if (hasItems || userReset) return null
+    return backups.firstNotNullOfOrNull { raw ->
+        if (raw.isBlank()) null else decodeBackup(raw) { _, _ -> null }.value?.first?.takeIf { "layout" in it }
+    }
+}
+
 /** data keys that say where a welcome or a widget's setup stands: true of the moment, so they stay out of backups. */
 val PASSING_STATE =
     setOf(
@@ -1265,6 +1309,7 @@ val PASSING_STATE =
         "welcomeStep",
         "welcomeImport",
         "welcomePicks",
+        USER_RESET,
         dev.vulcanlauncher.home.HAND_OFF,
         // A widget's setup before 0.37.2 kept these; an install upgraded mid-setup may still hold them.
         "pendingWidget",
@@ -1286,7 +1331,16 @@ private val JSON_DATA_KEYS =
 
 /** data keys read with getBoolean, which throws on text: on every start, for a hand-edited "hideWorkTab": "on". */
 val DATA_FLAGS =
-    setOf(WELCOME, WELCOME_IMPORT, RESTORING_WIDGETS, REPIN_SHORTCUTS, ALL_HIDDEN, WORK_HIDDEN, "widgetToNow")
+    setOf(
+        WELCOME,
+        WELCOME_IMPORT,
+        RESTORING_WIDGETS,
+        REPIN_SHORTCUTS,
+        ALL_HIDDEN,
+        WORK_HIDDEN,
+        "widgetToNow",
+        USER_RESET,
+    )
 
 /** data key: 0-based default dock page returned to on Home press (#203). */
 const val DEFAULT_DOCK_PAGE = "defaultDockPage"
