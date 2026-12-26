@@ -33,7 +33,7 @@ fun drawnUnder(items: List<Item>, item: Item): Boolean? {
 
 /** [items] with [item] moved last, so it draws over the others ([front]), or first, under them. */
 fun restacked(items: List<Item>, item: Item, front: Boolean): List<Item> =
-    (items - item).let { if (front) it + item else listOf(item) + it }
+    if (item !in items) items else (items - item).let { if (front) it + item else listOf(item) + it }
 
 /**
  * A grid span set up for portrait, scaled to the screen's current length [now] along that axis ([portrait] is that
@@ -350,10 +350,13 @@ class CellLayout(context: Context, val cols: Int, val rows: Int, val page: Int, 
         return true
     }
 
-    /** The child covering cell ([x], [y]), if any. */
-    fun viewAt(x: Int, y: Int): View? =
-        (0 until childCount).map(::getChildAt).firstOrNull {
-            val p = it.layoutParams as CellParams
-            overlaps(x, y, 1, 1, p.x, p.y, p.w, p.h)
+    /** The top-most visible child covering cell ([x], [y]), skipping [ignore], if any. */
+    fun viewAt(x: Int, y: Int, ignore: View? = null): View? =
+        (childCount - 1 downTo 0).map(::getChildAt).firstOrNull {
+            if (it === ignore || it.visibility != View.VISIBLE) false
+            else {
+                val p = it.layoutParams as CellParams
+                overlaps(x, y, 1, 1, p.x, p.y, p.w, p.h)
+            }
         }
 }

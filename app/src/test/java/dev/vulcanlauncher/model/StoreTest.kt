@@ -40,6 +40,9 @@ class StoreTest {
         val two = itemsFromJson(itemsToJson(listOf(a.copy(pad = 0).withWidgets(listOf(7, 8), b.stacked)!!)))[0]
         assertEquals(listOf(0 to "", 200 to "#2F5E46"), listOf(two, two.children[0]).map { it.pad to it.tint })
         assertEquals(200, two.withWidgets(listOf(7, 8, 9))!!.children[0].pad)
+        // Unstacking the front widget restores the sole surviving child's own saved padding and colour.
+        val loneB = two.withWidgets(listOf(8))!!
+        assertEquals(200 to "#2F5E46", loneB.pad to loneB.tint)
         // An uninstalled provider takes its widget out of the stack; the stack goes when nothing is left.
         val app = Item(0, 0, 0, pkg = "p", cls = "c")
         assertEquals(

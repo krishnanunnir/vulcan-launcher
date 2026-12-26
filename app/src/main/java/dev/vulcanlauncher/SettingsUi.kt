@@ -1545,7 +1545,7 @@ fun VulcanActivity.applyImport(backup: ImportedBackup): Boolean {
         return false
     }
     // Only now that the imported home is stored: the widgets of the one it replaced go.
-    (oldIds - store.load(sub).items.flatMap { it.widgetIds }.toSet()).forEach(home.host::deleteAppWidgetId)
+    (oldIds - store.load(sub).items.flatMap { it.widgetIds }.toSet()).forEach(home.widgetFlow::dropWidget)
     // The same pins as these, from what was just stored; it waits for onResume when Vulcan isn't the default home app
     // yet.
     home.repinShortcuts()

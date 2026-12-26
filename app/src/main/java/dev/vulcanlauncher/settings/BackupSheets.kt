@@ -266,6 +266,8 @@ private fun SettingsActivity.confirmReset() {
                 return@setPositiveButton
             }
             val nowWidgetIds = h.nowCards().flatMap { it.widgetIds }
+            val extraWidgetIds =
+                h.widgetFlow.undoWidgetIds.toList() + listOfNotNull(h.widgetFlow.searchBarWidgetId.takeIf { it > 0 })
             // First: its automatic backup notes each widget's provider, which goes with the ID.
             val notBackedUp = runCatching {
                 store.reset()
@@ -275,7 +277,11 @@ private fun SettingsActivity.confirmReset() {
                     return@setPositiveButton
                 }
             if (notBackedUp != null) toast(getString(R.string.auto_backup_not_saved))
-            (h.items.flatMap { it.widgetIds } + nowWidgetIds).forEach(h.host::deleteAppWidgetId)
+            (h.items.flatMap { it.widgetIds } + nowWidgetIds + extraWidgetIds)
+                .distinct()
+                .forEach(
+                    h.widgetFlow::dropWidget,
+                )
             restartHome()
         }
         .setNegativeButton(R.string.cancel, null)

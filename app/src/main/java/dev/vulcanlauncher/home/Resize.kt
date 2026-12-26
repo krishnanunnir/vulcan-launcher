@@ -38,6 +38,55 @@ fun insetResizeEdges(
 }
 
 /**
+ * Computes candidate `(l, t, r, b)` bounds for a resize drag with [edgeMask] (`1`=left, `2`=top, `4`=right, `8`=bottom)
+ * at grid coordinates `([cx], [cy])`, honoring [transposed] (vertical landscape dock) and [mirrored] (RTL), and falling
+ * back to single-axis progress during a corner drag when only one axis hits an obstacle.
+ */
+fun resolveResizeBounds(
+    l: Int,
+    t: Int,
+    r: Int,
+    b: Int,
+    cx: Int,
+    cy: Int,
+    edgeMask: Int,
+    minW: Int,
+    minH: Int,
+    cols: Int,
+    rows: Int,
+    transposed: Boolean,
+    mirrored: Boolean,
+    canPlace: (nl: Int, nt: Int, nw: Int, nh: Int) -> Boolean,
+): IntArray? {
+    var nl = l
+    var nt = t
+    var nr = r
+    var nb = b
+    if (transposed) {
+        if (edgeMask and 2 != 0) nl = cx.coerceIn(0, r - minW)
+        if (edgeMask and 8 != 0) nr = cx.coerceIn(l + minW, cols)
+        if (edgeMask and 1 != 0) nt = cy.coerceIn(0, b - minH)
+        if (edgeMask and 4 != 0) nb = cy.coerceIn(t + minH, rows)
+    } else {
+        val leftBit = if (mirrored) 4 else 1
+        val rightBit = if (mirrored) 1 else 4
+        if (edgeMask and leftBit != 0) nl = cx.coerceIn(0, r - minW)
+        if (edgeMask and 2 != 0) nt = cy.coerceIn(0, b - minH)
+        if (edgeMask and rightBit != 0) nr = cx.coerceIn(l + minW, cols)
+        if (edgeMask and 8 != 0) nb = cy.coerceIn(t + minH, rows)
+    }
+    val xMoved = nl != l || nr != r
+    val yMoved = nt != t || nb != b
+    if (!xMoved && !yMoved) return null
+    if (canPlace(nl, nt, nr - nl, nb - nt)) return intArrayOf(nl, nt, nr, nb)
+    if (xMoved && yMoved) {
+        if (canPlace(nl, t, nr - nl, b - t)) return intArrayOf(nl, t, nr, b)
+        if (canPlace(l, nt, r - l, nb - nt)) return intArrayOf(l, nt, r, nb)
+    }
+    return null
+}
+
+/**
  * Drag handles on a widget's edges: the widget follows them, and tapping outside keeps the new size. Home stays as it
  * is behind (#121).
  */
@@ -173,19 +222,23 @@ class ResizeFrame(
                     info: android.view.accessibility.AccessibilityNodeInfo,
                 ) {
                     super.onInitializeAccessibilityNodeInfo(host, info)
-                    info.addAction(
-                        android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
-                            dev.vulcanlauncher.R.id.action_move_right,
-                            host.context.getString(dev.vulcanlauncher.R.string.move_right),
-                        ),
-                    )
-                    info.addAction(
-                        android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
-                            dev.vulcanlauncher.R.id.action_move_left,
-                            host.context.getString(dev.vulcanlauncher.R.string.move_left),
-                        ),
-                    )
-                    if (cell.rows > 1) {
+                    val allowHorizontal = if (cell.transposed) cell.rows > 1 else cell.cols > 1
+                    val allowVertical = if (cell.transposed) cell.cols > 1 else cell.rows > 1
+                    if (allowHorizontal) {
+                        info.addAction(
+                            android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                                dev.vulcanlauncher.R.id.action_move_right,
+                                host.context.getString(dev.vulcanlauncher.R.string.move_right),
+                            ),
+                        )
+                        info.addAction(
+                            android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                                dev.vulcanlauncher.R.id.action_move_left,
+                                host.context.getString(dev.vulcanlauncher.R.string.move_left),
+                            ),
+                        )
+                    }
+                    if (allowVertical) {
                         info.addAction(
                             android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
                                 dev.vulcanlauncher.R.id.action_move_down,
@@ -209,12 +262,22 @@ class ResizeFrame(
                     val step = if (cell.rows <= 1) 1 else a.sub
                     var nr = r
                     var nb = b
-                    when (action) {
-                        dev.vulcanlauncher.R.id.action_move_right -> nr = (r + step).coerceIn(l + minW, cell.cols)
-                        dev.vulcanlauncher.R.id.action_move_left -> nr = (r - step).coerceIn(l + minW, cell.cols)
-                        dev.vulcanlauncher.R.id.action_move_down -> nb = (b + step).coerceIn(t + minH, cell.rows)
-                        dev.vulcanlauncher.R.id.action_move_up -> nb = (b - step).coerceIn(t + minH, cell.rows)
-                        else -> return super.performAccessibilityAction(host, action, args)
+                    if (cell.transposed) {
+                        when (action) {
+                            dev.vulcanlauncher.R.id.action_move_down -> nr = (r + step).coerceIn(l + minW, cell.cols)
+                            dev.vulcanlauncher.R.id.action_move_up -> nr = (r - step).coerceIn(l + minW, cell.cols)
+                            dev.vulcanlauncher.R.id.action_move_right -> nb = (b + step).coerceIn(t + minH, cell.rows)
+                            dev.vulcanlauncher.R.id.action_move_left -> nb = (b - step).coerceIn(t + minH, cell.rows)
+                            else -> return super.performAccessibilityAction(host, action, args)
+                        }
+                    } else {
+                        when (action) {
+                            dev.vulcanlauncher.R.id.action_move_right -> nr = (r + step).coerceIn(l + minW, cell.cols)
+                            dev.vulcanlauncher.R.id.action_move_left -> nr = (r - step).coerceIn(l + minW, cell.cols)
+                            dev.vulcanlauncher.R.id.action_move_down -> nb = (b + step).coerceIn(t + minH, cell.rows)
+                            dev.vulcanlauncher.R.id.action_move_up -> nb = (b - step).coerceIn(t + minH, cell.rows)
+                            else -> return super.performAccessibilityAction(host, action, args)
+                        }
                     }
                     if (
                         (nr != r || nb != b) &&
@@ -236,11 +299,12 @@ class ResizeFrame(
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 val band = 28 * a.dp
-                val allowVertical = cell.rows > 1
+                val allowHorizontal = if (cell.transposed) cell.rows > 1 else cell.cols > 1
+                val allowVertical = if (cell.transposed) cell.cols > 1 else cell.rows > 1
                 val nearX = ev.x >= rc.left - band && ev.x <= rc.right + band
                 val nearY = ev.y >= rc.top - band && ev.y <= rc.bottom + band
                 var mask = 0
-                if (nearY) {
+                if (allowHorizontal && nearY) {
                     val dL = kotlin.math.abs(ev.x - rc.left)
                     val dR = kotlin.math.abs(ev.x - rc.right)
                     if (dL <= band && dL <= dR) mask = mask or 1 else if (dR <= band) mask = mask or 4
@@ -257,25 +321,30 @@ class ResizeFrame(
                 if (edgeMask != 0 && cell.cellW > 0 && cell.cellH > 0) {
                     val (ox, oy) = cellOrigin()
                     val (gx, gy) = cell.toGrid(ev.x - ox, ev.y - oy)
-                    val cx = gx.roundToInt()
-                    val cy = gy.roundToInt()
-                    var nl = l
-                    var nt = t
-                    var nr = r
-                    var nb = b
-                    // Right to left, visual left edge moves grid end column, visual right edge moves grid start.
-                    val leftBit = if (cell.mirrored) 4 else 1
-                    val rightBit = if (cell.mirrored) 1 else 4
-                    if (edgeMask and leftBit != 0) nl = cx.coerceIn(0, r - minW)
-                    if (edgeMask and 2 != 0) nt = cy.coerceIn(0, b - minH)
-                    if (edgeMask and rightBit != 0) nr = cx.coerceIn(l + minW, cell.cols)
-                    if (edgeMask and 8 != 0) nb = cy.coerceIn(t + minH, cell.rows)
-                    val moved = nl != l || nt != t || nr != r || nb != b
-                    if (moved && (cell.isFree(nl, nt, nr - nl, nb - nt, widget) || a.looks.on("widgetOverlap"))) {
-                        l = nl
-                        t = nt
-                        r = nr
-                        b = nb
+                    val overlapOk = a.looks.on("widgetOverlap")
+                    val next =
+                        resolveResizeBounds(
+                            l,
+                            t,
+                            r,
+                            b,
+                            gx.roundToInt(),
+                            gy.roundToInt(),
+                            edgeMask,
+                            minW,
+                            minH,
+                            cell.cols,
+                            cell.rows,
+                            cell.transposed,
+                            cell.mirrored,
+                        ) { nl, nt, nw, nh ->
+                            overlapOk || cell.isFree(nl, nt, nw, nh, widget)
+                        }
+                    if (next != null) {
+                        l = next[0]
+                        t = next[1]
+                        r = next[2]
+                        b = next[3]
                         invalidate()
                         // Laid out at each new size, the widget tells its app, which redraws it for that size (#121).
                         widget.layoutParams = CellLayout.CellParams(l, t, r - l, b - t)

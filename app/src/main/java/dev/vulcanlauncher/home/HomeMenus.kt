@@ -187,7 +187,7 @@ class HomeMenus(private val a: MainActivity) {
                         tile("palette", a.getString(R.string.menu_color)) { a.tintWidget(item) }
                 }
                 // Only where it shows: overlap on, and another item sharing its cells.
-                if (!locked && item.isWidget && a.looks.on("widgetOverlap"))
+                if (!locked && item.isBlock && a.looks.on("widgetOverlap"))
                     drawnUnder(a.items, item)?.let { under ->
                         tile("layers", a.getString(if (under) R.string.bring_to_front else R.string.send_to_back)) {
                             a.restack(item, front = under)

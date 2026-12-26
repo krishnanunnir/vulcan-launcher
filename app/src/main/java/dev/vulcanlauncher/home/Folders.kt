@@ -442,7 +442,7 @@ class FolderFx(private val a: MainActivity) {
 fun MainActivity.mergeTarget(cell: CellLayout, px: Float, py: Float, payload: Any?): Item? {
     if (!drag.dragMoved || drag.asChild(payload) == null) return null
     val (fx, fy) = cell.cellAt(px, py)
-    val view = cell.viewAt(fx, fy) ?: return null
+    val view = cell.viewAt(fx, fy, ignore = (payload as? Item)?.let(views::get)) ?: return null
     val target = viewItems[view] ?: return null
     // Only the inner 70% center zone merges into a folder; outer edges let make-space reorder push icons aside.
     if (view.width > 0 && view.height > 0) {

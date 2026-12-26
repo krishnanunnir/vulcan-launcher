@@ -6,11 +6,17 @@ import dev.vulcanlauncher.home.dropSpan
 import dev.vulcanlauncher.home.filterWidgets
 import dev.vulcanlauncher.home.firstFreeSpot
 import dev.vulcanlauncher.home.fitItems
+import dev.vulcanlauncher.home.initialWidgetSizeDp
+import dev.vulcanlauncher.home.nowWidgetDefaultHeightPx
+import dev.vulcanlauncher.home.resolveResizeBounds
+import dev.vulcanlauncher.home.restacked
+import dev.vulcanlauncher.home.stackOffset
 import dev.vulcanlauncher.home.widgetSpan
 import dev.vulcanlauncher.model.DOCK
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.ui.blend
 import dev.vulcanlauncher.ui.withAlpha
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -83,5 +89,112 @@ class WidgetSpanTest {
         assertEquals(WidgetTarget.SEARCH_BAR, WidgetTarget.of("searchBar"))
         assertEquals(WidgetTarget.NOW, WidgetTarget.of("now"))
         assertEquals(WidgetTarget.HOME, WidgetTarget.of("unknown"))
+    }
+
+    @Test
+    fun stackOffsetClampsToCardWidthAndRestackedIgnoresMissingItems() {
+        assertEquals(-180f, stackOffset(-640f, 180), 0f)
+        assertEquals(180f, stackOffset(520f, 180), 0f)
+        assertEquals(42f, stackOffset(42f, 180), 0f)
+        assertEquals(-500f, stackOffset(-500f, 0), 0f)
+
+        val a = Item(0, 0, 0, 2, 2, widgetId = 1)
+        val b = Item(0, 0, 0, 2, 2, widgetId = 2)
+        val gone = Item(0, 0, 0, 2, 2, widgetId = 99)
+        assertEquals(listOf(a, b), restacked(listOf(a, b), gone, front = true))
+        assertEquals(listOf(a, b), restacked(listOf(a, b), gone, front = false))
+        assertEquals(listOf(b, a), restacked(listOf(a, b), a, front = true))
+        assertEquals(listOf(b, a), restacked(listOf(a, b), b, front = false))
+    }
+
+    @Test
+    fun initialBindSizeAndNowDefaultHeightHandleTargetsAndPreLayoutFallback() {
+        // Android 12+ widget with minHeight = 0 and targetCellHeight = 3 expands to 3 * 74dp instead of 64dp.
+        assertEquals(444, nowWidgetDefaultHeightPx(minHeightPx = 0, targetCellHeight = 3, dp = 2f))
+        assertEquals(128, nowWidgetDefaultHeightPx(minHeightPx = 0, targetCellHeight = 0, dp = 2f))
+
+        // Search bar target always reports full width × 52dp.
+        assertEquals(
+            328 to 52,
+            initialWidgetSizeDp(WidgetTarget.SEARCH_BAR, null, 4 to 2, 0, 0, 0, 0, 4, 5, 1, 720, 1600, 2f),
+        )
+        // Now target uses full width × Now card height.
+        assertEquals(
+            328 to 222,
+            initialWidgetSizeDp(WidgetTarget.NOW, null, 4 to 3, 0, 0, 0, 0, 4, 5, 1, 720, 1600, 2f),
+        )
+        // Home target falls back to screen dimensions before the first layout pass instead of 1×1dp.
+        assertEquals(
+            180 to 160,
+            initialWidgetSizeDp(WidgetTarget.HOME, null, 2 to 1, 0, 0, 0, 0, 4, 5, 1, 720, 1600, 2f),
+        )
+    }
+
+    @Test
+    fun resizeBoundsSupportTransposedDockAndSingleAxisCornerFallback() {
+        // Landscape transposed dock (1 row × 5 cols vertically): top handle (bit 2) moves l, bottom handle (bit 8)
+        // moves r.
+        assertArrayEquals(
+            intArrayOf(1, 0, 4, 1),
+            resolveResizeBounds(
+                2,
+                0,
+                4,
+                1,
+                cx = 1,
+                cy = 0,
+                edgeMask = 2,
+                1,
+                1,
+                5,
+                1,
+                transposed = true,
+                mirrored = false,
+            ) { _, _, _, _ ->
+                true
+            },
+        )
+        assertArrayEquals(
+            intArrayOf(1, 0, 5, 1),
+            resolveResizeBounds(
+                1,
+                0,
+                3,
+                1,
+                cx = 5,
+                cy = 0,
+                edgeMask = 8,
+                1,
+                1,
+                5,
+                1,
+                transposed = true,
+                mirrored = false,
+            ) { _, _, _, _ ->
+                true
+            },
+        )
+        // Bottom-right corner drag (4 or 8 = 12): when downward growth past row 2 is blocked, horizontal growth to col
+        // 4 still succeeds.
+        assertArrayEquals(
+            intArrayOf(0, 0, 4, 2),
+            resolveResizeBounds(
+                0,
+                0,
+                2,
+                2,
+                cx = 4,
+                cy = 3,
+                edgeMask = 12,
+                1,
+                1,
+                4,
+                5,
+                transposed = false,
+                mirrored = false,
+            ) { _, nt, _, nh ->
+                nt + nh <= 2
+            },
+        )
     }
 }

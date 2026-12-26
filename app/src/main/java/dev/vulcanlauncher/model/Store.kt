@@ -133,11 +133,14 @@ fun Item.fillSlot(slot: Item, id: Int): Item? {
 fun Item.withWidgets(ids: List<Int>, known: List<Item> = children): Item? {
     val spots = known.filter { it.isWidgetSlot }
     return ids.firstOrNull()?.let {
+        val own = if (ids.size == 1 && spots.isEmpty()) known.firstOrNull { k -> k.widgetId == it } else null
         copy(
             widgetId = it,
             children =
                 ids.drop(1).map { id -> known.firstOrNull { k -> k.widgetId == id } ?: Item(0, 0, 0, widgetId = id) } +
                     spots,
+            pad = own?.pad ?: pad,
+            tint = own?.tint ?: tint,
         )
     }
         ?: spots.firstOrNull()?.let { s ->

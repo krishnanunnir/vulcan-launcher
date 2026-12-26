@@ -85,6 +85,7 @@ import dev.vulcanlauncher.home.refreshNowMedia
 import dev.vulcanlauncher.home.refreshOverlay
 import dev.vulcanlauncher.home.refreshWelcome
 import dev.vulcanlauncher.home.reopenNow
+import dev.vulcanlauncher.home.saveNowCards
 import dev.vulcanlauncher.home.searchBar
 import dev.vulcanlauncher.home.showImport
 import dev.vulcanlauncher.home.showUndo
@@ -465,6 +466,23 @@ class MainActivity : VulcanActivity() {
             if (overlay?.kind == OverlayKind.NOW) refreshNowMedia() else nowAhead.prepare()
         }
     }
+
+    /**
+     * Whether widget [id] should stay in saved state. When any profile is paused or locked, Android hides its providers
+     * (`getAppWidgetInfo` returns null while the host still owns [id]); preserve those IDs until every profile is
+     * active so Work and Private Space widgets aren't wiped at boot or while paused.
+     */
+    fun widgetAlive(id: Int, hostIds: Set<Int>? = null): Boolean {
+        if (id <= 0) return false
+        if (hostIds != null && id !in hostIds) return false
+        if (awm.getAppWidgetInfo(id) != null) return true
+        // Android drops an uninstalled app's widgets from the host, but keeps a paused profile's.
+        val owned = hostIds ?: runCatching { host.appWidgetIds.toSet() }.getOrNull()
+        if (owned != null && id !in owned) return false
+        val profiles = runCatching { launcherApps.profiles }.getOrDefault(emptyList())
+        return profiles.any { repo.spaces.stateNow(it) != dev.vulcanlauncher.model.SpaceState.ON }
+    }
+
     private val sweepWidgets = Runnable {
         if (!isDestroyed && store.layoutReadable)
             runCatching { host.appWidgetIds.toSet() }
@@ -473,21 +491,24 @@ class MainActivity : VulcanActivity() {
                 ?.let { ids ->
                     // An ID with no widget bound to it (a pin before 0.36 accepted without binding) draws nothing and
                     // only holds its cells.
-                    val live = { id: Int -> id in ids && awm.getAppWidgetInfo(id) != null }
+                    val live = { id: Int -> widgetAlive(id, ids) }
                     val kept = keepWidgets(items, live)
                     if (kept != items) {
                         cutTouch()
                         editLayout(automatic = true) { l -> l.copy(items = keepWidgets(l.items, live)) }
                     }
+                    val cards = nowCards()
+                    val keptCards = cards.filter { !it.isWidget || live(it.widgetId) }
+                    if (keptCards.size != cards.size) saveNowCards(keptCards)
                     val searchId = widgetFlow.searchBarWidgetId
-                    if (searchId > 0 && searchId !in ids) {
+                    if (searchId > 0 && !live(searchId)) {
                         store.edit { data.remove(dev.vulcanlauncher.home.SEARCH_WIDGET_ID) }
                         rebuild()
                     }
                     // Widget IDs no item holds (the process died mid-flow, a pin failed, an undo bar was cut short)
                     // still get updates from their providers: free them.
                     val held = widgetFlow.heldWidgetIds()
-                    ids.filter { it !in held }.forEach(host::deleteAppWidgetId)
+                    ids.filter { it !in held }.forEach(widgetFlow::dropWidget)
                 }
     }
     /** Where the last touch went down, in window coordinates; menus opened by a long-press appear there. */
@@ -1990,15 +2011,19 @@ class MainActivity : VulcanActivity() {
                     l.copy(
                         items =
                             keepWidgets(removePackage(l.items, pkg, repo.serial(user))) {
-                                awm.getAppWidgetInfo(it) != null
+                                widgetAlive(it)
                             },
                     )
                 }
+                val cards = nowCards()
+                val keptCards = cards.filter { !it.isWidget || widgetAlive(it.widgetId) }
+                if (keptCards.size != cards.size) saveNowCards(keptCards)
                 // The widget replacing the search bar went with it: Vulcan's bar comes back.
                 // The widget service may not have dropped the provider yet, so its package is checked too.
-                widgetFlow.searchBarWidgetId.let {
-                    val info = if (it > 0) awm.getAppWidgetInfo(it) else return@let
-                    if (info == null || (info.provider.packageName == pkg && info.profile == user))
+                widgetFlow.searchBarWidgetId.let { id ->
+                    if (id <= 0) return@let
+                    val info = awm.getAppWidgetInfo(id)
+                    if (!widgetAlive(id) || (info != null && info.provider.packageName == pkg && info.profile == user))
                         widgetFlow.setSearchBarWidget(-1)
                 }
                 reload(listOf(pkg))
@@ -2006,11 +2031,13 @@ class MainActivity : VulcanActivity() {
 
             // An update or a component switched on or off (including disabling an app): clear a dead search widget too.
             override fun onPackageChanged(pkg: String, user: UserHandle) {
-                widgetFlow.searchBarWidgetId.let {
-                    val info = if (it > 0) awm.getAppWidgetInfo(it) else return@let
+                widgetFlow.searchBarWidgetId.let { id ->
+                    if (id <= 0) return@let
+                    val info = awm.getAppWidgetInfo(id)
                     if (
-                        info == null ||
-                            (info.provider.packageName == pkg &&
+                        !widgetAlive(id) ||
+                            (info != null &&
+                                info.provider.packageName == pkg &&
                                 info.profile == user &&
                                 !launcherApps.isPackageEnabled(pkg, user))
                     )
@@ -2121,6 +2148,8 @@ class MainActivity : VulcanActivity() {
                 repo.loadApps()
                 drawerOrNull?.invalidate()
                 render()
+                mainHandler.removeCallbacks(sweepWidgets)
+                mainHandler.postDelayed(sweepWidgets, 500L)
             }
         }
 
@@ -2498,7 +2527,7 @@ class MainActivity : VulcanActivity() {
         if (item !in items) return // a second tap on Remove while the menu fades
         editItems(redraw = false) { it.remove(item) }
         showUndo(item) {
-            item.widgetIds.forEach(host::deleteAppWidgetId)
+            item.widgetIds.forEach(widgetFlow::dropWidget)
             if (item.isShortcut) syncPins(item.pkg, item.user)
         }
     }

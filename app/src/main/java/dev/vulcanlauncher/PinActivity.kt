@@ -3,6 +3,7 @@ package dev.vulcanlauncher
 import android.app.Activity
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.os.Bundle
@@ -84,6 +85,10 @@ class PinActivity : Activity() {
     override fun onDestroy() {
         dialog?.dismiss()
         dialog = null
+        if (!isChangingConfigurations && handOff == null) {
+            binding?.second?.let { id -> runCatching { pinHost(this).deleteAppWidgetId(id) } }
+            binding = null
+        }
         super.onDestroy()
     }
 
@@ -101,14 +106,32 @@ class PinActivity : Activity() {
             finish()
             return
         }
+        val looks = Looks(this)
+        val sub = looks.sub
+        val cols = looks.cols * sub
+        val rows = looks.rows * sub
+        val cell = resources.displayMetrics.widthPixels / cols.toFloat().coerceAtLeast(1f)
+        val (w, h) = widgetSpan(info.targetCells(), info.minWidth, info.minHeight, cell, cell, cols, rows, sub)
+        if (Store(this).load(sub).roomFor(w, h, cols, rows) == null) {
+            Toast.makeText(this, R.string.no_room, Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
         val host = pinHost(this)
         val id = runCatching { host.allocateAppWidgetId() }.getOrNull()
         if (id == null) {
             finish()
             return
         }
+        val density = resources.displayMetrics.density.takeIf { it > 0f } ?: 1f
+        val opts =
+            pinBindOptions(
+                runCatching { req.extras }.getOrNull(),
+                ((w * cell) / density).toInt().coerceAtLeast(1),
+                ((h * cell) / density).toInt().coerceAtLeast(1),
+            )
         val bound = runCatching {
-            AppWidgetManager.getInstance(this).bindAppWidgetIdIfAllowed(id, info.profile, info.provider, null)
+            AppWidgetManager.getInstance(this).bindAppWidgetIdIfAllowed(id, info.profile, info.provider, opts)
         }
             .getOrNull()
         if (bound == null) {
@@ -130,7 +153,8 @@ class PinActivity : Activity() {
             Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider)
-                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, info.profile),
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, info.profile)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_OPTIONS, opts),
         )
     }
 
@@ -149,6 +173,21 @@ class PinActivity : Activity() {
 
 private fun pinHost(activity: Activity): AppWidgetHost =
     MainActivity.running?.get()?.takeIf { !it.isDestroyed }?.host ?: AppWidgetHost(activity, MainActivity.HOST_ID)
+
+/** Merges app-supplied [extras] from `requestPinAppWidget` with initial size and category options for widget bind. */
+fun pinBindOptions(extras: Bundle?, wDp: Int, hDp: Int): Bundle =
+    (extras?.let { Bundle(it) } ?: Bundle()).apply {
+        if (!containsKey(AppWidgetManager.OPTION_APPWIDGET_HOST_CATEGORY))
+            putInt(AppWidgetManager.OPTION_APPWIDGET_HOST_CATEGORY, AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN)
+        if (!containsKey(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH))
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, wDp)
+        if (!containsKey(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH))
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, wDp)
+        if (!containsKey(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT))
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, hDp)
+        if (!containsKey(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT))
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, hDp)
+    }
 
 /**
  * Shared with the "Add shortcut" flow in MainActivity. Returns true when something was added. A widget request comes

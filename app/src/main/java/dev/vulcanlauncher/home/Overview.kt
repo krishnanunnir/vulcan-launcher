@@ -421,7 +421,7 @@ fun MainActivity.removePageAt(i: Int, then: () -> Unit = { reopenOverview() }) {
             layoutLock.ask()
         } else if (pageLayout.pages > 1 && i in 0 until pageLayout.pages) {
             val (next, gone) = pageLayout.removePageAt(i)
-            gone.flatMap { it.widgetIds }.forEach(host::deleteAppWidgetId)
+            gone.flatMap { it.widgetIds }.forEach(widgetFlow::dropWidget)
             editLayout { next }
             // After the edit: syncPins reads the items to keep the pins they still use.
             (gone + gone.flatMap { it.children })

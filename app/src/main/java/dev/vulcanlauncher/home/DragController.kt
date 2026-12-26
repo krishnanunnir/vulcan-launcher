@@ -240,7 +240,14 @@ class DragController(private val a: MainActivity) {
         if (pending == null) return
         when (ev.actionMasked) {
             // Released in place: the menu stays, as a drag that never moved.
-            MotionEvent.ACTION_UP,
+            MotionEvent.ACTION_UP -> {
+                val src = dragSource
+                val payload = dragPayload
+                pending = null
+                dragSource = null
+                if (src != null && !dragMoved && src.isAttachedToWindow && a.homeMenus.menu == null)
+                    a.homeMenus.showPopup(src, payload)
+            }
             MotionEvent.ACTION_CANCEL,
             MotionEvent.ACTION_DOWN -> {
                 pending = null
@@ -875,7 +882,12 @@ class DragController(private val a: MainActivity) {
             return it.info.componentName to it.info.user
         }
         val item = (p as? Item) ?: (p as? FolderChild)?.child ?: return null
-        if (item.isWidget) return a.awm.getAppWidgetInfo(item.widgetId)?.let { it.provider to it.profile }
+        if (item.isWidget) {
+            val shown = a.widgetFlow.shownWidget(item).takeIf { it != -1 } ?: item.widgetId
+            return (a.awm.getAppWidgetInfo(shown) ?: a.awm.getAppWidgetInfo(item.widgetId))?.let {
+                it.provider to it.profile
+            }
+        }
         if (item.pkg.isEmpty() || item.folder || item.isBlock) return null
         val info = a.repo.appInfo(item) ?: return null
         return ComponentName(info.packageName, info.packageName) to UserHandle.getUserHandleForUid(info.uid)

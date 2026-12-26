@@ -24,53 +24,77 @@ fun Instrumentation.widgetFailureCheck(a: MainActivity) {
                 host.layout(0, 0, 200, 100)
                 host.draw(canvas)
             }
+            fun recovered() =
+                host.childCount == 1 &&
+                    host.findViewById<android.widget.TextView>(android.R.id.text1)?.text == "Recovered"
             var failure: Throwable? = null
-            runOnMainSync {
-                host = WidgetHostView(a)
-                host.updateAppWidget(RemoteViews("android", android.R.layout.simple_list_item_1))
-                val text = host.findViewById<android.widget.TextView>(android.R.id.text1)
-                text.background =
-                    object : android.graphics.drawable.ColorDrawable() {
-                        override fun getMinimumWidth(): Int {
-                            if (phase == "measure") error("broken widget measure")
-                            return 0
-                        }
-
-                        override fun draw(canvas: Canvas) {
-                            if (phase == "draw") error("broken widget draw")
-                        }
+            val exec =
+                if (android.os.Build.VERSION.SDK_INT >= 28) java.util.concurrent.Executors.newSingleThreadExecutor()
+                else null
+            try {
+                runOnMainSync {
+                    host = WidgetHostView(a)
+                    host.updateAppWidget(RemoteViews("android", android.R.layout.simple_list_item_1))
+                    if (exec != null && android.os.Build.VERSION.SDK_INT >= 28) {
+                        host.asyncExecutor = exec
+                        host.setExecutor(exec)
                     }
-                text.layoutParams.width = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-                text.text = "Test"
-                failure = runCatching { traverse() }.exceptionOrNull()
-                if (failure == null) a.root.addView(host, 200, 100)
-            }
-            failure?.let { throw it }
-            waitForIdleSync()
-            runOnMainSync {
-                try {
-                    // Newer Android versions may already have replaced a failing draw with the platform error view.
-                    val old = host.findViewById<android.widget.TextView>(android.R.id.text1)
-                    check(old == null || old.visibility == View.GONE) { "Missing $phase fallback" }
-                    old?.background = null
-                    host.updateAppWidget(
-                        RemoteViews("android", android.R.layout.simple_list_item_1).apply {
-                            setTextViewText(android.R.id.text1, "Recovered")
-                        },
-                    )
-                    traverse()
-                    check(
-                        host.childCount == 1 &&
-                            host.findViewById<android.widget.TextView>(android.R.id.text1)?.text == "Recovered",
-                    )
-                    check(a.pageLayout == layout)
-                } catch (e: Throwable) {
-                    failure = e
-                } finally {
-                    a.root.removeView(host)
+                    val text = host.findViewById<android.widget.TextView>(android.R.id.text1)
+                    text.background =
+                        object : android.graphics.drawable.ColorDrawable() {
+                            override fun getMinimumWidth(): Int {
+                                if (phase == "measure") error("broken widget measure")
+                                return 0
+                            }
+
+                            override fun draw(canvas: Canvas) {
+                                if (phase == "draw") error("broken widget draw")
+                            }
+                        }
+                    text.layoutParams.width = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                    text.text = "Test"
+                    failure = runCatching { traverse() }.exceptionOrNull()
+                    if (failure == null) a.root.addView(host, 200, 100)
                 }
+                failure?.let { throw it }
+                waitForIdleSync()
+                runOnMainSync {
+                    try {
+                        // Newer Android versions may already have replaced a failing draw with the platform error view.
+                        val old = host.findViewById<android.widget.TextView>(android.R.id.text1)
+                        check(old == null || old.visibility == View.GONE) { "Missing $phase fallback" }
+                        old?.background = null
+                        host.updateAppWidget(
+                            RemoteViews("android", android.R.layout.simple_list_item_1).apply {
+                                setTextViewText(android.R.id.text1, "Recovered")
+                            },
+                        )
+                        traverse()
+                        // Vulcan's own fallback recovers at once. Where Android already swapped the view, the update
+                        // may still be inflating in the background.
+                        if (old != null) check(recovered()) { "No immediate recovery after $phase" }
+                    } catch (e: Throwable) {
+                        failure = e
+                    }
+                }
+                exec?.submit {}?.get()
+                waitForIdleSync()
+                runOnMainSync {
+                    try {
+                        failure?.let { throw it }
+                        traverse()
+                        check(recovered()) { "No recovery after $phase" }
+                        check(a.pageLayout == layout)
+                    } catch (e: Throwable) {
+                        failure = e
+                    } finally {
+                        a.root.removeView(host)
+                    }
+                }
+                failure?.let { throw it }
+            } finally {
+                exec?.shutdownNow()
             }
-            failure?.let { throw it }
         }
     }
     finish(

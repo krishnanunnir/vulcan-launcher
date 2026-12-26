@@ -1992,14 +1992,16 @@ fun SettingsActivity.homeWidgetFrameRow(): View {
                 }
             }
 
+        val radiusIdx = radiusChoice.values.indexOf(radius.toString()).coerceAtLeast(0)
+        val paddingIdx = paddingChoice.values.indexOf(padding.toString()).coerceAtLeast(0)
         val controls =
             sheetPanel(
                 listOf(
                     sheetSlider(
                         getString(radiusChoice.title),
-                        "$radius dp",
+                        choiceName(radiusChoice, radiusIdx),
                         radiusChoice.values.size - 1,
-                        radiusChoice.values.indexOf(radius.toString()).coerceAtLeast(0),
+                        radiusIdx,
                     ) { i, valView ->
                         radius = radiusChoice.values[i].toInt()
                         valView.text = choiceName(radiusChoice, i)
@@ -2007,9 +2009,9 @@ fun SettingsActivity.homeWidgetFrameRow(): View {
                     },
                     sheetSlider(
                         getString(paddingChoice.title),
-                        "$padding%",
+                        choiceName(paddingChoice, paddingIdx),
                         paddingChoice.values.size - 1,
-                        paddingChoice.values.indexOf(padding.toString()).coerceAtLeast(0),
+                        paddingIdx,
                     ) { i, valView ->
                         padding = paddingChoice.values[i].toInt()
                         valView.text = choiceName(paddingChoice, i)

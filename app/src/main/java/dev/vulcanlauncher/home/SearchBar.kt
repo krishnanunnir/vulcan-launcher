@@ -173,9 +173,23 @@ private class VulcanMark(ink: Int, private val w: Int, private val h: Int) : and
  * Long-press menu for the persistent home search bar: swap in any search widget, restore Vulcan's, or open home menu.
  */
 internal fun MainActivity.searchBarMenu() {
-    val hasWidget = widgetFlow.searchBarWidgetId.let { it > 0 && awm.getAppWidgetInfo(it) != null }
+    val searchId = widgetFlow.searchBarWidgetId
+    val info = if (searchId > 0) awm.getAppWidgetInfo(searchId) else null
+    val hasWidget = info != null
+    val reconfigurable =
+        info?.configure != null &&
+            (android.os.Build.VERSION.SDK_INT < 28 ||
+                info.widgetFeatures and android.appwidget.AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0)
     val items =
         buildList<Pair<String, () -> Unit>> {
+            if (reconfigurable)
+                add(
+                    getString(R.string.settings) to
+                        {
+                            if (!handOffs.launchWidgetSetup(this@searchBarMenu, host, searchId, REQ_RECONFIG))
+                                toast(R.string.cant_open, info!!.loadLabel(packageManager))
+                        },
+                )
             add(getString(R.string.search_bar_replace) to { widgetFlow.pickWidget(target = WidgetTarget.SEARCH_BAR) })
             if (hasWidget)
                 add(

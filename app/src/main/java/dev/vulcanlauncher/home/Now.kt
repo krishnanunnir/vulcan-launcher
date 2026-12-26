@@ -10,6 +10,7 @@ import android.graphics.drawable.GradientDrawable
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.net.Uri
+import android.os.Build
 import android.provider.CalendarContract
 import android.provider.ContactsContract
 import android.view.Gravity
@@ -115,7 +116,19 @@ fun MainActivity.nowCards(): List<Item> = runCatching {
 }
     .getOrDefault(emptyList())
 
-fun MainActivity.saveNowCards(cards: List<Item>) = store.edit { data.putString(NOW_CUSTOM, itemsToJson(cards)) }
+fun MainActivity.saveNowCards(cards: List<Item>) {
+    store.edit { data.putString(NOW_CUSTOM, itemsToJson(cards)) }
+    if (overlay?.kind != OverlayKind.NOW) nowAhead.prepare() else nowAhead.clear()
+}
+
+/**
+ * Default pixel height of a Now widget card before the user resizes it: [minHeightPx], or `targetCellHeight * 74 dp`
+ * for Android 12+ widgets that declare `0×0` min dimensions and only target cells, floored at `64 dp`.
+ */
+fun nowWidgetDefaultHeightPx(minHeightPx: Int, targetCellHeight: Int, dp: Float): Int {
+    val fromCells = if (minHeightPx <= 0 && targetCellHeight > 0) (targetCellHeight * 74 * dp).toInt() else 0
+    return maxOf(minHeightPx, fromCells, (64 * dp).toInt())
+}
 
 /**
  * A widget card's height is saved as its item's h, in steps of this many dp. 1, the default, is the widget's own
@@ -772,17 +785,18 @@ private fun MainActivity.buildNow(): NowPanel {
         )
     }
 
-    // A widget card whose app was uninstalled goes.
+    // A widget card whose app was uninstalled goes (kept while any profile is paused or locked).
+    val rawCards = nowCards()
     val cards =
-        nowCards()
-            .filter { !it.isWidget || awm.getAppWidgetInfo(it.widgetId) != null }
-            .also { if (it.size != nowCards().size) saveNowCards(it) }
+        rawCards
+            .filter { !it.isWidget || widgetAlive(it.widgetId) }
+            .also { if (it.size != rawCards.size) saveNowCards(it) }
     fun custom(c: Item): View? {
         // Picked from the card's menu, so no second question: as Nova's, and as a home widget's Remove.
         val remove =
             entry("close", getString(R.string.remove)) {
                 saveNowCards(nowCards().filter { nowCardId(it) != nowCardId(c) })
-                if (c.isWidget) host.deleteAppWidgetId(c.widgetId)
+                if (c.isWidget) widgetFlow.dropWidget(c.widgetId)
                 reopenNow()
             }
         // Home's search bar in the Now page's colours, without a card around it; a tap opens the drawer's search.
@@ -807,15 +821,36 @@ private fun MainActivity.buildNow(): NowPanel {
         if (c.isWidget) {
             val info = awm.getAppWidgetInfo(c.widgetId) ?: return null
             val frame = widgetFlow.widgetView(c) ?: return null
+            val targetRows = if (Build.VERSION.SDK_INT >= 31) info.targetCellHeight else 0
             frame.layoutParams =
                 LinearLayout.LayoutParams(
                     -1,
-                    if (c.h > 1) (c.h * NOW_CARD_STEP * dp).toInt() else maxOf(info.minHeight, (64 * dp).toInt()),
+                    if (c.h > 1) (c.h * NOW_CARD_STEP * dp).toInt()
+                    else nowWidgetDefaultHeightPx(info.minHeight, targetRows, dp),
                 )
+            val reconfigurable =
+                info.configure != null &&
+                    (Build.VERSION.SDK_INT < 28 ||
+                        info.widgetFeatures and android.appwidget.AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE !=
+                            0)
+            val cardMenu = buildList {
+                add(entry("resize", getString(R.string.resize)) { resizeNowCard(c, info, frame) })
+                if (reconfigurable)
+                    add(
+                        entry("settings", getString(R.string.settings)) {
+                            if (!handOffs.launchWidgetSetup(this@buildNow, host, c.widgetId, REQ_RECONFIG))
+                                toast(R.string.cant_open, info.loadLabel(packageManager))
+                        },
+                    )
+                add(remove)
+            }
             return card(
-                info.loadLabel(packageManager).toString(),
+                runCatching { info.loadLabel(packageManager)?.toString() }
+                    .getOrNull()
+                    .orEmpty()
+                    .ifEmpty { info.provider.className.substringAfterLast('.') },
                 frame,
-                listOf(entry("resize", getString(R.string.resize)) { resizeNowCard(c, info, frame) }, remove),
+                cardMenu,
             )
         }
         val shownApps = c.children.mapNotNull { child -> resolve(child)?.let { child to it } }
