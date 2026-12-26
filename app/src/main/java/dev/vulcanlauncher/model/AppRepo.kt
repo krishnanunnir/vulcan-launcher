@@ -13,9 +13,13 @@ import android.os.UserHandle
 import android.os.UserManager
 import dev.vulcanlauncher.icons.AppCache
 import dev.vulcanlauncher.icons.HARDWARE_ICONS
+import dev.vulcanlauncher.icons.IconImage
 import dev.vulcanlauncher.icons.Icons
-import dev.vulcanlauncher.icons.appIconTarget
+import dev.vulcanlauncher.icons.clearParsedPacks
+import dev.vulcanlauncher.icons.clearProfileCaches
+import dev.vulcanlauncher.icons.customIconTarget
 import dev.vulcanlauncher.icons.olderIcon
+import dev.vulcanlauncher.icons.themeParkOverlayDigest
 import dev.vulcanlauncher.icons.today
 import org.json.JSONObject
 
@@ -153,14 +157,17 @@ private const val ICON_LOG = "VulcanIcons"
 /** The `data` keys that are model inputs, so writing one moves [AppRepo.version] on: hidden apps, custom edits. */
 internal val MODEL_KEYS = setOf("hidden", "custom")
 
-/** The packages of the apps in [customs] whose custom icon, day or night, shows one of [pkgs]' icons. */
+/**
+ * The packages of the apps in [customs] whose custom icon, day or night, depends on one of [pkgs] (`app:` or `pack:`).
+ */
 internal fun drawnFrom(customs: org.json.JSONObject, pkgs: Set<String>): Set<String> =
     customs
         .keys()
         .asSequence()
         .filter { k ->
             val c = customs.optJSONObject(k)
-            c != null && (appIconTarget(c.optString("icon")) in pkgs || appIconTarget(c.optString("night")) in pkgs)
+            c != null &&
+                (customIconTarget(c.optString("icon")) in pkgs || customIconTarget(c.optString("night")) in pkgs)
         }
         .map { it.substringBefore('/') }
         .toSet()
@@ -220,19 +227,73 @@ class AppRepo(
 
     /**
      * New settings: [icons] draws from now on. Follow with [loadApps]. Only a change that shapes icons
-     * ([Icons.signature]) drops the ones held: any other setting keeps them, so home isn't drawn from disk again
-     * (#100).
+     * ([Icons.signature], system [Icons.uiNight], or [force] after an OEM theme event) drops the ones held: any other
+     * setting keeps them, so home isn't drawn from disk again (#100, #270).
      */
-    fun restyle(icons: Icons) =
-        synchronized(this) {
-            val same = ::icons.isInitialized && this.icons.signature == icons.signature
-            this.icons = icons
-            if (same) return@synchronized
-            appCache = AppCache(context, icons.signature)
-            generation++
-            restyled = true
-            changed()
+    fun restyle(icons: Icons, force: Boolean = false) {
+        val clearUiCaches =
+            synchronized(this) {
+                val first = !::icons.isInitialized
+                val same =
+                    !force && !first && this.icons.signature == icons.signature && this.icons.uiNight == icons.uiNight
+                this.icons = icons
+                if (same) return
+                appCache = AppCache(context, icons.signature)
+                shortcutFaces.clear()
+                generation++
+                restyled = true
+                changed()
+                !first
+            }
+        if (clearUiCaches) {
+            clearParsedPacks()
+            if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+                IconImage.clearShadows()
+                clearProfileCaches()
+            } else {
+                ui.post {
+                    IconImage.clearShadows()
+                    clearProfileCaches()
+                }
+            }
         }
+        if (icons.samsungThemePark) {
+            maintenanceLoader.execute {
+                if (!destroyed) lastThemeParkDigest = themeParkOverlayDigest()
+            }
+        } else {
+            lastThemeParkDigest = null
+        }
+    }
+
+    /** Last seen digest of Samsung Theme Park's `/data/overlays/themepark/` files, checked off-thread on resume. */
+    @Volatile private var lastThemeParkDigest: String? = null
+
+    /**
+     * Checks off the UI thread whether Samsung Theme Park updated any PNG in `/data/overlays/themepark/icons/` in place
+     * (even without changing `current_sec_appicon_theme_package` or sending a broadcast, #270).
+     */
+    fun checkThemeParkChanged(onChanged: () -> Unit) {
+        if (destroyed || !::icons.isInitialized || !icons.samsungThemePark) return
+        maintenanceLoader.execute {
+            if (destroyed) return@execute
+            val fresh = themeParkOverlayDigest()
+            val prev = lastThemeParkDigest
+            lastThemeParkDigest = fresh
+            if (prev != null && fresh != prev) ui.post { if (!destroyed) onChanged() }
+        }
+    }
+
+    /** Drops all cached icons from RAM and disk (used when an opaque OEM theme broadcast arrives, #270). */
+    fun clearDiskIcons() {
+        synchronized(this) {
+            generation++
+            iconCache.evictAll()
+            shortcutFaces.clear()
+        }
+        if (::appCache.isInitialized) appCache.clearIcons()
+        clearParsedPacks()
+    }
 
     /** Device RAM tier and cache retention ceilings, queried once at startup. */
     val memoryBudget: MemoryBudget = runCatching {
@@ -287,11 +348,12 @@ class AppRepo(
         }
 
     private fun invalidatePackages(packages: Set<String>) {
-        // An app showing another's icon ("app:" custom icon) changes with that app.
+        // An app showing another app's icon ("app:") or a secondary icon pack's icon ("pack:") changes with it.
         val all = packages + synchronized(customs) { drawnFrom(customs, packages) }
         synchronized(this) {
             generation++
             iconCache.snapshot().keys.filter { it.substringBefore('/') in all }.forEach(iconCache::remove)
+            shortcutFaces.keys.removeAll { it.substringAfter('/').substringBefore('/') in packages }
         }
         appCache.forget(all)
         icons.forgetApps(packages)

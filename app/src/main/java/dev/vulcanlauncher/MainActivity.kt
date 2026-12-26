@@ -94,11 +94,22 @@ import dev.vulcanlauncher.home.welcome
 import dev.vulcanlauncher.home.welcomeBack
 import dev.vulcanlauncher.home.welcoming
 import dev.vulcanlauncher.home.withoutFolderChild
+import dev.vulcanlauncher.icons.ACTION_SAMSUNG_THEME_APPLY
+import dev.vulcanlauncher.icons.AOSP_THEME_CUSTOMIZATION_KEY
 import dev.vulcanlauncher.icons.BadgeStyle
 import dev.vulcanlauncher.icons.IconStyle
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.icons.Icons
+import dev.vulcanlauncher.icons.OPAQUE_OEM_THEME_ACTIONS
+import dev.vulcanlauncher.icons.SAMSUNG_APPICON_THEME_KEY
+import dev.vulcanlauncher.icons.SAMSUNG_COLORTHEME_APP_ICON_KEY
 import dev.vulcanlauncher.icons.accessibleActions
+import dev.vulcanlauncher.icons.configThemeToken
+import dev.vulcanlauncher.icons.customIconTarget
+import dev.vulcanlauncher.icons.isOpaqueOemThemeBroadcast
+import dev.vulcanlauncher.icons.samsungAppIconThemePackage
+import dev.vulcanlauncher.icons.samsungColorThemeAppIcons
+import dev.vulcanlauncher.icons.systemIconTheme
 import dev.vulcanlauncher.importer.REPIN_SHORTCUTS
 import dev.vulcanlauncher.model.ACTION_SYMBOLS
 import dev.vulcanlauncher.model.App
@@ -215,11 +226,19 @@ class MainActivity : VulcanActivity() {
             if (v) mainHandler.postDelayed(rebuildStale, 400)
         }
 
+    /**
+     * Pending rebuild must force icon restyle (fresh `AppCache` file stats and RAM eviction) after an OEM theme event.
+     */
+    private var forceIconRefresh = false
+    private var lastConfigThemeToken = ""
+
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val rebuildStale = Runnable {
         if (stale && !isDestroyed) {
             stale = false
-            rebuild()
+            val force = forceIconRefresh
+            forceIconRefresh = false
+            rebuild(forceIcons = force)
         }
     }
     lateinit var icons: Icons
@@ -539,7 +558,48 @@ class MainActivity : VulcanActivity() {
     }
 
     private var receiversRegistered = false
+    private var themeObserversRegistered = false
 
+    private val themeSettingsObserver =
+        object : android.database.ContentObserver(mainHandler) {
+            override fun onChange(selfChange: Boolean) {
+                if (isDestroyed) return
+                forceIconRefresh = true
+                stale = true
+                if (resumed) {
+                    mainHandler.removeCallbacks(rebuildStale)
+                    mainHandler.post(rebuildStale)
+                }
+            }
+        }
+
+    private val themeReceiver =
+        object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                if (isDestroyed) return
+                val action = i.action
+                if (action == ACTION_SAMSUNG_THEME_APPLY) {
+                    forceIconRefresh = true
+                    stale = true
+                    if (resumed) {
+                        mainHandler.removeCallbacks(rebuildStale)
+                        mainHandler.post(rebuildStale)
+                    }
+                } else if (isOpaqueOemThemeBroadcast(action, android.os.Build.MANUFACTURER)) {
+                    repo.clearDiskIcons()
+                    forceIconRefresh = true
+                    stale = true
+                    if (resumed) {
+                        mainHandler.removeCallbacks(rebuildStale)
+                        mainHandler.post(rebuildStale)
+                    }
+                }
+            }
+        }
+
+    @SuppressLint(
+        "UnspecifiedRegisterReceiverFlag",
+    ) // API 33+ passes RECEIVER_EXPORTED / RECEIVER_NOT_EXPORTED; older APIs have no flags overload.
     private fun registerListeners() {
         if (isDestroyed || receiversRegistered) return
         receiversRegistered = true
@@ -578,6 +638,40 @@ class MainActivity : VulcanActivity() {
         if (android.os.Build.VERSION.SDK_INT >= 33)
             registerReceiver(profileReceiver, profileFilter, RECEIVER_NOT_EXPORTED)
         else registerReceiver(profileReceiver, profileFilter)
+        // OEM theme broadcasts (Samsung ThemeCenter's THEME_APPLY, MIUI/Huawei/ColorOS) come from system theme apps,
+        // so Android 14+ requires RECEIVER_EXPORTED to deliver them (#270).
+        val themeFilter =
+            android.content.IntentFilter(ACTION_SAMSUNG_THEME_APPLY).apply {
+                OPAQUE_OEM_THEME_ACTIONS.forEach(::addAction)
+            }
+        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(themeReceiver, themeFilter, RECEIVER_EXPORTED)
+        else registerReceiver(themeReceiver, themeFilter)
+        if (!themeObserversRegistered) {
+            runCatching {
+                val cr = contentResolver
+                cr.registerContentObserver(
+                    Settings.System.getUriFor(SAMSUNG_APPICON_THEME_KEY),
+                    false,
+                    themeSettingsObserver,
+                )
+                cr.registerContentObserver(
+                    Settings.Global.getUriFor(SAMSUNG_COLORTHEME_APP_ICON_KEY),
+                    false,
+                    themeSettingsObserver,
+                )
+                cr.registerContentObserver(
+                    Settings.System.getUriFor(SAMSUNG_COLORTHEME_APP_ICON_KEY),
+                    false,
+                    themeSettingsObserver,
+                )
+                cr.registerContentObserver(
+                    Settings.Secure.getUriFor(AOSP_THEME_CUSTOMIZATION_KEY),
+                    false,
+                    themeSettingsObserver,
+                )
+                themeObserversRegistered = true
+            }
+        }
     }
 
     /**
@@ -586,11 +680,11 @@ class MainActivity : VulcanActivity() {
      * showed in between. Settings changed in SettingsActivity only mark home [stale]; it's built once, before it shows
      * again.
      */
-    fun rebuild() {
+    fun rebuild(forceIcons: Boolean = false) {
         registerListeners()
         val page = workspace.current
         teardown()
-        build(page)
+        build(page, forceIcons = forceIcons)
         if (dialogs.any { it.isShowing }) dialogScrim(true)
     }
 
@@ -662,8 +756,9 @@ class MainActivity : VulcanActivity() {
         initialPage: Int? = null,
         prefetchedApps: java.util.concurrent.Future<dev.vulcanlauncher.model.AppRepo.PrefetchedApps>? = null,
         deferOffscreen: Boolean = false,
+        forceIcons: Boolean = false,
     ) {
-        loadItems(prefetchedApps)
+        loadItems(prefetchedApps, forceIcons = forceIcons)
         val startPage = (initialPage ?: pageLayout.defaultPage).coerceIn(0, pageLayout.pages - 1)
         // Warm only the visible start page and dock page 0 icons (reversed so worker and forward render() don't
         // collide on the same first items, plus folder previews) while window styling and views build (~8 ms).
@@ -782,10 +877,12 @@ class MainActivity : VulcanActivity() {
     /** The stored items, fitted to the grid the settings give. */
     private fun loadItems(
         prefetchedApps: java.util.concurrent.Future<dev.vulcanlauncher.model.AppRepo.PrefetchedApps>? = null,
+        forceIcons: Boolean = false,
     ) {
         sub = looks.sub
+        lastConfigThemeToken = configThemeToken(resources.configuration.toString())
         icons = Icons(this, looks)
-        repo.restyle(icons)
+        repo.restyle(icons, force = forceIcons)
         recolor()
         repo.night = night
         applyOrientation()
@@ -1215,6 +1312,11 @@ class MainActivity : VulcanActivity() {
             launcherApps.unregisterCallback(appsCallback)
             unregisterReceiver(dateReceiver)
             unregisterReceiver(profileReceiver)
+            unregisterReceiver(themeReceiver)
+        }
+        if (themeObserversRegistered) {
+            themeObserversRegistered = false
+            runCatching { contentResolver.unregisterContentObserver(themeSettingsObserver) }
         }
         appsCallback.cancel()
         // A copy left over from before Vulcan became the home app must not take the live one's badge updates away.
@@ -1235,7 +1337,9 @@ class MainActivity : VulcanActivity() {
         super.onStart()
         if (stale) {
             stale = false
-            rebuild()
+            val force = forceIconRefresh
+            forceIconRefresh = false
+            rebuild(forceIcons = force)
         }
         chrome.reconcile(snapAnimations = true)
         // The system answers with every widget's waiting update at once; too big a reply throws, and home must still
@@ -1343,7 +1447,13 @@ class MainActivity : VulcanActivity() {
         coldResumed = true
         if (!firstResume) (root as? HomeRoot)?.checkDefaultHome()
         updateLocation()
-        if (themeChanged()) rebuild()
+        val iconsStale = iconThemeChanged()
+        if (themeChanged() || iconsStale) {
+            forceIconRefresh = false
+            rebuild(forceIcons = iconsStale)
+        } else if (!firstResume && icons.samsungThemePark) {
+            repo.checkThemeParkChanged { if (!isDestroyed) rebuild(forceIcons = true) }
+        }
         refreshWelcome()
         setClockHidden(true)
         depth.watchWallpaper(true)
@@ -1366,6 +1476,23 @@ class MainActivity : VulcanActivity() {
         afterLayout(root) { repo.warm { resumed } }
         // Settings asked for from outside: App info, Vulcan's icon shortcut or a backup opened from another app.
         EntryActivity.take()?.let { showSettings(it.page, opened = it.name, openedFile = it.file) }
+    }
+
+    /**
+     * True when any system or OEM icon theme input changed since [icons] was built: Samsung Theme Park / Galaxy Themes
+     * / Color Palette app icons, AOSP `theme_customization_overlay_packages`, Monet colours (even when Vulcan's own UI
+     * accent isn't `"system"`), adaptive-icon mask, or boot-lifetime `assetsSeq`/`themeSeq` (#270).
+     */
+    private fun iconThemeChanged(): Boolean {
+        if (!::icons.isInitialized) return false
+        if (systemIconTheme(this) != icons.systemTheme) return true
+        if (configThemeToken(resources.configuration.toString()) != lastConfigThemeToken) return true
+        if (
+            wallpaperColorsDirty &&
+                (looks.on("themedIcons") || looks.iconPack.isNotEmpty() || samsungColorThemeAppIcons(this))
+        )
+            return true
+        return false
     }
 
     /** Takes [items] from the store, where PinActivity may have added something meanwhile ([editLayout] reads it). */
@@ -1747,8 +1874,16 @@ class MainActivity : VulcanActivity() {
                 // every icon re-resolves against the pack as it is now (its version is part of Icons.signature) instead
                 // of the map parsed from the old one, which is otherwise held until memory pressure.
                 if (looks.iconPack.let { it.isNotEmpty() && it in iconPkgs }) stale = true
+                if (samsungAppIconThemePackage(this@MainActivity).let { it.isNotEmpty() && it in iconPkgs }) {
+                    forceIconRefresh = true
+                    stale = true
+                }
                 val allPkgs = if (statePkgs.isEmpty()) iconPkgs else iconPkgs + statePkgs
-                var homeAffected = redraw || (items + items.flatMap { it.children }).any { it.pkg in allPkgs }
+                var homeAffected =
+                    redraw ||
+                        (items + items.flatMap { it.children }).any {
+                            it.pkg in allPkgs || customIconTarget(it.icon) in iconPkgs
+                        }
                 if (homeAffected) cutTouch()
                 if (allPkgs.isNotEmpty()) {
                     // Suspend/unsuspend only flips FLAG_SUSPENDED; passing iconPkgs (empty for state-only batches)
