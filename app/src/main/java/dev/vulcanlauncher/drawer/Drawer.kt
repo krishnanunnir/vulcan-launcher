@@ -87,6 +87,7 @@ import dev.vulcanlauncher.settings.editAllTab
 import dev.vulcanlauncher.settings.editGroup
 import dev.vulcanlauncher.settings.hideAppsMenu
 import dev.vulcanlauncher.settings.saveGroups
+import dev.vulcanlauncher.settings.sortDrawerFolder
 import dev.vulcanlauncher.settings.withWorkSlot
 import dev.vulcanlauncher.showSettings
 import dev.vulcanlauncher.ui.attachImeBottomAnimation
@@ -2313,7 +2314,7 @@ class Drawer(private val a: MainActivity) {
 
     /** Bind only drawn slots, keeping every member for badges. Never open an APK or decode a bitmap during scroll. */
     private fun folderView(group: Group, prefetch: Boolean): IconView {
-        val apps = folderApps(group)
+        val apps = folderApps(group, cachedLists?.hidden)
         val keys = apps.map { a.repo.badgeKey(it.pkg, it.serial) }.distinct().joinToString("|")
         val icons = MutableList(minOf(previewLimit, apps.size)) { a.repo.cachedIcon(apps[it]) ?: placeholder }
         val view =
@@ -2345,8 +2346,9 @@ class Drawer(private val a: MainActivity) {
                 a.repo.iconLater(apps[i], stillNeeded = needed, prefetch = prefetch) { icon ->
                     val image = ref.get() ?: return@iconLater
                     icons[i] = icon
-                    // Refresh the drawable identity on completion so its cached shadow includes the actual icons.
-                    if (icons.none { it === placeholder }) image.icon = a.folderFace(icons, m3.surfaceHigh)
+                    // Refresh the drawable identity with an immutable snapshot so its off-thread shadow/colour reads
+                    // never race with UI-thread updates.
+                    if (icons.none { it === placeholder }) image.icon = a.folderFace(icons.toList(), m3.surfaceHigh)
                     else image.invalidate()
                 }
             if (hit != null) icons[i] = hit
@@ -2355,9 +2357,9 @@ class Drawer(private val a: MainActivity) {
     }
 
     /** Hidden apps and Private Space apps stay out of a drawer folder as they do out of a tab. */
-    private fun folderApps(g: Group) =
+    private fun folderApps(g: Group, cachedHidden: Set<String>? = null) =
         a.repo.spaces.let { s ->
-            val hidden = s.hidden
+            val hidden = cachedHidden ?: s.hidden
             g.apps
                 .mapNotNull { a.repo.app(it) }
                 .filter { !s.isPrivate(it) && s.shows(it, Surface.DRAWER, hidden, showHidden) }
@@ -2394,9 +2396,25 @@ class Drawer(private val a: MainActivity) {
                         folderItems(apps)
                     },
                     icon = (v as? IconView)?.image,
-                    more = {
-                        a.closeOverlay()
-                        a.editGroup(group)
+                    more = { anchorView ->
+                        val actions = buildList {
+                            if (apps.size > 1) {
+                                add(
+                                    Triple("sort", a.getString(R.string.folder_sort)) {
+                                        a.sortDrawerFolder(group)
+                                    },
+                                )
+                            }
+                            add(
+                                Triple("edit", a.getString(R.string.edit)) {
+                                    a.closeOverlay()
+                                    a.editGroup(group)
+                                },
+                            )
+                        }
+                        a.homeMenus.showMenu(a.homeMenus.screenRect(anchorView), narrow = true) {
+                            with(a.homeMenus) { addActions(actions, 4, lead = setOf("sort", "edit")) }
+                        }
                     },
                     reload = {
                         // None of its apps left (all uninstalled or hidden): it closes, as a home folder does, not an

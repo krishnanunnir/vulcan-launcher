@@ -71,6 +71,16 @@ class DrawerOrderTest {
     }
 
     @Test
+    fun sortGroupAppsSortsResolvedAlphabeticallyAndKeepsUnresolvedAtEnd() {
+        val g = Group("Tools", GroupType.FOLDER, listOf("z/c/0", "gone/x/0", "a/c/0", "m/c/0"))
+        val labels = mapOf("z/c/0" to "Zoom", "a/c/0" to "Alpha", "m/c/0" to "Maps")
+        val sorted = sortGroupApps(g, labels::get, en)
+        assertEquals(listOf("a/c/0", "m/c/0", "z/c/0", "gone/x/0"), sorted.apps)
+        // Sorting an already-sorted group returns the same instance.
+        assertEquals(sorted, sortGroupApps(sorted, labels::get, en))
+    }
+
+    @Test
     fun aFolderComesBeforeAnAppOfTheSameName() {
         val list =
             drawerList(

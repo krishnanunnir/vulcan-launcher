@@ -285,7 +285,11 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
         if (s <= 0) return
         val l = (width - s) / 2
         val t = (height - s) / 2
-        if (shadow && icon !is ShapePlaceholderDrawable) {
+        if (
+            shadow &&
+                icon !is ShapePlaceholderDrawable &&
+                (icon as? dev.vulcanlauncher.home.FolderIcon)?.hasPlaceholders != true
+        ) {
             val entry =
                 shadows[icon]
                     ?: if (!canvas.isHardwareAccelerated) {
@@ -364,7 +368,14 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
             canvas.restore()
             return
         }
-        val fill = if (badgeStyle.fromIcon) iconColorAsync(badgeStyle.color) else badgeStyle.color
+        val fill =
+            if (
+                badgeStyle.fromIcon &&
+                    icon !is ShapePlaceholderDrawable &&
+                    (icon as? dev.vulcanlauncher.home.FolderIcon)?.hasPlaceholders != true
+            )
+                iconColorAsync(badgeStyle.color)
+            else badgeStyle.color
         paint.color = fill
         canvas.drawPath(path, paint)
         if (badgeStyle.fromIcon) {
@@ -444,13 +455,30 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
         val list = ArrayList<java.lang.ref.WeakReference<IconImage>>(2)
         list += java.lang.ref.WeakReference(this)
         colorWaiters[d] = list
+        val folderIcon = d as? dev.vulcanlauncher.home.FolderIcon
         if (bmp != null && !bmp.isRecycled) {
             shadowWorker.execute {
                 val c = runCatching { mainColor(bitmapPixels16(bmp)) }.getOrNull() ?: fallback
                 ui.post { finishColor(d, c) }
             }
+        } else if (folderIcon != null) {
+            shadowWorker.execute {
+                val c =
+                    runCatching {
+                        val tmp = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+                        try {
+                            folderIcon.drawSoftware(Canvas(tmp), 16, silhouetteOnly = false)
+                            val px = IntArray(16 * 16).also { tmp.getPixels(it, 0, 16, 0, 0, 16, 16) }
+                            mainColor(px)
+                        } finally {
+                            tmp.recycle()
+                        }
+                    }
+                        .getOrNull() ?: fallback
+                ui.post { finishColor(d, c) }
+            }
         } else {
-            // Non-BitmapDrawable (e.g. FolderDrawable): defer past the active draw pass so onDraw stays unblocked.
+            // Non-BitmapDrawable (other custom drawables): defer past the active draw pass so onDraw stays unblocked.
             ui.post {
                 val c = runCatching { mainColor(pixels16()) }.getOrNull() ?: fallback
                 finishColor(d, c)
@@ -554,12 +582,13 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
 
         private fun startShadow(icon: Drawable, gen: Int) {
             if (gen != shadowGeneration || shadowWaiters[icon] == null) return // cleared before post ran
+            val folderIcon = icon as? dev.vulcanlauncher.home.FolderIcon
             val srcBmp = (icon as? android.graphics.drawable.BitmapDrawable)?.bitmap?.takeIf { !it.isRecycled }
-            val clone = if (srcBmp == null) icon.constantState?.newDrawable()?.mutate() else null
-            // Drawables with no constantState (FolderIcon, GlyphIcon): snapshot into an isolated 64x64 bitmap on the
-            // UI thread (after frame 1) using snapshot() on API 35+ so hardware child icons render, then blur off it.
+            val clone = if (srcBmp == null && folderIcon == null) icon.constantState?.newDrawable()?.mutate() else null
+            // FolderIcon renders its 64x64 shadow source purely in software off the UI thread so opening a drawer full
+            // of folders never blocks the main thread on synchronous HardwareRenderer snapshots.
             val snapped =
-                if (srcBmp == null && clone == null) {
+                if (srcBmp == null && clone == null && folderIcon == null) {
                     runCatching {
                         snapshot(SHADOW_PX, SHADOW_PX) {
                             icon.setBounds(0, 0, SHADOW_PX, SHADOW_PX)
@@ -568,7 +597,7 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
                     }
                         .getOrNull()
                 } else null
-            if (srcBmp == null && clone == null && snapped == null) {
+            if (srcBmp == null && clone == null && snapped == null && folderIcon == null) {
                 shadowWaiters.remove(icon)
                 shadows[icon] = NO_SHADOW
                 return
@@ -577,6 +606,15 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
                 val entry =
                     when {
                         srcBmp != null -> makeShadowFromBitmap(srcBmp)
+                        folderIcon != null -> {
+                            val bmp = runCatching {
+                                Bitmap.createBitmap(SHADOW_PX, SHADOW_PX, Bitmap.Config.ARGB_8888).also {
+                                    folderIcon.drawSoftware(Canvas(it), SHADOW_PX, silhouetteOnly = true)
+                                }
+                            }
+                                .getOrNull()
+                            bmp?.let { makeShadowFromBitmap(it, recycleInput = true) }
+                        }
                         snapped != null -> makeShadowFromBitmap(snapped, recycleInput = true)
                         else -> makeShadow(clone!!)
                     }

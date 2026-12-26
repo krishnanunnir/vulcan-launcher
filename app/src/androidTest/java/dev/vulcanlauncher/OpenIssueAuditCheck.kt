@@ -29,9 +29,11 @@ import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.LOOKS
 import dev.vulcanlauncher.model.PageLayout
+import dev.vulcanlauncher.model.groups
 import dev.vulcanlauncher.settings.ICON_PACK_PAGE
 import dev.vulcanlauncher.settings.addToGroup
 import dev.vulcanlauncher.settings.saveGroups
+import dev.vulcanlauncher.settings.sortDrawerFolder
 import dev.vulcanlauncher.ui.viewBlur
 import dev.vulcanlauncher.ui.windowBlur
 import java.io.File
@@ -728,6 +730,99 @@ class OpenIssueAuditCheck(private val t: Instrumentation, cases: String = "") {
                     matchedColor = firstLabel?.currentTextColor == android.graphics.Color.parseColor("#E53935")
                 }
                 note("#282", if (matchedColor) "NOT_REPRODUCED" else "REPRODUCED", "matchedRedLabel=$matchedColor")
+            }
+            case("#269") {
+                setup("drawerStyle" to "grid")
+                val sample =
+                    a.repo.apps.values
+                        .filter { !a.repo.spaces.isPrivate(it) }
+                        .sortedByDescending { a.repo.label(it).lowercase() }
+                        .take(5)
+                val unsortedKeys = sample.map { it.key }
+                val expectedSortedKeys =
+                    sample.sortedWith(compareBy(dev.vulcanlauncher.model.labelOrder()) { a.repo.label(it) }).map {
+                        it.key
+                    }
+                ui { a.saveGroups(listOf(Group("Unsorted", GroupType.FOLDER, unsortedKeys))) }
+                settle(300)
+                ui {
+                    val cur = a.store.groups().first { it.name == "Unsorted" }
+                    a.sortDrawerFolder(cur)
+                }
+                settle(300)
+                var afterKeys = emptyList<String>()
+                ui { afterKeys = a.store.groups().first { it.name == "Unsorted" }.apps }
+                val ok = afterKeys == expectedSortedKeys
+                note("#269", if (ok) "NOT_REPRODUCED" else "REPRODUCED", "sorted=$ok count=${afterKeys.size}")
+            }
+            case("#discord-freeze") {
+                val keys = a.repo.apps.values.filter { !a.repo.spaces.isPrivate(it) }.map { it.key }.take(140)
+                val chunks = keys.chunked(20).take(7)
+                val folders = chunks.mapIndexed { idx, chunk ->
+                    Group("Folder ${idx + 1}", GroupType.FOLDER, chunk, keepInDrawer = false)
+                }
+                for (shadowMode in listOf("on", "off")) {
+                    setup(
+                        "drawerStyle" to "grid",
+                        "iconShadow" to shadowMode,
+                        "frequent" to "off",
+                        "folderPreview" to "grid3",
+                    )
+                    ui {
+                        a.saveGroups(folders)
+                        a.repo.evictAllIcons()
+                        dev.vulcanlauncher.icons.IconImage.clearShadows()
+                        a.rebuild()
+                    }
+                    settle(200)
+                    var tEnsure = 0L
+                    var tShow = 0L
+                    var tFirstFrame = 0L
+                    val frameDone = java.util.concurrent.CountDownLatch(1)
+                    var tShowStart = 0L
+                    ui {
+                        val t0 = SystemClock.uptimeMillis()
+                        val d = a.drawer
+                        val t1 = SystemClock.uptimeMillis()
+                        tShowStart = t1
+                        d.show(false)
+                        val t2 = SystemClock.uptimeMillis()
+                        tEnsure = t1 - t0
+                        tShow = t2 - t1
+                        android.view.Choreographer.getInstance().postFrameCallback {
+                            tFirstFrame = SystemClock.uptimeMillis() - tShowStart
+                            frameDone.countDown()
+                        }
+                    }
+                    frameDone.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                    settle(300)
+                    var tOpenFolderRamCold = 0L
+                    var tOpenFolderDiskCold = 0L
+                    ui {
+                        a.repo.evictAllIcons()
+                        val g = grid()
+                        val v = g.getChildAt(0)
+                        val t0 = SystemClock.uptimeMillis()
+                        g.performItemClick(v, 0, g.getItemIdAtPosition(0))
+                        tOpenFolderRamCold = SystemClock.uptimeMillis() - t0
+                    }
+                    settle(200)
+                    ui {
+                        a.closeOverlay(animate = false)
+                        a.repo.clearDiskIcons()
+                        val g = grid()
+                        val v = g.getChildAt(0)
+                        val t0 = SystemClock.uptimeMillis()
+                        g.performItemClick(v, 0, g.getItemIdAtPosition(0))
+                        tOpenFolderDiskCold = SystemClock.uptimeMillis() - t0
+                    }
+                    settle(200)
+                    note(
+                        "#discord-freeze/shadow=$shadowMode",
+                        "MEASURED",
+                        "ensureMs=$tEnsure showMs=$tShow firstFrameMs=$tFirstFrame openFolderRamColdMs=$tOpenFolderRamCold openFolderDiskColdMs=$tOpenFolderDiskCold",
+                    )
+                }
             }
             case("#289") {
                 for ((styleName, alpha) in listOf("list" to "50", "glass" to "100")) {

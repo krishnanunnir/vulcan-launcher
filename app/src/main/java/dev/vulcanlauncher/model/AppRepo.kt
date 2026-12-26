@@ -134,9 +134,9 @@ class App(val info: LauncherActivityInfo, val serial: Long, labelOf: (App) -> St
     val key = appKey(pkg, cls, serial)
     /**
      * The app's own label. Cached: each LauncherActivityInfo.getLabel() loads the app's resources, and sorting asks
-     * often.
+     * often. Thread-safe so [AppRepo.warm] can warm labels off the UI thread before the first drawer open.
      */
-    val title: String by lazy(LazyThreadSafetyMode.NONE) { labelOf(this) }
+    val title: String by lazy(LazyThreadSafetyMode.PUBLICATION) { labelOf(this) }
 }
 
 /** Device RAM tier used to size in-memory caches and background retention without adding a user toggle. */
@@ -933,6 +933,7 @@ class AppRepo(
                     if (!active()) return@IconTask
                     while (remaining.hasNext()) {
                         val app = remaining.next()
+                        runCatching { app.title }
                         if (!isIconCached(app.key)) {
                             // One icon that can't be drawn doesn't end the pass.
                             runCatching { workerIcon(app, gen) }
@@ -944,7 +945,23 @@ class AppRepo(
                 },
             )
         }
-        ui.postDelayed({ next() }, 250L)
+        ui.postDelayed(
+            {
+                if (active()) {
+                    // Warm every app's cached label in one fast background pass so the first drawer open never stalls
+                    // sorting 100+ apps before icon warming reaches them.
+                    maintenanceLoader.execute {
+                        if (!active()) return@execute
+                        for (app in list.values) {
+                            if (destroyed || apps !== list) break
+                            runCatching { app.title }
+                        }
+                    }
+                    next()
+                }
+            },
+            250L,
+        )
     }
 
     /**

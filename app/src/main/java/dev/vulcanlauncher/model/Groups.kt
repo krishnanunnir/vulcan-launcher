@@ -98,6 +98,27 @@ fun groupsToJson(groups: List<Group>) =
         .toString()
 
 /**
+ * [group] with its apps sorted A–Z by [labelOf] in [locale]'s collation order (#269). Keys that don't resolve right now
+ * (uninstalled, locked Private Space) stay at the end in their existing order.
+ */
+fun sortGroupApps(
+    group: Group,
+    labelOf: (String) -> String?,
+    locale: java.util.Locale = java.util.Locale.getDefault(),
+): Group {
+    if (group.apps.size <= 1) return group
+    val resolved = ArrayList<Pair<String, String>>(group.apps.size)
+    val unresolved = ArrayList<String>()
+    for (k in group.apps) {
+        val label = labelOf(k)
+        if (label != null) resolved += k to label else unresolved += k
+    }
+    val sorted = resolved.sortedWith(compareBy(labelOrder(locale)) { it.second }).map { it.first }
+    val next = sorted + unresolved
+    return if (next == group.apps) group else group.copy(apps = next)
+}
+
+/**
  * Drawer folders shown on [tab]. A folder with a [Group.tab] sits in that tab while it's in [visibleTabs]; when
  * unassigned or its tab is hidden, it falls back to [homeTab] so it is never stranded (#208).
  */
