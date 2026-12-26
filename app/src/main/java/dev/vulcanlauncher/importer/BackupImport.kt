@@ -114,6 +114,9 @@ fun widgetSlot(provider: String, user: Long = 0L): Item? =
  */
 const val RESTORING_WIDGETS = "restoringWidgets"
 
+/** Store.data: the spots whose widget's setup screen was backed out of during this restore, as a JSON list. */
+const val SKIPPED_WIDGETS = "skippedWidgets"
+
 /**
  * In Store.data: set by a restore or import made while Vulcan isn't the default home app, until its shortcuts are
  * pinned (#103).

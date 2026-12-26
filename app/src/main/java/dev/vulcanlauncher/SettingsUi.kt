@@ -34,6 +34,7 @@ import dev.vulcanlauncher.icons.iconPacks
 import dev.vulcanlauncher.importer.ImportedBackup
 import dev.vulcanlauncher.importer.MAX_BACKUP_BYTES
 import dev.vulcanlauncher.importer.RESTORING_WIDGETS
+import dev.vulcanlauncher.importer.SKIPPED_WIDGETS
 import dev.vulcanlauncher.importer.isJsonText
 import dev.vulcanlauncher.importer.readAtMost
 import dev.vulcanlauncher.model.BADGES
@@ -1517,6 +1518,7 @@ fun VulcanActivity.applyImport(backup: ImportedBackup): Boolean {
                     "groups",
                     groupsToJson(mergedGroups(groupsFromJson(store.data.getString("groups", "[]")!!), drawer.groups)),
                 )
+            data.remove(SKIPPED_WIDGETS)
             if (layout.widgets > 0) data.putBoolean(RESTORING_WIDGETS, true)
             if (drawer.hidden.isNotEmpty())
                 data.putString("hidden", JSONArray((store.strings("hidden") + drawer.hidden).toList()).toString())

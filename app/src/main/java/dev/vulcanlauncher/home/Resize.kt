@@ -38,6 +38,19 @@ fun insetResizeEdges(
 }
 
 /**
+ * The edges of a widget from [start] to [end] on one axis that a touch at [at] grabs: `1` start, `2` end, `0` neither.
+ * [band] px reach outside, but at most a third of the widget inside, so a small one keeps a middle for its other axis.
+ */
+fun resizeEdge(at: Float, start: Float, end: Float, band: Float): Int {
+    val inside = minOf(band, (end - start) / 3)
+    return when (at) {
+        in start - band..start + inside -> 1
+        in end - inside..end + band -> 2
+        else -> 0
+    }
+}
+
+/**
  * Computes candidate `(l, t, r, b)` bounds for a resize drag with [edgeMask] (`1`=left, `2`=top, `4`=right, `8`=bottom)
  * at grid coordinates `([cx], [cy])`, honoring [transposed] (vertical landscape dock) and [mirrored] (RTL), and falling
  * back to single-axis progress during a corner drag when only one axis hits an obstacle.
@@ -304,16 +317,16 @@ class ResizeFrame(
                 val nearX = ev.x >= rc.left - band && ev.x <= rc.right + band
                 val nearY = ev.y >= rc.top - band && ev.y <= rc.bottom + band
                 var mask = 0
-                if (allowHorizontal && nearY) {
-                    val dL = kotlin.math.abs(ev.x - rc.left)
-                    val dR = kotlin.math.abs(ev.x - rc.right)
-                    if (dL <= band && dL <= dR) mask = mask or 1 else if (dR <= band) mask = mask or 4
-                }
-                if (allowVertical && nearX) {
-                    val dT = kotlin.math.abs(ev.y - rc.top)
-                    val dB = kotlin.math.abs(ev.y - rc.bottom)
-                    if (dT <= band && dT <= dB) mask = mask or 2 else if (dB <= band) mask = mask or 8
-                }
+                if (allowHorizontal && nearY)
+                    when (resizeEdge(ev.x, rc.left, rc.right, band)) {
+                        1 -> mask = mask or 1
+                        2 -> mask = mask or 4
+                    }
+                if (allowVertical && nearX)
+                    when (resizeEdge(ev.y, rc.top, rc.bottom, band)) {
+                        1 -> mask = mask or 2
+                        2 -> mask = mask or 8
+                    }
                 edgeMask = mask
                 if (edgeMask == 0 && !rc.contains(ev.x, ev.y)) a.closeOverlay()
             }

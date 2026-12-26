@@ -85,6 +85,7 @@ class PinActivity : Activity() {
     override fun onDestroy() {
         dialog?.dismiss()
         dialog = null
+        binding?.second?.let(Companion.binding::remove)
         if (!isChangingConfigurations && handOff == null) {
             binding?.second?.let { id -> runCatching { pinHost(this).deleteAppWidgetId(id) } }
             binding = null
@@ -147,6 +148,7 @@ class PinActivity : Activity() {
         // ponytail: not kept across a restart of this activity under Android's question; the Add dialog then shows
         // again and home's sweep frees the ID.
         binding = req to id
+        Companion.binding += id
         handOffs.launch(
             this,
             REQ_BIND,
@@ -167,7 +169,13 @@ class PinActivity : Activity() {
         val (req, id) = binding ?: return
         binding = null
         if (ok && req.isValid) addPinned(this, req, id) else runCatching { pinHost(this).deleteAppWidgetId(id) }
+        Companion.binding -= id
         finish()
+    }
+
+    companion object {
+        /** IDs reserved while Android asks whether Vulcan may add widgets: home's sweep leaves them. */
+        val binding = HashSet<Int>()
     }
 }
 

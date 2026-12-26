@@ -74,6 +74,7 @@ import dev.vulcanlauncher.home.firstFreeSpot
 import dev.vulcanlauncher.home.fitItems
 import dev.vulcanlauncher.home.folderIcon
 import dev.vulcanlauncher.home.granted
+import dev.vulcanlauncher.home.homeSpans
 import dev.vulcanlauncher.home.launch
 import dev.vulcanlauncher.home.legacyShortcut
 import dev.vulcanlauncher.home.markWelcome
@@ -482,6 +483,11 @@ class MainActivity : VulcanActivity() {
         val profiles = runCatching { launcherApps.profiles }.getOrDefault(emptyList())
         return profiles.any { repo.spaces.stateNow(it) != dev.vulcanlauncher.model.SpaceState.ON }
     }
+
+    /** [pkg] was removed for [user]: also gone while the widget service, told separately, still has its provider. */
+    private fun widgetLeft(id: Int, pkg: String, user: UserHandle) =
+        !widgetAlive(id) ||
+            awm.getAppWidgetInfo(id).let { it != null && it.provider.packageName == pkg && it.profile == user }
 
     private val sweepWidgets = Runnable {
         if (!isDestroyed && store.layoutReadable)
@@ -2011,20 +2017,16 @@ class MainActivity : VulcanActivity() {
                     l.copy(
                         items =
                             keepWidgets(removePackage(l.items, pkg, repo.serial(user))) {
-                                widgetAlive(it)
+                                !widgetLeft(it, pkg, user)
                             },
                     )
                 }
                 val cards = nowCards()
-                val keptCards = cards.filter { !it.isWidget || widgetAlive(it.widgetId) }
+                val keptCards = cards.filter { !it.isWidget || !widgetLeft(it.widgetId, pkg, user) }
                 if (keptCards.size != cards.size) saveNowCards(keptCards)
                 // The widget replacing the search bar went with it: Vulcan's bar comes back.
-                // The widget service may not have dropped the provider yet, so its package is checked too.
                 widgetFlow.searchBarWidgetId.let { id ->
-                    if (id <= 0) return@let
-                    val info = awm.getAppWidgetInfo(id)
-                    if (!widgetAlive(id) || (info != null && info.provider.packageName == pkg && info.profile == user))
-                        widgetFlow.setSearchBarWidget(-1)
+                    if (id > 0 && widgetLeft(id, pkg, user)) widgetFlow.setSearchBarWidget(-1)
                 }
                 reload(listOf(pkg))
             }
@@ -2474,28 +2476,23 @@ class MainActivity : VulcanActivity() {
 
     /** Moves a home or dock item to the first free spot on a page picked from a list: the TalkBack way to move it. */
     fun moveToPage(item: Item) {
-        val w = if (isDock(item.page)) item.w * sub else item.w
-        val h = if (isDock(item.page)) item.h * sub else item.h
+        val spans =
+            if (isDock(item.page)) homeSpans(item, sub, looks.cols * sub, looks.rows * sub)
+            else listOf(item.w to item.h)
         sheet()
             .setTitle(R.string.move_to_page)
             .setItems(Array(pages.size) { getString(R.string.page_n, it + 1) }) { _, p ->
-                val spot =
-                    firstFreeSpot(
-                        items.filter { it != item && !isDock(it.page) },
-                        pageLayout.pages,
-                        looks.cols * sub,
-                        looks.rows * sub,
-                        w,
-                        h,
-                        p,
-                    )
+                val others = items.filter { it != item && !isDock(it.page) }
+                val spot = spans.firstNotNullOfOrNull { (w, h) ->
+                    firstFreeSpot(others, pageLayout.pages, looks.cols * sub, looks.rows * sub, w, h, p)
+                }
                 if (spot == null) {
                     toast(R.string.no_room)
                     return@setItems
                 }
                 val i = items.indexOf(item)
                 if (i < 0) return@setItems // gone while the list was open
-                replace(i, item.copy(page = spot.page, x = spot.x, y = spot.y, w = w, h = h))
+                replace(i, item.copy(page = spot.page, x = spot.x, y = spot.y, w = spot.w, h = spot.h))
                 workspace.snapTo(spot.page)
             }
             .show()

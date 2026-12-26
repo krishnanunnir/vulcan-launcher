@@ -18,8 +18,10 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import dev.vulcanlauncher.MainActivity
+import dev.vulcanlauncher.PinActivity
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.importer.RESTORING_WIDGETS
+import dev.vulcanlauncher.importer.SKIPPED_WIDGETS
 import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.Profile
@@ -41,7 +43,6 @@ import dev.vulcanlauncher.ui.seedWidgetColors
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import kotlin.math.ceil
-import org.json.JSONArray
 import org.json.JSONObject
 
 /** Where a widget being added will land once Android's bind and setup screens return (#146, #185). */
@@ -58,15 +59,15 @@ enum class WidgetTarget(val key: String) {
 const val SEARCH_WIDGET_ID = "searchWidgetId"
 
 /**
- * A widget being added: its [id], provider, where it lands, and the imported spot it fills ([slot], during a restore,
- * with the spots already [skipped]).
+ * A widget being added: its [id], provider, where it lands (from home page [page] on), and the imported spot it fills
+ * ([slot], during a restore).
  */
 class WidgetSetup(
     val id: Int,
     val info: AppWidgetProviderInfo,
     val target: WidgetTarget,
     val slot: Item?,
-    val skipped: Set<String>,
+    val page: Int,
 )
 
 /**
@@ -344,8 +345,8 @@ class WidgetFlow(private val a: MainActivity) {
         val i = a.items.indexOf(item)
         if (i < 0) return // a second tap while the menu fades: the first already took it out
         stackShown.remove(item.widgetId)
-        // Its look from before it was stacked; the front one (no entry of its own) keeps the stack's.
-        val own = item.children.firstOrNull { it.widgetId == id } ?: item
+        // Its look from before it was stacked; one that always fronted it has no other than the stack's.
+        val own = item.children.firstOrNull { it.widgetId == id } ?: item.own ?: item
         a.editLayout { l ->
             val idx = l.items.indexOf(item)
             if (idx < 0) l
@@ -393,6 +394,7 @@ class WidgetFlow(private val a: MainActivity) {
         a.store.load(a.sub).items.forEach { addAll(it.widgetIds) }
         a.nowCards().forEach { addAll(it.widgetIds) }
         addAll(undoWidgetIds)
+        addAll(PinActivity.binding)
         setup?.id?.let(::add)
         a.handOffs.current
             ?.takeIf { it.code == REQ_BIND || it.code == REQ_CONFIG }
@@ -726,12 +728,12 @@ class WidgetFlow(private val a: MainActivity) {
     }
 
     /** The provider an imported widget's spot asks for, if its app is installed. */
-    fun slotProvider(slot: Item): AppWidgetProviderInfo? =
-        ComponentName(slot.pkg, slot.cls).let { c ->
-            runCatching { a.awm.getInstalledProvidersForProfile(a.repo.userOf(slot.user)) }
-                .getOrNull()
-                ?.firstOrNull { it.provider == c }
-        }
+    fun slotProvider(slot: Item): AppWidgetProviderInfo? {
+        // Not repo.userOf: a removed work profile's spot must not add the personal app's widget.
+        val user = a.um.getUserForSerialNumber(slot.user) ?: return null
+        val c = ComponentName(slot.pkg, slot.cls)
+        return runCatching { a.awm.getInstalledProvidersForProfile(user) }.getOrNull()?.firstOrNull { it.provider == c }
+    }
 
     /** An imported widget's spot: dashed outline, the widget's app icon and name, and a tap to add it. */
     fun widgetSlotView(item: Item): View {
@@ -806,12 +808,12 @@ class WidgetFlow(private val a: MainActivity) {
      */
     fun restoreNextWidget() {
         if (!a.store.data.getBoolean(RESTORING_WIDGETS, false)) return
-        val next = a.items.flatMap { it.spots }.firstOrNull { slotKey(it) !in skippedSlots && slotProvider(it) != null }
+        val skipped = a.store.strings(SKIPPED_WIDGETS)
+        val next = a.items.flatMap { it.spots }.firstOrNull { slotKey(it) !in skipped && slotProvider(it) != null }
         if (next != null) {
             restoreWidget(next)
             return
         }
-        skippedSlots.clear()
         a.store.edit { data.remove(RESTORING_WIDGETS) }
         a.refreshWelcome()
     }
@@ -828,18 +830,12 @@ class WidgetFlow(private val a: MainActivity) {
             .also { dropWidget(id) }
     }
 
-    /**
-     * Spots whose widget's own setup screen was backed out of during this restore: they stay "Tap to add", the rest go
-     * on.
-     */
-    private val skippedSlots = HashSet<String>()
-
     private fun slotKey(slot: Item) = "${slot.page} ${slot.x} ${slot.y} ${slot.pkg}/${slot.cls} ${slot.user}"
 
-    /** Backed out of a widget's setup screen: drop that widget, keep its spot, and go on to the next one. */
+    /** Backed out of a widget's setup screen: drop that widget, keep its spot ("Tap to add"), and go on to the next. */
     private fun skipWidget(s: WidgetSetup) {
         dropWidget(s.id)
-        s.slot?.let { skippedSlots += slotKey(it) }
+        s.slot?.let { a.store.putStrings(SKIPPED_WIDGETS, a.store.strings(SKIPPED_WIDGETS) + slotKey(it)) }
         restoreNextWidget()
     }
 
@@ -884,7 +880,7 @@ class WidgetFlow(private val a: MainActivity) {
             runCatching { a.host.allocateAppWidgetId() }
                 .onFailure { android.util.Log.w("Vulcan", "can't allocate widget ID", it) }
                 .getOrNull() ?: return
-        val s = WidgetSetup(id, info, target, slot, skippedSlots.toSet())
+        val s = WidgetSetup(id, info, target, slot, a.workspace.current)
         val opts = initialBindOptions(info, target, slot)
         val bound = runCatching {
             a.awm.bindAppWidgetIdIfAllowed(s.id, info.profile, info.provider, opts)
@@ -933,7 +929,6 @@ class WidgetFlow(private val a: MainActivity) {
                     a.store.edit { data.remove(RESTORING_WIDGETS) }
                     a.refreshWelcome()
                 }
-        skippedSlots += s.skipped
         when {
             end == HandOffEnd.EXPIRED -> cancelWidget(s)
             h.code == REQ_BIND -> if (end == HandOffEnd.DELIVERED) configureWidget(s) else cancelWidget(s)
@@ -950,7 +945,7 @@ class WidgetFlow(private val a: MainActivity) {
             .put("user", a.um.getSerialNumberForUser(s.info.profile))
             .put("target", s.target.key)
             .put("slot", s.slot?.let { itemsToJson(listOf(it)) } ?: "")
-            .put("skipped", JSONArray(s.skipped))
+            .put("page", s.page)
             .toString()
 
     /** A hand-off's payload as the widget it was for; null when its provider has gone meanwhile. */
@@ -962,13 +957,12 @@ class WidgetFlow(private val a: MainActivity) {
             if (profile != null)
                 runCatching { a.awm.getInstalledProvidersForProfile(profile) }.getOrDefault(emptyList())
             else providers()
-        val skipped = o.getJSONArray("skipped")
         WidgetSetup(
             o.getInt("id"),
             candidates.first { it.provider == c },
             WidgetTarget.of(o.getString("target")),
             o.getString("slot").takeIf { it.isNotEmpty() }?.let { itemsFromJson(it).firstOrNull() },
-            (0 until skipped.length()).map(skipped::getString).toSet(),
+            o.optInt("page", a.workspace.current),
         )
     }
         .getOrNull()
@@ -1031,7 +1025,7 @@ class WidgetFlow(private val a: MainActivity) {
                 page.rows,
                 a.sub,
             )
-        val room = a.pageLayout.roomFor(w, h, a.looks.cols * a.sub, a.looks.rows * a.sub, a.workspace.current)
+        val room = a.pageLayout.roomFor(w, h, a.looks.cols * a.sub, a.looks.rows * a.sub, s.page)
         if (room == null) {
             dropWidget(id)
             a.toast(R.string.no_room)

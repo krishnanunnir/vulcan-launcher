@@ -35,7 +35,6 @@ import dev.vulcanlauncher.home.REQ_BACKUP_FOLDER
 import dev.vulcanlauncher.home.REQ_DOC
 import dev.vulcanlauncher.home.REQ_RESTORE
 import dev.vulcanlauncher.home.launch
-import dev.vulcanlauncher.home.nowCards
 import dev.vulcanlauncher.home.showQuickStart
 import dev.vulcanlauncher.importer.importLaunchers
 import dev.vulcanlauncher.model.choiceName
@@ -265,9 +264,7 @@ private fun SettingsActivity.confirmReset() {
                 finish()
                 return@setPositiveButton
             }
-            val nowWidgetIds = h.nowCards().flatMap { it.widgetIds }
-            val extraWidgetIds =
-                h.widgetFlow.undoWidgetIds.toList() + listOfNotNull(h.widgetFlow.searchBarWidgetId.takeIf { it > 0 })
+            val widgetIds = h.widgetFlow.heldWidgetIds()
             // First: its automatic backup notes each widget's provider, which goes with the ID.
             val notBackedUp = runCatching {
                 store.reset()
@@ -277,11 +274,7 @@ private fun SettingsActivity.confirmReset() {
                     return@setPositiveButton
                 }
             if (notBackedUp != null) toast(getString(R.string.auto_backup_not_saved))
-            (h.items.flatMap { it.widgetIds } + nowWidgetIds + extraWidgetIds)
-                .distinct()
-                .forEach(
-                    h.widgetFlow::dropWidget,
-                )
+            widgetIds.forEach(h.widgetFlow::dropWidget)
             restartHome()
         }
         .setNegativeButton(R.string.cancel, null)

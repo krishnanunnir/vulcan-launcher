@@ -8,8 +8,10 @@ import dev.vulcanlauncher.home.firstFreeSpot
 import dev.vulcanlauncher.home.fitItems
 import dev.vulcanlauncher.home.initialWidgetSizeDp
 import dev.vulcanlauncher.home.nowWidgetDefaultHeightPx
+import dev.vulcanlauncher.home.resizeEdge
 import dev.vulcanlauncher.home.resolveResizeBounds
 import dev.vulcanlauncher.home.restacked
+import dev.vulcanlauncher.home.scaleItems
 import dev.vulcanlauncher.home.stackOffset
 import dev.vulcanlauncher.home.widgetSpan
 import dev.vulcanlauncher.model.DOCK
@@ -81,6 +83,19 @@ class WidgetSpanTest {
         // Dragging a 2-col dock widget back to home (sub = 2) restores 4×2 sub-cells.
         val dockWidget = Item(DOCK, 0, 0, w = 2, h = 1, widgetId = 10)
         assertEquals(4 to 2, dropSpan(dockWidget, toDock = false, sub = 2, cols = 10, rows = 12))
+        // One that came from home gets its size there back; resized in the dock, its new width counts.
+        val home = Item(DOCK, 0, 0, w = 2, h = 1, widgetId = 10, homeW = 3, homeH = 6)
+        assertEquals(3 to 6, dropSpan(home, toDock = false, sub = 2, cols = 10, rows = 12))
+        assertEquals(6 to 6, dropSpan(home.copy(w = 3), toDock = false, sub = 2, cols = 10, rows = 12))
+        assertEquals(
+            listOf(2 to 3, 6 to 12),
+            listOf(-2, 2).map { f -> scaleItems(listOf(home), f)[0].let { it.homeW to it.homeH } },
+        )
+        // With the dock off it takes that size on home, or one row where only that fits.
+        fun undocked(rows: Int) = fitItems(listOf(home), 1, 10, rows, dockCols = 0, dockPages = 0, sub = 2)[0]
+        assertEquals(3 to 6, undocked(12).let { it.w to it.h })
+        val full = Item(0, 0, 2, w = 10, h = 10, widgetId = 11)
+        assertEquals(4 to 2, fitItems(listOf(full, home), 1, 10, 12, 0, 0, 2)[1].let { it.w to it.h })
         // Oversized dock widget shrinks inside dock when dockCols shrinks (5 → 3).
         val wideDock = Item(DOCK, 2, 0, w = 3, h = 1, widgetId = 11)
         val fitted = fitItems(listOf(wideDock), pages = 1, cols = 5, rows = 6, dockCols = 3, dockPages = 1)
@@ -196,5 +211,15 @@ class WidgetSpanTest {
                 nt + nh <= 2
             },
         )
+    }
+
+    @Test
+    fun smallWidgetKeepsAMiddleBetweenItsResizeEdges() {
+        // 40 px wide, 28 px reach: the top handle in its middle grabs neither side.
+        assertEquals(
+            listOf(1, 1, 0, 2, 2, 0),
+            listOf(-20f, 10f, 20f, 30f, 60f, 70f).map { resizeEdge(it, 0f, 40f, 28f) },
+        )
+        assertEquals(listOf(1, 0, 2), listOf(28f, 100f, 172f).map { resizeEdge(it, 0f, 200f, 28f) })
     }
 }

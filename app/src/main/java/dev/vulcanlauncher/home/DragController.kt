@@ -937,7 +937,15 @@ class DragController(private val a: MainActivity) {
         val toDock = isDock(cell.page)
         // Clocks stay on home pages; widgets and widget slots can live in the 1-row dock (#146).
         if (toDock && moving?.isClock == true) return null
-        val (w, h) = dropSpan(moving, toDock, a.sub, cell.cols, cell.rows)
+        val spans =
+            if (toDock || moving == null) listOf(dropSpan(moving, toDock, a.sub, cell.cols, cell.rows))
+            else homeSpans(moving, a.sub, cell.cols, cell.rows)
+        return spans.firstNotNullOfOrNull { (w, h) -> landing(cell, px, py, payload, w, h) }
+    }
+
+    private fun landing(cell: CellLayout, px: Float, py: Float, payload: Any?, w: Int, h: Int): Rect? {
+        val moving = asItem(payload)
+        val toDock = isDock(cell.page)
         val (gx, gy) = cell.toGrid(px, py)
         val x = (gx - w / 2f + 0.5f).toInt().coerceIn(0, maxOf(0, cell.cols - w))
         val y = (gy - h / 2f + 0.5f).toInt().coerceIn(0, maxOf(0, cell.rows - h))
@@ -979,13 +987,17 @@ class DragController(private val a: MainActivity) {
             a.toast(R.string.no_room)
             return false
         }
+        val from = asItem(payload) ?: child ?: return false
+        val docks = from.isBlock && isDock(cell.page) && !isDock(from.page)
         val placed =
-            (asItem(payload) ?: child ?: return false).copy(
+            from.copy(
                 page = cell.page,
                 x = spot.left,
                 y = spot.top,
                 w = spot.width(),
                 h = spot.height(),
+                homeW = if (docks) from.w else from.homeW,
+                homeH = if (docks) from.h else from.homeH,
             )
         // Gone from where it came from (its app was removed, its folder changed) since the drag began: placing it would
         // make a second one.
@@ -1093,6 +1105,10 @@ fun solveReorder(
     return out
 }
 
+/** Sizes to try [item] at on home, best first: a dock widget goes back to the size it had there, else to one row. */
+fun homeSpans(item: Item, sub: Int, cols: Int, rows: Int): List<Pair<Int, Int>> =
+    listOf(item, item.copy(homeW = 0, homeH = 0)).map { dropSpan(it, toDock = false, sub, cols, rows) }.distinct()
+
 /**
  * Target grid span (width, height) when dropping [moving] onto a dock or home cell layout. Widgets crossing between
  * home sub-cells and the 1-row dock convert cleanly between [sub]-cell units and whole dock columns (#146).
@@ -1104,7 +1120,13 @@ fun dropSpan(moving: Item?, toDock: Boolean, sub: Int, cols: Int, rows: Int): Pa
     return when {
         toDock && !fromDock -> ((moving.w + sub - 1) / sub).coerceIn(1, cols) to 1
         toDock -> moving.w.coerceIn(1, cols) to 1
-        fromDock -> (moving.w * sub).coerceIn(1, cols) to sub.coerceIn(1, rows)
+        fromDock -> {
+            // Resized in the dock, its new width counts, and only the height it had on home comes back.
+            val sameW = moving.homeW > 0 && (moving.homeW + sub - 1) / sub == moving.w
+            val w = if (sameW) moving.homeW else moving.w * sub
+            val h = moving.homeH.takeIf { it > 0 } ?: sub
+            w.coerceIn(1, cols) to h.coerceIn(1, rows)
+        }
         else -> moving.w.coerceIn(1, cols) to moving.h.coerceIn(1, rows)
     }
 }
