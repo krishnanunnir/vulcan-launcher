@@ -94,45 +94,97 @@ private fun isSpace(c: Char) = c == ' ' || c in '\t'..'\r' || c.isWhitespace()
  * How well pre-normalized [l] ([searchForm] of a label) matches pre-normalized query [s] ([searchForm] of a query).
  * Callers scanning many labels against one query avoid re-normalizing the query (and cached labels) per item.
  */
-internal fun matchNormalized(l: String, s: String, sHasSpace: Boolean = s.any(::isSpace)): Int {
-    val sLen = s.length
-    if (sLen == 0 || l.isEmpty()) return 0
-    if (l.startsWith(s)) return 5
-    val lLen = l.length
-    // Word prefix match: a single word contains no spaces, so multi-word queries cannot match a word prefix.
-    if (!sHasSpace) {
-        var i = 0
-        while (i < lLen) {
-            while (i < lLen && isSpace(l[i])) i++
-            if (i >= lLen) break
-            if (i + sLen <= lLen && l.regionMatches(i, s, 0, sLen)) return 4
-            while (i < lLen && !isSpace(l[i])) i++
+internal fun matchNormalized(l: String, s: String, sHasSpace: Boolean = s.any(::isSpace)): Int =
+    QueryMatcher(s, sHasSpace).score(l)
+
+// One scan owns its scratch rows. Allocate them only when a word is long enough for fuzzy matching.
+private class QueryMatcher(private val s: String, private val sHasSpace: Boolean = s.any(::isSpace)) {
+    private var rows: Array<IntArray>? = null
+
+    fun score(l: String): Int {
+        val sLen = s.length
+        if (sLen == 0 || l.isEmpty()) return 0
+        if (l.startsWith(s)) return 5
+        val lLen = l.length
+        // Word prefix match: a single word contains no spaces, so multi-word queries cannot match a word prefix.
+        if (!sHasSpace) {
+            var i = 0
+            while (i < lLen) {
+                while (i < lLen && isSpace(l[i])) i++
+                if (i >= lLen) break
+                if (i + sLen <= lLen && l.regionMatches(i, s, 0, sLen)) return 4
+                while (i < lLen && !isSpace(l[i])) i++
+            }
         }
-    }
-    if (l.contains(s)) return 3
-    if (sLen >= 2 && !sHasSpace) {
-        var matched = 0
-        var i = 0
-        while (i < lLen && matched < sLen) {
-            while (i < lLen && isSpace(l[i])) i++
-            if (i >= lLen) break
-            if (l[i] != s[matched]) break
-            matched++
-            while (i < lLen && !isSpace(l[i])) i++
+        if (l.contains(s)) return 3
+        if (sLen >= 2 && !sHasSpace) {
+            var matched = 0
+            var i = 0
+            while (i < lLen && matched < sLen) {
+                while (i < lLen && isSpace(l[i])) i++
+                if (i >= lLen) break
+                if (l[i] != s[matched]) break
+                matched++
+                while (i < lLen && !isSpace(l[i])) i++
+            }
+            if (matched == sLen) return 2
         }
-        if (matched == sLen) return 2
-    }
-    if (sLen >= 4) {
-        val max = if (sLen >= 7) 2 else 1
-        var i = 0
-        while (i < lLen) {
-            while (i < lLen && isSpace(l[i])) i++
-            val start = i
-            while (i < lLen && !isSpace(l[i])) i++
-            if (i > start && nearPrefixRange(l, start, i, s, max)) return 1
+        if (sLen >= 4) {
+            val max = if (sLen >= 7) 2 else 1
+            var i = 0
+            while (i < lLen) {
+                while (i < lLen && isSpace(l[i])) i++
+                val start = i
+                while (i < lLen && !isSpace(l[i])) i++
+                if (i > start && nearPrefixRange(l, start, i, max)) return 1
+            }
         }
+        return 0
     }
-    return 0
+
+    /**
+     * Whether some prefix of `src[start until end]` of length in `s.length - max .. s.length + max` is within [max] OSA
+     * edits of [s]. Computes all prefix lengths in one 3-row DP pass with early pruning.
+     */
+    private fun nearPrefixRange(src: String, start: Int, end: Int, max: Int): Boolean {
+        val wLen = end - start
+        val m = s.length
+        val minN = maxOf(1, m - max)
+        if (wLen < minN) return false
+        val maxN = minOf(wLen, m + max)
+        val scratch = rows ?: Array(3) { IntArray(m + 1) }.also { rows = it }
+        var prev2 = scratch[0]
+        var prev1 = scratch[1]
+        var curr = scratch[2]
+        // Only row zero needs resetting. Transpositions first read it after row one has rotated into place.
+        for (j in 0..m) prev1[j] = j
+        var prev1Min = 0
+        for (i in 1..maxN) {
+            curr[0] = i
+            var rowMin = i
+            val ai = src[start + i - 1]
+            val aiPrev = if (i > 1) src[start + i - 2] else '\u0000'
+            for (j in 1..m) {
+                val bj = s[j - 1]
+                val cost = if (ai == bj) 0 else 1
+                var v = minOf(prev1[j] + 1, curr[j - 1] + 1, prev1[j - 1] + cost)
+                if (i > 1 && j > 1 && ai == s[j - 2] && aiPrev == bj) {
+                    val t = prev2[j - 2] + 1
+                    if (t < v) v = t
+                }
+                curr[j] = v
+                if (v < rowMin) rowMin = v
+            }
+            if (i >= minN && curr[m] <= max) return true
+            if (prev1Min > max && rowMin > max) return false
+            prev1Min = rowMin
+            val tmp = prev2
+            prev2 = prev1
+            prev1 = curr
+            curr = tmp
+        }
+        return false
+    }
 }
 
 /**
@@ -153,14 +205,14 @@ fun matchScore(label: String, q: String): Int {
  */
 internal fun <T> searchOrderNormalized(ordered: List<T>, normalizedLabel: (T) -> String, s: String): List<T> {
     if (s.isEmpty()) return emptyList()
-    val hasSpace = s.any(::isSpace)
+    val matcher = QueryMatcher(s)
     val b5 = ArrayList<T>()
     val b4 = ArrayList<T>()
     val b3 = ArrayList<T>()
     val b2 = ArrayList<T>()
     val b1 = ArrayList<T>()
     for (item in ordered) {
-        when (matchNormalized(normalizedLabel(item), s, hasSpace)) {
+        when (matcher.score(normalizedLabel(item))) {
             5 -> b5.add(item)
             4 -> b4.add(item)
             3 -> b3.add(item)
@@ -195,19 +247,21 @@ internal fun <T> searchOrderRanked(
     boostUsage: Boolean = true,
 ): List<T> {
     if (s.isEmpty()) return emptyList()
-    val hasSpace = s.any(::isSpace)
-    val buckets = Array(6) { ArrayList<Pair<T, Int>>() }
-    ordered.forEachIndexed { idx, item ->
-        var best = matchNormalized(normalizedLabel(item), s, hasSpace)
-        val nicks = nicknames(item)
-        if (nicks.isNotEmpty() && best < 5) {
-            for (n in nicks) {
-                val sc = matchNormalized(n, s, hasSpace)
+    val matcher = QueryMatcher(s)
+    class Hit(val item: T, val recent: Int, val count: Int)
+    val buckets = Array(6) { ArrayList<Hit>() }
+    for (item in ordered) {
+        var best = matcher.score(normalizedLabel(item))
+        if (best < 5) {
+            for (n in nicknames(item)) {
+                val sc = matcher.score(n)
                 if (sc > best) best = sc
                 if (best == 5) break
             }
         }
-        if (best > 0) buckets[best].add(item to idx)
+        if (best > 0) {
+            buckets[best].add(if (boostUsage) Hit(item, recencyRank(item), launches(item)) else Hit(item, 0, 0))
+        }
     }
     var total = 0
     for (b in 1..5) total += buckets[b].size
@@ -217,13 +271,13 @@ internal fun <T> searchOrderRanked(
         val list = buckets[b]
         if (list.isEmpty()) continue
         if (boostUsage && list.size > 1) {
-            list.sortWith(
-                compareByDescending<Pair<T, Int>> { recencyRank(it.first) }
-                    .thenByDescending { launches(it.first) }
-                    .thenBy { it.second },
-            )
+            // Stable sort keeps drawer order on ties. Read usage once per hit, outside the comparator.
+            list.sortWith { a, b ->
+                val recent = b.recent.compareTo(a.recent)
+                if (recent != 0) recent else b.count.compareTo(a.count)
+            }
         }
-        for ((item, _) in list) out.add(item)
+        for (hit in list) out.add(hit.item)
     }
     return out
 }
@@ -255,47 +309,6 @@ fun searchHomeFolders(items: List<Item>, q: String): List<Item> {
     return items
         .filter { it.folder && matchNormalized(searchForm(it.label), s, hasSpace) >= 4 }
         .sortedWith(compareBy({ isDock(it.page) }, { it.page }, { it.y }, { it.x }))
-}
-
-/**
- * Whether some prefix of `src[start until end]` of length in `s.length - max .. s.length + max` is within [max] OSA
- * edits of [s]. Computes all prefix lengths in one 3-row DP pass with early pruning.
- */
-private fun nearPrefixRange(src: String, start: Int, end: Int, s: String, max: Int): Boolean {
-    val wLen = end - start
-    val m = s.length
-    val minN = maxOf(1, m - max)
-    if (wLen < minN) return false
-    val maxN = minOf(wLen, m + max)
-    var prev2 = IntArray(m + 1)
-    var prev1 = IntArray(m + 1) { it }
-    var curr = IntArray(m + 1)
-    var prev1Min = 0
-    for (i in 1..maxN) {
-        curr[0] = i
-        var rowMin = i
-        val ai = src[start + i - 1]
-        val aiPrev = if (i > 1) src[start + i - 2] else '\u0000'
-        for (j in 1..m) {
-            val bj = s[j - 1]
-            val cost = if (ai == bj) 0 else 1
-            var v = minOf(prev1[j] + 1, curr[j - 1] + 1, prev1[j - 1] + cost)
-            if (i > 1 && j > 1 && ai == s[j - 2] && aiPrev == bj) {
-                val t = prev2[j - 2] + 1
-                if (t < v) v = t
-            }
-            curr[j] = v
-            if (v < rowMin) rowMin = v
-        }
-        if (i >= minN && curr[m] <= max) return true
-        if (prev1Min > max && rowMin > max) return false
-        prev1Min = rowMin
-        val tmp = prev2
-        prev2 = prev1
-        prev1 = curr
-        curr = tmp
-    }
-    return false
 }
 
 private val THOUSANDS_RE = Regex("\\b\\d{1,3}(,\\d{3})+(\\.\\d+)?\\b")

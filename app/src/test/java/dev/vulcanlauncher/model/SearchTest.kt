@@ -7,6 +7,43 @@ import org.junit.Test
 
 class SearchTest {
     @Test
+    fun rankedSearchReadsUsageOncePerHitAndKeepsTiesStable() {
+        val apps = listOf("maps", "mail", "music", "camera", "memo")
+        var reads = 0
+        fun rank(boost: Boolean) =
+            searchOrderRanked(
+                apps,
+                { it },
+                { emptyList() },
+                {
+                    reads++
+                    1
+                },
+                {
+                    reads++
+                    if (it == "music") 2 else 0
+                },
+                "m",
+                boost,
+            )
+        assertEquals(listOf("music", "maps", "mail", "memo", "camera"), rank(true))
+        assertEquals(10, reads)
+        reads = 0
+        assertEquals(listOf("maps", "mail", "music", "memo", "camera"), rank(false))
+        assertEquals(0, reads)
+    }
+
+    @Test
+    fun fuzzyScansMatchIndependentScoresAfterEarlyExitsAndTranspositions() {
+        val apps = listOf("xxxxxxxxxx", "calculator", "calendar", "zzzzzzzz", "calculus", "calcuator", "my calculator")
+        for (q in listOf("clac", "calclator", "calendat", "calcu", "caclulator")) {
+            val expected = apps.filter { matchScore(it, q) > 0 }.sortedByDescending { matchScore(it, q) }
+            assertEquals(expected, searchOrderNormalized(apps, { it }, q))
+            assertEquals(expected, searchOrderRanked(apps, { it }, { emptyList() }, { 0 }, { 0 }, q))
+        }
+    }
+
+    @Test
     fun searchKeepsTheDrawersOrderBetweenEqualMatches() {
         // Given in the drawer's order (here Z–A): the best match first, then equal matches as the drawer has them.
         val drawer = listOf("Maps Go", "Maps", "Gmail", "Google Maps")
