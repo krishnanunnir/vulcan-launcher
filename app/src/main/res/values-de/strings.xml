@@ -297,6 +297,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="searchStyle_rounded">Abgerundet</string>
     <string name="search_apps">Apps durchsuchen</string>
     <string name="search_scope_hint">In %1$s suchen</string>
+    <string name="search_hint_live">Apps, Rechnen, Notizen, Web</string>
     <string name="search_list">Suchen</string>
     <string name="search_web_for">„%1$s“ suchen</string>
     <string name="set_accent">Theme-Farbe</string>

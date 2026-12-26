@@ -659,6 +659,7 @@
     <string name="undo">Desfazer</string>
     <string name="search_apps">Pesquisar aplicativos</string>
     <string name="search_scope_hint">Pesquisar em %1$s</string>
+    <string name="search_hint_live">Apps, cálculos, notas, web</string>
     <string name="search_widgets">Pesquisar widgets e atalhos</string>
     <string name="widgets_no_match">Nenhum widget correspondente</string>
     <string name="search_list">Pesquisar</string>

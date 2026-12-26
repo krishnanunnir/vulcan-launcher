@@ -211,6 +211,19 @@ class SearchCheck(private val test: Instrumentation) {
                         parsed?.engine?.id == "youtube"
                 },
             )
+
+            // More text handed in is a new search: the YouTube filter left pinned doesn't carry over.
+            context.startActivity(
+                Intent(Intent.ACTION_PROCESS_TEXT)
+                    .setClassName(context, "dev.vulcanlauncher.EntryActivity")
+                    .setType("text/plain")
+                    .putExtra(Intent.EXTRA_PROCESS_TEXT, "weather")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            expect(
+                "new selected text drops the old filter",
+                poll(6000) { onUi { search.text.toString() == "weather" && !chip.isShown } },
+            )
         } catch (e: Throwable) {
             failures++
             log.append("ERROR ${e.stackTraceToString()}\n")

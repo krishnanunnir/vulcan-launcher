@@ -603,22 +603,54 @@ class Drawer(private val a: MainActivity) {
     private val barColor = if (a.looks.str("searchColor") == "system") null else a.looks.color("searchColor")
     private val barInk = barColor?.let { searchInk(it, m3.onSurface) } ?: m3.onSurface
     private val barInk2 = if (barColor == null) m3.onSurfaceVariant else barInk and 0xFFFFFF or 0xB3000000.toInt()
+    /** Only a label now: the filter has its own button at the other end, so the glyph isn't a hidden control. */
     private val searchIcon =
         android.widget.ImageView(a).apply {
-            setImageDrawable(a.symbol("search", barInk2))
+            setImageDrawable(a.symbol("search", barInk2, 20f))
             scaleType = android.widget.ImageView.ScaleType.CENTER
-            contentDescription = a.getString(R.string.search_filter)
-            background = a.pressable(null, 20 * a.dp, barInk)
-            setOnClickListener { showScopeMenu() }
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
+    private val filterButton =
+        a.iconButton("tune", a.getString(R.string.search_filter), barInk2) { showScopeMenu() }
+            .apply { visibility = View.GONE }
+    /**
+     * The pinned filter: a soft pill in sentence case with a round ×. It fills the bar's height, so the whole height is
+     * its 48 dp target, and only its middle is drawn.
+     */
     private val scopeChip =
-        a.text("", 11f, onColor(m3.onSurface), medium = true).apply {
-            gravity = Gravity.CENTER
+        a.text("", 14f, barInk).apply {
+            gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
             setSingleLine()
-            val h = (10 * a.dp).toInt()
-            setPadding(h, 0, h, 0)
-            background = a.pressable(a.rounded(m3.onSurface, 14 * a.dp), 14 * a.dp, onColor(m3.onSurface))
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            maxWidth = (160 * a.dp).toInt()
+            val tint = barInk and 0xFFFFFF or 0x1F000000
+            val x =
+                android.graphics.drawable
+                    .LayerDrawable(
+                        arrayOf(
+                            a.rounded(barInk and 0xFFFFFF or 0x24000000, 10 * a.dp),
+                            a.symbol("close", barInk, 14f),
+                        ),
+                    )
+                    .apply {
+                        val s = (20 * a.dp).toInt()
+                        setLayerSize(0, s, s)
+                        setLayerInset(1, (3 * a.dp).toInt(), (3 * a.dp).toInt(), 0, 0)
+                        setBounds(0, 0, s, s)
+                    }
+            setCompoundDrawablesRelative(null, null, x, null)
+            compoundDrawablePadding = (6 * a.dp).toInt()
+            setPaddingRelative((12 * a.dp).toInt(), 0, (6 * a.dp).toInt(), 0)
+            val inset = ((if (bottomBar) 8 else 12) * a.dp).toInt()
+            background =
+                android.graphics.drawable.InsetDrawable(
+                    a.pressable(a.rounded(tint, 16 * a.dp), 16 * a.dp, barInk),
+                    0,
+                    inset,
+                    0,
+                    inset,
+                )
             setOnClickListener { clearScope() }
         }
     private var explicitScope: SearchScope = SearchScope.ALL
@@ -757,8 +789,9 @@ class Drawer(private val a: MainActivity) {
             // While it's live it holds the screen's one signal, so the letter index gives its dot up.
             setOnFocusChangeListener { _, f ->
                 if (housing) {
-                    searchIcon.setImageDrawable(a.symbol("search", if (f) m3.signalInk else barInk2))
+                    searchIcon.setImageDrawable(a.symbol("search", if (f) m3.signalInk else barInk2, 20f))
                 }
+                if (plainBar) searchBar.background = plainBarBg(f)
                 index.invalidate()
                 updateBarChrome()
                 updateHistoryStrip()
@@ -767,6 +800,14 @@ class Drawer(private val a: MainActivity) {
         }
 
     private lateinit var searchBar: View
+    /** The plain styles' bar: a light field with a hairline that darkens while it's live. */
+    private val plainBar
+        get() = barColor == null && !housing && !glass
+
+    private fun plainBarBg(live: Boolean) =
+        if (live) a.rounded(m3.raised, 28 * a.dp, m3.onSurface, 1.5f * a.dp)
+        else a.rounded(m3.raised, 28 * a.dp, m3.outlineVariant, a.dp)
+
     private var clearing = false
 
     /** Focuses search with the keyboard up, showing the bar first when it's turned off. */
@@ -959,17 +1000,17 @@ class Drawer(private val a: MainActivity) {
                                     if (m3.dark) 0x1AFFFFFF else 0x14000000,
                                     a.dp / 2,
                                 )
-                            else a.rounded(m3.surfaceHighest, 28 * a.dp)
+                            else plainBarBg(false)
                         setPaddingRelative((8 * a.dp).toInt(), 0, (4 * a.dp).toInt(), 0)
                         addView(
                             searchIcon,
-                            LinearLayout.LayoutParams((40 * a.dp).toInt(), (40 * a.dp).toInt()).apply {
+                            LinearLayout.LayoutParams((32 * a.dp).toInt(), (40 * a.dp).toInt()).apply {
                                 marginEnd = (6 * a.dp).toInt()
                             },
                         )
                         addView(
                             scopeChip,
-                            LinearLayout.LayoutParams(-2, (28 * a.dp).toInt()).apply { marginEnd = (8 * a.dp).toInt() },
+                            LinearLayout.LayoutParams(-2, -1).apply { marginEnd = (8 * a.dp).toInt() },
                         )
                         // The bar's full height, so the field TalkBack focuses is a 48 dp target too.
                         addView(search, LinearLayout.LayoutParams(0, -1, 1f))
@@ -988,6 +1029,7 @@ class Drawer(private val a: MainActivity) {
                                 }
                                 .apply { visibility = View.GONE }
                         addView(micButton)
+                        addView(filterButton)
                         menuButton = a.iconButton("more", a.getString(R.string.more_options), barInk2) { menu() }
                         addView(menuButton)
                         setOnClickListener { focusSearch() }
@@ -1433,6 +1475,8 @@ class Drawer(private val a: MainActivity) {
         restoreScroll = -1
         show(false)
         if (barOff) searchBar.visibility = View.VISIBLE
+        // Text handed in from another app is a new search: a filter left pinned from the last one doesn't carry over.
+        unpin()
         search.setText(text)
         search.setSelection(search.text.length)
     }
@@ -1852,9 +1896,7 @@ class Drawer(private val a: MainActivity) {
     private fun updateBarChrome(parsed: ParsedQuery? = lastParsed) {
         val hasText = search.text.isNotEmpty()
         val hasScope = pinned() || parsed?.aliasUsed != null
-        clearButton.visibility = if (hasText || hasScope) View.VISIBLE else View.GONE
-        micButton.visibility = if (!hasText && !hasScope && search.hasFocus()) View.VISIBLE else View.GONE
-        menuButton.visibility = if (!hasText && !hasScope) View.VISIBLE else View.GONE
+        val live = search.hasFocus()
         val chipName =
             when {
                 explicitEngine != null -> explicitEngine!!.name
@@ -1863,18 +1905,25 @@ class Drawer(private val a: MainActivity) {
                 parsed != null && parsed.scope != SearchScope.ALL -> scopeName(parsed.scope)
                 else -> null
             }
+        // One × at a time: the chip's while a filter shows, else the field's once something's typed.
+        clearButton.visibility = if (hasText && chipName == null) View.VISIBLE else View.GONE
+        micButton.visibility = if (!hasText && !hasScope && live) View.VISIBLE else View.GONE
+        filterButton.visibility = if (live || hasText || hasScope) View.VISIBLE else View.GONE
+        menuButton.visibility = if (!hasText && !hasScope && !live) View.VISIBLE else View.GONE
         if (chipName != null) {
-            scopeChip.text = "${chipName.uppercase(java.util.Locale.getDefault())} ×"
+            scopeChip.text = chipName
             scopeChip.contentDescription = a.getString(R.string.search_clear_filter, chipName)
             scopeChip.visibility = View.VISIBLE
+            searchIcon.visibility = View.GONE
         } else {
             scopeChip.visibility = View.GONE
+            searchIcon.visibility = View.VISIBLE
         }
         // The empty field names what a pinned filter searches: "Search YouTube", "Search Notes".
         val pinnedName = explicitEngine?.name ?: explicitScope.takeIf { it != SearchScope.ALL }?.let(::scopeName)
         search.hint =
             if (pinnedName != null) a.getString(R.string.search_scope_hint, pinnedName)
-            else a.getString(R.string.search_apps)
+            else if (live) a.getString(R.string.search_hint_live) else a.getString(R.string.search_apps)
     }
 
     /**
