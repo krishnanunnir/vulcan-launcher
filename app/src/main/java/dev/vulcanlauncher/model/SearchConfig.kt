@@ -57,7 +57,7 @@ val BUILTIN_SEARCH_ENGINES: List<SearchEngineDef> =
             defaultAliases = listOf("g", "ggl"),
             symbol = "globe",
             badge = "G",
-            defaultEnabled = true,
+            defaultEnabled = false,
         ),
         SearchEngineDef(
             id = "duckduckgo",
@@ -120,7 +120,7 @@ val BUILTIN_SEARCH_ENGINES: List<SearchEngineDef> =
             defaultAliases = listOf("yt"),
             symbol = "play",
             badge = "YT",
-            defaultEnabled = true,
+            defaultEnabled = false,
             appPackages =
                 listOf(
                     "com.google.android.youtube",
@@ -136,7 +136,7 @@ val BUILTIN_SEARCH_ENGINES: List<SearchEngineDef> =
             defaultAliases = listOf("m", "map"),
             symbol = "pin",
             badge = "M",
-            defaultEnabled = true,
+            defaultEnabled = false,
         ),
         SearchEngineDef(
             id = "wikipedia",
@@ -145,7 +145,7 @@ val BUILTIN_SEARCH_ENGINES: List<SearchEngineDef> =
             defaultAliases = listOf("w", "wiki"),
             symbol = "bookmark",
             badge = "W",
-            defaultEnabled = true,
+            defaultEnabled = false,
         ),
         SearchEngineDef(
             id = "reddit",
@@ -154,7 +154,7 @@ val BUILTIN_SEARCH_ENGINES: List<SearchEngineDef> =
             defaultAliases = listOf("r", "rd"),
             symbol = "globe",
             badge = "R",
-            defaultEnabled = true,
+            defaultEnabled = false,
         ),
         SearchEngineDef(
             id = "play",
@@ -163,7 +163,7 @@ val BUILTIN_SEARCH_ENGINES: List<SearchEngineDef> =
             defaultAliases = listOf("play", "store"),
             symbol = "download",
             badge = "St",
-            defaultEnabled = true,
+            defaultEnabled = false,
         ),
         SearchEngineDef(
             id = "fdroid",
@@ -278,10 +278,12 @@ data class SearchConfig(
     val customEngines: List<CustomSearchEngine> = emptyList(),
     val sectionAliases: Map<SearchScope, List<String>> = emptyMap(),
     val suffixAliases: Boolean = false,
-    val usageRanking: Boolean = true,
+    val usageRanking: Boolean = false,
     val saveHistory: Boolean = false,
-    val searchBookmarks: Boolean = true,
-    val searchNotes: Boolean = true,
+    val searchBookmarks: Boolean = false,
+    val searchNotes: Boolean = false,
+    /** The strip offering to open or copy a link, number or colour just copied, when search opens. */
+    val clipboardSuggest: Boolean = false,
 ) {
     /** All known engines (built-in + custom), in user's preferred order. */
     fun allEngines(): List<SearchEngineDef> {
@@ -293,7 +295,7 @@ data class SearchConfig(
                 defaultAliases = c.aliases,
                 symbol = "globe",
                 badge = c.name.take(2).uppercase(),
-                defaultEnabled = true,
+                defaultEnabled = false,
                 custom = true,
                 browserPkg = c.browserPkg,
             )
@@ -409,10 +411,11 @@ fun searchConfigFromJson(raw: String?): SearchConfig {
         customEngines = customs,
         sectionAliases = sAliases,
         suffixAliases = o.optBoolean("suffixAliases", false),
-        usageRanking = o.optBoolean("usageRanking", true),
+        usageRanking = o.optBoolean("usageRanking", false),
         saveHistory = o.optBoolean("saveHistory", false),
-        searchBookmarks = o.optBoolean("searchBookmarks", true),
-        searchNotes = o.optBoolean("searchNotes", true),
+        searchBookmarks = o.optBoolean("searchBookmarks", false),
+        searchNotes = o.optBoolean("searchNotes", false),
+        clipboardSuggest = o.optBoolean("clipboardSuggest", false),
     )
 }
 
@@ -453,6 +456,7 @@ fun searchConfigToJson(c: SearchConfig): String =
             put("saveHistory", c.saveHistory)
             put("searchBookmarks", c.searchBookmarks)
             put("searchNotes", c.searchNotes)
+            put("clipboardSuggest", c.clipboardSuggest)
         }
         .toString()
 
@@ -480,6 +484,7 @@ fun parseSearchQuery(
     primaryEngineId: String = "",
     isAppName: (String) -> Boolean = { false },
     explicitEngine: SearchEngineDef? = null,
+    sectionOn: (SearchScope) -> Boolean = { true },
 ): ParsedQuery {
     val trimmed = raw.trim()
     if (explicitEngine != null) return ParsedQuery(raw, trimmed, SearchScope.ALL, engine = explicitEngine)
@@ -493,7 +498,8 @@ fun parseSearchQuery(
     val engines = config.activeEngines(primaryEngineId)
     val sectionMap = HashMap<String, SearchScope>()
     for (scope in SearchScope.entries) {
-        if (scope == SearchScope.ALL) continue
+        // Only sections that are on, as engines: with contact search off, "c mom" is a plain search again.
+        if (scope == SearchScope.ALL || !sectionOn(scope)) continue
         for (a in config.aliasesOf(scope)) sectionMap.putIfAbsent(a, scope)
     }
     val engineMap = HashMap<String, SearchEngineDef>()

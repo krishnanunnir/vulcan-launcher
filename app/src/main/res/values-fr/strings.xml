@@ -1505,6 +1505,8 @@
     <string name="search_usage_ranking_info">Classer plus haut les applis que vous ouvrez souvent à pertinence égale, avec des compteurs locaux</string>
     <string name="search_save_history">Enregistrer l’historique de recherche</string>
     <string name="search_save_history_info">Conserver les recherches récentes et les résultats ouverts uniquement sur cet appareil</string>
+    <string name="search_clipboard_suggest">Suggérer depuis le presse-papiers</string>
+    <string name="search_clipboard_suggest_info">À l’ouverture de la recherche, proposer d’ouvrir ou de copier un lien, un numéro ou une couleur que vous venez de copier</string>
     <string name="search_clear_history_now">Effacer l’historique de recherche</string>
     <string name="search_add_app_nickname">Ajouter un surnom d’appli…</string>
     <string name="search_nicknames_empty">Appuyez longuement sur une appli ou touchez ci-dessus pour lui donner des surnoms de recherche ou un mot déclencheur instantané.</string>

@@ -61,6 +61,8 @@ class SearchCheck(private val test: Instrumentation) {
     private val chip
         get() = field(a.drawer, "scopeChip") as TextView
 
+    private fun searchPanelClip() = field(panel, "clipboardBar") as View
+
     private fun type(q: String) {
         ui { search.setText(q) }
         test.waitForIdleSync()
@@ -92,9 +94,30 @@ class SearchCheck(private val test: Instrumentation) {
         context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         poll(10000) { MainActivity.running?.get()?.let { !it.isDestroyed && it.hasWindowFocus() } == true }
         a = MainActivity.running?.get() ?: error("Launcher did not start")
+        val savedConfig = a.store.searchConfig()
         try {
-            ui { a.drawer.show(false) }
+            ui {
+                a.store.saveSearchConfig(dev.vulcanlauncher.model.SearchConfig())
+                a.drawer.invalidate()
+                // A link on the clipboard, which the strip would offer were it on.
+                a.getSystemService(android.content.ClipboardManager::class.java)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("link", "https://example.com/a"))
+                a.drawer.show(false)
+            }
             SystemClock.sleep(800)
+            // Out of the box, what's new is off: an engine's alias is a plain word, and no clipboard strip shows.
+            fresh("yt lo-fi")
+            expect("by default yt is a plain word", parsed?.engine == null && fieldText() == "yt lo-fi")
+            expect("by default no clipboard strip", onUi { !searchPanelClip().isShown })
+            ui {
+                a.store.saveSearchConfig(
+                    dev.vulcanlauncher.model.SearchConfig(
+                        enabledOverrides = mapOf("youtube" to true, "play" to true),
+                        searchNotes = true,
+                    ),
+                )
+                a.drawer.invalidate()
+            }
             val rowBefore = onUi { field(field(a.drawer, "cells")!!, "rowHeight") as Int }
 
             type("12*7")
@@ -230,6 +253,8 @@ class SearchCheck(private val test: Instrumentation) {
         } finally {
             runCatching {
                 ui {
+                    a.store.saveSearchConfig(savedConfig)
+                    a.drawer.invalidate()
                     search.setText("")
                     a.drawer.hide(false)
                 }

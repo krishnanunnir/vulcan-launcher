@@ -1512,6 +1512,8 @@
     <string name="search_usage_ranking_info">A parità di corrispondenza, mostra più in alto le app che apri più spesso, con conteggi locali</string>
     <string name="search_save_history">Salva cronologia di ricerca</string>
     <string name="search_save_history_info">Conserva ricerche recenti e risultati aperti solo su questo dispositivo</string>
+    <string name="search_clipboard_suggest">Suggerisci dagli appunti</string>
+    <string name="search_clipboard_suggest_info">All’apertura della ricerca, proponi di aprire o copiare un link, un numero o un colore appena copiato</string>
     <string name="search_clear_history_now">Cancella cronologia di ricerca</string>
     <string name="search_add_app_nickname">Aggiungi soprannome app…</string>
     <string name="search_nicknames_empty">Tieni premuta un’app o tocca sopra per assegnarle soprannomi di ricerca o una parola di attivazione istantanea.</string>

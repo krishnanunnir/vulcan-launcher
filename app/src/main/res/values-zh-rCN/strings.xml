@@ -1463,6 +1463,8 @@
     <string name="search_usage_ranking_info">匹配程度相同时，将更常打开的应用排在前面（使用本地计数）</string>
     <string name="search_save_history">保存搜索记录</string>
     <string name="search_save_history_info">仅在本设备上保留最近的搜索词和打开过的结果</string>
+    <string name="search_clipboard_suggest">剪贴板建议</string>
+    <string name="search_clipboard_suggest_info">打开搜索时，提供打开或复制刚复制的链接、号码或颜色</string>
     <string name="search_clear_history_now">清除搜索记录</string>
     <string name="search_add_app_nickname">添加应用昵称…</string>
     <string name="search_nicknames_empty">长按任意应用或点按上方，即可为其设置搜索昵称或即时触发词。</string>

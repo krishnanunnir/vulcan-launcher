@@ -380,6 +380,13 @@ fun SettingsActivity.searchAliasesPage(list: LinearLayout) {
             toggleRow(R.string.search_save_history, R.string.search_save_history_info, config.saveHistory) { on ->
                 saveSearchConfigAndRefresh(config.copy(saveHistory = on))
             },
+            toggleRow(
+                R.string.search_clipboard_suggest,
+                R.string.search_clipboard_suggest_info,
+                config.clipboardSuggest,
+            ) { on ->
+                saveSearchConfigAndRefresh(config.copy(clipboardSuggest = on))
+            },
         ) +
             // Only when there's something to clear: an empty history has no action to offer.
             if (historyCount == 0) emptyList()

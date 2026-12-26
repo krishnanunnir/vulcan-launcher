@@ -1525,6 +1525,8 @@
     <string name="search_usage_ranking_info">Muestra más arriba las aplicaciones que abres más a menudo entre coincidencias iguales, con recuentos locales</string>
     <string name="search_save_history">Guardar historial de búsqueda</string>
     <string name="search_save_history_info">Guarda las búsquedas recientes y los resultados abiertos solo en este dispositivo</string>
+    <string name="search_clipboard_suggest">Sugerir desde el portapapeles</string>
+    <string name="search_clipboard_suggest_info">Al abrir la búsqueda, ofrecer abrir o copiar un enlace, número o color que acabas de copiar</string>
     <string name="search_clear_history_now">Borrar historial de búsqueda</string>
     <string name="search_add_app_nickname">Añadir apodo de aplicación…</string>
     <string name="search_nicknames_empty">Mantén pulsada cualquier aplicación o toca arriba para darle apodos de búsqueda o una palabra de activación instantánea.</string>

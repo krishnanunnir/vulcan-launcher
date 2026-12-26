@@ -1893,6 +1893,19 @@ class Drawer(private val a: MainActivity) {
         refresh()
     }
 
+    /** Whether a section's alias ("c ", "n ") is live: its search is on. A filter picked from the menu works anyway. */
+    private fun sectionOn(scope: SearchScope, config: dev.vulcanlauncher.model.SearchConfig) =
+        when (scope) {
+            SearchScope.CONTACTS -> contactsReady()
+            SearchScope.CALENDAR -> calendarReady()
+            SearchScope.BOOKMARKS -> config.searchBookmarks
+            SearchScope.NOTES -> config.searchNotes
+            SearchScope.SETTINGS -> a.looks.on("searchSettings")
+            SearchScope.SHORTCUTS -> a.looks.on("searchShortcuts")
+            SearchScope.WORLD_CLOCK -> a.looks.on("quickAnswers")
+            else -> true
+        }
+
     private fun updateBarChrome(parsed: ParsedQuery? = lastParsed) {
         val hasText = search.text.isNotEmpty()
         val hasScope = pinned() || parsed?.aliasUsed != null
@@ -1982,7 +1995,13 @@ class Drawer(private val a: MainActivity) {
     }
 
     private fun updateClipboardStrip() {
-        if (!visible || !a.looks.on("quickAnswers") || search.text.isNotEmpty() || pinned()) {
+        if (
+            !visible ||
+                !a.store.searchConfig().clipboardSuggest ||
+                !a.looks.on("quickAnswers") ||
+                search.text.isNotEmpty() ||
+                pinned()
+        ) {
             searchPanel.clipboardBar.visibility = View.GONE
             return
         }
@@ -2201,6 +2220,7 @@ class Drawer(private val a: MainActivity) {
                             lists.searchable.any { it.second.replace(" ", "").startsWith(k) }
                         },
                         explicitEngine = explicitEngine,
+                        sectionOn = { sc -> sectionOn(sc, config) },
                     )
                 lastParsed = parsed
                 val pq = parsed.query

@@ -1608,6 +1608,8 @@
     <string name="search_usage_ranking_info">Przy równych dopasowaniach pokazuj wyżej aplikacje otwierane częściej (liczone lokalnie)</string>
     <string name="search_save_history">Zapisuj historię wyszukiwania</string>
     <string name="search_save_history_info">Przechowuj ostatnie zapytania i otwarte wyniki tylko na tym urządzeniu</string>
+    <string name="search_clipboard_suggest">Podpowiedzi ze schowka</string>
+    <string name="search_clipboard_suggest_info">Po otwarciu wyszukiwania proponuj otwarcie lub skopiowanie właśnie skopiowanego linku, numeru lub koloru</string>
     <string name="search_clear_history_now">Wyczyść historię wyszukiwania</string>
     <string name="search_add_app_nickname">Dodaj pseudonim aplikacji…</string>
     <string name="search_nicknames_empty">Przytrzymaj dowolną aplikację lub dotknij powyżej, aby nadać jej pseudonimy wyszukiwania lub słowo szybkiego wyzwalacza.</string>

@@ -1504,6 +1504,8 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="search_usage_ranking_info">Apps, die du öfter öffnest, bei gleichen Treffern weiter oben anzeigen (lokal gezählt)</string>
     <string name="search_save_history">Suchverlauf speichern</string>
     <string name="search_save_history_info">Letzte Suchanfragen und geöffnete Ergebnisse nur auf diesem Gerät behalten</string>
+    <string name="search_clipboard_suggest">Vorschläge aus der Zwischenablage</string>
+    <string name="search_clipboard_suggest_info">Beim Öffnen der Suche einen gerade kopierten Link, eine Nummer oder Farbe zum Öffnen oder Kopieren anbieten</string>
     <string name="search_clear_history_now">Suchverlauf löschen</string>
     <string name="search_add_app_nickname">App-Spitznamen hinzufügen…</string>
     <string name="search_nicknames_empty">Halte eine App gedrückt oder tippe oben, um ihr Such-Spitznamen oder ein Sofort-Auslösewort zu geben.</string>

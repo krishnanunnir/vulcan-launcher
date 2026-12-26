@@ -9,8 +9,22 @@ import org.junit.Test
 
 class SearchConfigTest {
     @Test
+    fun whatIsNewStartsOff() {
+        val c = SearchConfig()
+        assertTrue(c.activeEngines().isEmpty())
+        assertFalse(c.usageRanking || c.searchBookmarks || c.searchNotes || c.clipboardSuggest || c.saveHistory)
+        assertEquals(c, searchConfigFromJson(searchConfigToJson(c)))
+        // A turned-off engine's alias, or a turned-off section's, is a plain word.
+        assertNull(parseSearchQuery("yt lo-fi", c).engine)
+        val p = parseSearchQuery("c mom", c, sectionOn = { it != SearchScope.CONTACTS })
+        assertEquals(SearchScope.ALL, p.scope)
+        assertEquals("c mom", p.query)
+        assertEquals(SearchScope.NOTES, parseSearchQuery("n eggs", c, sectionOn = { true }).scope)
+    }
+
+    @Test
     fun prefixAndSuffixAliases() {
-        val cfg = SearchConfig()
+        val cfg = SearchConfig(enabledOverrides = mapOf("youtube" to true, "play" to true))
         // Prefix section alias
         val p1 = parseSearchQuery("c mom", cfg)
         assertEquals(SearchScope.CONTACTS, p1.scope)
@@ -181,7 +195,7 @@ class SearchConfigTest {
 
     @Test
     fun spacedAliasesLeaveAppNamesAlone() {
-        val cfg = SearchConfig()
+        val cfg = SearchConfig(enabledOverrides = mapOf("youtube" to true, "play" to true))
         val apps = listOf("playstore", "mapmyrun", "stickynotes")
         val isApp = { t: String -> apps.any { it.startsWith(t.lowercase().replace(" ", "")) } }
         for (q in listOf("play store", "map my run", "sticky note")) {

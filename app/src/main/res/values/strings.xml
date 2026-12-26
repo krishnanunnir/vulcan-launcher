@@ -1520,6 +1520,8 @@
     <string name="search_usage_ranking_info">Rank apps you open more often higher among equal matches, using local counts</string>
     <string name="search_save_history">Save search history</string>
     <string name="search_save_history_info">Keep recent queries and opened results on this device only</string>
+    <string name="search_clipboard_suggest">Suggest from clipboard</string>
+    <string name="search_clipboard_suggest_info">When search opens, offer to open or copy a link, number or colour you just copied</string>
     <string name="search_clear_history_now">Clear search history</string>
     <string name="search_add_app_nickname">Add app nickname…</string>
     <string name="search_nicknames_empty">Long-press any app or tap above to give it search nicknames or an instant trigger word.</string>

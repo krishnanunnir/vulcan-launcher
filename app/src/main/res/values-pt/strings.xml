@@ -1513,6 +1513,8 @@
     <string name="search_usage_ranking_info">Mostra mais acima os aplicativos que você abre com mais frequência entre resultados iguais, com contagens locais</string>
     <string name="search_save_history">Salvar histórico de pesquisa</string>
     <string name="search_save_history_info">Guardar pesquisas recentes e resultados abertos apenas neste dispositivo</string>
+    <string name="search_clipboard_suggest">Sugerir da área de transferência</string>
+    <string name="search_clipboard_suggest_info">Ao abrir a pesquisa, oferecer abrir ou copiar um link, número ou cor que acabou de copiar</string>
     <string name="search_clear_history_now">Limpar histórico de pesquisa</string>
     <string name="search_add_app_nickname">Adicionar apelido de aplicativo…</string>
     <string name="search_nicknames_empty">Toque e segure um aplicativo ou toque acima para dar a ele apelidos de pesquisa ou uma palavra de gatilho instantâneo.</string>
