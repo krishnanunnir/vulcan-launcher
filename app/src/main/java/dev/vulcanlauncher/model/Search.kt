@@ -19,7 +19,7 @@ fun searchForm(s: String): String {
         }
         if (clean) {
             if (c in 'a'..'z' || c in '0'..'9') continue
-            if (c == ' ' && i > 0 && i < len - 1) continue
+            if (c == ' ' && i > 0 && i < len - 1 && s[i - 1] != ' ') continue
             clean = false
         }
     }
@@ -31,7 +31,7 @@ fun searchForm(s: String): String {
             when {
                 c in 'a'..'z' || c in '0'..'9' -> sb.append(c)
                 c in 'A'..'Z' -> sb.append((c.code + 32).toChar())
-                c == ' ' || c in '\t'..'\r' -> sb.append(c)
+                c == ' ' || c in '\t'..'\r' -> if (sb.isNotEmpty() && sb[sb.length - 1] != ' ') sb.append(' ')
             }
         }
         return trimWhitespace(sb)
@@ -44,14 +44,14 @@ fun searchForm(s: String): String {
         val n = Character.charCount(cp)
         val type = Character.getType(cp)
         if (type != Character.NON_SPACING_MARK.toInt()) {
-            if (
+            when {
                 Character.isLetterOrDigit(cp) ||
                     type == Character.LETTER_NUMBER.toInt() ||
-                    type == Character.OTHER_NUMBER.toInt() ||
-                    cp == ' '.code ||
-                    cp in '\t'.code..'\r'.code
-            ) {
-                sb.appendCodePoint(cp)
+                    type == Character.OTHER_NUMBER.toInt() -> sb.appendCodePoint(cp)
+                cp == ' '.code ||
+                    cp in '\t'.code..'\r'.code ||
+                    type == Character.SPACE_SEPARATOR.toInt() ||
+                    Character.isWhitespace(cp) -> if (sb.isNotEmpty() && sb[sb.length - 1] != ' ') sb.append(' ')
             }
         }
         i += n

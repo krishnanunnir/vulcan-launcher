@@ -154,6 +154,7 @@ class BadgeService : NotificationListenerService() {
         val old = byPackage.keys
         byPackage = emptyMap()
         onChange(old)
+        rebindIfDropped(this)
     }
 
     override fun onDestroy() {
@@ -207,7 +208,12 @@ class BadgeService : NotificationListenerService() {
     private fun refresh() {
         val old = byPackage
         val defaultDialer = runCatching { telecom?.defaultDialerPackage }.getOrNull()?.takeIf { it.isNotEmpty() }
-        val active = runCatching { activeNotifications.orEmpty() }.getOrDefault(emptyArray())
+        // Keep the last good badges on a transient binder error rather than wiping all dots.
+        val active =
+            runCatching { activeNotifications }
+                .getOrElse {
+                    return
+                } ?: return
         val groupsWithChildren = HashSet<String>()
         for (sbn in active) {
             val n = sbn.notification ?: continue

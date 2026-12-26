@@ -84,6 +84,9 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
     private var velocity: VelocityTracker? = null
     private var tapDownX = 0f
     private var tapDownY = 0f
+    private var lastX = 0f
+    private var lastY = 0f
+    private var lastDownTime = 0L
     private var tapOnHome = false
     private val tapSlop = ViewConfiguration.get(a).scaledTouchSlop.toFloat()
 
@@ -117,6 +120,9 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
         }
         velocity?.addMovement(ev)
         pointer.onEvent(ev)
+        lastX = pointer.x
+        lastY = pointer.y
+        lastDownTime = ev.downTime
         var secondIdx = -1
         if (ev.pointerCount >= 2) {
             for (i in 0 until ev.pointerCount) {
@@ -179,9 +185,13 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
 
     private fun cancelChildren() {
         val now = android.os.SystemClock.uptimeMillis()
-        val e = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
-        super.dispatchTouchEvent(e)
-        e.recycle()
+        val down = if (lastDownTime > 0L) lastDownTime else now
+        val e = MotionEvent.obtain(down, now, MotionEvent.ACTION_CANCEL, lastX, lastY, 0)
+        try {
+            super.dispatchTouchEvent(e)
+        } finally {
+            e.recycle()
+        }
     }
 
     /**
@@ -244,6 +254,8 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
 
     override fun onDetachedFromWindow() {
         viewTreeObserver.removeOnPreDrawListener(exclude)
+        velocity?.recycle()
+        velocity = null
         super.onDetachedFromWindow()
     }
 

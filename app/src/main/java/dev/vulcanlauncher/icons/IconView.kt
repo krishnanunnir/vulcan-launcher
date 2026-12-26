@@ -634,19 +634,14 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
                 ?.let {
                     return makeShadowFromBitmap(it)
                 }
-            // Drawables without constantState (e.g. FolderIcon holding hardware child bitmaps) need snapshot() on
-            // API 35+, because Picture-based rendered() drops hardware bitmaps on Android 17.
+            // Use snapshot() on API 35+ for all non-BitmapDrawable drawables too (e.g. LayerDrawable /
+            // AdaptiveIconDrawable wrapping hardware bitmaps), because Picture-based rendered() drops hardware
+            // bitmaps on Android 17.
             val r =
-                if (icon.constantState == null)
-                    snapshot(SHADOW_PX, SHADOW_PX) {
-                        icon.setBounds(0, 0, SHADOW_PX, SHADOW_PX)
-                        icon.draw(it)
-                    }
-                else
-                    rendered(SHADOW_PX, SHADOW_PX) {
-                        icon.setBounds(0, 0, SHADOW_PX, SHADOW_PX)
-                        icon.draw(it)
-                    }
+                snapshot(SHADOW_PX, SHADOW_PX) {
+                    icon.setBounds(0, 0, SHADOW_PX, SHADOW_PX)
+                    icon.draw(it)
+                }
             makeShadowFromBitmap(r, recycleInput = true)
         }
             .getOrNull()

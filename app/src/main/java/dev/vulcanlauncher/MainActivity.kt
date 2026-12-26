@@ -81,10 +81,12 @@ import dev.vulcanlauncher.home.nowCards
 import dev.vulcanlauncher.home.open
 import dev.vulcanlauncher.home.openFolder
 import dev.vulcanlauncher.home.pullNow
+import dev.vulcanlauncher.home.refreshNowMedia
 import dev.vulcanlauncher.home.refreshOverlay
 import dev.vulcanlauncher.home.refreshWelcome
 import dev.vulcanlauncher.home.reopenNow
 import dev.vulcanlauncher.home.searchBar
+import dev.vulcanlauncher.home.showImport
 import dev.vulcanlauncher.home.showUndo
 import dev.vulcanlauncher.home.showWelcome
 import dev.vulcanlauncher.home.takeCloseContract
@@ -460,7 +462,7 @@ class MainActivity : VulcanActivity() {
         notifyQueued = false
         if (!isDestroyed) {
             glance.update()
-            nowAhead.prepare()
+            if (overlay?.kind == OverlayKind.NOW) refreshNowMedia() else nowAhead.prepare()
         }
     }
     private val sweepWidgets = Runnable {
@@ -804,8 +806,10 @@ class MainActivity : VulcanActivity() {
     fun rebuild(forceIcons: Boolean = false, keepWidgets: Boolean = false) {
         registerListeners()
         val page = workspace.current
+        val pendingImport = welcome?.pendingImport
         teardown(keepWidgets = keepWidgets)
         build(page, forceIcons = forceIcons)
+        if (pendingImport != null) showImport(pendingImport)
         if (dialogs.any { it.isShowing }) dialogScrim(true)
     }
 
@@ -1421,6 +1425,7 @@ class MainActivity : VulcanActivity() {
                 lastInsets = s
                 drawerOrNull?.applyInsets(s)
                 insets.set(s.left, s.top, s.right, s.bottom)
+                welcome?.applyInsets(s.top, s.bottom)
                 padDropBar()
                 ins
             }
@@ -1789,6 +1794,7 @@ class MainActivity : VulcanActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         if (!viewsReady) return // handed off to home in onCreate; Android 11 still delivers that home intent here
         stashShortcutAction(intent)?.let { code ->
             pendingShortcutAction = null

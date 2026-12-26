@@ -919,6 +919,11 @@ class LauncherImportTest {
         val xml =
             """<map><string value="A &amp; B &quot;C&quot;" name="k1"/><boolean name="k2" value="true"/><string name="k3"><![CDATA[x<y]]></string></map>"""
         assertEquals(mapOf("k1" to "A & B \"C\"", "k2" to "true", "k3" to "x<y"), prefValues(xml))
+        // Unclosed <string> tags must parse in linear time (no quadratic ReDoS).
+        val unclosed = "<string a>".repeat(16_000)
+        val t0 = System.nanoTime()
+        assertEquals(emptyMap<String, String>(), prefValues(unclosed))
+        assertTrue((System.nanoTime() - t0) < 1_000_000_000L)
         // Protobuf field 0 is rejected.
         assertThrows(IllegalArgumentException::class.java) { protoFields(byteArrayOf(0, 1)) }
         // UTF-8 BOM JSON is detected as a JSON archive.

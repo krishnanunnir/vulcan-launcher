@@ -108,11 +108,14 @@ fun VulcanActivity.appSwitches(
     title: String,
     on: Collection<String>,
     others: Map<String, List<String>> = emptyMap(),
+    includePrivate: Boolean = false,
     onSave: (List<String>) -> Unit,
 ) {
     // Ticked apps first, as Supernova's app checklist: what's chosen is in view without searching.
     val all =
-        home.repo.apps.values.sortedWith(compareBy<App> { it.key !in on }.thenBy(labelOrder()) { home.repo.label(it) })
+        home.repo.apps.values
+            .filter { includePrivate || !home.repo.spaces.isPrivate(it) }
+            .sortedWith(compareBy<App> { it.key !in on }.thenBy(labelOrder()) { home.repo.label(it) })
     var list = all
     val chosen = on.toMutableSet()
     val adapter =

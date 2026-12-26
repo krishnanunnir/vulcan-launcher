@@ -1318,8 +1318,8 @@ class Drawer(private val a: MainActivity) {
     internal fun prepare() {
         // Not while it's open and at rest; a close still animating is fair game, so the next open lands at the top.
         if (visible && motion.progress >= 1f) return
-        if (search.text.isNotEmpty()) search.text.clear()
-        // A close cut short by this open never reached gone(): what it resets is reset here.
+        // A close cut short by this open never reached gone(): what it resets (including guarded search clear) is
+        // reset here without triggering a duplicate refresh via TextWatcher.
         closed(release = false)
         if (!a.looks.on("rememberPosition")) forgetPosition()
         if (inputs() != shown) refresh()
@@ -2350,11 +2350,13 @@ class Drawer(private val a: MainActivity) {
         return view
     }
 
-    /** Hidden apps stay out of a folder as they do out of a tab. */
+    /** Hidden apps and Private Space apps stay out of a drawer folder as they do out of a tab. */
     private fun folderApps(g: Group) =
         a.repo.spaces.let { s ->
             val hidden = s.hidden
-            g.apps.mapNotNull { a.repo.app(it) }.filter { s.shows(it, Surface.DRAWER, hidden, showHidden) }
+            g.apps
+                .mapNotNull { a.repo.app(it) }
+                .filter { !s.isPrivate(it) && s.shows(it, Surface.DRAWER, hidden, showHidden) }
         }
 
     private fun folderItems(apps: List<App>) = apps.map { Item(0, 0, 0, pkg = it.pkg, cls = it.cls, user = it.serial) }

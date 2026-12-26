@@ -168,7 +168,7 @@ fun tabApps(
         }
         "work" -> {
             val inFolders = hiddenByFolders(tabFolders(groups, "work", homeTab, visibleTabs))
-            shown.filter { it in work && it !in inFolders }
+            shown.filter { it in work && it !in inFolders && it !in private }
         }
         "private" -> shown.filter { it in private }
         else -> {
@@ -177,7 +177,7 @@ fun tabApps(
                 .firstOrNull { it.name == tab && it.type == GroupType.TAB }
                 ?.apps
                 ?.toSet()
-                ?.let { g -> shown.filter { it in g && it !in inFolders } } ?: emptyList()
+                ?.let { g -> shown.filter { it in g && it !in inFolders && it !in private } } ?: emptyList()
         }
     }
 }

@@ -36,6 +36,7 @@ class PinActivity : Activity() {
 
     /** The widget request and the ID reserved for it, while Android asks whether Vulcan may add widgets. */
     private var binding: Pair<LauncherApps.PinItemRequest, Int>? = null
+    private var dialog: android.app.AlertDialog? = null
     private var handOff: String? = null
     private val handOffs =
         HandOffs(
@@ -68,15 +69,22 @@ class PinActivity : Activity() {
         val night =
             resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
                 android.content.res.Configuration.UI_MODE_NIGHT_YES
-        android.app.AlertDialog.Builder(this, if (night) R.style.VulcanDialogDark else R.style.VulcanDialog)
-            .setTitle(R.string.menu_add)
-            .setMessage(label.ifEmpty { getString(R.string.app_name) })
-            .setPositiveButton(R.string.menu_add) { _, _ ->
-                if (req.isValid) add(req) else finish()
-            }
-            .setNegativeButton(R.string.cancel) { _, _ -> finish() }
-            .setOnCancelListener { finish() }
-            .show()
+        dialog =
+            android.app.AlertDialog.Builder(this, if (night) R.style.VulcanDialogDark else R.style.VulcanDialog)
+                .setTitle(R.string.menu_add)
+                .setMessage(label.ifEmpty { getString(R.string.app_name) })
+                .setPositiveButton(R.string.menu_add) { _, _ ->
+                    if (req.isValid) add(req) else finish()
+                }
+                .setNegativeButton(R.string.cancel) { _, _ -> finish() }
+                .setOnCancelListener { finish() }
+                .show()
+    }
+
+    override fun onDestroy() {
+        dialog?.dismiss()
+        dialog = null
+        super.onDestroy()
     }
 
     /**
@@ -93,9 +101,22 @@ class PinActivity : Activity() {
             finish()
             return
         }
-        val host = AppWidgetHost(this, MainActivity.HOST_ID)
-        val id = host.allocateAppWidgetId()
-        if (AppWidgetManager.getInstance(this).bindAppWidgetIdIfAllowed(id, info.profile, info.provider, null)) {
+        val host = pinHost(this)
+        val id = runCatching { host.allocateAppWidgetId() }.getOrNull()
+        if (id == null) {
+            finish()
+            return
+        }
+        val bound = runCatching {
+            AppWidgetManager.getInstance(this).bindAppWidgetIdIfAllowed(id, info.profile, info.provider, null)
+        }
+            .getOrNull()
+        if (bound == null) {
+            runCatching { host.deleteAppWidgetId(id) }
+            finish()
+            return
+        }
+        if (bound) {
             addPinned(this, req, id)
             finish()
             return
@@ -121,11 +142,13 @@ class PinActivity : Activity() {
     private fun bound(ok: Boolean) {
         val (req, id) = binding ?: return
         binding = null
-        if (ok && req.isValid) addPinned(this, req, id)
-        else AppWidgetHost(this, MainActivity.HOST_ID).deleteAppWidgetId(id)
+        if (ok && req.isValid) addPinned(this, req, id) else runCatching { pinHost(this).deleteAppWidgetId(id) }
         finish()
     }
 }
+
+private fun pinHost(activity: Activity): AppWidgetHost =
+    MainActivity.running?.get()?.takeIf { !it.isDestroyed }?.host ?: AppWidgetHost(activity, MainActivity.HOST_ID)
 
 /**
  * Shared with the "Add shortcut" flow in MainActivity. Returns true when something was added. A widget request comes
@@ -136,7 +159,7 @@ fun addPinned(activity: Activity, req: LauncherApps.PinItemRequest, widgetId: In
     try {
         added = pin(activity, req, widgetId)
     } finally {
-        if (!added && widgetId != 0) AppWidgetHost(activity, MainActivity.HOST_ID).deleteAppWidgetId(widgetId)
+        if (!added && widgetId != 0) runCatching { pinHost(activity).deleteAppWidgetId(widgetId) }
     }
     return added
 }
@@ -180,7 +203,7 @@ private fun pin(activity: Activity, req: LauncherApps.PinItemRequest, widgetId: 
     val added =
         if (req.requestType == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT) {
             val s = req.shortcutInfo ?: return false
-            if (!req.accept()) return false
+            if (!runCatching { req.accept() }.getOrDefault(false)) return false
             Item(
                 spot.page,
                 spot.x,
@@ -194,7 +217,11 @@ private fun pin(activity: Activity, req: LauncherApps.PinItemRequest, widgetId: 
             )
         } else {
             if (widgetId == 0) return false
-            if (!req.accept(Bundle().apply { putInt(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId) })) return false
+            val accepted = runCatching {
+                req.accept(Bundle().apply { putInt(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId) })
+            }
+                .getOrDefault(false)
+            if (!accepted) return false
             Item(spot.page, spot.x, spot.y, w, h, widgetId = widgetId)
         }
     store.editLayout(sub) { it.copy(items = it.items + added, pages = maxOf(it.pages, roomy.pages)) }

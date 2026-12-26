@@ -111,6 +111,7 @@ abstract class VulcanActivity : Activity() {
     lateinit var store: Store
     lateinit var looks: Looks
     lateinit var root: FrameLayout
+    internal var activeSnackbar: (() -> Unit)? = null
     protected val hasRoot
         get() = ::root.isInitialized
 

@@ -211,13 +211,23 @@ fun nowStillFresh(builtAt: Long, builtVersion: Long, now: Long, version: Long) =
 class NowAhead(private val a: MainActivity) {
     /** The page built ahead, when, and from which model [dev.vulcanlauncher.model.AppRepo.version]. */
     private var ready: Triple<Long, Long, NowPanel>? = null
-    private val builder = Runnable { build() }
+    private var scheduled = false
+    private val builder = Runnable {
+        scheduled = false
+        build()
+    }
 
     private fun scheduleBuild() {
         ready = null
-        a.root.removeCallbacks(builder)
         if (a.resumed && a.looks.on("nowPage") && a.looks.str("g_swipeRight") == "now") {
-            a.root.postDelayed(builder, 800)
+            // Do not cancel/re-post an already pending build: notification bursts would otherwise starve prebuilding.
+            if (!scheduled) {
+                scheduled = true
+                a.root.postDelayed(builder, 800)
+            }
+        } else if (scheduled) {
+            scheduled = false
+            a.root.removeCallbacks(builder)
         }
     }
 
@@ -228,6 +238,7 @@ class NowAhead(private val a: MainActivity) {
     /** Drops any prebuilt panel and cancels a pending build (called on rebuild/destroy). */
     fun clear() {
         ready = null
+        scheduled = false
         a.root.removeCallbacks(builder)
     }
 
@@ -906,25 +917,61 @@ private fun MainActivity.buildNow(): NowPanel {
         }
     }
 
+    val builtMediaKey = activeNowMediaKey()
     return NowPanel(this, m3).apply {
+        mediaKey = builtMediaKey
         // Nearly opaque: home's icons showing through made the cards hard to read.
         setBackgroundColor(m3.surface and 0xFFFFFF or 0xF5000000.toInt())
         isClickable = true
         // Clipped below the status bar, so the big clock doesn't scroll up under its icons.
-        addView(
+        val scroller =
             ScrollView(context).apply {
                 setPadding(0, insets.top, 0, 0)
                 addView(list)
-            },
-        )
+            }
+        scrollView = scroller
+        addView(scroller)
     }
 }
 
-/** Builds the open Now page again in place (after play/pause or a card moved), keeping it open. */
+/** Identifies the currently active media session shown on Now, or null when none / access denied. */
+private fun MainActivity.activeNowMediaKey(): String? {
+    if (!looks.on("nowMedia")) return null
+    val sessions =
+        runCatching {
+            getSystemService(MediaSessionManager::class.java)
+                .getActiveSessions(ComponentName(this, BadgeService::class.java))
+        }
+            .getOrNull() ?: return "no-access"
+    val hidden = csv(store.data.getString(NOW_MEDIA_HIDDEN, null))
+    val active = sessions.filter { it.packageName !in hidden }
+    val c = active.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: active.firstOrNull()
+    if (c == null) return null
+    val md = c.metadata
+    val hasTitle = !md?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank()
+    val hasArtist =
+        !md?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST).isNullOrBlank() ||
+            !md?.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM_ARTIST).isNullOrBlank()
+    if (!hasTitle && !hasArtist) return null
+    return "${c.packageName}:${c.sessionToken}"
+}
+
+/** Refreshes an open Now page in place when the active media session appears, disappears, or switches apps. */
+fun MainActivity.refreshNowMedia() {
+    val panel = overlay?.view as? NowPanel ?: return
+    if (panel.isClosing) return
+    if (activeNowMediaKey() != panel.mediaKey) reopenNow()
+}
+
+/** Builds the open Now page again in place (after play/pause or a card moved), keeping it open and scrolled. */
 fun MainActivity.reopenNow() {
+    val savedY = (overlay?.view as? NowPanel)?.scrollView?.scrollY ?: 0
     closeOverlay(animate = false)
     showNow(slide = false)
-    (overlay?.view as? NowPanel)?.progress = 1f
+    (overlay?.view as? NowPanel)?.let { panel ->
+        panel.progress = 1f
+        if (savedY > 0) panel.scrollView?.post { panel.scrollView?.scrollTo(0, savedY) }
+    }
 }
 
 /** Tags a widget card's resize handle, so Resize again puts it away instead of adding another. */
@@ -1036,6 +1083,8 @@ fun MainActivity.pullNow(px: Float, vx: Float, end: Boolean): Boolean {
 class NowPanel(private val a: MainActivity, val m3: Palette) : FrameLayout(a) {
     private var anim: android.animation.ValueAnimator? = null
     private var settlingOpen = false
+    internal var scrollView: ScrollView? = null
+    internal var mediaKey: String? = null
 
     val isClosing
         get() = anim != null && !settlingOpen

@@ -370,8 +370,11 @@ class AppRepo(
     }
 
     /** The launcher activities of [pkg] in profile [user]. */
-    fun activities(pkg: String, user: UserHandle) =
-        launcherApps.getActivityList(pkg, user).map { App(it, serial(user), appCache::label) }
+    fun activities(pkg: String, user: UserHandle) = runCatching {
+        launcherApps.getActivityList(pkg, user)
+    }
+        .getOrDefault(emptyList())
+        .map { App(it, serial(user), appCache::label) }
 
     /** The packages whose icon shows today's date: their own, or the icon pack's. */
     val datedPackages
@@ -543,16 +546,19 @@ class AppRepo(
                 .onFailure { _ -> it.cancel(false) }
                 .getOrNull()
         }
-        val profiles = pre?.profiles ?: launcherApps.profiles
+        val profiles =
+            pre?.profiles ?: runCatching { launcherApps.profiles }.getOrElse { listOf(Process.myUserHandle()) }
         spaces.load(profiles)
-        // A locked Private Space shows none of its apps, anywhere.
+        // A locked Private Space (and any unidentifiable Android 15+ profile) shows none of its apps, anywhere.
         val loaded =
             profiles
-                .filter { it != spaces.privateUser || !spaces.privateLocked }
+                .filter { spaces.kind(it) != Profile.UNKNOWN && (it != spaces.privateUser || !spaces.privateLocked) }
                 .flatMap { user ->
                     val pair = pre?.byProfile?.get(user)
                     val s = pair?.first ?: serial(user)
-                    val list = pair?.second ?: launcherApps.getActivityList(null, user)
+                    val list =
+                        pair?.second
+                            ?: runCatching { launcherApps.getActivityList(null, user) }.getOrDefault(emptyList())
                     list.map { App(it, s, appCache::label) }
                 } // one binder call per profile, not per app
                 .filter { it.pkg != context.packageName }

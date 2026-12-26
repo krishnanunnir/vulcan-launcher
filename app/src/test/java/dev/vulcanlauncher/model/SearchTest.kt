@@ -78,6 +78,11 @@ class SearchTest {
         assertEquals(1, matchScore("WhatsApp", "whats app")) // stray space in one-word app name
         assertEquals(1, matchScore("YouTube", "you tube"))
         assertEquals("\uD801\uDC28", searchForm("\uD801\uDC00")) // supplementary-plane Unicode letter
+        // Consecutive spaces and NBSP collapse to a single space so queries still match.
+        assertEquals("google maps", searchForm("google  maps"))
+        assertEquals("google maps", searchForm("google\u00A0maps"))
+        assertEquals(5, matchScore("Google Maps", "google  maps"))
+        assertEquals(5, matchScore("Google Maps", "google\u00A0maps"))
         assertTrue(matchScore("Calendar", "cal") > matchScore("Local", "cal"))
     }
 

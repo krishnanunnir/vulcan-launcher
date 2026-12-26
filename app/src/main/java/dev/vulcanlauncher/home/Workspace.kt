@@ -448,13 +448,12 @@ class Workspace(context: Context) : ViewGroup(context) {
         tracker?.computeCurrentVelocity(1000)
         val dx = pointer.x - downX
         val last = childCount - 1
-        // A touch taken away (CANCEL: the system drag starting, a parent stepping in) settles the page but is no
-        // gesture (#129).
+        // A touch taken away (CANCEL: the system drag starting, a parent stepping in) settles the page without
+        // applying fling velocity and is no gesture (#129).
         val up = ev.actionMasked == MotionEvent.ACTION_UP
-        val trackedVx = tracker?.xVelocity ?: 0f
+        val trackedVx = if (up) tracker?.xVelocity ?: 0f else 0f
         val unseen = pointer.x - lastMoveX
-        val vx =
-            if (up) releaseVelocity(trackedVx, flingV, unseen, ev.eventTime - lastMoveTime, pageSlop) else trackedVx
+        val vx = if (up) releaseVelocity(trackedVx, flingV, unseen, ev.eventTime - lastMoveTime, pageSlop) else 0f
         val w = maxOf(1, width).toFloat()
         home.cancelLater(hold)
         if (!up && wraps && mode == HORIZONTAL && scrollX !in 0..last * width) snapTo(fromPage)

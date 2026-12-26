@@ -44,10 +44,14 @@ fun readFavorites(context: Context, db: ByteArray): Pair<List<ImportRow>, Map<Lo
         val ranks = HashMap<Long, Int>()
         // fallback: a database without the table orders pages by screen _id; a damaged one is not read
         runCatching {
-            sql.rawQuery("SELECT _id, screenRank FROM workspaceScreens ORDER BY screenRank", null).use { c ->
-                var i = 0
-                while (c.moveToNext()) ranks[c.getLong(0)] = i++
-            }
+            sql.rawQuery(
+                    "SELECT _id, screenRank FROM workspaceScreens ORDER BY screenRank LIMIT $MAX_IMPORT_ROWS",
+                    null,
+                )
+                .use { c ->
+                    var i = 0
+                    while (c.moveToNext()) ranks[c.getLong(0)] = i++
+                }
         }
             .unlessCorrupt {}
         val rows = ArrayList<ImportRow>()
