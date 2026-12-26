@@ -73,6 +73,7 @@ import dev.vulcanlauncher.model.setDrawerSort
 import dev.vulcanlauncher.model.setFolderPlace
 import dev.vulcanlauncher.model.smartCategory
 import dev.vulcanlauncher.model.smartGroups
+import dev.vulcanlauncher.model.sortGroupApps
 import dev.vulcanlauncher.model.tabsInOrder
 import dev.vulcanlauncher.model.workAt
 import dev.vulcanlauncher.model.workAtAfter
@@ -1149,7 +1150,8 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
     }
     val reorder =
         Reorder(this, rows) { from, to -> saveGroups(reorderGroups(store.groups(), GroupType.FOLDER, from, to)) }
-    if (rows.size > 1) rows.forEach { (it as LinearLayout).addView(reorder.handle(it)) }
+    if (rows.size > 1 && looks.drawerOrdering().sort == dev.vulcanlauncher.model.DrawerSort.MANUAL)
+        rows.forEach { (it as LinearLayout).addView(reorder.handle(it)) }
     // Two ways to add, side by side.
     fun add(icon: String, label: Int, onClick: () -> Unit) =
         text(getString(label), 14f, m3.primary, medium = true).apply {
@@ -1278,6 +1280,16 @@ private fun VulcanActivity.chooseApps(
     }
 }
 
+/** Sorts a drawer folder's apps A–Z by their current labels and saves the updated groups (#269). */
+fun VulcanActivity.sortDrawerFolder(g: Group) {
+    val groups = store.groups()
+    val cur = groups.firstOrNull { it.name == g.name && it.type == GroupType.FOLDER } ?: return
+    val sorted = sortGroupApps(cur, labelOf = { k -> home.repo.app(k)?.let(home.repo::label) })
+    if (sorted.apps != cur.apps) {
+        saveGroups(groups.map { if (it.name == cur.name && it.type == GroupType.FOLDER) sorted else it })
+    }
+}
+
 /**
  * A tab's or folder's sheet: its name (saved when the sheet closes), its apps, a tab's order and colour, turning it
  * into the other kind, and Delete beside Done.
@@ -1353,6 +1365,15 @@ fun VulcanActivity.editGroup(g: Group) {
             }
         },
     )
+    if (g.type == GroupType.FOLDER && g.apps.size > 1) {
+        rows.addView(
+            listItem(symbol("sort"), getString(R.string.folder_sort)) {
+                d.dismiss()
+                keep()
+                current()?.let(::sortDrawerFolder)
+            },
+        )
+    }
     if (g.type == GroupType.FOLDER) {
         val allGroups = store.groups()
         val hasWork = home.repo.apps.values.any { home.repo.spaces.isWork(it) } && workTabShown()

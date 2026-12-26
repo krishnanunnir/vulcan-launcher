@@ -1105,7 +1105,7 @@ fun MainActivity.pullNow(px: Float, vx: Float, end: Boolean): Boolean {
             }
     val w = maxOf(1, root.width).toFloat()
     val fling = 500 * dp
-    if (!end) panel.progress = minOf(1f, px / w) else panel.settle(vx > fling || vx > -fling && px > w / 4)
+    if (!end) panel.dragTo(minOf(1f, px / w)) else panel.settle(vx > fling || vx > -fling && px > w / 4)
     return true
 }
 
@@ -1123,6 +1123,16 @@ class NowPanel(private val a: MainActivity, val m3: Palette) : FrameLayout(a) {
 
     val isClosing
         get() = anim != null && !settlingOpen
+
+    /** Cancels any active open/close animation and moves directly to [p] while a finger drags the panel (#299). */
+    fun dragTo(p: Float) {
+        if (anim != null) {
+            anim?.cancel()
+            anim = null
+            settlingOpen = false
+        }
+        progress = p
+    }
 
     /** 0: off to the left, 1: open. Home sinks back, shifts a little right and fades out with it while attached. */
     var progress = 1f

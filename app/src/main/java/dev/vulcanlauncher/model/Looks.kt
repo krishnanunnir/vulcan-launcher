@@ -623,6 +623,7 @@ val LOOKS =
         sizes(DRAWER, "drawerIconSize", R.string.set_drawerIconSize, "60", home = true),
         onOff(DRAWER, "drawerLabels", R.string.set_drawerLabels, true),
         labelSize(DRAWER, "drawerLabelSize"),
+        color(DRAWER, "drawerLabelColor", R.string.set_labelColor, "system", themed = true),
         Choice(
             DRAWER,
             "drawerTheme",
@@ -1020,7 +1021,7 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                     listOf(
                         "drawerStyle+drawerAlpha+drawerTheme",
                         "drawerCols+drawerRows+drawerGridLand",
-                        "drawerIconSize+drawerLabels+drawerLabelSize",
+                        "drawerIconSize+drawerLabels+drawerLabelSize+drawerLabelColor",
                         "drawerSearch+pullToSearch+showKeyboard",
                         "drawerAnim",
                     ),

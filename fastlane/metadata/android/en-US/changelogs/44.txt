@@ -1,0 +1,5 @@
+- App drawer folders: sort apps A-Z from the folder menu, long-press popup or Edit sheet
+- Much faster app drawer and folder opening with many folders and hidden grouped apps
+- App drawer: custom label colour and automatic folder sorting when Folders first is on
+- Fixed work-profile icon badge overflowing its circle and Icon pack picker crash
+- Fixed Now page drag, clock alignment and Date-only wrap, Nova import keyboard, badge reconnect and Samsung blur

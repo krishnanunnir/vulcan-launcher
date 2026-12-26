@@ -21,114 +21,230 @@ import java.util.Date
 // The clock: a home item showing the time, date and one line of status (the glance).
 
 /**
+ * Formats a date string for a 2-line widget cell (#267): when [raw] doesn't fit on one line, splitting right after the
+ * comma keeps "Friday,\nDecember 11" readable instead of orphaning the day number.
+ */
+internal fun formatClockDateForWrap(raw: String, fitsSingleLine: Boolean): String {
+    if (fitsSingleLine) return raw
+    val comma = raw.indexOf(", ")
+    return if (comma > 0 && comma + 2 < raw.length) raw.substring(0, comma + 1) + "\n" + raw.substring(comma + 2)
+    else raw
+}
+
+/**
+ * Largest integer text size in [[minSp], [maxSp]] whose measured layout height fits in [maxHeightPx] within [maxLines]
+ * lines without overflow (#267).
+ */
+internal fun fitClockDateSp(
+    maxSp: Int,
+    minSp: Int,
+    maxHeightPx: Int,
+    maxLines: Int = 2,
+    measure: (Int) -> Pair<Int, Int>,
+): Int {
+    if (maxHeightPx <= 0) return minSp
+    for (sp in maxSp downTo minSp) {
+        val (lines, h) = measure(sp)
+        if (lines <= maxLines && h <= maxHeightPx) return sp
+    }
+    return minSp
+}
+
+/**
  * The clock item's view. Appliance: a large light clock over a printed legend (date · status); otherwise the date over
  * a status line ("glanceStyle" picks either). The big clock grows with the item, like a clock widget. The date or clock
  * opens the calendar or clock; the status line is filled by [Glance.update]. A long-press anywhere on it is the item's
  * own (move, resize, remove).
  */
-fun MainActivity.clockView() =
-    LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.BOTTOM
-        val big =
-            when (looks.str("glanceStyle")) {
-                "clock" -> true
-                "date" -> false
-                else -> m3.housing
-            }
-        tag = big
-        val box = this
-        // A part held is the box held: the box buzzes as Haptic feedback says, so the part doesn't as well.
-        fun View.holdsBox() {
-            isHapticFeedbackEnabled = false
-            setOnLongClickListener { box.performLongClick() }
+fun MainActivity.clockView(): LinearLayout {
+    val big =
+        when (looks.str("glanceStyle")) {
+            "clock" -> true
+            "date" -> false
+            else -> m3.housing
         }
-        setPadding((16 * dp).toInt(), (4 * dp).toInt(), (16 * dp).toInt(), (4 * dp).toInt())
-        val color = looks.color("labelColor")
-        fun TextView.look() = apply { if (looks.on("labelShadow")) setShadowLayer(4 * dp, 0f, dp, 0x66000000) }
-        val calendar = {
-            runCatching {
-                startActivity(
-                    Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                )
-            }
-            Unit
-        }
-        if (big) {
-            addView(
-                TextClock(context).apply {
-                    format12Hour = "h:mm"
-                    format24Hour = "HH:mm"
-                    setAutoSizeTextTypeUniformWithConfiguration(20, 200, 2, android.util.TypedValue.COMPLEX_UNIT_SP)
-                    gravity = Gravity.START or Gravity.BOTTOM
-                    maxLines = 1
-                    letterSpacing = -0.02f
-                    includeFontPadding = false
-                    setTextColor(color)
-                    typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
-                    look()
-                    setOnClickListener {
-                        runCatching {
-                            startActivity(
-                                Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                            )
-                        }
-                    }
-                    holdsBox()
-                },
-                LinearLayout.LayoutParams(-1, 0, 1f),
+    val color = looks.color("labelColor")
+    fun TextView.look() = apply { if (looks.on("labelShadow")) setShadowLayer(4 * dp, 0f, dp, 0x66000000) }
+    val calendar = {
+        runCatching {
+            startActivity(
+                Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
         }
-        // Appliance: date and status on one printed legend line ("MON 19 OCT · CHARGED"); otherwise two lines.
-        val legend = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-        legend.addView(
-            TextClock(context).apply {
-                if (big) {
-                    format12Hour = datePattern("EEEdMMM")
-                    format24Hour = format12Hour
-                    textSize = 13f
-                    letterSpacing = 0.12f
-                    isAllCaps = true
-                    maxLines = 1
-                    setPadding(0, (6 * dp).toInt(), 0, 0)
-                } else {
-                    format12Hour = datePattern("EEEEdMMMM")
-                    format24Hour = format12Hour
-                    textSize = 22f
-                    maxLines = 2
-                }
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                setTextColor(color)
-                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-                look()
-                setOnClickListener { calendar() }
-                holdsBox()
-            },
-            LinearLayout.LayoutParams(-2, -2),
-        )
-        if (big) addView(legend, LinearLayout.LayoutParams(-2, -2))
-        else addView(legend.getChildAt(0).also { legend.removeAllViews() })
-        (if (big) legend else this).addView(
-            TextView(context).apply {
-                tag = "status"
-                textSize = if (big) 13f else 15f
-                if (big) {
-                    letterSpacing = 0.12f
-                    isAllCaps = true
-                    typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-                    setPadding(0, (6 * dp).toInt(), 0, 0)
-                } else setPadding(0, (2 * dp).toInt(), 0, 0)
-                setTextColor(if (big) color else color and 0xFFFFFF or 0xD9000000.toInt())
-                maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                look()
-                holdsBox()
-            },
-            LinearLayout.LayoutParams(-2, -2),
-        )
+        Unit
     }
+    var dateClock: TextClock? = null
+    var statusView: TextView? = null
+    return object : LinearLayout(this) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val dc = dateClock
+                if (big && MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+                    val h = MeasureSpec.getSize(heightMeasureSpec)
+                    val vPad = (h / 8).coerceIn((4 * dp).toInt(), (20 * dp).toInt())
+                    if (paddingTop != vPad || paddingBottom != vPad) {
+                        setPadding(paddingLeft, vPad, paddingRight, vPad)
+                    }
+                }
+                if (!big && dc != null && MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+                    val availW = (MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight).coerceAtLeast(1)
+                    val availH =
+                        if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) Int.MAX_VALUE
+                        else (MeasureSpec.getSize(heightMeasureSpec) - paddingTop - paddingBottom).coerceAtLeast(1)
+                    val sv = statusView
+                    val statusH =
+                        if (sv != null && sv.visibility == View.VISIBLE) {
+                            sv.measure(
+                                MeasureSpec.makeMeasureSpec(availW, MeasureSpec.AT_MOST),
+                                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+                            )
+                            sv.measuredHeight
+                        } else 0
+                    val dateAvailH = (availH - statusH).coerceAtLeast(1)
+                    val raw = dc.text?.toString().orEmpty()
+                    if (raw.isNotEmpty()) {
+                        val sp =
+                            fitClockDateSp(22, 11, dateAvailH, maxLines = 2) { candidateSp ->
+                                val paint =
+                                    android.text.TextPaint(dc.paint).apply {
+                                        textSize =
+                                            android.util.TypedValue.applyDimension(
+                                                android.util.TypedValue.COMPLEX_UNIT_SP,
+                                                candidateSp.toFloat(),
+                                                resources.displayMetrics,
+                                            )
+                                    }
+                                val single = paint.measureText(raw) <= availW
+                                val candidateText = formatClockDateForWrap(raw, single)
+                                val sl =
+                                    android.text.StaticLayout.Builder.obtain(
+                                            candidateText,
+                                            0,
+                                            candidateText.length,
+                                            paint,
+                                            availW,
+                                        )
+                                        .setIncludePad(false)
+                                        .build()
+                                sl.lineCount to sl.height
+                            }
+                        val targetPx =
+                            android.util.TypedValue.applyDimension(
+                                android.util.TypedValue.COMPLEX_UNIT_SP,
+                                sp.toFloat(),
+                                resources.displayMetrics,
+                            )
+                        if (kotlin.math.abs(dc.textSize - targetPx) > 0.5f) {
+                            dc.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sp.toFloat())
+                        }
+                        val singleLine = dc.paint.measureText(raw) <= availW
+                        val pattern = datePattern("EEEEdMMMM")
+                        val formatted =
+                            if (!singleLine && pattern.contains(", ")) pattern.replaceFirst(", ", ",\n") else pattern
+                        if (dc.format12Hour != formatted) {
+                            dc.format12Hour = formatted
+                            dc.format24Hour = formatted
+                        }
+                    }
+                }
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+            }
+        }
+        .apply {
+            orientation = LinearLayout.VERTICAL
+            // Align vertically with adjacent icons instead of pushing content to the bottom edge (#267).
+            gravity = Gravity.CENTER_VERTICAL
+            tag = big
+            val box = this
+            // A part held is the box held: the box buzzes as Haptic feedback says, so the part doesn't as well.
+            fun View.holdsBox() {
+                isHapticFeedbackEnabled = false
+                setOnLongClickListener { box.performLongClick() }
+            }
+            setPadding((12 * dp).toInt(), (8 * dp).toInt(), (12 * dp).toInt(), (8 * dp).toInt())
+            if (big) {
+                addView(
+                    TextClock(context).apply {
+                        format12Hour = "h:mm"
+                        format24Hour = "HH:mm"
+                        setAutoSizeTextTypeUniformWithConfiguration(20, 200, 2, android.util.TypedValue.COMPLEX_UNIT_SP)
+                        gravity = Gravity.START or Gravity.BOTTOM
+                        maxLines = 1
+                        letterSpacing = -0.02f
+                        includeFontPadding = false
+                        setTextColor(color)
+                        typeface =
+                            android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
+                        look()
+                        setOnClickListener {
+                            runCatching {
+                                startActivity(
+                                    Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                )
+                            }
+                        }
+                        holdsBox()
+                    },
+                    LinearLayout.LayoutParams(-1, 0, 1f),
+                )
+            }
+            // Appliance: date and status on one printed legend line ("MON 19 OCT · CHARGED"); otherwise two lines.
+            val legend = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+            val dc =
+                TextClock(context).apply {
+                    if (big) {
+                        format12Hour = datePattern("EEEdMMM")
+                        format24Hour = format12Hour
+                        textSize = 13f
+                        letterSpacing = 0.12f
+                        isAllCaps = true
+                        maxLines = 1
+                        includeFontPadding = false
+                        setPadding(0, (2 * dp).toInt(), 0, 0)
+                    } else {
+                        format12Hour = datePattern("EEEEdMMMM")
+                        format24Hour = format12Hour
+                        textSize = 22f
+                        maxLines = 2
+                        includeFontPadding = false
+                    }
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setTextColor(color)
+                    typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                    look()
+                    setOnClickListener { calendar() }
+                    holdsBox()
+                }
+            dateClock = dc
+            legend.addView(dc, LinearLayout.LayoutParams(if (big) -2 else -1, -2))
+            if (big) addView(legend, LinearLayout.LayoutParams(-1, -2))
+            else addView(legend.getChildAt(0).also { legend.removeAllViews() }, LinearLayout.LayoutParams(-1, -2))
+            val sv =
+                TextView(context).apply {
+                    tag = "status"
+                    textSize = if (big) 13f else 15f
+                    if (big) {
+                        letterSpacing = 0.12f
+                        isAllCaps = true
+                        typeface =
+                            android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                        includeFontPadding = false
+                        setPadding(0, (2 * dp).toInt(), 0, 0)
+                    } else {
+                        includeFontPadding = false
+                        setPadding(0, (2 * dp).toInt(), 0, 0)
+                    }
+                    setTextColor(if (big) color else color and 0xFFFFFF or 0xD9000000.toInt())
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    look()
+                    holdsBox()
+                }
+            statusView = sv
+            (if (big) legend else this).addView(sv, LinearLayout.LayoutParams(-2, -2))
+        }
+}
 
 /** The clock views on home, from [MainActivity.views]. */
 val MainActivity.clocks

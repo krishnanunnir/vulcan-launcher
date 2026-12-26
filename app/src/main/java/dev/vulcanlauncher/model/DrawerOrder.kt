@@ -121,8 +121,9 @@ private fun <T> sortByKey(items: List<Pair<T, SortKey>>, sort: DrawerSort, local
 }
 
 /**
- * The drawer's list: [apps] and [folders] with their sort facts, ordered by [o]. FIRST: the folders before the apps, in
- * the order given (the Folders page's). WITH_APPS: one sort over both, and on a tie a folder before the app.
+ * The drawer's list: [apps] and [folders] with their sort facts, ordered by [o]. FIRST: the folders before the apps,
+ * sorted by [o.sort] (and keeping their Folders-page order under [DrawerSort.MANUAL], #281). WITH_APPS: one sort over
+ * both, and on a tie a folder before the app.
  */
 fun <T> drawerList(
     apps: List<Pair<T, SortKey>>,
@@ -134,7 +135,11 @@ fun <T> drawerList(
     return when (o.place) {
         FolderPlace.FIRST -> {
             val out = ArrayList<T>(folders.size + apps.size)
-            for (f in folders) out.add(f.first)
+            if (o.sort == DrawerSort.MANUAL) {
+                for (f in folders) out.add(f.first)
+            } else {
+                out.addAll(sortByKey(folders, o.sort, locale))
+            }
             out.addAll(sortByKey(apps, o.sort, locale))
             out
         }

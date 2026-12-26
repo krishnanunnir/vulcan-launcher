@@ -397,6 +397,7 @@ private fun SettingsActivity.partTheme(key: String) =
         "folderColor" -> m3.surfaceHigh
         "folderIconColor" -> (folderSurfaceColor() and 0xFFFFFF) or ((0xE6 * looks.int("folderAlpha") / 100) shl 24)
         "folderLabelColor" -> softInk(folderSurfaceColor())
+        "drawerLabelColor" -> surfacePalette("drawer", "drawerAccent").onSurface
         "indicatorColor" -> looks.color("labelColor")
         else -> m3.surface // dock and search bar
     }
@@ -605,13 +606,17 @@ private fun SettingsActivity.partSample(key: String): Pair<View, (Int) -> Unit> 
                     }
                 }
             }
-            "folderLabelColor" -> {
+            "folderLabelColor",
+            "drawerLabelColor" -> {
+                val surface =
+                    if (key == "drawerLabelColor") surfacePalette("drawer", "drawerAccent").surface
+                    else folderSurfaceColor()
                 val names = icons.map { text(getString(R.string.app_name), 12f).apply { gravity = Gravity.CENTER } }
                 val window =
                     LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
                         setPadding(pad, pad, pad, pad)
-                        background = rounded(folderSurfaceColor() or 0xFF000000.toInt(), 20 * dp)
+                        background = rounded(surface or 0xFF000000.toInt(), 20 * dp)
                         addView(
                             row(
                                 icons.zip(names).map { (ic, n) ->

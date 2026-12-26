@@ -30,6 +30,7 @@ import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.menuX
 import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.Group
+import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.LEGACY_INTENT
 import dev.vulcanlauncher.model.Outcome
@@ -43,6 +44,7 @@ import dev.vulcanlauncher.settings.appSwitches
 import dev.vulcanlauncher.settings.editApp
 import dev.vulcanlauncher.settings.editGroup
 import dev.vulcanlauncher.settings.editItem
+import dev.vulcanlauncher.settings.sortDrawerFolder
 import dev.vulcanlauncher.showSettings
 import dev.vulcanlauncher.ui.legend
 import dev.vulcanlauncher.ui.listItem
@@ -210,6 +212,8 @@ class HomeMenus(private val a: MainActivity) {
             payload is Group -> {
                 if (!a.locked)
                     tile("add", a.getString(R.string.menu_add)) { a.drag.groupItem(payload)?.let(a::addItem) }
+                if (payload.type == GroupType.FOLDER && payload.apps.size > 1)
+                    tile("sort", a.getString(R.string.folder_sort)) { a.sortDrawerFolder(payload) }
                 tile("edit", a.getString(R.string.edit)) { a.editGroup(payload) }
             }
             payload is FolderChild && !a.locked -> {
