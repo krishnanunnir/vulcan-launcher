@@ -166,6 +166,27 @@ private fun MainActivity.addWelcome(v: WelcomeView) {
     depth.applySystemBarAppearance(force = true, welcoming = true)
 }
 
+internal val backupIoWorker: java.util.concurrent.ExecutorService =
+    java.util.concurrent.Executors.newSingleThreadExecutor()
+
+/**
+ * Reads another launcher's backup off the UI thread (SAF stream + ZIP unpack + SQLite parse), then filters it against
+ * installed apps/widgets on the UI thread and invokes [onResult] (null on error, with a toast already shown).
+ */
+fun MainActivity.readForReviewAsync(uri: android.net.Uri, onResult: (ImportedBackup?) -> Unit) {
+    val app = applicationContext
+    backupIoWorker.execute {
+        val read = runCatching { readLauncherBackup(app, uri) to iconPacks(app).map { it.first } }
+        runOnUiThread {
+            if (isFinishing || isDestroyed) return@runOnUiThread
+            val pair =
+                read.onFailure { toast(getString(R.string.import_failed, it.message)) }.getOrNull()
+                    ?: return@runOnUiThread onResult(null)
+            onResult(finishReview(pair.first, pair.second))
+        }
+    }
+}
+
 /**
  * Another launcher's backup, ready for the review: what this phone can't open (an app or a widget's app not installed
  * here) would vanish from home anyway, so it's left out of the preview and the counts and said not to come over. Null
@@ -176,10 +197,13 @@ fun MainActivity.readForReview(uri: android.net.Uri): ImportedBackup? {
         runCatching { readLauncherBackup(this, uri) }
             .onFailure { toast(getString(R.string.import_failed, it.message)) }
             .getOrNull() ?: return null
+    return finishReview(b, iconPacks(this).map { it.first })
+}
+
+private fun MainActivity.finishReview(b: ImportedBackup, packs: List<String>): ImportedBackup? {
     val layout = b.layout
     val (withPack, gone) = withoutMissingApps(b.settings, repo.apps.keys)
     // Another launcher's icon pack (and its icons) comes over only when it's installed here.
-    val packs = iconPacks(this).map { it.first }
     val settings = withPack["iconPack"]?.let { if (it in packs) withPack else withPack - "iconPack" } ?: withPack
     var missing = 0
     var missingWidgets = 0
@@ -772,10 +796,11 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
     fun picked(key: String, uri: android.net.Uri): Boolean {
         when (key) {
             "restore" -> a.restoreBackup(uri, ::begin)
-            // A launcher backup: read now, so a file that isn't one is said at once, then the review.
+            // A launcher backup: read off the UI thread, so a file that isn't one is said at once, then the review.
             "nova" ->
-                a.readForReview(uri)?.let {
-                    picked = it
+                a.readForReviewAsync(uri) { result ->
+                    if (result == null || !isAttachedToWindow) return@readForReviewAsync
+                    picked = result
                     // Right after setup, so Back from the review goes to it (not to Make it yours, set after it).
                     if ("review" !in steps) steps.add(steps.indexOf("setup") + 1, "review")
                     go(steps.indexOf("review"), again = true)

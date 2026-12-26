@@ -928,7 +928,11 @@ class DragController(private val a: MainActivity) {
         val x = (gx - w / 2f + 0.5f).toInt().coerceIn(0, maxOf(0, cell.cols - w))
         val y = (gy - h / 2f + 0.5f).toInt().coerceIn(0, maxOf(0, cell.rows - h))
         val overlap = a.looks.on("widgetOverlap") && moving?.isBlock == true
-        if (!overlap && !cell.isFree(x, y, w, h, ignore = moving?.let { a.views[it] })) return null
+        if (!overlap && !cell.isFree(x, y, w, h, ignore = moving?.let { a.views[it] })) {
+            val rest = a.detached(a.items, payload) ?: return null
+            val step = if (toDock) 1 else a.sub
+            if (solveReorder(rest, cell.page, cell.cols, cell.rows, x, y, w, h, step) == null) return null
+        }
         return Rect(x, y, x + w, y + h)
     }
 
@@ -956,7 +960,11 @@ class DragController(private val a: MainActivity) {
             a.render()
             return true
         }
-        val spot = landing(cell, px, py, payload) ?: return false
+        val spot = landing(cell, px, py, payload)
+        if (spot == null) {
+            a.toast(R.string.no_room)
+            return false
+        }
         val placed =
             (asItem(payload) ?: child ?: return false).copy(
                 page = cell.page,
@@ -968,18 +976,107 @@ class DragController(private val a: MainActivity) {
         // Gone from where it came from (its app was removed, its folder changed) since the drag began: placing it would
         // make a second one.
         val rest = a.detached(a.items, payload) ?: return false
+        val overlap = a.looks.on("widgetOverlap") && placed.isBlock
+        val finalRest =
+            if (
+                !overlap &&
+                    !cell.isFree(
+                        spot.left,
+                        spot.top,
+                        spot.width(),
+                        spot.height(),
+                        ignore = asItem(payload)?.let { a.views[it] },
+                    )
+            ) {
+                val step = if (isDock(cell.page)) 1 else a.sub
+                solveReorder(
+                    rest,
+                    cell.page,
+                    cell.cols,
+                    cell.rows,
+                    spot.left,
+                    spot.top,
+                    spot.width(),
+                    spot.height(),
+                    step,
+                )
+                    ?: run {
+                        a.toast(R.string.no_room)
+                        return false
+                    }
+            } else rest
         dropped = true
         // Where it was in the drawing order, so a widget sent to back stays behind what it overlaps; a new one goes on
         // top.
         val at = (payload as? Item)?.let(a.items::indexOf) ?: -1
         a.editLayout(redraw = false) {
-            it.copy(items = rest.toMutableList().apply { add(if (at in 0..size) at else size, placed) })
+            it.copy(items = finalRest.toMutableList().apply { add(if (at in 0..size) at else size, placed) })
         }
         a.root.tick()
         if (placed.isShortcut) a.syncPins(placed.pkg, placed.user)
         a.render()
         return true
     }
+}
+
+/**
+ * Make-space reorder solver for occupied drops: relocates every item on [page] that overlaps the target rectangle
+ * `([x], [y], [w], [h])` to the nearest free spot on the same page (snapping by [step]), returning the updated list or
+ * null if the page has no room.
+ */
+fun solveReorder(
+    items: List<Item>,
+    page: Int,
+    cols: Int,
+    rows: Int,
+    x: Int,
+    y: Int,
+    w: Int,
+    h: Int,
+    step: Int = 1,
+): List<Item>? {
+    fun hits(a: Item, bx: Int, by: Int, bw: Int, bh: Int) =
+        a.x < bx + bw && a.x + a.w > bx && a.y < by + bh && a.y + a.h > by
+    val out = items.toMutableList()
+    val blockers = out.indices.filter { out[it].page == page && hits(out[it], x, y, w, h) }
+    if (blockers.isEmpty()) return out
+    val movedIndices = blockers.toSet()
+    val fixed = out.filterIndexed { i, it -> it.page == page && i !in movedIndices }
+    val placed =
+        ArrayList<Item>(fixed.size + blockers.size + 1).apply {
+            addAll(fixed)
+            add(Item(page, x, y, w, h))
+        }
+    // Place larger blockers (widgets) first so icons can fill remaining single-cell gaps around them.
+    val ordered = blockers.sortedByDescending { out[it].w * out[it].h }
+    val s = step.coerceAtLeast(1)
+    for (idx in ordered) {
+        val b = out[idx]
+        var bestX = -1
+        var bestY = -1
+        var bestDist = Int.MAX_VALUE
+        var cy = 0
+        while (cy + b.h <= rows) {
+            var cx = 0
+            while (cx + b.w <= cols) {
+                if (placed.none { hits(it, cx, cy, b.w, b.h) }) {
+                    val dist = kotlin.math.abs(cx - b.x) + kotlin.math.abs(cy - b.y)
+                    if (dist < bestDist) {
+                        bestDist = dist
+                        bestX = cx
+                        bestY = cy
+                    }
+                }
+                cx += s
+            }
+            cy += s
+        }
+        if (bestX < 0) return null
+        val relocated = b.copy(x = bestX, y = bestY)
+        out[idx] = relocated
+        placed += relocated
+    }
+    return out
 }
 
 /**

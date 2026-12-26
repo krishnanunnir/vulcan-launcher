@@ -161,6 +161,10 @@ class Spaces(private val um: UserManager, private val launcherApps: LauncherApps
     val work
         get() = kinds.filterValues { it == Profile.WORK }.keys
 
+    /** True when every work profile is currently paused (quiet mode). */
+    val workPaused
+        get() = work.isNotEmpty() && work.all { state(it) == SpaceState.OFF }
+
     fun isWork(a: App) = kind(a.info.user) == Profile.WORK
 
     fun isPrivate(a: App) = kind(a.info.user) == Profile.PRIVATE

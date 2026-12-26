@@ -444,14 +444,20 @@ private fun SettingsActivity.confirmRestoreAuto(file: File, saved: String, onRes
                 finish()
                 return@setPositiveButton
             }
-            runCatching { store.import(file.readText(), h.repo::mainActivity) }
-                .onSuccess {
-                    onRestored()
-                    toastRestored(it)
-                    h.repinShortcuts()
-                    restartHome()
+            val s = store
+            dev.vulcanlauncher.home.backupIoWorker.execute {
+                val res = runCatching { s.import(file.readText(), h.repo::mainActivity) }
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    res.onSuccess {
+                            onRestored()
+                            toastRestored(it)
+                            h.repinShortcuts()
+                            restartHome()
+                        }
+                        .onFailure { toast(getString(R.string.restore_failed, it.message)) }
                 }
-                .onFailure { toast(getString(R.string.restore_failed, it.message)) }
+            }
         }
         .setNegativeButton(R.string.cancel, null)
         .show()

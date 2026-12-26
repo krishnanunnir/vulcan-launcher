@@ -54,6 +54,8 @@ import kotlin.math.roundToInt
 // The Now page: feed cards that work offline (date, media controls, calendar, contacts, frequent apps).
 // Weather, news and Google Discover need the network and aren't here.
 
+private val nowWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
+
 fun VulcanActivity.granted(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
 /**
@@ -532,93 +534,107 @@ private fun MainActivity.buildNow(): NowPanel {
                 ask(Manifest.permission.READ_CALENDAR, getString(R.string.now_allow_calendar)),
             )
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val now = System.currentTimeMillis()
-        val uri =
-            CalendarContract.Instances.CONTENT_URI.buildUpon()
-                .also {
-                    // Start a day earlier so all-day events stored in UTC midnights don't vanish early west of UTC.
-                    ContentUris.appendId(it, now - 86_400_000L)
-                    ContentUris.appendId(it, now + 7 * 86_400_000L)
-                }
-                .build()
-        val fmt = SimpleDateFormat(datePattern("EEEjmm"), Locale.getDefault())
-        // All-day events are stored as UTC midnights, so they're compared and shown in UTC.
-        val dayFmt =
-            SimpleDateFormat("EEE", Locale.getDefault()).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
-        val todayUtc =
-            java.util.Calendar.getInstance().let { l ->
-                java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"))
-                    .apply {
-                        clear()
-                        set(
-                            l.get(java.util.Calendar.YEAR),
-                            l.get(java.util.Calendar.MONTH),
-                            l.get(java.util.Calendar.DAY_OF_MONTH),
-                        )
+        val cardView = card(getString(R.string.now_upcoming), body).apply { visibility = View.GONE }
+        val alive = lifetime.token()
+        val app = applicationContext
+        val allDayFmt = getString(R.string.now_all_day, "%s")
+        nowWorker.execute {
+            val now = System.currentTimeMillis()
+            val uri =
+                CalendarContract.Instances.CONTENT_URI.buildUpon()
+                    .also {
+                        // Start a day earlier so all-day events stored in UTC midnights don't vanish early west of UTC.
+                        ContentUris.appendId(it, now - 86_400_000L)
+                        ContentUris.appendId(it, now + 7 * 86_400_000L)
                     }
-                    .timeInMillis
+                    .build()
+            val fmt = SimpleDateFormat(datePattern("EEEjmm"), Locale.getDefault())
+            // All-day events are stored as UTC midnights, so they're compared and shown in UTC.
+            val dayFmt =
+                SimpleDateFormat("EEE", Locale.getDefault()).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
+            val todayUtc =
+                java.util.Calendar.getInstance().let { l ->
+                    java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"))
+                        .apply {
+                            clear()
+                            set(
+                                l.get(java.util.Calendar.YEAR),
+                                l.get(java.util.Calendar.MONTH),
+                                l.get(java.util.Calendar.DAY_OF_MONTH),
+                            )
+                        }
+                        .timeInMillis
+                }
+            val items = ArrayList<Triple<Long, String, String>>()
+            runCatching {
+                app.contentResolver
+                    .query(
+                        uri,
+                        arrayOf(
+                            CalendarContract.Instances.EVENT_ID,
+                            CalendarContract.Instances.TITLE,
+                            CalendarContract.Instances.BEGIN,
+                            CalendarContract.Instances.END,
+                            CalendarContract.Instances.ALL_DAY,
+                        ),
+                        "${CalendarContract.Instances.VISIBLE}=1 AND ${CalendarContract.Instances.SELF_ATTENDEE_STATUS}!=${CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED}",
+                        null,
+                        "${CalendarContract.Instances.BEGIN} ASC",
+                    )
+                    ?.use { c ->
+                        while (c.moveToNext() && items.size < 5) {
+                            val id = c.getLong(0)
+                            val allDay = c.getInt(4) == 1
+                            val end = c.getLong(3)
+                            if (allDay) {
+                                if (end <= todayUtc) continue // ended before today
+                            } else if (end <= now) continue // timed event from yesterday/earlier already ended
+                            val whenText =
+                                if (allDay) allDayFmt.format(dayFmt.format(Date(c.getLong(2))))
+                                else fmt.format(Date(c.getLong(2)))
+                            items += Triple(id, c.getString(1) ?: "", whenText)
+                        }
+                    }
             }
-        runCatching {
-            contentResolver
-                .query(
-                    uri,
-                    arrayOf(
-                        CalendarContract.Instances.EVENT_ID,
-                        CalendarContract.Instances.TITLE,
-                        CalendarContract.Instances.BEGIN,
-                        CalendarContract.Instances.END,
-                        CalendarContract.Instances.ALL_DAY,
-                    ),
-                    "${CalendarContract.Instances.VISIBLE}=1 AND ${CalendarContract.Instances.SELF_ATTENDEE_STATUS}!=${CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED}",
-                    null,
-                    "${CalendarContract.Instances.BEGIN} ASC",
-                )
-                ?.use { c ->
-                    while (c.moveToNext() && body.childCount < 5) {
-                        val id = c.getLong(0)
-                        val allDay = c.getInt(4) == 1
-                        val end = c.getLong(3)
-                        if (allDay) {
-                            if (end <= todayUtc) continue // ended before today
-                        } else if (end <= now) continue // timed event from yesterday/earlier already ended
-                        val whenText =
-                            if (allDay) getString(R.string.now_all_day, dayFmt.format(Date(c.getLong(2))))
-                            else fmt.format(Date(c.getLong(2)))
-                        body.addView(
-                            LinearLayout(this).apply {
-                                gravity = Gravity.CENTER_VERTICAL
-                                setPadding(0, pad / 3, 0, pad / 3)
-                                background = pressable(null, 8 * dp)
-                                addView(
-                                    View(context).apply { background = rounded(m3.primary, 2 * dp) },
-                                    LinearLayout.LayoutParams((4 * dp).toInt(), (36 * dp).toInt()).apply {
-                                        marginEnd = pad * 3 / 4
-                                    },
-                                )
-                                addView(
-                                    LinearLayout(context).apply {
-                                        orientation = LinearLayout.VERTICAL
-                                        addView(text(c.getString(1) ?: "", 16f).apply { maxLines = 1 })
-                                        addView(text(whenText, 14f).apply { setTextColor(m3.onSurfaceVariant) })
-                                    },
-                                )
-                                setOnClickListener {
-                                    runCatching {
-                                        startActivity(
-                                            Intent(
-                                                Intent.ACTION_VIEW,
-                                                ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id),
-                                            ),
-                                        )
-                                    }
+            if (items.isEmpty()) return@execute
+            runOnUiThread {
+                if (!alive() || isDestroyed) return@runOnUiThread
+                for ((id, title, whenText) in items) {
+                    body.addView(
+                        LinearLayout(this).apply {
+                            gravity = Gravity.CENTER_VERTICAL
+                            setPadding(0, pad / 3, 0, pad / 3)
+                            background = pressable(null, 8 * dp)
+                            addView(
+                                View(context).apply { background = rounded(m3.primary, 2 * dp) },
+                                LinearLayout.LayoutParams((4 * dp).toInt(), (36 * dp).toInt()).apply {
+                                    marginEnd = pad * 3 / 4
+                                },
+                            )
+                            addView(
+                                LinearLayout(context).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    addView(text(title, 16f).apply { maxLines = 1 })
+                                    addView(text(whenText, 14f).apply { setTextColor(m3.onSurfaceVariant) })
+                                },
+                            )
+                            setOnClickListener {
+                                runCatching {
+                                    startActivity(
+                                        Intent(
+                                            Intent.ACTION_VIEW,
+                                            ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id),
+                                        ),
+                                    )
                                 }
-                            },
-                        )
-                    }
+                            }
+                        },
+                    )
                 }
+                cardView.visibility = View.VISIBLE
+            }
         }
-        if (body.childCount == 0) return null
-        return card(getString(R.string.now_upcoming), body)
+        return cardView
     }
 
     fun contacts(): View? {
@@ -629,33 +645,59 @@ private fun MainActivity.buildNow(): NowPanel {
                 ask(Manifest.permission.READ_CONTACTS, getString(R.string.now_allow_contacts)),
             )
         val row = LinearLayout(this)
-        runCatching {
-            contentResolver
-                .query(
-                    ContactsContract.Contacts.CONTENT_URI,
-                    arrayOf(
-                        ContactsContract.Contacts._ID,
-                        ContactsContract.Contacts.LOOKUP_KEY,
+        val cardView =
+            card(getString(R.string.now_favourites), HorizontalScrollView(this).apply { addView(row) }).apply {
+                visibility = View.GONE
+            }
+        val alive = lifetime.token()
+        val app = applicationContext
+        nowWorker.execute {
+            val loaded = ArrayList<Triple<Uri, String, android.graphics.Bitmap?>>()
+            runCatching {
+                app.contentResolver
+                    .query(
+                        ContactsContract.Contacts.CONTENT_URI,
+                        arrayOf(
+                            ContactsContract.Contacts._ID,
+                            ContactsContract.Contacts.LOOKUP_KEY,
+                            ContactsContract.Contacts.DISPLAY_NAME_PRIMARY,
+                            ContactsContract.Contacts.PHOTO_THUMBNAIL_URI,
+                        ),
+                        "${ContactsContract.Contacts.STARRED}=1",
+                        null,
                         ContactsContract.Contacts.DISPLAY_NAME_PRIMARY,
-                        ContactsContract.Contacts.PHOTO_THUMBNAIL_URI,
-                    ),
-                    "${ContactsContract.Contacts.STARRED}=1",
-                    null,
-                    ContactsContract.Contacts.DISPLAY_NAME_PRIMARY,
-                )
-                ?.use { c ->
-                    while (c.moveToNext() && row.childCount < 12) {
-                        val look = ContactsContract.Contacts.getLookupUri(c.getLong(0), c.getString(1))
-                        row.addView(
-                            contactView(m3, c.getString(2) ?: "", c.getString(3)) {
-                                runCatching { startActivity(Intent(Intent.ACTION_VIEW, look)) }
-                            },
-                        )
+                    )
+                    ?.use { c ->
+                        while (c.moveToNext() && loaded.size < 12) {
+                            val look = ContactsContract.Contacts.getLookupUri(c.getLong(0), c.getString(1)) ?: continue
+                            val name = c.getString(2) ?: ""
+                            val bmp =
+                                c.getString(3)?.let { photoUri ->
+                                    runCatching {
+                                        app.contentResolver.openInputStream(Uri.parse(photoUri))?.use {
+                                            android.graphics.BitmapFactory.decodeStream(it)
+                                        }
+                                    }
+                                        .getOrNull()
+                                }
+                            loaded += Triple(look, name, bmp)
+                        }
                     }
+            }
+            if (loaded.isEmpty()) return@execute
+            runOnUiThread {
+                if (!alive() || isDestroyed) return@runOnUiThread
+                for ((look, name, bmp) in loaded) {
+                    row.addView(
+                        contactView(m3, name, bmp) {
+                            runCatching { startActivity(Intent(Intent.ACTION_VIEW, look)) }
+                        },
+                    )
                 }
+                cardView.visibility = View.VISIBLE
+            }
         }
-        if (row.childCount == 0) return null
-        return card(getString(R.string.now_favourites), HorizontalScrollView(this).apply { addView(row) })
+        return cardView
     }
 
     fun apps(): View? {
@@ -1157,7 +1199,7 @@ class NowPanel(private val a: MainActivity, val m3: Palette) : FrameLayout(a) {
     }
 }
 
-private fun MainActivity.contactView(m3: Palette, name: String, photo: String?, onClick: () -> Unit) =
+private fun MainActivity.contactView(m3: Palette, name: String, photo: android.graphics.Bitmap?, onClick: () -> Unit) =
     LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
@@ -1167,7 +1209,7 @@ private fun MainActivity.contactView(m3: Palette, name: String, photo: String?, 
             if (photo != null)
                 ImageView(context).apply {
                     scaleType = ImageView.ScaleType.CENTER_CROP
-                    setImageURI(Uri.parse(photo))
+                    setImageBitmap(photo)
                     clipToOutline = true
                     background =
                         GradientDrawable().apply {

@@ -9,7 +9,6 @@ import android.view.View
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.ui.onColor
-import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /** Keeps a resize handle circle of [radius] fully inside a [width] × [height] view when a widget sits at the edge. */
@@ -86,7 +85,6 @@ class ResizeFrame(
     private var t = item.y
     private var r = item.x + item.w
     private var b = item.y + item.h
-    private var edge = -1
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 3 * a.dp }
     private val origin = IntArray(2)
 
@@ -162,24 +160,101 @@ class ResizeFrame(
         }
     }
 
+    // Bitmask of dragged visual edges: 1=left, 2=top, 4=right, 8=bottom. Allows both full-edge and 2-axis corner drags.
+    private var edgeMask = 0
+
+    init {
+        contentDescription = a.getString(dev.vulcanlauncher.R.string.resize)
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+        accessibilityDelegate =
+            object : View.AccessibilityDelegate() {
+                override fun onInitializeAccessibilityNodeInfo(
+                    host: View,
+                    info: android.view.accessibility.AccessibilityNodeInfo,
+                ) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.addAction(
+                        android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                            dev.vulcanlauncher.R.id.action_move_right,
+                            host.context.getString(dev.vulcanlauncher.R.string.move_right),
+                        ),
+                    )
+                    info.addAction(
+                        android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                            dev.vulcanlauncher.R.id.action_move_left,
+                            host.context.getString(dev.vulcanlauncher.R.string.move_left),
+                        ),
+                    )
+                    if (cell.rows > 1) {
+                        info.addAction(
+                            android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                                dev.vulcanlauncher.R.id.action_move_down,
+                                host.context.getString(dev.vulcanlauncher.R.string.move_down),
+                            ),
+                        )
+                        info.addAction(
+                            android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                                dev.vulcanlauncher.R.id.action_move_up,
+                                host.context.getString(dev.vulcanlauncher.R.string.move_up),
+                            ),
+                        )
+                    }
+                }
+
+                override fun performAccessibilityAction(
+                    host: View,
+                    action: Int,
+                    args: android.os.Bundle?,
+                ): Boolean {
+                    val step = if (cell.rows <= 1) 1 else a.sub
+                    var nr = r
+                    var nb = b
+                    when (action) {
+                        dev.vulcanlauncher.R.id.action_move_right -> nr = (r + step).coerceIn(l + minW, cell.cols)
+                        dev.vulcanlauncher.R.id.action_move_left -> nr = (r - step).coerceIn(l + minW, cell.cols)
+                        dev.vulcanlauncher.R.id.action_move_down -> nb = (b + step).coerceIn(t + minH, cell.rows)
+                        dev.vulcanlauncher.R.id.action_move_up -> nb = (b - step).coerceIn(t + minH, cell.rows)
+                        else -> return super.performAccessibilityAction(host, action, args)
+                    }
+                    if (
+                        (nr != r || nb != b) &&
+                            (cell.isFree(l, t, nr - l, nb - t, widget) || a.looks.on("widgetOverlap"))
+                    ) {
+                        r = nr
+                        b = nb
+                        invalidate()
+                        widget.layoutParams = CellLayout.CellParams(l, t, r - l, b - t)
+                    }
+                    return true
+                }
+            }
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(ev: MotionEvent): Boolean {
         val rc = rect()
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                val haloR = 10.5f * a.dp
-                edge =
-                    handles(rc)
-                        .firstOrNull { (_, p) ->
-                            val (hx, hy) =
-                                clampResizeHandle(p.first, p.second, haloR, width.toFloat(), height.toFloat())
-                            hypot(ev.x - hx, ev.y - hy) < 32 * a.dp
-                        }
-                        ?.first ?: -1
-                if (edge < 0 && !rc.contains(ev.x, ev.y)) a.closeOverlay()
+                val band = 28 * a.dp
+                val allowVertical = cell.rows > 1
+                val nearX = ev.x >= rc.left - band && ev.x <= rc.right + band
+                val nearY = ev.y >= rc.top - band && ev.y <= rc.bottom + band
+                var mask = 0
+                if (nearY) {
+                    val dL = kotlin.math.abs(ev.x - rc.left)
+                    val dR = kotlin.math.abs(ev.x - rc.right)
+                    if (dL <= band && dL <= dR) mask = mask or 1 else if (dR <= band) mask = mask or 4
+                }
+                if (allowVertical && nearX) {
+                    val dT = kotlin.math.abs(ev.y - rc.top)
+                    val dB = kotlin.math.abs(ev.y - rc.bottom)
+                    if (dT <= band && dT <= dB) mask = mask or 2 else if (dB <= band) mask = mask or 8
+                }
+                edgeMask = mask
+                if (edgeMask == 0 && !rc.contains(ev.x, ev.y)) a.closeOverlay()
             }
             MotionEvent.ACTION_MOVE ->
-                if (edge >= 0 && cell.cellW > 0 && cell.cellH > 0) {
+                if (edgeMask != 0 && cell.cellW > 0 && cell.cellH > 0) {
                     val (ox, oy) = cellOrigin()
                     val (gx, gy) = cell.toGrid(ev.x - ox, ev.y - oy)
                     val cx = gx.roundToInt()
@@ -188,13 +263,13 @@ class ResizeFrame(
                     var nt = t
                     var nr = r
                     var nb = b
-                    // Right to left, the handle drawn on the left moves the grid's end column, the right one its start.
-                    when (if (cell.mirrored && edge % 2 == 0) 2 - edge else edge) {
-                        0 -> nl = cx.coerceIn(0, r - minW)
-                        1 -> nt = cy.coerceIn(0, b - minH)
-                        2 -> nr = cx.coerceIn(l + minW, cell.cols)
-                        3 -> nb = cy.coerceIn(t + minH, cell.rows)
-                    }
+                    // Right to left, visual left edge moves grid end column, visual right edge moves grid start.
+                    val leftBit = if (cell.mirrored) 4 else 1
+                    val rightBit = if (cell.mirrored) 1 else 4
+                    if (edgeMask and leftBit != 0) nl = cx.coerceIn(0, r - minW)
+                    if (edgeMask and 2 != 0) nt = cy.coerceIn(0, b - minH)
+                    if (edgeMask and rightBit != 0) nr = cx.coerceIn(l + minW, cell.cols)
+                    if (edgeMask and 8 != 0) nb = cy.coerceIn(t + minH, cell.rows)
                     val moved = nl != l || nt != t || nr != r || nb != b
                     if (moved && (cell.isFree(nl, nt, nr - nl, nb - nt, widget) || a.looks.on("widgetOverlap"))) {
                         l = nl
@@ -207,7 +282,7 @@ class ResizeFrame(
                     }
                 }
             MotionEvent.ACTION_UP,
-            MotionEvent.ACTION_CANCEL -> edge = -1
+            MotionEvent.ACTION_CANCEL -> edgeMask = 0
         }
         return true
     }

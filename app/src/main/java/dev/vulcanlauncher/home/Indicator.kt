@@ -71,6 +71,43 @@ class Indicator(
     private val d = context.resources.displayMetrics.density
     private val rect = RectF()
 
+    /** The 0-based page index closest to tap position [x] in this view, or -1 if fewer than 2 pages. */
+    fun pageAt(x: Float): Int {
+        if (count < 2 || width <= 0) return -1
+        val spacing = indicatorSpacing(width.toFloat(), count, d)
+        return when (style) {
+            "line" -> {
+                val left = (width - spacing.lineSeg * count) / 2f
+                ((x - left) / spacing.lineSeg).toInt().coerceIn(0, count - 1)
+            }
+            "plain",
+            "signal" -> {
+                val left = width / 2f - spacing.dotStep * (count - 1) / 2f
+                kotlin.math.round((x - left) / spacing.dotStep).toInt().coerceIn(0, count - 1)
+            }
+            else -> {
+                val dot = 6 * d
+                val activeExtra = 12 * d
+                val gap = spacing.pillGap
+                val widths =
+                    List(count) { i -> dot + activeExtra * (1 - kotlin.math.abs(position - i)).coerceIn(0f, 1f) }
+                var cur = (width - widths.sum() - gap * (count - 1)) / 2f
+                var best = 0
+                var bestDist = Float.MAX_VALUE
+                for (i in 0 until count) {
+                    val center = cur + widths[i] / 2f
+                    val dist = kotlin.math.abs(x - center)
+                    if (dist < bestDist) {
+                        bestDist = dist
+                        best = i
+                    }
+                    cur += widths[i] + gap
+                }
+                best
+            }
+        }
+    }
+
     override fun onDraw(canvas: Canvas) {
         if (count < 2) return
         val cy = height / 2f

@@ -10,11 +10,13 @@ import android.view.View
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.model.DrawerStyle
 import dev.vulcanlauncher.model.drawerStyle
+import dev.vulcanlauncher.ui.applyWindowBlur
 import dev.vulcanlauncher.ui.housing
 import dev.vulcanlauncher.ui.onColor
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.semBlur
 import dev.vulcanlauncher.ui.viewBlur
+import dev.vulcanlauncher.ui.windowBlur
 import dev.vulcanlauncher.ui.withAlpha
 import kotlin.math.roundToInt
 
@@ -172,9 +174,12 @@ class Depth(private val a: MainActivity) {
         val s = 1 - 0.04f * clamped
         if (a.content.scaleX != s) a.content.scaleX = s
         if (a.content.scaleY != s) a.content.scaleY = s
+        a.wallpaperZoom(clamped)
         // The big clock text would read through a translucent panel and double up with its own clock.
         a.clocks.forEach { if (it.alpha != 1 - clamped) it.alpha = 1 - clamped }
         if (Build.VERSION.SDK_INT < 31) return
+        val winR = if (clamped > 0f && a.windowBlur) (28 * a.dp * clamped).roundToInt() else 0
+        a.applyWindowBlur(winR)
         // [blur] false: home is fading out under the drawer, so blurring it each frame would be wasted work.
         // Quantized to whole pixels and guarded against no-op updates: avoids rebuilding the full-screen RenderEffect
         // on every frame when unchanged.
@@ -200,6 +205,7 @@ class Depth(private val a: MainActivity) {
         lastRenderContent = null
         lastBlurRadius = -1f
         lastBarAppearance = -1
+        a.applyWindowBlur(0)
         if (a.viewsReady) set(0f, blur = true) else value = 0f
     }
 }

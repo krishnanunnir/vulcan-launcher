@@ -29,7 +29,15 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
             override fun lift() = a.drag.lift()
 
             override fun swipeAt(x: Float, y: Float, down: Boolean) =
-                (item(x, y)?.first as? IconView)?.let { if (down) it.onSwipeDown else it.onSwipe }
+                (item(x, y)?.first as? IconView)?.let { iv ->
+                    val run = if (down) iv.onSwipeDown else iv.onSwipe
+                    run?.let {
+                        {
+                            iv.nudge(if (down) 1 else -1)
+                            it()
+                        }
+                    }
+                }
 
             override fun scrollsAt(x: Float, y: Float, dir: Int) =
                 item(x, y)?.let { (v, p) -> v is WidgetFrame && scrollsAt(v, p[0], p[1], dir) } == true
@@ -74,6 +82,10 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
         )
     private val pointer = PointerTrack()
     private var velocity: VelocityTracker? = null
+    private var tapDownX = 0f
+    private var tapDownY = 0f
+    private var tapOnHome = false
+    private val tapSlop = ViewConfiguration.get(a).scaledTouchSlop.toFloat()
 
     /** The home or dock item under the point, and the point in the item's own coordinates. */
     private fun item(x: Float, y: Float) = a.workspace.itemAt(this, x, y) ?: a.dock.itemAt(this, x, y)
@@ -97,6 +109,11 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
             velocity?.recycle()
             velocity = VelocityTracker.obtain()
             a.drawerOrNull?.prepareTouch(this, ev.x, ev.y)
+            tapDownX = ev.x
+            tapDownY = ev.y
+            tapOnHome = env.shows() == HomeShows.HOME && env.tapsHome(ev.x, ev.y)
+        } else if (action == MotionEvent.ACTION_POINTER_DOWN) {
+            tapOnHome = false
         }
         velocity?.addMovement(ev)
         pointer.onEvent(ev)
@@ -130,6 +147,16 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
             if (action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL) cancelChildren()
         }
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            if (
+                action == MotionEvent.ACTION_UP &&
+                    tapOnHome &&
+                    !touch.arbiter.cut &&
+                    touch.owner == null &&
+                    kotlin.math.hypot(ev.x - tapDownX, ev.y - tapDownY) <= tapSlop
+            ) {
+                a.wallpaperTap(ev.x.toInt(), ev.y.toInt())
+            }
+            tapOnHome = false
             touch.arbiter.ended(action == MotionEvent.ACTION_UP)
             velocity?.recycle()
             velocity = null

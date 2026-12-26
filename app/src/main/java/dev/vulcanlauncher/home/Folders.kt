@@ -442,7 +442,14 @@ class FolderFx(private val a: MainActivity) {
 fun MainActivity.mergeTarget(cell: CellLayout, px: Float, py: Float, payload: Any?): Item? {
     if (!drag.dragMoved || drag.asChild(payload) == null) return null
     val (fx, fy) = cell.cellAt(px, py)
-    val target = cell.viewAt(fx, fy)?.let { viewItems[it] } ?: return null
+    val view = cell.viewAt(fx, fy) ?: return null
+    val target = viewItems[view] ?: return null
+    // Only the inner 70% center zone merges into a folder; outer edges let make-space reorder push icons aside.
+    if (view.width > 0 && view.height > 0) {
+        val rx = (px - view.left) / view.width
+        val ry = (py - view.top) / view.height
+        if (rx < 0.15f || rx > 0.85f || ry < 0.15f || ry > 0.85f) return null
+    }
     return target.takeIf {
         it != payload &&
             !(payload is FolderChild &&
@@ -746,15 +753,9 @@ fun MainActivity.folderActions(f: Item, reopen: Boolean = false) =
         Triple("sort", getString(R.string.folder_sort)) {
             val live = items.getOrNull(folderIndex(f)) ?: f
             val order = labelOrder()
+            // setFolderChildren triggers render() -> refreshOverlay(), updating an open folder in place without
+            // closing.
             setFolderChildren(live, live.children.sortedWith(compareBy(order) { resolve(it)?.first?.toString() ?: "" }))
-            if (reopen) {
-                closeOverlay()
-                later(220) {
-                    items
-                        .firstOrNull { it.folder && it.page == live.page && it.x == live.x && it.y == live.y }
-                        ?.let(::openFolder)
-                }
-            }
         },
     )
 
@@ -1021,6 +1022,15 @@ fun MainActivity.openFolderWindow(
                         stay()
                         // Held at either side, the folder turns the page, and the icon can go to a slot there.
                         pager?.let { drag.edgeFlip(it, e.x, hostCell.width) }
+                        // Vertically scrolling folder: auto-scroll when dragging near the top or bottom band.
+                        (hostCell.parent as? ScrollView)?.let { sv ->
+                            val yInScroll = e.y - sv.scrollY
+                            val band = 40 * dp
+                            when {
+                                yInScroll < band -> sv.smoothScrollBy(0, -(12 * dp).toInt())
+                                yInScroll > sv.height - band -> sv.smoothScrollBy(0, (12 * dp).toInt())
+                            }
+                        }
                         val (x, y) = hostCell.cellAt(e.x, e.y)
                         val maxSlot = minOf(offset + pageSize - 1, order.size - 1)
                         val t = (offset + y * cols + x).coerceIn(offset, maxOf(offset, maxSlot))
@@ -1083,6 +1093,31 @@ fun MainActivity.openFolderWindow(
                     }
                 }
                 onHold { v -> payload(i, c)?.let { drag.startDrag(v, it) } }
+                val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+                val moveDirs =
+                    if (locked || reorder == null) emptyMap()
+                    else
+                        buildMap<Int, () -> Boolean> {
+                            fun step(delta: Int): Boolean {
+                                val target = i + delta
+                                if (target !in 0 until order.size) return false
+                                val next = reorder(i, target)
+                                later { if (isAttachedToWindow) fill(next) }
+                                announceForAccessibility(getString(R.string.moved_to_slot, target + 1))
+                                return true
+                            }
+                            val leftDelta = if (rtl) 1 else -1
+                            val rightDelta = if (rtl) -1 else 1
+                            if (i + leftDelta in 0 until order.size) put(R.id.action_move_left) { step(leftDelta) }
+                            if (i + rightDelta in 0 until order.size) put(R.id.action_move_right) { step(rightDelta) }
+                            if (i - cols in 0 until order.size) put(R.id.action_move_up) { step(-cols) }
+                            if (i + cols in 0 until order.size) put(R.id.action_move_down) { step(cols) }
+                        }
+                dev.vulcanlauncher.icons.accessibleActions(
+                    this,
+                    { payload(i, c)?.let { homeMenus.showPopup(this, it) } },
+                    moveDirs = moveDirs,
+                )
             }
     }
     fill = { list: List<Item> ->

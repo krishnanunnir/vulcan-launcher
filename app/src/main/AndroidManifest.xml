@@ -86,6 +86,7 @@
         android:theme="@android:style/Theme.DeviceDefault.Wallpaper.NoTitleBar">
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation"
             android:exported="true"
             android:launchMode="singleTask"
             android:resumeWhilePausing="true"
@@ -153,6 +154,33 @@
             <intent-filter>
                 <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
                 <action android:name="android.content.pm.action.CONFIRM_PIN_APPWIDGET" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- One-tap apply from icon pack companion apps (always confirms with the user). -->
+        <activity
+            android:name=".ApplyIconPackActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="dev.vulcanlauncher.APPLY_ICON_THEME" />
+                <action android:name="com.anddoes.launcher.SET_THEME" />
+                <action android:name="org.adw.launcher.SET_THEME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Exposes safe built-in launcher actions to KWGT, Tasker and other shortcut hosts. -->
+        <activity
+            android:name=".ActionShortcutActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/launcher_action"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.CREATE_SHORTCUT" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>

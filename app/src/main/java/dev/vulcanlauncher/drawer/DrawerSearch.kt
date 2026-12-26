@@ -433,16 +433,30 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
         if (sq.isEmpty()) return emptyList()
         val now = opening
         val all = shortcuts ?: a.repo.allShortcuts().also { if (opening == now) shortcuts = it }
+        val appLabels = HashMap<Pair<String, android.os.UserHandle>, String>()
+        for (app in a.repo.apps.values) appLabels.putIfAbsent(app.pkg to app.info.user, a.repo.label(app))
+        val seen = HashSet<Triple<String, android.os.UserHandle, String>>()
         return all.filter { (it.`package` to it.userHandle) in shown }
             .mapNotNull { s ->
-                val score = matchNormalized(searchForm(s.shortLabel?.toString() ?: ""), sq)
-                if (score >= 2) s to score else null
+                val shortStr = s.shortLabel?.toString().orEmpty().trim()
+                val longStr = s.longLabel?.toString().orEmpty().trim()
+                val score =
+                    maxOf(
+                        if (shortStr.isNotEmpty()) matchNormalized(searchForm(shortStr), sq) else 0,
+                        if (longStr.isNotEmpty() && longStr != shortStr) matchNormalized(searchForm(longStr), sq)
+                        else 0,
+                    )
+                val label = shortStr.ifEmpty { longStr }
+                if (score >= 2 && label.isNotEmpty()) Triple(s, label, score) else null
             }
-            .sortedByDescending { it.second }
+            .sortedByDescending { it.third }
+            .filter { (s, label, _) -> seen.add(Triple(s.`package`, s.userHandle, label.lowercase())) }
             .take(4)
-            .map { (s, _) ->
+            .map { (s, label, _) ->
+                val parent = appLabels[s.`package` to s.userHandle]
+                val spoken = if (parent != null && !label.equals(parent, ignoreCase = true)) "$label, $parent" else null
                 // Drawn once at cell size: a shortcut's own icon can be a 108 dp adaptive one.
-                Drawer.Entry.ActionE(s.shortLabel.toString(), flatIcon(a, a.repo.shortcutIcon(s), iconPx)) { v ->
+                Drawer.Entry.ActionE(label, flatIcon(a, a.repo.shortcutIcon(s), iconPx), spoken = spoken) { v ->
                     a.startShortcut(s.`package`, s.id, s.userHandle, v)
                 }
             }

@@ -23,8 +23,9 @@ import dev.vulcanlauncher.home.REQ_BACKUP_FOLDER
 import dev.vulcanlauncher.home.REQ_DOC
 import dev.vulcanlauncher.home.REQ_PERMISSION
 import dev.vulcanlauncher.home.REQ_RESTORE
+import dev.vulcanlauncher.home.backupIoWorker
 import dev.vulcanlauncher.home.granted
-import dev.vulcanlauncher.home.readForReview
+import dev.vulcanlauncher.home.readForReviewAsync
 import dev.vulcanlauncher.home.showImport
 import dev.vulcanlauncher.icons.SHAPES
 import dev.vulcanlauncher.icons.SHAPE_NAMES
@@ -226,6 +227,20 @@ class SettingsActivity : VulcanActivity() {
     private var leavingForChild = false
     private var userLeft = false
     internal var pendingBackup: Pair<String, String>? = null
+
+    /** Pre-built searchable index of settings choices and launcher subpages, computed once per SettingsActivity. */
+    internal data class SearchEntry(
+        val title: String,
+        val subtitle: String,
+        val titleNorm: String,
+        val haystackNorm: String,
+        val open: (View) -> Unit,
+    )
+
+    internal val searchIndex: List<SearchEntry> by
+        lazy(LazyThreadSafetyMode.NONE) {
+            buildSearchIndex()
+        }
 
     /** Settings' open hand-off (a file or folder picker), kept across a rotation; without home, Settings closes. */
     private var handOff: String? = null
@@ -450,9 +465,11 @@ class SettingsActivity : VulcanActivity() {
                     }
             // The same review (and widget) steps as the first run, over home: settings closes onto them.
             REQ_DOC ->
-                h.readForReview(uri)?.let {
-                    h.showImport(it)
-                    finish()
+                h.readForReviewAsync(uri) { picked ->
+                    if (picked != null && !isFinishing && !isDestroyed) {
+                        h.showImport(picked)
+                        finish()
+                    }
                 }
         }
     }
@@ -672,20 +689,23 @@ private fun SettingsActivity.settingsHome(page: LinearLayout): (String) -> Unit 
         results.removeAllViews()
         list.visibility = if (q.isBlank()) View.VISIBLE else View.GONE
         if (q.isNotBlank()) {
-            val iconPack = Choice(LOOK, "iconPack", R.string.set_iconPack, "", listOf(""))
-            val words = q.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+            val words = q.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+            val queryFull = words.joinToString(" ")
             val hits =
-                (listOf(iconPack) + LOOKS + PAGE_CHOICES).filter { c ->
-                    c.group in GROUP_TITLES &&
-                        shows(c) &&
-                        run {
-                            val haystack =
-                                listOf(c.title, c.info, GROUP_TITLES.getValue(c.group))
-                                    .filter { it != 0 }
-                                    .joinToString(" ") { getString(it) }
-                            words.all { w -> haystack.contains(w, ignoreCase = true) }
-                        }
-                }
+                searchIndex
+                    .mapNotNull { entry ->
+                        if (!words.all { it in entry.haystackNorm }) return@mapNotNull null
+                        val rank =
+                            when {
+                                entry.titleNorm.startsWith(queryFull) -> 3
+                                queryFull in entry.titleNorm -> 2
+                                words.all { it in entry.titleNorm } -> 1
+                                else -> 0
+                            }
+                        entry to rank
+                    }
+                    .sortedByDescending { it.second }
+                    .map { it.first }
             if (hits.isEmpty())
                 results.addView(
                     text(getString(R.string.settings_no_match), 15f, m3.onSurfaceVariant).apply {
@@ -697,11 +717,11 @@ private fun SettingsActivity.settingsHome(page: LinearLayout): (String) -> Unit 
                 panel(
                     results,
                     null,
-                    hits.map { c ->
-                        listItem(null, getString(c.title), getString(GROUP_TITLES.getValue(c.group))) { v ->
+                    hits.map { entry ->
+                        listItem(null, entry.title, entry.subtitle) { v ->
                             getSystemService(android.view.inputmethod.InputMethodManager::class.java)
                                 .hideSoftInputFromWindow(v.windowToken, 0)
-                            showPage(c.group, focus = c.key)
+                            entry.open(v)
                         }
                     },
                 )
@@ -781,17 +801,67 @@ private fun SettingsActivity.settingsHome(page: LinearLayout): (String) -> Unit 
                 showPage(CONTRIBUTORS_PAGE)
             },
             listItem(symbol("info", m3.onPrimaryContainer), getString(R.string.about), null, tonalIcon = true) {
-                dialog()
-                    .setTitle(R.string.app_name)
-                    .setIcon(R.mipmap.ic_launcher)
-                    .setMessage(R.string.about_text)
-                    .setNeutralButton(R.string.privacy_policy) { _, _ -> showPrivacyPolicy() }
-                    .setPositiveButton(R.string.ok, null)
-                    .show()
+                showAboutDialog()
             },
         ),
     )
     return search
+}
+
+private fun SettingsActivity.showAboutDialog() {
+    dialog()
+        .setTitle(R.string.app_name)
+        .setIcon(R.mipmap.ic_launcher)
+        .setMessage(R.string.about_text)
+        .setNeutralButton(R.string.privacy_policy) { _, _ -> showPrivacyPolicy() }
+        .setNegativeButton(R.string.copy_diagnostics) { _, _ ->
+            val text = CrashLog.deviceDiagnostics(this)
+            getSystemService(android.content.ClipboardManager::class.java)
+                .setPrimaryClip(android.content.ClipData.newPlainText("Vulcan diagnostics", text))
+            if (android.os.Build.VERSION.SDK_INT < 33) toast(R.string.copied)
+        }
+        .setPositiveButton(R.string.ok, null)
+        .show()
+}
+
+private fun SettingsActivity.buildSearchIndex(): List<SettingsActivity.SearchEntry> {
+    val out = ArrayList<SettingsActivity.SearchEntry>()
+    fun addEntry(title: String, subtitle: String, extraKeywords: String = "", open: (View) -> Unit) {
+        val hay = "$title $subtitle $extraKeywords".lowercase()
+        out += SettingsActivity.SearchEntry(title, subtitle, title.lowercase(), hay, open)
+    }
+    val iconPack = Choice(LOOK, "iconPack", R.string.set_iconPack, "", listOf(""))
+    for (c in listOf(iconPack) + LOOKS + PAGE_CHOICES) {
+        if (c.group !in GROUP_TITLES || !shows(c)) continue
+        val title = getString(c.title)
+        val group = getString(GROUP_TITLES.getValue(c.group))
+        val info = if (c.info != 0) getString(c.info) else ""
+        addEntry(title, group, info) { showPage(c.group, focus = c.key) }
+    }
+    val launcher = getString(R.string.panel_launcher)
+    val drawerTitle = getString(GROUP_TITLES.getValue(DRAWER))
+    val lookTitle = getString(GROUP_TITLES.getValue(LOOK))
+    // Always index English "language" so a user who accidentally switched locales can find Language immediately.
+    addEntry(getString(R.string.language), launcher, "language locale") { pickLanguage() }
+    addEntry(
+        getString(R.string.backup_restore),
+        launcher,
+        "${getString(R.string.backup_restore_info)} ${getString(R.string.import_launcher_backup)} backup import export restore",
+    ) {
+        showPage(BACKUP)
+    }
+    addEntry(getString(R.string.permissions), launcher, getString(R.string.permissions_info)) { showPage(PERMISSIONS) }
+    addEntry(getString(R.string.group_tabs), drawerTitle, getString(R.string.cat_drawer)) { showPage(TABS_GROUP) }
+    addEntry(getString(R.string.group_drawer_folders), drawerTitle, getString(R.string.cat_drawer)) {
+        showPage(DRAWER_FOLDERS)
+    }
+    addEntry(getString(R.string.hidden_apps), drawerTitle, getString(R.string.hidden_apps_info)) { hideAppsMenu() }
+    addEntry(getString(R.string.custom_colors), lookTitle, getString(R.string.cat_look)) { showPage(COLORS) }
+    addEntry(getString(R.string.contributors), launcher, getString(R.string.contrib_info)) {
+        showPage(CONTRIBUTORS_PAGE)
+    }
+    addEntry(getString(R.string.about), launcher, "version diagnostics crash log") { showAboutDialog() }
+    return out
 }
 
 private fun SettingsActivity.pickLanguage() {
@@ -1185,34 +1255,43 @@ private fun SettingsActivity.openBackup(name: String, fileName: String) {
                     }
                     .show()
             } else {
-                home.readForReview(uri)?.let {
-                    home.showImport(it)
-                    finish()
+                home.readForReviewAsync(uri) { picked ->
+                    if (picked != null && !isFinishing && !isDestroyed) {
+                        home.showImport(picked)
+                        finish()
+                    }
+                    EntryActivity.deleteAsync(app, fileName)
                 }
-                EntryActivity.deleteAsync(app, fileName)
             }
         }
     }
         .start()
 }
 
-/** Restores a backup or applies an older style file, then [restart] rebuilds home. */
+/** Restores a backup or applies an older style file off the UI thread, then [restart] rebuilds home. */
 fun VulcanActivity.restoreBackup(uri: android.net.Uri, restart: () -> Unit) {
-    runCatching {
-        val stream = contentResolver.openInputStream(uri) ?: throw java.io.IOException("Could not open file")
-        store.import(
-            stream.use { it.readAtMost(MAX_BACKUP_BYTES, getString(R.string.backup_too_large)) }.decodeToString(),
-            home.repo::mainActivity,
-        )
-    }
-        .onSuccess { result ->
-            // Widget IDs this install doesn't own became spots in the restore itself (Store.import).
-            toastRestored(result)
-            // Android opens a shortcut only for the launcher that pinned it: after a fresh install, none are.
-            home.repinShortcuts()
-            restart()
+    val app = applicationContext
+    val tooLarge = getString(R.string.backup_too_large)
+    val s = store
+    val h = home
+    backupIoWorker.execute {
+        val result = runCatching {
+            val stream = app.contentResolver.openInputStream(uri) ?: throw java.io.IOException("Could not open file")
+            s.import(stream.use { it.readAtMost(MAX_BACKUP_BYTES, tooLarge) }.decodeToString(), h.repo::mainActivity)
         }
-        .onFailure { toast(R.string.restore_failed, it.message) }
+        runOnUiThread {
+            if (isFinishing || isDestroyed) return@runOnUiThread
+            result
+                .onSuccess { res ->
+                    // Widget IDs this install doesn't own became spots in the restore itself (Store.import).
+                    toastRestored(res)
+                    // Android opens a shortcut only for the launcher that pinned it: after a fresh install, none are.
+                    h.repinShortcuts()
+                    restart()
+                }
+                .onFailure { toast(R.string.restore_failed, it.message) }
+        }
+    }
 }
 
 /** One line of the review: a name and what it holds. [signal] marks the one that needs a step from the user later. */

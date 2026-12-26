@@ -119,3 +119,47 @@ val MainActivity.viewBlur
             !getSystemService(android.os.PowerManager::class.java).isPowerSaveMode &&
             runCatching { Settings.System.getInt(contentResolver, "accessibility_reduce_transparency", 0) }
                 .getOrDefault(0) == 0
+
+/** True when Android 12+ cross-window blur behind the launcher window is available (Pixel / AOSP). */
+val MainActivity.windowBlur
+    get() =
+        android.os.Build.VERSION.SDK_INT >= 31 &&
+            looks.on("blur") &&
+            !viewBlur &&
+            !getSystemService(android.os.PowerManager::class.java).isPowerSaveMode &&
+            runCatching { windowManager.isCrossWindowBlurEnabled }.getOrDefault(false)
+
+/** Quantizes window blur radius to 4 px steps (keeping >0 at least 1). */
+fun windowBlurStep(radiusPx: Int): Int = if (radiusPx <= 0) 0 else (radiusPx / 4 * 4).coerceAtLeast(1)
+
+/**
+ * Applies Android 12+ [android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND] to blur the wallpaper behind
+ * full-screen overlays (drawer, Now page, overview) on non-Samsung devices. A 1% dim ensures Android's compositor
+ * renders the blur live during gesture pulls.
+ */
+fun MainActivity.applyWindowBlur(radiusPx: Int) {
+    if (android.os.Build.VERSION.SDK_INT < 31) return
+    val r = windowBlurStep(radiusPx)
+    val attrs = window.attributes
+    val wasBlur = (attrs.flags and android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND) != 0
+    if (r <= 0) {
+        if (!wasBlur && attrs.blurBehindRadius == 0) return
+        attrs.flags =
+            attrs.flags and
+                (android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND or
+                        android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                    .inv()
+        attrs.blurBehindRadius = 0
+        attrs.dimAmount = 0f
+        window.attributes = attrs
+    } else {
+        if (wasBlur && attrs.blurBehindRadius == r) return
+        attrs.flags =
+            attrs.flags or
+                android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND or
+                android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND
+        attrs.blurBehindRadius = r
+        attrs.dimAmount = 0.01f
+        window.attributes = attrs
+    }
+}

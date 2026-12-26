@@ -7,6 +7,7 @@
     <item name="action_move_down" type="id" />
     <item name="action_move_left" type="id" />
     <item name="action_move_right" type="id" />
+    <item name="action_remove_page" type="id" />
     <item name="tag_blur_bg" type="id" />
     <item name="tag_blur_spec" type="id" />
 </resources>

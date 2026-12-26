@@ -390,6 +390,8 @@ class WidgetFlow(private val a: MainActivity) {
         return "${app.pkg} ${app.serial}" in known
     }
 
+    private val widgetPickerWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
+
     /** [pkg] and [user]: only that app's widgets. [target]: where the picked widget lands. */
     fun pickWidget(
         pkg: String? = null,
@@ -402,51 +404,84 @@ class WidgetFlow(private val a: MainActivity) {
             a.layoutLock.ask()
             return
         }
-        val order = labelOrder()
+        val alive = a.lifetime.token()
         val page = a.pages[a.workspace.current]
-        fun ownerOf(key: Pair<String, android.os.UserHandle>) =
-            a.repo.apps.values.firstOrNull { it.pkg == key.first && it.info.user == key.second }
+        val appSnapshot = a.repo.apps
         val me = android.os.Process.myUserHandle()
-        // Apps' own "add a shortcut" screens (Contacts' Direct dial) sit with their widgets; home only, as a Now card
-        // holds widgets. PackageManager sees the personal profile only.
-        val legacy =
-            if (target != WidgetTarget.HOME || user != null && user != me) emptyList()
-            else
-                a.packageManager.queryIntentActivities(Intent(Intent.ACTION_CREATE_SHORTCUT), 0).map {
-                    it.activityInfo
-                }
-        // One row per app and profile: a work app's widgets are a row of their own, with the work badge on its icon.
-        // Each entry is a widget's AppWidgetProviderInfo or a shortcut screen's ActivityInfo, with its name.
-        val groups =
-            (listableProviders().map { Triple(it.provider.packageName, it.profile, it as Any) } +
-                    legacy.map { Triple(it.packageName, me, it as Any) })
-                .filter { (p, u, _) -> (pkg == null || p == pkg) && (user == null || u == user) }
-                .groupBy { (p, u, _) -> p to u }
-                .map { (key, list) ->
-                    val p = key.first
-                    Triple(
-                        key,
-                        ownerOf(key)?.let(a.repo::label)
-                            ?: runCatching {
-                                    a.packageManager
-                                        .getApplicationLabel(a.packageManager.getApplicationInfo(p, 0))
-                                        .toString()
-                                }
-                                .getOrDefault(p),
-                        list
-                            .map { (_, _, e) ->
-                                e to
-                                    when (e) {
-                                        is AppWidgetProviderInfo -> e.loadLabel(a.packageManager)
-                                        else -> (e as ActivityInfo).loadLabel(a.packageManager).toString()
+        widgetPickerWorker.execute {
+            val order = labelOrder()
+            fun ownerOf(key: Pair<String, android.os.UserHandle>) =
+                appSnapshot.values.firstOrNull { it.pkg == key.first && it.info.user == key.second }
+            // Apps' own "add a shortcut" screens (Contacts' Direct dial) sit with their widgets; home only, as a Now
+            // card holds widgets. PackageManager sees the personal profile only.
+            val legacy =
+                if (target != WidgetTarget.HOME || user != null && user != me) emptyList()
+                else
+                    a.packageManager.queryIntentActivities(Intent(Intent.ACTION_CREATE_SHORTCUT), 0).map {
+                        it.activityInfo
+                    }
+            // One row per app and profile: a work app's widgets are a row of their own, with the work badge on its
+            // icon. Each entry is a widget's AppWidgetProviderInfo or a shortcut screen's ActivityInfo, with its name.
+            val groups =
+                (listableProviders().map { Triple(it.provider.packageName, it.profile, it as Any) } +
+                        legacy.map { Triple(it.packageName, me, it as Any) })
+                    .filter { (p, u, _) -> (pkg == null || p == pkg) && (user == null || u == user) }
+                    .groupBy { (p, u, _) -> p to u }
+                    .map { (key, list) ->
+                        val p = key.first
+                        Triple(
+                            key,
+                            ownerOf(key)?.let(a.repo::label)
+                                ?: runCatching {
+                                        a.packageManager
+                                            .getApplicationLabel(a.packageManager.getApplicationInfo(p, 0))
+                                            .toString()
                                     }
-                            }
-                            .sortedWith(
-                                compareBy<Pair<Any, String>> { it.first is ActivityInfo }.thenBy(order) { it.second },
-                            ),
+                                    .getOrDefault(p),
+                            list
+                                .map { (_, _, e) ->
+                                    e to
+                                        when (e) {
+                                            is AppWidgetProviderInfo -> e.loadLabel(a.packageManager)
+                                            else -> (e as ActivityInfo).loadLabel(a.packageManager).toString()
+                                        }
+                                }
+                                .sortedWith(
+                                    compareBy<Pair<Any, String>> { it.first is ActivityInfo }
+                                        .thenBy(order) { it.second },
+                                ),
+                        )
+                    }
+                    .sortedWith(compareBy(order) { it.second })
+            val iconsByGroup = groups.associateWith { (key, _, _) ->
+                val base =
+                    ownerOf(key)?.let(a.repo::icon)
+                        ?: runCatching { a.packageManager.getApplicationIcon(key.first) }.getOrNull()
+                base?.let {
+                    dev.vulcanlauncher.icons.withProfileBadge(
+                        a,
+                        it,
+                        a.repo.badgeKey(key.first, a.repo.serial(key.second)),
                     )
                 }
-                .sortedWith(compareBy(order) { it.second })
+            }
+            a.runOnUiThread {
+                if (!alive() || a.isFinishing || a.isDestroyed) return@runOnUiThread
+                showWidgetPicker(groups, iconsByGroup, page, target)
+            }
+        }
+    }
+
+    private fun showWidgetPicker(
+        groups: List<Triple<Pair<String, android.os.UserHandle>, String, List<Pair<Any, String>>>>,
+        iconsByGroup:
+            Map<
+                Triple<Pair<String, android.os.UserHandle>, String, List<Pair<Any, String>>>,
+                android.graphics.drawable.Drawable?,
+            >,
+        page: CellLayout,
+        target: WidgetTarget,
+    ) {
         fun counted(entries: List<Pair<Any, String>>): String {
             val w = entries.count { it.first is AppWidgetProviderInfo }
             val s = entries.size - w
@@ -458,25 +493,35 @@ class WidgetFlow(private val a: MainActivity) {
         }
         val flat = groups.size <= 1
         val previewH = (120 * a.dp).toInt()
+        val previewCache = HashMap<ComponentName, android.graphics.drawable.Drawable?>()
         lateinit var d: android.app.AlertDialog
         // ponytail: a widget with only a previewLayout (Android 12+, no preview image) shows its app icon; inflating
-        // the
-        // layout through an AppWidgetHostView would show the real thing.
+        // the layout through an AppWidgetHostView would show the real thing.
         fun widgetRow(info: AppWidgetProviderInfo, label: String) =
             LinearLayout(a).apply {
                 orientation = LinearLayout.VERTICAL
                 val pad = (16 * a.dp).toInt()
                 setPadding(pad * 3 / 2, pad / 2, pad * 3 / 2, pad / 2)
                 background = a.pressable(null)
-                addView(
+                val preview =
                     ImageView(context).apply {
                         adjustViewBounds = true
                         scaleType = ImageView.ScaleType.FIT_START
                         maxHeight = previewH
-                        setImageDrawable(info.loadPreviewImage(a, 0) ?: info.loadIcon(a, 0))
-                    },
-                    LinearLayout.LayoutParams(-2, -2),
-                )
+                        minimumHeight = (48 * a.dp).toInt()
+                        tag = info.provider
+                        if (info.provider in previewCache) setImageDrawable(previewCache[info.provider])
+                        else {
+                            widgetPickerWorker.execute {
+                                val img = runCatching { info.loadPreviewImage(a, 0) ?: info.loadIcon(a, 0) }.getOrNull()
+                                a.runOnUiThread {
+                                    previewCache[info.provider] = img
+                                    if (tag == info.provider && d.isShowing) setImageDrawable(img)
+                                }
+                            }
+                        }
+                    }
+                addView(preview, LinearLayout.LayoutParams(-2, -2))
                 val (w, h) =
                     widgetSpan(
                         info.targetCells(),
@@ -521,14 +566,6 @@ class WidgetFlow(private val a: MainActivity) {
             }
         val list = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         val scroll = android.widget.ScrollView(a).apply { addView(list) }
-        val iconsByGroup = groups.associateWith { (key, _, _) ->
-            val base =
-                ownerOf(key)?.let(a.repo::icon)
-                    ?: runCatching { a.packageManager.getApplicationIcon(key.first) }.getOrNull()
-            base?.let {
-                dev.vulcanlauncher.icons.withProfileBadge(a, it, a.repo.badgeKey(key.first, a.repo.serial(key.second)))
-            }
-        }
         var close = {}
         fun fill(query: String) {
             close()

@@ -531,6 +531,10 @@
     <string name="icon_from_app">Another app\'s icon</string>
     <string name="icon">Icon</string>
     <string name="icon_pack_unreadable">Can\'t read this icon pack</string>
+    <string name="apply_icon_pack">Apply icon pack</string>
+    <string name="apply_icon_pack_confirm">Use %1$s for app icons in Vulcan?</string>
+    <string name="icon_pack_applied">Applied %1$s</string>
+    <string name="copy_diagnostics">Copy diagnostics</string>
     <string name="hide_apps">Hide apps</string>
     <string name="new_tab">New tab</string>
     <string name="new_folder">New folder</string>

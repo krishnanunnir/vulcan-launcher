@@ -111,8 +111,16 @@ fun fitIcon(size: Int, w: Int, h: Int, labelH: Int): Pair<Int, Boolean> {
     return if (labelH == 0) bare to true else if (withLabel >= size / 2) aired to true else bare to false
 }
 
-/** TalkBack can't drag: an item offers its menu (and on home "Move to page") as accessibility actions instead. */
-fun accessibleActions(v: View, menu: () -> Unit, move: (() -> Unit)? = null) {
+/**
+ * TalkBack can't drag: an item offers its menu, "Move to page", and optional directional cell/slot moves ([moveDirs]:
+ * map of action ID → handler returning whether it moved) as accessibility actions instead.
+ */
+fun accessibleActions(
+    v: View,
+    menu: () -> Unit,
+    move: (() -> Unit)? = null,
+    moveDirs: Map<Int, () -> Boolean> = emptyMap(),
+) {
     v.accessibilityDelegate =
         object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
@@ -120,6 +128,16 @@ fun accessibleActions(v: View, menu: () -> Unit, move: (() -> Unit)? = null) {
                 info.addAction(AccessibilityAction(R.id.action_menu, host.context.getString(R.string.a11y_menu)))
                 if (move != null)
                     info.addAction(AccessibilityAction(R.id.action_move, host.context.getString(R.string.move_to_page)))
+                val dirLabels =
+                    listOf(
+                        R.id.action_move_up to R.string.move_up,
+                        R.id.action_move_down to R.string.move_down,
+                        R.id.action_move_left to R.string.move_left,
+                        R.id.action_move_right to R.string.move_right,
+                    )
+                for ((id, label) in dirLabels) {
+                    if (id in moveDirs) info.addAction(AccessibilityAction(id, host.context.getString(label)))
+                }
             }
 
             override fun performAccessibilityAction(host: View, action: Int, args: Bundle?) =
@@ -130,6 +148,10 @@ fun accessibleActions(v: View, menu: () -> Unit, move: (() -> Unit)? = null) {
                     }
                     action == R.id.action_move && move != null -> {
                         move()
+                        true
+                    }
+                    action in moveDirs -> {
+                        moveDirs.getValue(action).invoke()
                         true
                     }
                     else -> super.performAccessibilityAction(host, action, args)
@@ -761,9 +783,32 @@ class IconView(
         super.onMeasure(widthSpec, heightSpec)
     }
 
+    /**
+     * Tactile 8 dp vertical nudge played when an icon's swipe-up ([dir] = -1) or swipe-down ([dir] = 1) action fires.
+     */
+    fun nudge(dir: Int) {
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return
+        val dy = dir * 8f * resources.displayMetrics.density
+        image
+            .animate()
+            .translationY(dy)
+            .setDuration(110)
+            .setInterpolator(android.view.animation.DecelerateInterpolator())
+            .withEndAction {
+                image
+                    .animate()
+                    .translationY(0f)
+                    .setDuration(100)
+                    .setInterpolator(android.view.animation.DecelerateInterpolator())
+                    .start()
+            }
+            .start()
+    }
+
     /** Launcher3's press feedback: the icon grows to 1.1× while held, so a long-press visibly lifts it. */
     override fun dispatchSetPressed(pressed: Boolean) {
         super.dispatchSetPressed(pressed)
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return
         val s = if (pressed) 1.1f else 1f
         image
             .animate()
