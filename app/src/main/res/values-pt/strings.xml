@@ -1463,6 +1463,15 @@
     <string name="search_history_recent">Recentes</string>
     <string name="search_history_clear">Limpar</string>
     <string name="search_history_cleared">Histórico de pesquisa limpo</string>
+    <plurals name="search_history_count">
+        <item quantity="one">%d pesquisa</item>
+        <item quantity="many">%d pesquisas</item>
+        <item quantity="other">%d pesquisas</item>
+    </plurals>
+    <string name="sec_search_engines_more">Mais buscadores</string>
+    <string name="sec_search_engines_bar">Na barra de pesquisa</string>
+    <string name="search_engine_use_for_web">Usar na pesquisa na web</string>
+    <string name="search_engine_web_default">Pesquisa na web</string>
     <string name="search_choose_number">Escolha um número</string>
     <string name="search_edit_nickname">Apelido e gatilho</string>
     <string name="search_nickname_hint">Apelidos (separados por vírgula, ex.: bank, pay)</string>
@@ -1472,13 +1481,12 @@
     <string name="search_trigger_summary">Gatilho: %1$s + espaço</string>
     <string name="search_nickname_none">Não definido</string>
     <string name="search_engines_page">Mecanismos de pesquisa e barra</string>
-    <string name="search_engines_page_info">Barra compacta de mecanismos, aliases e URLs de pesquisa personalizados</string>
+    <string name="search_engines_page_info">Quais buscadores aparecem acima do teclado e seus atalhos</string>
     <string name="search_aliases_page">Aliases, apelidos e histórico</string>
     <string name="search_aliases_page_info">Aliases de seções, apelidos de aplicativos, ranking de uso e histórico local</string>
     <string name="search_notes_page">Favoritos e notas rápidas</string>
     <string name="search_notes_page_info">Favoritos locais, importação HTML do Chrome e notas pesquisáveis</string>
     <string name="sec_search_power">Ferramentas avançadas e dados locais</string>
-    <string name="sec_search_engines_builtin">Mecanismos e aplicativos integrados</string>
     <string name="sec_search_engines_custom">Mecanismos de pesquisa personalizados</string>
     <string name="sec_search_section_aliases">Aliases de seções e ferramentas</string>
     <string name="sec_search_behavior">Ranking e histórico</string>
@@ -1497,7 +1505,7 @@
     <string name="search_engine_edit_aliases">Editar aliases</string>
     <string name="search_engine_move_up">Mover para cima</string>
     <string name="search_engine_move_down">Mover para baixo</string>
-    <string name="search_engine_bar_info">Os mecanismos ativados aparecem na barra compacta acima do teclado. Toque e segure um mecanismo na pesquisa para abri-lo no navegador em vez do aplicativo.</string>
+    <string name="search_engine_bar_info">Os buscadores ativados aparecem na barra acima do teclado, nesta ordem. Toque em um para movê-lo ou mudar seus atalhos. Toque e segure um buscador na pesquisa para abri-lo no navegador.</string>
     <string name="search_suffix_aliases">Aliases no final</string>
     <string name="search_suffix_aliases_info">Reconhecer aliases também no final da pesquisa (ex.: “lo-fi yt” ou “mom c”)</string>
     <string name="search_usage_ranking">Priorizar aplicativos frequentes</string>
@@ -1558,13 +1566,13 @@
     <string name="now_notes_hide">Ocultar Notas e favoritos</string>
     <string name="now_add_note">Adicionar nota</string>
     <string name="search_cat_commands">Comandos</string>
-    <string name="search_commands_page">Comandos personalizados e links diretos</string>
-    <string name="search_commands_page_info">Links diretos URI pesquisáveis e atividades exportadas de aplicativos</string>
-    <string name="search_commands_info" formatted="false">Execute links diretos URI personalizados (com %s opcional para o texto digitado, como obsidian://search?query=%s ou mailto:%s) ou abra atividades exportadas de aplicativos instalados direto da pesquisa.</string>
-    <string name="search_command_add_uri">Adicionar comando URI / link direto</string>
-    <string name="search_command_add_uri_info">Esquema personalizado, mailto:, geo: ou link direto da web</string>
-    <string name="search_command_add_activity">Escolher atividade exportada</string>
-    <string name="search_command_add_activity_info">Abre uma tela específica de um aplicativo instalado</string>
+    <string name="search_commands_page">Comandos</string>
+    <string name="search_commands_page_info">Abra links e telas de apps pela pesquisa</string>
+    <string name="search_commands_info" formatted="false">Um comando abre um link ou uma tela de um app. Digite a palavra dele na pesquisa e depois o que procura: “mail ana@example.com”. Em um link, %s representa o que você digita.</string>
+    <string name="search_command_add_uri">Abrir um link</string>
+    <string name="search_command_add_uri_info">Um endereço da web ou link de app</string>
+    <string name="search_command_add_activity">Abrir uma tela de um app</string>
+    <string name="search_command_add_activity_info">Escolha uma das telas de um app</string>
     <string name="search_command_new">Novo comando</string>
     <string name="search_command_edit">Editar comando</string>
     <string name="search_command_name_hint">Nome (ex.: Pesquisa do Obsidian)</string>

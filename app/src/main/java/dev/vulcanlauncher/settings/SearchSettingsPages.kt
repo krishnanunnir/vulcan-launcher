@@ -14,7 +14,9 @@ import android.widget.ScrollView
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
+import dev.vulcanlauncher.applyChoice
 import dev.vulcanlauncher.drawer.installedBrowsers
+import dev.vulcanlauncher.home.GlyphIcon
 import dev.vulcanlauncher.home.REQ_IMPORT_BOOKMARKS
 import dev.vulcanlauncher.home.launch
 import dev.vulcanlauncher.importer.readAtMost
@@ -28,6 +30,7 @@ import dev.vulcanlauncher.model.SearchCommand
 import dev.vulcanlauncher.model.SearchConfig
 import dev.vulcanlauncher.model.SearchEngineDef
 import dev.vulcanlauncher.model.SearchScope
+import dev.vulcanlauncher.model.choiceOf
 import dev.vulcanlauncher.model.mergeBookmarks
 import dev.vulcanlauncher.model.normalizeEngineTemplate
 import dev.vulcanlauncher.model.normalizeUrlInput
@@ -135,7 +138,8 @@ fun SettingsActivity.searchEnginesPage(list: LinearLayout) {
                     .takeIf { it.isNotEmpty() }
                     ?.let { getString(R.string.search_engine_aliases_label, it.joinToString(", ")) }
                     ?: getString(R.string.search_engine_no_aliases)
-            listItem(symbol("globe"), ce.name, "${urlLabel(ce.urlTemplate)} · $aliasStr") {
+            val badge = GlyphIcon(m3.surfaceHigh, m3.onSurfaceVariant, text = ce.name.take(2).uppercase())
+            listItem(badge, ce.name, "${urlLabel(ce.urlTemplate)} · $aliasStr") {
                 editCustomEngineSheet(config, ce)
             }
         } +
@@ -150,23 +154,46 @@ fun SettingsActivity.searchEnginesPage(list: LinearLayout) {
             )
     panel(list, getString(R.string.sec_search_engines_custom), customRows)
 
-    val builtinRows = builtins.mapIndexed { idx, eng ->
-        val on = config.isEnabled(eng, primaryId)
+    // The bar's engines first, in the bar's order (tap one to move it); the rest wait under More engines.
+    val webEngine = looks.str("searchEngine")
+    val (inBar, more) = builtins.partition { config.isEnabled(it, primaryId) }
+    fun engineRow(eng: SearchEngineDef, on: Boolean, idx: Int): android.view.View {
         val aliases = config.aliasesOf(eng)
-        val summary =
+        val aliasText =
             if (aliases.isEmpty()) getString(R.string.search_engine_no_aliases)
             else getString(R.string.search_engine_aliases_label, aliases.joinToString(", "))
-        val toggle = Toggle(this, on)
-        toggle.setOnClickListener {
-            toggle.checked = !toggle.checked
-            val next = config.copy(enabledOverrides = config.enabledOverrides + (eng.id to toggle.checked))
-            saveSearchConfigAndRefresh(next)
-        }
-        listItem(symbol(eng.symbol), eng.name, summary, trailing = toggle) {
-            engineOptionsSheet(config, eng, builtins, idx)
-        }
+        // The web search engine is always in the bar, so it shows where it's set instead of a switch.
+        val isWeb = eng.id == webEngine
+        val summary = if (isWeb) getString(R.string.search_engine_web_default) + " · " + aliasText else aliasText
+        val toggle =
+            if (isWeb) null
+            else
+                Toggle(this, on).also { t ->
+                    t.setOnClickListener {
+                        t.checked = !t.checked
+                        // Turned on, an engine joins the end of the bar rather than its built-in place.
+                        val ids = config.allEngines().map { it.id }.toMutableList()
+                        if (t.checked) {
+                            ids.remove(eng.id)
+                            ids.add(inBar.lastOrNull()?.let { ids.indexOf(it.id) + 1 } ?: 0, eng.id)
+                        }
+                        saveSearchConfigAndRefresh(
+                            config.copy(
+                                enabledOverrides = config.enabledOverrides + (eng.id to t.checked),
+                                engineOrder = ids,
+                            ),
+                        )
+                    }
+                }
+        val badge = GlyphIcon(m3.surfaceHigh, m3.onSurfaceVariant, text = eng.badge)
+        return listItem(badge, eng.name, summary, trailing = toggle) {
+                engineOptionsSheet(config, eng, if (on) inBar else emptyList(), idx)
+            }
+            .apply { toggle?.let(::readAsSwitch) }
     }
-    panel(list, getString(R.string.sec_search_engines_builtin), builtinRows)
+    panel(list, getString(R.string.sec_search_engines_bar), inBar.mapIndexed { i, e -> engineRow(e, true, i) })
+    if (more.isNotEmpty())
+        panel(list, getString(R.string.sec_search_engines_more), more.mapIndexed { i, e -> engineRow(e, false, i) })
 }
 
 private fun SettingsActivity.engineOptionsSheet(
@@ -177,7 +204,19 @@ private fun SettingsActivity.engineOptionsSheet(
 ) {
     val actions = ArrayList<Pair<String, () -> Unit>>()
     actions += getString(R.string.search_engine_edit_aliases) to { editEngineAliasesSheet(config, eng) }
-    if (index > 0) {
+    // The engines the web search setting knows can be chosen here too, so there's one place that shows both.
+    val web = choiceOf("searchEngine")
+    if (web != null && eng.id in web.values && looks.str("searchEngine") != eng.id) {
+        actions +=
+            getString(R.string.search_engine_use_for_web) to
+                {
+                    applyChoice(web, eng.id)
+                    changed(web.reload)
+                }
+    }
+    if (orderedBuiltins.isEmpty()) {
+        // Not in the bar: no place to move.
+    } else if (index > 0) {
         actions +=
             getString(R.string.search_engine_move_up) to
                 {
@@ -341,16 +380,21 @@ fun SettingsActivity.searchAliasesPage(list: LinearLayout) {
             toggleRow(R.string.search_save_history, R.string.search_save_history_info, config.saveHistory) { on ->
                 saveSearchConfigAndRefresh(config.copy(saveHistory = on))
             },
-            listItem(
-                symbol("delete"),
-                getString(R.string.search_clear_history_now),
-                if (historyCount == 0) getString(R.string.none) else historyCount.toString(),
-            ) {
-                store.clearSearchHistory()
-                toast(R.string.search_history_cleared)
-                refresh()
-            },
-        )
+        ) +
+            // Only when there's something to clear: an empty history has no action to offer.
+            if (historyCount == 0) emptyList()
+            else
+                listOf(
+                    listItem(
+                        symbol("delete"),
+                        getString(R.string.search_clear_history_now),
+                        resources.getQuantityString(R.plurals.search_history_count, historyCount, historyCount),
+                    ) {
+                        store.clearSearchHistory()
+                        toast(R.string.search_history_cleared)
+                        refresh()
+                    },
+                )
     panel(list, getString(R.string.sec_search_behavior), behaviorRows)
 
     val scopes =
@@ -706,27 +750,6 @@ fun SettingsActivity.searchCommandsPage(list: LinearLayout) {
         },
     )
 
-    val addRows =
-        listOf(
-            listItem(
-                symbol("bolt", m3.onPrimaryContainer),
-                getString(R.string.search_command_add_uri),
-                getString(R.string.search_command_add_uri_info),
-                tonalIcon = true,
-            ) {
-                showCommandEditor(existing = null, defaultKind = CommandKind.URI)
-            },
-            listItem(
-                symbol("apps", m3.onPrimaryContainer),
-                getString(R.string.search_command_add_activity),
-                getString(R.string.search_command_add_activity_info),
-                tonalIcon = true,
-            ) {
-                pickExportedActivityForCommand()
-            },
-        )
-    panel(list, getString(R.string.search_command_new), addRows)
-
     if (commands.isNotEmpty()) {
         val rows = commands.map { cmd ->
             val icon =
@@ -774,6 +797,26 @@ fun SettingsActivity.searchCommandsPage(list: LinearLayout) {
         }
         panel(list, getString(R.string.search_command_starters), starterRows)
     }
+    val addRows =
+        listOf(
+            listItem(
+                symbol("bolt", m3.onPrimaryContainer),
+                getString(R.string.search_command_add_uri),
+                getString(R.string.search_command_add_uri_info),
+                tonalIcon = true,
+            ) {
+                showCommandEditor(existing = null, defaultKind = CommandKind.URI)
+            },
+            listItem(
+                symbol("apps", m3.onPrimaryContainer),
+                getString(R.string.search_command_add_activity),
+                getString(R.string.search_command_add_activity_info),
+                tonalIcon = true,
+            ) {
+                pickExportedActivityForCommand()
+            },
+        )
+    panel(list, getString(R.string.search_command_new), addRows)
 }
 
 private fun SettingsActivity.pickExportedActivityForCommand() {

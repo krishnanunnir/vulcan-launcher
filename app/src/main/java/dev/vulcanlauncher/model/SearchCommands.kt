@@ -101,7 +101,7 @@ fun parseCommandAliases(raw: String): List<String> =
 fun matchCustomCommands(
     commands: List<SearchCommand>,
     rawQuery: String,
-    suffixAliases: Boolean = true,
+    suffixAliases: Boolean = false,
 ): List<CommandMatch> {
     val trimmed = rawQuery.trim()
     if (trimmed.isEmpty() || commands.isEmpty()) return emptyList()

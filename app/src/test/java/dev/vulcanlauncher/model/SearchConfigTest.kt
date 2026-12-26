@@ -33,28 +33,32 @@ class SearchConfigTest {
         assertEquals("youtube", p4.engine?.id)
         assertEquals("lo-fi beats", p4.query)
 
+        // Suffix aliases are opt-in: a word typed last stays a word by default.
+        assertFalse(cfg.suffixAliases)
+        val sfx = cfg.copy(suffixAliases = true)
+
         // Suffix engine alias
-        val p5 = parseSearchQuery("lo-fi beats yt", cfg)
+        val p5 = parseSearchQuery("lo-fi beats yt", sfx)
         assertEquals("youtube", p5.engine?.id)
         assertEquals("lo-fi beats", p5.query)
 
         // Suffix section alias
-        val p6 = parseSearchQuery("mom c", cfg)
+        val p6 = parseSearchQuery("mom c", sfx)
         assertEquals(SearchScope.CONTACTS, p6.scope)
         assertEquals("mom", p6.query)
 
         // Suffix aliases disabled
-        val p7 = parseSearchQuery("lo-fi beats yt", cfg.copy(suffixAliases = false))
+        val p7 = parseSearchQuery("lo-fi beats yt", cfg)
         assertNull(p7.engine)
         assertEquals("lo-fi beats yt", p7.query)
 
         // Tool expressions must NEVER be hijacked by suffix aliases (e.g. "m" maps or "s" settings).
-        val conv = parseSearchQuery("5 km in m", cfg)
+        val conv = parseSearchQuery("5 km in m", sfx)
         assertNull(conv.engine)
         assertEquals(SearchScope.ALL, conv.scope)
-        val dur = parseSearchQuery("30 s", cfg)
+        val dur = parseSearchQuery("30 s", sfx)
         assertEquals(SearchScope.ALL, dur.scope)
-        val url = parseSearchQuery("https://example.com", cfg)
+        val url = parseSearchQuery("https://example.com", sfx)
         assertEquals(SearchScope.ALL, url.scope)
         assertNull(url.engine)
     }

@@ -1455,6 +1455,14 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="search_history_recent">Zuletzt</string>
     <string name="search_history_clear">Löschen</string>
     <string name="search_history_cleared">Suchverlauf gelöscht</string>
+    <plurals name="search_history_count">
+        <item quantity="one">%d Suche</item>
+        <item quantity="other">%d Suchen</item>
+    </plurals>
+    <string name="sec_search_engines_more">Weitere Suchmaschinen</string>
+    <string name="sec_search_engines_bar">In der Suchleiste</string>
+    <string name="search_engine_use_for_web">Für die Websuche verwenden</string>
+    <string name="search_engine_web_default">Websuche</string>
     <string name="search_choose_number">Nummer auswählen</string>
     <string name="search_edit_nickname">Spitzname &amp; Auslöser</string>
     <string name="search_nickname_hint">Spitznamen (durch Kommas getrennt, z. B. bank, pay)</string>
@@ -1464,13 +1472,12 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="search_trigger_summary">Auslöser: %1$s + Leertaste</string>
     <string name="search_nickname_none">Nicht festgelegt</string>
     <string name="search_engines_page">Suchmaschinen &amp; Leiste</string>
-    <string name="search_engines_page_info">Kompakte Suchmaschinenleiste, Aliasse und eigene Such-URLs</string>
+    <string name="search_engines_page_info">Welche Suchmaschinen über der Tastatur erscheinen, und ihre Kürzel</string>
     <string name="search_aliases_page">Aliasse, Spitznamen &amp; Verlauf</string>
     <string name="search_aliases_page_info">Bereichs-Aliasse, App-Spitznamen, Nutzungsranking und lokaler Verlauf</string>
     <string name="search_notes_page">Lesezeichen &amp; schnelle Notizen</string>
     <string name="search_notes_page_info">Lokale Lesezeichen, Chrome-HTML-Import und durchsuchbare Notizen</string>
     <string name="sec_search_power">Profi-Werkzeuge &amp; lokale Daten</string>
-    <string name="sec_search_engines_builtin">Integrierte Suchmaschinen &amp; Apps</string>
     <string name="sec_search_engines_custom">Eigene Suchmaschinen</string>
     <string name="sec_search_section_aliases">Bereichs- &amp; Werkzeug-Aliasse</string>
     <string name="sec_search_behavior">Ranking &amp; Verlauf</string>
@@ -1489,7 +1496,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="search_engine_edit_aliases">Aliasse bearbeiten</string>
     <string name="search_engine_move_up">Nach oben</string>
     <string name="search_engine_move_down">Nach unten</string>
-    <string name="search_engine_bar_info">Aktivierte Suchmaschinen erscheinen in der kompakten Leiste über der Tastatur. Halte eine Suchmaschine in der Suche gedrückt, um sie im Browser statt in ihrer App zu öffnen.</string>
+    <string name="search_engine_bar_info">Aktive Suchmaschinen erscheinen in dieser Reihenfolge in der Leiste über der Tastatur. Tippe auf eine, um sie zu verschieben oder ihre Kürzel zu ändern. Lange auf eine Suchmaschine in der Suche drücken öffnet sie im Browser.</string>
     <string name="search_suffix_aliases">Aliasse am Ende</string>
     <string name="search_suffix_aliases_info">Aliasse auch am Ende einer Suchanfrage erkennen (z. B. „lo-fi yt“ oder „mom c“)</string>
     <string name="search_usage_ranking">Häufige Apps bevorzugen</string>
@@ -1550,13 +1557,13 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="now_notes_hide">Notizen &amp; Lesezeichen ausblenden</string>
     <string name="now_add_note">Notiz hinzufügen</string>
     <string name="search_cat_commands">Befehle</string>
-    <string name="search_commands_page">Eigene Befehle &amp; Deep Links</string>
-    <string name="search_commands_page_info">Durchsuchbare URI-Deep-Links und exportierte App-Aktivitäten</string>
-    <string name="search_commands_info" formatted="false">Führe eigene URI-Deep-Links aus (optional mit %s für die eingegebene Suche, z. B. obsidian://search?query=%s oder mailto:%s) oder starte exportierte Aktivitäten installierter Apps direkt aus der Suche.</string>
-    <string name="search_command_add_uri">URI- / Deep-Link-Befehl hinzufügen</string>
-    <string name="search_command_add_uri_info">Eigenes Schema, mailto:, geo: oder Web-Deep-Link</string>
-    <string name="search_command_add_activity">Exportierte App-Aktivität wählen</string>
-    <string name="search_command_add_activity_info">Einen bestimmten Bildschirm in einer installierten App öffnen</string>
+    <string name="search_commands_page">Befehle</string>
+    <string name="search_commands_page_info">Links und App-Bildschirme aus der Suche öffnen</string>
+    <string name="search_commands_info" formatted="false">Ein Befehl öffnet einen Link oder einen Bildschirm in einer App. Gib sein Wort in die Suche ein, dann das Gesuchte: „mail ann@example.com“. In einem Link steht %s für deine Eingabe.</string>
+    <string name="search_command_add_uri">Link öffnen</string>
+    <string name="search_command_add_uri_info">Eine Webadresse oder ein App-Link</string>
+    <string name="search_command_add_activity">Bildschirm in einer App öffnen</string>
+    <string name="search_command_add_activity_info">Wähle einen Bildschirm einer App</string>
     <string name="search_command_new">Neuer Befehl</string>
     <string name="search_command_edit">Befehl bearbeiten</string>
     <string name="search_command_name_hint">Name (z. B. Obsidian-Suche)</string>

@@ -1415,6 +1415,13 @@
     <string name="search_history_recent">最近</string>
     <string name="search_history_clear">清除</string>
     <string name="search_history_cleared">搜索记录已清除</string>
+    <plurals name="search_history_count">
+        <item quantity="other">%d 条搜索</item>
+    </plurals>
+    <string name="sec_search_engines_more">更多引擎</string>
+    <string name="sec_search_engines_bar">在搜索栏中</string>
+    <string name="search_engine_use_for_web">用于网页搜索</string>
+    <string name="search_engine_web_default">网页搜索</string>
     <string name="search_choose_number">选择号码</string>
     <string name="search_edit_nickname">昵称和触发词</string>
     <string name="search_nickname_hint">昵称（用逗号分隔，例如 bank, pay）</string>
@@ -1424,13 +1431,12 @@
     <string name="search_trigger_summary">触发词：%1$s + 空格</string>
     <string name="search_nickname_none">未设置</string>
     <string name="search_engines_page">搜索引擎和栏</string>
-    <string name="search_engines_page_info">紧凑引擎栏、别名和自定义搜索网址</string>
+    <string name="search_engines_page_info">键盘上方显示哪些引擎及其别名</string>
     <string name="search_aliases_page">别名、昵称和记录</string>
     <string name="search_aliases_page_info">分区别名、应用昵称、按使用排序和本地记录</string>
     <string name="search_notes_page">书签和快速笔记</string>
     <string name="search_notes_page_info">本地书签、Chrome HTML 导入和可搜索的笔记</string>
     <string name="sec_search_power">高级工具和本地数据</string>
-    <string name="sec_search_engines_builtin">内置引擎和应用</string>
     <string name="sec_search_engines_custom">自定义搜索引擎</string>
     <string name="sec_search_section_aliases">分区和工具别名</string>
     <string name="sec_search_behavior">排序和记录</string>
@@ -1449,7 +1455,7 @@
     <string name="search_engine_edit_aliases">编辑别名</string>
     <string name="search_engine_move_up">上移</string>
     <string name="search_engine_move_down">下移</string>
-    <string name="search_engine_bar_info">已启用的引擎会显示在键盘上方的紧凑栏中。在搜索中长按引擎，可在浏览器而不是其应用中打开。</string>
+    <string name="search_engine_bar_info">已开启的搜索引擎按此顺序显示在键盘上方的栏中。点按一个即可移动它或修改别名。在搜索中长按引擎可在浏览器中打开。</string>
     <string name="search_suffix_aliases">后缀别名</string>
     <string name="search_suffix_aliases_info">也匹配查询末尾的别名（例如“lo-fi yt”或“mom c”）</string>
     <string name="search_usage_ranking">优先常用应用</string>
@@ -1509,13 +1515,13 @@
     <string name="now_notes_hide">隐藏“笔记和书签”</string>
     <string name="now_add_note">添加笔记</string>
     <string name="search_cat_commands">命令</string>
-    <string name="search_commands_page">自定义命令和深层链接</string>
-    <string name="search_commands_page_info">可搜索的 URI 深层链接和应用导出的 Activity</string>
-    <string name="search_commands_info" formatted="false">直接从搜索运行自定义 URI 深层链接（可选用 %s 代表输入的查询，例如 obsidian://search?query=%s 或 mailto:%s），或启动已安装应用导出的 Activity。</string>
-    <string name="search_command_add_uri">添加 URI / 深层链接命令</string>
-    <string name="search_command_add_uri_info">自定义协议、mailto:、geo: 或网页深层链接</string>
-    <string name="search_command_add_activity">选择应用导出的 Activity</string>
-    <string name="search_command_add_activity_info">打开已安装应用中的特定界面</string>
+    <string name="search_commands_page">命令</string>
+    <string name="search_commands_page_info">从搜索中打开链接和应用页面</string>
+    <string name="search_commands_info" formatted="false">命令可打开链接或应用中的某个页面。在搜索中输入它的词，再输入要找的内容：“mail ann@example.com”。链接中的 %s 代表你输入的内容。</string>
+    <string name="search_command_add_uri">打开链接</string>
+    <string name="search_command_add_uri_info">网址或应用链接</string>
+    <string name="search_command_add_activity">打开应用中的页面</string>
+    <string name="search_command_add_activity_info">选择应用的一个页面</string>
     <string name="search_command_new">新建命令</string>
     <string name="search_command_edit">编辑命令</string>
     <string name="search_command_name_hint">名称（例如 Obsidian 搜索）</string>

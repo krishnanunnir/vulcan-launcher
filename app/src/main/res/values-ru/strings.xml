@@ -1534,6 +1534,16 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="search_history_recent">Недавние</string>
     <string name="search_history_clear">Очистить</string>
     <string name="search_history_cleared">История поиска очищена</string>
+    <plurals name="search_history_count">
+        <item quantity="one">%d запрос</item>
+        <item quantity="few">%d запроса</item>
+        <item quantity="many">%d запросов</item>
+        <item quantity="other">%d запроса</item>
+    </plurals>
+    <string name="sec_search_engines_more">Другие поисковики</string>
+    <string name="sec_search_engines_bar">На панели поиска</string>
+    <string name="search_engine_use_for_web">Использовать для веб-поиска</string>
+    <string name="search_engine_web_default">Веб-поиск</string>
     <string name="search_choose_number">Выберите номер</string>
     <string name="search_edit_nickname">Псевдоним и триггер</string>
     <string name="search_nickname_hint">Псевдонимы (через запятую, например bank, pay)</string>
@@ -1543,13 +1553,12 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="search_trigger_summary">Триггер: %1$s + пробел</string>
     <string name="search_nickname_none">Не задано</string>
     <string name="search_engines_page">Поисковые системы и панель</string>
-    <string name="search_engines_page_info">Компактная панель поисковиков, алиасы и свои поисковые URL</string>
+    <string name="search_engines_page_info">Какие поисковики видны над клавиатурой, и их псевдонимы</string>
     <string name="search_aliases_page">Алиасы, псевдонимы и история</string>
     <string name="search_aliases_page_info">Алиасы разделов, псевдонимы приложений, рейтинг по использованию и локальная история</string>
     <string name="search_notes_page">Закладки и быстрые заметки</string>
     <string name="search_notes_page_info">Локальные закладки, импорт HTML из Chrome и заметки с поиском</string>
     <string name="sec_search_power">Расширенные инструменты и локальные данные</string>
-    <string name="sec_search_engines_builtin">Встроенные поисковики и приложения</string>
     <string name="sec_search_engines_custom">Свои поисковые системы</string>
     <string name="sec_search_section_aliases">Алиасы разделов и инструментов</string>
     <string name="sec_search_behavior">Рейтинг и история</string>
@@ -1568,7 +1577,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="search_engine_edit_aliases">Изменить алиасы</string>
     <string name="search_engine_move_up">Переместить вверх</string>
     <string name="search_engine_move_down">Переместить вниз</string>
-    <string name="search_engine_bar_info">Включённые поисковики появляются на компактной панели над клавиатурой. Удерживайте поисковик в поиске, чтобы открыть его в браузере, а не в приложении.</string>
+    <string name="search_engine_bar_info">Включённые поисковики показываются на панели над клавиатурой в этом порядке. Нажмите на поисковик, чтобы переместить его или изменить псевдонимы. Удерживайте поисковик в поиске, чтобы открыть его в браузере.</string>
     <string name="search_suffix_aliases">Алиасы в конце</string>
     <string name="search_suffix_aliases_info">Распознавать алиасы и в конце запроса (например «lo-fi yt» или «mom c»)</string>
     <string name="search_usage_ranking">Поднимать частые приложения</string>
@@ -1631,13 +1640,13 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="now_notes_hide">Скрыть «Заметки и закладки»</string>
     <string name="now_add_note">Добавить заметку</string>
     <string name="search_cat_commands">Команды</string>
-    <string name="search_commands_page">Свои команды и глубокие ссылки</string>
-    <string name="search_commands_page_info">URI-ссылки с поиском и экспортированные активности приложений</string>
-    <string name="search_commands_info" formatted="false">Запускайте свои глубокие URI-ссылки (с необязательным %s вместо введённого запроса, например obsidian://search?query=%s или mailto:%s) или экспортированные активности установленных приложений прямо из поиска.</string>
-    <string name="search_command_add_uri">Добавить команду URI / глубокой ссылки</string>
-    <string name="search_command_add_uri_info">Своя схема, mailto:, geo: или веб-ссылка</string>
-    <string name="search_command_add_activity">Выбрать экспортированную активность</string>
-    <string name="search_command_add_activity_info">Открыть определённый экран установленного приложения</string>
+    <string name="search_commands_page">Команды</string>
+    <string name="search_commands_page_info">Открывайте ссылки и экраны приложений из поиска</string>
+    <string name="search_commands_info" formatted="false">Команда открывает ссылку или экран приложения. Введите её слово в поиске, а затем то, что ищете: «mail anna@example.com». В ссылке %s заменяется введённым текстом.</string>
+    <string name="search_command_add_uri">Открыть ссылку</string>
+    <string name="search_command_add_uri_info">Веб-адрес или ссылка приложения</string>
+    <string name="search_command_add_activity">Открыть экран приложения</string>
+    <string name="search_command_add_activity_info">Выберите один из экранов приложения</string>
     <string name="search_command_new">Новая команда</string>
     <string name="search_command_edit">Изменить команду</string>
     <string name="search_command_name_hint">Название (например Поиск в Obsidian)</string>

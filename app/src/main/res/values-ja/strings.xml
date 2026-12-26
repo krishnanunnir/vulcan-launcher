@@ -1459,6 +1459,13 @@
     <string name="search_history_recent">最近</string>
     <string name="search_history_clear">クリア</string>
     <string name="search_history_cleared">検索履歴を消去しました</string>
+    <plurals name="search_history_count">
+        <item quantity="other">%d 件の検索</item>
+    </plurals>
+    <string name="sec_search_engines_more">その他のエンジン</string>
+    <string name="sec_search_engines_bar">検索バーに表示</string>
+    <string name="search_engine_use_for_web">ウェブ検索に使う</string>
+    <string name="search_engine_web_default">ウェブ検索</string>
     <string name="search_choose_number">番号を選択</string>
     <string name="search_edit_nickname">ニックネームとトリガー</string>
     <string name="search_nickname_hint">ニックネーム（カンマ区切り、例: bank, pay）</string>
@@ -1468,13 +1475,12 @@
     <string name="search_trigger_summary">トリガー: %1$s + スペース</string>
     <string name="search_nickname_none">未設定</string>
     <string name="search_engines_page">検索エンジンとバー</string>
-    <string name="search_engines_page_info">コンパクトなエンジンバー、エイリアス、カスタム検索URL</string>
+    <string name="search_engines_page_info">キーボードの上に表示するエンジンとそのエイリアス</string>
     <string name="search_aliases_page">エイリアス、ニックネーム、履歴</string>
     <string name="search_aliases_page_info">セクションのエイリアス、アプリのニックネーム、使用頻度順、ローカル履歴</string>
     <string name="search_notes_page">ブックマークとクイックメモ</string>
     <string name="search_notes_page_info">ローカルブックマーク、ChromeのHTMLインポート、検索できるメモ</string>
     <string name="sec_search_power">便利ツールとローカルデータ</string>
-    <string name="sec_search_engines_builtin">内蔵のエンジンとアプリ</string>
     <string name="sec_search_engines_custom">カスタム検索エンジン</string>
     <string name="sec_search_section_aliases">セクションとツールのエイリアス</string>
     <string name="sec_search_behavior">並び順と履歴</string>
@@ -1493,7 +1499,7 @@
     <string name="search_engine_edit_aliases">エイリアスを編集</string>
     <string name="search_engine_move_up">上へ移動</string>
     <string name="search_engine_move_down">下へ移動</string>
-    <string name="search_engine_bar_info">有効にしたエンジンはキーボード上のコンパクトなバーに表示されます。検索中にエンジンを長押しすると、アプリではなくブラウザで開きます。</string>
+    <string name="search_engine_bar_info">オンにした検索エンジンは、この順番でキーボードの上のバーに表示されます。タップすると移動やエイリアスの変更ができます。検索中にエンジンを長押しするとブラウザで開きます。</string>
     <string name="search_suffix_aliases">末尾のエイリアス</string>
     <string name="search_suffix_aliases_info">検索語の末尾にあるエイリアスにも一致させる（例:「lo-fi yt」「mom c」）</string>
     <string name="search_usage_ranking">よく使うアプリを優先</string>
@@ -1554,13 +1560,13 @@
     <string name="now_notes_hide">メモとブックマークを非表示</string>
     <string name="now_add_note">メモを追加</string>
     <string name="search_cat_commands">コマンド</string>
-    <string name="search_commands_page">カスタムコマンドとディープリンク</string>
-    <string name="search_commands_page_info">検索できるURIディープリンクとアプリの公開アクティビティ</string>
-    <string name="search_commands_info" formatted="false">カスタムURIディープリンク（入力した語句に置き換わる%sを任意で使用、例: obsidian://search?query=%s や mailto:%s）を実行したり、インストール済みアプリの公開アクティビティを検索から直接起動したりできます。</string>
-    <string name="search_command_add_uri">URI / ディープリンクのコマンドを追加</string>
-    <string name="search_command_add_uri_info">カスタムスキーム、mailto:、geo:、ウェブのディープリンク</string>
-    <string name="search_command_add_activity">アプリの公開アクティビティを選択</string>
-    <string name="search_command_add_activity_info">インストール済みアプリの特定の画面を開きます</string>
+    <string name="search_commands_page">コマンド</string>
+    <string name="search_commands_page_info">検索からリンクやアプリの画面を開く</string>
+    <string name="search_commands_info" formatted="false">コマンドはリンクやアプリの画面を開きます。検索にその単語を入力し、続けて探したいものを入力します（例: 「mail ann@example.com」）。リンク内の %s は入力した内容に置き換わります。</string>
+    <string name="search_command_add_uri">リンクを開く</string>
+    <string name="search_command_add_uri_info">ウェブアドレスまたはアプリのリンク</string>
+    <string name="search_command_add_activity">アプリの画面を開く</string>
+    <string name="search_command_add_activity_info">アプリの画面を1つ選びます</string>
     <string name="search_command_new">新しいコマンド</string>
     <string name="search_command_edit">コマンドを編集</string>
     <string name="search_command_name_hint">名前（例: Obsidian検索）</string>

@@ -1461,6 +1461,14 @@
     <string name="search_history_recent">Recent</string>
     <string name="search_history_clear">Wissen</string>
     <string name="search_history_cleared">Zoekgeschiedenis gewist</string>
+    <plurals name="search_history_count">
+        <item quantity="one">%d zoekopdracht</item>
+        <item quantity="other">%d zoekopdrachten</item>
+    </plurals>
+    <string name="sec_search_engines_more">Meer zoekmachines</string>
+    <string name="sec_search_engines_bar">In de zoekbalk</string>
+    <string name="search_engine_use_for_web">Gebruiken voor zoeken op internet</string>
+    <string name="search_engine_web_default">Zoeken op internet</string>
     <string name="search_choose_number">Kies een nummer</string>
     <string name="search_edit_nickname">Bijnaam en trigger</string>
     <string name="search_nickname_hint">Bijnamen (gescheiden door komma’s, bijv. bank, pay)</string>
@@ -1470,13 +1478,12 @@
     <string name="search_trigger_summary">Trigger: %1$s + spatie</string>
     <string name="search_nickname_none">Niet ingesteld</string>
     <string name="search_engines_page">Zoekmachines en balk</string>
-    <string name="search_engines_page_info">Compacte zoekmachinebalk, aliassen en eigen zoek-URL’s</string>
+    <string name="search_engines_page_info">Welke zoekmachines boven het toetsenbord staan, en hun aliassen</string>
     <string name="search_aliases_page">Aliassen, bijnamen en geschiedenis</string>
     <string name="search_aliases_page_info">Sectie-aliassen, app-bijnamen, rangschikking op gebruik en lokale geschiedenis</string>
     <string name="search_notes_page">Bladwijzers en snelle notities</string>
     <string name="search_notes_page_info">Lokale bladwijzers, Chrome HTML-import en doorzoekbare notities</string>
     <string name="sec_search_power">Geavanceerde tools en lokale gegevens</string>
-    <string name="sec_search_engines_builtin">Ingebouwde zoekmachines en apps</string>
     <string name="sec_search_engines_custom">Eigen zoekmachines</string>
     <string name="sec_search_section_aliases">Sectie- en tool-aliassen</string>
     <string name="sec_search_behavior">Rangschikking en geschiedenis</string>
@@ -1495,7 +1502,7 @@
     <string name="search_engine_edit_aliases">Aliassen bewerken</string>
     <string name="search_engine_move_up">Omhoog</string>
     <string name="search_engine_move_down">Omlaag</string>
-    <string name="search_engine_bar_info">Ingeschakelde zoekmachines staan in de compacte balk boven het toetsenbord. Houd een zoekmachine in Zoeken ingedrukt om hem in de browser te openen in plaats van in de app.</string>
+    <string name="search_engine_bar_info">Zoekmachines die aan staan, verschijnen in deze volgorde in de balk boven het toetsenbord. Tik op een zoekmachine om hem te verplaatsen of zijn aliassen te wijzigen. Houd een zoekmachine in het zoeken ingedrukt om hem in je browser te openen.</string>
     <string name="search_suffix_aliases">Aliassen achteraan</string>
     <string name="search_suffix_aliases_info">Herken aliassen ook aan het eind van een zoekopdracht (bijv. “lo-fi yt” of “mom c”)</string>
     <string name="search_usage_ranking">Vaak gebruikte apps voorrang geven</string>
@@ -1556,13 +1563,13 @@
     <string name="now_notes_hide">Notities en bladwijzers verbergen</string>
     <string name="now_add_note">Notitie toevoegen</string>
     <string name="search_cat_commands">Opdrachten</string>
-    <string name="search_commands_page">Eigen opdrachten en deeplinks</string>
-    <string name="search_commands_page_info">Doorzoekbare URI-deeplinks en geëxporteerde app-activiteiten</string>
-    <string name="search_commands_info" formatted="false">Voer eigen URI-deeplinks uit (optioneel met %s voor de getypte zoekopdracht, zoals obsidian://search?query=%s of mailto:%s) of start geëxporteerde activiteiten van geïnstalleerde apps direct vanuit Zoeken.</string>
-    <string name="search_command_add_uri">URI- / deeplink-opdracht toevoegen</string>
-    <string name="search_command_add_uri_info">Eigen schema, mailto:, geo: of web-deeplink</string>
-    <string name="search_command_add_activity">Geëxporteerde app-activiteit kiezen</string>
-    <string name="search_command_add_activity_info">Een bepaald scherm in een geïnstalleerde app openen</string>
+    <string name="search_commands_page">Opdrachten</string>
+    <string name="search_commands_page_info">Open links en app-schermen vanuit zoeken</string>
+    <string name="search_commands_info" formatted="false">Een opdracht opent een link of een scherm in een app. Typ het woord in het zoekveld, dan wat je zoekt: ‘mail ann@example.com’. In een link staat %s voor wat je typt.</string>
+    <string name="search_command_add_uri">Een link openen</string>
+    <string name="search_command_add_uri_info">Een webadres of een app-link</string>
+    <string name="search_command_add_activity">Een scherm in een app openen</string>
+    <string name="search_command_add_activity_info">Kies een van de schermen van een app</string>
     <string name="search_command_new">Nieuwe opdracht</string>
     <string name="search_command_edit">Opdracht bewerken</string>
     <string name="search_command_name_hint">Naam (bijv. Obsidian zoeken)</string>

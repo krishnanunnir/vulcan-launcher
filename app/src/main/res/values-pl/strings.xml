@@ -1557,6 +1557,16 @@
     <string name="search_history_recent">Ostatnie</string>
     <string name="search_history_clear">Wyczyść</string>
     <string name="search_history_cleared">Wyczyszczono historię wyszukiwania</string>
+    <plurals name="search_history_count">
+        <item quantity="one">%d wyszukiwanie</item>
+        <item quantity="few">%d wyszukiwania</item>
+        <item quantity="many">%d wyszukiwań</item>
+        <item quantity="other">%d wyszukiwania</item>
+    </plurals>
+    <string name="sec_search_engines_more">Więcej wyszukiwarek</string>
+    <string name="sec_search_engines_bar">Na pasku wyszukiwania</string>
+    <string name="search_engine_use_for_web">Używaj do wyszukiwania w sieci</string>
+    <string name="search_engine_web_default">Wyszukiwanie w sieci</string>
     <string name="search_choose_number">Wybierz numer</string>
     <string name="search_edit_nickname">Pseudonim i wyzwalacz</string>
     <string name="search_nickname_hint">Pseudonimy (oddzielone przecinkami, np. bank, pay)</string>
@@ -1566,13 +1576,12 @@
     <string name="search_trigger_summary">Wyzwalacz: %1$s + spacja</string>
     <string name="search_nickname_none">Nie ustawiono</string>
     <string name="search_engines_page">Wyszukiwarki i pasek</string>
-    <string name="search_engines_page_info">Kompaktowy pasek wyszukiwarek, aliasy i własne adresy wyszukiwania</string>
+    <string name="search_engines_page_info">Które wyszukiwarki są nad klawiaturą i ich aliasy</string>
     <string name="search_aliases_page">Aliasy, pseudonimy i historia</string>
     <string name="search_aliases_page_info">Aliasy sekcji, pseudonimy aplikacji, ranking użycia i lokalna historia</string>
     <string name="search_notes_page">Zakładki i szybkie notatki</string>
     <string name="search_notes_page_info">Lokalne zakładki, import HTML z Chrome i przeszukiwalne notatki</string>
     <string name="sec_search_power">Narzędzia zaawansowane i dane lokalne</string>
-    <string name="sec_search_engines_builtin">Wbudowane wyszukiwarki i aplikacje</string>
     <string name="sec_search_engines_custom">Własne wyszukiwarki</string>
     <string name="sec_search_section_aliases">Aliasy sekcji i narzędzi</string>
     <string name="sec_search_behavior">Ranking i historia</string>
@@ -1591,7 +1600,7 @@
     <string name="search_engine_edit_aliases">Edytuj aliasy</string>
     <string name="search_engine_move_up">Przenieś w górę</string>
     <string name="search_engine_move_down">Przenieś w dół</string>
-    <string name="search_engine_bar_info">Włączone wyszukiwarki pojawiają się na kompaktowym pasku nad klawiaturą. Przytrzymaj wyszukiwarkę w wyszukiwaniu, aby otworzyć ją w przeglądarce zamiast w jej aplikacji.</string>
+    <string name="search_engine_bar_info">Włączone wyszukiwarki pojawiają się w tej kolejności na pasku nad klawiaturą. Dotknij jednej, aby ją przenieść lub zmienić jej aliasy. Przytrzymaj wyszukiwarkę w wyszukiwaniu, aby otworzyć ją w przeglądarce.</string>
     <string name="search_suffix_aliases">Aliasy na końcu</string>
     <string name="search_suffix_aliases_info">Rozpoznawaj aliasy także na końcu zapytania (np. „lo-fi yt” lub „mom c”)</string>
     <string name="search_usage_ranking">Promuj częste aplikacje</string>
@@ -1654,13 +1663,13 @@
     <string name="now_notes_hide">Ukryj Notatki i zakładki</string>
     <string name="now_add_note">Dodaj notatkę</string>
     <string name="search_cat_commands">Polecenia</string>
-    <string name="search_commands_page">Własne polecenia i precyzyjne linki</string>
-    <string name="search_commands_page_info">Przeszukiwalne precyzyjne linki URI i wyeksportowane aktywności aplikacji</string>
-    <string name="search_commands_info" formatted="false">Uruchamiaj własne precyzyjne linki URI (opcjonalnie z %s w miejscu wpisanego zapytania, np. obsidian://search?query=%s lub mailto:%s) albo otwieraj wyeksportowane aktywności zainstalowanych aplikacji prosto z wyszukiwania.</string>
-    <string name="search_command_add_uri">Dodaj polecenie URI / precyzyjny link</string>
-    <string name="search_command_add_uri_info">Własny schemat, mailto:, geo: lub precyzyjny link do strony</string>
-    <string name="search_command_add_activity">Wybierz wyeksportowaną aktywność</string>
-    <string name="search_command_add_activity_info">Otwórz konkretny ekran zainstalowanej aplikacji</string>
+    <string name="search_commands_page">Polecenia</string>
+    <string name="search_commands_page_info">Otwieraj linki i ekrany aplikacji z wyszukiwania</string>
+    <string name="search_commands_info" formatted="false">Polecenie otwiera link lub ekran w aplikacji. Wpisz jego słowo w wyszukiwarce, a potem to, czego szukasz: „mail ania@example.com”. W linku %s oznacza wpisany tekst.</string>
+    <string name="search_command_add_uri">Otwórz link</string>
+    <string name="search_command_add_uri_info">Adres strony lub link do aplikacji</string>
+    <string name="search_command_add_activity">Otwórz ekran aplikacji</string>
+    <string name="search_command_add_activity_info">Wybierz jeden z ekranów aplikacji</string>
     <string name="search_command_new">Nowe polecenie</string>
     <string name="search_command_edit">Edytuj polecenie</string>
     <string name="search_command_name_hint">Nazwa (np. Szukaj w Obsidian)</string>

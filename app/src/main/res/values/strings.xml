@@ -1471,6 +1471,14 @@
     <string name="search_history_recent">Recent</string>
     <string name="search_history_clear">Clear</string>
     <string name="search_history_cleared">Search history cleared</string>
+    <plurals name="search_history_count">
+        <item quantity="one">%d search</item>
+        <item quantity="other">%d searches</item>
+    </plurals>
+    <string name="sec_search_engines_more">More engines</string>
+    <string name="sec_search_engines_bar">In the search bar</string>
+    <string name="search_engine_use_for_web">Use for web search</string>
+    <string name="search_engine_web_default">Web search</string>
     <string name="search_choose_number">Choose a number</string>
     <string name="search_edit_nickname">Nickname &amp; trigger</string>
     <string name="search_nickname_hint">Nicknames (comma-separated, e.g. bank, pay)</string>
@@ -1480,13 +1488,12 @@
     <string name="search_trigger_summary">Trigger: %1$s + space</string>
     <string name="search_nickname_none">Not set</string>
     <string name="search_engines_page">Search engines &amp; bar</string>
-    <string name="search_engines_page_info">Compact engine bar, aliases and custom search URLs</string>
+    <string name="search_engines_page_info">Which engines show above the keyboard, and their aliases</string>
     <string name="search_aliases_page">Aliases, nicknames &amp; history</string>
     <string name="search_aliases_page_info">Section aliases, app nicknames, usage ranking and local history</string>
     <string name="search_notes_page">Bookmarks &amp; quick notes</string>
     <string name="search_notes_page_info">Local bookmarks, Chrome HTML import and searchable notes</string>
     <string name="sec_search_power">Power tools &amp; local data</string>
-    <string name="sec_search_engines_builtin">Built-in engines &amp; apps</string>
     <string name="sec_search_engines_custom">Custom search engines</string>
     <string name="sec_search_section_aliases">Section &amp; tool aliases</string>
     <string name="sec_search_behavior">Ranking &amp; history</string>
@@ -1505,7 +1512,7 @@
     <string name="search_engine_edit_aliases">Edit aliases</string>
     <string name="search_engine_move_up">Move up</string>
     <string name="search_engine_move_down">Move down</string>
-    <string name="search_engine_bar_info">Enabled engines appear in the compact bar above the keyboard. Long-press an engine in search to open it in your browser instead of its app.</string>
+    <string name="search_engine_bar_info">Engines that are on show in the bar above the keyboard, in this order. Tap one to move it or change its aliases. Long-press an engine in search to open it in your browser.</string>
     <string name="search_suffix_aliases">Suffix aliases</string>
     <string name="search_suffix_aliases_info">Also match aliases at the end of a query (e.g. “lo-fi yt” or “mom c”)</string>
     <string name="search_usage_ranking">Boost frequent apps</string>
@@ -1566,13 +1573,13 @@
     <string name="now_notes_hide">Hide Notes &amp; bookmarks</string>
     <string name="now_add_note">Add note</string>
     <string name="search_cat_commands">Commands</string>
-    <string name="search_commands_page">Custom commands &amp; deep links</string>
-    <string name="search_commands_page_info">Searchable URI deep links and exported app activities</string>
-    <string name="search_commands_info" formatted="false">Run custom URI deep links (with optional %s for a typed query, like obsidian://search?query=%s or mailto:%s) or launch exported activities of installed apps right from Search.</string>
-    <string name="search_command_add_uri">Add URI / deep-link command</string>
-    <string name="search_command_add_uri_info">Custom scheme, mailto:, geo:, or web deep link</string>
-    <string name="search_command_add_activity">Pick exported app activity</string>
-    <string name="search_command_add_activity_info">Launch a specific screen inside an installed app</string>
+    <string name="search_commands_page">Commands</string>
+    <string name="search_commands_page_info">Open links and app screens from search</string>
+    <string name="search_commands_info" formatted="false">A command opens a link or a screen in an app. Type its word in search, then what to look for: “mail ann@example.com”. In a link, %s stands for what you type.</string>
+    <string name="search_command_add_uri">Open a link</string>
+    <string name="search_command_add_uri_info">A web address or an app link</string>
+    <string name="search_command_add_activity">Open a screen in an app</string>
+    <string name="search_command_add_activity_info">Pick one of an app’s screens</string>
     <string name="search_command_new">New command</string>
     <string name="search_command_edit">Edit command</string>
     <string name="search_command_name_hint">Name (e.g. Obsidian Search)</string>

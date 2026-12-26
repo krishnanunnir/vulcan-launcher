@@ -1462,6 +1462,15 @@
     <string name="search_history_recent">Recenti</string>
     <string name="search_history_clear">Cancella</string>
     <string name="search_history_cleared">Cronologia di ricerca cancellata</string>
+    <plurals name="search_history_count">
+        <item quantity="one">%d ricerca</item>
+        <item quantity="many">%d ricerche</item>
+        <item quantity="other">%d ricerche</item>
+    </plurals>
+    <string name="sec_search_engines_more">Altri motori</string>
+    <string name="sec_search_engines_bar">Nella barra di ricerca</string>
+    <string name="search_engine_use_for_web">Usa per la ricerca web</string>
+    <string name="search_engine_web_default">Ricerca web</string>
     <string name="search_choose_number">Scegli un numero</string>
     <string name="search_edit_nickname">Soprannome e attivatore</string>
     <string name="search_nickname_hint">Soprannomi (separati da virgole, ad es. bank, pay)</string>
@@ -1471,13 +1480,12 @@
     <string name="search_trigger_summary">Attivatore: %1$s + spazio</string>
     <string name="search_nickname_none">Non impostato</string>
     <string name="search_engines_page">Motori di ricerca e barra</string>
-    <string name="search_engines_page_info">Barra compatta dei motori, alias e URL di ricerca personalizzati</string>
+    <string name="search_engines_page_info">Quali motori compaiono sopra la tastiera e i loro alias</string>
     <string name="search_aliases_page">Alias, soprannomi e cronologia</string>
     <string name="search_aliases_page_info">Alias delle sezioni, soprannomi delle app, classifica d’uso e cronologia locale</string>
     <string name="search_notes_page">Segnalibri e note rapide</string>
     <string name="search_notes_page_info">Segnalibri locali, importazione HTML da Chrome e note ricercabili</string>
     <string name="sec_search_power">Strumenti avanzati e dati locali</string>
-    <string name="sec_search_engines_builtin">Motori e app integrati</string>
     <string name="sec_search_engines_custom">Motori di ricerca personalizzati</string>
     <string name="sec_search_section_aliases">Alias di sezioni e strumenti</string>
     <string name="sec_search_behavior">Classifica e cronologia</string>
@@ -1496,7 +1504,7 @@
     <string name="search_engine_edit_aliases">Modifica alias</string>
     <string name="search_engine_move_up">Sposta su</string>
     <string name="search_engine_move_down">Sposta giù</string>
-    <string name="search_engine_bar_info">I motori attivi compaiono nella barra compatta sopra la tastiera. Tieni premuto un motore nella ricerca per aprirlo nel browser invece che nella sua app.</string>
+    <string name="search_engine_bar_info">I motori attivi compaiono nella barra sopra la tastiera, in questo ordine. Toccane uno per spostarlo o cambiarne gli alias. Tieni premuto un motore nella ricerca per aprirlo nel browser.</string>
     <string name="search_suffix_aliases">Alias in coda</string>
     <string name="search_suffix_aliases_info">Riconosci gli alias anche alla fine della ricerca (ad es. «lo-fi yt» o «mom c»)</string>
     <string name="search_usage_ranking">Privilegia le app frequenti</string>
@@ -1557,13 +1565,13 @@
     <string name="now_notes_hide">Nascondi Note e segnalibri</string>
     <string name="now_add_note">Aggiungi nota</string>
     <string name="search_cat_commands">Comandi</string>
-    <string name="search_commands_page">Comandi personalizzati e deep link</string>
-    <string name="search_commands_page_info">Deep link URI ricercabili e attività esportate delle app</string>
-    <string name="search_commands_info" formatted="false">Esegui deep link URI personalizzati (con %s facoltativo per il testo digitato, come obsidian://search?query=%s o mailto:%s) o avvia attività esportate delle app installate direttamente dalla ricerca.</string>
-    <string name="search_command_add_uri">Aggiungi comando URI / deep link</string>
-    <string name="search_command_add_uri_info">Schema personalizzato, mailto:, geo: o deep link web</string>
-    <string name="search_command_add_activity">Scegli un’attività esportata</string>
-    <string name="search_command_add_activity_info">Apri una schermata specifica di un’app installata</string>
+    <string name="search_commands_page">Comandi</string>
+    <string name="search_commands_page_info">Apri link e schermate delle app dalla ricerca</string>
+    <string name="search_commands_info" formatted="false">Un comando apre un link o una schermata di un’app. Scrivi la sua parola nella ricerca, poi cosa cerchi: «mail anna@example.com». In un link, %s sta per ciò che scrivi.</string>
+    <string name="search_command_add_uri">Apri un link</string>
+    <string name="search_command_add_uri_info">Un indirizzo web o un link di un’app</string>
+    <string name="search_command_add_activity">Apri una schermata di un’app</string>
+    <string name="search_command_add_activity_info">Scegli una delle schermate di un’app</string>
     <string name="search_command_new">Nuovo comando</string>
     <string name="search_command_edit">Modifica comando</string>
     <string name="search_command_name_hint">Nome (ad es. Ricerca Obsidian)</string>
