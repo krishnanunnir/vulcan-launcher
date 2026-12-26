@@ -19,6 +19,12 @@ class SearchTest {
             searchOrderNormalized(drawer.reversed(), ::searchForm, searchForm("maps")),
         )
         assertEquals(emptyList<String>(), searchOrderNormalized(drawer, ::searchForm, searchForm("zzz")))
+        // Launch-count tie-breaker ranks frequently used apps first inside the same tier, never jumping tiers.
+        val counts = mapOf("Maps Go" to 2, "Maps" to 10, "Google Maps" to 50)
+        assertEquals(
+            listOf("Maps", "Maps Go", "Google Maps"),
+            searchOrderNormalized(drawer, ::searchForm, searchForm("maps")) { counts[it] ?: 0 },
+        )
     }
 
     @Test
@@ -56,6 +62,9 @@ class SearchTest {
         assertEquals(4, matchScore("Google Maps", "map"))
         assertEquals(3, matchScore("Google Maps", "ogl"))
         assertEquals(2, matchScore("Google Maps", "gm"))
+        assertEquals(2, matchScore("Google Maps", "gma")) // multi-char acronym run across words
+        assertEquals(2, matchScore("Pro Launcher", "pla"))
+        assertEquals(2, matchScore("YouTube Music", "ymu"))
         assertEquals(1, matchScore("WhatsApp", "whtsapp")) // a letter missed
         assertEquals(1, matchScore("WhatsApp", "wahtsapp")) // two letters swapped
         assertEquals(1, matchScore("Spotify", "spotfy"))
@@ -140,6 +149,14 @@ class SearchTest {
         assertEquals("100 kmh = 62.14 mph", convert("100 kmh in mph"))
         assertEquals("12345 km = 12345000 m", convert("12345 km in m"))
         assertEquals("1000 m = 1 km", convert("1,000 m in km"))
+        assertEquals("1 gb = 1000 mb", convert("1 gb in mb"))
+        assertEquals("2 tb = 2000 gb", convert("2 TB as GB"))
+        assertEquals("90 min = 1.5 h", convert("90 min in h"))
+        assertEquals("2 d = 48 h", convert("2 d to h"))
+        assertEquals("1 wk = 7 d", convert("1 wk as d"))
+        assertEquals("500 ms = 0.5 s", convert("500 ms to s"))
+        assertEquals("500 mg = 0.5 g", convert("500 mg in g"))
+        assertEquals("2 t = 2000 kg", convert("2 t to kg"))
         assertNull(convert("5 km in kg")) // not the same kind
         assertNull(convert("5 km in km"))
         assertNull(convert("km in mi"))

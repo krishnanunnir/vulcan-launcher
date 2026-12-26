@@ -89,18 +89,7 @@ internal fun matchNormalized(l: String, s: String, sHasSpace: Boolean = s.any(::
         }
     }
     if (l.contains(s)) return 3
-    if (sLen >= 2 && !sHasSpace) {
-        var matched = 0
-        var i = 0
-        while (i < lLen && matched < sLen) {
-            while (i < lLen && isSpace(l[i])) i++
-            if (i >= lLen) break
-            if (l[i] != s[matched]) break
-            matched++
-            while (i < lLen && !isSpace(l[i])) i++
-        }
-        if (matched == sLen) return 2
-    }
+    if (sLen >= 2 && !sHasSpace && matchWordAcronym(l, s)) return 2
     if (sLen >= 4) {
         val max = if (sLen >= 7) 2 else 1
         var i = 0
@@ -126,11 +115,55 @@ fun matchScore(label: String, q: String): Int {
 }
 
 /**
- * Search's own order, the one deliberate exception to the drawer's (DrawerOrder.kt): the entries of [ordered] (the
- * drawer's order) whose [normalizedLabel] matches [s] (both in [searchForm]), best match first; equal matches keep the
- * drawer's order.
+ * Matches multi-word acronym runs from the first word: each consecutive word contributes one or more prefix characters
+ * ("gm" → "google maps", "pla" → "pro launcher", "gma" → "google maps"), requiring at least two words to participate.
  */
-internal fun <T> searchOrderNormalized(ordered: List<T>, normalizedLabel: (T) -> String, s: String): List<T> {
+private fun matchWordAcronym(l: String, s: String): Boolean {
+    val lLen = l.length
+    val sLen = s.length
+    // Collect word start/end spans (at most 16 words to stay allocation-minimal and bounded).
+    val starts = IntArray(16)
+    val ends = IntArray(16)
+    var words = 0
+    var i = 0
+    while (i < lLen && words < 16) {
+        while (i < lLen && isSpace(l[i])) i++
+        if (i >= lLen) break
+        val st = i
+        while (i < lLen && !isSpace(l[i])) i++
+        starts[words] = st
+        ends[words] = i
+        words++
+    }
+    if (words < 2) return false
+    fun search(wIdx: Int, qIdx: Int, used: Int): Boolean {
+        if (qIdx == sLen) return used >= 2
+        if (wIdx >= words) return false
+        val st = starts[wIdx]
+        val wLen = ends[wIdx] - st
+        val maxTake = minOf(wLen, sLen - qIdx)
+        // Consume 1..maxTake matching prefix characters of this word and advance to the next word.
+        var k = 0
+        while (k < maxTake && l[st + k] == s[qIdx + k]) {
+            k++
+            if (search(wIdx + 1, qIdx + k, used + 1)) return true
+        }
+        return false
+    }
+    return search(0, 0, 0)
+}
+
+/**
+ * Search's own order, the one deliberate exception to the drawer's (DrawerOrder.kt): the entries of [ordered] (the
+ * drawer's order) whose [normalizedLabel] matches [s] (both in [searchForm]), best match first; within each tier,
+ * higher [tieBreak] (e.g. launch count) comes first when provided, otherwise keeping the drawer's order.
+ */
+internal fun <T> searchOrderNormalized(
+    ordered: List<T>,
+    normalizedLabel: (T) -> String,
+    s: String,
+    tieBreak: ((T) -> Int)? = null,
+): List<T> {
     if (s.isEmpty()) return emptyList()
     val hasSpace = s.any(::isSpace)
     val b5 = ArrayList<T>()
@@ -149,6 +182,14 @@ internal fun <T> searchOrderNormalized(ordered: List<T>, normalizedLabel: (T) ->
     }
     val total = b5.size + b4.size + b3.size + b2.size + b1.size
     if (total == 0) return emptyList()
+    if (tieBreak != null) {
+        val cmp = compareByDescending(tieBreak)
+        if (b5.size > 1) b5.sortWith(cmp)
+        if (b4.size > 1) b4.sortWith(cmp)
+        if (b3.size > 1) b3.sortWith(cmp)
+        if (b2.size > 1) b2.sortWith(cmp)
+        if (b1.size > 1) b1.sortWith(cmp)
+    }
     return ArrayList<T>(total).apply {
         addAll(b5)
         addAll(b4)
@@ -407,8 +448,10 @@ private val UNITS: Map<String, Unit> = buildMap {
     add("length", 0.3048, "ft", "foot", "feet")
     add("length", 0.9144, "yd", "yard", "yards")
     add("length", 1609.344, "mi", "mile", "miles")
+    add("mass", 0.001, "mg", "milligram", "milligrams")
     add("mass", 1.0, "g", "gram", "grams")
     add("mass", 1000.0, "kg", "kilo", "kilos", "kilogram", "kilograms")
+    add("mass", 1_000_000.0, "t", "ton", "tons", "tonne", "tonnes")
     add("mass", 28.349523125, "oz", "ounce", "ounces")
     add("mass", 453.59237, "lb", "lbs", "pound", "pounds")
     add("volume", 0.001, "ml", "millilitre", "millilitres", "milliliter", "milliliters")
@@ -420,12 +463,25 @@ private val UNITS: Map<String, Unit> = buildMap {
     add("speed", 1 / 3.6, "kmh", "km/h", "kph")
     add("speed", 0.44704, "mph")
     add("speed", 1.0, "m/s")
+    // Data sizes (decimal/SI: 1000-based, matching Android storage UI and quick mental estimates).
+    add("data", 1.0, "b", "byte", "bytes")
+    add("data", 1_000.0, "kb", "kilobyte", "kilobytes")
+    add("data", 1_000_000.0, "mb", "megabyte", "megabytes")
+    add("data", 1_000_000_000.0, "gb", "gigabyte", "gigabytes")
+    add("data", 1_000_000_000_000.0, "tb", "terabyte", "terabytes")
+    // Time durations (base: second).
+    add("time", 0.001, "ms", "millisecond", "milliseconds")
+    add("time", 1.0, "s", "sec", "secs", "second", "seconds")
+    add("time", 60.0, "min", "mins", "minute", "minutes")
+    add("time", 3600.0, "h", "hr", "hrs", "hour", "hours")
+    add("time", 86_400.0, "d", "day", "days")
+    add("time", 604_800.0, "wk", "wks", "week", "weeks")
     // Temperatures aren't a scale: size names which one (0 Celsius, 1 Fahrenheit, 2 Kelvin).
     add("temp", 0.0, "c", "°c", "celsius")
     add("temp", 1.0, "f", "°f", "fahrenheit")
     add("temp", 2.0, "k", "kelvin")
 }
-private val CONVERT = Regex("^(-?\\d+(?:[.,]\\d+)*)\\s*([a-z°/]+)\\s+(?:in|to)\\s+([a-z°/]+)$")
+private val CONVERT = Regex("^(-?\\d+(?:[.,]\\d+)*)\\s*([a-z°/]+)\\s+(?:in|to|as)\\s+([a-z°/]+)$")
 
 /**
  * "5 km in mi" → "5 km = 3.107 mi": lengths, weights, volumes, speeds and temperatures. Null for anything else.
