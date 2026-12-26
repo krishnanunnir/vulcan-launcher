@@ -20,6 +20,7 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
 import android.net.Uri
+import android.provider.Settings
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.Looks
@@ -804,16 +805,24 @@ fun readAlloyMappings(json: String): Pair<Map<String, String>, Map<String, Strin
     return map to calendars
 }
 
-/** Installed icon packs (the two common theme intent actions, plus Alloy's live provider) as package → label. */
+/**
+ * Installed icon packs (ADW, Nova, GO and Apex theme intent actions, plus Alloy's live provider) as package → label.
+ */
 fun iconPacks(context: Context): List<Pair<String, String>> {
     val pm = context.packageManager
-    val adw =
-        listOf("org.adw.launcher.THEMES", "com.novalauncher.THEME")
-            .flatMap { pm.queryIntentActivities(Intent(it), 0) }
-            .distinctBy { it.activityInfo.packageName }
+    val intents =
+        listOf(
+            Intent("org.adw.launcher.THEMES"),
+            Intent("com.novalauncher.THEME"),
+            Intent("com.gau.go.launcherex.theme"),
+            Intent(Intent.ACTION_MAIN).addCategory("com.anddoes.launcher.THEME"),
+        )
+    val installed =
+        intents
+            .flatMap { pm.queryIntentActivities(it, 0) }
             .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
-    val alloy = alloyIconInfo(context)?.let { listOf(ALLOY_PKG to it.second) } ?: emptyList()
-    return (alloy + adw).distinctBy { it.first }.sortedWith(compareBy(labelOrder()) { it.second })
+    val alloy = listOfNotNull(alloyIconInfo(context)?.let { ALLOY_PKG to it.second })
+    return (alloy + installed).distinctBy { it.first }.sortedWith(compareBy(labelOrder()) { it.second })
 }
 
 /**
@@ -826,11 +835,24 @@ class IconPack(
     val map: Map<String, String>,
     val calendars: Map<String, String>,
     val back: List<String>,
-    val mask: String?,
-    val upon: String?,
+    val masks: List<String>,
+    val upons: List<String>,
     val scale: Float,
     private val loader: ((String) -> Drawable?)? = null,
 ) {
+    val mask: String?
+        get() = masks.firstOrNull()
+
+    val upon: String?
+        get() = upons.firstOrNull()
+
+    /** Fallback from package name → first mapped drawable, so apps that rename their launcher activity stay themed. */
+    val packageFallback: Map<String, String> by lazy {
+        HashMap<String, String>().also { out ->
+            for ((comp, name) in map) out.putIfAbsent(comp.substringBefore('/'), name)
+        }
+    }
+
     fun drawable(name: String): Drawable? {
         if (loader != null) return loader.invoke(name)
         val id = res.getIdentifier(name, "drawable", pkg)
@@ -838,20 +860,21 @@ class IconPack(
     }
 
     /**
-     * Every icon for the "choose icon" picker: the pack's drawable.xml catalogue, all its categories, plus whatever
-     * appfilter maps. Icons the pack offers but maps to no app are only in the catalogue.
+     * Every icon for the "choose icon" picker: the pack's drawable.xml (or drawables.xml) catalogue, all its
+     * categories, plus whatever appfilter maps. Icons the pack offers but maps to no app are only in the catalogue.
      */
     val names by lazy {
         val listed = ArrayList<String>()
-        if (loader == null) {
-            runCatching {
-                readPackXml(res, pkg, "drawable") { p ->
+        for (catalog in if (loader == null) listOf("drawable", "drawables") else emptyList()) {
+            val read = runCatching {
+                readPackXml(res, pkg, catalog) { p ->
                     while (p.next() != XmlPullParser.END_DOCUMENT) if (
                         p.eventType == XmlPullParser.START_TAG && p.name == "item"
                     )
                         p.getAttributeValue(null, "drawable")?.let(listed::add)
                 }
             }
+            if (read.isSuccess && listed.isNotEmpty()) break
         }
         (map.values + listed).distinct().sorted()
     }
@@ -862,20 +885,27 @@ class Appfilter(
     val map: MutableMap<String, String> = HashMap(),
     val calendars: MutableMap<String, String> = HashMap(),
     val back: MutableList<String> = ArrayList(),
-    var mask: String? = null,
-    var upon: String? = null,
+    val masks: MutableList<String> = ArrayList(),
+    val upons: MutableList<String> = ArrayList(),
     var scale: Float = 1f,
-)
+) {
+    val mask: String?
+        get() = masks.firstOrNull()
+
+    val upon: String?
+        get() = upons.firstOrNull()
+}
 
 /**
  * Reads appfilter.xml from [p] into [into], the one decoder for it: a pack is someone else's file. An entry without a
  * readable component or a drawable is skipped, the first entry for a component wins, and a scale that isn't a positive
- * number is 1. A malformed tag throws, with what was read before it kept in [into]: [readPackXml] stops there.
+ * number is 1 (positive scales are clamped to 0.3..1 so a factor > 1 can't invert padding). A malformed tag throws,
+ * with what was read before it kept in [into]: [readPackXml] stops there.
  */
 fun readAppfilter(p: XmlPullParser, into: Appfilter = Appfilter()): Appfilter = into.apply {
     while (p.next() != XmlPullParser.END_DOCUMENT) {
         if (p.eventType != XmlPullParser.START_TAG) continue
-        fun attrs() = (0 until p.attributeCount).map { p.getAttributeValue(it) }
+        fun attrs() = (0 until p.attributeCount).map { p.getAttributeValue(it) }.filter { it.isNotEmpty() }
         when (p.name) {
             "item" -> {
                 val c = parseComponent(p.getAttributeValue(null, "component") ?: continue) ?: continue
@@ -887,19 +917,23 @@ fun readAppfilter(p: XmlPullParser, into: Appfilter = Appfilter()): Appfilter = 
                 calendars.putIfAbsent(c, p.getAttributeValue(null, "prefix") ?: continue)
             }
             "iconback" -> back += attrs()
-            "iconmask" -> mask = attrs().firstOrNull()
-            "iconupon" -> upon = attrs().firstOrNull()
-            // NaN, 0 or less turned the theming pad inside out.
+            "iconmask" -> masks += attrs()
+            "iconupon" -> upons += attrs()
+            // NaN, 0 or less turned the theming pad inside out; factors > 1 would produce negative padding.
             "scale" ->
-                scale = p.getAttributeValue(null, "factor")?.toFloatOrNull()?.takeIf { it > 0f && it.isFinite() } ?: 1f
+                scale =
+                    p.getAttributeValue(null, "factor")
+                        ?.toFloatOrNull()
+                        ?.takeIf { it > 0f && it.isFinite() }
+                        ?.coerceIn(0.3f, 1f) ?: 1f
         }
     }
 }
 
 /**
- * Runs [read] over an icon pack's res/xml/[name].xml, or assets/[name].xml for packs that ship it there, and closes it.
- * A malformed tag ends the read but keeps what [read] took before it: one bad entry mustn't drop a whole pack. Throws
- * only when the file isn't there.
+ * Runs [read] over an icon pack's res/xml/[name].xml, res/raw/[name].xml, or assets/[name].xml for packs that ship it
+ * there, and closes it. A malformed tag ends the read but keeps what [read] took before it: one bad entry mustn't drop
+ * a whole pack. Throws only when the file isn't there.
  */
 private fun readPackXml(res: Resources, pkg: String, name: String, read: (XmlPullParser) -> Unit) {
     fun safely(p: XmlPullParser) =
@@ -908,28 +942,51 @@ private fun readPackXml(res: Resources, pkg: String, name: String, read: (XmlPul
         } catch (e: Exception) {
             android.util.Log.w("Vulcan", "icon pack $pkg: $name.xml stops early", e)
         }
-    val id = res.getIdentifier(name, "xml", pkg)
-    if (id != 0)
-        res.getXml(id).let { p ->
+    val xmlId = res.getIdentifier(name, "xml", pkg)
+    if (xmlId != 0) {
+        res.getXml(xmlId).let { p ->
             try {
                 safely(p)
             } finally {
                 p.close()
             }
         }
-    else
-        res.assets.open("$name.xml").use { s ->
+        return
+    }
+    val rawId = res.getIdentifier(name, "raw", pkg)
+    if (rawId != 0) {
+        res.openRawResource(rawId).use { s ->
             safely(XmlPullParserFactory.newInstance().newPullParser().apply { setInput(s, null) })
         }
+        return
+    }
+    res.assets.open("$name.xml").use { s ->
+        safely(XmlPullParserFactory.newInstance().newPullParser().apply { setInput(s, null) })
+    }
 }
 
 /**
- * Packs already parsed, by package and that package's [android.content.pm.PackageInfo.lastUpdateTime], so picking an
- * icon from a pack that isn't the active one costs no XML parse (#100). Concurrent: icons are also made on the prefetch
- * thread. And by the system colours: a pack's resources keep the ones they were loaded with, and its icons can be drawn
- * in them (#133).
+ * Packs already parsed, by package, install version, configuration, and system theme, so picking an icon from a pack
+ * that isn't the active one costs no XML parse (#100). Concurrent: icons are also made on the prefetch thread. And by
+ * the system colours: a pack's resources keep the ones they were loaded with, and its icons can be drawn in them
+ * (#133).
  */
 private val parsedPacks = object : android.util.LruCache<String, Pair<String, IconPack>>(4) {}
+
+/** Drops parsed icon packs for [pkgs] (or all when [pkgs] is null) after an update or theme change. */
+internal fun clearParsedPacks(pkgs: Set<String>? = null) {
+    if (pkgs == null) parsedPacks.evictAll() else for (pkg in pkgs) parsedPacks.remove(pkg)
+}
+
+/** [pkg]'s install version (`lastUpdateTime/versionCode`), or null when not installed. */
+internal fun packageVersion(pm: android.content.pm.PackageManager, pkg: String): String? = runCatching {
+    val p = pm.getPackageInfo(pkg, 0)
+    @Suppress("DEPRECATION")
+    val code = if (android.os.Build.VERSION.SDK_INT >= 28) p.longVersionCode else p.versionCode.toLong()
+    // A reinstall of another build can keep the update time; the version code tells them apart.
+    "${p.lastUpdateTime}/$code"
+}
+    .getOrNull()
 
 fun loadIconPack(context: Context, pkg: String): IconPack? = runCatching {
     if (pkg == ALLOY_PKG) {
@@ -948,7 +1005,7 @@ fun loadIconPack(context: Context, pkg: String): IconPack? = runCatching {
                 ?.use { it.readText() } ?: return null
         val (map, calendars) = readAlloyMappings(json)
         val appCtx = context.applicationContext ?: context
-        return IconPack(pkg, appCtx.resources, map, calendars, emptyList(), null, null, 1f) { name ->
+        return IconPack(pkg, appCtx.resources, map, calendars, emptyList(), emptyList(), emptyList(), 1f) { name ->
                 runCatching {
                     val uri = Uri.parse("content://$ALLOY_ICONS_AUTHORITY/icon/$name?size=192")
                     appCtx.contentResolver.openInputStream(uri)?.use { stream ->
@@ -963,19 +1020,21 @@ fun loadIconPack(context: Context, pkg: String): IconPack? = runCatching {
     }
     val cfg = context.resources.configuration
     val night = cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK
-    val version =
-        "${context.packageManager.getPackageInfo(pkg, 0).lastUpdateTime}|$night|${cfg.densityDpi}|" +
-            (if (android.os.Build.VERSION.SDK_INT >= 31) context.getColor(android.R.color.system_accent1_500) else 0)
+    val pkgVer = packageVersion(context.packageManager, pkg) ?: return null
+    val version = "$pkgVer|$night|${cfg.densityDpi}|${systemIconTheme(context)}"
     parsedPacks
         .get(pkg)
         ?.takeIf { it.first == version }
         ?.let {
             return it.second
         }
-    val res = context.packageManager.getResourcesForApplication(pkg)
+    // Match Vulcan's chosen day/night configuration rather than the phone's system night mode.
+    val res =
+        runCatching { context.createPackageContext(pkg, 0).createConfigurationContext(cfg).resources }.getOrNull()
+            ?: context.packageManager.getResourcesForApplication(pkg)
     val filter = Appfilter()
     readPackXml(res, pkg, "appfilter") { readAppfilter(it, filter) }
-    IconPack(pkg, res, filter.map, filter.calendars, filter.back, filter.mask, filter.upon, filter.scale).also {
+    IconPack(pkg, res, filter.map, filter.calendars, filter.back, filter.masks, filter.upons, filter.scale).also {
         parsedPacks.put(pkg, version to it)
     }
 }
@@ -1060,13 +1119,54 @@ fun snapshot(w: Int, h: Int, draw: (Canvas) -> Unit): Bitmap {
  * Vulcan's APK mtime keeps the disk cache warm across ordinary app updates, avoiding a 15–30 MB `.apk mmap` burst from
  * re-opening every installed app's APK on the first launch after an update.
  */
-private const val ICON_CACHE_VERSION = 4
+private const val ICON_CACHE_VERSION = 5
+
+/** Samsung One UI icon theme constants matching Android framework's `SemAppIconSolution` / `SamsungThemeConstants`. */
+internal const val SAMSUNG_APPICON_THEME_KEY = "current_sec_appicon_theme_package"
+internal const val SAMSUNG_ACTIVE_THEME_KEY = "current_sec_active_themepackage"
+internal const val SAMSUNG_COLORTHEME_APP_ICON_KEY = "colortheme_app_icon"
+internal const val SAMSUNG_THEMEPARK_PREFIX = "com.samsung.android.themedesigner"
+internal const val SAMSUNG_THEMEPARK_ICONS_DIR = "/data/overlays/themepark/icons/"
+internal const val SAMSUNG_THEMEPARK_STATE_FILE = "/data/overlays/themepark/state_applied.txt"
+internal const val SAMSUNG_MAIN_PACKAGES_DIR = "/data/overlays/main_packages/"
+internal const val AOSP_THEME_CUSTOMIZATION_KEY = "theme_customization_overlay_packages"
+
+/** Broadcast sent by Android's `OverlayManagerService` whenever an RRO overlay changes (`package:<target>` URI). */
+const val ACTION_OVERLAY_CHANGED = "android.intent.action.OVERLAY_CHANGED"
+
+/** Broadcast sent by Samsung ThemeCenter whenever a Galaxy Theme or Theme Park icon pack is applied or edited. */
+const val ACTION_SAMSUNG_THEME_APPLY = "com.samsung.android.theme.themecenter.THEME_APPLY"
+
+/** Opaque OEM theme-change broadcasts whose icon storage can't be stat'd directly from an unprivileged launcher. */
+internal val OPAQUE_OEM_THEME_ACTIONS =
+    listOf(
+        "miui.intent.action.ACTION_THEME_CHANGED",
+        "com.huawei.android.ACTION_THEME_CHANGED",
+        "oplus.intent.action.SKIN_CHANGED",
+        "oppo.intent.action.SKIN_CHANGED",
+    )
+
+/**
+ * Whether [action] is a genuine opaque OEM theme broadcast for a device built by [manufacturer] (guards against a
+ * spoofed broadcast from an untrusted app on another vendor's device wiping the disk cache).
+ */
+internal fun isOpaqueOemThemeBroadcast(action: String?, manufacturer: String): Boolean {
+    val m = manufacturer.lowercase(java.util.Locale.US)
+    return when (action) {
+        "miui.intent.action.ACTION_THEME_CHANGED" -> "xiaomi" in m || "redmi" in m || "poco" in m
+        "com.huawei.android.ACTION_THEME_CHANGED" -> "huawei" in m || "honor" in m
+        "oplus.intent.action.SKIN_CHANGED",
+        "oppo.intent.action.SKIN_CHANGED" -> "oppo" in m || "oneplus" in m || "realme" in m || "oplus" in m
+        else -> false
+    }
+}
 
 /**
  * Each app's finished icon and label on disk, as Launcher3's IconCache keeps them. Asking the app itself opens its APK,
  * and its resource table stays mapped until a GC (Gmail's is 10 MB): with this, a start opens only apps that changed.
- * An entry holds while its [iconStamp] matches: the app's APK, its resource overlays, day or night,
- * [ICON_CACHE_VERSION], the system build and [looks] ([Icons.signature]); a label, while the APK, build and locale do.
+ * An entry holds while its [iconStamp] matches: the app's APK, its resource overlays (with file stamps) and any per-app
+ * OEM icon override (Samsung Theme Park PNGs), day or night, [ICON_CACHE_VERSION], the system build and [looks]
+ * ([Icons.signature]); a label, while the APK, build and locale do.
  */
 /**
  * Resolves an app's APK path for cache stamping; archived or cross-profile apps can report a null [sourceDir] (#167).
@@ -1076,8 +1176,9 @@ internal fun apkSourcePath(sourceDir: String?, publicSourceDir: String?): String
 
 /**
  * The stamp an app's cached icon must match: everything the icon is drawn from. Its APK and the system build, the
- * runtime resource overlays applied to it ([overlays]: a theme can recolour an app without updating it, #270), day or
- * night (an app's resources can differ), and [looks] ([Icons.signature] and the app's custom icon).
+ * runtime resource overlays and OEM per-app icon files applied to it ([overlays]: a theme or Samsung Theme Park pack
+ * can recolour or replace an app's icon without updating its APK, #270), day or night (an app's resources can differ),
+ * and [looks] ([Icons.signature], OEM theme file stamps, and the app's custom icon).
  */
 internal fun iconStamp(apk: String, mtime: Long, build: String, overlays: String, night: Boolean, looks: String) =
     "$apk|$mtime|$build|v$ICON_CACHE_VERSION|$overlays|${if (night) "night" else "day"}|$looks"
@@ -1086,11 +1187,59 @@ internal fun iconStamp(apk: String, mtime: Long, build: String, overlays: String
 fun appIconTarget(custom: String): String? =
     custom.takeIf { it.startsWith("app:") }?.removePrefix("app:")?.substringBefore('/')?.takeIf { it.isNotEmpty() }
 
+/** The icon pack package a custom icon comes from ("pack:pkg:name"), or null. */
+fun packIconTarget(custom: String): String? =
+    custom.takeIf { it.startsWith("pack:") }?.removePrefix("pack:")?.substringBefore(':')?.takeIf { it.isNotEmpty() }
+
+/** The package an "app:" or "pack:" custom icon depends on, or null. */
+fun customIconTarget(custom: String): String? = appIconTarget(custom) ?: packIconTarget(custom)
+
+/** Whether [pkg] names a Samsung Good Lock Theme Park icon pack (`SemAppIconSolution.isThemeParkIconPack`). */
+internal fun isSamsungThemePark(pkg: String?): Boolean =
+    !pkg.isNullOrEmpty() && pkg.startsWith(SAMSUNG_THEMEPARK_PREFIX)
+
+/**
+ * The PNG paths Samsung's `SemAppIconSolution.getThemeParkAppIcon` checks for [pkg]/[cls], in lookup order. Theme Park
+ * writes icons as loose PNGs under `/data/overlays/themepark/icons/` instead of per-app RRO overlays (#270).
+ */
+internal fun themeParkIconPaths(pkg: String, cls: String): List<String> =
+    if (cls.isNotEmpty()) {
+        val hash = Integer.toHexString(cls.hashCode()).lowercase(java.util.Locale.US)
+        listOf("$SAMSUNG_THEMEPARK_ICONS_DIR$pkg-$hash.png", "$SAMSUNG_THEMEPARK_ICONS_DIR$pkg.png")
+    } else listOf("$SAMSUNG_THEMEPARK_ICONS_DIR$pkg.png")
+
+/** Stamp for whichever Theme Park PNG file exists for [pkg]/[cls], or empty when none does. */
+internal fun themeParkIconStamp(pkg: String, cls: String, stat: (String) -> String): String {
+    for (p in themeParkIconPaths(pkg, cls)) {
+        val st = stat(p)
+        if (st.isNotEmpty()) return "$p@$st"
+    }
+    return ""
+}
+
+/** Extracts overlay/resource file paths from `overlayPaths=[...]` and `resourceDirs=[...]` dump output. */
+internal fun parseOverlayDumpPaths(dump: String): List<String> {
+    if (dump.isEmpty()) return emptyList()
+    val out = ArrayList<String>()
+    var i = 0
+    while (i < dump.length) {
+        val open = dump.indexOf('[', i)
+        if (open < 0) break
+        val close = dump.indexOf(']', open + 1)
+        if (close < 0) break
+        for (part in dump.substring(open + 1, close).split(',')) {
+            val p = part.trim()
+            if (p.isNotEmpty()) out += p
+        }
+        i = close + 1
+    }
+    return out
+}
+
 /**
  * The resource overlays applied to an app, as its [android.content.pm.ApplicationInfo.dump] lists them (`overlayPaths`,
  * Android 12+, and the older `resourceDirs`): the fields themselves aren't public, and Android blocks reading
- * `overlayPaths` by reflection. ponytail: paths only; an overlay rebuilt in place under the same path (a Monet colour
- * change) is caught by the system colours in [Icons.signature], not here.
+ * `overlayPaths` by reflection.
  */
 internal fun overlayPaths(info: android.content.pm.ApplicationInfo?): String {
     if (info == null) return ""
@@ -1107,6 +1256,126 @@ internal fun overlayPaths(info: android.content.pm.ApplicationInfo?): String {
     return out.toString()
 }
 
+/** [overlayPaths] with each path stamped by [stat] (`mtime:length`) so overlays rebuilt in place invalidate too. */
+internal fun overlayStamp(info: android.content.pm.ApplicationInfo?, stat: (String) -> String): String {
+    val paths = parseOverlayDumpPaths(overlayPaths(info))
+    if (paths.isEmpty()) return ""
+    return paths.joinToString(";") { p ->
+        val st = stat(p)
+        if (st.isEmpty()) p else "$p@$st"
+    }
+}
+
+private val CONFIG_THEME_TOKEN = Regex("""\b(?:as\.\d+|themeSeq=\d+|themeChanged=\d+)\b""")
+
+/**
+ * Boot-lifetime theme/asset sequence tokens from [Configuration.toString] (`as.N`, Samsung's `themeSeq=N`, MIUI's
+ * `themeChanged=N`). Used for live in-memory change detection only — never persisted in the disk cache stamp, because
+ * these counters reset to 0 after a phone reboot.
+ */
+internal fun configThemeToken(configDump: String): String =
+    CONFIG_THEME_TOKEN.findAll(configDump).map { it.value }.joinToString("|")
+
+/** Active Samsung app-icon theme package (`current_sec_appicon_theme_package`), or empty when unset. */
+fun samsungAppIconThemePackage(context: Context): String = runCatching {
+    Settings.System.getString(context.contentResolver, SAMSUNG_APPICON_THEME_KEY)
+        ?.takeIf { it.isNotEmpty() && it != "null" }
+        .orEmpty()
+}
+    .getOrDefault("")
+
+/** Whether Samsung's "Apply palette to app icons" (`colortheme_app_icon`) is turned on. */
+fun samsungColorThemeAppIcons(context: Context): Boolean = runCatching {
+    val cr = context.contentResolver
+    Settings.Global.getInt(cr, SAMSUNG_COLORTHEME_APP_ICON_KEY, 0) == 1 ||
+        Settings.System.getInt(cr, SAMSUNG_COLORTHEME_APP_ICON_KEY, 0) == 1
+}
+    .getOrDefault(false)
+
+private fun readSystemSetting(cr: android.content.ContentResolver, key: String): String = runCatching {
+    Settings.System.getString(cr, key)?.takeIf { it != "null" }.orEmpty()
+}
+    .getOrDefault("")
+
+private fun readSecureSetting(cr: android.content.ContentResolver, key: String): String = runCatching {
+    Settings.Secure.getString(cr, key)?.takeIf { it != "null" }.orEmpty()
+}
+    .getOrDefault("")
+
+private fun readGlobalSetting(cr: android.content.ContentResolver, key: String): String = runCatching {
+    Settings.Global.getString(cr, key)?.takeIf { it != "null" }.orEmpty()
+}
+    .getOrDefault("")
+
+/**
+ * Persistent, zero-disk-I/O snapshot of OS and OEM icon theming state: Monet palette roles, AOSP
+ * `theme_customization_overlay_packages`, the adaptive icon mask, launcher-level overlays, Samsung Galaxy Themes /
+ * Theme Park / Color Palette app icons, ColorOS/OxygenOS `ux_icon_config`, and MIUI `miui_theme_mode`. Safe to call on
+ * the UI thread (no filesystem access).
+ */
+fun systemIconTheme(context: Context): String {
+    val cr = context.contentResolver
+    val monet =
+        if (android.os.Build.VERSION.SDK_INT >= 31)
+            listOf(
+                    context.getColor(android.R.color.system_accent1_500),
+                    context.getColor(android.R.color.system_accent1_100),
+                    context.getColor(android.R.color.system_neutral1_800),
+                    context.getColor(android.R.color.system_neutral2_700),
+                    context.getColor(android.R.color.system_accent2_500),
+                )
+                .joinToString(",")
+        else ""
+    val mask =
+        context.resources
+            .getIdentifier("config_icon_mask", "string", "android")
+            .takeIf { it != 0 }
+            ?.let { runCatching { context.resources.getString(it) }.getOrNull() }
+            .orEmpty()
+    return listOf(
+            monet,
+            mask,
+            readSecureSetting(cr, AOSP_THEME_CUSTOMIZATION_KEY),
+            overlayPaths(context.applicationInfo),
+            samsungAppIconThemePackage(context),
+            readSystemSetting(cr, SAMSUNG_ACTIVE_THEME_KEY),
+            readGlobalSetting(cr, SAMSUNG_COLORTHEME_APP_ICON_KEY),
+            readSystemSetting(cr, SAMSUNG_COLORTHEME_APP_ICON_KEY),
+            readSystemSetting(cr, "key_ux_icon_config"),
+            readSystemSetting(cr, "ux_icon_config"),
+            readSystemSetting(cr, "miui_theme_mode"),
+        )
+        .joinToString("|")
+}
+
+/**
+ * Digest of Samsung Theme Park's on-disk icon state (`/data/overlays/themepark/state_applied.txt` and every PNG under
+ * `/data/overlays/themepark/icons/`). Run off the UI thread so editing even a single icon in place inside an already
+ * active Theme Park pack is detected on resume without StrictMode disk I/O (#270).
+ */
+internal fun themeParkOverlayDigest(
+    stateFile: File = File(SAMSUNG_THEMEPARK_STATE_FILE),
+    iconsDir: File = File(SAMSUNG_THEMEPARK_ICONS_DIR),
+): String = runCatching {
+    val stateStamp = fileStamp(stateFile)
+    val files = iconsDir.listFiles()
+    if (files == null) return@runCatching "$stateStamp|none"
+    var hash = 1125899906842597L
+    var maxMtime = 0L
+    for (f in files) {
+        val m = f.lastModified()
+        if (m > maxMtime) maxMtime = m
+        // Order-independent mix so filesystem enumeration order never causes false invalidations.
+        val entry = f.name.hashCode().toLong() * 31L + m * 17L + f.length()
+        hash = hash xor (entry * 0x9E3779B97F4A7C15UL.toLong())
+    }
+    "$stateStamp|${iconsDir.lastModified()}|${files.size}|$maxMtime|$hash"
+}
+    .getOrDefault("")
+
+/** `mtime:length` for an existing readable file, or empty when absent/unreadable. */
+internal fun fileStamp(f: File): String = if (f.exists()) "${f.lastModified()}:${f.length()}" else ""
+
 /** Looks up or caches [path]'s mtime without ever passing a null or empty key to [ConcurrentHashMap] (#167). */
 internal fun cachedFileMtime(
     cache: java.util.concurrent.ConcurrentHashMap<String, Long>,
@@ -1114,16 +1383,30 @@ internal fun cachedFileMtime(
     stat: (String) -> Long = { File(it).lastModified() },
 ): Long = if (path.isNullOrEmpty()) 0L else cache.getOrPut(path) { stat(path) }
 
+/** Looks up or caches [path]'s `mtime:length` stamp without passing a null or empty key to [ConcurrentHashMap]. */
+internal fun cachedFileStamp(
+    cache: java.util.concurrent.ConcurrentHashMap<String, String>,
+    path: String?,
+    stat: (String) -> String = { fileStamp(File(it)) },
+): String = if (path.isNullOrEmpty()) "" else cache.getOrPut(path) { stat(path) }
+
 class AppCache(context: Context, private val looks: String) {
     private val pm = context.packageManager
+    private val appInfo = context.applicationInfo
     private val dir = File(context.cacheDir, "apps")
     private val labelsFile = File(dir, "labels.bin")
     private val locale = context.resources.configuration.locales.toLanguageTags()
     /** Home's night mode: icons are kept apart per mode, so a day/night flip draws neither again. */
     private val night =
         context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    /** Active Samsung app-icon theme package at cache creation (empty on non-Samsung or default icons). */
+    private val samsungIconPkg = samsungAppIconThemePackage(context)
+    private val samsungThemePark = isSamsungThemePark(samsungIconPkg)
+    private val miuiThemeActive = readSystemSetting(context.contentResolver, "miui_theme_mode").isNotEmpty()
     /** Cached APK modification timestamps so stamp() doesn't stat() every APK on every label and icon read. */
     private val mtimes = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /** Cached `mtime:length` stamps for overlay APKs and OEM theme files, cleared on [forget] and [clearIcons]. */
+    private val fileStamps = java.util.concurrent.ConcurrentHashMap<String, String>()
     /** All app labels kept in one compact file on disk and loaded once, avoiding hundreds of file opens per start. */
     private val labels: java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>> by
         lazy(LazyThreadSafetyMode.SYNCHRONIZED) { loadLabels() }
@@ -1136,18 +1419,76 @@ class AppCache(context: Context, private val looks: String) {
 
     private fun mtime(path: String?): Long = cachedFileMtime(mtimes, path)
 
+    private fun stat(path: String?): String = cachedFileStamp(fileStamps, path)
+
+    /**
+     * On-disk OEM theme file stamps (computed lazily on the worker thread and memoized per [AppCache]):
+     * - Launcher's own overlay APKs (`mtime:length`)
+     * - Samsung Galaxy Themes icon pack APK (`/data/overlays/main_packages/<pkg>.apk` + installed version)
+     * - Samsung Theme Park `state_applied.txt` and `icons/` directory mtime
+     * - MIUI `/data/system/theme/icons` (when readable)
+     */
+    private val oemGlobalStamp: String by lazy {
+        val parts = ArrayList<String>(4)
+        val selfOverlays = overlayStamp(appInfo, ::stat)
+        if (selfOverlays.isNotEmpty()) parts += "self=$selfOverlays"
+        if (samsungIconPkg.isNotEmpty()) {
+            val mainApk = stat("$SAMSUNG_MAIN_PACKAGES_DIR$samsungIconPkg.apk")
+            val pkgVer = packageVersion(pm, samsungIconPkg).orEmpty()
+            parts += "sec=$samsungIconPkg@$mainApk/$pkgVer"
+            if (samsungThemePark) {
+                val stateSt = stat(SAMSUNG_THEMEPARK_STATE_FILE)
+                val dirMtime = runCatching { File(SAMSUNG_THEMEPARK_ICONS_DIR).lastModified() }.getOrDefault(0L)
+                parts += "tp=$stateSt/$dirMtime"
+            }
+        }
+        if (miuiThemeActive) {
+            val miui = stat("/data/system/theme/icons")
+            if (miui.isNotEmpty()) parts += "miui=$miui"
+        }
+        parts.joinToString(";")
+    }
+
+    private fun perAppOverlays(pkg: String, cls: String, info: android.content.pm.ApplicationInfo?): String {
+        val ov = overlayStamp(info, ::stat)
+        val tp = if (samsungThemePark) themeParkIconStamp(pkg, cls, ::stat) else ""
+        return when {
+            ov.isEmpty() -> tp
+            tp.isEmpty() -> ov
+            else -> "$ov;$tp"
+        }
+    }
+
     private fun labelStamp(a: App) = sourcePath(a).let { "$it|${mtime(it)}|${android.os.Build.FINGERPRINT}|$locale" }
 
     private fun stamp(a: App, extra: String) =
         sourcePath(a).let { apk ->
-            iconStamp(apk, mtime(apk), android.os.Build.FINGERPRINT, overlayPaths(a.info.applicationInfo), night, extra)
+            iconStamp(
+                apk,
+                mtime(apk),
+                android.os.Build.FINGERPRINT,
+                perAppOverlays(a.pkg, a.cls, a.info.applicationInfo),
+                night,
+                "$extra|$oemGlobalStamp",
+            )
         }
 
-    /** The APK of the app a custom icon shows ([appIconTarget]): its update redraws this icon too. */
+    /**
+     * Source stamp for a custom icon: an `"app:pkg/cls"` icon depends on that app's APK, overlays and Theme Park PNG; a
+     * `"pack:pkg:name"` icon depends on that icon pack's install version.
+     */
     private fun drawnFrom(custom: String): String {
-        val pkg = appIconTarget(custom) ?: return ""
-        val apk = runCatching { pm.getApplicationInfo(pkg, 0).let { apkSourcePath(it.sourceDir, it.publicSourceDir) } }
-        return "|$pkg@${mtime(apk.getOrNull())}"
+        appIconTarget(custom)?.let { pkg ->
+            val cls = custom.removePrefix("app:").substringAfter('/', "")
+            val info = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull()
+            val apk = info?.let { apkSourcePath(it.sourceDir, it.publicSourceDir) }
+            val ov = perAppOverlays(pkg, cls, info)
+            return "|app:$pkg@${mtime(apk)}@$ov"
+        }
+        packIconTarget(custom)?.let { pkg ->
+            return "|pack:$pkg@${packageVersion(pm, pkg).orEmpty()}"
+        }
+        return ""
     }
 
     private fun loadLabels(): java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>> {
@@ -1200,7 +1541,7 @@ class AppCache(context: Context, private val looks: String) {
     fun icon(a: App, custom: String, make: () -> Bitmap): Bitmap {
         val f = File(dir, name(a.key) + (if (night) NIGHT else "") + ".png")
         val s = stamp(a, "$looks|$custom${drawnFrom(custom)}")
-        if (!forgotten.containsKey(a.pkg)) {
+        if (clearingIcons.get() == 0 && !forgotten.containsKey(a.pkg)) {
             read(f, s) { stream ->
                     val opts =
                         BitmapFactory.Options().apply {
@@ -1235,9 +1576,28 @@ class AppCache(context: Context, private val looks: String) {
     private val forgetSeq = java.util.concurrent.atomic.AtomicLong(0L)
     private val forgotten = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
+    /** Drops every cached icon PNG on disk (keeping labels and metadata), for opaque OEM theme broadcasts (#270). */
+    fun clearIcons() {
+        mtimes.clear()
+        fileStamps.clear()
+        clearingIcons.incrementAndGet()
+        writer.execute {
+            try {
+                dir.listFiles()?.forEach { f ->
+                    val n = f.name
+                    if (n != "labels.bin" && n != "date-icons.bin" && n != PACK_CALENDARS && !n.endsWith(".tmp"))
+                        f.delete()
+                }
+            } finally {
+                clearingIcons.decrementAndGet()
+            }
+        }
+    }
+
     /** Drops the entries of [pkgs]: an app can change its icon or label without an update. */
     fun forget(pkgs: Collection<String>) {
         mtimes.clear()
+        fileStamps.clear()
         val copy = pkgs.toSet()
         val seq = forgetSeq.incrementAndGet()
         for (pkg in copy) forgotten[pkg] = seq
@@ -1250,7 +1610,13 @@ class AppCache(context: Context, private val looks: String) {
             try {
                 dir.listFiles()?.forEach { f ->
                     val n = f.name
-                    if (n != "labels.bin" && n != "date-icons.bin" && n.substringBefore('#') in copy) f.delete()
+                    if (
+                        n != "labels.bin" &&
+                            n != "date-icons.bin" &&
+                            n != PACK_CALENDARS &&
+                            n.substringBefore('#') in copy
+                    )
+                        f.delete()
                 }
             } finally {
                 for (pkg in copy) forgotten.remove(pkg, seq)
@@ -1304,6 +1670,12 @@ class AppCache(context: Context, private val looks: String) {
     companion object {
         /** Ends a night icon's file name, before `.png`. */
         private const val NIGHT = "~night"
+        /**
+         * Shared count of pending full-disk icon clears across [AppCache] instances (matching [writer]), so a clear
+         * immediately followed by `restyle()` or `MainActivity.recreate()` never lets the new instance read a PNG still
+         * queued for deletion.
+         */
+        private val clearingIcons = java.util.concurrent.atomic.AtomicInteger(0)
         private val writer =
             java.util.concurrent
                 .ThreadPoolExecutor(
@@ -1368,17 +1740,8 @@ class Icons(private val context: Context, private val looks: Looks) {
     private val packUpdated: String? =
         packPkg
             .takeIf { it.isNotEmpty() }
-            ?.let {
-                runCatching {
-                    val p = context.packageManager.getPackageInfo(it, 0)
-                    @Suppress("DEPRECATION")
-                    val code = if (android.os.Build.VERSION.SDK_INT >= 28) p.longVersionCode else p.versionCode.toLong()
-                    val alloyRev = if (it == ALLOY_PKG) alloyIconInfo(context)?.first?.let { r -> "/$r" } ?: "" else ""
-                    // A reinstall of another build can keep the update time; the version code tells them apart.
-                    "${p.lastUpdateTime}/$code$alloyRev"
-                }
-                    .getOrNull()
-            }
+            ?.let { packageVersion(context.packageManager, it) }
+            ?.let { v -> if (packPkg == ALLOY_PKG) "$v/${alloyIconInfo(context)?.first.orEmpty()}" else v }
 
     /**
      * The active pack's date icons (`<calendar>`), as [IconPack.calendars]. Kept on disk under the pack's version, so
@@ -1440,9 +1803,25 @@ class Icons(private val context: Context, private val looks: Looks) {
         } else null
 
     /**
+     * System UI night mode at the time this [Icons] was built, kept apart from [signature] so day/night files stay
+     * separate.
+     */
+    internal val uiNight: Boolean =
+        context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+
+    /**
+     * Snapshot of persistent OS/OEM icon theme settings at build time; compared on resume to catch live theme changes.
+     */
+    internal val systemTheme: String = systemIconTheme(context)
+
+    /** Active Samsung Theme Park icon pack flag (drives off-thread in-place edit checks on resume, #270). */
+    internal val samsungThemePark: Boolean = isSamsungThemePark(samsungAppIconThemePackage(context))
+
+    /**
      * Everything that shapes an icon here, for [AppCache]: the pack and its version, the options, the size, the themed
-     * colours, the system's own colours and its adaptive-icon mask, which a theme can change. Not day or night:
-     * [AppCache] keeps each mode's icons apart, so a flip doesn't change this and drop every icon held.
+     * colours, and [systemTheme] (system Monet palette, AOSP/OEM theme settings, adaptive-icon mask, launcher overlays,
+     * Samsung Theme Park / Galaxy Themes / Color Palette app icons). Not day or night: [AppCache] keeps each mode's
+     * icons apart, so a flip doesn't change this and drop every icon held.
      */
     val signature: String =
         listOf(
@@ -1455,14 +1834,7 @@ class Icons(private val context: Context, private val looks: Looks) {
                 looks.on("legacyIcons"),
                 size,
                 themeColors,
-                // The system colours, which a pack's icons (Lawnicons) can be drawn in, even with themed icons off
-                // (#133).
-                if (android.os.Build.VERSION.SDK_INT >= 31) context.getColor(android.R.color.system_accent1_500)
-                else null,
-                context.resources
-                    .getIdentifier("config_icon_mask", "string", "android")
-                    .takeIf { it != 0 }
-                    ?.let { context.resources.getString(it) },
+                systemTheme,
             )
             .joinToString("|")
 
@@ -1486,6 +1858,7 @@ class Icons(private val context: Context, private val looks: Looks) {
         val themed =
             p?.calendars?.get("$pkg/$cls")?.let { p.drawable(it + day) }
                 ?: p?.map?.get("$pkg/$cls")?.let { p.drawable(it) }
+                ?: p?.packageFallback?.get(pkg)?.let { p.drawable(it) }
         var icon = themed ?: base()
         if (themed == null && older != null && icon is AdaptiveIconDrawable && looks.on("legacyIcons")) {
             val themes = themeColors != null && android.os.Build.VERSION.SDK_INT >= 33 && icon.monochrome != null
@@ -1500,7 +1873,12 @@ class Icons(private val context: Context, private val looks: Looks) {
                         mono.mutate().apply { setTint(themeColors.second) },
                     )
             }
-        if (themed == null && p != null && looks.on("autogen") && p.back.isNotEmpty())
+        if (
+            themed == null &&
+                p != null &&
+                looks.on("autogen") &&
+                (p.back.isNotEmpty() || p.masks.isNotEmpty() || p.upons.isNotEmpty())
+        )
             autogen(icon, pkg, p)?.let {
                 return it
             }
@@ -1621,9 +1999,10 @@ class Icons(private val context: Context, private val looks: Looks) {
      */
     private val customs = android.util.LruCache<String, Drawable>(32)
 
-    /** Drops the custom icons drawn from [pkgs]' own icons, which changed. */
+    /** Drops custom icons drawn from [pkgs] (both `"app:"` and `"pack:"`) and any parsed pack for [pkgs]. */
     fun forgetApps(pkgs: Set<String>) {
-        for (k in customs.snapshot().keys) if (appIconTarget(k) in pkgs) customs.remove(k)
+        for (k in customs.snapshot().keys) if (customIconTarget(k) in pkgs) customs.remove(k)
+        clearParsedPacks(pkgs)
     }
 
     /** Releases parsed icon packs without evicting active custom icons (used when cold misses settle). */
@@ -1765,41 +2144,60 @@ class Icons(private val context: Context, private val looks: Looks) {
     /** ADW-style theming for apps the pack doesn't list: back plate, masked and scaled icon, overlay. */
     private fun autogen(icon: Drawable, pkg: String, p: IconPack): Drawable? {
         // abs of the remainder, not of the hash: abs(Int.MIN_VALUE) stays negative; this keeps every other app's pick.
-        val back = p.drawable(p.back[abs(pkg.hashCode() % p.back.size)]) ?: return null
+        fun pick(list: List<String>) = if (list.isEmpty()) null else p.drawable(list[abs(pkg.hashCode() % list.size)])
+        val back = pick(p.back)
+        val mask = pick(p.masks)
+        val upon = pick(p.upons)
+        if (back == null && mask == null && upon == null) return null
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        back.setBounds(0, 0, size, size)
-        back.draw(c)
+        back?.let {
+            it.setBounds(0, 0, size, size)
+            it.draw(c)
+        }
         val inner = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val ic = Canvas(inner)
-        val pad = ((1 - p.scale) * size / 2).toInt()
+        val pad = ((1 - p.scale.coerceIn(0.3f, 1f)) * size / 2).toInt()
         icon.setBounds(pad, pad, size - pad, size - pad)
         icon.draw(ic)
-        p.mask
-            ?.let { p.drawable(it) }
-            ?.let { m ->
-                m.setBounds(0, 0, size, size)
-                val maskBmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-                try {
-                    m.draw(Canvas(maskBmp))
-                    ic.drawBitmap(
-                        maskBmp,
-                        0f,
-                        0f,
-                        Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) },
-                    )
-                } finally {
-                    maskBmp.recycle()
-                }
+        mask?.let { m ->
+            m.setBounds(0, 0, size, size)
+            val maskBmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            try {
+                m.draw(Canvas(maskBmp))
+                val mode = if (maskDrawsShape(maskBmp)) PorterDuff.Mode.DST_IN else PorterDuff.Mode.DST_OUT
+                ic.drawBitmap(maskBmp, 0f, 0f, Paint().apply { xfermode = PorterDuffXfermode(mode) })
+            } finally {
+                maskBmp.recycle()
             }
+        }
         c.drawBitmap(inner, 0f, 0f, null)
         inner.recycle()
-        p.upon
-            ?.let { p.drawable(it) }
-            ?.let {
-                it.setBounds(0, 0, size, size)
-                it.draw(c)
-            }
+        upon?.let {
+            it.setBounds(0, 0, size, size)
+            it.draw(c)
+        }
         return BitmapDrawable(context.resources, bmp)
     }
+}
+
+/**
+ * Whether an icon pack's `iconmask` draws the kept shape (opaque center, transparent corners → `DST_IN`) rather than
+ * the cut-away border (transparent center, opaque corners → `DST_OUT`).
+ */
+internal fun maskDrawsShape(cornersAlpha: IntArray, centerAlpha: Int): Boolean =
+    centerAlpha > 128 && cornersAlpha.all { it < 128 }
+
+private fun maskDrawsShape(bmp: Bitmap): Boolean {
+    val w = bmp.width
+    val h = bmp.height
+    if (w < 3 || h < 3) return false
+    val corners =
+        intArrayOf(
+            bmp.getPixel(0, 0) ushr 24,
+            bmp.getPixel(w - 1, 0) ushr 24,
+            bmp.getPixel(0, h - 1) ushr 24,
+            bmp.getPixel(w - 1, h - 1) ushr 24,
+        )
+    return maskDrawsShape(corners, bmp.getPixel(w / 2, h / 2) ushr 24)
 }

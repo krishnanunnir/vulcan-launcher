@@ -40,6 +40,38 @@ class StoreTest {
         val two = itemsFromJson(itemsToJson(listOf(a.copy(pad = 0).withWidgets(listOf(7, 8), b.stacked)!!)))[0]
         assertEquals(listOf(0 to "", 200 to "#2F5E46"), listOf(two, two.children[0]).map { it.pad to it.tint })
         assertEquals(200, two.withWidgets(listOf(7, 8, 9))!!.children[0].pad)
+        // Unstacking the front widget restores the sole surviving child's own saved padding and colour.
+        val loneB = two.withWidgets(listOf(8))!!
+        assertEquals(200 to "#2F5E46", loneB.pad to loneB.tint)
+        // Fronting what is left of a stack, a widget shows the stack's look and still keeps its own for when it leaves.
+        val c = Item(0, 0, 0, widgetId = 9, pad = 50)
+        val three = two.withWidgets(listOf(7, 8, 9), two.children + c)!!
+        val bc = itemsFromJson(itemsToJson(listOf(three.withWidgets(listOf(8, 9))!!)))[0]
+        assertEquals(0 to "", bc.pad to bc.tint)
+        assertEquals(listOf(200 to "#2F5E46", 50 to ""), bc.stacked.map { it.pad to it.tint })
+        assertEquals(200 to "#2F5E46", bc.withWidgets(listOf(8))!!.let { it.pad to it.tint })
+        assertEquals(null, bc.withWidgets(listOf(8))!!.own)
+        val cb =
+            Item(
+                0,
+                0,
+                0,
+                pkg = "p",
+                cls = "A",
+                action = WIDGET_SLOT,
+                pad = 100,
+                children =
+                    listOf(
+                        Item(0, 0, 0, pkg = "p", cls = "B", action = WIDGET_SLOT, pad = 25),
+                    ),
+            )
+        val filled = cb.fillSlot(cb.spots[1], 40)!!
+        assertEquals(listOf(100, 25), listOf(filled.pad, filled.stacked[0].pad))
+        // A dock widget's size on home comes through a restore too: its spot, then the widget added there.
+        val docked = Item(-1, 0, 0, w = 2, widgetId = 7, pkg = "p", cls = "A", homeW = 4, homeH = 3)
+        val spot = itemsFromJson(itemsToJson(restoredWidgets(listOf(docked), { null }) { true }))[0]
+        assertEquals(true, spot.isWidgetSlot)
+        assertEquals(4 to 3, spot.fillSlot(spot, 41)!!.let { it.homeW to it.homeH })
         // An uninstalled provider takes its widget out of the stack; the stack goes when nothing is left.
         val app = Item(0, 0, 0, pkg = "p", cls = "c")
         assertEquals(
@@ -744,6 +776,28 @@ class StoreTest {
         assertFalse(restoredKey("data", "cards"))
         assertFalse(restoredKey("data", "cardParams"))
         assertFalse(restoredKey("data", "cardState"))
+    }
+
+    @Test
+    fun blankStoreRecoveryRestoresUnlessItemsExistOrUserReset() {
+        val backup =
+            readableBackup(
+                    mapOf("cols" to "6"),
+                    listOf(Item(0, 0, 0, pkg = "a", cls = "A")),
+                    1,
+                    emptyMap(),
+                    emptyList(),
+                ) {
+                    "s$it"
+                }
+                .toString()
+        val recovered = blankStoreRecovery(hasItems = false, userReset = false, backups = sequenceOf("", backup))
+        assertTrue(recovered != null && "layout" in recovered && recovered["looks"]?.get("cols") == "6")
+        assertEquals(null, blankStoreRecovery(hasItems = true, userReset = false, backups = sequenceOf(backup)))
+        assertEquals(null, blankStoreRecovery(hasItems = false, userReset = true, backups = sequenceOf(backup)))
+        assertEquals(null, blankStoreRecovery(hasItems = false, userReset = false, backups = sequenceOf("", "{bad")))
+        assertTrue(USER_RESET in PASSING_STATE)
+        assertFalse(restoredKey("data", USER_RESET))
     }
 
     // ---- Saved state has one write path (editSaved) ----

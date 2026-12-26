@@ -2,6 +2,8 @@ package dev.vulcanlauncher.home
 
 import android.app.Activity
 import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Intent
 
 // What an app opened for a result is answering. Only this file and the activities' result entry points use them
@@ -129,7 +131,25 @@ fun HandOffs.launch(activity: Activity, code: Int, intent: Intent, payload: Stri
     start(code, payload) { activity.startActivityForResult(intent, code) }
 
 /** Opens widget [id]'s own setup screen for its answer; AppWidgetHost starts it with startIntentSenderForResult. */
-fun HandOffs.launchWidgetSetup(activity: Activity, host: AppWidgetHost, id: Int, code: Int, payload: String = "") =
+@Suppress("DEPRECATION")
+fun HandOffs.launchWidgetSetup(
+    activity: Activity,
+    host: AppWidgetHost,
+    id: Int,
+    code: Int,
+    payload: String = "",
+    configure: ComponentName? = null,
+) =
     start(code, payload) {
-        host.startAppWidgetConfigureActivityForResult(activity, id, 0, code, balActivityOptions())
+        try {
+            host.startAppWidgetConfigureActivityForResult(activity, id, 0, code, balActivityOptions())
+        } catch (e: Exception) {
+            if (configure == null) throw e
+            activity.startActivityForResult(
+                Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
+                    .setComponent(configure)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id),
+                code,
+            )
+        }
     }

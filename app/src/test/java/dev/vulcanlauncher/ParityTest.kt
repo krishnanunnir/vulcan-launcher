@@ -97,6 +97,11 @@ class ParityTest {
         assertEquals(Profile.WORK, profileOf(false, p + "MANAGED", 999))
         // A type Android names that isn't work is never work, whatever its id (#130).
         assertEquals(Profile.CLONE, profileOf(false, p + "COMMUNAL", 10))
+        // Android 15+: missing userType never falls back to WORK (would leak locked Private Space).
+        assertEquals(Profile.UNKNOWN, profileOf(false, null, 10, typedApi = true))
+        assertEquals(Profile.PERSONAL, profileOf(true, null, 0, typedApi = true))
+        assertEquals(false, shows(Surface.SUGGEST, Profile.UNKNOWN, hidden = false))
+        assertEquals(false, shows(Surface.DRAWER, Profile.UNKNOWN, hidden = false, reveal = true))
         assertEquals(SpaceState.OFF, spaceState(quiet = true, unlocked = false))
         assertEquals(SpaceState.CHANGING, spaceState(quiet = false, unlocked = false))
         assertEquals(SpaceState.ON, spaceState(quiet = false, unlocked = true))
@@ -121,13 +126,13 @@ class ParityTest {
     @Test
     fun visibility() {
         for (kind in Profile.values()) for (hidden in listOf(false, true)) for (reveal in listOf(false, true)) {
-            val listed = !hidden || reveal
+            val listed = kind != Profile.UNKNOWN && (!hidden || reveal)
             assertEquals("drawer $kind $hidden $reveal", listed, shows(Surface.DRAWER, kind, hidden, reveal))
             assertEquals("search $kind $hidden $reveal", listed, shows(Surface.SEARCH, kind, hidden, reveal))
-            // Never offered unasked: a hidden app, even revealed, or a Private Space one.
+            // Never offered unasked: a hidden app, even revealed, or a Private Space / unidentified profile one.
             assertEquals(
                 "suggest $kind $hidden $reveal",
-                !hidden && kind != Profile.PRIVATE,
+                !hidden && kind != Profile.PRIVATE && kind != Profile.UNKNOWN,
                 shows(Surface.SUGGEST, kind, hidden, reveal),
             )
         }
@@ -655,9 +660,12 @@ class ParityTest {
                 Group("Keep", GroupType.FOLDER, listOf("c")),
             )
         assertEquals(listOf("a", "b", "c", "d"), tabApps(all, shared, "", emptySet(), true, setOf("w"), true))
-        // Private Space apps only ever show in their own tab, even with no work tab.
+        // Private Space apps only ever show in their own tab, even with no work tab or if listed in a custom/work tab.
         assertEquals(listOf("a", "b", "d"), tabApps(all, groups, "", emptySet(), true, emptySet(), false, setOf("w")))
         assertEquals(listOf("w"), tabApps(all, groups, "private", emptySet(), true, emptySet(), false, setOf("w")))
+        assertEquals(emptyList<String>(), tabApps(all, groups, "work", emptySet(), true, setOf("w"), true, setOf("w")))
+        val leakedTab = listOf(Group("Games", GroupType.TAB, listOf("b", "w")))
+        assertEquals(listOf("b"), tabApps(all, leakedTab, "Games", emptySet(), true, emptySet(), false, setOf("w")))
         assertEquals(groups, groupsFromJson(groupsToJson(groups)))
     }
 

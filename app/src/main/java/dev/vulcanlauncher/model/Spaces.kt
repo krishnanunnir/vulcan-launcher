@@ -9,12 +9,17 @@ import android.os.UserManager
 // The one owner of profiles (work, Private Space, clones) and hidden apps: what kind each profile is, whether it is
 // on, and where an app may show. Lists ask here instead of deciding for themselves.
 
-/** CLONE: any second space that isn't work or private. Its apps show with the personal ones and it is never paused. */
+/**
+ * CLONE: any second space that isn't work or private. Its apps show with the personal ones and it is never paused.
+ * UNKNOWN: Android 15+ profile whose userType could not be queried (e.g. Private Space when not default home); kept
+ * hidden so locked Private Space apps never leak into Work or suggestions.
+ */
 enum class Profile {
     PERSONAL,
     WORK,
     PRIVATE,
     CLONE,
+    UNKNOWN,
 }
 
 /** OFF: paused (work) or locked (Private Space). CHANGING: switched on, its storage not unlocked yet. */
@@ -44,15 +49,17 @@ enum class Outcome {
 
 /**
  * The kind of a profile. [type] is Android's user type (LauncherUserInfo.userType, Android 15+; null before), [id] the
- * user id. A clone profile (Dual Messenger, Dual apps) holds second copies of personal apps: it isn't work.
+ * user id. A clone profile (Dual Messenger, Dual apps) holds second copies of personal apps: it isn't work. On Android
+ * 15+ ([typedApi] = true), a missing [type] never falls back to [Profile.WORK] so a locked Private Space cannot leak.
  */
-fun profileOf(own: Boolean, type: String?, id: Int): Profile =
+fun profileOf(own: Boolean, type: String?, id: Int, typedApi: Boolean = false): Profile =
     when {
         own -> Profile.PERSONAL
         type == "android.os.usertype.profile.PRIVATE" -> Profile.PRIVATE
         type == "android.os.usertype.profile.MANAGED" -> Profile.WORK
         // Android named a type and it isn't work: never guessed to be (#130).
         type != null -> Profile.CLONE
+        typedApi -> Profile.UNKNOWN
         // ponytail: before Android 15 nothing tells a launcher a profile's type, so clones are known by the ids their
         // makers use (Samsung 95-99, Xiaomi and OnePlus 999); another maker's clone counts as work until Android
         // refuses
@@ -80,32 +87,63 @@ fun <U> workSwitch(states: Map<U, SpaceState>): Pair<Boolean, List<U>>? {
  */
 fun shows(surface: Surface, kind: Profile, hidden: Boolean, reveal: Boolean = false) =
     when (surface) {
-        Surface.SUGGEST -> !hidden && kind != Profile.PRIVATE
+        Surface.SUGGEST -> !hidden && kind != Profile.PRIVATE && kind != Profile.UNKNOWN
         Surface.DRAWER,
-        Surface.SEARCH -> !hidden || reveal
+        Surface.SEARCH -> kind != Profile.UNKNOWN && (!hidden || reveal)
     }
 
 class Spaces(private val um: UserManager, private val launcherApps: LauncherApps, private val store: Store) {
     @Volatile private var kinds = emptyMap<UserHandle, Profile>()
     @Volatile private var states = emptyMap<UserHandle, SpaceState>()
+    @Volatile
+    var privateEntryHidden = false
+        private set
+
     // ponytail: kept in memory only, so after a restart the first press of the work switch learns it again.
     private val refused = HashSet<UserHandle>()
 
     /** Reads every profile's kind and state; [AppRepo.loadApps] calls it, so both are as of the app list on screen. */
     fun load(profiles: List<UserHandle>) {
+        val samsung = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
+        val typedApi = Build.VERSION.SDK_INT >= 35
+        // Drop stale entries when a profile is removed so recreated work profiles are never stuck as CLONE.
+        refused.retainAll(profiles.toSet())
         // hashCode is the user id: UserHandle has no public getter for it.
         kinds = profiles.associateWith { u ->
-            if (u in refused) Profile.CLONE
-            else
-                profileOf(
-                    u == Process.myUserHandle(),
-                    if (Build.VERSION.SDK_INT >= 35)
-                        runCatching { launcherApps.getLauncherUserInfo(u)?.userType }.getOrNull()
-                    else null,
-                    u.hashCode(),
+            val type =
+                if (typedApi)
+                    runCatching { launcherApps.getLauncherUserInfo(u)?.userType }
+                        .onFailure { android.util.Log.w("Vulcan", "profile type", it) }
+                        .getOrNull()
+                else null
+            if (type == null && u in refused) Profile.CLONE
+            else {
+                val kind = profileOf(u == Process.myUserHandle(), type, u.hashCode(), typedApi = typedApi)
+                // Samsung One UI 8 exposes Secure Folder as USER_TYPE_PROFILE_PRIVATE with zero apps to third-party
+                // launchers; treat an unlocked empty Samsung private profile as CLONE so no dead Private tab appears.
+                if (
+                    kind == Profile.PRIVATE &&
+                        samsung &&
+                        !um.isQuietModeEnabled(u) &&
+                        runCatching { launcherApps.getActivityList(null, u).isEmpty() }.getOrDefault(false)
                 )
+                    Profile.CLONE
+                else kind
+            }
         }
         states = profiles.associateWith(::stateNow)
+        privateEntryHidden =
+            Build.VERSION.SDK_INT >= 36 &&
+                privateUser?.let { u ->
+                    runCatching {
+                            launcherApps
+                                .getLauncherUserInfo(u)
+                                ?.userConfig
+                                ?.getBoolean(android.content.pm.LauncherUserInfo.PRIVATE_SPACE_ENTRYPOINT_HIDDEN) ==
+                                true
+                        }
+                        .getOrDefault(false)
+                } ?: false
     }
 
     /** Asked of Android now, for a profile [load] may not have seen. */
@@ -126,8 +164,18 @@ class Spaces(private val um: UserManager, private val launcherApps: LauncherApps
     val privateLocked
         get() = privateUser?.let { state(it) != SpaceState.ON } ?: false
 
+    /**
+     * Whether Private Space's entry point should be shown in the drawer (hidden on Android 16 when locked & hidden).
+     */
+    val privateTabShown
+        get() = privateUser != null && !(privateLocked && privateEntryHidden)
+
     val work
         get() = kinds.filterValues { it == Profile.WORK }.keys
+
+    /** True when every work profile is currently paused (quiet mode). */
+    val workPaused
+        get() = work.isNotEmpty() && work.all { state(it) == SpaceState.OFF }
 
     fun isWork(a: App) = kind(a.info.user) == Profile.WORK
 

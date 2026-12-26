@@ -240,7 +240,14 @@ class DragController(private val a: MainActivity) {
         if (pending == null) return
         when (ev.actionMasked) {
             // Released in place: the menu stays, as a drag that never moved.
-            MotionEvent.ACTION_UP,
+            MotionEvent.ACTION_UP -> {
+                val src = dragSource
+                val payload = dragPayload
+                pending = null
+                dragSource = null
+                if (src != null && !dragMoved && src.isAttachedToWindow && a.homeMenus.menu == null)
+                    a.homeMenus.showPopup(src, payload)
+            }
             MotionEvent.ACTION_CANCEL,
             MotionEvent.ACTION_DOWN -> {
                 pending = null
@@ -576,6 +583,8 @@ class DragController(private val a: MainActivity) {
         setHomeState(HomeState.NORMAL)
         src.alpha = 1f
         val moved = dragMoved
+        // Successful cell drops already mounted the result. Remove targets and cancellations still need cleanup.
+        val rendered = dropped
         val payload = dragPayload
         // Posted: adding or removing views while ENDED is still being dispatched throws
         // ConcurrentModificationException in ViewGroup.dispatchDragEvent.
@@ -584,7 +593,7 @@ class DragController(private val a: MainActivity) {
             if (!moved && src.isAttachedToWindow) {
                 if (a.homeMenus.menu == null) a.homeMenus.showPopup(src, payload)
             } else {
-                a.render()
+                if (!rendered) a.render()
                 settleDragPages()
             }
         }
@@ -873,7 +882,12 @@ class DragController(private val a: MainActivity) {
             return it.info.componentName to it.info.user
         }
         val item = (p as? Item) ?: (p as? FolderChild)?.child ?: return null
-        if (item.isWidget) return a.awm.getAppWidgetInfo(item.widgetId)?.let { it.provider to it.profile }
+        if (item.isWidget) {
+            val shown = a.widgetFlow.shownWidget(item).takeIf { it != -1 } ?: item.widgetId
+            return (a.awm.getAppWidgetInfo(shown) ?: a.awm.getAppWidgetInfo(item.widgetId))?.let {
+                it.provider to it.profile
+            }
+        }
         if (item.pkg.isEmpty() || item.folder || item.isBlock) return null
         val info = a.repo.appInfo(item) ?: return null
         return ComponentName(info.packageName, info.packageName) to UserHandle.getUserHandleForUid(info.uid)
@@ -923,12 +937,24 @@ class DragController(private val a: MainActivity) {
         val toDock = isDock(cell.page)
         // Clocks stay on home pages; widgets and widget slots can live in the 1-row dock (#146).
         if (toDock && moving?.isClock == true) return null
-        val (w, h) = dropSpan(moving, toDock, a.sub, cell.cols, cell.rows)
+        val spans =
+            if (toDock || moving == null) listOf(dropSpan(moving, toDock, a.sub, cell.cols, cell.rows))
+            else homeSpans(moving, a.sub, cell.cols, cell.rows)
+        return spans.firstNotNullOfOrNull { (w, h) -> landing(cell, px, py, payload, w, h) }
+    }
+
+    private fun landing(cell: CellLayout, px: Float, py: Float, payload: Any?, w: Int, h: Int): Rect? {
+        val moving = asItem(payload)
+        val toDock = isDock(cell.page)
         val (gx, gy) = cell.toGrid(px, py)
         val x = (gx - w / 2f + 0.5f).toInt().coerceIn(0, maxOf(0, cell.cols - w))
         val y = (gy - h / 2f + 0.5f).toInt().coerceIn(0, maxOf(0, cell.rows - h))
         val overlap = a.looks.on("widgetOverlap") && moving?.isBlock == true
-        if (!overlap && !cell.isFree(x, y, w, h, ignore = moving?.let { a.views[it] })) return null
+        if (!overlap && !cell.isFree(x, y, w, h, ignore = moving?.let { a.views[it] })) {
+            val rest = a.detached(a.items, payload) ?: return null
+            val step = if (toDock) 1 else a.sub
+            if (solveReorder(rest, cell.page, cell.cols, cell.rows, x, y, w, h, step) == null) return null
+        }
         return Rect(x, y, x + w, y + h)
     }
 
@@ -956,24 +982,61 @@ class DragController(private val a: MainActivity) {
             a.render()
             return true
         }
-        val spot = landing(cell, px, py, payload) ?: return false
+        val spot = landing(cell, px, py, payload)
+        if (spot == null) {
+            a.toast(R.string.no_room)
+            return false
+        }
+        val from = asItem(payload) ?: child ?: return false
+        val docks = from.isBlock && isDock(cell.page) && !isDock(from.page)
         val placed =
-            (asItem(payload) ?: child ?: return false).copy(
+            from.copy(
                 page = cell.page,
                 x = spot.left,
                 y = spot.top,
                 w = spot.width(),
                 h = spot.height(),
+                homeW = if (docks) from.w else from.homeW,
+                homeH = if (docks) from.h else from.homeH,
             )
         // Gone from where it came from (its app was removed, its folder changed) since the drag began: placing it would
         // make a second one.
         val rest = a.detached(a.items, payload) ?: return false
+        val overlap = a.looks.on("widgetOverlap") && placed.isBlock
+        val finalRest =
+            if (
+                !overlap &&
+                    !cell.isFree(
+                        spot.left,
+                        spot.top,
+                        spot.width(),
+                        spot.height(),
+                        ignore = asItem(payload)?.let { a.views[it] },
+                    )
+            ) {
+                val step = if (isDock(cell.page)) 1 else a.sub
+                solveReorder(
+                    rest,
+                    cell.page,
+                    cell.cols,
+                    cell.rows,
+                    spot.left,
+                    spot.top,
+                    spot.width(),
+                    spot.height(),
+                    step,
+                )
+                    ?: run {
+                        a.toast(R.string.no_room)
+                        return false
+                    }
+            } else rest
         dropped = true
         // Where it was in the drawing order, so a widget sent to back stays behind what it overlaps; a new one goes on
         // top.
         val at = (payload as? Item)?.let(a.items::indexOf) ?: -1
         a.editLayout(redraw = false) {
-            it.copy(items = rest.toMutableList().apply { add(if (at in 0..size) at else size, placed) })
+            it.copy(items = finalRest.toMutableList().apply { add(if (at in 0..size) at else size, placed) })
         }
         a.root.tick()
         if (placed.isShortcut) a.syncPins(placed.pkg, placed.user)
@@ -981,6 +1044,70 @@ class DragController(private val a: MainActivity) {
         return true
     }
 }
+
+/**
+ * Make-space reorder solver for occupied drops: relocates every item on [page] that overlaps the target rectangle
+ * `([x], [y], [w], [h])` to the nearest free spot on the same page (snapping by [step]), returning the updated list or
+ * null if the page has no room.
+ */
+fun solveReorder(
+    items: List<Item>,
+    page: Int,
+    cols: Int,
+    rows: Int,
+    x: Int,
+    y: Int,
+    w: Int,
+    h: Int,
+    step: Int = 1,
+): List<Item>? {
+    fun hits(a: Item, bx: Int, by: Int, bw: Int, bh: Int) =
+        a.x < bx + bw && a.x + a.w > bx && a.y < by + bh && a.y + a.h > by
+    val out = items.toMutableList()
+    val blockers = out.indices.filter { out[it].page == page && hits(out[it], x, y, w, h) }
+    if (blockers.isEmpty()) return out
+    val movedIndices = blockers.toSet()
+    val fixed = out.filterIndexed { i, it -> it.page == page && i !in movedIndices }
+    val placed =
+        ArrayList<Item>(fixed.size + blockers.size + 1).apply {
+            addAll(fixed)
+            add(Item(page, x, y, w, h))
+        }
+    // Place larger blockers (widgets) first so icons can fill remaining single-cell gaps around them.
+    val ordered = blockers.sortedByDescending { out[it].w * out[it].h }
+    val s = step.coerceAtLeast(1)
+    for (idx in ordered) {
+        val b = out[idx]
+        var bestX = -1
+        var bestY = -1
+        var bestDist = Int.MAX_VALUE
+        var cy = 0
+        while (cy + b.h <= rows) {
+            var cx = 0
+            while (cx + b.w <= cols) {
+                if (placed.none { hits(it, cx, cy, b.w, b.h) }) {
+                    val dist = kotlin.math.abs(cx - b.x) + kotlin.math.abs(cy - b.y)
+                    if (dist < bestDist) {
+                        bestDist = dist
+                        bestX = cx
+                        bestY = cy
+                    }
+                }
+                cx += s
+            }
+            cy += s
+        }
+        if (bestX < 0) return null
+        val relocated = b.copy(x = bestX, y = bestY)
+        out[idx] = relocated
+        placed += relocated
+    }
+    return out
+}
+
+/** Sizes to try [item] at on home, best first: a dock widget goes back to the size it had there, else to one row. */
+fun homeSpans(item: Item, sub: Int, cols: Int, rows: Int): List<Pair<Int, Int>> =
+    listOf(item, item.copy(homeW = 0, homeH = 0)).map { dropSpan(it, toDock = false, sub, cols, rows) }.distinct()
 
 /**
  * Target grid span (width, height) when dropping [moving] onto a dock or home cell layout. Widgets crossing between
@@ -993,7 +1120,13 @@ fun dropSpan(moving: Item?, toDock: Boolean, sub: Int, cols: Int, rows: Int): Pa
     return when {
         toDock && !fromDock -> ((moving.w + sub - 1) / sub).coerceIn(1, cols) to 1
         toDock -> moving.w.coerceIn(1, cols) to 1
-        fromDock -> (moving.w * sub).coerceIn(1, cols) to sub.coerceIn(1, rows)
+        fromDock -> {
+            // Resized in the dock, its new width counts, and only the height it had on home comes back.
+            val sameW = moving.homeW > 0 && (moving.homeW + sub - 1) / sub == moving.w
+            val w = if (sameW) moving.homeW else moving.w * sub
+            val h = moving.homeH.takeIf { it > 0 } ?: sub
+            w.coerceIn(1, cols) to h.coerceIn(1, rows)
+        }
         else -> moving.w.coerceIn(1, cols) to moving.h.coerceIn(1, rows)
     }
 }

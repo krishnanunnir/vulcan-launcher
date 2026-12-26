@@ -44,6 +44,8 @@
     <string name="search_logo_vulcan">Vulcan</string>
     <string name="search_buttons">Przyciski</string>
     <string name="search_buttons_info">Maksymalnie dwa, w kolejności ich dotknięcia</string>
+    <string name="search_tab_place">Położenie i kształt</string>
+    <string name="search_tab_inside">Logo i przyciski</string>
     <string name="searchStyle_rect">Prostokąt</string>
     <string name="searchStyle_rounded">Zaokrąglony</string>
     <string name="searchStyle_pill">Pigułka</string>
@@ -51,7 +53,7 @@
     <string name="set_glanceStyle">Styl zegara</string>
     <string name="glanceStyle_clock">Duży zegar i data</string>
     <string name="glanceStyle_date">Tylko data</string>
-    <string name="glanceStyle_theme">Duży w motywie Aparatura, w pozostałych tylko data</string>
+    <string name="glanceStyle_theme">Z motywu</string>
     <string name="clock">Zegar</string>
 
     <string name="set_lockLayout">Zablokuj układ</string>
@@ -62,7 +64,7 @@
     <string name="padding_bottom">Dół</string>
     <string name="set_widgetRadius">Promień zaokrąglenia narożników widżetów</string>
     <string name="set_widgetPadding">Marginesy wewnętrzne widżetu</string>
-    <string name="set_autoAdd">Dodawaj ikony nowych aplikacji do ekranu głównego</string>
+    <string name="set_autoAdd">Dodawaj nowe aplikacje do ekranu głównego</string>
     <string name="set_hideClock">Ukryj zegar na pasku stanu</string>
     <string name="set_hideClock_info">Na ekranie głównym. Wymaga jednorazowego nadania uprawnień z poziomu komputera</string>
     <string name="set_statusBar">Pasek powiadomień</string>
@@ -95,7 +97,7 @@
     <string name="set_dockColor">Kolor tła</string>
     <string name="set_dockAlpha">Przezroczystość tła</string>
     <string name="set_dockBehindNav">Wyświetlaj za paskiem nawigacji</string>
-    <string name="set_swipeIndicator">Strzałka wskaźnika przesunięcia nad dockiem</string>
+    <string name="set_swipeIndicator">Strzałka przesunięcia w górę nad dokiem</string>
     <string name="set_dockShadow">Cień tła</string>
     <string name="set_dockOverlay">Wyświetlaj jako nakładkę</string>
     <string name="set_dockOverlay_info">Siatka ekranu głównego rozciąga się za dockiem</string>
@@ -136,7 +138,7 @@
     <string name="set_rememberPosition">Zapamiętaj zakładkę i pozycję przewijania</string>
     <string name="set_closeAfterLaunch">Zamknij po uruchomieniu aplikacji</string>
     <string name="set_fastScroll">Szybki pasek przewijania</string>
-    <string name="set_fillFromBottom">Wypełniaj od dołu</string>
+    <string name="set_fillFromBottom">Położenie kart i listy</string>
     <string name="set_fillFromBottom_info">Aplikacje i zakładki zaczynają się u dołu ekranu, w zasięgu kciuka</string>
     <string name="set_foldersFirst">Foldery jako pierwsze</string>
     <string name="set_keepInAll">Pokazuj również aplikacje znajdujące się w innych zakładkach</string>
@@ -459,6 +461,7 @@
     <string name="choose_hidden_apps">Wybierz ukryte aplikacje</string>
     <string name="default_page_one">Dodaj stronę, aby wybrać domyślną</string>
     <string name="restart">Uruchom ponownie launcher</string>
+    <string name="restart_info">Przeładowuje ekran główny i odświeża ikony w pamięci podręcznej</string>
     <string name="about">O aplikacji</string>
     <string name="contributors">Twórcy</string>
     <string name="contrib_info">Ludzie, którzy tworzą Vulcan</string>
@@ -495,6 +498,7 @@
     <string name="dock_shadow_housing">Dock z ramką ma swój własny cień</string>
     <string name="tab_private_fixed">Zawsze po karcie Wszystkie aplikacje</string>
     <string name="badges_off_unused">Nieużywane, gdy plakietki są wyłączone</string>
+    <string name="badges_pick_style">Wybierz styl, aby ustawić położenie, kształt, rozmiar i kolor</string>
     <string name="not_used_by_bg">Nieużywane przez tło %1$s</string>
     <string name="panels_amoled">Zawsze ciemne przy motywie Czarny AMOLED</string>
     <string name="set_iconPack">Pakiet ikon</string>   
@@ -524,6 +528,10 @@
     <string name="icon_from_app">Ikona innej aplikacji</string>
     <string name="icon">Ikona</string>
     <string name="icon_pack_unreadable">Nie można odczytać tego pakietu ikon</string>
+    <string name="apply_icon_pack">Zastosuj pakiet ikon</string>
+    <string name="apply_icon_pack_confirm">Użyć %1$s jako ikon aplikacji w Vulcan?</string>
+    <string name="icon_pack_applied">Zastosowano: %1$s</string>
+    <string name="copy_diagnostics">Kopiuj dane diagnostyczne</string>
     <string name="hide_apps">Ukryj aplikacje</string>
     <string name="new_tab">Nowa zakładka</string>
     <string name="new_folder">Nowy folder</string>
@@ -818,6 +826,7 @@
     <string name="set_drawerSearch">Pasek wyszukiwania</string>
     <string name="drawerSearch_style">Zgodny ze stylem szuflady</string>
     <string name="labelSize_home">Taki sam jak na ekranie głównym</string>
+    <string name="size_own">Własny rozmiar</string>
     <string name="action_torch">Przełącz latarkę</string>
     <string name="action_locklayout">Zablokuj lub odblokuj układ</string>
     <string name="action_work">Wstrzymaj lub wznów aplikacje służbowe</string>
@@ -1008,7 +1017,7 @@
     <string name="widgets_skip">Pomiń na razie</string>
     <!-- App drawer › Tabs and Folders -->
     <string name="group_tabs">Zakładki</string>
-    <string name="group_drawer_folders">Foldery</string>
+    <string name="group_drawer_folders">Foldery w szufladzie</string>
     <string name="set_tabBar">Pasek zakładek</string>
     <string name="tab_bar_scroll">Przewijany</string>
     <string name="tab_bar_wrap">Zawijany</string>
@@ -1093,7 +1102,7 @@
     <string name="dock_icon_size_fits">Wyświetlane w rozmiarze %1$d dp w %2$d-kolumnowym docku. Mniej kolumn zwolni miejsce na większe ikony.</string>
     <string name="sheet_home_search_bar">Pasek wyszukiwania na ekranie głównym</string>
     <string name="search_bar_off_unused">Nieużywane, gdy pasek wyszukiwania jest wyłączony</string>
-    <string name="indicator_tap_preview">Dotknij podglądu, aby przełączać strony · Strona %1$d z 3</string>
+    <string name="indicator_tap_preview">Dotknij podglądu, aby przełączać strony · Strona %1$d z %2$d</string>
     <string name="indicator_plain_info">Równe kropki; aktywna strona jest podświetlona</string>
     <string name="indicator_signal_info">Kropka aktywnej strony w kolorze akcentu</string>
     <string name="indicator_dots_info">Aktywna kropka rozciąga się w pigułkę</string>
@@ -1138,7 +1147,6 @@
     <string name="sample_app_clock">Zegar</string>
     <string name="sample_clock_date">pon., 7 gru</string>
     <string name="sheet_drawer_style">Styl i przezroczystość szuflady</string>
-    <string name="sheet_drawer_grid">Siatka i ikony</string>
     <string name="sheet_drawer_search">Wyszukiwanie w szufladzie</string>
     <string name="drawer_opacity_fixed">Ustalona przez styl</string>
     <string name="drawer_fast_scroll_pages">Nieużywane przy stronach poziomych</string>
@@ -1154,7 +1162,7 @@
     <string name="indicator_hidden_preview">Wskaźnik stron jest ukryty</string>
     <string name="widget_frame_summary">Narożniki %1$d dp · odstęp %2$d%%</string>
     <string name="grid_padding_suffix">Odstęp: %1$s</string>
-    <string name="color_follows_theme">Zgodnie z motywem</string>
+    <string name="color_follows_theme">Z motywu</string>
     <!-- Consolidated Settings rows & sheets (Folders, Notification badges) -->
     <string name="sec_folder_appearance">Wygląd</string>
     <string name="sec_folder_interaction">Interakcja</string>
@@ -1206,14 +1214,13 @@
     <string name="badge_sample_messages">Wiadomości</string>
     <string name="badge_sample_mail">Poczta</string>
     <string name="badge_sample_calendar">Kalendarz</string>
-    <string name="badges_preview_off">Plakietki są wyłączone — ikony pozostają czyste</string>
     <string name="badges_preview_dynamic">Pokazuje obraz z powiadomienia, jeśli jest dostępny; w przeciwnym razie używa koloru</string>
     <string name="badges_perm_title">Wymagany dostęp do powiadomień</string>
     <string name="badges_perm_info">Zezwól aplikacji Vulcan na odczytywanie liczby nieprzeczytanych powiadomień dla plakietek</string>
 
     <!-- Look & feel consolidated sheets -->
     <string name="sec_colors_night">Kolory i tryb nocny</string>
-    <string name="sec_motion_blur">Animacje i rozmycie</string>
+    <string name="sec_motion_blur">Ruch, rozmycie i wibracje</string>
     <string name="sheet_icon_shape_style">Kształt i styl ikon</string>
     <string name="reset_icons">Cofnij niestandardowe ikony</string>
     <plurals name="reset_icons_info">
@@ -1235,9 +1242,6 @@
     <string name="iconPack_system_info">Wbudowane ikony aplikacji Androida</string>
     <string name="iconPack_themed">Motyw systemowy</string>
     <string name="iconPack_themed_info">Monochromatyczne ikony z tapety (Android 13+)</string>
-    <string name="iconPack_builtin_tag">Wbudowany</string>
-    <string name="iconPack_installed_tag">Zainstalowany</string>
-    <string name="iconPack_active_tag">Aktywny</string>
     <string name="iconPack_uncovered_short">Nieobjęte</string>
     <string name="iconPack_autogen_short">Automatyczny motyw nieobjętych</string>
     <string name="iconPack_autogen_title">Dopasuj nieobjęte ikony</string>
@@ -1284,6 +1288,7 @@
     <string name="sec_swipes">Przesunięcia</string>
     <string name="sec_taps">Dotknięcia</string>
     <string name="sec_pinch_rotate">Uszczypnięcie i obrót</string>
+    <string name="sec_preview">Podgląd</string>
     <string name="home_first_title">Najpierw strona domyślna</string>
     <string name="home_first_info">Drugie naciśnięcie uruchamia: %1$s</string>
     <string name="home_first_unused">Używane tylko wtedy, gdy przycisk ekranu głównego wykonuje inną akcję</string>
@@ -1321,9 +1326,14 @@
     <string name="color_opacity">Nieprzezroczystość</string>
 
     <!-- Bottom drawer modes (#180) -->
-    <string name="fillFromBottom_off">Wyłączone</string>
-    <string name="fillFromBottom_controls">Zakładki na dole, lista od góry do dołu</string>
-    <string name="fillFromBottom_on">Zakładki na dole, wypełnianie od dołu</string>
+    <string name="fillFromBottom_off">Wszystko na górze</string>
+    <string name="fillFromBottom_controls">Karty na dole</string>
+    <string name="fillFromBottom_on">Wszystko na dole</string>
+    <string name="fillFromBottom_off_info">Pasek kart i pierwsze aplikacje są na górze szuflady</string>
+    <string name="fillFromBottom_controls_info">Pasek kart schodzi pod kciuk; aplikacje nadal zaczynają się u góry</string>
+    <string name="fillFromBottom_on_info">Pasek kart i aplikacje są na dole, pod kciukiem; aplikacje wypełniają się w górę</string>
+    <string name="glanceStyle_now_clock">Teraz duży zegar</string>
+    <string name="glanceStyle_now_date">Teraz data</string>
     
     <!-- Default dock page (#203) & Action URIs (#165, #149) -->
     <string name="set_defaultDockPage">Domyślna strona docku</string>

@@ -11,6 +11,7 @@ import dev.vulcanlauncher.home.scaleItems
 import dev.vulcanlauncher.icons.customCorners
 import dev.vulcanlauncher.importer.REPIN_SHORTCUTS
 import dev.vulcanlauncher.importer.RESTORING_WIDGETS
+import dev.vulcanlauncher.importer.SKIPPED_WIDGETS
 import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
@@ -55,6 +56,11 @@ data class Item(
     val pad: Int = -1,
     /** A widget's own colour (#RRGGBB), that Android 12+ redraws its dynamic colours from; "" keeps the phone's. */
     val tint: String = "",
+    /** The front widget's own entry in a stack, when its look isn't the stack's: [pad] and [tint] are the stack's. */
+    val own: Item? = null,
+    /** A dock widget's size on home, in home cells, for when it goes back; 0 when it was never there. */
+    val homeW: Int = 0,
+    val homeH: Int = 0,
 ) {
     val isWidget
         get() = widgetId != -1
@@ -105,7 +111,20 @@ val Item.spots: List<Item>
  */
 fun Item.fillSlot(slot: Item, id: Int): Item? {
     fun adds(s: Item) = s.isWidgetSlot && s.pkg == slot.pkg && s.cls == slot.cls && s.user == slot.user
-    if (adds(this)) return Item(page, x, y, w, h, widgetId = id, children = children, pad = pad, tint = tint)
+    if (adds(this))
+        return Item(
+            page,
+            x,
+            y,
+            w,
+            h,
+            widgetId = id,
+            children = children,
+            pad = pad,
+            tint = tint,
+            homeW = homeW,
+            homeH = homeH,
+        )
     val n = children.indexOfFirst(::adds).takeIf { it >= 0 && (isWidget || isWidgetSlot) } ?: return null
     val rest = children.filterIndexed { i, _ -> i != n }
     val added = Item(0, 0, 0, widgetId = id, pad = children[n].pad, tint = children[n].tint)
@@ -122,6 +141,9 @@ fun Item.fillSlot(slot: Item, id: Int): Item? {
             children = listOf(copy(page = 0, x = 0, y = 0, w = 1, h = 1, children = emptyList())) + rest,
             pad = pad,
             tint = tint,
+            own = added,
+            homeW = homeW,
+            homeH = homeH,
         )
 }
 
@@ -132,12 +154,16 @@ fun Item.fillSlot(slot: Item, id: Int): Item? {
  */
 fun Item.withWidgets(ids: List<Int>, known: List<Item> = children): Item? {
     val spots = known.filter { it.isWidgetSlot }
+    fun entry(id: Int) = (known + listOfNotNull(own)).firstOrNull { it.widgetId == id }
     return ids.firstOrNull()?.let {
+        val front = entry(it)
+        val alone = ids.size == 1 && spots.isEmpty()
         copy(
             widgetId = it,
-            children =
-                ids.drop(1).map { id -> known.firstOrNull { k -> k.widgetId == id } ?: Item(0, 0, 0, widgetId = id) } +
-                    spots,
+            children = ids.drop(1).map { id -> entry(id) ?: Item(0, 0, 0, widgetId = id) } + spots,
+            pad = front?.pad?.takeIf { alone } ?: pad,
+            tint = front?.tint?.takeIf { alone } ?: tint,
+            own = front.takeUnless { alone },
         )
     }
         ?: spots.firstOrNull()?.let { s ->
@@ -154,13 +180,15 @@ fun Item.withWidgets(ids: List<Int>, known: List<Item> = children): Item? {
                 children = spots.drop(1),
                 pad = s.pad,
                 tint = s.tint,
+                homeW = homeW,
+                homeH = homeH,
             )
         }
 }
 
 /** A widget (and its stack) as entries in another stack, each with its own padding and colour. */
 val Item.stacked
-    get() = listOf(Item(0, 0, 0, widgetId = widgetId, pad = pad, tint = tint)) + children
+    get() = (own ?: this).let { listOf(Item(0, 0, 0, widgetId = widgetId, pad = it.pad, tint = it.tint)) } + children
 
 /** [items] keeping only the widgets [valid] accepts; a stack loses the rest, and goes when none are left. */
 fun keepWidgets(items: List<Item>, valid: (Int) -> Boolean): List<Item> = items.mapNotNull {
@@ -186,7 +214,18 @@ fun restoredWidgets(items: List<Item>, provider: (Int) -> String?, canAdd: (Item
         }
         val (kept, gone) = (listOf(i) + i.children).partition(::stays)
         val spots = gone.mapNotNull { w ->
-            Item(0, 0, 0, pkg = w.pkg, cls = w.cls, user = w.user, action = WIDGET_SLOT, pad = w.pad, tint = w.tint)
+            val look = w.own ?: w
+            Item(
+                    0,
+                    0,
+                    0,
+                    pkg = w.pkg,
+                    cls = w.cls,
+                    user = w.user,
+                    action = WIDGET_SLOT,
+                    pad = look.pad,
+                    tint = look.tint,
+                )
                 .takeIf { noted(w) != null && canAdd(it) }
         }
         i.copy(pkg = "", cls = "", user = 0, children = emptyList())
@@ -217,6 +256,10 @@ fun Item.toJson(): JSONObject =
         .put("pad", pad)
         .put("tint", tint)
         .put("children", JSONArray().apply { children.forEach { put(it.toJson()) } })
+        .apply {
+            own?.let { put("own", it.toJson()) }
+            if (homeW > 0) put("homeW", homeW).put("homeH", homeH)
+        }
 
 /**
  * Far past any grid, and small enough that adding two never overflows. Every item read from outside (the stored layout,
@@ -250,6 +293,9 @@ fun wellFormed(i: Item): Item? {
         children = kids,
         pad = if (i.pad in 0..200) (i.pad + 12) / 25 * 25 else -1, // on the Padding slider's 25% steps
         tint = i.tint.takeIf { Regex("#[0-9a-fA-F]{6}").matches(it) }.orEmpty(),
+        own = i.own?.let(::wellFormed),
+        homeW = i.homeW.coerceIn(0, MAX_CELL),
+        homeH = i.homeH.coerceIn(0, MAX_CELL),
     )
 }
 
@@ -286,6 +332,10 @@ private fun itemFromJson(o: JSONObject, dropped: MutableList<String>? = null, na
         o.str("nightIcon"),
         o.optInt("pad", -1),
         o.str("tint"),
+        // fallback: an own look that can't be read is left out; the widget keeps the stack's
+        o.optJSONObject("own")?.let { runCatching { itemFromJson(it) }.getOrNull() },
+        o.optInt("homeW"),
+        o.optInt("homeH"),
     )
 
 /** The items of [a], each [wellFormed]: one that can't be read is dropped, not the whole list. */
@@ -527,6 +577,7 @@ class SavedEdit internal constructor(private val prefs: (String) -> SharedPrefer
     /** Saves [layout], its home positions in subgrid factor [sub]: the items, page count and default page together. */
     fun saveLayout(layout: PageLayout, sub: Int) {
         file("layout").apply { layoutFile(layout.items, sub, layout.pages, layout.defaultPage).forEach(::putString) }
+        if (current("data").contains(USER_RESET)) data.remove(USER_RESET)
         savedLayout = layout to sub
     }
 
@@ -604,8 +655,29 @@ class Store(private val context: Context) {
         }
 
     init {
+        recoverBlankStore()
         adoptLaunches()
         adoptPages()
+    }
+
+    /**
+     * If `layout.xml` was discarded by Android (truncated/corrupt) while automatic backups survive on disk, restore the
+     * newest valid automatic backup instead of treating the phone as a fresh install and overwriting with defaults.
+     * Skips recovery after an explicit [reset] ([USER_RESET]).
+     */
+    private fun recoverBlankStore() {
+        val files =
+            blankStoreRecovery(
+                hasItems = !isNew,
+                userReset = data.getBoolean(USER_RESET, false),
+                // fallback: a backup that can't be read is passed over for the next one
+                backups = autoBackups.asSequence().map { f -> runCatching { f.readText() }.getOrDefault("") },
+            ) ?: return
+        runCatching {
+            edit(sync = true) { restore(files, layoutReadable = true, ::widgetProvider, ::canAddWidget) }
+            android.util.Log.w("Vulcan", "store: recovered blank layout from auto-backup")
+        }
+            .onFailure { android.util.Log.w("Vulcan", "store: blank recovery failed", it) }
     }
 
     /**
@@ -1102,7 +1174,10 @@ class Store(private val context: Context) {
      * goes on without one: why is returned (null: backed up). Files beside the preferences go once it is committed.
      */
     fun reset(): Throwable? =
-        replace(backupRequired = false) { clearKeeping(FILES + "usage", KEPT_ON_RESET) }
+        replace(backupRequired = false) {
+                clearKeeping(FILES + "usage", KEPT_ON_RESET)
+                data.putBoolean(USER_RESET, true)
+            }
             .second
             .also { File(context.filesDir, "vulcan-cards.json").delete() }
 
@@ -1258,6 +1333,25 @@ val BACKUP_FOLDER_KEYS = setOf(BACKUP_FOLDER, BACKUP_FOLDER_NAME, BACKUP_FOLDER_
  * The readable backup document. [apps]: (label, package, activity) to profile serial of each installed app. [text]
  * reads a string resource: setting titles and value names are in the phone's language.
  */
+/** data key: set by [Store.reset] so blank-store recovery doesn't undo an intentional reset. */
+const val USER_RESET = "userReset"
+
+/**
+ * When `layout` lost its saved `"items"` (for instance after Android discarded a truncated XML file) and it wasn't an
+ * intentional [Store.reset] ([userReset]), returns the first readable backup's files so startup restores instead of
+ * wiping home with defaults.
+ */
+fun blankStoreRecovery(
+    hasItems: Boolean,
+    userReset: Boolean,
+    backups: Sequence<String>,
+): Map<String, Map<String, String>>? {
+    if (hasItems || userReset) return null
+    return backups.firstNotNullOfOrNull { raw ->
+        if (raw.isBlank()) null else decodeBackup(raw) { _, _ -> null }.value?.first?.takeIf { "layout" in it }
+    }
+}
+
 /** data keys that say where a welcome or a widget's setup stands: true of the moment, so they stay out of backups. */
 val PASSING_STATE =
     setOf(
@@ -1265,6 +1359,7 @@ val PASSING_STATE =
         "welcomeStep",
         "welcomeImport",
         "welcomePicks",
+        USER_RESET,
         dev.vulcanlauncher.home.HAND_OFF,
         // A widget's setup before 0.37.2 kept these; an install upgraded mid-setup may still hold them.
         "pendingWidget",
@@ -1273,6 +1368,7 @@ val PASSING_STATE =
         "widgetTarget",
         "searchWidgetId",
         RESTORING_WIDGETS,
+        SKIPPED_WIDGETS,
         REPIN_SHORTCUTS,
         dev.vulcanlauncher.L10n.PREF_LANGUAGE,
     ) + BACKUP_FOLDER_KEYS
@@ -1286,7 +1382,16 @@ private val JSON_DATA_KEYS =
 
 /** data keys read with getBoolean, which throws on text: on every start, for a hand-edited "hideWorkTab": "on". */
 val DATA_FLAGS =
-    setOf(WELCOME, WELCOME_IMPORT, RESTORING_WIDGETS, REPIN_SHORTCUTS, ALL_HIDDEN, WORK_HIDDEN, "widgetToNow")
+    setOf(
+        WELCOME,
+        WELCOME_IMPORT,
+        RESTORING_WIDGETS,
+        REPIN_SHORTCUTS,
+        ALL_HIDDEN,
+        WORK_HIDDEN,
+        "widgetToNow",
+        USER_RESET,
+    )
 
 /** data key: 0-based default dock page returned to on Home press (#203). */
 const val DEFAULT_DOCK_PAGE = "defaultDockPage"

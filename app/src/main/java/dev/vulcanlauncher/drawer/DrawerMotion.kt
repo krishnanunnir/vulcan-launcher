@@ -6,9 +6,12 @@ import dev.vulcanlauncher.home.SCROLL
 import dev.vulcanlauncher.home.drawerHomeProgress
 import dev.vulcanlauncher.home.glassTint
 import dev.vulcanlauncher.ui.semBlur
+import dev.vulcanlauncher.ui.semBlurStep
 import dev.vulcanlauncher.ui.tick
 import dev.vulcanlauncher.ui.viewBlur
+import dev.vulcanlauncher.ui.windowBlur
 import kotlin.math.abs
+import kotlin.math.exp
 
 /**
  * Whether a released drawer pull ends open: flung up faster than [fling] (px/s, upward positive), or past [threshold]
@@ -23,6 +26,20 @@ fun drawerOpens(progress: Float, vy: Float, fling: Float, threshold: Float = 0.5
  */
 fun swipeDuration(v: Float, remaining: Float) =
     maxOf(80L, (800f / maxOf(2f, abs(0.5f * v)) * maxOf(0.2f, remaining)).toLong())
+
+/**
+ * Critically-damped spring curve matching the finger's release velocity ([signedSpeed] in progress/sec, positive toward
+ * the target) over [durationMs], with zero overshoot and exact endpoints (0 → 0, 1 → 1).
+ */
+fun swipeSettleCurve(t: Float, initialSlope: Float): Float {
+    if (t <= 0f) return 0f
+    if (t >= 1f) return 1f
+    val omega = 6f
+    val s = initialSlope.coerceIn(0f, 12f)
+    val f = { x: Float -> 1f - (1f + (omega - s) * x) * exp(-omega * x) }
+    val end = f(1f)
+    return if (end <= 1e-4f) t else (f(t) / end).coerceIn(0f, 1f)
+}
 
 /** Launcher3's release curve (scrollInterpolatorForVelocity): quintic ease-out after a fast fling, else cubic. */
 private val SCROLL_CUBIC =
@@ -93,7 +110,13 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
      * blurred every frame. Unblurred Glass also hands over so sharp home icons don't ghost behind the tint.
      */
     internal val handover =
-        drawerUsesHandover(d.housing, d.glass, a.viewBlur, a.looks.on("blur"), android.os.Build.VERSION.SDK_INT)
+        drawerUsesHandover(
+            d.housing,
+            d.glass,
+            a.viewBlur || a.windowBlur,
+            a.looks.on("blur"),
+            android.os.Build.VERSION.SDK_INT,
+        )
 
     /**
      * The drawer at [p], staged as Launcher3's swipe to all apps on phones but earlier: the sheet rises [travel] with
@@ -118,11 +141,13 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
         d.root.scaleY = scale
         val home = drawerHomeProgress(progress)
         if (d.glass && a.viewBlur) {
-            val r = (40 * a.dp * home).toInt()
+            val r = semBlurStep((40 * a.dp * home).toInt())
             if (r != lastBlur) {
                 lastBlur = r
                 d.root.semBlur(r, a.glassTint(true, d.m3.dark, d.ownBg), 0f)
             }
+        } else if (d.glass && d.root.background == null) {
+            d.root.background = android.graphics.drawable.ColorDrawable(a.glassTint(false, d.m3.dark, d.ownBg))
         }
         a.chrome.reconcile()
     }
@@ -148,12 +173,18 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
         val alive = a.lifetime.token()
         anim =
             android.animation.ValueAnimator.ofFloat(progress, to).apply {
-                duration =
+                val dur =
                     if (speed != null) swipeDuration(pxMs, left)
                     else ((if (open) 260 else 200) * maxOf(0.4f, left)).toLong()
+                duration = dur
                 interpolator =
                     if (speed == null) android.view.animation.DecelerateInterpolator(1.6f)
-                    else if (abs(pxMs) > 10) SCROLL else SCROLL_CUBIC
+                    else if (abs(pxMs) > 10) SCROLL
+                    else {
+                        val toward = if (open) speed else -speed
+                        val slope = ((toward / travel()) * (dur / 1000f) / left.coerceAtLeast(0.05f)).coerceAtLeast(0f)
+                        android.view.animation.Interpolator { t -> swipeSettleCurve(t, slope) }
+                    }
                 addUpdateListener { if (alive()) setProgress(it.animatedValue as Float) }
                 addListener(
                     object : android.animation.AnimatorListenerAdapter() {

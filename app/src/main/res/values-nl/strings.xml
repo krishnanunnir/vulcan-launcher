@@ -44,6 +44,8 @@
     <string name="search_logo_vulcan">Vulcan</string>
     <string name="search_buttons">Knoppen</string>
     <string name="search_buttons_info">Maximaal twee, in de volgorde waarop ze worden aangeklikt</string>
+    <string name="search_tab_place">Positie en vorm</string>
+    <string name="search_tab_inside">Logo en knoppen</string>
     <string name="searchStyle_rect">Rechthoek</string>
     <string name="searchStyle_rounded">Afgerond</string>
     <string name="searchStyle_pill">Pil</string>
@@ -51,7 +53,7 @@
     <string name="set_glanceStyle">Klokstijl</string>
     <string name="glanceStyle_clock">Grote klok en datum</string>
     <string name="glanceStyle_date">Alleen datum</string>
-    <string name="glanceStyle_theme">Groot met het Appliance-thema, datum alleen met de rest</string>
+    <string name="glanceStyle_theme">Vanuit het thema</string>
     <string name="clock">Klok</string>
     
     <string name="set_lockLayout">Indeling vergrendelen</string>
@@ -62,7 +64,7 @@
     <string name="padding_bottom">Onderkant</string>
     <string name="set_widgetRadius">Hoekradius van widgets</string>
     <string name="set_widgetPadding">Widget-marges</string>
-    <string name="set_autoAdd">Voeg iconen van nieuwe apps toe aan het startscherm</string>
+    <string name="set_autoAdd">Nieuwe apps toevoegen aan startscherm</string>
     <string name="set_hideClock">Verberg de statusbalkklok</string>
     <string name="set_hideClock_info">Op het startscherm. Vereist een eenmalige toestemming gegeven vanaf een computer</string>
     <string name="set_statusBar">Meldingsbalk</string>
@@ -95,7 +97,7 @@
     <string name="set_dockColor">Achtergrondkleur</string>
     <string name="set_dockAlpha">Achtergronddekking</string>
     <string name="set_dockBehindNav">Teken achter de navigatiebalk</string>
-    <string name="set_swipeIndicator">Veeg de indicatorpijl boven het dock</string>
+    <string name="set_swipeIndicator">Veegpijl omhoog boven het dock</string>
     <string name="set_dockShadow">Achtergrondschaduw</string>
     <string name="set_dockOverlay">Tonen als overlay</string>
     <string name="set_dockOverlay_info">Laat het startscherm doorlopen achter het dock</string>
@@ -137,7 +139,7 @@
     <string name="set_rememberPosition">Onthoud de tab- en scrollpositie</string>
     <string name="set_closeAfterLaunch">Sluit na het starten van een app</string>
     <string name="set_fastScroll">Snelle schuifbalk</string>
-    <string name="set_fillFromBottom">Vul vanaf de onderkant</string>
+    <string name="set_fillFromBottom">Positie van tabbladen en lijst</string>
     <string name="set_fillFromBottom_info">Apps en tabbladen starten onderaan het scherm, onder uw duim</string>
     <string name="set_foldersFirst">Mappen eerst</string>
     <string name="set_keepInAll">Toon ook apps die op andere tabbladen staan</string>
@@ -459,6 +461,7 @@
     <string name="choose_hidden_apps">Kies verborgen apps</string>
     <string name="default_page_one">Voeg een pagina toe om er een te kiezen</string>
     <string name="restart">Vulcan herstarten</string>
+    <string name="restart_info">Laadt het startscherm opnieuw en vernieuwt gecachete pictogrammen</string>
     <string name="about">Over</string>
     <string name="contributors">Bijdragers</string>
     <string name="contrib_info">De mensen die Vulcan hebben gebouwd</string>
@@ -495,6 +498,7 @@
     <string name="dock_shadow_housing">Het omheind raster heeft zijn eigen schaduw</string>
     <string name="tab_private_fixed">Altijd achter Alle apps</string>
     <string name="badges_off_unused">Wordt niet gebruikt zolang de badges uitgeschakeld zijn</string>
+    <string name="badges_pick_style">Kies een stijl om positie, vorm, grootte en kleur te kiezen</string>
     <string name="not_used_by_bg">Wordt niet gebruikt door de achtergrond %1$s</string>
     <string name="panels_amoled">Altijd donker met de AMOLED Black-themakleur</string>
     <string name="set_iconPack">Iconenpakket</string>
@@ -524,6 +528,10 @@
     <string name="icon_from_app">Het icoon van een andere app</string>
     <string name="icon">Icon</string>
     <string name="icon_pack_unreadable">Kan dit iconenpakket niet lezen</string>
+    <string name="apply_icon_pack">Iconenpakket toepassen</string>
+    <string name="apply_icon_pack_confirm">%1$s gebruiken voor app-iconen in Vulcan?</string>
+    <string name="icon_pack_applied">%1$s toegepast</string>
+    <string name="copy_diagnostics">Diagnostische gegevens kopiëren</string>
     <string name="hide_apps">Verberg apps</string>
     <string name="new_tab">Nieuw tabblad</string>
     <string name="new_folder">Nieuwe map</string>
@@ -808,6 +816,7 @@
     <string name="set_drawerSearch">Zoekbalk</string>
     <string name="drawerSearch_style">Volgt de stijl van het app-overzicht</string>
     <string name="labelSize_home">Hetzelfde als het startscherm</string>
+    <string name="size_own">Eigen grootte</string>
     <string name="action_torch">Schakel zaklamp in</string>
     <string name="action_locklayout">Vergrendel of ontgrendel de lay-out</string>
     <string name="action_work">Werk-apps pauzeren of hervatten</string>
@@ -963,7 +972,7 @@
     <string name="widgets_skip">Overslaan voor nu</string>
     <!-- App drawer › Tabs and Folders -->
     <string name="group_tabs">Tabbladen</string>
-    <string name="group_drawer_folders">Mappen</string>
+    <string name="group_drawer_folders">Mappen in de lade</string>
     <string name="set_tabBar">Tabbladbalk</string>
     <string name="tab_bar_scroll">Rol</string>
     <string name="tab_bar_wrap">Wrap</string>
@@ -1038,7 +1047,7 @@
     <string name="dock_icon_size_fits">Wordt getoond met %1$d dp in je %2$d-koloms dock. Met minder kolommen blijft er ruimte over voor grotere iconen.</string>
     <string name="sheet_home_search_bar">Zoekbalk voor startscherm</string>
     <string name="search_bar_off_unused">Wordt niet gebruikt terwijl de zoekbalk is uitgeschakeld</string>
-    <string name="indicator_tap_preview">Tik op het voorbeeld om door pagina\'s te bladeren · Pagina %1$d van 3</string>
+    <string name="indicator_tap_preview">Tik op het voorbeeld om door pagina\'s te bladeren · Pagina %1$d van %2$d</string>
     <string name="indicator_plain_info">Gelijke stippen; actieve pagina licht op</string>
     <string name="indicator_signal_info">Met actieve pagina in signaalaccent</string>
     <string name="indicator_dots_info">Actieve stip strekt zich uit tot een pil</string>
@@ -1081,7 +1090,6 @@
     <string name="sample_app_clock">Klok</string>
     <string name="sample_clock_date">Ma, 7 dec</string>
     <string name="sheet_drawer_style">Stijl en dekking</string>
-    <string name="sheet_drawer_grid">Raster en iconen</string>
     <string name="sheet_drawer_search">Zoeken in app-overzicht</string>
     <string name="drawer_opacity_fixed">Op stijl opgelost</string>
     <string name="drawer_fast_scroll_pages">Niet gebruikt op horizontale pagina\'s</string>
@@ -1097,7 +1105,7 @@
     <string name="indicator_hidden_preview">Pagina-indicator is verborgen</string>
     <string name="widget_frame_summary">%1$d dp hoeken · %2$d%% vulling</string>
     <string name="grid_padding_suffix">%1$s vulling</string>
-    <string name="color_follows_theme">Volgt thema</string>
+    <string name="color_follows_theme">Uit het thema</string>
     <!-- Consolidated Settings rows & sheets (Folders, Notification badges) -->
     <string name="sec_folder_appearance">Verschijning</string>
     <string name="sec_folder_interaction">Interactie</string>
@@ -1141,14 +1149,13 @@
     <string name="badge_sample_messages">Berichten</string>
     <string name="badge_sample_mail">Mail</string>
     <string name="badge_sample_calendar">Agenda</string>
-    <string name="badges_preview_off">Badges zijn uitgeschakeld – iconen blijven schoon</string>
     <string name="badges_preview_dynamic">Toont meldingsafbeelding indien beschikbaar; valt terug op kleur</string>
     <string name="badges_perm_title">Toegang tot meldingen vereist</string>
     <string name="badges_perm_info">Laat Vulcan het aantal ongelezen badges lezen</string>
 
     <!-- Look & feel consolidated sheets -->
     <string name="sec_colors_night">Kleuren en nachtmodus</string>
-    <string name="sec_motion_blur">Beweging en onscherpte</string>
+    <string name="sec_motion_blur">Beweging, vervaging en haptiek</string>
     <string name="sheet_icon_shape_style">Vorm en stijl iconen</string>
     <string name="reset_icons">Aangepaste iconen ongedaan maken</string>
     <plurals name="reset_icons_info">
@@ -1166,9 +1173,6 @@
     <string name="iconPack_system_info">Ingebouwde iconen</string>
     <string name="iconPack_themed">Systeemthema</string>
     <string name="iconPack_themed_info">Achtergrond monochrome iconen (Android 13+)</string>
-    <string name="iconPack_builtin_tag">Ingebouwd</string>
-    <string name="iconPack_installed_tag">Geïnstalleerd</string>
-    <string name="iconPack_active_tag">Actief</string>
     <string name="iconPack_uncovered_short">Onbedekt</string>
     <string name="iconPack_autogen_short">Auto-thema ontdekt</string>
     <string name="iconPack_autogen_title">Onbekende iconen stileren</string>
@@ -1215,6 +1219,7 @@
     <string name="sec_swipes">Veegt</string>
     <string name="sec_taps">Kranen</string>
     <string name="sec_pinch_rotate">Knijpen en draaien</string>
+    <string name="sec_preview">Voorbeeld</string>
     <string name="home_first_title">Standaardpagina eerst</string>
     <string name="home_first_info">Bij de tweede keer drukken wordt %1$s weergegeven</string>
     <string name="home_first_unused">Wordt alleen gebruikt wanneer de Home-knop een andere actie uitvoert</string>
@@ -1252,9 +1257,14 @@
     <string name="color_opacity">Dekking</string>
 
     <!-- Bottom drawer modes (#180) -->
-    <string name="fillFromBottom_off">Uit</string>
-    <string name="fillFromBottom_controls">Onderste tabbladen, lijst van boven naar beneden</string>
-    <string name="fillFromBottom_on">Onderste tabbladen, vul vanaf de onderkant</string>
+    <string name="fillFromBottom_off">Alles bovenaan</string>
+    <string name="fillFromBottom_controls">Tabbladen onderaan</string>
+    <string name="fillFromBottom_on">Alles onderaan</string>
+    <string name="fillFromBottom_off_info">De tabbalk en de eerste apps staan bovenaan de lade</string>
+    <string name="fillFromBottom_controls_info">De tabbalk zakt onder je duim; apps beginnen nog bovenaan</string>
+    <string name="fillFromBottom_on_info">De tabbalk en de apps staan onderaan, onder je duim; apps vullen naar boven</string>
+    <string name="glanceStyle_now_clock">Nu grote klok</string>
+    <string name="glanceStyle_now_date">Nu datum</string>
 
     <!-- Default dock page (#203) & Action URIs (#165, #149) -->
     <string name="set_defaultDockPage">Standaard dockpagina</string>

@@ -147,3 +147,32 @@ fun View.padForInsets(extraBottom: Int = 0) = setOnApplyWindowInsetsListener { v
     v.setPadding(s.left, s.top, s.right, s.bottom + extraBottom)
     ins
 }
+
+/**
+ * Glides this view's bottom padding in sync with the IME animation on API 30+, keeping at least [restBottom] (the
+ * navigation bar inset). Centralized here so Insets.kt stays the sole reader of platform WindowInsets APIs.
+ */
+fun View.attachImeBottomAnimation(restBottom: () -> Int, onBottom: (Int) -> Unit) {
+    if (Build.VERSION.SDK_INT < 30) return
+    setWindowInsetsAnimationCallback(
+        object : android.view.WindowInsetsAnimation.Callback(DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+            override fun onProgress(
+                insets: WindowInsets,
+                running: MutableList<android.view.WindowInsetsAnimation>,
+            ): WindowInsets {
+                val ime = insets.getInsets(WindowInsets.Type.ime()).bottom
+                val nav = insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+                onBottom(maxOf(restBottom(), nav, ime))
+                return insets
+            }
+        },
+    )
+}
+
+/** Hardware display top rounded-corner radius in px on API 31+, or null when unavailable. */
+fun View.topCornerRadiusPx(): Int? {
+    if (Build.VERSION.SDK_INT < 31) return null
+    val ins = rootWindowInsets ?: return null
+    return ins.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_LEFT)?.radius
+        ?: ins.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_RIGHT)?.radius
+}

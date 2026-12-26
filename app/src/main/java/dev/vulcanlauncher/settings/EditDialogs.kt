@@ -294,6 +294,7 @@ fun MainActivity.editItem(
         own,
         item.pkg.takeIf { item.isApp },
     ) { e ->
+        var clearedDrawerCustom = false
         if (own.isNotEmpty() && e.icon == own)
             synchronized(repo.customs) {
                     repo.customs
@@ -305,19 +306,21 @@ fun MainActivity.editItem(
                         }
                 }
                 ?.let {
+                    clearedDrawerCustom = true
                     repo.loadApps(listOf(item.pkg))
                     drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
                 }
         e.badge?.let { setBadge(item.appKey, item.pkg, it) }
-        replace(
+        val next =
             item.copy(
                 label = e.label,
                 icon = if (e.icon == own) "" else e.icon,
                 swipe = e.swipe ?: item.swipe,
                 swipeDown = e.swipeDown ?: item.swipeDown,
                 nightIcon = e.nightIcon ?: item.nightIcon,
-            ),
-        )
+            )
+        replace(next)
+        if (clearedDrawerCustom && next == item) render()
     }
 }
 
@@ -390,12 +393,13 @@ private fun MainActivity.pickPackIcon(pkg: String, onPicked: (String) -> Unit) {
         toast(getString(R.string.icon_pack_unreadable))
         return
     }
-    IconGridActivity.onPicked = onPicked
+    val token = IconGridActivity.setPick(onPicked)
     // Its own task, as settings: as a dialog in home's task, the Home gesture faded it out and back in together with
     // home before home was told to close it (#100).
     startActivity(
         Intent(this, IconGridActivity::class.java)
             .putExtra("pack", pkg)
+            .putExtra("pickToken", token)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
     )
 }

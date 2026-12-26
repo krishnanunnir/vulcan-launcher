@@ -33,6 +33,7 @@ import dev.vulcanlauncher.ui.onColor
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.readAsSwitch
 import dev.vulcanlauncher.ui.rounded
+import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tick
 import dev.vulcanlauncher.ui.well
@@ -274,6 +275,25 @@ fun SettingsActivity.segmentedRow(
         }
     }
 
+/**
+ * The one "selected" look for text chips and option keys: a latched key in ink when picked, a plain outline when not,
+ * and a fainter outline (with fainter ink) for an option or a whole row that can't be picked right now.
+ */
+internal fun SettingsActivity.chipFace(selected: Boolean, enabled: Boolean, radius: Float = 12 * dp): Drawable =
+    when {
+        selected && enabled -> rounded(tabFill(), radius)
+        selected -> rounded(m3.surfaceHighest, radius)
+        else -> rounded(0, radius, if (enabled) m3.outline else m3.outlineVariant)
+    }
+
+/** Text colour on a [chipFace]. */
+internal fun SettingsActivity.chipInk(selected: Boolean, enabled: Boolean): Int =
+    when {
+        selected && enabled -> onColor(tabFill())
+        enabled -> m3.onSurface
+        else -> m3.onSurfaceVariant
+    }
+
 /** Lightweight zero-dependency wrapping flow container for Pattern #05 choice chips. */
 private class ChipFlow(context: android.content.Context, private val hGap: Int, private val vGap: Int) :
     ViewGroup(context) {
@@ -356,40 +376,42 @@ fun SettingsActivity.wrappingChipsRow(
         options.forEachIndexed { i, label ->
             val selected = picked?.contains(i) ?: (i == chosen)
             val enabled = enabled && i !in disabled
-            val bg =
-                when {
-                    selected && enabled -> rounded(m3.raised, 12 * dp, m3.on, 2f * dp)
-                    selected -> rounded(m3.surfaceHighest, 12 * dp, m3.outline, dp)
-                    else -> rounded(m3.well, 12 * dp, m3.outlineVariant, dp)
-                }
+            val bg = chipFace(selected, enabled)
+            // A several-of chip always carries its check, invisible until picked, so picking doesn't widen the chip
+            // and reflow the row under the finger.
+            val face: CharSequence =
+                if (picked == null) label
+                else
+                    android.text.SpannableString("✓  $label").apply {
+                        if (!selected)
+                            setSpan(
+                                android.text.style.ForegroundColorSpan(Color.TRANSPARENT),
+                                0,
+                                1,
+                                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                            )
+                    }
             val chip =
-                text(
-                        label,
-                        13.5f,
-                        if (selected && enabled) m3.onSurface else m3.onSurfaceVariant,
-                        medium = selected,
+                text(face, 13.5f, chipInk(selected, enabled), medium = true).apply {
+                    contentDescription = label
+                    gravity = Gravity.CENTER
+                    minimumHeight = (48 * dp).roundToInt()
+                    setPaddingRelative(
+                        (13 * dp).roundToInt(),
+                        (6 * dp).roundToInt(),
+                        (13 * dp).roundToInt(),
+                        (6 * dp).roundToInt(),
                     )
-                    .apply {
-                        gravity = Gravity.CENTER
-                        minimumHeight = (48 * dp).roundToInt()
-                        setPaddingRelative(
-                            (13 * dp).roundToInt(),
-                            (6 * dp).roundToInt(),
-                            (13 * dp).roundToInt(),
-                            (6 * dp).roundToInt(),
-                        )
-                        background = if (enabled) pressable(bg, 12 * dp) else bg
-                        isEnabled = enabled
-                        // An unpicked chip already looks like this, so one greyed out on its own also fades.
-                        if (i in disabled) alpha = 0.38f
-                        radioAccessibility(selected, checkBox = picked != null)
-                        setOnClickListener {
-                            if (enabled) {
-                                tick()
-                                onPick(i)
-                            }
+                    background = if (enabled) pressable(bg, 12 * dp) else bg
+                    isEnabled = enabled
+                    radioAccessibility(selected, checkBox = picked != null)
+                    setOnClickListener {
+                        if (enabled) {
+                            tick()
+                            onPick(i)
                         }
                     }
+                }
             flow.addView(chip)
         }
         addView(flow, LinearLayout.LayoutParams(-1, -2))
@@ -431,37 +453,27 @@ fun SettingsActivity.horizontalChipsRow(
                 setPaddingRelative(hPad, 0, hPad, 0)
                 options.forEachIndexed { i, label ->
                     val selected = i == chosen
-                    val bg =
-                        when {
-                            selected && enabled -> rounded(m3.raised, 12 * dp, m3.on, 2f * dp)
-                            else -> rounded(m3.well, 12 * dp, m3.outlineVariant, dp)
-                        }
+                    val bg = chipFace(selected, enabled)
                     addView(
-                        text(
-                                label,
-                                13.5f,
-                                if (selected && enabled) m3.onSurface else m3.onSurfaceVariant,
-                                medium = selected,
+                        text(label, 13.5f, chipInk(selected, enabled), medium = true).apply {
+                            gravity = Gravity.CENTER
+                            minimumHeight = (48 * dp).roundToInt()
+                            setPaddingRelative(
+                                (12 * dp).roundToInt(),
+                                (6 * dp).roundToInt(),
+                                (12 * dp).roundToInt(),
+                                (6 * dp).roundToInt(),
                             )
-                            .apply {
-                                gravity = Gravity.CENTER
-                                minimumHeight = (48 * dp).roundToInt()
-                                setPaddingRelative(
-                                    (12 * dp).roundToInt(),
-                                    (6 * dp).roundToInt(),
-                                    (12 * dp).roundToInt(),
-                                    (6 * dp).roundToInt(),
-                                )
-                                background = if (enabled) pressable(bg, 12 * dp) else bg
-                                isEnabled = enabled
-                                radioAccessibility(selected)
-                                setOnClickListener {
-                                    if (enabled) {
-                                        tick()
-                                        onPick(i)
-                                    }
+                            background = if (enabled) pressable(bg, 12 * dp) else bg
+                            isEnabled = enabled
+                            radioAccessibility(selected)
+                            setOnClickListener {
+                                if (enabled) {
+                                    tick()
+                                    onPick(i)
                                 }
-                            },
+                            }
+                        },
                         LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) marginStart = (8 * dp).roundToInt() },
                     )
                 }
@@ -512,7 +524,7 @@ fun SettingsActivity.visualCardGrid(
                         val item = rowItems[c]
                         val selected = idx == chosen
                         val cardBg =
-                            if (selected && enabled) rounded(m3.raised, 14 * dp, m3.on, 2 * dp)
+                            if (selected && enabled) rounded(m3.raised, 14 * dp, m3.onSurface, 2f * dp)
                             else rounded(m3.well, 14 * dp, m3.outlineVariant, dp)
                         val card =
                             LinearLayout(context).apply {
@@ -571,7 +583,8 @@ data class VisualRadioItem(val title: String, val summary: String? = null, val d
 
 /**
  * Pattern #14: Normal single-column radio option list where every choice carries a drawn graphic on the right. Ideal
- * for 4–13 visual choices or longer German/Russian option names.
+ * for 4–8 visual choices or longer German/Russian option names; past that, a [visualCardGrid] keeps the sheet on one
+ * screen.
  */
 fun SettingsActivity.visualRadioList(
     items: List<VisualRadioItem>,
@@ -725,6 +738,8 @@ fun VulcanActivity.sheetSlider(
     disabledSummary: String? = null,
     /** A line under the bar, kept across rebuilds of the sheet: the caller sets its text and visibility. */
     note: View? = null,
+    /** The visible title, when the row above already names it ([sameAsHomeSlider]); [title] still labels the bar. */
+    label: CharSequence = title,
     onChange: (Int, TextView) -> Unit,
 ): View {
     val showDisabledNote = !enabled && disabledSummary != null
@@ -770,7 +785,7 @@ fun VulcanActivity.sheetSlider(
             LinearLayout(context).apply {
                 setPaddingRelative(hPad, 0, hPad, 0)
                 addView(
-                    text(title, 15f, if (enabled) m3.onSurface else m3.onSurfaceVariant),
+                    text(label, 15f, if (enabled) m3.onSurface else m3.onSurfaceVariant),
                     LinearLayout.LayoutParams(0, -2, 1f),
                 )
                 if (!showDisabledNote) addView(valView)
@@ -789,6 +804,78 @@ fun VulcanActivity.sheetSlider(
             addView(it)
         }
     }
+}
+
+/**
+ * A size that can follow home's: one chip row named by the setting (Off when [offValue] is given, Same as home screen,
+ * Own size) and a slider for Own size only, so no slider stop has to mean "off" or "follow home". [values] are the
+ * choice's, [homeValue] the one that follows home ("64 dp" in [homeText]). Picking Own size starts at [ownStart], an
+ * index into [values] that is neither of those. [onPick] gets the new index.
+ */
+fun SettingsActivity.sameAsHomeSlider(
+    title: CharSequence,
+    values: List<String>,
+    homeValue: String,
+    initial: Int,
+    ownStart: Int,
+    homeText: String,
+    readout: (Int) -> String,
+    enabled: Boolean = true,
+    disabledSummary: String? = null,
+    note: View? = null,
+    offValue: String? = null,
+    onPick: (Int) -> Unit,
+): View {
+    val homeIdx = values.indexOf(homeValue)
+    val offIdx = offValue?.let(values::indexOf) ?: -1
+    val own = values.indices.filter { it != homeIdx && it != offIdx }
+    var idx = initial
+    var lastOwn = if (initial in own) initial else ownStart
+    // The chips, in order: what each one sets.
+    val modes = listOfNotNull(offIdx.takeIf { it >= 0 }, homeIdx, -1)
+    val names =
+        listOfNotNull(
+            if (offIdx >= 0) getString(R.string.off) else null,
+            getString(R.string.labelSize_home),
+            getString(R.string.size_own),
+        )
+    val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    fun build() {
+        box.removeAllViews()
+        val isOwn = idx in own
+        val footer =
+            when {
+                !enabled && disabledSummary != null -> disabledSummary
+                idx == homeIdx -> homeText
+                else -> null
+            }?.let { text(it, 13f, m3.onSurfaceVariant) }
+        box.addView(
+            wrappingChipsRow(title, names, if (isOwn) modes.lastIndex else modes.indexOf(idx), enabled, footer) { i ->
+                idx = if (modes[i] == -1) lastOwn else modes[i]
+                onPick(idx)
+                build()
+            },
+        )
+        if (isOwn && enabled) {
+            box.addView(
+                sheetSlider(
+                    title,
+                    readout(idx),
+                    own.lastIndex,
+                    own.indexOf(idx).coerceAtLeast(0),
+                    note = note,
+                    label = getString(R.string.size_own),
+                ) { i, valView ->
+                    idx = own[i]
+                    lastOwn = idx
+                    valView.text = readout(idx)
+                    onPick(idx)
+                },
+            )
+        } else note?.let { (it.parent as? ViewGroup)?.removeView(it) }
+    }
+    build()
+    return box
 }
 
 /** Reusable Toggle row inside composite sheets with Switch accessibility and AA-safe disabled copy. */
@@ -953,22 +1040,6 @@ fun SettingsActivity.sheetTabDeck(pages: List<View>, active: Int): FrameLayout =
     }
 
 /**
- * Styles a gated row inside a settings [panel] as a recessed inset well so it keeps the parent card's outer rim and
- * clean visual containment on AMOLED Black and every other theme.
- */
-internal fun SettingsActivity.applyGatedRowStyle(row: View) {
-    val ps = row.paddingStart
-    val pt = row.paddingTop
-    val pe = row.paddingEnd
-    val pb = row.paddingBottom
-    val hInset = (8 * dp).roundToInt()
-    val vInset = (4 * dp).roundToInt()
-    val face = if (m3.housing) well(16 * dp) else rounded(m3.well, 16 * dp, m3.outlineVariant, dp)
-    row.background = android.graphics.drawable.InsetDrawable(face, hInset, vInset, hInset, vInset)
-    row.setPaddingRelative(ps, pt + vInset, pe, pb + vInset)
-}
-
-/**
  * Patterns #08 & #09: Opens a ScrollView-wrapped bottom sheet in thumb reach (landscape & large-font safe). Use
  * [staged] = true (Cancel + OK) for multi-control sheets; [staged] = false (Done) for immediate pickers.
  */
@@ -995,3 +1066,12 @@ fun SettingsActivity.compositeSheet(
     }
     return builder.show()
 }
+
+/** The › at the end of a row that opens another page, so it reads apart from rows that open a sheet. */
+fun SettingsActivity.pageArrow(): View =
+    android.widget.ImageView(this).apply {
+        setImageDrawable(symbol("right", m3.onSurfaceVariant))
+        if (layoutDirection == View.LAYOUT_DIRECTION_RTL) scaleX = -1f
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        layoutParams = android.widget.LinearLayout.LayoutParams((24 * dp).roundToInt(), (24 * dp).roundToInt())
+    }

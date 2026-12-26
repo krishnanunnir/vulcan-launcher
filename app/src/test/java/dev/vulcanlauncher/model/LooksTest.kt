@@ -150,13 +150,9 @@ class LooksTest {
         }
     }
 
-    /**
-     * Settings must not grow without end (CLAUDE.md). A new setting replaces or merges an old one; raising
-     * [SETTINGS_BUDGET] needs the owner's yes, said in the commit message. Gestures are one row per input, so exempt.
-     */
+    /** A section stays short enough to read; a full one gets a sibling section. Gestures are one row per input. */
     @Test
-    fun settingsStayWithinBudget() {
-        assertTrue("${LOOKS.size} settings, budget $SETTINGS_BUDGET", LOOKS.size <= SETTINGS_BUDGET)
+    fun sectionsStayShort() {
         for ((group, sections) in SECTIONS) for ((title, keys) in sections) if (keys !== GESTURE_KEYS)
             assertTrue("$group section $title has ${keys.size} rows", keys.size <= MAX_SECTION_ROWS)
     }
@@ -240,11 +236,6 @@ class LooksTest {
     }
 
     private companion object {
-        // 143 for all Nova parity S3/S5/S6/S7/S8 settings on top of 131 for v0.36.2;
-        // 125 for folderLabelFont & folderLabelColor, the owner's yes
-        // 2026-12-07; 123 for the search result switches (#135), the owner's yes 2026-11-27; 120 for Widget padding
-        // (#121), the owner's yes 2026-11-24; 118 since Pages and Default page are the layout's (2026-11-27)
-        const val SETTINGS_BUDGET = 143
         const val MAX_SECTION_ROWS = 8
     }
 

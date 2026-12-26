@@ -23,7 +23,6 @@ import dev.vulcanlauncher.ui.Palette
 import dev.vulcanlauncher.ui.SURFACE_ROLES
 import dev.vulcanlauncher.ui.blend
 import dev.vulcanlauncher.ui.colorKey
-import dev.vulcanlauncher.ui.contrast
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.lowContrast
 import dev.vulcanlauncher.ui.onColor
@@ -79,6 +78,7 @@ fun SettingsActivity.colorsLink(): View {
         getString(R.string.custom_colors),
         if (day + night == 0) resources.getQuantityString(R.plurals.custom_colors_set, 0, 0)
         else getString(R.string.custom_colors_day_night, day, night),
+        pageArrow(),
     ) {
         showPage(COLORS)
     }
@@ -814,52 +814,90 @@ private fun VulcanActivity.colorSheet(
         update(color, false)
     }
 
-    for (row in swatches()) grid.addView(
-        LinearLayout(this).apply {
-            // Square cells: a circle as wide as its share of the row.
-            for (sc in row) addView(
-                object : android.widget.ImageView(context) {
-                        override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, w)
-                    }
-                    .apply {
-                        scaleType = android.widget.ImageView.ScaleType.CENTER
-                        // Outer ring (shown when picked) around the swatch, inset to leave a gap; swatches close to the
-                        // sheet's own tone keep a hairline.
-                        background =
-                            android.graphics.drawable
-                                .LayerDrawable(
-                                    arrayOf(
-                                        GradientDrawable().apply { shape = GradientDrawable.OVAL },
-                                        GradientDrawable().apply {
-                                            shape = GradientDrawable.OVAL
-                                            setColor(sc)
-                                            if (contrast(sc, m3.surfaceHigh) < 1.6)
-                                                setStroke(dp.toInt(), m3.outlineVariant)
-                                        },
-                                    ),
-                                )
-                                .apply {
-                                    setLayerInset(
-                                        1,
-                                        (5 * dp).toInt(),
-                                        (5 * dp).toInt(),
-                                        (5 * dp).toInt(),
-                                        (5 * dp).toInt(),
-                                    )
-                                }
-                        contentDescription = hex(sc)
-                        setOnClickListener {
-                            follow = false
-                            update((sc and 0xFFFFFF) or (alpha shl 24), false)
+    // Ten colour families (2 rows of 5), then the six shades of the picked one: every swatch in two taps, on one
+    // screen.
+    fun swatch(sc: Int, onTap: () -> Unit) =
+        object : android.widget.ImageView(this) {
+                override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, w)
+            }
+            .apply {
+                scaleType = android.widget.ImageView.ScaleType.CENTER
+                // Outer ring (shown when picked) around the swatch, inset to leave a gap.
+                background =
+                    android.graphics.drawable
+                        .LayerDrawable(
+                            arrayOf(
+                                GradientDrawable().apply { shape = GradientDrawable.OVAL },
+                                GradientDrawable().apply {
+                                    shape = GradientDrawable.OVAL
+                                    setColor(sc)
+                                    // Every swatch keeps a hairline, so white and pale tones still read.
+                                    setStroke(maxOf(1, dp.toInt()), m3.outlineVariant)
+                                },
+                            ),
+                        )
+                        .apply {
+                            val inset = (5 * dp).toInt()
+                            setLayerInset(1, inset, inset, inset, inset)
                         }
-                        rings += this to sc
-                    },
-                LinearLayout.LayoutParams(0, -2, 1f).apply {
-                    setMargins((2 * dp).toInt(), (2 * dp).toInt(), (2 * dp).toInt(), (2 * dp).toInt())
-                },
-            )
+                contentDescription = hex(sc)
+                setOnClickListener { onTap() }
+            }
+    fun cell() =
+        LinearLayout.LayoutParams(0, -2, 1f).apply {
+            setMargins((2 * dp).toInt(), (2 * dp).toInt(), (2 * dp).toInt(), (2 * dp).toInt())
+        }
+    val families = swatches()
+    var family = families.indexOfFirst { f -> f.any { hex(it) == hex(color) } }.coerceAtLeast(0)
+    val familyDots = ArrayList<View>()
+    val shadeRow = LinearLayout(this)
+    lateinit var showFamily: (Int) -> Unit
+    families.chunked(5).forEachIndexed { r, five ->
+        grid.addView(
+            LinearLayout(this).apply {
+                five.forEachIndexed { k, f ->
+                    val index = r * 5 + k
+                    val dot =
+                        swatch(f[3]) {
+                            follow = false
+                            showFamily(index)
+                            update((f[3] and 0xFFFFFF) or (alpha shl 24), false)
+                        }
+                    familyDots += dot
+                    addView(dot, cell())
+                }
+            },
+        )
+    }
+    grid.addView(
+        View(this).apply { setBackgroundColor(m3.outlineVariant) },
+        LinearLayout.LayoutParams(-1, maxOf(1, dp.toInt())).apply {
+            setMargins((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt())
         },
     )
+    grid.addView(shadeRow)
+    showFamily = { f ->
+        family = f
+        familyDots.forEachIndexed { i, v ->
+            ((v.background as android.graphics.drawable.LayerDrawable).getDrawable(0) as GradientDrawable).setStroke(
+                (2 * dp).toInt(),
+                if (i == f) m3.onSurface else 0,
+            )
+            v.isSelected = i == f
+        }
+        rings.clear()
+        shadeRow.removeAllViews()
+        for (sc in families[f]) {
+            val v =
+                swatch(sc) {
+                    follow = false
+                    update((sc and 0xFFFFFF) or (alpha shl 24), false)
+                }
+            rings += v to sc
+            shadeRow.addView(v, cell())
+        }
+    }
+    showFamily(family)
 
     fun LinearLayout.addSliderRow(s: Slider) {
         addView(s.label.apply { setPadding(0, pad / 2, 0, 0) })
@@ -1163,10 +1201,13 @@ fun SettingsActivity.pickTheme(c: Choice, save: (String) -> Unit) {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad / 2, pad / 2, pad / 2, pad / 2)
-            background = if (chosen) rounded(m3.secondaryContainer, 18 * dp) else pressable(null, 18 * dp)
+            // The shared picked-card look: an ink rim, the name in bold (#4).
+            background =
+                if (chosen) rounded(m3.raised, 18 * dp, m3.onSurface, 2f * dp)
+                else pressable(rounded(0, 18 * dp, m3.outlineVariant), 18 * dp)
             addView(picture)
             addView(
-                text((if (chosen) "✓  " else "") + getString(title), 14f).apply {
+                text(getString(title), 14f, medium = chosen).apply {
                     setPaddingRelative(pad / 3, pad / 2, 0, pad / 3)
                 },
             )

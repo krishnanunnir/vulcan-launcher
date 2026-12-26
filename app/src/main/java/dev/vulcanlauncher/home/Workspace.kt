@@ -76,7 +76,7 @@ fun snapDuration(dist: Int, width: Int, velocity: Float, minFlingV: Float, minSn
     val half = width / 2f
     val ratio = minOf(1f, dist / width.toFloat())
     val distance = half + half * sin((ratio - 0.5f) * 0.3f * Math.PI.toFloat() / 2)
-    return 4 * (1000 * distance / maxOf(minSnapV, abs(velocity))).roundToInt().toLong()
+    return (4 * (1000 * distance / maxOf(minSnapV, abs(velocity))).roundToInt().toLong()).coerceAtMost(750L)
 }
 
 /** Launcher3's SCROLL curve: quintic ease-out, so a snapped page lands softly. */
@@ -448,13 +448,12 @@ class Workspace(context: Context) : ViewGroup(context) {
         tracker?.computeCurrentVelocity(1000)
         val dx = pointer.x - downX
         val last = childCount - 1
-        // A touch taken away (CANCEL: the system drag starting, a parent stepping in) settles the page but is no
-        // gesture (#129).
+        // A touch taken away (CANCEL: the system drag starting, a parent stepping in) settles the page without
+        // applying fling velocity and is no gesture (#129).
         val up = ev.actionMasked == MotionEvent.ACTION_UP
-        val trackedVx = tracker?.xVelocity ?: 0f
+        val trackedVx = if (up) tracker?.xVelocity ?: 0f else 0f
         val unseen = pointer.x - lastMoveX
-        val vx =
-            if (up) releaseVelocity(trackedVx, flingV, unseen, ev.eventTime - lastMoveTime, pageSlop) else trackedVx
+        val vx = if (up) releaseVelocity(trackedVx, flingV, unseen, ev.eventTime - lastMoveTime, pageSlop) else 0f
         val w = maxOf(1, width).toFloat()
         home.cancelLater(hold)
         if (!up && wraps && mode == HORIZONTAL && scrollX !in 0..last * width) snapTo(fromPage)

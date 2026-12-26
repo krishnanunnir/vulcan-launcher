@@ -13,9 +13,13 @@ import android.os.UserHandle
 import android.os.UserManager
 import dev.vulcanlauncher.icons.AppCache
 import dev.vulcanlauncher.icons.HARDWARE_ICONS
+import dev.vulcanlauncher.icons.IconImage
 import dev.vulcanlauncher.icons.Icons
-import dev.vulcanlauncher.icons.appIconTarget
+import dev.vulcanlauncher.icons.clearParsedPacks
+import dev.vulcanlauncher.icons.clearProfileCaches
+import dev.vulcanlauncher.icons.customIconTarget
 import dev.vulcanlauncher.icons.olderIcon
+import dev.vulcanlauncher.icons.themeParkOverlayDigest
 import dev.vulcanlauncher.icons.today
 import org.json.JSONObject
 
@@ -153,14 +157,17 @@ private const val ICON_LOG = "VulcanIcons"
 /** The `data` keys that are model inputs, so writing one moves [AppRepo.version] on: hidden apps, custom edits. */
 internal val MODEL_KEYS = setOf("hidden", "custom")
 
-/** The packages of the apps in [customs] whose custom icon, day or night, shows one of [pkgs]' icons. */
+/**
+ * The packages of the apps in [customs] whose custom icon, day or night, depends on one of [pkgs] (`app:` or `pack:`).
+ */
 internal fun drawnFrom(customs: org.json.JSONObject, pkgs: Set<String>): Set<String> =
     customs
         .keys()
         .asSequence()
         .filter { k ->
             val c = customs.optJSONObject(k)
-            c != null && (appIconTarget(c.optString("icon")) in pkgs || appIconTarget(c.optString("night")) in pkgs)
+            c != null &&
+                (customIconTarget(c.optString("icon")) in pkgs || customIconTarget(c.optString("night")) in pkgs)
         }
         .map { it.substringBefore('/') }
         .toSet()
@@ -220,19 +227,82 @@ class AppRepo(
 
     /**
      * New settings: [icons] draws from now on. Follow with [loadApps]. Only a change that shapes icons
-     * ([Icons.signature]) drops the ones held: any other setting keeps them, so home isn't drawn from disk again
-     * (#100).
+     * ([Icons.signature], system [Icons.uiNight], or [force] after an OEM theme event) drops the ones held: any other
+     * setting keeps them, so home isn't drawn from disk again (#100, #270).
      */
-    fun restyle(icons: Icons) =
-        synchronized(this) {
-            val same = ::icons.isInitialized && this.icons.signature == icons.signature
-            this.icons = icons
-            if (same) return@synchronized
-            appCache = AppCache(context, icons.signature)
-            generation++
-            restyled = true
-            changed()
+    fun restyle(icons: Icons, force: Boolean = false) {
+        val clearUiCaches =
+            synchronized(this) {
+                val first = !::icons.isInitialized
+                val same =
+                    !force && !first && this.icons.signature == icons.signature && this.icons.uiNight == icons.uiNight
+                this.icons = icons
+                if (same) return
+                appCache = AppCache(context, icons.signature)
+                shortcutFaces.clear()
+                generation++
+                restyled = true
+                changed()
+                !first
+            }
+        if (clearUiCaches) {
+            clearParsedPacks()
+            if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+                IconImage.clearShadows()
+                clearProfileCaches()
+            } else {
+                ui.post {
+                    IconImage.clearShadows()
+                    clearProfileCaches()
+                }
+            }
         }
+        if (icons.samsungThemePark) {
+            maintenanceLoader.execute {
+                if (!destroyed) lastThemeParkDigest = themeParkOverlayDigest()
+            }
+        } else {
+            lastThemeParkDigest = null
+        }
+    }
+
+    /** Last seen digest of Samsung Theme Park's `/data/overlays/themepark/` files, checked off-thread on resume. */
+    @Volatile private var lastThemeParkDigest: String? = null
+
+    /**
+     * Checks off the UI thread whether Samsung Theme Park updated any PNG in `/data/overlays/themepark/icons/` in place
+     * (even without changing `current_sec_appicon_theme_package` or sending a broadcast, #270).
+     */
+    fun checkThemeParkChanged(onChanged: () -> Unit) {
+        if (destroyed || !::icons.isInitialized || !icons.samsungThemePark) return
+        maintenanceLoader.execute {
+            if (destroyed) return@execute
+            val fresh = themeParkOverlayDigest()
+            val prev = lastThemeParkDigest
+            lastThemeParkDigest = fresh
+            if (prev != null && fresh != prev) ui.post { if (!destroyed) onChanged() }
+        }
+    }
+
+    /** Drops all cached icons from RAM and disk (used for opaque OEM theme broadcasts and manual restart, #270). */
+    fun clearDiskIcons() {
+        synchronized(this) {
+            generation++
+            iconCache.evictAll()
+            shortcutFaces.clear()
+        }
+        if (::appCache.isInitialized) appCache.clearIcons()
+        clearParsedPacks()
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            IconImage.clearShadows()
+            clearProfileCaches()
+        } else {
+            ui.post {
+                IconImage.clearShadows()
+                clearProfileCaches()
+            }
+        }
+    }
 
     /** Device RAM tier and cache retention ceilings, queried once at startup. */
     val memoryBudget: MemoryBudget = runCatching {
@@ -287,11 +357,12 @@ class AppRepo(
         }
 
     private fun invalidatePackages(packages: Set<String>) {
-        // An app showing another's icon ("app:" custom icon) changes with that app.
+        // An app showing another app's icon ("app:") or a secondary icon pack's icon ("pack:") changes with it.
         val all = packages + synchronized(customs) { drawnFrom(customs, packages) }
         synchronized(this) {
             generation++
             iconCache.snapshot().keys.filter { it.substringBefore('/') in all }.forEach(iconCache::remove)
+            shortcutFaces.keys.removeAll { it.substringAfter('/').substringBefore('/') in packages }
         }
         appCache.forget(all)
         icons.forgetApps(packages)
@@ -299,8 +370,11 @@ class AppRepo(
     }
 
     /** The launcher activities of [pkg] in profile [user]. */
-    fun activities(pkg: String, user: UserHandle) =
-        launcherApps.getActivityList(pkg, user).map { App(it, serial(user), appCache::label) }
+    fun activities(pkg: String, user: UserHandle) = runCatching {
+        launcherApps.getActivityList(pkg, user)
+    }
+        .getOrDefault(emptyList())
+        .map { App(it, serial(user), appCache::label) }
 
     /** The packages whose icon shows today's date: their own, or the icon pack's. */
     val datedPackages
@@ -472,16 +546,19 @@ class AppRepo(
                 .onFailure { _ -> it.cancel(false) }
                 .getOrNull()
         }
-        val profiles = pre?.profiles ?: launcherApps.profiles
+        val profiles =
+            pre?.profiles ?: runCatching { launcherApps.profiles }.getOrElse { listOf(Process.myUserHandle()) }
         spaces.load(profiles)
-        // A locked Private Space shows none of its apps, anywhere.
+        // A locked Private Space (and any unidentifiable Android 15+ profile) shows none of its apps, anywhere.
         val loaded =
             profiles
-                .filter { it != spaces.privateUser || !spaces.privateLocked }
+                .filter { spaces.kind(it) != Profile.UNKNOWN && (it != spaces.privateUser || !spaces.privateLocked) }
                 .flatMap { user ->
                     val pair = pre?.byProfile?.get(user)
                     val s = pair?.first ?: serial(user)
-                    val list = pair?.second ?: launcherApps.getActivityList(null, user)
+                    val list =
+                        pair?.second
+                            ?: runCatching { launcherApps.getActivityList(null, user) }.getOrDefault(emptyList())
                     list.map { App(it, s, appCache::label) }
                 } // one binder call per profile, not per app
                 .filter { it.pkg != context.packageName }
@@ -585,23 +662,21 @@ class AppRepo(
     private fun rebindStoredData(appeared: Set<String>) {
         val groups = store.groups()
         val (nextGroups, groupsChanged) = rebindGroups(groups, ::resolveKey)
-        if (groupsChanged) store.edit { data.putString("groups", groupsToJson(nextGroups)) }
         val hiddenResolve: (String) -> String? = { k -> resolveKey(k)?.takeIf { it == k || it in appeared } }
+        val listUpdates = LinkedHashMap<String, List<String>>()
         for (listKey in listOf("hidden", "favourites", "drawerOrder")) {
             val current = store.strings(listKey).toList()
             val (next, changed) = rebindKeys(current, if (listKey == "hidden") hiddenResolve else ::resolveKey)
-            if (changed) store.putStrings(listKey, next)
+            if (changed) listUpdates[listKey] = next
         }
         val customKeys = customs.keys().asSequence().toSet()
         val customMoves = rebindKeyMap(customKeys, ::resolveKey)
-        if (customMoves.isNotEmpty()) {
-            val nextCustom = JSONObject(customs.toString())
-            for ((oldKey, newKey) in customMoves) {
-                nextCustom.put(newKey, nextCustom.remove(oldKey))
-            }
-            customs = nextCustom
-            store.putObj("custom", nextCustom)
-        }
+        val nextCustom =
+            if (customMoves.isNotEmpty()) {
+                JSONObject(customs.toString()).also { o ->
+                    for ((oldKey, newKey) in customMoves) o.put(newKey, o.remove(oldKey))
+                }
+            } else null
         val launches = store.launches()
         val launchKeys = launches.keys().asSequence().toSet()
         var launchesChanged = false
@@ -613,7 +688,39 @@ class AppRepo(
             if (count > 0) launches.put(r, launches.optInt(r) + count)
             launchesChanged = true
         }
-        if (launchesChanged) store.saveLaunches(launches)
+        val unsuggested = store.unsuggested().toList()
+        val (nextUnsuggested, unsuggestedChanged) = rebindKeys(unsuggested, ::resolveKey)
+        val nowPinned = dev.vulcanlauncher.home.csv(store.data.getString(dev.vulcanlauncher.home.NOW_PINNED, null))
+        val (nextNowPinned, nowPinnedChanged) = rebindKeys(nowPinned, ::resolveKey)
+        val nowCustomRaw = store.data.getString(dev.vulcanlauncher.home.NOW_CUSTOM, null)
+        val nextNowCustom = nowCustomRaw?.let { raw ->
+            runCatching {
+                val cards = itemsFromJson(raw)
+                val (rebound, changed) = rebindItems(cards, ::resolveKey)
+                if (changed) itemsToJson(rebound) else null
+            }
+                .getOrNull()
+        }
+        if (
+            !groupsChanged &&
+                listUpdates.isEmpty() &&
+                nextCustom == null &&
+                !launchesChanged &&
+                !unsuggestedChanged &&
+                !nowPinnedChanged &&
+                nextNowCustom == null
+        )
+            return
+        if (nextCustom != null) customs = nextCustom
+        store.edit {
+            if (groupsChanged) data.putString("groups", groupsToJson(nextGroups))
+            listUpdates.forEach { (k, v) -> data.putString(k, org.json.JSONArray(v).toString()) }
+            if (nextCustom != null) data.putString("custom", nextCustom.toString())
+            if (launchesChanged) usage.putString("launches", launches.toString())
+            if (unsuggestedChanged) usage.putStringSet("unsuggested", nextUnsuggested.toSet())
+            if (nowPinnedChanged) data.putString(dev.vulcanlauncher.home.NOW_PINNED, nextNowPinned.joinToString(","))
+            if (nextNowCustom != null) data.putString(dev.vulcanlauncher.home.NOW_CUSTOM, nextNowCustom)
+        }
     }
 
     /**

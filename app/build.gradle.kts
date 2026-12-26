@@ -342,8 +342,8 @@ android {
         applicationId = "dev.vulcanlauncher"
         minSdk = 26
         targetSdk = 36
-        versionCode = 42
-        versionName = "0.37.2"
+        versionCode = 43
+        versionName = "0.37.3"
         // On-device gesture check (app/src/androidTest); a plain Instrumentation, no test libraries.
         testInstrumentationRunner = "dev.vulcanlauncher.DeviceCheck"
     }
@@ -437,3 +437,34 @@ tasks.withType<Test>().configureEach {
     inputs.dir("src/main/res")
     inputs.dir("src/main/java") // LooksTest.everyKeyReadExists reads the setting keys the sources use
 }
+
+// Release APKs carry META-INF/version-control-info.textproto, which AGP omits in a git worktree (.git is a file there):
+// the APK then fails F-Droid's reproducible-build verification (docs/BUILDING.md).
+val inGitWorktree = rootProject.file(".git").isFile
+tasks
+    .matching {
+        it.name.startsWith("package") && (it.name.endsWith("Release") || it.name.endsWith("ReleaseBundle"))
+    }
+    .configureEach {
+        doFirst {
+            if (inGitWorktree) {
+                throw GradleException("Build release APKs/AABs from a normal git clone, not a git worktree")
+            }
+        }
+    }
+
+// Gradle uninstalls the app after connectedAndroidTest, which wipes a personal phone's home screen.
+// Run on-device tests via tools/check.sh (am instrument) or pass -PvulcanDisposable=true on a throwaway emulator.
+val disposableDevice = providers.gradleProperty("vulcanDisposable").orNull == "true"
+tasks
+    .matching { it.name.startsWith("connected") && it.name.endsWith("AndroidTest") }
+    .configureEach {
+        doFirst {
+            if (!disposableDevice) {
+                throw GradleException(
+                    "connectedAndroidTest uninstalls Vulcan and wipes home screen data. Use tools/check.sh on an " +
+                        "emulator, or pass -PvulcanDisposable=true on a throwaway device.",
+                )
+            }
+        }
+    }

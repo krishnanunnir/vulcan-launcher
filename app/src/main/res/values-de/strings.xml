@@ -174,6 +174,10 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="icon_from_gallery">Bild aus der Galerie</string>
     <string name="icon_from_pack">Aus %1$s</string>
     <string name="icon_pack_unreadable">"Dieses Symbolpaket kann nicht gelesen werden"</string>
+    <string name="apply_icon_pack">Symbolpaket anwenden</string>
+    <string name="apply_icon_pack_confirm">%1$s für App-Symbole in Vulcan verwenden?</string>
+    <string name="icon_pack_applied">%1$s angewendet</string>
+    <string name="copy_diagnostics">Diagnosedaten kopieren</string>
     <string name="import_">Importieren</string>
     <string name="import_failed">Import fehlgeschlagen: %1$s</string>
     <string name="indicator_dots">Punkte</string>
@@ -284,6 +288,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="resize">Größe ändern</string>
     <string name="resize_current">%1$s (aktuell)</string>
     <string name="restart">Launcher neu starten</string>
+    <string name="restart_info">Lädt den Startbildschirm neu und aktualisiert zwischengespeicherte Symbole</string>
     <string name="restore_failed">Wiederherstellung fehlgeschlagen: %1$s</string>
     <string name="save">Speichern</string>
     <string name="search">Suchen</string>
@@ -299,7 +304,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="search_list">Suchen</string>
     <string name="search_web_for">„%1$s“ suchen</string>
     <string name="set_accent">Theme-Farbe</string>
-    <string name="set_autoAdd">Symbole neuer Apps zum Startbildschirm hinzufügen</string>
+    <string name="set_autoAdd">Neue Apps zum Startbildschirm hinzufügen</string>
     <string name="set_autogen">"Symbole themen, die nicht im Symbolpaket enthalten sind"</string>
     <string name="set_badgeColor">Farbe</string>
     <string name="set_badgePos">Position</string>
@@ -347,7 +352,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="set_folderSwipe">Zum Öffnen wischen</string>
     <string name="set_folderSwipe_info">Tippen startet das erste Element</string>
     <string name="set_folderWindow">Fensterstil</string>
-    <string name="set_fillFromBottom">Von unten füllen</string>
+    <string name="set_fillFromBottom">Position von Tabs &amp; Liste</string>
     <string name="set_fillFromBottom_info">Apps und Tabs beginnen unten am Bildschirm, unter dem Daumen</string>
     <string name="set_foldersFirst">Ordner zuerst</string>
     <string name="set_frequent">Zeile häufig genutzter Apps</string>
@@ -406,7 +411,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="set_statusBar">Statusleiste</string>
     <string name="set_subgrid">Unterraster-Positionierung</string>
     <string name="set_subgrid_info">Halbe Zellschritte</string>
-    <string name="set_swipeIndicator">Wisch-Indikatorpfeil über dem Dock</string>
+    <string name="set_swipeIndicator">Wischpfeil nach oben über dem Dock</string>
     <string name="set_undoBar">Rückgängig-Leiste nach dem Entfernen eines Elements anzeigen</string>
     <string name="set_wallpaperScroll">Hintergrundbild mitscrollen</string>
     <string name="set_webSearch">Websuche in der Übersicht anbieten</string>
@@ -476,6 +481,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="set_drawerSearch">Suchleiste</string>
     <string name="drawerSearch_style">Wo der Stil sie platziert</string>
     <string name="labelSize_home">Wie Startbildschirm</string>
+    <string name="size_own">Eigene Größe</string>
     <string name="action_torch">Taschenlampe ein/aus</string>
     <string name="no_flashlight">Taschenlampe gerade nicht verfügbar</string>
     <string name="name">Name</string>
@@ -749,7 +755,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="folders_in_grid">Ordner im Raster</string>
     <string name="folders_none">Noch keine vorhanden</string>
     <string name="folders_sorted">Zusammen mit Apps sortiert</string>
-    <string name="group_drawer_folders">Ordner</string>
+    <string name="group_drawer_folders">Ordner in der App-Übersicht</string>
     <string name="group_tabs">Tabs</string>
     <string name="names_and_more">%1$s und %2$d weitere</string>
     <string name="no_app_shortcuts">%1$s hat keine App-Verknüpfungen</string>
@@ -785,13 +791,14 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="folderbg_icon">Wie bei den App-Symbolen</string>
     <string name="set_badgeShape">Form</string>
     <string name="badges_off_unused">Wird nicht verwendet, solange Benachrichtigungs-Badges deaktiviert sind</string>
+    <string name="badges_pick_style">Wähle einen Stil, um Position, Form, Größe und Farbe festzulegen</string>
     <string name="choose_hidden_apps">Versteckte Apps auswählen</string>
     <string name="default_home_is">Vulcan ist als Standard-Start-App festgelegt</string>
     <string name="default_page_one">Füge eine weitere Seite hinzu, um die Standardseite auswählen zu können</string>
     <string name="tab_private_fixed">Immer nach dem Tab „Alle Apps“</string>
     <string name="work_paused">Arbeitsprofil pausiert</string>
     <string name="work_resumed">Arbeitsprofil aktiviert</string>
-    <string name="glanceStyle_theme">Groß im Appliance-Theme, bei anderen Themes nur das Datum</string>
+    <string name="glanceStyle_theme">Aus dem Theme</string>
     <plurals name="restore_missing">
         <item quantity="one">%1$d Symbol wurde ausgelassen: Die zugehörige App ist nicht installiert. Stelle die Sicherung erneut wieder her, sobald sie installiert ist.</item>
         <item quantity="other">%1$d Symbole wurden ausgelassen: Die zugehörigen Apps sind nicht installiert. Stelle die Sicherung erneut wieder her, sobald sie installiert sind.</item>
@@ -856,7 +863,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="indicator_none_info">Zeile der Seitenanzeige ausblenden</string>
     <string name="indicator_plain_info">Gleich große Punkte; die aktuelle Seite wird hervorgehoben</string>
     <string name="indicator_signal_info">Der Punkt der aktuellen Seite wird in der Signalfarbe hervorgehoben</string>
-    <string name="indicator_tap_preview">Tippe auf die Vorschau, um durch die Seiten zu blättern · Seite %1$d von 3</string>
+    <string name="indicator_tap_preview">Tippe auf die Vorschau, um durch die Seiten zu blättern · Seite %1$d von %2$d</string>
     <string name="pages_default_summary">Seite %1$d von %2$d</string>
     <string name="sec_dock_behavior">Verhalten</string>
     <string name="sec_pages_scrolling">Seiten und Scrollen</string>
@@ -884,7 +891,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="sec_drawer_appearance">Aussehen und Layout</string>
     <string name="sec_drawer_browsing">Navigation und Sortierung</string>
     <string name="sec_drawer_groups">Gruppen und Apps</string>
-    <string name="sheet_drawer_grid">Raster und Symbole</string>
     <string name="sheet_drawer_search">Suche in der App-Übersicht</string>
     <string name="sheet_drawer_style">Stil und Transparenz der App-Übersicht</string>
     <string name="folder_clip_info">Vorschau-Symbole auf die Form des Ordners zuschneiden</string>
@@ -943,6 +949,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="gesture_swiperight_short">Nach rechts wischen</string>
     <string name="gesture_swiperight_sub">Von der ersten Seite</string>
     <string name="sec_pinch_rotate">Zoomen und Drehen</string>
+    <string name="sec_preview">Vorschau</string>
     <string name="sec_swipes">Wischgesten</string>
     <string name="sec_taps">Tippen</string>
     <string name="badges_numeric_short">Numerisch</string>
@@ -950,18 +957,14 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="badge_sample_messages">Nachrichten</string>
     <string name="badge_sample_mail">E-Mail</string>
     <string name="badge_sample_calendar">Kalender</string>
-    <string name="badges_preview_off">Benachrichtigungs-Badges sind deaktiviert – App-Symbole bleiben ohne Markierungen</string>
     <string name="badges_preview_dynamic">Zeigt das Benachrichtigungsbild, sofern verfügbar; andernfalls wird eine Farbe verwendet</string>
     <string name="badges_perm_title">Zugriff auf Benachrichtigungen erforderlich</string>
     <string name="badges_perm_info">Erlaube Vulcan, die Anzahl ungelesener Benachrichtigungen für Badges abzurufen</string>
     <string name="icon_first_app">Symbol der ersten App</string>
-    <string name="iconPack_active_tag">Aktiv</string>
     <string name="iconPack_autogen_short">Übrige automatisch gestalten</string>
     <string name="iconPack_autogen_title">Nicht enthaltene Symbole gestalten</string>
     <string name="iconPack_autogen_info">Gestaltet die Symbole von Apps, die in diesem Paket nicht enthalten sind</string>
     <string name="iconPack_autogen_unused">Wird nur verwendet, wenn ein benutzerdefiniertes Icon-Paket ausgewählt ist</string>
-    <string name="iconPack_builtin_tag">Integriert</string>
-    <string name="iconPack_installed_tag">Installiert</string>
     <string name="iconPack_none_installed">Installiere ein Icon-Paket aus deinem App-Store. Es erscheint dann hier.</string>
     <string name="iconPack_system_info">Integrierte Android-App-Symbole</string>
     <string name="iconPack_themed">Thematische Symbole</string>
@@ -981,7 +984,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="night_schedule_unused">Die Zeitangaben für Beginn und Ende werden nur verwendet, wenn der Nachtmodus auf „Zeitplan“ eingestellt ist.</string>
     <string name="night_sun_note">Der ungefähre Standort des Geräts wird verwendet, um die lokalen Sonnenuntergangs- und Sonnenaufgangszeiten zu bestimmen.</string>
     <string name="sec_colors_night">Farben und Nachtmodus</string>
-    <string name="sec_motion_blur">Bewegung und Unschärfe</string>
+    <string name="sec_motion_blur">Bewegung, Unschärfe &amp; Haptik</string>
     <string name="launchAnim_system_info">Standardmäßige Android-App-Startanimation</string>
     <string name="launchAnim_zoom_info">Vergrößert sich ausgehend vom angetippten App-Symbol</string>
     <string name="launchAnim_reveal_info">Kreisförmiger Übergang, der sich vom App-Symbol aus ausbreitet</string>
@@ -1023,7 +1026,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="set_rememberPosition_info">Die App-Übersicht beim erneuten Öffnen mit dem zuletzt verwendeten Tab und der vorherigen Scrollposition öffnen</string>
     <string name="set_closeAfterLaunch_info">Nach dem Öffnen einer App zum Startbildschirm zurückkehren</string>
     <string name="labels_off_unused">Wird nicht verwendet, wenn Beschriftungen deaktiviert sind</string>
-    <string name="color_follows_theme">Folgt dem Design</string>
+    <string name="color_follows_theme">Aus dem Design</string>
     <string name="stepper_decrease">%1$s verringern</string>
     <string name="stepper_increase">%1$s erhöhen</string>
     <string name="widgets_no_match">Keine passenden Widgets</string>
@@ -1036,9 +1039,14 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="search_bar_restore">Vulcan-Suche wiederherstellen</string>
     <string name="search_bar_home_menu">Startbildschirm-Menü</string>
     <string name="color_opacity">Deckkraft</string>
-    <string name="fillFromBottom_off">Aus</string>
-    <string name="fillFromBottom_controls">Tabs unten, Liste von oben nach unten</string>
-    <string name="fillFromBottom_on">Tabs unten, Liste von unten nach oben</string>
+    <string name="fillFromBottom_off">Alles oben</string>
+    <string name="fillFromBottom_controls">Tabs unten</string>
+    <string name="fillFromBottom_on">Alles unten</string>
+    <string name="fillFromBottom_off_info">Die Tableiste und die ersten Apps stehen oben in der App-Übersicht</string>
+    <string name="fillFromBottom_controls_info">Die Tableiste rückt unter den Daumen, die Apps beginnen weiter oben</string>
+    <string name="fillFromBottom_on_info">Die Tableiste und die Apps stehen unten unter dem Daumen, die Apps füllen nach oben</string>
+    <string name="glanceStyle_now_clock">Jetzt große Uhr</string>
+    <string name="glanceStyle_now_date">Jetzt Datum</string>
     <string name="set_defaultDockPage">Standardseite des Docks</string>
     <string name="action_private">Privater Bereich</string>
     <string name="private_not_set_up">Der private Bereich ist auf diesem Gerät nicht eingerichtet</string>
@@ -1203,6 +1211,8 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="search_logo_vulcan">Vulcan</string>
     <string name="search_buttons">Schaltflächen</string>
     <string name="search_buttons_info">Du kannst bis zu zwei Schaltflächen am Ende der Suchleiste hinzufügen; ihre Reihenfolge entspricht der Reihenfolge, in der du sie auswählst</string>
+    <string name="search_tab_place">Position &amp; Form</string>
+    <string name="search_tab_inside">Logo &amp; Tasten</string>
     <string name="search_maps_any">Karten-App</string>
     <string name="search_video_any">Video-App</string>
     <string name="set_searchIcons">Symbole der Suchleiste</string>

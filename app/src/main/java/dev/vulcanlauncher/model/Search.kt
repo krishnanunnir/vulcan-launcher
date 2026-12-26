@@ -19,7 +19,7 @@ fun searchForm(s: String): String {
         }
         if (clean) {
             if (c in 'a'..'z' || c in '0'..'9') continue
-            if (c == ' ' && i > 0 && i < len - 1) continue
+            if (c == ' ' && i > 0 && i < len - 1 && s[i - 1] != ' ') continue
             clean = false
         }
     }
@@ -31,7 +31,7 @@ fun searchForm(s: String): String {
             when {
                 c in 'a'..'z' || c in '0'..'9' -> sb.append(c)
                 c in 'A'..'Z' -> sb.append((c.code + 32).toChar())
-                c == ' ' || c in '\t'..'\r' -> sb.append(c)
+                c == ' ' || c in '\t'..'\r' -> if (sb.isNotEmpty() && sb[sb.length - 1] != ' ') sb.append(' ')
             }
         }
         return trimWhitespace(sb)
@@ -44,14 +44,14 @@ fun searchForm(s: String): String {
         val n = Character.charCount(cp)
         val type = Character.getType(cp)
         if (type != Character.NON_SPACING_MARK.toInt()) {
-            if (
+            when {
                 Character.isLetterOrDigit(cp) ||
                     type == Character.LETTER_NUMBER.toInt() ||
-                    type == Character.OTHER_NUMBER.toInt() ||
-                    cp == ' '.code ||
-                    cp in '\t'.code..'\r'.code
-            ) {
-                sb.appendCodePoint(cp)
+                    type == Character.OTHER_NUMBER.toInt() -> sb.appendCodePoint(cp)
+                cp == ' '.code ||
+                    cp in '\t'.code..'\r'.code ||
+                    type == Character.SPACE_SEPARATOR.toInt() ||
+                    Character.isWhitespace(cp) -> if (sb.isNotEmpty() && sb[sb.length - 1] != ' ') sb.append(' ')
             }
         }
         i += n
@@ -89,18 +89,7 @@ internal fun matchNormalized(l: String, s: String, sHasSpace: Boolean = s.any(::
         }
     }
     if (l.contains(s)) return 3
-    if (sLen >= 2 && !sHasSpace) {
-        var matched = 0
-        var i = 0
-        while (i < lLen && matched < sLen) {
-            while (i < lLen && isSpace(l[i])) i++
-            if (i >= lLen) break
-            if (l[i] != s[matched]) break
-            matched++
-            while (i < lLen && !isSpace(l[i])) i++
-        }
-        if (matched == sLen) return 2
-    }
+    if (sLen >= 2 && !sHasSpace && matchWordAcronym(l, s)) return 2
     if (sLen >= 4) {
         val max = if (sLen >= 7) 2 else 1
         var i = 0
@@ -126,11 +115,55 @@ fun matchScore(label: String, q: String): Int {
 }
 
 /**
- * Search's own order, the one deliberate exception to the drawer's (DrawerOrder.kt): the entries of [ordered] (the
- * drawer's order) whose [normalizedLabel] matches [s] (both in [searchForm]), best match first; equal matches keep the
- * drawer's order.
+ * Matches multi-word acronym runs from the first word: each consecutive word contributes one or more prefix characters
+ * ("gm" → "google maps", "pla" → "pro launcher", "gma" → "google maps"), requiring at least two words to participate.
  */
-internal fun <T> searchOrderNormalized(ordered: List<T>, normalizedLabel: (T) -> String, s: String): List<T> {
+private fun matchWordAcronym(l: String, s: String): Boolean {
+    val lLen = l.length
+    val sLen = s.length
+    // Collect word start/end spans (at most 16 words to stay allocation-minimal and bounded).
+    val starts = IntArray(16)
+    val ends = IntArray(16)
+    var words = 0
+    var i = 0
+    while (i < lLen && words < 16) {
+        while (i < lLen && isSpace(l[i])) i++
+        if (i >= lLen) break
+        val st = i
+        while (i < lLen && !isSpace(l[i])) i++
+        starts[words] = st
+        ends[words] = i
+        words++
+    }
+    if (words < 2) return false
+    fun search(wIdx: Int, qIdx: Int, used: Int): Boolean {
+        if (qIdx == sLen) return used >= 2
+        if (wIdx >= words) return false
+        val st = starts[wIdx]
+        val wLen = ends[wIdx] - st
+        val maxTake = minOf(wLen, sLen - qIdx)
+        // Consume 1..maxTake matching prefix characters of this word and advance to the next word.
+        var k = 0
+        while (k < maxTake && l[st + k] == s[qIdx + k]) {
+            k++
+            if (search(wIdx + 1, qIdx + k, used + 1)) return true
+        }
+        return false
+    }
+    return search(0, 0, 0)
+}
+
+/**
+ * Search's own order, the one deliberate exception to the drawer's (DrawerOrder.kt): the entries of [ordered] (the
+ * drawer's order) whose [normalizedLabel] matches [s] (both in [searchForm]), best match first; within each tier,
+ * higher [tieBreak] (e.g. launch count) comes first when provided, otherwise keeping the drawer's order.
+ */
+internal fun <T> searchOrderNormalized(
+    ordered: List<T>,
+    normalizedLabel: (T) -> String,
+    s: String,
+    tieBreak: ((T) -> Int)? = null,
+): List<T> {
     if (s.isEmpty()) return emptyList()
     val hasSpace = s.any(::isSpace)
     val b5 = ArrayList<T>()
@@ -149,6 +182,14 @@ internal fun <T> searchOrderNormalized(ordered: List<T>, normalizedLabel: (T) ->
     }
     val total = b5.size + b4.size + b3.size + b2.size + b1.size
     if (total == 0) return emptyList()
+    if (tieBreak != null) {
+        val cmp = compareByDescending(tieBreak)
+        if (b5.size > 1) b5.sortWith(cmp)
+        if (b4.size > 1) b4.sortWith(cmp)
+        if (b3.size > 1) b3.sortWith(cmp)
+        if (b2.size > 1) b2.sortWith(cmp)
+        if (b1.size > 1) b1.sortWith(cmp)
+    }
     return ArrayList<T>(total).apply {
         addAll(b5)
         addAll(b4)
@@ -228,14 +269,47 @@ private fun nearPrefixRange(src: String, start: Int, end: Int, s: String, max: I
     return false
 }
 
+private val NUMBER_TOKEN_RE = Regex("\\d+(?:[.,]\\d+)*")
+
+/**
+ * Normalizes a numeric token's decimal/thousands separators for [calc] and [convert]: supports US (`1,000`, `1,234.5`),
+ * Indian (`1,00,000`) and European (`1,5`, `1.234,5`) formats while keeping `1,5` as `1.5`.
+ */
+internal fun normalizeNumberToken(token: String): String {
+    val lastComma = token.lastIndexOf(',')
+    val lastDot = token.lastIndexOf('.')
+    return when {
+        lastComma >= 0 && lastDot >= 0 ->
+            if (lastComma > lastDot) token.replace(".", "").replace(',', '.') else token.replace(",", "")
+        lastComma >= 0 -> {
+            val commaCount = token.count { it == ',' }
+            if (commaCount > 1) token.replace(",", "")
+            else {
+                val before = token.substring(0, lastComma)
+                val after = token.substring(lastComma + 1)
+                if (after.length == 3 && before.length in 1..3 && before != "0") before + after else "$before.$after"
+            }
+        }
+        lastDot >= 0 && token.count { it == '.' } > 1 -> token.replace(".", "")
+        else -> token
+    }
+}
+
 /**
  * The value of [q] when it's a sum: numbers, + − × ÷ ^ %, and brackets. Null for anything else, a bare number included
  * (that's a search for an app with a number in its name).
  */
 fun calc(q: String): Double? {
-    val s = q.replace(" ", "").replace('×', '*').replace('÷', '/').replace('−', '-').replace(',', '.')
-    if (s.isEmpty() || s.any { it !in "0123456789.+-*/^%()" } || s.none { it in "+-*/^%" } || s.none { it.isDigit() })
+    val raw = q.replace(" ", "").replace('×', '*').replace('÷', '/').replace('−', '-')
+    if (
+        raw.isEmpty() ||
+            raw.any { it !in "0123456789.,+-*/^%()" } ||
+            raw.none { it in "+-*/^%" } ||
+            raw.none { it.isDigit() }
+    )
         return null
+    val s = NUMBER_TOKEN_RE.replace(raw) { normalizeNumberToken(it.value) }.replace(',', '.')
+    if (s.any { it !in "0123456789.+-*/^%()" }) return null
     var i = 0
     fun peek() = s.getOrNull(i)
     lateinit var sum: () -> Double
@@ -374,8 +448,10 @@ private val UNITS: Map<String, Unit> = buildMap {
     add("length", 0.3048, "ft", "foot", "feet")
     add("length", 0.9144, "yd", "yard", "yards")
     add("length", 1609.344, "mi", "mile", "miles")
+    add("mass", 0.001, "mg", "milligram", "milligrams")
     add("mass", 1.0, "g", "gram", "grams")
     add("mass", 1000.0, "kg", "kilo", "kilos", "kilogram", "kilograms")
+    add("mass", 1_000_000.0, "t", "ton", "tons", "tonne", "tonnes")
     add("mass", 28.349523125, "oz", "ounce", "ounces")
     add("mass", 453.59237, "lb", "lbs", "pound", "pounds")
     add("volume", 0.001, "ml", "millilitre", "millilitres", "milliliter", "milliliters")
@@ -387,12 +463,25 @@ private val UNITS: Map<String, Unit> = buildMap {
     add("speed", 1 / 3.6, "kmh", "km/h", "kph")
     add("speed", 0.44704, "mph")
     add("speed", 1.0, "m/s")
+    // Data sizes (decimal/SI: 1000-based, matching Android storage UI and quick mental estimates).
+    add("data", 1.0, "b", "byte", "bytes")
+    add("data", 1_000.0, "kb", "kilobyte", "kilobytes")
+    add("data", 1_000_000.0, "mb", "megabyte", "megabytes")
+    add("data", 1_000_000_000.0, "gb", "gigabyte", "gigabytes")
+    add("data", 1_000_000_000_000.0, "tb", "terabyte", "terabytes")
+    // Time durations (base: second).
+    add("time", 0.001, "ms", "millisecond", "milliseconds")
+    add("time", 1.0, "s", "sec", "secs", "second", "seconds")
+    add("time", 60.0, "min", "mins", "minute", "minutes")
+    add("time", 3600.0, "h", "hr", "hrs", "hour", "hours")
+    add("time", 86_400.0, "d", "day", "days")
+    add("time", 604_800.0, "wk", "wks", "week", "weeks")
     // Temperatures aren't a scale: size names which one (0 Celsius, 1 Fahrenheit, 2 Kelvin).
     add("temp", 0.0, "c", "°c", "celsius")
     add("temp", 1.0, "f", "°f", "fahrenheit")
     add("temp", 2.0, "k", "kelvin")
 }
-private val CONVERT = Regex("^(-?\\d+(?:[.,]\\d+)?)\\s*([a-z°/]+)\\s+(?:in|to)\\s+([a-z°/]+)$")
+private val CONVERT = Regex("^(-?\\d+(?:[.,]\\d+)*)\\s*([a-z°/]+)\\s+(?:in|to|as)\\s+([a-z°/]+)$")
 
 /**
  * "5 km in mi" → "5 km = 3.107 mi": lengths, weights, volumes, speeds and temperatures. Null for anything else.
@@ -408,7 +497,8 @@ fun convert(q: String): String? {
     val from = UNITS[fromName] ?: return null
     val to = UNITS[toName] ?: return null
     if (from.kind != to.kind || from.size == to.size) return null
-    val v = num.replace(',', '.').toDouble()
+    val sign = if (num.startsWith('-')) "-" else ""
+    val v = (sign + normalizeNumberToken(num.removePrefix("-"))).toDoubleOrNull() ?: return null
     if (!v.isFinite()) return null
     val out =
         if (from.kind == "temp") {
@@ -425,7 +515,11 @@ fun convert(q: String): String? {
             }
         } else v * from.size / to.size
     if (!out.isFinite()) return null
-    return "${calcText(v)} $fromName = ${java.math.BigDecimal.valueOf(out).round(java.math.MathContext(4)).stripTrailingZeros().toPlainString()} $toName"
+    val formatted =
+        if (kotlin.math.abs(out) >= 10_000.0 && kotlin.math.abs(out) < 1e15 && out == Math.rint(out))
+            java.math.BigDecimal.valueOf(out.toLong()).toPlainString()
+        else java.math.BigDecimal.valueOf(out).round(java.math.MathContext(4)).stripTrailingZeros().toPlainString()
+    return "${calcText(v)} $fromName = $formatted $toName"
 }
 
 /** [q] when it's a phone number to call (7 to 15 digits, maybe a leading +, spaces, dashes or brackets), else null. */

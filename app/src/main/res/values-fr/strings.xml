@@ -44,6 +44,8 @@
     <string name="search_logo_vulcan">Vulcan</string>
     <string name="search_buttons">Boutons</string>
     <string name="search_buttons_info">Jusqu’à deux, à la fin, dans l’ordre où vous les touchez</string>
+    <string name="search_tab_place">Position et forme</string>
+    <string name="search_tab_inside">Logo et boutons</string>
     <string name="searchStyle_rect">Rectangle</string>
     <string name="searchStyle_rounded">Arrondie</string>
     <string name="searchStyle_pill">Pilule</string>
@@ -51,7 +53,7 @@
     <string name="set_glanceStyle">Style d’horloge</string>
     <string name="glanceStyle_clock">Grande horloge et date</string>
     <string name="glanceStyle_date">Date seule</string>
-    <string name="glanceStyle_theme">Grande avec le thème Appliance, date seule avec les autres</string>
+    <string name="glanceStyle_theme">Depuis le thème</string>
     <string name="clock">Horloge</string>
 
     <string name="set_lockLayout">Verrouiller la disposition</string>
@@ -62,7 +64,7 @@
     <string name="padding_bottom">Bas</string>
     <string name="set_widgetRadius">Rayon des coins des widgets</string>
     <string name="set_widgetPadding">Marges des widgets</string>
-    <string name="set_autoAdd">Ajouter les icônes des nouvelles applis à l’écran d’accueil</string>
+    <string name="set_autoAdd">Ajouter les nouvelles apps à l’écran d’accueil</string>
     <string name="set_hideClock">Masquer l’horloge de la barre d’état</string>
     <string name="set_hideClock_info">Sur l’écran d’accueil. Nécessite une autorisation unique accordée depuis un ordinateur</string>
     <string name="set_statusBar">Barre de notifications</string>
@@ -95,7 +97,7 @@
     <string name="set_dockColor">Couleur d’arrière-plan</string>
     <string name="set_dockAlpha">Opacité de l’arrière-plan</string>
     <string name="set_dockBehindNav">Dessiner derrière la barre de navigation</string>
-    <string name="set_swipeIndicator">Flèche d’indicateur de balayage au-dessus du dock</string>
+    <string name="set_swipeIndicator">Flèche de balayage vers le haut au-dessus du dock</string>
     <string name="set_dockShadow">Ombre de l’arrière-plan</string>
     <string name="set_dockOverlay">Afficher en superposition</string>
     <string name="set_dockOverlay_info">La grille d’accueil continue derrière le dock</string>
@@ -137,7 +139,7 @@
     <string name="set_rememberPosition">Mémoriser l’onglet et la position de défilement</string>
     <string name="set_closeAfterLaunch">Fermer après le lancement d’une appli</string>
     <string name="set_fastScroll">Barre de défilement rapide</string>
-    <string name="set_fillFromBottom">Remplir depuis le bas</string>
+    <string name="set_fillFromBottom">Position des onglets et de la liste</string>
     <string name="set_fillFromBottom_info">Les applis et les onglets partent du bas de l’écran, sous votre pouce</string>
     <string name="set_foldersFirst">Dossiers en premier</string>
     <string name="set_keepInAll">Afficher aussi les applis présentes dans d’autres onglets</string>
@@ -459,6 +461,7 @@
     <string name="choose_hidden_apps">Choisir les applis masquées</string>
     <string name="default_page_one">Ajoutez une page pour pouvoir en choisir une</string>
     <string name="restart">Redémarrer le lanceur</string>
+    <string name="restart_info">Recharge l\'accueil et actualise les icônes en cache</string>
     <string name="about">À propos</string>
     <string name="contributors">Contributeurs</string>
     <string name="contrib_info">Les personnes qui font Vulcan</string>
@@ -495,6 +498,7 @@
     <string name="dock_shadow_housing">Le dock Boîtier a sa propre ombre</string>
     <string name="tab_private_fixed">Toujours après Toutes les applis</string>
     <string name="badges_off_unused">Non utilisé tant que les pastilles sont désactivées</string>
+    <string name="badges_pick_style">Choisissez un style pour régler la position, la forme, la taille et la couleur</string>
     <string name="not_used_by_bg">Non utilisé par l’arrière-plan %1$s</string>
     <string name="panels_amoled">Toujours sombre avec la couleur de thème Noir AMOLED</string>
     <string name="set_iconPack">Pack d’icônes</string>
@@ -524,6 +528,10 @@
     <string name="icon_from_app">Icône d’une autre appli</string>
     <string name="icon">Icône</string>
     <string name="icon_pack_unreadable">Impossible de lire ce pack d’icônes</string>
+    <string name="apply_icon_pack">Appliquer le pack d’icônes</string>
+    <string name="apply_icon_pack_confirm">Utiliser %1$s pour les icônes des applis dans Vulcan ?</string>
+    <string name="icon_pack_applied">%1$s appliqué</string>
+    <string name="copy_diagnostics">Copier le diagnostic</string>
     <string name="hide_apps">Masquer des applis</string>
     <string name="new_tab">Nouvel onglet</string>
     <string name="new_folder">Nouveau dossier</string>
@@ -807,6 +815,7 @@
     <string name="set_drawerSearch">Barre de recherche</string>
     <string name="drawerSearch_style">Suit le style du tiroir</string>
     <string name="labelSize_home">Comme l’écran d’accueil</string>
+    <string name="size_own">Taille personnalisée</string>
     <string name="action_torch">Activer/désactiver la lampe torche</string>
     <string name="action_locklayout">Verrouiller ou déverrouiller la disposition</string>
     <string name="action_work">Mettre en pause ou reprendre les applis professionnelles</string>
@@ -978,7 +987,7 @@
     <string name="widgets_skip">Ignorer pour l’instant</string>
     <!-- Tiroir d’applis › Onglets et dossiers -->
     <string name="group_tabs">Onglets</string>
-    <string name="group_drawer_folders">Dossiers</string>
+    <string name="group_drawer_folders">Dossiers du tiroir</string>
     <string name="set_tabBar">Barre d’onglets</string>
     <string name="tab_bar_scroll">Défilement</string>
     <string name="tab_bar_wrap">Retour à la ligne</string>
@@ -1049,7 +1058,7 @@
     <string name="dock_icon_size_fits">S’affiche à %1$d dp dans votre dock à %2$d colonnes. Moins de colonnes laissent de la place pour des icônes plus grandes.</string>
     <string name="sheet_home_search_bar">Barre de recherche de l’accueil</string>
     <string name="search_bar_off_unused">Non utilisé tant que la barre de recherche est désactivée</string>
-    <string name="indicator_tap_preview">Touchez l’aperçu pour parcourir les pages · Page %1$d sur 3</string>
+    <string name="indicator_tap_preview">Touchez l’aperçu pour parcourir les pages · Page %1$d sur %2$d</string>
     <string name="indicator_plain_info">Points égaux ; celui de la page active s’allume</string>
     <string name="indicator_signal_info">Le point de la page active prend la couleur d’accentuation signal</string>
     <string name="indicator_dots_info">Le point actif s’étire en pilule</string>
@@ -1092,7 +1101,6 @@
     <string name="sample_app_clock">Horloge</string>
     <string name="sample_clock_date">lun. 7 déc.</string>
     <string name="sheet_drawer_style">Style &amp; opacité du tiroir</string>
-    <string name="sheet_drawer_grid">Grille &amp; icônes</string>
     <string name="sheet_drawer_search">Recherche du tiroir</string>
     <string name="drawer_opacity_fixed">Fixée par le style</string>
     <string name="drawer_fast_scroll_pages">Non utilisé avec les pages horizontales</string>
@@ -1108,7 +1116,7 @@
     <string name="indicator_hidden_preview">L’indicateur de page est masqué</string>
     <string name="widget_frame_summary">Coins de %1$d dp · marge interne de %2$d%%</string>
     <string name="grid_padding_suffix">Marge de %1$s</string>
-    <string name="color_follows_theme">Suit le thème</string>
+    <string name="color_follows_theme">Du thème</string>
     <string name="sec_folder_appearance">Apparence</string>
     <string name="sec_folder_interaction">Interaction</string>
     <string name="sheet_tab_background">Arrière-plan</string>
@@ -1151,12 +1159,11 @@
     <string name="badge_sample_messages">Messages</string>
     <string name="badge_sample_mail">E-mail</string>
     <string name="badge_sample_calendar">Agenda</string>
-    <string name="badges_preview_off">Les pastilles sont désactivées : les icônes restent nettes</string>
     <string name="badges_preview_dynamic">Affiche l’image de la notification si elle est disponible, sinon une couleur</string>
     <string name="badges_perm_title">Accès aux notifications requis</string>
     <string name="badges_perm_info">Autoriser Vulcan à lire le nombre de notifications non lues pour les pastilles</string>
     <string name="sec_colors_night">Couleurs &amp; mode nuit</string>
-    <string name="sec_motion_blur">Animations &amp; flou</string>
+    <string name="sec_motion_blur">Mouvement, flou et vibrations</string>
     <string name="sheet_icon_shape_style">Forme &amp; style des icônes</string>
     <string name="reset_icons">Annuler les icônes personnalisées</string>
     <plurals name="reset_icons_info">
@@ -1174,9 +1181,6 @@
     <string name="iconPack_system_info">Icônes d’applis intégrées à Android</string>
     <string name="iconPack_themed">Thématisées par le système</string>
     <string name="iconPack_themed_info">Icônes monochromes selon le fond d’écran (Android 13+)</string>
-    <string name="iconPack_builtin_tag">Intégré</string>
-    <string name="iconPack_installed_tag">Installé</string>
-    <string name="iconPack_active_tag">Actif</string>
     <string name="iconPack_uncovered_short">Non couvertes</string>
     <string name="iconPack_autogen_short">Thème auto des icônes non couvertes</string>
     <string name="iconPack_autogen_title">Appliquer le thème aux icônes non couvertes</string>
@@ -1221,6 +1225,7 @@
     <string name="sec_swipes">Balayages</string>
     <string name="sec_taps">Appuis</string>
     <string name="sec_pinch_rotate">Pincement &amp; rotation</string>
+    <string name="sec_preview">Aperçu</string>
     <string name="home_first_title">Page par défaut d’abord</string>
     <string name="home_first_info">Un deuxième appui exécute %1$s</string>
     <string name="home_first_unused">Utilisé uniquement lorsque le bouton d’accueil exécute une autre action</string>
@@ -1248,9 +1253,14 @@
     <string name="search_bar_restore">Rétablir la recherche de Vulcan</string>
     <string name="search_bar_home_menu">Menu de l’écran d’accueil</string>
     <string name="color_opacity">Opacité</string>
-    <string name="fillFromBottom_off">Désactivé</string>
-    <string name="fillFromBottom_controls">Onglets en bas, liste de haut en bas</string>
-    <string name="fillFromBottom_on">Onglets en bas, remplissage par le bas</string>
+    <string name="fillFromBottom_off">Tout en haut</string>
+    <string name="fillFromBottom_controls">Onglets en bas</string>
+    <string name="fillFromBottom_on">Tout en bas</string>
+    <string name="fillFromBottom_off_info">La barre d’onglets et les premières apps sont en haut du tiroir</string>
+    <string name="fillFromBottom_controls_info">La barre d’onglets passe sous le pouce ; les apps commencent toujours en haut</string>
+    <string name="fillFromBottom_on_info">La barre d’onglets et les apps sont en bas, sous le pouce ; les apps se remplissent vers le haut</string>
+    <string name="glanceStyle_now_clock">Grande horloge pour l’instant</string>
+    <string name="glanceStyle_now_date">Date pour l’instant</string>
     <string name="set_defaultDockPage">Page du dock par défaut</string>
     <string name="action_private">Espace privé</string>
     <string name="private_not_set_up">L’espace privé n’est pas configuré sur cet appareil</string>

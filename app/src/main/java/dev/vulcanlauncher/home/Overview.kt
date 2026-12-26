@@ -199,6 +199,59 @@ fun MainActivity.showOverview(enter: Boolean = true, pop: Int = -1) {
                     workspace.snapTo(i, animate = false)
                     closeOverlay()
                 }
+                if (!locked) {
+                    accessibilityDelegate =
+                        object : View.AccessibilityDelegate() {
+                            override fun onInitializeAccessibilityNodeInfo(
+                                host: View,
+                                info: android.view.accessibility.AccessibilityNodeInfo,
+                            ) {
+                                super.onInitializeAccessibilityNodeInfo(host, info)
+                                if (i > 0)
+                                    info.addAction(
+                                        android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                                            R.id.action_move_left,
+                                            getString(R.string.move_left),
+                                        ),
+                                    )
+                                if (i < pages.size - 1)
+                                    info.addAction(
+                                        android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                                            R.id.action_move_right,
+                                            getString(R.string.move_right),
+                                        ),
+                                    )
+                                if (pages.size > 1)
+                                    info.addAction(
+                                        android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                                            R.id.action_remove_page,
+                                            getString(R.string.page_remove),
+                                        ),
+                                    )
+                            }
+
+                            override fun performAccessibilityAction(
+                                host: View,
+                                action: Int,
+                                args: android.os.Bundle?,
+                            ) =
+                                when (action) {
+                                    R.id.action_move_left -> {
+                                        if (i > 0) movePageTo(i, i - 1)
+                                        true
+                                    }
+                                    R.id.action_move_right -> {
+                                        if (i < pages.size - 1) movePageTo(i, i + 1)
+                                        true
+                                    }
+                                    R.id.action_remove_page -> {
+                                        if (pages.size > 1) removePageAt(i)
+                                        true
+                                    }
+                                    else -> super.performAccessibilityAction(host, action, args)
+                                }
+                        }
+                }
                 isHapticFeedbackEnabled = false // it buzzes as Haptic feedback says
                 if (!locked)
                     setOnLongClickListener { v ->
@@ -368,7 +421,7 @@ fun MainActivity.removePageAt(i: Int, then: () -> Unit = { reopenOverview() }) {
             layoutLock.ask()
         } else if (pageLayout.pages > 1 && i in 0 until pageLayout.pages) {
             val (next, gone) = pageLayout.removePageAt(i)
-            gone.flatMap { it.widgetIds }.forEach(host::deleteAppWidgetId)
+            gone.flatMap { it.widgetIds }.forEach(widgetFlow::dropWidget)
             editLayout { next }
             // After the edit: syncPins reads the items to keep the pins they still use.
             (gone + gone.flatMap { it.children })

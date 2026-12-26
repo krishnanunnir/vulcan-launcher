@@ -91,13 +91,15 @@ fun MainActivity.clockView() =
                     textSize = 13f
                     letterSpacing = 0.12f
                     isAllCaps = true
+                    maxLines = 1
                     setPadding(0, (6 * dp).toInt(), 0, 0)
                 } else {
                     format12Hour = datePattern("EEEEdMMMM")
                     format24Hour = format12Hour
                     textSize = 22f
+                    maxLines = 2
                 }
-                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
                 setTextColor(color)
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                 look()

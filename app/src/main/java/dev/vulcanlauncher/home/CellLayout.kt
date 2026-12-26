@@ -33,7 +33,7 @@ fun drawnUnder(items: List<Item>, item: Item): Boolean? {
 
 /** [items] with [item] moved last, so it draws over the others ([front]), or first, under them. */
 fun restacked(items: List<Item>, item: Item, front: Boolean): List<Item> =
-    (items - item).let { if (front) it + item else listOf(item) + it }
+    if (item !in items) items else (items - item).let { if (front) it + item else listOf(item) + it }
 
 /**
  * A grid span set up for portrait, scaled to the screen's current length [now] along that axis ([portrait] is that
@@ -74,8 +74,9 @@ fun fitItems(
     fun free(i: Item) =
         fits(i) && placed.none { it.page == i.page && overlaps(i.x, i.y, i.w, i.h, it.x, it.y, it.w, it.h) }
     for (item in items.filterNot(::stays)) {
-        val homeW = (if (isDock(item.page)) item.w * sub else item.w).coerceIn(1, cols)
-        val homeH = (if (isDock(item.page)) sub else item.h).coerceIn(1, rows)
+        val homeSizes =
+            if (isDock(item.page)) homeSpans(item, sub, cols, rows)
+            else listOf(item.w.coerceIn(1, cols) to item.h.coerceIn(1, rows))
         val dockW = item.w.coerceIn(1, maxOf(1, dockCols))
         val dockSpots =
             if (isDock(item.page) && dockCols > 0)
@@ -85,9 +86,11 @@ fun fitItems(
             else emptyList()
         val pageOrder = (listOf(item.page) + (0 until pages)).filter { it in 0 until pages }.distinct()
         val homeSpots =
-            pageOrder.asSequence().flatMap { p ->
-                (0 until rows).asSequence().flatMap { y ->
-                    (0 until cols).asSequence().map { x -> item.copy(page = p, x = x, y = y, w = homeW, h = homeH) }
+            homeSizes.asSequence().flatMap { (w, h) ->
+                pageOrder.asSequence().flatMap { p ->
+                    (0 until rows).asSequence().flatMap { y ->
+                        (0 until cols).asSequence().map { x -> item.copy(page = p, x = x, y = y, w = w, h = h) }
+                    }
                 }
             }
         placed += (dockSpots.asSequence() + homeSpots).firstOrNull(::free) ?: item
@@ -152,14 +155,15 @@ fun movePage(items: List<Item>, from: Int, to: Int): List<Item> = items.map {
 fun scaleItems(items: List<Item>, factor: Int): List<Item> {
     if (factor > 0)
         return items.map {
-            if (isDock(it.page)) it
+            if (isDock(it.page)) it.copy(homeW = it.homeW * factor, homeH = it.homeH * factor)
             else it.copy(x = it.x * factor, y = it.y * factor, w = it.w * factor, h = it.h * factor)
         }
     val f = -factor
     val out = ArrayList<Item>(items.size)
     for (it in items) {
         if (isDock(it.page)) {
-            out += it
+            // Rounded up: a size that was set stays set.
+            out += it.copy(homeW = (it.homeW + f - 1) / f, homeH = (it.homeH + f - 1) / f)
             continue
         }
         val (w, h) = maxOf(1, it.w / f) to maxOf(1, it.h / f)
@@ -350,10 +354,13 @@ class CellLayout(context: Context, val cols: Int, val rows: Int, val page: Int, 
         return true
     }
 
-    /** The child covering cell ([x], [y]), if any. */
-    fun viewAt(x: Int, y: Int): View? =
-        (0 until childCount).map(::getChildAt).firstOrNull {
-            val p = it.layoutParams as CellParams
-            overlaps(x, y, 1, 1, p.x, p.y, p.w, p.h)
+    /** The top-most visible child covering cell ([x], [y]), skipping [ignore], if any. */
+    fun viewAt(x: Int, y: Int, ignore: View? = null): View? =
+        (childCount - 1 downTo 0).map(::getChildAt).firstOrNull {
+            if (it === ignore || it.visibility != View.VISIBLE) false
+            else {
+                val p = it.layoutParams as CellParams
+                overlaps(x, y, 1, 1, p.x, p.y, p.w, p.h)
+            }
         }
 }

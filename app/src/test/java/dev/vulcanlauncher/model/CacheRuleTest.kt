@@ -1,6 +1,8 @@
 package dev.vulcanlauncher.model
 
 import dev.vulcanlauncher.icons.appIconTarget
+import dev.vulcanlauncher.icons.customIconTarget
+import dev.vulcanlauncher.icons.packIconTarget
 import java.io.File
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -20,7 +22,7 @@ class CacheRuleTest {
             "model/AppRepo.kt:iconCache" to
                 "icons by app key; generation-keyed: package, restyle, night, custom-icon events drop entries",
             "model/AppRepo.kt:shortcutFaces" to
-                "a shortcut's last live icon, by profile/pkg/id; replaced whenever it can be asked (a paused profile)",
+                "a shortcut's last live icon, by profile/pkg/id; cleared on restyle and matching package events",
             "model/AppRepo.kt:pendingPrefetch" to "queued icon loads, by app key; each carries its generation check",
             "drawer/Drawer.kt:built" to
                 "one tab's sorted list, inside Lists, which baseInputs() (the version) rebuilds",
@@ -30,13 +32,16 @@ class CacheRuleTest {
                 "a badge's face, by notification key and post time; dropped with the notification",
             // Disk icons and what draws them.
             "icons/Icons.kt:mtimes" to "APK mtimes by path; cleared by every package event (AppCache.forget)",
+            "icons/Icons.kt:fileStamps" to
+                "overlay/OEM theme file mtime:length stamps by path; cleared on forget, clearIcons and restyle",
             "icons/Icons.kt:labels" to "labels stamped with APK, mtime, build and locale (labelStamp)",
             "icons/Icons.kt:forgotten" to "packages whose disk entries are being deleted; removed when done",
-            "icons/Icons.kt:cache" to "cachedFileMtime's map, the mtimes memo passed in",
+            "icons/Icons.kt:cache" to "cachedFileMtime and cachedFileStamp's memo map passed in",
             "icons/Icons.kt:customs" to
-                "custom faces by custom string, per Icons (its settings); app: faces dropped on that app's events",
+                "custom faces by custom string, per Icons (its settings); app:/pack: faces dropped on package events",
             "icons/Icons.kt:builtIcons" to "shaped and action icons by their spec, per Icons (its settings)",
-            "icons/Icons.kt:parsedPacks" to "parsed packs keyed by package, update time and system colours",
+            "icons/Icons.kt:parsedPacks" to
+                "parsed packs keyed by package, install version, night, density and systemIconTheme; cleared on restyle/package events",
             "icons/Icons.kt:shapeOutlines" to "immutable input: a shape's outline by its name",
             "icons/IconView.kt:profileBadges" to
                 "a profile's badge by serial, densityDpi and uiModeNight; cleared in clearProfileCaches() on trim",
@@ -47,6 +52,8 @@ class CacheRuleTest {
             "icons/Icons.kt:calendars" to "immutable input: an IconPack's parsed calendar entries",
             "icons/IconView.kt:badgeOutlines" to "immutable input: a badge outline by shape and corner",
             "icons/IconView.kt:iconColors" to "immutable input: a drawable's colour, by the drawable (weak keys)",
+            "icons/IconView.kt:colorWaiters" to
+                "view-local: views waiting on an icon's colour being computed (weak keys)",
             "icons/IconView.kt:shadows" to "immutable input: a drawable's shadow, by the drawable (weak keys)",
             "icons/IconView.kt:shadowWaiters" to "view-local: views waiting on a shadow being drawn (weak keys)",
             // Home's views and their state, dropped with the views.
@@ -78,14 +85,22 @@ class CacheRuleTest {
     @Test
     fun anAppShowingAnothersIconChangesWithIt() {
         assertEquals("com.b", appIconTarget("app:com.b/com.b.Main"))
-        assertNull(appIconTarget("pack:com.pack/icon"))
+        assertNull(appIconTarget("pack:com.pack:icon"))
         assertNull(appIconTarget(""))
+        assertEquals("com.pack", packIconTarget("pack:com.pack:icon"))
+        assertNull(packIconTarget("app:com.b/com.b.Main"))
+        assertNull(packIconTarget("pack::icon"))
+        assertEquals("com.b", customIconTarget("app:com.b/com.b.Main"))
+        assertEquals("com.pack", customIconTarget("pack:com.pack:icon"))
+        assertNull(customIconTarget("uri:content://foo"))
         val customs =
             JSONObject()
                 .put("com.a/com.a.Main", JSONObject().put("icon", "app:com.b/com.b.Main"))
                 .put("com.c/com.c.Main", JSONObject().put("night", "app:com.b/com.b.Night"))
-                .put("com.d/com.d.Main", JSONObject().put("icon", "pack:com.b/x").put("label", "D"))
-        assertEquals(setOf("com.a", "com.c"), drawnFrom(customs, setOf("com.b")))
+                .put("com.d/com.d.Main", JSONObject().put("icon", "pack:com.b:x").put("label", "D"))
+                .put("com.e/com.e.Main", JSONObject().put("night", "pack:com.p:y"))
+        assertEquals(setOf("com.a", "com.c", "com.d"), drawnFrom(customs, setOf("com.b")))
+        assertEquals(setOf("com.e"), drawnFrom(customs, setOf("com.p")))
         assertEquals(emptySet<String>(), drawnFrom(customs, setOf("com.z")))
     }
 

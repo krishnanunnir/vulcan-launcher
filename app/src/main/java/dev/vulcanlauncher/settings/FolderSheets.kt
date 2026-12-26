@@ -751,7 +751,7 @@ fun SettingsActivity.folderWindowRow(): View {
                     val label = choiceLabel(winChoice, mode)
                     val selected = current == mode
                     val cardBg =
-                        if (selected) rounded(m3.raised, 14 * dp, m3.on, 2 * dp)
+                        if (selected) rounded(m3.raised, 14 * dp, m3.onSurface, 2f * dp)
                         else rounded(m3.well, 14 * dp, m3.outlineVariant, dp)
                     val card =
                         LinearLayout(context).apply {
@@ -1368,27 +1368,32 @@ fun SettingsActivity.folderLabelsRow(): View {
 
         // Keep both SeekBars attached in stable slots so dragging never destroys them.
         val iconSizeSlider =
-            sheetSlider(
-                getString(iconSizeChoice.title),
-                shortIconSizeLabel(iconSizeVal),
-                iconSizeChoice.values.lastIndex,
-                iconSizeChoice.values.indexOf(iconSizeVal).coerceAtLeast(0),
-            ) { idx, valView ->
+            sameAsHomeSlider(
+                title = getString(iconSizeChoice.title),
+                values = iconSizeChoice.values,
+                homeValue = "home",
+                initial = iconSizeChoice.values.indexOf(iconSizeVal).coerceAtLeast(0),
+                ownStart = iconSizeChoice.values.indexOf(looks.int("iconSize").toString()).coerceAtLeast(1),
+                homeText = "${looks.int("iconSize")} dp",
+                readout = { shortIconSizeLabel(iconSizeChoice.values[it]) },
+            ) { idx ->
                 iconSizeVal = iconSizeChoice.values[idx]
-                valView.text = shortIconSizeLabel(iconSizeVal)
                 updatePreview()
             }
 
         val sizeSlider =
-            sheetSlider(
-                getString(sizeChoice.title),
-                shortSizeLabel(sizeVal),
-                sizeSliderValues.lastIndex,
-                sizeSliderValues.indexOf(sizeVal).coerceAtLeast(0),
-            ) { idx, valView ->
+            sameAsHomeSlider(
+                title = getString(sizeChoice.title),
+                values = sizeSliderValues,
+                homeValue = "home",
+                initial = sizeSliderValues.indexOf(sizeVal).coerceAtLeast(0),
+                ownStart = sizeSliderValues.indexOf(looks.int("labelSize").toString()).coerceAtLeast(2),
+                offValue = "off",
+                homeText = "${looks.int("labelSize")} sp",
+                readout = { shortSizeLabel(sizeSliderValues[it]) },
+            ) { idx ->
                 val wasVisible = titlePos != "off" || sizeVal != "off"
                 sizeVal = sizeSliderValues[idx]
-                valView.text = shortSizeLabel(sizeVal)
                 updatePreview()
                 val nowVisible = titlePos != "off" || sizeVal != "off"
                 if (wasVisible != nowVisible) rebuildDependent()

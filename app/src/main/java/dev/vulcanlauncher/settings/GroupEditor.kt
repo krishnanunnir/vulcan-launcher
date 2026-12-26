@@ -108,11 +108,14 @@ fun VulcanActivity.appSwitches(
     title: String,
     on: Collection<String>,
     others: Map<String, List<String>> = emptyMap(),
+    includePrivate: Boolean = false,
     onSave: (List<String>) -> Unit,
 ) {
     // Ticked apps first, as Supernova's app checklist: what's chosen is in view without searching.
     val all =
-        home.repo.apps.values.sortedWith(compareBy<App> { it.key !in on }.thenBy(labelOrder()) { home.repo.label(it) })
+        home.repo.apps.values
+            .filter { includePrivate || !home.repo.spaces.isPrivate(it) }
+            .sortedWith(compareBy<App> { it.key !in on }.thenBy(labelOrder()) { home.repo.label(it) })
     var list = all
     val chosen = on.toMutableSet()
     val adapter =
@@ -703,7 +706,13 @@ fun SettingsActivity.tabsLink(): View {
     val summary =
         if (names.size <= 3) names.joinToString()
         else getString(R.string.names_and_more, names.take(3).joinToString(), names.size - 3)
-    return listItem(symbol("tabs", m3.onPrimaryContainer), getString(R.string.group_tabs), summary, tonalIcon = true) {
+    return listItem(
+        symbol("tabs", m3.onPrimaryContainer),
+        getString(R.string.group_tabs),
+        summary,
+        pageArrow(),
+        tonalIcon = true,
+    ) {
         showPage(TABS_GROUP)
     }
 }
@@ -715,6 +724,7 @@ fun SettingsActivity.foldersLink(): View {
         getString(R.string.group_drawer_folders),
         if (folders.isEmpty()) getString(R.string.folders_none)
         else resources.getQuantityString(R.plurals.folders_count, folders.size, folders.size),
+        pageArrow(),
         tonalIcon = folders.isEmpty(),
         appIcon = folders.isNotEmpty(),
     ) {
@@ -1097,7 +1107,7 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
         }
     panel(
         list,
-        null,
+        getString(R.string.sec_preview),
         listOf(
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL

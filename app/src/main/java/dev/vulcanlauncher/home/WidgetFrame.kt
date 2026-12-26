@@ -15,12 +15,17 @@ import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
 import kotlin.math.abs
 
+/** Clamps a [WidgetStack] horizontal swipe [raw] offset to one card [width] in either direction. */
+fun stackOffset(raw: Float, width: Int): Float = if (width > 0) raw.coerceIn(-width.toFloat(), width.toFloat()) else raw
+
 /** Wraps a widget so a long-press reaches us even though the widget handles its own touches. */
 open class WidgetFrame(context: Context) : FrameLayout(context) {
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private var downX = 0f
     private var downY = 0f
-    private var fired = false
+    protected var fired = false
+        private set
+
     private var longPress: Runnable? = null
     /** Where the touch that may become a long-press went down, on screen: the widget takes the DOWN, not us. */
     var downRawY = 0f
@@ -43,6 +48,7 @@ open class WidgetFrame(context: Context) : FrameLayout(context) {
                         home.later(ViewConfiguration.getLongPressTimeout().toLong()) {
                             if (parent != null && isAttachedToWindow && hasWindowFocus()) {
                                 fired = true
+                                super.requestDisallowInterceptTouchEvent(false)
                                 performLongClick()
                             }
                         }
@@ -64,7 +70,12 @@ open class WidgetFrame(context: Context) : FrameLayout(context) {
 
     override fun onInterceptTouchEvent(ev: MotionEvent) = fired
 
-    private fun cancelPress() {
+    // Consume unclaimed DOWNs without delegating to View.onTouchEvent, whose built-in CheckForLongPress would fire a
+    // second performLongClick() and never cancels on >slop movement inside the widget's bounds.
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(ev: MotionEvent): Boolean = true
+
+    protected fun cancelPress() {
         (context as MainActivity).cancelLater(longPress)
         longPress = null
     }
@@ -106,6 +117,7 @@ class WidgetStack(
     private var anim: ValueAnimator? = null
 
     init {
+        if (frames.isNotEmpty()) shown = shown.coerceIn(0, frames.lastIndex)
         frames.forEachIndexed { i, f ->
             (f.parent as? ViewGroup)?.removeView(f)
             // A cached frame may still hold home's drag listener from when it stood alone; the stack takes the
@@ -121,9 +133,11 @@ class WidgetStack(
 
     /** How far the shown widget is pulled sideways; the neighbour it reveals follows it in. */
     private var offset = 0f
-        set(v) {
+        set(raw) {
+            val v = stackOffset(raw, width)
             field = v
             val n = frames.size
+            if (n == 0) return
             val next = if (v < 0) (shown + 1) % n else (shown - 1 + n) % n
             frames.forEachIndexed { i, f ->
                 f.translationX = if (i == shown) v else v + if (v < 0) width else -width
@@ -132,6 +146,7 @@ class WidgetStack(
         }
 
     private fun track(ev: MotionEvent): Boolean {
+        if (fired && !dragging) return false
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 anim?.end()
@@ -143,6 +158,7 @@ class WidgetStack(
                 val dx = ev.x - startX
                 if (!dragging && abs(dx) > touchSlop && abs(dx) > abs(ev.y - startY)) {
                     dragging = true
+                    cancelPress()
                     startX += if (dx > 0) touchSlop else -touchSlop // without jumping the slop it took to decide
                     parent?.requestDisallowInterceptTouchEvent(true)
                 }

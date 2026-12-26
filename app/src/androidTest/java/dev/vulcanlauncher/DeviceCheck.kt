@@ -262,6 +262,29 @@ class DeviceCheck : Instrumentation() {
         val restarted = SystemClock.uptimeMillis() + 10_000
         while (!repo.isIconCached(again.key) && SystemClock.uptimeMillis() < restarted) SystemClock.sleep(100)
         runOnMainSync { expect("a reload starts the warm again", repo.isIconCached(again.key)) }
+        // Samsung ThemeCenter broadcast triggers a live icon cache refresh without restarting the launcher (#270).
+        val beforeVersion = repo.version
+        val beforeIcon = repo.cachedIcon(again)
+        targetContext.sendBroadcast(Intent(dev.vulcanlauncher.icons.ACTION_SAMSUNG_THEME_APPLY))
+        val themeDeadline = SystemClock.uptimeMillis() + 10_000
+        while (repo.version == beforeVersion && SystemClock.uptimeMillis() < themeDeadline) SystemClock.sleep(50)
+        val rewarmDeadline = SystemClock.uptimeMillis() + 10_000
+        while (!repo.isIconCached(again.key) && SystemClock.uptimeMillis() < rewarmDeadline) SystemClock.sleep(50)
+        runOnMainSync {
+            expect("THEME_APPLY bumps model version", repo.version > beforeVersion)
+            expect("THEME_APPLY replaces held icon", repo.cachedIcon(again) !== beforeIcon)
+        }
+        // Manual Restart launcher clears both RAM and disk icon PNGs while keeping labels.bin intact (#270).
+        val cacheDir = java.io.File(targetContext.cacheDir, "apps")
+        runOnMainSync { repo.clearDiskIcons() }
+        val clearDeadline = SystemClock.uptimeMillis() + 5_000
+        while (
+            cacheDir.listFiles()?.any { it.name.endsWith(".png") } == true && SystemClock.uptimeMillis() < clearDeadline
+        ) SystemClock.sleep(50)
+        runOnMainSync {
+            expect("clearDiskIcons empties RAM cache", repo.apps.keys.none(repo::isIconCached))
+            expect("clearDiskIcons removes disk PNGs", cacheDir.listFiles()?.none { it.name.endsWith(".png") } != false)
+        }
         finish(
             if (failures == 0) Activity.RESULT_OK else Activity.RESULT_CANCELED,
             Bundle().apply { putString("stream", log.toString()) },
@@ -320,6 +343,7 @@ class DeviceCheck : Instrumentation() {
         if (mode == "importer") return importerCheck()
         if (mode == "readable") return readableCheck()
         if (mode == "pages") return OverviewCheck(this).run()
+        if (mode == "widgetfailure") return widgetFailureCheck(launch())
         if (mode == "homestate") return HomeStateCheck(this).run()
         if (mode == "pull") return PullCheck(this).run()
         if (mode == "touch") return TouchCheck(this).run()

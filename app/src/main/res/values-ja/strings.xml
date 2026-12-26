@@ -45,6 +45,8 @@
     <string name="search_logo_vulcan">Vulcan</string>
     <string name="search_buttons">ボタン</string>
     <string name="search_buttons_info">最大2つ、末尾に、タップした順に表示</string>
+    <string name="search_tab_place">位置と形</string>
+    <string name="search_tab_inside">ロゴとボタン</string>
     <string name="searchStyle_rect">長方形</string>
     <string name="searchStyle_rounded">角丸</string>
     <string name="searchStyle_pill">カプセル型</string>
@@ -52,7 +54,7 @@
     <string name="set_glanceStyle">時計スタイル</string>
     <string name="glanceStyle_clock">大きな時計と日付</string>
     <string name="glanceStyle_date">日付のみ</string>
-    <string name="glanceStyle_theme">Applianceテーマでは大きく、その他では日付のみ</string>
+    <string name="glanceStyle_theme">テーマから</string>
     <string name="clock">時計</string>
     
     <string name="set_lockLayout">レイアウトをロック</string>
@@ -63,7 +65,7 @@
     <string name="padding_bottom">下</string>
     <string name="set_widgetRadius">ウィジェットの角丸半径</string>
     <string name="set_widgetPadding">ウィジェット余白</string>
-    <string name="set_autoAdd">新しいアプリのアイコンをホーム画面に追加</string>
+    <string name="set_autoAdd">新しいアプリをホーム画面に追加</string>
     <string name="set_hideClock">ステータスバーの時計を隠す</string>
     <string name="set_hideClock_info">ホーム画面で。パソコンから一度だけ権限を与える必要があります</string>
     <string name="set_statusBar">通知バー</string>
@@ -96,7 +98,7 @@
     <string name="set_dockColor">背景色</string>
     <string name="set_dockAlpha">背景の不透明度</string>
     <string name="set_dockBehindNav">ナビゲーションバーの背面にも描画</string>
-    <string name="set_swipeIndicator">ドック上部のスワイプインジケーター矢印</string>
+    <string name="set_swipeIndicator">ドックの上の上スワイプ矢印</string>
     <string name="set_dockShadow">背景の影</string>
     <string name="set_dockOverlay">オーバーレイとして表示</string>
     <string name="set_dockOverlay_info">ホームグリッドがドックの背面まで続く</string>
@@ -138,7 +140,7 @@
     <string name="set_rememberPosition">タブとスクロール位置を記憶</string>
     <string name="set_closeAfterLaunch">アプリ起動後に閉じる</string>
     <string name="set_fastScroll">高速スクロールバー</string>
-    <string name="set_fillFromBottom">下から詰める</string>
+    <string name="set_fillFromBottom">タブとリストの位置</string>
     <string name="set_fillFromBottom_info">アプリとタブは画面下部、親指の下から始まります</string>
     <string name="set_foldersFirst">フォルダを先に</string>
     <string name="set_keepInAll">他のタブにあるアプリも表示</string>
@@ -460,6 +462,7 @@
     <string name="choose_hidden_apps">非表示アプリを選択</string>
     <string name="default_page_one">ページを追加すると選択できます</string>
     <string name="restart">ランチャーを再起動</string>
+    <string name="restart_info">ホーム画面を再読み込みし、キャッシュされたアイコンを更新します</string>
     <string name="about">情報</string>
     <string name="contributors">貢献者</string>
     <string name="contrib_info">Vulcanを作っている人たち</string>
@@ -496,6 +499,7 @@
     <string name="dock_shadow_housing">Housingドックには専用の影があります</string>
     <string name="tab_private_fixed">常に「すべてのアプリ」の後</string>
     <string name="badges_off_unused">バッジがオフの間は使われません</string>
+    <string name="badges_pick_style">スタイルを選ぶと位置・形・サイズ・色を設定できます</string>
     <string name="not_used_by_bg">%1$sの背景では使われません</string>
     <string name="panels_amoled">AMOLEDブラックのテーマカラーでは常にダーク</string>
     <string name="set_iconPack">アイコンパック</string>
@@ -525,6 +529,10 @@
     <string name="icon_from_app">別のアプリのアイコン</string>
     <string name="icon">アイコン</string>
     <string name="icon_pack_unreadable">このアイコンパックを読み取れません</string>
+    <string name="apply_icon_pack">アイコンパックを適用</string>
+    <string name="apply_icon_pack_confirm">Vulcan のアプリアイコンに %1$s を使いますか？</string>
+    <string name="icon_pack_applied">%1$s を適用しました</string>
+    <string name="copy_diagnostics">診断情報をコピー</string>
     <string name="hide_apps">アプリを非表示</string>
     <string name="new_tab">新しいタブ</string>
     <string name="new_folder">新しいフォルダ</string>
@@ -811,6 +819,7 @@
     <string name="set_drawerSearch">検索バー</string>
     <string name="drawerSearch_style">ドロワーのスタイルに従う</string>
     <string name="labelSize_home">ホーム画面と同じ</string>
+    <string name="size_own">カスタムサイズ</string>
     <string name="action_torch">ライトのオン／オフ</string>
     <string name="action_locklayout">レイアウトのロック／ロック解除</string>
     <string name="action_work">仕事用アプリの一時停止／再開</string>
@@ -1057,7 +1066,7 @@
     <string name="widgets_skip">今はスキップ</string>
     <!-- App drawer › Tabs and Folders -->
     <string name="group_tabs">タブ</string>
-    <string name="group_drawer_folders">フォルダ</string>
+    <string name="group_drawer_folders">ドロワーのフォルダ</string>
     <string name="set_tabBar">タブバー</string>
     <string name="tab_bar_scroll">スクロール</string>
     <string name="tab_bar_wrap">折り返し</string>
@@ -1132,7 +1141,7 @@
     <string name="dock_icon_size_fits">%2$d列のドックでは%1$d dpで表示されます。列を減らすとアイコンを大きくできます。</string>
     <string name="sheet_home_search_bar">ホーム検索バー</string>
     <string name="search_bar_off_unused">検索バーがオフの間は使用されません</string>
-    <string name="indicator_tap_preview">プレビューをタップしてページを移動 · 3ページ中%1$dページ目</string>
+    <string name="indicator_tap_preview">プレビューをタップしてページを移動 · %2$dページ中%1$dページ目</string>
     <string name="indicator_plain_info">均等なドット。現在のページが点灯します</string>
     <string name="indicator_signal_info">現在のページのドットをシグナルアクセント色で表示</string>
     <string name="indicator_dots_info">現在のドットがピル状に伸びます</string>
@@ -1175,7 +1184,6 @@
     <string name="sample_app_clock">時計</string>
     <string name="sample_clock_date">12月7日（月）</string>
     <string name="sheet_drawer_style">ドロワーのスタイルと不透明度</string>
-    <string name="sheet_drawer_grid">グリッドとアイコン</string>
     <string name="sheet_drawer_search">ドロワー検索</string>
     <string name="drawer_opacity_fixed">スタイルで固定</string>
     <string name="drawer_fast_scroll_pages">横ページでは使用されません</string>
@@ -1191,7 +1199,7 @@
     <string name="indicator_hidden_preview">ページインジケーターは非表示です</string>
     <string name="widget_frame_summary">%1$d dp の角 · 余白 %2$d%%</string>
     <string name="grid_padding_suffix">余白 %1$s</string>
-    <string name="color_follows_theme">テーマに従う</string>
+    <string name="color_follows_theme">テーマから</string>
     <!-- Consolidated Settings rows & sheets (Folders, Notification badges) -->
     <string name="sec_folder_appearance">外観</string>
     <string name="sec_folder_interaction">操作</string>
@@ -1235,14 +1243,13 @@
     <string name="badge_sample_messages">メッセージ</string>
     <string name="badge_sample_mail">メール</string>
     <string name="badge_sample_calendar">カレンダー</string>
-    <string name="badges_preview_off">バッジはオフ — アイコンはすっきりしたまま</string>
     <string name="badges_preview_dynamic">利用可能な場合は通知画像を表示し、なければ色で表示</string>
     <string name="badges_perm_title">通知へのアクセスが必要</string>
     <string name="badges_perm_info">バッジ用に未読数を読み取ることを Vulcan に許可</string>
 
     <!-- Look & feel consolidated sheets -->
     <string name="sec_colors_night">色と夜間モード</string>
-    <string name="sec_motion_blur">動きとぼかし</string>
+    <string name="sec_motion_blur">動き、ぼかし、触覚</string>
     <string name="sheet_icon_shape_style">アイコンの形とスタイル</string>
     <string name="reset_icons">カスタムアイコンを取り消す</string>
     <plurals name="reset_icons_info">
@@ -1260,9 +1267,6 @@
     <string name="iconPack_system_info">Android 内蔵のアプリアイコン</string>
     <string name="iconPack_themed">システムテーマ</string>
     <string name="iconPack_themed_info">壁紙に合わせたモノクロアイコン（Android 13+）</string>
-    <string name="iconPack_builtin_tag">内蔵</string>
-    <string name="iconPack_installed_tag">インストール済み</string>
-    <string name="iconPack_active_tag">使用中</string>
     <string name="iconPack_uncovered_short">未対応</string>
     <string name="iconPack_autogen_short">未対応分を自動テーマ化</string>
     <string name="iconPack_autogen_title">未対応アイコンをテーマ化</string>
@@ -1309,6 +1313,7 @@
     <string name="sec_swipes">スワイプ</string>
     <string name="sec_taps">タップ</string>
     <string name="sec_pinch_rotate">ピンチと回転</string>
+    <string name="sec_preview">プレビュー</string>
     <string name="home_first_title">まずデフォルトページへ</string>
     <string name="home_first_info">2 回目の押下で %1$s を実行</string>
     <string name="home_first_unused">ホームボタンが別のアクションを実行する場合にのみ使用</string>
@@ -1346,9 +1351,14 @@
     <string name="color_opacity">不透明度</string>
 
     <!-- Bottom drawer modes (#180) -->
-    <string name="fillFromBottom_off">オフ</string>
-    <string name="fillFromBottom_controls">下部タブ、上から下へのリスト</string>
-    <string name="fillFromBottom_on">下部タブ、下から埋める</string>
+    <string name="fillFromBottom_off">すべて上</string>
+    <string name="fillFromBottom_controls">タブを下に</string>
+    <string name="fillFromBottom_on">すべて下</string>
+    <string name="fillFromBottom_off_info">タブバーと最初のアプリがドロワーの上に並びます</string>
+    <string name="fillFromBottom_controls_info">タブバーが親指の下に移り、アプリは上から並びます</string>
+    <string name="fillFromBottom_on_info">タブバーとアプリが親指の届く下に並び、アプリは下から上へ並びます</string>
+    <string name="glanceStyle_now_clock">現在は大きな時計</string>
+    <string name="glanceStyle_now_date">現在は日付</string>
 
     <!-- Default dock page (#203) & Action URIs (#165, #149) -->
     <string name="set_defaultDockPage">デフォルトのドックページ</string>

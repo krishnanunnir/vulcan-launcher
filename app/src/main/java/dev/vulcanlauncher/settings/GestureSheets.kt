@@ -108,7 +108,6 @@ fun SettingsActivity.homeFirstRow(): View {
             applyChoice(c, if (on) "on" else "off")
         }
         .apply {
-            if (!active) applyGatedRowStyle(this)
             tag = c.key
         }
 }
@@ -305,7 +304,7 @@ private fun SettingsActivity.openGestureActionSheet(c: Choice) {
                                         (8 * dp).roundToInt(),
                                     )
                                     val bg =
-                                        if (selected) rounded(m3.raised, 14 * dp, m3.on, 2f * dp)
+                                        if (selected) rounded(m3.raised, 14 * dp, m3.onSurface, 2f * dp)
                                         else if (m3.housing) housingFace(m3.surfaceContainer, 14 * dp)
                                         else rounded(m3.surfaceContainer, 14 * dp, m3.outlineVariant, dp)
                                     background = pressable(bg, 14 * dp)
@@ -361,7 +360,10 @@ private fun SettingsActivity.openGestureActionSheet(c: Choice) {
                         if (pair.size == 1) {
                             addView(
                                 View(context),
-                                LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = gap },
+                                // Match the card's height: a 1 px spacer collapsed the row, and the last card with it.
+                                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                                    marginStart = gap
+                                },
                             )
                         }
                     },

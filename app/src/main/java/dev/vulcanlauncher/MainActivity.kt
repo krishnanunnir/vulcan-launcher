@@ -74,6 +74,7 @@ import dev.vulcanlauncher.home.firstFreeSpot
 import dev.vulcanlauncher.home.fitItems
 import dev.vulcanlauncher.home.folderIcon
 import dev.vulcanlauncher.home.granted
+import dev.vulcanlauncher.home.homeSpans
 import dev.vulcanlauncher.home.launch
 import dev.vulcanlauncher.home.legacyShortcut
 import dev.vulcanlauncher.home.markWelcome
@@ -81,10 +82,13 @@ import dev.vulcanlauncher.home.nowCards
 import dev.vulcanlauncher.home.open
 import dev.vulcanlauncher.home.openFolder
 import dev.vulcanlauncher.home.pullNow
+import dev.vulcanlauncher.home.refreshNowMedia
 import dev.vulcanlauncher.home.refreshOverlay
 import dev.vulcanlauncher.home.refreshWelcome
 import dev.vulcanlauncher.home.reopenNow
+import dev.vulcanlauncher.home.saveNowCards
 import dev.vulcanlauncher.home.searchBar
+import dev.vulcanlauncher.home.showImport
 import dev.vulcanlauncher.home.showUndo
 import dev.vulcanlauncher.home.showWelcome
 import dev.vulcanlauncher.home.takeCloseContract
@@ -94,12 +98,25 @@ import dev.vulcanlauncher.home.welcome
 import dev.vulcanlauncher.home.welcomeBack
 import dev.vulcanlauncher.home.welcoming
 import dev.vulcanlauncher.home.withoutFolderChild
+import dev.vulcanlauncher.icons.ACTION_OVERLAY_CHANGED
+import dev.vulcanlauncher.icons.ACTION_SAMSUNG_THEME_APPLY
+import dev.vulcanlauncher.icons.AOSP_THEME_CUSTOMIZATION_KEY
 import dev.vulcanlauncher.icons.BadgeStyle
 import dev.vulcanlauncher.icons.IconStyle
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.icons.Icons
+import dev.vulcanlauncher.icons.OPAQUE_OEM_THEME_ACTIONS
+import dev.vulcanlauncher.icons.SAMSUNG_APPICON_THEME_KEY
+import dev.vulcanlauncher.icons.SAMSUNG_COLORTHEME_APP_ICON_KEY
 import dev.vulcanlauncher.icons.accessibleActions
+import dev.vulcanlauncher.icons.configThemeToken
+import dev.vulcanlauncher.icons.customIconTarget
+import dev.vulcanlauncher.icons.isOpaqueOemThemeBroadcast
+import dev.vulcanlauncher.icons.samsungAppIconThemePackage
+import dev.vulcanlauncher.icons.samsungColorThemeAppIcons
+import dev.vulcanlauncher.icons.systemIconTheme
 import dev.vulcanlauncher.importer.REPIN_SHORTCUTS
+import dev.vulcanlauncher.model.ACTIONS
 import dev.vulcanlauncher.model.ACTION_SYMBOLS
 import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.AppRepo
@@ -135,7 +152,7 @@ import dev.vulcanlauncher.ui.blend
 import dev.vulcanlauncher.ui.housing
 import dev.vulcanlauncher.ui.housingFace
 import dev.vulcanlauncher.ui.onHold
-import dev.vulcanlauncher.ui.semBlur
+import dev.vulcanlauncher.ui.setSemBlurWithAlpha
 import dev.vulcanlauncher.ui.systemInsets
 import dev.vulcanlauncher.ui.viewBlur
 import dev.vulcanlauncher.ui.well
@@ -184,6 +201,8 @@ class MainActivity : VulcanActivity() {
         const val HOST_ID = 1024
         /** The live launcher activity, for the on-device check (androidTest/DeviceCheck). */
         var running: java.lang.ref.WeakReference<MainActivity>? = null
+        /** Safe built-in launcher action requested via ActionShortcutActivity before hand-off to home. */
+        @Volatile private var pendingShortcutAction: String? = null
         private val autoBackupWorker =
             java.util.concurrent
                 .ThreadPoolExecutor(
@@ -199,6 +218,23 @@ class MainActivity : VulcanActivity() {
                     }
                 }
                 .apply { allowCoreThreadTimeOut(true) }
+        private val wallpaperThread = android.os.HandlerThread("vulcan-wallpaper").apply { start() }
+        private val wallpaperWorker = android.os.Handler(wallpaperThread.looper)
+        @Volatile private var wallpaperZoomBroken = false
+        private val wallpaperZoomMethod: java.lang.reflect.Method? by lazy {
+            if (android.os.Build.VERSION.SDK_INT < 30) null
+            else
+                runCatching {
+                    WallpaperManager::class
+                        .java
+                        .getMethod(
+                            "setWallpaperZoomOut",
+                            android.os.IBinder::class.java,
+                            Float::class.javaPrimitiveType,
+                        )
+                }
+                    .getOrNull()
+        }
     }
 
     override val home
@@ -215,11 +251,19 @@ class MainActivity : VulcanActivity() {
             if (v) mainHandler.postDelayed(rebuildStale, 400)
         }
 
+    /**
+     * Pending rebuild must force icon restyle (fresh `AppCache` file stats and RAM eviction) after an OEM theme event.
+     */
+    private var forceIconRefresh = false
+    private var lastConfigThemeToken = ""
+
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val rebuildStale = Runnable {
         if (stale && !isDestroyed) {
             stale = false
-            rebuild()
+            val force = forceIconRefresh
+            forceIconRefresh = false
+            rebuild(forceIcons = force)
         }
     }
     lateinit var icons: Icons
@@ -399,8 +443,11 @@ class MainActivity : VulcanActivity() {
     val locked
         get() = layoutLock.locked
 
+    /** True when the dock sits vertically on the right edge (landscape phones, not tablets/unfolded foldables). */
     val landscape
-        get() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        get() =
+            resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE &&
+                resources.configuration.smallestScreenWidthDp < 600
 
     /** Housing, card and glass docks float above the bottom edge instead of running under the navigation bar. */
     val floatingDock
@@ -417,9 +464,31 @@ class MainActivity : VulcanActivity() {
         notifyQueued = false
         if (!isDestroyed) {
             glance.update()
-            nowAhead.prepare()
+            if (overlay?.kind == OverlayKind.NOW) refreshNowMedia() else nowAhead.prepare()
         }
     }
+
+    /**
+     * Whether widget [id] should stay in saved state. When any profile is paused or locked, Android hides its providers
+     * (`getAppWidgetInfo` returns null while the host still owns [id]); preserve those IDs until every profile is
+     * active so Work and Private Space widgets aren't wiped at boot or while paused.
+     */
+    fun widgetAlive(id: Int, hostIds: Set<Int>? = null): Boolean {
+        if (id <= 0) return false
+        if (hostIds != null && id !in hostIds) return false
+        if (awm.getAppWidgetInfo(id) != null) return true
+        // Android drops an uninstalled app's widgets from the host, but keeps a paused profile's.
+        val owned = hostIds ?: runCatching { host.appWidgetIds.toSet() }.getOrNull()
+        if (owned != null && id !in owned) return false
+        val profiles = runCatching { launcherApps.profiles }.getOrDefault(emptyList())
+        return profiles.any { repo.spaces.stateNow(it) != dev.vulcanlauncher.model.SpaceState.ON }
+    }
+
+    /** [pkg] was removed for [user]: also gone while the widget service, told separately, still has its provider. */
+    private fun widgetLeft(id: Int, pkg: String, user: UserHandle) =
+        !widgetAlive(id) ||
+            awm.getAppWidgetInfo(id).let { it != null && it.provider.packageName == pkg && it.profile == user }
+
     private val sweepWidgets = Runnable {
         if (!isDestroyed && store.layoutReadable)
             runCatching { host.appWidgetIds.toSet() }
@@ -428,21 +497,24 @@ class MainActivity : VulcanActivity() {
                 ?.let { ids ->
                     // An ID with no widget bound to it (a pin before 0.36 accepted without binding) draws nothing and
                     // only holds its cells.
-                    val live = { id: Int -> id in ids && awm.getAppWidgetInfo(id) != null }
+                    val live = { id: Int -> widgetAlive(id, ids) }
                     val kept = keepWidgets(items, live)
                     if (kept != items) {
                         cutTouch()
                         editLayout(automatic = true) { l -> l.copy(items = keepWidgets(l.items, live)) }
                     }
+                    val cards = nowCards()
+                    val keptCards = cards.filter { !it.isWidget || live(it.widgetId) }
+                    if (keptCards.size != cards.size) saveNowCards(keptCards)
                     val searchId = widgetFlow.searchBarWidgetId
-                    if (searchId > 0 && searchId !in ids) {
+                    if (searchId > 0 && !live(searchId)) {
                         store.edit { data.remove(dev.vulcanlauncher.home.SEARCH_WIDGET_ID) }
                         rebuild()
                     }
                     // Widget IDs no item holds (the process died mid-flow, a pin failed, an undo bar was cut short)
                     // still get updates from their providers: free them.
                     val held = widgetFlow.heldWidgetIds()
-                    ids.filter { it !in held }.forEach(host::deleteAppWidgetId)
+                    ids.filter { it !in held }.forEach(widgetFlow::dropWidget)
                 }
     }
     /** Where the last touch went down, in window coordinates; menus opened by a long-press appear there. */
@@ -454,6 +526,8 @@ class MainActivity : VulcanActivity() {
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashLog.install(applicationContext)
+        stashShortcutAction(intent)
         layoutLock.restore(savedInstanceState)
         if (handOffToHome()) return
         if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
@@ -539,6 +613,8 @@ class MainActivity : VulcanActivity() {
     }
 
     private var receiversRegistered = false
+    private var packageFallbackRegistered = false
+    private var themeObserversRegistered = false
     private var alloyObserverRegistered = false
 
     private val alloyObserver =
@@ -563,6 +639,96 @@ class MainActivity : VulcanActivity() {
         }
     }
 
+    private fun stashShortcutAction(i: Intent?): String? {
+        if (i?.action != ActionShortcutActivity.ACTION_RUN) return null
+        val code = i.getStringExtra(ActionShortcutActivity.EXTRA_ACTION)?.takeIf { it in ACTIONS && it != "none" }
+        if (code != null) pendingShortcutAction = code
+        return code
+    }
+
+    /**
+     * Fallback package broadcast receiver when running inside a secondary/private user profile where
+     * LauncherApps.Callback may be suppressed.
+     */
+    private val packageFallbackReceiver =
+        object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                if (isDestroyed) return
+                val pkg = i.data?.schemeSpecificPart?.takeIf { it.isNotEmpty() } ?: return
+                val user = android.os.Process.myUserHandle()
+                when (i.action) {
+                    Intent.ACTION_PACKAGE_ADDED ->
+                        if (!i.getBooleanExtra(Intent.EXTRA_REPLACING, false)) appsCallback.onPackageAdded(pkg, user)
+                    Intent.ACTION_PACKAGE_REMOVED ->
+                        if (!i.getBooleanExtra(Intent.EXTRA_REPLACING, false)) appsCallback.onPackageRemoved(pkg, user)
+                    Intent.ACTION_PACKAGE_CHANGED,
+                    Intent.ACTION_PACKAGE_REPLACED -> appsCallback.onPackageChanged(pkg, user)
+                }
+            }
+        }
+
+    private val themeSettingsObserver =
+        object : android.database.ContentObserver(mainHandler) {
+            override fun onChange(selfChange: Boolean) {
+                if (isDestroyed) return
+                forceIconRefresh = true
+                stale = true
+                if (resumed) {
+                    mainHandler.removeCallbacks(rebuildStale)
+                    mainHandler.post(rebuildStale)
+                }
+            }
+        }
+
+    /** AOSP RRO overlay changes (`android.intent.action.OVERLAY_CHANGED` with `package:<target>` URI). */
+    private val overlayReceiver =
+        object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                if (isDestroyed) return
+                val pkg = i.data?.schemeSpecificPart.orEmpty()
+                if (pkg.isEmpty() || pkg == "android" || pkg == packageName || pkg == looks.iconPack) {
+                    forceIconRefresh = true
+                    stale = true
+                    if (resumed) {
+                        mainHandler.removeCallbacks(rebuildStale)
+                        mainHandler.post(rebuildStale)
+                    }
+                } else {
+                    cutTouch()
+                    repo.loadApps(listOf(pkg))
+                    drawerOrNull?.invalidate()
+                    render()
+                }
+            }
+        }
+
+    private val themeReceiver =
+        object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                if (isDestroyed) return
+                val action = i.action
+                if (action == ACTION_SAMSUNG_THEME_APPLY) {
+                    forceIconRefresh = true
+                    stale = true
+                    if (resumed) {
+                        mainHandler.removeCallbacks(rebuildStale)
+                        mainHandler.post(rebuildStale)
+                    }
+                } else if (isOpaqueOemThemeBroadcast(action, android.os.Build.MANUFACTURER)) {
+                    repo.clearDiskIcons()
+                    forceIconRefresh = true
+                    stale = true
+                    if (resumed) {
+                        mainHandler.removeCallbacks(rebuildStale)
+                        mainHandler.post(rebuildStale)
+                    }
+                }
+            }
+        }
+
+    @SuppressLint(
+        "UnspecifiedRegisterReceiverFlag",
+    ) // API 33+ passes RECEIVER_EXPORTED / RECEIVER_NOT_EXPORTED; older APIs have no flags overload.
     private fun registerListeners() {
         if (isDestroyed || receiversRegistered) return
         receiversRegistered = true
@@ -601,7 +767,85 @@ class MainActivity : VulcanActivity() {
         if (android.os.Build.VERSION.SDK_INT >= 33)
             registerReceiver(profileReceiver, profileFilter, RECEIVER_NOT_EXPORTED)
         else registerReceiver(profileReceiver, profileFilter)
+        // AOSP RRO overlay changes carry a `package:<target>` data URI, so they need their own IntentFilter.
+        val overlayFilter = android.content.IntentFilter(ACTION_OVERLAY_CHANGED).apply { addDataScheme("package") }
+        if (android.os.Build.VERSION.SDK_INT >= 33)
+            registerReceiver(overlayReceiver, overlayFilter, RECEIVER_NOT_EXPORTED)
+        else registerReceiver(overlayReceiver, overlayFilter)
+        // OEM theme broadcasts (Samsung ThemeCenter's THEME_APPLY, MIUI/Huawei/ColorOS) come from system theme apps,
+        // so Android 14+ requires RECEIVER_EXPORTED to deliver them (#270).
+        val themeFilter =
+            android.content.IntentFilter(ACTION_SAMSUNG_THEME_APPLY).apply {
+                OPAQUE_OEM_THEME_ACTIONS.forEach(::addAction)
+            }
+        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(themeReceiver, themeFilter, RECEIVER_EXPORTED)
+        else registerReceiver(themeReceiver, themeFilter)
+        val screenOffFilter = android.content.IntentFilter(Intent.ACTION_SCREEN_OFF)
+        if (android.os.Build.VERSION.SDK_INT >= 33)
+            registerReceiver(screenOffReceiver, screenOffFilter, RECEIVER_NOT_EXPORTED)
+        else registerReceiver(screenOffReceiver, screenOffFilter)
+        if (android.os.Process.myUserHandle().hashCode() != 0 && !packageFallbackRegistered) {
+            val pkgFilter =
+                android.content.IntentFilter().apply {
+                    addAction(Intent.ACTION_PACKAGE_ADDED)
+                    addAction(Intent.ACTION_PACKAGE_REMOVED)
+                    addAction(Intent.ACTION_PACKAGE_CHANGED)
+                    addAction(Intent.ACTION_PACKAGE_REPLACED)
+                    addDataScheme("package")
+                }
+            if (android.os.Build.VERSION.SDK_INT >= 33)
+                registerReceiver(packageFallbackReceiver, pkgFilter, RECEIVER_NOT_EXPORTED)
+            else registerReceiver(packageFallbackReceiver, pkgFilter)
+            packageFallbackRegistered = true
+        }
+        if (!themeObserversRegistered) {
+            runCatching {
+                val cr = contentResolver
+                cr.registerContentObserver(
+                    Settings.System.getUriFor(SAMSUNG_APPICON_THEME_KEY),
+                    false,
+                    themeSettingsObserver,
+                )
+                cr.registerContentObserver(
+                    Settings.Global.getUriFor(SAMSUNG_COLORTHEME_APP_ICON_KEY),
+                    false,
+                    themeSettingsObserver,
+                )
+                cr.registerContentObserver(
+                    Settings.System.getUriFor(SAMSUNG_COLORTHEME_APP_ICON_KEY),
+                    false,
+                    themeSettingsObserver,
+                )
+                cr.registerContentObserver(
+                    Settings.Secure.getUriFor(AOSP_THEME_CUSTOMIZATION_KEY),
+                    false,
+                    themeSettingsObserver,
+                )
+                themeObserversRegistered = true
+            }
+        }
         ensureAlloyObserver()
+    }
+
+    private val screenOffReceiver =
+        object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (!viewsReady || isDestroyed) return
+                cutTouch()
+                overlays.closeAll()
+                drawerOrNull?.hide(animate = false)
+                if (::workspace.isInitialized && workspace.current != pageLayout.defaultPage) {
+                    workspace.snapTo(pageLayout.defaultPage, animate = false)
+                }
+            }
+        }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (!viewsReady || isDestroyed) return
+        val drawerState = drawerOrNull?.takeIf { it.visible }?.let { Bundle().also(it::save) }
+        rebuild(keepWidgets = true)
+        drawerState?.let { if (!welcoming) drawer.restore(it) }
     }
 
     /**
@@ -610,11 +854,13 @@ class MainActivity : VulcanActivity() {
      * showed in between. Settings changed in SettingsActivity only mark home [stale]; it's built once, before it shows
      * again.
      */
-    fun rebuild() {
+    fun rebuild(forceIcons: Boolean = false, keepWidgets: Boolean = false) {
         registerListeners()
         val page = workspace.current
-        teardown()
-        build(page)
+        val pendingImport = welcome?.pendingImport
+        teardown(keepWidgets = keepWidgets)
+        build(page, forceIcons = forceIcons)
+        if (pendingImport != null) showImport(pendingImport)
         if (dialogs.any { it.isShowing }) dialogScrim(true)
     }
 
@@ -626,7 +872,7 @@ class MainActivity : VulcanActivity() {
      * what's open closes (its closed callback runs), the drag and depth stop, and work scheduled against it ([later],
      * [afterLayout], bound animators) does nothing from here on.
      */
-    private fun teardown() {
+    private fun teardown(keepWidgets: Boolean = false) {
         cutTouch()
         overlays.closeAll()
         folderFx.clearOpenFolder()
@@ -644,7 +890,7 @@ class MainActivity : VulcanActivity() {
         depth.reset()
         chrome.reset()
         nowAhead.clear()
-        widgetFlow.keepViews(emptySet()) // build() reloads the apps, which drops the cached icons
+        if (!keepWidgets) widgetFlow.keepViews(emptySet()) // build() reloads the apps, which drops the cached icons
         lifetime.end()
     }
 
@@ -686,19 +932,23 @@ class MainActivity : VulcanActivity() {
         initialPage: Int? = null,
         prefetchedApps: java.util.concurrent.Future<dev.vulcanlauncher.model.AppRepo.PrefetchedApps>? = null,
         deferOffscreen: Boolean = false,
+        forceIcons: Boolean = false,
     ) {
-        loadItems(prefetchedApps)
+        loadItems(prefetchedApps, forceIcons = forceIcons)
         val startPage = (initialPage ?: pageLayout.defaultPage).coerceIn(0, pageLayout.pages - 1)
-        // Warm only the visible start page and dock page 0 icons (reversed so worker and forward render() don't
+        val startDock = defaultDockPage()
+        // Warm only the visible start page and selected dock icons (reversed so worker and forward render() don't
         // collide on the same first items, plus folder previews) while window styling and views build (~8 ms).
         val visibleApps =
             items
                 .asSequence()
-                .filter { it.page == startPage || (isDock(it.page) && dockIndex(it.page) == 0) }
+                .filter { it.page == startPage || (isDock(it.page) && dockIndex(it.page) == startDock) }
                 .flatMap { item ->
                     when {
                         item.folder && item.icon.isEmpty() ->
-                            item.children.asSequence().take(6).filter { it.isApp && it.icon.isEmpty() }
+                            item.children.asSequence().take(dev.vulcanlauncher.home.MAX_FOLDER_PREVIEW).filter {
+                                it.isApp && it.icon.isEmpty()
+                            }
                         item.folder && item.icon == "first" ->
                             item.children.asSequence().take(1).filter { it.isApp && it.icon.isEmpty() }
                         item.isApp && item.icon.isEmpty() -> sequenceOf(item)
@@ -806,10 +1056,12 @@ class MainActivity : VulcanActivity() {
     /** The stored items, fitted to the grid the settings give. */
     private fun loadItems(
         prefetchedApps: java.util.concurrent.Future<dev.vulcanlauncher.model.AppRepo.PrefetchedApps>? = null,
+        forceIcons: Boolean = false,
     ) {
         sub = looks.sub
+        lastConfigThemeToken = configThemeToken(resources.configuration.toString())
         icons = Icons(this, looks)
-        repo.restyle(icons)
+        repo.restyle(icons, force = forceIcons)
         if (looks.iconPack == dev.vulcanlauncher.icons.ALLOY_PKG) ensureAlloyObserver()
         recolor()
         repo.night = night
@@ -862,6 +1114,9 @@ class MainActivity : VulcanActivity() {
                 window.attributes.apply {
                     layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                 }
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+        }
         chrome.initBar(looks.str("statusBar") == "hide")
         depth.applySystemBarAppearance(force = true)
     }
@@ -935,7 +1190,7 @@ class MainActivity : VulcanActivity() {
                                 cornerRadius = 32 * dp
                                 setStroke(maxOf(1, (dp / 2).toInt()), 0x2EFFFFFF)
                             }
-                    if (viewBlur) semBlur((24 * dp).toInt(), c or 0x33000000, 32 * dp)
+                    if (viewBlur) setSemBlurWithAlpha((24 * dp).toInt(), c or 0x33000000, 32 * dp)
                 } else if (bg != DockBg.NONE)
                     background =
                         GradientDrawable().apply {
@@ -998,7 +1253,33 @@ class MainActivity : VulcanActivity() {
             }
             if (looks.str("indicator") != "none")
                 addView(
-                    indicator.apply { setOnTouchListener(toPages) },
+                    indicator.apply {
+                        val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+                        var downX = 0f
+                        var downY = 0f
+                        var moved = false
+                        setOnTouchListener { v, e ->
+                            when (e.actionMasked) {
+                                MotionEvent.ACTION_DOWN -> {
+                                    downX = e.x
+                                    downY = e.y
+                                    moved = false
+                                }
+                                MotionEvent.ACTION_MOVE -> {
+                                    if (kotlin.math.hypot(e.x - downX, e.y - downY) > slop) moved = true
+                                }
+                                MotionEvent.ACTION_UP -> {
+                                    if (!moved && indicator.count > 1) {
+                                        val target = indicator.pageAt(e.x)
+                                        if (target in 0 until pages.size && target != workspace.current) {
+                                            workspace.snapTo(target)
+                                        }
+                                    }
+                                }
+                            }
+                            toPages.onTouch(v, e)
+                        }
+                    },
                     LinearLayout.LayoutParams(-1, (14 * dp).toInt()),
                 )
             arrowStrip = null
@@ -1196,6 +1477,7 @@ class MainActivity : VulcanActivity() {
                 lastInsets = s
                 drawerOrNull?.applyInsets(s)
                 insets.set(s.left, s.top, s.right, s.bottom)
+                welcome?.applyInsets(s.top, s.bottom)
                 padDropBar()
                 ins
             }
@@ -1240,6 +1522,17 @@ class MainActivity : VulcanActivity() {
             launcherApps.unregisterCallback(appsCallback)
             unregisterReceiver(dateReceiver)
             unregisterReceiver(profileReceiver)
+            unregisterReceiver(overlayReceiver)
+            unregisterReceiver(themeReceiver)
+            unregisterReceiver(screenOffReceiver)
+        }
+        if (packageFallbackRegistered) {
+            packageFallbackRegistered = false
+            unregisterReceiver(packageFallbackReceiver)
+        }
+        if (themeObserversRegistered) {
+            themeObserversRegistered = false
+            runCatching { contentResolver.unregisterContentObserver(themeSettingsObserver) }
         }
         if (alloyObserverRegistered) {
             alloyObserverRegistered = false
@@ -1264,9 +1557,12 @@ class MainActivity : VulcanActivity() {
         super.onStart()
         if (stale) {
             stale = false
-            rebuild()
+            val force = forceIconRefresh
+            forceIconRefresh = false
+            rebuild(forceIcons = force)
         }
         chrome.reconcile(snapAnimations = true)
+        BadgeService.rebindIfDropped(this)
         // The system answers with every widget's waiting update at once; too big a reply throws, and home must still
         // open.
         // Once more a moment later, or widgets would stay frozen until the next start.
@@ -1372,7 +1668,13 @@ class MainActivity : VulcanActivity() {
         coldResumed = true
         if (!firstResume) (root as? HomeRoot)?.checkDefaultHome()
         updateLocation()
-        if (themeChanged()) rebuild()
+        val iconsStale = iconThemeChanged()
+        if (themeChanged() || iconsStale) {
+            forceIconRefresh = false
+            rebuild(forceIcons = iconsStale)
+        } else if (!firstResume && icons.samsungThemePark) {
+            repo.checkThemeParkChanged { if (!isDestroyed) rebuild(forceIcons = true) }
+        }
         refreshWelcome()
         setClockHidden(true)
         depth.watchWallpaper(true)
@@ -1395,6 +1697,28 @@ class MainActivity : VulcanActivity() {
         afterLayout(root) { repo.warm { resumed } }
         // Settings asked for from outside: App info, Vulcan's icon shortcut or a backup opened from another app.
         EntryActivity.take()?.let { showSettings(it.page, opened = it.name, openedFile = it.file) }
+        pendingShortcutAction
+            ?.also { pendingShortcutAction = null }
+            ?.let { action ->
+                if (!welcoming && viewsReady) window.decorView.post { if (!isDestroyed) homeMenus.perform(action) }
+            }
+    }
+
+    /**
+     * True when any system or OEM icon theme input changed since [icons] was built: Samsung Theme Park / Galaxy Themes
+     * / Color Palette app icons, AOSP `theme_customization_overlay_packages`, Monet colours (even when Vulcan's own UI
+     * accent isn't `"system"`), adaptive-icon mask, or boot-lifetime `assetsSeq`/`themeSeq` (#270).
+     */
+    private fun iconThemeChanged(): Boolean {
+        if (!::icons.isInitialized) return false
+        if (systemIconTheme(this) != icons.systemTheme) return true
+        if (configThemeToken(resources.configuration.toString()) != lastConfigThemeToken) return true
+        if (
+            wallpaperColorsDirty &&
+                (looks.on("themedIcons") || looks.iconPack.isNotEmpty() || samsungColorThemeAppIcons(this))
+        )
+            return true
+        return false
     }
 
     /** Takes [items] from the store, where PinActivity may have added something meanwhile ([editLayout] reads it). */
@@ -1526,7 +1850,13 @@ class MainActivity : VulcanActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         if (!viewsReady) return // handed off to home in onCreate; Android 11 still delivers that home intent here
+        stashShortcutAction(intent)?.let { code ->
+            pendingShortcutAction = null
+            if (!welcoming) homeMenus.perform(code)
+            return
+        }
         // Without focus an app was in front: coming home only closes what was open, the action is for a second press.
         val onHome = hasWindowFocus()
         // Swiping home from an app: the system may ask where that app's icon is, to shrink the app into it. First, as
@@ -1689,16 +2019,22 @@ class MainActivity : VulcanActivity() {
                 cutTouch()
                 reloadItems()
                 reload(listOf(pkg))
+                // Personal profile only: never leak Private Space or Work installs onto the public home screen.
                 // Not twice: a second MainActivity, or an app that was removed and came back, already has its icon.
-                if (looks.on("autoAdd") && store.layoutReadable)
-                    repo
-                        .activities(pkg, user)
-                        .filter { app ->
+                if (looks.on("autoAdd") && store.layoutReadable && user == android.os.Process.myUserHandle()) {
+                    val acts = repo.activities(pkg, user)
+                    val primary =
+                        packageManager.getLaunchIntentForPackage(pkg)?.component?.className?.let { mainCls ->
+                            acts.firstOrNull { it.cls == mainCls }
+                        } ?: acts.firstOrNull()
+                    if (
+                        primary != null &&
                             items.none { i ->
-                                (i.children + i).any { it.pkg == app.pkg && it.cls == app.cls && it.user == app.serial }
+                                (i.children + i).any { it.pkg == primary.pkg && it.user == primary.serial }
                             }
-                        }
-                        .forEach { addToHome(it, quiet = true) }
+                    )
+                        addToHome(primary, quiet = true)
+                }
             }
 
             // Uninstalled (an update is onPackageChanged): its icons go too, or they'd hold their cells invisibly. The
@@ -1710,27 +2046,29 @@ class MainActivity : VulcanActivity() {
                     l.copy(
                         items =
                             keepWidgets(removePackage(l.items, pkg, repo.serial(user))) {
-                                awm.getAppWidgetInfo(it) != null
+                                !widgetLeft(it, pkg, user)
                             },
                     )
                 }
+                val cards = nowCards()
+                val keptCards = cards.filter { !it.isWidget || !widgetLeft(it.widgetId, pkg, user) }
+                if (keptCards.size != cards.size) saveNowCards(keptCards)
                 // The widget replacing the search bar went with it: Vulcan's bar comes back.
-                // The widget service may not have dropped the provider yet, so its package is checked too.
-                widgetFlow.searchBarWidgetId.let {
-                    val info = if (it > 0) awm.getAppWidgetInfo(it) else return@let
-                    if (info == null || (info.provider.packageName == pkg && info.profile == user))
-                        widgetFlow.setSearchBarWidget(-1)
+                widgetFlow.searchBarWidgetId.let { id ->
+                    if (id > 0 && widgetLeft(id, pkg, user)) widgetFlow.setSearchBarWidget(-1)
                 }
                 reload(listOf(pkg))
             }
 
             // An update or a component switched on or off (including disabling an app): clear a dead search widget too.
             override fun onPackageChanged(pkg: String, user: UserHandle) {
-                widgetFlow.searchBarWidgetId.let {
-                    val info = if (it > 0) awm.getAppWidgetInfo(it) else return@let
+                widgetFlow.searchBarWidgetId.let { id ->
+                    if (id <= 0) return@let
+                    val info = awm.getAppWidgetInfo(id)
                     if (
-                        info == null ||
-                            (info.provider.packageName == pkg &&
+                        !widgetAlive(id) ||
+                            (info != null &&
+                                info.provider.packageName == pkg &&
                                 info.profile == user &&
                                 !launcherApps.isPackageEnabled(pkg, user))
                     )
@@ -1776,8 +2114,16 @@ class MainActivity : VulcanActivity() {
                 // every icon re-resolves against the pack as it is now (its version is part of Icons.signature) instead
                 // of the map parsed from the old one, which is otherwise held until memory pressure.
                 if (looks.iconPack.let { it.isNotEmpty() && it in iconPkgs }) stale = true
+                if (samsungAppIconThemePackage(this@MainActivity).let { it.isNotEmpty() && it in iconPkgs }) {
+                    forceIconRefresh = true
+                    stale = true
+                }
                 val allPkgs = if (statePkgs.isEmpty()) iconPkgs else iconPkgs + statePkgs
-                var homeAffected = redraw || (items + items.flatMap { it.children }).any { it.pkg in allPkgs }
+                var homeAffected =
+                    redraw ||
+                        (items + items.flatMap { it.children }).any {
+                            it.pkg in allPkgs || customIconTarget(it.icon) in iconPkgs
+                        }
                 if (homeAffected) cutTouch()
                 if (allPkgs.isNotEmpty()) {
                     // Suspend/unsuspend only flips FLAG_SUSPENDED; passing iconPkgs (empty for state-only batches)
@@ -1833,6 +2179,8 @@ class MainActivity : VulcanActivity() {
                 repo.loadApps()
                 drawerOrNull?.invalidate()
                 render()
+                mainHandler.removeCallbacks(sweepWidgets)
+                mainHandler.postDelayed(sweepWidgets, 500L)
             }
         }
 
@@ -1905,10 +2253,11 @@ class MainActivity : VulcanActivity() {
         accessibleActions(
             v,
             { homeMenus.showPopup(v, item) },
-            if (locked || isDock(item.page)) null
+            if (locked) null
             else {
                 { moveToPage(item) }
             },
+            if (locked) emptyMap() else accessibleMoveDirs(item),
         )
         cell.addView(v)
         views[item] = v
@@ -2050,11 +2399,18 @@ class MainActivity : VulcanActivity() {
             return if (item.children.isEmpty()) widgetFlow.widgetSlotView(item) else widgetFlow.stackView(item)
         if (item.isClock) return clockView()
         val (label, icon) = resolve(item) ?: return null
+        fun badgeKeyOf(it: Item): String {
+            val base = repo.badgeKey(it.pkg, it.user)
+            return if (it.isShortcut && base.isNotEmpty()) "$base/${it.shortcutId}" else base
+        }
         val key =
-            if (item.folder) item.children.joinToString("|") { repo.badgeKey(it.pkg, it.user) }
-            else repo.badgeKey(item.pkg, item.user)
+            if (item.folder)
+                item.children.mapNotNull { badgeKeyOf(it).takeIf(String::isNotEmpty) }.distinct().joinToString("|")
+            else badgeKeyOf(item)
         return IconView(this, label, icon, style, badge, key, showProfile = !item.folder).apply {
-            if (label.isEmpty() && item.folder) contentDescription = getString(R.string.folder)
+            if (item.folder)
+                contentDescription =
+                    if (label.isEmpty()) getString(R.string.folder) else getString(R.string.a11y_folder_item, label)
             setOnClickListener { open(item, it) }
             onSwipe =
                 when {
@@ -2088,28 +2444,84 @@ class MainActivity : VulcanActivity() {
         }
     }
 
-    /** Moves a home item to the first free spot on a page picked from a list: the TalkBack way to move it. */
+    /**
+     * Directional TalkBack move actions for a home or dock item: steps one cell (or dock slot) in the chosen direction,
+     * swapping with a same-sized occupant or moving into a free cell and announcing the new position.
+     */
+    private fun accessibleMoveDirs(item: Item): Map<Int, () -> Boolean> {
+        val dockItem = isDock(item.page)
+        val cols = if (dockItem) looks.dockCols else looks.cols * sub
+        val rows = if (dockItem) 1 else looks.rows * sub
+        val step = if (dockItem) 1 else sub
+        val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val dxLeft = if (rtl) step else -step
+        val dxRight = if (rtl) -step else step
+        fun canStep(dx: Int, dy: Int): Boolean {
+            val nx = item.x + dx
+            val ny = item.y + dy
+            return nx >= 0 && ny >= 0 && nx + item.w <= cols && ny + item.h <= rows
+        }
+        fun doStep(dx: Int, dy: Int): Boolean {
+            val idx = items.indexOf(item)
+            if (idx < 0) return false
+            val nx = item.x + dx
+            val ny = item.y + dy
+            if (nx < 0 || ny < 0 || nx + item.w > cols || ny + item.h > rows) return false
+            val blockers = items.filterIndexed { i, o ->
+                i != idx &&
+                    o.page == item.page &&
+                    nx < o.x + o.w &&
+                    nx + item.w > o.x &&
+                    ny < o.y + o.h &&
+                    ny + item.h > o.y
+            }
+            val next = item.copy(x = nx, y = ny)
+            when {
+                blockers.isEmpty() || (item.isBlock && looks.on("widgetOverlap")) -> replace(idx, next)
+                blockers.size == 1 && blockers[0].w == item.w && blockers[0].h == item.h -> {
+                    val other = blockers[0]
+                    val otherIdx = items.indexOf(other)
+                    if (otherIdx < 0) return false
+                    editItems { list ->
+                        list[idx] = next
+                        list[otherIdx] = other.copy(x = item.x, y = item.y)
+                    }
+                }
+                else -> return false
+            }
+            val msg =
+                if (dockItem) getString(R.string.moved_to_slot, nx + 1)
+                else getString(R.string.moved_to_grid, ny / sub + 1, nx / sub + 1)
+            root.announceForAccessibility(msg)
+            return true
+        }
+        return buildMap {
+            if (!dockItem && canStep(0, -step)) put(R.id.action_move_up) { doStep(0, -step) }
+            if (!dockItem && canStep(0, step)) put(R.id.action_move_down) { doStep(0, step) }
+            if (canStep(dxLeft, 0)) put(R.id.action_move_left) { doStep(dxLeft, 0) }
+            if (canStep(dxRight, 0)) put(R.id.action_move_right) { doStep(dxRight, 0) }
+        }
+    }
+
+    /** Moves a home or dock item to the first free spot on a page picked from a list: the TalkBack way to move it. */
     fun moveToPage(item: Item) {
+        val spans =
+            if (isDock(item.page)) homeSpans(item, sub, looks.cols * sub, looks.rows * sub)
+            else listOf(item.w to item.h)
         sheet()
             .setTitle(R.string.move_to_page)
             .setItems(Array(pages.size) { getString(R.string.page_n, it + 1) }) { _, p ->
-                val spot =
-                    firstFreeSpot(
-                        items.filter { it != item && !isDock(it.page) },
-                        pageLayout.pages,
-                        looks.cols * sub,
-                        looks.rows * sub,
-                        item.w,
-                        item.h,
-                        p,
-                    )
+                val others = items.filter { it != item && !isDock(it.page) }
+                val spot = spans.firstNotNullOfOrNull { (w, h) ->
+                    firstFreeSpot(others, pageLayout.pages, looks.cols * sub, looks.rows * sub, w, h, p)
+                }
                 if (spot == null) {
                     toast(R.string.no_room)
                     return@setItems
                 }
                 val i = items.indexOf(item)
                 if (i < 0) return@setItems // gone while the list was open
-                replace(i, item.copy(page = spot.page, x = spot.x, y = spot.y))
+                replace(i, item.copy(page = spot.page, x = spot.x, y = spot.y, w = spot.w, h = spot.h))
                 workspace.snapTo(spot.page)
             }
             .show()
@@ -2141,7 +2553,7 @@ class MainActivity : VulcanActivity() {
         if (item !in items) return // a second tap on Remove while the menu fades
         editItems(redraw = false) { it.remove(item) }
         showUndo(item) {
-            item.widgetIds.forEach(host::deleteAppWidgetId)
+            item.widgetIds.forEach(widgetFlow::dropWidget)
             if (item.isShortcut) syncPins(item.pkg, item.user)
         }
     }
@@ -2196,20 +2608,58 @@ class MainActivity : VulcanActivity() {
         if (hasFlag != barHidden) applyBar()
     }
 
-    private var wallpaperPages = -1
+    @Volatile private var wallpaperPages = -1
     private val wallpaperManager by lazy(LazyThreadSafetyMode.NONE) { WallpaperManager.getInstance(this) }
+
+    private data class WallpaperReq(val token: android.os.IBinder, val pages: Int, val offset: Float)
+
+    private val pendingWallpaper = java.util.concurrent.atomic.AtomicReference<WallpaperReq?>(null)
+    private val sendWallpaper = Runnable {
+        val req = pendingWallpaper.getAndSet(null) ?: return@Runnable
+        val wm = wallpaperManager
+        if (req.pages != wallpaperPages) {
+            runCatching { wm.setWallpaperOffsetSteps(wallpaperStep(req.pages), 1f) }
+            wallpaperPages = req.pages
+        }
+        runCatching { wm.setWallpaperOffsets(req.token, req.offset, 0.5f) }
+    }
+
+    private data class WallpaperZoomReq(val token: android.os.IBinder, val zoom: Float)
+
+    private val pendingWallpaperZoom = java.util.concurrent.atomic.AtomicReference<WallpaperZoomReq?>(null)
+    private val sendWallpaperZoom = Runnable {
+        val req = pendingWallpaperZoom.getAndSet(null) ?: return@Runnable
+        val method = wallpaperZoomMethod ?: return@Runnable
+        if (wallpaperZoomBroken) return@Runnable
+        runCatching { method.invoke(wallpaperManager, req.token, req.zoom) }.onFailure { wallpaperZoomBroken = true }
+    }
+
+    /** Sends an Android 11+ wallpaper zoom-out off the UI thread; no-op when unsupported or blocked. */
+    fun wallpaperZoom(zoom: Float) {
+        if (android.os.Build.VERSION.SDK_INT < 30 || wallpaperZoomBroken || wallpaperZoomMethod == null) return
+        val token = window.decorView.windowToken ?: return
+        val clamped = zoom.coerceIn(0f, 1f)
+        if (pendingWallpaperZoom.getAndSet(WallpaperZoomReq(token, clamped)) == null) {
+            wallpaperWorker.post(sendWallpaperZoom)
+        }
+    }
+
+    /** Forwards empty-home taps to interactive live wallpapers (e.g. KLWP) off the UI thread. */
+    fun wallpaperTap(x: Int, y: Int) {
+        val token = window.decorView.windowToken ?: return
+        wallpaperWorker.post {
+            runCatching { wallpaperManager.sendWallpaperCommand(token, WallpaperManager.COMMAND_TAP, x, y, 0, null) }
+        }
+    }
 
     private fun wallpaperScroll(pos: Float) {
         val n = pageLayout.pages
         val token = window.decorView.windowToken ?: return
-        val wm = wallpaperManager
-        // As Launcher3: the steps change only with the page count, so they're set then rather than every scroll frame.
-        if (n != wallpaperPages) {
-            wm.setWallpaperOffsetSteps(wallpaperStep(n), 1f)
-            wallpaperPages = n
-        }
         val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        wm.setWallpaperOffsets(token, wallpaperOffset(pos, n, looks.str("wallpaperScroll"), rtl), 0.5f)
+        val offset = wallpaperOffset(pos, n, looks.str("wallpaperScroll"), rtl)
+        if (pendingWallpaper.getAndSet(WallpaperReq(token, n, offset)) == null) {
+            wallpaperWorker.post(sendWallpaper)
+        }
     }
 
     /**

@@ -111,6 +111,7 @@ abstract class VulcanActivity : Activity() {
     lateinit var store: Store
     lateinit var looks: Looks
     lateinit var root: FrameLayout
+    internal var activeSnackbar: (() -> Unit)? = null
     protected val hasRoot
         get() = ::root.isInitialized
 
@@ -181,6 +182,9 @@ abstract class VulcanActivity : Activity() {
     // it;
     // rebuild from the listener if that's ever wanted.
     private var wallpaperColorsChanged = false
+    protected val wallpaperColorsDirty: Boolean
+        get() = wallpaperColorsChanged
+
     private val wallpaperColors =
         if (android.os.Build.VERSION.SDK_INT >= 27)
             WallpaperManager.OnColorsChangedListener { _, which ->

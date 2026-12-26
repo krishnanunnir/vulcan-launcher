@@ -61,39 +61,73 @@ fun MainActivity.defaultLayout(): MutableList<Item> {
     val me = repo.serial(Process.myUserHandle())
     val ownApps = repo.apps.values.filter { it.serial == me }
     fun role(category: String) = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, category)
-    fun apps(vararg intents: Intent) =
-        intents
-            .mapNotNull { intent ->
-                // The user's default first; with no default set, resolveActivity returns the chooser, so fall back
-                // to any handler.
-                val handlers =
-                    listOfNotNull(packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)) +
-                        packageManager.queryIntentActivities(intent, 0)
-                val dialer = intent.action == Intent.ACTION_DIAL
-                handlers.firstNotNullOfOrNull { r ->
-                    pickDefaultActivity(
-                        ownApps,
-                        r.activityInfo.packageName,
-                        r.activityInfo.name,
-                        r.activityInfo.targetActivity,
-                        pkgOf = { it.pkg },
-                        clsOf = { it.cls },
-                        preferDialer = dialer,
-                    )
+    fun apps(vararg slots: List<Intent>) =
+        slots
+            .mapNotNull { intents ->
+                intents.firstNotNullOfOrNull { intent ->
+                    val all = packageManager.queryIntentActivities(intent, 0)
+                    val resolved = packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+                    val resolvedKnown = resolved?.takeIf { r ->
+                        all.any {
+                            it.activityInfo.packageName == r.activityInfo.packageName &&
+                                it.activityInfo.name == r.activityInfo.name
+                        }
+                    }
+                    // When no default is set (resolveActivity returned the system ResolverActivity), prefer a
+                    // preinstalled system handler over an arbitrary third-party app.
+                    val ordered =
+                        if (resolvedKnown != null) listOf(resolvedKnown) + all
+                        else
+                            all.sortedByDescending {
+                                it.activityInfo.applicationInfo.flags and
+                                    android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0
+                            }
+                    val dialer = intent.action == Intent.ACTION_DIAL
+                    ordered.firstNotNullOfOrNull { r ->
+                        pickDefaultActivity(
+                            ownApps,
+                            r.activityInfo.packageName,
+                            r.activityInfo.name,
+                            r.activityInfo.targetActivity,
+                            pkgOf = { it.pkg },
+                            clsOf = { it.cls },
+                            preferDialer = dialer,
+                        )
+                    }
                 }
             }
             .distinctBy { it.key }
+    val smsPkg = runCatching { android.provider.Telephony.Sms.getDefaultSmsPackage(this) }.getOrNull()
+    val smsSlot =
+        listOfNotNull(smsPkg?.let { packageManager.getLaunchIntentForPackage(it) }) +
+            listOf(role(Intent.CATEGORY_APP_MESSAGING))
+    val browserSlot =
+        listOf(
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://www.example.com")),
+            role(Intent.CATEGORY_APP_BROWSER),
+        )
+    val wide = resources.configuration.smallestScreenWidthDp >= 600
     val dock =
-        apps(
-                Intent(Intent.ACTION_DIAL),
-                role(Intent.CATEGORY_APP_MESSAGING),
-                role(Intent.CATEGORY_APP_MAPS),
-                Intent(Intent.ACTION_VIEW, Uri.parse("https://")),
-                Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),
-            )
+        (if (wide)
+                apps(
+                    listOf(role(Intent.CATEGORY_APP_EMAIL)),
+                    listOf(role(Intent.CATEGORY_APP_CALENDAR)),
+                    listOf(role(Intent.CATEGORY_APP_GALLERY)),
+                    browserSlot,
+                    listOf(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)),
+                    listOf(role(Intent.CATEGORY_APP_MAPS)),
+                )
+            else
+                apps(
+                    listOf(Intent(Intent.ACTION_DIAL)),
+                    smsSlot,
+                    listOf(role(Intent.CATEGORY_APP_MAPS)),
+                    browserSlot,
+                    listOf(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)),
+                ))
             .take(looks.dockCols)
     val home =
-        apps(role(Intent.CATEGORY_APP_EMAIL), role(Intent.CATEGORY_APP_GALLERY)).filter { a ->
+        apps(listOf(role(Intent.CATEGORY_APP_EMAIL)), listOf(role(Intent.CATEGORY_APP_GALLERY))).filter { a ->
             dock.none { it.key == a.key }
         }
     return (dock.mapIndexed { i, a -> Item(DOCK, i, 0, pkg = a.pkg, cls = a.cls, user = a.serial) } +

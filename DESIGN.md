@@ -118,6 +118,17 @@ components:
     rounded: "{rounded.key}"
     height: "32dp"
     padding: "0 16dp 0 12dp"
+  settings-chip-latched:
+    backgroundColor: "{colors.legend-ink}"
+    textColor: "{colors.housing}"
+    rounded: "12dp"
+    height: "48dp"
+    padding: "6dp 13dp"
+  settings-chip:
+    textColor: "{colors.legend-ink}"
+    rounded: "12dp"
+    height: "48dp"
+    padding: "6dp 13dp"
   chip-legend:
     textColor: "{colors.legend-secondary}"
     rounded: "{rounded.key}"
@@ -227,7 +238,7 @@ Near-neutral warm greys (chroma under 0.01 in OKLCH) carry everything; one satur
 - **Error** (error / error-night): the Remove and Uninstall glyphs in an app's menu, and nothing else.
 
 ### Themes
-The theme is four cards, not a list of names. Each card shows a small picture of the scheme it produces, and the chosen one carries a check and a filled container.
+The theme is four cards, not a list of names. Each card shows a small picture of the scheme it produces, and the chosen one carries a 2dp legend-ink rim (see The Latched Key Rule).
 
 - **Appliance** (default): the housing above, with signal orange.
 - **Wallpaper**: the wallpaper's Material You colours on Android 12+, otherwise a seed taken from the wallpaper.
@@ -305,6 +316,8 @@ Settings panels and the nameplate sit at 2dp rather than 8dp: they are part of t
 - **Legend lift** (text shadow 4dp blur, 1dp down, black 40%; on by default, a setting): the clock, its legend and home labels over the wallpaper.
 
 ### Named Rules
+**The Latched Key Rule.** In Settings a choice is shown the way a latching key on an appliance shows it: the picked key is printed solid in legend ink, the rest stay outlined. Picture cards show it with a 2dp ink rim. Green stays for a switch that is on and orange for the live control, so neither marks a selection.
+
 **The Raised or Recessed Rule.** Every surface is a face or a well. Rims and well shading are the only gradients; there is no decorative gradient, no glow, no blur in the default look.
 
 ## Shapes
@@ -321,9 +334,11 @@ Exact sizes live in the front matter and in `Theme.kt`; this is what each part i
 - **Home search bar:** a raised housing pill, 52dp tall, with no orange, since nothing on it is live. Its shape follows the Search style setting (square, 14dp rounded, or pill) and its mic sits in a 40dp well at the end.
 - **Drawer tabs:** the selected tab is a raised key; the others are plain legends. No dot, because the signal belongs to the index or search. The bar is one scrolling row or wraps over as many rows as it needs (Wrap is the default, capped at a third of the drawer's height). A tab can carry a colour of its own, set in its editor through the shared colour sheet; it is off by default, and it is the one place a fill is allowed because the user asked for it.
 - **Settings lists:** rows grouped on raised faces under printed legends, icons in round wells, opening with a nameplate beside the logo. Rows are divided by hairlines that start past the icon well.
-- **Segmented buttons:** one choice of a few, in a 20dp pill outline; the chosen segment is filled with the container tone and grows to fit a wrapped label rather than clipping it.
-- **Colour sheet:** the one sheet for every colour. A live sample of the part at the top (a small home screen for the theme and its roles, the part itself for folders, dock, search, labels and badges), then the "from the theme" chip beside a hex field, then swatches six to a row (the wallpaper's tones, six fixed hues, a grey ramp), then hue, saturation and brightness under "Exact color". The picked swatch gets an ink ring and a check in its own readable ink; swatches near the sheet's tone keep a hairline so dark ones still show at night.
-- **Theme cards:** four cards in two rows, each a small picture of the scheme it produces (a raised key, a legend bar, a well and a signal block), the chosen one checked and filled.
+- **Settings choices:** one selected look everywhere in Settings (The Latched Key Rule). A text chip that is picked is latched: filled with legend ink, its label in the housing tone. One that isn't is a plain outline (outline grey). One that can't be picked right now keeps a fainter outline (hairline) and secondary ink, and the line under the row says why. In a several-of row every chip carries its ✓, invisible until picked, so picking never widens the chip. Picture cards (theme, dock background, badge shape, icon shape, wiggle) show the choice with a 2dp legend-ink rim instead. Controls that only matter while a master style is on fold away behind a one-line note when it is off (Badges); a single dependent control stays, muted, with its reason.
+- **Follow-home sizes:** a size that can follow the home screen's (drawer, dock and folder icons and labels) is a chip row named by the setting: Off (where labels can be hidden), Same as home screen, Own size. The slider appears only for Own size, so no slider stop means "off" or "follow home".
+- **Segmented buttons:** one choice of a few, in a 20dp pill outline; the chosen segment is latched in legend ink, like a picked chip, and grows to fit a wrapped label rather than clipping it.
+- **Colour sheet:** the one sheet for every colour. A live sample of the part at the top (a small home screen for the theme and its roles, the part itself for folders, dock, search, labels and badges), then the "from the theme" chip beside a hex field, then swatches six to a row (the wallpaper's tones, six fixed hues, a grey ramp), then hue, saturation and brightness under "Exact color". The picked swatch gets an ink ring and a check in its own readable ink; every swatch keeps a hairline so pale and dark ones both read.
+- **Theme cards:** four cards in two rows, each a small picture of the scheme it produces (a raised key, a legend bar, a well and a signal block), the chosen one carrying the 2dp ink rim.
 - **Now page:** cards on the surface-container tone, 24dp corners, a 14sp legend title in the primary ink (legend ink under the Appliance look), and a body of live content. The date and time lead above them. Cards of the user's own hold a row of apps they picked, or a widget, and are removed from a menu rather than by dragging.
 - **Badges:** a dot, a count, or the app's own small icon, at one of four corners, in three sizes, in the user's colour. A count prints in black on a light badge and white on a dark one, so it stays readable whatever colour is chosen. Ongoing notifications count; a channel's "Show dot" switch, group summaries and empty notifications do not.
 - **Contributor personas:** a 56dp illustrated face in a recessed round well leads each row, followed by the 16sp name, 14sp persona and 13sp contribution. Profiles use scalable native text and the same character drawing, with a native Back action and a persistent 56dp Share persona button. At 600dp of content width, biography and artwork sit beside each other and align to the top. The exported 1080 × 1350 card keeps its fixed print composition; artwork is generated locally from `PersonaArtwork.kt`, without downloaded portraits.
@@ -356,5 +371,5 @@ Exact sizes live in the front matter and in `Theme.kt`; this is what each part i
 - **Don't** set text in signal orange or fill a container with it. The undo bar's Undo is the one exception: a transient snackbar on the inverse surface, where the accent is the only thing that reads as an action.
 - **Don't** colour controls with an accent where legend ink will do: dialog buttons, section headers and the caret stay ink.
 - **Don't** add gradients beyond rim and well shading, or blur, to the default look; glass stays an opt-in setting.
-- **Don't** use Material You tonal pill containers for selection; a selected item is a raised key. The segmented control is the platform's own component and keeps its filled segment.
+- **Don't** use Material You tonal pill containers for selection. On home and in the drawer a selected item is a raised key; in Settings it is latched in legend ink (The Latched Key Rule). Never mark a selection with switch green or signal orange.
 - **Don't** grow a second colour picker, a second theme list, or a second way to name a colour.

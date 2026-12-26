@@ -174,6 +174,10 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="icon_from_gallery">Изображение из галереи</string>
     <string name="icon_from_pack">Из %1$s</string>
     <string name="icon_pack_unreadable">"Не удаётся прочитать этот набор значков"</string>
+    <string name="apply_icon_pack">Применить набор значков</string>
+    <string name="apply_icon_pack_confirm">Использовать %1$s для значков приложений в Vulcan?</string>
+    <string name="icon_pack_applied">Применено: %1$s</string>
+    <string name="copy_diagnostics">Скопировать диагностику</string>
     <string name="import_">Импортировать</string>
     <string name="import_failed">Не удалось импортировать: %1$s</string>
     <string name="indicator_dots">Точки</string>
@@ -284,6 +288,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="resize">Изменить размер</string>
     <string name="resize_current">%1$s (текущее)</string>
     <string name="restart">Перезапустить лаунчер</string>
+    <string name="restart_info">Перезагружает рабочий стол и обновляет кэшированные значки</string>
     <string name="restore_failed">Не удалось восстановить: %1$s</string>
     <string name="save">Сохранить</string>
     <string name="search">Поиск</string>
@@ -299,7 +304,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="search_list">Поиск</string>
     <string name="search_web_for">Искать «%1$s»</string>
     <string name="set_accent">Цвет темы</string>
-    <string name="set_autoAdd">Добавлять значки новых приложений на главный экран</string>
+    <string name="set_autoAdd">Добавлять новые приложения на главный экран</string>
     <string name="set_autogen">"Применять тему к значкам, которых нет в наборе"</string>
     <string name="set_badgeColor">Цвет</string>
     <string name="set_badgePos">Положение</string>
@@ -347,7 +352,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="set_folderSwipe">Свайп для открытия</string>
     <string name="set_folderSwipe_info">Касание запускает первый элемент</string>
     <string name="set_folderWindow">Стиль окна</string>
-    <string name="set_fillFromBottom">Заполнять снизу</string>
+    <string name="set_fillFromBottom">Положение вкладок и списка</string>
     <string name="set_fillFromBottom_info">Приложения и вкладки начинаются внизу экрана, под большим пальцем</string>
     <string name="set_foldersFirst">Сначала папки</string>
     <string name="set_frequent">Строка часто используемых приложений</string>
@@ -406,7 +411,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="set_statusBar">Строка состояния</string>
     <string name="set_subgrid">Позиционирование по подсетке</string>
     <string name="set_subgrid_info">Шаг в половину ячейки</string>
-    <string name="set_swipeIndicator">Стрелка-индикатор свайпа над доком</string>
+    <string name="set_swipeIndicator">Стрелка свайпа вверх над доком</string>
     <string name="set_undoBar">Панель отмены после удаления</string>
     <string name="set_wallpaperScroll">Прокрутка обоев</string>
     <string name="set_webSearch">Предлагать веб-поиск в меню приложений</string>
@@ -481,6 +486,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="set_drawerSearch">Панель поиска</string>
     <string name="drawerSearch_style">Как задано стилем</string>
     <string name="labelSize_home">Как на главном экране</string>
+    <string name="size_own">Свой размер</string>
     <string name="action_torch">Фонарик вкл/выкл</string>
     <string name="no_flashlight">Фонарик сейчас недоступен</string>
     <string name="name">Название</string>
@@ -778,7 +784,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="folders_in_grid">Папки в сетке</string>
     <string name="folders_none">Пока нет</string>
     <string name="folders_sorted">Вместе с приложениями</string>
-    <string name="group_drawer_folders">Папки</string>
+    <string name="group_drawer_folders">Папки в меню приложений</string>
     <string name="group_tabs">Вкладки</string>
     <string name="names_and_more">%1$s и ещё %2$d</string>
     <string name="no_app_shortcuts">У %1$s нет ярлыков</string>
@@ -820,13 +826,14 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="folderbg_icon">Как у значков</string>
     <string name="set_badgeShape">Форма</string>
     <string name="badges_off_unused">Не используется, пока значки уведомлений выключены</string>
+    <string name="badges_pick_style">Выберите стиль, чтобы настроить положение, форму, размер и цвет</string>
     <string name="choose_hidden_apps">Выбрать скрытые приложения</string>
     <string name="default_home_is">Vulcan используется как главный экран</string>
     <string name="default_page_one">Добавьте ещё одну страницу, чтобы выбрать страницу по умолчанию</string>
     <string name="tab_private_fixed">Всегда после вкладки «Все приложения»</string>
     <string name="work_paused">Рабочий профиль приостановлен</string>
     <string name="work_resumed">Рабочий профиль включён</string>
-    <string name="glanceStyle_theme">Крупный формат в теме Appliance, в остальных — только дата</string>
+    <string name="glanceStyle_theme">Из темы</string>
     <plurals name="restore_missing">
         <item quantity="one">Пропущен %1$d значок: его приложение не установлено. Восстановите копию ещё раз, когда оно будет установлено.</item>
         <item quantity="few">Пропущено %1$d значка: их приложения не установлены. Восстановите копию ещё раз, когда они будут установлены.</item>
@@ -897,7 +904,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="indicator_none_info">Скрыть строку индикатора страниц</string>
     <string name="indicator_plain_info">Одинаковые точки; текущая страница подсвечивается</string>
     <string name="indicator_signal_info">Точка текущей страницы выделена сигнальным цветом</string>
-    <string name="indicator_tap_preview">Коснитесь предпросмотра, чтобы переключать страницы · Страница %1$d из 3</string>
+    <string name="indicator_tap_preview">Коснитесь предпросмотра, чтобы переключать страницы · Страница %1$d из %2$d</string>
     <string name="pages_default_summary">Страница %1$d из %2$d</string>
     <string name="sec_dock_behavior">Поведение</string>
     <string name="sec_pages_scrolling">Страницы и прокрутка</string>
@@ -925,7 +932,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="sec_drawer_appearance">Внешний вид и расположение</string>
     <string name="sec_drawer_browsing">Просмотр и сортировка</string>
     <string name="sec_drawer_groups">Группы и приложения</string>
-    <string name="sheet_drawer_grid">Сетка и значки</string>
     <string name="sheet_drawer_search">Поиск в меню приложений</string>
     <string name="sheet_drawer_style">Стиль и прозрачность меню приложений</string>
     <string name="folder_clip_info">Обрезать значки в предпросмотре по форме папки</string>
@@ -992,6 +998,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="gesture_swiperight_short">Свайп вправо</string>
     <string name="gesture_swiperight_sub">С первой страницы</string>
     <string name="sec_pinch_rotate">Сведение, разведение и поворот</string>
+    <string name="sec_preview">Предпросмотр</string>
     <string name="sec_swipes">Свайпы</string>
     <string name="sec_taps">Касания</string>
     <string name="badges_numeric_short">Числовой</string>
@@ -999,18 +1006,14 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="badge_sample_messages">Сообщения</string>
     <string name="badge_sample_mail">Почта</string>
     <string name="badge_sample_calendar">Календарь</string>
-    <string name="badges_preview_off">Отключены — значки приложений остаются без отметок</string>
     <string name="badges_preview_dynamic">Показывает изображение из уведомления, если оно доступно; иначе используется цвет</string>
     <string name="badges_perm_title">Требуется доступ к уведомлениям</string>
     <string name="badges_perm_info">Разрешите Vulcan получать количество непрочитанных уведомлений для отображения на значках приложений</string>
 <string name="icon_first_app">Значок первого приложения</string>
-    <string name="iconPack_active_tag">Активный</string>
     <string name="iconPack_autogen_short">Автооформление остальных</string>
     <string name="iconPack_autogen_title">Оформлять значки вне набора</string>
     <string name="iconPack_autogen_info">Оформляет значки приложений, которых нет в этом наборе</string>
     <string name="iconPack_autogen_unused">Используется только при выборе пользовательского набора значков</string>
-    <string name="iconPack_builtin_tag">Встроенный</string>
-    <string name="iconPack_installed_tag">Установленный</string>
     <string name="iconPack_none_installed">Установите любой набор значков из магазина приложений — он появится здесь.</string>
     <string name="iconPack_system_info">Встроенные значки приложений Android</string>
     <string name="iconPack_themed">Тематические значки</string>
@@ -1030,7 +1033,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="night_schedule_unused">Время начала и окончания используется только при выборе режима «По расписанию».</string>
     <string name="night_sun_note">Для определения местного времени заката и рассвета используется приблизительное местоположение устройства.</string>
     <string name="sec_colors_night">Цвета и ночной режим</string>
-    <string name="sec_motion_blur">Движение и размытие</string>
+    <string name="sec_motion_blur">Анимация, размытие и вибрация</string>
     <string name="launchAnim_system_info">Стандартная анимация запуска приложений Android</string>
     <string name="launchAnim_zoom_info">Приложение открывается с увеличением от нажатого значка</string>
     <string name="launchAnim_reveal_info">Круговое раскрытие, начинающееся от значка приложения</string>
@@ -1072,7 +1075,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="set_rememberPosition_info">При повторном открытии меню приложений показывать последнюю вкладку и сохранять позицию прокрутки</string>
     <string name="set_closeAfterLaunch_info">После открытия приложения возвращаться на главный экран</string>
     <string name="labels_off_unused">Не используется, когда подписи отключены</string>
-    <string name="color_follows_theme">Соответствует теме</string>
+    <string name="color_follows_theme">Из темы</string>
     <string name="stepper_decrease">Уменьшить %1$s</string>
     <string name="stepper_increase">Увеличить %1$s</string>
     <string name="widgets_no_match">Нет подходящих виджетов</string>
@@ -1085,9 +1088,14 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="search_bar_restore">Восстановить поиск Vulcan</string>
     <string name="search_bar_home_menu">Меню главного экрана</string>
     <string name="color_opacity">Непрозрачность</string>
-    <string name="fillFromBottom_off">Выкл.</string>
-    <string name="fillFromBottom_controls">Вкладки внизу, список сверху вниз</string>
-    <string name="fillFromBottom_on">Вкладки внизу, список снизу вверх</string>
+    <string name="fillFromBottom_off">Всё сверху</string>
+    <string name="fillFromBottom_controls">Вкладки внизу</string>
+    <string name="fillFromBottom_on">Всё внизу</string>
+    <string name="fillFromBottom_off_info">Панель вкладок и первые приложения стоят вверху меню приложений</string>
+    <string name="fillFromBottom_controls_info">Панель вкладок опускается под большой палец, приложения по-прежнему начинаются сверху</string>
+    <string name="fillFromBottom_on_info">Панель вкладок и приложения стоят внизу, под большим пальцем; приложения заполняются вверх</string>
+    <string name="glanceStyle_now_clock">Сейчас большие часы</string>
+    <string name="glanceStyle_now_date">Сейчас дата</string>
     <string name="set_defaultDockPage">Страница дока по умолчанию</string>
     <string name="action_private">Частное пространство</string>
     <string name="private_not_set_up">Частное пространство не настроено на этом устройстве</string>
@@ -1254,6 +1262,8 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="search_logo_vulcan">Vulcan</string>
     <string name="search_buttons">Кнопки</string>
     <string name="search_buttons_info">Можно добавить до двух кнопок в конец поисковой панели; их порядок соответствует последовательности выбора</string>
+    <string name="search_tab_place">Положение и форма</string>
+    <string name="search_tab_inside">Логотип и кнопки</string>
     <string name="search_maps_any">Приложение для карт</string>
     <string name="search_video_any">Приложение для видео</string>
     <string name="set_searchIcons">Значки поисковой панели</string>

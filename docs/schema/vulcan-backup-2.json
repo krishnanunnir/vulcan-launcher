@@ -266,7 +266,8 @@
           "keys": [
             "launchAnim",
             "wiggle",
-            "blur"
+            "blur",
+            "haptics"
           ],
           "title": "Animation"
         },
@@ -342,8 +343,7 @@
             "g_pinchIn",
             "g_pinchOut",
             "g_rotateCw",
-            "g_rotateCcw",
-            "haptics"
+            "g_rotateCcw"
           ],
           "title": "Gestures"
         }
@@ -4985,7 +4985,7 @@
               "type": "boolean"
             }
           ],
-          "description": "Gestures & inputs. Vulcan's own ticks and its long-press buzz. Values: on (On), off (Off).",
+          "description": "Look & feel. Vulcan's own ticks and its long-press buzz. Values: on (On), off (Off).",
           "title": "Haptic feedback"
         },
         "g_swipeDown": {

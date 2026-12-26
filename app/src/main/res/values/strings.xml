@@ -45,6 +45,8 @@
     <string name="search_logo_vulcan">Vulcan</string>
     <string name="search_buttons">Buttons</string>
     <string name="search_buttons_info">Up to two, at the end, in the order you tap them</string>
+    <string name="search_tab_place">Position &amp; shape</string>
+    <string name="search_tab_inside">Logo &amp; buttons</string>
     <string name="searchStyle_rect">Rectangle</string>
     <string name="searchStyle_rounded">Rounded</string>
     <string name="searchStyle_pill">Pill</string>
@@ -52,7 +54,7 @@
     <string name="set_glanceStyle">Clock style</string>
     <string name="glanceStyle_clock">Big clock and date</string>
     <string name="glanceStyle_date">Date only</string>
-    <string name="glanceStyle_theme">Big with the Appliance theme, date only with others</string>
+    <string name="glanceStyle_theme">From the theme</string>
     <string name="clock">Clock</string>
     
     <string name="set_lockLayout">Lock layout</string>
@@ -65,7 +67,7 @@
     <string name="padding_value_ends" translatable="false">%1$d × %2$d / %3$d dp</string>
     <string name="set_widgetRadius">Widget corner radius</string>
     <string name="set_widgetPadding">Widget padding</string>
-    <string name="set_autoAdd">Add icons of new apps to home screen</string>
+    <string name="set_autoAdd">Add new apps to home screen</string>
     <string name="set_hideClock">Hide the status bar clock</string>
     <string name="set_hideClock_info">On the home screen. Needs a one-time permission given from a computer</string>
     <string name="set_statusBar">Notification bar</string>
@@ -98,7 +100,7 @@
     <string name="set_dockColor">Background color</string>
     <string name="set_dockAlpha">Background opacity</string>
     <string name="set_dockBehindNav">Draw behind navigation bar</string>
-    <string name="set_swipeIndicator">Swipe indicator arrow above the dock</string>
+    <string name="set_swipeIndicator">Swipe-up arrow above the dock</string>
     <string name="set_dockShadow">Background shadow</string>
     <string name="set_dockOverlay">Display as overlay</string>
     <string name="set_dockOverlay_info">Home grid continues behind the dock</string>
@@ -140,7 +142,7 @@
     <string name="set_rememberPosition">Remember tab and scroll position</string>
     <string name="set_closeAfterLaunch">Close after launching an app</string>
     <string name="set_fastScroll">Fast scrollbar</string>
-    <string name="set_fillFromBottom">Fill from the bottom</string>
+    <string name="set_fillFromBottom">Tabs &amp; list position</string>
     <string name="set_fillFromBottom_info">Apps and tabs start at the bottom of the screen, under your thumb</string>
     <string name="set_foldersFirst">Folders first</string>
     <string name="set_keepInAll">Also show apps that are in other tabs</string>
@@ -462,6 +464,7 @@
     <string name="choose_hidden_apps">Choose hidden apps</string>
     <string name="default_page_one">Add a page to choose one</string>
     <string name="restart">Restart launcher</string>
+    <string name="restart_info">Reloads home and refreshes cached icons</string>
     <string name="about">About</string>
     <string name="contributors">Contributors</string>
     <string name="contrib_info">The people who build Vulcan</string>
@@ -498,6 +501,7 @@
     <string name="dock_shadow_housing">The Housing dock has its own shadow</string>
     <string name="tab_private_fixed">Always after All apps</string>
     <string name="badges_off_unused">Not used while badges are off</string>
+    <string name="badges_pick_style">Pick a style to choose position, shape, size and color</string>
     <string name="not_used_by_bg">Not used by the %1$s background</string>
     <string name="panels_amoled">Always dark with the AMOLED Black theme color</string>
     <string name="set_iconPack">Icon pack</string>
@@ -527,6 +531,10 @@
     <string name="icon_from_app">Another app\'s icon</string>
     <string name="icon">Icon</string>
     <string name="icon_pack_unreadable">Can\'t read this icon pack</string>
+    <string name="apply_icon_pack">Apply icon pack</string>
+    <string name="apply_icon_pack_confirm">Use %1$s for app icons in Vulcan?</string>
+    <string name="icon_pack_applied">Applied %1$s</string>
+    <string name="copy_diagnostics">Copy diagnostics</string>
     <string name="hide_apps">Hide apps</string>
     <string name="new_tab">New tab</string>
     <string name="new_folder">New folder</string>
@@ -824,6 +832,7 @@
     <string name="set_drawerSearch">Search bar</string>
     <string name="drawerSearch_style">Follows the drawer style</string>
     <string name="labelSize_home">Same as home screen</string>
+    <string name="size_own">Own size</string>
     <string name="action_torch">Toggle flashlight</string>
     <string name="action_locklayout">Lock or unlock layout</string>
     <string name="action_work">Pause or resume work apps</string>
@@ -1074,7 +1083,7 @@
     <string name="widgets_skip">Skip for now</string>
     <!-- App drawer › Tabs and Folders -->
     <string name="group_tabs">Tabs</string>
-    <string name="group_drawer_folders">Folders</string>
+    <string name="group_drawer_folders">Drawer folders</string>
     <string name="set_tabBar">Tab bar</string>
     <string name="tab_bar_scroll">Scroll</string>
     <string name="tab_bar_wrap">Wrap</string>
@@ -1149,7 +1158,7 @@
     <string name="dock_icon_size_fits">Shows at %1$d dp in your %2$d-column dock. Fewer columns leave room for larger icons.</string>
     <string name="sheet_home_search_bar">Home search bar</string>
     <string name="search_bar_off_unused">Not used while search bar is off</string>
-    <string name="indicator_tap_preview">Tap preview to step across pages · Page %1$d of 3</string>
+    <string name="indicator_tap_preview">Tap preview to step across pages · Page %1$d of %2$d</string>
     <string name="indicator_plain_info">Equal dots; active page lights up</string>
     <string name="indicator_signal_info">Active page dot in signal accent</string>
     <string name="indicator_dots_info">Active dot stretches into a pill</string>
@@ -1192,7 +1201,6 @@
     <string name="sample_app_clock">Clock</string>
     <string name="sample_clock_date">Mon, 7 Dec</string>
     <string name="sheet_drawer_style">Drawer style &amp; opacity</string>
-    <string name="sheet_drawer_grid">Grid &amp; icons</string>
     <string name="sheet_drawer_search">Drawer search</string>
     <string name="drawer_opacity_fixed">Fixed by style</string>
     <string name="drawer_fast_scroll_pages">Not used in Horizontal pages</string>
@@ -1208,7 +1216,7 @@
     <string name="indicator_hidden_preview">Page indicator is hidden</string>
     <string name="widget_frame_summary">%1$d dp corners · %2$d%% padding</string>
     <string name="grid_padding_suffix">%1$s padding</string>
-    <string name="color_follows_theme">Follows theme</string>
+    <string name="color_follows_theme">From the theme</string>
     <!-- Consolidated Settings rows & sheets (Folders, Notification badges) -->
     <string name="sec_folder_appearance">Appearance</string>
     <string name="sec_folder_interaction">Interaction</string>
@@ -1252,14 +1260,13 @@
     <string name="badge_sample_messages">Messages</string>
     <string name="badge_sample_mail">Mail</string>
     <string name="badge_sample_calendar">Calendar</string>
-    <string name="badges_preview_off">Badges are off — icons stay clean</string>
     <string name="badges_preview_dynamic">Shows notification picture when available; falls back to color</string>
     <string name="badges_perm_title">Notification access needed</string>
     <string name="badges_perm_info">Allow Vulcan to read unread counts for badges</string>
 
     <!-- Look & feel consolidated sheets -->
     <string name="sec_colors_night">Colors &amp; night mode</string>
-    <string name="sec_motion_blur">Motion &amp; blur</string>
+    <string name="sec_motion_blur">Motion, blur &amp; haptics</string>
     <string name="sheet_icon_shape_style">Icon shape &amp; style</string>
     <string name="reset_icons">Undo custom icons</string>
     <plurals name="reset_icons_info">
@@ -1277,9 +1284,6 @@
     <string name="iconPack_system_info">Built-in Android app icons</string>
     <string name="iconPack_themed">System themed</string>
     <string name="iconPack_themed_info">Wallpaper monochrome icons (Android 13+)</string>
-    <string name="iconPack_builtin_tag">Built-in</string>
-    <string name="iconPack_installed_tag">Installed</string>
-    <string name="iconPack_active_tag">Active</string>
     <string name="iconPack_uncovered_short">Uncovered</string>
     <string name="iconPack_autogen_short">Auto-theme uncovered</string>
     <string name="iconPack_autogen_title">Theme uncovered icons</string>
@@ -1326,6 +1330,7 @@
     <string name="sec_swipes">Swipes</string>
     <string name="sec_taps">Taps</string>
     <string name="sec_pinch_rotate">Pinch &amp; rotate</string>
+    <string name="sec_preview">Preview</string>
     <string name="home_first_title">Default page first</string>
     <string name="home_first_info">Second press runs %1$s</string>
     <string name="home_first_unused">Only used when Home button runs another action</string>
@@ -1363,9 +1368,14 @@
     <string name="color_opacity">Opacity</string>
 
     <!-- Bottom drawer modes (#180) -->
-    <string name="fillFromBottom_off">Off</string>
-    <string name="fillFromBottom_controls">Bottom tabs, top-to-bottom list</string>
-    <string name="fillFromBottom_on">Bottom tabs, fill from bottom</string>
+    <string name="fillFromBottom_off">All at top</string>
+    <string name="fillFromBottom_controls">Tabs at bottom</string>
+    <string name="fillFromBottom_on">All at bottom</string>
+    <string name="fillFromBottom_off_info">The tab bar and the first apps sit at the top of the drawer</string>
+    <string name="fillFromBottom_controls_info">The tab bar moves under your thumb; apps still start at the top</string>
+    <string name="fillFromBottom_on_info">The tab bar and the apps sit at the bottom, under your thumb; apps fill upward</string>
+    <string name="glanceStyle_now_clock">Big clock now</string>
+    <string name="glanceStyle_now_date">Date now</string>
 
     <!-- Default dock page (#203) & Action URIs (#165, #149) -->
     <string name="set_defaultDockPage">Default dock page</string>
