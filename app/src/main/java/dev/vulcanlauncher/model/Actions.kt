@@ -22,6 +22,7 @@ val ACTION_LIST =
     listOf(
         Action("none", R.string.action_none, "close"),
         Action("drawer", R.string.action_drawer, "apps"),
+        Action("pie", R.string.action_pie_menu, "pie"),
         Action("now", R.string.action_now, "sun"),
         Action("notifications", R.string.action_notifications, "notifications"),
         Action("quicksettings", R.string.action_quicksettings, "settings"),

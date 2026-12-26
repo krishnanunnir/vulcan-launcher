@@ -80,6 +80,7 @@ import dev.vulcanlauncher.model.scheduleName
 import dev.vulcanlauncher.settings.COLORS
 import dev.vulcanlauncher.settings.CONTRIBUTORS_PAGE
 import dev.vulcanlauncher.settings.ICON_PACK_PAGE
+import dev.vulcanlauncher.settings.PIE_MENU_PAGE
 import dev.vulcanlauncher.settings.backupPage
 import dev.vulcanlauncher.settings.badgesPage
 import dev.vulcanlauncher.settings.colorsLink
@@ -124,6 +125,8 @@ import dev.vulcanlauncher.settings.lookNightModeRow
 import dev.vulcanlauncher.settings.lookWiggleRow
 import dev.vulcanlauncher.settings.nowPage
 import dev.vulcanlauncher.settings.pickTheme
+import dev.vulcanlauncher.settings.pieMenuLink
+import dev.vulcanlauncher.settings.pieMenuPage
 import dev.vulcanlauncher.settings.popupItemsRow
 import dev.vulcanlauncher.settings.popupStyleRow
 import dev.vulcanlauncher.settings.searchEngineRow
@@ -173,6 +176,7 @@ private val PARENT =
         DOCK_GROUP to HOME,
         TABS_GROUP to DRAWER,
         DRAWER_FOLDERS to DRAWER,
+        PIE_MENU_PAGE to GESTURES,
     )
 
 private fun depth(page: String) =
@@ -467,6 +471,7 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
         PERMISSIONS -> permissionsPage(list)
         TABS_GROUP -> tabsPage(list)
         DRAWER_FOLDERS -> foldersPage(list)
+        PIE_MENU_PAGE -> pieMenuPage(list)
         CONTRIBUTORS_PAGE -> contributorsPage(list)
         else -> settingsCategory(page, list)
     }
@@ -497,6 +502,7 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
                         ICON_PACK_PAGE -> R.string.set_iconPack
                         BACKUP -> R.string.backup_restore
                         PERMISSIONS -> R.string.permissions
+                        PIE_MENU_PAGE -> R.string.pie_settings_title
                         CONTRIBUTORS_PAGE -> R.string.contributors
                         else -> GROUP_TITLES.getValue(page)
                     },
@@ -1004,6 +1010,7 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
             "@tabs" -> tabsLink()
             "@folders" -> foldersLink()
             "@colors" -> colorsLink()
+            "@pieMenu" -> pieMenuLink()
             else -> byKey[key]?.let(::row)
         }?.apply { if (tag == null) tag = key }
     val sections = SECTIONS[group] ?: return panel(list, null, choices.map(::row))

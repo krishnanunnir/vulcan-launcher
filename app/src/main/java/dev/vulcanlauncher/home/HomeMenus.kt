@@ -1004,6 +1004,7 @@ class HomeMenus(private val a: MainActivity) {
             else ->
                 when (action) {
                     "drawer" -> a.drawer.show(false)
+                    "pie" -> a.showPieMenu(a.lastDown.x, a.lastDown.y)
                     "private" ->
                         if (a.repo.spaces.privateUser == null) a.toast(R.string.private_not_set_up)
                         else a.drawer.showTab("private")
