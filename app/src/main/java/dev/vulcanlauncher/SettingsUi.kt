@@ -20,8 +20,8 @@ import dev.vulcanlauncher.home.HandOffs
 import dev.vulcanlauncher.home.REQ_ACTION_SHORTCUT
 import dev.vulcanlauncher.home.REQ_BACKUP
 import dev.vulcanlauncher.home.REQ_BACKUP_FOLDER
-import dev.vulcanlauncher.home.REQ_IMPORT_BOOKMARKS
 import dev.vulcanlauncher.home.REQ_DOC
+import dev.vulcanlauncher.home.REQ_IMPORT_BOOKMARKS
 import dev.vulcanlauncher.home.REQ_PERMISSION
 import dev.vulcanlauncher.home.REQ_RESTORE
 import dev.vulcanlauncher.home.granted

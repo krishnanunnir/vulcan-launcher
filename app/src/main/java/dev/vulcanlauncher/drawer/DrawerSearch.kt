@@ -331,8 +331,8 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
         asked++
     }
 
-    /** Cached installed-package checks for messenger & engine apps, reset on [forget]. */
-    private val installedCache = HashMap<String, Boolean>()
+    /** Installed-package checks for messenger and engine apps, reset on [forget]; read on the worker and UI thread. */
+    private val installedCache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
 
     private fun isInstalled(pkg: String): Boolean =
         installedCache.getOrPut(pkg) {

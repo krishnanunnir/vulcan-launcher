@@ -13,9 +13,10 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
-import dev.vulcanlauncher.home.REQ_IMPORT_BOOKMARKS
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.drawer.installedBrowsers
+import dev.vulcanlauncher.home.REQ_IMPORT_BOOKMARKS
+import dev.vulcanlauncher.home.launch
 import dev.vulcanlauncher.importer.readAtMost
 import dev.vulcanlauncher.model.BookmarkItem
 import dev.vulcanlauncher.model.CommandKind
