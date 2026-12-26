@@ -1,7 +1,6 @@
 package dev.vulcanlauncher.ui
 
 import android.graphics.drawable.Drawable
-import android.provider.Settings
 import android.view.View
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
@@ -116,9 +115,7 @@ val MainActivity.viewBlur
             SEM_BLUR != null &&
             SEM_MODEL_BLURS &&
             !semFailed &&
-            !getSystemService(android.os.PowerManager::class.java).isPowerSaveMode &&
-            runCatching { Settings.System.getInt(contentResolver, "accessibility_reduce_transparency", 0) }
-                .getOrDefault(0) == 0
+            !getSystemService(android.os.PowerManager::class.java).isPowerSaveMode
 
 /** True when Android 12+ cross-window blur behind the launcher window is available (Pixel / AOSP). */
 val MainActivity.windowBlur
