@@ -324,6 +324,7 @@ class DeviceCheck : Instrumentation() {
         if (mode == "pull") return PullCheck(this).run()
         if (mode == "touch") return TouchCheck(this).run()
         if (mode == "drawercells") return DrawerCellsCheck(this).run()
+        if (mode == "search") return SearchCheck(this).run()
         if (mode == "wrap") return wrapCheck(launch())
         if (mode == "drawerhot") return drawerHotPathCheck(launch())
         if (mode == "review") return ReviewCheck(this).run().let { (code, out) -> finish(code, out) }
