@@ -120,11 +120,12 @@ class WidgetFlow(private val a: MainActivity) {
         }
         // A widget whose view can't be made leaves its cells empty this time; it must not take home down.
         val hv: AppWidgetHostView =
-            runCatching { a.host.createView(a.applicationContext, id, info) }
+            runCatching { a.host.createView(WidgetClickContext(a.applicationContext), id, info) }
                 .onFailure {
                     android.util.Log.w("Vulcan", "widget ${info.provider.flattenToShortString()}: no view", it)
                 }
                 .getOrNull() ?: return null
+        if (Build.VERSION.SDK_INT >= 28) hv.setExecutor(WIDGET_INFLATOR)
         val d = AppWidgetHostView.getDefaultPaddingForWidget(a, info.provider, null)
         tints.remove(id) // a new view has the phone's colours
         style(id, hv, info, pad, tint)
@@ -198,16 +199,18 @@ class WidgetFlow(private val a: MainActivity) {
     private fun roundCorners(hv: AppWidgetHostView, radius: Float) {
         if (radius <= 0) return
         val box = android.graphics.Rect()
-        hv.outlineProvider =
+        val provider =
             object : android.view.ViewOutlineProvider() {
                 override fun getOutline(v: View, o: android.graphics.Outline) = o.setRoundRect(box, radius)
             }
+        val whv = hv as? WidgetHostView
+        if (whv != null) whv.setLockedOutline(provider) else hv.outlineProvider = provider
         // On each layout of the widget itself (its views come and go with its updates, and each change lays the host
         // out again), not of the whole window: that walked every widget's views on every layout pass.
         hv.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             val bg = widgetBackground(hv)
             if (bg == null || bg.id == android.R.id.background && bg.clipToOutline) {
-                hv.clipToOutline = false
+                if (whv != null) whv.setLockedClip(false) else hv.clipToOutline = false
                 return@addOnLayoutChangeListener
             }
             val was = android.graphics.Rect(box)
@@ -217,7 +220,7 @@ class WidgetFlow(private val a: MainActivity) {
                 box.offset(v.left, v.top)
                 v = v.parent as? View ?: return@addOnLayoutChangeListener
             }
-            hv.clipToOutline = true
+            if (whv != null) whv.setLockedClip(true) else hv.clipToOutline = true
             if (box != was) hv.invalidateOutline()
         }
     }
@@ -362,6 +365,16 @@ class WidgetFlow(private val a: MainActivity) {
             runCatching { a.awm.getInstalledProvidersForProfile(u) }.getOrDefault(emptyList())
         }
 
+    /**
+     * Providers offered in the picker and app menus: skips widgets flagged
+     * [AppWidgetProviderInfo.WIDGET_FEATURE_HIDE_FROM_PICKER].
+     */
+    private fun listableProviders(): List<AppWidgetProviderInfo> =
+        providers().filter {
+            Build.VERSION.SDK_INT < 28 ||
+                it.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_HIDE_FROM_PICKER == 0
+        }
+
     /** Apps that have widgets, as "package serial", for the app menu; listed again when the app list is reloaded. */
     private var withWidgets: Pair<Map<String, App>, Set<String>>? = null
 
@@ -370,7 +383,7 @@ class WidgetFlow(private val a: MainActivity) {
         val apps = a.repo.apps
         val known =
             withWidgets?.takeIf { it.first === apps }?.second
-                ?: providers()
+                ?: listableProviders()
                     .map { "${it.provider.packageName} ${a.um.getSerialNumberForUser(it.profile)}" }
                     .toSet()
                     .also { withWidgets = apps to it }
@@ -405,7 +418,7 @@ class WidgetFlow(private val a: MainActivity) {
         // One row per app and profile: a work app's widgets are a row of their own, with the work badge on its icon.
         // Each entry is a widget's AppWidgetProviderInfo or a shortcut screen's ActivityInfo, with its name.
         val groups =
-            (providers().map { Triple(it.provider.packageName, it.profile, it as Any) } +
+            (listableProviders().map { Triple(it.provider.packageName, it.profile, it as Any) } +
                     legacy.map { Triple(it.packageName, me, it as Any) })
                 .filter { (p, u, _) -> (pkg == null || p == pkg) && (user == null || u == user) }
                 .groupBy { (p, u, _) -> p to u }
@@ -730,16 +743,44 @@ class WidgetFlow(private val a: MainActivity) {
         restoreNextWidget()
     }
 
+    private fun initialBindOptions(info: AppWidgetProviderInfo, slot: Item?): android.os.Bundle {
+        val page = a.pages[a.workspace.current]
+        val (w, h) =
+            if (slot != null) slot.w to slot.h
+            else
+                widgetSpan(
+                    info.targetCells(),
+                    info.minWidth,
+                    info.minHeight,
+                    page.cellW.toFloat(),
+                    page.cellH.toFloat(),
+                    page.cols,
+                    page.rows,
+                    a.sub,
+                )
+        val wDp = ((w * page.cellW) / a.dp).toInt().coerceAtLeast(1)
+        val hDp = ((h * page.cellH) / a.dp).toInt().coerceAtLeast(1)
+        return android.os.Bundle().apply {
+            putInt(AppWidgetManager.OPTION_APPWIDGET_HOST_CATEGORY, AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, wDp)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, wDp)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, hDp)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, hDp)
+        }
+    }
+
     private fun addWidget(info: AppWidgetProviderInfo, target: WidgetTarget, slot: Item? = null) {
         val s = WidgetSetup(a.host.allocateAppWidgetId(), info, target, slot, skippedSlots.toSet())
-        if (a.awm.bindAppWidgetIdIfAllowed(s.id, info.profile, info.provider, null)) return configureWidget(s)
+        val opts = initialBindOptions(info, slot)
+        if (a.awm.bindAppWidgetIdIfAllowed(s.id, info.profile, info.provider, opts)) return configureWidget(s)
         a.handOffs.launch(
             a,
             REQ_BIND,
             Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, s.id)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider)
-                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, info.profile),
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, info.profile)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_OPTIONS, opts),
             encode(s),
         )
     }
@@ -754,7 +795,7 @@ class WidgetFlow(private val a: MainActivity) {
                         f and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0
                 }
         if (s.info.configure == null || optional) placeWidget(s)
-        else a.handOffs.launchWidgetSetup(a, a.host, s.id, REQ_CONFIG, encode(s))
+        else a.handOffs.launchWidgetSetup(a, a.host, s.id, REQ_CONFIG, encode(s), s.info.configure)
     }
 
     /**
@@ -961,13 +1002,61 @@ fun <G, W> filterWidgets(
     }
 }
 
+private val WIDGET_INFLATOR =
+    java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "vulcan-widget-inflate").apply { isDaemon = true }
+    }
+
 /**
- * A widget's view that keeps the padding Vulcan gave it. Android puts its own back whenever the widget's provider
- * changes (its app is updated), with no word to the launcher: the widget then sat in less room than the size its app
- * had been told, drawn too large and cut off, until Vulcan restarted (#248).
+ * Wraps the widget host view's [Context] so clicks on Android 14–17 widgets inherit Vulcan's foreground BAL grant while
+ * keeping any display, transition or task options the framework passed.
+ */
+private class WidgetClickContext(base: Context) : android.content.ContextWrapper(base) {
+    override fun startIntentSender(
+        intent: android.content.IntentSender?,
+        fillInIntent: Intent?,
+        flagsMask: Int,
+        flagsValues: Int,
+        extraFlags: Int,
+        options: android.os.Bundle?,
+    ) {
+        val bal = balActivityOptions()
+        val merged =
+            if (bal != null)
+                android.os.Bundle().apply {
+                    if (options != null) putAll(options)
+                    putAll(bal)
+                }
+            else options
+        super.startIntentSender(intent, fillInIntent, flagsMask, flagsValues, extraFlags, merged)
+    }
+}
+
+/**
+ * A widget's view that keeps the padding and rounded-corner outline Vulcan gave it. Android puts its own padding back
+ * whenever the widget's provider changes (#248), and Android 12+'s async RemoteViews rounded-corner enforcement can
+ * overwrite the host view's outlineProvider without changing bounds.
  */
 class WidgetHostView(context: Context) : AppWidgetHostView(context) {
     var pad: Rect? = null
+    private var lockedOutline: android.view.ViewOutlineProvider? = null
+
+    fun setLockedOutline(provider: android.view.ViewOutlineProvider) {
+        lockedOutline = provider
+        super.setOutlineProvider(provider)
+    }
+
+    fun setLockedClip(clip: Boolean) {
+        super.setClipToOutline(clip)
+    }
+
+    override fun setOutlineProvider(provider: android.view.ViewOutlineProvider?) {
+        if (lockedOutline == null) super.setOutlineProvider(provider)
+    }
+
+    override fun setClipToOutline(clipToOutline: Boolean) {
+        if (lockedOutline == null) super.setClipToOutline(clipToOutline)
+    }
 
     override fun setAppWidget(appWidgetId: Int, info: AppWidgetProviderInfo?) {
         super.setAppWidget(appWidgetId, info)

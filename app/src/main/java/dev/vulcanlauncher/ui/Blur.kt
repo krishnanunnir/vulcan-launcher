@@ -1,7 +1,10 @@
 package dev.vulcanlauncher.ui
 
+import android.graphics.drawable.Drawable
+import android.provider.Settings
 import android.view.View
 import dev.vulcanlauncher.MainActivity
+import dev.vulcanlauncher.R
 
 private var semFailed = false
 
@@ -36,12 +39,34 @@ private val SEM_BLUR: SemBlur? by lazy {
 }
 
 /**
+ * Whether this Samsung model actually renders BLUR_MODE_WINDOW. Midrange models (e.g. Galaxy A32) expose SemBlurInfo
+ * via reflection but silently refuse window blur, leaving translucent glass tints over an unblurred wallpaper.
+ */
+private val SEM_MODEL_BLURS: Boolean by lazy {
+    runCatching {
+            val features = Class.forName("com.samsung.android.feature.SemFloatingFeature")
+            val instance = features.getMethod("getInstance").invoke(null)
+            features
+                .getMethod("getBoolean", String::class.java)
+                .invoke(instance, "SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_3D_SURFACE_TRANSITION_FLAG") as Boolean
+        }
+        .getOrDefault(false)
+}
+
+/** Quantizes a One UI blur radius to 8 px steps (keeping >0 at least 1) so swipes don't spam semSetBlurInfo. */
+fun semBlurStep(radiusPx: Int): Int = if (radiusPx <= 0) 0 else (radiusPx / 8 * 8).coerceAtLeast(1)
+
+/**
  * Frosts this view on Samsung phones: what's behind it, wallpaper included, blurred by [radius] px under a [tint],
- * clipped to [corner]. [radius] 0 removes it. Does nothing elsewhere.
+ * clipped to [corner]. [radius] 0 removes it and restores the view's non-blur background (One UI's
+ * `semSetBlurInfo(null)` wipes `background` to null). Does nothing elsewhere.
  */
 fun View.semBlur(radius: Int, tint: Int, corner: Float) {
     if (semFailed) return
     val s = SEM_BLUR ?: return
+    if (radius > 0 && getTag(R.id.tag_blur_bg) == null && background != null) {
+        setTag(R.id.tag_blur_bg, background)
+    }
     runCatching {
         s.set.invoke(
             this,
@@ -56,6 +81,32 @@ fun View.semBlur(radius: Int, tint: Int, corner: Float) {
         )
     }
         .onFailure { semFailed = true }
+    if (radius <= 0) {
+        (getTag(R.id.tag_blur_bg) as? Drawable)?.let { bg -> if (background == null) background = bg }
+    }
+}
+
+private class BlurSpec(val radius: Int, val tint: Int, val corner: Float, var lastRadius: Int = radius)
+
+/** Records the base Samsung blur spec on this view so [syncSemBlurAlpha] can fade blur in step with view alpha. */
+fun View.setSemBlurWithAlpha(radius: Int, tint: Int, corner: Float) {
+    val r = semBlurStep(radius)
+    setTag(R.id.tag_blur_spec, BlurSpec(r, tint, corner, r))
+    semBlur(r, tint, corner)
+}
+
+/**
+ * Keeps One UI's BackgroundBlurDrawable in step with [alpha] (it otherwise draws at full strength while fading out).
+ */
+fun View.syncSemBlurAlpha(alpha: Float) {
+    val spec = getTag(R.id.tag_blur_spec) as? BlurSpec ?: return
+    val a = alpha.coerceIn(0f, 1f)
+    val r = if (a <= 0.02f) 0 else semBlurStep((spec.radius * a).toInt())
+    if (r == spec.lastRadius) return
+    spec.lastRadius = r
+    val baseA = spec.tint ushr 24
+    val tint = (spec.tint and 0xFFFFFF) or (((baseA * a).toInt().coerceIn(0, 255)) shl 24)
+    semBlur(r, tint, spec.corner)
 }
 
 /** True when a single view (a menu card, the dock) can blur what's behind it: Samsung's view blur. */
@@ -63,5 +114,8 @@ val MainActivity.viewBlur
     get() =
         looks.on("blur") &&
             SEM_BLUR != null &&
+            SEM_MODEL_BLURS &&
             !semFailed &&
-            !getSystemService(android.os.PowerManager::class.java).isPowerSaveMode
+            !getSystemService(android.os.PowerManager::class.java).isPowerSaveMode &&
+            runCatching { Settings.System.getInt(contentResolver, "accessibility_reduce_transparency", 0) }
+                .getOrDefault(0) == 0

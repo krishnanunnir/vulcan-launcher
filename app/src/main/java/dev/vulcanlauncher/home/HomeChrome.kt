@@ -7,6 +7,7 @@ import android.view.View
 import dev.vulcanlauncher.HomeState
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.drawer.EASE
+import dev.vulcanlauncher.ui.syncSemBlurAlpha
 
 /** Inputs that decide the visibility, alpha and transforms of home's chrome and surfaces. */
 data class HomeChromeInput(
@@ -333,7 +334,10 @@ class HomeChrome(private val a: MainActivity) {
     }
 
     private fun applyChromeAlpha(alpha: Float) {
-        if (a.dockBox.alpha != alpha) a.dockBox.alpha = alpha
+        if (a.dockBox.alpha != alpha) {
+            a.dockBox.alpha = alpha
+            a.dockBox.syncSemBlurAlpha(alpha)
+        }
         if (a.indicator.alpha != alpha) a.indicator.alpha = alpha
     }
 

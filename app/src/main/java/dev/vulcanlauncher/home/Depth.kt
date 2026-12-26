@@ -51,11 +51,13 @@ class Depth(private val a: MainActivity) {
 
     /** Whether the wallpaper reads better under dark text, for "Auto" status bar icons; read in [watchWallpaper]. */
     private var lightWallpaper = false
+    private var lastAnnouncedColors: WallpaperColors? = null
     private val wallpaperColors =
         if (Build.VERSION.SDK_INT >= 27)
             WallpaperManager.OnColorsChangedListener { colors, which ->
                 if (which and WallpaperManager.FLAG_SYSTEM != 0) {
-                    lightWallpaper = supportsDarkText(colors)
+                    if (colors != null) lastAnnouncedColors = colors
+                    lightWallpaper = supportsDarkText(colors ?: lastAnnouncedColors)
                     applySystemBarAppearance()
                 }
             }
@@ -67,8 +69,9 @@ class Depth(private val a: MainActivity) {
         val wm = WallpaperManager.getInstance(a)
         wm.removeOnColorsChangedListener(wallpaperColors)
         if (!on || a.looks.str("darkStatusIcons") != "auto") return
-        lightWallpaper =
-            supportsDarkText(runCatching { wm.getWallpaperColors(WallpaperManager.FLAG_SYSTEM) }.getOrNull())
+        val current = runCatching { wm.getWallpaperColors(WallpaperManager.FLAG_SYSTEM) }.getOrNull()
+        if (current != null) lastAnnouncedColors = current
+        lightWallpaper = supportsDarkText(current ?: lastAnnouncedColors)
         wm.addOnColorsChangedListener(wallpaperColors, Handler(Looper.getMainLooper()))
     }
 
@@ -104,14 +107,20 @@ class Depth(private val a: MainActivity) {
                 }
         val fullFolder = a.overlay?.kind == OverlayKind.FOLDER && a.overlay?.coversTop == true
         val barDepth = if (fullFolder) 1f else value
-        // The drawer, the Now page and a full-screen folder are light or dark by their own background.
+        // The drawer, the Now page and a full-screen folder are light or dark by their own background — unless that
+        // background is less than half opaque, in which case the wallpaper behind it decides.
         val dark =
             when {
                 fullFolder ->
-                    if (a.looks.str("folderColor") != "system")
+                    if (a.looks.int("folderAlpha") < 50) !lightWallpaper
+                    else if (a.looks.str("folderColor") != "system")
                         onColor(a.looks.color("folderColor") or 0xFF000000.toInt()) == Color.WHITE
                     else a.m3.dark
-                a.overlay?.kind == null -> a.drawerOrNull?.m3?.dark
+                a.overlay?.kind == null -> {
+                    val d = a.drawerOrNull
+                    if (d != null && !d.housing && !d.glass && a.looks.int("drawerAlpha") < 50) !lightWallpaper
+                    else d?.m3?.dark
+                }
                 a.overlay?.kind == OverlayKind.NOW -> (a.overlay?.view as? NowPanel)?.m3?.dark
                 else -> null
             } ?: a.m3.dark

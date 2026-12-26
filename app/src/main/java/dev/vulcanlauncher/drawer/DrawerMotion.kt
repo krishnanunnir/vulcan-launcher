@@ -6,6 +6,7 @@ import dev.vulcanlauncher.home.SCROLL
 import dev.vulcanlauncher.home.drawerHomeProgress
 import dev.vulcanlauncher.home.glassTint
 import dev.vulcanlauncher.ui.semBlur
+import dev.vulcanlauncher.ui.semBlurStep
 import dev.vulcanlauncher.ui.tick
 import dev.vulcanlauncher.ui.viewBlur
 import kotlin.math.abs
@@ -118,11 +119,13 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
         d.root.scaleY = scale
         val home = drawerHomeProgress(progress)
         if (d.glass && a.viewBlur) {
-            val r = (40 * a.dp * home).toInt()
+            val r = semBlurStep((40 * a.dp * home).toInt())
             if (r != lastBlur) {
                 lastBlur = r
                 d.root.semBlur(r, a.glassTint(true, d.m3.dark, d.ownBg), 0f)
             }
+        } else if (d.glass && d.root.background == null) {
+            d.root.background = android.graphics.drawable.ColorDrawable(a.glassTint(false, d.m3.dark, d.ownBg))
         }
         a.chrome.reconcile()
     }
