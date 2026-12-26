@@ -237,35 +237,27 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
                         pair.forEachIndexed { colIdx, key ->
                             val i = rowIdx * 2 + colIdx
                             val selected = key == currentPos
-                            val bg =
-                                if (selected && enabled) rounded(m3.raised, 11 * dp, m3.on, 2 * dp)
-                                else rounded(m3.well, 11 * dp, m3.outlineVariant, dp)
+                            val bg = chipFace(selected, enabled, radius = 11 * dp)
                             addView(
-                                text(
-                                        choiceName(posChoice, i),
-                                        13f,
-                                        if (selected && enabled) m3.onSurface else m3.onSurfaceVariant,
-                                        medium = selected,
+                                text(choiceName(posChoice, i), 13f, chipInk(selected, enabled), medium = true).apply {
+                                    gravity = Gravity.CENTER
+                                    minimumHeight = (48 * dp).roundToInt()
+                                    setPadding(
+                                        (8 * dp).roundToInt(),
+                                        (4 * dp).roundToInt(),
+                                        (8 * dp).roundToInt(),
+                                        (4 * dp).roundToInt(),
                                     )
-                                    .apply {
-                                        gravity = Gravity.CENTER
-                                        minimumHeight = (48 * dp).roundToInt()
-                                        setPadding(
-                                            (8 * dp).roundToInt(),
-                                            (4 * dp).roundToInt(),
-                                            (8 * dp).roundToInt(),
-                                            (4 * dp).roundToInt(),
-                                        )
-                                        background = if (enabled) pressable(bg, 11 * dp) else bg
-                                        isEnabled = enabled
-                                        radioAccessibility(selected)
-                                        setOnClickListener {
-                                            if (enabled) {
-                                                tick()
-                                                onPick(key)
-                                            }
+                                    background = if (enabled) pressable(bg, 11 * dp) else bg
+                                    isEnabled = enabled
+                                    radioAccessibility(selected)
+                                    setOnClickListener {
+                                        if (enabled) {
+                                            tick()
+                                            onPick(key)
                                         }
-                                    },
+                                    }
+                                },
                                 LinearLayout.LayoutParams(0, -2, 1f).apply { if (colIdx > 0) marginStart = gap },
                             )
                         }
@@ -276,7 +268,7 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
     }
 
     lateinit var renderAll: () -> Unit
-    renderAll = {
+    renderAll = render@{
         val styleKey = looks[styleChoice]
         val mode = BadgeMode.of(styleKey)
         val enabled = mode.shows
@@ -457,19 +449,21 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
             FrameLayout.LayoutParams(-1, -2),
         )
 
-        // 4. Appearance panel (Position, Shape, Size, Color)
-        val rows = mutableListOf<View>()
+        // 4. Appearance panel (Position, Shape, Size, Color): folded away while badges are off, so the page isn't a
+        // block of controls that do nothing.
+        appearHolder.removeAllViews()
         if (!enabled) {
-            rows +=
-                text(getString(R.string.badges_off_unused), 13f, m3.onSurfaceVariant).apply {
-                    setPaddingRelative(
-                        (16 * dp).roundToInt(),
-                        (8 * dp).roundToInt(),
-                        (16 * dp).roundToInt(),
-                        (8 * dp).roundToInt(),
-                    )
-                }
+            appearHolder.addView(
+                text(getString(R.string.badges_pick_style), 13f, m3.onSurfaceVariant).apply {
+                    gravity = Gravity.CENTER
+                    val h = (24 * dp).roundToInt()
+                    setPaddingRelative(h, (14 * dp).roundToInt(), h, (8 * dp).roundToInt())
+                },
+                LinearLayout.LayoutParams(-1, -2),
+            )
+            return@render
         }
+        val rows = mutableListOf<View>()
         rows +=
             posGrid(pos, enabled) { picked ->
                 applyChoice(posChoice, picked)

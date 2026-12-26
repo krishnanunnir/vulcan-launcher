@@ -51,7 +51,8 @@
     <string name="set_glanceStyle">Klokstijl</string>
     <string name="glanceStyle_clock">Grote klok en datum</string>
     <string name="glanceStyle_date">Alleen datum</string>
-    <string name="glanceStyle_theme">Groot met het Appliance-thema, datum alleen met de rest</string>
+    <string name="glanceStyle_theme">Automatisch</string>
+    <string name="glanceStyle_info">Grote klok bij het Appliance-thema, datum bij de andere</string>
     <string name="clock">Klok</string>
     
     <string name="set_lockLayout">Indeling vergrendelen</string>
@@ -62,7 +63,7 @@
     <string name="padding_bottom">Onderkant</string>
     <string name="set_widgetRadius">Hoekradius van widgets</string>
     <string name="set_widgetPadding">Widget-marges</string>
-    <string name="set_autoAdd">Voeg iconen van nieuwe apps toe aan het startscherm</string>
+    <string name="set_autoAdd">Nieuwe apps toevoegen aan startscherm</string>
     <string name="set_hideClock">Verberg de statusbalkklok</string>
     <string name="set_hideClock_info">Op het startscherm. Vereist een eenmalige toestemming gegeven vanaf een computer</string>
     <string name="set_statusBar">Meldingsbalk</string>
@@ -95,7 +96,7 @@
     <string name="set_dockColor">Achtergrondkleur</string>
     <string name="set_dockAlpha">Achtergronddekking</string>
     <string name="set_dockBehindNav">Teken achter de navigatiebalk</string>
-    <string name="set_swipeIndicator">Veeg de indicatorpijl boven het dock</string>
+    <string name="set_swipeIndicator">Veegpijl omhoog boven het dock</string>
     <string name="set_dockShadow">Achtergrondschaduw</string>
     <string name="set_dockOverlay">Tonen als overlay</string>
     <string name="set_dockOverlay_info">Laat het startscherm doorlopen achter het dock</string>
@@ -137,7 +138,7 @@
     <string name="set_rememberPosition">Onthoud de tab- en scrollpositie</string>
     <string name="set_closeAfterLaunch">Sluit na het starten van een app</string>
     <string name="set_fastScroll">Snelle schuifbalk</string>
-    <string name="set_fillFromBottom">Vul vanaf de onderkant</string>
+    <string name="set_fillFromBottom">Positie van tabbladen en lijst</string>
     <string name="set_fillFromBottom_info">Apps en tabbladen starten onderaan het scherm, onder uw duim</string>
     <string name="set_foldersFirst">Mappen eerst</string>
     <string name="set_keepInAll">Toon ook apps die op andere tabbladen staan</string>
@@ -495,6 +496,7 @@
     <string name="dock_shadow_housing">Het omheind raster heeft zijn eigen schaduw</string>
     <string name="tab_private_fixed">Altijd achter Alle apps</string>
     <string name="badges_off_unused">Wordt niet gebruikt zolang de badges uitgeschakeld zijn</string>
+    <string name="badges_pick_style">Kies een stijl om positie, vorm, grootte en kleur te kiezen</string>
     <string name="not_used_by_bg">Wordt niet gebruikt door de achtergrond %1$s</string>
     <string name="panels_amoled">Altijd donker met de AMOLED Black-themakleur</string>
     <string name="set_iconPack">Iconenpakket</string>
@@ -963,7 +965,7 @@
     <string name="widgets_skip">Overslaan voor nu</string>
     <!-- App drawer › Tabs and Folders -->
     <string name="group_tabs">Tabbladen</string>
-    <string name="group_drawer_folders">Mappen</string>
+    <string name="group_drawer_folders">Mappen in de lade</string>
     <string name="set_tabBar">Tabbladbalk</string>
     <string name="tab_bar_scroll">Rol</string>
     <string name="tab_bar_wrap">Wrap</string>
@@ -1038,7 +1040,7 @@
     <string name="dock_icon_size_fits">Wordt getoond met %1$d dp in je %2$d-koloms dock. Met minder kolommen blijft er ruimte over voor grotere iconen.</string>
     <string name="sheet_home_search_bar">Zoekbalk voor startscherm</string>
     <string name="search_bar_off_unused">Wordt niet gebruikt terwijl de zoekbalk is uitgeschakeld</string>
-    <string name="indicator_tap_preview">Tik op het voorbeeld om door pagina\'s te bladeren · Pagina %1$d van 3</string>
+    <string name="indicator_tap_preview">Tik op het voorbeeld om door pagina\'s te bladeren · Pagina %1$d van %2$d</string>
     <string name="indicator_plain_info">Gelijke stippen; actieve pagina licht op</string>
     <string name="indicator_signal_info">Met actieve pagina in signaalaccent</string>
     <string name="indicator_dots_info">Actieve stip strekt zich uit tot een pil</string>
@@ -1097,7 +1099,7 @@
     <string name="indicator_hidden_preview">Pagina-indicator is verborgen</string>
     <string name="widget_frame_summary">%1$d dp hoeken · %2$d%% vulling</string>
     <string name="grid_padding_suffix">%1$s vulling</string>
-    <string name="color_follows_theme">Volgt thema</string>
+    <string name="color_follows_theme">Uit het thema</string>
     <!-- Consolidated Settings rows & sheets (Folders, Notification badges) -->
     <string name="sec_folder_appearance">Verschijning</string>
     <string name="sec_folder_interaction">Interactie</string>
@@ -1166,8 +1168,6 @@
     <string name="iconPack_system_info">Ingebouwde iconen</string>
     <string name="iconPack_themed">Systeemthema</string>
     <string name="iconPack_themed_info">Achtergrond monochrome iconen (Android 13+)</string>
-    <string name="iconPack_builtin_tag">Ingebouwd</string>
-    <string name="iconPack_installed_tag">Geïnstalleerd</string>
     <string name="iconPack_active_tag">Actief</string>
     <string name="iconPack_uncovered_short">Onbedekt</string>
     <string name="iconPack_autogen_short">Auto-thema ontdekt</string>
@@ -1215,6 +1215,8 @@
     <string name="sec_swipes">Veegt</string>
     <string name="sec_taps">Kranen</string>
     <string name="sec_pinch_rotate">Knijpen en draaien</string>
+    <string name="sec_preview">Voorbeeld</string>
+    <string name="sec_feel">Gevoel</string>
     <string name="home_first_title">Standaardpagina eerst</string>
     <string name="home_first_info">Bij de tweede keer drukken wordt %1$s weergegeven</string>
     <string name="home_first_unused">Wordt alleen gebruikt wanneer de Home-knop een andere actie uitvoert</string>
@@ -1252,9 +1254,9 @@
     <string name="color_opacity">Dekking</string>
 
     <!-- Bottom drawer modes (#180) -->
-    <string name="fillFromBottom_off">Uit</string>
-    <string name="fillFromBottom_controls">Onderste tabbladen, lijst van boven naar beneden</string>
-    <string name="fillFromBottom_on">Onderste tabbladen, vul vanaf de onderkant</string>
+    <string name="fillFromBottom_off">Boven</string>
+    <string name="fillFromBottom_controls">Tabbladen onderaan</string>
+    <string name="fillFromBottom_on">Tabbladen onderaan, apps vullen naar boven</string>
 
     <!-- Default dock page (#203) & Action URIs (#165, #149) -->
     <string name="set_defaultDockPage">Standaard dockpagina</string>

@@ -312,16 +312,18 @@ fun SettingsActivity.drawerGridIconsRow(): View {
         fun rebuildLabelSizeRow() {
             labelSizeSlot.removeAllViews()
             labelSizeSlot.addView(
-                sheetSlider(
+                sameAsHomeSlider(
                     title = getString(labelSizeChoice.title),
-                    valueText = labelSizeReadout(labelSizeIdx),
-                    max = labelSizeChoice.values.lastIndex,
-                    progress = labelSizeIdx,
+                    values = labelSizeChoice.values,
+                    homeValue = "home",
+                    initial = labelSizeIdx,
+                    ownStart = labelSizeChoice.values.indexOf(homeLabelSp.toString()).coerceAtLeast(1),
+                    homeText = "$homeLabelSp sp",
+                    readout = ::labelSizeReadout,
                     enabled = labelsOn,
                     disabledSummary = getString(R.string.labels_off_unused),
-                ) { i, valView ->
+                ) { i ->
                     labelSizeIdx = i
-                    valView.text = labelSizeReadout(i)
                     redraw()
                 },
                 FrameLayout.LayoutParams(-1, -2),
@@ -355,15 +357,17 @@ fun SettingsActivity.drawerGridIconsRow(): View {
             }
 
         val iconSlider =
-            sheetSlider(
+            sameAsHomeSlider(
                 title = getString(iconChoice.title),
-                valueText = sizeName(iconChoice, iconIdx),
-                max = iconChoice.values.lastIndex,
-                progress = iconIdx,
+                values = iconChoice.values,
+                homeValue = "home",
+                initial = iconIdx,
+                ownStart = iconChoice.values.indexOf(looks.int("iconSize").toString()).coerceAtLeast(1),
+                homeText = "${looks.int("iconSize")} dp",
+                readout = { sizeName(iconChoice, it) },
                 note = sizeHint,
-            ) { i, valView ->
+            ) { i ->
                 iconIdx = i
-                valView.text = sizeName(iconChoice, i)
                 redraw()
             }
 
@@ -453,12 +457,13 @@ fun SettingsActivity.drawerGridIconsRow(): View {
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(sheetPreviewStage(preview, wallpaper = false), LinearLayout.LayoutParams(-1, -2))
-                addView(tabsHolder, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (14 * dp).roundToInt() })
-                addView(deck, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10 * dp).roundToInt() })
                 addView(
                     sheetPanel(listOf(iconSlider, labelsToggle, labelSizeSlot)),
                     LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10 * dp).roundToInt() },
                 )
+                // The tabbed deck goes last: it keeps the taller tab's height, and that spare room belongs at the end.
+                addView(tabsHolder, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (14 * dp).roundToInt() })
+                addView(deck, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10 * dp).roundToInt() })
             }
 
         compositeSheet(R.string.sheet_drawer_grid, body, staged = true) {

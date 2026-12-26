@@ -44,7 +44,8 @@
     <string name="set_glanceStyle">Stile dell’orologio</string>
     <string name="glanceStyle_clock">Orologio grande e data</string>
     <string name="glanceStyle_date">Solo data</string>
-    <string name="glanceStyle_theme">Grande con il tema Appliance, solo data con gli altri</string>
+    <string name="glanceStyle_theme">Automatico</string>
+    <string name="glanceStyle_info">Orologio grande con il tema Appliance, data con gli altri</string>
     <string name="clock">Orologio</string>
     
     <string name="set_lockLayout">Blocca layout</string>
@@ -55,7 +56,7 @@
     <string name="padding_bottom">In basso</string>
     <string name="set_widgetRadius">Curvatura degli angoli dei widget</string>
     <string name="set_widgetPadding">Spaziatura interna dei widget</string>
-    <string name="set_autoAdd">Aggiungi le icone delle nuove app alla schermata Home</string>
+    <string name="set_autoAdd">Aggiungi le nuove app alla schermata Home</string>
     <string name="set_hideClock">Nascondi l’orologio della barra di stato</string>
     <string name="set_hideClock_info">Nella schermata Home. Richiede un’autorizzazione da concedere una sola volta tramite computer</string>
     <string name="set_statusBar">Barra delle notifiche</string>
@@ -81,7 +82,7 @@
     <string name="set_dockColor">Colore dello sfondo</string>
     <string name="set_dockAlpha">Opacità dello sfondo</string>
     <string name="set_dockBehindNav">Disegna dietro la barra di navigazione</string>
-    <string name="set_swipeIndicator">Freccia indicatrice dello scorrimento sopra il dock</string>
+    <string name="set_swipeIndicator">Freccia di scorrimento verso l’alto sopra il dock</string>
     <string name="set_dockShadow">Ombra dello sfondo</string>
     <string name="set_dockOverlay">Visualizza come sovrapposizione</string>
     <string name="set_dockOverlay_info">La griglia della Home continua dietro il dock</string>
@@ -108,7 +109,7 @@
     <string name="set_rememberPosition">Ricorda scheda e posizione di scorrimento</string>
     <string name="set_closeAfterLaunch">Chiudi dopo aver avviato un’app</string>
     <string name="set_fastScroll">Barra di scorrimento rapido</string>
-    <string name="set_fillFromBottom">Disponi a partire dal basso</string>
+    <string name="set_fillFromBottom">Posizione di schede ed elenco</string>
     <string name="set_fillFromBottom_info">Le app e le schede iniziano in fondo allo schermo, vicino al tuo pollice</string>
     <string name="set_foldersFirst">Cartelle per prime</string>
     <string name="set_keepInAll">Mostra anche le app presenti in altre schede</string>
@@ -419,6 +420,7 @@
     <string name="dock_shadow_housing">Il dock Contenitore ha un’ombra propria</string>
     <string name="tab_private_fixed">Sempre dopo Tutte le app</string>
     <string name="badges_off_unused">Non utilizzato quando i badge sono disattivati</string>
+    <string name="badges_pick_style">Scegli uno stile per impostare posizione, forma, dimensione e colore</string>
     <string name="not_used_by_bg">Non utilizzato dallo sfondo %1$s</string>
     <string name="panels_amoled">Sempre scuro con il colore del tema Nero AMOLED</string>
     <string name="set_iconPack">Pacchetto di icone</string>
@@ -781,7 +783,7 @@
     <string name="widgets_skip">Salta per ora</string>
     <!-- App drawer › Tabs and Folders -->
     <string name="group_tabs">Schede</string>
-    <string name="group_drawer_folders">Cartelle</string>
+    <string name="group_drawer_folders">Cartelle del drawer</string>
     <string name="set_tabBar">Barra delle schede</string>
     <string name="tab_bar_scroll">Scorrimento</string>
     <string name="tab_bar_wrap">A capo</string>
@@ -852,7 +854,7 @@
     <string name="labels_off_unused">Non in uso quando le etichette sono disabilitate</string>
     <string name="sheet_home_search_bar">Barra di ricerca della home</string>
     <string name="search_bar_off_unused">Non in uso quando la barra di ricerca è disabilitata</string>
-    <string name="indicator_tap_preview">Tocca l’anteprima per passare da una pagina all’altra · Pagina %1$d di 3</string>
+    <string name="indicator_tap_preview">Tocca l’anteprima per passare da una pagina all’altra · Pagina %1$d di %2$d</string>
     <string name="indicator_plain_info">Punti uguali; la pagina attiva si illumina</string>
     <string name="indicator_signal_info">Punto della pagina attiva con colore principale</string>
     <string name="indicator_dots_info">Punto attivo allungato a forma di pillola</string>
@@ -897,7 +899,7 @@
     <string name="indicator_hidden_preview">L’indicatore di pagina è nascosto</string>
     <string name="widget_frame_summary">%1$d dp angoli · %2$d%% spaziatura</string>
     <string name="grid_padding_suffix">%1$s spaziatura</string>
-    <string name="color_follows_theme">Segue il tema</string>
+    <string name="color_follows_theme">Dal tema</string>
     <!-- Consolidated Settings rows & sheets (Folders, Notification badges) -->
     <string name="sec_folder_appearance">Aspetto</string>
     <string name="sec_folder_interaction">Interazione</string>
@@ -955,8 +957,6 @@
     <string name="iconPack_system_info">Icone delle app integrate di Android</string>
     <string name="iconPack_themed">Tema di sistema</string>
     <string name="iconPack_themed_info">Icone monocromatiche dello sfondo (Android 13+)</string>
-    <string name="iconPack_builtin_tag">Integrate</string>
-    <string name="iconPack_installed_tag">Installate</string>
     <string name="iconPack_active_tag">Attive</string>
     <string name="iconPack_uncovered_short">Non incluse</string>
     <string name="iconPack_autogen_short">Adatta automaticamente quelle non incluse</string>
@@ -1001,6 +1001,8 @@
     <string name="sec_swipes">Scorrimenti</string>
     <string name="sec_taps">Tocchi</string>
     <string name="sec_pinch_rotate">Pizzica e ruota</string>
+    <string name="sec_preview">Anteprima</string>
+    <string name="sec_feel">Tatto</string>
     <string name="home_first_title">Prima la pagina predefinita</string>
     <string name="home_first_info">La seconda pressione esegue %1$s</string>
     <string name="home_first_unused">In uso soltanto quando al pulsante Home è assegnata un’altra azione</string>
@@ -1038,9 +1040,9 @@
     <string name="color_opacity">Opacità</string>
 
     <!-- Bottom drawer modes (#180) -->
-    <string name="fillFromBottom_off">Disattivato</string>
-    <string name="fillFromBottom_controls">Schede in basso, elenco dall’alto verso il basso</string>
-    <string name="fillFromBottom_on">Schede in basso, riempimento dal basso</string>
+    <string name="fillFromBottom_off">In alto</string>
+    <string name="fillFromBottom_controls">Schede in basso</string>
+    <string name="fillFromBottom_on">Schede in basso, app dal basso verso l’alto</string>
 
     <!-- Default dock page (#203) & Action URIs (#165, #149) -->
     <string name="set_defaultDockPage">Pagina predefinita del dock</string>

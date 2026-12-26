@@ -1097,7 +1097,7 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
         }
     panel(
         list,
-        null,
+        getString(R.string.sec_preview),
         listOf(
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL

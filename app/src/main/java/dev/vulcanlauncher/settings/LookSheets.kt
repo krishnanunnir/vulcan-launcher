@@ -353,14 +353,13 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
     fun packCard(
         title: String,
         subtitle: String,
-        tagText: String,
         active: Boolean,
         icons: List<Pair<Drawable?, String>>,
         highlightLastAsUncovered: Boolean,
         onTap: () -> Unit,
     ): View {
         val bg =
-            if (active) rounded(m3.raised, 18 * dp, m3.on, 2f * dp)
+            if (active) rounded(m3.raised, 18 * dp, m3.onSurface, 2f * dp)
             else if (m3.housing) housingFace(m3.surfaceContainer, 18 * dp)
             else rounded(m3.surfaceContainer, 18 * dp, m3.outlineVariant, dp)
         return LinearLayout(this).apply {
@@ -398,15 +397,11 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
                         },
                         LinearLayout.LayoutParams(0, -2, 1f),
                     )
-                    addView(
-                        text(
-                                if (active) getString(R.string.iconPack_active_tag) else tagText,
-                                11f,
-                                if (active) onColor(m3.on) else m3.onSurfaceVariant,
-                                medium = true,
-                            )
-                            .apply {
-                                background = rounded(if (active) m3.on else m3.well, 99 * dp)
+                    // Only the chosen pack carries a pill; the sections already say which packs are built in.
+                    if (active)
+                        addView(
+                            text(getString(R.string.iconPack_active_tag), 11f, onColor(m3.on), medium = true).apply {
+                                background = rounded(m3.on, 99 * dp)
                                 setPadding(
                                     (9 * dp).roundToInt(),
                                     (3 * dp).roundToInt(),
@@ -414,8 +409,8 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
                                     (3 * dp).roundToInt(),
                                 )
                             },
-                        LinearLayout.LayoutParams(-2, -2).apply { marginStart = (8 * dp).roundToInt() },
-                    )
+                            LinearLayout.LayoutParams(-2, -2).apply { marginStart = (8 * dp).roundToInt() },
+                        )
                 },
             )
 
@@ -560,7 +555,6 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
             packCard(
                 getString(R.string.iconPack_system),
                 getString(R.string.iconPack_system_info),
-                getString(R.string.iconPack_builtin_tag),
                 active = selectedPkg.isEmpty() && !themedOn,
                 icons = sysIcons,
                 highlightLastAsUncovered = false,
@@ -577,7 +571,6 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
                 packCard(
                     getString(R.string.iconPack_themed),
                     getString(R.string.iconPack_themed_info),
-                    getString(R.string.iconPack_builtin_tag),
                     active = selectedPkg.isEmpty() && themedOn,
                     icons = themedIcons,
                     highlightLastAsUncovered = false,
@@ -598,7 +591,6 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
                 packCard(
                     label,
                     pkg,
-                    getString(R.string.iconPack_installed_tag),
                     active = selectedPkg == pkg,
                     icons = icons,
                     highlightLastAsUncovered = true,
@@ -942,7 +934,7 @@ private fun SettingsActivity.showIconShapeSheet() {
                             val label = lookChoiceLabel(shapeChoice, shapeKey)
                             val drawn = if (custom && !selected) CUSTOM_TILE else if (custom) shape else shapeKey
                             val bg =
-                                if (selected) rounded(m3.raised, 12 * dp, m3.on, 2f * dp)
+                                if (selected) rounded(m3.raised, 12 * dp, m3.onSurface, 2f * dp)
                                 else rounded(m3.well, 12 * dp, m3.outlineVariant, dp)
                             val card =
                                 LinearLayout(context).apply {
@@ -1576,7 +1568,7 @@ private fun SettingsActivity.showNightModeSheet() {
                 NIGHT_MODES.forEachIndexed { idx, m ->
                     val selected = m == mode
                     val bg =
-                        if (selected) rounded(m3.raised, 13 * dp, m3.on, 2f * dp)
+                        if (selected) rounded(m3.raised, 13 * dp, m3.onSurface, 2f * dp)
                         else rounded(m3.well, 13 * dp, m3.outlineVariant, dp)
                     val tint = if (selected) m3.signal else m3.onSurfaceVariant
                     addView(
@@ -1987,7 +1979,16 @@ private fun SettingsActivity.wiggleGlyph(value: String, tint: Int): Drawable =
                     canvas.drawRoundRect(cx - s, h / 2f - s, cx + s, h / 2f + s, r, r, p)
                     canvas.restore()
                 }
-            else -> canvas.drawRoundRect(w / 2f - h * 0.32f, h * 0.18f, w / 2f + h * 0.32f, h * 0.82f, r, r, p)
+            else -> { // one still icon, filled so it doesn't read as an empty checkbox
+                val l = w / 2f - h * 0.32f
+                val rr = w / 2f + h * 0.32f
+                p.style = Paint.Style.FILL
+                p.alpha = 0x55
+                canvas.drawRoundRect(l, h * 0.18f, rr, h * 0.82f, r, r, p)
+                p.style = Paint.Style.STROKE
+                p.alpha = 0xFF
+                canvas.drawRoundRect(l, h * 0.18f, rr, h * 0.82f, r, r, p)
+            }
         }
     }
 

@@ -547,9 +547,9 @@ private fun SettingsActivity.showBackupFolderSheet() {
                 LinearLayout(context).apply {
                     gravity = Gravity.CENTER_VERTICAL
                     isBaselineAligned = false
-                    addView(phoneNode, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+                    addView(phoneNode, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                     addView(arrow)
-                    addView(folderNode, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+                    addView(folderNode, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                 },
             )
             addView(

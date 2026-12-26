@@ -52,7 +52,8 @@
     <string name="set_glanceStyle">Estilo do relógio</string>
     <string name="glanceStyle_clock">Relógio grande e data</string>
     <string name="glanceStyle_date">Apenas data</string>
-    <string name="glanceStyle_theme">Grande com o tema Appliance, apenas data com outros</string>
+    <string name="glanceStyle_theme">Automático</string>
+    <string name="glanceStyle_info">Relógio grande no tema Appliance, data nos outros</string>
     <string name="clock">Relógio</string>
     
     <string name="set_lockLayout">Bloquear layout</string>
@@ -63,7 +64,7 @@
     <string name="padding_bottom">Inferior</string>
     <string name="set_widgetRadius">Raio dos cantos do widget</string>
     <string name="set_widgetPadding">Espaçamento do widget</string>
-    <string name="set_autoAdd">Adicionar ícones de novos aplicativos à tela inicial</string>
+    <string name="set_autoAdd">Adicionar novos apps à tela inicial</string>
     <string name="set_hideClock">Ocultar relógio da barra de status</string>
     <string name="set_hideClock_info">Na tela inicial. Requer uma permissão única concedida por um computador</string>
     <string name="set_statusBar">Barra de notificações</string>
@@ -96,7 +97,7 @@
     <string name="set_dockColor">Cor de fundo</string>
     <string name="set_dockAlpha">Opacidade do fundo</string>
     <string name="set_dockBehindNav">Desenhar atrás da barra de navegação</string>
-    <string name="set_swipeIndicator">Seta indicadora de deslize acima da dock</string>
+    <string name="set_swipeIndicator">Seta de deslizar para cima acima do dock</string>
     <string name="set_dockShadow">Sombra de fundo</string>
     <string name="set_dockOverlay">Exibir como sobreposição</string>
     <string name="set_dockOverlay_info">A grade da tela inicial continua atrás da dock</string>
@@ -138,7 +139,7 @@
     <string name="set_rememberPosition">Lembrar aba e posição de rolagem</string>
     <string name="set_closeAfterLaunch">Fechar após abrir um aplicativo</string>
     <string name="set_fastScroll">Barra de rolagem rápida</string>
-    <string name="set_fillFromBottom">Preencher de baixo para cima</string>
+    <string name="set_fillFromBottom">Posição das abas e da lista</string>
     <string name="set_fillFromBottom_info">Aplicativos e abas começam na parte inferior da tela, ao alcance do polegar</string>
     <string name="set_foldersFirst">Pastas primeiro</string>
     <string name="set_keepInAll">Também mostrar aplicativos que estão em outras abas</string>
@@ -496,6 +497,7 @@
     <string name="dock_shadow_housing">A dock Invólucro já tem sombra própria</string>
     <string name="tab_private_fixed">Sempre após Todos os aplicativos</string>
     <string name="badges_off_unused">Não usado enquanto os emblemas estiverem desativados</string>
+    <string name="badges_pick_style">Escolha um estilo para definir posição, forma, tamanho e cor</string>
     <string name="not_used_by_bg">Não usado pelo fundo %1$s</string>
     <string name="panels_amoled">Sempre escuro com a cor do tema Preto AMOLED</string>
     <string name="set_iconPack">Pacote de ícones</string>
@@ -964,7 +966,7 @@
     <string name="widgets_skip">Pular por enquanto</string>
     <!-- App drawer › Tabs and Folders -->
     <string name="group_tabs">Abas</string>
-    <string name="group_drawer_folders">Pastas</string>
+    <string name="group_drawer_folders">Pastas da gaveta</string>
     <string name="set_tabBar">Barra de abas</string>
     <string name="tab_bar_scroll">Rolar</string>
     <string name="tab_bar_wrap">Quebrar linha</string>
@@ -1039,7 +1041,7 @@
     <string name="dock_icon_size_fits">Exibido em %1$d dp na sua dock de %2$d colunas. Menos colunas deixam espaço para ícones maiores.</string>
     <string name="sheet_home_search_bar">Barra de pesquisa da tela inicial</string>
     <string name="search_bar_off_unused">Não usado enquanto a barra de pesquisa estiver desativada</string>
-    <string name="indicator_tap_preview">Toque na prévia para avançar pelas páginas · Página %1$d de 3</string>
+    <string name="indicator_tap_preview">Toque na prévia para avançar pelas páginas · Página %1$d de %2$d</string>
     <string name="indicator_plain_info">Pontos iguais; a página ativa acende</string>
     <string name="indicator_signal_info">Indicador de página ativa em cor de destaque</string>
     <string name="indicator_dots_info">O ponto ativo se estende em formato de pílula</string>
@@ -1098,7 +1100,7 @@
     <string name="indicator_hidden_preview">O indicador de página está oculto</string>
     <string name="widget_frame_summary">%1$d dp de cantos · %2$d%% de preenchimento</string>
     <string name="grid_padding_suffix">Espaçamento de %1$s</string>
-    <string name="color_follows_theme">Segue o tema</string>
+    <string name="color_follows_theme">Do tema</string>
 
 	<!-- Consolidated Settings rows & sheets (Folders, Notification badges) -->
     <string name="sec_folder_appearance">Aparência</string>
@@ -1168,8 +1170,6 @@
     <string name="iconPack_system_info">Ícones nativos do Android</string>
     <string name="iconPack_themed">Tema do sistema</string>
     <string name="iconPack_themed_info">Ícones monocromáticos do papel de parede (Android 13+)</string>
-    <string name="iconPack_builtin_tag">Integrados</string>
-    <string name="iconPack_installed_tag">Instalado</string>
     <string name="iconPack_active_tag">Ativo</string>
     <string name="iconPack_uncovered_short">Sem recorte</string>
     <string name="iconPack_autogen_short">Autoaplicar tema sem recorte</string>
@@ -1217,6 +1217,8 @@
     <string name="sec_swipes">Deslizamentos</string>
     <string name="sec_taps">Toques</string>
     <string name="sec_pinch_rotate">Pinça &amp; girar</string>
+    <string name="sec_preview">Prévia</string>
+    <string name="sec_feel">Toque</string>
     <string name="home_first_title">Página padrão primeiro</string>
     <string name="home_first_info">Segundo toque executa %1$s</string>
     <string name="home_first_unused">Usado apenas quando o botão Início executa outra ação</string>
@@ -1254,9 +1256,9 @@
     <string name="color_opacity">Opacidade</string>
 
 	<!-- Bottom drawer modes (#180) -->
-    <string name="fillFromBottom_off">Desligado</string>
-    <string name="fillFromBottom_controls">Abas inferiores, lista de cima para baixo</string>
-    <string name="fillFromBottom_on">Abas na parte inferior, preencher de baixo para cima</string>
+    <string name="fillFromBottom_off">No topo</string>
+    <string name="fillFromBottom_controls">Abas embaixo</string>
+    <string name="fillFromBottom_on">Abas embaixo, apps preenchem para cima</string>
 
 	<!-- Default dock page (#203) & Action URIs (#165, #149) -->
     <string name="set_defaultDockPage">Página padrão da dock</string>

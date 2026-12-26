@@ -1340,13 +1340,20 @@ fun SettingsActivity.homeIndicatorRow(): View {
     return thumbRow(getString(c.title), valueName(c), indicatorGraphic(curStyle, 44f, 34f)) {
         var selectedStyle = curStyle
         var activePage = 0
+        // The real number of home pages, but at least two so there is something to step across.
+        val pageCount = home.pageLayout.pages.coerceIn(2, 9)
         val shape = shapePath(looks.str("shape"), Rect(0, 0, 100, 100))
 
         val caption =
-            text(getString(R.string.indicator_tap_preview, activePage + 1), 12.5f, withAlpha(Color.WHITE, 0xCC)).apply {
-                gravity = Gravity.CENTER
-                setPadding(0, (6 * dp).roundToInt(), 0, 0)
-            }
+            text(
+                    getString(R.string.indicator_tap_preview, activePage + 1, pageCount),
+                    12.5f,
+                    withAlpha(Color.WHITE, 0xCC),
+                )
+                .apply {
+                    gravity = Gravity.CENTER
+                    setPadding(0, (6 * dp).roundToInt(), 0, 0)
+                }
 
         val stageCanvas =
             object : View(this) {
@@ -1408,7 +1415,7 @@ fun SettingsActivity.homeIndicatorRow(): View {
                             48 * dp,
                             selectedStyle,
                             pos,
-                            3,
+                            pageCount,
                             own ?: brightInk,
                             own ?: m3.signal,
                             dp,
@@ -1456,7 +1463,7 @@ fun SettingsActivity.homeIndicatorRow(): View {
         fun updateIndicatorCaption() {
             caption.text =
                 if (selectedStyle == "none") getString(R.string.indicator_hidden_preview)
-                else getString(R.string.indicator_tap_preview, activePage + 1)
+                else getString(R.string.indicator_tap_preview, activePage + 1, pageCount)
         }
         updateIndicatorCaption()
 
@@ -1489,7 +1496,7 @@ fun SettingsActivity.homeIndicatorRow(): View {
             sheetPreviewStage(previewContent, wallpaper = true) {
                 if (selectedStyle != "none") {
                     stageCanvas.tick()
-                    activePage = (activePage + 1) % 3
+                    activePage = (activePage + 1) % pageCount
                     updateIndicatorCaption()
                     stageCanvas.animateTo(activePage)
                 }
@@ -2350,7 +2357,7 @@ fun SettingsActivity.dockAfterLaunchRow(): View {
     // Says why First page is greyed, unless the line above already does.
     val why =
         getString(info) +
-            if (onePage && looks.dockOn && v != "first") "\n" + getString(R.string.dockAfterLaunch_first_one_page)
+            if (onePage && looks.dockOn && v != "first") "\n\n" + getString(R.string.dockAfterLaunch_first_one_page)
             else ""
     return wrappingChipsRow(
         getString(c.title),
@@ -2751,28 +2758,33 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                     val sizeAndLabels =
                         sheetPanel(
                             listOf(
-                                sheetSlider(
-                                    getString(sizeChoice.title),
-                                    sizeName(sizeChoice, sizeIdx),
-                                    sizeChoice.values.size - 1,
-                                    sizeIdx,
+                                sameAsHomeSlider(
+                                    title = getString(sizeChoice.title),
+                                    values = sizeChoice.values,
+                                    homeValue = "home",
+                                    initial = sizeIdx,
+                                    ownStart =
+                                        sizeChoice.values.indexOf(looks.int("iconSize").toString()).coerceAtLeast(1),
+                                    homeText = "${looks.int("iconSize")} dp",
+                                    readout = { sizeName(sizeChoice, it) },
                                     note = sizeHint,
-                                ) { i, valView ->
+                                ) { i ->
                                     sizeIdx = i
                                     dockIconSize = sizeChoice.values[i].toIntOrNull() ?: looks.int("iconSize")
                                     fitDock()
-                                    valView.text = sizeName(sizeChoice, i)
                                     preview.invalidate()
                                 },
-                                // Off, the home screen's size or its own, as folder labels.
-                                sheetSlider(
-                                    getString(labelsChoice.title),
-                                    dockLabelName(labelsChoice, labelsVal),
-                                    labelsChoice.values.lastIndex,
-                                    labelsChoice.values.indexOf(labelsVal).coerceAtLeast(0),
-                                ) { i, valView ->
+                                // Off, the home screen's size ("on") or its own, as folder labels.
+                                sameAsHomeSlider(
+                                    title = getString(labelsChoice.title),
+                                    values = labelsChoice.values,
+                                    homeValue = "on",
+                                    initial = labelsChoice.values.indexOf(labelsVal).coerceAtLeast(0),
+                                    ownStart = 0,
+                                    homeText = "${looks.int("labelSize")} sp",
+                                    readout = { dockLabelName(labelsChoice, labelsChoice.values[it]) },
+                                ) { i ->
                                     labelsVal = labelsChoice.values[i]
-                                    valView.text = dockLabelName(labelsChoice, labelsVal)
                                     preview.invalidate()
                                 },
                             ),
@@ -2900,15 +2912,27 @@ fun SettingsActivity.dockBackgroundRow(): View {
         shadowOn: Boolean,
         wDp: Float,
         hDp: Float,
+        icons: Boolean = true,
     ): Drawable =
         canvasDrawable(wDp, hDp) { c, w, h ->
             val p = Paint(Paint.ANTI_ALIAS_FLAG)
             drawDuskBg(c, w, h, 6 * dp, p)
             val barH = h * 0.44f
-            val sidePad = if (bg.floats) 4 * dp else 0f
-            val top = h - barH - (if (bg.floats) 4 * dp else 0f)
+            val sidePad = if (bg.floats || bg == DockBg.NONE) 4 * dp else 0f
+            val top = h - barH - (if (bg.floats || bg == DockBg.NONE) 4 * dp else 0f)
             val barRect = RectF(sidePad, top, w - sidePad, top + barH)
-            drawDockBar(c, barRect, bg, colorVal, alphaPct, shadowOn, p)
+            if (bg == DockBg.NONE) {
+                // No background: a dashed outline where the bar would be, so "None" isn't drawn as a bar.
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = maxOf(1f, dp)
+                p.color = 0x99FFFFFF.toInt()
+                p.pathEffect = android.graphics.DashPathEffect(floatArrayOf(3 * dp, 2.5f * dp), 0f)
+                c.drawRoundRect(barRect, 5 * dp, 5 * dp, p)
+                p.pathEffect = null
+                p.style = Paint.Style.FILL
+            } else drawDockBar(c, barRect, bg, colorVal, alphaPct, shadowOn, p)
+            // The row's own thumbnail is the bar alone, so it doesn't look like Icons & padding above it.
+            if (!icons) return@canvasDrawable
             val count = 4
             val step = (barRect.width() - 6 * dp) / count
             val iconS = minOf(step * 0.68f, barH * 0.56f)
@@ -2918,7 +2942,7 @@ fun SettingsActivity.dockBackgroundRow(): View {
             }
         }
 
-    val thumb = dockStyleGraphic(curBg, curColor, curAlpha, curShadow, 44f, 34f)
+    val thumb = dockStyleGraphic(curBg, curColor, curAlpha, curShadow, 44f, 34f, icons = false)
 
     return thumbRow(
         getString(bgChoice.title),

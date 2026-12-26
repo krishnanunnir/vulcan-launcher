@@ -23,7 +23,6 @@ import dev.vulcanlauncher.ui.Palette
 import dev.vulcanlauncher.ui.SURFACE_ROLES
 import dev.vulcanlauncher.ui.blend
 import dev.vulcanlauncher.ui.colorKey
-import dev.vulcanlauncher.ui.contrast
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.lowContrast
 import dev.vulcanlauncher.ui.onColor
@@ -823,8 +822,7 @@ private fun VulcanActivity.colorSheet(
                     }
                     .apply {
                         scaleType = android.widget.ImageView.ScaleType.CENTER
-                        // Outer ring (shown when picked) around the swatch, inset to leave a gap; swatches close to the
-                        // sheet's own tone keep a hairline.
+                        // Outer ring (shown when picked) around the swatch, inset to leave a gap.
                         background =
                             android.graphics.drawable
                                 .LayerDrawable(
@@ -833,8 +831,8 @@ private fun VulcanActivity.colorSheet(
                                         GradientDrawable().apply {
                                             shape = GradientDrawable.OVAL
                                             setColor(sc)
-                                            if (contrast(sc, m3.surfaceHigh) < 1.6)
-                                                setStroke(dp.toInt(), m3.outlineVariant)
+                                            // Every swatch keeps a hairline, so white and pale tones still read.
+                                            setStroke(maxOf(1, dp.toInt()), m3.outlineVariant)
                                         },
                                     ),
                                 )
@@ -1163,10 +1161,13 @@ fun SettingsActivity.pickTheme(c: Choice, save: (String) -> Unit) {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad / 2, pad / 2, pad / 2, pad / 2)
-            background = if (chosen) rounded(m3.secondaryContainer, 18 * dp) else pressable(null, 18 * dp)
+            // The shared picked-card look: an ink rim, the name in bold (#4).
+            background =
+                if (chosen) rounded(m3.raised, 18 * dp, m3.onSurface, 2f * dp)
+                else pressable(rounded(0, 18 * dp, m3.outlineVariant), 18 * dp)
             addView(picture)
             addView(
-                text((if (chosen) "✓  " else "") + getString(title), 14f).apply {
+                text(getString(title), 14f, medium = chosen).apply {
                     setPaddingRelative(pad / 3, pad / 2, 0, pad / 3)
                 },
             )

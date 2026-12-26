@@ -466,6 +466,7 @@ val LOOKS =
             "style",
             listOf("style", "clock", "date"),
             listOf(R.string.glanceStyle_theme, R.string.glanceStyle_clock, R.string.glanceStyle_date),
+            info = R.string.glanceStyle_info,
         ),
         onOff(HOME, "lockLayout", R.string.set_lockLayout, false),
         onOff(HOME, "widgetOverlap", R.string.set_widgetOverlap, false),
@@ -1081,10 +1082,10 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                         "g_swipeRight",
                         "g_swipeUp2",
                         "g_swipeDown2",
-                        "haptics",
                     ),
                 R.string.sec_taps to listOf("g_doubleTap", "g_doubleTapUp", "g_doubleTapDown"),
                 R.string.sec_pinch_rotate to listOf("g_pinchIn", "g_pinchOut", "g_rotateCw", "g_rotateCcw"),
+                R.string.sec_feel to listOf("haptics"),
             ),
     )
 

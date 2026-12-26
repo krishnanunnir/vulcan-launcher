@@ -44,7 +44,8 @@
     <string name="set_glanceStyle">时钟样式</string>
     <string name="glanceStyle_clock">大时钟和日期</string>
     <string name="glanceStyle_date">仅日期</string>
-    <string name="glanceStyle_theme">Appliance 主题显示大时钟，其他主题仅显示日期</string>
+    <string name="glanceStyle_theme">自动</string>
+    <string name="glanceStyle_info">Appliance 主题显示大时钟，其他主题显示日期</string>
     <string name="clock">时钟</string>
 
     <string name="set_lockLayout">锁定布局</string>
@@ -55,7 +56,7 @@
     <string name="padding_bottom">底部</string>
     <string name="set_widgetRadius">小组件圆角半径</string>
     <string name="set_widgetPadding">小组件内边距</string>
-    <string name="set_autoAdd">将新应用图标添加到主屏幕</string>
+    <string name="set_autoAdd">将新应用添加到主屏幕</string>
     <string name="set_hideClock">隐藏状态栏时钟</string>
     <string name="set_hideClock_info">仅在主屏幕生效。需通过电脑授权一次</string>
     <string name="set_statusBar">状态栏</string>
@@ -81,7 +82,7 @@
     <string name="set_dockColor">背景颜色</string>
     <string name="set_dockAlpha">背景不透明度</string>
     <string name="set_dockBehindNav">延伸至导航栏区域</string>
-    <string name="set_swipeIndicator">在底栏上方显示滑动指示箭头</string>
+    <string name="set_swipeIndicator">程序坞上方的上滑箭头</string>
     <string name="set_dockShadow">背景阴影</string>
     <string name="set_dockOverlay">悬浮显示</string>
     <string name="set_dockOverlay_info">主屏幕网格延伸至底栏下方</string>
@@ -108,7 +109,7 @@
     <string name="set_rememberPosition">记住标签页和滚动位置</string>
     <string name="set_closeAfterLaunch">启动应用后关闭抽屉</string>
     <string name="set_fastScroll">快速滚动条</string>
-    <string name="set_fillFromBottom">从底部排列</string>
+    <string name="set_fillFromBottom">标签和列表位置</string>
     <string name="set_fillFromBottom_info">应用和标签页从屏幕底部开始排列，方便拇指操作</string>
     <string name="set_foldersFirst">文件夹优先</string>
     <string name="set_keepInAll">同时显示其他标签页中的应用</string>
@@ -419,6 +420,7 @@
     <string name="dock_shadow_housing">外壳底栏自带阴影</string>
     <string name="tab_private_fixed">始终位于“所有应用”之后</string>
     <string name="badges_off_unused">角标关闭时不生效</string>
+    <string name="badges_pick_style">选择样式后即可设置位置、形状、大小和颜色</string>
     <string name="not_used_by_bg">使用 %1$s 背景时不生效</string>
     <string name="panels_amoled">使用 AMOLED 纯黑主题色时始终为深色</string>
     <string name="set_iconPack">图标包</string>
@@ -774,7 +776,7 @@
     <string name="widgets_skip">暂时跳过</string>
     <!-- App drawer › Tabs and Folders -->
     <string name="group_tabs">标签页</string>
-    <string name="group_drawer_folders">文件夹</string>
+    <string name="group_drawer_folders">抽屉文件夹</string>
     <string name="set_tabBar">标签栏</string>
     <string name="tab_bar_scroll">滚动</string>
     <string name="tab_bar_wrap">换行</string>
@@ -840,7 +842,7 @@
     <string name="labels_off_unused">标签关闭时不生效</string>
     <string name="sheet_home_search_bar">主屏幕搜索栏</string>
     <string name="search_bar_off_unused">搜索栏关闭时不生效</string>
-    <string name="indicator_tap_preview">点按预览切换页面 · 第 %1$d 页，共 3 页</string>
+    <string name="indicator_tap_preview">点按预览切换页面 · 第 %1$d 页，共 %2$d 页</string>
     <string name="indicator_plain_info">等大圆点，当前页亮起</string>
     <string name="indicator_signal_info">以强调色突出当前页圆点</string>
     <string name="indicator_dots_info">当前圆点延伸为胶囊形</string>
@@ -884,7 +886,7 @@
     <string name="indicator_hidden_preview">页面指示器已隐藏</string>
     <string name="widget_frame_summary">圆角 %1$d dp · 内边距 %2$d%%</string>
     <string name="grid_padding_suffix">边距 %1$s</string>
-    <string name="color_follows_theme">跟随主题</string>
+    <string name="color_follows_theme">来自主题</string>
     <!-- Consolidated Settings rows & sheets (Folders, Notification badges) -->
     <string name="sec_folder_appearance">外观</string>
     <string name="sec_folder_interaction">交互</string>
@@ -938,8 +940,6 @@
     <string name="iconPack_system_info">使用应用自带的默认图标</string>
     <string name="iconPack_themed">系统主题图标</string>
     <string name="iconPack_themed_info">壁纸配色的单色图标（Android 13+）</string>
-    <string name="iconPack_builtin_tag">内置</string>
-    <string name="iconPack_installed_tag">已安装</string>
     <string name="iconPack_active_tag">使用中</string>
     <string name="iconPack_uncovered_short">未覆盖</string>
     <string name="iconPack_autogen_short">自动为未覆盖的图标应用主题</string>
@@ -984,6 +984,8 @@
     <string name="sec_swipes">滑动</string>
     <string name="sec_taps">点按</string>
     <string name="sec_pinch_rotate">捏合与旋转</string>
+    <string name="sec_preview">预览</string>
+    <string name="sec_feel">触感</string>
     <string name="home_first_title">优先返回默认页面</string>
     <string name="home_first_info">再次按下执行“%1$s”</string>
     <string name="home_first_unused">仅在主屏幕按钮设为执行其他操作时生效</string>
@@ -1286,9 +1288,9 @@
     <string name="search_bar_restore">恢复 Vulcan 搜索</string>
     <string name="search_bar_home_menu">主屏幕菜单</string>
     <string name="color_opacity">不透明度</string>
-    <string name="fillFromBottom_off">关闭</string>
-    <string name="fillFromBottom_controls">底部标签栏，列表从上往下排列</string>
-    <string name="fillFromBottom_on">底部标签栏，从底部开始填充</string>
+    <string name="fillFromBottom_off">顶部</string>
+    <string name="fillFromBottom_controls">标签在底部</string>
+    <string name="fillFromBottom_on">标签在底部，应用从下往上排列</string>
     <string name="set_defaultDockPage">默认底栏页面</string>
     <string name="action_private">私密空间</string>
     <string name="private_not_set_up">此设备尚未设置私密空间</string>

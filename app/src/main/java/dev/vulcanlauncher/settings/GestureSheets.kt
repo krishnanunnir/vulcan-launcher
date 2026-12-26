@@ -108,7 +108,6 @@ fun SettingsActivity.homeFirstRow(): View {
             applyChoice(c, if (on) "on" else "off")
         }
         .apply {
-            if (!active) applyGatedRowStyle(this)
             tag = c.key
         }
 }
@@ -305,7 +304,7 @@ private fun SettingsActivity.openGestureActionSheet(c: Choice) {
                                         (8 * dp).roundToInt(),
                                     )
                                     val bg =
-                                        if (selected) rounded(m3.raised, 14 * dp, m3.on, 2f * dp)
+                                        if (selected) rounded(m3.raised, 14 * dp, m3.onSurface, 2f * dp)
                                         else if (m3.housing) housingFace(m3.surfaceContainer, 14 * dp)
                                         else rounded(m3.surfaceContainer, 14 * dp, m3.outlineVariant, dp)
                                     background = pressable(bg, 14 * dp)

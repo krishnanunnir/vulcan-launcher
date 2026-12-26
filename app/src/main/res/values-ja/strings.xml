@@ -52,7 +52,8 @@
     <string name="set_glanceStyle">時計スタイル</string>
     <string name="glanceStyle_clock">大きな時計と日付</string>
     <string name="glanceStyle_date">日付のみ</string>
-    <string name="glanceStyle_theme">Applianceテーマでは大きく、その他では日付のみ</string>
+    <string name="glanceStyle_theme">自動</string>
+    <string name="glanceStyle_info">Appliance テーマでは大きな時計、その他では日付</string>
     <string name="clock">時計</string>
     
     <string name="set_lockLayout">レイアウトをロック</string>
@@ -63,7 +64,7 @@
     <string name="padding_bottom">下</string>
     <string name="set_widgetRadius">ウィジェットの角丸半径</string>
     <string name="set_widgetPadding">ウィジェット余白</string>
-    <string name="set_autoAdd">新しいアプリのアイコンをホーム画面に追加</string>
+    <string name="set_autoAdd">新しいアプリをホーム画面に追加</string>
     <string name="set_hideClock">ステータスバーの時計を隠す</string>
     <string name="set_hideClock_info">ホーム画面で。パソコンから一度だけ権限を与える必要があります</string>
     <string name="set_statusBar">通知バー</string>
@@ -96,7 +97,7 @@
     <string name="set_dockColor">背景色</string>
     <string name="set_dockAlpha">背景の不透明度</string>
     <string name="set_dockBehindNav">ナビゲーションバーの背面にも描画</string>
-    <string name="set_swipeIndicator">ドック上部のスワイプインジケーター矢印</string>
+    <string name="set_swipeIndicator">ドックの上の上スワイプ矢印</string>
     <string name="set_dockShadow">背景の影</string>
     <string name="set_dockOverlay">オーバーレイとして表示</string>
     <string name="set_dockOverlay_info">ホームグリッドがドックの背面まで続く</string>
@@ -138,7 +139,7 @@
     <string name="set_rememberPosition">タブとスクロール位置を記憶</string>
     <string name="set_closeAfterLaunch">アプリ起動後に閉じる</string>
     <string name="set_fastScroll">高速スクロールバー</string>
-    <string name="set_fillFromBottom">下から詰める</string>
+    <string name="set_fillFromBottom">タブとリストの位置</string>
     <string name="set_fillFromBottom_info">アプリとタブは画面下部、親指の下から始まります</string>
     <string name="set_foldersFirst">フォルダを先に</string>
     <string name="set_keepInAll">他のタブにあるアプリも表示</string>
@@ -496,6 +497,7 @@
     <string name="dock_shadow_housing">Housingドックには専用の影があります</string>
     <string name="tab_private_fixed">常に「すべてのアプリ」の後</string>
     <string name="badges_off_unused">バッジがオフの間は使われません</string>
+    <string name="badges_pick_style">スタイルを選ぶと位置・形・サイズ・色を設定できます</string>
     <string name="not_used_by_bg">%1$sの背景では使われません</string>
     <string name="panels_amoled">AMOLEDブラックのテーマカラーでは常にダーク</string>
     <string name="set_iconPack">アイコンパック</string>
@@ -1057,7 +1059,7 @@
     <string name="widgets_skip">今はスキップ</string>
     <!-- App drawer › Tabs and Folders -->
     <string name="group_tabs">タブ</string>
-    <string name="group_drawer_folders">フォルダ</string>
+    <string name="group_drawer_folders">ドロワーのフォルダ</string>
     <string name="set_tabBar">タブバー</string>
     <string name="tab_bar_scroll">スクロール</string>
     <string name="tab_bar_wrap">折り返し</string>
@@ -1132,7 +1134,7 @@
     <string name="dock_icon_size_fits">%2$d列のドックでは%1$d dpで表示されます。列を減らすとアイコンを大きくできます。</string>
     <string name="sheet_home_search_bar">ホーム検索バー</string>
     <string name="search_bar_off_unused">検索バーがオフの間は使用されません</string>
-    <string name="indicator_tap_preview">プレビューをタップしてページを移動 · 3ページ中%1$dページ目</string>
+    <string name="indicator_tap_preview">プレビューをタップしてページを移動 · %2$dページ中%1$dページ目</string>
     <string name="indicator_plain_info">均等なドット。現在のページが点灯します</string>
     <string name="indicator_signal_info">現在のページのドットをシグナルアクセント色で表示</string>
     <string name="indicator_dots_info">現在のドットがピル状に伸びます</string>
@@ -1191,7 +1193,7 @@
     <string name="indicator_hidden_preview">ページインジケーターは非表示です</string>
     <string name="widget_frame_summary">%1$d dp の角 · 余白 %2$d%%</string>
     <string name="grid_padding_suffix">余白 %1$s</string>
-    <string name="color_follows_theme">テーマに従う</string>
+    <string name="color_follows_theme">テーマから</string>
     <!-- Consolidated Settings rows & sheets (Folders, Notification badges) -->
     <string name="sec_folder_appearance">外観</string>
     <string name="sec_folder_interaction">操作</string>
@@ -1260,8 +1262,6 @@
     <string name="iconPack_system_info">Android 内蔵のアプリアイコン</string>
     <string name="iconPack_themed">システムテーマ</string>
     <string name="iconPack_themed_info">壁紙に合わせたモノクロアイコン（Android 13+）</string>
-    <string name="iconPack_builtin_tag">内蔵</string>
-    <string name="iconPack_installed_tag">インストール済み</string>
     <string name="iconPack_active_tag">使用中</string>
     <string name="iconPack_uncovered_short">未対応</string>
     <string name="iconPack_autogen_short">未対応分を自動テーマ化</string>
@@ -1309,6 +1309,8 @@
     <string name="sec_swipes">スワイプ</string>
     <string name="sec_taps">タップ</string>
     <string name="sec_pinch_rotate">ピンチと回転</string>
+    <string name="sec_preview">プレビュー</string>
+    <string name="sec_feel">操作感</string>
     <string name="home_first_title">まずデフォルトページへ</string>
     <string name="home_first_info">2 回目の押下で %1$s を実行</string>
     <string name="home_first_unused">ホームボタンが別のアクションを実行する場合にのみ使用</string>
@@ -1346,9 +1348,9 @@
     <string name="color_opacity">不透明度</string>
 
     <!-- Bottom drawer modes (#180) -->
-    <string name="fillFromBottom_off">オフ</string>
-    <string name="fillFromBottom_controls">下部タブ、上から下へのリスト</string>
-    <string name="fillFromBottom_on">下部タブ、下から埋める</string>
+    <string name="fillFromBottom_off">上</string>
+    <string name="fillFromBottom_controls">タブを下に</string>
+    <string name="fillFromBottom_on">タブを下に、アプリは下から並ぶ</string>
 
     <!-- Default dock page (#203) & Action URIs (#165, #149) -->
     <string name="set_defaultDockPage">デフォルトのドックページ</string>

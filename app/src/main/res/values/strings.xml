@@ -52,7 +52,8 @@
     <string name="set_glanceStyle">Clock style</string>
     <string name="glanceStyle_clock">Big clock and date</string>
     <string name="glanceStyle_date">Date only</string>
-    <string name="glanceStyle_theme">Big with the Appliance theme, date only with others</string>
+    <string name="glanceStyle_theme">Automatic</string>
+    <string name="glanceStyle_info">Big clock on the Appliance theme, date on others</string>
     <string name="clock">Clock</string>
     
     <string name="set_lockLayout">Lock layout</string>
@@ -65,7 +66,7 @@
     <string name="padding_value_ends" translatable="false">%1$d × %2$d / %3$d dp</string>
     <string name="set_widgetRadius">Widget corner radius</string>
     <string name="set_widgetPadding">Widget padding</string>
-    <string name="set_autoAdd">Add icons of new apps to home screen</string>
+    <string name="set_autoAdd">Add new apps to home screen</string>
     <string name="set_hideClock">Hide the status bar clock</string>
     <string name="set_hideClock_info">On the home screen. Needs a one-time permission given from a computer</string>
     <string name="set_statusBar">Notification bar</string>
@@ -98,7 +99,7 @@
     <string name="set_dockColor">Background color</string>
     <string name="set_dockAlpha">Background opacity</string>
     <string name="set_dockBehindNav">Draw behind navigation bar</string>
-    <string name="set_swipeIndicator">Swipe indicator arrow above the dock</string>
+    <string name="set_swipeIndicator">Swipe-up arrow above the dock</string>
     <string name="set_dockShadow">Background shadow</string>
     <string name="set_dockOverlay">Display as overlay</string>
     <string name="set_dockOverlay_info">Home grid continues behind the dock</string>
@@ -140,7 +141,7 @@
     <string name="set_rememberPosition">Remember tab and scroll position</string>
     <string name="set_closeAfterLaunch">Close after launching an app</string>
     <string name="set_fastScroll">Fast scrollbar</string>
-    <string name="set_fillFromBottom">Fill from the bottom</string>
+    <string name="set_fillFromBottom">Tabs &amp; list position</string>
     <string name="set_fillFromBottom_info">Apps and tabs start at the bottom of the screen, under your thumb</string>
     <string name="set_foldersFirst">Folders first</string>
     <string name="set_keepInAll">Also show apps that are in other tabs</string>
@@ -498,6 +499,7 @@
     <string name="dock_shadow_housing">The Housing dock has its own shadow</string>
     <string name="tab_private_fixed">Always after All apps</string>
     <string name="badges_off_unused">Not used while badges are off</string>
+    <string name="badges_pick_style">Pick a style to choose position, shape, size and color</string>
     <string name="not_used_by_bg">Not used by the %1$s background</string>
     <string name="panels_amoled">Always dark with the AMOLED Black theme color</string>
     <string name="set_iconPack">Icon pack</string>
@@ -1074,7 +1076,7 @@
     <string name="widgets_skip">Skip for now</string>
     <!-- App drawer › Tabs and Folders -->
     <string name="group_tabs">Tabs</string>
-    <string name="group_drawer_folders">Folders</string>
+    <string name="group_drawer_folders">Drawer folders</string>
     <string name="set_tabBar">Tab bar</string>
     <string name="tab_bar_scroll">Scroll</string>
     <string name="tab_bar_wrap">Wrap</string>
@@ -1149,7 +1151,7 @@
     <string name="dock_icon_size_fits">Shows at %1$d dp in your %2$d-column dock. Fewer columns leave room for larger icons.</string>
     <string name="sheet_home_search_bar">Home search bar</string>
     <string name="search_bar_off_unused">Not used while search bar is off</string>
-    <string name="indicator_tap_preview">Tap preview to step across pages · Page %1$d of 3</string>
+    <string name="indicator_tap_preview">Tap preview to step across pages · Page %1$d of %2$d</string>
     <string name="indicator_plain_info">Equal dots; active page lights up</string>
     <string name="indicator_signal_info">Active page dot in signal accent</string>
     <string name="indicator_dots_info">Active dot stretches into a pill</string>
@@ -1208,7 +1210,7 @@
     <string name="indicator_hidden_preview">Page indicator is hidden</string>
     <string name="widget_frame_summary">%1$d dp corners · %2$d%% padding</string>
     <string name="grid_padding_suffix">%1$s padding</string>
-    <string name="color_follows_theme">Follows theme</string>
+    <string name="color_follows_theme">From the theme</string>
     <!-- Consolidated Settings rows & sheets (Folders, Notification badges) -->
     <string name="sec_folder_appearance">Appearance</string>
     <string name="sec_folder_interaction">Interaction</string>
@@ -1277,8 +1279,6 @@
     <string name="iconPack_system_info">Built-in Android app icons</string>
     <string name="iconPack_themed">System themed</string>
     <string name="iconPack_themed_info">Wallpaper monochrome icons (Android 13+)</string>
-    <string name="iconPack_builtin_tag">Built-in</string>
-    <string name="iconPack_installed_tag">Installed</string>
     <string name="iconPack_active_tag">Active</string>
     <string name="iconPack_uncovered_short">Uncovered</string>
     <string name="iconPack_autogen_short">Auto-theme uncovered</string>
@@ -1326,6 +1326,8 @@
     <string name="sec_swipes">Swipes</string>
     <string name="sec_taps">Taps</string>
     <string name="sec_pinch_rotate">Pinch &amp; rotate</string>
+    <string name="sec_preview">Preview</string>
+    <string name="sec_feel">Feel</string>
     <string name="home_first_title">Default page first</string>
     <string name="home_first_info">Second press runs %1$s</string>
     <string name="home_first_unused">Only used when Home button runs another action</string>
@@ -1363,9 +1365,9 @@
     <string name="color_opacity">Opacity</string>
 
     <!-- Bottom drawer modes (#180) -->
-    <string name="fillFromBottom_off">Off</string>
-    <string name="fillFromBottom_controls">Bottom tabs, top-to-bottom list</string>
-    <string name="fillFromBottom_on">Bottom tabs, fill from bottom</string>
+    <string name="fillFromBottom_off">Top</string>
+    <string name="fillFromBottom_controls">Tabs at bottom</string>
+    <string name="fillFromBottom_on">Tabs at bottom, apps fill upward</string>
 
     <!-- Default dock page (#203) & Action URIs (#165, #149) -->
     <string name="set_defaultDockPage">Default dock page</string>
