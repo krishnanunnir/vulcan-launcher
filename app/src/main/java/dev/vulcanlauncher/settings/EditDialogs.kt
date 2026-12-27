@@ -301,7 +301,7 @@ private fun MainActivity.setBadge(key: String, pkg: String, on: Boolean) {
 
 /**
  * [replace] puts the edited item back: on the home screen by default, or into its folder. [swipes] false hides the
- * swipe actions, for an app in a folder, whose icons take no swipes; its own settings are kept.
+ * swipe actions; its own settings are kept.
  */
 fun MainActivity.editItem(
     item: Item,

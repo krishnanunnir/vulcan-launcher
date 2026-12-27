@@ -15,7 +15,9 @@ import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.view.DragEvent
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.animation.DecelerateInterpolator
@@ -312,6 +314,21 @@ fun folderScrollHeight(totalRows: Int, shownRows: Int?, cellH: Int, availHeight:
 /** Number of horizontal pages needed for [itemCount] apps at [cols] × [pageRows]. */
 fun folderPageCount(itemCount: Int, cols: Int, pageRows: Int): Int =
     maxOf(1, ceil(itemCount / maxOf(1, cols * pageRows).toDouble()).toInt())
+
+/**
+ * The direction a folder child icon swipe takes, from the touch's displacement ([dx], [dy]) past [slop]. Returns `"up"`
+ * or `"down"` when the vertical movement is dominant and that direction has an action ([hasUp], [hasDown]); null for a
+ * tap, a sideways move (the folder's horizontal paging takes it), or a direction with no action (the ScrollView
+ * scrolls). Screen coordinates: negative [dy] is up.
+ */
+fun folderChildSwipeDir(dx: Float, dy: Float, slop: Float, hasUp: Boolean, hasDown: Boolean): String? {
+    if (abs(dy) <= slop || abs(dx) >= abs(dy)) return null
+    return when {
+        dy < 0 && hasUp -> "up"
+        dy > 0 && hasDown -> "down"
+        else -> null
+    }
+}
 
 /** Fill of folder icons, also used by the hover disc that previews a new folder. */
 // A chosen colour is as solid as the theme's: at 60% a dark wallpaper showed through, and the icon was darker than its
@@ -1083,6 +1100,65 @@ fun MainActivity.openFolderWindow(
                     }
                 }
                 onHold { v -> payload(i, c)?.let { drag.startDrag(v, it) } }
+                // Icon swipe actions (#285): a folder child keeps the swipe up/down actions it was given in Edit.
+                val hasUp = c.swipe.isNotEmpty() && c.swipe != "none"
+                val hasDown = c.swipeDown.isNotEmpty() && c.swipeDown != "none"
+                if (hasUp || hasDown) {
+                    onSwipe =
+                        if (hasUp) {
+                            {
+                                closeOverlay()
+                                homeMenus.perform(c.swipe)
+                            }
+                        } else null
+                    onSwipeDown =
+                        if (hasDown) {
+                            {
+                                closeOverlay()
+                                homeMenus.perform(c.swipeDown)
+                            }
+                        } else null
+                    val slop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+                    var downX = 0f
+                    var downY = 0f
+                    var claimed: String? = null
+                    setOnTouchListener { v, ev ->
+                        when (ev.actionMasked) {
+                            MotionEvent.ACTION_DOWN -> {
+                                downX = ev.x
+                                downY = ev.y
+                                claimed = null
+                                false
+                            }
+                            MotionEvent.ACTION_MOVE -> {
+                                if (claimed == null && ev.pointerCount == 1) {
+                                    val dir = folderChildSwipeDir(ev.x - downX, ev.y - downY, slop, hasUp, hasDown)
+                                    if (dir != null) {
+                                        claimed = dir
+                                        v.parent?.requestDisallowInterceptTouchEvent(true)
+                                        true
+                                    } else false
+                                } else claimed != null
+                            }
+                            MotionEvent.ACTION_UP -> {
+                                val dir = claimed
+                                claimed = null
+                                if (dir != null) {
+                                    val dy = ev.y - downY
+                                    if ((dir == "up" && dy < -slop) || (dir == "down" && dy > slop)) {
+                                        if (dir == "up") onSwipe?.invoke() else onSwipeDown?.invoke()
+                                    }
+                                    true
+                                } else false
+                            }
+                            MotionEvent.ACTION_CANCEL -> {
+                                claimed = null
+                                false
+                            }
+                            else -> false
+                        }
+                    }
+                }
             }
     }
     fill = { list: List<Item> ->

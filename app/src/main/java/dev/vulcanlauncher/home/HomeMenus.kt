@@ -218,7 +218,7 @@ class HomeMenus(private val a: MainActivity) {
                 val child = payload.child
                 if (!child.isBlock)
                     tile("edit", a.getString(R.string.edit)) {
-                        a.editItem(child, swipes = false) { new ->
+                        a.editItem(child, swipes = true) { new ->
                             // Into the folder as it is now, at the place the child holds now.
                             a.folderOf(payload)?.let { f ->
                                 f.children
