@@ -18,7 +18,9 @@ import android.widget.TextView
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.home.CellLayout
 import dev.vulcanlauncher.model.BadgeMode
+import dev.vulcanlauncher.model.Profile
 import dev.vulcanlauncher.model.badgeKeyProfile
+import dev.vulcanlauncher.model.profileOf
 import dev.vulcanlauncher.ui.onColor
 
 /** How an icon looks on one surface (home, dock, drawer, folder). */
@@ -727,7 +729,44 @@ private val profileLabelTemplates = HashMap<Pair<Long, String>, Pair<String, Str
 /** Releases cached profile badges and TalkBack label templates under memory pressure. UI thread only. */
 fun clearProfileCaches() {
     profileBadges.clear()
+    workProfiles.clear()
     profileLabelTemplates.clear()
+}
+
+/**
+ * Each profile's kind by serial, asked once per profile rather than once per icon. UI thread only; cleared with
+ * [clearProfileCaches].
+ */
+private val workProfiles = HashMap<Long, Boolean>()
+
+/**
+ * Whether the briefcase badge of the profile [serial] names shows: work profile only, and only while Look & feel › Work
+ * profile badge is on (#338). Private Space's badge and a clone's are never hidden.
+ */
+private fun profileBadgeShown(context: Context, serial: Long): Boolean {
+    // Read at use time: a setting change rebuilds home, it doesn't clear the badges cached here.
+    if (context.getSharedPreferences("looks", Context.MODE_PRIVATE).getString("workBadge", "on") != "off") return true
+    return !workProfiles.getOrPut(serial) { isWorkProfile(context, serial) }
+}
+
+/**
+ * The same rule as [profileOf] for a whole profile list: by its type where Android names one (Android 15+), and by the
+ * ids a clone uses before. A serial is a user id's handle ([UserHandle.hashCode]).
+ */
+private fun isWorkProfile(context: Context, serial: Long): Boolean {
+    val user =
+        context.getSystemService(android.os.UserManager::class.java)?.getUserForSerialNumber(serial) ?: return false
+    val type =
+        if (android.os.Build.VERSION.SDK_INT >= 35)
+            runCatching {
+                context
+                    .getSystemService(android.content.pm.LauncherApps::class.java)
+                    ?.getLauncherUserInfo(user)
+                    ?.userType
+            }
+                .getOrNull()
+        else null
+    return profileOf(own = false, type = type, id = user.hashCode()) == Profile.WORK
 }
 
 private const val PROFILE_LABEL_SENTINEL = "__VULCAN_LABEL__"
@@ -755,6 +794,8 @@ fun formatProfileLabel(label: CharSequence, template: Pair<String, String>?): Ch
 /** The badge of the profile [badgeKey] names ([badgeKeyProfile]), null for the user's own. */
 private fun profileBadge(context: Context, badgeKey: String): Drawable? {
     val serial = badgeKeyProfile(badgeKey) ?: return null
+    // The work profile's briefcase badge can be turned off (#338); every surface that draws one asks here.
+    if (!profileBadgeShown(context, serial)) return null
     val night = context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
     val key = Triple(serial, context.resources.displayMetrics.densityDpi, night)
     if (key !in profileBadges)

@@ -178,6 +178,12 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="import_failed">Import fehlgeschlagen: %1$s</string>
     <string name="indicator_dots">Punkte</string>
     <string name="indicator_line">Linie</string>
+    <string name="set_indicatorAlign">Ausrichtung</string>
+    <string name="indicatorAlign_center">Mitte</string>
+    <string name="indicatorAlign_left">Links</string>
+    <string name="indicatorAlign_right">Rechts</string>
+    <string name="set_indicatorAutoHide">Automatisch ausblenden</string>
+    <string name="set_indicatorAutoHide_info">Die Seitenanzeige nur beim Wischen zwischen Seiten zeigen</string>
     <string name="indicator_none">Keine</string>
     <string name="indicator_plain">Schlichte Punkte</string>
     <string name="indicator_signal">Signalpunkt</string>
@@ -1239,6 +1245,8 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="set_searchIcons">Symbole der Suchleiste</string>
     <string name="set_legacyIcons">Android-7.1-Symbole</string>
     <string name="set_legacyIcons_info">Das ältere quadratische oder runde App-Symbol verwenden, falls vorhanden</string>
+    <string name="set_workBadge">Arbeitsprofil-Kennzeichnung</string>
+    <string name="set_workBadge_info">Den Aktenkoffer neben den Symbolen von Apps im Arbeitsprofil anzeigen</string>
     <string name="shape_custom">Eigene Form</string>
     <string name="sheet_custom_shape">Eigene Form</string>
     <string name="bring_to_front">In den Vordergrund</string>

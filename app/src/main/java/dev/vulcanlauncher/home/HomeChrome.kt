@@ -149,6 +149,10 @@ class HomeChrome(private val a: MainActivity) {
     private var overviewChrome = 1f
     private var overviewChromeTarget = 1f
     private var overviewChromeAnim: ValueAnimator? = null
+    // Auto-hide (#323): the indicator stays up for a moment after the pages settle, then fades out.
+    private var lastMove = 0L
+    private var fadeSettle: Runnable? = null
+    private var fadeAnim: ValueAnimator? = null
 
     fun initBar(hidden: Boolean) {
         barHidden = hidden
@@ -201,6 +205,62 @@ class HomeChrome(private val a: MainActivity) {
         reconcile()
     }
 
+    /**
+     * The pages moved (#323): with Auto-hide on, the indicator shows while they move and fades out once they settle, so
+     * it doesn't sit on the wallpaper at rest. It fades by its own [Indicator.fade], not its alpha, which the overview
+     * and an overlay own.
+     */
+    fun pagesMoved() {
+        if (!a.viewsReady || !a.looks.on("indicatorAutoHide")) return
+        fadeAnim?.cancel()
+        fadeAnim = null
+        if (a.indicator.fade != 1f) a.indicator.fade = 1f
+        lastMove = android.os.SystemClock.uptimeMillis()
+        // One runnable at a time: a moving page only pushes its deadline out, and doesn't post a frame's worth of them.
+        if (fadeSettle == null) fadeSettle = a.later(SETTLE_MS) { settle() }
+    }
+
+    private fun settle() {
+        val rest = SETTLE_MS - (android.os.SystemClock.uptimeMillis() - lastMove)
+        if (rest > 0) {
+            fadeSettle = a.later(rest) { settle() }
+            return
+        }
+        fadeSettle = null
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            a.indicator.fade = 0f
+            return
+        }
+        val alive = a.lifetime.token()
+        fadeAnim =
+            ValueAnimator.ofFloat(a.indicator.fade, 0f).apply {
+                duration = FADE_MS
+                interpolator = EASE
+                addUpdateListener {
+                    if (alive()) a.indicator.fade = it.animatedValue as Float
+                }
+                addListener(
+                    object : AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(animation: Animator) {
+                            if (fadeAnim === animation) fadeAnim = null
+                        }
+
+                        override fun onAnimationCancel(animation: Animator) {
+                            if (fadeAnim === animation) fadeAnim = null
+                        }
+                    },
+                )
+                start()
+            }
+    }
+
+    private fun cancelFade() {
+        a.cancelLater(fadeSettle)
+        fadeSettle = null
+        fadeAnim?.cancel()
+        fadeAnim = null
+    }
+
     fun cancel() {
         overviewChromeAnim?.cancel()
         overviewChromeAnim = null
@@ -208,6 +268,7 @@ class HomeChrome(private val a: MainActivity) {
 
     fun reset() {
         cancel()
+        cancelFade()
         dockToggled = false
         nowProgress = 0f
         overviewChrome = 1f
@@ -342,5 +403,11 @@ class HomeChrome(private val a: MainActivity) {
         if (v.translationY != 0f) v.translationY = 0f
         if (v.scaleX != 1f) v.scaleX = 1f
         if (v.scaleY != 1f) v.scaleY = 1f
+    }
+
+    private companion object {
+        /** How long the indicator stays up after the pages stop before it fades (#323). */
+        const val SETTLE_MS = 700L
+        const val FADE_MS = 350L
     }
 }

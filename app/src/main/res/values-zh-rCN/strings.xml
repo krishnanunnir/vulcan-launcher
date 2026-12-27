@@ -30,6 +30,12 @@
     <string name="indicator_none">无</string>
     <string name="indicator_dots">圆点</string>
     <string name="indicator_line">线条</string>
+    <string name="set_indicatorAlign">对齐</string>
+    <string name="indicatorAlign_center">居中</string>
+    <string name="indicatorAlign_left">居左</string>
+    <string name="indicatorAlign_right">居右</string>
+    <string name="set_indicatorAutoHide">自动隐藏</string>
+    <string name="set_indicatorAutoHide_info">仅在页面切换时显示指示器</string>
     <string name="set_infiniteScroll">循环翻页</string>
     <string name="set_wallpaperScroll">壁纸滚动</string>
     <string name="wallpaperScroll_on">开启</string>
@@ -1146,6 +1152,8 @@
     <string name="folderWindow_bottom">底部</string>
     <string name="set_legacyIcons">Android 7.1 图标</string>
     <string name="set_legacyIcons_info">当应用提供旧版方形或圆形图标时优先使用</string>
+    <string name="set_workBadge">工作资料徽标</string>
+    <string name="set_workBadge_info">在工作资料的应用图标上显示公文包</string>
     <string name="wiggle_off_info">图标保持静止</string>
     <string name="wiggle_held">按住的图标</string>
     <string name="wiggle_held_info">拖动时图标图案在其轮廓内轻轻晃动</string>

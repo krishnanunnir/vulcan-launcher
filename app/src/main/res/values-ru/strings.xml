@@ -178,6 +178,12 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="import_failed">Не удалось импортировать: %1$s</string>
     <string name="indicator_dots">Точки</string>
     <string name="indicator_line">Линия</string>
+    <string name="set_indicatorAlign">Выравнивание</string>
+    <string name="indicatorAlign_center">По центру</string>
+    <string name="indicatorAlign_left">Слева</string>
+    <string name="indicatorAlign_right">Справа</string>
+    <string name="set_indicatorAutoHide">Скрывать автоматически</string>
+    <string name="set_indicatorAutoHide_info">Показывать индикатор только при перелистывании страниц</string>
     <string name="indicator_none">Нет</string>
     <string name="indicator_plain">Простые точки</string>
     <string name="indicator_signal">Сигнальная точка</string>
@@ -1290,6 +1296,8 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="set_searchIcons">Значки поисковой панели</string>
     <string name="set_legacyIcons">Значки Android 7.1</string>
     <string name="set_legacyIcons_info">Использовать старый квадратный или круглый значок приложения, если он имеется</string>
+    <string name="set_workBadge">Значок рабочего профиля</string>
+    <string name="set_workBadge_info">Показывать портфель на значках приложений рабочего профиля</string>
     <string name="shape_custom">Своя форма</string>
     <string name="sheet_custom_shape">Своя форма</string>
     <string name="bring_to_front">На передний план</string>

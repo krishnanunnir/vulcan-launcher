@@ -31,6 +31,12 @@
     <string name="indicator_none">Ninguno</string>
     <string name="indicator_dots">Puntos</string>
     <string name="indicator_line">Línea</string>
+    <string name="set_indicatorAlign">Alineación</string>
+    <string name="indicatorAlign_center">Centro</string>
+    <string name="indicatorAlign_left">Izquierda</string>
+    <string name="indicatorAlign_right">Derecha</string>
+    <string name="set_indicatorAutoHide">Ocultar automáticamente</string>
+    <string name="set_indicatorAutoHide_info">Mostrar el indicador solo mientras se cambia de página</string>
     <string name="set_infiniteScroll">Desplazamiento infinito</string>
     <string name="set_wallpaperScroll">Desplazamiento del fondo</string>
     <string name="wallpaperScroll_on">Activado</string>
@@ -181,6 +187,8 @@
     <string name="set_iconShadow">Sombra de los iconos</string>
     <string name="set_legacyIcons">Iconos de Android 7.1</string>
     <string name="set_legacyIcons_info">Usar el icono antiguo cuadrado o redondo de una aplicación cuando lo tenga</string>
+    <string name="set_workBadge">Distintivo del perfil de trabajo</string>
+    <string name="set_workBadge_info">Mostrar el maletín en los iconos de las aplicaciones del perfil de trabajo</string>
     <string name="set_wiggle">Iconos que tiemblan al arrastrar</string>
     <string name="wiggle_off_info">Los iconos se quedan quietos</string>
     <string name="wiggle_held">Icono mantenido</string>

@@ -30,6 +30,12 @@
     <string name="indicator_none">Nessuno</string>
     <string name="indicator_dots">Punti</string>
     <string name="indicator_line">Linea</string>
+    <string name="set_indicatorAlign">Allineamento</string>
+    <string name="indicatorAlign_center">Centro</string>
+    <string name="indicatorAlign_left">Sinistra</string>
+    <string name="indicatorAlign_right">Destra</string>
+    <string name="set_indicatorAutoHide">Nascondi automaticamente</string>
+    <string name="set_indicatorAutoHide_info">Mostrare l\'indicatore solo mentre si cambia pagina</string>
     <string name="set_infiniteScroll">Scorrimento infinito</string>
     <string name="set_wallpaperScroll">Scorrimento dello sfondo</string>
     <string name="wallpaperScroll_on">Attivo</string>
@@ -1208,6 +1214,8 @@
     <string name="folderWindow_bottom">In basso</string>
     <string name="set_legacyIcons">Icone Android 7.1</string>
     <string name="set_legacyIcons_info">Usa la vecchia icona quadrata o rotonda dell\'app quando disponibile</string>
+    <string name="set_workBadge">Distintivo del profilo di lavoro</string>
+    <string name="set_workBadge_info">Mostrare la valigetta sulle icone delle app del profilo di lavoro</string>
     <string name="wiggle_off_info">Le icone restano ferme</string>
     <string name="wiggle_held">Icona tenuta</string>
     <string name="wiggle_held_info">L\'immagine oscilla nella sua forma mentre trascini</string>

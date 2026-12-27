@@ -32,6 +32,12 @@
     <string name="indicator_none">None</string>
     <string name="indicator_dots">Dots</string>
     <string name="indicator_line">Line</string>
+    <string name="set_indicatorAlign">Alignment</string>
+    <string name="indicatorAlign_center">Center</string>
+    <string name="indicatorAlign_left">Left</string>
+    <string name="indicatorAlign_right">Right</string>
+    <string name="set_indicatorAutoHide">Auto-hide</string>
+    <string name="set_indicatorAutoHide_info">Show the indicator only while the pages move</string>
     <string name="set_infiniteScroll">Infinite scroll</string>
     <string name="set_wallpaperScroll">Wallpaper scrolling</string>
     <string name="wallpaperScroll_on">On</string>
@@ -188,6 +194,8 @@
     <string name="set_iconShadow">Icon shadow</string>
     <string name="set_legacyIcons">Android 7.1 icons</string>
     <string name="set_legacyIcons_info">Use an app\'s older square or round icon when it has one</string>
+    <string name="set_workBadge">Work profile badge</string>
+    <string name="set_workBadge_info">Show the briefcase badge on work profile app icons</string>
     <string name="set_wiggle">Wiggle icons during drag and drop</string>
     <string name="wiggle_off_info">Icons stay still</string>
     <string name="wiggle_held">Held icon</string>

@@ -42,7 +42,9 @@
             "scrollEffect",
             "infiniteScroll",
             "indicator",
-            "indicatorColor"
+            "indicatorColor",
+            "indicatorAlign",
+            "indicatorAutoHide"
           ],
           "title": "Scrolling"
         },
@@ -244,7 +246,8 @@
             "normalize",
             "themedIcons",
             "iconShadow",
-            "legacyIcons"
+            "legacyIcons",
+            "workBadge"
           ],
           "title": "Icons"
         },
@@ -2229,6 +2232,26 @@
           "description": "Look & feel. Values: on (On), off (Off).",
           "title": "Android 7.1 icons"
         },
+        "workBadge": {
+          "default": "on",
+          "x-names": {
+            "off": "Off",
+            "on": "On"
+          },
+          "anyOf": [
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
+          ],
+          "description": "Look & feel. Values: on (On), off (Off).",
+          "title": "Work profile badge"
+        },
         "statusBar": {
           "default": "show",
           "x-names": {
@@ -2629,6 +2652,41 @@
           ],
           "description": "Home screen. Values: system (Same as labels), #FFFFFF (White), #000000 (Black), #9E9E9E (Grey), #212121 (Charcoal), #E53935 (Red), #FB8C00 (Orange), #FDD835 (Yellow), #43A047 (Green), #00897B (Teal), #1E88E5 (Blue), #3949AB (Indigo), #8E24AA (Purple), #D81B60 (Pink).",
           "title": "Indicator color"
+        },
+        "indicatorAlign": {
+          "default": "center",
+          "x-names": {
+            "center": "Center",
+            "left": "Left",
+            "right": "Right"
+          },
+          "description": "Home screen. Values: center (Center), left (Left), right (Right).",
+          "title": "Alignment",
+          "enum": [
+            "center",
+            "left",
+            "right"
+          ]
+        },
+        "indicatorAutoHide": {
+          "default": "off",
+          "x-names": {
+            "off": "Off",
+            "on": "On"
+          },
+          "anyOf": [
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
+          ],
+          "description": "Home screen. Values: on (On), off (Off).",
+          "title": "Auto-hide"
         },
         "defaultPage": {
           "default": "0",

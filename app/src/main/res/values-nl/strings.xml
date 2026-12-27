@@ -31,6 +31,12 @@
     <string name="indicator_none">Geen</string>
     <string name="indicator_dots">Stippen</string>
     <string name="indicator_line">Lijn</string>
+    <string name="set_indicatorAlign">Uitlijning</string>
+    <string name="indicatorAlign_center">Midden</string>
+    <string name="indicatorAlign_left">Links</string>
+    <string name="indicatorAlign_right">Rechts</string>
+    <string name="set_indicatorAutoHide">Automatisch verbergen</string>
+    <string name="set_indicatorAutoHide_info">Toon de indicator alleen tijdens het wisselen van pagina</string>
     <string name="set_infiniteScroll">Oneindig scrollen</string>
     <string name="set_wallpaperScroll">Wallpaper scrollen</string>
     <string name="wallpaperScroll_on">Aan</string>
@@ -185,6 +191,8 @@
     <string name="set_iconShadow">Schaduw voor iconen</string>
     <string name="set_legacyIcons">Android 7.1-iconen</string>
     <string name="set_legacyIcons_info">Gebruik de oudere vierkante of ronde iconen van apps indien beschikbaar</string>
+    <string name="set_workBadge">Werkprofiel-badge</string>
+    <string name="set_workBadge_info">Toon het aktetasje op de iconen van apps in het werkprofiel</string>
     <string name="set_wiggle">De iconen bewegen tijdens slepen en neerzetten</string>
     <string name="wiggle_off_info">Iconen blijven stilstaan</string>
     <string name="wiggle_held">Vastgepakt icoon</string>

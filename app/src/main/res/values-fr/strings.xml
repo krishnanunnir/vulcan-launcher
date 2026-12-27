@@ -31,6 +31,12 @@
     <string name="indicator_none">Aucun</string>
     <string name="indicator_dots">Points</string>
     <string name="indicator_line">Ligne</string>
+    <string name="set_indicatorAlign">Alignement</string>
+    <string name="indicatorAlign_center">Centre</string>
+    <string name="indicatorAlign_left">Gauche</string>
+    <string name="indicatorAlign_right">Droite</string>
+    <string name="set_indicatorAutoHide">Masquer automatiquement</string>
+    <string name="set_indicatorAutoHide_info">N’afficher l’indicateur que pendant le changement de page</string>
     <string name="set_infiniteScroll">Défilement infini</string>
     <string name="set_wallpaperScroll">Défilement du fond d’écran</string>
     <string name="wallpaperScroll_on">Activé</string>
@@ -185,6 +191,8 @@
     <string name="set_iconShadow">Ombre des icônes</string>
     <string name="set_legacyIcons">Icônes d’Android 7.1</string>
     <string name="set_legacyIcons_info">Utiliser l’ancienne icône carrée ou ronde d’une appli lorsqu’elle en a une</string>
+    <string name="set_workBadge">Badge du profil professionnel</string>
+    <string name="set_workBadge_info">Afficher la mallette sur les icônes des applis du profil professionnel</string>
     <string name="set_wiggle">Faire bouger les icônes pendant le glisser-déposer</string>
     <string name="wiggle_off_info">Les icônes restent immobiles</string>
     <string name="wiggle_held">Icône maintenue</string>

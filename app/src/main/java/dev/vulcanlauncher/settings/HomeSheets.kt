@@ -26,6 +26,7 @@ import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.applyChoice
 import dev.vulcanlauncher.home.granted
+import dev.vulcanlauncher.home.indicatorRowStart
 import dev.vulcanlauncher.icons.IconStyle
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.icons.shapePath
@@ -1236,7 +1237,7 @@ fun SettingsActivity.homeDefaultPageRow(): View {
 
 private fun drawIndicatorStrip(
     canvas: Canvas,
-    cx: Float,
+    width: Float,
     cy: Float,
     style: String,
     position: Float,
@@ -1246,7 +1247,9 @@ private fun drawIndicatorStrip(
     unit: Float,
     paint: Paint,
     rect: RectF,
+    align: String,
 ) {
+    val cx = width / 2f
     paint.style = Paint.Style.FILL
     when (style) {
         "none" -> {
@@ -1259,7 +1262,7 @@ private fun drawIndicatorStrip(
         }
         "line" -> {
             val seg = 14 * unit
-            val left = cx - seg * count / 2f
+            val left = indicatorRowStart(width, seg * count, align, unit)
             paint.color = withAlpha(color, 0x55)
             rect.set(left, cy - unit, left + seg * count, cy + unit)
             canvas.drawRoundRect(rect, unit, unit, paint)
@@ -1271,7 +1274,7 @@ private fun drawIndicatorStrip(
         "signal" -> {
             val r = 2.6f * unit
             val step = 11 * unit
-            val left = cx - step * (count - 1) / 2f
+            val left = indicatorRowStart(width, step * (count - 1) + 2 * r, align, unit) + r
             for (i in 0 until count) {
                 val near = (1f - abs(position - i)).coerceIn(0f, 1f)
                 paint.color = blend(withAlpha(color, 0x80), if (style == "plain") color else signal, near)
@@ -1283,9 +1286,8 @@ private fun drawIndicatorStrip(
             val stretch = 10f * unit
             val gap = 5f * unit
             val widths = FloatArray(count) { i -> dot + stretch * (1f - abs(position - i)).coerceIn(0f, 1f) }
-            var total = gap * (count - 1)
-            for (w in widths) total += w
-            var x = cx - total / 2f
+            // Placed by its widest state, as home draws it, so the row holds still while the pill grows.
+            var x = indicatorRowStart(width, dot * count + stretch + gap * (count - 1), align, unit)
             for (i in 0 until count) {
                 val near = (widths[i] - dot) / stretch
                 paint.color = withAlpha(color, (110 + 145 * near).toInt())
@@ -1300,12 +1302,15 @@ private fun drawIndicatorStrip(
 fun SettingsActivity.homeIndicatorRow(): View {
     val c = choiceOf("indicator")!!
     val colorChoice = choiceOf("indicatorColor")!!
+    val alignChoice = choiceOf("indicatorAlign")!!
+    val autoHideChoice = choiceOf("indicatorAutoHide")!!
     val curStyle = looks[c]
+    val curAlign = looks[alignChoice]
     val brightInk = 0xFFF2F4F7.toInt()
     // Set, the indicator's own colour draws all of it, the current page brighter; else it's ink with the accent.
     fun ownColor() = looks[colorChoice].takeIf { it != "system" }?.let { looks.color(colorChoice.key) }
 
-    fun indicatorGraphic(style: String, wDp: Float, hDp: Float): Drawable =
+    fun indicatorGraphic(style: String, wDp: Float, hDp: Float, align: String = "center"): Drawable =
         canvasDrawable(wDp, hDp) { canvas, w, h ->
             val p = Paint(Paint.ANTI_ALIAS_FLAG)
             val rect = RectF()
@@ -1313,7 +1318,7 @@ fun SettingsActivity.homeIndicatorRow(): View {
             val own = ownColor()
             drawIndicatorStrip(
                 canvas,
-                w / 2f,
+                w,
                 h / 2f,
                 style,
                 1f,
@@ -1323,6 +1328,7 @@ fun SettingsActivity.homeIndicatorRow(): View {
                 dp * 0.85f,
                 p,
                 rect,
+                align,
             )
         }
 
@@ -1337,8 +1343,9 @@ fun SettingsActivity.homeIndicatorRow(): View {
             },
         )
 
-    return thumbRow(getString(c.title), valueName(c), indicatorGraphic(curStyle, 44f, 34f)) {
+    return thumbRow(getString(c.title), valueName(c), indicatorGraphic(curStyle, 44f, 34f, curAlign)) {
         var selectedStyle = curStyle
+        var align = curAlign
         var activePage = 0
         val shape = shapePath(looks.str("shape"), Rect(0, 0, 100, 100))
 
@@ -1404,7 +1411,7 @@ fun SettingsActivity.homeIndicatorRow(): View {
                         val own = ownColor()
                         drawIndicatorStrip(
                             canvas,
-                            w / 2f,
+                            w,
                             48 * dp,
                             selectedStyle,
                             pos,
@@ -1414,6 +1421,7 @@ fun SettingsActivity.homeIndicatorRow(): View {
                             dp,
                             p,
                             rect,
+                            align,
                         )
                     }
                     // 5-icon housing dock below
@@ -1461,13 +1469,14 @@ fun SettingsActivity.homeIndicatorRow(): View {
         updateIndicatorCaption()
 
         lateinit var rebuildList: () -> Unit
+        lateinit var alignRow: () -> Unit
         rebuildList = {
             val items = orderedKeys.map { key ->
                 val origIdx = c.values.indexOf(key).coerceAtLeast(0)
                 VisualRadioItem(
                     title = choiceName(c, origIdx),
                     summary = indicatorInfo(key),
-                    drawable = indicatorGraphic(key, 44f, 28f),
+                    drawable = indicatorGraphic(key, 44f, 28f, align),
                 )
             }
             radioHolder.removeAllViews()
@@ -1478,11 +1487,35 @@ fun SettingsActivity.homeIndicatorRow(): View {
                     updateIndicatorCaption()
                     stageCanvas.invalidate()
                     rebuildList()
+                    alignRow()
                     changed()
                 },
                 FrameLayout.LayoutParams(-1, -2),
             )
         }
+
+        // Where the indicator sits across the strip, and whether it shows only while the pages move (#323).
+        val alignHolder = FrameLayout(this)
+        alignRow = {
+            alignHolder.removeAllViews()
+            alignHolder.addView(
+                segmentedRow(
+                    getString(R.string.set_indicatorAlign),
+                    alignChoice.values.indices.map { choiceName(alignChoice, it) },
+                    alignChoice.values.indexOf(align).coerceAtLeast(0),
+                    enabled = selectedStyle != "none",
+                    summary = if (selectedStyle == "none") getString(R.string.indicator_hidden_preview) else null,
+                ) { i ->
+                    align = alignChoice.values[i]
+                    applyChoice(alignChoice, align)
+                    stageCanvas.invalidate()
+                    rebuildList()
+                    alignRow()
+                    changed(alignChoice.reload)
+                },
+            )
+        }
+        alignRow()
         rebuildList()
 
         val stage =
@@ -1509,9 +1542,25 @@ fun SettingsActivity.homeIndicatorRow(): View {
             )
         }
         colorRow()
+
+        val placement =
+            sheetPanel(
+                listOf(
+                    alignHolder,
+                    sheetToggle(
+                        getString(R.string.set_indicatorAutoHide),
+                        getString(R.string.set_indicatorAutoHide_info),
+                        checked = looks.on("indicatorAutoHide"),
+                    ) { on ->
+                        applyChoice(autoHideChoice, if (on) "on" else "off")
+                        changed(autoHideChoice.reload)
+                    },
+                ),
+            )
+
         compositeSheet(
             R.string.set_indicator,
-            sheetBody(stage, radioHolder, sheetPanel(listOf(colorHolder))),
+            sheetBody(stage, placement, radioHolder, sheetPanel(listOf(colorHolder))),
             staged = false,
         )
     }

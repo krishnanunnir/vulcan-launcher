@@ -32,6 +32,12 @@
     <string name="indicator_none">なし</string>
     <string name="indicator_dots">ドット</string>
     <string name="indicator_line">ライン</string>
+    <string name="set_indicatorAlign">配置</string>
+    <string name="indicatorAlign_center">中央</string>
+    <string name="indicatorAlign_left">左</string>
+    <string name="indicatorAlign_right">右</string>
+    <string name="set_indicatorAutoHide">自動で隠す</string>
+    <string name="set_indicatorAutoHide_info">ページを移動している間だけインジケーターを表示</string>
     <string name="set_infiniteScroll">無限スクロール</string>
     <string name="set_wallpaperScroll">壁紙スクロール</string>
     <string name="wallpaperScroll_on">オン</string>
@@ -186,6 +192,8 @@
     <string name="set_iconShadow">アイコンの影</string>
     <string name="set_legacyIcons">Android 7.1アイコン</string>
     <string name="set_legacyIcons_info">アプリに古い四角または丸アイコンがある場合はそれを使用</string>
+    <string name="set_workBadge">仕事用プロファイルのバッジ</string>
+    <string name="set_workBadge_info">仕事用プロファイルのアプリアイコンにブリーフケースを表示</string>
     <string name="set_wiggle">ドラッグ＆ドロップ中にアイコンを揺らす</string>
     <string name="wiggle_off_info">アイコンは静止したまま</string>
     <string name="wiggle_held">掴んでいるアイコン</string>

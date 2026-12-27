@@ -739,6 +739,7 @@ class MainActivity : VulcanActivity() {
                 looks.str("indicator"),
                 own ?: looks.color("labelColor"),
                 own ?: m3.signal,
+                align = looks.str("indicatorAlign"),
             )
         workspace =
             Workspace(this).apply {
@@ -755,6 +756,7 @@ class MainActivity : VulcanActivity() {
                     // Initial layout on a non-zero startPage scrolls straight to workspace.current; only flush on real
                     // movement away from the landing page so frame 1 keeps off-screen items deferred.
                     if (it != workspace.current.toFloat()) flushDeferredRender()
+                    chrome.pagesMoved()
                     val last = (workspace.childCount - 1).coerceAtLeast(0)
                     val wrapping = workspace.infinite && last > 0 && (it < 0f || it > last)
                     if (wrapping) {
@@ -798,6 +800,8 @@ class MainActivity : VulcanActivity() {
         root = homeRoot()
         setContentView(root)
         render(deferOffscreen = deferOffscreen)
+        // Arriving on a page counts as a move: with auto-hide on, the indicator says which page you're on, then fades.
+        chrome.pagesMoved()
         showWelcome()
     }
 

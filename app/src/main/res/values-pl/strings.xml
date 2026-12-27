@@ -31,6 +31,12 @@
     <string name="indicator_none">Brak</string>
     <string name="indicator_dots">Kropki</string>
     <string name="indicator_line">Linia</string>
+    <string name="set_indicatorAlign">Wyrównanie</string>
+    <string name="indicatorAlign_center">Środek</string>
+    <string name="indicatorAlign_left">Lewo</string>
+    <string name="indicatorAlign_right">Prawo</string>
+    <string name="set_indicatorAutoHide">Automatyczne ukrywanie</string>
+    <string name="set_indicatorAutoHide_info">Pokazuj wskaźnik tylko podczas przewijania stron</string>
     <string name="set_infiniteScroll">Przewijanie w pętli</string>
     <string name="set_wallpaperScroll">Przewijanie tapety</string>
     <string name="wallpaperScroll_on">Włączone</string>
@@ -184,6 +190,8 @@
     <string name="set_iconShadow">Cień ikony</string>
     <string name="set_legacyIcons">Ikony z Androida 7.1</string>
     <string name="set_legacyIcons_info">Użyj starszej kwadratowej lub okrągłej ikony aplikacji, jeśli ją posiada</string>
+    <string name="set_workBadge">Oznaczenie profilu służbowego</string>
+    <string name="set_workBadge_info">Pokazuj teczkę na ikonach aplikacji profilu służbowego</string>
     <string name="set_wiggle">Poruszaj ikonami podczas przeciągania i upuszczania</string>
     <string name="wiggle_off_info">Ikony pozostają nieruchome</string>
     <string name="wiggle_held">Trzymana ikona</string>

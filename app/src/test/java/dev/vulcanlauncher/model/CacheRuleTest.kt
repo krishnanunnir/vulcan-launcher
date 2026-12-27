@@ -45,6 +45,8 @@ class CacheRuleTest {
                 "a profile's badge by serial, densityDpi and uiModeNight; cleared in clearProfileCaches() on trim",
             "icons/IconView.kt:profileLabelTemplates" to
                 "a profile's TalkBack label template by serial and locale; cleared in clearProfileCaches() on trim",
+            "icons/IconView.kt:workProfiles" to
+                "whether a profile is the work profile, by serial; cleared in clearProfileCaches() on trim",
             "model/Store.kt:editors" to "view-local: one SavedEdit's open editors, committed and dropped with it",
             "icons/Icons.kt:map" to "immutable input: an IconPack's parsed appfilter",
             "icons/Icons.kt:calendars" to "immutable input: an IconPack's parsed calendar entries",
