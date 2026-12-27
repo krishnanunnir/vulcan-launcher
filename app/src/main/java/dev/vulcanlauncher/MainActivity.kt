@@ -47,8 +47,10 @@ import dev.vulcanlauncher.home.HomeRoot
 import dev.vulcanlauncher.home.Indicator
 import dev.vulcanlauncher.home.LayoutLock
 import dev.vulcanlauncher.home.Lifetime
+import dev.vulcanlauncher.home.NOW_WIDGET_DRAFT
 import dev.vulcanlauncher.home.NowAhead
 import dev.vulcanlauncher.home.NowPanel
+import dev.vulcanlauncher.home.NowWidgetDraft
 import dev.vulcanlauncher.home.OverlayHost
 import dev.vulcanlauncher.home.OverlayKind
 import dev.vulcanlauncher.home.REQ_ACTION_SHORTCUT
@@ -57,6 +59,7 @@ import dev.vulcanlauncher.home.REQ_CONFIG
 import dev.vulcanlauncher.home.REQ_DOC
 import dev.vulcanlauncher.home.REQ_ICON
 import dev.vulcanlauncher.home.REQ_PERMISSION
+import dev.vulcanlauncher.home.REQ_RECONFIG
 import dev.vulcanlauncher.home.REQ_SAVE_APK
 import dev.vulcanlauncher.home.REQ_SHORTCUT
 import dev.vulcanlauncher.home.REQ_VOICE
@@ -69,6 +72,8 @@ import dev.vulcanlauncher.home.buildPagesBox
 import dev.vulcanlauncher.home.clockView
 import dev.vulcanlauncher.home.closeOverlay
 import dev.vulcanlauncher.home.defaultLayout
+import dev.vulcanlauncher.home.dropStaleNowDraft
+import dev.vulcanlauncher.home.editNowWidgets
 import dev.vulcanlauncher.home.endCircle
 import dev.vulcanlauncher.home.firstFreeSpot
 import dev.vulcanlauncher.home.fitItems
@@ -85,6 +90,7 @@ import dev.vulcanlauncher.home.pullNow
 import dev.vulcanlauncher.home.refreshNowMedia
 import dev.vulcanlauncher.home.refreshWelcome
 import dev.vulcanlauncher.home.reopenNow
+import dev.vulcanlauncher.home.resumeNowDraft
 import dev.vulcanlauncher.home.saveNowCards
 import dev.vulcanlauncher.home.searchBar
 import dev.vulcanlauncher.home.showImport
@@ -534,6 +540,7 @@ class MainActivity : VulcanActivity() {
                     }
                     // Widget IDs no item holds (the process died mid-flow, a pin failed, an undo bar was cut short)
                     // still get updates from their providers: free them.
+                    dropStaleNowDraft()
                     val held = widgetFlow.heldWidgetIds()
                     ids.filter { it !in held }.forEach(widgetFlow::dropWidget)
                 }
@@ -599,8 +606,11 @@ class MainActivity : VulcanActivity() {
             }
         }
         build(savedInstanceState?.getInt("page", -1)?.takeIf { it >= 0 }, prefetchedApps, deferOffscreen = true)
-        // A recreate (a rotation, a dark-mode switch) puts back the drawer that was open.
+        // A recreate (a rotation, a dark-mode switch) puts back the drawer or Now widget editor that was open.
         savedInstanceState?.getBundle("drawer")?.let { if (!welcoming) drawer.restore(it) }
+        NowWidgetDraft.decode(savedInstanceState?.getString(NOW_WIDGET_DRAFT))?.let {
+            if (!welcoming) editNowWidgets(it)
+        }
         // On the window, once: it outlives every root a rebuild puts in it, and coverDock reads the current views.
         window.decorView.viewTreeObserver.addOnGlobalLayoutListener(coverDockListener)
         // A widget whose ID is gone (its app uninstalled while Vulcan wasn't running) has no view, but would hold its
@@ -855,8 +865,10 @@ class MainActivity : VulcanActivity() {
         super.onConfigurationChanged(newConfig)
         if (!viewsReady || isDestroyed) return
         val drawerState = drawerOrNull?.takeIf { it.visible }?.let { Bundle().also(it::save) }
+        val nowOpen = overlay?.view is NowPanel
         rebuild(keepWidgets = true)
         drawerState?.let { if (!welcoming) drawer.restore(it) }
+        if (nowOpen && !welcoming) reopenNow()
     }
 
     /**
@@ -869,9 +881,12 @@ class MainActivity : VulcanActivity() {
         registerListeners()
         val page = workspace.current
         val pendingImport = welcome?.pendingImport
+        // Taken before teardown closes the editor, which would discard it.
+        val nowDraft = nowAhead.widgetDraft.also { nowAhead.widgetDraft = null }
         teardown(keepWidgets = keepWidgets)
         build(page, forceIcons = forceIcons)
         if (pendingImport != null) showImport(pendingImport)
+        if (nowDraft != null && !welcoming) editNowWidgets(nowDraft)
         if (dialogs.any { it.isShowing }) dialogScrim(true)
     }
 
@@ -1330,7 +1345,10 @@ class MainActivity : VulcanActivity() {
         super.onSaveInstanceState(outState)
         outState.putInt("page", workspace.current)
         // Only for a recreate: after a process death, Home lands on home, as it does when the drawer was left open.
-        if (isChangingConfigurations) drawerOrNull?.save(outState)
+        if (isChangingConfigurations) {
+            drawerOrNull?.save(outState)
+            nowAhead.widgetDraft?.let { outState.putString(NOW_WIDGET_DRAFT, it.encode()) }
+        }
         layoutLock.save(outState)
     }
 
@@ -2543,7 +2561,8 @@ class MainActivity : VulcanActivity() {
                         callback?.invoke(uri) ?: restarted()
                     }
             }
-        // REQ_RECONFIG and REQ_HOME: the answer changes nothing here; the widget redraws itself, onResume checks home.
+            REQ_RECONFIG -> if (end == HandOffEnd.EXPIRED) dropStaleNowDraft() else resumeNowDraft()
+        // REQ_HOME: the answer changes nothing here; onResume checks home.
         }
     }
 

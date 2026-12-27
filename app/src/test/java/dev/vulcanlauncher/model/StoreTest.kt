@@ -483,6 +483,7 @@ class StoreTest {
                 "defaults032" to "on",
                 "defaults0362" to "on",
                 "defaults0362Dock" to "on",
+                "defaults038Now" to "on",
             ),
             files["looks"],
         )
@@ -700,6 +701,7 @@ class StoreTest {
                 "defaults032" to "on",
                 "defaults0362" to "on",
                 "defaults0362Dock" to "on",
+                "defaults038Now" to "on",
             ),
             looks,
         )

@@ -940,11 +940,21 @@ val LOOKS =
             listOf(R.string.badgeColor_icon) + COLOR_NAMES,
         ),
         onOff(NOW, "nowPage", R.string.set_nowPage, true, R.string.set_nowPage_info),
-        onOff(NOW, "nowClock", R.string.set_nowClock, true),
+        onOff(NOW, "nowClock", R.string.set_nowClock, false),
         onOff(NOW, "nowMedia", R.string.set_nowMedia, true, R.string.set_nowMedia_info),
         onOff(NOW, "nowCalendar", R.string.set_nowCalendar, false, R.string.set_nowCalendar_info),
+        onOff(NOW, "nowAgendaStrip", R.string.set_nowAgendaStrip, true),
+        Choice(
+            NOW,
+            "nowAgendaMax",
+            R.string.set_nowAgendaMax,
+            "3",
+            listOf("1", "3", "5"),
+            shown = listOf("1", "3", "5"),
+        ),
         onOff(NOW, "nowContacts", R.string.set_nowContacts, false, R.string.set_nowContacts_info),
-        onOff(NOW, "nowApps", R.string.set_nowApps, true),
+        onOff(NOW, "nowApps", R.string.set_nowApps, false),
+        onOff(NOW, "nowPrivacy", R.string.set_nowPrivacy, false, R.string.set_nowPrivacy_info),
     ) +
         GESTURE_KEYS.indices.map {
             Choice(
@@ -1089,9 +1099,19 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
             ),
         NOW to
             listOf(
-                R.string.sec_general to listOf("nowPage", "@colors"),
-                R.string.sec_cards to
-                    listOf("nowClock", "nowMedia", "nowCalendar", "nowContacts", "nowApps", "@nowCards"),
+                R.string.group_now to listOf("nowPage", "@colors"),
+                R.string.sec_now_on_page to
+                    listOf(
+                        "nowClock",
+                        "nowCalendar",
+                        "nowAgendaStrip",
+                        "nowAgendaMax",
+                        "nowMedia",
+                        "nowContacts",
+                        "nowApps",
+                        "@nowCards",
+                    ),
+                R.string.sec_now_privacy to listOf("nowPrivacy"),
             ),
         GESTURES to
             listOf(
@@ -1124,7 +1144,19 @@ val FOCUS_TARGET: Map<String, String> =
 
 /** Rows that fold away while their master setting is off: search lands on the master row instead. */
 val FOCUS_FALLBACK: Map<String, String> =
-    listOf("badgePos", "badgeShape", "badgeSize", "badgeColor").associateWith { "badges" }
+    listOf("badgePos", "badgeShape", "badgeSize", "badgeColor").associateWith { "badges" } +
+        listOf(
+                "nowClock",
+                "nowCalendar",
+                "nowAgendaStrip",
+                "nowAgendaMax",
+                "nowMedia",
+                "nowContacts",
+                "nowApps",
+                "nowPrivacy",
+                "@nowCards",
+            )
+            .associateWith { "nowPage" }
 
 /**
  * Defaults before 0.16, for settings whose default changed then. "glance" on becomes a clock item
@@ -1159,7 +1191,10 @@ class Looks(context: Context) {
      * with, so its layout doesn't change under it. Runs once.
      */
     fun adoptDefaults(upgrade: Boolean) {
-        if (listOf("defaults", "defaults032", "defaults0362", "defaults0362Dock", "colors0362").all(prefs::contains))
+        if (
+            listOf("defaults", "defaults032", "defaults0362", "defaults0362Dock", "colors0362", "defaults038Now")
+                .all(prefs::contains)
+        )
             return
         app.editSaved { adoptDefaults(looks, upgrade) }
     }
@@ -1194,6 +1229,15 @@ class Looks(context: Context) {
         if (!prefs.contains("colors0362")) {
             e.putString("colors0362", "on")
             nightColorCopy(prefs.all).forEach { (k, v) -> e.putString(k, v) }
+        }
+        // 0.38: Now defaults to compact Date only and Frequent apps off on fresh installs; upgraded installs keep
+        // the clock and frequent apps they already had.
+        if (!prefs.contains("defaults038Now")) {
+            e.putString("defaults038Now", "on")
+            if (upgrade) {
+                if (!prefs.contains("nowClock")) e.putString("nowClock", "on")
+                if (!prefs.contains("nowApps")) e.putString("nowApps", "on")
+            }
         }
     }
 

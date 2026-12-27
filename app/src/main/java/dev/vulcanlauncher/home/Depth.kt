@@ -10,6 +10,7 @@ import android.view.View
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.model.DrawerStyle
 import dev.vulcanlauncher.model.drawerStyle
+import dev.vulcanlauncher.ui.Palette
 import dev.vulcanlauncher.ui.applyWindowBlur
 import dev.vulcanlauncher.ui.housing
 import dev.vulcanlauncher.ui.onColor
@@ -148,7 +149,8 @@ class Depth(private val a: MainActivity) {
                     if (d != null && !d.housing && !d.glass && a.looks.int("drawerAlpha") < 50) !lightWallpaper
                     else d?.m3?.dark
                 }
-                a.overlay?.kind == OverlayKind.NOW -> (a.overlay?.view as? NowPanel)?.m3?.dark
+                a.overlay?.kind == OverlayKind.NOW ->
+                    a.overlay?.view.let { (it as? NowPanel)?.m3 ?: it?.tag as? Palette }?.dark
                 else -> null
             } ?: a.m3.dark
         val light =

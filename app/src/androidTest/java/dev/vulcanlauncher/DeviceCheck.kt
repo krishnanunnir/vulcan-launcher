@@ -331,7 +331,7 @@ class DeviceCheck : Instrumentation() {
     override fun onStart() {
         // These replace home, wipe settings or uninstall apps: never on a phone someone uses.
         val emulator = Build.HARDWARE == "ranchu" || Build.HARDWARE == "goldfish"
-        if (mode in setOf("review", "issues", "openissues", "persona", "pages", "writepath") && !emulator)
+        if (mode in setOf("review", "issues", "openissues", "persona", "pages", "writepath", "now") && !emulator)
             return finish(1, Bundle().apply { putString("stream", "-e check $mode runs on an emulator only\n") })
         if (mode == "iconbench") return iconBench()
         if (mode == "iconcache") return iconCacheCheck()
@@ -345,6 +345,7 @@ class DeviceCheck : Instrumentation() {
         if (mode == "pages") return OverviewCheck(this).run()
         if (mode == "render" && emulator) return renderCheck(launch())
         if (mode == "widgetfailure") return widgetFailureCheck(launch())
+        if (mode == "now") return NowCheck(this).run()
         if (mode == "homestate") return HomeStateCheck(this).run()
         if (mode == "pull") return PullCheck(this).run()
         if (mode == "touch") return TouchCheck(this).run()

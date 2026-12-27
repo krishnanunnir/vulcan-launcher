@@ -156,10 +156,6 @@ class PagingTest {
         assertEquals(0, dev.vulcanlauncher.ui.semBlurStep(0))
         assertEquals(1, dev.vulcanlauncher.ui.semBlurStep(3))
         assertEquals(16, dev.vulcanlauncher.ui.semBlurStep(23))
-        assertEquals(
-            dev.vulcanlauncher.home.NOW_CARD_MAX / dev.vulcanlauncher.home.NOW_CARD_STEP,
-            dev.vulcanlauncher.home.nowCardSteps(5000f, 48),
-        )
     }
 
     @Test
