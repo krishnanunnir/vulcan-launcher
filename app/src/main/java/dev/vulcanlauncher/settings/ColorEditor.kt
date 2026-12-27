@@ -1035,8 +1035,9 @@ private fun VulcanActivity.colorSheet(
                     saveButton?.isEnabled = false
                     return
                 } // save only what the field shows
-                if (hexArgb(c, allowAlpha) != hexArgb(color, allowAlpha)) {
+                if (hexArgb(c, allowAlpha) != hexArgb(color, allowAlpha) || follow || extra) {
                     follow = false
+                    extraNext = false
                     update(c, true)
                 } else saveButton?.isEnabled = true
             }
@@ -1270,5 +1271,6 @@ fun SettingsActivity.pickTheme(c: Choice, save: (String) -> Unit) {
                 )
             }
         }
-    d = sheet().setTitle(c.title).setView(grid).setNegativeButton(R.string.cancel, null).show()
+    val scroll = android.widget.ScrollView(this).apply { addView(grid) }
+    d = sheet().setTitle(c.title).setView(scroll).setNegativeButton(R.string.cancel, null).show()
 }

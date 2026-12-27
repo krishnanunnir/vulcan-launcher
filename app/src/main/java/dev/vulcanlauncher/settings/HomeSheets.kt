@@ -1196,26 +1196,53 @@ fun SettingsActivity.homeSearchBarRow(): View {
                     },
                 )
             }
+            val placeHolder = FrameLayout(this)
+            val insideHolder = FrameLayout(this)
+            val deck = sheetTabDeck(listOf(placeHolder, insideHolder), tab)
+            val tabsHolder = FrameLayout(this)
+
+            fun showActiveTab() {
+                for (i in 0 until deck.childCount) {
+                    val shown = i == tab
+                    deck.getChildAt(i).apply {
+                        visibility = if (shown) View.VISIBLE else View.INVISIBLE
+                        importantForAccessibility =
+                            if (shown) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                            else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    }
+                }
+            }
+
+            fun rebuildTabs() {
+                tabsHolder.removeAllViews()
+                tabsHolder.addView(
+                    sheetTabs(
+                        listOf(getString(R.string.search_tab_place), getString(R.string.search_tab_inside)),
+                        tab,
+                    ) { next ->
+                        tab = next
+                        showActiveTab()
+                        rebuildTabs()
+                    },
+                    FrameLayout.LayoutParams(-1, -2),
+                )
+            }
+
             controlsHolder.removeAllViews()
             controlsHolder.addView(
                 LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
+                    addView(tabsHolder, LinearLayout.LayoutParams(-1, -2))
                     addView(
-                        sheetTabs(
-                            listOf(getString(R.string.search_tab_place), getString(R.string.search_tab_inside)),
-                            tab,
-                        ) { next ->
-                            tab = next
-                            rebuildControls()
-                        },
-                    )
-                    addView(
-                        sheetPanel(if (tab == 0) placeRows() else insideRows()),
+                        deck,
                         LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10 * dp).roundToInt() },
                     )
                 },
                 FrameLayout.LayoutParams(-1, -2),
             )
+            placeHolder.addView(sheetPanel(placeRows()), FrameLayout.LayoutParams(-1, -2))
+            insideHolder.addView(sheetPanel(insideRows()), FrameLayout.LayoutParams(-1, -2))
+            rebuildTabs()
         }
         rebuildControls()
 
@@ -1518,6 +1545,7 @@ fun SettingsActivity.homeIndicatorRow(): View {
         lateinit var rebuildList: () -> Unit
         lateinit var alignRow: () -> Unit
         lateinit var autoHideRow: () -> Unit
+        lateinit var colorRow: () -> Unit
         rebuildList = {
             val items = orderedKeys.map { key ->
                 val origIdx = c.values.indexOf(key).coerceAtLeast(0)
@@ -1537,6 +1565,7 @@ fun SettingsActivity.homeIndicatorRow(): View {
                     rebuildList()
                     alignRow()
                     autoHideRow()
+                    colorRow()
                     changed()
                 },
                 FrameLayout.LayoutParams(-1, -2),
@@ -1597,10 +1626,15 @@ fun SettingsActivity.homeIndicatorRow(): View {
             }
 
         val colorHolder = FrameLayout(this)
-        fun colorRow() {
+        colorRow = {
             colorHolder.removeAllViews()
             colorHolder.addView(
-                colorLinkRow(colorChoice, looks[colorChoice]) { picked ->
+                colorLinkRow(
+                    colorChoice,
+                    looks[colorChoice],
+                    enabled = selectedStyle != "none",
+                    disabledSummary = getString(R.string.indicator_hidden_preview),
+                ) { picked ->
                     applyChoice(colorChoice, picked)
                     stageCanvas.invalidate()
                     rebuildList()

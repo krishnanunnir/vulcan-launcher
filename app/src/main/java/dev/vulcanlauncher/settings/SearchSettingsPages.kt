@@ -210,6 +210,10 @@ private fun SettingsActivity.engineOptionsSheet(
         actions +=
             getString(R.string.search_engine_use_for_web) to
                 {
+                    if (config.enabledOverrides[eng.id] == false) {
+                        store.saveSearchConfig(config.copy(enabledOverrides = config.enabledOverrides - eng.id))
+                        MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.drawerOrNull?.invalidate()
+                    }
                     applyChoice(web, eng.id)
                     changed(web.reload)
                 }
@@ -222,8 +226,9 @@ private fun SettingsActivity.engineOptionsSheet(
                 {
                     val ids = config.allEngines().map { it.id }.toMutableList()
                     val cur = ids.indexOf(eng.id)
-                    if (cur > 0) {
-                        ids[cur] = ids[cur - 1].also { ids[cur - 1] = ids[cur] }
+                    val prev = ids.indexOf(orderedBuiltins[index - 1].id)
+                    if (cur >= 0 && prev >= 0 && cur != prev) {
+                        ids[cur] = ids[prev].also { ids[prev] = ids[cur] }
                         saveSearchConfigAndRefresh(config.copy(engineOrder = ids))
                     }
                 }
@@ -234,8 +239,9 @@ private fun SettingsActivity.engineOptionsSheet(
                 {
                     val ids = config.allEngines().map { it.id }.toMutableList()
                     val cur = ids.indexOf(eng.id)
-                    if (cur in 0 until ids.lastIndex) {
-                        ids[cur] = ids[cur + 1].also { ids[cur + 1] = ids[cur] }
+                    val next = ids.indexOf(orderedBuiltins[index + 1].id)
+                    if (cur >= 0 && next >= 0 && cur != next) {
+                        ids[cur] = ids[next].also { ids[next] = ids[cur] }
                         saveSearchConfigAndRefresh(config.copy(engineOrder = ids))
                     }
                 }
@@ -565,7 +571,7 @@ fun SettingsActivity.searchNotesPage(list: LinearLayout) {
             if (bookmarks.isEmpty()) {
                 listOf(listItem(null, getString(R.string.search_bookmarks_empty), onClick = null))
             } else {
-                bookmarks.take(40).map { bm ->
+                bookmarks.map { bm ->
                     val sub = if (bm.folder.isNotEmpty()) "${bm.folder} · ${urlLabel(bm.url)}" else urlLabel(bm.url)
                     listItem(symbol("bookmark"), bm.title, sub) { editBookmarkSheet(bm) }
                 }
@@ -590,7 +596,7 @@ fun SettingsActivity.searchNotesPage(list: LinearLayout) {
             if (notes.isEmpty()) {
                 listOf(listItem(null, getString(R.string.search_notes_empty), onClick = null))
             } else {
-                notes.take(40).map { note ->
+                notes.map { note ->
                     listItem(
                         symbol("note"),
                         note.headline.ifBlank { getString(R.string.search_badge_note) },

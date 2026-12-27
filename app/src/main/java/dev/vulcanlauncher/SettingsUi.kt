@@ -444,18 +444,31 @@ class SettingsActivity : VulcanActivity() {
         val uri = data?.data?.takeIf { end == HandOffEnd.DELIVERED } ?: return
         val h = home
         when (handOff.code) {
-            REQ_BACKUP -> runCatching {
-                    val bytes = store.export(h.repo.apps.values.toList()).toByteArray()
-                    val out =
-                        contentResolver.openOutputStream(uri, "wt") ?: throw java.io.IOException("Could not open file")
-                    out.use { it.write(bytes) }
-                    // A provider that took the write and kept nothing leaves a file no restore can read (#167). Its
-                    // size is -1 when the provider can't say; only a known 0 counts.
-                    val size = runCatching { contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } }
-                    if (size.getOrNull() == 0L) throw java.io.IOException(getString(R.string.backup_empty))
+            REQ_BACKUP -> {
+                val app = applicationContext
+                val s = store
+                val apps = h.repo.apps.values.toList()
+                val emptyMsg = getString(R.string.backup_empty)
+                backupIoWorker.execute {
+                    val result = runCatching {
+                        val bytes = s.export(apps).toByteArray()
+                        val out =
+                            app.contentResolver.openOutputStream(uri, "wt")
+                                ?: throw java.io.IOException("Could not open file")
+                        out.use { it.write(bytes) }
+                        // A provider that took the write and kept nothing leaves a file no restore can read (#167). Its
+                        // size is -1 when the provider can't say; only a known 0 counts.
+                        val size = runCatching { app.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } }
+                        if (size.getOrNull() == 0L) throw java.io.IOException(emptyMsg)
+                    }
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        result
+                            .onSuccess { toast(R.string.backup_saved) }
+                            .onFailure { toast(R.string.backup_failed, it.message) }
+                    }
                 }
-                    .onSuccess { toast(R.string.backup_saved) }
-                    .onFailure { toast(R.string.backup_failed, it.message) }
+            }
             REQ_RESTORE -> confirmRestoreFile(uri)
             REQ_BACKUP_FOLDER ->
                 runCatching { store.setBackupFolder(uri) }
@@ -868,6 +881,7 @@ private fun SettingsActivity.buildSearchIndex(): List<SettingsActivity.SearchEnt
     val launcher = getString(R.string.panel_launcher)
     val drawerTitle = getString(GROUP_TITLES.getValue(DRAWER))
     val lookTitle = getString(GROUP_TITLES.getValue(LOOK))
+    val searchTitle = getString(GROUP_TITLES.getValue(SEARCH_GROUP))
     // Always index English "language" so a user who accidentally switched locales can find Language immediately.
     addEntry(getString(R.string.language), launcher, "language locale") { pickLanguage() }
     addEntry(
@@ -884,6 +898,18 @@ private fun SettingsActivity.buildSearchIndex(): List<SettingsActivity.SearchEnt
     }
     addEntry(getString(R.string.hidden_apps), drawerTitle, getString(R.string.hidden_apps_info)) { hideAppsMenu() }
     addEntry(getString(R.string.custom_colors), lookTitle, getString(R.string.cat_look)) { showPage(COLORS) }
+    addEntry(getString(R.string.search_engines_page), searchTitle, getString(R.string.search_engines_page_info)) {
+        showPage(SEARCH_ENGINES_PAGE)
+    }
+    addEntry(getString(R.string.search_aliases_page), searchTitle, getString(R.string.search_aliases_page_info)) {
+        showPage(SEARCH_ALIASES_PAGE)
+    }
+    addEntry(getString(R.string.search_notes_page), searchTitle, getString(R.string.search_notes_page_info)) {
+        showPage(SEARCH_NOTES_PAGE)
+    }
+    addEntry(getString(R.string.search_commands_page), searchTitle, getString(R.string.search_commands_page_info)) {
+        showPage(SEARCH_COMMANDS_PAGE)
+    }
     addEntry(getString(R.string.contributors), launcher, getString(R.string.contrib_info)) {
         showPage(CONTRIBUTORS_PAGE)
     }

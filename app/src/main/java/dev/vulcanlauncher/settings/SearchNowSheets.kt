@@ -1,7 +1,6 @@
 package dev.vulcanlauncher.settings
 
 import android.view.View
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
@@ -68,13 +67,14 @@ private fun SettingsActivity.askSearchTemplate(current: String, onPicked: (Strin
             setSelection(length())
         }
     val box =
-        FrameLayout(this).apply {
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             val p = (24 * dp).roundToInt()
             setPadding(p, (12 * dp).roundToInt(), p, (4 * dp).roundToInt())
-            addView(input, FrameLayout.LayoutParams(-1, -2))
+            addView(input, LinearLayout.LayoutParams(-1, -2))
             addView(
                 text(getString(R.string.engine_custom_info), 13f, m3.onSurfaceVariant),
-                FrameLayout.LayoutParams(-1, -2).apply { topMargin = (64 * dp).roundToInt() },
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = (8 * dp).roundToInt() },
             )
         }
     val d =
