@@ -901,6 +901,7 @@ class MainActivity : VulcanActivity() {
         renderer.reset()
         depth.reset()
         chrome.reset()
+        badges.clear()
         nowAhead.clear()
         if (!keepWidgets) widgetFlow.keepViews(emptySet()) // build() reloads the apps, which drops the cached icons
         lifetime.end()
@@ -1486,9 +1487,11 @@ class MainActivity : VulcanActivity() {
     }
 
     /** Between onResume and onPause: home is what the user sees. */
-    @Volatile var resumed = false
-    private var coldResumed = false
+    @Volatile
+    var resumed = false
         private set
+
+    private var coldResumed = false
 
     private val checkHomeRole = Runnable {
         if (!isDestroyed) (root as? HomeRoot)?.checkDefaultHome()

@@ -727,7 +727,7 @@ class Store(private val context: Context) {
     fun countLaunch(key: String) = edit {
         launches().let { usage.putString("launches", it.put(key, it.optInt(key) + 1).toString()) }
         // Stored in `usage` alongside `launches` so every launch remains a single-file async apply() (#166).
-        if (!key.startsWith("shortcut:")) recordRecent(key, System.currentTimeMillis())
+        if (parseAppKey(key) != null) recordRecent(key, System.currentTimeMillis())
     }
 
     /** Whether the drawer shows its built-in Recent tab (#166). */

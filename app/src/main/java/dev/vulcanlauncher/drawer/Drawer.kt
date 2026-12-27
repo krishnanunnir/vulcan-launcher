@@ -36,6 +36,7 @@ import dev.vulcanlauncher.home.glassTint
 import dev.vulcanlauncher.home.granted
 import dev.vulcanlauncher.home.launch
 import dev.vulcanlauncher.home.open
+import dev.vulcanlauncher.home.openDrawerShortcut
 import dev.vulcanlauncher.home.openFolderWindow
 import dev.vulcanlauncher.home.refreshOverlay
 import dev.vulcanlauncher.home.searchInk
@@ -941,10 +942,70 @@ class Drawer(private val a: MainActivity) {
 
     /** Private Space as a section under All apps (#149), built only while it shows. */
     private val privateSection =
-        LinearLayout(a).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-        }
+        object : LinearLayout(a) {
+                private val slop = android.view.ViewConfiguration.get(a).scaledTouchSlop.toFloat()
+                private var downRawX = 0f
+                private var downRawY = 0f
+                private var lastRawY = 0f
+                private var scrolling = false
+
+                override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
+                    when (e.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            downRawX = e.rawX
+                            downRawY = e.rawY
+                            lastRawY = e.rawY
+                            scrolling = false
+                        }
+                        MotionEvent.ACTION_MOVE -> {
+                            val dx = abs(e.rawX - downRawX)
+                            val dy = abs(e.rawY - downRawY)
+                            if (dy > slop && dy > dx) {
+                                scrolling = true
+                                lastRawY = e.rawY
+                                return true
+                            }
+                        }
+                        MotionEvent.ACTION_UP,
+                        MotionEvent.ACTION_CANCEL -> scrolling = false
+                    }
+                    return false
+                }
+
+                override fun onTouchEvent(e: MotionEvent): Boolean {
+                    when (e.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            downRawX = e.rawX
+                            downRawY = e.rawY
+                            lastRawY = e.rawY
+                            return true
+                        }
+                        MotionEvent.ACTION_MOVE -> {
+                            val dy = lastRawY - e.rawY
+                            if (!scrolling && abs(e.rawY - downRawY) > slop) scrolling = true
+                            if (scrolling) {
+                                val delta = kotlin.math.round(dy).toInt()
+                                if (delta != 0) {
+                                    grid.scrollListBy(delta)
+                                    positionPrivateSection()
+                                    lastRawY = e.rawY
+                                }
+                            }
+                            return true
+                        }
+                        MotionEvent.ACTION_UP,
+                        MotionEvent.ACTION_CANCEL -> {
+                            scrolling = false
+                            return true
+                        }
+                    }
+                    return super.onTouchEvent(e)
+                }
+            }
+            .apply {
+                orientation = LinearLayout.VERTICAL
+                visibility = View.GONE
+            }
 
     /** What the section shows, so a refresh's rebuild is skipped while it's the same. */
     private var lastSectionKeys: List<String>? = null
@@ -1197,6 +1258,11 @@ class Drawer(private val a: MainActivity) {
             }
         }
 
+    /** Visible rows in [contentArea], accounting for [frequentRow] reducing viewport height (#335). */
+    private fun visibleGridRows(
+        contentArea: Int = content.height - grid.paddingTop - (grid.paddingBottom - privateSectionPad).coerceAtLeast(0),
+    ) = if (cells.rowHeight > 0 && contentArea > 0) maxOf(1, contentArea / cells.rowHeight) else rows
+
     /**
      * Hides the A–Z index when every entry fits on one screen, accounting for [frequentRow] reducing visible rows
      * (#335), and on the recency-ordered Recent tab (#166).
@@ -1204,7 +1270,7 @@ class Drawer(private val a: MainActivity) {
     private fun updateIndexVisibility(
         contentArea: Int = content.height - grid.paddingTop - (grid.paddingBottom - privateSectionPad).coerceAtLeast(0),
     ) {
-        val visibleRows = if (cells.rowHeight > 0 && contentArea > 0) maxOf(1, contentArea / cells.rowHeight) else rows
+        val visibleRows = visibleGridRows(contentArea)
         val q = search.text.toString().trim()
         index.visibility =
             if (q.isEmpty() && !pinned() && tab != "recent" && entries.size > cols * visibleRows) View.VISIBLE
@@ -1541,7 +1607,12 @@ class Drawer(private val a: MainActivity) {
         // Grid styles: the row height holds the air between rows.
         verticalSpacing = if (style == DrawerStyle.LIST) (16 * a.dp).toInt() else 0
         val (start, end) = if (cells.columnWidth > 0) cells.startPad to cells.endPad else gridSide to gridSide
-        setPaddingRelative(start, (if (bottomBar) 16 * a.dp else 8 * a.dp).toInt(), end, (8 * a.dp).toInt())
+        setPaddingRelative(
+            start,
+            (if (bottomBar) 16 * a.dp else 8 * a.dp).toInt(),
+            end,
+            (8 * a.dp).toInt() + if (this === grid) privateSectionPad else 0,
+        )
         clipToPadding = false
     }
 
@@ -2029,10 +2100,9 @@ class Drawer(private val a: MainActivity) {
         val homeTab = if (allShown) "" else groups.firstOrNull { it.type == GroupType.TAB }?.name ?: ""
         private val keepInAll = a.looks.on("keepInAll")
         private val keys = snapshot.keys.toList()
-        /** Full visible tab order in bar sequence: movable tabs (#261) followed by the fixed Private Space tab. */
-        val tabOrder: List<String> by
+        /** Visible movable tabs in bar sequence (#261), without the context-dependent Private Space tab. */
+        private val baseTabOrder: List<String> by
             lazy(LazyThreadSafetyMode.NONE) {
-                val shownTabs = groups.filter { it.type == GroupType.TAB }.map { it.name }.toSet()
                 val hiddenTabs = allGroups.filter { it.type == GroupType.TAB && it.hidden }.mapTo(HashSet()) { it.name }
                 dev.vulcanlauncher.model.drawerVisibleTabs(
                     allUserTabs = allGroups.filter { it.type == GroupType.TAB }.map { it.name },
@@ -2042,12 +2112,18 @@ class Drawer(private val a: MainActivity) {
                     allShown = allShown,
                     workShown = workTab,
                     recentShown = recentTab,
-                    privateInBar = privateTabInBar(privateTab, privateAtBottom, allShown, tab),
+                    privateInBar = false,
                 )
             }
+
+        /** Full visible tab order in bar sequence for [currentTab]: movable tabs (#261) + Private Space when shown. */
+        fun tabOrder(currentTab: String): List<String> =
+            if (privateTabInBar(privateTab, privateAtBottom, allShown, currentTab)) baseTabOrder + PRIVATE_TAB
+            else baseTabOrder
+
         /** First visible tab in the bar: opened by default when the drawer opens (#261). */
         val defaultTab: String
-            get() = tabOrder.firstOrNull() ?: homeTab
+            get() = tabOrder(homeTab).firstOrNull() ?: homeTab
 
         val frequentList: List<App> by
             lazy(LazyThreadSafetyMode.NONE) {
@@ -2171,7 +2247,7 @@ class Drawer(private val a: MainActivity) {
                             drawerShortcutSortKey(label, launches.optInt(drawerShortcutKey(item)))
                     }
                 else emptyList()
-            val visibleTabs = tabOrder.filter { it.isNotEmpty() && it != PRIVATE_TAB && it != "recent" }.toSet()
+            val visibleTabs = baseTabOrder.filter { it.isNotEmpty() && it != PRIVATE_TAB && it != "recent" }.toSet()
             val folders =
                 if (t == "private") emptyList()
                 else
@@ -2541,7 +2617,8 @@ class Drawer(private val a: MainActivity) {
             }
             else -> {
                 val rowH = if (cells.rowHeight > 0) cells.rowHeight else (104 * a.dp).toInt()
-                val stripH = rowH + grid.paddingTop + grid.paddingBottom
+                val baseBottom = (grid.paddingBottom - privateSectionPad).coerceAtLeast(0)
+                val stripH = rowH + grid.paddingTop + baseBottom
                 content.visibility = View.VISIBLE
                 if (contentLp.height != stripH || contentLp.weight != 0f) {
                     contentLp.height = stripH
@@ -2761,6 +2838,12 @@ class Drawer(private val a: MainActivity) {
             }
         updateBarChrome(lastParsed)
         updateHistoryStrip()
+        // Update the Private Space bottom section and its grid bottom padding BEFORE updateSearchSplit and
+        // updateIndexVisibility measure strip/viewport heights (#149, #331).
+        val sectionShown = privateSectionShown() && !activeSearch && tab == ""
+        privateSection.visibility = if (sectionShown) View.VISIBLE else View.GONE
+        if (sectionShown) buildPrivateSection(entriesOf(PRIVATE_TAB).mapNotNull { (it as? Entry.AppE)?.app })
+        syncPrivateSectionFooter()
         val hasRich = activeSearch && searchPanel.hasRichContent
         updateSearchSplit(activeSearch, entries.isNotEmpty(), hasRich, expandedApps)
         // As Nova: the row sits above the tabs and stays whichever tab is open.
@@ -2798,7 +2881,7 @@ class Drawer(private val a: MainActivity) {
         if (recentEmpty) empty.text = a.getString(R.string.recent_empty)
         empty.visibility = if (recentEmpty || activeSearch && entries.isEmpty() && !hasRich) View.VISIBLE else View.GONE
         // All visible tabs in bar order, including All apps, Work, Recent, Private, and custom tabs (#261, #166, #149).
-        buildTabs(groups, lists.tabOrder, !activeSearch)
+        buildTabs(groups, lists.tabOrder(tab), !activeSearch)
         // Locked, the centred lock takes over; the bar (state, install, lock) is for the open space.
         val locked = a.repo.spaces.privateLocked
         if (!activeSearch && tab == PRIVATE_TAB && locked) ensurePrivateLockedView().visibility = View.VISIBLE
@@ -2807,12 +2890,6 @@ class Drawer(private val a: MainActivity) {
         if (privateBar.visibility == View.VISIBLE) buildPrivateBar()
         workBar.visibility = if (!activeSearch && tab == "work" && lists.workTab) View.VISIBLE else View.GONE
         if (workBar.visibility == View.VISIBLE) buildWorkBar()
-        // The space at the bottom of All apps (#149): its own apps, in the drawer's order, as the private tab lists
-        // them.
-        val sectionShown = privateSectionShown() && !activeSearch && tab == ""
-        privateSection.visibility = if (sectionShown) View.VISIBLE else View.GONE
-        if (sectionShown) buildPrivateSection(entriesOf(PRIVATE_TAB).mapNotNull { (it as? Entry.AppE)?.app })
-        syncPrivateSectionFooter()
         val prefetchStart =
             if (restoreScroll >= 0 && !activeSearch && !forgetScroll) adapter.lead + restoreScroll else 0
         showEntries()
@@ -2938,7 +3015,7 @@ class Drawer(private val a: MainActivity) {
         // The chip and the tick come as the finger lets go, not after the slide: switching fast felt laggy (#97).
         if (landed != null) {
             tab = landed
-            cachedLists?.let { buildTabs(it.groups, it.tabOrder, search.text.isBlank()) }
+            cachedLists?.let { buildTabs(it.groups, it.tabOrder(tab), search.text.isBlank()) }
             root.tick()
         }
         val alive = a.lifetime.token()
@@ -3303,16 +3380,30 @@ class Drawer(private val a: MainActivity) {
             // A shortcut kept in the drawer (#243): cached and resolved off the UI thread so scrolling never blocks on
             // LauncherApps Binder IPC, recycling the IconView across cells.
             is Entry.ShortcutE -> {
-                val scKey = "${a.repo.version}|${drawerShortcutKey(e.item)}"
+                val baseBadge = a.repo.badgeKey(e.item.pkg, e.item.user)
+                val badgeKey =
+                    if (e.item.isShortcut && baseBadge.isNotEmpty()) "$baseBadge/${e.item.shortcutId}" else baseBadge
+                val scKey =
+                    "${a.repo.version}|${a.night}|${drawerShortcutKey(e.item)}|${e.item.icon}|${e.item.nightIcon}"
                 val cached = shortcutFaces[scKey]
                 val v =
                     (recycled as? IconView)
                         ?.takeIf { it.tag == SHORTCUT_VIEW && style === iconStyle }
-                        ?.apply { bind(e.label, cached ?: placeholder, "") }
-                        ?: IconView(a, e.label, cached ?: placeholder, style, badgeStyle, "").apply {
+                        ?.apply { bind(e.label, cached ?: placeholder, badgeKey) }
+                        ?: IconView(a, e.label, cached ?: placeholder, style, badgeStyle, badgeKey).apply {
                             tag = SHORTCUT_VIEW
+                            accessibleActions(
+                                this,
+                                {
+                                    (getTag(R.id.tag_drawer_shortcut_item) as? Item)?.let { item ->
+                                        a.drawerShortcutMenu(this, item)
+                                    }
+                                },
+                            )
                         }
                 v.setTag(R.id.tag_drawer_shortcut_key, scKey)
+                v.setTag(R.id.tag_drawer_shortcut_item, e.item)
+                if (showBadges) a.badges.show(v.image, badgeKey)
                 if (cached == null) {
                     val gen = viewGen
                     val ref = java.lang.ref.WeakReference(v)
@@ -3537,9 +3628,7 @@ class Drawer(private val a: MainActivity) {
                     searcher().recordOpened("query", q, q)
                     searcher().recordOpened("shortcut", drawerShortcutKey(e.item), e.label)
                 }
-                if (!e.item.isShortcut) a.store.countLaunch(drawerShortcutKey(e.item))
-                a.open(e.item, v)
-                if (a.looks.on("closeAfterLaunch")) hide(animate = false)
+                a.openDrawerShortcut(e.item, v)
             }
         }
     }
@@ -3694,7 +3783,7 @@ class Drawer(private val a: MainActivity) {
             val hasLetters = s.size >= 2
             val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
             if (!hasLetters) {
-                if (entries.size <= cols * rows) return
+                if (entries.size <= cols * visibleGridRows()) return
                 val pad = 8 * a.dp
                 val h = 44 * a.dp
                 val y = pad + at * (height - 2 * pad - h).coerceAtLeast(0f)
@@ -3764,7 +3853,7 @@ class Drawer(private val a: MainActivity) {
         override fun onTouchEvent(e: MotionEvent): Boolean {
             val s = adapter.getSections()
             val hasLetters = s.size >= 2
-            if (!hasLetters && entries.size <= cols * rows) return false
+            if (!hasLetters && entries.size <= cols * visibleGridRows()) return false
             // At rest the last column's icons keep their taps (#47): on a dense grid they reach under the strip.
             if (e.actionMasked == MotionEvent.ACTION_DOWN && (!hasLetters || shown < 0.5f) && overIcon(e)) return false
             when (e.actionMasked) {

@@ -95,7 +95,7 @@ fun MainActivity.launch(a: App, v: View?) {
 /**
  * An app or shortcut opened from home or the drawer: the dock follows dockAfterLaunch once home is gone (HomeChrome).
  */
-private fun MainActivity.leftForApp() = chrome.launched()
+internal fun MainActivity.leftForApp() = chrome.launched()
 
 /**
  * ActivityOptions opting in to launching an activity from a PendingIntent / IntentSender while Vulcan is in the
@@ -115,18 +115,19 @@ fun PendingIntent.sendAllowed() {
     if (opts != null && Build.VERSION.SDK_INT >= 34) send(opts) else send()
 }
 
-fun MainActivity.startShortcut(pkg: String, id: String, user: UserHandle, v: View?) {
-    runCatching { launcherApps.startShortcut(pkg, id, bounds(v), launchOptions(v), user) }
-        .onSuccess {
-            // Counted as apps are, for the drawer's suggested shortcuts.
-            store.countLaunch(shortcutCode(pkg, id, repo.serial(user)))
-            leftForApp()
-        }
-        .onFailure {
-            android.util.Log.w("Vulcan", "can't start shortcut $pkg/$id", it)
-            toast(R.string.shortcut_unavailable)
-        }
+fun MainActivity.startShortcut(pkg: String, id: String, user: UserHandle, v: View?): Boolean = runCatching {
+    launcherApps.startShortcut(pkg, id, bounds(v), launchOptions(v), user)
 }
+    .onSuccess {
+        // Counted as apps are, for the drawer's suggested shortcuts.
+        store.countLaunch(shortcutCode(pkg, id, repo.serial(user)))
+        leftForApp()
+    }
+    .onFailure {
+        android.util.Log.w("Vulcan", "can't start shortcut $pkg/$id", it)
+        toast(R.string.shortcut_unavailable)
+    }
+    .isSuccess
 
 fun MainActivity.launchOptions(v: View?): Bundle? =
     when (looks.str("launchAnim")) {
@@ -310,18 +311,25 @@ private fun android.content.Context.saveShortcutIcon(b: android.graphics.Bitmap)
     .getOrNull()
 
 /** Opens a legacy shortcut's "intent:" [code], read again as untrusted (it may come from a backup). */
-fun MainActivity.startLegacyShortcut(code: String) {
+fun MainActivity.startLegacyShortcut(code: String): Boolean {
     val i =
         runCatching { Intent.parseUri(code.removePrefix(LEGACY_INTENT), 0) }.getOrNull()?.let(::untrusted)
-            ?: return toast(R.string.shortcut_unavailable)
+            ?: run {
+                toast(R.string.shortcut_unavailable)
+                return false
+            }
     val target = i.component?.packageName ?: i.`package` ?: i.resolveActivity(packageManager)?.packageName
-    if (target == null || target == packageName) return toast(R.string.shortcut_unavailable)
-    runCatching { startActivity(i) }
+    if (target == null || target == packageName) {
+        toast(R.string.shortcut_unavailable)
+        return false
+    }
+    return runCatching { startActivity(i) }
         .onSuccess { leftForApp() }
         .onFailure {
             android.util.Log.w("Vulcan", "can't start legacy shortcut", it)
             toast(R.string.shortcut_unavailable)
         }
+        .isSuccess
 }
 
 /**
@@ -330,8 +338,13 @@ fun MainActivity.startLegacyShortcut(code: String) {
  * NEW_TASK puts it in a task of its own as a launcher's start is, and an activity its app doesn't share is refused
  * rather than left for Android to refuse.
  */
-fun MainActivity.startIntentUri(code: String) {
-    val uri = intentUriAction(code, packageName) ?: return toast(R.string.intent_uri_invalid)
+fun MainActivity.startIntentUri(code: String): Boolean {
+    val uri =
+        intentUriAction(code, packageName)
+            ?: run {
+                toast(R.string.intent_uri_invalid)
+                return false
+            }
     val i =
         Intent().apply {
             if (uri.action.isNotEmpty()) action = uri.action
@@ -355,8 +368,11 @@ fun MainActivity.startIntentUri(code: String) {
     // getActivityInfo(...).exported: under Android 11+ package visibility without QUERY_ALL_PACKAGES, launcherless
     // third-party apps throw NameNotFoundException there even though startActivity() launches exported activities fine
     // and Android's AMS rejects non-exported activities with SecurityException.
-    if (i.resolveActivity(packageManager)?.packageName == packageName) return toast(R.string.intent_uri_invalid)
-    runCatching { startActivity(i) }
+    if (i.resolveActivity(packageManager)?.packageName == packageName) {
+        toast(R.string.intent_uri_invalid)
+        return false
+    }
+    return runCatching { startActivity(i) }
         .onSuccess {
             if (looks.on("closeAfterLaunch")) drawerOrNull?.hide(animate = false)
             leftForApp()
@@ -365,4 +381,5 @@ fun MainActivity.startIntentUri(code: String) {
             android.util.Log.w("Vulcan", "can't start custom intent uri", it)
             toast(R.string.no_app_handles)
         }
+        .isSuccess
 }

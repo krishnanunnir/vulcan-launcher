@@ -73,6 +73,7 @@ import dev.vulcanlauncher.model.searchHomeFolders
 import dev.vulcanlauncher.model.searchNotes
 import dev.vulcanlauncher.model.takesArgument
 import dev.vulcanlauncher.model.urlLabel
+import dev.vulcanlauncher.model.validateCommandTarget
 import dev.vulcanlauncher.model.webLink
 import dev.vulcanlauncher.model.worldClock
 import dev.vulcanlauncher.showSettings
@@ -1112,8 +1113,8 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
             }
             val icon =
                 if (cmd.kind == CommandKind.ACTIVITY) {
-                    parseActivityTarget(cmd.target)?.first?.let { pkg ->
-                        runCatching { a.packageManager.getApplicationIcon(pkg) }.getOrNull()
+                    parseActivityTarget(cmd.target, a.packageName)?.first?.let { pkg ->
+                        a.repo.apps.values.firstOrNull { it.pkg == pkg }?.let(a.repo::cachedIcon)
                     }
                 } else null
             RichHit.Row(
@@ -1131,16 +1132,24 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
     private fun launchCustomCommand(cmd: SearchCommand, argument: String) {
         when (cmd.kind) {
             CommandKind.URI -> {
-                val uriStr = resolveCommandUri(cmd.target, argument)
+                val uriStr =
+                    validateCommandTarget(CommandKind.URI, resolveCommandUri(cmd.target, argument))
+                        ?: run {
+                            a.toast(R.string.cant_open, cmd.name)
+                            return
+                        }
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uriStr)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                // Refuse URIs that resolve back into Vulcan's own package, matching #295's security boundary.
+                if (intent.resolveActivity(a.packageManager)?.packageName == a.packageName) {
+                    a.toast(R.string.cant_open, cmd.name)
+                    return
+                }
                 recordOpened("command", uriStr, cmd.name)
-                startSafe(
-                    Intent(Intent.ACTION_VIEW, Uri.parse(uriStr)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                    cmd.name,
-                )
+                startSafe(intent, cmd.name)
             }
             CommandKind.ACTIVITY -> {
                 val (pkg, cls) =
-                    parseActivityTarget(cmd.target)
+                    parseActivityTarget(cmd.target, a.packageName)
                         ?: run {
                             a.toast(R.string.cant_open_activity)
                             return

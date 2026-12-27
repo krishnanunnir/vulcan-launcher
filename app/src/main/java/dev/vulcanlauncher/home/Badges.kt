@@ -78,9 +78,11 @@ class Badges(private val a: MainActivity) {
         val distinct = keys.split("|").filterTo(LinkedHashSet()) { it.isNotEmpty() }
         val appKeys = distinct.filterTo(HashSet()) { '/' !in it }
         var count = 0
-        // Every candidate notification, newest first (#277): a newer non-avatar notification must not shadow a chat
-        // notification that carries an avatar, so each is tried in turn until one yields a face.
-        val candidates = ArrayList<StatusBarNotification>()
+        // Every candidate notification paired with its profile-qualified pkgKey, newest first (#277): a newer
+        // non-avatar
+        // notification must not shadow a chat notification that carries an avatar, and work/Private profile faces must
+        // redraw icons keyed as "$pkg#$serial".
+        val candidates = ArrayList<Pair<String, StatusBarNotification>>()
         for (k in distinct) {
             val slash = k.indexOf('/')
             val pkgKey = if (slash >= 0) k.substring(0, slash) else k
@@ -92,45 +94,44 @@ class Badges(private val a: MainActivity) {
             val list = if (shortcutId != null) all.filter { it.notification?.shortcutId == shortcutId } else all
             if (list.isEmpty()) continue
             count += list.sumOf { it.badgeCount() }
-            candidates.addAll(list)
+            for (sbn in list) candidates.add(pkgKey to sbn)
         }
-        candidates.sortByDescending { it.postTime }
+        candidates.sortByDescending { it.second.postTime }
         image.badgeCount = count
         image.badgeIcon =
             if (dynamic) {
                 var face: Drawable? = null
-                var toLoad: StatusBarNotification? = null
+                var toLoad: Pair<String, StatusBarNotification>? = null
                 val limit = minOf(candidates.size, MAX_FACE_CANDIDATES)
                 for (i in 0 until limit) {
-                    val n = candidates[i]
-                    val fk = faceKey(n)
+                    val pair = candidates[i]
+                    val fk = faceKey(pair.second)
                     val cached = icons[fk]
                     if (cached != null) {
                         face = cached
                         break
                     }
                     if (fk in noFace) continue
-                    if (toLoad == null && fk !in loading) toLoad = n
+                    if (toLoad == null && fk !in loading) toLoad = pair
                 }
-                if (face == null && toLoad != null) loadFaceAsync(toLoad)
+                if (face == null && toLoad != null) loadFaceAsync(toLoad.second, toLoad.first)
                 face
             } else null
     }
 
     /** Loads [sbn]'s badge face off the UI thread so drawer scroll and badge updates never block on IPC or decode. */
-    private fun loadFaceAsync(sbn: StatusBarNotification) {
+    private fun loadFaceAsync(sbn: StatusBarNotification, pkgKey: String) {
         val fk = faceKey(sbn)
         if (!loading.add(fk)) return
         val gen = loadGen
         val alive = a.lifetime.token()
-        val pkg = sbn.packageName
         faceLoader.execute {
             val loaded = runCatching { face(sbn) }.getOrNull()
             a.later {
                 if (!alive() || gen != loadGen) return@later
                 loading.remove(fk)
                 if (loaded != null) icons[fk] = loaded else noFace += fk
-                val touched = setOf(pkg)
+                val touched = setOf(pkgKey)
                 update(touched)
                 a.drawerOrNull?.refreshBadges()
             }

@@ -932,7 +932,7 @@ private fun SettingsActivity.showCommandEditor(
     dialog.setOnShowListener {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val name = nameField.text.toString().trim()
-            val target = validateCommandTarget(kind, targetField.text.toString())
+            val target = validateCommandTarget(kind, targetField.text.toString(), packageName)
             if (name.isEmpty() || target == null) {
                 toast(R.string.search_command_invalid)
                 return@setOnClickListener
@@ -954,7 +954,7 @@ private fun SettingsActivity.showCommandEditor(
         }
         if (existing == null) {
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                val target = validateCommandTarget(kind, targetField.text.toString())
+                val target = validateCommandTarget(kind, targetField.text.toString(), packageName)
                 if (target == null) {
                     toast(R.string.search_command_invalid)
                     return@setOnClickListener
@@ -965,10 +965,14 @@ private fun SettingsActivity.showCommandEditor(
                             Intent(Intent.ACTION_VIEW, Uri.parse(resolveCommandUri(target, "test")))
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         CommandKind.ACTIVITY -> {
-                            val (pkg, cls) = parseActivityTarget(target) ?: return@setOnClickListener
+                            val (pkg, cls) = parseActivityTarget(target, packageName) ?: return@setOnClickListener
                             Intent().setComponent(ComponentName(pkg, cls)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         }
                     }
+                if (intent.resolveActivity(packageManager)?.packageName == packageName) {
+                    toast(R.string.search_command_invalid)
+                    return@setOnClickListener
+                }
                 runCatching { startActivity(intent) }.onFailure { toast(R.string.no_app_handles) }
             }
         }

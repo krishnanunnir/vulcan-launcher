@@ -1,13 +1,17 @@
 package dev.vulcanlauncher.home
 
+import android.content.Intent
 import android.view.View
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.model.Item
+import dev.vulcanlauncher.model.LEGACY_INTENT
+import dev.vulcanlauncher.model.URI_ACTION
 import dev.vulcanlauncher.model.actionName
 import dev.vulcanlauncher.model.drawerShortcutKey
 import dev.vulcanlauncher.model.isDrawerShortcut
+import dev.vulcanlauncher.model.urlAction
 import dev.vulcanlauncher.model.withDrawerShortcut
 import dev.vulcanlauncher.model.withoutDrawerShortcut
 import dev.vulcanlauncher.settings.editItem
@@ -62,6 +66,34 @@ fun MainActivity.editDrawerShortcut(item: Item) =
             drawerOrNull?.invalidate()
         },
     )
+
+/**
+ * Launches a drawer shortcut, counting non-pinned links and closing the drawer only when the launch succeeds (#243).
+ */
+fun MainActivity.openDrawerShortcut(item: Item, v: View?) {
+    val ok =
+        when {
+            item.isShortcut -> startShortcut(item.pkg, item.shortcutId, repo.userOf(item.user), v)
+            item.action.startsWith(URI_ACTION) -> startIntentUri(item.action)
+            item.action.startsWith(LEGACY_INTENT) -> startLegacyShortcut(item.action)
+            item.action.startsWith("url:") ->
+                urlAction(item.action)?.let { url ->
+                    runCatching {
+                        startActivity(
+                            Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                        .onSuccess { leftForApp() }
+                        .onFailure { toast(R.string.no_app_handles) }
+                        .isSuccess
+                } ?: false
+            else -> false
+        }
+    if (!ok) return
+    if (!item.isShortcut) store.countLaunch(drawerShortcutKey(item))
+    if (looks.on("closeAfterLaunch")) drawerOrNull?.hide(animate = false)
+}
 
 /** The long-press menu of a drawer shortcut: Edit, Add to home (when unlocked), Remove (#243). */
 fun MainActivity.drawerShortcutMenu(anchor: View, item: Item) {

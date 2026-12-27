@@ -54,16 +54,22 @@ internal fun MainActivity.buildPagesBox(search: String, labelHeight: Int): HomeP
                                 MotionEvent.ACTION_MOVE -> {
                                     if (kotlin.math.hypot(e.x - downX, e.y - downY) > slop) moved = true
                                 }
-                                MotionEvent.ACTION_UP -> {
-                                    if (!moved && indicator.count > 1) {
-                                        val target = indicator.pageAt(e.x)
-                                        if (target in 0 until pages.size && target != workspace.current) {
-                                            workspace.snapTo(target)
-                                        }
-                                    }
+                            }
+                            val handled = toPages.onTouch(v, e)
+                            if (
+                                e.actionMasked == MotionEvent.ACTION_UP &&
+                                    !moved &&
+                                    indicator.count > 1 &&
+                                    indicator.alpha > 0f &&
+                                    indicator.fade > 0f &&
+                                    workspace.onPageTap == null
+                            ) {
+                                val target = indicator.pageAt(e.x)
+                                if (target in 0 until pages.size && target != workspace.current) {
+                                    workspace.snapTo(target)
                                 }
                             }
-                            toPages.onTouch(v, e)
+                            handled
                         }
                     },
                     LinearLayout.LayoutParams(-1, (14 * dp).toInt()),

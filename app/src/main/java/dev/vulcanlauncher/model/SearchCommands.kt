@@ -33,16 +33,17 @@ data class SearchCommand(
 /** Ranked match of [command] against a user search query, with optional extracted [argument] for `%s` templates. */
 data class CommandMatch(val command: SearchCommand, val argument: String, val score: Int)
 
-private val BLOCKED_SCHEMES = setOf("javascript", "file", "content", "data", "intent", "blob", "about")
+private val BLOCKED_SCHEMES = setOf("javascript", "file", "content", "data", "intent", "android-app", "blob", "about")
 private val URI_SCHEME_RE = Regex("^([a-zA-Z][a-zA-Z0-9+.-]*):(.*)$")
 private val PKG_RE = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$")
 private val CLS_RE = Regex("^\\.?[a-zA-Z_][a-zA-Z0-9_.$]*$")
 
 /**
- * Validates and normalizes a command [target] for [kind]. Returns null if the target is malformed or uses a blocked
- * scheme (`javascript:`, `file:`, `content:`, `data:`, `intent:`).
+ * Validates and normalizes a command [target] for [kind]. Returns null if the target is malformed, uses a blocked
+ * scheme (`javascript:`, `file:`, `content:`, `data:`, `intent:`, `android-app:`, `blob:`, `about:`), or targets
+ * [selfPackage] directly.
  */
-fun validateCommandTarget(kind: CommandKind, raw: String): String? {
+fun validateCommandTarget(kind: CommandKind, raw: String, selfPackage: String = ""): String? {
     val trimmed = raw.trim()
     if (trimmed.isEmpty() || trimmed.length > 512) return null
     if (trimmed.any { it.isISOControl() }) return null
@@ -61,6 +62,7 @@ fun validateCommandTarget(kind: CommandKind, raw: String): String? {
             val pkg = trimmed.substring(0, slash)
             val rawCls = trimmed.substring(slash + 1)
             if (!PKG_RE.matches(pkg) || !CLS_RE.matches(rawCls)) return null
+            if (selfPackage.isNotEmpty() && pkg == selfPackage) return null
             val cls = if (rawCls.startsWith(".")) "$pkg$rawCls" else rawCls
             "$pkg/$cls"
         }
@@ -68,8 +70,8 @@ fun validateCommandTarget(kind: CommandKind, raw: String): String? {
 }
 
 /** Splits a validated `pkg/cls` activity target into `(packageName, className)`, or null if invalid. */
-fun parseActivityTarget(target: String): Pair<String, String>? {
-    val clean = validateCommandTarget(CommandKind.ACTIVITY, target) ?: return null
+fun parseActivityTarget(target: String, selfPackage: String = ""): Pair<String, String>? {
+    val clean = validateCommandTarget(CommandKind.ACTIVITY, target, selfPackage) ?: return null
     val slash = clean.indexOf('/')
     return clean.substring(0, slash) to clean.substring(slash + 1)
 }

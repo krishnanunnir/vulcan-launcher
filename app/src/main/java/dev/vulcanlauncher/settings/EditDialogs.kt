@@ -558,24 +558,26 @@ fun MainActivity.pickIcon(
                 .apply { setPadding(hPad, paddingTop, hPad, paddingBottom) },
         )
     }
+    val dismissed = java.util.concurrent.atomic.AtomicBoolean(false)
     dlg =
         sheet()
             .setTitle(R.string.icon)
             .setView(ScrollView(this).apply { addView(content) })
             .setNegativeButton(R.string.cancel, null)
+            .setOnDismissListener { dismissed.set(true) }
             .show()
     val alive = lifetime.token()
     val (targetPkg, targetCls) = appComponent
     packMatchLoader.execute {
         val matches = ArrayList<Triple<String, String, Drawable>>()
         for ((packPkg, packName) in packs) {
-            if (!alive()) return@execute
+            if (!alive() || dismissed.get()) return@execute
             val pack = loadIconPack(applicationContext, packPkg, cache = false) ?: continue
             val drawableName = pack.matchDrawable(targetPkg, targetCls) ?: continue
             val icon = icons.previewPackIcon(pack, drawableName) ?: continue
             matches += Triple(packName, "pack:$packPkg:$drawableName", icon)
         }
-        if (matches.isEmpty() || !alive()) return@execute
+        if (matches.isEmpty() || !alive() || dismissed.get()) return@execute
         later {
             if (!alive() || !dlg.isShowing) return@later
             val tileW = (72 * dp).toInt()

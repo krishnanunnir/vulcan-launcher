@@ -871,19 +871,21 @@ class AppRepo(
                 },
             )
         fun applyGrey(d: Drawable) = if (grey) greyed(d) else d
-        icons.custom(custom)?.let {
-            return applyGrey(it)
-        }
+        synchronized(this) { icons }
+            .custom(custom)
+            ?.let {
+                return applyGrey(it)
+            }
         val key = "${item.user}/${item.pkg}/${item.shortcutId}"
         val live = s?.let {
             runCatching { launcherApps.getShortcutIconDrawable(it, resources.displayMetrics.densityDpi) }.getOrNull()
         }
         if (live != null) {
-            live.constantState?.let { shortcutFaces[key] = it } ?: return applyGrey(live)
+            live.constantState?.let { synchronized(this) { shortcutFaces[key] = it } } ?: return applyGrey(live)
         }
         // Not seen since Vulcan started (#103): its app's icon, as Launcher3 shows it, not Android's generic one.
         val d =
-            shortcutFaces[key]?.newDrawable(resources)
+            synchronized(this) { shortcutFaces[key] }?.newDrawable(resources)
                 ?: return apps.values.firstOrNull { it.pkg == item.pkg && it.info.user == u }?.let(::icon)
         return if (grey) greyed(d) else d
     }

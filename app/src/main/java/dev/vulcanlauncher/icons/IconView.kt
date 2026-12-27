@@ -215,15 +215,17 @@ internal const val ICON_GREY_ALPHA = 140
 
 /**
  * The faces [markGreyedFace] marked, so [IconImage] greys the profile badge drawn over one too (#337). Weak keys: an
- * entry lives exactly as long as its face does. UI thread only.
+ * entry lives exactly as long as its face does. Synchronized for off-thread shortcut face loaders (#243).
  */
 private val greyedFaceMarks = java.util.WeakHashMap<Drawable, Boolean>()
 
 /** [d], a desaturated and faded copy of an icon, marked so the profile badge drawn over it greys with it (#337). */
-internal fun markGreyedFace(d: Drawable): Drawable = d.also { greyedFaceMarks[it] = true }
+internal fun markGreyedFace(d: Drawable): Drawable = d.also {
+    synchronized(greyedFaceMarks) { greyedFaceMarks[it] = true }
+}
 
-/** Whether [d] is a greyed face: a paused space's or a suspended app's icon (#73, #205). UI thread only. */
-internal fun isGreyedFace(d: Drawable): Boolean = greyedFaceMarks.containsKey(d)
+/** Whether [d] is a greyed face: a paused space's or a suspended app's icon (#73, #205). */
+internal fun isGreyedFace(d: Drawable): Boolean = synchronized(greyedFaceMarks) { greyedFaceMarks.containsKey(d) }
 
 /** The icon drawn with an optional drop shadow and notification badge. */
 class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, val badgeStyle: BadgeStyle) :

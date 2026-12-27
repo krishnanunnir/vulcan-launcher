@@ -432,6 +432,9 @@
                 "torch",
                 "locklayout",
                 "work",
+                "private",
+                "homemenu",
+                "homesettings",
                 "folder",
                 "first"
               ]
@@ -446,6 +449,14 @@
             },
             {
               "pattern": "^shortcut:[^/]+/.+/\\d+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^url:https?://\\S+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^uri:\\S+$",
               "type": "string"
             }
           ],
@@ -487,6 +498,9 @@
                 "torch",
                 "locklayout",
                 "work",
+                "private",
+                "homemenu",
+                "homesettings",
                 "folder"
               ]
             },
@@ -500,6 +514,14 @@
             },
             {
               "pattern": "^shortcut:[^/]+/.+/\\d+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^url:https?://\\S+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^uri:\\S+$",
               "type": "string"
             }
           ],

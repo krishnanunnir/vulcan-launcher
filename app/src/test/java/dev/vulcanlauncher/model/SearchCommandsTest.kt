@@ -16,18 +16,27 @@ class SearchCommandsTest {
         assertNull(validateCommandTarget(CommandKind.URI, "file:///etc/passwd"))
         assertNull(validateCommandTarget(CommandKind.URI, "content://contacts/people"))
         assertNull(validateCommandTarget(CommandKind.URI, "intent://scan/#Intent;end"))
+        assertNull(validateCommandTarget(CommandKind.URI, "android-app://dev.vulcanlauncher"))
         assertNull(validateCommandTarget(CommandKind.URI, "no-scheme-here"))
         assertNull(validateCommandTarget(CommandKind.URI, "https://example.com/has space"))
 
-        // Activity targets resolve short dot notation cleanly
+        // Activity targets resolve short dot notation cleanly and refuse self-package targets
         assertEquals(
             "com.android.settings/com.android.settings.Settings\$WifiSettingsActivity",
-            validateCommandTarget(CommandKind.ACTIVITY, "com.android.settings/.Settings\$WifiSettingsActivity"),
+            validateCommandTarget(
+                CommandKind.ACTIVITY,
+                "com.android.settings/.Settings\$WifiSettingsActivity",
+                "dev.vulcanlauncher",
+            ),
         )
         assertEquals(
             "com.example.app" to "com.example.app.DeepActivity",
-            parseActivityTarget("com.example.app/.DeepActivity"),
+            parseActivityTarget("com.example.app/.DeepActivity", "dev.vulcanlauncher"),
         )
+        assertNull(
+            validateCommandTarget(CommandKind.ACTIVITY, "dev.vulcanlauncher/.SettingsActivity", "dev.vulcanlauncher"),
+        )
+        assertNull(parseActivityTarget("dev.vulcanlauncher/.SettingsActivity", "dev.vulcanlauncher"))
         assertNull(validateCommandTarget(CommandKind.ACTIVITY, "badpkg/Act"))
         assertNull(validateCommandTarget(CommandKind.ACTIVITY, "com.example.app/"))
         assertNull(validateCommandTarget(CommandKind.ACTIVITY, "com.example.app/a/b"))
