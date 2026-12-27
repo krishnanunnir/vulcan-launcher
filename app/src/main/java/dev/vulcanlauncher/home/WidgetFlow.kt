@@ -95,6 +95,7 @@ class WidgetFlow(private val a: MainActivity) {
             buildSet {
                 for (item in a.items) addAll(item.widgetIds)
                 for (card in a.nowCards()) addAll(card.widgetIds)
+                addAll(a.nowWidgetDraftIds())
                 if (searchBarWidgetId > 0) add(searchBarWidgetId)
             },
         )
@@ -405,6 +406,7 @@ class WidgetFlow(private val a: MainActivity) {
         a.items.forEach { addAll(it.widgetIds) }
         a.store.load(a.sub).items.forEach { addAll(it.widgetIds) }
         a.nowCards().forEach { addAll(it.widgetIds) }
+        addAll(a.nowWidgetDraftIds())
         addAll(undoWidgetIds)
         addAll(PinActivity.binding)
         setup?.id?.let(::add)
@@ -942,6 +944,11 @@ class WidgetFlow(private val a: MainActivity) {
                     a.refreshWelcome()
                 }
         when {
+            // Given up long after: the Now editor doesn't pop open again for it.
+            end == HandOffEnd.EXPIRED && s.target == WidgetTarget.NOW -> {
+                dropWidget(s.id)
+                a.dropStaleNowDraft()
+            }
             end == HandOffEnd.EXPIRED -> cancelWidget(s)
             h.code == REQ_BIND -> if (end == HandOffEnd.DELIVERED) configureWidget(s) else cancelWidget(s)
             end == HandOffEnd.CANCELLED -> if (s.slot != null) skipWidget(s) else cancelWidget(s)
@@ -983,6 +990,7 @@ class WidgetFlow(private val a: MainActivity) {
         when (s.target) {
             WidgetTarget.NOW -> {
                 setup = null
+                if (a.addToNowDraft(id)) return
                 a.saveNowCards(a.nowCards() + Item(0, 0, 0, widgetId = id))
                 if (a.overlay?.kind == OverlayKind.NOW) a.reopenNow()
                 return
@@ -1055,6 +1063,7 @@ class WidgetFlow(private val a: MainActivity) {
 
     private fun cancelWidget(s: WidgetSetup) {
         dropWidget(s.id)
+        if (s.target == WidgetTarget.NOW) return a.resumeNowDraft()
         a.store.edit { data.remove(RESTORING_WIDGETS) }
         a.refreshWelcome()
     }

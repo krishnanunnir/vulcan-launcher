@@ -2,8 +2,8 @@ package dev.vulcanlauncher.home
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
-import android.content.ContentUris
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.GradientDrawable
@@ -11,8 +11,8 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.net.Uri
 import android.os.Build
-import android.provider.CalendarContract
 import android.provider.ContactsContract
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -31,6 +31,7 @@ import dev.vulcanlauncher.drawer.EASE
 import dev.vulcanlauncher.icons.IconStyle
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.model.Item
+import dev.vulcanlauncher.model.NOW
 import dev.vulcanlauncher.model.Surface
 import dev.vulcanlauncher.model.itemsFromJson
 import dev.vulcanlauncher.model.itemsToJson
@@ -38,23 +39,29 @@ import dev.vulcanlauncher.settings.Reorder
 import dev.vulcanlauncher.settings.appSwitches
 import dev.vulcanlauncher.settings.askName
 import dev.vulcanlauncher.settings.moveItem
+import dev.vulcanlauncher.settings.sheetToggle
+import dev.vulcanlauncher.showSettings
 import dev.vulcanlauncher.ui.Palette
 import dev.vulcanlauncher.ui.colorKey
 import dev.vulcanlauncher.ui.holdBuzz
+import dev.vulcanlauncher.ui.housingFace
 import dev.vulcanlauncher.ui.iconButton
+import dev.vulcanlauncher.ui.legend
+import dev.vulcanlauncher.ui.listItem
+import dev.vulcanlauncher.ui.onColor
 import dev.vulcanlauncher.ui.onHold
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
+import dev.vulcanlauncher.ui.snackbar
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
-import dev.vulcanlauncher.ui.tonalButton
-import java.text.SimpleDateFormat
-import java.util.Date
+import dev.vulcanlauncher.ui.tick
+import dev.vulcanlauncher.ui.well
 import java.util.Locale
 import kotlin.math.roundToInt
 
-// The Now page: feed cards that work offline (date, media controls, calendar, contacts, frequent apps).
-// Weather, news and Google Discover need the network and aren't here.
+// The Now page: a calm, offline briefing surface (date/clock, 7-day agenda, active media, notes & bookmarks,
+// Android widgets, and optional apps/contacts). No fixed bottom chrome; no network access.
 
 private val nowWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
 
@@ -67,10 +74,10 @@ fun VulcanActivity.granted(permission: String) = checkSelfPermission(permission)
 internal fun datePattern(skeleton: String) =
     android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), skeleton)
 
-/** The Now page's cards, in their default order. The date and time always lead, above them. */
+/** The Now page's built-in sections, in their default order. The date/clock header always leads above them. */
 val NOW_CARDS = listOf("media", "calendar", "contacts", "notes", "apps")
 
-/** data key: hides the Now page's Notes & bookmarks card when "on". */
+/** data key: hides the Now page's Notes & bookmarks section when "on". */
 const val NOW_NOTES_HIDDEN = "nowNotesHidden"
 
 /**
@@ -86,22 +93,22 @@ const val NOW_CUSTOM = "nowCustom"
 /** [Item.action] of the search bar card in [NOW_CUSTOM], and its id in the card order: there's only ever one. */
 const val NOW_SEARCH = "search"
 
-/** data key: the media card shows one line ("on"). */
+/** data key: the media deck shows one line ("on"). */
 const val NOW_MEDIA_COMPACT = "nowMediaCompact"
 
-/** data key: apps whose media the media card doesn't show, as "pkg,pkg". */
+/** data key: apps whose media the media deck doesn't show, as "pkg,pkg". */
 const val NOW_MEDIA_HIDDEN = "nowMediaHidden"
 
-/** data key: apps pinned to the front of the Frequently used card, as "key,key" in their order. */
+/** data key: apps pinned to the front of the Frequently used row, as "key,key" in their order. */
 const val NOW_PINNED = "nowPinned"
 
-/** How many apps the Frequently used card holds, pinned ones included. */
+/** How many apps the Frequently used row holds, pinned ones included. */
 const val NOW_APPS_MAX = 8
 
 /** A comma list as data keys keep them. */
 fun csv(s: String?) = s.orEmpty().split(',').filter { it.isNotEmpty() }
 
-/** The Frequently used card: the [pinned] apps first in their order, then the most used of [frequent], [max] in all. */
+/** The Frequently used row: the [pinned] apps first in their order, then the most used of [frequent], [max] in all. */
 fun <T> nowApps(pinned: List<T>, frequent: List<T>, max: Int = NOW_APPS_MAX) = (pinned + frequent).distinct().take(max)
 
 /** [list] with [key] moved [by] places (-1 left, 1 right); as it was when that's past an end. */
@@ -146,67 +153,44 @@ const val NOW_CARD_MIN = 48
 /** The greatest height of a widget card, in dp, so dragging can't produce runaway cards. */
 const val NOW_CARD_MAX = 960
 
-/** The steps of a widget card [dp] tall: the nearest, clamped to [minDp]..[maxDp]. */
-fun nowCardSteps(dp: Float, minDp: Int, maxDp: Int = NOW_CARD_MAX) =
-    (dp / NOW_CARD_STEP)
-        .roundToInt()
-        .coerceIn((minDp + NOW_CARD_STEP - 1) / NOW_CARD_STEP, maxOf(minDp, maxDp) / NOW_CARD_STEP)
-
-/**
- * Adds a card of apps picked from a list, of a widget (through the widget picker, see placeWidget), or the search bar
- * (once).
- */
-fun MainActivity.addNowCard() {
-    val search = nowCards().none { it.action == NOW_SEARCH }
-    val hiddenNotes =
-        store.data.getString(NOW_NOTES_HIDDEN, null) == "on" &&
-            (store.notes().isNotEmpty() || store.bookmarks().isNotEmpty())
-    val choices = buildList {
-        add("apps" to R.string.now_card_apps)
-        add("widget" to R.string.now_card_widget)
-        if (search) add("search" to R.string.sec_search_bar)
-        if (hiddenNotes) add("notes" to R.string.now_notes_bookmarks)
-    }
-    sheet()
-        .setTitle(R.string.now_add_card)
-        .setItems(choices.map { getString(it.second) }.toTypedArray()) { _, which ->
-            when (choices[which].first) {
-                "widget" -> {
-                    widgetFlow.pickWidget(toNow = true)
-                    return@setItems
+/** Adds a custom app row card picked from the installed apps list. */
+private fun MainActivity.addNowAppRowCard() {
+    askName(getString(R.string.now_card_apps)) { name ->
+        appSwitches(name, emptyList()) { keys ->
+            val picked =
+                keys.mapNotNull(repo.apps::get).map {
+                    Item(0, 0, 0, pkg = it.pkg, cls = it.cls, user = it.serial)
                 }
-                // Under the clock, where Nova's sits; it moves as any card.
-                "search" -> {
-                    val order = nowOrder(store.data.getString(NOW_ORDER, null), nowCards().map(::nowCardId))
-                    saveNowCards(nowCards() + Item(0, 0, 0, action = NOW_SEARCH))
-                    store.edit { data.putString(NOW_ORDER, (listOf(NOW_SEARCH) + order).joinToString(",")) }
-                    reopenNow()
-                    return@setItems
-                }
-                "notes" -> {
-                    store.edit { data.remove(NOW_NOTES_HIDDEN) }
-                    reopenNow()
-                    return@setItems
-                }
-            }
-            // As Nova's new drawer tab: name it, then tick its apps in the same list (icons, search) drawer groups use.
-            askName(getString(R.string.now_card_apps)) { name ->
-                appSwitches(name, emptyList()) { keys ->
-                    val picked =
-                        keys.mapNotNull(repo.apps::get).map {
-                            Item(0, 0, 0, pkg = it.pkg, cls = it.cls, user = it.serial)
-                        }
-                    val card = Item(0, 0, 0, children = picked, label = name)
-                    // A card is named by its apps (nowCardId): a second one of the same apps would show once and be
-                    // removed twice.
-                    if (picked.isNotEmpty() && nowCards().none { nowCardId(it) == nowCardId(card) }) {
-                        saveNowCards(nowCards() + card)
-                        reopenNow()
-                    }
-                }
+            val card = Item(0, 0, 0, children = picked, label = name)
+            if (picked.isNotEmpty() && nowCards().none { nowCardId(it) == nowCardId(card) }) {
+                saveNowCards(nowCards() + card)
+                reopenNow()
             }
         }
-        .show()
+    }
+}
+
+/** Prompts for a quick note, unhides Notes & bookmarks if hidden, and refreshes Now. */
+private fun MainActivity.addNowQuickNote() {
+    askName(getString(R.string.now_add_note)) { bodyText ->
+        val trimmed = bodyText.trim()
+        if (trimmed.isNotEmpty()) {
+            val next =
+                listOf(
+                    dev.vulcanlauncher.model.NoteItem(
+                        id = "n-${System.currentTimeMillis()}",
+                        title = trimmed.take(40),
+                        body = trimmed,
+                        updatedAt = System.currentTimeMillis(),
+                    ),
+                ) + store.notes()
+            store.saveNotes(next)
+            if (store.data.getString(NOW_NOTES_HIDDEN, null) == "on") {
+                store.edit { data.remove(NOW_NOTES_HIDDEN) }
+            }
+            reopenNow()
+        }
+    }
 }
 
 /**
@@ -234,15 +218,17 @@ fun nowStillFresh(builtAt: Long, builtVersion: Long, now: Long, version: Long) =
     builtVersion == version && now - builtAt < NOW_FRESH_MS
 
 /**
- * Builds the Now page ahead, once home has been quiet for a moment, so the swipe that opens it only slides it in. Built
- * inside that swipe's first touch event, its widget, calendar, contacts and media calls took 12–21 ms: dropped frames.
- * Called when home resumes, after the page closes and when notifications (media) change; each call starts over. Home
- * keeps one, as `nowAhead`.
+ * Builds the Now page ahead, once home has been quiet for a moment, so the swipe that opens it only slides it in. Also
+ * holds the active [widgetDraft] while the inline widget editor is open (keeping feature state out of MainActivity).
  */
 class NowAhead(private val a: MainActivity) {
     /** The page built ahead, when, and from which model [dev.vulcanlauncher.model.AppRepo.version]. */
     private var ready: Triple<Long, Long, NowPanel>? = null
     private var scheduled = false
+
+    /** Unsaved widget-editor session while [editNowWidgets] is active. */
+    internal var widgetDraft: NowWidgetDraft? = null
+
     private val builder = Runnable {
         scheduled = false
         build()
@@ -251,8 +237,7 @@ class NowAhead(private val a: MainActivity) {
     private fun scheduleBuild() {
         ready?.third?.clearWidgetListeners()
         ready = null
-        if (a.resumed && a.looks.on("nowPage") && a.looks.str("g_swipeRight") == "now") {
-            // Do not cancel/re-post an already pending build: notification bursts would otherwise starve prebuilding.
+        if (a.resumed && a.looks.on("nowPage") && a.looks.str("g_swipeRight") == "now" && widgetDraft == null) {
             if (!scheduled) {
                 scheduled = true
                 a.root.postDelayed(builder, 800)
@@ -275,9 +260,16 @@ class NowAhead(private val a: MainActivity) {
         a.root.removeCallbacks(builder)
     }
 
-    /** [prepare]'s delayed build; not while the page is open (a widget's frame can only be in one page). */
+    /** [prepare]'s delayed build; not while the page or widget editor is open. */
     private fun build() {
-        if (a.overlay?.kind == OverlayKind.NOW || a.isFinishing || a.isDestroyed || !a.looks.on("nowPage")) return
+        if (
+            a.overlay?.kind == OverlayKind.NOW ||
+                widgetDraft != null ||
+                a.isFinishing ||
+                a.isDestroyed ||
+                !a.looks.on("nowPage")
+        )
+            return
         val version = a.repo.version
         ready = Triple(android.os.SystemClock.uptimeMillis(), version, a.buildNow())
     }
@@ -296,7 +288,7 @@ class NowAhead(private val a: MainActivity) {
 
 /**
  * Resolves the Now page's background fill (#168). An explicit `#AARRGGBB` custom Now colour keeps its alpha so the
- * wallpaper can show behind the cards; an opaque `#RRGGBB` or theme default stays 96% opaque (`0xF5`).
+ * wallpaper can show behind the sections; an opaque `#RRGGBB` or theme default stays 96% opaque (`0xF5`).
  */
 fun resolveNowBackground(rawHex: String?, themeSurface: Int, parse: (String) -> Int?): Int {
     val trimmed = rawHex?.trim().orEmpty()
@@ -309,11 +301,27 @@ fun resolveNowBackground(rawHex: String?, themeSurface: Int, parse: (String) -> 
     return (themeSurface and 0xFFFFFF) or 0xF5000000.toInt()
 }
 
+/** The Now page's fill, its widget editor's too. */
+internal fun MainActivity.nowBackground(m3: Palette) =
+    resolveNowBackground(looks.raw(colorKey("now", darkPanels)), m3.surface) {
+        runCatching { android.graphics.Color.parseColor(it) }.getOrNull()
+    }
+
+internal fun MainActivity.nowWidgetLabel(info: AppWidgetProviderInfo) = runCatching {
+    info.loadLabel(packageManager)?.toString()
+}
+    .getOrNull()
+    .orEmpty()
+    .ifEmpty { info.provider.className.substringAfterLast('.') }
+
+/** True when the widget's own setup screen can be opened again. */
+internal fun reconfigurable(info: AppWidgetProviderInfo) =
+    info.configure != null &&
+        (Build.VERSION.SDK_INT < 28 || info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0)
+
 fun MainActivity.showNow(slide: Boolean = true) {
     drawerOrNull?.hide(animate = false)
     val panel = nowAhead.take() ?: buildNow()
-    // No depth blur: home fades out behind the nearly opaque page anyway (NowPanel.progress).
-    // Back slides it out the way it came.
     showOverlay(
         Overlay(OverlayKind.NOW, panel, exit = { done -> panel.exitOut(done) }) {
             panel.clearWidgetListeners()
@@ -321,46 +329,270 @@ fun MainActivity.showNow(slide: Boolean = true) {
             nowAhead.prepare()
         },
     )
-    // Slides in from the left, the way the swipe right that opened it points; a live pull (pullNow) moves it itself.
     panel.progress = 0f
     if (slide) panel.settle(true)
+}
+
+/** Removes a custom Now card or widget, offering Undo for widgets before freeing the widget ID. */
+private fun MainActivity.removeNowCardWithUndo(c: Item, label: String) {
+    saveNowCards(nowCards().filter { nowCardId(it) != nowCardId(c) })
+    reopenNow()
+    if (!c.isWidget) return
+    val id = c.widgetId
+    if (!looks.on("undoBar")) {
+        widgetFlow.dropWidget(id)
+        return
+    }
+    widgetFlow.undoWidgetIds += id
+    snackbar(
+        getString(R.string.now_widget_removed, label),
+        onTimeout = {
+            widgetFlow.undoWidgetIds -= id
+            if (nowCards().none { it.isWidget && it.widgetId == id }) widgetFlow.dropWidget(id)
+        },
+    ) {
+        widgetFlow.undoWidgetIds -= id
+        saveNowCards(nowCards() + c) // its place in the order stayed
+        if (overlay?.kind == OverlayKind.NOW) reopenNow()
+    }
+}
+
+/**
+ * Unified Customize sheet opened from Now's header `Customize` key or the first-visit `Choose what to show` button.
+ * Lets users toggle built-in sections, launch inline widget editing, add a widget/note/app row, or jump to Now
+ * Settings.
+ */
+private fun MainActivity.showNowCustomizeSheet(m3: Palette) {
+    val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    val pad = (16 * dp).roundToInt()
+    val hPad = pad
+    var dlg: android.app.AlertDialog? = null
+
+    fun sectionLabel(title: String) =
+        legend(title, 11.5f, m3.onSurfaceVariant).apply {
+            setPaddingRelative(hPad, (14 * dp).roundToInt(), hPad, (4 * dp).roundToInt())
+        }
+
+    fun hasNotificationAccess(): Boolean = runCatching {
+        getSystemService(MediaSessionManager::class.java)
+            .getActiveSessions(ComponentName(this, BadgeService::class.java))
+        true
+    }
+        .getOrDefault(false)
+
+    content.addView(sectionLabel(getString(R.string.now_sections_heading)))
+
+    // Agenda
+    content.addView(
+        sheetToggle(
+            title = getString(R.string.set_nowCalendar),
+            summary =
+                if (looks.on("nowCalendar") && !granted(Manifest.permission.READ_CALENDAR))
+                    getString(R.string.now_agenda_summary_perm)
+                else null,
+            checked = looks.on("nowCalendar"),
+        ) { on ->
+            looks["nowCalendar"] = if (on) "on" else "off"
+            if (on && !granted(Manifest.permission.READ_CALENDAR)) {
+                dlg?.dismiss()
+                requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), REQ_PERMISSION)
+            } else reopenNow()
+        },
+    )
+
+    // Clock & date
+    content.addView(
+        sheetToggle(
+            title = getString(R.string.set_nowClock),
+            summary = getString(R.string.now_clock_date_summary),
+            checked = looks.on("nowClock"),
+        ) { on ->
+            looks["nowClock"] = if (on) "on" else "off"
+            reopenNow()
+        },
+    )
+
+    // Media controls
+    content.addView(
+        sheetToggle(
+            title = getString(R.string.set_nowMedia),
+            summary =
+                if (looks.on("nowMedia") && !hasNotificationAccess()) getString(R.string.now_media_perm_missing)
+                else null,
+            checked = looks.on("nowMedia"),
+        ) { on ->
+            looks["nowMedia"] = if (on) "on" else "off"
+            if (on && !hasNotificationAccess()) {
+                dlg?.dismiss()
+                runCatching { startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+            } else reopenNow()
+        },
+    )
+
+    // Notes & bookmarks
+    val notesOn = store.data.getString(NOW_NOTES_HIDDEN, null) != "on"
+    content.addView(
+        sheetToggle(
+            title = getString(R.string.now_notes_bookmarks),
+            summary = getString(R.string.now_notes_summary_on),
+            checked = notesOn,
+        ) { on ->
+            store.edit {
+                data.apply { if (on) remove(NOW_NOTES_HIDDEN) else putString(NOW_NOTES_HIDDEN, "on") }
+            }
+            reopenNow()
+        },
+    )
+
+    // Frequently used apps
+    content.addView(
+        sheetToggle(
+            title = getString(R.string.set_nowApps),
+            checked = looks.on("nowApps"),
+        ) { on ->
+            looks["nowApps"] = if (on) "on" else "off"
+            reopenNow()
+        },
+    )
+
+    // Favourite contacts
+    content.addView(
+        sheetToggle(
+            title = getString(R.string.set_nowContacts),
+            summary =
+                if (looks.on("nowContacts") && !granted(Manifest.permission.READ_CONTACTS))
+                    getString(R.string.now_contacts_perm_missing)
+                else null,
+            checked = looks.on("nowContacts"),
+        ) { on ->
+            looks["nowContacts"] = if (on) "on" else "off"
+            if (on && !granted(Manifest.permission.READ_CONTACTS)) {
+                dlg?.dismiss()
+                requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), REQ_PERMISSION)
+            } else reopenNow()
+        },
+    )
+
+    // Privacy (Hide details)
+    content.addView(
+        sheetToggle(
+            title = getString(R.string.set_nowPrivacy),
+            summary = getString(R.string.set_nowPrivacy_info),
+            checked = looks.on("nowPrivacy"),
+        ) { on ->
+            looks["nowPrivacy"] = if (on) "on" else "off"
+            reopenNow()
+        },
+    )
+
+    content.addView(sectionLabel(getString(R.string.now_actions_heading)))
+
+    val hasWidgets = nowCards().any { it.isWidget && widgetAlive(it.widgetId) }
+    if (hasWidgets) {
+        content.addView(
+            listItem(symbol("resize", m3.onSurface), getString(R.string.now_edit_widgets), dense = true) {
+                dlg?.dismiss()
+                editNowWidgets()
+            },
+        )
+    }
+    content.addView(
+        listItem(symbol("widgets", m3.onSurface), getString(R.string.now_add_widget), dense = true) {
+            dlg?.dismiss()
+            widgetFlow.pickWidget(toNow = true)
+        },
+    )
+    content.addView(
+        listItem(symbol("note", m3.onSurface), getString(R.string.now_add_note), dense = true) {
+            dlg?.dismiss()
+            addNowQuickNote()
+        },
+    )
+    content.addView(
+        listItem(symbol("apps", m3.onSurface), getString(R.string.now_card_apps), dense = true) {
+            dlg?.dismiss()
+            addNowAppRowCard()
+        },
+    )
+    if (nowCards().none { it.action == NOW_SEARCH })
+        content.addView(
+            listItem(symbol("search", m3.onSurface), getString(R.string.sec_search_bar), dense = true) {
+                dlg?.dismiss()
+                val order = nowOrder(store.data.getString(NOW_ORDER, null), nowCards().map(::nowCardId))
+                saveNowCards(nowCards() + Item(0, 0, 0, action = NOW_SEARCH))
+                store.edit { data.putString(NOW_ORDER, (listOf(NOW_SEARCH) + order).joinToString(",")) }
+                reopenNow()
+            },
+        )
+    content.addView(
+        listItem(symbol("settings", m3.onSurface), getString(R.string.now_open_settings), dense = true) {
+            dlg?.dismiss()
+            closeOverlay(animate = false)
+            showSettings(NOW)
+        },
+    )
+
+    content.addView(
+        text(getString(R.string.now_reorder_hint), 12.5f, m3.onSurfaceVariant).apply {
+            setPadding(hPad, (10 * dp).roundToInt(), hPad, pad)
+        },
+    )
+
+    val scroller = ScrollView(this).apply { addView(content, FrameLayout.LayoutParams(-1, -2)) }
+    dlg = sheet().setTitle(R.string.now_customize).setView(scroller).setPositiveButton(R.string.done, null).show()
 }
 
 @SuppressLint("SetTextI18n", "ClickableViewAccessibility")
 private fun MainActivity.buildNow(): NowPanel {
     // The page's own palette when it has a background in Custom colors: its theme, light or dark (T2-NO-06).
     val m3 = surfacePalette("now")
-    val pad = (16 * dp).toInt()
+    val nowBg = nowBackground(m3)
+    val translucentBg = (nowBg ushr 24) < 0xE6
+    val privacy = looks.on("nowPrivacy")
+    val pad = (18 * dp).roundToInt()
+    val sectionGap = (20 * dp).roundToInt()
+
     val list =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad, pad, insets.bottom + pad)
+            setPadding(pad, (12 * dp).roundToInt(), pad, insets.bottom + (24 * dp).roundToInt())
         }
-    // M3 filled cards on a translucent surface.
-    /**
-     * Cards with a menu: held and let go without dragging, they offer it (Resize and Remove on your own cards, as
-     * Nova's widgets).
-     */
+
     val menus = HashMap<View, List<Triple<String, String, () -> Unit>>>()
-    /**
-     * A card's body that is a button itself (it opens something), which a hold should still move or open the menu of.
-     */
     val holdsToo = HashSet<View>()
     fun entry(symbol: String, label: String, run: () -> Unit) = Triple(symbol, label, run)
-    fun card(title: String?, body: View, menu: List<Triple<String, String, () -> Unit>> = emptyList()): View =
+
+    /** Subtle contrast veil for unboxed text sections when Now uses a translucent custom background over wallpaper. */
+    fun maybeScrim(v: View) {
+        if (!translucentBg) return
+        v.background = rounded((m3.surface and 0xFFFFFF) or 0xCC000000.toInt(), 16 * dp)
+        val p = (12 * dp).roundToInt()
+        v.setPadding(p, p, p, p)
+    }
+
+    /** Unboxed Appliance section with an uppercase tracked legend (and optional trailing inline action). */
+    fun section(
+        title: String,
+        body: View,
+        trailing: View? = null,
+        menu: List<Triple<String, String, () -> Unit>> = emptyList(),
+    ): View =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(m3.surfaceContainer, 24 * dp)
-            if (title == null) setPadding(pad, pad / 2, pad, pad / 2)
-            else {
-                setPadding(pad + pad / 4, pad, pad + pad / 4, pad + pad / 4)
-                addView(text(title, 14f, m3.primary, medium = true).apply { setPadding(0, 0, 0, pad * 3 / 4) })
-            }
+            addView(
+                LinearLayout(context).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, 0, 0, (8 * dp).roundToInt())
+                    addView(legend(title, 11.5f, m3.onSurfaceVariant), LinearLayout.LayoutParams(0, -2, 1f))
+                    trailing?.let { addView(it) }
+                },
+            )
             addView(body)
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = pad * 3 / 4 }
+            maybeScrim(this)
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = sectionGap }
             if (menu.isNotEmpty()) menus[this] = menu
         }
-    // At the finger, as home's hold menu: a card is as wide as the page, so its own rect put the menu at the left edge.
+
     fun menuAtFinger(menu: List<Triple<String, String, () -> Unit>>) {
         val x = lastDown.x.toInt()
         val y = lastDown.y.toInt()
@@ -368,62 +600,128 @@ private fun MainActivity.buildNow(): NowPanel {
             with(homeMenus) { addActions(menu, 4, emptySet()) }
         }
     }
-    fun text(s: CharSequence, size: Float = 15f) = text(s, size, m3.onSurface)
-    fun action(label: String, onClick: () -> Unit) =
-        LinearLayout(this).apply { addView(tonalButton(label, m3, onClick)) }
-    fun ask(permission: String, why: String) = action(why) { requestPermissions(arrayOf(permission), REQ_PERMISSION) }
 
-    if (looks.on("nowClock"))
-        list.addView(
-            LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(pad / 2, pad, 0, pad * 3 / 2)
-                addView(
-                    TextClock(context).apply {
-                        format12Hour = "h:mm"
-                        format24Hour = "HH:mm"
-                        textSize = 57f
-                        setTextColor(m3.onSurface)
-                        typeface =
-                            android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
-                    },
-                )
-                addView(
-                    TextClock(context).apply {
-                        format12Hour = datePattern("EEEEdMMMM")
-                        format24Hour = format12Hour
-                        textSize = 16f
-                        setTextColor(m3.onSurfaceVariant)
-                    },
-                )
-            },
-        )
+    // ---- Precision Instrument Header (unboxed Date anchor or optional Clock + Date, Customize key on trailing edge)
+    // ----
+    val header =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val topRow =
+                LinearLayout(context).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    val dateCol =
+                        LinearLayout(context).apply {
+                            orientation = LinearLayout.VERTICAL
+                            if (looks.on("nowClock")) {
+                                addView(
+                                    TextClock(context).apply {
+                                        format12Hour = "h:mm"
+                                        format24Hour = "HH:mm"
+                                        textSize = 52f
+                                        fontFeatureSettings = "tnum"
+                                        setTextColor(m3.onSurface)
+                                        typeface =
+                                            android.graphics.Typeface.create(
+                                                "sans-serif-light",
+                                                android.graphics.Typeface.NORMAL,
+                                            )
+                                    },
+                                )
+                                addView(
+                                    TextClock(context).apply {
+                                        format12Hour = datePattern("EEEEdMMMM")
+                                        format24Hour = format12Hour
+                                        textSize = 15f
+                                        setTextColor(m3.onSurfaceVariant)
+                                    },
+                                )
+                            } else {
+                                addView(
+                                    TextClock(context).apply {
+                                        format12Hour = datePattern("EEEEdMMMM")
+                                        format24Hour = format12Hour
+                                        textSize = 23f
+                                        setTextColor(m3.onSurface)
+                                        typeface =
+                                            android.graphics.Typeface.create(
+                                                "sans-serif-medium",
+                                                android.graphics.Typeface.NORMAL,
+                                            )
+                                        maxLines = 2
+                                    },
+                                )
+                            }
+                            if (privacy) {
+                                addView(
+                                    text(
+                                            getString(R.string.now_privacy_active),
+                                            11.5f,
+                                            m3.onSurfaceVariant,
+                                            medium = true,
+                                        )
+                                        .apply {
+                                            setPadding(
+                                                (9 * dp).roundToInt(),
+                                                (3 * dp).roundToInt(),
+                                                (9 * dp).roundToInt(),
+                                                (3 * dp).roundToInt(),
+                                            )
+                                            background = rounded(m3.well, 10 * dp)
+                                            setOnClickListener { showNowCustomizeSheet(m3) }
+                                        },
+                                    LinearLayout.LayoutParams(-2, -2).apply { topMargin = (6 * dp).roundToInt() },
+                                )
+                            }
+                        }
+                    addView(dateCol, LinearLayout.LayoutParams(0, -2, 1f))
+                    val customizeBg =
+                        if (m3.housing) well(20 * dp, m3.well, m3.dark)
+                        else rounded(m3.well, 20 * dp, m3.outlineVariant, dp)
+                    addView(
+                        text(getString(R.string.now_customize), 13f, m3.onSurface, medium = true).apply {
+                            gravity = Gravity.CENTER
+                            minHeight = (44 * dp).roundToInt()
+                            setPadding(
+                                (14 * dp).roundToInt(),
+                                (6 * dp).roundToInt(),
+                                (14 * dp).roundToInt(),
+                                (6 * dp).roundToInt(),
+                            )
+                            background = pressable(customizeBg, 20 * dp, m3.onSurface)
+                            setOnClickListener {
+                                tick()
+                                showNowCustomizeSheet(m3)
+                            }
+                        },
+                        LinearLayout.LayoutParams(-2, -2).apply { marginStart = (10 * dp).roundToInt() },
+                    )
+                }
+            addView(topRow, LinearLayout.LayoutParams(-1, -2))
+            maybeScrim(this)
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = (14 * dp).roundToInt() }
+        }
+    list.addView(header)
+    // Machined 1 dp instrument hairline below header
+    list.addView(
+        View(this).apply { setBackgroundColor(m3.outlineVariant) },
+        LinearLayout.LayoutParams(-1, maxOf(1, dp.roundToInt())).apply { bottomMargin = (18 * dp).roundToInt() },
+    )
 
-    // As Nova's "show when media is playing": a card with nothing to show stays away, so the page keeps only what's
-    // live.
+    // ---- Media transport (recessed well; completely absent when idle or unpermitted) ----
     fun media(): View? {
         if (!looks.on("nowMedia")) return null
         val sessions = runCatching {
             getSystemService(MediaSessionManager::class.java)
                 .getActiveSessions(ComponentName(this, BadgeService::class.java))
         }
-        if (sessions.isFailure)
-            return card(
-                getString(R.string.now_media),
-                action(getString(R.string.now_notification_access)) {
-                    runCatching {
-                        startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                    }
-                },
-            )
+        if (sessions.isFailure) return null
         val hidden = csv(store.data.getString(NOW_MEDIA_HIDDEN, null))
         val active = sessions.getOrNull()?.filter { it.packageName !in hidden }.orEmpty()
         val c =
             active.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
                 ?: active.firstOrNull()
                 ?: return null
-        // One line, as Nova's compact card: the song, and play/pause only.
-        val compact = store.data.getString(NOW_MEDIA_COMPACT, null) == "on"
+        val compact = store.data.getString(NOW_MEDIA_COMPACT, null) != "off"
         fun mediaTitle(m: android.media.MediaMetadata?): String? =
             m?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() }
         fun mediaArtist(m: android.media.MediaMetadata?): String =
@@ -431,6 +729,7 @@ private fun MainActivity.buildNow(): NowPanel {
                     ?: m?.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM_ARTIST)?.takeIf { it.isNotBlank() })
                 .orEmpty()
         fun mediaArt(m: android.media.MediaMetadata?): android.graphics.Bitmap? {
+            if (privacy) return null
             val raw =
                 m?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART)
                     ?: m?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ART)
@@ -446,93 +745,127 @@ private fun MainActivity.buildNow(): NowPanel {
             )
         }
         val md = c.metadata
-        val title = mediaTitle(md)
-        val artist = mediaArtist(md)
-        if (title == null && artist.isEmpty()) return null
-        val art = (if (compact) 32 * dp else 56 * dp).toInt()
+        val rawTitle = mediaTitle(md)
+        val rawArtist = mediaArtist(md)
+        if (rawTitle == null && rawArtist.isEmpty()) return null
+        val shownTitle =
+            if (privacy) getString(R.string.now_media_hidden_title) else (rawTitle ?: getString(R.string.now_playing))
+        val shownArtist = if (privacy) getString(R.string.now_privacy_active) else rawArtist
+
+        val artSize = ((if (compact) 40 else 52) * dp).roundToInt()
         lateinit var artView: ImageView
         lateinit var titleView: TextView
         lateinit var artistView: TextView
         lateinit var playBtn: ImageView
         var on = c.playbackState?.state == PlaybackState.STATE_PLAYING
+        val inkFill = m3.onSurface
+        val inkOn = onColor(inkFill)
+
         fun updatePlayIcon() {
-            playBtn.setImageDrawable(symbol(if (on) "pause" else "play", m3.onPrimary))
+            playBtn.setImageDrawable(symbol(if (on) "pause" else "play", inkOn, 20f))
             playBtn.contentDescription = getString(if (on) R.string.media_pause else R.string.media_play)
         }
-        val body =
+
+        val deck =
             LinearLayout(this).apply {
                 gravity = Gravity.CENTER_VERTICAL
+                val deckBg =
+                    if (m3.housing) well(16 * dp, m3.well, m3.dark)
+                    else rounded(m3.well, 16 * dp, m3.outlineVariant, dp)
+                background = pressable(deckBg, 16 * dp, m3.onSurface)
+                setPadding(
+                    (12 * dp).roundToInt(),
+                    (10 * dp).roundToInt(),
+                    (12 * dp).roundToInt(),
+                    (10 * dp).roundToInt(),
+                )
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = sectionGap }
+
                 artView =
                     ImageView(context).apply {
-                        scaleType = ImageView.ScaleType.CENTER_CROP
-                        background = rounded(m3.surfaceHigh, (if (compact) 8 else 12) * dp)
-                        clipToOutline = true
                         val bmp = mediaArt(md)
-                        setImageBitmap(bmp)
-                        visibility = if (bmp != null) View.VISIBLE else View.GONE
+                        if (bmp != null) {
+                            scaleType = ImageView.ScaleType.CENTER_CROP
+                            setImageBitmap(bmp)
+                        } else {
+                            scaleType = ImageView.ScaleType.CENTER
+                            setImageDrawable(symbol("music", m3.onSurfaceVariant, 20f))
+                        }
+                        background = rounded(m3.surfaceHigh, 10 * dp)
+                        clipToOutline = true
                     }
                 addView(
                     artView,
-                    LinearLayout.LayoutParams(art, art).apply { marginEnd = if (compact) pad * 3 / 4 else pad },
+                    LinearLayout.LayoutParams(artSize, artSize).apply { marginEnd = (12 * dp).roundToInt() },
                 )
+
                 addView(
                     LinearLayout(context).apply {
-                        orientation = if (compact) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-                        gravity = if (compact) Gravity.CENTER_VERTICAL else Gravity.NO_GRAVITY
+                        orientation = LinearLayout.VERTICAL
                         titleView =
-                            text(title ?: getString(R.string.now_playing), if (compact) 15f else 16f).apply {
+                            text(shownTitle, 14.5f, m3.onSurface, medium = true).apply {
                                 maxLines = 1
-                                ellipsize = android.text.TextUtils.TruncateAt.END
+                                ellipsize = TextUtils.TruncateAt.END
                             }
                         addView(titleView)
                         artistView =
-                            text(artist, 14f).apply {
+                            text(shownArtist, 13f, m3.onSurfaceVariant).apply {
                                 maxLines = 1
-                                ellipsize = android.text.TextUtils.TruncateAt.END
-                                setTextColor(m3.onSurfaceVariant)
-                                if (compact) setPadding(pad / 2, 0, 0, 0)
+                                ellipsize = TextUtils.TruncateAt.END
+                                visibility = if (shownArtist.isEmpty()) View.GONE else View.VISIBLE
                             }
                         addView(artistView)
                     },
-                    LinearLayout.LayoutParams(0, -2, 1f),
+                    LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = (8 * dp).roundToInt() },
                 )
-                if (!compact)
+
+                if (!compact) {
                     addView(
                         iconButton("prev", getString(R.string.media_previous), m3.onSurfaceVariant) {
                             c.transportControls.skipToPrevious()
                         },
                     )
-                // The play/pause button is the card's filled primary action.
-                val button = ((if (compact) 40 else 48) * dp).toInt()
+                }
+                val btnSize = (42 * dp).roundToInt()
                 playBtn =
                     ImageView(context).apply {
                         scaleType = ImageView.ScaleType.CENTER
-                        background = pressable(rounded(m3.primary, button / 2f), button / 2f, m3.onPrimary)
+                        background = pressable(rounded(inkFill, btnSize / 2f), btnSize / 2f, inkOn)
                         setOnClickListener {
+                            tick()
                             if (on) c.transportControls.pause() else c.transportControls.play()
                             on = !on
                             updatePlayIcon()
                         }
                     }
                 updatePlayIcon()
-                addView(playBtn, LinearLayout.LayoutParams(button, button))
-                if (!compact)
+                addView(playBtn, LinearLayout.LayoutParams(btnSize, btnSize))
+                if (!compact) {
                     addView(
                         iconButton("next", getString(R.string.media_next), m3.onSurfaceVariant) {
                             c.transportControls.skipToNext()
                         },
                     )
+                }
+
                 setOnClickListener { c.sessionActivity?.let { runCatching { it.sendAllowed() } } }
                 val cb =
                     object : android.media.session.MediaController.Callback() {
                         override fun onMetadataChanged(metadata: android.media.MediaMetadata?) {
-                            val nextTitle = mediaTitle(metadata)
-                            val nextArtist = mediaArtist(metadata)
-                            titleView.text = nextTitle ?: getString(R.string.now_playing)
-                            artistView.text = nextArtist
+                            if (privacy) return
+                            val nt = mediaTitle(metadata)
+                            val na = mediaArtist(metadata)
+                            titleView.text = nt ?: getString(R.string.now_playing)
+                            artistView.text = na
+                            artistView.visibility = if (na.isEmpty()) View.GONE else View.VISIBLE
                             val bmp = mediaArt(metadata)
-                            artView.setImageBitmap(bmp)
-                            artView.visibility = if (bmp != null) View.VISIBLE else View.GONE
+                            if (bmp != null) {
+                                artView.scaleType = ImageView.ScaleType.CENTER_CROP
+                                artView.setImageBitmap(bmp)
+                            } else {
+                                artView.scaleType = ImageView.ScaleType.CENTER
+                                artView.setImageDrawable(symbol("music", m3.onSurfaceVariant, 20f))
+                            }
                         }
 
                         override fun onPlaybackStateChanged(state: PlaybackState?) {
@@ -552,23 +885,20 @@ private fun MainActivity.buildNow(): NowPanel {
                     },
                 )
             }
-        holdsToo += body
-        val song = listOfNotNull(title, artist.ifEmpty { null })
+        holdsToo += deck
+        val song = listOfNotNull(rawTitle, rawArtist.ifEmpty { null })
         val app = runCatching {
             packageManager.getApplicationLabel(packageManager.getApplicationInfo(c.packageName, 0))
         }
             .getOrDefault(c.packageName)
-        // Nova's Search and Share buttons, kept in the hold menu so the card keeps its three controls.
         val menu = buildList {
             add(
                 entry("resize", getString(if (compact) R.string.now_media_full else R.string.now_media_compact)) {
-                    store.edit {
-                        data.apply { if (compact) remove(NOW_MEDIA_COMPACT) else putString(NOW_MEDIA_COMPACT, "on") }
-                    }
+                    store.edit { data.putString(NOW_MEDIA_COMPACT, if (compact) "off" else "on") }
                     reopenNow()
                 },
             )
-            if (title != null) {
+            if (rawTitle != null && !privacy) {
                 add(entry("search", getString(R.string.search)) { webSearch(song.joinToString(" ")) })
                 add(
                     entry("share", getString(R.string.share)) {
@@ -587,132 +917,31 @@ private fun MainActivity.buildNow(): NowPanel {
                 },
             )
         }
-        return card(if (compact) null else getString(R.string.now_media), body, menu)
+        menus[deck] = menu
+        return deck
     }
 
-    fun calendar(): View? {
-        if (!looks.on("nowCalendar")) return null
-        if (!granted(Manifest.permission.READ_CALENDAR))
-            return card(
-                getString(R.string.now_upcoming),
-                ask(Manifest.permission.READ_CALENDAR, getString(R.string.now_allow_calendar)),
-            )
-        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val cardView = card(getString(R.string.now_upcoming), body).apply { visibility = View.GONE }
-        val alive = lifetime.token()
-        val app = applicationContext
-        val allDayFmt = getString(R.string.now_all_day, "%s")
-        nowWorker.execute {
-            val now = System.currentTimeMillis()
-            val uri =
-                CalendarContract.Instances.CONTENT_URI.buildUpon()
-                    .also {
-                        // Start a day earlier so all-day events stored in UTC midnights don't vanish early west of UTC.
-                        ContentUris.appendId(it, now - 86_400_000L)
-                        ContentUris.appendId(it, now + 7 * 86_400_000L)
-                    }
-                    .build()
-            val fmt = SimpleDateFormat(datePattern("EEEjmm"), Locale.getDefault())
-            // All-day events are stored as UTC midnights, so they're compared and shown in UTC.
-            val dayFmt =
-                SimpleDateFormat("EEE", Locale.getDefault()).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
-            val todayUtc =
-                java.util.Calendar.getInstance().let { l ->
-                    java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"))
-                        .apply {
-                            clear()
-                            set(
-                                l.get(java.util.Calendar.YEAR),
-                                l.get(java.util.Calendar.MONTH),
-                                l.get(java.util.Calendar.DAY_OF_MONTH),
-                            )
-                        }
-                        .timeInMillis
-                }
-            val items = ArrayList<Triple<Long, String, String>>()
-            runCatching {
-                app.contentResolver
-                    .query(
-                        uri,
-                        arrayOf(
-                            CalendarContract.Instances.EVENT_ID,
-                            CalendarContract.Instances.TITLE,
-                            CalendarContract.Instances.BEGIN,
-                            CalendarContract.Instances.END,
-                            CalendarContract.Instances.ALL_DAY,
-                        ),
-                        "${CalendarContract.Instances.VISIBLE}=1 AND ${CalendarContract.Instances.SELF_ATTENDEE_STATUS}!=${CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED}",
-                        null,
-                        "${CalendarContract.Instances.BEGIN} ASC",
-                    )
-                    ?.use { c ->
-                        while (c.moveToNext() && items.size < 5) {
-                            val id = c.getLong(0)
-                            val allDay = c.getInt(4) == 1
-                            val end = c.getLong(3)
-                            if (allDay) {
-                                if (end <= todayUtc) continue // ended before today
-                            } else if (end <= now) continue // timed event from yesterday/earlier already ended
-                            val whenText =
-                                if (allDay) allDayFmt.format(dayFmt.format(Date(c.getLong(2))))
-                                else fmt.format(Date(c.getLong(2)))
-                            items += Triple(id, c.getString(1) ?: "", whenText)
-                        }
-                    }
-            }
-            if (items.isEmpty()) return@execute
-            runOnUiThread {
-                if (!alive() || isDestroyed) return@runOnUiThread
-                for ((id, title, whenText) in items) {
-                    body.addView(
-                        LinearLayout(this).apply {
-                            gravity = Gravity.CENTER_VERTICAL
-                            setPadding(0, pad / 3, 0, pad / 3)
-                            background = pressable(null, 8 * dp)
-                            addView(
-                                View(context).apply { background = rounded(m3.primary, 2 * dp) },
-                                LinearLayout.LayoutParams((4 * dp).toInt(), (36 * dp).toInt()).apply {
-                                    marginEnd = pad * 3 / 4
-                                },
-                            )
-                            addView(
-                                LinearLayout(context).apply {
-                                    orientation = LinearLayout.VERTICAL
-                                    addView(text(title, 16f).apply { maxLines = 1 })
-                                    addView(text(whenText, 14f).apply { setTextColor(m3.onSurfaceVariant) })
-                                },
-                            )
-                            setOnClickListener {
-                                runCatching {
-                                    startActivity(
-                                        Intent(
-                                            Intent.ACTION_VIEW,
-                                            ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id),
-                                        ),
-                                    )
-                                }
-                            }
-                        },
-                    )
-                }
-                cardView.visibility = View.VISIBLE
-            }
-        }
-        return cardView
-    }
+    // ---- Agenda (unified 7-day strip + conditional Up next hero + timeline) ----
+    fun calendar(): View? =
+        buildNowAgenda(
+            m3 = m3,
+            translucentBg = translucentBg,
+            showStrip = looks.on("nowAgendaStrip"),
+            maxPerDay = looks.int("nowAgendaMax"),
+            privacy = privacy,
+            worker = nowWorker,
+        )
 
+    // ---- Favourite contacts (optional; disappears quietly without permission or starred contacts) ----
     fun contacts(): View? {
-        if (!looks.on("nowContacts")) return null
-        if (!granted(Manifest.permission.READ_CONTACTS))
-            return card(
-                getString(R.string.now_favourites),
-                ask(Manifest.permission.READ_CONTACTS, getString(R.string.now_allow_contacts)),
-            )
+        if (!looks.on("nowContacts") || !granted(Manifest.permission.READ_CONTACTS)) return null
         val row = LinearLayout(this)
-        val cardView =
-            card(getString(R.string.now_favourites), HorizontalScrollView(this).apply { addView(row) }).apply {
-                visibility = View.GONE
+        val body =
+            HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(row)
             }
+        val sec = section(getString(R.string.now_favourites), body).apply { visibility = View.GONE }
         val alive = lifetime.token()
         val app = applicationContext
         nowWorker.execute {
@@ -758,46 +987,63 @@ private fun MainActivity.buildNow(): NowPanel {
                         },
                     )
                 }
-                cardView.visibility = View.VISIBLE
+                sec.visibility = View.VISIBLE
             }
         }
-        return cardView
+        return sec
     }
 
+    // ---- Notes & bookmarks (unboxed hairline ledger with inline `+ Note` beside heading) ----
     fun notesAndBookmarks(): View? {
         if (store.data.getString(NOW_NOTES_HIDDEN, null) == "on") return null
         val notes = store.notes().sortedByDescending { it.updatedAt }.take(3)
         val bookmarks = store.bookmarks().take(3)
         if (notes.isEmpty() && bookmarks.isEmpty()) return null
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        var rowCount = 0
+        fun addRuleIfNeeded() {
+            if (rowCount++ > 0) {
+                body.addView(
+                    View(this).apply { setBackgroundColor(m3.outlineVariant) },
+                    LinearLayout.LayoutParams(-1, maxOf(1, (dp * 0.75f).roundToInt())),
+                )
+            }
+        }
         for (note in notes) {
+            addRuleIfNeeded()
             body.addView(
                 LinearLayout(this).apply {
                     gravity = Gravity.CENTER_VERTICAL
-                    setPadding(0, pad / 3, 0, pad / 3)
-                    background = pressable(null, 8 * dp)
+                    minimumHeight = (48 * dp).roundToInt()
+                    setPadding(0, (8 * dp).roundToInt(), 0, (8 * dp).roundToInt())
+                    background = pressable(null, 10 * dp, m3.onSurface)
                     addView(
-                        ImageView(context).apply { setImageDrawable(symbol("note", m3.onSurfaceVariant, 20f)) },
-                        LinearLayout.LayoutParams((28 * dp).toInt(), (28 * dp).toInt()).apply {
-                            marginEnd = pad * 3 / 4
+                        ImageView(context).apply { setImageDrawable(symbol("note", m3.onSurfaceVariant, 18f)) },
+                        LinearLayout.LayoutParams((24 * dp).roundToInt(), (24 * dp).roundToInt()).apply {
+                            marginEnd = (12 * dp).roundToInt()
                         },
                     )
                     addView(
                         LinearLayout(context).apply {
                             orientation = LinearLayout.VERTICAL
+                            val titleText =
+                                if (privacy) getString(R.string.now_note_hidden) else note.title.ifBlank { note.body }
                             addView(
-                                text(note.title.ifBlank { note.body }, 15f, m3.onSurface, medium = true).apply {
+                                text(titleText, 15f, m3.onSurface, medium = true).apply {
                                     maxLines = 1
-                                    ellipsize = android.text.TextUtils.TruncateAt.END
+                                    ellipsize = TextUtils.TruncateAt.END
                                 },
                             )
-                            if (note.body.isNotBlank() && note.title.isNotBlank())
+                            if (
+                                !privacy && note.body.isNotBlank() && note.title.isNotBlank() && note.body != note.title
+                            ) {
                                 addView(
                                     text(note.body, 13f, m3.onSurfaceVariant).apply {
                                         maxLines = 1
-                                        ellipsize = android.text.TextUtils.TruncateAt.END
+                                        ellipsize = TextUtils.TruncateAt.END
                                     },
                                 )
+                            }
                         },
                         LinearLayout.LayoutParams(0, -2, 1f),
                     )
@@ -805,40 +1051,46 @@ private fun MainActivity.buildNow(): NowPanel {
                         val copyText = note.body.ifBlank { note.title }
                         getSystemService(android.content.ClipboardManager::class.java)
                             ?.setPrimaryClip(android.content.ClipData.newPlainText(note.title, copyText))
-                        // Android 13+ confirms a copy itself.
-                        if (android.os.Build.VERSION.SDK_INT < 33)
+                        if (Build.VERSION.SDK_INT < 33) {
                             toast(R.string.clipboard_copied, note.title.ifBlank { copyText.take(24) })
+                        }
                     }
                 },
             )
         }
         for (bm in bookmarks) {
+            addRuleIfNeeded()
             body.addView(
                 LinearLayout(this).apply {
                     gravity = Gravity.CENTER_VERTICAL
-                    setPadding(0, pad / 3, 0, pad / 3)
-                    background = pressable(null, 8 * dp)
+                    minimumHeight = (48 * dp).roundToInt()
+                    setPadding(0, (8 * dp).roundToInt(), 0, (8 * dp).roundToInt())
+                    background = pressable(null, 10 * dp, m3.onSurface)
                     addView(
-                        ImageView(context).apply { setImageDrawable(symbol("bookmark", m3.onSurfaceVariant, 20f)) },
-                        LinearLayout.LayoutParams((28 * dp).toInt(), (28 * dp).toInt()).apply {
-                            marginEnd = pad * 3 / 4
+                        ImageView(context).apply { setImageDrawable(symbol("bookmark", m3.onSurfaceVariant, 18f)) },
+                        LinearLayout.LayoutParams((24 * dp).roundToInt(), (24 * dp).roundToInt()).apply {
+                            marginEnd = (12 * dp).roundToInt()
                         },
                     )
                     addView(
                         LinearLayout(context).apply {
                             orientation = LinearLayout.VERTICAL
+                            val titleText =
+                                if (privacy) getString(R.string.now_note_hidden) else bm.title.ifBlank { bm.url }
                             addView(
-                                text(bm.title.ifBlank { bm.url }, 15f, m3.onSurface).apply {
+                                text(titleText, 15f, m3.onSurface).apply {
                                     maxLines = 1
-                                    ellipsize = android.text.TextUtils.TruncateAt.END
+                                    ellipsize = TextUtils.TruncateAt.END
                                 },
                             )
-                            addView(
-                                text(dev.vulcanlauncher.model.urlLabel(bm.url), 12f, m3.onSurfaceVariant).apply {
-                                    maxLines = 1
-                                    ellipsize = android.text.TextUtils.TruncateAt.END
-                                },
-                            )
+                            if (!privacy) {
+                                addView(
+                                    text(dev.vulcanlauncher.model.urlLabel(bm.url), 12.5f, m3.onSurfaceVariant).apply {
+                                        maxLines = 1
+                                        ellipsize = TextUtils.TruncateAt.END
+                                    },
+                                )
+                            }
                         },
                         LinearLayout.LayoutParams(0, -2, 1f),
                     )
@@ -853,27 +1105,17 @@ private fun MainActivity.buildNow(): NowPanel {
                 },
             )
         }
-        body.addView(
-            action(getString(R.string.now_add_note)) {
-                    askName(getString(R.string.now_add_note)) { bodyText ->
-                        val trimmed = bodyText.trim()
-                        if (trimmed.isNotEmpty()) {
-                            val next =
-                                listOf(
-                                    dev.vulcanlauncher.model.NoteItem(
-                                        id = "n-${System.currentTimeMillis()}",
-                                        title = trimmed.take(40),
-                                        body = trimmed,
-                                        updatedAt = System.currentTimeMillis(),
-                                    ),
-                                ) + store.notes()
-                            store.saveNotes(next)
-                            reopenNow()
-                        }
-                    }
+        val addInline =
+            text(getString(R.string.now_notes_add_inline), 12.5f, m3.onSurface, medium = true).apply {
+                gravity = Gravity.CENTER
+                minHeight = (36 * dp).roundToInt()
+                setPadding((10 * dp).roundToInt(), (4 * dp).roundToInt(), (10 * dp).roundToInt(), (4 * dp).roundToInt())
+                background = pressable(rounded(m3.well, 16 * dp), 16 * dp, m3.onSurface)
+                setOnClickListener {
+                    tick()
+                    addNowQuickNote()
                 }
-                .apply { setPadding(0, pad / 2, 0, 0) },
-        )
+            }
         val menu =
             listOf(
                 entry("hide", getString(R.string.now_notes_hide)) {
@@ -881,15 +1123,15 @@ private fun MainActivity.buildNow(): NowPanel {
                     reopenNow()
                 },
             )
-        return card(getString(R.string.now_notes_bookmarks), body, menu)
+        return section(getString(R.string.now_notes_bookmarks), body, trailing = addInline, menu = menu)
     }
 
+    // ---- Frequently used apps (optional; off by default on fresh installs, preserved on upgrade) ----
     fun apps(): View? {
         if (!looks.on("nowApps")) return null
         val counts = launches()
         val hidden = repo.spaces.hidden
         fun shows(key: String) = repo.apps[key]?.let { repo.spaces.shows(it, Surface.SUGGEST, hidden) } == true
-        // Pins of apps since uninstalled or hidden drop out, here and at the next pin edit.
         val pins = csv(store.data.getString(NOW_PINNED, null)).filter(::shows)
         val frequent = repo.apps.keys.filter { counts.optInt(it) > 0 && shows(it) }.sortedByDescending(counts::optInt)
         val top = nowApps(pins, frequent).mapNotNull(repo.apps::get)
@@ -898,13 +1140,11 @@ private fun MainActivity.buildNow(): NowPanel {
             store.edit { data.putString(NOW_PINNED, keys.joinToString(",")) }
             reopenNow()
         }
-        // As Nova's pinned row: pinned apps lead, in the order you give them; frequent ones fill the rest.
         fun appMenu(app: dev.vulcanlauncher.model.App) = buildList {
             val at = pins.indexOf(app.key)
             if (at < 0) {
                 if (pins.size < NOW_APPS_MAX) add(entry("pin", getString(R.string.now_pin)) { pin(pins + app.key) })
             } else {
-                // The row runs right to left in a right-to-left language: there, left is later in the list.
                 val left = if (resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) 1 else -1
                 if (at + left in pins.indices)
                     add(entry("back", getString(R.string.move_left)) { pin(movedBy(pins, app.key, left)) })
@@ -920,19 +1160,11 @@ private fun MainActivity.buildNow(): NowPanel {
                 },
             )
         }
-        return card(
-            getString(R.string.now_frequent),
+        val row =
             LinearLayout(this).apply {
                 val st =
                     style("").let {
-                        IconStyle(
-                            it.sizePx * 3 / 4,
-                            false,
-                            it.labelSize,
-                            m3.onSurface,
-                            false,
-                            false,
-                        )
+                        IconStyle(it.sizePx * 3 / 4, false, it.labelSize, m3.onSurface, false, false)
                     }
                 top.forEach { app ->
                     addView(
@@ -951,26 +1183,28 @@ private fun MainActivity.buildNow(): NowPanel {
                         LinearLayout.LayoutParams(0, (st.sizePx + 16 * dp).toInt(), 1f),
                     )
                 }
-            },
-        )
+            }
+        return section(getString(R.string.now_frequent), row)
     }
 
-    // A widget card whose app was uninstalled goes (kept while any profile is paused or locked).
+    // ---- Custom cards: Android widgets (frameless neutral host!), custom app rows, legacy search bar ----
     val rawCards = nowCards()
     val cards =
         rawCards
             .filter { !it.isWidget || widgetAlive(it.widgetId) }
             .also { if (it.size != rawCards.size) saveNowCards(it) }
+    val widgetFramesBySection = HashMap<View, WidgetFrame>()
+
     fun custom(c: Item): View? {
-        // Picked from the card's menu, so no second question: as Nova's, and as a home widget's Remove.
-        val remove =
-            entry("close", getString(R.string.remove)) {
-                saveNowCards(nowCards().filter { nowCardId(it) != nowCardId(c) })
-                if (c.isWidget) widgetFlow.dropWidget(c.widgetId)
-                reopenNow()
+        val label =
+            when {
+                c.isWidget ->
+                    awm.getAppWidgetInfo(c.widgetId)?.let(::nowWidgetLabel) ?: getString(R.string.now_card_widget)
+                else -> c.label.ifEmpty { getString(R.string.now_card_apps) }
             }
-        // Home's search bar in the Now page's colours, without a card around it; a tap opens the drawer's search.
-        if (c.action == NOW_SEARCH)
+        val remove = entry("close", getString(R.string.remove)) { removeNowCardWithUndo(c, label) }
+
+        if (c.action == NOW_SEARCH) {
             return LinearLayout(this).apply {
                 val pill =
                     searchPill(52 * dp, palette = m3).apply {
@@ -980,67 +1214,53 @@ private fun MainActivity.buildNow(): NowPanel {
                         }
                     }
                 addView(pill, LinearLayout.LayoutParams(-1, (52 * dp).toInt()))
-                // Room for the pill's shadow, as home's bar: below it, and out into the page's side padding.
-                setPadding(0, 0, 0, pad * 3 / 4)
+                setPadding(0, 0, 0, (8 * dp).roundToInt())
                 clipToPadding = false
                 clipChildren = false
                 list.clipChildren = false
-                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = pad / 4 }
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = (12 * dp).roundToInt() }
                 menus[this] = listOf(remove)
             }
+        }
+
+        // Android widget: neutral, frameless host in normal mode (no double boxing!).
         if (c.isWidget) {
             val info = awm.getAppWidgetInfo(c.widgetId) ?: return null
             val frame = widgetFlow.widgetView(c) ?: return null
-            val targetRows = if (Build.VERSION.SDK_INT >= 31) info.targetCellHeight else 0
-            frame.layoutParams =
-                LinearLayout.LayoutParams(
-                    -1,
-                    if (c.h > 1) (c.h * NOW_CARD_STEP * dp).toInt()
-                    else nowWidgetDefaultHeightPx(info.minHeight, targetRows, dp),
-                )
-            val reconfigurable =
-                info.configure != null &&
-                    (Build.VERSION.SDK_INT < 28 ||
-                        info.widgetFeatures and android.appwidget.AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE !=
-                            0)
+            val bounds = nowWidgetBounds(info, dp)
+            val heightPx = (nowWidgetSteps(c.h, bounds) * NOW_CARD_STEP * dp).roundToInt()
+            frame.layoutParams = LinearLayout.LayoutParams(-1, heightPx)
             val cardMenu = buildList {
-                add(entry("resize", getString(R.string.resize)) { resizeNowCard(c, info, frame) })
-                if (reconfigurable)
+                add(entry("resize", getString(R.string.now_edit_widgets)) { editNowWidgets(c.widgetId) })
+                if (reconfigurable(info)) {
                     add(
-                        entry("settings", getString(R.string.settings)) {
+                        entry("settings", getString(R.string.now_configure)) {
                             if (!handOffs.launchWidgetSetup(this@buildNow, host, c.widgetId, REQ_RECONFIG))
-                                toast(R.string.cant_open, info.loadLabel(packageManager))
+                                toast(R.string.cant_open, label)
                         },
                     )
+                }
                 add(remove)
             }
-            return card(
-                runCatching { info.loadLabel(packageManager)?.toString() }
-                    .getOrNull()
-                    .orEmpty()
-                    .ifEmpty { info.provider.className.substringAfterLast('.') },
-                frame,
-                cardMenu,
-            )
+            return LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(frame)
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = sectionGap }
+                menus[this] = cardMenu
+                widgetFramesBySection[this] = frame as WidgetFrame
+            }
         }
+
+        // Custom app row card (retained for existing users / optional addition)
         val shownApps = c.children.mapNotNull { child -> resolve(child)?.let { child to it } }
         if (shownApps.isEmpty()) return null
-        // Labels scaled with the icons: at full size, six to a row ran into each other.
         val st =
             style("").let {
-                IconStyle(
-                    it.sizePx * 3 / 4,
-                    true,
-                    it.labelSize * 3 / 4,
-                    m3.onSurface,
-                    false,
-                    false,
-                )
+                IconStyle(it.sizePx * 3 / 4, true, it.labelSize * 3 / 4, m3.onSurface, false, false)
             }
         val rows =
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                // Six to a row, as the frequent apps card; a short last row keeps the same spacing.
                 shownApps.chunked(6).forEach { row ->
                     addView(
                         LinearLayout(context).apply {
@@ -1063,8 +1283,7 @@ private fun MainActivity.buildNow(): NowPanel {
                     )
                 }
             }
-        // Cards from before they were named take their first app's name.
-        return card(c.label.ifEmpty { shownApps[0].second.first.toString() }, rows, listOf(remove))
+        return section(c.label.ifEmpty { shownApps[0].second.first.toString() }, rows, menu = listOf(remove))
     }
 
     val order = nowOrder(store.data.getString(NOW_ORDER, null), cards.map(::nowCardId))
@@ -1078,11 +1297,104 @@ private fun MainActivity.buildNow(): NowPanel {
             else -> cards.firstOrNull { nowCardId(it) == id }?.let(::custom)
         }?.let { id to it }
     }
-    shown.forEach { list.addView(it.second) }
-    list.addView(
-        action(getString(R.string.now_add_card)) { addNowCard() }.apply { gravity = Gravity.CENTER_HORIZONTAL },
-    )
-    // Hold a card (its title or any part that isn't a button) and drag it to a new place; the order is kept.
+
+    if (shown.isEmpty()) {
+        // Calm First Visit state: "Make Now yours" — zero offline pitch, zero permission cards.
+        val heroBg =
+            if (m3.housing) housingFace(m3.raised, 20 * dp, m3.dark)
+            else rounded(m3.surfaceContainer, 20 * dp, m3.outlineVariant, dp)
+        val primaryFill = m3.onSurface
+        val primaryInk = onColor(primaryFill)
+        list.addView(
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = heroBg
+                if (m3.housing) elevation = 1.5f * dp
+                setPadding(
+                    (20 * dp).roundToInt(),
+                    (22 * dp).roundToInt(),
+                    (20 * dp).roundToInt(),
+                    (20 * dp).roundToInt(),
+                )
+                addView(text(getString(R.string.now_first_title), 19f, m3.onSurface, medium = true))
+                addView(
+                    text(getString(R.string.now_first_body), 14.5f, m3.onSurfaceVariant).apply {
+                        setPadding(0, (6 * dp).roundToInt(), 0, (18 * dp).roundToInt())
+                    },
+                )
+                addView(
+                    LinearLayout(context).apply {
+                        gravity = Gravity.CENTER_VERTICAL
+                        addView(
+                            text(getString(R.string.now_first_choose), 13.5f, primaryInk, medium = true).apply {
+                                gravity = Gravity.CENTER
+                                minHeight = (48 * dp).roundToInt()
+                                setPadding(
+                                    (18 * dp).roundToInt(),
+                                    (8 * dp).roundToInt(),
+                                    (18 * dp).roundToInt(),
+                                    (8 * dp).roundToInt(),
+                                )
+                                background = pressable(rounded(primaryFill, 24 * dp), 24 * dp, primaryInk)
+                                setOnClickListener {
+                                    tick()
+                                    showNowCustomizeSheet(m3)
+                                }
+                            },
+                            LinearLayout.LayoutParams(-2, -2).apply { marginEnd = (10 * dp).roundToInt() },
+                        )
+                        addView(
+                            text("+ ${getString(R.string.now_add_widget)}", 13.5f, m3.onSurface, medium = true).apply {
+                                gravity = Gravity.CENTER
+                                minHeight = (48 * dp).roundToInt()
+                                setPadding(
+                                    (14 * dp).roundToInt(),
+                                    (8 * dp).roundToInt(),
+                                    (14 * dp).roundToInt(),
+                                    (8 * dp).roundToInt(),
+                                )
+                                background = pressable(rounded(0, 24 * dp, m3.outline, dp), 24 * dp, m3.onSurface)
+                                setOnClickListener {
+                                    tick()
+                                    widgetFlow.pickWidget(toNow = true)
+                                }
+                            },
+                        )
+                    },
+                )
+            },
+            LinearLayout.LayoutParams(-1, -2),
+        )
+    } else {
+        shown.forEach { list.addView(it.second) }
+        // Quiet end-of-scroll "+ Add widget" button (zero fixed bottom chrome).
+        list.addView(
+            LinearLayout(this).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(0, (4 * dp).roundToInt(), 0, (4 * dp).roundToInt())
+                addView(
+                    text("+ ${getString(R.string.now_add_widget)}", 13.5f, m3.onSurfaceVariant, medium = true).apply {
+                        gravity = Gravity.CENTER
+                        minHeight = (44 * dp).roundToInt()
+                        setPadding(
+                            (18 * dp).roundToInt(),
+                            (8 * dp).roundToInt(),
+                            (18 * dp).roundToInt(),
+                            (8 * dp).roundToInt(),
+                        )
+                        background = pressable(rounded(0, 22 * dp, m3.outlineVariant, dp), 22 * dp, m3.onSurface)
+                        setOnClickListener {
+                            tick()
+                            widgetFlow.pickWidget(toNow = true)
+                        }
+                    },
+                )
+            },
+            LinearLayout.LayoutParams(-1, -2),
+        )
+    }
+
+    // Hold any section (or widget) to drag-reorder; release without dragging opens its context menu.
     val reorder =
         Reorder(this, shown.map { it.second }) { from, to ->
             store.edit {
@@ -1108,7 +1420,6 @@ private fun MainActivity.buildNow(): NowPanel {
         val start = View.OnLongClickListener {
             menuOnUp = v in menus
             if (shown.size > 1) reorder.begin(v, downY)
-            // However the hold ends, even when the view that fired it never sees the release (a widget's frame, #105).
             whenTouchEnds { up ->
                 reorder.release(up)
                 if (up && menuOnUp) menus[v]?.let(::menuAtFinger)
@@ -1116,15 +1427,13 @@ private fun MainActivity.buildNow(): NowPanel {
             }
             (shown.size > 1 || menuOnUp).also { taken -> if (taken) it.holdBuzz() }
         }
-        listOfNotNull(v, (v as LinearLayout).getChildAt(0), v.getChildAt(1)?.takeIf { it in holdsToo }).forEach {
+        val headerChild = (v as? LinearLayout)?.getChildAt(0)
+        listOfNotNull(v, headerChild?.takeIf { it !is WidgetFrame }, v.takeIf { it in holdsToo }).distinct().forEach {
             it.setOnTouchListener(hold)
-            it.isHapticFeedbackEnabled = false // start buzzes, as Haptic feedback says
+            it.isHapticFeedbackEnabled = false
             it.setOnLongClickListener(start)
         }
-        // Holding the widget itself, the obvious place, opens the same menu (#105): the widget takes the DOWN, so its
-        // frame's long-press is the start, and the frame gets the rest of the touch (but the event it took) once it has
-        // fired.
-        (v.getChildAt(1) as? WidgetFrame)?.let { f ->
+        widgetFramesBySection[v]?.let { f ->
             f.setOnTouchListener(hold)
             f.isHapticFeedbackEnabled = false
             f.setOnLongClickListener {
@@ -1136,16 +1445,11 @@ private fun MainActivity.buildNow(): NowPanel {
     }
 
     val builtMediaKey = activeNowMediaKey()
-    val nowBg =
-        resolveNowBackground(looks.raw(colorKey("now", darkPanels)), m3.surface) {
-            runCatching { android.graphics.Color.parseColor(it) }.getOrNull()
-        }
     return NowPanel(this, m3).apply {
         mediaKey = builtMediaKey
         this.widgetBindings.addAll(widgetBindings)
         setBackgroundColor(nowBg)
         isClickable = true
-        // Clipped below the status bar, so the big clock doesn't scroll up under its icons.
         val scroller =
             ScrollView(context).apply {
                 setPadding(0, insets.top, 0, 0)
@@ -1180,13 +1484,19 @@ private fun MainActivity.activeNowMediaKey(): String? {
 
 /** Refreshes an open Now page in place when the active media session appears, disappears, or switches apps. */
 fun MainActivity.refreshNowMedia() {
+    if (nowAhead.widgetDraft != null) return
     val panel = overlay?.view as? NowPanel ?: return
     if (panel.isClosing) return
     if (activeNowMediaKey() != panel.mediaKey) reopenNow()
 }
 
-/** Builds the open Now page again in place (after play/pause or a card moved), keeping it open and scrolled. */
+/** Builds the open Now page again in place, keeping it open and scrolled (preserving active widget editor if open). */
 fun MainActivity.reopenNow() {
+    val activeDraft = nowAhead.widgetDraft
+    if (activeDraft != null) {
+        editNowWidgets(activeDraft)
+        return
+    }
     val savedY = (overlay?.view as? NowPanel)?.scrollView?.scrollY ?: 0
     closeOverlay(animate = false)
     showNow(slide = false)
@@ -1196,93 +1506,13 @@ fun MainActivity.reopenNow() {
     }
 }
 
-/** Tags a widget card's resize handle, so Resize again puts it away instead of adding another. */
-private const val RESIZE_HANDLE = "nowResizeHandle"
-
-/**
- * A widget card's height ([info]'s widget in [frame]): a handle under it that drags its bottom edge, saved in
- * [NOW_CARD_STEP]s when let go. TalkBack can't drag it: the heights, as a list.
- */
-@SuppressLint("ClickableViewAccessibility")
-private fun MainActivity.resizeNowCard(c: Item, info: android.appwidget.AppWidgetProviderInfo, frame: View) {
-    val card = frame.parent as? LinearLayout ?: return
-    val m3 = (overlay?.view as? NowPanel)?.m3 ?: this.m3
-    card.findViewWithTag<View>(RESIZE_HANDLE)?.let {
-        card.removeView(it)
-        return
-    }
-    // As home: a widget that resizes vertically keeps its minResizeHeight; one that doesn't can shrink to NOW_CARD_MIN.
-    val vertical = info.resizeMode and android.appwidget.AppWidgetProviderInfo.RESIZE_VERTICAL != 0
-    val min =
-        maxOf(
-            NOW_CARD_MIN,
-            if (vertical) ((info.minResizeHeight.takeIf { it > 0 } ?: info.minHeight) / dp).roundToInt() else 0,
-        )
-    val save = { steps: Int ->
-        saveNowCards(nowCards().map { if (nowCardId(it) == nowCardId(c)) it.copy(h = steps) else it })
-    }
-    if (touchExploring) {
-        val now = nowCardSteps(frame.height / dp, min)
-        // Twelve heights 48dp apart from the least, and the current one.
-        val first = nowCardSteps(0f, min)
-        val sizes = (List(12) { first + it * 48 / NOW_CARD_STEP } + now).distinct().sorted()
-        val names = sizes.map { steps ->
-            val s = getString(R.string.now_card_height, steps * NOW_CARD_STEP)
-            if (steps == now) getString(R.string.resize_current, s) else s
-        }
-        sheet()
-            .setTitle(R.string.resize)
-            .setItems(names.toTypedArray()) { _, i ->
-                save(sizes[i])
-                reopenNow()
-            }
-            .show()
-        return
-    }
-    var downY = 0f
-    var start = 0
-    var steps = -1
-    card.addView(
-        FrameLayout(this).apply {
-            tag = RESIZE_HANDLE
-            contentDescription = getString(R.string.resize)
-            addView(
-                View(context).apply { background = rounded(m3.onSurfaceVariant, 2 * dp) },
-                FrameLayout.LayoutParams((32 * dp).toInt(), (4 * dp).toInt(), Gravity.CENTER),
-            )
-            setOnTouchListener { v, ev ->
-                when (ev.actionMasked) {
-                    // The page scrolls, and closes on a sideways swipe: neither while the edge is held.
-                    MotionEvent.ACTION_DOWN -> {
-                        downY = ev.rawY
-                        start = frame.height
-                        v.parent.requestDisallowInterceptTouchEvent(true)
-                    }
-                    MotionEvent.ACTION_MOVE -> {
-                        steps = nowCardSteps((start + ev.rawY - downY) / dp, min)
-                        frame.layoutParams.height = (steps * NOW_CARD_STEP * dp).toInt()
-                        frame.requestLayout()
-                    }
-                    // Removed once the touch is through: removing a view while it's handling the touch crashes.
-                    MotionEvent.ACTION_UP,
-                    MotionEvent.ACTION_CANCEL -> {
-                        card.post { card.removeView(v) }
-                        if (steps > 0) save(steps)
-                    }
-                }
-                true
-            }
-        },
-        LinearLayout.LayoutParams(-1, (32 * dp).toInt()),
-    )
-}
-
 /**
  * Swipe right on the first page: the Now page follows the finger in, as Launcher3's -1 screen does. [px]: pulled so
  * far; on [end] it opens when flung right, or let go past a quarter of the width without a fling back.
  */
 fun MainActivity.pullNow(px: Float, vx: Float, end: Boolean): Boolean {
     if (!looks.on("nowPage")) return false
+    if (nowAhead.widgetDraft != null) return true
     val panel =
         overlay?.view as? NowPanel
             ?: if (end) return true
@@ -1297,11 +1527,10 @@ fun MainActivity.pullNow(px: Float, vx: Float, end: Boolean): Boolean {
 }
 
 /**
- * The Now page's frame: a leftward swipe anywhere (even over the scrolling cards) drags the page off to the left, home
- * sharpening behind it; let go past a third of the width, or fling, and it closes, otherwise it springs back.
+ * The Now page's frame: a leftward swipe anywhere (even over the scrolling sections) drags the page off to the left,
+ * home sharpening behind it; let go past a third of the width, or fling, and it closes, otherwise it springs back.
  */
 @SuppressLint("ViewConstructor")
-/** The Now page; [m3] is its own palette (surfacePalette). */
 class NowPanel(private val a: MainActivity, val m3: Palette) : FrameLayout(a) {
     private var anim: android.animation.ValueAnimator? = null
     private var settlingOpen = false
@@ -1309,10 +1538,6 @@ class NowPanel(private val a: MainActivity, val m3: Palette) : FrameLayout(a) {
     internal var mediaKey: String? = null
     internal val widgetBindings = ArrayList<Pair<WidgetFrame, View>>()
 
-    /**
-     * Clears hold listeners attached to cached [WidgetFrame]s only when still parented under this panel's card, so a
-     * closed panel doesn't retain its view tree across `rebuild(keepWidgets = true)` or clobber a newer panel.
-     */
     internal fun clearWidgetListeners() {
         for ((frame, card) in widgetBindings) {
             if (frame.parent === card) {
@@ -1326,7 +1551,6 @@ class NowPanel(private val a: MainActivity, val m3: Palette) : FrameLayout(a) {
     val isClosing
         get() = anim != null && !settlingOpen
 
-    /** Cancels any active open/close animation and moves directly to [p] while a finger drags the panel (#299). */
     fun dragTo(p: Float) {
         if (anim != null) {
             anim?.cancel()
@@ -1336,7 +1560,6 @@ class NowPanel(private val a: MainActivity, val m3: Palette) : FrameLayout(a) {
         progress = p
     }
 
-    /** 0: off to the left, 1: open. Home sinks back, shifts a little right and fades out with it while attached. */
     var progress = 1f
         set(p) {
             field = p
@@ -1345,7 +1568,6 @@ class NowPanel(private val a: MainActivity, val m3: Palette) : FrameLayout(a) {
             if (a.overlay?.view === this) a.chrome.setNowProgress(p)
         }
 
-    /** Animates to open or closed (then removes the page). */
     fun settle(open: Boolean) {
         anim?.cancel()
         settlingOpen = open
@@ -1381,7 +1603,6 @@ class NowPanel(private val a: MainActivity, val m3: Palette) : FrameLayout(a) {
             }
     }
 
-    /** Slides this detached panel off-screen in the root overlay without writing back to home surfaces. */
     fun exitOut(done: () -> Unit) {
         anim?.cancel()
         settlingOpen = false
@@ -1463,8 +1684,8 @@ class NowPanel(private val a: MainActivity, val m3: Palette) : FrameLayout(a) {
                     dx > slop && dx > 2 * kotlin.math.abs(ev.rawY - downY) && !childCanScrollRight(this, downX, downY)
                 ) {
                     anim?.cancel()
-                    parent?.requestDisallowInterceptTouchEvent(true) // a child claim on home's touch
-                    downX = ev.rawX // follow from here, without jumping the slop
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    downX = ev.rawX
                     dragStart = progress
                     velocity = android.view.VelocityTracker.obtain()
                     return true
@@ -1500,8 +1721,8 @@ private fun MainActivity.contactView(m3: Palette, name: String, photo: android.g
     LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
-        val s = (52 * dp).toInt()
-        setPadding((6 * dp).toInt(), 0, (6 * dp).toInt(), 0)
+        val s = (48 * dp).roundToInt()
+        setPadding((6 * dp).roundToInt(), 0, (6 * dp).roundToInt(), 0)
         addView(
             if (photo != null)
                 ImageView(context).apply {
@@ -1511,19 +1732,19 @@ private fun MainActivity.contactView(m3: Palette, name: String, photo: android.g
                     background =
                         GradientDrawable().apply {
                             shape = GradientDrawable.OVAL
-                            setColor(m3.primaryContainer)
+                            setColor(m3.well)
                         }
                 }
             else
                 TextView(context).apply {
                     text = name.take(1).uppercase()
-                    textSize = 22f
+                    textSize = 19f
                     gravity = Gravity.CENTER
-                    setTextColor(m3.onPrimaryContainer)
+                    setTextColor(m3.onSurface)
                     background =
                         GradientDrawable().apply {
                             shape = GradientDrawable.OVAL
-                            setColor(m3.primaryContainer)
+                            setColor(m3.well)
                         }
                 },
             LinearLayout.LayoutParams(s, s),
@@ -1531,7 +1752,7 @@ private fun MainActivity.contactView(m3: Palette, name: String, photo: android.g
         addView(
             text(name.substringBefore(" "), 12f, m3.onSurfaceVariant).apply {
                 maxLines = 1
-                setPadding(0, (6 * dp).toInt(), 0, 0)
+                setPadding(0, (5 * dp).roundToInt(), 0, 0)
             },
         )
         setOnClickListener { onClick() }

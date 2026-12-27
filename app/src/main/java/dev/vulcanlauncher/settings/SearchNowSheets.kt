@@ -1,23 +1,22 @@
 package dev.vulcanlauncher.settings
 
+import android.Manifest
 import android.view.View
 import android.widget.LinearLayout
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.applyChoice
 import dev.vulcanlauncher.home.NOW_MEDIA_HIDDEN
+import dev.vulcanlauncher.home.NOW_NOTES_HIDDEN
 import dev.vulcanlauncher.home.csv
+import dev.vulcanlauncher.home.granted
 import dev.vulcanlauncher.model.choiceName
 import dev.vulcanlauncher.model.choiceOf
 import dev.vulcanlauncher.model.normalizeUrlInput
 import dev.vulcanlauncher.model.searchTemplate
 import dev.vulcanlauncher.panel
-import dev.vulcanlauncher.ui.PANEL_RADIUS
 import dev.vulcanlauncher.ui.field
-import dev.vulcanlauncher.ui.legend
-import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.text
-import dev.vulcanlauncher.ui.well
 import kotlin.math.roundToInt
 
 /**
@@ -25,8 +24,7 @@ import kotlin.math.roundToInt
  *
  * - [searchEngineRow]: inline wrapping choice chips for all 7 search engines with AA-readable gating when Web search is
  *   turned off.
- * - [nowPage]: master Now page toggle, unified Cards panel (recessed & gated when Now page is off), and a calm outside
- *   footnote for card auto-hiding and drag-to-reorder.
+ * - [nowPage]: the page's switch, then what is on it and its privacy, both folded away while it's off.
  */
 fun SettingsActivity.searchEngineRow(): View {
     val c = choiceOf("searchEngine")!!
@@ -94,97 +92,85 @@ private fun SettingsActivity.askSearchTemplate(current: String, onPicked: (Strin
     }
 }
 
-private val NOW_CARD_KEYS = listOf("nowClock", "nowMedia", "nowCalendar", "nowContacts", "nowApps")
-
 fun SettingsActivity.nowPage(list: LinearLayout) {
-    val master = choiceOf("nowPage")!!
-    val nowOn = looks.on("nowPage")
-
-    val masterRow =
-        sheetToggle(
-                title = getString(master.title),
-                summary = getString(if (nowOn) R.string.now_page_on_info else R.string.set_nowPage_info),
-                checked = nowOn,
-                enabled = true,
+    fun toggle(key: String, summary: Int? = null): View {
+        val c = choiceOf(key)!!
+        return sheetToggle(
+                title = getString(c.title),
+                summary = summary?.let(::getString),
+                checked = looks.on(key),
             ) { on ->
-                applyChoice(master, if (on) "on" else "off")
+                applyChoice(c, if (on) "on" else "off")
                 refresh()
             }
-            .apply { tag = master.key }
-    panel(list, null, listOf(masterRow, colorsLink()))
+            .apply { tag = key }
+    }
+    /** What a section that needs [permission] says: that it's missing once it's on, else that it will ask. */
+    fun access(key: String, permission: String, missing: Int): Int? =
+        if (granted(permission)) null else if (looks.on(key)) missing else choiceOf(key)!!.info
 
-    val cardRows = NOW_CARD_KEYS.flatMap { key ->
-        val c = choiceOf(key)!!
-        val summary = if (c.info != 0) getString(c.info) else null
+    val on = looks.on("nowPage")
+    panel(
+        list,
+        null,
+        listOf(toggle("nowPage", if (on) R.string.now_page_on_info else R.string.now_page_off_note), colorsLink()),
+    )
+    if (!on) return
+
+    val notes = store.data.getString(NOW_NOTES_HIDDEN, null) != "on"
+    val max = choiceOf("nowAgendaMax")!!
+    panel(
+        list,
+        getString(R.string.sec_now_on_page),
         listOfNotNull(
-            sheetToggle(
-                    title = getString(c.title),
-                    summary = summary,
-                    checked = looks[c] == "on",
-                    enabled = nowOn,
-                ) { on ->
-                    applyChoice(c, if (on) "on" else "off")
-                }
-                .apply { tag = c.key },
-            if (key == "nowMedia") hiddenMediaRow(nowOn) else null,
-        )
-    }
-
-    if (nowOn) {
-        panel(list, getString(R.string.sec_cards), cardRows)
-    } else {
-        list.addView(
-            legend(getString(R.string.sec_cards), 12f).apply {
-                setPaddingRelative((32 * dp).toInt(), (20 * dp).toInt(), (16 * dp).toInt(), (8 * dp).toInt())
-            },
-        )
-        list.addView(
-            LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                background =
-                    if (m3.housing) well(PANEL_RADIUS * dp)
-                    else rounded(m3.well, PANEL_RADIUS * dp, m3.outlineVariant, dp)
-                clipToOutline = true
-                setPadding(0, (4 * dp).roundToInt(), 0, (4 * dp).roundToInt())
-                addView(
-                    text(getString(R.string.now_cards_unused), 13f, m3.onSurfaceVariant).apply {
-                        setPaddingRelative(
-                            (16 * dp).roundToInt(),
-                            (10 * dp).roundToInt(),
-                            (16 * dp).roundToInt(),
-                            (6 * dp).roundToInt(),
-                        )
-                    },
-                )
-                cardRows.forEachIndexed { i, row ->
-                    if (i > 0) {
-                        addView(
-                            View(context).apply { setBackgroundColor(m3.outlineVariant) },
-                            LinearLayout.LayoutParams(-1, maxOf(1, (dp / 2).roundToInt())).apply {
-                                marginStart = (16 * dp).roundToInt()
-                                marginEnd = (16 * dp).roundToInt()
-                            },
-                        )
+            toggle("nowClock", R.string.now_clock_date_summary),
+            toggle(
+                "nowCalendar",
+                access("nowCalendar", Manifest.permission.READ_CALENDAR, R.string.now_agenda_summary_perm),
+            ),
+            if (looks.on("nowCalendar")) toggle("nowAgendaStrip") else null,
+            if (looks.on("nowCalendar"))
+                segmentedRow(getString(max.title), max.shown, max.values.indexOf(looks[max])) {
+                        applyChoice(max, max.values[it])
+                        refresh()
                     }
-                    addView(row)
+                    .apply { tag = max.key }
+            else null,
+            toggle("nowMedia", R.string.set_nowMedia_info),
+            hiddenMediaRow(true),
+            sheetToggle(
+                    title = getString(R.string.now_notes_bookmarks),
+                    summary = getString(R.string.now_notes_summary_on),
+                    checked = notes,
+                ) { show ->
+                    store.edit {
+                        if (show) data.remove(NOW_NOTES_HIDDEN) else data.putString(NOW_NOTES_HIDDEN, "on")
+                    }
+                    refresh()
                 }
-            },
-            LinearLayout.LayoutParams(-1, -2).apply {
-                setMargins((16 * dp).roundToInt(), 0, (16 * dp).roundToInt(), (8 * dp).roundToInt())
-            },
-        )
-    }
-
+                .apply { tag = "nowNotes" },
+            toggle(
+                "nowContacts",
+                access("nowContacts", Manifest.permission.READ_CONTACTS, R.string.now_contacts_perm_missing),
+            ),
+            toggle("nowApps"),
+        ),
+    )
     list.addView(
         text(getString(R.string.now_cards_info), 13f, m3.onSurfaceVariant).apply {
             setPaddingRelative(
-                (24 * dp).roundToInt(),
+                (32 * dp).roundToInt(),
                 (6 * dp).roundToInt(),
                 (24 * dp).roundToInt(),
-                (12 * dp).roundToInt(),
+                (4 * dp).roundToInt(),
             )
             tag = "@nowCards"
         },
+    )
+    panel(
+        list,
+        getString(R.string.sec_now_privacy),
+        listOf(toggle("nowPrivacy", R.string.set_nowPrivacy_info)),
     )
 }
 

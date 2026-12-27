@@ -1,13 +1,11 @@
 package dev.vulcanlauncher.settings
 
 import dev.vulcanlauncher.home.NOW_CARDS
-import dev.vulcanlauncher.home.NOW_CARD_MIN
 import dev.vulcanlauncher.home.NOW_SEARCH
 import dev.vulcanlauncher.home.csv
 import dev.vulcanlauncher.home.movedBy
 import dev.vulcanlauncher.home.nowApps
 import dev.vulcanlauncher.home.nowCardId
-import dev.vulcanlauncher.home.nowCardSteps
 import dev.vulcanlauncher.home.nowOrder
 import dev.vulcanlauncher.home.reorderWithin
 import dev.vulcanlauncher.model.Group
@@ -138,19 +136,6 @@ class ReorderTest {
         assertEquals(pins, movedBy(pins, "z", 1))
         assertEquals(listOf("a", "b"), csv("a,,b"))
         assertEquals(emptyList<String>(), csv(null))
-    }
-
-    @Test
-    fun nowWidgetCardHeight() {
-        // Dragged heights go to the nearest 8dp step, never under the widget's minimum.
-        assertEquals(15, nowCardSteps(123f, 48))
-        assertEquals(16, nowCardSteps(125f, 48))
-        assertEquals(6, nowCardSteps(-30f, 48))
-        assertEquals(113, nowCardSteps(900f, 48))
-        // A minimum between steps rounds up, so the card is never shorter than it.
-        assertEquals(14, nowCardSteps(60f, 110))
-        // Saved heights are at least NOW_CARD_MIN, so never 1, the widget's own height.
-        assertTrue(nowCardSteps(0f, NOW_CARD_MIN) > 1)
     }
 
     @Test

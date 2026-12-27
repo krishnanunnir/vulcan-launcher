@@ -35,7 +35,7 @@ Grids, gestures, icon packs, widgets and smart search, with no libraries and no 
 - **Gestures:** swipe, double-tap, pinch, or swipe and rotate with two fingers to open apps, websites, shortcuts, custom Intent URIs, Private Space, notifications, the flashlight or the screen lock.
 - **Your look:** icon packs, themed icons, shapes, custom icons and labels, folder previews, app launch animations (and apps that close back into their icon), the briefcase badge on work profile icons (which you can turn off), per-app language picker, night mode on a schedule.
 - **Notification badges:** dots, counts or the notification's own picture on app icons.
-- **Now page:** date, music, upcoming events, favourite contacts and cards of your own.
+- **Now page:** the date, a 7-day agenda with what's up next, music, notes and widgets you resize in place.
 - **Import and backups:** bring your home screen, app drawer, gestures and icon shape across from Nova, Lawnchair or Octopi, and back up, send or share your whole setup, keep the daily automatic backups in a folder you choose, or open a backup straight from your file manager.
 - **Private by design:** no internet permission, no ads, no analytics. [What each permission is for](https://vulcanlauncher.dev/permissions).
 

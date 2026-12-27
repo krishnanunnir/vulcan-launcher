@@ -30,6 +30,7 @@ class Overlay(
     private val exit: ((done: () -> Unit) -> Unit)? = null,
     val refresh: (() -> Boolean)? = null,
     val coversTop: Boolean = true,
+    private val back: (() -> Unit)? = null,
     val closed: () -> Unit = {},
 ) {
     internal var host: OverlayHost? = null
@@ -38,8 +39,8 @@ class Overlay(
         host?.close(this, animate)
     }
 
-    /** Back inside it closes it, with its exit animation. */
-    fun onBack() = close()
+    /** Back inside it runs [back] when set, else closes it with its exit animation. */
+    fun onBack() = back?.invoke() ?: close()
 
     internal fun playExit(done: () -> Unit) =
         exit?.let {

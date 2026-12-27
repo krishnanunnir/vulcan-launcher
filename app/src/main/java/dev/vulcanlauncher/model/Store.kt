@@ -1484,6 +1484,7 @@ val PASSING_STATE =
         "welcomePicks",
         USER_RESET,
         dev.vulcanlauncher.home.HAND_OFF,
+        dev.vulcanlauncher.home.NOW_WIDGET_DRAFT,
         // A widget's setup before 0.37.2 kept these; an install upgraded mid-setup may still hold them.
         "pendingWidget",
         "pendingSlot",
@@ -1956,7 +1957,10 @@ fun readableBackupFiles(root: JSONObject, cls: (pkg: String, user: Long) -> Stri
                 "defaults032" to "on",
                 "defaults0362" to "on",
                 "defaults0362Dock" to "on",
-            ) + looks - PAGE_KEYS),
+            ) +
+                // A phone's file from before 0.38 keeps the clock and apps Now showed by default then.
+                (if ("defaults" in looks) emptyMap() else mapOf("defaults038Now" to "on")) +
+                looks - PAGE_KEYS),
         "data" to data,
     ) to rejected
 }

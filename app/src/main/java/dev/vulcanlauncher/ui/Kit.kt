@@ -510,9 +510,15 @@ class Toggle(private val a: VulcanActivity, on: Boolean) : View(a) {
     }
 }
 
-/** An M3 snackbar with Undo, just above the navigation bar, for [millis]; [onTimeout] runs if it wasn't undone. */
+/** An M3 snackbar with Undo, [lift] px above the navigation bar, for [millis]; [onTimeout] runs if it wasn't undone. */
 @SuppressLint("SetTextI18n")
-fun VulcanActivity.snackbar(message: String, millis: Long = 2500, onTimeout: () -> Unit = {}, onUndo: () -> Unit) {
+fun VulcanActivity.snackbar(
+    message: String,
+    millis: Long = 2500,
+    lift: Int = 0,
+    onTimeout: () -> Unit = {},
+    onUndo: () -> Unit,
+) {
     // Only one snackbar at a time: finish and dismiss any earlier bar so its Undo isn't buried under a second one.
     activeSnackbar?.invoke()
     val host = root
@@ -564,7 +570,7 @@ fun VulcanActivity.snackbar(message: String, millis: Long = 2500, onTimeout: () 
         bar,
         FrameLayout.LayoutParams(w, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             // Settings doesn't keep [insets]; the window's own say where the navigation bar is.
-            bottomMargin = maxOf(insets.bottom, host.systemInsets().bottom) + (16 * dp).toInt()
+            bottomMargin = maxOf(insets.bottom, host.systemInsets().bottom) + lift + (16 * dp).toInt()
         },
     )
     bar.translationY = 24 * dp
