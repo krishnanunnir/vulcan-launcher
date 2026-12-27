@@ -1071,6 +1071,13 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="open_website_info">Eine Webadresse im Browser öffnen</string>
     <string name="open_website_hint">https://example.com</string>
     <string name="open_website_invalid">Gib eine gültige Webadresse ein, die mit http:// oder https:// beginnt</string>
+
+    <!-- Custom Intent URI actions (#295) -->
+    <string name="intent_uri_item">Eigene Intent-URI…</string>
+    <string name="intent_uri_info">Für eine App ohne eigenes Symbol: ihre Intent-URI einfügen</string>
+    <string name="intent_uri_hint">intent://…#Intent;…;end</string>
+    <string name="intent_uri_invalid">Gib eine gültige Intent-URI ein, z. B. intent:#Intent;component=com.example/.Main;end</string>
+    <string name="action_open_intent">%1$s öffnen</string>
     <string name="import_damaged">Die Datei ist beschädigt oder unvollständig. Kopiere sie erneut.</string>
     <string name="import_unreadable">Vulcan kann diese Sicherung von %1$s nicht lesen.</string>
     <string name="review_kept_rest">Die übrigen Vulcan-Einstellungen bleiben unverändert.</string>

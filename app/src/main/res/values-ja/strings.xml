@@ -1384,6 +1384,13 @@
     <string name="open_website_hint">https://example.com</string>
     <string name="open_website_invalid">有効な http:// または https:// のウェブアドレスを入力してください</string>
 
+    <!-- Custom Intent URI actions (#295) -->
+    <string name="intent_uri_item">カスタムインテント URI…</string>
+    <string name="intent_uri_info">独自のアイコンがないアプリ用: そのインテント URI を貼り付けます</string>
+    <string name="intent_uri_hint">intent://…#Intent;…;end</string>
+    <string name="intent_uri_invalid">有効なインテント URI を入力してください (例: intent:#Intent;component=com.example/.Main;end)</string>
+    <string name="action_open_intent">%1$s を開く</string>
+
     <!-- v0.36.2 Nova parity settings: folders, dock & drawer tabs -->
     <string name="set_folderScroll">スクロール方向</string>
     <string name="folderScroll_vertical">縦</string>

@@ -1288,6 +1288,13 @@
     <string name="open_website_info">Abrir una dirección web en tu navegador</string>
     <string name="open_website_hint">https://example.com</string>
     <string name="open_website_invalid">Escribe una dirección web http:// o https:// válida</string>
+
+    <!-- Custom Intent URI actions (#295) -->
+    <string name="intent_uri_item">URI de intent personalizada…</string>
+    <string name="intent_uri_info">Para una app sin icono propio: pega su URI de intent</string>
+    <string name="intent_uri_hint">intent://…#Intent;…;end</string>
+    <string name="intent_uri_invalid">Introduce un URI de intent válido, por ejemplo intent:#Intent;component=com.example/.Main;end</string>
+    <string name="action_open_intent">Abrir %1$s</string>
     <string name="set_folderScroll">Dirección de desplazamiento</string>
     <string name="folderScroll_vertical">Vertical</string>
     <string name="folderScroll_horizontal">Páginas horizontales</string>

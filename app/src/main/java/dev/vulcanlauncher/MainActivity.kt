@@ -108,6 +108,7 @@ import dev.vulcanlauncher.model.Looks
 import dev.vulcanlauncher.model.NightMode
 import dev.vulcanlauncher.model.PageLayout
 import dev.vulcanlauncher.model.Store
+import dev.vulcanlauncher.model.URI_ACTION
 import dev.vulcanlauncher.model.actionName
 import dev.vulcanlauncher.model.badgeMode
 import dev.vulcanlauncher.model.checked
@@ -1806,6 +1807,7 @@ class MainActivity : VulcanActivity() {
                                     item.action.startsWith("app:") -> "apps"
                                     item.action.startsWith("url:") -> "globe"
                                     item.action.startsWith(LEGACY_INTENT) -> "link"
+                                    item.action.startsWith(URI_ACTION) -> "bolt"
                                     else -> ACTION_SYMBOLS[item.action] ?: "bolt"
                                 },
                             ))

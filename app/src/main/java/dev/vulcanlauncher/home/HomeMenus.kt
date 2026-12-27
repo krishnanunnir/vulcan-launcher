@@ -34,6 +34,7 @@ import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.LEGACY_INTENT
 import dev.vulcanlauncher.model.Outcome
+import dev.vulcanlauncher.model.URI_ACTION
 import dev.vulcanlauncher.model.labelOrder
 import dev.vulcanlauncher.model.name
 import dev.vulcanlauncher.model.popupItemsOf
@@ -860,7 +861,13 @@ class HomeMenus(private val a: MainActivity) {
      */
     private fun addShortcutMenu() {
         val options =
-            listOf(R.string.add_apps, R.string.launcher_action, R.string.app_shortcut, R.string.activity)
+            listOf(
+                    R.string.add_apps,
+                    R.string.launcher_action,
+                    R.string.app_shortcut,
+                    R.string.activity,
+                    R.string.intent_uri_item,
+                )
                 .map(a::getString)
                 .toTypedArray()
         a.sheet()
@@ -894,7 +901,7 @@ class HomeMenus(private val a: MainActivity) {
                         }
                     }
                     // PackageManager sees the personal profile only: a work app would offer no activities (#103).
-                    else ->
+                    3 ->
                         a.pickApp(a.getString(R.string.activity), { it.info.user == Process.myUserHandle() }) { app ->
                             val acts = runCatching {
                                 a.packageManager.getPackageInfo(app.pkg, PackageManager.GET_ACTIVITIES).activities
@@ -980,6 +987,9 @@ class HomeMenus(private val a: MainActivity) {
                                 )
                             }
                         }
+                    // The way in for an app with no launcher icon of its own (#295): an action icon as any other, so
+                    // its label and icon are edited the same way.
+                    else -> a.askIntentUri { a.addItem(Item(0, 0, 0, a.sub, a.sub, action = it)) }
                 }
             }
             .show()
@@ -996,6 +1006,7 @@ class HomeMenus(private val a: MainActivity) {
             action.startsWith("shortcut:") ->
                 shortcutAction(action)?.let { (p, id, u) -> a.startShortcut(p, id, a.repo.userOf(u), null) }
             action.startsWith(LEGACY_INTENT) -> a.startLegacyShortcut(action)
+            action.startsWith(URI_ACTION) -> a.startIntentUri(action)
             action.startsWith("url:") ->
                 urlAction(action)?.let { url ->
                     runCatching {

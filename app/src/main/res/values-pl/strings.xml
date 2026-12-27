@@ -1359,6 +1359,13 @@
     <string name="open_website_hint">https://example.com</string>
     <string name="open_website_invalid">Wprowadź prawidłowy adres internetowy http:// lub https://</string>
 
+    <!-- Custom Intent URI actions (#295) -->
+    <string name="intent_uri_item">Własny URI intencji…</string>
+    <string name="intent_uri_info">Dla aplikacji bez własnej ikony: wklej jej URI intencji</string>
+    <string name="intent_uri_hint">intent://…#Intent;…;end</string>
+    <string name="intent_uri_invalid">Podaj prawidłowy URI intencji, np. intent:#Intent;component=com.example/.Main;end</string>
+    <string name="action_open_intent">Otwórz %1$s</string>
+
     <!-- v0.36.2 Nova parity settings: folders, dock & drawer tabs -->
     <string name="set_folderScroll">Kierunek przewijania</string>
     <string name="folderScroll_vertical">Pionowo</string>

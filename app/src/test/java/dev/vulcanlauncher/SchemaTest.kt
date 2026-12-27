@@ -45,7 +45,9 @@ class SchemaTest {
         assertEquals(Item(0, 0, 0).toJson().keys().asSequence().toSet(), props.keys().asSequence().toSet())
     }
 
-    /** A gesture, the home button and an icon swipe can open a page, an app or one of its shortcuts. */
+    /**
+     * A gesture, the home button and an icon swipe can open a page, an app, a shortcut, a website or a custom intent.
+     */
     @Test
     fun everyActionSettingTakesPageAppAndShortcutCodes() {
         for (c in LOOKS.filter { it.action }) {
@@ -54,7 +56,13 @@ class SchemaTest {
                 (0 until anyOf.length()).mapNotNull { anyOf.getJSONObject(it).optString("pattern").ifEmpty { null } }
             assertEquals(
                 c.key,
-                setOf("^page:[0-8]$", "^app:[^/]+/[^/]+/\\d+$", "^shortcut:[^/]+/.+/\\d+$", "^url:https?://\\S+$"),
+                setOf(
+                    "^page:[0-8]$",
+                    "^app:[^/]+/[^/]+/\\d+$",
+                    "^shortcut:[^/]+/.+/\\d+$",
+                    "^url:https?://\\S+$",
+                    "^uri:\\S+$",
+                ),
                 patterns.toSet(),
             )
         }

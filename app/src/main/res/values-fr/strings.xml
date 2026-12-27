@@ -1283,6 +1283,13 @@
     <string name="open_website_info">Ouvrir une adresse web dans votre navigateur</string>
     <string name="open_website_hint">https://example.com</string>
     <string name="open_website_invalid">Saisissez une adresse web http:// ou https:// valide</string>
+
+    <!-- Custom Intent URI actions (#295) -->
+    <string name="intent_uri_item">URI d’intent personnalisée…</string>
+    <string name="intent_uri_info">Pour une app sans icône propre : collez son URI d’intent</string>
+    <string name="intent_uri_hint">intent://…#Intent;…;end</string>
+    <string name="intent_uri_invalid">Saisissez un URI d’intent valide, par ex. intent:#Intent;component=com.example/.Main;end</string>
+    <string name="action_open_intent">Ouvrir %1$s</string>
     <string name="set_folderScroll">Sens de défilement</string>
     <string name="folderScroll_vertical">Vertical</string>
     <string name="folderScroll_horizontal">Pages horizontales</string>

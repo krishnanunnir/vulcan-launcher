@@ -1401,6 +1401,13 @@
     <string name="open_website_hint">https://example.com</string>
     <string name="open_website_invalid">Enter a valid http:// or https:// web address</string>
 
+    <!-- Custom Intent URI actions (#295) -->
+    <string name="intent_uri_item">Custom intent URI…</string>
+    <string name="intent_uri_info">For an app with no icon of its own: paste its Intent URI</string>
+    <string name="intent_uri_hint">intent://…#Intent;…;end</string>
+    <string name="intent_uri_invalid">Enter a valid Intent URI, such as intent:#Intent;component=com.example/.Main;end</string>
+    <string name="action_open_intent">Open %1$s</string>
+
     <!-- v0.36.2 Nova parity settings: folders, dock & drawer tabs -->
     <string name="set_folderScroll">Scroll direction</string>
     <string name="folderScroll_vertical">Vertical</string>

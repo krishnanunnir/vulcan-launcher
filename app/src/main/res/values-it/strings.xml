@@ -1076,6 +1076,13 @@
     <string name="open_website_hint">https://esempio.com</string>
     <string name="open_website_invalid">Inserisci un indirizzo web valido con http:// o https://</string>
 
+    <!-- Custom Intent URI actions (#295) -->
+    <string name="intent_uri_item">URI di intent personalizzata…</string>
+    <string name="intent_uri_info">Per un’app senza icona propria: incolla il suo URI di intent</string>
+    <string name="intent_uri_hint">intent://…#Intent;…;end</string>
+    <string name="intent_uri_invalid">Inserisci un URI di intent valido, ad es. intent:#Intent;component=com.example/.Main;end</string>
+    <string name="action_open_intent">Apri %1$s</string>
+
     <string name="tab_all_includes_grouped">Include le app in altre schede</string>
     <string name="tab_all_uncategorized">Solo app senza categoria</string>
     <string name="backup_panel_auto">Backup automatici</string>

@@ -1292,6 +1292,13 @@
     <string name="open_website_hint">https://example.com</string>
     <string name="open_website_invalid">Insira um endereço web http:// ou https:// válido</string>
 
+    <!-- Custom Intent URI actions (#295) -->
+    <string name="intent_uri_item">URI de intent personalizado…</string>
+    <string name="intent_uri_info">Para uma app sem ícone próprio: cola o URI de intent</string>
+    <string name="intent_uri_hint">intent://…#Intent;…;end</string>
+    <string name="intent_uri_invalid">Introduz um URI de intent válido, por exemplo intent:#Intent;component=com.example/.Main;end</string>
+    <string name="action_open_intent">Abrir %1$s</string>
+
 	<!-- v0.36.2 Nova parity settings: folders, dock & drawer tabs -->
     <string name="set_folderScroll">Direção de rolagem</string>
     <string name="folderScroll_vertical">Vertical</string>

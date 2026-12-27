@@ -1120,6 +1120,13 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="open_website_info">Открыть веб-адрес в браузере</string>
     <string name="open_website_hint">https://example.com</string>
     <string name="open_website_invalid">Введите корректный веб-адрес, начинающийся с http:// или https://</string>
+
+    <!-- Custom Intent URI actions (#295) -->
+    <string name="intent_uri_item">Свой URI интента…</string>
+    <string name="intent_uri_info">Для приложения без своей иконки: вставьте его URI интента</string>
+    <string name="intent_uri_hint">intent://…#Intent;…;end</string>
+    <string name="intent_uri_invalid">Введите допустимый URI интента, например intent:#Intent;component=com.example/.Main;end</string>
+    <string name="action_open_intent">Открыть %1$s</string>
     <string name="import_damaged">Файл повреждён или скопирован не полностью. Скопируйте его ещё раз.</string>
     <string name="import_unreadable">Vulcan не может прочитать резервную копию %1$s.</string>
     <string name="review_kept_rest">Остальные настройки Vulcan останутся без изменений.</string>

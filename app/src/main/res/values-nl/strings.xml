@@ -1290,6 +1290,13 @@
     <string name="open_website_hint">https://example.com</string>
     <string name="open_website_invalid">Voer een geldig http://- of https://-webadres in</string>
 
+    <!-- Custom Intent URI actions (#295) -->
+    <string name="intent_uri_item">Eigen intent-URI…</string>
+    <string name="intent_uri_info">Voor een app zonder eigen pictogram: plak de intent-URI</string>
+    <string name="intent_uri_hint">intent://…#Intent;…;end</string>
+    <string name="intent_uri_invalid">Voer een geldige intent-URI in, bijvoorbeeld intent:#Intent;component=com.example/.Main;end</string>
+    <string name="action_open_intent">%1$s openen</string>
+
     <!-- v0.36.2 Nova parity settings: folders, dock & drawer tabs -->
     <string name="set_folderScroll">Scrollrichting</string>
     <string name="folderScroll_vertical">Verticaal</string>

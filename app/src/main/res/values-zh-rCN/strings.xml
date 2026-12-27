@@ -1321,6 +1321,13 @@
     <string name="open_website_info">在浏览器中打开网址</string>
     <string name="open_website_hint">https://example.com</string>
     <string name="open_website_invalid">请输入有效的 http:// 或 https:// 网址</string>
+
+    <!-- Custom Intent URI actions (#295) -->
+    <string name="intent_uri_item">自定义 Intent URI…</string>
+    <string name="intent_uri_info">用于没有自带图标的 app：粘贴它的 Intent URI</string>
+    <string name="intent_uri_hint">intent://…#Intent;…;end</string>
+    <string name="intent_uri_invalid">请输入有效的 Intent URI，例如 intent:#Intent;component=com.example/.Main;end</string>
+    <string name="action_open_intent">打开 %1$s</string>
     <string name="set_folderScroll">滚动方向</string>
     <string name="folderScroll_vertical">纵向</string>
     <string name="folderScroll_horizontal">横向分页</string>
