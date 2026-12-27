@@ -1022,6 +1022,12 @@
     <string name="tab_hidden">Masqué</string>
     <string name="tab_show">Afficher %s</string>
     <string name="tab_hide">Masquer %s</string>
+    <!-- Recent apps tab (#166) -->
+    <string name="tab_recent">Récents</string>
+    <string name="recent_max_apps">%1$d applis max.</string>
+    <string name="recent_max_apps_title">Applis max.</string>
+    <string name="recent_apps_count">%1$d applis</string>
+    <string name="recent_empty">Les applis que vous ouvrez apparaissent ici, la plus récente en premier.</string>
     <string name="folders_none">Aucun pour l’instant</string>
     <plurals name="folders_count">
         <item quantity="one">%d dossier</item>

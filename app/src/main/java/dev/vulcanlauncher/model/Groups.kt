@@ -648,8 +648,9 @@ const val WORK_HIDDEN = "hideWorkTab"
  */
 const val WORK_AT = "workTabAt"
 
-/** A new group's [name] can't be used: another group has it, or it's the key of the Work or Private tab. */
-fun nameTaken(groups: List<Group>, name: String) = name == "work" || name == "private" || groups.any { it.name == name }
+/** A new group's [name] can't be used: another group has it, or it's the key of the Work, Private or Recent tab. */
+fun nameTaken(groups: List<Group>, name: String) =
+    name == "work" || name == "private" || name == "recent" || groups.any { it.name == name }
 
 /**
  * [WORK_AT] ([at]: how many tabs come before Work) after the tabs changed from [old] to [new]: tabs taken out before

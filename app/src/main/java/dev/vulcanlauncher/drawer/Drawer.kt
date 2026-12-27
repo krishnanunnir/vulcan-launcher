@@ -74,6 +74,7 @@ import dev.vulcanlauncher.model.groups
 import dev.vulcanlauncher.model.matchTrigger
 import dev.vulcanlauncher.model.name
 import dev.vulcanlauncher.model.parseSearchQuery
+import dev.vulcanlauncher.model.recentTabApps
 import dev.vulcanlauncher.model.searchForm
 import dev.vulcanlauncher.model.searchOrderRanked
 import dev.vulcanlauncher.model.sectionAt
@@ -1696,6 +1697,11 @@ class Drawer(private val a: MainActivity) {
         val workTab = a.workTabShown() && work.isNotEmpty()
         private val private = snapshot.values.filter { spaces.isPrivate(it) }.map { it.key }.toSet()
         val privateTab = spaces.privateUser != null
+        /** The built-in Recent tab (#166): off unless the user turned it on in Settings › App drawer › Tabs. */
+        val recentTab = a.store.recentTab
+        private val recentLimit = a.store.recentTabLimit
+        private val recents = if (recentTab) a.store.recentLaunches() else emptyMap()
+        private val installed = snapshot.keys
         // All apps can be hidden while there's a tab to show instead; its folders then show on that tab.
         val homeTab =
             groups.firstOrNull { it.type == GroupType.TAB }?.takeIf { a.store.data.getBoolean(ALL_HIDDEN, false) }?.name
@@ -1705,9 +1711,12 @@ class Drawer(private val a: MainActivity) {
         val tabOrder: List<String> by
             lazy(LazyThreadSafetyMode.NONE) {
                 val shownTabs = groups.filter { it.type == GroupType.TAB }.map { it.name }.toSet()
-                withWorkSlot(allGroups.filter { it.type == GroupType.TAB }.map { it.name }, a.store.data.workAt())
-                    .filter { if (it == WORK_SLOT) workTab else it in shownTabs }
-                    .map { if (it == WORK_SLOT) "work" else it }
+                val order =
+                    withWorkSlot(allGroups.filter { it.type == GroupType.TAB }.map { it.name }, a.store.data.workAt())
+                        .filter { if (it == WORK_SLOT) workTab else it in shownTabs }
+                        .map { if (it == WORK_SLOT) "work" else it }
+                // Recent comes right after All apps and Private, before the user's own tabs.
+                if (recentTab) listOf("recent") + order else order
             }
         val frequentList: List<App> by
             lazy(LazyThreadSafetyMode.NONE) {
@@ -1799,6 +1808,11 @@ class Drawer(private val a: MainActivity) {
         fun of(t: String): List<Entry> = built.getOrPut(t) { build(t) }
 
         private fun build(t: String): List<Entry> {
+            // Recent keeps its own order, most recently opened first: no sort by name, no folders (#166).
+            if (t == "recent")
+                return recentTabApps(recents, installed, unlisted, private, recentLimit).mapNotNull { k ->
+                    snapshot[k]?.let { Entry.AppE(it) }
+                }
             val ranks = drawerRanks(groups, t, order)
             val apps =
                 tabApps(keys, groups, t, unlisted, keepInAll, work, workTab, private, homeTab).mapNotNull { k ->
@@ -2208,10 +2222,12 @@ class Drawer(private val a: MainActivity) {
         if (
             tab == "work" && !lists.workTab ||
                 tab == "private" && !lists.privateTab ||
+                tab == "recent" && !lists.recentTab ||
                 tab == "" && homeTab != "" ||
                 tab.isNotEmpty() &&
                     tab != "work" &&
                     tab != "private" &&
+                    tab != "recent" &&
                     groups.none { it.name == tab && it.type == GroupType.TAB }
         )
             tab = homeTab
@@ -2415,7 +2431,10 @@ class Drawer(private val a: MainActivity) {
                     a.getString(R.string.search_scope_empty, scopeName(scope))
                 else -> a.getString(R.string.no_apps_match, shown)
             }
-        empty.visibility = if (activeSearch && entries.isEmpty() && !hasRich) View.VISIBLE else View.GONE
+        // Nothing opened here yet on the Recent tab: it says what the tab is for instead of standing empty (#166).
+        val recentEmpty = !activeSearch && tab == "recent" && entries.isEmpty()
+        if (recentEmpty) empty.text = a.getString(R.string.recent_empty)
+        empty.visibility = if (recentEmpty || activeSearch && entries.isEmpty() && !hasRich) View.VISIBLE else View.GONE
         // The user's tabs with Work at its place among them, hidden tabs counted so hiding one doesn't move Work.
         buildTabs(groups, lists.tabOrder, lists.privateTab, !activeSearch)
         // Locked, the centred lock takes over; the bar (state, install, lock) is for the open space.
@@ -2593,7 +2612,14 @@ class Drawer(private val a: MainActivity) {
         val names =
             (if (homeTab == "") listOf("" to a.allTabName()) else emptyList()) +
                 (if (privateTab) listOf("private" to a.getString(R.string.tab_private)) else emptyList()) +
-                order.map { it to if (it == "work") a.getString(R.string.tab_work) else it }
+                order.map {
+                    it to
+                        when (it) {
+                            "work" -> a.getString(R.string.tab_work)
+                            "recent" -> a.getString(R.string.tab_recent)
+                            else -> it
+                        }
+                }
         tabScroll.visibility = if (names.size > 1 && !tabBarOff) View.VISIBLE else View.GONE
         tabKeys = if (names.size > 1) names.map { it.first } else emptyList()
         if (tabBarOff) return
@@ -2610,7 +2636,7 @@ class Drawer(private val a: MainActivity) {
             // A tab's own icon (#329), shown beside its name; the All apps tab's comes from its own data key.
             val iconName =
                 if (key == "") a.allTabIcon()
-                else if (key == "work" || key == "private") null
+                else if (key == "work" || key == "private" || key == "recent") null
                 else groups.firstOrNull { it.name == key && it.type == GroupType.TAB }?.icon
             val ink = if (underlineTabs) m3.onSurface else onColor(own ?: tabMark)
             val chipInk = if (on) ink else m3.onSurfaceVariant
@@ -2658,7 +2684,7 @@ class Drawer(private val a: MainActivity) {
                         refresh()
                     }
                     if (key == "") onHold { a.editAllTab() }
-                    else if (key != "work" && key != "private")
+                    else if (key != "work" && key != "private" && key != "recent")
                         onHold { groups.firstOrNull { it.name == key && it.type == GroupType.TAB }?.let(a::editGroup) }
                 },
             )

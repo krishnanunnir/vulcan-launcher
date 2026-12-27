@@ -48,6 +48,9 @@ import dev.vulcanlauncher.model.FolderPlace
 import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.LOOKS
+import dev.vulcanlauncher.model.RECENT_LIMITS
+import dev.vulcanlauncher.model.RECENT_TAB
+import dev.vulcanlauncher.model.RECENT_TAB_LIMIT
 import dev.vulcanlauncher.model.Surface
 import dev.vulcanlauncher.model.TABS_GROUP
 import dev.vulcanlauncher.model.WORK_AT
@@ -700,6 +703,7 @@ fun SettingsActivity.tabsLink(): View {
         listOfNotNull(
             allTabName().takeIf { allShown },
             getString(R.string.tab_private).takeIf { home.repo.spaces.privateUser != null },
+            getString(R.string.tab_recent).takeIf { store.recentTab },
         ) +
             withWorkSlot(tabs.map { it.name }, store.data.workAt())
                 .filter { if (it == WORK_SLOT) hasWork else tabs.none { t -> t.name == it && t.hidden } }
@@ -752,6 +756,24 @@ private fun SettingsActivity.tabBarSheet(c: Choice) {
             changed()
         }
     dlg = compositeSheet(c.title, list, staged = false)
+}
+
+/** How many apps the Recent tab shows (#166): one of [RECENT_LIMITS], from the row's tap. */
+private fun SettingsActivity.recentLimitSheet() {
+    val current = store.recentTabLimit
+    sheet()
+        .setTitle(R.string.recent_max_apps_title)
+        .setSingleChoiceItems(
+            RECENT_LIMITS.map { getString(R.string.recent_apps_count, it) }.toTypedArray(),
+            RECENT_LIMITS.indexOf(current).coerceAtLeast(0),
+        ) { d, i ->
+            d.dismiss()
+            store.edit { data.putInt(RECENT_TAB_LIMIT, RECENT_LIMITS[i]) }
+            home.drawerOrNull?.let { drawer -> if (drawer.visible) drawer.refresh() else drawer.invalidate() }
+            refresh()
+        }
+        .setNegativeButton(R.string.cancel, null)
+        .show()
 }
 
 /** A tab bar in miniature: names as short bars, the open one filled (or underlined), over a few rows of apps. */
@@ -833,6 +855,7 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
     val allShown = !store.data.getBoolean(ALL_HIDDEN, false) || !hasVisibleTab
     val hasWork = home.repo.apps.values.any { home.repo.spaces.isWork(it) }
     val workShown = workTabShown()
+    val recentShown = store.recentTab
     val tabBarMode = looks.str("tabBar")
     val wrap = tabBarMode == "wrap"
     val equal = tabBarMode == "equal" || tabBarMode == "underline"
@@ -845,6 +868,7 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
         listOfNotNull(
             (allTabName() to allTabIcon()).takeIf { allShown },
             (getString(R.string.tab_private) to null).takeIf { home.repo.spaces.privateUser != null },
+            (getString(R.string.tab_recent) to null).takeIf { recentShown },
         ) +
             withWorkSlot(tabs.map { it.name }, workAt)
                 .filter { if (it == WORK_SLOT) hasWork && workShown else tabs.none { t -> t.name == it && t.hidden } }
@@ -1046,7 +1070,27 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
         if (home.repo.spaces.privateUser != null)
             listItem(null, getString(R.string.tab_private), getString(R.string.tab_private_fixed), onClick = null)
         else null
-    panel(list, getString(R.string.tabs_in_bar), listOfNotNull(allRow, privateRow) + movable + newTab)
+    // Recent apps (#166): a built-in tab of what was opened here, most recent first. The eye shows or hides it; a tap
+    // picks how many apps it holds.
+    val recentRow =
+        row(
+                getString(R.string.tab_recent),
+                getString(R.string.recent_max_apps, store.recentTabLimit),
+                recentShown,
+                {
+                    store.edit { data.putBoolean(RECENT_TAB, !recentShown) }
+                    home.drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
+                    refresh()
+                },
+            ) {
+                recentLimitSheet()
+            }
+            .apply { tag = RECENT_TAB }
+    panel(
+        list,
+        getString(R.string.tabs_in_bar),
+        listOfNotNull(allRow, privateRow, recentRow) + movable + newTab,
+    )
     if (tabs.isNotEmpty())
         list.addView(
             text(getString(R.string.tabs_hint), 13f, m3.onSurfaceVariant).apply {

@@ -1101,6 +1101,12 @@
     <string name="tab_hidden">非表示</string>
     <string name="tab_show">%sを表示</string>
     <string name="tab_hide">%sを非表示</string>
+    <!-- Recent apps tab (#166) -->
+    <string name="tab_recent">最近</string>
+    <string name="recent_max_apps">最大%1$d件</string>
+    <string name="recent_max_apps_title">最大表示件数</string>
+    <string name="recent_apps_count">%1$d件</string>
+    <string name="recent_empty">開いたアプリがここに新しい順で表示されます。</string>
     <string name="folders_none">まだありません</string>
     <plurals name="folders_count">
         <item quantity="one">%d個のフォルダ</item>

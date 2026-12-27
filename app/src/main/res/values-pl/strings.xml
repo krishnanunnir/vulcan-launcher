@@ -1052,6 +1052,12 @@
     <string name="tab_hidden">Ukryte</string>
     <string name="tab_show">Pokaż: %s</string>
     <string name="tab_hide">Ukryj: %s</string>
+    <!-- Recent apps tab (#166) -->
+    <string name="tab_recent">Ostatnie</string>
+    <string name="recent_max_apps">Maks. %1$d aplikacji</string>
+    <string name="recent_max_apps_title">Maks. aplikacji</string>
+    <string name="recent_apps_count">%1$d aplikacji</string>
+    <string name="recent_empty">Otwierane aplikacje pojawią się tutaj, od najnowszej.</string>
     <string name="folders_none">Brak</string>
     <plurals name="folders_count">
         <item quantity="one">%d folder</item>

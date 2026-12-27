@@ -653,7 +653,21 @@ class Store(private val context: Context) {
 
     fun countLaunch(key: String) = edit {
         launches().let { usage.putString("launches", it.put(key, it.optInt(key) + 1).toString()) }
+        // The Recent tab's own record of app launches, written with the count it belongs with. Only while that tab is
+        // on, so a launch stays one file's apply for everyone else (#166).
+        if (recentTab && !key.startsWith("shortcut:")) recordRecent(key, System.currentTimeMillis())
     }
+
+    /** Whether the drawer shows its built-in Recent tab (#166). */
+    val recentTab: Boolean
+        get() = data.getBoolean(RECENT_TAB, false)
+
+    /** How many apps the Recent tab shows (#166). */
+    val recentTabLimit: Int
+        get() = recentLimit(data.getInt(RECENT_TAB_LIMIT, RECENT_LIMIT_DEFAULT))
+
+    /** When each app was last opened from Vulcan, by key (#166). */
+    fun recentLaunches(): Map<String, Long> = recentLaunches(data.getString(RECENT_LAUNCHES, null))
 
     fun saveLaunches(o: JSONObject) = edit { usage.putString("launches", o.toString()) }
 
@@ -1288,7 +1302,7 @@ val BACKUP_HOW_TO =
         "A folder: {\"page\":0,\"x\":0,\"y\":0,\"folder\":true,\"label\":\"Social\",\"children\":[apps, each with page, x and y set to 0]}. An action icon: {\"page\":0,\"x\":2,\"y\":0,\"action\":\"<action code>\",\"label\":\"Lock\"}.",
         "Action codes (gestures, swipe, action icons): see reference.actions, plus page:N (jump to page N, 0-based), app:<pkg>/<cls>/<user> (open an app), url:https://... (open a website in your browser) and uri:intent://... (open a custom Intent URI, for an app with no launcher icon).",
         "icon (on apps, folders, action icons and in data.custom): empty for the app's own icon, \"pack:<icon pack package>:<drawable name>\" for an installed icon pack, or \"uri:<uri>\" for a photo (\"uriraw:<uri>\" draws it without the icon shape).",
-        "data.hidden: app keys (<pkg>/<cls>/<user>) left out of the drawer. data.groups: drawer tabs and folders, [{\"name\":\"Social\",\"type\":\"tab\" or \"folder\",\"apps\":[app keys],\"color\":\"#RRGGBB\" (optional, a tab's own colour),\"order\":[a tab's app keys and \"folder:<name>\" keys, as arranged by hand] (optional),\"keepInDrawer\":false (optional, show a folder's apps only inside the folder, not in the drawer list too),\"tab\":\"Games\" (optional, for a folder: which drawer tab holds it)}]. data.custom: an app's name and icon everywhere it has no home-screen override, {\"<app key>\":{\"label\":\"Mail\",\"icon\":\"\"}}. data.launches: launch counts, for sorting by most used. data.drawerOrder: app keys, and \"folder:<name>\" for the drawer's folders, in the order arranged by hand (the manual sort; a tab keeps its own in its order). data.favourites: app keys pinned above the drawer's tabs, in order. data.allTabName and data.allTabColor: the All apps tab's own name and \"#RRGGBB\" colour.",
+        "data.hidden: app keys (<pkg>/<cls>/<user>) left out of the drawer. data.groups: drawer tabs and folders, [{\"name\":\"Social\",\"type\":\"tab\" or \"folder\",\"apps\":[app keys],\"color\":\"#RRGGBB\" (optional, a tab's own colour),\"order\":[a tab's app keys and \"folder:<name>\" keys, as arranged by hand] (optional),\"keepInDrawer\":false (optional, show a folder's apps only inside the folder, not in the drawer list too),\"tab\":\"Games\" (optional, for a folder: which drawer tab holds it)}]. data.custom: an app's name and icon everywhere it has no home-screen override, {\"<app key>\":{\"label\":\"Mail\",\"icon\":\"\"}}. data.launches: launch counts, for sorting by most used. data.drawerOrder: app keys, and \"folder:<name>\" for the drawer's folders, in the order arranged by hand (the manual sort; a tab keeps its own in its order). data.favourites: app keys pinned above the drawer's tabs, in order. data.allTabName and data.allTabColor: the All apps tab's own name and \"#RRGGBB\" colour. data.recentTab: whether the drawer shows its Recent tab, the apps opened here most recently first; data.recentTabLimit: how many apps it shows; data.recentLaunches: when each app was last opened here, in epoch milliseconds.",
         "Widgets can't be made from this file; add them on the phone.",
     )
 
@@ -1342,6 +1356,7 @@ private val JSON_DATA_KEYS =
         "unsuggested",
         "drawerOrder",
         "nowCustom",
+        RECENT_LAUNCHES,
         SEARCH_CONFIG_KEY,
         SEARCH_NICKNAMES_KEY,
         SEARCH_BOOKMARKS_KEY,
@@ -1351,13 +1366,22 @@ private val JSON_DATA_KEYS =
 
 /** data keys read with getBoolean, which throws on text: on every start, for a hand-edited "hideWorkTab": "on". */
 val DATA_FLAGS =
-    setOf(WELCOME, WELCOME_IMPORT, RESTORING_WIDGETS, REPIN_SHORTCUTS, ALL_HIDDEN, WORK_HIDDEN, "widgetToNow")
+    setOf(
+        WELCOME,
+        WELCOME_IMPORT,
+        RESTORING_WIDGETS,
+        REPIN_SHORTCUTS,
+        ALL_HIDDEN,
+        WORK_HIDDEN,
+        RECENT_TAB,
+        "widgetToNow",
+    )
 
 /** data key: 0-based default dock page returned to on Home press (#203). */
 const val DEFAULT_DOCK_PAGE = "defaultDockPage"
 
 /** data keys read with getInt, which throws on text too. */
-val DATA_INTS = setOf(WORK_AT, "searchWidgetId", DEFAULT_DOCK_PAGE)
+val DATA_INTS = setOf(WORK_AT, "searchWidgetId", DEFAULT_DOCK_PAGE, RECENT_TAB_LIMIT)
 
 /**
  * Value [v] of data key [key], as stored or as a backup has it (always text), in the type its reader takes: a flag
@@ -1452,10 +1476,20 @@ fun File.moveTo(to: File) {
     }
 }
 
-/** A backup's content ignoring launch counts (`data.launches`), so daily app launches don't churn backup slots. */
+/**
+ * A backup's content ignoring launch counts (`data.launches`) and when each app was last opened
+ * (`data.recentLaunches`), so daily app launches don't churn backup slots.
+ */
 // fallback: text that isn't JSON is its own identity
 fun backupIdentity(text: String): String = runCatching {
-    JSONObject(text).apply { optJSONObject("data")?.remove("launches") }.toString()
+    JSONObject(text)
+        .apply {
+            optJSONObject("data")?.apply {
+                remove("launches")
+                remove("recentLaunches")
+            }
+        }
+        .toString()
 }
     .getOrDefault(text)
 

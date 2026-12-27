@@ -816,6 +816,12 @@
     <string name="tab_hidden">已隐藏</string>
     <string name="tab_show">显示 %s</string>
     <string name="tab_hide">隐藏 %s</string>
+    <!-- Recent apps tab (#166) -->
+    <string name="tab_recent">最近</string>
+    <string name="recent_max_apps">最多 %1$d 个应用</string>
+    <string name="recent_max_apps_title">最多显示数</string>
+    <string name="recent_apps_count">%1$d 个应用</string>
+    <string name="recent_empty">打开过的应用会显示在这里，最新的在前。</string>
     <string name="folders_none">暂无</string>
     <plurals name="folders_count">
         <item quantity="other">%d 个文件夹</item>

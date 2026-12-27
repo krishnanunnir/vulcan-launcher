@@ -826,6 +826,12 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="tab_bar_wrap">Перенос строк</string>
     <string name="tab_hidden">Скрыта</string>
     <string name="tab_hide">Скрыть %s</string>
+    <!-- Recent apps tab (#166) -->
+    <string name="tab_recent">Недавние</string>
+    <string name="recent_max_apps">До %1$d приложений</string>
+    <string name="recent_max_apps_title">Сколько приложений</string>
+    <string name="recent_apps_count">%1$d приложений</string>
+    <string name="recent_empty">Открытые приложения появятся здесь: самые недавние сверху.</string>
     <string name="tabs_hint">Перетащите вкладку, чтобы переместить её. Смахните её влево, чтобы удалить.</string>
     <string name="tab_show">Показать %s</string>
     <string name="tabs_in_bar">На панели вкладок</string>

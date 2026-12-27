@@ -797,6 +797,12 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="tab_bar_wrap">Umbruch</string>
     <string name="tab_hidden">Ausgeblendet</string>
     <string name="tab_hide">%s ausblenden</string>
+    <!-- Recent apps tab (#166) -->
+    <string name="tab_recent">Zuletzt</string>
+    <string name="recent_max_apps">Max. %1$d Apps</string>
+    <string name="recent_max_apps_title">Max. Apps</string>
+    <string name="recent_apps_count">%1$d Apps</string>
+    <string name="recent_empty">Apps, die du öffnest, erscheinen hier – die neueste zuerst.</string>
     <string name="tabs_hint">Ziehe einen Tab, um ihn zu verschieben. Wische ihn nach links, um ihn zu löschen.</string>
     <string name="tab_show">%s anzeigen</string>
     <string name="tabs_in_bar">In der Tab-Leiste</string>

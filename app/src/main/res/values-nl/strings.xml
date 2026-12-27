@@ -1007,6 +1007,12 @@
     <string name="tab_hidden">Verborgen</string>
     <string name="tab_show">Toon %s</string>
     <string name="tab_hide">Verberg %s</string>
+    <!-- Recent apps tab (#166) -->
+    <string name="tab_recent">Recent</string>
+    <string name="recent_max_apps">Max. %1$d apps</string>
+    <string name="recent_max_apps_title">Max. apps</string>
+    <string name="recent_apps_count">%1$d apps</string>
+    <string name="recent_empty">Apps die je opent verschijnen hier, de nieuwste eerst.</string>
     <string name="folders_none">Nog geen</string>
     <plurals name="folders_count">
         <item quantity="one">%d map</item>
