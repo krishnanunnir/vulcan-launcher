@@ -81,4 +81,13 @@ class BadgeCountTest {
         // None: the badge shows the count.
         assertNull(badgeFace<String>({ null }, { null }, { null }))
     }
+
+    @Test
+    fun standaloneGroupSummaryBadgesWhileGroupedSummaryIsSuppressed() {
+        val withChildren = setOf("g1")
+        assertTrue(keepGroupSummary(isGroupSummary = false, groupKey = "g1", groupsWithChildren = withChildren))
+        assertFalse(keepGroupSummary(isGroupSummary = true, groupKey = "g1", groupsWithChildren = withChildren))
+        assertTrue(keepGroupSummary(isGroupSummary = true, groupKey = "g2", groupsWithChildren = withChildren))
+        assertTrue(keepGroupSummary(isGroupSummary = true, groupKey = null, groupsWithChildren = withChildren))
+    }
 }

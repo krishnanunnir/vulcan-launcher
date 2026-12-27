@@ -103,6 +103,24 @@ private fun SettingsActivity.showPopupStyleSheet() {
     }
 }
 
+/** The menu's action tiles alone (icon over label), so this row doesn't look like the style row above it. */
+private fun SettingsActivity.popupActionsGlyph(wDp: Float, hDp: Float, face: Int, ink: Int): Drawable =
+    canvasDrawable(wDp, hDp) { c: Canvas, w: Float, h: Float ->
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = face
+        c.drawRoundRect(0f, h * 0.12f, w, h * 0.88f, h * 0.18f, h * 0.18f, p)
+        p.color = ink
+        val s = h * 0.2f
+        for (i in 0..2) {
+            val cx = w * (0.2f + i * 0.3f)
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = maxOf(1f, 1.3f * dp)
+            c.drawRoundRect(cx - s / 2, h * 0.24f, cx + s / 2, h * 0.24f + s, s * 0.3f, s * 0.3f, p)
+            p.style = Paint.Style.FILL
+            c.drawRoundRect(cx - s * 0.6f, h * 0.6f, cx + s * 0.6f, h * 0.68f, h, h, p)
+        }
+    }
+
 /** Each optional action's name in this setting. */
 private val POPUP_ITEM_NAMES =
     mapOf(
@@ -122,7 +140,7 @@ internal fun SettingsActivity.popupItemsRow(): View {
     return thumbRow(
         getString(c.title),
         names.joinToString(", ").ifEmpty { getString(R.string.popup_items_none) },
-        popupGlyph("rounded", 28f, 24f, m3.surfaceHigh, m3.onSurfaceVariant),
+        popupActionsGlyph(28f, 24f, m3.surfaceHigh, m3.onSurfaceVariant),
     ) {
         showPopupItemsSheet()
     }

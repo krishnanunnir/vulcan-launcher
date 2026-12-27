@@ -103,6 +103,44 @@ class Indicator(
     /** [c] at [fade], on top of the alpha it already carries. */
     private fun toned(c: Int) = (c and 0xFFFFFF) or ((((c ushr 24) and 0xFF) * fade).toInt() shl 24)
 
+    /** The 0-based page index closest to tap position [x] in this view, or -1 if fewer than 2 pages. */
+    fun pageAt(x: Float): Int {
+        if (count < 2 || width <= 0) return -1
+        val spacing = indicatorSpacing(width.toFloat(), count, d)
+        return when (style) {
+            "line" -> {
+                val left = indicatorRowStart(width.toFloat(), spacing.lineSeg * count, align, d)
+                ((x - left) / spacing.lineSeg).toInt().coerceIn(0, count - 1)
+            }
+            "plain",
+            "signal" -> {
+                val r = 3 * d
+                val left = indicatorRowStart(width.toFloat(), spacing.dotStep * (count - 1) + 2 * r, align, d) + r
+                kotlin.math.round((x - left) / spacing.dotStep).toInt().coerceIn(0, count - 1)
+            }
+            else -> {
+                val dot = 6 * d
+                val activeExtra = 12 * d
+                val gap = spacing.pillGap
+                val widths =
+                    List(count) { i -> dot + activeExtra * (1 - kotlin.math.abs(position - i)).coerceIn(0f, 1f) }
+                var cur = indicatorRowStart(width.toFloat(), dot * count + activeExtra + gap * (count - 1), align, d)
+                var best = 0
+                var bestDist = Float.MAX_VALUE
+                for (i in 0 until count) {
+                    val center = cur + widths[i] / 2f
+                    val dist = kotlin.math.abs(x - center)
+                    if (dist < bestDist) {
+                        bestDist = dist
+                        best = i
+                    }
+                    cur += widths[i] + gap
+                }
+                best
+            }
+        }
+    }
+
     override fun onDraw(canvas: Canvas) {
         if (count < 2 || fade <= 0f) return
         val cy = height / 2f
@@ -127,7 +165,9 @@ class Indicator(
             val r = 3 * d
             val step = spacing.dotStep
             val left = indicatorRowStart(width.toFloat(), step * (count - 1) + 2 * r, align, d) + r
-            if (shadow) paint.setShadowLayer(2 * d, 0f, 0.75f * d, 0x4D000000)
+            val shadowColor = toned(0x4D000000)
+            val drawShadow = shadow && (shadowColor ushr 24) > 0
+            if (drawShadow) paint.setShadowLayer(2 * d, 0f, 0.75f * d, shadowColor)
             for (i in 0 until count) {
                 val near = (1 - kotlin.math.abs(position - i)).coerceIn(0f, 1f)
                 paint.color =
@@ -136,7 +176,7 @@ class Indicator(
                     )
                 canvas.drawCircle(left + step * i, cy, r, paint)
             }
-            if (shadow) paint.clearShadowLayer()
+            if (drawShadow) paint.clearShadowLayer()
             return
         }
         // M3-style dots: the current page stretches into a pill. The row is placed by its widest state, so it holds
@@ -146,10 +186,11 @@ class Indicator(
         val gap = spacing.pillGap
         val widths = List(count) { i -> dot + activeExtra * (1 - kotlin.math.abs(position - i)).coerceIn(0f, 1f) }
         var x = indicatorRowStart(width.toFloat(), dot * count + activeExtra + gap * (count - 1), align, d)
+        val baseAlpha = (color ushr 24) and 0xFF
         for (i in 0 until count) {
             val near = (widths[i] - dot) / activeExtra
-            paint.color = toned(color)
-            paint.alpha = ((110 + 145 * near) * fade).toInt()
+            paint.color = color
+            paint.alpha = (((110 + 145 * near) * (baseAlpha / 255f)) * fade).toInt()
             canvas.drawRoundRect(
                 rect.apply { set(x, cy - dot / 2, x + widths[i], cy + dot / 2) },
                 dot / 2,

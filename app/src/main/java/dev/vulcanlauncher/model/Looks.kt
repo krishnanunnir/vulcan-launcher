@@ -636,6 +636,7 @@ val LOOKS =
         sizes(DRAWER, "drawerIconSize", R.string.set_drawerIconSize, "60", home = true),
         onOff(DRAWER, "drawerLabels", R.string.set_drawerLabels, true),
         labelSize(DRAWER, "drawerLabelSize"),
+        color(DRAWER, "drawerLabelColor", R.string.set_labelColor, "system", themed = true),
         Choice(
             DRAWER,
             "drawerTheme",
@@ -822,6 +823,8 @@ val LOOKS =
         // On, a work profile app's icon wears Android's briefcase badge; off, only that badge goes, its notifications
         // and Private Space's badge stay (#338).
         onOff(LOOK, "workBadge", R.string.set_workBadge, true, R.string.set_workBadge_info),
+        // Vulcan's own ticks and its long-press buzz; Android's Touch feedback still wins when that is off.
+        onOff(LOOK, "haptics", R.string.set_haptics, true, R.string.set_haptics_info, reload = Reload.LIVE),
         // Off; the held icon's picture sways in its shape (Nova's adaptive-icon animation, home/SwayShadow.kt); every
         // icon on the page rocks ("on", the old switch's value).
         Choice(
@@ -979,8 +982,6 @@ val LOOKS =
                 action = true,
                 reload = Reload.LIVE,
             ),
-            // Vulcan's own ticks and its long-press buzz; Android's Touch feedback still wins when that is off.
-            onOff(GESTURES, "haptics", R.string.set_haptics, true, R.string.set_haptics_info, reload = Reload.LIVE),
         )
 
 /** O(1) lookup of [LOOKS] by setting key, avoiding a linear scan on every setting read. */
@@ -1035,7 +1036,8 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                 R.string.sec_drawer_appearance to
                     listOf(
                         "drawerStyle+drawerAlpha+drawerTheme",
-                        "drawerCols+drawerRows+drawerGridLand+drawerIconSize+drawerLabels+drawerLabelSize",
+                        "drawerCols+drawerRows+drawerGridLand",
+                        "drawerIconSize+drawerLabels+drawerLabelSize+drawerLabelColor",
                         "drawerSearch+pullToSearch+showKeyboard",
                         "drawerAnim",
                     ),
@@ -1081,7 +1083,7 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                         "workBadge",
                     ),
                 R.string.sec_colors_night to listOf("accent", "@colors", "nightMode+nightStart+nightEnd"),
-                R.string.sec_motion_blur to listOf("launchAnim", "wiggle", "blur"),
+                R.string.sec_motion_blur to listOf("launchAnim", "wiggle", "blur", "haptics"),
                 R.string.sec_popups to
                     listOf("popupShortcuts", "popupNotifications", "popupStyle", "popupItems", "dragZoom", "undoBar"),
             ),
@@ -1102,7 +1104,6 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                         "g_swipeRight",
                         "g_swipeUp2",
                         "g_swipeDown2",
-                        "haptics",
                     ),
                 R.string.sec_taps to listOf("g_doubleTap", "g_doubleTapUp", "g_doubleTapDown"),
                 R.string.sec_pinch_rotate to listOf("g_pinchIn", "g_pinchOut", "g_rotateCw", "g_rotateCcw"),
@@ -1120,6 +1121,10 @@ val FOCUS_TARGET: Map<String, String> =
         .filter { '+' in it }
         .flatMap { token -> token.split('+').map { member -> member to token } }
         .toMap()
+
+/** Rows that fold away while their master setting is off: search lands on the master row instead. */
+val FOCUS_FALLBACK: Map<String, String> =
+    listOf("badgePos", "badgeShape", "badgeSize", "badgeColor").associateWith { "badges" }
 
 /**
  * Defaults before 0.16, for settings whose default changed then. "glance" on becomes a clock item

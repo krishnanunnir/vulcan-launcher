@@ -78,6 +78,45 @@ class DrawerCellsTest {
         assertEquals(180, height(200, 1080, style = DrawerStyle.GRID))
     }
 
+    /** #335: the frequent row is persistent chrome; added back before the split, it never shrinks the rows. */
+    @Test
+    fun frequentRowChromeDoesNotShrinkTheRows() {
+        for (style in grids) {
+            // Without the frequent row: area 1200 over 6 rows = 200 px each.
+            val rest = drawerRowHeight(0, style, 1200, 0, false, 6)
+            assertEquals("$style rest", 200, rest)
+            // The frequent row (apps + shortcut chips + divider) takes 240 px: the area drops to 960, but the 240 is
+            // added back as chrome, so the rows stay at 200 px and the grid scrolls instead of shrinking icons.
+            val withFrequent = drawerRowHeight(0, style, 960, 0, false, 6, chrome = 240)
+            assertEquals("$style with frequent row", 200, withFrequent)
+            // Once known, the row height stays put when the frequent row appears mid-session (e.g. after a launch
+            // populates usage data): known=200, area drops, chrome added back, same result.
+            val midSession = drawerRowHeight(200, style, 960, 0, false, 6, chrome = 240)
+            assertEquals("$style mid-session", 200, midSession)
+            // The keyboard and the frequent row together: both added back.
+            val both = drawerRowHeight(0, style, 460, 500, false, 6, chrome = 240)
+            assertEquals("$style keyboard+chrome", 200, both)
+            // Zero chrome is the old behaviour: the area alone decides.
+            assertEquals("$style no chrome", 160, drawerRowHeight(0, style, 960, 0, false, 6, chrome = 0))
+        }
+    }
+
+    /** #335: DrawerCells.measure passes chrome through to the row height rule. */
+    @Test
+    fun measurePassesChromeThrough() {
+        val cells = DrawerCells(DrawerStyle.GRID, 6, 5)
+        // First measure without the frequent row.
+        cells.measure(1080, 0, 1200, 0, false)
+        assertEquals(200, cells.rowHeight)
+        // The frequent row appears, taking 240 px: without chrome the rows would shrink to 160.
+        cells.measure(1080, 0, 960, 0, false, chrome = 240)
+        assertEquals(200, cells.rowHeight)
+        // A fresh drawer opening with the frequent row already visible: chrome is there from the first measure.
+        val fresh = DrawerCells(DrawerStyle.GRID, 6, 5)
+        fresh.measure(1080, 0, 960, 0, false, chrome = 240)
+        assertEquals(200, fresh.rowHeight)
+    }
+
     @Test
     fun listRowsWrap() {
         assertEquals(0, height(0, 1200, style = DrawerStyle.LIST))

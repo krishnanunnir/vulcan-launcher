@@ -1,5 +1,7 @@
 package dev.vulcanlauncher.home
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
@@ -68,6 +70,32 @@ fun unwrap(x: Int, to: Int, n: Int, w: Int): Int {
 }
 
 /**
+ * Whether [Workspace] is actively scrolling (#279): true while a horizontal drag or snap animation is in progress, or
+ * while [scrollX] sits between page boundaries. Relying only on `scrollX % width != 0` drops hardware layers for a
+ * single frame whenever a multi-page drag crosses `scrollX == k * width`, defeating [pageLayerActive]'s hysteresis.
+ */
+fun workspaceScrollActive(dragging: Boolean, animating: Boolean, scrollX: Int, width: Int): Boolean =
+    dragging || animating || (width > 0 && scrollX % width != 0)
+
+/**
+ * Whether a page keeps a hardware layer mid-swipe (#279). A page enters the layer set inside [enterAt] page widths of
+ * the screen and leaves only past [exitAt], so a page crossing the boundary mid-gesture doesn't destroy and recreate
+ * its GPU offscreen buffer every frame — each `setLayerType` toggle reallocates a full-screen RenderTarget and
+ * flickers. [wasActive] is the page's previous state, giving the hysteresis band between [enterAt] and [exitAt].
+ */
+fun pageLayerActive(
+    useLayer: Boolean,
+    offset: Float,
+    wasActive: Boolean,
+    enterAt: Float = 1f,
+    exitAt: Float = 1.5f,
+): Boolean {
+    if (!useLayer) return false
+    val a = abs(offset)
+    return if (wasActive) a < exitAt else a < enterAt
+}
+
+/**
  * Launcher3's page-snap duration (ms) for [dist] px on [width]-px pages: 750 ms after a slow release, else timed from
  * the release [velocity] (px/s, at least [minSnapV]) over a distance eased toward half a page.
  */
@@ -76,7 +104,7 @@ fun snapDuration(dist: Int, width: Int, velocity: Float, minFlingV: Float, minSn
     val half = width / 2f
     val ratio = minOf(1f, dist / width.toFloat())
     val distance = half + half * sin((ratio - 0.5f) * 0.3f * Math.PI.toFloat() / 2)
-    return 4 * (1000 * distance / maxOf(minSnapV, abs(velocity))).roundToInt().toLong()
+    return (4 * (1000 * distance / maxOf(minSnapV, abs(velocity))).roundToInt().toLong()).coerceAtMost(750L)
 }
 
 /** Launcher3's SCROLL curve: quintic ease-out, so a snapped page lands softly. */
@@ -279,8 +307,27 @@ class Workspace(context: Context) : ViewGroup(context) {
                     if (x == destination) targetSlot = current
                     scrollTo(if (x == destination) end else x, 0)
                 }
+                addListener(
+                    object : AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(animation: Animator) {
+                            if (anim === animation) {
+                                anim = null
+                                releaseLayers()
+                            }
+                        }
+                    },
+                )
                 start()
             }
+    }
+
+    /** Drops page hardware layers once neither a drag nor a snap animation is active (#279). */
+    private fun releaseLayers() {
+        if (workspaceScrollActive(mode == HORIZONTAL, anim?.isRunning == true, scrollX, width)) return
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            if (child.layerType != LAYER_TYPE_NONE) child.setLayerType(LAYER_TYPE_NONE, null)
+        }
     }
 
     override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
@@ -289,7 +336,7 @@ class Workspace(context: Context) : ViewGroup(context) {
         // As Launcher3: pages on screen mid-swipe draw from a hardware layer, so the transition effect moves a cached
         // texture instead of redrawing every icon each frame. At rest no page holds one.
         val w = width
-        val moving = l % w != 0
+        val moving = workspaceScrollActive(mode == HORIZONTAL, anim?.isRunning == true, l, w)
         // [w], not `width`: inside apply that's the page's own, 0 for a page not laid out yet (the overview's new one)
         // (#70).
         // Plain horizontal scrolling ("simple") and overview gaps are pure translations that need no offscreen GPU FBO
@@ -302,7 +349,10 @@ class Workspace(context: Context) : ViewGroup(context) {
             applyTransform(if (gap > 0f) IDENTITY_TRANSFORM else pageTransform(effect, o))
             if (gap > 0f) translationX = gap * o.coerceIn(-1f, 1f)
             if (shift != 0) translationX += shift
-            val type = if (useLayer && abs(o) < 1f) LAYER_TYPE_HARDWARE else LAYER_TYPE_NONE
+            // Hysteresis on the layer band (#279): a page crossing |o| = 1 mid-swipe kept toggling its hardware
+            // layer, and each toggle reallocated a full-screen GPU buffer — the flicker.
+            val active = pageLayerActive(useLayer, o, layerType == LAYER_TYPE_HARDWARE)
+            val type = if (active) LAYER_TYPE_HARDWARE else LAYER_TYPE_NONE
             if (layerType != type) setLayerType(type, null)
         }
         onScroll(l / width.toFloat())
@@ -448,13 +498,12 @@ class Workspace(context: Context) : ViewGroup(context) {
         tracker?.computeCurrentVelocity(1000)
         val dx = pointer.x - downX
         val last = childCount - 1
-        // A touch taken away (CANCEL: the system drag starting, a parent stepping in) settles the page but is no
-        // gesture (#129).
+        // A touch taken away (CANCEL: the system drag starting, a parent stepping in) settles the page without
+        // applying fling velocity and is no gesture (#129).
         val up = ev.actionMasked == MotionEvent.ACTION_UP
-        val trackedVx = tracker?.xVelocity ?: 0f
+        val trackedVx = if (up) tracker?.xVelocity ?: 0f else 0f
         val unseen = pointer.x - lastMoveX
-        val vx =
-            if (up) releaseVelocity(trackedVx, flingV, unseen, ev.eventTime - lastMoveTime, pageSlop) else trackedVx
+        val vx = if (up) releaseVelocity(trackedVx, flingV, unseen, ev.eventTime - lastMoveTime, pageSlop) else 0f
         val w = maxOf(1, width).toFloat()
         home.cancelLater(hold)
         if (!up && wraps && mode == HORIZONTAL && scrollX !in 0..last * width) snapTo(fromPage)
@@ -492,6 +541,7 @@ class Workspace(context: Context) : ViewGroup(context) {
         velocity = null
         mode = NONE
         edgePulling = false
+        releaseLayers()
         if (pulledLeft != 0f || pulledRight != 0f) {
             edgeLeft.onRelease()
             edgeRight.onRelease()
@@ -541,6 +591,8 @@ class Workspace(context: Context) : ViewGroup(context) {
     override fun onDetachedFromWindow() {
         anim?.cancel()
         anim = null
+        mode = NONE
+        releaseLayers()
         velocity?.recycle()
         velocity = null
         super.onDetachedFromWindow()

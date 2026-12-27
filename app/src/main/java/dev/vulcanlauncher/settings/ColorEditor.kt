@@ -23,7 +23,6 @@ import dev.vulcanlauncher.ui.Palette
 import dev.vulcanlauncher.ui.SURFACE_ROLES
 import dev.vulcanlauncher.ui.blend
 import dev.vulcanlauncher.ui.colorKey
-import dev.vulcanlauncher.ui.contrast
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.lowContrast
 import dev.vulcanlauncher.ui.onColor
@@ -79,6 +78,7 @@ fun SettingsActivity.colorsLink(): View {
         getString(R.string.custom_colors),
         if (day + night == 0) resources.getQuantityString(R.plurals.custom_colors_set, 0, 0)
         else getString(R.string.custom_colors_day_night, day, night),
+        pageArrow(),
     ) {
         showPage(COLORS)
     }
@@ -129,11 +129,12 @@ fun SettingsActivity.colorsPage(list: LinearLayout, restoring: Boolean) {
             null,
             getString(title),
             set[key]?.let { c ->
-                if (SURFACE_ROLES.none { it.first == key } || key == "drawerAccent") hex(c)
+                val label = hexArgb(c, allowAlpha = key == "now")
+                if (SURFACE_ROLES.none { it.first == key } || key == "drawerAccent") label
                 else
                     getString(
                         if (onColor(c) == Color.WHITE) R.string.color_on_dark else R.string.color_on_light,
-                        hex(c),
+                        label,
                     )
             } ?: getString(unset),
             trailing = dot(now),
@@ -326,6 +327,7 @@ private fun SettingsActivity.editColor(key: String, title: Int, dark: Boolean) {
     val accent = looks.str("accent")
     val set = looks.colors(dark)
     val surface = SURFACE_ROLES.any { it.first == key }
+    val allowAlpha = key == "now"
     val bg = if (key == "now") "now" else "drawer"
     /** The look being edited with role [key] in colour [c], or as the theme has it with null. */
     fun look(c: Int?): Palette {
@@ -337,13 +339,26 @@ private fun SettingsActivity.editColor(key: String, title: Int, dark: Boolean) {
         return surfaceColors(dark, day, night, bg, "drawerAccent".takeIf { bg == "drawer" })?.let(::ownPalette) ?: base
     }
     val themed = look(null)
-    val theme = if (key == "drawerAccent") themed.signal else if (surface) themed.surface else themed.role(key)
+    val rawTheme = if (key == "drawerAccent") themed.signal else if (surface) themed.surface else themed.role(key)
+    val theme = if (allowAlpha) (rawTheme and 0xFFFFFF) or 0xF5000000.toInt() else rawTheme
+    val storedRaw = looks.raw(colorKey(key, dark))?.trim().orEmpty()
+    val start =
+        set[key]?.let { c ->
+            if (!allowAlpha || storedRaw.removePrefix("#").length == 8) c else (c and 0xFFFFFF) or 0xF5000000.toInt()
+        } ?: theme
+    val previewHost: View =
+        if (!allowAlpha) preview
+        else
+            android.widget.FrameLayout(this).apply {
+                background = rounded(blend(themed.surface, themed.signal, 0.22f), 16 * dp)
+                addView(preview)
+            }
     val sample =
-        if (!surface || key == "drawerAccent") preview
+        if (!surface || key == "drawerAccent") previewHost
         else
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(preview)
+                addView(previewHost)
                 addView(
                     text(getString(R.string.surface_text_follows), 13f, m3.onSurfaceVariant).apply {
                         setPadding(0, (8 * dp).toInt(), 0, 0)
@@ -352,19 +367,23 @@ private fun SettingsActivity.editColor(key: String, title: Int, dark: Boolean) {
             }
     colorSheet(
         title,
-        set[key] ?: theme,
+        start,
         key !in set,
         theme,
         if (key == "drawerAccent") R.string.same_as_accent else R.string.color_from_theme,
         sample,
-        { paintScheme(look(it)) },
+        { c ->
+            paintScheme(look(c))
+            if (allowAlpha) preview.background = rounded(c, 16 * dp)
+        },
+        allowAlpha = allowAlpha,
     ) { c ->
         fun save(c: Int) {
-            looks[colorKey(key, dark)] = hex(c)
+            looks[colorKey(key, dark)] = hexArgb(c, allowAlpha)
             changed()
         }
         // Following the theme, or picking its colour again: keep following it rather than pinning its current colour.
-        if (c == null || hex(c) == hex(theme)) {
+        if (c == null || hexArgb(c, allowAlpha) == hexArgb(theme, allowAlpha)) {
             looks.remove(listOf(colorKey(key, dark)))
             changed()
             return@colorSheet
@@ -397,6 +416,7 @@ private fun SettingsActivity.partTheme(key: String) =
         "folderColor" -> m3.surfaceHigh
         "folderIconColor" -> (folderSurfaceColor() and 0xFFFFFF) or ((0xE6 * looks.int("folderAlpha") / 100) shl 24)
         "folderLabelColor" -> softInk(folderSurfaceColor())
+        "drawerLabelColor" -> surfacePalette("drawer", "drawerAccent").onSurface
         "indicatorColor" -> looks.color("labelColor")
         else -> m3.surface // dock and search bar
     }
@@ -605,13 +625,17 @@ private fun SettingsActivity.partSample(key: String): Pair<View, (Int) -> Unit> 
                     }
                 }
             }
-            "folderLabelColor" -> {
+            "folderLabelColor",
+            "drawerLabelColor" -> {
+                val surface =
+                    if (key == "drawerLabelColor") surfacePalette("drawer", "drawerAccent").surface
+                    else folderSurfaceColor()
                 val names = icons.map { text(getString(R.string.app_name), 12f).apply { gravity = Gravity.CENTER } }
                 val window =
                     LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
                         setPadding(pad, pad, pad, pad)
-                        background = rounded(folderSurfaceColor() or 0xFF000000.toInt(), 20 * dp)
+                        background = rounded(surface or 0xFF000000.toInt(), 20 * dp)
                         addView(
                             row(
                                 icons.zip(names).map { (ic, n) ->
@@ -814,52 +838,90 @@ private fun VulcanActivity.colorSheet(
         update(color, false)
     }
 
-    for (row in swatches()) grid.addView(
-        LinearLayout(this).apply {
-            // Square cells: a circle as wide as its share of the row.
-            for (sc in row) addView(
-                object : android.widget.ImageView(context) {
-                        override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, w)
-                    }
-                    .apply {
-                        scaleType = android.widget.ImageView.ScaleType.CENTER
-                        // Outer ring (shown when picked) around the swatch, inset to leave a gap; swatches close to the
-                        // sheet's own tone keep a hairline.
-                        background =
-                            android.graphics.drawable
-                                .LayerDrawable(
-                                    arrayOf(
-                                        GradientDrawable().apply { shape = GradientDrawable.OVAL },
-                                        GradientDrawable().apply {
-                                            shape = GradientDrawable.OVAL
-                                            setColor(sc)
-                                            if (contrast(sc, m3.surfaceHigh) < 1.6)
-                                                setStroke(dp.toInt(), m3.outlineVariant)
-                                        },
-                                    ),
-                                )
-                                .apply {
-                                    setLayerInset(
-                                        1,
-                                        (5 * dp).toInt(),
-                                        (5 * dp).toInt(),
-                                        (5 * dp).toInt(),
-                                        (5 * dp).toInt(),
-                                    )
-                                }
-                        contentDescription = hex(sc)
-                        setOnClickListener {
-                            follow = false
-                            update((sc and 0xFFFFFF) or (alpha shl 24), false)
+    // Ten colour families (2 rows of 5), then the six shades of the picked one: every swatch in two taps, on one
+    // screen.
+    fun swatch(sc: Int, onTap: () -> Unit) =
+        object : android.widget.ImageView(this) {
+                override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, w)
+            }
+            .apply {
+                scaleType = android.widget.ImageView.ScaleType.CENTER
+                // Outer ring (shown when picked) around the swatch, inset to leave a gap.
+                background =
+                    android.graphics.drawable
+                        .LayerDrawable(
+                            arrayOf(
+                                GradientDrawable().apply { shape = GradientDrawable.OVAL },
+                                GradientDrawable().apply {
+                                    shape = GradientDrawable.OVAL
+                                    setColor(sc)
+                                    // Every swatch keeps a hairline, so white and pale tones still read.
+                                    setStroke(maxOf(1, dp.toInt()), m3.outlineVariant)
+                                },
+                            ),
+                        )
+                        .apply {
+                            val inset = (5 * dp).toInt()
+                            setLayerInset(1, inset, inset, inset, inset)
                         }
-                        rings += this to sc
-                    },
-                LinearLayout.LayoutParams(0, -2, 1f).apply {
-                    setMargins((2 * dp).toInt(), (2 * dp).toInt(), (2 * dp).toInt(), (2 * dp).toInt())
-                },
-            )
+                contentDescription = hex(sc)
+                setOnClickListener { onTap() }
+            }
+    fun cell() =
+        LinearLayout.LayoutParams(0, -2, 1f).apply {
+            setMargins((2 * dp).toInt(), (2 * dp).toInt(), (2 * dp).toInt(), (2 * dp).toInt())
+        }
+    val families = swatches()
+    var family = families.indexOfFirst { f -> f.any { hex(it) == hex(color) } }.coerceAtLeast(0)
+    val familyDots = ArrayList<View>()
+    val shadeRow = LinearLayout(this)
+    lateinit var showFamily: (Int) -> Unit
+    families.chunked(5).forEachIndexed { r, five ->
+        grid.addView(
+            LinearLayout(this).apply {
+                five.forEachIndexed { k, f ->
+                    val index = r * 5 + k
+                    val dot =
+                        swatch(f[3]) {
+                            follow = false
+                            showFamily(index)
+                            update((f[3] and 0xFFFFFF) or (alpha shl 24), false)
+                        }
+                    familyDots += dot
+                    addView(dot, cell())
+                }
+            },
+        )
+    }
+    grid.addView(
+        View(this).apply { setBackgroundColor(m3.outlineVariant) },
+        LinearLayout.LayoutParams(-1, maxOf(1, dp.toInt())).apply {
+            setMargins((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt())
         },
     )
+    grid.addView(shadeRow)
+    showFamily = { f ->
+        family = f
+        familyDots.forEachIndexed { i, v ->
+            ((v.background as android.graphics.drawable.LayerDrawable).getDrawable(0) as GradientDrawable).setStroke(
+                (2 * dp).toInt(),
+                if (i == f) m3.onSurface else 0,
+            )
+            v.isSelected = i == f
+        }
+        rings.clear()
+        shadeRow.removeAllViews()
+        for (sc in families[f]) {
+            val v =
+                swatch(sc) {
+                    follow = false
+                    update((sc and 0xFFFFFF) or (alpha shl 24), false)
+                }
+            rings += v to sc
+            shadeRow.addView(v, cell())
+        }
+    }
+    showFamily(family)
 
     fun LinearLayout.addSliderRow(s: Slider) {
         addView(s.label.apply { setPadding(0, pad / 2, 0, 0) })
@@ -1163,10 +1225,13 @@ fun SettingsActivity.pickTheme(c: Choice, save: (String) -> Unit) {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad / 2, pad / 2, pad / 2, pad / 2)
-            background = if (chosen) rounded(m3.secondaryContainer, 18 * dp) else pressable(null, 18 * dp)
+            // The shared picked-card look: an ink rim, the name in bold (#4).
+            background =
+                if (chosen) rounded(m3.raised, 18 * dp, m3.onSurface, 2f * dp)
+                else pressable(rounded(0, 18 * dp, m3.outlineVariant), 18 * dp)
             addView(picture)
             addView(
-                text((if (chosen) "✓  " else "") + getString(title), 14f).apply {
+                text(getString(title), 14f, medium = chosen).apply {
                     setPaddingRelative(pad / 3, pad / 2, 0, pad / 3)
                 },
             )

@@ -17,7 +17,6 @@ import android.view.DragEvent
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.animation.DecelerateInterpolator
@@ -33,6 +32,7 @@ import dev.vulcanlauncher.R
 import dev.vulcanlauncher.drawer.drawerPageIndicatorStyle
 import dev.vulcanlauncher.icons.IconStyle
 import dev.vulcanlauncher.icons.IconView
+import dev.vulcanlauncher.icons.ShapePlaceholderDrawable
 import dev.vulcanlauncher.icons.Symbol
 import dev.vulcanlauncher.icons.shapePath
 import dev.vulcanlauncher.model.Item
@@ -87,15 +87,18 @@ fun folderPreview(style: String, n: Int, firstBig: Boolean): List<Slot> {
         return listOf(Slot(0.5f, 0.42f, 0.56f)) +
             listOf(Slot(0.25f, 0.82f, 0.26f), Slot(0.5f, 0.82f, 0.26f), Slot(0.75f, 0.82f, 0.26f)).take(n - 1)
     return when (style) {
-        // The rows in use sit in the middle and a short last row is centred, as in the 2×2 preview (L4-08).
-        "grid3" -> {
-            val shown = minOf(n, MAX_FOLDER_PREVIEW)
-            val rows = (shown + 2) / 3
-            List(shown) { i ->
-                val inRow = if (i / 3 == rows - 1) shown - (rows - 1) * 3 else 3
-                Slot(0.5f + 0.26f * (i % 3 - (inRow - 1) / 2f), 0.5f + 0.26f * (i / 3 - (rows - 1) / 2f), 0.24f)
+        // For 4 or fewer icons, scale up to the 2×2 preview so small folders don't leave empty 3×3 columns (#274).
+        // For 5+, rows sit in the middle and a short last row is centred (L4-08).
+        "grid3" ->
+            if (n <= 4) folderPreview("grid", n, false)
+            else {
+                val shown = minOf(n, MAX_FOLDER_PREVIEW)
+                val rows = (shown + 2) / 3
+                List(shown) { i ->
+                    val inRow = if (i / 3 == rows - 1) shown - (rows - 1) * 3 else 3
+                    Slot(0.5f + 0.26f * (i % 3 - (inRow - 1) / 2f), 0.5f + 0.26f * (i / 3 - (rows - 1) / 2f), 0.24f)
+                }
             }
-        }
         "stack" -> List(minOf(n, 3)) { Slot(0.42f + 0.08f * it, 0.42f + 0.08f * it, 0.56f) }
         "line" -> List(minOf(n, 3)) { Slot(0.2f + 0.3f * it, 0.5f, 0.28f) }
         "fan" ->
@@ -123,6 +126,28 @@ fun folderPreview(style: String, n: Int, firstBig: Boolean): List<Slot> {
     }
 }
 
+/** How far a clipped folder preview expands about the icon's centre, so its icons reach across the background's rim. */
+private const val CLIP_SPREAD = 1.1f
+
+/**
+ * The preview slots a folder icon draws with [clip] ("Clip to background") and background [bg]. Clipped to a background
+ * with a rim, the layout expands about the icon's centre so the preview icons reach across the rim and the clip visibly
+ * cuts them, as in Nova; unclipped, or with a background that has no rim ("none", "platform"), the slots are exactly
+ * [folderPreview]'s, inset inside the shape (#186).
+ */
+fun folderDrawSlots(style: String, n: Int, firstBig: Boolean, clip: Boolean, bg: String): List<Slot> {
+    val slots = folderPreview(style, n, firstBig)
+    if (!clip || bg == "none" || bg == "platform") return slots
+    return slots.map { s ->
+        Slot(
+            0.5f + (s.cx - 0.5f) * CLIP_SPREAD,
+            0.5f + (s.cy - 0.5f) * CLIP_SPREAD,
+            s.size * CLIP_SPREAD,
+            s.rotation,
+        )
+    }
+}
+
 /** A folder's home-screen icon: background plus previews of its first items. */
 class FolderIcon(
     private val icons: List<Drawable>,
@@ -136,11 +161,83 @@ class FolderIcon(
     private val b = RectF()
     private val oval = RectF()
     private val shape = Path()
-    private val slots = folderPreview(style, icons.size, firstBig)
+    private val slots = folderDrawSlots(style, icons.size, firstBig, clip, bg)
     private val shapeBounds = Rect()
     private var shapeReady = false
     /** "border": the icon shape's outline only, in the folder icon colour, with no fill. */
     private val border = bg.startsWith("border:")
+
+    /** True while any preview slot is still waiting for async icon decoding. */
+    internal val hasPlaceholders: Boolean
+        get() = icons.any { it is ShapePlaceholderDrawable }
+
+    /**
+     * Paints a [size]×[size] software representation off the UI thread for [dev.vulcanlauncher.icons.IconImage] shadow
+     * and badge-colour extraction, avoiding synchronous UI-thread `HardwareRenderer` snapshots per folder.
+     */
+    internal fun drawSoftware(canvas: Canvas, size: Int, silhouetteOnly: Boolean = true) {
+        val rect = Rect(0, 0, size, size)
+        val w = size.toFloat()
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        if (bg != "none") {
+            val path = Path()
+            when (bg) {
+                "circle",
+                "disc" -> path.addCircle(w / 2f, w / 2f, w / 2f, Path.Direction.CW)
+                "square" -> path.addRoundRect(RectF(rect), w / 5f, w / 5f, Path.Direction.CW)
+                "platform" -> path.addOval(RectF(0f, w * 0.7f, w, w), Path.Direction.CW)
+                else ->
+                    path.set(
+                        shapePath(
+                            bg.substringAfter(':'),
+                            if (border) Rect(rect).apply { (size / 48).let { inset(it, it) } } else rect,
+                        ),
+                    )
+            }
+            if (!border) {
+                p.style = Paint.Style.FILL
+                p.color = if (silhouetteOnly) color or 0xFF000000.toInt() else color
+                canvas.drawPath(path, p)
+                if (silhouetteOnly && bg != "platform") return
+            } else {
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = w / 24f
+                p.color = color or 0xFF000000.toInt()
+                canvas.drawPath(path, p)
+            }
+        }
+        val bmpPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+        for (i in slots.indices.reversed()) {
+            val s = slots[i]
+            val half = s.size * w / 2f
+            val cx = s.cx * w
+            val cy = s.cy * w
+            val dst = Rect((cx - half).toInt(), (cy - half).toInt(), (cx + half).toInt(), (cy + half).toInt())
+            val dr = icons.getOrNull(i) ?: continue
+            val bd = dr as? android.graphics.drawable.BitmapDrawable
+            val bmp = bd?.bitmap?.takeIf { !it.isRecycled }
+            if (bmp != null) {
+                val sw =
+                    if (bmp.config == android.graphics.Bitmap.Config.HARDWARE)
+                        bmp.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+                    else bmp
+                if (sw != null) {
+                    canvas.save()
+                    if (s.rotation != 0f) canvas.rotate(s.rotation, cx, cy)
+                    canvas.drawBitmap(sw, null, dst, bmpPaint)
+                    canvas.restore()
+                    if (sw !== bmp) sw.recycle()
+                }
+            } else if (silhouetteOnly) {
+                canvas.save()
+                if (s.rotation != 0f) canvas.rotate(s.rotation, cx, cy)
+                p.style = Paint.Style.FILL
+                p.color = 0xFF000000.toInt()
+                canvas.drawOval(RectF(dst), p)
+                canvas.restore()
+            }
+        }
+    }
 
     override fun onBoundsChange(bounds: Rect) {
         super.onBoundsChange(bounds)
@@ -459,7 +556,14 @@ class FolderFx(private val a: MainActivity) {
 fun MainActivity.mergeTarget(cell: CellLayout, px: Float, py: Float, payload: Any?): Item? {
     if (!drag.dragMoved || drag.asChild(payload) == null) return null
     val (fx, fy) = cell.cellAt(px, py)
-    val target = cell.viewAt(fx, fy)?.let { viewItems[it] } ?: return null
+    val view = cell.viewAt(fx, fy, ignore = (payload as? Item)?.let(views::get)) ?: return null
+    val target = viewItems[view] ?: return null
+    // Only the inner 70% center zone merges into a folder; outer edges let make-space reorder push icons aside.
+    if (view.width > 0 && view.height > 0) {
+        val rx = (px - view.left) / view.width
+        val ry = (py - view.top) / view.height
+        if (rx < 0.15f || rx > 0.85f || ry < 0.15f || ry > 0.85f) return null
+    }
     return target.takeIf {
         it != payload &&
             !(payload is FolderChild &&
@@ -763,15 +867,9 @@ fun MainActivity.folderActions(f: Item, reopen: Boolean = false) =
         Triple("sort", getString(R.string.folder_sort)) {
             val live = items.getOrNull(folderIndex(f)) ?: f
             val order = labelOrder()
+            // setFolderChildren triggers render() -> refreshOverlay(), updating an open folder in place without
+            // closing.
             setFolderChildren(live, live.children.sortedWith(compareBy(order) { resolve(it)?.first?.toString() ?: "" }))
-            if (reopen) {
-                closeOverlay()
-                later(220) {
-                    items
-                        .firstOrNull { it.folder && it.page == live.page && it.x == live.x && it.y == live.y }
-                        ?.let(::openFolder)
-                }
-            }
         },
     )
 
@@ -1039,6 +1137,15 @@ fun MainActivity.openFolderWindow(
                         stay()
                         // Held at either side, the folder turns the page, and the icon can go to a slot there.
                         pager?.let { drag.edgeFlip(it, e.x, hostCell.width) }
+                        // Vertically scrolling folder: auto-scroll when dragging near the top or bottom band.
+                        (hostCell.parent as? ScrollView)?.let { sv ->
+                            val yInScroll = e.y - sv.scrollY
+                            val band = 40 * dp
+                            when {
+                                yInScroll < band -> sv.smoothScrollBy(0, -(12 * dp).toInt())
+                                yInScroll > sv.height - band -> sv.smoothScrollBy(0, (12 * dp).toInt())
+                            }
+                        }
                         val (x, y) = hostCell.cellAt(e.x, e.y)
                         val maxSlot = minOf(offset + pageSize - 1, order.size - 1)
                         val t = (offset + y * cols + x).coerceIn(offset, maxOf(offset, maxSlot))
@@ -1084,83 +1191,83 @@ fun MainActivity.openFolderWindow(
             true
         }
     }
+    val alive = lifetime.token()
+    val folderPlaceholder = ShapePlaceholderDrawable(looks.str("shape"), (ink and 0xFFFFFF) or 0x1E000000)
     fun buildTile(i: Int, localIdx: Int, c: Item): IconView? {
-        val (label, iconDrawable) = resolve(c) ?: return null
-        return IconView(this, label, iconDrawable, style, badgeStyle(), repo.badgeKey(c.pkg, c.user))
-            .also { order[i] = it }
-            .apply {
-                layoutParams = CellLayout.CellParams(localIdx % cols, localIdx / cols, 1, 1)
-                val key = repo.badgeKey(c.pkg, c.user)
-                if (looks.badgeMode().shows) badges.show(image, key)
-                // The flashlight keeps the folder open, so the same tap turns it off again (#103).
-                setOnClickListener { v ->
-                    if (c.isAction && c.action == "torch") open(c, v)
-                    else {
-                        closeOverlay()
-                        open(c, v)
-                    }
-                }
-                onHold { v -> payload(i, c)?.let { drag.startDrag(v, it) } }
-                // Icon swipe actions (#285): a folder child keeps the swipe up/down actions it was given in Edit.
-                val hasUp = c.swipe.isNotEmpty() && c.swipe != "none"
-                val hasDown = c.swipeDown.isNotEmpty() && c.swipeDown != "none"
-                if (hasUp || hasDown) {
-                    onSwipe =
-                        if (hasUp) {
-                            {
-                                closeOverlay()
-                                homeMenus.perform(c.swipe)
-                            }
-                        } else null
-                    onSwipeDown =
-                        if (hasDown) {
-                            {
-                                closeOverlay()
-                                homeMenus.perform(c.swipeDown)
-                            }
-                        } else null
-                    val slop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
-                    var downX = 0f
-                    var downY = 0f
-                    var claimed: String? = null
-                    setOnTouchListener { v, ev ->
-                        when (ev.actionMasked) {
-                            MotionEvent.ACTION_DOWN -> {
-                                downX = ev.x
-                                downY = ev.y
-                                claimed = null
-                                false
-                            }
-                            MotionEvent.ACTION_MOVE -> {
-                                if (claimed == null && ev.pointerCount == 1) {
-                                    val dir = folderChildSwipeDir(ev.x - downX, ev.y - downY, slop, hasUp, hasDown)
-                                    if (dir != null) {
-                                        claimed = dir
-                                        v.parent?.requestDisallowInterceptTouchEvent(true)
-                                        true
-                                    } else false
-                                } else claimed != null
-                            }
-                            MotionEvent.ACTION_UP -> {
-                                val dir = claimed
-                                claimed = null
-                                if (dir != null) {
-                                    val dy = ev.y - downY
-                                    if ((dir == "up" && dy < -slop) || (dir == "down" && dy > slop)) {
-                                        if (dir == "up") onSwipe?.invoke() else onSwipeDown?.invoke()
-                                    }
-                                    true
-                                } else false
-                            }
-                            MotionEvent.ACTION_CANCEL -> {
-                                claimed = null
-                                false
-                            }
-                            else -> false
+        val plainApp = if (c.isApp && c.icon.isEmpty()) repo.app(c) else null
+        val cached = plainApp?.let { repo.cachedIcon(it) }
+        val resolved =
+            if (plainApp != null) (c.label.ifEmpty { repo.label(plainApp) } to (cached ?: folderPlaceholder))
+            else resolve(c) ?: return null
+        val (label, iconDrawable) = resolved
+        val view =
+            IconView(this, label, iconDrawable, style, badgeStyle(), repo.badgeKey(c.pkg, c.user))
+                .also { order[i] = it }
+                .apply {
+                    layoutParams = CellLayout.CellParams(localIdx % cols, localIdx / cols, 1, 1)
+                    val key = repo.badgeKey(c.pkg, c.user)
+                    if (looks.badgeMode().shows) badges.show(image, key)
+                    // The flashlight keeps the folder open, so the same tap turns it off again (#103).
+                    setOnClickListener { v ->
+                        if (c.isAction && c.action == "torch") open(c, v)
+                        else {
+                            closeOverlay()
+                            open(c, v)
                         }
                     }
+                    onHold { v -> payload(i, c)?.let { drag.startDrag(v, it) } }
+                    val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+                    val moveDirs =
+                        if (locked || reorder == null) emptyMap()
+                        else
+                            buildMap<Int, () -> Boolean> {
+                                fun step(delta: Int): Boolean {
+                                    val target = i + delta
+                                    if (target !in 0 until order.size) return false
+                                    val next = reorder(i, target)
+                                    later { if (isAttachedToWindow) fill(next) }
+                                    announceForAccessibility(getString(R.string.moved_to_slot, target + 1))
+                                    return true
+                                }
+                                val leftDelta = if (rtl) 1 else -1
+                                val rightDelta = if (rtl) -1 else 1
+                                if (i + leftDelta in 0 until order.size) put(R.id.action_move_left) { step(leftDelta) }
+                                if (i + rightDelta in 0 until order.size)
+                                    put(R.id.action_move_right) { step(rightDelta) }
+                                if (i - cols in 0 until order.size) put(R.id.action_move_up) { step(-cols) }
+                                if (i + cols in 0 until order.size) put(R.id.action_move_down) { step(cols) }
+                            }
+                    dev.vulcanlauncher.icons.accessibleActions(
+                        this,
+                        { payload(i, c)?.let { homeMenus.showPopup(this, it) } },
+                        moveDirs = moveDirs,
+                    )
+                    // Icon swipe actions (#285): container intercepts vertical swipes on folder children (beats
+                    // ScrollView
+                    // and cancels long-press/pressed state cleanly).
+                    val hasUp = c.swipe.isNotEmpty() && c.swipe != "none"
+                    val hasDown = c.swipeDown.isNotEmpty() && c.swipeDown != "none"
+                    if (hasUp)
+                        onSwipe = {
+                            closeOverlay()
+                            homeMenus.perform(c.swipe)
+                        }
+                    if (hasDown)
+                        onSwipeDown = {
+                            closeOverlay()
+                            homeMenus.perform(c.swipeDown)
+                        }
                 }
-            }
+        if (plainApp != null && cached == null) {
+            val ref = java.lang.ref.WeakReference(view)
+            val needed = { alive() && ref.get() != null }
+            repo
+                .iconLater(plainApp, stillNeeded = needed) { d ->
+                    ref.get()?.takeIf { alive() }?.image?.revealIcon(d, animate = true)
+                }
+                ?.let { view.image.icon = it }
+        }
+        return view
     }
     fill = { list: List<Item> ->
         order = MutableList(list.size) { null }
@@ -1402,11 +1509,15 @@ fun MainActivity.openFolderWindow(
     val iconCorner =
         anchor?.let { minOf(it.width(), it.height()) * if (looks.str("folderBg") == "square") 0.2f else 0.5f } ?: 0f
     // The spots the first icons hold in the folder icon's preview, so each flies out of (and back into) its own.
+    // Reuse [order] populated by [fill] above instead of calling resolve() synchronously for each preview slot.
+    // The same slots the icon draws ([folderDrawSlots]): clipped, the preview sits across the rim (#186).
     val slots =
-        folderPreview(
+        folderDrawSlots(
             looks.str("folderPreview"),
-            children.take(MAX_FOLDER_PREVIEW).count { resolve(it) != null },
+            order.take(MAX_FOLDER_PREVIEW).count { it != null },
             looks.on("folderFirstBig"),
+            looks.on("folderClip"),
+            looks.str("folderBg").let { if (it == "icon" || it == "border") "$it:" + looks.str("shape") else it },
         )
     // As Launcher3: the whole folder icon hides while open, its label too (it showed under the window).
     val tile = icon?.parent as? IconView ?: icon

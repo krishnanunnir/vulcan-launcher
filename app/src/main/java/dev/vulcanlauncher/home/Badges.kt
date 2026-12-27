@@ -26,15 +26,18 @@ class Badges(private val a: MainActivity) {
         // Faces of notifications that are gone: their key and post time won't come back.
         val live = BadgeService.byPackage.values.flatMapTo(HashSet()) { list -> list.map(::faceKey) }
         icons.keys.retainAll(live)
-        for (v in a.iconViews) if (pkgs == null || v.badgeKey.split("|").any { it in pkgs })
+        noFace.retainAll(live)
+        for (v in a.iconViews) if (pkgs == null || v.badgeKey.split("|").any { it.substringBefore('/') in pkgs })
             show(v.image, if (on) v.badgeKey else "")
     }
 
     /**
      * Each notification's dynamic badge face, by [faceKey]: its key and when it was posted, the inputs of [face]. A new
      * message (a new sender) is a new post, so it is read again; anything else is read once, not on every bind.
+     * Notifications with no face are tracked in [noFace] so failed lookups don't retry Binder IPC on every bind.
      */
-    private val icons = HashMap<String, Drawable?>()
+    private val icons = HashMap<String, Drawable>()
+    private val noFace = HashSet<String>()
 
     private fun faceKey(n: StatusBarNotification) = "${n.key}@${n.postTime}"
 
@@ -46,16 +49,40 @@ class Badges(private val a: MainActivity) {
         }
         val dynamic = a.looks.badgeMode() == BadgeMode.DYNAMIC
         val hidden = a.repo.hiddenBadges
+        val distinct = keys.split("|").filterTo(LinkedHashSet()) { it.isNotEmpty() }
+        val appKeys = distinct.filterTo(HashSet()) { '/' !in it }
         var count = 0
-        var first: StatusBarNotification? = null
-        for (k in keys.split("|")) {
-            if (k in hidden) continue
-            val list = BadgeService.byPackage[k] ?: continue
+        var newest: StatusBarNotification? = null
+        for (k in distinct) {
+            val slash = k.indexOf('/')
+            val pkgKey = if (slash >= 0) k.substring(0, slash) else k
+            val shortcutId = if (slash >= 0) k.substring(slash + 1) else null
+            // If a folder already holds the parent app, don't double-count its pinned shortcut too.
+            if (shortcutId != null && pkgKey in appKeys) continue
+            if (pkgKey in hidden) continue
+            val all = BadgeService.byPackage[pkgKey] ?: continue
+            val list = if (shortcutId != null) all.filter { it.notification?.shortcutId == shortcutId } else all
+            if (list.isEmpty()) continue
             count += list.sumOf { it.badgeCount() }
-            if (first == null) first = list.firstOrNull()
+            for (n in list) {
+                if (newest == null || n.postTime > newest.postTime) newest = n
+            }
         }
         image.badgeCount = count
-        image.badgeIcon = if (dynamic) first?.let { n -> icons.getOrPut(faceKey(n)) { face(n) } } else null
+        image.badgeIcon =
+            if (dynamic)
+                newest?.let { n ->
+                    val fk = faceKey(n)
+                    icons[fk]
+                        ?: if (fk in noFace) null
+                        else
+                            face(n)?.also { icons[fk] = it }
+                                ?: run {
+                                    noFace += fk
+                                    null
+                                }
+                }
+            else null
     }
 
     private fun face(sbn: StatusBarNotification): Drawable? {
@@ -90,5 +117,8 @@ class Badges(private val a: MainActivity) {
     }
 
     /** Forgets the loaded badge faces, under memory pressure. */
-    fun clear() = icons.clear()
+    fun clear() {
+        icons.clear()
+        noFace.clear()
+    }
 }

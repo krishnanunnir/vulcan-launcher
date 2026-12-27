@@ -9,6 +9,7 @@ import dev.vulcanlauncher.home.Slot
 import dev.vulcanlauncher.home.clampResizeHandle
 import dev.vulcanlauncher.home.firstFreeSpot
 import dev.vulcanlauncher.home.fitItems
+import dev.vulcanlauncher.home.folderDrawSlots
 import dev.vulcanlauncher.home.folderGrid
 import dev.vulcanlauncher.home.folderHorizontalBounds
 import dev.vulcanlauncher.home.folderLabelShadow
@@ -22,11 +23,13 @@ import dev.vulcanlauncher.home.pageTransform
 import dev.vulcanlauncher.home.removePage
 import dev.vulcanlauncher.home.resolveFolderIconDp
 import dev.vulcanlauncher.home.resolveFolderIconTint
+import dev.vulcanlauncher.home.resolveNowBackground
 import dev.vulcanlauncher.home.scaleItems
 import dev.vulcanlauncher.home.settlePages
 import dev.vulcanlauncher.home.sharedLabelSp
 import dev.vulcanlauncher.home.spanAround
 import dev.vulcanlauncher.icons.SHAPES
+import dev.vulcanlauncher.icons.matchPackDrawable
 import dev.vulcanlauncher.model.ACTIONS
 import dev.vulcanlauncher.model.ACTION_NAMES
 import dev.vulcanlauncher.model.COLOR_NAMES
@@ -97,6 +100,11 @@ class ParityTest {
         assertEquals(Profile.WORK, profileOf(false, p + "MANAGED", 999))
         // A type Android names that isn't work is never work, whatever its id (#130).
         assertEquals(Profile.CLONE, profileOf(false, p + "COMMUNAL", 10))
+        // Android 15+: missing userType never falls back to WORK (would leak locked Private Space).
+        assertEquals(Profile.UNKNOWN, profileOf(false, null, 10, typedApi = true))
+        assertEquals(Profile.PERSONAL, profileOf(true, null, 0, typedApi = true))
+        assertEquals(false, shows(Surface.SUGGEST, Profile.UNKNOWN, hidden = false))
+        assertEquals(false, shows(Surface.DRAWER, Profile.UNKNOWN, hidden = false, reveal = true))
         assertEquals(SpaceState.OFF, spaceState(quiet = true, unlocked = false))
         assertEquals(SpaceState.CHANGING, spaceState(quiet = false, unlocked = false))
         assertEquals(SpaceState.ON, spaceState(quiet = false, unlocked = true))
@@ -121,13 +129,13 @@ class ParityTest {
     @Test
     fun visibility() {
         for (kind in Profile.values()) for (hidden in listOf(false, true)) for (reveal in listOf(false, true)) {
-            val listed = !hidden || reveal
+            val listed = kind != Profile.UNKNOWN && (!hidden || reveal)
             assertEquals("drawer $kind $hidden $reveal", listed, shows(Surface.DRAWER, kind, hidden, reveal))
             assertEquals("search $kind $hidden $reveal", listed, shows(Surface.SEARCH, kind, hidden, reveal))
-            // Never offered unasked: a hidden app, even revealed, or a Private Space one.
+            // Never offered unasked: a hidden app, even revealed, or a Private Space / unidentified profile one.
             assertEquals(
                 "suggest $kind $hidden $reveal",
-                !hidden && kind != Profile.PRIVATE,
+                !hidden && kind != Profile.PRIVATE && kind != Profile.UNKNOWN,
                 shows(Surface.SUGGEST, kind, hidden, reveal),
             )
         }
@@ -366,10 +374,16 @@ class ParityTest {
                 assertEquals(w.second, g.cy, 0.001f)
             }
         }
-        // 3×3: the rows in use are centred, and so is a short last row (L4-08).
+        // 3×3: 4 or fewer icons scale up to the 2×2 preview so small folders fill the frame (#274).
         near(listOf(0.5f to 0.5f), folderPreview("grid3", 1, false))
-        near(listOf(0.37f to 0.5f, 0.63f to 0.5f), folderPreview("grid3", 2, false))
-        near(listOf(0.24f to 0.37f, 0.5f to 0.37f, 0.76f to 0.37f, 0.5f to 0.63f), folderPreview("grid3", 4, false))
+        near(listOf(0.29f to 0.5f, 0.71f to 0.5f), folderPreview("grid3", 2, false))
+        near(listOf(0.5f to 0.29f, 0.29f to 0.71f, 0.71f to 0.71f), folderPreview("grid3", 3, false))
+        near(listOf(0.29f to 0.29f, 0.71f to 0.29f, 0.29f to 0.71f, 0.71f to 0.71f), folderPreview("grid3", 4, false))
+        // 5+: 3×3 grid with rows centred and a short last row centred (L4-08).
+        near(
+            listOf(0.24f to 0.37f, 0.5f to 0.37f, 0.76f to 0.37f, 0.37f to 0.63f, 0.63f to 0.63f),
+            folderPreview("grid3", 5, false),
+        )
         near(
             List(9) { floatArrayOf(0.24f, 0.5f, 0.76f).let { c -> c[it % 3] to c[it / 3] } },
             folderPreview("grid3", 9, false),
@@ -381,6 +395,47 @@ class ParityTest {
         assertEquals(0.56f, folderPreview("grid", 3, true)[0].size)
         assertTrue(folderPreview("grid", 0, false).isEmpty())
         assertTrue(folderPreview("grid3", 0, false).isEmpty())
+    }
+
+    @Test
+    fun folderClipSpreadsPreviewsAcrossTheRim() {
+        // Unclipped, or with no rim to clip to, a folder icon draws exactly the plain preview slots (#186).
+        for (s in PREVIEWS) for (n in 1..10) for (big in listOf(false, true)) {
+            val plain = folderPreview(s, n, big)
+            assertEquals(plain, folderDrawSlots(s, n, big, clip = false, bg = "circle"))
+            assertEquals(plain, folderDrawSlots(s, n, big, clip = true, bg = "none"))
+            assertEquals(plain, folderDrawSlots(s, n, big, clip = true, bg = "platform"))
+        }
+        // Clipped to a rimmed background, the layout expands about the centre so icons reach across the rim, yet every
+        // slot, rotation included, still stays inside the icon's bounds.
+        for (s in PREVIEWS) for (n in 1..10) for (big in listOf(false, true)) {
+            val plain = folderPreview(s, n, big)
+            val clipped = folderDrawSlots(s, n, big, clip = true, bg = "circle")
+            assertEquals(plain.size, clipped.size)
+            plain.zip(clipped).forEach { (p, c) ->
+                assertTrue("$s $n $big size", c.size > p.size)
+                assertTrue("$s $n $big rotation", p.rotation == c.rotation)
+                val rot = Math.toRadians(c.rotation.toDouble())
+                val h = c.size / 2 * (kotlin.math.abs(kotlin.math.cos(rot)) + kotlin.math.abs(kotlin.math.sin(rot)))
+                assertTrue("$s $n $big x", c.cx - h >= -0.001f && c.cx + h <= 1.001f)
+                assertTrue("$s $n $big y", c.cy - h >= -0.001f && c.cy + h <= 1.001f)
+            }
+        }
+        // The expansion is what makes the clip visible: a clipped corner icon's outer edge crosses the circle a round
+        // background inscribes, where the plain slot's stays inside it.
+        fun rimDistance(s: Slot): Double {
+            val dx = 0.5f - (s.cx - s.size / 2)
+            val dy = 0.5f - s.cy
+            return kotlin.math.sqrt((dx * dx + dy * dy).toDouble())
+        }
+        for (style in listOf("grid", "grid3")) {
+            val n = if (style == "grid") 4 else 9
+            assertTrue("$style plain stays inside the rim", rimDistance(folderPreview(style, n, false).first()) < 0.5)
+            assertTrue(
+                "$style clipped crosses the rim",
+                rimDistance(folderDrawSlots(style, n, false, clip = true, bg = "circle").first()) > 0.5,
+            )
+        }
     }
 
     @Test
@@ -521,6 +576,24 @@ class ParityTest {
         // Corrupt color falls back cleanly to open window.
         assertEquals(0xE6112233.toInt(), resolveFolderIconTint("bogus", 0xFF112233.toInt(), 100, parse))
 
+        // Now page background opacity (#168): explicit #AARRGGBB keeps alpha; opaque #RRGGBB and unset stay 96% (0xF5).
+        assertEquals(0xF5112233.toInt(), resolveNowBackground(null, 0xFF112233.toInt(), parse))
+        assertEquals(0xF5E53935.toInt(), resolveNowBackground("#E53935", 0xFF112233.toInt(), parse))
+        assertEquals(0x66000000, resolveNowBackground("#66000000", 0xFF112233.toInt(), parse))
+        assertEquals(0x00112233, resolveNowBackground("#00112233", 0xFF112233.toInt(), parse))
+        assertEquals(0xF5112233.toInt(), resolveNowBackground("bogus", 0xFF112233.toInt(), parse))
+
+        // Icon pack default matching (#275): calendar icon first (when present), then exact component, then package
+        // fallback.
+        val map = mapOf("com.a/com.a.Main" to "ic_a", "com.b/com.b.Old" to "ic_b")
+        val cals = mapOf("com.cal/com.cal.Main" to "cal_")
+        val fallback = mapOf("com.a" to "ic_a", "com.b" to "ic_b")
+        assertEquals("ic_a", matchPackDrawable(map, cals, fallback, "com.a", "com.a.Main", 15))
+        assertEquals("ic_b", matchPackDrawable(map, cals, fallback, "com.b", "com.b.New", 15))
+        assertEquals("cal_15", matchPackDrawable(map, cals, fallback, "com.cal", "com.cal.Main", 15))
+        assertEquals(null, matchPackDrawable(map, cals, fallback, "com.cal", "com.cal.Main", 15) { false })
+        assertEquals(null, matchPackDrawable(map, cals, fallback, "com.missing", "com.missing.Main", 15))
+
         // Open folder icon size: "home" follows home icon size, explicit dp is clamped 32..96.
         assertEquals(64, resolveFolderIconDp("home", 64))
         assertEquals(48, resolveFolderIconDp("48", 64))
@@ -655,9 +728,12 @@ class ParityTest {
                 Group("Keep", GroupType.FOLDER, listOf("c")),
             )
         assertEquals(listOf("a", "b", "c", "d"), tabApps(all, shared, "", emptySet(), true, setOf("w"), true))
-        // Private Space apps only ever show in their own tab, even with no work tab.
+        // Private Space apps only ever show in their own tab, even with no work tab or if listed in a custom/work tab.
         assertEquals(listOf("a", "b", "d"), tabApps(all, groups, "", emptySet(), true, emptySet(), false, setOf("w")))
         assertEquals(listOf("w"), tabApps(all, groups, "private", emptySet(), true, emptySet(), false, setOf("w")))
+        assertEquals(emptyList<String>(), tabApps(all, groups, "work", emptySet(), true, setOf("w"), true, setOf("w")))
+        val leakedTab = listOf(Group("Games", GroupType.TAB, listOf("b", "w")))
+        assertEquals(listOf("b"), tabApps(all, leakedTab, "Games", emptySet(), true, emptySet(), false, setOf("w")))
         assertEquals(groups, groupsFromJson(groupsToJson(groups)))
     }
 

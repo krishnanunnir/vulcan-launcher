@@ -62,9 +62,22 @@ class DrawerOrderTest {
             )
         DrawerSort.entries.forEach { sort ->
             assertEquals("$sort with apps", expected.getValue(sort), order(sort, FolderPlace.WITH_APPS))
+            val expectedFolders =
+                if (sort == DrawerSort.MANUAL) listOf("Office", "Games")
+                else expected.getValue(sort).filter { it == "Office" || it == "Games" }
             val apps = expected.getValue(sort).filter { it != "Office" && it != "Games" }
-            assertEquals("$sort first", listOf("Office", "Games") + apps, order(sort, FolderPlace.FIRST))
+            assertEquals("$sort first", expectedFolders + apps, order(sort, FolderPlace.FIRST))
         }
+    }
+
+    @Test
+    fun sortGroupAppsSortsResolvedAlphabeticallyAndKeepsUnresolvedAtEnd() {
+        val g = Group("Tools", GroupType.FOLDER, listOf("z/c/0", "gone/x/0", "a/c/0", "m/c/0"))
+        val labels = mapOf("z/c/0" to "Zoom", "a/c/0" to "Alpha", "m/c/0" to "Maps")
+        val sorted = sortGroupApps(g, labels::get, en)
+        assertEquals(listOf("a/c/0", "m/c/0", "z/c/0", "gone/x/0"), sorted.apps)
+        // Sorting an already-sorted group returns the same instance.
+        assertEquals(sorted, sortGroupApps(sorted, labels::get, en))
     }
 
     @Test
@@ -140,7 +153,19 @@ class DrawerOrderTest {
                 val sorted =
                     when (place) {
                         FolderPlace.FIRST -> {
-                            assertEquals(case, folders.map { it.first }, out.take(folders.size))
+                            val firstFolders = out.take(folders.size)
+                            if (sort == DrawerSort.MANUAL) {
+                                assertEquals(case, folders.map { it.first }, firstFolders)
+                            } else {
+                                assertEquals(
+                                    case,
+                                    folders.map { it.first }.sortedBy { it.toString() },
+                                    firstFolders.sortedBy { it.toString() },
+                                )
+                                firstFolders.zipWithNext().forEach { (x, y) ->
+                                    assertTrue(case, cmp.compare(keyOf.getValue(x), keyOf.getValue(y)) <= 0)
+                                }
+                            }
                             out.drop(folders.size)
                         }
                         FolderPlace.WITH_APPS -> out

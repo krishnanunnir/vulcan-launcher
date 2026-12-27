@@ -1,15 +1,26 @@
 package dev.vulcanlauncher
 
+import dev.vulcanlauncher.icons.SAMSUNG_THEMEPARK_ICONS_DIR
 import dev.vulcanlauncher.icons.apkSourcePath
 import dev.vulcanlauncher.icons.cachedFileMtime
+import dev.vulcanlauncher.icons.cachedFileStamp
+import dev.vulcanlauncher.icons.configThemeToken
 import dev.vulcanlauncher.icons.iconStamp
+import dev.vulcanlauncher.icons.isOpaqueOemThemeBroadcast
+import dev.vulcanlauncher.icons.isSamsungThemePark
 import dev.vulcanlauncher.icons.overlayPaths
+import dev.vulcanlauncher.icons.parseOverlayDumpPaths
+import dev.vulcanlauncher.icons.themeParkIconPaths
+import dev.vulcanlauncher.icons.themeParkIconStamp
+import dev.vulcanlauncher.icons.themeParkOverlayDigest
 import dev.vulcanlauncher.model.ICON_PRIORITY_PREFETCH
 import dev.vulcanlauncher.model.ICON_PRIORITY_VISIBLE
 import dev.vulcanlauncher.model.ICON_PRIORITY_WARM
 import dev.vulcanlauncher.model.MemoryTier
 import dev.vulcanlauncher.model.compareIconTasks
 import dev.vulcanlauncher.model.memoryBudget
+import java.io.File
+import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -134,5 +145,146 @@ class IconCacheTest {
     @Test
     fun anAppWithoutInfoHasNoOverlays() {
         assertEquals("", overlayPaths(null))
+    }
+
+    @Test
+    fun parseOverlayDumpPathsExtractsBothOverlayPathsAndResourceDirs() {
+        val dump =
+            "resourceDirs=[/product/overlay/Nav.apk, /vendor/overlay/Accent.apk];" +
+                "overlayPaths=[/data/resource-cache/a.frro];"
+        assertEquals(
+            listOf("/product/overlay/Nav.apk", "/vendor/overlay/Accent.apk", "/data/resource-cache/a.frro"),
+            parseOverlayDumpPaths(dump),
+        )
+        assertEquals(emptyList<String>(), parseOverlayDumpPaths(""))
+        assertEquals(emptyList<String>(), parseOverlayDumpPaths("overlayPaths=[];"))
+    }
+
+    @Test
+    fun samsungThemeParkPathsAndPerAppStampMatchFrameworkLookup() {
+        assertTrue(isSamsungThemePark("com.samsung.android.themedesigner.go.icon_123"))
+        assertFalse(isSamsungThemePark("com.example.galaxytheme.appicon"))
+        assertFalse(isSamsungThemePark(""))
+        assertFalse(isSamsungThemePark(null))
+
+        val cls = "com.example.MainActivity"
+        val hash = Integer.toHexString(cls.hashCode()).lowercase(java.util.Locale.US)
+        val paths = themeParkIconPaths("com.example", cls)
+        assertEquals(
+            listOf(
+                "${SAMSUNG_THEMEPARK_ICONS_DIR}com.example-$hash.png",
+                "${SAMSUNG_THEMEPARK_ICONS_DIR}com.example.png",
+            ),
+            paths,
+        )
+        assertEquals(listOf("${SAMSUNG_THEMEPARK_ICONS_DIR}com.example.png"), themeParkIconPaths("com.example", ""))
+
+        // Activity-specific PNG wins over package fallback; in-place edit changes stamp; deletion clears stamp.
+        val files = HashMap<String, String>()
+        assertEquals("", themeParkIconStamp("com.example", cls) { files[it].orEmpty() })
+
+        files[paths[1]] = "100:500"
+        val pkgFallback = themeParkIconStamp("com.example", cls) { files[it].orEmpty() }
+        assertEquals("${paths[1]}@100:500", pkgFallback)
+
+        files[paths[1]] = "200:512"
+        assertNotEquals(pkgFallback, themeParkIconStamp("com.example", cls) { files[it].orEmpty() })
+
+        files[paths[0]] = "300:600"
+        assertEquals("${paths[0]}@300:600", themeParkIconStamp("com.example", cls) { files[it].orEmpty() })
+
+        files.clear()
+        assertEquals("", themeParkIconStamp("com.example", cls) { files[it].orEmpty() })
+    }
+
+    @Test
+    fun themeParkOverlayDigestDetectsInPlaceSingleIconEditsAndStateChanges() {
+        val root = Files.createTempDirectory("tp-test").toFile()
+        try {
+            val state = File(root, "state_applied.txt")
+            val icons = File(root, "icons").apply { mkdirs() }
+            val d0 = themeParkOverlayDigest(state, icons)
+
+            state.writeText("{\"v\":1}")
+            val d1 = themeParkOverlayDigest(state, icons)
+            assertNotEquals("state file added", d0, d1)
+
+            val iconFile = File(icons, "com.example.app.png")
+            iconFile.writeBytes(byteArrayOf(1, 2, 3, 4))
+            val d2 = themeParkOverlayDigest(state, icons)
+            assertNotEquals("icon added", d1, d2)
+
+            // Overwriting the same filename in place (as Theme Park does on single-icon edits) changes length/mtime.
+            iconFile.writeBytes(byteArrayOf(1, 2, 3, 4, 5, 6))
+            iconFile.setLastModified(iconFile.lastModified() + 2000L)
+            val d3 = themeParkOverlayDigest(state, icons)
+            assertNotEquals("icon overwritten in place", d2, d3)
+
+            // Stable when nothing changed.
+            assertEquals(d3, themeParkOverlayDigest(state, icons))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun configThemeTokenExtractsAssetsAndOemThemeSequencesOnly() {
+        val base = "{1.0 ?mcc ?mnc [en_US] sw411dp as.4 s.12 fv=0 themeSeq=2}"
+        assertEquals("as.4|themeSeq=2", configThemeToken(base))
+        assertNotEquals(
+            configThemeToken(base),
+            configThemeToken("{1.0 ?mcc ?mnc [en_US] sw411dp as.4 s.12 fv=0 themeSeq=3}"),
+        )
+        assertEquals("as.1|themeChanged=7", configThemeToken("{1.0 as.1 extra={themeChanged=7}}"))
+        assertEquals("", configThemeToken("{1.0 ?mcc ?mnc [en_US] sw411dp}"))
+    }
+
+    @Test
+    fun opaqueOemThemeBroadcastMatchesDeviceVendorOnly() {
+        assertTrue(isOpaqueOemThemeBroadcast("miui.intent.action.ACTION_THEME_CHANGED", "Xiaomi"))
+        assertTrue(isOpaqueOemThemeBroadcast("miui.intent.action.ACTION_THEME_CHANGED", "POCO"))
+        assertFalse(isOpaqueOemThemeBroadcast("miui.intent.action.ACTION_THEME_CHANGED", "Samsung"))
+        assertTrue(isOpaqueOemThemeBroadcast("com.huawei.android.ACTION_THEME_CHANGED", "HONOR"))
+        assertFalse(isOpaqueOemThemeBroadcast("com.huawei.android.ACTION_THEME_CHANGED", "Google"))
+        assertTrue(isOpaqueOemThemeBroadcast("oplus.intent.action.SKIN_CHANGED", "OnePlus"))
+        assertTrue(isOpaqueOemThemeBroadcast("oppo.intent.action.SKIN_CHANGED", "realme"))
+        assertFalse(isOpaqueOemThemeBroadcast("oplus.intent.action.SKIN_CHANGED", "Samsung"))
+        assertFalse(isOpaqueOemThemeBroadcast("com.samsung.android.theme.themecenter.THEME_APPLY", "Samsung"))
+    }
+
+    @Test
+    fun cachedFileStampSkipsNullOrEmptyAndMemoizes() {
+        val cache = java.util.concurrent.ConcurrentHashMap<String, String>()
+        var calls = 0
+        assertEquals(
+            "",
+            cachedFileStamp(cache, null) {
+                ++calls
+                "1:2"
+            },
+        )
+        assertEquals(
+            "",
+            cachedFileStamp(cache, "") {
+                ++calls
+                "1:2"
+            },
+        )
+        assertEquals(0, calls)
+        assertEquals(
+            "10:20",
+            cachedFileStamp(cache, "/x.png") {
+                ++calls
+                "10:20"
+            },
+        )
+        assertEquals(
+            "10:20",
+            cachedFileStamp(cache, "/x.png") {
+                ++calls
+                "99:99"
+            },
+        )
+        assertEquals(1, calls)
     }
 }

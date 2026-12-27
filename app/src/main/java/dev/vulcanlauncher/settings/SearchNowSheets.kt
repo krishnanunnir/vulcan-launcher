@@ -56,7 +56,6 @@ fun SettingsActivity.searchEngineRow(): View {
                 }
         }
         .apply {
-            if (!webOn) applyGatedRowStyle(this)
             tag = c.key
         }
 }

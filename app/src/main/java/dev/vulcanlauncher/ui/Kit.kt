@@ -63,9 +63,9 @@ fun VulcanActivity.iconButton(name: String, label: String, color: Int = m3.onSur
 fun VulcanActivity.tonalButton(label: String, m3: Palette = this.m3, onClick: () -> Unit) =
     text(label, 14f, m3.onSecondaryContainer, medium = true).apply {
         gravity = Gravity.CENTER
-        minHeight = (40 * dp).toInt()
+        minHeight = (48 * dp).toInt()
         setPadding((24 * dp).toInt(), 0, (24 * dp).toInt(), 0)
-        background = pressable(rounded(m3.secondaryContainer, 20 * dp), 20 * dp, m3.onSecondaryContainer)
+        background = pressable(rounded(m3.secondaryContainer, 24 * dp), 24 * dp, m3.onSecondaryContainer)
         setOnClickListener { onClick() }
     }
 
@@ -513,6 +513,9 @@ class Toggle(private val a: VulcanActivity, on: Boolean) : View(a) {
 /** An M3 snackbar with Undo, just above the navigation bar, for [millis]; [onTimeout] runs if it wasn't undone. */
 @SuppressLint("SetTextI18n")
 fun VulcanActivity.snackbar(message: String, millis: Long = 2500, onTimeout: () -> Unit = {}, onUndo: () -> Unit) {
+    // Only one snackbar at a time: finish and dismiss any earlier bar so its Undo isn't buried under a second one.
+    activeSnackbar?.invoke()
+    val host = root
     // M3 snackbar: inverse surface with an inverse-primary action.
     val bar =
         LinearLayout(this).apply {
@@ -528,23 +531,40 @@ fun VulcanActivity.snackbar(message: String, millis: Long = 2500, onTimeout: () 
                 text(getString(R.string.undo), 14f, m3.inversePrimary, medium = true).apply {
                     gravity = Gravity.CENTER
                     setPadding(p * 3 / 4, 0, p * 3 / 4, 0)
-                    background = pressable(null, 20 * dp, m3.inversePrimary)
+                    background = pressable(null, 24 * dp, m3.inversePrimary)
                 },
-                LinearLayout.LayoutParams(-2, (40 * dp).toInt()),
+                LinearLayout.LayoutParams(-2, (48 * dp).toInt()),
             )
         }
+    var settled = false
+    lateinit var dismissTimeout: () -> Unit
+    val expire = Runnable { dismissTimeout() }
+    dismissTimeout = {
+        if (!settled) {
+            settled = true
+            if (activeSnackbar === dismissTimeout) activeSnackbar = null
+            bar.removeCallbacks(expire)
+            host.removeView(bar)
+            if (!isDestroyed) onTimeout()
+        }
+    }
+    activeSnackbar = dismissTimeout
     bar.getChildAt(1).setOnClickListener {
-        root.removeView(bar)
+        if (settled) return@setOnClickListener
+        settled = true
+        if (activeSnackbar === dismissTimeout) activeSnackbar = null
+        bar.removeCallbacks(expire)
+        host.removeView(bar)
         onUndo()
     }
     val w =
-        if (root.width <= 0) FrameLayout.LayoutParams.MATCH_PARENT
-        else maxOf((120 * dp).toInt(), minOf(root.width - (32 * dp).toInt(), (560 * dp).toInt()))
-    root.addView(
+        if (host.width <= 0) FrameLayout.LayoutParams.MATCH_PARENT
+        else maxOf((120 * dp).toInt(), minOf(host.width - (32 * dp).toInt(), (560 * dp).toInt()))
+    host.addView(
         bar,
         FrameLayout.LayoutParams(w, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             // Settings doesn't keep [insets]; the window's own say where the navigation bar is.
-            bottomMargin = maxOf(insets.bottom, root.systemInsets().bottom) + (16 * dp).toInt()
+            bottomMargin = maxOf(insets.bottom, host.systemInsets().bottom) + (16 * dp).toInt()
         },
     )
     bar.translationY = 24 * dp
@@ -560,13 +580,5 @@ fun VulcanActivity.snackbar(message: String, millis: Long = 2500, onTimeout: () 
                 )
                 .toLong()
         else millis
-    bar.postDelayed(
-        {
-            if (bar.parent != null) {
-                root.removeView(bar)
-                onTimeout()
-            }
-        },
-        timeout,
-    )
+    bar.postDelayed(expire, timeout)
 }

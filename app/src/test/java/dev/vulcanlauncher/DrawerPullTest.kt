@@ -11,6 +11,7 @@ import dev.vulcanlauncher.drawer.swipeDuration
 import dev.vulcanlauncher.drawer.swipedTab
 import dev.vulcanlauncher.home.edgeFlipDirection
 import dev.vulcanlauncher.home.indicatorSpacing
+import dev.vulcanlauncher.home.pageLayerActive
 import dev.vulcanlauncher.home.releasePage
 import dev.vulcanlauncher.home.releaseVelocity
 import dev.vulcanlauncher.home.rubberBand
@@ -150,6 +151,15 @@ class PagingTest {
             snapDuration(500, 1000, 300f, 250f, 1500f),
             snapDuration(500, 1000, 1500f, 250f, 1500f),
         ) // floored at the minimum snap speed
+        // Wide/tablet screens never exceed 750 ms.
+        assertTrue(snapDuration(1500, 3000, 1500f, 250f, 1500f) <= 750L)
+        assertEquals(0, dev.vulcanlauncher.ui.semBlurStep(0))
+        assertEquals(1, dev.vulcanlauncher.ui.semBlurStep(3))
+        assertEquals(16, dev.vulcanlauncher.ui.semBlurStep(23))
+        assertEquals(
+            dev.vulcanlauncher.home.NOW_CARD_MAX / dev.vulcanlauncher.home.NOW_CARD_STEP,
+            dev.vulcanlauncher.home.nowCardSteps(5000f, 48),
+        )
     }
 
     @Test
@@ -158,6 +168,85 @@ class PagingTest {
         assertTrue(rubberBand(50f, 100f) in 1f..50f)
         assertTrue(rubberBand(10_000f, 100f) < 100f)
         assertEquals(-rubberBand(50f, 100f), rubberBand(-50f, 100f), 0f)
+    }
+
+    /** #279: the hardware-layer band has hysteresis, so a page crossing |o|=1 mid-swipe never toggles its layer. */
+    @Test
+    fun pageLayerHysteresisPreventsMidSwipeToggling() {
+        // Not moving, or a simple effect: no layer regardless of position.
+        assertFalse(pageLayerActive(useLayer = false, offset = 0f, wasActive = false))
+        assertFalse(pageLayerActive(useLayer = false, offset = 0f, wasActive = true))
+        // A page on screen or just entering takes a layer.
+        assertTrue(pageLayerActive(useLayer = true, offset = 0f, wasActive = false))
+        assertTrue(pageLayerActive(useLayer = true, offset = 0.5f, wasActive = false))
+        assertTrue(pageLayerActive(useLayer = true, offset = -0.99f, wasActive = false))
+        // A page at exactly 1.0 (the old boundary) does not enter from outside.
+        assertFalse(pageLayerActive(useLayer = true, offset = 1f, wasActive = false))
+        assertFalse(pageLayerActive(useLayer = true, offset = -1f, wasActive = false))
+        // Once active, a page keeps its layer well past 1.0 — through the whole swipe to the next page.
+        assertTrue(pageLayerActive(useLayer = true, offset = 1f, wasActive = true))
+        assertTrue(pageLayerActive(useLayer = true, offset = -1f, wasActive = true))
+        assertTrue(pageLayerActive(useLayer = true, offset = 1.49f, wasActive = true))
+        assertTrue(pageLayerActive(useLayer = true, offset = -1.49f, wasActive = true))
+        // Only past the exit band does an active page drop its layer.
+        assertFalse(pageLayerActive(useLayer = true, offset = 1.5f, wasActive = true))
+        assertFalse(pageLayerActive(useLayer = true, offset = -1.5f, wasActive = true))
+        assertFalse(pageLayerActive(useLayer = true, offset = 2f, wasActive = true))
+        // Simulate a full swipe from page 0 to page 1: neither page toggles mid-gesture.
+        // Crossing scrollX == width while still dragging or animating keeps scroll active (#279).
+        assertTrue(
+            dev.vulcanlauncher.home.workspaceScrollActive(
+                dragging = true,
+                animating = false,
+                scrollX = 1000,
+                width = 1000,
+            ),
+        )
+        assertTrue(
+            dev.vulcanlauncher.home.workspaceScrollActive(
+                dragging = false,
+                animating = true,
+                scrollX = 1000,
+                width = 1000,
+            ),
+        )
+        assertTrue(
+            dev.vulcanlauncher.home.workspaceScrollActive(
+                dragging = false,
+                animating = false,
+                scrollX = 500,
+                width = 1000,
+            ),
+        )
+        assertFalse(
+            dev.vulcanlauncher.home.workspaceScrollActive(
+                dragging = false,
+                animating = false,
+                scrollX = 1000,
+                width = 1000,
+            ),
+        )
+        // Outgoing page 0: o goes 0 → -1. Stays active throughout (entered at 0, -1 < 1.5 exit).
+        var outgoingActive = pageLayerActive(useLayer = true, offset = 0f, wasActive = false)
+        assertTrue(outgoingActive)
+        for (step in 1..10) {
+            val o = -step / 10f
+            val nowActive = pageLayerActive(useLayer = true, offset = o, wasActive = outgoingActive)
+            assertEquals("outgoing page at o=$o", outgoingActive, nowActive)
+            outgoingActive = nowActive
+        }
+        // Incoming page 1: o goes 1 → 0. Enters once when o drops below 1.0, then stays.
+        var incomingActive = pageLayerActive(useLayer = true, offset = 1f, wasActive = false)
+        assertFalse(incomingActive) // at rest at o=1, no layer yet
+        var toggles = 0
+        for (step in 1..10) {
+            val o = 1f - step / 10f
+            val nowActive = pageLayerActive(useLayer = true, offset = o, wasActive = incomingActive)
+            if (nowActive != incomingActive) toggles++
+            incomingActive = nowActive
+        }
+        assertEquals("incoming page toggles at most once", 1, toggles)
+        assertTrue(incomingActive) // ends active on screen
     }
 
     @Test

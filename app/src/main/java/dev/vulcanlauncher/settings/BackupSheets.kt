@@ -35,7 +35,6 @@ import dev.vulcanlauncher.home.REQ_BACKUP_FOLDER
 import dev.vulcanlauncher.home.REQ_DOC
 import dev.vulcanlauncher.home.REQ_RESTORE
 import dev.vulcanlauncher.home.launch
-import dev.vulcanlauncher.home.nowCards
 import dev.vulcanlauncher.home.showQuickStart
 import dev.vulcanlauncher.importer.importLaunchers
 import dev.vulcanlauncher.model.choiceName
@@ -265,7 +264,7 @@ private fun SettingsActivity.confirmReset() {
                 finish()
                 return@setPositiveButton
             }
-            val nowWidgetIds = h.nowCards().flatMap { it.widgetIds }
+            val widgetIds = h.widgetFlow.heldWidgetIds()
             // First: its automatic backup notes each widget's provider, which goes with the ID.
             val notBackedUp = runCatching {
                 store.reset()
@@ -275,7 +274,7 @@ private fun SettingsActivity.confirmReset() {
                     return@setPositiveButton
                 }
             if (notBackedUp != null) toast(getString(R.string.auto_backup_not_saved))
-            (h.items.flatMap { it.widgetIds } + nowWidgetIds).forEach(h.host::deleteAppWidgetId)
+            widgetIds.forEach(h.widgetFlow::dropWidget)
             restartHome()
         }
         .setNegativeButton(R.string.cancel, null)
@@ -444,14 +443,20 @@ private fun SettingsActivity.confirmRestoreAuto(file: File, saved: String, onRes
                 finish()
                 return@setPositiveButton
             }
-            runCatching { store.import(file.readText(), h.repo::mainActivity) }
-                .onSuccess {
-                    onRestored()
-                    toastRestored(it)
-                    h.repinShortcuts()
-                    restartHome()
+            val s = store
+            dev.vulcanlauncher.home.backupIoWorker.execute {
+                val res = runCatching { s.import(file.readText(), h.repo::mainActivity) }
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    res.onSuccess {
+                            onRestored()
+                            toastRestored(it)
+                            h.repinShortcuts()
+                            restartHome()
+                        }
+                        .onFailure { toast(getString(R.string.restore_failed, it.message)) }
                 }
-                .onFailure { toast(getString(R.string.restore_failed, it.message)) }
+            }
         }
         .setNegativeButton(R.string.cancel, null)
         .show()
@@ -547,9 +552,9 @@ private fun SettingsActivity.showBackupFolderSheet() {
                 LinearLayout(context).apply {
                     gravity = Gravity.CENTER_VERTICAL
                     isBaselineAligned = false
-                    addView(phoneNode, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+                    addView(phoneNode, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                     addView(arrow)
-                    addView(folderNode, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+                    addView(folderNode, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                 },
             )
             addView(

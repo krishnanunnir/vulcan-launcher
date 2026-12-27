@@ -9,7 +9,6 @@ import android.view.View
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.ui.onColor
-import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /** Keeps a resize handle circle of [radius] fully inside a [width] × [height] view when a widget sits at the edge. */
@@ -36,6 +35,68 @@ fun insetResizeEdges(
     val r = if (width > 2f * pad) right.coerceAtMost(width - pad) else right
     val b = if (height > 2f * pad) bottom.coerceAtMost(height - pad) else bottom
     return floatArrayOf(l, t, maxOf(l, r), maxOf(t, b))
+}
+
+/**
+ * The edges of a widget from [start] to [end] on one axis that a touch at [at] grabs: `1` start, `2` end, `0` neither.
+ * [band] px reach outside, but at most a third of the widget inside, so a small one keeps a middle for its other axis.
+ */
+fun resizeEdge(at: Float, start: Float, end: Float, band: Float): Int {
+    val inside = minOf(band, (end - start) / 3)
+    return when (at) {
+        in start - band..start + inside -> 1
+        in end - inside..end + band -> 2
+        else -> 0
+    }
+}
+
+/**
+ * Computes candidate `(l, t, r, b)` bounds for a resize drag with [edgeMask] (`1`=left, `2`=top, `4`=right, `8`=bottom)
+ * at grid coordinates `([cx], [cy])`, honoring [transposed] (vertical landscape dock) and [mirrored] (RTL), and falling
+ * back to single-axis progress during a corner drag when only one axis hits an obstacle.
+ */
+fun resolveResizeBounds(
+    l: Int,
+    t: Int,
+    r: Int,
+    b: Int,
+    cx: Int,
+    cy: Int,
+    edgeMask: Int,
+    minW: Int,
+    minH: Int,
+    cols: Int,
+    rows: Int,
+    transposed: Boolean,
+    mirrored: Boolean,
+    canPlace: (nl: Int, nt: Int, nw: Int, nh: Int) -> Boolean,
+): IntArray? {
+    var nl = l
+    var nt = t
+    var nr = r
+    var nb = b
+    if (transposed) {
+        if (edgeMask and 2 != 0) nl = cx.coerceIn(0, r - minW)
+        if (edgeMask and 8 != 0) nr = cx.coerceIn(l + minW, cols)
+        if (edgeMask and 1 != 0) nt = cy.coerceIn(0, b - minH)
+        if (edgeMask and 4 != 0) nb = cy.coerceIn(t + minH, rows)
+    } else {
+        val leftBit = if (mirrored) 4 else 1
+        val rightBit = if (mirrored) 1 else 4
+        if (edgeMask and leftBit != 0) nl = cx.coerceIn(0, r - minW)
+        if (edgeMask and 2 != 0) nt = cy.coerceIn(0, b - minH)
+        if (edgeMask and rightBit != 0) nr = cx.coerceIn(l + minW, cols)
+        if (edgeMask and 8 != 0) nb = cy.coerceIn(t + minH, rows)
+    }
+    val xMoved = nl != l || nr != r
+    val yMoved = nt != t || nb != b
+    if (!xMoved && !yMoved) return null
+    if (canPlace(nl, nt, nr - nl, nb - nt)) return intArrayOf(nl, nt, nr, nb)
+    if (xMoved && yMoved) {
+        if (canPlace(nl, t, nr - nl, b - t)) return intArrayOf(nl, t, nr, b)
+        if (canPlace(l, nt, r - l, nb - nt)) return intArrayOf(l, nt, r, nb)
+    }
+    return null
 }
 
 /**
@@ -86,7 +147,6 @@ class ResizeFrame(
     private var t = item.y
     private var r = item.x + item.w
     private var b = item.y + item.h
-    private var edge = -1
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 3 * a.dp }
     private val origin = IntArray(2)
 
@@ -162,52 +222,149 @@ class ResizeFrame(
         }
     }
 
+    // Bitmask of dragged visual edges: 1=left, 2=top, 4=right, 8=bottom. Allows both full-edge and 2-axis corner drags.
+    private var edgeMask = 0
+
+    init {
+        contentDescription = a.getString(dev.vulcanlauncher.R.string.resize)
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+        accessibilityDelegate =
+            object : View.AccessibilityDelegate() {
+                override fun onInitializeAccessibilityNodeInfo(
+                    host: View,
+                    info: android.view.accessibility.AccessibilityNodeInfo,
+                ) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    val allowHorizontal = if (cell.transposed) cell.rows > 1 else cell.cols > 1
+                    val allowVertical = if (cell.transposed) cell.cols > 1 else cell.rows > 1
+                    if (allowHorizontal) {
+                        info.addAction(
+                            android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                                dev.vulcanlauncher.R.id.action_move_right,
+                                host.context.getString(dev.vulcanlauncher.R.string.move_right),
+                            ),
+                        )
+                        info.addAction(
+                            android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                                dev.vulcanlauncher.R.id.action_move_left,
+                                host.context.getString(dev.vulcanlauncher.R.string.move_left),
+                            ),
+                        )
+                    }
+                    if (allowVertical) {
+                        info.addAction(
+                            android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                                dev.vulcanlauncher.R.id.action_move_down,
+                                host.context.getString(dev.vulcanlauncher.R.string.move_down),
+                            ),
+                        )
+                        info.addAction(
+                            android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                                dev.vulcanlauncher.R.id.action_move_up,
+                                host.context.getString(dev.vulcanlauncher.R.string.move_up),
+                            ),
+                        )
+                    }
+                }
+
+                override fun performAccessibilityAction(
+                    host: View,
+                    action: Int,
+                    args: android.os.Bundle?,
+                ): Boolean {
+                    val step = if (cell.rows <= 1) 1 else a.sub
+                    var nr = r
+                    var nb = b
+                    if (cell.transposed) {
+                        when (action) {
+                            dev.vulcanlauncher.R.id.action_move_down -> nr = (r + step).coerceIn(l + minW, cell.cols)
+                            dev.vulcanlauncher.R.id.action_move_up -> nr = (r - step).coerceIn(l + minW, cell.cols)
+                            dev.vulcanlauncher.R.id.action_move_right -> nb = (b + step).coerceIn(t + minH, cell.rows)
+                            dev.vulcanlauncher.R.id.action_move_left -> nb = (b - step).coerceIn(t + minH, cell.rows)
+                            else -> return super.performAccessibilityAction(host, action, args)
+                        }
+                    } else {
+                        when (action) {
+                            dev.vulcanlauncher.R.id.action_move_right -> nr = (r + step).coerceIn(l + minW, cell.cols)
+                            dev.vulcanlauncher.R.id.action_move_left -> nr = (r - step).coerceIn(l + minW, cell.cols)
+                            dev.vulcanlauncher.R.id.action_move_down -> nb = (b + step).coerceIn(t + minH, cell.rows)
+                            dev.vulcanlauncher.R.id.action_move_up -> nb = (b - step).coerceIn(t + minH, cell.rows)
+                            else -> return super.performAccessibilityAction(host, action, args)
+                        }
+                    }
+                    if (
+                        (nr != r || nb != b) &&
+                            (cell.isFree(l, t, nr - l, nb - t, widget) || a.looks.on("widgetOverlap"))
+                    ) {
+                        r = nr
+                        b = nb
+                        invalidate()
+                        widget.layoutParams = CellLayout.CellParams(l, t, r - l, b - t)
+                    }
+                    return true
+                }
+            }
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(ev: MotionEvent): Boolean {
         val rc = rect()
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                val haloR = 10.5f * a.dp
-                edge =
-                    handles(rc)
-                        .firstOrNull { (_, p) ->
-                            val (hx, hy) =
-                                clampResizeHandle(p.first, p.second, haloR, width.toFloat(), height.toFloat())
-                            hypot(ev.x - hx, ev.y - hy) < 32 * a.dp
-                        }
-                        ?.first ?: -1
-                if (edge < 0 && !rc.contains(ev.x, ev.y)) a.closeOverlay()
+                val band = 28 * a.dp
+                val allowHorizontal = if (cell.transposed) cell.rows > 1 else cell.cols > 1
+                val allowVertical = if (cell.transposed) cell.cols > 1 else cell.rows > 1
+                val nearX = ev.x >= rc.left - band && ev.x <= rc.right + band
+                val nearY = ev.y >= rc.top - band && ev.y <= rc.bottom + band
+                var mask = 0
+                if (allowHorizontal && nearY)
+                    when (resizeEdge(ev.x, rc.left, rc.right, band)) {
+                        1 -> mask = mask or 1
+                        2 -> mask = mask or 4
+                    }
+                if (allowVertical && nearX)
+                    when (resizeEdge(ev.y, rc.top, rc.bottom, band)) {
+                        1 -> mask = mask or 2
+                        2 -> mask = mask or 8
+                    }
+                edgeMask = mask
+                if (edgeMask == 0 && !rc.contains(ev.x, ev.y)) a.closeOverlay()
             }
             MotionEvent.ACTION_MOVE ->
-                if (edge >= 0 && cell.cellW > 0 && cell.cellH > 0) {
+                if (edgeMask != 0 && cell.cellW > 0 && cell.cellH > 0) {
                     val (ox, oy) = cellOrigin()
                     val (gx, gy) = cell.toGrid(ev.x - ox, ev.y - oy)
-                    val cx = gx.roundToInt()
-                    val cy = gy.roundToInt()
-                    var nl = l
-                    var nt = t
-                    var nr = r
-                    var nb = b
-                    // Right to left, the handle drawn on the left moves the grid's end column, the right one its start.
-                    when (if (cell.mirrored && edge % 2 == 0) 2 - edge else edge) {
-                        0 -> nl = cx.coerceIn(0, r - minW)
-                        1 -> nt = cy.coerceIn(0, b - minH)
-                        2 -> nr = cx.coerceIn(l + minW, cell.cols)
-                        3 -> nb = cy.coerceIn(t + minH, cell.rows)
-                    }
-                    val moved = nl != l || nt != t || nr != r || nb != b
-                    if (moved && (cell.isFree(nl, nt, nr - nl, nb - nt, widget) || a.looks.on("widgetOverlap"))) {
-                        l = nl
-                        t = nt
-                        r = nr
-                        b = nb
+                    val overlapOk = a.looks.on("widgetOverlap")
+                    val next =
+                        resolveResizeBounds(
+                            l,
+                            t,
+                            r,
+                            b,
+                            gx.roundToInt(),
+                            gy.roundToInt(),
+                            edgeMask,
+                            minW,
+                            minH,
+                            cell.cols,
+                            cell.rows,
+                            cell.transposed,
+                            cell.mirrored,
+                        ) { nl, nt, nw, nh ->
+                            overlapOk || cell.isFree(nl, nt, nw, nh, widget)
+                        }
+                    if (next != null) {
+                        l = next[0]
+                        t = next[1]
+                        r = next[2]
+                        b = next[3]
                         invalidate()
                         // Laid out at each new size, the widget tells its app, which redraws it for that size (#121).
                         widget.layoutParams = CellLayout.CellParams(l, t, r - l, b - t)
                     }
                 }
             MotionEvent.ACTION_UP,
-            MotionEvent.ACTION_CANCEL -> edge = -1
+            MotionEvent.ACTION_CANCEL -> edgeMask = 0
         }
         return true
     }
