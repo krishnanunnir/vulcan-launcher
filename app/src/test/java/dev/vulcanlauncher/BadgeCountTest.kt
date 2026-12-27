@@ -90,4 +90,29 @@ class BadgeCountTest {
         assertTrue(keepGroupSummary(isGroupSummary = true, groupKey = "g2", groupsWithChildren = withChildren))
         assertTrue(keepGroupSummary(isGroupSummary = true, groupKey = null, groupsWithChildren = withChildren))
     }
+
+    @Test
+    fun resourceAndUriIconsNeedThePostingPackagesContext() {
+        // TYPE_BITMAP (1) and TYPE_ADAPTIVE_BITMAP (5) load fine against the launcher's own context.
+        assertFalse(iconNeedsPackageContext(1))
+        assertFalse(iconNeedsPackageContext(5))
+        assertFalse(iconNeedsPackageContext(0))
+        // TYPE_RESOURCE (2), TYPE_URI (4), and TYPE_URI_ADAPTIVE_BITMAP (6) resolve against the posting package (#277).
+        assertTrue(iconNeedsPackageContext(ICON_TYPE_RESOURCE))
+        assertTrue(iconNeedsPackageContext(ICON_TYPE_URI))
+        assertTrue(iconNeedsPackageContext(ICON_TYPE_URI_ADAPTIVE_BITMAP))
+    }
+
+    @Test
+    fun avatarExtraKeysExcludeBigPictureAttachmentsAndSkipSelf() {
+        // #277: Telegram forks set the avatar in extras without calling setLargeIcon(Icon); android.picture is a
+        // BigPictureStyle photo attachment, not a sender avatar.
+        assertEquals(listOf("android.largeIcon", "android.largeIcon.big"), AVATAR_EXTRA_KEYS)
+        assertTrue(isSelfSender("me", "Me", "me", "Me"))
+        assertTrue(isSelfSender(null, "Me", null, "Me"))
+        assertFalse(isSelfSender("me", "Me", "alice", "Alice"))
+        assertFalse(isSelfSender(null, null, null, "Alice"))
+        assertNull(dev.vulcanlauncher.home.badgeBitmapSize(64, 64))
+        assertEquals(96 to 48, dev.vulcanlauncher.home.badgeBitmapSize(1024, 512))
+    }
 }

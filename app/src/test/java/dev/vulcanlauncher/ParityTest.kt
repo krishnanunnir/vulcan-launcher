@@ -13,6 +13,7 @@ import dev.vulcanlauncher.home.folderDrawSlots
 import dev.vulcanlauncher.home.folderGrid
 import dev.vulcanlauncher.home.folderHorizontalBounds
 import dev.vulcanlauncher.home.folderLabelShadow
+import dev.vulcanlauncher.home.folderPadding
 import dev.vulcanlauncher.home.folderPageCount
 import dev.vulcanlauncher.home.folderPageRows
 import dev.vulcanlauncher.home.folderPreview
@@ -393,6 +394,11 @@ class ParityTest {
             folderPreview("grid", 3, false).map { it.cx to it.cy },
         )
         assertEquals(0.56f, folderPreview("grid", 3, true)[0].size)
+        // Fan, as Nova: upright, the front icon biggest, the pair behind it level and reaching the folder's edges.
+        val (front, right, left) = folderPreview("fan", 3, false)
+        assertEquals(Slot(0.5f, 0.5f, 0.6f), front)
+        assertEquals(1f, right.cx + right.size / 2, 0.001f)
+        assertEquals(0f, left.cx - left.size / 2, 0.001f)
         assertTrue(folderPreview("grid", 0, false).isEmpty())
         assertTrue(folderPreview("grid3", 0, false).isEmpty())
     }
@@ -540,6 +546,12 @@ class ParityTest {
         assertEquals(16, spanAround(50, 200, 16, 1064)) // pushed in from the left edge
         assertEquals(864, spanAround(1050, 200, 16, 1064)) // and from the right
         assertEquals(16, spanAround(500, 2000, 16, 1064)) // too big: starts at the edge
+    }
+
+    @Test
+    fun folderWindowHugsItsGridAsNova() {
+        assertEquals(0, folderPadding(full = false))
+        assertEquals(16, folderPadding(full = true))
     }
 
     @Test

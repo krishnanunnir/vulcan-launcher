@@ -1,16 +1,39 @@
 package dev.vulcanlauncher.home
 
 import android.app.Notification
+import android.app.Person
+import android.content.Context
 import android.content.pm.LauncherApps
+import android.graphics.Bitmap
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.Icon
 import android.os.Build
+import android.os.Process
 import android.service.notification.StatusBarNotification
+import dev.vulcanlauncher.AVATAR_EXTRA_KEYS
 import dev.vulcanlauncher.BadgeService
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.badgeCount
+import dev.vulcanlauncher.iconNeedsPackageContext
 import dev.vulcanlauncher.icons.IconImage
+import dev.vulcanlauncher.isSelfSender
 import dev.vulcanlauncher.model.BadgeMode
 import dev.vulcanlauncher.model.badgeMode
+import java.util.concurrent.Executors
+
+/** Maximum pixel size kept for a dynamic badge avatar in RAM (#277). */
+internal const val MAX_BADGE_FACE_PX = 96
+
+/** Maximum notifications per badged icon inspected when looking for a dynamic avatar face. */
+private const val MAX_FACE_CANDIDATES = 5
+
+/** Target `(w, h)` for downsampling a [w]×[h] badge bitmap to fit within [maxPx], or null when already small enough. */
+internal fun badgeBitmapSize(w: Int, h: Int, maxPx: Int = MAX_BADGE_FACE_PX): Pair<Int, Int>? {
+    if (w <= 0 || h <= 0 || (w <= maxPx && h <= maxPx)) return null
+    val scale = maxPx.toFloat() / maxOf(w, h)
+    return maxOf(1, (w * scale).toInt()) to maxOf(1, (h * scale).toInt())
+}
 
 /**
  * The face a dynamic badge shows, from the first of [tries] that has one, in order: who the notification is from (a
@@ -27,6 +50,7 @@ class Badges(private val a: MainActivity) {
         val live = BadgeService.byPackage.values.flatMapTo(HashSet()) { list -> list.map(::faceKey) }
         icons.keys.retainAll(live)
         noFace.retainAll(live)
+        loading.retainAll(live)
         for (v in a.iconViews) if (pkgs == null || v.badgeKey.split("|").any { it.substringBefore('/') in pkgs })
             show(v.image, if (on) v.badgeKey else "")
     }
@@ -38,6 +62,8 @@ class Badges(private val a: MainActivity) {
      */
     private val icons = HashMap<String, Drawable>()
     private val noFace = HashSet<String>()
+    private val loading = HashSet<String>()
+    private var loadGen = 0
 
     private fun faceKey(n: StatusBarNotification) = "${n.key}@${n.postTime}"
 
@@ -52,7 +78,9 @@ class Badges(private val a: MainActivity) {
         val distinct = keys.split("|").filterTo(LinkedHashSet()) { it.isNotEmpty() }
         val appKeys = distinct.filterTo(HashSet()) { '/' !in it }
         var count = 0
-        var newest: StatusBarNotification? = null
+        // Every candidate notification, newest first (#277): a newer non-avatar notification must not shadow a chat
+        // notification that carries an avatar, so each is tried in turn until one yields a face.
+        val candidates = ArrayList<StatusBarNotification>()
         for (k in distinct) {
             val slash = k.indexOf('/')
             val pkgKey = if (slash >= 0) k.substring(0, slash) else k
@@ -64,42 +92,96 @@ class Badges(private val a: MainActivity) {
             val list = if (shortcutId != null) all.filter { it.notification?.shortcutId == shortcutId } else all
             if (list.isEmpty()) continue
             count += list.sumOf { it.badgeCount() }
-            for (n in list) {
-                if (newest == null || n.postTime > newest.postTime) newest = n
-            }
+            candidates.addAll(list)
         }
+        candidates.sortByDescending { it.postTime }
         image.badgeCount = count
         image.badgeIcon =
-            if (dynamic)
-                newest?.let { n ->
+            if (dynamic) {
+                var face: Drawable? = null
+                var toLoad: StatusBarNotification? = null
+                val limit = minOf(candidates.size, MAX_FACE_CANDIDATES)
+                for (i in 0 until limit) {
+                    val n = candidates[i]
                     val fk = faceKey(n)
-                    icons[fk]
-                        ?: if (fk in noFace) null
-                        else
-                            face(n)?.also { icons[fk] = it }
-                                ?: run {
-                                    noFace += fk
-                                    null
-                                }
+                    val cached = icons[fk]
+                    if (cached != null) {
+                        face = cached
+                        break
+                    }
+                    if (fk in noFace) continue
+                    if (toLoad == null && fk !in loading) toLoad = n
                 }
-            else null
+                if (face == null && toLoad != null) loadFaceAsync(toLoad)
+                face
+            } else null
+    }
+
+    /** Loads [sbn]'s badge face off the UI thread so drawer scroll and badge updates never block on IPC or decode. */
+    private fun loadFaceAsync(sbn: StatusBarNotification) {
+        val fk = faceKey(sbn)
+        if (!loading.add(fk)) return
+        val gen = loadGen
+        val alive = a.lifetime.token()
+        val pkg = sbn.packageName
+        faceLoader.execute {
+            val loaded = runCatching { face(sbn) }.getOrNull()
+            a.later {
+                if (!alive() || gen != loadGen) return@later
+                loading.remove(fk)
+                if (loaded != null) icons[fk] = loaded else noFace += fk
+                val touched = setOf(pkg)
+                update(touched)
+                a.drawerOrNull?.refreshBadges()
+            }
+        }
     }
 
     private fun face(sbn: StatusBarNotification): Drawable? {
         val n = sbn.notification ?: return null
+        // Lazily resolve the posting package's context only when an Icon actually needs it (personal profile only;
+        // work-only packages cannot be opened via createPackageContext from the personal profile).
+        var pkgContextResolved = false
+        var pkgContext: Context? = null
+        fun postingContext(): Context? {
+            if (!pkgContextResolved) {
+                pkgContextResolved = true
+                if (sbn.user == Process.myUserHandle()) {
+                    pkgContext = runCatching { a.createPackageContext(sbn.packageName, 0) }.getOrNull()
+                }
+            }
+            return pkgContext
+        }
+        fun Icon.load(): Drawable? {
+            val direct = if (!iconNeedsPackageContext(type)) runCatching { loadDrawable(a) }.getOrNull() else null
+            if (direct != null) return shrink(direct)
+            val ctx = if (iconNeedsPackageContext(type)) postingContext() ?: a else a
+            val d =
+                runCatching { loadDrawable(ctx) }.getOrNull()
+                    ?: if (ctx !== a) runCatching { loadDrawable(a) }.getOrNull() else null
+            return d?.let(::shrink)
+        }
         return badgeFace(
-            { sender(n)?.loadDrawable(a) },
-            { conversation(sbn, n) },
-            { n.getLargeIcon()?.loadDrawable(a) },
+            { sender(n)?.load() },
+            { conversation(sbn, n)?.let(::shrink) },
+            { n.getLargeIcon()?.load() },
+            { extraIcon(n, ::postingContext) },
         )
     }
 
-    /** The newest message's sender's picture, in a MessagingStyle chat. */
-    private fun sender(n: Notification): android.graphics.drawable.Icon? {
-        if (Build.VERSION.SDK_INT < 30) return null
-        val raw = n.extras?.getParcelableArray(Notification.EXTRA_MESSAGES) ?: return null
+    /** The newest incoming message's sender's picture, skipping the local user (`EXTRA_MESSAGING_PERSON`, #277). */
+    @Suppress("DEPRECATION")
+    private fun sender(n: Notification): Icon? {
+        if (Build.VERSION.SDK_INT < 28) return null
+        val extras = n.extras ?: return null
+        val raw = extras.getParcelableArray(Notification.EXTRA_MESSAGES) ?: return null
+        val self = runCatching { extras.getParcelable(Notification.EXTRA_MESSAGING_PERSON) as? Person }.getOrNull()
+        val selfKey = self?.key
+        val selfName = self?.name?.toString()
         return Notification.MessagingStyle.Message.getMessagesFromBundleArray(raw).asReversed().firstNotNullOfOrNull {
-            it.senderPerson?.icon
+            val p = it.senderPerson ?: return@firstNotNullOfOrNull null
+            if (isSelfSender(selfKey, selfName, p.key, p.name?.toString())) return@firstNotNullOfOrNull null
+            p.icon
         }
     }
 
@@ -116,9 +198,54 @@ class Badges(private val a: MainActivity) {
         return a.launcherApps.getShortcutIconDrawable(info, a.resources.displayMetrics.densityDpi)
     }
 
+    /**
+     * An avatar carried in the notification extras rather than through setLargeIcon (#277): Telegram forks such as
+     * Forkgram set EXTRA_LARGE_ICON / EXTRA_LARGE_ICON_BIG directly, leaving getLargeIcon() null.
+     */
+    @Suppress("DEPRECATION")
+    private fun extraIcon(n: Notification, postingContext: () -> Context?): Drawable? {
+        val extras = n.extras ?: return null
+        for (key in AVATAR_EXTRA_KEYS) {
+            val obj = runCatching { extras.get(key) }.getOrNull() ?: continue
+            when (obj) {
+                is Icon -> {
+                    val ctx = if (iconNeedsPackageContext(obj.type)) postingContext() ?: a else a
+                    val d =
+                        runCatching { obj.loadDrawable(ctx) }.getOrNull()
+                            ?: if (ctx !== a) runCatching { obj.loadDrawable(a) }.getOrNull() else null
+                    if (d != null) return shrink(d)
+                }
+                is Bitmap -> return BitmapDrawable(a.resources, downscale(obj))
+                is Drawable -> return shrink(obj)
+            }
+        }
+        return null
+    }
+
+    /** Caps cached bitmap drawables to [MAX_BADGE_FACE_PX] so full-res avatars never bloat RAM (#277). */
+    private fun shrink(d: Drawable): Drawable {
+        if (d !is BitmapDrawable) return d
+        val bmp = d.bitmap ?: return d
+        val scaled = downscale(bmp)
+        return if (scaled === bmp) d else BitmapDrawable(a.resources, scaled)
+    }
+
+    private fun downscale(bmp: Bitmap): Bitmap {
+        val (w, h) = badgeBitmapSize(bmp.width, bmp.height) ?: return bmp
+        return runCatching { Bitmap.createScaledBitmap(bmp, w, h, true) }.getOrDefault(bmp)
+    }
+
     /** Forgets the loaded badge faces, under memory pressure. */
     fun clear() {
+        loadGen++
         icons.clear()
         noFace.clear()
+        loading.clear()
+    }
+
+    companion object {
+        private val faceLoader = Executors.newSingleThreadExecutor { r ->
+            Thread(r, "vulcan-badge-faces").apply { isDaemon = true }
+        }
     }
 }
