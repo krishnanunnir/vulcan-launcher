@@ -58,9 +58,11 @@ class PinActivity : Activity() {
                     savedInstanceState.getParcelable(STATE_BINDING_REQ, LauncherApps.PinItemRequest::class.java)
                 else @Suppress("DEPRECATION") savedInstanceState.getParcelable(STATE_BINDING_REQ)
             val savedHandOff = savedInstanceState.getString(STATE_HAND_OFF)
-            if (savedId != 0 && savedReq != null && savedHandOff != null && savedId in Companion.binding) {
-                binding = savedReq to savedId
+            val reqValid = savedReq != null && runCatching { savedReq.isValid }.getOrDefault(false)
+            if (savedId != 0 && reqValid && savedHandOff != null) {
+                binding = savedReq!! to savedId
                 handOff = savedHandOff
+                Companion.binding += savedId
                 return
             }
             if (savedId != 0) {
@@ -128,7 +130,7 @@ class PinActivity : Activity() {
     override fun onDestroy() {
         dialog?.dismiss()
         dialog = null
-        if (!isChangingConfigurations) {
+        if (isFinishing) {
             binding?.second?.let { id ->
                 Companion.binding -= id
                 runCatching { pinHost(this).deleteAppWidgetId(id) }

@@ -587,7 +587,7 @@ private fun SettingsActivity.pagedPanel(
         card.addView(
             listItem(
                 symbol("down", m3.onPrimaryContainer),
-                getString(R.string.search_show_more, remaining),
+                getString(R.string.search_show_more, minOf(NOTES_PAGE_CHUNK, remaining)),
                 tonalIcon = true,
             ) {
                 card.removeViews(dividerIdx, card.childCount - dividerIdx)
