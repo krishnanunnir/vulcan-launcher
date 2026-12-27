@@ -56,26 +56,24 @@ fun MainActivity.removeDrawerShortcut(item: Item) {
 fun MainActivity.editDrawerShortcut(item: Item) =
     editItem(
         item,
+        swipes = false,
         replace = { new ->
             store.saveDrawerShortcuts(withDrawerShortcut(store.drawerShortcuts(), new))
             drawerOrNull?.invalidate()
         },
     )
 
-/** The long-press menu of a drawer shortcut: Edit, Add to home, Remove (#243). */
+/** The long-press menu of a drawer shortcut: Edit, Add to home (when unlocked), Remove (#243). */
 fun MainActivity.drawerShortcutMenu(anchor: View, item: Item) {
     val at = homeMenus.screenRect((anchor as? IconView)?.image ?: anchor)
     homeMenus.showMenu(at, narrow = true) {
         with(homeMenus) {
-            addActions(
-                listOf(
-                    Triple("edit", getString(R.string.edit)) { editDrawerShortcut(item) },
-                    Triple("add", getString(R.string.add_to_home)) { addToHomeFromDrawer(item) },
-                    Triple("close", getString(R.string.remove)) { removeDrawerShortcut(item) },
-                ),
-                4,
-                emptySet(),
-            )
+            val actions = buildList {
+                add(Triple("edit", getString(R.string.edit)) { editDrawerShortcut(item) })
+                if (!locked) add(Triple("add", getString(R.string.add_to_home)) { addToHomeFromDrawer(item) })
+                add(Triple("close", getString(R.string.remove)) { removeDrawerShortcut(item) })
+            }
+            addActions(actions, 4, emptySet())
         }
     }
 }

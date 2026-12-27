@@ -707,11 +707,12 @@ class Store(private val context: Context) {
      * moves them over on start, in one edit (a restore puts them in `usage` itself, [restore]).
      */
     private fun adoptLaunches() {
-        if (!data.contains("launches") && !data.contains("unsuggested")) return
+        if (!data.contains("launches") && !data.contains("unsuggested") && !data.contains(RECENT_LAUNCHES)) return
         edit(sync = true) {
             (current("data").all["launches"] as? String)?.let { usage.putString("launches", it) }
             unsuggestedSet(current("data").all["unsuggested"])?.let { usage.putStringSet("unsuggested", it) }
-            data.remove("launches").remove("unsuggested")
+            (current("data").all[RECENT_LAUNCHES] as? String)?.let { usage.putString(RECENT_LAUNCHES, it) }
+            data.remove("launches").remove("unsuggested").remove(RECENT_LAUNCHES)
         }
     }
 
@@ -725,9 +726,8 @@ class Store(private val context: Context) {
 
     fun countLaunch(key: String) = edit {
         launches().let { usage.putString("launches", it.put(key, it.optInt(key) + 1).toString()) }
-        // The Recent tab's own record of app launches, written with the count it belongs with. Only while that tab is
-        // on, so a launch stays one file's apply for everyone else (#166).
-        if (recentTab && !key.startsWith("shortcut:")) recordRecent(key, System.currentTimeMillis())
+        // Stored in `usage` alongside `launches` so every launch remains a single-file async apply() (#166).
+        if (!key.startsWith("shortcut:")) recordRecent(key, System.currentTimeMillis())
     }
 
     /** Whether the drawer shows its built-in Recent tab (#166). */
@@ -739,7 +739,8 @@ class Store(private val context: Context) {
         get() = recentLimit(data.getInt(RECENT_TAB_LIMIT, RECENT_LIMIT_DEFAULT))
 
     /** When each app was last opened from Vulcan, by key (#166). */
-    fun recentLaunches(): Map<String, Long> = recentLaunches(data.getString(RECENT_LAUNCHES, null))
+    fun recentLaunches(): Map<String, Long> =
+        recentLaunches(usage.getString(RECENT_LAUNCHES, null) ?: data.getString(RECENT_LAUNCHES, null))
 
     fun saveLaunches(o: JSONObject) = edit { usage.putString("launches", o.toString()) }
 
@@ -750,9 +751,17 @@ class Store(private val context: Context) {
         usage.putStringSet("unsuggested", if (on) unsuggested() - key else unsuggested() + key)
     }
 
-    /** Changes whenever a launch is counted or an app kept out: the most used order and frequent row depend on it. */
+    /**
+     * Changes whenever a launch is counted or an app kept out: the most used order, frequent row and Recent tab depend
+     * on it.
+     */
     val usageState: Any?
-        get() = usage.getString("launches", null) to usage.getStringSet("unsuggested", null)
+        get() =
+            Triple(
+                usage.getString("launches", null),
+                usage.getStringSet("unsuggested", null),
+                usage.getString(RECENT_LAUNCHES, null),
+            )
 
     // ---- Super Search config, nicknames, bookmarks, notes (backed up in `data`) and opt-in local history (`usage`)
     // ----
@@ -1151,6 +1160,7 @@ class Store(private val context: Context) {
                     } +
                     listOfNotNull(
                         usage.getString("launches", null)?.let { "launches" to it },
+                        usage.getString(RECENT_LAUNCHES, null)?.let { RECENT_LAUNCHES to it },
                         unsuggested()
                             .takeIf { it.isNotEmpty() }
                             ?.let { "unsuggested" to JSONArray(it.sorted()).toString() },
@@ -1312,7 +1322,8 @@ fun SavedEdit.restore(
     files["data"]?.forEach { (k, v) ->
         if (!restoredKey("data", k)) return@forEach
         when (k) {
-            "launches" -> usage.putString(k, v)
+            "launches",
+            RECENT_LAUNCHES -> usage.putString(k, v)
             "unsuggested" -> unsuggestedSet(v)?.let { usage.putStringSet(k, it) }
             NOW_CUSTOM ->
                 data.putString(
@@ -1374,7 +1385,7 @@ fun Choice.accepts(v: String) =
                 shortcutAction(v) != null ||
                 legacyIntentCode(v) ||
                 urlAction(v) != null ||
-                intentUriAction(v) != null))
+                intentUriAction(v, "dev.vulcanlauncher") != null))
 
 val BACKUP_HOW_TO =
     listOf(
@@ -1386,7 +1397,7 @@ val BACKUP_HOW_TO =
         "A folder: {\"page\":0,\"x\":0,\"y\":0,\"folder\":true,\"label\":\"Social\",\"children\":[apps, each with page, x and y set to 0]}. An action icon: {\"page\":0,\"x\":2,\"y\":0,\"action\":\"<action code>\",\"label\":\"Lock\"}.",
         "Action codes (gestures, swipe, action icons): see reference.actions, plus page:N (jump to page N, 0-based), app:<pkg>/<cls>/<user> (open an app), url:https://... (open a website in your browser) and uri:intent://... (open a custom Intent URI, for an app with no launcher icon).",
         "icon (on apps, folders, action icons and in data.custom): empty for the app's own icon, \"pack:<icon pack package>:<drawable name>\" for an installed icon pack, or \"uri:<uri>\" for a photo (\"uriraw:<uri>\" draws it without the icon shape).",
-        "data.hidden: app keys (<pkg>/<cls>/<user>) left out of the drawer. data.groups: drawer tabs and folders, [{\"name\":\"Social\",\"type\":\"tab\" or \"folder\",\"apps\":[app keys],\"color\":\"#RRGGBB\" (optional, a tab's own colour),\"order\":[a tab's app keys and \"folder:<name>\" keys, as arranged by hand] (optional),\"keepInDrawer\":false (optional, show a folder's apps only inside the folder, not in the drawer list too),\"tab\":\"Games\" (optional, for a folder: which drawer tab holds it)}]. data.custom: an app's name and icon everywhere it has no home-screen override, {\"<app key>\":{\"label\":\"Mail\",\"icon\":\"\"}}. data.launches: launch counts, for sorting by most used. data.drawerOrder: app keys, and \"folder:<name>\" for the drawer's folders, in the order arranged by hand (the manual sort; a tab keeps its own in its order). data.drawerShortcuts: shortcuts kept in the app drawer rather than on home, as items without page, x and y: {\"shortcutId\":\"<id>\",\"pkg\":\"<package>\"} for a pinned shortcut, or {\"action\":\"url:https://...\"} for a website. data.favourites: app keys pinned above the drawer's tabs, in order. data.allTabName and data.allTabColor: the All apps tab's own name and \"#RRGGBB\" colour. data.recentTab: whether the drawer shows its Recent tab, the apps opened here most recently first; data.recentTabLimit: how many apps it shows; data.recentLaunches: when each app was last opened here, in epoch milliseconds.",
+        "data.hidden: app keys (<pkg>/<cls>/<user>) left out of the drawer. data.groups: drawer tabs and folders, [{\"name\":\"Social\",\"type\":\"tab\" or \"folder\",\"apps\":[app keys],\"color\":\"#RRGGBB\" (optional, a tab's own colour),\"icon\":\"<symbol name>\" (optional, a tab's own vector symbol from TAB_ICONS),\"order\":[a tab's app keys and \"folder:<name>\" keys, as arranged by hand] (optional),\"keepInDrawer\":false (optional, show a folder's apps only inside the folder, not in the drawer list too),\"tab\":\"Games\" (optional, for a folder: which drawer tab holds it)}]. data.custom: an app's name and icon everywhere it has no home-screen override, {\"<app key>\":{\"label\":\"Mail\",\"icon\":\"\"}}. data.launches: launch counts, for sorting by most used. data.drawerOrder: app keys, and \"folder:<name>\" for the drawer's folders, in the order arranged by hand (the manual sort; a tab keeps its own in its order). data.drawerShortcuts: shortcuts kept in the app drawer rather than on home, as items without page, x and y: {\"shortcutId\":\"<id>\",\"pkg\":\"<package>\"} for a pinned shortcut, or {\"action\":\"url:https://...\"} for a website. data.favourites: app keys pinned above the drawer's tabs, in order. data.allTabName, data.allTabColor and data.allTabIcon: the All apps tab's own name, \"#RRGGBB\" colour and optional symbol name. data.recentTab: whether the drawer shows its Recent tab, the apps opened here most recently first; data.recentTabLimit: how many apps it shows; data.recentLaunches: when each app was last opened here, in epoch milliseconds.",
         "Widgets can't be made from this file; add them on the phone.",
     )
 

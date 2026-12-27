@@ -39,7 +39,33 @@ internal fun MainActivity.buildPagesBox(search: String, labelHeight: Int): HomeP
             }
             if (looks.str("indicator") != "none")
                 addView(
-                    indicator.apply { setOnTouchListener(toPages) },
+                    indicator.apply {
+                        val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+                        var downX = 0f
+                        var downY = 0f
+                        var moved = false
+                        setOnTouchListener { v, e ->
+                            when (e.actionMasked) {
+                                MotionEvent.ACTION_DOWN -> {
+                                    downX = e.x
+                                    downY = e.y
+                                    moved = false
+                                }
+                                MotionEvent.ACTION_MOVE -> {
+                                    if (kotlin.math.hypot(e.x - downX, e.y - downY) > slop) moved = true
+                                }
+                                MotionEvent.ACTION_UP -> {
+                                    if (!moved && indicator.count > 1) {
+                                        val target = indicator.pageAt(e.x)
+                                        if (target in 0 until pages.size && target != workspace.current) {
+                                            workspace.snapTo(target)
+                                        }
+                                    }
+                                }
+                            }
+                            toPages.onTouch(v, e)
+                        }
+                    },
                     LinearLayout.LayoutParams(-1, (14 * dp).toInt()),
                 )
             if (looks.on("swipeIndicator"))

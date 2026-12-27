@@ -16,8 +16,8 @@ const val URI_ACTION = "uri:"
 /** Longest Intent URI kept: pasted deep links are short, and nothing in a layout needs a longer one. */
 private const val MAX_INTENT_URI = 1024
 
-/** Schemes a custom Intent URI may never use: local files, app-private data and the web's script URLs. */
-private val BLOCKED_SCHEMES = setOf("file", "content", "javascript", "data", "blob", "about")
+/** Schemes a custom Intent URI may never use: local files, app-private data, nested intents and script URLs. */
+private val BLOCKED_SCHEMES = setOf("file", "content", "javascript", "data", "blob", "about", "intent", "android-app")
 
 /** Extras carried into the Intent: a string, a boolean, an int or a long, as Intent's URI syntax writes them. */
 private val EXTRA_KINDS = setOf('S', 'B', 'i', 'l')
@@ -29,6 +29,31 @@ private val PKG_RE = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$")
 private val CLS_RE = Regex("^\\.?[a-zA-Z_][a-zA-Z0-9_.$]*$")
 private val TYPE_RE = Regex("^[a-zA-Z0-9.+_-]+/[a-zA-Z0-9.+_-]+$")
 private val FLAGS_RE = Regex("^0[xX][0-9a-fA-F]{1,8}$")
+
+/**
+ * Decodes percent-encoded UTF-8 sequences (`%XX`) as `Intent.toUri(URI_INTENT_SCHEME)` writes them; null if invalid.
+ */
+private fun decodePercent(s: String): String? {
+    if ('%' !in s) return s
+    val out = java.io.ByteArrayOutputStream(s.length)
+    var i = 0
+    while (i < s.length) {
+        val c = s[i]
+        if (c == '%') {
+            if (i + 2 >= s.length) return null
+            val hi = Character.digit(s[i + 1], 16)
+            val lo = Character.digit(s[i + 2], 16)
+            if (hi < 0 || lo < 0) return null
+            out.write((hi shl 4) or lo)
+            i += 3
+        } else {
+            val bytes = c.toString().toByteArray(Charsets.UTF_8)
+            out.write(bytes)
+            i++
+        }
+    }
+    return out.toString(Charsets.UTF_8.name())
+}
 
 /** A `pkg/cls` component of a custom Intent URI, its class a full name. */
 data class IntentComponent(val packageName: String, val className: String)
@@ -85,29 +110,68 @@ fun parseIntentUri(raw: String, selfPackage: String = ""): IntentUri? {
     var flags = 0
     val categories = ArrayList<String>()
     val extras = ArrayList<IntentExtra>()
+    var sawEnd = false
     for (token in params.split(';')) {
+        if (sawEnd) {
+            if (token.isNotEmpty()) return null
+            continue
+        }
+        if (token == "end") {
+            sawEnd = true
+            continue
+        }
+        // Android's Intent.toUri writes a selector as bare `;SEL;` (no `=`). Refuse both bare and `SEL=...`.
+        if (token == "SEL") return null
         val eq = token.indexOf('=')
         if (eq <= 0) continue
         val key = token.substring(0, eq)
-        val value = token.substring(eq + 1)
+        val rawValue = token.substring(eq + 1)
         when {
-            key == "action" -> action = value.takeIf { ACTION_RE.matches(it) } ?: return null
-            key == "category" -> categories += value.takeIf { ACTION_RE.matches(it) } ?: return null
-            // Intent's URI syntax writes a type's "/" as "|", and reads both.
-            key == "type" -> type = value.replace('|', '/').takeIf { TYPE_RE.matches(it) } ?: return null
-            key == "package" -> pkg = value.takeIf { PKG_RE.matches(it) } ?: return null
-            key == "component" -> component = parseIntentComponent(value) ?: return null
-            key == "data" -> data = value
-            key == "scheme" -> scheme = value.takeIf { SCHEME_RE.matches(it) } ?: return null
+            key == "action" -> {
+                val value = decodePercent(rawValue) ?: return null
+                action = value.takeIf { ACTION_RE.matches(it) } ?: return null
+            }
+            key == "category" -> {
+                val value = decodePercent(rawValue) ?: return null
+                categories += value.takeIf { ACTION_RE.matches(it) } ?: return null
+            }
+            // Intent's URI syntax writes a type's "/" as "|" or "%2F", and reads both.
+            key == "type" -> {
+                val value = (decodePercent(rawValue) ?: return null).replace('|', '/')
+                type = value.takeIf { TYPE_RE.matches(it) } ?: return null
+            }
+            key == "package" -> {
+                val value = decodePercent(rawValue) ?: return null
+                pkg = value.takeIf { PKG_RE.matches(it) } ?: return null
+            }
+            key == "component" -> {
+                val value = decodePercent(rawValue) ?: return null
+                component = parseIntentComponent(value) ?: return null
+            }
+            key == "data" -> {
+                val value = decodePercent(rawValue) ?: return null
+                if (value.any { it.isISOControl() }) return null
+                data = value
+            }
+            key == "scheme" -> {
+                val value = decodePercent(rawValue) ?: return null
+                scheme = value.takeIf { SCHEME_RE.matches(it) } ?: return null
+            }
             key == "launchFlags" ->
-                flags = value.takeIf { FLAGS_RE.matches(it) }?.substring(2)?.toLong(16)?.toInt() ?: return null
+                flags = rawValue.takeIf { FLAGS_RE.matches(it) }?.substring(2)?.toLong(16)?.toInt() ?: return null
             // Another app's component to open in place of this one, and a way around every check above.
             key == "SEL" -> return null
-            key.length > 2 && key[1] == '.' && key[0] in EXTRA_KINDS ->
-                extras += IntentExtra(key.substring(2), key[0], value)
+            key.length > 2 && key[1] == '.' && key[0] in EXTRA_KINDS -> {
+                val decoded = if (key[0] == 'S') decodePercent(rawValue) ?: return null else rawValue
+                if (decoded.any { it.isISOControl() }) return null
+                val name = decodePercent(key.substring(2)) ?: return null
+                if (name.isEmpty() || name.any { it.isISOControl() }) return null
+                extras += IntentExtra(name, key[0], decoded)
+            }
             else -> {} // a key or an extra kind Vulcan doesn't carry: dropped, the rest still opens the app
         }
     }
+    if (!sawEnd) return null
     val uri =
         when {
             data.isNotEmpty() -> data
@@ -123,8 +187,12 @@ fun parseIntentUri(raw: String, selfPackage: String = ""): IntentUri? {
     if (selfPackage.isNotEmpty() && (pkg == selfPackage || component?.packageName == selfPackage)) return null
     // Nothing to open: an intent with no action, address, package or component would open whatever it is sent to.
     if (action.isEmpty() && uri.isEmpty() && pkg.isEmpty() && component == null) return null
+    // Match Android's Intent.parseUri: implicit data/type intents without an explicit action default to ACTION_VIEW.
+    val resolvedAction =
+        if (action.isEmpty() && component == null && (uri.isNotEmpty() || type.isNotEmpty())) Intent.ACTION_VIEW
+        else action
     return IntentUri(
-        action,
+        resolvedAction,
         uri,
         type,
         pkg,

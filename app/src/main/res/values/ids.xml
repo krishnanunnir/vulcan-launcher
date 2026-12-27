@@ -10,4 +10,5 @@
     <item name="action_remove_page" type="id" />
     <item name="tag_blur_bg" type="id" />
     <item name="tag_blur_spec" type="id" />
+    <item name="tag_drawer_shortcut_key" type="id" />
 </resources>

@@ -54,13 +54,14 @@ fun recordRecent(recents: Map<String, Long>, key: String, at: Long, keep: Int = 
         }
 
 /**
- * Opens [key] at [at] in `data`'s [RECENT_LAUNCHES], from what is stored now, keeping the newest [RECENT_KEEP]. The
- * Recent tab's record, written only while that tab is on (#166).
+ * Opens [key] at [at] in `usage`'s [RECENT_LAUNCHES], from what is stored now, keeping the newest [RECENT_KEEP]. Stored
+ * in `usage` alongside `"launches"` so [Store.countLaunch] stays a 1-file async `apply()` with zero `dataRevision`
+ * churn (#166).
  */
 fun SavedEdit.recordRecent(key: String, at: Long) =
-    data.putString(
+    usage.putString(
         RECENT_LAUNCHES,
-        recentLaunchesJson(recordRecent(recentLaunches(current("data").getString(RECENT_LAUNCHES, null)), key, at)),
+        recentLaunchesJson(recordRecent(recentLaunches(current("usage").getString(RECENT_LAUNCHES, null)), key, at)),
     )
 
 /**

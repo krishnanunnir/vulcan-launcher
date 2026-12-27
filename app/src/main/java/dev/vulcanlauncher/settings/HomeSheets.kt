@@ -1517,6 +1517,7 @@ fun SettingsActivity.homeIndicatorRow(): View {
 
         lateinit var rebuildList: () -> Unit
         lateinit var alignRow: () -> Unit
+        lateinit var autoHideRow: () -> Unit
         rebuildList = {
             val items = orderedKeys.map { key ->
                 val origIdx = c.values.indexOf(key).coerceAtLeast(0)
@@ -1535,6 +1536,7 @@ fun SettingsActivity.homeIndicatorRow(): View {
                     stageCanvas.invalidate()
                     rebuildList()
                     alignRow()
+                    autoHideRow()
                     changed()
                 },
                 FrameLayout.LayoutParams(-1, -2),
@@ -1543,6 +1545,7 @@ fun SettingsActivity.homeIndicatorRow(): View {
 
         // Where the indicator sits across the strip, and whether it shows only while the pages move (#323).
         val alignHolder = FrameLayout(this)
+        val autoHideHolder = FrameLayout(this)
         alignRow = {
             alignHolder.removeAllViews()
             alignHolder.addView(
@@ -1562,7 +1565,25 @@ fun SettingsActivity.homeIndicatorRow(): View {
                 },
             )
         }
+        autoHideRow = {
+            autoHideHolder.removeAllViews()
+            autoHideHolder.addView(
+                sheetToggle(
+                    getString(R.string.set_indicatorAutoHide),
+                    getString(
+                        if (selectedStyle == "none") R.string.indicator_hidden_preview
+                        else R.string.set_indicatorAutoHide_info,
+                    ),
+                    checked = looks.on("indicatorAutoHide"),
+                    enabled = selectedStyle != "none",
+                ) { on ->
+                    applyChoice(autoHideChoice, if (on) "on" else "off")
+                    changed(autoHideChoice.reload)
+                },
+            )
+        }
         alignRow()
+        autoHideRow()
         rebuildList()
 
         val stage =
@@ -1590,20 +1611,7 @@ fun SettingsActivity.homeIndicatorRow(): View {
         }
         colorRow()
 
-        val placement =
-            sheetPanel(
-                listOf(
-                    alignHolder,
-                    sheetToggle(
-                        getString(R.string.set_indicatorAutoHide),
-                        getString(R.string.set_indicatorAutoHide_info),
-                        checked = looks.on("indicatorAutoHide"),
-                    ) { on ->
-                        applyChoice(autoHideChoice, if (on) "on" else "off")
-                        changed(autoHideChoice.reload)
-                    },
-                ),
-            )
+        val placement = sheetPanel(listOf(alignHolder, autoHideHolder))
 
         compositeSheet(
             R.string.set_indicator,

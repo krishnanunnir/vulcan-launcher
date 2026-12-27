@@ -33,6 +33,9 @@ class CacheRuleTest {
             "drawer/Drawer.kt:folderFaces" to
                 "a drawer folder's finished icon by folder name, with the model version, contents and folder look it" +
                     " was drawn from; cleared when the drawer closes or releases views",
+            "drawer/Drawer.kt:shortcutFaces" to
+                "resolved drawer shortcut icons by model version and shortcut key; cleared when the drawer closes or" +
+                    " releases views",
             "drawer/DrawerSearch.kt:installedCache" to
                 "whether a messenger or engine app is installed, by package; cleared once per drawer opening",
             "drawer/DrawerSearch.kt:shortcutIcons" to
@@ -56,8 +59,6 @@ class CacheRuleTest {
                 "a profile's badge by serial, densityDpi and uiModeNight; cleared in clearProfileCaches() on trim",
             "icons/IconView.kt:profileLabelTemplates" to
                 "a profile's TalkBack label template by serial and locale; cleared in clearProfileCaches() on trim",
-            "icons/IconView.kt:workProfiles" to
-                "whether a profile is the work profile, by serial; cleared in clearProfileCaches() on trim",
             "model/Store.kt:editors" to "view-local: one SavedEdit's open editors, committed and dropped with it",
             "icons/Icons.kt:map" to "immutable input: an IconPack's parsed appfilter",
             "icons/Icons.kt:calendars" to "immutable input: an IconPack's parsed calendar entries",

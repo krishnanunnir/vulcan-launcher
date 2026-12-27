@@ -1527,16 +1527,23 @@ fun VulcanActivity.pickTabIcon(current: String?, done: (String?) -> Unit) {
                                             cardView.background =
                                                 pressable(
                                                     if (sel) rounded(m3.raised, 14 * dp, m3.on, 2 * dp)
-                                                    else rounded(m3.well, 14 * dp, m3.outlineVariant, dp),
+                                                    else rounded(m3.surface, 14 * dp, m3.outlineVariant, dp),
                                                     14 * dp,
                                                 )
-                                            (cardView.getChildAt(0) as ImageView).setImageDrawable(
-                                                symbol(
-                                                    k ?: "close",
-                                                    if (sel) m3.onSurface else m3.onSurfaceVariant,
-                                                    28f,
-                                                ),
-                                            )
+                                            (cardView.getChildAt(0) as ImageView).apply {
+                                                if (k != null) {
+                                                    visibility = View.VISIBLE
+                                                    setImageDrawable(
+                                                        symbol(
+                                                            k,
+                                                            if (sel) m3.onSurface else m3.onSurfaceVariant,
+                                                            28f,
+                                                        ),
+                                                    )
+                                                } else {
+                                                    visibility = View.GONE
+                                                }
+                                            }
                                             (cardView.getChildAt(1) as android.widget.TextView).setTextColor(
                                                 if (sel) m3.onSurface else m3.onSurfaceVariant,
                                             )
@@ -1548,20 +1555,24 @@ fun VulcanActivity.pickTabIcon(current: String?, done: (String?) -> Unit) {
                                 card.background =
                                     pressable(
                                         if (sel) rounded(m3.raised, 14 * dp, m3.on, 2 * dp)
-                                        else rounded(m3.well, 14 * dp, m3.outlineVariant, dp),
+                                        else rounded(m3.surface, 14 * dp, m3.outlineVariant, dp),
                                         14 * dp,
                                     )
                             }
                             refresh()
                             card.addView(
                                 ImageView(context).apply {
-                                    setImageDrawable(
-                                        symbol(
-                                            key ?: "close",
-                                            if (key == picked) m3.onSurface else m3.onSurfaceVariant,
-                                            28f,
-                                        ),
-                                    )
+                                    if (key != null) {
+                                        setImageDrawable(
+                                            symbol(
+                                                key,
+                                                if (key == picked) m3.onSurface else m3.onSurfaceVariant,
+                                                28f,
+                                            ),
+                                        )
+                                    } else {
+                                        visibility = View.GONE
+                                    }
                                 },
                                 LinearLayout.LayoutParams((28 * dp).toInt(), (28 * dp).toInt()),
                             )

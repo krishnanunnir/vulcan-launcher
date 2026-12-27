@@ -106,6 +106,7 @@ import dev.vulcanlauncher.settings.editGroup
 import dev.vulcanlauncher.settings.hideAppsMenu
 import dev.vulcanlauncher.settings.saveGroups
 import dev.vulcanlauncher.settings.sortDrawerFolder
+import dev.vulcanlauncher.settings.tabChipText
 import dev.vulcanlauncher.showSettings
 import dev.vulcanlauncher.ui.attachImeBottomAnimation
 import dev.vulcanlauncher.ui.divider
@@ -406,6 +407,13 @@ internal fun underlineTab(color: Int, thickness: Int): android.graphics.drawable
 
 /** Tag on a drawer view that shows an app, so GridView can hand it back for another app. */
 private const val APP_VIEW = "app"
+/** Tag on a drawer view that shows a pinned shortcut or link (#243), recycled independently of [APP_VIEW]. */
+private const val SHORTCUT_VIEW = "drawerShortcut"
+
+private val shortcutFaceLoader =
+    java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "vulcan-drawer-shortcuts").apply { isDaemon = true }
+    }
 
 /** Material "emphasized" easing: quick start, long soft landing. */
 val EASE = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
@@ -946,11 +954,7 @@ class Drawer(private val a: MainActivity) {
      * has no space to open it in.
      */
     private fun privateMarketIntent(): android.content.IntentSender? {
-        // ponytail: checks for a store in the main profile, not the space; a store only in the space hides the button.
-        val hasStore =
-            a.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MARKET), 0) !=
-                null
-        if (!hasStore || android.os.Build.VERSION.SDK_INT < 35) return null
+        if (android.os.Build.VERSION.SDK_INT < 35) return null
         return a.repo.spaces.privateUser?.let { u ->
             runCatching { a.launcherApps.getAppMarketActivityIntent(null, u) }.getOrNull()
         }
@@ -973,8 +977,8 @@ class Drawer(private val a: MainActivity) {
      */
     private fun buildPrivateSection(apps: List<App>) {
         val locked = a.repo.spaces.privateLocked
-        // Rebuilt only when what it shows moved: the drawer refreshes on every open, and its views were built once.
-        val keys = listOf(locked.toString()) + apps.map { it.key }
+        // Rebuilt only when what it shows (or the model version) moved: the drawer refreshes on every open.
+        val keys = listOf(a.repo.version.toString(), locked.toString()) + apps.map { it.key }
         if (keys == lastSectionKeys) return
         lastSectionKeys = keys
         privateSection.removeAllViews()
@@ -1040,7 +1044,7 @@ class Drawer(private val a: MainActivity) {
                 LinearLayout(a).apply {
                     for (i in 0 until gridCols) addView(
                         row.getOrNull(i)?.let { e ->
-                            entryView(e, style = rowStyle).apply {
+                            entryView(e, style = rowStyle, persistAcrossTabs = true).apply {
                                 setOnClickListener { v -> open(e, v) }
                                 onHold { v -> longPress(e, v) }
                             }
@@ -1055,9 +1059,40 @@ class Drawer(private val a: MainActivity) {
 
     /**
      * Whether this phone shows Private Space as the drawer's bottom section: asked for in Settings, All apps in the bar
-     * for it to sit under, and a space really set up (#149).
+     * for it to sit under, and a space visible on this phone (respecting Android 15/16's "Hide when locked", #149).
      */
-    private fun privateSectionShown() = privateAtBottom && homeTab == "" && a.repo.spaces.privateUser != null
+    private fun privateSectionShown() = privateAtBottom && homeTab == "" && a.repo.spaces.privateTabShown
+
+    /** Extra bottom padding currently added to [grid] so the scrollable [privateSection] footer has room below Z. */
+    private var privateSectionPad = 0
+
+    /** Keeps [grid]'s bottom padding matched to [privateSection]'s height while it shows (#149). */
+    private fun syncPrivateSectionFooter() {
+        val gap = (8 * a.dp).toInt()
+        val want =
+            if (privateSection.visibility == View.VISIBLE && privateSection.height > 0) privateSection.height + gap * 2
+            else 0
+        if (want != privateSectionPad) {
+            val baseBottom = (grid.paddingBottom - privateSectionPad).coerceAtLeast(0)
+            privateSectionPad = want
+            grid.setPadding(grid.paddingLeft, grid.paddingTop, grid.paddingRight, baseBottom + want)
+        }
+        positionPrivateSection()
+    }
+
+    /** Anchors [privateSection] directly under [grid]'s last item so it scrolls naturally into view past Z (#149). */
+    private fun positionPrivateSection() {
+        if (privateSection.visibility != View.VISIBLE) return
+        val gap = (8 * a.dp).toInt()
+        val y =
+            when {
+                grid.adapter == null || grid.count == 0 -> grid.paddingTop + gap
+                grid.lastVisiblePosition < grid.count - 1 -> content.height + gap
+                grid.childCount > 0 -> grid.getChildAt(grid.childCount - 1).bottom + gap
+                else -> content.height + gap
+            }
+        privateSection.translationY = y.toFloat()
+    }
 
     private fun buildPrivateBar() {
         privateBar.removeAllViews()
@@ -1132,7 +1167,10 @@ class Drawer(private val a: MainActivity) {
                 if (MeasureSpec.getMode(heightSpec) != MeasureSpec.UNSPECIFIED) {
                     val list: View = if (style == DrawerStyle.PAGES) pager else grid
                     val had = cells.rowHeight > 0
-                    val area = MeasureSpec.getSize(heightSpec) - list.paddingTop - list.paddingBottom
+                    val baseBottom =
+                        if (list === grid) (list.paddingBottom - privateSectionPad).coerceAtLeast(0)
+                        else list.paddingBottom
+                    val area = MeasureSpec.getSize(heightSpec) - list.paddingTop - baseBottom
                     val column = cells.columnWidth
                     // The frequent row is persistent chrome, not a transient inset like the keyboard: it must not
                     // shrink the rows and the icons below their configured size (#335). Added back before the split;
@@ -1161,12 +1199,16 @@ class Drawer(private val a: MainActivity) {
 
     /**
      * Hides the A–Z index when every entry fits on one screen, accounting for [frequentRow] reducing visible rows
-     * (#335).
+     * (#335), and on the recency-ordered Recent tab (#166).
      */
-    private fun updateIndexVisibility(contentArea: Int = content.height - grid.paddingTop - grid.paddingBottom) {
+    private fun updateIndexVisibility(
+        contentArea: Int = content.height - grid.paddingTop - (grid.paddingBottom - privateSectionPad).coerceAtLeast(0),
+    ) {
         val visibleRows = if (cells.rowHeight > 0 && contentArea > 0) maxOf(1, contentArea / cells.rowHeight) else rows
         val q = search.text.toString().trim()
-        index.visibility = if (q.isEmpty() && entries.size > cols * visibleRows) View.VISIBLE else View.GONE
+        index.visibility =
+            if (q.isEmpty() && !pinned() && tab != "recent" && entries.size > cols * visibleRows) View.VISIBLE
+            else View.GONE
     }
 
     val root =
@@ -1198,10 +1240,10 @@ class Drawer(private val a: MainActivity) {
                 setOnDragListener(a.drag.passDrag)
                 isClickable = true
                 val pad = (16 * a.dp).toInt()
-                /** The Private Space section's place under the list, level with the grid's own side padding. */
+                /** The Private Space section sits inside [content] as a scrollable bottom footer (#149). */
                 val sectionParams =
-                    LinearLayout.LayoutParams(-1, -2).apply {
-                        setMargins((8 * a.dp).toInt(), 0, (8 * a.dp).toInt(), (8 * a.dp).toInt())
+                    FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
+                        setMargins((8 * a.dp).toInt(), 0, (8 * a.dp).toInt(), 0)
                     }
                 // M3 search bar: a pill with a leading search icon and a trailing menu button. Glass puts it at the
                 // bottom,
@@ -1301,9 +1343,10 @@ class Drawer(private val a: MainActivity) {
                         },
                     )
                 }
+                content.addView(privateSection, sectionParams)
+                privateSection.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> syncPrivateSectionFooter() }
                 if (bottomControls) {
                     addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
-                    addView(privateSection, sectionParams)
                     addView(searchPanel.richScroll, LinearLayout.LayoutParams(-1, 0, 1f))
                 }
                 // Nova: above the tabs, except horizontal pages, where it sits under them. A divider closes it off.
@@ -1314,7 +1357,6 @@ class Drawer(private val a: MainActivity) {
                 addView(workBar, LinearLayout.LayoutParams(-1, -2).apply { setMargins(pad, 0, pad / 2, 0) })
                 if (!bottomControls) {
                     addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
-                    addView(privateSection, sectionParams)
                     addView(searchPanel.richScroll, LinearLayout.LayoutParams(-1, 0, 1f))
                 }
                 if (pageIndicator != null) addView(pageIndicator, LinearLayout.LayoutParams(-1, (18 * a.dp).toInt()))
@@ -1362,9 +1404,7 @@ class Drawer(private val a: MainActivity) {
      */
     internal fun pullFrom(root: HomeRoot, x: Float, y: Float) =
         when {
-            root.hits(searchBar, x, y) ||
-                root.hits(frequentRow, x, y) ||
-                privateSection.isShown && root.hits(privateSection, x, y) -> PullFrom.BAR
+            root.hits(searchBar, x, y) || root.hits(frequentRow, x, y) -> PullFrom.BAR
             searchPanel.richScroll.isShown &&
                 root.hits(searchPanel.richScroll, x, y) &&
                 !searchPanel.richScroll.canScrollVertically(-1) -> PullFrom.LIST
@@ -1590,6 +1630,7 @@ class Drawer(private val a: MainActivity) {
                     var lastSections: Array<String>? = null
 
                     override fun onScroll(v: android.widget.AbsListView, first: Int, visibleCount: Int, total: Int) {
+                        positionPrivateSection()
                         val secs = this@Drawer.adapter.getSections()
                         val moved = first != lastFirst || secs !== lastSections
                         if (moved) index.at = first / maxOf(1, total - visibleCount).toFloat()
@@ -1609,6 +1650,7 @@ class Drawer(private val a: MainActivity) {
             // The reset from [forgetPosition] or restore after [trimMemory] released hidden views, once laid out (a
             // selection during layout warns).
             addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+                positionPrivateSection()
                 if (forgetScroll) {
                     forgetScroll = false
                     restoreScroll = -1
@@ -1805,6 +1847,7 @@ class Drawer(private val a: MainActivity) {
         flinging = false
         // Nothing shows them, and each face holds its folder's preview icons: let them go with the drawer.
         folderFaces.clear()
+        shortcutFaces.clear()
         found?.forget()
         lastAsyncHits = emptyList()
         lastAsyncPeople = emptyList()
@@ -1889,6 +1932,7 @@ class Drawer(private val a: MainActivity) {
             cachedBaseInputs = null
             cachedLists = null
             folderFaces.clear()
+            shortcutFaces.clear()
             bound.clear()
             shown = null
         }
@@ -1930,11 +1974,12 @@ class Drawer(private val a: MainActivity) {
     private fun inputs() = baseInputs() + listOf(tab, search.text.toString(), explicitScope, explicitEngine?.id)
 
     /**
-     * Launch counts matter to the most-used order and the frequent row; otherwise every launch rebuilt the drawer on
-     * its next pull.
+     * Launch counts matter to the most-used order, frequent row, and Recent tab (#166); otherwise every launch rebuilt
+     * the drawer on its next pull.
      */
     private fun usage() =
-        if (a.looks.drawerOrdering().sort == DrawerSort.USED || a.looks.str("frequent") != "off") a.store.usageState
+        if (a.looks.drawerOrdering().sort == DrawerSort.USED || a.looks.str("frequent") != "off" || a.store.recentTab)
+            a.store.usageState
         else null
 
     private var shown: List<Any?>? = null
@@ -2767,6 +2812,7 @@ class Drawer(private val a: MainActivity) {
         val sectionShown = privateSectionShown() && !activeSearch && tab == ""
         privateSection.visibility = if (sectionShown) View.VISIBLE else View.GONE
         if (sectionShown) buildPrivateSection(entriesOf(PRIVATE_TAB).mapNotNull { (it as? Entry.AppE)?.app })
+        syncPrivateSectionFooter()
         val prefetchStart =
             if (restoreScroll >= 0 && !activeSearch && !forgetScroll) adapter.lead + restoreScroll else 0
         showEntries()
@@ -2965,22 +3011,12 @@ class Drawer(private val a: MainActivity) {
             val ink = if (underlineTabs) m3.onSurface else onColor(own ?: tabMark)
             val chipInk = if (on) ink else m3.onSurfaceVariant
             tabs.addView(
-                a.text(title, tabMetrics.textSp, chipInk, medium = true).apply {
+                a.tabChipText(title, iconName, chipInk, tabMetrics.textSp).apply {
                     gravity = Gravity.CENTER
                     isSelected = on
                     setSingleLine()
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     val p = ((if (equalTabs) 8 else tabMetrics.horizPadDp) * a.dp).toInt()
-                    if (iconName != null) {
-                        val s = (16 * a.dp).toInt()
-                        compoundDrawablePadding = (6 * a.dp).toInt()
-                        setCompoundDrawablesRelative(
-                            a.symbol(iconName, chipInk, 16f).apply { setBounds(0, 0, s, s) },
-                            null,
-                            null,
-                            null,
-                        )
-                    }
                     setPaddingRelative(p, 0, p, 0)
                     minWidth = (48 * a.dp).toInt()
                     val pill =
@@ -3144,6 +3180,7 @@ class Drawer(private val a: MainActivity) {
                 scrollToApp(restoreScroll)
                 restoreScroll = -1
             }
+            positionPrivateSection()
         } else {
             buildPages()
         }
@@ -3263,9 +3300,38 @@ class Drawer(private val a: MainActivity) {
                 v
             }
             is Entry.FolderE -> folderView(e.group, prefetch = deferLoad != null)
-            // A shortcut kept in the drawer (#243): its own icon, or the silhouette while its app is gone.
-            is Entry.ShortcutE ->
-                IconView(a, e.label, a.resolve(e.item)?.second ?: placeholder, iconStyle, badgeStyle, "")
+            // A shortcut kept in the drawer (#243): cached and resolved off the UI thread so scrolling never blocks on
+            // LauncherApps Binder IPC, recycling the IconView across cells.
+            is Entry.ShortcutE -> {
+                val scKey = "${a.repo.version}|${drawerShortcutKey(e.item)}"
+                val cached = shortcutFaces[scKey]
+                val v =
+                    (recycled as? IconView)
+                        ?.takeIf { it.tag == SHORTCUT_VIEW && style === iconStyle }
+                        ?.apply { bind(e.label, cached ?: placeholder, "") }
+                        ?: IconView(a, e.label, cached ?: placeholder, style, badgeStyle, "").apply {
+                            tag = SHORTCUT_VIEW
+                        }
+                v.setTag(R.id.tag_drawer_shortcut_key, scKey)
+                if (cached == null) {
+                    val gen = viewGen
+                    val ref = java.lang.ref.WeakReference(v)
+                    val item = e.item
+                    val alive = a.lifetime.token()
+                    shortcutFaceLoader.execute {
+                        val face = runCatching { a.resolve(item)?.second }.getOrNull() ?: return@execute
+                        a.later {
+                            if (!alive() || (!persistAcrossTabs && viewGen != gen)) return@later
+                            shortcutFaces[scKey] = face
+                            ref.get()
+                                ?.takeIf { it.tag == SHORTCUT_VIEW && it.getTag(R.id.tag_drawer_shortcut_key) == scKey }
+                                ?.image
+                                ?.revealIcon(face, animate = true)
+                        }
+                    }
+                }
+                v
+            }
             // Short label so the query survives the one-line ellipsis; the globe says "web".
             is Entry.WebE ->
                 IconView(
@@ -3300,6 +3366,8 @@ class Drawer(private val a: MainActivity) {
      * layout pass, so the plate drew bare and popped its shadow in a frame late, over and over (#336).
      */
     private val folderFaces = HashMap<String, Pair<String, Drawable>>()
+    /** Resolved drawer shortcut icons by model version and shortcut key, avoiding Binder IPC in getView (#243). */
+    private val shortcutFaces = HashMap<String, Drawable>()
 
     /** What a folder's face is drawn from: its previews, the folder look, and the model they were read at. */
     private fun folderStamp(apps: List<App>) =
@@ -3469,7 +3537,9 @@ class Drawer(private val a: MainActivity) {
                     searcher().recordOpened("query", q, q)
                     searcher().recordOpened("shortcut", drawerShortcutKey(e.item), e.label)
                 }
+                if (!e.item.isShortcut) a.store.countLaunch(drawerShortcutKey(e.item))
                 a.open(e.item, v)
+                if (a.looks.on("closeAfterLaunch")) hide(animate = false)
             }
         }
     }
@@ -3760,7 +3830,7 @@ class Drawer(private val a: MainActivity) {
             // From the list itself (drawerSections), so the index can't disagree with it; search results have none.
             if (indexed) {
                 sections =
-                    if (search.text.isNotBlank()) emptyList()
+                    if (search.text.isNotBlank() || tab == "recent") emptyList()
                     else
                         drawerSections(
                             entries,

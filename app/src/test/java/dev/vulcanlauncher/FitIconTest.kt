@@ -29,23 +29,23 @@ class FitIconTest {
 
     @Test
     fun fitIconExact() {
-        // #266, #227: exact = true keeps the configured size; the icon overflows the cell (clipChildren=false).
-        // Same inputs as the capped tests above, but the icon stays at the requested size.
+        // #266, #227: exact = true overrides the vertical cell-height cap while clamping to cell width so dense grids
+        // never collide sideways.
         assertEquals(192 to true, fitIcon(192, 270, 330, 45, exact = true)) // room to spare: unchanged
-        assertEquals(192 to true, fitIcon(192, 180, 330, 45, exact = true)) // narrow: still 192, overflows width
+        assertEquals(180 to true, fitIcon(192, 180, 330, 45, exact = true)) // narrow: clamped to cell width
         assertEquals(192 to true, fitIcon(192, 270, 190, 45, exact = true)) // short: still 192, overflows height
         assertEquals(168 to true, fitIcon(168, 270, 300, 100, exact = true)) // two-line label: exact size kept
-        assertEquals(192 to true, fitIcon(192, 270, 160, 50, exact = true)) // tight: exact size, no air removed
+        assertEquals(192 to true, fitIcon(192, 270, 160, 50, exact = true)) // tight height: exact size kept
         // 5x7 on a 411 dp phone: 72 dp (189 px) stays 189 px instead of being capped to 179 px.
         assertEquals(189 to true, fitIcon(189, 216, 254, 42, exact = true))
-        assertEquals(252 to true, fitIcon(252, 216, 254, 42, exact = true)) // 96 dp stays 96 dp on 5x7
-        // 12 columns: still the full size, overflowing the narrow cell.
-        assertEquals(192 to true, fitIcon(192, 90, 330, 45, exact = true))
-        // No label: still the full size.
+        assertEquals(216 to true, fitIcon(252, 216, 254, 42, exact = true)) // 96 dp clamped to 216 px column width
+        // 12 columns: clamped to cell width so columns never overlap horizontally.
+        assertEquals(90 to true, fitIcon(192, 90, 330, 45, exact = true))
+        // No label: still the full size within cell width.
         assertEquals(192 to true, fitIcon(192, 270, 100, 0, exact = true))
-        // Label taller than the cell: still the full size, everything overflows.
+        // Label taller than the cell: still the full size within cell width.
         assertEquals(192 to true, fitIcon(192, 270, 30, 45, exact = true))
-        // Only a cell with zero width or height bounds the icon to nothing.
+        // A cell with zero width or height bounds the icon to nothing.
         assertEquals(0 to false, fitIcon(192, 0, 330, 45, exact = true))
         assertEquals(0 to false, fitIcon(192, 270, 0, 45, exact = true))
     }

@@ -940,6 +940,12 @@ class MainActivity : VulcanActivity() {
 
     /** Everything the settings shape: palette, icons, layout and the views. At creation, and again in [rebuild]. */
     @Suppress("DEPRECATION")
+    /** Keeps [IconView]'s hidden work-profile badge serials in sync with [Looks] + [Spaces] (#338). */
+    private fun syncHiddenProfileBadges() {
+        dev.vulcanlauncher.icons.hiddenProfileBadgeSerials =
+            if (looks.on("workBadge")) emptySet() else repo.spaces.work.mapTo(HashSet()) { repo.serial(it) }
+    }
+
     private fun build(
         initialPage: Int? = null,
         prefetchedApps: java.util.concurrent.Future<dev.vulcanlauncher.model.AppRepo.PrefetchedApps>? = null,
@@ -947,6 +953,7 @@ class MainActivity : VulcanActivity() {
         forceIcons: Boolean = false,
     ) {
         loadItems(prefetchedApps, forceIcons = forceIcons)
+        syncHiddenProfileBadges()
         val startPage = (initialPage ?: pageLayout.defaultPage).coerceIn(0, pageLayout.pages - 1)
         val startDock = defaultDockPage()
         // Warm only the visible start page and selected dock icons (reversed so worker and forward render() don't
@@ -1952,11 +1959,17 @@ class MainActivity : VulcanActivity() {
                 reload(pkgs.toList(), homeOnly = true, iconsChanged = false)
 
             // Apps republish their shortcuts often (messaging apps on every message): redraw only for one pinned on
-            // home.
+            // home or kept in the app drawer (#243).
             override fun onShortcutsChanged(pkg: String, shortcuts: MutableList<ShortcutInfo>, user: UserHandle) {
                 val s = repo.serial(user)
-                if ((items + items.flatMap { it.children }).any { it.isShortcut && it.pkg == pkg && it.user == s })
-                    reload(emptyList())
+                val homeHit =
+                    (items + items.flatMap { it.children }).any { it.isShortcut && it.pkg == pkg && it.user == s }
+                val drawerHit = store.drawerShortcuts().any { it.isShortcut && it.pkg == pkg && it.user == s }
+                if (homeHit) reload(emptyList())
+                if (drawerHit) {
+                    repo.changed()
+                    drawerOrNull?.invalidate()
+                }
             }
 
             /**
@@ -2039,6 +2052,7 @@ class MainActivity : VulcanActivity() {
             override fun onReceive(c: android.content.Context, i: Intent) {
                 cutTouch()
                 repo.loadApps()
+                syncHiddenProfileBadges()
                 drawerOrNull?.invalidate()
                 render()
                 mainHandler.removeCallbacks(sweepWidgets)

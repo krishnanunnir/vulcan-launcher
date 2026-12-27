@@ -351,14 +351,16 @@ fun MainActivity.startIntentUri(code: String) {
             flags = uri.flags
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-    val shared =
-        uri.component?.let {
-            runCatching { packageManager.getActivityInfo(ComponentName(it.packageName, it.className), 0).exported }
-                .getOrDefault(false)
-        } ?: true
-    if (!shared) return toast(R.string.no_app_handles)
+    // Never let an implicit or explicit custom intent resolve back to Vulcan's own activities (#295). Do not pre-check
+    // getActivityInfo(...).exported: under Android 11+ package visibility without QUERY_ALL_PACKAGES, launcherless
+    // third-party apps throw NameNotFoundException there even though startActivity() launches exported activities fine
+    // and Android's AMS rejects non-exported activities with SecurityException.
+    if (i.resolveActivity(packageManager)?.packageName == packageName) return toast(R.string.intent_uri_invalid)
     runCatching { startActivity(i) }
-        .onSuccess { leftForApp() }
+        .onSuccess {
+            if (looks.on("closeAfterLaunch")) drawerOrNull?.hide(animate = false)
+            leftForApp()
+        }
         .onFailure {
             android.util.Log.w("Vulcan", "can't start custom intent uri", it)
             toast(R.string.no_app_handles)

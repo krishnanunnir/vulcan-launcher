@@ -925,7 +925,6 @@ private fun MainActivity.buildNow(): NowPanel {
                             m3.onSurface,
                             false,
                             false,
-                            exactSize = it.exactSize,
                         )
                     }
                 top.forEach { app ->
@@ -1029,7 +1028,6 @@ private fun MainActivity.buildNow(): NowPanel {
                     m3.onSurface,
                     false,
                     false,
-                    exactSize = it.exactSize,
                 )
             }
         val rows =

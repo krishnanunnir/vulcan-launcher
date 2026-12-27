@@ -702,6 +702,14 @@ class AppRepo(
             if (count > 0) launches.put(r, launches.optInt(r) + count)
             launchesChanged = true
         }
+        val recents = store.recentLaunches()
+        val nextRecents = LinkedHashMap<String, Long>(recents.size)
+        var recentsChanged = false
+        for ((k, at) in recents) {
+            val r = resolveKey(k) ?: k
+            if (r != k) recentsChanged = true
+            nextRecents[r] = maxOf(nextRecents[r] ?: 0L, at)
+        }
         val unsuggested = store.unsuggested().toList()
         val (nextUnsuggested, unsuggestedChanged) = rebindKeys(unsuggested, ::resolveKey)
         val nowPinned = dev.vulcanlauncher.home.csv(store.data.getString(dev.vulcanlauncher.home.NOW_PINNED, null))
@@ -720,6 +728,7 @@ class AppRepo(
                 listUpdates.isEmpty() &&
                 nextCustom == null &&
                 !launchesChanged &&
+                !recentsChanged &&
                 !unsuggestedChanged &&
                 !nowPinnedChanged &&
                 nextNowCustom == null
@@ -731,6 +740,7 @@ class AppRepo(
             listUpdates.forEach { (k, v) -> data.putString(k, org.json.JSONArray(v).toString()) }
             if (nextCustom != null) data.putString("custom", nextCustom.toString())
             if (launchesChanged) usage.putString("launches", launches.toString())
+            if (recentsChanged) usage.putString(RECENT_LAUNCHES, recentLaunchesJson(nextRecents))
             if (unsuggestedChanged) usage.putStringSet("unsuggested", nextUnsuggested.toSet())
             if (nowPinnedChanged) data.putString(dev.vulcanlauncher.home.NOW_PINNED, nextNowPinned.joinToString(","))
             if (nextNowCustom != null) data.putString(dev.vulcanlauncher.home.NOW_CUSTOM, nextNowCustom)

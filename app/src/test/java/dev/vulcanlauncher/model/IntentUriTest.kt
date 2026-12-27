@@ -18,7 +18,18 @@ class IntentUriTest {
         val uri = parseIntentUri(full)!!
         assertEquals("zxing://scan/", uri.data)
         assertEquals("com.example.scanner", uri.packageName)
-        assertEquals("", uri.action)
+        // Implicit data URI without an explicit action defaults to ACTION_VIEW (matching Intent.parseUri).
+        assertEquals(Intent.ACTION_VIEW, uri.action)
+    }
+
+    @Test
+    fun decodesPercentEncodedComponentAndExtras() {
+        val uri =
+            parseIntentUri(
+                "intent:#Intent;component=com.example%2F.Deep;S.msg=Hello%20World%3B!;end",
+            )!!
+        assertEquals(IntentComponent("com.example", "com.example.Deep"), uri.component)
+        assertEquals(listOf(IntentExtra("msg", 'S', "Hello World;!")), uri.extras)
     }
 
     @Test
@@ -62,13 +73,18 @@ class IntentUriTest {
 
     @Test
     fun refusesWhatItCantUseSafely() {
-        // Local-only schemes: a stored URI must not read a file for the app it opens.
-        for (scheme in listOf("file", "content", "javascript", "data", "blob", "about")) {
+        // Local-only and nested intent schemes: refused both raw and percent-encoded.
+        for (scheme in listOf("file", "content", "javascript", "data", "blob", "about", "intent", "android-app")) {
             assertNull(scheme, parseIntentUri("intent:#Intent;data=$scheme://x;end"))
             assertNull(scheme, parseIntentUri("intent://x/#Intent;scheme=$scheme;end"))
         }
-        // A selector opens another component in place of this one.
+        assertNull(parseIntentUri("intent:#Intent;data=file%3A%2F%2F%2Fetc%2Fpasswd;end"))
+        // A selector opens another component in place of this one (both bare `;SEL;` and `SEL=...`).
+        assertNull(parseIntentUri("intent:#Intent;component=com.example/.A;SEL;component=com.other/.B;end;end"))
         assertNull(parseIntentUri("intent:#Intent;component=com.example/.A;SEL=#Intent;component=com.other/.B;end;end"))
+        // Trailing garbage after `;end` or missing `;end` is refused.
+        assertNull(parseIntentUri("intent:#Intent;component=com.example/.A;end;component=com.other/.B"))
+        assertNull(parseIntentUri("intent:#Intent;component=com.example/.A"))
         // Vulcan's own screens.
         assertNull(parseIntentUri(componentForm, selfPackage = "com.example"))
         assertNull(parseIntentUri("intent:#Intent;package=com.example;end", selfPackage = "com.example"))
@@ -141,6 +157,7 @@ class IntentUriTest {
         assertTrue(gesture.accepts(URI_ACTION + componentForm))
         assertTrue(gesture.accepts(URI_ACTION + "component=com.example/.Deep;end"))
         assertTrue(!gesture.accepts(URI_ACTION + "intent:#Intent;data=file:///etc/passwd;end"))
+        assertTrue(!gesture.accepts(URI_ACTION + "intent:#Intent;component=dev.vulcanlauncher/.MainActivity;end"))
         assertTrue(!gesture.accepts("uri:"))
     }
 }

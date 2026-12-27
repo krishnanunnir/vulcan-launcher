@@ -76,9 +76,10 @@ class RecentTest {
         editSaved(files::get, sync = true) { recordRecent(a, 1_000L) }
         editSaved(files::get, sync = true) { recordRecent(b, 2_000L) }
         editSaved(files::get, sync = true) { recordRecent(a, 3_000L) }
-        // Written as JSON text in `data`, where the store and a backup both read it.
-        val stored = files["data"].getString(RECENT_LAUNCHES, null)
+        // Written as JSON text in `usage` alongside launch counts (never touching `data`, #166).
+        val stored = files["usage"].getString(RECENT_LAUNCHES, null)
         assertEquals(mapOf(a to 3_000L, b to 2_000L), recentLaunches(stored))
+        assertNull(files["data"].getString(RECENT_LAUNCHES, null))
     }
 
     @Test
