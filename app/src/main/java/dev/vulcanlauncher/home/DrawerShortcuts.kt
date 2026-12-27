@@ -43,7 +43,7 @@ fun MainActivity.moveToDrawer(item: Item) {
 
 /** Puts a drawer shortcut back on home's first free spot, and out of the drawer (#243). */
 fun MainActivity.addToHomeFromDrawer(item: Item) {
-    if (!addItem(item.copy(page = 0, x = 0, y = 0))) return
+    if (!addItem(item.copy(page = 0, x = 0, y = 0, w = sub, h = sub))) return
     store.saveDrawerShortcuts(withoutDrawerShortcut(store.drawerShortcuts(), drawerShortcutKey(item)))
     drawerOrNull?.invalidate()
 }

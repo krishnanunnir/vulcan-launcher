@@ -835,7 +835,7 @@ class WidgetFlow(private val a: MainActivity) {
      * first of [slots] whose app is here, with an ID handed back at once. False when none is.
      */
     fun mayBindWidgets(slots: List<Item>): Boolean {
-        val info = slots.firstNotNullOfOrNull { if (it.isWidgetSlot) slotProvider(it) else null } ?: return false
+        val info = slots.flatMap { it.spots }.firstNotNullOfOrNull(::slotProvider) ?: return false
         val id = runCatching { a.host.allocateAppWidgetId() }.getOrNull() ?: return false
         return runCatching { a.awm.bindAppWidgetIdIfAllowed(id, info.profile, info.provider, null) }
             .getOrDefault(false)
@@ -960,15 +960,14 @@ class WidgetFlow(private val a: MainActivity) {
             .put("page", s.page)
             .toString()
 
-    /** A hand-off's payload as the widget it was for; null when its provider has gone meanwhile. */
+    /** A hand-off's payload as the widget it was for; null when its provider or profile has gone meanwhile. */
     private fun decode(payload: String): WidgetSetup? = runCatching {
         val o = JSONObject(payload)
         val c = ComponentName.unflattenFromString(o.getString("provider"))!!
-        val profile = a.um.getUserForSerialNumber(o.getLong("user"))
-        val candidates =
-            if (profile != null)
-                runCatching { a.awm.getInstalledProvidersForProfile(profile) }.getOrDefault(emptyList())
-            else providers()
+        // Do not fall back to all profiles: a removed work profile must not substitute the personal app's widget
+        // (same rule as slotProvider).
+        val profile = a.um.getUserForSerialNumber(o.getLong("user")) ?: return@runCatching null
+        val candidates = runCatching { a.awm.getInstalledProvidersForProfile(profile) }.getOrDefault(emptyList())
         WidgetSetup(
             o.getInt("id"),
             candidates.first { it.provider == c },
@@ -997,11 +996,17 @@ class WidgetFlow(private val a: MainActivity) {
         }
         s.slot?.let { slot ->
             setup = null
-            val i =
-                a.items.indexOfFirst {
+            var filled = false
+            a.editItems { list ->
+                val i = list.indexOfFirst {
                     it.page == slot.page && it.x == slot.x && it.y == slot.y && it.fillSlot(slot, id) != null
                 }
-            if (i < 0) dropWidget(id) else a.replace(i, a.items[i].fillSlot(slot, id)!!)
+                if (i >= 0) {
+                    list[i] = list[i].fillSlot(slot, id)!!
+                    filled = true
+                }
+            }
+            if (!filled) dropWidget(id)
             restoreNextWidget()
             return
         }
@@ -1096,9 +1101,10 @@ class WidgetFlow(private val a: MainActivity) {
                     .toTypedArray(),
             ) { _, i ->
                 val (w, h) = sizes[i]
-                val at = a.items.indexOf(item)
-                if (at < 0) return@setItems // gone while the list was open
-                a.replace(at, item.copy(w = w, h = h))
+                a.editItems { list ->
+                    val at = list.indexOf(item)
+                    if (at >= 0) list[at] = list[at].copy(w = w, h = h)
+                }
             }
             .show()
     }

@@ -249,6 +249,7 @@ class NowAhead(private val a: MainActivity) {
     }
 
     private fun scheduleBuild() {
+        ready?.third?.clearWidgetListeners()
         ready = null
         if (a.resumed && a.looks.on("nowPage") && a.looks.str("g_swipeRight") == "now") {
             // Do not cancel/re-post an already pending build: notification bursts would otherwise starve prebuilding.
@@ -268,6 +269,7 @@ class NowAhead(private val a: MainActivity) {
 
     /** Drops any prebuilt panel and cancels a pending build (called on rebuild/destroy). */
     fun clear() {
+        ready?.third?.clearWidgetListeners()
         ready = null
         scheduled = false
         a.root.removeCallbacks(builder)
@@ -310,6 +312,7 @@ fun MainActivity.showNow(slide: Boolean = true) {
     // Back slides it out the way it came.
     showOverlay(
         Overlay(OverlayKind.NOW, panel, exit = { done -> panel.exitOut(done) }) {
+            panel.clearWidgetListeners()
             chrome.setNowProgress(0f)
             nowAhead.prepare()
         },
@@ -1083,6 +1086,7 @@ private fun MainActivity.buildNow(): NowPanel {
             }
             reopenNow()
         }
+    val widgetBindings = ArrayList<Pair<WidgetFrame, View>>()
     val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop
     for ((_, v) in shown) {
         var downY = 0f
@@ -1123,6 +1127,7 @@ private fun MainActivity.buildNow(): NowPanel {
                 downY = f.downRawY
                 start.onLongClick(it)
             }
+            widgetBindings += f to v
         }
     }
 
@@ -1133,6 +1138,7 @@ private fun MainActivity.buildNow(): NowPanel {
         }
     return NowPanel(this, m3).apply {
         mediaKey = builtMediaKey
+        this.widgetBindings.addAll(widgetBindings)
         setBackgroundColor(nowBg)
         isClickable = true
         // Clipped below the status bar, so the big clock doesn't scroll up under its icons.
@@ -1297,6 +1303,21 @@ class NowPanel(private val a: MainActivity, val m3: Palette) : FrameLayout(a) {
     private var settlingOpen = false
     internal var scrollView: ScrollView? = null
     internal var mediaKey: String? = null
+    internal val widgetBindings = ArrayList<Pair<WidgetFrame, View>>()
+
+    /**
+     * Clears hold listeners attached to cached [WidgetFrame]s only when still parented under this panel's card, so a
+     * closed panel doesn't retain its view tree across `rebuild(keepWidgets = true)` or clobber a newer panel.
+     */
+    internal fun clearWidgetListeners() {
+        for ((frame, card) in widgetBindings) {
+            if (frame.parent === card) {
+                frame.setOnTouchListener(null)
+                frame.setOnLongClickListener(null)
+            }
+        }
+        widgetBindings.clear()
+    }
 
     val isClosing
         get() = anim != null && !settlingOpen
@@ -1408,6 +1429,7 @@ class NowPanel(private val a: MainActivity, val m3: Palette) : FrameLayout(a) {
         anim = null
         velocity?.recycle()
         velocity = null
+        clearWidgetListeners()
         super.onDetachedFromWindow()
     }
 

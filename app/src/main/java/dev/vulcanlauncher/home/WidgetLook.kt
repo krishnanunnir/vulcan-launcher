@@ -13,7 +13,10 @@ import dev.vulcanlauncher.settings.sheetToggle
 
 /** Puts [new] in place of [item], if home still has it. */
 private fun MainActivity.save(item: Item, new: Item) {
-    items.indexOf(item).takeIf { it >= 0 }?.let { replace(it, new) }
+    editItems { list ->
+        val i = list.indexOf(item)
+        if (i >= 0) list[i] = new
+    }
 }
 
 /** The widget's own Padding: the same as other widgets' (Widget padding), or 0–200% of Android's, shown as it moves. */

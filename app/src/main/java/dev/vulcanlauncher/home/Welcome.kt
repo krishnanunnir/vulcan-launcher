@@ -50,6 +50,7 @@ import dev.vulcanlauncher.model.groupsFromJson
 import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.model.mergedGroups
 import dev.vulcanlauncher.model.name
+import dev.vulcanlauncher.model.spots
 import dev.vulcanlauncher.restoreBackup
 import dev.vulcanlauncher.settings.groupIcon
 import dev.vulcanlauncher.settings.radioAccessibility
@@ -294,7 +295,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                 if (
                     import == null &&
                         a.store.data.getBoolean(RESTORING_WIDGETS, false) &&
-                        a.items.any { it.isWidgetSlot }
+                        a.items.any { it.spots.isNotEmpty() }
                 )
                     add("widgets")
                 if (isEmpty())
@@ -322,6 +323,22 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
     private var topInset = 0
     private var area = 0
     private var areaAnim: ValueAnimator? = null
+    private var pendingAdvance: Runnable? = null
+    private var pendingFinish: Runnable? = null
+
+    private fun cancelPending() {
+        pendingAdvance?.let(::removeCallbacks)
+        pendingAdvance = null
+        pendingFinish?.let(::removeCallbacks)
+        pendingFinish = null
+    }
+
+    override fun onDetachedFromWindow() {
+        cancelPending()
+        areaAnim?.cancel()
+        areaAnim = null
+        super.onDetachedFromWindow()
+    }
 
     /**
      * Make it yours: each pick's value, kept across Back and on again, and a recreate. Above init, whose build() reads
@@ -966,6 +983,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
     /** [again]: rebuild even when [to] is the step on screen (another file picked on the review). */
     private fun go(to: Int, again: Boolean = false) {
         if (to !in steps.indices || to == at && !again) return
+        cancelPending()
         val forward = to > at
         at = to
         a.store.edit { data.putString(WELCOME_STEP, steps[at]) }
@@ -999,11 +1017,33 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
     }
 
     fun resumed() {
-        if (steps[at] == "home" && a.isDefaultHome()) postDelayed({ go(at + 1) }, 250)
+        if (steps[at] == "home" && a.isDefaultHome() && tag != null && isAttachedToWindow) {
+            val expectedStep = steps[at]
+            val target = at + 1
+            pendingAdvance?.let(::removeCallbacks)
+            pendingAdvance =
+                Runnable {
+                    pendingAdvance = null
+                    if (tag != null && isAttachedToWindow && steps.getOrNull(at) == expectedStep) go(target)
+                }
+                    .also { postDelayed(it, 250) }
+        }
         // Every widget is back (or the user stopped): lift away onto the finished home.
         // The stored flag, not memory: Android may have restarted Vulcan while a widget's setup screen was open.
-        if (steps[at] == "widgets" && !a.store.data.getBoolean(RESTORING_WIDGETS, false) && tag != null)
-            postDelayed({ finish() }, 300)
+        if (
+            steps[at] == "widgets" &&
+                !a.store.data.getBoolean(RESTORING_WIDGETS, false) &&
+                tag != null &&
+                isAttachedToWindow
+        ) {
+            pendingFinish?.let(::removeCallbacks)
+            pendingFinish =
+                Runnable {
+                    pendingFinish = null
+                    if (tag != null && isAttachedToWindow && steps.getOrNull(at) == "widgets") finish()
+                }
+                    .also { postDelayed(it, 300) }
+        }
     }
 
     /** Android's own "use as home app" prompt (10+), or its default-apps page. */
@@ -1027,6 +1067,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
     private fun pick(key: String) = a.pickDocument(key)
 
     private fun done() {
+        cancelPending()
         picked = null
         a.store.edit(sync = true) {
             data.putBoolean(WELCOME, false).remove(WELCOME_STEP).remove(WELCOME_IMPORT).remove(WELCOME_PICKS)

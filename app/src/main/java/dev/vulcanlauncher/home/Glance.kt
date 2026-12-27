@@ -77,6 +77,53 @@ fun MainActivity.clockView(): LinearLayout {
     var dateClock: TextClock? = null
     var statusView: TextView? = null
     return object : LinearLayout(this) {
+            private var pendingDateSp = 0
+            private var pendingDateFormat: String? = null
+            private var pendingDateApply: Runnable? = null
+
+            private fun scheduleDateUpdate(sp: Int, formatted: String) {
+                val dc = dateClock ?: return
+                val targetPx =
+                    android.util.TypedValue.applyDimension(
+                        android.util.TypedValue.COMPLEX_UNIT_SP,
+                        sp.toFloat(),
+                        resources.displayMetrics,
+                    )
+                val sizeChanged = kotlin.math.abs(dc.textSize - targetPx) > 0.5f
+                val formatChanged = dc.format12Hour != formatted || dc.format24Hour != formatted
+                if (!sizeChanged && !formatChanged) return
+                pendingDateSp = sp
+                pendingDateFormat = formatted
+                if (pendingDateApply != null) return
+                val apply = Runnable {
+                    pendingDateApply = null
+                    val clock = dateClock ?: return@Runnable
+                    if (!isAttachedToWindow) return@Runnable
+                    val nextPx =
+                        android.util.TypedValue.applyDimension(
+                            android.util.TypedValue.COMPLEX_UNIT_SP,
+                            pendingDateSp.toFloat(),
+                            resources.displayMetrics,
+                        )
+                    if (kotlin.math.abs(clock.textSize - nextPx) > 0.5f) {
+                        clock.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, pendingDateSp.toFloat())
+                    }
+                    val nextFmt = pendingDateFormat
+                    if (nextFmt != null && (clock.format12Hour != nextFmt || clock.format24Hour != nextFmt)) {
+                        clock.format12Hour = nextFmt
+                        clock.format24Hour = nextFmt
+                    }
+                }
+                pendingDateApply = apply
+                post(apply)
+            }
+
+            override fun onDetachedFromWindow() {
+                pendingDateApply?.let(::removeCallbacks)
+                pendingDateApply = null
+                super.onDetachedFromWindow()
+            }
+
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 val dc = dateClock
                 if (big && MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
@@ -103,6 +150,7 @@ fun MainActivity.clockView(): LinearLayout {
                     val dateAvailH = (availH - statusH).coerceAtLeast(1)
                     val raw = dc.text?.toString().orEmpty()
                     if (raw.isNotEmpty()) {
+                        val unwrapped = raw.replace(",\n", ", ")
                         val sp =
                             fitClockDateSp(22, 11, dateAvailH, maxLines = 2) { candidateSp ->
                                 val paint =
@@ -114,8 +162,8 @@ fun MainActivity.clockView(): LinearLayout {
                                                 resources.displayMetrics,
                                             )
                                     }
-                                val single = paint.measureText(raw) <= availW
-                                val candidateText = formatClockDateForWrap(raw, single)
+                                val single = paint.measureText(unwrapped) <= availW
+                                val candidateText = formatClockDateForWrap(unwrapped, single)
                                 val sl =
                                     android.text.StaticLayout.Builder.obtain(
                                             candidateText,
@@ -128,23 +176,20 @@ fun MainActivity.clockView(): LinearLayout {
                                         .build()
                                 sl.lineCount to sl.height
                             }
-                        val targetPx =
-                            android.util.TypedValue.applyDimension(
-                                android.util.TypedValue.COMPLEX_UNIT_SP,
-                                sp.toFloat(),
-                                resources.displayMetrics,
-                            )
-                        if (kotlin.math.abs(dc.textSize - targetPx) > 0.5f) {
-                            dc.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sp.toFloat())
-                        }
-                        val singleLine = dc.paint.measureText(raw) <= availW
+                        val targetPaint =
+                            android.text.TextPaint(dc.paint).apply {
+                                textSize =
+                                    android.util.TypedValue.applyDimension(
+                                        android.util.TypedValue.COMPLEX_UNIT_SP,
+                                        sp.toFloat(),
+                                        resources.displayMetrics,
+                                    )
+                            }
+                        val singleLine = targetPaint.measureText(unwrapped) <= availW
                         val pattern = datePattern("EEEEdMMMM")
                         val formatted =
                             if (!singleLine && pattern.contains(", ")) pattern.replaceFirst(", ", ",\n") else pattern
-                        if (dc.format12Hour != formatted) {
-                            dc.format12Hour = formatted
-                            dc.format24Hour = formatted
-                        }
+                        scheduleDateUpdate(sp, formatted)
                     }
                 }
                 super.onMeasure(widthMeasureSpec, heightMeasureSpec)
