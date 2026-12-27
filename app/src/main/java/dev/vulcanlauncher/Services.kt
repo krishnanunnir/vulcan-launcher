@@ -22,18 +22,28 @@ private const val PHONE_PKG = "com.android.phone"
 // logic without the framework class (#277).
 internal const val ICON_TYPE_RESOURCE = 2
 internal const val ICON_TYPE_URI = 4
+internal const val ICON_TYPE_URI_ADAPTIVE_BITMAP = 6
 
 /**
- * Whether an icon of [type] must load against the posting package's context rather than the launcher's (#277): resource
- * and URI icons resolve against the package that defined them, so loadDrawable(launcherContext) fails for them.
+ * Whether an icon of [type] may need the posting package's context rather than the launcher's (#277): resource and URI
+ * icons resolve against the package that defined them.
  */
-internal fun iconNeedsPackageContext(type: Int): Boolean = type == ICON_TYPE_RESOURCE || type == ICON_TYPE_URI
+internal fun iconNeedsPackageContext(type: Int): Boolean =
+    type == ICON_TYPE_RESOURCE || type == ICON_TYPE_URI || type == ICON_TYPE_URI_ADAPTIVE_BITMAP
 
 /**
  * Extras keys that can carry a sender avatar as a fallback when getLargeIcon() is null (#277), in the order tried.
- * Telegram forks such as Forkgram frequently set the contact avatar here without calling setLargeIcon(Icon).
+ * Deliberately excludes `android.picture` (BigPictureStyle attachments are full-res photos, not sender avatars).
  */
-internal val AVATAR_EXTRA_KEYS: List<String> = listOf("android.largeIcon", "android.largeIcon.big", "android.picture")
+internal val AVATAR_EXTRA_KEYS: List<String> = listOf("android.largeIcon", "android.largeIcon.big")
+
+/** Whether a MessagingStyle message's [senderKey]/[senderName] matches the local user (`EXTRA_MESSAGING_PERSON`). */
+internal fun isSelfSender(selfKey: String?, selfName: String?, senderKey: String?, senderName: String?): Boolean =
+    when {
+        !selfKey.isNullOrEmpty() && !senderKey.isNullOrEmpty() -> selfKey == senderKey
+        !selfName.isNullOrEmpty() && !senderName.isNullOrEmpty() -> selfName == senderName
+        else -> false
+    }
 
 /**
  * How many unread items one notification represents (#257): its explicit [Notification.number] when set (as Launcher3's
