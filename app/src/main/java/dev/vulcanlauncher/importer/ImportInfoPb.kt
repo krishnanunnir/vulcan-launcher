@@ -38,8 +38,9 @@ fun protoFields(b: ByteArray): Map<Int, List<Any>> {
     }
     while (i < b.size) {
         val key = varint()
-        val field = (key ushr 3).toInt()
-        require(field > 0) { "not a protobuf message" }
+        val fieldLong = key ushr 3
+        require(fieldLong in 1L..Int.MAX_VALUE.toLong()) { "not a protobuf message" }
+        val field = fieldLong.toInt()
         val value: Any? =
             when ((key and 7).toInt()) {
                 0 -> varint()

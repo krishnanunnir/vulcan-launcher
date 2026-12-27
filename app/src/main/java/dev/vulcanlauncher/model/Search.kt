@@ -57,7 +57,7 @@ fun searchForm(s: String): String {
         }
         return trimWhitespace(sb)
     }
-    val norm = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD)
+    val norm = Normalizer.normalize(s.lowercase(Locale.ROOT), Normalizer.Form.NFD)
     val sb = StringBuilder(norm.length)
     var i = 0
     while (i < norm.length) {
@@ -209,9 +209,17 @@ private fun matchWordAcronym(l: String, s: String): Boolean {
         words++
     }
     if (words < 2) return false
+    var totalChars = 0
+    for (w in 0 until words) totalChars += ends[w] - starts[w]
+    if (sLen > totalChars) return false
+    // `used` only matters as 0, 1, or 2+ (acceptance requires at least two words participating).
+    val failed = BooleanArray(words * sLen * 3)
     fun search(wIdx: Int, qIdx: Int, used: Int): Boolean {
         if (qIdx == sLen) return used >= 2
         if (wIdx >= words) return false
+        val u = if (used >= 2) 2 else used
+        val key = (wIdx * sLen + qIdx) * 3 + u
+        if (failed[key]) return false
         val st = starts[wIdx]
         val wLen = ends[wIdx] - st
         val maxTake = minOf(wLen, sLen - qIdx)
@@ -221,6 +229,7 @@ private fun matchWordAcronym(l: String, s: String): Boolean {
             k++
             if (search(wIdx + 1, qIdx + k, used + 1)) return true
         }
+        failed[key] = true
         return false
     }
     return search(0, 0, 0)
@@ -553,7 +562,7 @@ private val WEB_LINK_RE = Regex("^(https?://)?([a-z0-9-]+\\.)+([a-z]{2,24})(:\\d
  * ponytail: English keywords only; add translated ones if non-English users ask.
  */
 fun command(q: String): Command? {
-    val s = q.trim().lowercase()
+    val s = q.trim().lowercase(Locale.ROOT)
     if (s.startsWith("timer")) {
         TIMER_RE.find(s)?.let { m ->
             val parts = TIMER_PART_RE.findAll(m.groupValues[1]).toList()
@@ -753,7 +762,7 @@ fun convert(q: String, grouping: Char = localGrouping()): String? {
     if (trimmed.length < 5) return null
     val c0 = trimmed[0]
     if (c0 !in '0'..'9' && c0 != '-') return null
-    val m = CONVERT.find(trimmed.lowercase()) ?: return null
+    val m = CONVERT.find(trimmed.lowercase(Locale.ROOT)) ?: return null
     val (num, fromName, toName) = m.destructured
     val from = UNITS[fromName] ?: return null
     val to = UNITS[toName] ?: return null
@@ -1217,7 +1226,7 @@ data class ColorPreview(val argb: Int, val hex: String, val rgbText: String, val
 private val HEX_COLOR_RE = Regex("^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
 private val RGB_COLOR_RE =
     Regex(
-        "^rgba?\\(\\s*(\\d{1,3})\\s*,\\s*(\\d{1,3})\\s*,\\s*(\\d{1,3})(?:\\s*,\\s*([0-9.]+))?\\s*\\)$",
+        "^rgba?\\(\\s*(\\d{1,3})\\s*,\\s*(\\d{1,3})\\s*,\\s*(\\d{1,3})(?:\\s*,\\s*([0-9]+(?:\\.[0-9]+)?|\\.[0-9]+))?\\s*\\)$",
         RegexOption.IGNORE_CASE,
     )
 private val HSL_COLOR_RE =
@@ -1248,12 +1257,12 @@ fun colorQuery(q: String): ColorPreview? {
                 val r = m.groupValues[1].toIntOrNull()?.takeIf { it in 0..255 } ?: return null
                 val g = m.groupValues[2].toIntOrNull()?.takeIf { it in 0..255 } ?: return null
                 val b = m.groupValues[3].toIntOrNull()?.takeIf { it in 0..255 } ?: return null
-                val aRaw = m.groupValues[4].toDoubleOrNull()
+                val aStr = m.groupValues[4]
                 val a =
-                    when {
-                        aRaw == null -> 255
-                        aRaw in 0.0..1.0 -> (aRaw * 255.0).roundToInt().coerceIn(0, 255)
-                        else -> return null
+                    if (aStr.isEmpty()) 255
+                    else {
+                        val aRaw = aStr.toDoubleOrNull()?.takeIf { it in 0.0..1.0 } ?: return null
+                        (aRaw * 255.0).roundToInt().coerceIn(0, 255)
                     }
                 (a shl 24) or (r shl 16) or (g shl 8) or b
             }

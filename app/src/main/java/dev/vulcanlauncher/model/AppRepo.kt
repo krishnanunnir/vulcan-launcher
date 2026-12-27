@@ -548,7 +548,8 @@ class AppRepo(
         java.io.DataInputStream(dateIconsFile.inputStream().buffered()).use { s ->
             if (s.readUTF() != android.os.Build.FINGERPRINT) return null
             val n = s.readInt()
-            val out = HashMap<String, Int>(n)
+            if (n < 0 || n > 10_000 || n.toLong() * 6L > dateIconsFile.length()) return null
+            val out = HashMap<String, Int>(minOf(n, 256))
             repeat(n) { out[s.readUTF()] = s.readInt() }
             out
         }

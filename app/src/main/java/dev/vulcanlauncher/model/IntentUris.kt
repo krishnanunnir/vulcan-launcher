@@ -47,9 +47,10 @@ private fun decodePercent(s: String): String? {
             out.write((hi shl 4) or lo)
             i += 3
         } else {
-            val bytes = c.toString().toByteArray(Charsets.UTF_8)
-            out.write(bytes)
-            i++
+            val cp = s.codePointAt(i)
+            val charCount = Character.charCount(cp)
+            out.write(s.substring(i, i + charCount).toByteArray(Charsets.UTF_8))
+            i += charCount
         }
     }
     return out.toString(Charsets.UTF_8.name())

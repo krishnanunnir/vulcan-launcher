@@ -1590,4 +1590,82 @@ class LauncherImportTest {
             novaAction("#Intent;component=com.mail/.Inbox;l.profile=11;end"),
         )
     }
+
+    @Test
+    fun importerHardeningRegressionTests() {
+        // V-15: huge corner integer in dock_background does not throw NumberFormatException.
+        val bgLooks = novaLooks(mapOf("dock_background" to "true:{999999999999999999:ROUND}:0:false"))
+        assertEquals("rect", bgLooks["dockBg"])
+
+        // V-29: extreme numeric prefs clamp safely instead of overflowing Int.
+        assertEquals(96, novaCells("1e30:true:13.0:262914:true::true:false")!!.dp)
+        val radiusLooks =
+            novaLooks(
+                mapOf(
+                    "folder_window_config" to
+                        "WINDOW:255:#ffffffff:2147483647:true:true:3:4:HORIZONTAL:true:false:true",
+                    "widget_corner_radius" to "2147483647",
+                ),
+            )
+        assertEquals("48", radiusLooks["folderRadius"])
+        assertEquals("32", radiusLooks["widgetRadius"])
+
+        // V-30: supplementary Unicode entities in SharedPreferences XML decode as surrogate pairs.
+        val xml = """<map><string name="hex">&#x1F600;</string><string name="dec">&#128512;</string></map>"""
+        assertEquals(mapOf("hex" to "\uD83D\uDE00", "dec" to "\uD83D\uDE00"), prefValues(xml))
+
+        // V-31: protobuf field numbers >= 2^32 are rejected instead of truncating to low field numbers.
+        val hugeFieldKey = (1L shl 35) // field number = 2^32, wire type 0 (varint)
+        val encoded = mutableListOf<Byte>()
+        var v = hugeFieldKey
+        while (v != 0L) {
+            var b = (v and 0x7fL).toInt()
+            v = v ushr 7
+            if (v != 0L) b = b or 0x80
+            encoded += b.toByte()
+        }
+        encoded += 1.toByte()
+        assertThrows(IllegalArgumentException::class.java) { protoFields(encoded.toByteArray()) }
+
+        // V-18: explicit pagedDock keeps Nova 8 docks where screen == cellX on their own pages.
+        val ambiguousDock =
+            listOf(
+                novaRow(1, "A", app("com.a/.A"), -101, 0, 0.0),
+                novaRow(2, "B", app("com.b/.B"), -101, 1, 1.0),
+            )
+        val pagedItems =
+            importToItems(
+                    novaRows(ambiguousDock, emptyMap(), emptySet(), { "" }, 5, pagedDock = true).first,
+                    emptyMap(),
+                    5,
+                )
+                .items
+        assertEquals(listOf(-1 to 0, -2 to 1), pagedItems.map { it.page to it.x })
+
+        // V-17: missing work profile in Octopi tables drops entries instead of remapping them to personal profile 0.
+        val tables =
+            mapOf(
+                "Screen" to
+                    """[{"screenId":1,"screenOrientation":"PORTRAIT","homeIconsX":4,"homeIconsY":5,"screenWidth":1080}]""",
+                "HomeScreen" to """[{"homeScreenId":10,"screenOwnerId":1,"homeScreenIndex":0}]""",
+                "HomeScreenIcon" to
+                    """[
+                        {"homeScreenOwnerId":10,"label":"Personal","componentName":"com.a/.A","profile":"UserHandle{0}","x":0,"y":0,"width":200,"height":200},
+                        {"homeScreenOwnerId":10,"label":"GoneWork","componentName":"com.a/.A","profile":"UserHandle{10}","x":200,"y":0,"width":200,"height":200}
+                    ]""",
+                "HomeScreenWidget" to
+                    """[{"homeScreenOwnerId":10,"label":"W","provider":"com.a/.W","profile":"UserHandle{10}","x":0,"y":200,"width":400,"height":200}]""",
+                "DrawerItem" to
+                    """[
+                        {"componentName":"com.a/.A","profile":"UserHandle{10}","hidden":true,"nickname":"WorkNick"},
+                        {"componentName":"com.b/.B","profile":"UserHandle{0}","hidden":true,"nickname":"PersNick"}
+                    ]""",
+            )
+        val octopiSerial: (Int) -> Long = { if (it == 0) 0L else -1L }
+        val (octRows, _, _) = jsonTablesToRows(tables, octopiSerial)
+        assertEquals(listOf("Personal"), octRows.map { it.title })
+        val octDrawer = jsonTablesDrawer(tables, octopiSerial)
+        assertEquals(setOf("com.b/com.b.B/0"), octDrawer.hidden)
+        assertEquals(mapOf("com.b/com.b.B/0" to "PersNick"), octDrawer.labels)
+    }
 }

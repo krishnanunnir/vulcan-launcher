@@ -160,4 +160,10 @@ class IntentUriTest {
         assertTrue(!gesture.accepts(URI_ACTION + "intent:#Intent;component=dev.vulcanlauncher/.MainActivity;end"))
         assertTrue(!gesture.accepts("uri:"))
     }
+
+    @Test
+    fun percentDecodingPreservesEmojiSurrogatePairs() {
+        val parsed = parseIntentUri("intent:#Intent;component=com.example/.A;S.msg=hi%20\uD83D\uDE00%21;end")!!
+        assertEquals("hi \uD83D\uDE00!", parsed.extras.single { it.name == "msg" }.value)
+    }
 }

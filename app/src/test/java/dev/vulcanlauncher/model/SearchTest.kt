@@ -364,4 +364,66 @@ class SearchTest {
         assertEquals(4, dev.vulcanlauncher.drawer.contactPhotoSampleSize(512, 512, 120))
         assertEquals(16, dev.vulcanlauncher.drawer.contactPhotoSampleSize(2400, 3200, 120))
     }
+
+    @Test
+    fun matchWordAcronymAvoidsExponentialBacktracking() {
+        val label = "aaaa ".repeat(16).trim()
+        val query = "a".repeat(31) + "b"
+        assertEquals(0, matchScore(label, query))
+        assertEquals(2, matchScore("alpha beta gamma", "abg"))
+        assertEquals(2, matchScore("aaaa ".repeat(16).trim(), "a".repeat(32)))
+    }
+
+    @Test
+    fun turkishLocaleKeepsAsciiSearchCommandsAndConversionsWorking() {
+        val prev = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.forLanguageTag("tr-TR"))
+            assertEquals(Command.Timer(300), command("TIMER 5m"))
+            assertEquals("5 in = 12.7 cm", convert("5 IN to cm"))
+            assertEquals("instagram cafe", searchForm("Instagram Café"))
+            assertTrue(matchScore("Instagram Café", "insta") >= 4)
+        } finally {
+            java.util.Locale.setDefault(prev)
+        }
+    }
+
+    @Test
+    fun colorQueryRejectsMalformedAlpha() {
+        assertNull(colorQuery("rgba(255, 0, 0, 1.2.3)"))
+        assertNull(colorQuery("rgba(255, 0, 0, .2.3)"))
+        assertEquals(0x80FF0000.toInt(), colorQuery("rgba(255, 0, 0, 0.5)")?.argb)
+        assertEquals(0x80FF0000.toInt(), colorQuery("rgba(255, 0, 0, .5)")?.argb)
+        assertEquals(0xFFFF0000.toInt(), colorQuery("rgb(255, 0, 0)")?.argb)
+    }
+
+    @Test
+    fun urlActionValidatesBracketedIpv6() {
+        assertNull(urlAction("url:http://[::1"))
+        assertNull(urlAction("url:http://[]"))
+        assertNull(urlAction("url:http://[::1]extra"))
+        assertNull(urlAction("url:http://[::1]:"))
+        assertEquals("http://[::1]", urlAction("url:http://[::1]"))
+        assertEquals("http://[::1]:8080/path", urlAction("url:http://[::1]:8080/path"))
+    }
+
+    @Test
+    fun primaryCollatorCloneIsSafeAcrossThreads() {
+        val errors = java.util.concurrent.ConcurrentLinkedQueue<Throwable>()
+        val threads =
+            (0 until 4).map {
+                Thread {
+                    runCatching {
+                            repeat(200) {
+                                val c = primaryCollator(java.util.Locale.ENGLISH)
+                                c.compare("alpha", "beta")
+                            }
+                        }
+                        .onFailure(errors::add)
+                }
+            }
+        threads.forEach(Thread::start)
+        threads.forEach(Thread::join)
+        assertTrue("Unexpected collator errors: $errors", errors.isEmpty())
+    }
 }

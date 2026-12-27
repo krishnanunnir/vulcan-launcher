@@ -46,6 +46,15 @@ data class JsonTables(
 )
 
 /**
+ * Resolves an Octopi `profile` string (e.g. `"UserHandle{10}"`) to a local serial, or null when that profile is gone.
+ */
+private fun resolveOctopiUser(profile: String, serialOf: (Int) -> Long): Long? {
+    if (profile.isBlank()) return 0L
+    val id = Regex("\\d+").find(profile)?.value?.toIntOrNull() ?: return 0L
+    return serialOf(id).takeIf { it >= 0L }
+}
+
+/**
  * Rows, page order and Vulcan settings (gestures too) from the JSON tables [tables] (by name, without ".txt").
  * [serialOf] maps a user id to this phone's user serial. Throws when there's no screen to read.
  */
@@ -94,9 +103,9 @@ fun jsonTablesToRows(tables: Map<String, String>, serialOf: (Int) -> Long): Json
             ) ?: 0.0
     val x0 = origin("x", cellW)
     val y0 = origin("y", cellH)
-    fun user(o: JSONObject) =
-        Regex("\\d+").find(o.optString("profile"))?.value?.toIntOrNull()?.let(serialOf)?.takeIf { it >= 0 } ?: 0L
-    fun app(o: JSONObject, container: Long, screen: Long, x: Double, y: Double, rank: Int = 0): ImportRow {
+    fun user(o: JSONObject): Long? = resolveOctopiUser(o.optString("profile"), serialOf)
+    fun app(o: JSONObject, container: Long, screen: Long, x: Double, y: Double, rank: Int = 0): ImportRow? {
+        val profileSerial = user(o) ?: return null
         val component = o.optString("componentName")
         val shortcut = o.optString("shortcutID")
         val pkg = o.optString("packageName").ifEmpty { component.substringBefore('/') }
@@ -108,7 +117,7 @@ fun jsonTablesToRows(tables: Map<String, String>, serialOf: (Int) -> Long): Json
                 '/' in component -> ITEM_APP to "#Intent;component=$component;end"
                 else -> ITEM_OWN to ""
             }
-        return ImportRow(0, o.optString("label"), intent, container, screen, x, y, 1.0, 1.0, type, user(o), rank)
+        return ImportRow(0, o.optString("label"), intent, container, screen, x, y, 1.0, 1.0, type, profileSerial, rank)
     }
     val rows = ArrayList<ImportRow>()
     val real =
@@ -133,7 +142,7 @@ fun jsonTablesToRows(tables: Map<String, String>, serialOf: (Int) -> Long): Json
     for (i in icons) {
         val page = i.optLong("homeScreenOwnerId").takeIf { it in ranks } ?: continue
         val folder = if (i.isNull("homeScreenFolderOwnerId")) null else i.optLong("homeScreenFolderOwnerId")
-        rows +=
+        val row =
             if (folder != null && folder in real) {
                 app(
                     i,
@@ -146,9 +155,11 @@ fun jsonTablesToRows(tables: Map<String, String>, serialOf: (Int) -> Long): Json
             } else {
                 app(i, -100, page, cells(i.optDouble("x") - x0, cellW), cells(i.optDouble("y") - y0, cellH))
             }
+        if (row != null) rows += row
     }
     for (w in table("HomeScreenWidget")) {
         val page = w.optLong("homeScreenOwnerId").takeIf { it in ranks } ?: continue
+        val profileSerial = user(w) ?: continue
         // In a folder, a widget is in a stack, which Vulcan doesn't have.
         val stacked = !w.isNull("homeScreenFolderOwnerId") && w.optLong("homeScreenFolderOwnerId") in real
         // Octopi lets a widget run past the screen's edge; Vulcan's grid would drop it, so it is pulled back inside.
@@ -166,7 +177,7 @@ fun jsonTablesToRows(tables: Map<String, String>, serialOf: (Int) -> Long): Json
                 spanX,
                 spanY,
                 if (stacked) ITEM_OWN else ITEM_WIDGET,
-                user(w),
+                profileSerial,
                 0,
                 w.optString("provider"),
             )
@@ -185,7 +196,9 @@ fun jsonTablesToRows(tables: Map<String, String>, serialOf: (Int) -> Long): Json
                 p.optInt("panelIndex") * dockCols +
                     (if (px.isFinite() && slot.isFinite() && slot > 0.0) (px / slot).roundToInt().coerceAtLeast(0)
                     else 0)
-            rows += app(p, -101, 0, pos.toDouble(), 0.0).let { if (inFolder) it.copy(itemType = ITEM_OWN) else it }
+            app(p, -101, 0, pos.toDouble(), 0.0)?.let { row ->
+                rows += if (inFolder) row.copy(itemType = ITEM_OWN) else row
+            }
         }
     }
     val settings =
@@ -258,8 +271,7 @@ fun jsonTablesDrawer(tables: Map<String, String>, serialOf: (Int) -> Long): Impo
             (0 until minOf(a.length(), MAX_IMPORT_ROWS)).mapNotNull(a::optJSONObject)
         }
     fun key(o: JSONObject): String? {
-        val user =
-            Regex("\\d+").find(o.optString("profile"))?.value?.toIntOrNull()?.let(serialOf)?.takeIf { it >= 0 } ?: 0L
+        val user = resolveOctopiUser(o.optString("profile"), serialOf) ?: return null
         return componentKey(o.optString("componentName")) { user }
     }
     val apps = items.filter { it.optString("shortcutID").isEmpty() }

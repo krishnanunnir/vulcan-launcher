@@ -118,8 +118,17 @@ fun urlAction(code: String): String? {
     val authority = rest.substringBefore('/').substringBefore('?').substringBefore('#')
     if (authority.isEmpty() || authority.startsWith('.') || authority.endsWith('.')) return null
     val host =
-        if (authority.startsWith('[')) authority.substringBefore(']') + "]"
-        else {
+        if (authority.startsWith('[')) {
+            val close = authority.indexOf(']')
+            if (close <= 1) return null
+            val portPart = authority.substring(close + 1)
+            if (
+                portPart.isNotEmpty() &&
+                    (!portPart.startsWith(':') || portPart.length == 1 || !portPart.substring(1).all(Char::isDigit))
+            )
+                return null
+            authority.substring(0, close + 1)
+        } else {
             val colon = authority.indexOf(':')
             if (colon >= 0) {
                 val port = authority.substring(colon + 1)
@@ -381,7 +390,8 @@ private fun localeSort(locale: Locale): LocaleSort =
         LocaleSort(c, firstLetterScript(locale.getDisplayLanguage(locale)))
     }
 
-internal fun primaryCollator(locale: Locale): Collator = localeSort(locale).collator.clone() as Collator
+internal fun primaryCollator(locale: Locale): Collator =
+    localeSort(locale).collator.let { c -> synchronized(c) { c.clone() as Collator } }
 
 internal fun ownScript(locale: Locale): Character.UnicodeScript? = localeSort(locale).ownScript
 

@@ -1040,6 +1040,7 @@ class Store(private val context: Context) {
             data.putData(BACKUP_FOLDER, tree?.toString())
             data.putData(BACKUP_FOLDER_NAME, name)
             data.remove(BACKUP_FOLDER_SAVED)
+            data.remove(BACKUP_FOLDER_DIGEST)
         }
     }
 
@@ -1052,13 +1053,20 @@ class Store(private val context: Context) {
      */
     fun copyAutoBackupsToFolder(): Int? =
         synchronized(FOLDER_LOCK) {
-            val started = System.currentTimeMillis()
-            val (folder, copies) =
+            val (folder, newestMtime, newestDigest, copies) =
                 synchronized(SAVED_LOCK) {
                     val folder = backupFolder ?: return 0
                     val files = autoBackups.filter { it.exists() }
-                    if (files.isEmpty() || backupFolderSaved >= files[0].lastModified()) return 0
-                    folder to files.map { it.name to it.readBytes() }
+                    if (files.isEmpty()) return 0
+                    val mtime = files.maxOf { it.lastModified() }
+                    val newestBytes = files[0].readBytes()
+                    val digest = backupBytesDigest(newestBytes)
+                    // Compare both the snapshot's own max mtime (never wall-clock `started`) and slot-0's digest so
+                    // same-second overwrites on 1 s mtime filesystems are never skipped.
+                    if (backupFolderSaved == mtime && data.getString(BACKUP_FOLDER_DIGEST, null) == digest) return 0
+                    val snapshot =
+                        listOf(files[0].name to newestBytes) + files.drop(1).map { it.name to it.readBytes() }
+                    BackupCopySnapshot(folder, mtime, digest, snapshot)
                 }
             val tree = android.net.Uri.parse(folder)
             val cr = context.contentResolver
@@ -1100,7 +1108,17 @@ class Store(private val context: Context) {
                 .onFailure { android.util.Log.w("Vulcan", "backup folder: not saved", it) }
                 .isSuccess
             // Not for a folder picked meanwhile: its copies are still to be written.
-            edit { if (backupFolder == folder) data.putString(BACKUP_FOLDER_SAVED, if (ok) "$started" else "-1") }
+            edit {
+                if (backupFolder == folder) {
+                    if (ok) {
+                        data.putString(BACKUP_FOLDER_SAVED, "$newestMtime")
+                        data.putString(BACKUP_FOLDER_DIGEST, newestDigest)
+                    } else {
+                        data.putString(BACKUP_FOLDER_SAVED, "-1")
+                        data.remove(BACKUP_FOLDER_DIGEST)
+                    }
+                }
+            }
             if (ok) copies.size else null
         }
 
@@ -1404,9 +1422,20 @@ val BACKUP_HOW_TO =
 const val BACKUP_FOLDER = "backupFolder"
 const val BACKUP_FOLDER_NAME = "backupFolderName"
 const val BACKUP_FOLDER_SAVED = "backupFolderSaved"
+const val BACKUP_FOLDER_DIGEST = "backupFolderDigest"
 
 /** data keys of the folder the automatic backups also go to: access this phone was given, so never in a backup. */
-val BACKUP_FOLDER_KEYS = setOf(BACKUP_FOLDER, BACKUP_FOLDER_NAME, BACKUP_FOLDER_SAVED)
+val BACKUP_FOLDER_KEYS = setOf(BACKUP_FOLDER, BACKUP_FOLDER_NAME, BACKUP_FOLDER_SAVED, BACKUP_FOLDER_DIGEST)
+
+private data class BackupCopySnapshot(
+    val folder: String,
+    val newestMtime: Long,
+    val newestDigest: String,
+    val copies: List<Pair<String, ByteArray>>,
+)
+
+private fun backupBytesDigest(bytes: ByteArray): String =
+    java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
 /**
  * The readable backup document. [apps]: (label, package, activity) to profile serial of each installed app. [text]

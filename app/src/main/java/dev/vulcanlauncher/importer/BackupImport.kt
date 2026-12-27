@@ -261,13 +261,16 @@ fun importToItems(
 /** A cell or span from a backup row, in whole cells: NaN (which roundToInt throws on) is -1, off the grid. */
 private fun cell(d: Double) = if (d.isNaN()) -1 else d.roundToInt()
 
+private fun codePointEntity(cp: Int?, fallback: String): String =
+    if (cp != null && Character.isValidCodePoint(cp)) String(Character.toChars(cp)) else fallback
+
 private fun unescapeXml(s: String): String =
     if ('&' !in s) s
     else
         Regex("&(?:#x([0-9a-fA-F]+)|#(\\d+)|(amp|quot|apos|lt|gt));").replace(s) { m ->
             when {
-                m.groupValues[1].isNotEmpty() -> m.groupValues[1].toIntOrNull(16)?.toChar()?.toString() ?: m.value
-                m.groupValues[2].isNotEmpty() -> m.groupValues[2].toIntOrNull()?.toChar()?.toString() ?: m.value
+                m.groupValues[1].isNotEmpty() -> codePointEntity(m.groupValues[1].toIntOrNull(16), m.value)
+                m.groupValues[2].isNotEmpty() -> codePointEntity(m.groupValues[2].toIntOrNull(), m.value)
                 else ->
                     when (m.groupValues[3]) {
                         "amp" -> "&"

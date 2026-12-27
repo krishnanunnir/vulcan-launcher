@@ -38,6 +38,36 @@ private fun <T> withDatabase(context: Context, db: ByteArray, read: (SQLiteDatab
     }
 }
 
+/** Column names present on [table] in [sql], or empty when the table does not exist. */
+private fun tableColumns(sql: SQLiteDatabase, table: String): Set<String> =
+    sql.rawQuery("PRAGMA table_info($table)", null).use { c ->
+        buildSet {
+            while (c.moveToNext()) {
+                val idx = c.getColumnIndex("name")
+                if (idx >= 0 && !c.isNull(idx)) add(c.getString(idx))
+            }
+        }
+    }
+
+private val FAVORITE_COLUMNS =
+    listOf(
+        "_id",
+        "title",
+        "intent",
+        "container",
+        "screen",
+        "cellX",
+        "cellY",
+        "spanX",
+        "spanY",
+        "itemType",
+        "profileId",
+        "rank",
+        "appWidgetProvider",
+    )
+
+private val NOVA_EXTRA_COLUMNS = listOf("_id", "novaFlags", "customIconSource", "flingUpIntent", "flingDownIntent")
+
 /** Rows of the `favorites` table in database [db] and page order by screen _id; throws when it has no such table. */
 fun readFavorites(context: Context, db: ByteArray): Pair<List<ImportRow>, Map<Long, Int>> =
     withDatabase(context, db) { sql ->
@@ -55,7 +85,9 @@ fun readFavorites(context: Context, db: ByteArray): Pair<List<ImportRow>, Map<Lo
         }
             .unlessCorrupt {}
         val rows = ArrayList<ImportRow>()
-        sql.rawQuery("SELECT * FROM favorites LIMIT $MAX_IMPORT_ROWS", null).use { c ->
+        val existingCols = tableColumns(sql, "favorites")
+        val projected = FAVORITE_COLUMNS.filter { it in existingCols }.ifEmpty { listOf("_id") }
+        sql.rawQuery("SELECT ${projected.joinToString(", ")} FROM favorites LIMIT $MAX_IMPORT_ROWS", null).use { c ->
             fun s(n: String) = c.getColumnIndex(n).let { if (it < 0 || c.isNull(it)) "" else c.getString(it) }
             fun d(n: String, def: Double = 0.0) =
                 c.getColumnIndex(n).let { if (it < 0 || c.isNull(it)) def else c.getDouble(it) }
@@ -142,10 +174,11 @@ fun novaRows(
     icon: (String) -> String,
     dockCols: Int,
     drawerFolders: Map<Long, Pair<String, List<String>>> = emptyMap(),
+    pagedDock: Boolean? = null,
 ): Pair<List<ImportRow>, Int> {
     // Nova 8's dock has pages: screen is the page and cellX the slot on it. An older one-page dock has the slot in
     // both.
-    val paged = rows.any { it.container == -101L && it.screen.toDouble() != it.cellX }
+    val paged = pagedDock ?: rows.any { it.container == -101L && it.screen.toDouble() != it.cellX }
     var left = 0
     var syntheticId = (rows.maxOfOrNull { it.id } ?: 0L) + 10_000L
     val expandedChildren = ArrayList<ImportRow>()
@@ -383,18 +416,24 @@ fun readNovaTables(context: Context, db: ByteArray): NovaTables =
             drawerGroups
                 .filter { it.type == "FOLDER_APP_GROUP" && it.flags and NOVA_AUTO_FOLDER == 0 }
                 .associate { g -> g.id to (g.title to appsByGroup[g.id].orEmpty()) }
+        val favCols = runCatching {
+            tableColumns(sql, "favorites").filter { it in NOVA_EXTRA_COLUMNS }
+        }
+            .unlessCorrupt { emptyList() }
         NovaTables(
             novaDrawer(drawerGroups, groupMembers, apps.map { it.first }),
-            rows("SELECT * FROM favorites") { c ->
-                    c.lng("_id") to
-                        NovaExtra(
-                            c.num("novaFlags"),
-                            c.str("customIconSource"),
-                            c.str("flingUpIntent"),
-                            c.str("flingDownIntent"),
-                        )
-                }
-                .toMap(),
+            if (favCols.isEmpty()) emptyMap()
+            else
+                rows("SELECT ${favCols.joinToString(", ")} FROM favorites") { c ->
+                        c.lng("_id") to
+                            NovaExtra(
+                                c.num("novaFlags"),
+                                c.str("customIconSource"),
+                                c.str("flingUpIntent"),
+                                c.str("flingDownIntent"),
+                            )
+                    }
+                    .toMap(),
             // An image too big to keep is left in the database, so it can't fill the cursor's window: only its row
             // goes.
             rows(
@@ -780,7 +819,7 @@ fun novaCells(value: String?): NovaCells? {
     val f = value?.split(':')?.takeIf { it.size >= 8 } ?: return null
     val scale = f[0].toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 } ?: return null
     return NovaCells(
-        ((scale * NOVA_ICON_DP / 4).roundToInt() * 4).coerceIn(32, 96),
+        ((scale * NOVA_ICON_DP / 4).coerceIn(0.0, 100.0).roundToInt() * 4).coerceIn(32, 96),
         f[1] == "true",
         (f[2].toDoubleOrNull()?.takeIf { it.isFinite() } ?: 13.0).roundToInt().coerceIn(8, 24),
         f[4] == "true",
@@ -876,7 +915,7 @@ fun novaLooks(values: Map<String, String>): Map<String, String> = buildMap {
         ?.takeIf { it.size >= 9 }
         ?.let { f ->
             set("folderWindow", mapOf("WINDOW" to "popup", "IMMERSIVE" to "fullscreen")[f[0]])
-            set("folderRadius", f[3].toIntOrNull()?.let { "${((it + 2) / 4 * 4).coerceIn(0, 48)}" })
+            set("folderRadius", f[3].toIntOrNull()?.let { "${((it.coerceIn(0, 48) + 2) / 4 * 4).coerceIn(0, 48)}" })
             // Nova shows the name under the icons, as Vulcan's "bottom".
             set("folderNames", mapOf("true" to "bottom", "false" to "off")[f[5]])
             // Rows shown before it scrolls. Nova's columns are a most the window shrinks from, which Vulcan's auto is;
@@ -914,7 +953,7 @@ fun novaLooks(values: Map<String, String>): Map<String, String> = buildMap {
         }
     // enabled:{corners…}:padding:behindNav.
     v("dock_background")?.let { bg ->
-        val corners = Regex("\\{(\\d+):").findAll(bg).map { it.groupValues[1].toInt() }.toList()
+        val corners = Regex("\\{(\\d+):").findAll(bg).mapNotNull { it.groupValues[1].toIntOrNull() }.toList()
         set("dockBg", if (!bg.startsWith("true")) "none" else if (corners.any { it > 0 }) "rounded" else "rect")
         if (bg.startsWith("true"))
             set("dockBehindNav", mapOf("true" to "on", "false" to "off")[bg.substringAfterLast(':')])
@@ -926,7 +965,10 @@ fun novaLooks(values: Map<String, String>): Map<String, String> = buildMap {
         mapOf("NONE" to "none", "CIRCLE" to "plain", "DOT" to "plain", "LINE" to "line")[v("desktop_scroll_indicator")],
     )
     // Nova's 2 dp steps to Vulcan's 4.
-    set("widgetRadius", v("widget_corner_radius")?.toIntOrNull()?.let { "${((it + 2) / 4 * 4).coerceIn(0, 32)}" })
+    set(
+        "widgetRadius",
+        v("widget_corner_radius")?.toIntOrNull()?.let { "${((it.coerceIn(0, 32) + 2) / 4 * 4).coerceIn(0, 32)}" },
+    )
     set(
         "orientation",
         mapOf("NOSENSOR" to "portrait", "PORTRAIT" to "portrait", "UNSPECIFIED" to "auto", "LANDSCAPE" to "landscape")[
@@ -1099,6 +1141,18 @@ object NovaFormat :
         val nova = readNovaTables(context, db)
         val dockCols = settings["dockCols"]?.toInt() ?: 5
         val dir = File(context.filesDir, IMPORTED_ICONS)
+        val isNova8 = "desktop_grid" in values || "workspace_screen_count" in values || "drawer_grid" in values
+        val pagedDock =
+            if (
+                isNova8 &&
+                    ranks.isEmpty() &&
+                    (values["dock_pages_count"]?.toIntOrNull() ?: 1) > 1 &&
+                    rows
+                        .filter { it.container == -101L }
+                        .all { it.screen >= 0L && it.cellX >= 0.0 && it.cellX < dockCols }
+            )
+                true
+            else null
         val (own, swipesLeft) =
             novaRows(
                 rows,
@@ -1107,6 +1161,7 @@ object NovaFormat :
                 { novaIcon(it, nova.icons) { png -> saveIcon(dir, png) } },
                 dockCols,
                 nova.drawerFolders,
+                pagedDock = pagedDock,
             )
         // Nova stores a setting only once it's changed: one the backup doesn't hold is Nova's default.
         val all = NOVA_DEFAULTS + values

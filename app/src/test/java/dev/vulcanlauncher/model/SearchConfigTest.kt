@@ -217,4 +217,57 @@ class SearchConfigTest {
         val on = SearchConfig(enabledOverrides = mapOf(brave.id to true))
         assertEquals("brave", parseSearchQuery("br radio", on).engine?.id)
     }
+
+    @Test
+    fun bookmarksHtmlHandlesMalformedUnclosedTagsLinearly() {
+        val malformed =
+            "<h3>Unclosed".repeat(5_000) +
+                """<a href="https://unclosed.example">Nope""".repeat(5_000) +
+                """<DL><DT><H3>Work</H3><DL><DT><A HREF="https://example.com">Ex</A></DL></DL>"""
+        val items = parseChromeBookmarksHtml(malformed, now = 100L)
+        assertEquals(listOf("https://example.com"), items.map { it.url })
+        assertEquals("Work", items.single().folder)
+
+        val unclosedThenValid = """<H3>Open<DT><A HREF="https://keep.example">Keep</A>"""
+        assertEquals(
+            listOf("https://keep.example"),
+            parseChromeBookmarksHtml(unclosedThenValid, now = 100L).map { it.url },
+        )
+    }
+
+    @Test
+    fun suffixAliasesDoNotInterceptWorldClockQueries() {
+        val cfg =
+            SearchConfig(
+                suffixAliases = true,
+                enabledOverrides = mapOf("google" to true),
+                engineAliases = mapOf("google" to listOf("time")),
+            )
+        val parsed = parseSearchQuery("london time", cfg)
+        assertEquals(null, parsed.engine)
+        assertEquals(SearchScope.ALL, parsed.scope)
+        assertEquals("london time", parsed.query)
+    }
+
+    @Test
+    fun turkishLocalePreservesAliasesTriggersAndBookmarkDedup() {
+        val prev = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.forLanguageTag("tr-TR"))
+            val cfg = SearchConfig(engineAliases = mapOf("duckduckgo" to listOf("IG")))
+            assertEquals(listOf("ig"), cfg.aliasesOf(BUILTIN_ENGINES_BY_ID.getValue("duckduckgo")))
+            val entries = listOf(NicknameEntry("pkg/cls/0", "app", "Insta", trigger = "ig"))
+            assertNotNull(matchTrigger("IG ", entries))
+            val bms =
+                bookmarksFromJson(
+                    """[{"url":"https://INSTAGRAM.com/a","title":"A"},{"url":"https://instagram.com/a","title":"B"}]""",
+                )
+            assertEquals(1, bms.size)
+            val (merged, added) = mergeBookmarks(bms, listOf(BookmarkItem("2", "C", "https://Instagram.com/a")))
+            assertEquals(1, merged.size)
+            assertEquals(0, added)
+        } finally {
+            java.util.Locale.setDefault(prev)
+        }
+    }
 }
