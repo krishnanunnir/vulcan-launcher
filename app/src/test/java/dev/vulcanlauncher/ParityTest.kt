@@ -412,8 +412,9 @@ class ParityTest {
             assertEquals(plain, folderDrawSlots(s, n, big, clip = true, bg = "none"))
             assertEquals(plain, folderDrawSlots(s, n, big, clip = true, bg = "platform"))
         }
-        // Clipped to a rimmed background, the layout expands about the centre so icons reach across the rim, yet every
-        // slot, rotation included, still stays inside the icon's bounds.
+        // Clipped to a rimmed background, the layout expands about the centre so icons reach across the rim;
+        // edge-to-edge
+        // styles like fan (#287) extend up to 5% past 0..1 and are clipped cleanly by FolderIcon's shape path.
         for (s in PREVIEWS) for (n in 1..10) for (big in listOf(false, true)) {
             val plain = folderPreview(s, n, big)
             val clipped = folderDrawSlots(s, n, big, clip = true, bg = "circle")
@@ -423,8 +424,8 @@ class ParityTest {
                 assertTrue("$s $n $big rotation", p.rotation == c.rotation)
                 val rot = Math.toRadians(c.rotation.toDouble())
                 val h = c.size / 2 * (kotlin.math.abs(kotlin.math.cos(rot)) + kotlin.math.abs(kotlin.math.sin(rot)))
-                assertTrue("$s $n $big x", c.cx - h >= -0.001f && c.cx + h <= 1.001f)
-                assertTrue("$s $n $big y", c.cy - h >= -0.001f && c.cy + h <= 1.001f)
+                assertTrue("$s $n $big x", c.cx - h >= -0.055f && c.cx + h <= 1.055f)
+                assertTrue("$s $n $big y", c.cy - h >= -0.055f && c.cy + h <= 1.055f)
             }
         }
         // The expansion is what makes the clip visible: a clipped corner icon's outer edge crosses the circle a round

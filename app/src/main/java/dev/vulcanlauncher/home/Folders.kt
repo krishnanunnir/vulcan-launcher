@@ -179,34 +179,38 @@ class FolderIcon(
         val rect = Rect(0, 0, size, size)
         val w = size.toFloat()
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        if (bg != "none") {
-            val path = Path()
-            when (bg) {
-                "circle",
-                "disc" -> path.addCircle(w / 2f, w / 2f, w / 2f, Path.Direction.CW)
-                "square" -> path.addRoundRect(RectF(rect), w / 5f, w / 5f, Path.Direction.CW)
-                "platform" -> path.addOval(RectF(0f, w * 0.7f, w, w), Path.Direction.CW)
-                else ->
-                    path.set(
-                        shapePath(
-                            bg.substringAfter(':'),
-                            if (border) Rect(rect).apply { (size / 48).let { inset(it, it) } } else rect,
-                        ),
-                    )
-            }
-            if (!border) {
-                p.style = Paint.Style.FILL
-                p.color = if (silhouetteOnly) color or 0xFF000000.toInt() else color
-                canvas.drawPath(path, p)
-                if (silhouetteOnly && bg != "platform") return
-            } else {
-                p.style = Paint.Style.STROKE
-                p.strokeWidth = w / 24f
-                p.color = color or 0xFF000000.toInt()
-                canvas.drawPath(path, p)
-            }
-        }
+        val clipPath =
+            if (bg != "none") {
+                val path = Path()
+                when (bg) {
+                    "circle",
+                    "disc" -> path.addCircle(w / 2f, w / 2f, w / 2f, Path.Direction.CW)
+                    "square" -> path.addRoundRect(RectF(rect), w / 5f, w / 5f, Path.Direction.CW)
+                    "platform" -> path.addOval(RectF(0f, w * 0.7f, w, w), Path.Direction.CW)
+                    else ->
+                        path.set(
+                            shapePath(
+                                bg.substringAfter(':'),
+                                if (border) Rect(rect).apply { (size / 48).let { inset(it, it) } } else rect,
+                            ),
+                        )
+                }
+                if (!border) {
+                    p.style = Paint.Style.FILL
+                    p.color = if (silhouetteOnly) color or 0xFF000000.toInt() else color
+                    canvas.drawPath(path, p)
+                    if (silhouetteOnly && bg != "platform") return
+                } else {
+                    p.style = Paint.Style.STROKE
+                    p.strokeWidth = w / 24f
+                    p.color = color or 0xFF000000.toInt()
+                    canvas.drawPath(path, p)
+                }
+                if (clip && bg != "platform") path else null
+            } else null
         val bmpPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+        canvas.save()
+        if (clipPath != null) canvas.clipPath(clipPath)
         for (i in slots.indices.reversed()) {
             val s = slots[i]
             val half = s.size * w / 2f
@@ -237,6 +241,7 @@ class FolderIcon(
                 canvas.restore()
             }
         }
+        canvas.restore()
     }
 
     override fun onBoundsChange(bounds: Rect) {
