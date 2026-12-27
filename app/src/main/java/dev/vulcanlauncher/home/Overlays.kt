@@ -16,6 +16,7 @@ enum class OverlayKind(val darkScrim: Boolean = false) {
     OVERVIEW(darkScrim = true),
     RESIZE,
     NOW,
+    PIE,
     MENU,
 }
 
