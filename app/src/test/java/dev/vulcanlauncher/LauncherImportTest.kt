@@ -31,6 +31,7 @@ import dev.vulcanlauncher.importer.lawnchairFolders
 import dev.vulcanlauncher.importer.lawnchairIcons
 import dev.vulcanlauncher.importer.lawnchairNames
 import dev.vulcanlauncher.importer.lawnchairOwn
+import dev.vulcanlauncher.importer.mergeImportedCustoms
 import dev.vulcanlauncher.importer.novaAction
 import dev.vulcanlauncher.importer.novaCells
 import dev.vulcanlauncher.importer.novaCustomShape
@@ -59,6 +60,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -625,6 +627,29 @@ class LauncherImportTest {
     }
 
     @Test
+    fun importedDrawerIconsJoinTheAppWideCustomMap() {
+        // A drawer custom icon comes over in Vulcan's app-wide `custom` map, so home items the backup gave no icon of
+        // their own show it too, as a drawer icon edit does natively (#273); an item with its own icon keeps it. The
+        // merge keeps each app's other stored field and never mutates the map it is given.
+        val customs = JSONObject().put("a/A/0", JSONObject().put("label", "Mail").put("icon", "pack:p.q:old"))
+        val merged = mergeImportedCustoms(customs, mapOf("a/A/0" to "Post"), mapOf("b/B/0" to "uri:file:///x.png"))
+        // The imported name replaces the stored one but keeps the stored icon.
+        assertEquals("Post", merged.getJSONObject("a/A/0").getString("label"))
+        assertEquals("pack:p.q:old", merged.getJSONObject("a/A/0").getString("icon"))
+        // The imported icon starts a new entry with the other field empty.
+        assertEquals("uri:file:///x.png", merged.getJSONObject("b/B/0").getString("icon"))
+        assertEquals("", merged.getJSONObject("b/B/0").optString("label"))
+        // An imported icon keeps a stored name.
+        val reiconed = mergeImportedCustoms(customs, emptyMap(), mapOf("a/A/0" to "pack:p.q:new"))
+        assertEquals("Mail", reiconed.getJSONObject("a/A/0").getString("label"))
+        assertEquals("pack:p.q:new", reiconed.getJSONObject("a/A/0").getString("icon"))
+        // The given map is not mutated, and unrelated apps are untouched.
+        assertEquals("Mail", customs.getJSONObject("a/A/0").getString("label"))
+        assertFalse(customs.has("b/B/0"))
+        assertEquals(1, mergeImportedCustoms(customs, emptyMap(), emptyMap()).length())
+    }
+
+    @Test
     fun pagesPastWhatVulcanHasAreCountedNotHidden() {
         // 12 home pages (Vulcan has MAX_PAGES), and a dock of 4 with a fifth icon Lawnchair hides.
         val home = (0L until 12L).map { novaRow(it + 1, "x", app("com.a/.A"), -100, it, 0.0) }
@@ -1141,7 +1166,7 @@ class LauncherImportTest {
                 "dockAfterLaunch" to "stay",
                 "dragZoom" to "off",
                 "drawerInfinite" to "off",
-                "showKeyboard" to "on",
+                "showKeyboard" to "off",
                 "frequent" to "shortcuts", // the apps row and its suggested shortcuts
                 "fastScroll" to "on",
                 "rememberPosition" to "off",

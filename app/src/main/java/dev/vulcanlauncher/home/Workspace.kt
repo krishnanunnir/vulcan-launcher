@@ -68,6 +68,24 @@ fun unwrap(x: Int, to: Int, n: Int, w: Int): Int {
 }
 
 /**
+ * Whether a page keeps a hardware layer mid-swipe (#279). A page enters the layer set inside [enterAt] page widths of
+ * the screen and leaves only past [exitAt], so a page crossing the boundary mid-gesture doesn't destroy and recreate
+ * its GPU offscreen buffer every frame — each `setLayerType` toggle reallocates a full-screen RenderTarget and
+ * flickers. [wasActive] is the page's previous state, giving the hysteresis band between [enterAt] and [exitAt].
+ */
+fun pageLayerActive(
+    useLayer: Boolean,
+    offset: Float,
+    wasActive: Boolean,
+    enterAt: Float = 1f,
+    exitAt: Float = 1.5f,
+): Boolean {
+    if (!useLayer) return false
+    val a = abs(offset)
+    return if (wasActive) a < exitAt else a < enterAt
+}
+
+/**
  * Launcher3's page-snap duration (ms) for [dist] px on [width]-px pages: 750 ms after a slow release, else timed from
  * the release [velocity] (px/s, at least [minSnapV]) over a distance eased toward half a page.
  */
@@ -302,7 +320,10 @@ class Workspace(context: Context) : ViewGroup(context) {
             applyTransform(if (gap > 0f) IDENTITY_TRANSFORM else pageTransform(effect, o))
             if (gap > 0f) translationX = gap * o.coerceIn(-1f, 1f)
             if (shift != 0) translationX += shift
-            val type = if (useLayer && abs(o) < 1f) LAYER_TYPE_HARDWARE else LAYER_TYPE_NONE
+            // Hysteresis on the layer band (#279): a page crossing |o| = 1 mid-swipe kept toggling its hardware
+            // layer, and each toggle reallocated a full-screen GPU buffer — the flicker.
+            val active = pageLayerActive(useLayer, o, layerType == LAYER_TYPE_HARDWARE)
+            val type = if (active) LAYER_TYPE_HARDWARE else LAYER_TYPE_NONE
             if (layerType != type) setLayerType(type, null)
         }
         onScroll(l / width.toFloat())

@@ -373,6 +373,7 @@
     <string name="action_lock">Screen lock</string>
     <string name="action_power">Power menu</string>
     <string name="action_settings">Launcher settings</string>
+    <string name="action_homemenu">Home screen menu</string>
     <string name="action_widgets">Add widget</string>
     <string name="action_wallpaper">Wallpaper</string>
     <string name="gesture_swipeup">Swipe up</string>
@@ -527,6 +528,7 @@
     <string name="icon_default_option">Default icon</string>
     <string name="icon_first_app">First app\'s icon</string>
     <string name="icon_from_pack">From %1$s</string>
+    <string name="icon_pack_matches">Matching pack icons</string>
     <string name="icon_from_gallery">Image from gallery</string>
     <string name="icon_from_app">Another app\'s icon</string>
     <string name="icon">Icon</string>

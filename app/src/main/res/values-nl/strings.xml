@@ -370,6 +370,7 @@
     <string name="action_lock">Schermvergrendeling</string>
     <string name="action_power">Vermogensmenu</string>
     <string name="action_settings">Launcher-instellingen</string>
+    <string name="action_homemenu">Startschermmenu</string>
     <string name="action_widgets">Widget toevoegen</string>
     <string name="action_wallpaper">Achtergrond</string>
     <string name="gesture_swipeup">Veeg omhoog</string>
@@ -524,6 +525,7 @@
     <string name="icon_default_option">Standaardicoon</string>
     <string name="icon_first_app">Het icoon van de eerste app</string>
     <string name="icon_from_pack">Vanaf %1$s</string>
+    <string name="icon_pack_matches">Overeenkomende pakketpictogrammen</string>
     <string name="icon_from_gallery">Afbeelding uit galerij</string>
     <string name="icon_from_app">Het icoon van een andere app</string>
     <string name="icon">Icon</string>

@@ -366,6 +366,7 @@
     <string name="action_lock">Bloquear la pantalla</string>
     <string name="action_power">Menú de encendido</string>
     <string name="action_settings">Ajustes del launcher</string>
+    <string name="action_homemenu">Menú de la pantalla de inicio</string>
     <string name="action_widgets">Añadir widget</string>
     <string name="action_wallpaper">Fondo de pantalla</string>
     <string name="gesture_swipeup">Deslizar hacia arriba</string>
@@ -520,6 +521,7 @@
     <string name="icon_default_option">Icono predeterminado</string>
     <string name="icon_first_app">Icono de la primera aplicación</string>
     <string name="icon_from_pack">De %1$s</string>
+    <string name="icon_pack_matches">Iconos del paquete coincidentes</string>
     <string name="icon_from_gallery">Imagen de la galería</string>
     <string name="icon_from_app">Icono de otra aplicación</string>
     <string name="icon">Icono</string>

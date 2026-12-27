@@ -29,6 +29,7 @@ import dev.vulcanlauncher.home.resolveFolderIconTint
 import dev.vulcanlauncher.icons.BadgeStyle
 import dev.vulcanlauncher.icons.IconStyle
 import dev.vulcanlauncher.icons.IconView
+import dev.vulcanlauncher.model.ALL_AT
 import dev.vulcanlauncher.model.ALL_COLOR
 import dev.vulcanlauncher.model.ALL_HIDDEN
 import dev.vulcanlauncher.model.ALL_NAME
@@ -50,6 +51,8 @@ import dev.vulcanlauncher.model.Surface
 import dev.vulcanlauncher.model.TABS_GROUP
 import dev.vulcanlauncher.model.WORK_AT
 import dev.vulcanlauncher.model.WORK_HIDDEN
+import dev.vulcanlauncher.model.allAt
+import dev.vulcanlauncher.model.allAtAfter
 import dev.vulcanlauncher.model.allTabColor
 import dev.vulcanlauncher.model.allTabName
 import dev.vulcanlauncher.model.arranged
@@ -73,6 +76,7 @@ import dev.vulcanlauncher.model.setDrawerSort
 import dev.vulcanlauncher.model.setFolderPlace
 import dev.vulcanlauncher.model.smartCategory
 import dev.vulcanlauncher.model.smartGroups
+import dev.vulcanlauncher.model.sortGroupApps
 import dev.vulcanlauncher.model.tabsInOrder
 import dev.vulcanlauncher.model.workAt
 import dev.vulcanlauncher.model.workAtAfter
@@ -447,14 +451,19 @@ fun VulcanActivity.hideAppsMenu() =
 fun VulcanActivity.saveGroups(saved: List<Group>, renamed: Pair<String, String>? = null) {
     val groups = normalizeFolderTabs(tabsInOrder(saved, renamed), renamed)
     fun tabs(l: List<Group>) = l.filter { it.type == GroupType.TAB }.map { it.name }
+    val oldTabs = tabs(store.groups())
+    val newTabs = tabs(groups)
     val at = store.data.workAt()
-    val newAt = workAtAfter(tabs(store.groups()), tabs(groups), at)
+    val newAt = workAtAfter(oldTabs, newTabs, at)
+    val allAt = store.data.allAt()
+    val newAllAt = allAtAfter(oldTabs, newTabs, allAt, at)
     val order = store.strings("drawerOrder").toList()
     val newOrder = foldersInOrder(order, groups, renamed)
     store.edit {
         data
             .putString("groups", groupsToJson(groups))
             .apply { if (newAt != at) putInt(WORK_AT, newAt) }
+            .apply { if (newAllAt != allAt) putInt(ALL_AT, newAllAt) }
             .apply { if (newOrder != order) putString("drawerOrder", org.json.JSONArray(newOrder).toString()) }
             .apply { if (groups.none { it.type == GroupType.TAB && !it.hidden }) remove(ALL_HIDDEN) }
     }
@@ -695,14 +704,20 @@ fun SettingsActivity.tabsLink(): View {
     val hasVisibleTab = tabs.any { !it.hidden }
     val allShown = !store.data.getBoolean(ALL_HIDDEN, false) || !hasVisibleTab
     val hasWork = home.repo.apps.values.any { home.repo.spaces.isWork(it) } && workTabShown()
-    val names =
-        listOfNotNull(
-            allTabName().takeIf { allShown },
-            getString(R.string.tab_private).takeIf { home.repo.spaces.privateUser != null },
-        ) +
-            withWorkSlot(tabs.map { it.name }, store.data.workAt())
-                .filter { if (it == WORK_SLOT) hasWork else tabs.none { t -> t.name == it && t.hidden } }
-                .map { if (it == WORK_SLOT) getString(R.string.tab_work) else it }
+    val hasPrivate = home.repo.spaces.privateUser != null
+    val ordered =
+        withBuiltInTabs(tabs.map { it.name }, store.data.allAt(), store.data.workAt()).flatMap { slot ->
+            when (slot) {
+                ALL_SLOT ->
+                    listOfNotNull(
+                        allTabName().takeIf { allShown },
+                        getString(R.string.tab_private).takeIf { allShown && hasPrivate },
+                    )
+                WORK_SLOT -> listOfNotNull(getString(R.string.tab_work).takeIf { hasWork })
+                else -> listOfNotNull(slot.takeIf { tabs.none { t -> t.name == it && t.hidden } })
+            }
+        }
+    val names = ordered + listOfNotNull(getString(R.string.tab_private).takeIf { !allShown && hasPrivate })
     val summary =
         if (names.size <= 3) names.joinToString()
         else getString(R.string.names_and_more, names.take(3).joinToString(), names.size - 3)
@@ -846,15 +861,21 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
     fun choice(key: String) = LOOKS.first { it.key == key }
 
     // The bar as the drawer will show it, selected tab first.
+    val allAt = store.data.allAt()
     val workAt = store.data.workAt()
-    val shownNames =
-        listOfNotNull(
-            allTabName().takeIf { allShown },
-            getString(R.string.tab_private).takeIf { home.repo.spaces.privateUser != null },
-        ) +
-            withWorkSlot(tabs.map { it.name }, workAt)
-                .filter { if (it == WORK_SLOT) hasWork && workShown else tabs.none { t -> t.name == it && t.hidden } }
-                .map { if (it == WORK_SLOT) getString(R.string.tab_work) else it }
+    val hasPrivate = home.repo.spaces.privateUser != null
+    val shownEntries =
+        withBuiltInTabs(tabs.map { it.name }, allAt, workAt).flatMap { slot ->
+            when (slot) {
+                ALL_SLOT ->
+                    listOfNotNull(
+                        ("" to allTabName()).takeIf { allShown },
+                        ("private" to getString(R.string.tab_private)).takeIf { allShown && hasPrivate },
+                    )
+                WORK_SLOT -> listOfNotNull(("work" to getString(R.string.tab_work)).takeIf { hasWork && workShown })
+                else -> listOfNotNull((slot to slot).takeIf { tabs.none { t -> t.name == slot && t.hidden } })
+            }
+        } + listOfNotNull(("private" to getString(R.string.tab_private)).takeIf { !allShown && hasPrivate })
     val bar =
         DrawerTabs(
                 this,
@@ -870,10 +891,18 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
                 background = rounded(m3.surface, 12 * dp)
                 val p = (8 * dp).toInt()
                 setPadding(p, p, p, p)
-                // All apps' own colour when it leads; any other first tab shows the theme's fill, as before.
-                val own = allTabColor()?.takeIf { allShown }?.let { runCatching { Color.parseColor(it) }.getOrNull() }
+                val firstKey = shownEntries.firstOrNull()?.first
+                val ownHex =
+                    when (firstKey) {
+                        "" -> allTabColor()
+                        null,
+                        "work",
+                        "private" -> null
+                        else -> tabs.firstOrNull { it.name == firstKey }?.color
+                    }
+                val own = ownHex?.let { runCatching { Color.parseColor(it) }.getOrNull() }
                 val fill = own ?: drawerTabFill()
-                shownNames.forEachIndexed { i, n ->
+                shownEntries.forEachIndexed { i, (_, n) ->
                     val on = i == 0
                     val ink = if (underline) m3.onSurface else onColor(fill)
                     addView(
@@ -1017,28 +1046,43 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
             }
             .also { swipeToDelete(it) { deleteGroup(g) } }
     }
-    // Work moves among your tabs like one of them: its place is how many of them come before it (WORK_AT).
+    // All apps and Work move among your tabs like any other tab: whichever sits first opens by default (#261).
+    val tabRowByName = tabs.map { it.name }.zip(tabRows).toMap()
     val movable =
-        if (workRow == null) tabRows else tabRows.toMutableList().apply { add(workAt.coerceIn(0, size), workRow) }
+        withBuiltInTabs(tabs.map { it.name }, allAt, workAt).mapNotNull { slot ->
+            when (slot) {
+                ALL_SLOT -> allRow
+                WORK_SLOT -> workRow
+                else -> tabRowByName[slot]
+            }
+        }
     val reorder =
         Reorder(this, movable) { from, to ->
             val now = store.groups()
-            if (workRow == null) saveGroups(reorderGroups(now, GroupType.TAB, from, to))
-            else
-                moveWithWork(now.filter { it.type == GroupType.TAB }.map { it.name }, workAt, from, to).let {
-                    (order, at) ->
-                    store.edit { data.putInt(WORK_AT, at) }
+            moveBuiltInTabs(
+                    now.filter { it.type == GroupType.TAB }.map { it.name },
+                    allAt,
+                    workAt,
+                    workRow != null,
+                    from,
+                    to,
+                )
+                .let { (order, nextAllAt, nextWorkAt) ->
+                    store.edit {
+                        data.putInt(ALL_AT, nextAllAt)
+                        if (workRow != null) data.putInt(WORK_AT, nextWorkAt)
+                    }
                     saveGroups(withTabOrder(now, order))
                 }
         }
     if (movable.size > 1) movable.forEach { (it as LinearLayout).addView(reorder.handle(it)) }
     val newTab = listItem(symbol("add", m3.primary), getString(R.string.new_tab)) { newGroup(GroupType.TAB) }
-    // Private Space is the system's: always right after All apps, as the preview shows, and not hidden from here.
+    // Private Space is the system's: kept fixed outside the draggable list and not hidden from here.
     val privateRow =
         if (home.repo.spaces.privateUser != null)
             listItem(null, getString(R.string.tab_private), getString(R.string.tab_private_fixed), onClick = null)
         else null
-    panel(list, getString(R.string.tabs_in_bar), listOfNotNull(allRow, privateRow) + movable + newTab)
+    panel(list, getString(R.string.tabs_in_bar), movable + listOfNotNull(privateRow) + newTab)
     if (tabs.isNotEmpty())
         list.addView(
             text(getString(R.string.tabs_hint), 13f, m3.onSurfaceVariant).apply {
@@ -1149,7 +1193,8 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
     }
     val reorder =
         Reorder(this, rows) { from, to -> saveGroups(reorderGroups(store.groups(), GroupType.FOLDER, from, to)) }
-    if (rows.size > 1) rows.forEach { (it as LinearLayout).addView(reorder.handle(it)) }
+    if (rows.size > 1 && looks.drawerOrdering().sort == dev.vulcanlauncher.model.DrawerSort.MANUAL)
+        rows.forEach { (it as LinearLayout).addView(reorder.handle(it)) }
     // Two ways to add, side by side.
     fun add(icon: String, label: Int, onClick: () -> Unit) =
         text(getString(label), 14f, m3.primary, medium = true).apply {
@@ -1278,6 +1323,16 @@ private fun VulcanActivity.chooseApps(
     }
 }
 
+/** Sorts a drawer folder's apps A–Z by their current labels and saves the updated groups (#269). */
+fun VulcanActivity.sortDrawerFolder(g: Group) {
+    val groups = store.groups()
+    val cur = groups.firstOrNull { it.name == g.name && it.type == GroupType.FOLDER } ?: return
+    val sorted = sortGroupApps(cur, labelOf = { k -> home.repo.app(k)?.let(home.repo::label) })
+    if (sorted.apps != cur.apps) {
+        saveGroups(groups.map { if (it.name == cur.name && it.type == GroupType.FOLDER) sorted else it })
+    }
+}
+
 /**
  * A tab's or folder's sheet: its name (saved when the sheet closes), its apps, a tab's order and colour, turning it
  * into the other kind, and Delete beside Done.
@@ -1353,6 +1408,15 @@ fun VulcanActivity.editGroup(g: Group) {
             }
         },
     )
+    if (g.type == GroupType.FOLDER && g.apps.size > 1) {
+        rows.addView(
+            listItem(symbol("sort"), getString(R.string.folder_sort)) {
+                d.dismiss()
+                keep()
+                current()?.let(::sortDrawerFolder)
+            },
+        )
+    }
     if (g.type == GroupType.FOLDER) {
         val allGroups = store.groups()
         val hasWork = home.repo.apps.values.any { home.repo.spaces.isWork(it) } && workTabShown()

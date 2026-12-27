@@ -375,7 +375,15 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
 
         // 2. Contextual notification access banner (only when badges are ON and permission is not yet granted)
         bannerHolder.removeAllViews()
-        val needsPerm = enabled && !hasNotificationAccess()
+        val granted = hasNotificationAccess()
+        if (enabled && granted && BadgeService.instance == null) {
+            runCatching {
+                android.service.notification.NotificationListenerService.requestRebind(
+                    ComponentName(this, BadgeService::class.java),
+                )
+            }
+        }
+        val needsPerm = enabled && !granted
         bannerHolder.visibility = if (needsPerm) View.VISIBLE else View.GONE
         if (needsPerm) {
             val allowBtn =

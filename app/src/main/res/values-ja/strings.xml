@@ -371,6 +371,7 @@
     <string name="action_lock">画面ロック</string>
     <string name="action_power">電源メニュー</string>
     <string name="action_settings">ランチャー設定</string>
+    <string name="action_homemenu">ホーム画面メニュー</string>
     <string name="action_widgets">ウィジェットを追加</string>
     <string name="action_wallpaper">壁紙</string>
     <string name="gesture_swipeup">上にスワイプ</string>
@@ -525,6 +526,7 @@
     <string name="icon_default_option">デフォルトのアイコン</string>
     <string name="icon_first_app">先頭のアプリのアイコン</string>
     <string name="icon_from_pack">%1$sから</string>
+    <string name="icon_pack_matches">一致するパックのアイコン</string>
     <string name="icon_from_gallery">ギャラリーの画像</string>
     <string name="icon_from_app">別のアプリのアイコン</string>
     <string name="icon">アイコン</string>

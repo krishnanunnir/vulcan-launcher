@@ -39,6 +39,7 @@ import dev.vulcanlauncher.settings.appSwitches
 import dev.vulcanlauncher.settings.askName
 import dev.vulcanlauncher.settings.moveItem
 import dev.vulcanlauncher.ui.Palette
+import dev.vulcanlauncher.ui.colorKey
 import dev.vulcanlauncher.ui.holdBuzz
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.onHold
@@ -268,6 +269,21 @@ class NowAhead(private val a: MainActivity) {
             ?.takeIf { nowStillFresh(it.first, it.second, android.os.SystemClock.uptimeMillis(), a.repo.version) }
             ?.third
             .also { ready = null }
+}
+
+/**
+ * Resolves the Now page's background fill (#168). An explicit `#AARRGGBB` custom Now colour keeps its alpha so the
+ * wallpaper can show behind the cards; an opaque `#RRGGBB` or theme default stays 96% opaque (`0xF5`).
+ */
+fun resolveNowBackground(rawHex: String?, themeSurface: Int, parse: (String) -> Int?): Int {
+    val trimmed = rawHex?.trim().orEmpty()
+    if (trimmed.isNotEmpty()) {
+        val parsed = parse(trimmed)
+        if (parsed != null) {
+            return if (trimmed.removePrefix("#").length == 8) parsed else (parsed and 0xFFFFFF) or 0xF5000000.toInt()
+        }
+    }
+    return (themeSurface and 0xFFFFFF) or 0xF5000000.toInt()
 }
 
 fun MainActivity.showNow(slide: Boolean = true) {
@@ -953,10 +969,13 @@ private fun MainActivity.buildNow(): NowPanel {
     }
 
     val builtMediaKey = activeNowMediaKey()
+    val nowBg =
+        resolveNowBackground(looks.raw(colorKey("now", darkPanels)), m3.surface) {
+            runCatching { android.graphics.Color.parseColor(it) }.getOrNull()
+        }
     return NowPanel(this, m3).apply {
         mediaKey = builtMediaKey
-        // Nearly opaque: home's icons showing through made the cards hard to read.
-        setBackgroundColor(m3.surface and 0xFFFFFF or 0xF5000000.toInt())
+        setBackgroundColor(nowBg)
         isClickable = true
         // Clipped below the status bar, so the big clock doesn't scroll up under its icons.
         val scroller =
@@ -1105,7 +1124,7 @@ fun MainActivity.pullNow(px: Float, vx: Float, end: Boolean): Boolean {
             }
     val w = maxOf(1, root.width).toFloat()
     val fling = 500 * dp
-    if (!end) panel.progress = minOf(1f, px / w) else panel.settle(vx > fling || vx > -fling && px > w / 4)
+    if (!end) panel.dragTo(minOf(1f, px / w)) else panel.settle(vx > fling || vx > -fling && px > w / 4)
     return true
 }
 
@@ -1123,6 +1142,16 @@ class NowPanel(private val a: MainActivity, val m3: Palette) : FrameLayout(a) {
 
     val isClosing
         get() = anim != null && !settlingOpen
+
+    /** Cancels any active open/close animation and moves directly to [p] while a finger drags the panel (#299). */
+    fun dragTo(p: Float) {
+        if (anim != null) {
+            anim?.cancel()
+            anim = null
+            settlingOpen = false
+        }
+        progress = p
+    }
 
     /** 0: off to the left, 1: open. Home sinks back, shifts a little right and fades out with it while attached. */
     var progress = 1f

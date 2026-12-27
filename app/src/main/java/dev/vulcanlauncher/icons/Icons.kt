@@ -806,6 +806,26 @@ fun readAlloyMappings(json: String): Pair<Map<String, String>, Map<String, Strin
 }
 
 /**
+ * Resolves an app's default drawable name inside a pack: dynamic calendar (if [exists]), exact component, or package.
+ */
+internal fun matchPackDrawable(
+    map: Map<String, String>,
+    calendars: Map<String, String>,
+    fallback: Map<String, String>,
+    pkg: String,
+    cls: String,
+    dayOfMonth: Int,
+    exists: (String) -> Boolean = { true },
+): String? {
+    val key = "$pkg/$cls"
+    calendars[key]?.let { prefix ->
+        val dated = "$prefix$dayOfMonth"
+        if (exists(dated)) return dated
+    }
+    return map[key] ?: fallback[pkg]
+}
+
+/**
  * Installed icon packs (ADW, Nova, GO and Apex theme intent actions, plus Alloy's live provider) as package → label.
  */
 fun iconPacks(context: Context): List<Pair<String, String>> {
@@ -852,6 +872,16 @@ class IconPack(
             for ((comp, name) in map) out.putIfAbsent(comp.substringBefore('/'), name)
         }
     }
+
+    /** The pack's default mapped drawable name for [pkg]/[cls], or null when this pack has no entry for it (#275). */
+    fun matchDrawable(
+        pkg: String,
+        cls: String,
+        dayOfMonth: Int = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH),
+    ): String? =
+        matchPackDrawable(map, calendars, packageFallback, pkg, cls, dayOfMonth) { name ->
+            loader != null || res.getIdentifier(name, "drawable", this.pkg) != 0
+        }
 
     fun drawable(name: String): Drawable? {
         if (loader != null) return loader.invoke(name)

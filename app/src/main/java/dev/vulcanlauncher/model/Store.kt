@@ -1397,7 +1397,7 @@ val DATA_FLAGS =
 const val DEFAULT_DOCK_PAGE = "defaultDockPage"
 
 /** data keys read with getInt, which throws on text too. */
-val DATA_INTS = setOf(WORK_AT, "searchWidgetId", DEFAULT_DOCK_PAGE)
+val DATA_INTS = setOf(WORK_AT, ALL_AT, "searchWidgetId", DEFAULT_DOCK_PAGE)
 
 /**
  * Value [v] of data key [key], as stored or as a backup has it (always text), in the type its reader takes: a flag

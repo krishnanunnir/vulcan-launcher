@@ -55,13 +55,49 @@ fun reorderGroups(groups: List<Group>, type: GroupType, from: Int, to: Int): Lis
 /** Stands for the Work profile tab among the user's tab names; no typed name can be this. */
 const val WORK_SLOT = "\u0000work"
 
+/** Stands for the All apps tab among the user's tab names; no typed name can be this (#261). */
+const val ALL_SLOT = "\u0000all"
+
 /** The tab names in bar order, with the Work profile tab after the first [workAt] of [tabs]. */
 fun withWorkSlot(tabs: List<String>, workAt: Int): List<String> =
     tabs.toMutableList().apply { add(workAt.coerceIn(0, size), WORK_SLOT) }
 
+/** The tab names in bar order, with Work at [workAt] and All apps at [allAt] (#261). */
+fun withBuiltInTabs(tabs: List<String>, allAt: Int, workAt: Int): List<String> =
+    withWorkSlot(tabs, workAt).toMutableList().apply { add(allAt.coerceIn(0, size), ALL_SLOT) }
+
 /** Row [from] of [withWorkSlot] dragged to [to]: the tabs' new order and how many now come before Work. */
 fun moveWithWork(tabs: List<String>, workAt: Int, from: Int, to: Int): Pair<List<String>, Int> =
     moveItem(withWorkSlot(tabs, workAt), from, to).let { m -> m.filter { it != WORK_SLOT } to m.indexOf(WORK_SLOT) }
+
+/**
+ * Row [from] dragged to [to] in the Settings Tabs list (which holds All apps, Work when [hasWork], and user [tabs]).
+ * Returns the new user tab order, [allAt], and [workAt] (#261).
+ */
+fun moveBuiltInTabs(
+    tabs: List<String>,
+    allAt: Int,
+    workAt: Int,
+    hasWork: Boolean,
+    from: Int,
+    to: Int,
+): Triple<List<String>, Int, Int> {
+    val full = withBuiltInTabs(tabs, allAt, workAt)
+    if (hasWork) {
+        val moved = moveItem(full, from, to)
+        val newTabs = moved.filter { it != ALL_SLOT && it != WORK_SLOT }
+        val newWorkAt = moved.filter { it != ALL_SLOT }.indexOf(WORK_SLOT)
+        val newAllAt = moved.indexOf(ALL_SLOT)
+        return Triple(newTabs, newAllAt, newWorkAt)
+    }
+    val shown = full.filter { it != WORK_SLOT }
+    val movedShown = moveItem(shown, from, to)
+    val newTabs = movedShown.filter { it != ALL_SLOT }
+    val newWorkAt = workAt.coerceIn(0, newTabs.size)
+    val posAll = movedShown.indexOf(ALL_SLOT)
+    val newAllAt = if (posAll == 0) 0 else posAll + if (newWorkAt <= posAll) 1 else 0
+    return Triple(newTabs, newAllAt, newWorkAt)
+}
 
 /** [groups] with their tabs put in [order] (tab names); folders keep their places. */
 fun withTabOrder(groups: List<Group>, order: List<String>): List<Group> {

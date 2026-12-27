@@ -36,6 +36,7 @@ import dev.vulcanlauncher.importer.MAX_BACKUP_BYTES
 import dev.vulcanlauncher.importer.RESTORING_WIDGETS
 import dev.vulcanlauncher.importer.SKIPPED_WIDGETS
 import dev.vulcanlauncher.importer.isJsonText
+import dev.vulcanlauncher.importer.mergeImportedCustoms
 import dev.vulcanlauncher.importer.readAtMost
 import dev.vulcanlauncher.model.BADGES
 import dev.vulcanlauncher.model.Choice
@@ -51,7 +52,6 @@ import dev.vulcanlauncher.model.GESTURE_KEYS
 import dev.vulcanlauncher.model.GROUP_TITLES
 import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.HOME
-import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.LOOK
 import dev.vulcanlauncher.model.LOOKS
 import dev.vulcanlauncher.model.LOOKS_BY_KEY
@@ -149,7 +149,6 @@ import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tonalButton
 import kotlin.math.roundToInt
 import org.json.JSONArray
-import org.json.JSONObject
 
 // Settings: a screen of its own (SettingsActivity), as Launcher3's: categories, then one page per category. Picking a
 // value opens a dialog; a change only marks home stale, and home is built again once, when it shows
@@ -1066,7 +1065,7 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
             // Consolidated App drawer rows (DrawerSheets.kt)
             "drawerStyle+drawerAlpha+drawerTheme" -> drawerStyleOpacityRow()
             "drawerCols+drawerRows+drawerGridLand" -> drawerGridIconsRow(icons = false)
-            "drawerIconSize+drawerLabels+drawerLabelSize" -> drawerGridIconsRow(icons = true)
+            "drawerIconSize+drawerLabels+drawerLabelSize+drawerLabelColor" -> drawerGridIconsRow(icons = true)
             "drawerSearch+pullToSearch+showKeyboard" -> drawerSearchRow()
             "drawerAnim" -> drawerAnimRow()
             "drawerSort" -> drawerSortRow()
@@ -1480,23 +1479,12 @@ fun VulcanActivity.importNote(backup: ImportedBackup): ImportNote {
 
 /**
  * Stores an imported layout and its settings in place of the current ones, and adds its drawer to this one (tabs and
- * folders by name, hidden apps, app names), in one edit; home is rebuilt after (restart). False, with a message and
- * nothing changed, when it can't be saved.
+ * folders by name, hidden apps, app names and icons), in one edit; home is rebuilt after (restart). False, with a
+ * message and nothing changed, when it can't be saved.
  */
 fun VulcanActivity.applyImport(backup: ImportedBackup): Boolean {
     val (layout, settings) = backup.layout to backup.settings
     val drawer = backup.drawer
-    // A Nova drawer-only custom icon writes into Vulcan's app-wide `custom` map; pin imported home/dock items that had
-    // no home custom icon to their app's own icon so they don't inherit the drawer icon.
-    fun keepOwnIcon(item: Item): Item {
-        val children = if (item.children.isNotEmpty()) item.children.map(::keepOwnIcon) else item.children
-        val icon =
-            if (item.isApp && item.icon.isEmpty() && item.appKey in drawer.icons) "app:${item.pkg}/${item.cls}"
-            else item.icon
-        return if (icon == item.icon && children === item.children) item
-        else item.copy(icon = icon, children = children)
-    }
-    val importedItems = if (drawer.icons.isEmpty()) layout.items else layout.items.map(::keepOwnIcon)
     val sub = if (layout.subgrid) 2 else 1
     val oldIds = home.items.flatMap { it.widgetIds }
     val saved = runCatching {
@@ -1508,7 +1496,7 @@ fun VulcanActivity.applyImport(backup: ImportedBackup): Boolean {
             looks.putString("subgrid", if (layout.subgrid) "on" else "off")
             val imported =
                 importedLayout(
-                    importedItems,
+                    layout.items,
                     settings["pages"]?.toIntOrNull(),
                     settings["defaultPage"]?.toIntOrNull() ?: store.load(sub).defaultPage,
                 )
@@ -1525,17 +1513,7 @@ fun VulcanActivity.applyImport(backup: ImportedBackup): Boolean {
             if (drawer.labels.isNotEmpty() || drawer.icons.isNotEmpty())
                 data.putString(
                     "custom",
-                    store
-                        .obj("custom")
-                        .apply {
-                            drawer.labels.forEach { (key, label) ->
-                                put(key, (optJSONObject(key) ?: JSONObject().put("icon", "")).put("label", label))
-                            }
-                            drawer.icons.forEach { (key, icon) ->
-                                put(key, (optJSONObject(key) ?: JSONObject().put("label", "")).put("icon", icon))
-                            }
-                        }
-                        .toString(),
+                    mergeImportedCustoms(store.obj("custom"), drawer.labels, drawer.icons).toString(),
                 )
         }
     }

@@ -36,9 +36,11 @@ fun drawerGridRows(looks: Looks, dm: android.util.DisplayMetrics): Int = drawerG
 
 /**
  * A drawer row's height (px): 0 while it isn't known, and in the list style, whose rows wrap their content. [known] is
- * the height so far; [area] the list area's height now, of which the keyboard has taken [keyboard]; [searching] says a
- * search is under way, which hides the tabs and the frequent row (or shows a search bar that is otherwise off), so the
- * area isn't the resting one. First seen mid-search, the height is a little off until the search ends.
+ * the height so far; [area] the list area's height now, of which the keyboard has taken [keyboard] and persistent
+ * chrome (the frequent row) [chrome]; [searching] says a search is under way, which hides the tabs and the frequent row
+ * (or shows a search bar that is otherwise off), so the area isn't the resting one. First seen mid-search, the height
+ * is a little off until the search ends. Both [keyboard] and [chrome] are added back before the split, so neither
+ * shrinks the rows and the icons below their configured size (#151, #335); what doesn't fit scrolls.
  */
 internal fun drawerRowHeight(
     known: Int,
@@ -47,12 +49,13 @@ internal fun drawerRowHeight(
     keyboard: Int,
     searching: Boolean,
     rows: Int,
+    chrome: Int = 0,
 ): Int =
     when {
         style == DrawerStyle.LIST -> 0
         area <= 0 || rows <= 0 -> known
         known > 0 && (searching || keyboard > 0) -> known
-        else -> (area + keyboard) / rows
+        else -> (area + keyboard + chrome) / rows
     }
 
 /**
@@ -87,11 +90,12 @@ internal class DrawerCells(private val style: DrawerStyle, val rows: Int, privat
 
     /**
      * The list area was measured, [width] across with [side] px kept at each side, [area] high: see [drawerRowHeight]
-     * and [drawerColumns]. True when the row height changed.
+     * and [drawerColumns]. [chrome] is the height persistent chrome (the frequent row) takes from the area, added back
+     * so it never shrinks the rows (#335). True when the row height changed.
      */
-    fun measure(width: Int, side: Int, area: Int, keyboard: Int, searching: Boolean): Boolean {
+    fun measure(width: Int, side: Int, area: Int, keyboard: Int, searching: Boolean, chrome: Int = 0): Boolean {
         val was = rowHeight
-        rowHeight = drawerRowHeight(was, style, area, keyboard, searching, rows)
+        rowHeight = drawerRowHeight(was, style, area, keyboard, searching, rows, chrome)
         if (width > 0) {
             val (column, start) = drawerColumns(width, cols, side)
             columnWidth = column

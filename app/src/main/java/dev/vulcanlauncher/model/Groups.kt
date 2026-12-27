@@ -98,6 +98,27 @@ fun groupsToJson(groups: List<Group>) =
         .toString()
 
 /**
+ * [group] with its apps sorted A–Z by [labelOf] in [locale]'s collation order (#269). Keys that don't resolve right now
+ * (uninstalled, locked Private Space) stay at the end in their existing order.
+ */
+fun sortGroupApps(
+    group: Group,
+    labelOf: (String) -> String?,
+    locale: java.util.Locale = java.util.Locale.getDefault(),
+): Group {
+    if (group.apps.size <= 1) return group
+    val resolved = ArrayList<Pair<String, String>>(group.apps.size)
+    val unresolved = ArrayList<String>()
+    for (k in group.apps) {
+        val label = labelOf(k)
+        if (label != null) resolved += k to label else unresolved += k
+    }
+    val sorted = resolved.sortedWith(compareBy(labelOrder(locale)) { it.second }).map { it.first }
+    val next = sorted + unresolved
+    return if (next == group.apps) group else group.copy(apps = next)
+}
+
+/**
  * Drawer folders shown on [tab]. A folder with a [Group.tab] sits in that tab while it's in [visibleTabs]; when
  * unassigned or its tab is hidden, it falls back to [homeTab] so it is never stranded (#208).
  */
@@ -636,6 +657,12 @@ const val WORK_HIDDEN = "hideWorkTab"
  */
 const val WORK_AT = "workTabAt"
 
+/**
+ * data key: index of the built-in All apps tab inside the movable tab order (with Work included); 0 keeps it first
+ * (#261).
+ */
+const val ALL_AT = "allTabAt"
+
 /** A new group's [name] can't be used: another group has it, or it's the key of the Work or Private tab. */
 fun nameTaken(groups: List<Group>, name: String) = name == "work" || name == "private" || groups.any { it.name == name }
 
@@ -646,8 +673,18 @@ fun nameTaken(groups: List<Group>, name: String) = name == "work" || name == "pr
 fun workAtAfter(old: List<String>, new: List<String>, at: Int) =
     if (new.size >= old.size) at else at - old.take(at.coerceAtLeast(0)).count { it !in new }
 
+/** [ALL_AT] after user tabs changed from [old] to [new] while Work was at [workAt] (#261). */
+fun allAtAfter(old: List<String>, new: List<String>, allAt: Int, workAt: Int): Int {
+    val oldWithWork = old.toMutableList().apply { add(workAt.coerceIn(0, size), "\u0000work") }
+    val kept = new.toSet() + "\u0000work"
+    return oldWithWork.take(allAt.coerceIn(0, oldWithWork.size)).count { it in kept }
+}
+
 /** [WORK_AT]'s value: an int, as Store's [dataValue] keeps it whatever a backup held. */
 fun android.content.SharedPreferences.workAt() = getInt(WORK_AT, 0)
+
+/** [ALL_AT]'s value: an int, defaulting to 0 (All apps first, #261). */
+fun android.content.SharedPreferences.allAt() = getInt(ALL_AT, 0)
 
 /**
  * [ours] with [theirs] added: a group of the same name and type gets the apps it lacks, after its own; the rest come

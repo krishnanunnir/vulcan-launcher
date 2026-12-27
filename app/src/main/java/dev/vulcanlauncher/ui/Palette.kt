@@ -210,8 +210,9 @@ fun surfaceColors(
     val ink = accent?.let(now::get)
     if (back == null && ink == null) return null
     val dark = back?.let { onColor(it) == Color.WHITE } ?: darkNow
+    val opaqueBack = back?.let { it or 0xFF000000.toInt() }
     return dark to
-        ((if (dark) night else day) + listOfNotNull(back?.let { "surface" to it }, ink?.let { "accent" to it }))
+        ((if (dark) night else day) + listOfNotNull(opaqueBack?.let { "surface" to it }, ink?.let { "accent" to it }))
 }
 
 /** This palette with [more] of the user's colours laid over it. */

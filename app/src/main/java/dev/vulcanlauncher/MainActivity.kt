@@ -2077,11 +2077,15 @@ class MainActivity : VulcanActivity() {
                 reload(listOf(pkg), homeOnly = true)
             }
 
+            // A profile paused or resumed, or a volume coming and going: the same apps, still drawn from the same
+            // APKs, so only their greying moves. Passing them as icon changes dropped every one of them from the icon
+            // cache (RAM and disk), so each pause and resume re-decoded a whole work profile, and every drawer folder
+            // preview holding one of its apps, over and over (#336, as suspend/unsuspend #205).
             override fun onPackagesAvailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) =
-                reload(pkgs.toList(), homeOnly = true)
+                reload(pkgs.toList(), homeOnly = true, iconsChanged = false)
 
             override fun onPackagesUnavailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) =
-                reload(pkgs.toList(), homeOnly = true)
+                reload(pkgs.toList(), homeOnly = true, iconsChanged = false)
 
             override fun onPackagesSuspended(pkgs: Array<out String>, user: UserHandle) =
                 reload(pkgs.toList(), homeOnly = true, iconsChanged = false)

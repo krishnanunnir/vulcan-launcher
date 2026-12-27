@@ -30,9 +30,11 @@ import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.menuX
 import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.Group
+import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.LEGACY_INTENT
 import dev.vulcanlauncher.model.Outcome
+import dev.vulcanlauncher.model.folderSwipeOpens
 import dev.vulcanlauncher.model.labelOrder
 import dev.vulcanlauncher.model.name
 import dev.vulcanlauncher.model.popupItemsOf
@@ -43,6 +45,9 @@ import dev.vulcanlauncher.settings.appSwitches
 import dev.vulcanlauncher.settings.editApp
 import dev.vulcanlauncher.settings.editGroup
 import dev.vulcanlauncher.settings.editItem
+import dev.vulcanlauncher.settings.pickAppIcon
+import dev.vulcanlauncher.settings.pickItemIcon
+import dev.vulcanlauncher.settings.sortDrawerFolder
 import dev.vulcanlauncher.showSettings
 import dev.vulcanlauncher.ui.legend
 import dev.vulcanlauncher.ui.listItem
@@ -62,9 +67,17 @@ import kotlin.math.roundToInt
 class HomeMenus(private val a: MainActivity) {
     // ---- Long-press menu ----
 
+    /** One popup action tile, with an optional long-press shortcut (e.g. holding Edit opens the icon picker, #272). */
+    private class PopupTile(
+        val sym: String,
+        val title: String,
+        val click: () -> Unit,
+        val onLong: (() -> Unit)? = null,
+    )
+
     fun showPopup(anchor: View, payload: Any?) {
         val rows = ArrayList<View>()
-        val tiles = ArrayList<Triple<String, String, () -> Unit>>()
+        val tiles = ArrayList<PopupTile>()
         fun row(
             icon: Drawable,
             text: String,
@@ -91,11 +104,21 @@ class HomeMenus(private val a: MainActivity) {
                             }
                     }
         }
-        fun tile(sym: String, title: String, click: () -> Unit) {
-            tiles += Triple(sym, title, click)
+        fun tile(sym: String, title: String, onLong: (() -> Unit)? = null, click: () -> Unit) {
+            tiles += PopupTile(sym, title, click, onLong)
         }
         val item = payload as? Item
         val app = a.drag.appOf(payload)
+        // A "hidden" swipe-to-open folder wearing its first app's icon shows that app's shortcuts on hold (#276).
+        val swipeFolderApp =
+            item
+                ?.takeIf {
+                    it.folder && it.icon == "first" && folderSwipeOpens(it.swipe, a.looks.on("folderSwipe"))
+                }
+                ?.children
+                ?.firstOrNull { it.isApp }
+                ?.let { a.repo.app(it) }
+        val shortcutApp = app ?: swipeFolderApp
         // Popup actions (popupItems): the optional tiles each show on home, in the drawer, or both.
         val place = if (payload is App || payload is GroupChild) "drawer" else "home"
         val chosen = popupItemsOf(a.looks.str("popupItems"))
@@ -107,8 +130,8 @@ class HomeMenus(private val a: MainActivity) {
         val shortcut = item?.takeIf { it.isShortcut } ?: (payload as? FolderChild)?.child?.takeIf { it.isShortcut }
         val owner =
             app ?: shortcut?.let { s -> a.repo.apps.values.firstOrNull { it.pkg == s.pkg && it.serial == s.user } }
-        if (app != null && a.looks.on("popupShortcuts"))
-            a.repo.shortcutsFor(app).forEach { s ->
+        if (shortcutApp != null && a.looks.on("popupShortcuts"))
+            a.repo.shortcutsFor(shortcutApp).forEach { s ->
                 row(
                     a.repo.shortcutIcon(s),
                     s.shortLabel?.toString() ?: "",
@@ -139,7 +162,7 @@ class HomeMenus(private val a: MainActivity) {
         when {
             app != null && (payload is App || payload is GroupChild) -> {
                 if (!a.locked) tile("add", a.getString(R.string.menu_add)) { a.addToHome(app) }
-                tile("edit", a.getString(R.string.edit)) { a.editApp(app) }
+                tile("edit", a.getString(R.string.edit), onLong = { a.pickAppIcon(app) }) { a.editApp(app) }
                 val hidden = app.key in a.repo.spaces.hidden
                 if (hidden || shown("hide"))
                     tile(if (hidden) "show" else "hide", a.getString(if (hidden) R.string.unhide else R.string.hide)) {
@@ -159,9 +182,10 @@ class HomeMenus(private val a: MainActivity) {
             }
             item != null -> {
                 val locked = a.locked
-                if (!locked && !item.isBlock) tile("edit", a.getString(R.string.edit)) { a.editItem(item) }
+                if (!locked && !item.isBlock)
+                    tile("edit", a.getString(R.string.edit), onLong = { a.pickItemIcon(item) }) { a.editItem(item) }
                 if (!locked && item.folder)
-                    a.folderActions(item).forEach { (sym, title, click) -> tile(sym, title, click) }
+                    a.folderActions(item).forEach { (sym, title, click) -> tile(sym, title, click = click) }
                 if (!locked && item.isBlock)
                     tile("resize", a.getString(R.string.resize)) { a.widgetFlow.resizeWidget(item) }
                 // A widget's own settings change what it shows, not where it is, so a locked layout keeps them.
@@ -210,24 +234,32 @@ class HomeMenus(private val a: MainActivity) {
             payload is Group -> {
                 if (!a.locked)
                     tile("add", a.getString(R.string.menu_add)) { a.drag.groupItem(payload)?.let(a::addItem) }
+                if (payload.type == GroupType.FOLDER && payload.apps.size > 1)
+                    tile("sort", a.getString(R.string.folder_sort)) { a.sortDrawerFolder(payload) }
                 tile("edit", a.getString(R.string.edit)) { a.editGroup(payload) }
             }
             payload is FolderChild && !a.locked -> {
                 val child = payload.child
-                if (!child.isBlock)
-                    tile("edit", a.getString(R.string.edit)) {
-                        a.editItem(child, swipes = false) { new ->
-                            // Into the folder as it is now, at the place the child holds now.
-                            a.folderOf(payload)?.let { f ->
-                                f.children
-                                    .indexOf(child)
-                                    .takeIf { it >= 0 }
-                                    ?.let { j ->
-                                        a.setFolderChildren(f, f.children.toMutableList().apply { set(j, new) })
-                                    }
-                            }
+                if (!child.isBlock) {
+                    val replaceChild: (Item) -> Unit = { new ->
+                        // Into the folder as it is now, at the place the child holds now.
+                        a.folderOf(payload)?.let { f ->
+                            f.children
+                                .indexOf(child)
+                                .takeIf { it >= 0 }
+                                ?.let { j ->
+                                    a.setFolderChildren(f, f.children.toMutableList().apply { set(j, new) })
+                                }
                         }
                     }
+                    tile(
+                        "edit",
+                        a.getString(R.string.edit),
+                        onLong = { a.pickItemIcon(child, replace = replaceChild) },
+                    ) {
+                        a.editItem(child, swipes = false, replace = replaceChild)
+                    }
+                }
                 tile("close", a.getString(R.string.remove)) { a.removeFromFolder(payload) }
             }
             payload is FolderChild -> tile("unlock", a.getString(R.string.unlock)) { a.layoutLock.ask() }
@@ -293,7 +325,7 @@ class HomeMenus(private val a: MainActivity) {
                 addView(r)
             }
             if (rows.isNotEmpty() && tiles.isNotEmpty()) addView(hairline())
-            if (app != null) addTiles(tiles, 4) else addActions(tiles, 4, lead = emptySet())
+            if (app != null) addPopupTiles(tiles, 4) else addPopupActions(tiles, 4, lead = emptySet())
         }
     }
 
@@ -504,18 +536,28 @@ class HomeMenus(private val a: MainActivity) {
      * rows, the power extras as icon tiles under them. Four or fewer are all rows: a few tiles in a wide panel looked
      * unfinished.
      */
-    fun LinearLayout.addActions(actions: List<Triple<String, String, () -> Unit>>, maxCols: Int, lead: Set<String>) {
-        val (rows, tiles) = if (actions.size <= 4) actions to emptyList() else actions.partition { it.first in lead }
-        rows.forEach { (sym, title, click) ->
+    fun LinearLayout.addActions(actions: List<Triple<String, String, () -> Unit>>, maxCols: Int, lead: Set<String>) =
+        addPopupActions(actions.map { (sym, title, click) -> PopupTile(sym, title, click) }, maxCols, lead)
+
+    private fun LinearLayout.addPopupActions(actions: List<PopupTile>, maxCols: Int, lead: Set<String>) {
+        val (rows, tiles) = if (actions.size <= 4) actions to emptyList() else actions.partition { it.sym in lead }
+        rows.forEach { t ->
             addView(
-                a.listItem(a.symbol(sym, actionInk(sym, a.m3.onSurfaceVariant)), title, dense = true) {
-                    closeMenu()
-                    click()
-                },
+                a.listItem(a.symbol(t.sym, actionInk(t.sym, a.m3.onSurfaceVariant)), t.title, dense = true) {
+                        closeMenu()
+                        t.click()
+                    }
+                    .apply {
+                        if (t.onLong != null)
+                            onHold {
+                                closeMenu()
+                                t.onLong.invoke()
+                            }
+                    },
             )
         }
         if (rows.isNotEmpty() && tiles.isNotEmpty()) addView(hairline())
-        addTiles(tiles, maxCols)
+        addPopupTiles(tiles, maxCols)
     }
 
     /** Removing and uninstalling read as destructive at a glance. */
@@ -525,18 +567,18 @@ class HomeMenus(private val a: MainActivity) {
      * Icon-over-label action tiles for a menu: up to [maxCols] to a row, fewer when a large font makes the legends
      * wide.
      */
-    private fun LinearLayout.addTiles(tiles: List<Triple<String, String, () -> Unit>>, maxCols: Int) {
+    private fun LinearLayout.addPopupTiles(tiles: List<PopupTile>, maxCols: Int) {
         if (tiles.isEmpty()) return
         val pad = (6 * a.dp).toInt()
-        val views = tiles.map { (sym, title, click) ->
-            (if (a.m3.housing) a.legend(title, 10f) else a.text(title, 11f, a.m3.onSurfaceVariant)).apply {
+        val views = tiles.map { t ->
+            (if (a.m3.housing) a.legend(t.title, 10f) else a.text(t.title, 11f, a.m3.onSurfaceVariant)).apply {
                 gravity = Gravity.CENTER
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 compoundDrawablePadding = (6 * a.dp).toInt()
                 setCompoundDrawablesWithIntrinsicBounds(
                     null,
-                    a.symbol(sym, actionInk(sym, a.m3.onSurface), 22f),
+                    a.symbol(t.sym, actionInk(t.sym, a.m3.onSurface), 22f),
                     null,
                     null,
                 )
@@ -544,8 +586,13 @@ class HomeMenus(private val a: MainActivity) {
                 background = a.pressable(null, 16 * a.dp)
                 setOnClickListener {
                     closeMenu()
-                    click()
+                    t.click()
                 }
+                if (t.onLong != null)
+                    onHold {
+                        closeMenu()
+                        t.onLong.invoke()
+                    }
             }
         }
         val widest =
@@ -1027,6 +1074,8 @@ class HomeMenus(private val a: MainActivity) {
                     "voice" -> voice()
                     "assistant" -> startAny(Intent(Intent.ACTION_ASSIST), Intent(Intent.ACTION_VOICE_COMMAND))
                     "settings" -> a.showSettings()
+                    "homemenu" ->
+                        homeMenu(Rect(a.root.width / 2, a.root.height / 2, a.root.width / 2, a.root.height / 2))
                     "widgets" -> a.widgetFlow.pickWidget()
                     "wallpaper" -> runCatching {
                             a.startActivity(
