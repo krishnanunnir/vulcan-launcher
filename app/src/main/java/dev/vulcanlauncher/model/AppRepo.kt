@@ -13,11 +13,14 @@ import android.os.UserHandle
 import android.os.UserManager
 import dev.vulcanlauncher.icons.AppCache
 import dev.vulcanlauncher.icons.HARDWARE_ICONS
+import dev.vulcanlauncher.icons.ICON_GREY_ALPHA
 import dev.vulcanlauncher.icons.IconImage
 import dev.vulcanlauncher.icons.Icons
 import dev.vulcanlauncher.icons.clearParsedPacks
 import dev.vulcanlauncher.icons.clearProfileCaches
 import dev.vulcanlauncher.icons.customIconTarget
+import dev.vulcanlauncher.icons.iconGreyFilter
+import dev.vulcanlauncher.icons.markGreyedFace
 import dev.vulcanlauncher.icons.olderIcon
 import dev.vulcanlauncher.icons.themeParkOverlayDigest
 import dev.vulcanlauncher.icons.today
@@ -189,6 +192,15 @@ internal const val ICON_PRIORITY_VISIBLE = 0
 internal const val ICON_PRIORITY_PREFETCH = 1
 internal const val ICON_PRIORITY_WARM = 2
 
+/** How many apps keep a greyed face of their icon: enough for every app of a work profile and its drawer folders. */
+internal const val GREYED_FACES = 96
+
+/**
+ * Whether [cached] is a greyed face of [base], so it can be handed out again instead of minted afresh: a face is only
+ * good for the exact drawable it was made from (a restyle or a fresh decode needs a new one, #336).
+ */
+internal fun greyedFaceReusable(cached: Any?, base: Any?) = cached != null && cached === base
+
 /**
  * Ordering for [AppRepo]'s icon decode queue: visible cells always preempt speculative prefetch; visible tasks run LIFO
  * (newest viewport/tab first) while prefetch tasks run FIFO (nearest upcoming rows first).
@@ -289,6 +301,7 @@ class AppRepo(
         synchronized(this) {
             generation++
             iconCache.evictAll()
+            greyedFaces.evictAll()
             shortcutFaces.clear()
         }
         if (::appCache.isInitialized) appCache.clearIcons()
@@ -354,6 +367,7 @@ class AppRepo(
         synchronized(this) {
             generation++
             iconCache.evictAll()
+            greyedFaces.evictAll()
         }
 
     private fun invalidatePackages(packages: Set<String>) {
@@ -362,6 +376,7 @@ class AppRepo(
         synchronized(this) {
             generation++
             iconCache.snapshot().keys.filter { it.substringBefore('/') in all }.forEach(iconCache::remove)
+            greyedFaces.snapshot().keys.filter { it.substringBefore('/') in all }.forEach(greyedFaces::remove)
             shortcutFaces.keys.removeAll { it.substringAfter('/').substringBefore('/') in packages }
         }
         appCache.forget(all)
@@ -767,18 +782,31 @@ class AppRepo(
     fun unavailableFace(item: Item, custom: String): Pair<CharSequence, Drawable>? {
         val info = appInfo(item) ?: return null
         val d = icons.get(item.pkg, item.cls, custom) { packageManager.getApplicationIcon(info) }
-        // A custom icon is one drawable shared by every item that wears it: grey a copy.
-        return info.loadLabel(packageManager) to greyed(d.constantState?.newDrawable(resources) ?: d)
+        return info.loadLabel(packageManager) to greyed(d)
     }
 
     fun label(a: App): String = customs.optJSONObject(a.key)?.optString("label")?.takeIf { it.isNotEmpty() } ?: a.title
 
     private fun isGreyed(a: App): Boolean =
-        spaces.state(a.info.user) == SpaceState.OFF ||
-            (a.info.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SUSPENDED != 0)
+        iconGreyed(
+            spaces.state(a.info.user),
+            a.info.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SUSPENDED != 0,
+        )
 
-    private fun maybeGreyed(a: App, d: Drawable): Drawable =
-        if (!isGreyed(a)) d else greyed(d.constantState?.newDrawable(resources) ?: d)
+    /**
+     * Each app's greyed face, with the drawable it was made from. A face is minted per read otherwise, and every list
+     * reads an icon on every bind of its cell: the new identity missed [IconImage]'s shadow and colour caches (both
+     * keyed by the drawable), so each greyed cell of a paused work profile, and every drawer folder preview holding
+     * one, re-entered the async shadow pass on every layout pass and the drawer redrew itself over and over (#336).
+     */
+    private val greyedFaces = android.util.LruCache<String, Pair<Drawable, Drawable>>(GREYED_FACES)
+
+    private fun maybeGreyed(a: App, d: Drawable): Drawable {
+        if (!isGreyed(a)) return d
+        val cached = greyedFaces[a.key]
+        if (cached != null && greyedFaceReusable(cached.first, d)) return cached.second
+        return greyed(d).also { greyedFaces.put(a.key, d to it) }
+    }
 
     /** Paused work-profile apps (#73) and suspended apps (#205) show greyed out, as in Launcher3. */
     fun icon(a: App, custom: String = ""): Drawable =
@@ -800,11 +828,17 @@ class AppRepo(
         }
     }
 
+    /**
+     * A greyed copy of [d]: desaturated and faded, and marked so the profile badge drawn over it greys with it (#337).
+     * A copy, because a custom icon is one drawable shared by every item that wears it.
+     */
     private fun greyed(d: Drawable) =
-        d.mutate().apply {
-            colorFilter = greyFilter
-            alpha = 140
-        }
+        markGreyedFace(
+            (d.constantState?.newDrawable(resources) ?: d).mutate().apply {
+                colorFilter = iconGreyFilter
+                alpha = ICON_GREY_ALPHA
+            },
+        )
 
     /**
      * Each pinned shortcut's last real icon: a paused profile can't be asked for it, and just after it resumes it still
@@ -815,13 +849,15 @@ class AppRepo(
     fun shortcutFace(item: Item, s: ShortcutInfo?, custom: String = ""): Drawable? {
         val u = userOf(item.user)
         val grey =
-            spaces.state(u) == SpaceState.OFF ||
+            iconGreyed(
+                spaces.state(u),
                 apps.values.any {
                     it.pkg == item.pkg &&
                         it.info.user == u &&
                         it.info.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SUSPENDED != 0
-                }
-        fun applyGrey(d: Drawable) = if (grey) greyed(d.constantState?.newDrawable(resources) ?: d) else d
+                },
+            )
+        fun applyGrey(d: Drawable) = if (grey) greyed(d) else d
         icons.custom(custom)?.let {
             return applyGrey(it)
         }
@@ -1047,9 +1083,6 @@ class AppRepo(
     }
 
     companion object {
-        private val greyFilter =
-            android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) })
-
         private val taskSeq = java.util.concurrent.atomic.AtomicLong(0L)
         private val iconThreadCount = java.util.concurrent.atomic.AtomicInteger(0)
 

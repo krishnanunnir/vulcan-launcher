@@ -1,6 +1,7 @@
 package dev.vulcanlauncher.drawer
 
 import android.content.Intent
+import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -1427,6 +1428,8 @@ class Drawer(private val a: MainActivity) {
     internal fun closed(release: Boolean = true) {
         prefetchGen++
         flinging = false
+        // Nothing shows them, and each face holds its folder's preview icons: let them go with the drawer.
+        folderFaces.clear()
         found?.forget()
         lastAsyncHits = emptyList()
         lastAsyncPeople = emptyList()
@@ -1722,6 +1725,9 @@ class Drawer(private val a: MainActivity) {
 
     fun refresh() {
         viewGen++
+        // Faces are reused while this refresh lays its cells out again and again; the model moved, so nothing older
+        // is still its folder's face.
+        folderFaces.clear()
         val pGen = ++prefetchGen
         scrollDir = if (stackFromBottom) -1 else 1
         val base = baseInputs()
@@ -2354,16 +2360,43 @@ class Drawer(private val a: MainActivity) {
     private val previewLimit =
         folderPreview(a.looks.str("folderPreview"), MAX_FOLDER_PREVIEW, a.looks.on("folderFirstBig")).size
 
+    /**
+     * Each drawer folder's finished face, with the inputs it was drawn from. A folder's plate is a [FolderIcon] of its
+     * own, and an icon's shadow and colour are cached by that drawable: a face minted per bind missed both on every
+     * layout pass, so the plate drew bare and popped its shadow in a frame late, over and over (#336).
+     */
+    private val folderFaces = HashMap<String, Pair<String, Drawable>>()
+
+    /** What a folder's face is drawn from: its previews, the folder look, and the model they were read at. */
+    private fun folderStamp(apps: List<App>) =
+        listOf(
+                a.repo.version,
+                apps.map { it.key },
+                a.looks.str("folderPreview"),
+                a.looks.str("folderBg"),
+                a.looks.str("shape"),
+                a.looks.str("folderIconColor"),
+                a.looks.str("folderColor"),
+                a.looks.int("folderAlpha"),
+                a.looks.on("folderClip"),
+                a.looks.on("folderFirstBig"),
+                m3.surfaceHigh,
+            )
+            .joinToString("|")
+
     /** Bind only drawn slots, keeping every member for badges. Never open an APK or decode a bitmap during scroll. */
     private fun folderView(group: Group, prefetch: Boolean): IconView {
         val apps = folderApps(group, cachedLists?.hidden)
         val keys = apps.map { a.repo.badgeKey(it.pkg, it.serial) }.distinct().joinToString("|")
+        val stamp = folderStamp(apps)
         val icons = MutableList(minOf(previewLimit, apps.size)) { a.repo.cachedIcon(apps[it]) ?: placeholder }
+        val done = icons.none { it === placeholder }
+        val kept = folderFaces[group.name]?.takeIf { done && it.first == stamp }?.second
         val view =
             IconView(
                     a,
                     group.name,
-                    a.folderFace(icons, m3.surfaceHigh),
+                    kept ?: a.folderFace(icons, m3.surfaceHigh),
                     iconStyle,
                     badgeStyle,
                     keys,
@@ -2376,7 +2409,10 @@ class Drawer(private val a: MainActivity) {
                 }
         if (showBadges) a.badges.show(view.image, keys)
         accessibleActions(view, { a.homeMenus.showPopup(view, group) })
-        if (icons.none { it === placeholder }) return view
+        if (done) {
+            folderFaces[group.name] = stamp to view.image.icon
+            return view
+        }
 
         // Folder views are never rebound. A tab change or a released view cancels outstanding work.
         val gen = viewGen
@@ -2390,8 +2426,11 @@ class Drawer(private val a: MainActivity) {
                     icons[i] = icon
                     // Refresh the drawable identity with an immutable snapshot so its off-thread shadow/colour reads
                     // never race with UI-thread updates.
-                    if (icons.none { it === placeholder }) image.icon = a.folderFace(icons.toList(), m3.surfaceHigh)
-                    else image.invalidate()
+                    if (icons.none { it === placeholder }) {
+                        val face = a.folderFace(icons.toList(), m3.surfaceHigh)
+                        image.icon = face
+                        folderFaces[group.name] = stamp to face
+                    } else image.invalidate()
                 }
             if (hit != null) icons[i] = hit
         }

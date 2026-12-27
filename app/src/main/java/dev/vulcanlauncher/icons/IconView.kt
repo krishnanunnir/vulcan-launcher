@@ -198,6 +198,27 @@ class ShapePlaceholderDrawable(private val shape: String, color: Int) : Drawable
     @Deprecated("Required override") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
 }
 
+/** The desaturated, faded look a paused space's (#73) or a suspended app's (#205) icon draws with. */
+internal val iconGreyFilter: android.graphics.ColorFilter by
+    lazy(LazyThreadSafetyMode.NONE) {
+        android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) })
+    }
+
+/** How faded a greyed icon draws. */
+internal const val ICON_GREY_ALPHA = 140
+
+/**
+ * The faces [markGreyedFace] marked, so [IconImage] greys the profile badge drawn over one too (#337). Weak keys: an
+ * entry lives exactly as long as its face does. UI thread only.
+ */
+private val greyedFaceMarks = java.util.WeakHashMap<Drawable, Boolean>()
+
+/** [d], a desaturated and faded copy of an icon, marked so the profile badge drawn over it greys with it (#337). */
+internal fun markGreyedFace(d: Drawable): Drawable = d.also { greyedFaceMarks[it] = true }
+
+/** Whether [d] is a greyed face: a paused space's or a suspended app's icon (#73, #205). UI thread only. */
+internal fun isGreyedFace(d: Drawable): Boolean = greyedFaceMarks.containsKey(d)
+
 /** The icon drawn with an optional drop shadow and notification badge. */
 class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, val badgeStyle: BadgeStyle) :
     View(context) {
@@ -314,7 +335,9 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
             val onLeft = profileBadgeOnLeft(layoutDirection == LAYOUT_DIRECTION_RTL, hasBadge, badgeStyle.pos)
             val x = if (onLeft) l else l + s - b
             it.setBounds(x, t + s - b, x + b, t + s)
-            it.draw(canvas)
+            // A paused space's icon greys out, so its profile badge has to grey with it: drawn on top on its own, the
+            // badge stayed in full colour beside a greyed icon (#337).
+            if (isGreyedFace(icon)) drawGreyed(canvas, it) else it.draw(canvas)
         }
         if (badgeCount <= 0 || badgeStyle.style == BadgeMode.OFF) return
         val r = s * 0.16f * badgeStyle.scale * (if (badgeStyle.style == BadgeMode.DOTS) 0.8f else 1.25f)
@@ -397,6 +420,23 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
                 cy - (paint.ascent() + paint.descent()) / 2,
                 paint,
             )
+        }
+    }
+
+    /**
+     * Draws [d] desaturated and faded, as the greyed icon under it draws, then puts its own colour and alpha back: a
+     * profile badge is shared by every icon of its profile.
+     */
+    private fun drawGreyed(canvas: Canvas, d: Drawable) {
+        val filter = d.colorFilter
+        val alpha = d.alpha
+        d.colorFilter = iconGreyFilter
+        d.alpha = ICON_GREY_ALPHA
+        try {
+            d.draw(canvas)
+        } finally {
+            d.colorFilter = filter
+            d.alpha = alpha
         }
     }
 

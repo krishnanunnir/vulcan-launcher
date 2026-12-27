@@ -72,6 +72,13 @@ fun spaceState(quiet: Boolean, unlocked: Boolean) =
     if (quiet) SpaceState.OFF else if (!unlocked) SpaceState.CHANGING else SpaceState.ON
 
 /**
+ * Whether an app in a space in [state] draws greyed out: a paused space's apps (#73) and a suspended app's (#205) do,
+ * and the profile badge drawn over such an icon greys with it (#337). CHANGING (a space switching on, its storage not
+ * open yet) is not paused, so it doesn't.
+ */
+fun iconGreyed(state: SpaceState, suspended: Boolean) = state == SpaceState.OFF || suspended
+
+/**
  * Which way the work switch goes and for which profiles: pause while any is on, and only those not already as wanted,
  * so one press never pauses one profile and resumes another. Null: no work profile.
  */

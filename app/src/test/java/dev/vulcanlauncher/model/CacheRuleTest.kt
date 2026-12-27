@@ -24,9 +24,15 @@ class CacheRuleTest {
             "model/AppRepo.kt:shortcutFaces" to
                 "a shortcut's last live icon, by profile/pkg/id; cleared on restyle and matching package events",
             "model/AppRepo.kt:pendingPrefetch" to "queued icon loads, by app key; each carries its generation check",
+            "model/AppRepo.kt:greyedFaces" to
+                "a paused or suspended app's greyed icon by app key, with the icon it was made from; dropped with that" +
+                    " icon (evictAllIcons, clearDiskIcons, invalidatePackages)",
             "drawer/Drawer.kt:built" to
                 "one tab's sorted list, inside Lists, which baseInputs() (the version) rebuilds",
             "drawer/Drawer.kt:bound" to "view-local: which app a recycled cell shows now (weak keys)",
+            "drawer/Drawer.kt:folderFaces" to
+                "a drawer folder's finished icon by folder name, with the model version, contents and folder look it" +
+                    " was drawn from; cleared by refresh() and when the drawer closes",
             "drawer/DrawerSearch.kt:places" to "who answers each search kind; cleared once per drawer opening",
             "home/Badges.kt:icons" to
                 "a badge's face, by notification key and post time; dropped with the notification",
@@ -51,6 +57,9 @@ class CacheRuleTest {
             "icons/Icons.kt:map" to "immutable input: an IconPack's parsed appfilter",
             "icons/Icons.kt:calendars" to "immutable input: an IconPack's parsed calendar entries",
             "icons/IconView.kt:badgeOutlines" to "immutable input: a badge outline by shape and corner",
+            "icons/IconView.kt:greyedFaceMarks" to
+                "immutable input: which drawables are a paused or suspended app's greyed icon, by the drawable (weak" +
+                    " keys)",
             "icons/IconView.kt:iconColors" to "immutable input: a drawable's colour, by the drawable (weak keys)",
             "icons/IconView.kt:colorWaiters" to
                 "view-local: views waiting on an icon's colour being computed (weak keys)",
