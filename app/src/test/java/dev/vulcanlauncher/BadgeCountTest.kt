@@ -90,4 +90,24 @@ class BadgeCountTest {
         assertTrue(keepGroupSummary(isGroupSummary = true, groupKey = "g2", groupsWithChildren = withChildren))
         assertTrue(keepGroupSummary(isGroupSummary = true, groupKey = null, groupsWithChildren = withChildren))
     }
+
+    @Test
+    fun resourceAndUriIconsNeedThePostingPackagesContext() {
+        // TYPE_BITMAP (1) and TYPE_ADAPTIVE_BITMAP (5) load fine against the launcher's own context.
+        assertFalse(iconNeedsPackageContext(1))
+        assertFalse(iconNeedsPackageContext(5))
+        assertFalse(iconNeedsPackageContext(0))
+        // TYPE_RESOURCE (2) and TYPE_URI (4) resolve against the package that defined them (#277: Forkgram avatars).
+        assertTrue(iconNeedsPackageContext(ICON_TYPE_RESOURCE))
+        assertTrue(iconNeedsPackageContext(ICON_TYPE_URI))
+    }
+
+    @Test
+    fun avatarExtraKeysAreTriedLargeIconThenBigThenPicture() {
+        // #277: Telegram forks set the avatar in extras without calling setLargeIcon(Icon).
+        assertEquals(
+            listOf("android.largeIcon", "android.largeIcon.big", "android.picture"),
+            AVATAR_EXTRA_KEYS,
+        )
+    }
 }
