@@ -769,7 +769,18 @@ private fun MainActivity.buildNow(): NowPanel {
         return card(
             getString(R.string.now_frequent),
             LinearLayout(this).apply {
-                val st = style("").let { IconStyle(it.sizePx * 3 / 4, false, it.labelSize, m3.onSurface, false, false) }
+                val st =
+                    style("").let {
+                        IconStyle(
+                            it.sizePx * 3 / 4,
+                            false,
+                            it.labelSize,
+                            m3.onSurface,
+                            false,
+                            false,
+                            exactSize = it.exactSize,
+                        )
+                    }
                 top.forEach { app ->
                     addView(
                         IconView(
@@ -840,7 +851,18 @@ private fun MainActivity.buildNow(): NowPanel {
         val shownApps = c.children.mapNotNull { child -> resolve(child)?.let { child to it } }
         if (shownApps.isEmpty()) return null
         // Labels scaled with the icons: at full size, six to a row ran into each other.
-        val st = style("").let { IconStyle(it.sizePx * 3 / 4, true, it.labelSize * 3 / 4, m3.onSurface, false, false) }
+        val st =
+            style("").let {
+                IconStyle(
+                    it.sizePx * 3 / 4,
+                    true,
+                    it.labelSize * 3 / 4,
+                    m3.onSurface,
+                    false,
+                    false,
+                    exactSize = it.exactSize,
+                )
+            }
         val rows =
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL

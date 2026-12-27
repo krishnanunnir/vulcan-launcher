@@ -8,6 +8,8 @@
     <string name="set_subgrid">Posición en subcuadrícula</string>
     <string name="set_subgrid_info">En pasos de media celda</string>
     <string name="set_iconSize">Tamaño de los iconos</string>
+    <string name="set_exactIconSize">Tamaño exacto del icono</string>
+    <string name="set_exactIconSize_info">Mantener el tamaño configurado en cuadrículas densas, incluso si los iconos se superponen</string>
     <string name="set_folderIconSize">Tamaño del icono de la carpeta</string>
     <string name="set_labels">Etiquetas</string>
     <string name="set_labelSize">Tamaño de las etiquetas</string>

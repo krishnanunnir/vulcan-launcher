@@ -8,6 +8,8 @@
     <string name="set_subgrid">Pozycjonowanie w podsiatce</string>
     <string name="set_subgrid_info">Kroki o pół komórki</string>
     <string name="set_iconSize">Rozmiar ikon</string>
+    <string name="set_exactIconSize">Dokładny rozmiar ikon</string>
+    <string name="set_exactIconSize_info">Zachowaj skonfigurowany rozmiar na gęstych siatkach, nawet jeśli ikony nachodzą na siebie</string>
     <string name="set_folderIconSize">Rozmiar ikon folderu</string>
     <string name="set_labels">Etykiety</string>
     <string name="set_labelSize">Rozmiar etykiet</string>

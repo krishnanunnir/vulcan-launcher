@@ -884,6 +884,7 @@ fun MainActivity.openFolderWindow(
             base.iconShadow,
             font = folderFont,
             lines = base.lines,
+            exactSize = base.exactSize,
         )
     // Stay clear of horizontal bars/cutouts and the dock: above it in portrait, left of its column in landscape.
     val dockR = if (dockBox.visibility == View.VISIBLE && dockBox.isLaidOut) homeMenus.screenRect(dockBox) else null

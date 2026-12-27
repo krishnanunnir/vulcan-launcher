@@ -8,6 +8,8 @@
     <string name="set_subgrid">Posizionamento su sotto-griglia</string>
     <string name="set_subgrid_info">Incrementi di mezza cella</string>
     <string name="set_iconSize">Dimensione icone</string>
+    <string name="set_exactIconSize">Dimensione esatta icone</string>
+    <string name="set_exactIconSize_info">Mantieni la dimensione configurata su griglie dense, anche se le icone si sovrappongono</string>
     <string name="set_labels">Etichette</string>
     <string name="set_labelSize">Dimensione etichette</string>
     <string name="set_labelColor">Colore etichette</string>

@@ -285,6 +285,7 @@ fun SettingsActivity.drawerGridIconsRow(): View {
                     false,
                     font = looks.str("labelFont"),
                     lines = looks.int("labelLines"),
+                    exactSize = looks.on("exactIconSize"),
                 )
             shown = shownIconDp(style, areaW / cols, areaH / rows)
             sizeHint.showFit(shown, s.iconDp) { getString(R.string.icon_size_fits, shown, s.cols, s.rows) }

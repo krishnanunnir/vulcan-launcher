@@ -8,6 +8,8 @@
     <string name="set_subgrid">Verfijnde positionering</string>
     <string name="set_subgrid_info">Stappen van een halve cel</string>
     <string name="set_iconSize">Grootte iconen</string>
+    <string name="set_exactIconSize">Exacte icoongrootte</string>
+    <string name="set_exactIconSize_info">Behoud de ingestelde grootte op dichte rasters, zelfs als iconen overlappen</string>
     <string name="set_folderIconSize">Grootte mapiconen</string>
     <string name="set_labels">Etiketten</string>
     <string name="set_labelSize">Etiketgrootte</string>

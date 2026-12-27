@@ -9,6 +9,8 @@
     <string name="set_subgrid">サブグリッド配置</string>
     <string name="set_subgrid_info">半セル刻み</string>
     <string name="set_iconSize">アイコンサイズ</string>
+    <string name="set_exactIconSize">正確なアイコンサイズ</string>
+    <string name="set_exactIconSize_info">高密度グリッドでも設定したサイズを維持します（アイコンが重なっても）</string>
     <string name="set_folderIconSize">フォルダアイコンサイズ</string>
     <string name="set_labels">ラベル</string>
     <string name="set_labelSize">ラベルサイズ</string>

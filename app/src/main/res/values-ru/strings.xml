@@ -392,6 +392,8 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="set_iconPack">Набор значков</string>
     <string name="set_iconShadow">Тень значков</string>
     <string name="set_iconSize">Размер значков</string>
+    <string name="set_exactIconSize">Точный размер значков</string>
+    <string name="set_exactIconSize_info">Сохранять заданный размер на плотных сетках, даже если значки перекрываются</string>
     <string name="set_indicator">Индикатор страниц</string>
     <string name="set_infiniteScroll">Бесконечная прокрутка</string>
     <string name="set_keepInAll">Оставлять сгруппированные приложения на главной вкладке</string>

@@ -8,6 +8,8 @@
     <string name="set_subgrid">Positionnement en demi-cellule</string>
     <string name="set_subgrid_info">Pas d’une demi-cellule</string>
     <string name="set_iconSize">Taille des icônes</string>
+    <string name="set_exactIconSize">Taille exacte des icônes</string>
+    <string name="set_exactIconSize_info">Conserver la taille configurée sur les grilles denses, même si les icônes se chevauchent</string>
     <string name="set_folderIconSize">Taille de l’icône du dossier</string>
     <string name="set_labels">Étiquettes</string>
     <string name="set_labelSize">Taille des étiquettes</string>

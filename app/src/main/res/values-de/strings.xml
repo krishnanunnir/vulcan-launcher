@@ -392,6 +392,8 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="set_iconPack">Symbolpaket</string>
     <string name="set_iconShadow">Symbolschatten</string>
     <string name="set_iconSize">Symbolgröße</string>
+    <string name="set_exactIconSize">Exakte Symbolgröße</string>
+    <string name="set_exactIconSize_info">Konfigurierte Größe in dichten Rastern beibehalten, auch wenn Symbole überlappen</string>
     <string name="set_indicator">Seitenanzeige</string>
     <string name="set_infiniteScroll">Endlos scrollen</string>
     <string name="set_keepInAll">Gruppierte Apps im Haupt-Tab behalten</string>

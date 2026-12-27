@@ -9,6 +9,8 @@
     <string name="set_subgrid">Posicionamento em sub-grade</string>
     <string name="set_subgrid_info">Passos de meia célula</string>
     <string name="set_iconSize">Tamanho do ícone</string>
+    <string name="set_exactIconSize">Tamanho exato do ícone</string>
+    <string name="set_exactIconSize_info">Manter o tamanho configurado em grades densas, mesmo que os ícones se sobreponham</string>
 	<string name="set_folderIconSize">Tamanho do ícone da pasta</string>
     <string name="set_labels">Rótulos</string>
     <string name="set_labelSize">Tamanho do rótulo</string>

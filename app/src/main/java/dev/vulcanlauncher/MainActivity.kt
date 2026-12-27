@@ -1749,6 +1749,7 @@ class MainActivity : VulcanActivity() {
             looks.on("iconShadow"),
             font = looks.str("labelFont"),
             lines = looks.int("labelLines"),
+            exactSize = looks.on("exactIconSize"),
         )
     }
 

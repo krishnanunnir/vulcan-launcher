@@ -9,6 +9,8 @@
     <string name="set_subgrid">Subgrid positioning</string>
     <string name="set_subgrid_info">Half-cell steps</string>
     <string name="set_iconSize">Icon size</string>
+    <string name="set_exactIconSize">Exact icon size</string>
+    <string name="set_exactIconSize_info">Keep the configured size on dense grids, even if icons overlap</string>
     <string name="set_folderIconSize">Folder icon size</string>
     <string name="set_labels">Labels</string>
     <string name="set_labelSize">Label size</string>

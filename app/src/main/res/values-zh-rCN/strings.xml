@@ -8,6 +8,8 @@
     <string name="set_subgrid">半格定位</string>
     <string name="set_subgrid_info">以半格为单位调整位置</string>
     <string name="set_iconSize">图标大小</string>
+    <string name="set_exactIconSize">精确图标大小</string>
+    <string name="set_exactIconSize_info">在密集网格上保持配置的大小，即使图标重叠</string>
     <string name="set_labels">标签</string>
     <string name="set_labelSize">标签字号</string>
     <string name="set_labelColor">标签颜色</string>

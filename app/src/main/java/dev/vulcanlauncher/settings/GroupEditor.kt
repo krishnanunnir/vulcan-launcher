@@ -282,6 +282,7 @@ fun VulcanActivity.arrangeApps(
             horizontal = listMode,
             font = baseStyle.font,
             lines = if (listMode) 1 else baseStyle.lines,
+            exactSize = baseStyle.exactSize,
         )
     val offBadges = BadgeStyle(BadgeMode.OFF, "topRight", 1f, 0)
     val blank = android.graphics.drawable.ColorDrawable(0)

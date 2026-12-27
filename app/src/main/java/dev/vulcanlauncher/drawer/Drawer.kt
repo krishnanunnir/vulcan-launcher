@@ -448,11 +448,22 @@ class Drawer(private val a: MainActivity) {
                 horizontal = style == DrawerStyle.LIST,
                 font = it.font,
                 lines = it.lines,
+                exactSize = it.exactSize,
             )
         }
     /** The frequent row is icons over labels in every style, list included. */
     private val rowStyle = iconStyle.run {
-        IconStyle(sizePx, labels, labelSize, labelColor, shadow, iconShadow, font = font, lines = lines)
+        IconStyle(
+            sizePx,
+            labels,
+            labelSize,
+            labelColor,
+            shadow,
+            iconShadow,
+            font = font,
+            lines = lines,
+            exactSize = exactSize,
+        )
     }
     /** Cached per drawer instance (rebuilt on settings change) so recycled/new cells skip 5 pref lookups each. */
     private val badgeStyle = a.badgeStyle()

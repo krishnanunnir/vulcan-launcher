@@ -349,6 +349,8 @@ val LOOKS =
         Choice(HOME, "rows", R.string.set_rows, "6", range(3, 12)),
         onOff(HOME, "subgrid", R.string.set_subgrid, false, R.string.set_subgrid_info),
         sizes(HOME, "iconSize", R.string.set_iconSize, "64"),
+        // #266, #227: keep the exact configured icon size on dense grids instead of letting fitIcon() shrink it.
+        onOff(HOME, "exactIconSize", R.string.set_exactIconSize, false, R.string.set_exactIconSize_info),
         // As Nova's Padding: one row holding both, left and right x top and bottom (#96). SettingsUi.paddingRow edits
         // it.
         Choice(
@@ -995,7 +997,7 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                 R.string.sec_layout_appearance to
                     listOf(
                         "cols+rows+subgrid+pageMargin",
-                        "iconSize+labels+labelSize+labelColor+labelFont+labelLines+labelShadow",
+                        "iconSize+exactIconSize+labels+labelSize+labelColor+labelFont+labelLines+labelShadow",
                         "searchBar+searchStyle+searchIcons+searchColor",
                         "@dock",
                     ),

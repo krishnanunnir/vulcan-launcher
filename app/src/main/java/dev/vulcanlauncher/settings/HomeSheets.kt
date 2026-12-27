@@ -618,6 +618,7 @@ internal fun TextView.showFit(shown: Int, picked: Int, text: () -> String) {
 
 fun SettingsActivity.homeIconsLabelsRow(): View {
     val iconSizeChoice = choiceOf("iconSize")!!
+    val exactIconSizeChoice = choiceOf("exactIconSize")!!
     val labelsChoice = choiceOf("labels")!!
     val labelSizeChoice = choiceOf("labelSize")!!
     val labelColorChoice = choiceOf("labelColor")!!
@@ -626,6 +627,7 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
     val labelShadowChoice = choiceOf("labelShadow")!!
 
     val curIconSize = looks.int("iconSize")
+    val curExactIconSize = looks.on("exactIconSize")
     val curLabels = looks.on("labels")
     val curLabelSize = looks.int("labelSize")
     val curLabelColor = looks[labelColorChoice]
@@ -671,6 +673,7 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
 
     return thumbRow(getString(R.string.sheet_icons_labels), summary, thumb) {
         var iconSize = curIconSize
+        var exactIconSize = curExactIconSize
         var labelsOn = curLabels
         var labelSize = curLabelSize
         var labelColor = curLabelColor
@@ -708,9 +711,15 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
                     false,
                     font = labelFont,
                     lines = labelLines,
+                    exactSize = exactIconSize,
                 )
             val shown = page?.let { shownIconDp(style, it.width / looks.cols, it.height / looks.rows) } ?: 0
-            sizeHint.showFit(shown, iconSize) { getString(R.string.icon_size_fits, shown, looks.cols, looks.rows) }
+            // Exact size: the icon shows at the configured dp, so there is no "capped" hint to show.
+            if (!exactIconSize) {
+                sizeHint.showFit(shown, iconSize) { getString(R.string.icon_size_fits, shown, looks.cols, looks.rows) }
+            } else {
+                sizeHint.visibility = View.GONE
+            }
             // The icons as large as home shows them.
             val previewDp = if (shown > 0) minOf(shown, iconSize) else iconSize
             val iconPx = (previewDp * 0.85f * dp).roundToInt()
@@ -795,6 +804,14 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
                             renderPreview()
                         },
                         sheetToggle(
+                            getString(exactIconSizeChoice.title),
+                            getString(exactIconSizeChoice.info),
+                            checked = exactIconSize,
+                        ) { checked ->
+                            exactIconSize = checked
+                            renderPreview()
+                        },
+                        sheetToggle(
                             getString(labelsChoice.title),
                             checked = labelsOn,
                         ) { checked ->
@@ -873,6 +890,7 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
             staged = true,
         ) {
             applyChoice(iconSizeChoice, iconSize.toString())
+            applyChoice(exactIconSizeChoice, if (exactIconSize) "on" else "off")
             applyChoice(labelsChoice, if (labelsOn) "on" else "off")
             applyChoice(labelSizeChoice, labelSize.toString())
             applyChoice(labelColorChoice, labelColor)

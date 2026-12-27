@@ -34,6 +34,7 @@ class IconStyle(
     val horizontal: Boolean = false,
     val font: String = "sans-serif",
     val lines: Int = 1,
+    val exactSize: Boolean = false,
 ) {
     /** Resolved once per surface style instead of calling Typeface.create() for every IconView. */
     val typeface: Typeface by
@@ -106,7 +107,13 @@ fun badgeOutline(shape: String, pos: String): List<Pair<Float, Float>> {
  * keeps); if that would halve it, the label goes first. Under a label a sixteenth of the cell stays as air, down to
  * half the icon, so a two-line label doesn't touch the icon in the row below (#178).
  */
-fun fitIcon(size: Int, w: Int, h: Int, labelH: Int): Pair<Int, Boolean> {
+fun fitIcon(size: Int, w: Int, h: Int, labelH: Int, exact: Boolean = false): Pair<Int, Boolean> {
+    if (exact) {
+        // #266, #227: keep the configured size; the icon overflows the cell (clipChildren=false lets it draw).
+        // Only bound when the cell has no room at all.
+        if (w <= 0 || h <= 0) return 0 to false
+        return size to true
+    }
     val bare = minOf(size, w - w / 11, h - h / 11).coerceAtLeast(0)
     val withLabel = minOf(size, w - w / 11, (h - labelH) * 10 / 11)
     val aired = minOf(withLabel, (h - labelH - h / 16) * 10 / 11).coerceAtLeast(size / 2)
@@ -590,6 +597,7 @@ class IconView(
     var onSwipe: (() -> Unit)? = null
     var onSwipeDown: (() -> Unit)? = null
     private val sizePx = style.sizePx
+    private val exactSize = style.exactSize
     private val text: TextView? =
         if (!style.labels) null
         else
@@ -680,11 +688,12 @@ class IconView(
                     )
                     measuredHeight
                 } ?: 0
-            val (s, showLabel) = fitIcon(sizePx, w, avail(heightSpec), labelH)
+            val (s, showLabel) = fitIcon(sizePx, w, avail(heightSpec), labelH, exact = exactSize)
             text?.let {
                 val v = if (showLabel) VISIBLE else GONE
                 if (it.visibility != v) it.visibility = v
-                (it.layoutParams as LayoutParams).topMargin = s / 10
+                // Exact size: no gap above the label, so the icon truly renders at the configured dp (#266, #227).
+                (it.layoutParams as LayoutParams).topMargin = if (exactSize) 0 else s / 10
             }
             val lp = image.layoutParams
             if (lp.width != s) lp.width = s

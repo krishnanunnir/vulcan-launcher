@@ -259,12 +259,13 @@ class LooksTest {
     }
 
     private companion object {
+        // 147 for exact icon size (#266, #227), clubbed into the existing Icons & labels sheet (0 extra parent rows);
         // 146 for the work profile badge (#338) and the page indicator's alignment and auto-hide (#323);
         // 143 for all Nova parity S3/S5/S6/S7/S8 settings on top of 131 for v0.36.2;
         // 125 for folderLabelFont & folderLabelColor, the owner's yes
         // 2026-12-07; 123 for the search result switches (#135), the owner's yes 2026-11-27; 120 for Widget padding
         // (#121), the owner's yes 2026-11-24; 118 since Pages and Default page are the layout's (2026-11-27)
-        const val SETTINGS_BUDGET = 146
+        const val SETTINGS_BUDGET = 147
         const val MAX_SECTION_ROWS = 8
     }
 

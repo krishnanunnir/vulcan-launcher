@@ -12,6 +12,7 @@
             "defaultPage",
             "subgrid",
             "iconSize",
+            "exactIconSize",
             "pageMargin"
           ],
           "title": "Layout"
@@ -1019,6 +1020,26 @@
             "92",
             "96"
           ]
+        },
+        "exactIconSize": {
+          "default": "off",
+          "x-names": {
+            "off": "Off",
+            "on": "On"
+          },
+          "anyOf": [
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
+          ],
+          "description": "Home screen. Values: on (On), off (Off).",
+          "title": "Exact icon size"
         },
         "contactSearch": {
           "default": "off",
