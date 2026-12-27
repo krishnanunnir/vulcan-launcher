@@ -808,7 +808,7 @@ class DragController(private val a: MainActivity) {
         val extra = dragPage
         dragPage = null
         val (next, gone) = a.pageLayout.settleDrag(if (dropped) dragFrom else null)
-        if (next.pages == a.pageLayout.pages && gone < 0) {
+        if (next.pages == a.pageLayout.pages && gone < 0 && (extra == null || extra.page >= next.pages)) {
             extra?.let {
                 a.detachPage(it)
                 a.workspace.snapTo(a.workspace.current.coerceAtMost(a.pages.size - 1))
@@ -971,13 +971,20 @@ class DragController(private val a: MainActivity) {
         }
         a.widgetFlow.stackTarget(cell, px, py, payload)?.let { onto ->
             val moving = payload as Item
-            if (onto !in a.items || moving !in a.items) return false
-            dropped = true
+            var stacked = false
             a.editItems(redraw = false) {
-                it.remove(moving)
-                it[it.indexOf(onto)] =
-                    onto.withWidgets(onto.widgetIds + moving.widgetIds, onto.children + moving.stacked)!!
+                val movingIdx = it.indexOf(moving)
+                val ontoIdx = it.indexOf(onto)
+                if (movingIdx < 0 || ontoIdx < 0 || movingIdx == ontoIdx) return@editItems
+                val merged =
+                    onto.withWidgets(onto.widgetIds + moving.widgetIds, onto.children + moving.stacked)
+                        ?: return@editItems
+                it[ontoIdx] = merged
+                it.removeAt(movingIdx)
+                stacked = true
             }
+            if (!stacked) return false
+            dropped = true
             a.root.confirm()
             a.renderEdit()
             return true
@@ -999,45 +1006,52 @@ class DragController(private val a: MainActivity) {
                 homeW = if (docks) from.w else from.homeW,
                 homeH = if (docks) from.h else from.homeH,
             )
-        // Gone from where it came from (its app was removed, its folder changed) since the drag began: placing it would
-        // make a second one.
-        val rest = a.detached(a.items, payload) ?: return false
         val overlap = a.looks.on("widgetOverlap") && placed.isBlock
-        val finalRest =
-            if (
+        val step = if (isDock(cell.page)) 1 else a.sub
+        var placedOk = false
+        var reorderFailed = false
+        a.editLayout(redraw = false) { current ->
+            if (!isDock(cell.page) && cell.page >= MAX_PAGES) return@editLayout current
+            // Gone from where it came from (its app was removed, its folder changed) since the drag began: placing it
+            // would make a second one.
+            val rest = a.detached(current.items, payload) ?: return@editLayout current
+            val occupied =
                 !overlap &&
-                    !cell.isFree(
+                    rest.any {
+                        it.page == cell.page &&
+                            overlaps(it.x, it.y, it.w, it.h, spot.left, spot.top, spot.width(), spot.height())
+                    }
+            val finalRest =
+                if (occupied) {
+                    solveReorder(
+                        rest,
+                        cell.page,
+                        cell.cols,
+                        cell.rows,
                         spot.left,
                         spot.top,
                         spot.width(),
                         spot.height(),
-                        ignore = asItem(payload)?.let { a.views[it] },
+                        step,
                     )
-            ) {
-                val step = if (isDock(cell.page)) 1 else a.sub
-                solveReorder(
-                    rest,
-                    cell.page,
-                    cell.cols,
-                    cell.rows,
-                    spot.left,
-                    spot.top,
-                    spot.width(),
-                    spot.height(),
-                    step,
-                )
-                    ?: run {
-                        a.toast(R.string.no_room)
-                        return false
-                    }
-            } else rest
-        dropped = true
-        // Where it was in the drawing order, so a widget sent to back stays behind what it overlaps; a new one goes on
-        // top.
-        val at = (payload as? Item)?.let(a.items::indexOf) ?: -1
-        a.editLayout(redraw = false) {
-            it.copy(items = finalRest.toMutableList().apply { add(if (at in 0..size) at else size, placed) })
+                        ?: run {
+                            reorderFailed = true
+                            return@editLayout current
+                        }
+                } else rest
+            // Where it was in the drawing order, so a widget sent to back stays behind what it overlaps; a new one goes
+            // on top.
+            val at = (payload as? Item)?.let(current.items::indexOf) ?: -1
+            val nextItems = finalRest.toMutableList().apply { add(if (at in 0..size) at else size, placed) }
+            val nextPages = if (!isDock(cell.page)) maxOf(current.pages, cell.page + 1) else current.pages
+            placedOk = true
+            current.copy(items = nextItems, pages = nextPages)
         }
+        if (!placedOk) {
+            if (reorderFailed) a.toast(R.string.no_room)
+            return false
+        }
+        dropped = true
         a.root.tick()
         if (placed.isShortcut) a.syncPins(placed.pkg, placed.user)
         a.renderEdit()

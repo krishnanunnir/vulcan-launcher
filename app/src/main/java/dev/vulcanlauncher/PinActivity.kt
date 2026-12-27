@@ -97,9 +97,11 @@ class PinActivity : Activity() {
     override fun onDestroy() {
         dialog?.dismiss()
         dialog = null
-        binding?.second?.let(Companion.binding::remove)
         if (!isChangingConfigurations && handOff == null) {
-            binding?.second?.let { id -> runCatching { pinHost(this).deleteAppWidgetId(id) } }
+            binding?.second?.let { id ->
+                Companion.binding -= id
+                runCatching { pinHost(this).deleteAppWidgetId(id) }
+            }
             binding = null
         }
         super.onDestroy()
@@ -276,15 +278,13 @@ private fun pin(activity: Activity, req: LauncherApps.PinItemRequest, widgetId: 
             else -> return false
         }
     // Room first: accepting tells the other app it was added, and Android pins it, whether or not it then fits.
-    val room = layout.roomFor(w, h, looks.cols * sub, looks.rows * sub)
-    if (room == null) {
+    if (layout.roomFor(w, h, looks.cols * sub, looks.rows * sub) == null) {
         Toast.makeText(activity, R.string.no_room, Toast.LENGTH_SHORT).show()
         return false
     }
-    val (roomy, spot) = room
     val added =
         if (req.requestType == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT) {
-            accepted(activity, req)?.copy(page = spot.page, x = spot.x, y = spot.y, w = w, h = h) ?: return false
+            accepted(activity, req)?.copy(w = w, h = h) ?: return false
         } else {
             if (widgetId == 0) return false
             val accepted = runCatching {
@@ -292,9 +292,22 @@ private fun pin(activity: Activity, req: LauncherApps.PinItemRequest, widgetId: 
             }
                 .getOrDefault(false)
             if (!accepted) return false
-            Item(spot.page, spot.x, spot.y, w, h, widgetId = widgetId)
+            Item(0, 0, 0, w, h, widgetId = widgetId)
         }
-    store.editLayout(sub) { it.copy(items = it.items + added, pages = maxOf(it.pages, roomy.pages)) }
+    // Recompute room under Store's lock so a concurrent placement cannot claim the same spot.
+    var saved = false
+    store.editLayout(sub) { current ->
+        val (roomy, spot) = current.roomFor(w, h, looks.cols * sub, looks.rows * sub) ?: return@editLayout current
+        saved = true
+        current.copy(
+            items = current.items + added.copy(page = spot.page, x = spot.x, y = spot.y),
+            pages = maxOf(current.pages, roomy.pages),
+        )
+    }
+    if (!saved) {
+        Toast.makeText(activity, R.string.no_room, Toast.LENGTH_SHORT).show()
+        return false
+    }
     Toast.makeText(activity, R.string.added_to_home, Toast.LENGTH_SHORT).show()
     return true
 }

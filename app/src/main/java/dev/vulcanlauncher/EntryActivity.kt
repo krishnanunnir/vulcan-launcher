@@ -122,7 +122,7 @@ class EntryActivity : Activity() {
             Intent.ACTION_SEND -> {
                 // Plain text came through "Search in Vulcan" only (backups are JSON or zip): a shared .txt file with no
                 // text is nothing to search, never a backup to import.
-                if (intent.type == "text/plain") {
+                if (isPlainTextMime(intent.type)) {
                     val shared = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
                     if (shared.isEmpty()) finish() else openSearch(applicationContext, shared.take(200))
                 } else {
@@ -215,3 +215,7 @@ class EntryActivity : Activity() {
 
     private fun toast(s: String) = Toast.makeText(applicationContext, s, Toast.LENGTH_SHORT).show()
 }
+
+/** Whether [type] is `text/plain`, ignoring optional MIME parameters such as `; charset=utf-8`. */
+internal fun isPlainTextMime(type: String?): Boolean =
+    type?.substringBefore(';')?.trim()?.equals("text/plain", ignoreCase = true) == true

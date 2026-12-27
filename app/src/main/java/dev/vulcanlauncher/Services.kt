@@ -141,6 +141,7 @@ internal fun keepGroupSummary(
 /** Notification access (the user turns it on): keeps the active notifications for badges and the long-press menu. */
 class BadgeService : NotificationListenerService() {
     companion object {
+        private val stateLock = Any()
         @Volatile var instance: BadgeService? = null
         /** Package → its notifications that badge (see [badges]). */
         @Volatile var byPackage: Map<String, List<StatusBarNotification>> = emptyMap()
@@ -170,16 +171,18 @@ class BadgeService : NotificationListenerService() {
     private val refreshNow = Runnable { refresh() }
 
     override fun onListenerConnected() {
-        instance = this
+        synchronized(stateLock) { instance = this }
         worker.removeCallbacks(refreshNow)
         worker.post(refreshNow)
     }
 
     override fun onListenerDisconnected() {
         worker.removeCallbacks(refreshNow)
-        instance = null
-        val old = byPackage.keys
-        byPackage = emptyMap()
+        val old =
+            synchronized(stateLock) {
+                if (instance === this) instance = null
+                byPackage.keys.also { byPackage = emptyMap() }
+            }
         onChange(old)
         rebindIfDropped(this)
     }
@@ -187,7 +190,7 @@ class BadgeService : NotificationListenerService() {
     override fun onDestroy() {
         worker.removeCallbacks(refreshNow)
         workerThread.quitSafely()
-        if (instance === this) instance = null
+        synchronized(stateLock) { if (instance === this) instance = null }
         super.onDestroy()
     }
 
@@ -233,7 +236,7 @@ class BadgeService : NotificationListenerService() {
     }
 
     private fun refresh() {
-        val old = byPackage
+        if (instance !== this) return
         val defaultDialer = runCatching { telecom?.defaultDialerPackage }.getOrNull()?.takeIf { it.isNotEmpty() }
         // Keep the last good badges on a transient binder error rather than wiping all dots.
         val active =
@@ -266,11 +269,17 @@ class BadgeService : NotificationListenerService() {
                     if (sbn.user == android.os.Process.myUserHandle()) pkg
                     else "$pkg#${um.getSerialNumberForUser(sbn.user)}"
                 }
-        byPackage = next
         // As Launcher3's notification dots: only the packages that changed (including in-place count updates) redraw.
         fun ids(m: Map<String, List<StatusBarNotification>>, p: String) =
             m[p]?.map { Triple(it.key, it.postTime, it.badgeCount()) }
-        onChange((old.keys + next.keys).filterTo(HashSet()) { ids(old, it) != ids(next, it) })
+        val changed =
+            synchronized(stateLock) {
+                if (instance !== this) return
+                val old = byPackage
+                byPackage = next
+                (old.keys + next.keys).filterTo(HashSet()) { ids(old, it) != ids(next, it) }
+            }
+        onChange(changed)
     }
 }
 

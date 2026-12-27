@@ -354,7 +354,11 @@ class MainActivity : VulcanActivity() {
         val d = Drawer(this)
         _drawer = d
         if (hasRoot && ::content.isInitialized) {
-            val idx = root.indexOfChild(content).let { if (it >= 0) it + 1 else root.childCount }
+            // Sit above content and any opaque solid bar overlays, but below dropBar and overlays.
+            val dropIdx = root.indexOfChild(drag.dropBar)
+            val idx =
+                if (dropIdx >= 0) dropIdx
+                else root.indexOfChild(content).let { if (it >= 0) it + 1 else root.childCount }
             root.addView(d.root, idx.coerceAtMost(root.childCount))
             lastInsets?.let(d::applyInsets)
         }
@@ -816,29 +820,19 @@ class MainActivity : VulcanActivity() {
             packageFallbackRegistered = true
         }
         if (!themeObserversRegistered) {
-            runCatching {
-                val cr = contentResolver
-                cr.registerContentObserver(
+            val cr = contentResolver
+            for (uri in
+                listOf(
                     Settings.System.getUriFor(SAMSUNG_APPICON_THEME_KEY),
-                    false,
-                    themeSettingsObserver,
-                )
-                cr.registerContentObserver(
                     Settings.Global.getUriFor(SAMSUNG_COLORTHEME_APP_ICON_KEY),
-                    false,
-                    themeSettingsObserver,
-                )
-                cr.registerContentObserver(
                     Settings.System.getUriFor(SAMSUNG_COLORTHEME_APP_ICON_KEY),
-                    false,
-                    themeSettingsObserver,
-                )
-                cr.registerContentObserver(
                     Settings.Secure.getUriFor(AOSP_THEME_CUSTOMIZATION_KEY),
-                    false,
-                    themeSettingsObserver,
-                )
-                themeObserversRegistered = true
+                )) {
+                if (uri == null) continue
+                runCatching {
+                    cr.registerContentObserver(uri, false, themeSettingsObserver)
+                    themeObserversRegistered = true
+                }
             }
         }
         ensureAlloyObserver()
@@ -1547,7 +1541,13 @@ class MainActivity : VulcanActivity() {
         pendingShortcutAction
             ?.also { pendingShortcutAction = null }
             ?.let { action ->
-                if (!welcoming && viewsReady) window.decorView.post { if (!isDestroyed) homeMenus.perform(action) }
+                if (!welcoming && viewsReady)
+                    window.decorView.post {
+                        if (!isDestroyed && !welcoming) {
+                            cutTouch()
+                            homeMenus.perform(action)
+                        }
+                    }
             }
     }
 
@@ -1700,7 +1700,10 @@ class MainActivity : VulcanActivity() {
         if (!viewsReady) return // handed off to home in onCreate; Android 11 still delivers that home intent here
         stashShortcutAction(intent)?.let { code ->
             pendingShortcutAction = null
-            if (!welcoming) homeMenus.perform(code)
+            if (!welcoming) {
+                cutTouch()
+                homeMenus.perform(code)
+            }
             return
         }
         // Without focus an app was in front: coming home only closes what was open, the action is for a second press.
@@ -2519,7 +2522,7 @@ class MainActivity : VulcanActivity() {
 
     /** An app's own "add a shortcut" screen answered: with a pin request, or as before Android 8 (#260). */
     private fun addShortcut(data: Intent) {
-        val req = launcherApps.getPinItemRequest(data)
+        val req = runCatching { launcherApps.getPinItemRequest(data) }.getOrNull()
         if (req == null) {
             legacyShortcut(data)?.let {
                 addItem(Item(0, 0, 0, sub, sub, action = it.code, label = it.label, icon = it.icon))
