@@ -2,6 +2,7 @@ package dev.vulcanlauncher.model
 
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.VulcanActivity
+import dev.vulcanlauncher.icons.TAB_ICONS
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -39,6 +40,7 @@ data class Group(
     val order: List<String> = emptyList(),
     val keepInDrawer: Boolean = true,
     val tab: String? = null,
+    val icon: String? = null,
 )
 
 /** Reads drawer tabs and folders directly from [Store] without instantiating [Drawer]. */
@@ -61,6 +63,7 @@ fun groupsFromJson(s: String): List<Group> =
                 val order = o.optJSONArray("order") ?: JSONArray()
                 val keepInDrawer = o.optBoolean("keepInDrawer", true)
                 val tab = if (type == GroupType.FOLDER) (o.opt("tab") as? String)?.trim()?.ifEmpty { null } else null
+                val icon = if (type == GroupType.TAB) tabIcon(o.opt("icon") as? String) else null
                 Group(
                     name,
                     type,
@@ -70,6 +73,7 @@ fun groupsFromJson(s: String): List<Group> =
                     (0 until order.length()).mapNotNull { i -> order.opt(i) as? String },
                     keepInDrawer,
                     tab,
+                    icon,
                 )
             }
             .fold(ArrayList<Group>()) { out, g ->
@@ -91,6 +95,7 @@ fun groupsToJson(groups: List<Group>) =
                         if (it.order.isNotEmpty()) put("order", JSONArray(it.order))
                         if (!it.keepInDrawer) put("keepInDrawer", false)
                         if (it.type == GroupType.FOLDER && !it.tab.isNullOrBlank()) put("tab", it.tab)
+                        if (it.type == GroupType.TAB && it.icon != null) put("icon", it.icon)
                     },
                 )
             }
@@ -635,14 +640,21 @@ const val ALL_HIDDEN = "hideAllTab"
 /** data keys: All apps' own name and colour (#131); unset, R.string.tab_all and the theme's fill. */
 const val ALL_NAME = "allTabName"
 const val ALL_COLOR = "allTabColor"
+/** data key: All apps' own tab icon (a symbol name from [TAB_ICONS]); unset, no icon. */
+const val ALL_ICON = "allTabIcon"
 
 /** [v] when it's a tab colour ("#RRGGBB"), else null: a restored or hand-edited file can hold anything. */
 fun tabColor(v: String?) = v?.takeIf { Regex("#[0-9a-fA-F]{6}").matches(it) }
+
+/** [v] when it's a known tab icon symbol name, else null: a restored or hand-edited file can hold anything. */
+fun tabIcon(v: String?) = v?.takeIf { it in TAB_ICONS }
 
 fun VulcanActivity.allTabName() =
     store.data.getString(ALL_NAME, null)?.trim()?.ifEmpty { null } ?: getString(R.string.tab_all)
 
 fun VulcanActivity.allTabColor() = tabColor(store.data.getString(ALL_COLOR, null))
+
+fun VulcanActivity.allTabIcon() = tabIcon(store.data.getString(ALL_ICON, null))
 
 /**
  * Work apps have their own tab unless it's hidden. Before 0.32 that was the "workTab" setting; its value still counts
@@ -658,13 +670,20 @@ const val WORK_HIDDEN = "hideWorkTab"
 const val WORK_AT = "workTabAt"
 
 /**
+ * data key: Private Space is a section at the bottom of All apps instead of a tab in the bar (#149). A data flag rather
+ * than a LOOKS setting: it's the system's space, and the row that sets it only exists on a phone that has one.
+ */
+const val PRIVATE_AT_BOTTOM = "privateAtBottom"
+
+/**
  * data key: index of the built-in All apps tab inside the movable tab order (with Work included); 0 keeps it first
  * (#261).
  */
 const val ALL_AT = "allTabAt"
 
-/** A new group's [name] can't be used: another group has it, or it's the key of the Work or Private tab. */
-fun nameTaken(groups: List<Group>, name: String) = name == "work" || name == "private" || groups.any { it.name == name }
+/** A new group's [name] can't be used: another group has it, or it's the key of the Work, Private or Recent tab. */
+fun nameTaken(groups: List<Group>, name: String) =
+    name == "work" || name == "private" || name == "recent" || groups.any { it.name == name }
 
 /**
  * [WORK_AT] ([at]: how many tabs come before Work) after the tabs changed from [old] to [new]: tabs taken out before
@@ -683,8 +702,41 @@ fun allAtAfter(old: List<String>, new: List<String>, allAt: Int, workAt: Int): I
 /** [WORK_AT]'s value: an int, as Store's [dataValue] keeps it whatever a backup held. */
 fun android.content.SharedPreferences.workAt() = getInt(WORK_AT, 0)
 
+/** Whether Private Space sits at the drawer's bottom instead of in its tab bar (#149). */
+fun android.content.SharedPreferences.privateAtBottom() = getBoolean(PRIVATE_AT_BOTTOM, false)
+
 /** [ALL_AT]'s value: an int, defaulting to 0 (All apps first, #261). */
 fun android.content.SharedPreferences.allAt() = getInt(ALL_AT, 0)
+
+/**
+ * Single source of truth for the drawer's visible tab order (#261, #166, #149): movable slots (`All apps`, `Work`, user
+ * tabs) followed by the optional built-in `"recent"` tab and `"private"` tab (when shown in the bar rather than as a
+ * bottom section).
+ */
+fun drawerVisibleTabs(
+    allUserTabs: List<String>,
+    hiddenUserTabs: Set<String>,
+    allAt: Int,
+    workAt: Int,
+    allShown: Boolean,
+    workShown: Boolean,
+    recentShown: Boolean,
+    privateInBar: Boolean,
+): List<String> {
+    val movable =
+        dev.vulcanlauncher.settings.withBuiltInTabs(allUserTabs, allAt, workAt).flatMap { slot ->
+            when (slot) {
+                dev.vulcanlauncher.settings.ALL_SLOT -> listOfNotNull("".takeIf { allShown })
+                dev.vulcanlauncher.settings.WORK_SLOT -> listOfNotNull("work".takeIf { workShown })
+                else -> listOfNotNull(slot.takeIf { it !in hiddenUserTabs })
+            }
+        }
+    return movable +
+        listOfNotNull(
+            "recent".takeIf { recentShown },
+            PRIVATE_TAB.takeIf { privateInBar },
+        )
+}
 
 /**
  * [ours] with [theirs] added: a group of the same name and type gets the apps it lacks, after its own; the rest come

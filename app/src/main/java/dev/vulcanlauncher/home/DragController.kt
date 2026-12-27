@@ -979,7 +979,7 @@ class DragController(private val a: MainActivity) {
                     onto.withWidgets(onto.widgetIds + moving.widgetIds, onto.children + moving.stacked)!!
             }
             a.root.confirm()
-            a.render()
+            a.renderEdit()
             return true
         }
         val spot = landing(cell, px, py, payload)
@@ -1040,7 +1040,7 @@ class DragController(private val a: MainActivity) {
         }
         a.root.tick()
         if (placed.isShortcut) a.syncPins(placed.pkg, placed.user)
-        a.render()
+        a.renderEdit()
         return true
     }
 }

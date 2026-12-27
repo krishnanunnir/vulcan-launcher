@@ -602,6 +602,46 @@ class StoreTest {
     }
 
     @Test
+    fun tabIconsRoundTripAndValidate() {
+        // A tab's icon survives a JSON round-trip; a folder never carries one.
+        val tab = Group("T", GroupType.TAB, listOf("k"), icon = "star")
+        assertEquals(listOf(tab), groupsFromJson(groupsToJson(listOf(tab))))
+        assertTrue("\"icon\":\"star\"" in groupsToJson(listOf(tab)))
+        val folder = Group("F", GroupType.FOLDER, listOf("k"), icon = "star")
+        assertFalse("icon" in groupsToJson(listOf(folder)))
+        assertEquals(null, groupsFromJson(groupsToJson(listOf(folder)))[0].icon)
+        // No icon means no icon key in the JSON.
+        val plain = Group("T", GroupType.TAB, emptyList())
+        assertFalse("icon" in groupsToJson(listOf(plain)))
+        // An unknown symbol name from a corrupt or hand-edited backup is ignored, not crashed on.
+        assertEquals(
+            listOf(Group("T", GroupType.TAB, emptyList())),
+            groupsFromJson("""[{"name":"T","type":"tab","apps":[],"icon":"nonexistent"}]"""),
+        )
+        assertEquals(
+            listOf(Group("T", GroupType.TAB, emptyList())),
+            groupsFromJson("""[{"name":"T","type":"tab","apps":[],"icon":42}]"""),
+        )
+        assertEquals(
+            listOf(Group("T", GroupType.TAB, emptyList())),
+            groupsFromJson("""[{"name":"T","type":"tab","apps":[],"icon":null}]"""),
+        )
+        // A folder's icon field is always dropped, even a valid one.
+        assertEquals(
+            listOf(Group("F", GroupType.FOLDER, emptyList())),
+            groupsFromJson("""[{"name":"F","type":"folder","apps":[],"icon":"star"}]"""),
+        )
+        // tabIcon validates against the curated TAB_ICONS list.
+        assertEquals("star", tabIcon("star"))
+        assertEquals("apps", tabIcon("apps"))
+        assertEquals(null, tabIcon("nonexistent"))
+        assertEquals(null, tabIcon(""))
+        assertEquals(null, tabIcon(null))
+        // Every name in TAB_ICONS is accepted by tabIcon.
+        for (name in dev.vulcanlauncher.icons.TAB_ICONS) assertEquals(name, tabIcon(name))
+    }
+
+    @Test
     fun aBackupWithoutHomeItemsIsRefusedNotReadAsEmpty() {
         for (home in listOf("", ""","home":{}""", ""","home":{"Items":[]}""", ""","home":[]""")) assertThrows(
             IllegalArgumentException::class.java,
@@ -904,5 +944,21 @@ class StoreTest {
         assertFalse("pendingWidget" in f["data"].map)
         assertEquals(true, f["data"].map[REPIN_SHORTCUTS])
         assertEquals("5", f["looks"].map["cols"])
+    }
+
+    @Test
+    fun editSavedBumpsOnlyTouchedFileRevisions() {
+        val f = FakeFiles()
+        val l0 = Store.layoutRevision.get()
+        val k0 = Store.looksRevision.get()
+        val d0 = Store.dataRevision.get()
+        editSaved(f::get) { data.putString("groups", "[]") }
+        assertEquals(l0, Store.layoutRevision.get())
+        assertEquals(k0, Store.looksRevision.get())
+        assertEquals(d0 + 1, Store.dataRevision.get())
+        editSaved(f::get) { looks.putString("cols", "5") }
+        assertEquals(l0, Store.layoutRevision.get())
+        assertEquals(k0 + 1, Store.looksRevision.get())
+        assertEquals(d0 + 1, Store.dataRevision.get())
     }
 }

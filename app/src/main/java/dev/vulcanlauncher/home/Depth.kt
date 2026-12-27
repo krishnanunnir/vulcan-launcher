@@ -53,7 +53,10 @@ class Depth(private val a: MainActivity) {
 
     /** Whether the wallpaper reads better under dark text, for "Auto" status bar icons; read in [watchWallpaper]. */
     private var lightWallpaper = false
-    private var lastAnnouncedColors: WallpaperColors? = null
+    private var watchingWallpaper = false
+    private var wallpaperQueryGen = 0
+    private val mainHandler = Handler(Looper.getMainLooper())
+    @Volatile private var lastAnnouncedColors: WallpaperColors? = null
     private val wallpaperColors =
         if (Build.VERSION.SDK_INT >= 27)
             WallpaperManager.OnColorsChangedListener { colors, which ->
@@ -65,16 +68,38 @@ class Depth(private val a: MainActivity) {
             }
         else null
 
-    /** While home shows ([on]), "Auto" status bar icons follow the wallpaper's colours as they change. */
+    /** While home is started ([on]), "Auto" status bar icons follow the wallpaper's colours off the UI thread. */
     fun watchWallpaper(on: Boolean) {
-        if (Build.VERSION.SDK_INT < 27 || wallpaperColors == null) return
-        val wm = WallpaperManager.getInstance(a)
-        wm.removeOnColorsChangedListener(wallpaperColors)
-        if (!on || a.looks.str("darkStatusIcons") != "auto") return
-        val current = runCatching { wm.getWallpaperColors(WallpaperManager.FLAG_SYSTEM) }.getOrNull()
-        if (current != null) lastAnnouncedColors = current
-        lightWallpaper = supportsDarkText(current ?: lastAnnouncedColors)
-        wm.addOnColorsChangedListener(wallpaperColors, Handler(Looper.getMainLooper()))
+        if (Build.VERSION.SDK_INT < 27) return
+        val listener = wallpaperColors ?: return
+        val want = on && a.looks.str("darkStatusIcons") == "auto"
+        val app = a.applicationContext
+        if (!want) {
+            if (!watchingWallpaper) return
+            watchingWallpaper = false
+            wallpaperQueryGen++
+            a.runWallpaperTask {
+                runCatching { WallpaperManager.getInstance(app).removeOnColorsChangedListener(listener) }
+            }
+            return
+        }
+        if (watchingWallpaper) return
+        watchingWallpaper = true
+        val gen = ++wallpaperQueryGen
+        a.runWallpaperTask {
+            val wm = WallpaperManager.getInstance(app)
+            runCatching { wm.removeOnColorsChangedListener(listener) }
+            val current = runCatching { wm.getWallpaperColors(WallpaperManager.FLAG_SYSTEM) }.getOrNull()
+            if (current != null) lastAnnouncedColors = current
+            val light = supportsDarkText(current ?: lastAnnouncedColors)
+            runCatching { wm.addOnColorsChangedListener(listener, mainHandler) }
+            mainHandler.post {
+                if (wallpaperQueryGen == gen && watchingWallpaper && !a.isDestroyed && light != lightWallpaper) {
+                    lightWallpaper = light
+                    applySystemBarAppearance()
+                }
+            }
+        }
     }
 
     /**

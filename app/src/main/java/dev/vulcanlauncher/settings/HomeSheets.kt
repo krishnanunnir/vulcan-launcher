@@ -26,6 +26,7 @@ import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.applyChoice
 import dev.vulcanlauncher.home.granted
+import dev.vulcanlauncher.home.indicatorRowStart
 import dev.vulcanlauncher.icons.IconStyle
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.icons.shapePath
@@ -617,6 +618,7 @@ internal fun TextView.showFit(shown: Int, picked: Int, text: () -> String) {
 
 fun SettingsActivity.homeIconsLabelsRow(): View {
     val iconSizeChoice = choiceOf("iconSize")!!
+    val exactIconSizeChoice = choiceOf("exactIconSize")!!
     val labelsChoice = choiceOf("labels")!!
     val labelSizeChoice = choiceOf("labelSize")!!
     val labelColorChoice = choiceOf("labelColor")!!
@@ -625,6 +627,7 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
     val labelShadowChoice = choiceOf("labelShadow")!!
 
     val curIconSize = looks.int("iconSize")
+    val curExactIconSize = looks.on("exactIconSize")
     val curLabels = looks.on("labels")
     val curLabelSize = looks.int("labelSize")
     val curLabelColor = looks[labelColorChoice]
@@ -670,6 +673,7 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
 
     return thumbRow(getString(R.string.sheet_icons_labels), summary, thumb) {
         var iconSize = curIconSize
+        var exactIconSize = curExactIconSize
         var labelsOn = curLabels
         var labelSize = curLabelSize
         var labelColor = curLabelColor
@@ -707,9 +711,15 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
                     false,
                     font = labelFont,
                     lines = labelLines,
+                    exactSize = exactIconSize,
                 )
             val shown = page?.let { shownIconDp(style, it.width / looks.cols, it.height / looks.rows) } ?: 0
-            sizeHint.showFit(shown, iconSize) { getString(R.string.icon_size_fits, shown, looks.cols, looks.rows) }
+            // Exact size: the icon shows at the configured dp, so there is no "capped" hint to show.
+            if (!exactIconSize) {
+                sizeHint.showFit(shown, iconSize) { getString(R.string.icon_size_fits, shown, looks.cols, looks.rows) }
+            } else {
+                sizeHint.visibility = View.GONE
+            }
             // The icons as large as home shows them.
             val previewDp = if (shown > 0) minOf(shown, iconSize) else iconSize
             val iconPx = (previewDp * 0.85f * dp).roundToInt()
@@ -794,6 +804,14 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
                             renderPreview()
                         },
                         sheetToggle(
+                            getString(exactIconSizeChoice.title),
+                            getString(exactIconSizeChoice.info),
+                            checked = exactIconSize,
+                        ) { checked ->
+                            exactIconSize = checked
+                            renderPreview()
+                        },
+                        sheetToggle(
                             getString(labelsChoice.title),
                             checked = labelsOn,
                         ) { checked ->
@@ -872,6 +890,7 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
             staged = true,
         ) {
             applyChoice(iconSizeChoice, iconSize.toString())
+            applyChoice(exactIconSizeChoice, if (exactIconSize) "on" else "off")
             applyChoice(labelsChoice, if (labelsOn) "on" else "off")
             applyChoice(labelSizeChoice, labelSize.toString())
             applyChoice(labelColorChoice, labelColor)
@@ -1258,7 +1277,7 @@ fun SettingsActivity.homeDefaultPageRow(): View {
 
 private fun drawIndicatorStrip(
     canvas: Canvas,
-    cx: Float,
+    width: Float,
     cy: Float,
     style: String,
     position: Float,
@@ -1268,7 +1287,9 @@ private fun drawIndicatorStrip(
     unit: Float,
     paint: Paint,
     rect: RectF,
+    align: String,
 ) {
+    val cx = width / 2f
     paint.style = Paint.Style.FILL
     when (style) {
         "none" -> {
@@ -1281,7 +1302,7 @@ private fun drawIndicatorStrip(
         }
         "line" -> {
             val seg = 14 * unit
-            val left = cx - seg * count / 2f
+            val left = indicatorRowStart(width, seg * count, align, unit)
             paint.color = withAlpha(color, 0x55)
             rect.set(left, cy - unit, left + seg * count, cy + unit)
             canvas.drawRoundRect(rect, unit, unit, paint)
@@ -1293,7 +1314,7 @@ private fun drawIndicatorStrip(
         "signal" -> {
             val r = 2.6f * unit
             val step = 11 * unit
-            val left = cx - step * (count - 1) / 2f
+            val left = indicatorRowStart(width, step * (count - 1) + 2 * r, align, unit) + r
             for (i in 0 until count) {
                 val near = (1f - abs(position - i)).coerceIn(0f, 1f)
                 paint.color = blend(withAlpha(color, 0x80), if (style == "plain") color else signal, near)
@@ -1305,9 +1326,8 @@ private fun drawIndicatorStrip(
             val stretch = 10f * unit
             val gap = 5f * unit
             val widths = FloatArray(count) { i -> dot + stretch * (1f - abs(position - i)).coerceIn(0f, 1f) }
-            var total = gap * (count - 1)
-            for (w in widths) total += w
-            var x = cx - total / 2f
+            // Placed by its widest state, as home draws it, so the row holds still while the pill grows.
+            var x = indicatorRowStart(width, dot * count + stretch + gap * (count - 1), align, unit)
             for (i in 0 until count) {
                 val near = (widths[i] - dot) / stretch
                 paint.color = withAlpha(color, (110 + 145 * near).toInt())
@@ -1322,12 +1342,15 @@ private fun drawIndicatorStrip(
 fun SettingsActivity.homeIndicatorRow(): View {
     val c = choiceOf("indicator")!!
     val colorChoice = choiceOf("indicatorColor")!!
+    val alignChoice = choiceOf("indicatorAlign")!!
+    val autoHideChoice = choiceOf("indicatorAutoHide")!!
     val curStyle = looks[c]
+    val curAlign = looks[alignChoice]
     val brightInk = 0xFFF2F4F7.toInt()
     // Set, the indicator's own colour draws all of it, the current page brighter; else it's ink with the accent.
     fun ownColor() = looks[colorChoice].takeIf { it != "system" }?.let { looks.color(colorChoice.key) }
 
-    fun indicatorGraphic(style: String, wDp: Float, hDp: Float): Drawable =
+    fun indicatorGraphic(style: String, wDp: Float, hDp: Float, align: String = "center"): Drawable =
         canvasDrawable(wDp, hDp) { canvas, w, h ->
             val p = Paint(Paint.ANTI_ALIAS_FLAG)
             val rect = RectF()
@@ -1335,7 +1358,7 @@ fun SettingsActivity.homeIndicatorRow(): View {
             val own = ownColor()
             drawIndicatorStrip(
                 canvas,
-                w / 2f,
+                w,
                 h / 2f,
                 style,
                 1f,
@@ -1345,6 +1368,7 @@ fun SettingsActivity.homeIndicatorRow(): View {
                 dp * 0.85f,
                 p,
                 rect,
+                align,
             )
         }
 
@@ -1359,8 +1383,9 @@ fun SettingsActivity.homeIndicatorRow(): View {
             },
         )
 
-    return thumbRow(getString(c.title), valueName(c), indicatorGraphic(curStyle, 44f, 34f)) {
+    return thumbRow(getString(c.title), valueName(c), indicatorGraphic(curStyle, 44f, 34f, curAlign)) {
         var selectedStyle = curStyle
+        var align = curAlign
         var activePage = 0
         // The real number of home pages, but at least two so there is something to step across.
         val pageCount = home.pageLayout.pages.coerceIn(2, 9)
@@ -1433,7 +1458,7 @@ fun SettingsActivity.homeIndicatorRow(): View {
                         val own = ownColor()
                         drawIndicatorStrip(
                             canvas,
-                            w / 2f,
+                            w,
                             48 * dp,
                             selectedStyle,
                             pos,
@@ -1443,6 +1468,7 @@ fun SettingsActivity.homeIndicatorRow(): View {
                             dp,
                             p,
                             rect,
+                            align,
                         )
                     }
                     // 5-icon housing dock below
@@ -1490,13 +1516,15 @@ fun SettingsActivity.homeIndicatorRow(): View {
         updateIndicatorCaption()
 
         lateinit var rebuildList: () -> Unit
+        lateinit var alignRow: () -> Unit
+        lateinit var autoHideRow: () -> Unit
         rebuildList = {
             val items = orderedKeys.map { key ->
                 val origIdx = c.values.indexOf(key).coerceAtLeast(0)
                 VisualRadioItem(
                     title = choiceName(c, origIdx),
                     summary = indicatorInfo(key),
-                    drawable = indicatorGraphic(key, 44f, 28f),
+                    drawable = indicatorGraphic(key, 44f, 28f, align),
                 )
             }
             radioHolder.removeAllViews()
@@ -1507,11 +1535,55 @@ fun SettingsActivity.homeIndicatorRow(): View {
                     updateIndicatorCaption()
                     stageCanvas.invalidate()
                     rebuildList()
+                    alignRow()
+                    autoHideRow()
                     changed()
                 },
                 FrameLayout.LayoutParams(-1, -2),
             )
         }
+
+        // Where the indicator sits across the strip, and whether it shows only while the pages move (#323).
+        val alignHolder = FrameLayout(this)
+        val autoHideHolder = FrameLayout(this)
+        alignRow = {
+            alignHolder.removeAllViews()
+            alignHolder.addView(
+                segmentedRow(
+                    getString(R.string.set_indicatorAlign),
+                    alignChoice.values.indices.map { choiceName(alignChoice, it) },
+                    alignChoice.values.indexOf(align).coerceAtLeast(0),
+                    enabled = selectedStyle != "none",
+                    summary = if (selectedStyle == "none") getString(R.string.indicator_hidden_preview) else null,
+                ) { i ->
+                    align = alignChoice.values[i]
+                    applyChoice(alignChoice, align)
+                    stageCanvas.invalidate()
+                    rebuildList()
+                    alignRow()
+                    changed(alignChoice.reload)
+                },
+            )
+        }
+        autoHideRow = {
+            autoHideHolder.removeAllViews()
+            autoHideHolder.addView(
+                sheetToggle(
+                    getString(R.string.set_indicatorAutoHide),
+                    getString(
+                        if (selectedStyle == "none") R.string.indicator_hidden_preview
+                        else R.string.set_indicatorAutoHide_info,
+                    ),
+                    checked = looks.on("indicatorAutoHide"),
+                    enabled = selectedStyle != "none",
+                ) { on ->
+                    applyChoice(autoHideChoice, if (on) "on" else "off")
+                    changed(autoHideChoice.reload)
+                },
+            )
+        }
+        alignRow()
+        autoHideRow()
         rebuildList()
 
         val stage =
@@ -1538,9 +1610,12 @@ fun SettingsActivity.homeIndicatorRow(): View {
             )
         }
         colorRow()
+
+        val placement = sheetPanel(listOf(alignHolder, autoHideHolder))
+
         compositeSheet(
             R.string.set_indicator,
-            sheetBody(stage, radioHolder, sheetPanel(listOf(colorHolder))),
+            sheetBody(stage, placement, radioHolder, sheetPanel(listOf(colorHolder))),
             staged = false,
         )
     }

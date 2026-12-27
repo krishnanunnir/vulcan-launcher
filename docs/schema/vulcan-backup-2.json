@@ -12,6 +12,7 @@
             "defaultPage",
             "subgrid",
             "iconSize",
+            "exactIconSize",
             "pageMargin"
           ],
           "title": "Layout"
@@ -42,7 +43,9 @@
             "scrollEffect",
             "infiniteScroll",
             "indicator",
-            "indicatorColor"
+            "indicatorColor",
+            "indicatorAlign",
+            "indicatorAutoHide"
           ],
           "title": "Scrolling"
         },
@@ -245,7 +248,8 @@
             "normalize",
             "themedIcons",
             "iconShadow",
-            "legacyIcons"
+            "legacyIcons",
+            "workBadge"
           ],
           "title": "Icons"
         },
@@ -530,7 +534,7 @@
       }
     }
   },
-  "description": "A Vulcan setup. Edit it by hand or with an AI assistant, then load it on the phone: long-press the home screen, Settings, Backup & restore, Restore from a file. $schema points to a JSON Schema for this file: check an edited file against it before loading it. A file with settings but no home or data is a style: restoring it changes the settings and keeps the layout, drawer tabs and hidden apps. settings: one value per key. reference.settings lists every key, what it does, its default and the values it takes. A colour setting also takes any #RRGGBB or #AARRGGBB. A value that isn't allowed is skipped and the setting keeps its default. home.pages: how many home pages there are (1 to 9); home.defaultPage: the one the Home button goes to, 0 for the first. settings repeats both for older versions of Vulcan; home's win. home.items: everything on the home pages and the dock. page 0 is the first home page; the dock is page -1 (a second dock page is -2). x and y count cells from the top left; w and h are the size in cells (default 1). The grid is settings.cols by settings.rows; the dock is one row of settings.dockCols. When home.sub is 2, home positions and sizes count half cells. Don't overlap items; one that falls off the grid moves to the first free cell. An app: {\"page\":0,\"x\":1,\"y\":3,\"pkg\":\"<package>\"} with pkg from reference.installedApps. cls picks one of its activities: leave it out for the main one, but give it when installedApps lists the package more than once (Google has search and voice search). Optional: label (replaces the name), swipe (an action code run when the icon is swiped up), user (a work profile number from installedApps). A folder: {\"page\":0,\"x\":0,\"y\":0,\"folder\":true,\"label\":\"Social\",\"children\":[apps, each with page, x and y set to 0]}. An action icon: {\"page\":0,\"x\":2,\"y\":0,\"action\":\"<action code>\",\"label\":\"Lock\"}. Action codes (gestures, swipe, action icons): see reference.actions, plus page:N (jump to page N, 0-based) and app:<pkg>/<cls>/<user> (open an app). icon (on apps, folders, action icons and in data.custom): empty for the app's own icon, or \"pack:<icon pack package>:<drawable name>\" for an installed icon pack. data.hidden: app keys (<pkg>/<cls>/<user>) left out of the drawer. data.groups: drawer tabs and folders, [{\"name\":\"Social\",\"type\":\"tab\" or \"folder\",\"apps\":[app keys],\"color\":\"#RRGGBB\" (optional, a tab's own colour)}]. data.custom: an app's name and icon everywhere it has no home-screen override, {\"<app key>\":{\"label\":\"Mail\",\"icon\":\"\"}}. data.launches: launch counts, for sorting by most used. data.drawerOrder: app keys in the order arranged by hand (the manual sort; a tab keeps its own in its apps list). data.favourites: app keys pinned above the drawer's tabs, in order. Widgets can't be made from this file; add them on the phone.",
+  "description": "A Vulcan setup. Edit it by hand or with an AI assistant, then load it on the phone: long-press the home screen, Settings, Backup & restore, Restore from a file. $schema points to a JSON Schema for this file: check an edited file against it before loading it. A file with settings but no home or data is a style: restoring it changes the settings and keeps the layout, drawer tabs and hidden apps. settings: one value per key. reference.settings lists every key, what it does, its default and the values it takes. A colour setting also takes any #RRGGBB or #AARRGGBB. A value that isn't allowed is skipped and the setting keeps its default. home.pages: how many home pages there are (1 to 9); home.defaultPage: the one the Home button goes to, 0 for the first. settings repeats both for older versions of Vulcan; home's win. home.items: everything on the home pages and the dock. page 0 is the first home page; the dock is page -1 (a second dock page is -2). x and y count cells from the top left; w and h are the size in cells (default 1). The grid is settings.cols by settings.rows; the dock is one row of settings.dockCols. When home.sub is 2, home positions and sizes count half cells. Don't overlap items; one that falls off the grid moves to the first free cell. An app: {\"page\":0,\"x\":1,\"y\":3,\"pkg\":\"<package>\"} with pkg from reference.installedApps. cls picks one of its activities: leave it out for the main one, but give it when installedApps lists the package more than once (Google has search and voice search). Optional: label (replaces the name), swipe (an action code run when the icon is swiped up), user (a work profile number from installedApps). A folder: {\"page\":0,\"x\":0,\"y\":0,\"folder\":true,\"label\":\"Social\",\"children\":[apps, each with page, x and y set to 0]}. An action icon: {\"page\":0,\"x\":2,\"y\":0,\"action\":\"<action code>\",\"label\":\"Lock\"}. Action codes (gestures, swipe, action icons): see reference.actions, plus page:N (jump to page N, 0-based) and app:<pkg>/<cls>/<user> (open an app). icon (on apps, folders, action icons and in data.custom): empty for the app's own icon, or \"pack:<icon pack package>:<drawable name>\" for an installed icon pack. data.hidden: app keys (<pkg>/<cls>/<user>) left out of the drawer. data.groups: drawer tabs and folders, [{\"name\":\"Social\",\"type\":\"tab\" or \"folder\",\"apps\":[app keys],\"color\":\"#RRGGBB\" (optional, a tab's own colour)}]. data.custom: an app's name and icon everywhere it has no home-screen override, {\"<app key>\":{\"label\":\"Mail\",\"icon\":\"\"}}. data.launches: launch counts, for sorting by most used. data.drawerOrder: app keys in the order arranged by hand (the manual sort; a tab keeps its own in its apps list). data.drawerShortcuts: shortcuts kept in the app drawer rather than on home, as items without page, x and y. data.favourites: app keys pinned above the drawer's tabs, in order. Widgets can't be made from this file; add them on the phone.",
   "title": "Vulcan Launcher backup",
   "type": "object",
   "required": [
@@ -703,6 +707,10 @@
             {
               "pattern": "^url:https?://\\S+$",
               "type": "string"
+            },
+            {
+              "pattern": "^uri:\\S+$",
+              "type": "string"
             }
           ],
           "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
@@ -798,6 +806,10 @@
             {
               "pattern": "^url:https?://\\S+$",
               "type": "string"
+            },
+            {
+              "pattern": "^uri:\\S+$",
+              "type": "string"
             }
           ],
           "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
@@ -872,6 +884,10 @@
             },
             {
               "pattern": "^url:https?://\\S+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^uri:\\S+$",
               "type": "string"
             }
           ],
@@ -1005,6 +1021,26 @@
             "92",
             "96"
           ]
+        },
+        "exactIconSize": {
+          "default": "off",
+          "x-names": {
+            "off": "Off",
+            "on": "On"
+          },
+          "anyOf": [
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
+          ],
+          "description": "Home screen. Values: on (On), off (Off).",
+          "title": "Exact icon size"
         },
         "contactSearch": {
           "default": "off",
@@ -1739,6 +1775,10 @@
             {
               "pattern": "^url:https?://\\S+$",
               "type": "string"
+            },
+            {
+              "pattern": "^uri:\\S+$",
+              "type": "string"
             }
           ],
           "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
@@ -1813,6 +1853,10 @@
             },
             {
               "pattern": "^url:https?://\\S+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^uri:\\S+$",
               "type": "string"
             }
           ],
@@ -2210,6 +2254,26 @@
           "description": "Look & feel. Values: on (On), off (Off).",
           "title": "Android 7.1 icons"
         },
+        "workBadge": {
+          "default": "on",
+          "x-names": {
+            "off": "Off",
+            "on": "On"
+          },
+          "anyOf": [
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
+          ],
+          "description": "Look & feel. Values: on (On), off (Off).",
+          "title": "Work profile badge"
+        },
         "statusBar": {
           "default": "show",
           "x-names": {
@@ -2444,6 +2508,10 @@
             {
               "pattern": "^url:https?://\\S+$",
               "type": "string"
+            },
+            {
+              "pattern": "^uri:\\S+$",
+              "type": "string"
             }
           ],
           "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
@@ -2607,6 +2675,41 @@
           "description": "Home screen. Values: system (Same as labels), #FFFFFF (White), #000000 (Black), #9E9E9E (Grey), #212121 (Charcoal), #E53935 (Red), #FB8C00 (Orange), #FDD835 (Yellow), #43A047 (Green), #00897B (Teal), #1E88E5 (Blue), #3949AB (Indigo), #8E24AA (Purple), #D81B60 (Pink).",
           "title": "Indicator color"
         },
+        "indicatorAlign": {
+          "default": "center",
+          "x-names": {
+            "center": "Center",
+            "left": "Left",
+            "right": "Right"
+          },
+          "description": "Home screen. Values: center (Center), left (Left), right (Right).",
+          "title": "Alignment",
+          "enum": [
+            "center",
+            "left",
+            "right"
+          ]
+        },
+        "indicatorAutoHide": {
+          "default": "off",
+          "x-names": {
+            "off": "Off",
+            "on": "On"
+          },
+          "anyOf": [
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
+          ],
+          "description": "Home screen. Values: on (On), off (Off).",
+          "title": "Auto-hide"
+        },
         "defaultPage": {
           "default": "0",
           "x-names": {
@@ -2703,6 +2806,10 @@
             },
             {
               "pattern": "^url:https?://\\S+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^uri:\\S+$",
               "type": "string"
             }
           ],
@@ -3131,6 +3238,10 @@
             {
               "pattern": "^url:https?://\\S+$",
               "type": "string"
+            },
+            {
+              "pattern": "^uri:\\S+$",
+              "type": "string"
             }
           ],
           "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
@@ -3226,6 +3337,10 @@
             {
               "pattern": "^url:https?://\\S+$",
               "type": "string"
+            },
+            {
+              "pattern": "^uri:\\S+$",
+              "type": "string"
             }
           ],
           "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
@@ -3301,6 +3416,10 @@
             {
               "pattern": "^url:https?://\\S+$",
               "type": "string"
+            },
+            {
+              "pattern": "^uri:\\S+$",
+              "type": "string"
             }
           ],
           "description": "Gestures & inputs. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
@@ -3375,6 +3494,10 @@
             },
             {
               "pattern": "^url:https?://\\S+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^uri:\\S+$",
               "type": "string"
             }
           ],
@@ -3624,6 +3747,10 @@
             },
             {
               "pattern": "^url:https?://\\S+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^uri:\\S+$",
               "type": "string"
             }
           ],
@@ -4964,6 +5091,10 @@
             {
               "pattern": "^url:https?://\\S+$",
               "type": "string"
+            },
+            {
+              "pattern": "^uri:\\S+$",
+              "type": "string"
             }
           ],
           "description": "Gestures & inputs. A keyboard's Menu key held on home; a press opens the home menu. Values: none (Nothing), drawer (App drawer), now (Now page), notifications (Expand notifications), quicksettings (Expand quick settings), togglebar (Toggle notification bar), recents (Recent apps), defaultpage (Default page), previews (Desktop previews), toggledock (Toggle dock), search (Search), voice (Voice search), assistant (Assistant), lock (Screen lock), power (Power menu), settings (Launcher settings), widgets (Add widget), wallpaper (Wallpaper), torch (Toggle flashlight), locklayout (Lock or unlock layout), work (Pause or resume work apps), homesettings (Default home app).",
@@ -5058,6 +5189,10 @@
             },
             {
               "pattern": "^url:https?://\\S+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^uri:\\S+$",
               "type": "string"
             }
           ],
@@ -5427,6 +5562,10 @@
             },
             {
               "pattern": "^url:https?://\\S+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^uri:\\S+$",
               "type": "string"
             }
           ],
@@ -5886,6 +6025,12 @@
           "items": {
             "pattern": "^([^/]+/[^/]*/\\d+|folder:.+)$",
             "type": "string"
+          }
+        },
+        "drawerShortcuts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/item"
           }
         },
         "launches": {

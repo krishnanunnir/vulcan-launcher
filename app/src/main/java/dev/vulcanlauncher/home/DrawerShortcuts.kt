@@ -1,0 +1,79 @@
+package dev.vulcanlauncher.home
+
+import android.view.View
+import dev.vulcanlauncher.MainActivity
+import dev.vulcanlauncher.R
+import dev.vulcanlauncher.icons.IconView
+import dev.vulcanlauncher.model.Item
+import dev.vulcanlauncher.model.actionName
+import dev.vulcanlauncher.model.drawerShortcutKey
+import dev.vulcanlauncher.model.isDrawerShortcut
+import dev.vulcanlauncher.model.withDrawerShortcut
+import dev.vulcanlauncher.model.withoutDrawerShortcut
+import dev.vulcanlauncher.settings.editItem
+
+// Shortcuts that live in the app drawer instead of on home (#243): browser web apps, contacts and other pinned
+// shortcuts, and the links Vulcan makes itself. They are one list under data.drawerShortcuts
+// (model/DrawerShortcuts.kt), which the drawer, its search, the pin sync and backups all read from there.
+
+/** A drawer shortcut's name: its own, or the one its shortcut or action has. */
+fun MainActivity.drawerShortcutLabel(i: Item): String =
+    i.label.ifEmpty {
+        if (i.isShortcut) repo.pinnedShortcut(i)?.shortLabel?.toString().orEmpty()
+        else actionName(i.action, repo::appLabel)
+    }
+
+/**
+ * Moves [item] off home into the app drawer (#243). Both lists count for [syncPins], so Android keeps its pinned
+ * shortcut pinned while it moves; a link has no pin of its own.
+ */
+fun MainActivity.moveToDrawer(item: Item) {
+    if (!isDrawerShortcut(item)) return
+    store.saveDrawerShortcuts(withDrawerShortcut(store.drawerShortcuts(), item))
+    if (item in items) editItems(redraw = false) { it.remove(item) }
+    if (item.isShortcut) syncPins(item.pkg, item.user)
+    drawerOrNull?.invalidate()
+    render()
+    toast(R.string.moved_to_drawer)
+}
+
+/** Puts a drawer shortcut back on home's first free spot, and out of the drawer (#243). */
+fun MainActivity.addToHomeFromDrawer(item: Item) {
+    if (!addItem(item.copy(page = 0, x = 0, y = 0))) return
+    store.saveDrawerShortcuts(withoutDrawerShortcut(store.drawerShortcuts(), drawerShortcutKey(item)))
+    drawerOrNull?.invalidate()
+}
+
+/** Takes a drawer shortcut out of the drawer; Android unpins its shortcut once nothing counts it. */
+fun MainActivity.removeDrawerShortcut(item: Item) {
+    store.saveDrawerShortcuts(withoutDrawerShortcut(store.drawerShortcuts(), drawerShortcutKey(item)))
+    if (item.isShortcut) syncPins(item.pkg, item.user)
+    drawerOrNull?.invalidate()
+    toast(R.string.item_removed)
+}
+
+/** Edit for a drawer shortcut: its name and icon, written back into the drawer's own list (#243). */
+fun MainActivity.editDrawerShortcut(item: Item) =
+    editItem(
+        item,
+        swipes = false,
+        replace = { new ->
+            store.saveDrawerShortcuts(withDrawerShortcut(store.drawerShortcuts(), new))
+            drawerOrNull?.invalidate()
+        },
+    )
+
+/** The long-press menu of a drawer shortcut: Edit, Add to home (when unlocked), Remove (#243). */
+fun MainActivity.drawerShortcutMenu(anchor: View, item: Item) {
+    val at = homeMenus.screenRect((anchor as? IconView)?.image ?: anchor)
+    homeMenus.showMenu(at, narrow = true) {
+        with(homeMenus) {
+            val actions = buildList {
+                add(Triple("edit", getString(R.string.edit)) { editDrawerShortcut(item) })
+                if (!locked) add(Triple("add", getString(R.string.add_to_home)) { addToHomeFromDrawer(item) })
+                add(Triple("close", getString(R.string.remove)) { removeDrawerShortcut(item) })
+            }
+            addActions(actions, 4, emptySet())
+        }
+    }
+}

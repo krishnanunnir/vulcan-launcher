@@ -25,6 +25,8 @@ import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.Looks
 import dev.vulcanlauncher.model.NightMode
 import dev.vulcanlauncher.model.Store
+import dev.vulcanlauncher.model.URI_ACTION
+import dev.vulcanlauncher.model.intentUriCode
 import dev.vulcanlauncher.model.isNight
 import dev.vulcanlauncher.model.isNightSun
 import dev.vulcanlauncher.model.labelOrder
@@ -367,6 +369,7 @@ abstract class VulcanActivity : Activity() {
                     pickApp(getString(R.string.open_app)) { onPicked("app:${it.key}") }
                 },
                 Triple("globe", R.string.open_website_item) { askWebsiteUrl(onPicked = onPicked) },
+                Triple("bolt", R.string.intent_uri_item) { askIntentUri(onPicked = onPicked) },
                 if (shortcut) Triple("link", R.string.app_shortcut_item) { pickShortcut(onPicked) } else null,
                 if (folder) Triple("apps", R.string.action_first_in_folder) { onPicked("first") } else null,
                 if (folder) Triple("folder", R.string.action_open_folder) { onPicked("folder") } else null,
@@ -381,9 +384,44 @@ abstract class VulcanActivity : Activity() {
      * Prompts for a website URL to open in the default browser on swipe/gesture (#165), starting from [current]. An
      * address that can't be used stays in the field to be corrected.
      */
-    fun askWebsiteUrl(current: String = "", onPicked: (String) -> Unit) {
+    fun askWebsiteUrl(current: String = "", onPicked: (String) -> Unit) =
+        askUri(
+            R.string.open_website_item,
+            R.string.open_website_hint,
+            current,
+            R.string.open_website_invalid,
+            { normalizeUrlInput(it)?.let { url -> "url:$url" } },
+            onPicked,
+        )
+
+    /**
+     * Prompts for a custom Intent URI (#295), starting from [current] (a "uri:" action, or the URI itself): the way in
+     * for an app with no launcher icon of its own. One that can't be used stays in the field to be corrected.
+     */
+    fun askIntentUri(current: String = "", onPicked: (String) -> Unit) =
+        askUri(
+            R.string.intent_uri_item,
+            R.string.intent_uri_hint,
+            current.removePrefix(URI_ACTION),
+            R.string.intent_uri_invalid,
+            { intentUriCode(it, packageName) },
+            onPicked,
+        )
+
+    /**
+     * A one-field prompt for a stored action code: [validate] reads what was typed, and null it refuses keeps the
+     * field.
+     */
+    private fun askUri(
+        title: Int,
+        hint: Int,
+        current: String,
+        invalid: Int,
+        validate: (String) -> String?,
+        onPicked: (String) -> Unit,
+    ) {
         val input =
-            field(current, getString(R.string.open_website_hint)).apply {
+            field(current, getString(hint)).apply {
                 inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
                 setSelection(length())
             }
@@ -395,17 +433,17 @@ abstract class VulcanActivity : Activity() {
             }
         val d =
             sheet()
-                .setTitle(R.string.open_website_item)
+                .setTitle(title)
                 .setView(box)
                 .setPositiveButton(R.string.save, null)
                 .setNegativeButton(R.string.cancel, null)
                 .show()
         d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            val url = normalizeUrlInput(input.text.toString())
-            if (url == null) toast(R.string.open_website_invalid)
+            val code = validate(input.text.toString())
+            if (code == null) toast(invalid)
             else {
                 d.dismiss()
-                onPicked("url:$url")
+                onPicked(code)
             }
         }
     }

@@ -16,6 +16,7 @@ import android.widget.TextView
 import dev.vulcanlauncher.home.CellLayout
 import dev.vulcanlauncher.home.OverlayKind
 import dev.vulcanlauncher.home.openFolder
+import dev.vulcanlauncher.home.openFolderWindow
 import dev.vulcanlauncher.home.showNow
 import dev.vulcanlauncher.home.showOverview
 import dev.vulcanlauncher.home.showResize
@@ -155,6 +156,25 @@ class HomeStateCheck(private val test: Instrumentation) {
         expect("$kind/$how: Back closes it", open().none { it.kind == kind })
     }
 
+    private fun homeAndBack() {
+        setup()
+        ui { a.drawer.show(false) }
+        settle()
+        ui { a.openFolderWindow(folder.label, folder.children, null) { _, item -> item } }
+        settle()
+        openKind(OverlayKind.MENU)
+        expect("Menu above folder and drawer", open().size == 2 && a.drawer.visible)
+        back()
+        expect(
+            "Back dismisses only menu",
+            a.overlay?.kind == OverlayKind.FOLDER && a.homeMenus.menu == null && a.drawer.visible,
+        )
+        openKind(OverlayKind.MENU)
+        ui { test.callActivityOnNewIntent(a, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)) }
+        settle()
+        expect("Home dismisses all layers", open().isEmpty() && !a.drawer.visible)
+    }
+
     private fun staleCallbacks() {
         setup()
         var fired = false
@@ -275,6 +295,7 @@ class HomeStateCheck(private val test: Instrumentation) {
                     expect("$kind/restart: a new launcher", a !== was)
                 }
             }
+            homeAndBack()
             staleCallbacks()
             folderFollowsData()
             removedViewCloses()

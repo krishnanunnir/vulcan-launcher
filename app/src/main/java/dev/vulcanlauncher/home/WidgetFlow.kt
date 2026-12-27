@@ -88,6 +88,18 @@ class WidgetFlow(private val a: MainActivity) {
     /** Widget IDs waiting on an active Undo snackbar, so startup sweep doesn't free them prematurely. */
     val undoWidgetIds = HashSet<Int>()
 
+    /** Avoid decoding Now cards on every edit when there is no widget state to prune. */
+    fun pruneViews() {
+        if (widgetFrames.isEmpty() && tints.isEmpty() && stackShown.isEmpty()) return
+        keepViews(
+            buildSet {
+                for (item in a.items) addAll(item.widgetIds)
+                for (card in a.nowCards()) addAll(card.widgetIds)
+                if (searchBarWidgetId > 0) add(searchBarWidgetId)
+            },
+        )
+    }
+
     /** Forgets the kept views of every widget not in [ids]. */
     fun keepViews(ids: Set<Int>) {
         widgetFrames.keys.retainAll(ids)

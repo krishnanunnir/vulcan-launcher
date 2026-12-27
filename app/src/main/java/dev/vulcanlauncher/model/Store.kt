@@ -603,6 +603,8 @@ class SavedEdit internal constructor(private val prefs: (String) -> SharedPrefer
             }
         }
         if ("layout" in editors) Store.layoutRevision.incrementAndGet()
+        if ("looks" in editors) Store.looksRevision.incrementAndGet()
+        if ("data" in editors) Store.dataRevision.incrementAndGet()
     }
 }
 
@@ -705,11 +707,12 @@ class Store(private val context: Context) {
      * moves them over on start, in one edit (a restore puts them in `usage` itself, [restore]).
      */
     private fun adoptLaunches() {
-        if (!data.contains("launches") && !data.contains("unsuggested")) return
+        if (!data.contains("launches") && !data.contains("unsuggested") && !data.contains(RECENT_LAUNCHES)) return
         edit(sync = true) {
             (current("data").all["launches"] as? String)?.let { usage.putString("launches", it) }
             unsuggestedSet(current("data").all["unsuggested"])?.let { usage.putStringSet("unsuggested", it) }
-            data.remove("launches").remove("unsuggested")
+            (current("data").all[RECENT_LAUNCHES] as? String)?.let { usage.putString(RECENT_LAUNCHES, it) }
+            data.remove("launches").remove("unsuggested").remove(RECENT_LAUNCHES)
         }
     }
 
@@ -723,7 +726,21 @@ class Store(private val context: Context) {
 
     fun countLaunch(key: String) = edit {
         launches().let { usage.putString("launches", it.put(key, it.optInt(key) + 1).toString()) }
+        // Stored in `usage` alongside `launches` so every launch remains a single-file async apply() (#166).
+        if (!key.startsWith("shortcut:")) recordRecent(key, System.currentTimeMillis())
     }
+
+    /** Whether the drawer shows its built-in Recent tab (#166). */
+    val recentTab: Boolean
+        get() = data.getBoolean(RECENT_TAB, false)
+
+    /** How many apps the Recent tab shows (#166). */
+    val recentTabLimit: Int
+        get() = recentLimit(data.getInt(RECENT_TAB_LIMIT, RECENT_LIMIT_DEFAULT))
+
+    /** When each app was last opened from Vulcan, by key (#166). */
+    fun recentLaunches(): Map<String, Long> =
+        recentLaunches(usage.getString(RECENT_LAUNCHES, null) ?: data.getString(RECENT_LAUNCHES, null))
 
     fun saveLaunches(o: JSONObject) = edit { usage.putString("launches", o.toString()) }
 
@@ -734,9 +751,53 @@ class Store(private val context: Context) {
         usage.putStringSet("unsuggested", if (on) unsuggested() - key else unsuggested() + key)
     }
 
-    /** Changes whenever a launch is counted or an app kept out: the most used order and frequent row depend on it. */
+    /**
+     * Changes whenever a launch is counted or an app kept out: the most used order, frequent row and Recent tab depend
+     * on it.
+     */
     val usageState: Any?
-        get() = usage.getString("launches", null) to unsuggested()
+        get() =
+            Triple(
+                usage.getString("launches", null),
+                usage.getStringSet("unsuggested", null),
+                usage.getString(RECENT_LAUNCHES, null),
+            )
+
+    // ---- Super Search config, nicknames, bookmarks, notes (backed up in `data`) and opt-in local history (`usage`)
+    // ----
+
+    fun searchConfig(): SearchConfig = searchConfigFromJson(data.getString(SEARCH_CONFIG_KEY, null))
+
+    fun saveSearchConfig(config: SearchConfig) = edit { data.putString(SEARCH_CONFIG_KEY, searchConfigToJson(config)) }
+
+    fun nicknames(): List<NicknameEntry> = nicknamesFromJson(data.getString(SEARCH_NICKNAMES_KEY, null))
+
+    fun saveNicknames(entries: List<NicknameEntry>) = edit {
+        data.putString(SEARCH_NICKNAMES_KEY, nicknamesToJson(entries))
+    }
+
+    fun bookmarks(): List<BookmarkItem> = bookmarksFromJson(data.getString(SEARCH_BOOKMARKS_KEY, null))
+
+    fun saveBookmarks(items: List<BookmarkItem>) = edit { data.putString(SEARCH_BOOKMARKS_KEY, bookmarksToJson(items)) }
+
+    fun notes(): List<NoteItem> = notesFromJson(data.getString(SEARCH_NOTES_KEY, null))
+
+    fun saveNotes(items: List<NoteItem>) = edit { data.putString(SEARCH_NOTES_KEY, notesToJson(items)) }
+
+    fun searchCommands(): List<SearchCommand> = commandsFromJson(data.getString(SEARCH_COMMANDS_KEY, null))
+
+    fun saveSearchCommands(items: List<SearchCommand>) = edit {
+        data.putString(SEARCH_COMMANDS_KEY, commandsToJson(items))
+    }
+
+    /** Local-only search history (in `usage`, never exported to backups unless explicitly copied). */
+    fun searchHistory(): List<SearchHistoryEntry> = historyFromJson(usage.getString(SEARCH_HISTORY_KEY, null))
+
+    fun saveSearchHistory(entries: List<SearchHistoryEntry>) = edit {
+        usage.putString(SEARCH_HISTORY_KEY, historyToJson(entries))
+    }
+
+    fun clearSearchHistory() = edit { usage.remove(SEARCH_HISTORY_KEY) }
 
     /** Nothing saved yet: first run, or after a reset. */
     val isNew
@@ -934,6 +995,15 @@ class Store(private val context: Context) {
 
     fun putObj(key: String, o: JSONObject) = edit { data.putString(key, o.toString()) }
 
+    /** The shortcuts kept in the app drawer rather than on home (#243), in the order they were added. */
+    fun drawerShortcuts(): List<Item> = drawerShortcutsFromJson(data.getString(DRAWER_SHORTCUTS, null))
+
+    fun saveDrawerShortcuts(items: List<Item>) = edit {
+        // The key goes when the last one does, so a backup of a setup without any carries nothing.
+        if (items.isEmpty()) data.remove(DRAWER_SHORTCUTS)
+        else data.putString(DRAWER_SHORTCUTS, drawerShortcutsToJson(items))
+    }
+
     /** The folder (a document tree the user picked) the automatic backups are also written to, or null (#256). */
     val backupFolder: String?
         get() = data.getString(BACKUP_FOLDER, null)
@@ -1090,6 +1160,7 @@ class Store(private val context: Context) {
                     } +
                     listOfNotNull(
                         usage.getString("launches", null)?.let { "launches" to it },
+                        usage.getString(RECENT_LAUNCHES, null)?.let { RECENT_LAUNCHES to it },
                         unsuggested()
                             .takeIf { it.isNotEmpty() }
                             ?.let { "unsuggested" to JSONArray(it.sorted()).toString() },
@@ -1185,6 +1256,12 @@ class Store(private val context: Context) {
         val FILES = listOf("layout", "looks", "data")
         /** Monotonic counter bumped whenever stored layout changes, so home knows if another activity wrote it. */
         val layoutRevision = java.util.concurrent.atomic.AtomicLong(0L)
+        /**
+         * Monotonic counter bumped whenever `looks` settings change, so caches skip cloning `SharedPreferences.all`.
+         */
+        val looksRevision = java.util.concurrent.atomic.AtomicLong(0L)
+        /** Monotonic counter bumped whenever `data` changes, so caches skip cloning `SharedPreferences.all`. */
+        val dataRevision = java.util.concurrent.atomic.AtomicLong(0L)
         /** Held while the backups are written into the backup folder, outside [SAVED_LOCK]. */
         private val FOLDER_LOCK = Any()
     }
@@ -1245,7 +1322,8 @@ fun SavedEdit.restore(
     files["data"]?.forEach { (k, v) ->
         if (!restoredKey("data", k)) return@forEach
         when (k) {
-            "launches" -> usage.putString(k, v)
+            "launches",
+            RECENT_LAUNCHES -> usage.putString(k, v)
             "unsuggested" -> unsuggestedSet(v)?.let { usage.putStringSet(k, it) }
             NOW_CUSTOM ->
                 data.putString(
@@ -1306,7 +1384,8 @@ fun Choice.accepts(v: String) =
                 Regex("app:[^/]+/[^/]+/\\d+").matches(v) ||
                 shortcutAction(v) != null ||
                 legacyIntentCode(v) ||
-                urlAction(v) != null))
+                urlAction(v) != null ||
+                intentUriAction(v, "dev.vulcanlauncher") != null))
 
 val BACKUP_HOW_TO =
     listOf(
@@ -1316,9 +1395,9 @@ val BACKUP_HOW_TO =
         "home.items: everything on the home pages and the dock. page 0 is the first home page; the dock is page -1 (a second dock page is -2). x and y count cells from the top left; w and h are the size in cells (default 1). The grid is settings.cols by settings.rows; the dock is one row of settings.dockCols. When home.sub is 2, home positions and sizes count half cells. Don't overlap items; one that falls off the grid moves to the first free cell.",
         "An app: {\"page\":0,\"x\":1,\"y\":3,\"pkg\":\"<package>\"} with pkg from reference.installedApps. cls picks one of its activities: leave it out for the main one, but give it when installedApps lists the package more than once (Google has search and voice search). Optional: label (replaces the name), swipe and swipeDown (action codes run when the icon is swiped up or down), nightIcon (the icon shown in night mode), user (a work profile number from installedApps).",
         "A folder: {\"page\":0,\"x\":0,\"y\":0,\"folder\":true,\"label\":\"Social\",\"children\":[apps, each with page, x and y set to 0]}. An action icon: {\"page\":0,\"x\":2,\"y\":0,\"action\":\"<action code>\",\"label\":\"Lock\"}.",
-        "Action codes (gestures, swipe, action icons): see reference.actions, plus page:N (jump to page N, 0-based), app:<pkg>/<cls>/<user> (open an app) and url:https://... (open a website in your browser).",
+        "Action codes (gestures, swipe, action icons): see reference.actions, plus page:N (jump to page N, 0-based), app:<pkg>/<cls>/<user> (open an app), url:https://... (open a website in your browser) and uri:intent://... (open a custom Intent URI, for an app with no launcher icon).",
         "icon (on apps, folders, action icons and in data.custom): empty for the app's own icon, \"pack:<icon pack package>:<drawable name>\" for an installed icon pack, or \"uri:<uri>\" for a photo (\"uriraw:<uri>\" draws it without the icon shape).",
-        "data.hidden: app keys (<pkg>/<cls>/<user>) left out of the drawer. data.groups: drawer tabs and folders, [{\"name\":\"Social\",\"type\":\"tab\" or \"folder\",\"apps\":[app keys],\"color\":\"#RRGGBB\" (optional, a tab's own colour),\"order\":[a tab's app keys and \"folder:<name>\" keys, as arranged by hand] (optional),\"keepInDrawer\":false (optional, show a folder's apps only inside the folder, not in the drawer list too),\"tab\":\"Games\" (optional, for a folder: which drawer tab holds it)}]. data.custom: an app's name and icon everywhere it has no home-screen override, {\"<app key>\":{\"label\":\"Mail\",\"icon\":\"\"}}. data.launches: launch counts, for sorting by most used. data.drawerOrder: app keys, and \"folder:<name>\" for the drawer's folders, in the order arranged by hand (the manual sort; a tab keeps its own in its order). data.favourites: app keys pinned above the drawer's tabs, in order. data.allTabName and data.allTabColor: the All apps tab's own name and \"#RRGGBB\" colour.",
+        "data.hidden: app keys (<pkg>/<cls>/<user>) left out of the drawer. data.groups: drawer tabs and folders, [{\"name\":\"Social\",\"type\":\"tab\" or \"folder\",\"apps\":[app keys],\"color\":\"#RRGGBB\" (optional, a tab's own colour),\"icon\":\"<symbol name>\" (optional, a tab's own vector symbol from TAB_ICONS),\"order\":[a tab's app keys and \"folder:<name>\" keys, as arranged by hand] (optional),\"keepInDrawer\":false (optional, show a folder's apps only inside the folder, not in the drawer list too),\"tab\":\"Games\" (optional, for a folder: which drawer tab holds it)}]. data.custom: an app's name and icon everywhere it has no home-screen override, {\"<app key>\":{\"label\":\"Mail\",\"icon\":\"\"}}. data.launches: launch counts, for sorting by most used. data.drawerOrder: app keys, and \"folder:<name>\" for the drawer's folders, in the order arranged by hand (the manual sort; a tab keeps its own in its order). data.drawerShortcuts: shortcuts kept in the app drawer rather than on home, as items without page, x and y: {\"shortcutId\":\"<id>\",\"pkg\":\"<package>\"} for a pinned shortcut, or {\"action\":\"url:https://...\"} for a website. data.favourites: app keys pinned above the drawer's tabs, in order. data.allTabName, data.allTabColor and data.allTabIcon: the All apps tab's own name, \"#RRGGBB\" colour and optional symbol name. data.recentTab: whether the drawer shows its Recent tab, the apps opened here most recently first; data.recentTabLimit: how many apps it shows; data.recentLaunches: when each app was last opened here, in epoch milliseconds.",
         "Widgets can't be made from this file; add them on the phone.",
     )
 
@@ -1376,9 +1455,31 @@ val PASSING_STATE =
 /** Legacy v0.35 Vulcan Card keys ignored on export and restore now that Cards live in a separate app. */
 private val LEGACY_CARD_DATA_KEYS = setOf("cards", "cardParams", "cardState")
 
+const val SEARCH_CONFIG_KEY = "searchConfig"
+const val SEARCH_NICKNAMES_KEY = "searchNicknames"
+const val SEARCH_BOOKMARKS_KEY = "searchBookmarks"
+const val SEARCH_NOTES_KEY = "searchNotes"
+const val SEARCH_HISTORY_KEY = "searchHistory"
+
 /** data keys whose stored string value is JSON (not plain user text like allTabName). */
 private val JSON_DATA_KEYS =
-    setOf("hidden", "favourites", "groups", "custom", "launches", "unsuggested", "drawerOrder", "nowCustom")
+    setOf(
+        "hidden",
+        "favourites",
+        "groups",
+        "custom",
+        "launches",
+        "unsuggested",
+        "drawerOrder",
+        DRAWER_SHORTCUTS,
+        "nowCustom",
+        RECENT_LAUNCHES,
+        SEARCH_CONFIG_KEY,
+        SEARCH_NICKNAMES_KEY,
+        SEARCH_BOOKMARKS_KEY,
+        SEARCH_NOTES_KEY,
+        SEARCH_COMMANDS_KEY,
+    )
 
 /** data keys read with getBoolean, which throws on text: on every start, for a hand-edited "hideWorkTab": "on". */
 val DATA_FLAGS =
@@ -1389,6 +1490,8 @@ val DATA_FLAGS =
         REPIN_SHORTCUTS,
         ALL_HIDDEN,
         WORK_HIDDEN,
+        RECENT_TAB,
+        PRIVATE_AT_BOTTOM,
         "widgetToNow",
         USER_RESET,
     )
@@ -1397,7 +1500,7 @@ val DATA_FLAGS =
 const val DEFAULT_DOCK_PAGE = "defaultDockPage"
 
 /** data keys read with getInt, which throws on text too. */
-val DATA_INTS = setOf(WORK_AT, ALL_AT, "searchWidgetId", DEFAULT_DOCK_PAGE)
+val DATA_INTS = setOf(WORK_AT, ALL_AT, "searchWidgetId", DEFAULT_DOCK_PAGE, RECENT_TAB_LIMIT)
 
 /**
  * Value [v] of data key [key], as stored or as a backup has it (always text), in the type its reader takes: a flag
@@ -1492,10 +1595,20 @@ fun File.moveTo(to: File) {
     }
 }
 
-/** A backup's content ignoring launch counts (`data.launches`), so daily app launches don't churn backup slots. */
+/**
+ * A backup's content ignoring launch counts (`data.launches`) and when each app was last opened
+ * (`data.recentLaunches`), so daily app launches don't churn backup slots.
+ */
 // fallback: text that isn't JSON is its own identity
 fun backupIdentity(text: String): String = runCatching {
-    JSONObject(text).apply { optJSONObject("data")?.remove("launches") }.toString()
+    JSONObject(text)
+        .apply {
+            optJSONObject("data")?.apply {
+                remove("launches")
+                remove("recentLaunches")
+            }
+        }
+        .toString()
 }
     .getOrDefault(text)
 

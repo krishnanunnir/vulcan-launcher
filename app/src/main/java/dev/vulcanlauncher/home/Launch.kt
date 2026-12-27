@@ -22,6 +22,7 @@ import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.LEGACY_INTENT
 import dev.vulcanlauncher.model.folderSwipeOpens
+import dev.vulcanlauncher.model.intentUriAction
 import dev.vulcanlauncher.model.shortcutCode
 import kotlin.math.hypot
 
@@ -320,5 +321,48 @@ fun MainActivity.startLegacyShortcut(code: String) {
         .onFailure {
             android.util.Log.w("Vulcan", "can't start legacy shortcut", it)
             toast(R.string.shortcut_unavailable)
+        }
+}
+
+/**
+ * Opens a "uri:" action's custom Intent URI (#295), read again as untrusted: no selector, no URI grant, and never one
+ * of Vulcan's own screens (see [dev.vulcanlauncher.model.parseIntentUri]). Its flags say only how the app opens,
+ * NEW_TASK puts it in a task of its own as a launcher's start is, and an activity its app doesn't share is refused
+ * rather than left for Android to refuse.
+ */
+fun MainActivity.startIntentUri(code: String) {
+    val uri = intentUriAction(code, packageName) ?: return toast(R.string.intent_uri_invalid)
+    val i =
+        Intent().apply {
+            if (uri.action.isNotEmpty()) action = uri.action
+            if (uri.data.isNotEmpty()) setDataAndType(android.net.Uri.parse(uri.data), uri.type.ifEmpty { null })
+            else if (uri.type.isNotEmpty()) type = uri.type
+            if (uri.packageName.isNotEmpty()) `package` = uri.packageName
+            uri.component?.let { setComponent(ComponentName(it.packageName, it.className)) }
+            uri.categories.forEach { addCategory(it) }
+            for (e in uri.extras) {
+                when (e.kind) {
+                    'S' -> putExtra(e.name, e.value)
+                    'B' -> putExtra(e.name, e.value.toBoolean())
+                    'i' -> putExtra(e.name, e.value.toIntOrNull() ?: 0)
+                    'l' -> putExtra(e.name, e.value.toLongOrNull() ?: 0L)
+                }
+            }
+            flags = uri.flags
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    // Never let an implicit or explicit custom intent resolve back to Vulcan's own activities (#295). Do not pre-check
+    // getActivityInfo(...).exported: under Android 11+ package visibility without QUERY_ALL_PACKAGES, launcherless
+    // third-party apps throw NameNotFoundException there even though startActivity() launches exported activities fine
+    // and Android's AMS rejects non-exported activities with SecurityException.
+    if (i.resolveActivity(packageManager)?.packageName == packageName) return toast(R.string.intent_uri_invalid)
+    runCatching { startActivity(i) }
+        .onSuccess {
+            if (looks.on("closeAfterLaunch")) drawerOrNull?.hide(animate = false)
+            leftForApp()
+        }
+        .onFailure {
+            android.util.Log.w("Vulcan", "can't start custom intent uri", it)
+            toast(R.string.no_app_handles)
         }
 }

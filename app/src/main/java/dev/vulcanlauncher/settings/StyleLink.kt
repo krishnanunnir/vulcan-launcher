@@ -13,6 +13,7 @@ import dev.vulcanlauncher.home.granted
 import dev.vulcanlauncher.model.Choice
 import dev.vulcanlauncher.model.LEGACY_INTENT
 import dev.vulcanlauncher.model.LOOKS
+import dev.vulcanlauncher.model.URI_ACTION
 import dev.vulcanlauncher.model.accepts
 import dev.vulcanlauncher.model.actionName
 import dev.vulcanlauncher.model.choiceValueName
@@ -46,14 +47,16 @@ fun styleLink(value: (Choice) -> String): String {
 }
 
 /**
- * Only portable, recognised settings can be shared or applied. App and shortcut actions carry a device's profile ID. A
- * colour is opaque #RRGGBB, unless the colour editor lets it be see-through.
+ * Only portable, recognised settings can be shared or applied. App and shortcut actions carry a device's profile ID,
+ * and a custom Intent URI names components only the phone it was written on has. A colour is opaque #RRGGBB, unless the
+ * colour editor lets it be see-through.
  */
 private fun Choice.shareable(value: String) =
     !value.startsWith("app:") &&
         !value.startsWith("shortcut:") &&
         !value.startsWith(LEGACY_INTENT) &&
         !value.startsWith("url:") &&
+        !value.startsWith(URI_ACTION) &&
         (!value.startsWith("#") || value.length == 7 || (takesAlpha && value.length == 9)) &&
         accepts(value)
 

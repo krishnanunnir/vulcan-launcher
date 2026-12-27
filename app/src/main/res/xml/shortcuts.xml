@@ -2,6 +2,15 @@
 <!-- Long-press on Vulcan's icon in any launcher. Through EntryActivity: settings needs home running under it. -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
+        android:shortcutId="search"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/search">
+        <intent
+            android:action="dev.vulcanlauncher.action.OPEN_SEARCH"
+            android:targetClass="dev.vulcanlauncher.EntryActivity"
+            android:targetPackage="dev.vulcanlauncher" />
+    </shortcut>
+    <shortcut
         android:shortcutId="settings"
         android:icon="@mipmap/ic_launcher"
         android:shortcutShortLabel="@string/settings">

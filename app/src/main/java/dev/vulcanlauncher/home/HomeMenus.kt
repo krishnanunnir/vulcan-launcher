@@ -28,13 +28,16 @@ import dev.vulcanlauncher.activityName
 import dev.vulcanlauncher.drawer.EASE
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.menuX
+import dev.vulcanlauncher.menuY
 import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.LEGACY_INTENT
 import dev.vulcanlauncher.model.Outcome
+import dev.vulcanlauncher.model.URI_ACTION
 import dev.vulcanlauncher.model.folderSwipeOpens
+import dev.vulcanlauncher.model.isDrawerShortcut
 import dev.vulcanlauncher.model.labelOrder
 import dev.vulcanlauncher.model.name
 import dev.vulcanlauncher.model.popupItemsOf
@@ -184,6 +187,10 @@ class HomeMenus(private val a: MainActivity) {
                 val locked = a.locked
                 if (!locked && !item.isBlock)
                     tile("edit", a.getString(R.string.edit), onLong = { a.pickItemIcon(item) }) { a.editItem(item) }
+                // A shortcut or link can leave home for the app drawer, where the drawer's own menu brings it back
+                // (#243).
+                if (!locked && isDrawerShortcut(item))
+                    tile("apps", a.getString(R.string.move_to_drawer)) { a.moveToDrawer(item) }
                 if (!locked && item.folder)
                     a.folderActions(item).forEach { (sym, title, click) -> tile(sym, title, click = click) }
                 if (!locked && item.isBlock)
@@ -257,7 +264,7 @@ class HomeMenus(private val a: MainActivity) {
                         a.getString(R.string.edit),
                         onLong = { a.pickItemIcon(child, replace = replaceChild) },
                     ) {
-                        a.editItem(child, swipes = false, replace = replaceChild)
+                        a.editItem(child, swipes = true, replace = replaceChild)
                     }
                 }
                 tile("close", a.getString(R.string.remove)) { a.removeFromFolder(payload) }
@@ -381,14 +388,18 @@ class HomeMenus(private val a: MainActivity) {
             }
         content.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
         val maxH = maxOf((120 * a.dp).toInt(), a.root.height - a.insets.top - a.insets.bottom - 2 * margin)
-        val h = minOf(content.measuredHeight, maxH)
         val x = menuX(anchor.left, anchor.right, w, a.root.width, margin)
         // As Launcher3: above the anchor if there's room, else below.
-        val above = anchor.top - h - margin
-        val y =
-            if (above >= a.insets.top) above
-            else minOf(anchor.bottom + margin, maxOf(a.insets.top, a.root.height - a.insets.bottom - h))
-        val up = y > above
+        val (y, h) =
+            menuY(
+                anchor.top,
+                anchor.bottom,
+                minOf(content.measuredHeight, maxH),
+                a.insets.top,
+                a.root.height - a.insets.bottom,
+                margin,
+            )
+        val up = y >= anchor.bottom
         // As Nova: an arrow joins the menu to its anchor, in the menu's own glass (or housing) with its hairline edge.
         // Its base overlaps the panel by the edge's width, covering the edge there so the two read as one shape.
         // ponytail: on Samsung's blur the arrow is the glass tint without the blur behind it; close, not identical.
@@ -438,7 +449,7 @@ class HomeMenus(private val a: MainActivity) {
         val shade =
             FrameLayout(a).apply {
                 // Separate panels cast their shadows past the card's edges; a menu that scrolls keeps its clip.
-                if (separate && content.measuredHeight <= maxH) {
+                if (separate && content.measuredHeight <= h) {
                     clipChildren = false
                     card.clipChildren = false
                 }
@@ -902,7 +913,13 @@ class HomeMenus(private val a: MainActivity) {
      */
     private fun addShortcutMenu() {
         val options =
-            listOf(R.string.add_apps, R.string.launcher_action, R.string.app_shortcut, R.string.activity)
+            listOf(
+                    R.string.add_apps,
+                    R.string.launcher_action,
+                    R.string.app_shortcut,
+                    R.string.activity,
+                    R.string.intent_uri_item,
+                )
                 .map(a::getString)
                 .toTypedArray()
         a.sheet()
@@ -936,7 +953,7 @@ class HomeMenus(private val a: MainActivity) {
                         }
                     }
                     // PackageManager sees the personal profile only: a work app would offer no activities (#103).
-                    else ->
+                    3 ->
                         a.pickApp(a.getString(R.string.activity), { it.info.user == Process.myUserHandle() }) { app ->
                             val acts = runCatching {
                                 a.packageManager.getPackageInfo(app.pkg, PackageManager.GET_ACTIVITIES).activities
@@ -1022,6 +1039,9 @@ class HomeMenus(private val a: MainActivity) {
                                 )
                             }
                         }
+                    // The way in for an app with no launcher icon of its own (#295): an action icon as any other, so
+                    // its label and icon are edited the same way.
+                    else -> a.askIntentUri { a.addItem(Item(0, 0, 0, a.sub, a.sub, action = it)) }
                 }
             }
             .show()
@@ -1038,6 +1058,7 @@ class HomeMenus(private val a: MainActivity) {
             action.startsWith("shortcut:") ->
                 shortcutAction(action)?.let { (p, id, u) -> a.startShortcut(p, id, a.repo.userOf(u), null) }
             action.startsWith(LEGACY_INTENT) -> a.startLegacyShortcut(action)
+            action.startsWith(URI_ACTION) -> a.startIntentUri(action)
             action.startsWith("url:") ->
                 urlAction(action)?.let { url ->
                     runCatching {
@@ -1053,7 +1074,7 @@ class HomeMenus(private val a: MainActivity) {
                     "drawer" -> a.drawer.show(false)
                     "private" ->
                         if (a.repo.spaces.privateUser == null) a.toast(R.string.private_not_set_up)
-                        else a.drawer.showTab("private")
+                        else a.drawer.showPrivate()
                     "now" -> if (a.looks.on("nowPage")) a.showNow()
                     "search" -> a.drawer.show(true)
                     "notifications" ->

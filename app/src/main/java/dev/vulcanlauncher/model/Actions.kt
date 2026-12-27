@@ -12,7 +12,8 @@ import kotlin.math.sqrt
 
 /**
  * Launcher actions, used by gestures, the home button, icon swipe actions and action shortcuts. Parameterised forms:
- * "page:N" (0-based page), "app:pkg/cls/user" and "shortcut:pkg/id/user" (an app shortcut).
+ * "page:N" (0-based page), "app:pkg/cls/user", "shortcut:pkg/id/user" (an app shortcut), "url:https://…" (a
+ * website, #165) and "uri:…" (a custom Intent URI, #295).
  */
 /** One launcher action: the [code] that is stored, its name, and its [symbol] on an action shortcut. */
 class Action(val code: String, val name: Int, val symbol: String)
@@ -69,6 +70,9 @@ fun actionName(code: String, text: (Int, Array<Any>) -> String, appLabel: (Strin
         code.startsWith("url:") ->
             urlAction(code)?.let { text(R.string.action_open_url, arrayOf(urlLabel(it))) }
                 ?: text(R.string.open_website_item, arrayOf())
+        code.startsWith(URI_ACTION) ->
+            intentUriAction(code)?.let { text(R.string.action_open_intent, arrayOf(intentUriLabel(it))) }
+                ?: text(R.string.intent_uri_item, arrayOf())
         else -> text(ACTION_NAMES.getOrElse(ACTIONS.indexOf(code)) { ACTION_NAMES[0] }, arrayOf())
     }
 
@@ -140,12 +144,17 @@ fun urlLabel(url: String): String =
     url.removePrefix("https://").removePrefix("http://").removePrefix("www.").trimEnd('/').ifEmpty { url }
 
 /**
- * Shortcut ids to keep pinned, by (package, user serial): those on home and in folders, and those an action opens
- * ([codes]: gesture and home button settings; icon swipes are read from [items]). Android drops a pinned-only shortcut
- * (Direct dial) once no launcher pins it.
+ * Shortcut ids to keep pinned, by (package, user serial): those on home, in folders and in the app drawer ([drawer],
+ * the ones that live there instead of on home, #243), and those an action opens ([codes]: gesture and home button
+ * settings; icon swipes are read from [items]). Android drops a pinned-only shortcut (Direct dial) once no launcher
+ * pins it.
  */
-fun pinsByApp(items: List<Item>, codes: Collection<String>): Map<Pair<String, Long>, List<String>> {
-    val all = items + items.flatMap { it.children }
+fun pinsByApp(
+    items: List<Item>,
+    codes: Collection<String>,
+    drawer: List<Item> = emptyList(),
+): Map<Pair<String, Long>, List<String>> {
+    val all = items + items.flatMap { it.children } + drawer
     val placed = all.filter { it.isShortcut }.map { Triple(it.pkg, it.shortcutId, it.user) }
     val opened = (codes + all.flatMap { listOf(it.swipe, it.swipeDown, it.action) }).mapNotNull(::shortcutAction)
     return (placed + opened).groupBy({ it.first to it.third }, { it.second }).mapValues { it.value.distinct() }

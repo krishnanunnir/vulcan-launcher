@@ -21,6 +21,7 @@ import dev.vulcanlauncher.model.ACTION_NAMES
 import dev.vulcanlauncher.model.ACTION_SYMBOLS
 import dev.vulcanlauncher.model.Choice
 import dev.vulcanlauncher.model.LEGACY_INTENT
+import dev.vulcanlauncher.model.URI_ACTION
 import dev.vulcanlauncher.model.actionName
 import dev.vulcanlauncher.model.choiceOf
 import dev.vulcanlauncher.model.urlAction
@@ -90,6 +91,7 @@ private fun actionSymbolName(code: String): String =
         code.startsWith("app:") -> "apps"
         code.startsWith("shortcut:") || code.startsWith(LEGACY_INTENT) -> "link"
         code.startsWith("url:") -> "globe"
+        code.startsWith(URI_ACTION) -> "bolt"
         else -> ACTION_SYMBOLS[code] ?: "close"
     }
 
@@ -211,7 +213,8 @@ private fun SettingsActivity.openGestureActionSheet(c: Choice) {
                 current.startsWith("shortcut:") ||
                 current.startsWith(LEGACY_INTENT) ||
                 current.startsWith("page:") ||
-                current.startsWith("url:") -> 2
+                current.startsWith("url:") ||
+                current.startsWith(URI_ACTION) -> 2
             else -> 0
         }
     var activeTab = initialTab
@@ -397,6 +400,18 @@ private fun SettingsActivity.openGestureActionSheet(c: Choice) {
                 ) {
                     dialog?.dismiss()
                     askWebsiteUrl(urlAction(current).orEmpty()) {
+                        looks[c] = it
+                        changed(c.reload)
+                    }
+                },
+                listItem(
+                    symbol("bolt", m3.onPrimaryContainer),
+                    getString(R.string.intent_uri_item),
+                    getString(R.string.intent_uri_info),
+                    tonalIcon = true,
+                ) {
+                    dialog?.dismiss()
+                    askIntentUri(current.takeIf { it.startsWith(URI_ACTION) }.orEmpty()) {
                         looks[c] = it
                         changed(c.reload)
                     }

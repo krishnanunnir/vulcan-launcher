@@ -26,6 +26,29 @@ class FitIconTest {
         assertEquals(179 to true, fitIcon(252, 216, 254, 42))
         assertEquals(140 to true, fitIcon(252, 154, 296, 42)) // 7 columns: 53 dp, as Nova
     }
+
+    @Test
+    fun fitIconExact() {
+        // #266, #227: exact = true overrides the vertical cell-height cap while clamping to cell width so dense grids
+        // never collide sideways.
+        assertEquals(192 to true, fitIcon(192, 270, 330, 45, exact = true)) // room to spare: unchanged
+        assertEquals(180 to true, fitIcon(192, 180, 330, 45, exact = true)) // narrow: clamped to cell width
+        assertEquals(192 to true, fitIcon(192, 270, 190, 45, exact = true)) // short: still 192, overflows height
+        assertEquals(168 to true, fitIcon(168, 270, 300, 100, exact = true)) // two-line label: exact size kept
+        assertEquals(192 to true, fitIcon(192, 270, 160, 50, exact = true)) // tight height: exact size kept
+        // 5x7 on a 411 dp phone: 72 dp (189 px) stays 189 px instead of being capped to 179 px.
+        assertEquals(189 to true, fitIcon(189, 216, 254, 42, exact = true))
+        assertEquals(216 to true, fitIcon(252, 216, 254, 42, exact = true)) // 96 dp clamped to 216 px column width
+        // 12 columns: clamped to cell width so columns never overlap horizontally.
+        assertEquals(90 to true, fitIcon(192, 90, 330, 45, exact = true))
+        // No label: still the full size within cell width.
+        assertEquals(192 to true, fitIcon(192, 270, 100, 0, exact = true))
+        // Label taller than the cell: still the full size within cell width.
+        assertEquals(192 to true, fitIcon(192, 270, 30, 45, exact = true))
+        // A cell with zero width or height bounds the icon to nothing.
+        assertEquals(0 to false, fitIcon(192, 0, 330, 45, exact = true))
+        assertEquals(0 to false, fitIcon(192, 270, 0, 45, exact = true))
+    }
 }
 
 class ScaleSpanTest {

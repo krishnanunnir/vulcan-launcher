@@ -349,6 +349,8 @@ val LOOKS =
         Choice(HOME, "rows", R.string.set_rows, "6", range(3, 12)),
         onOff(HOME, "subgrid", R.string.set_subgrid, false, R.string.set_subgrid_info),
         sizes(HOME, "iconSize", R.string.set_iconSize, "64"),
+        // #266, #227: keep the exact configured icon size on dense grids instead of letting fitIcon() shrink it.
+        onOff(HOME, "exactIconSize", R.string.set_exactIconSize, false, R.string.set_exactIconSize_info),
         // As Nova's Padding: one row holding both, left and right x top and bottom (#96). SettingsUi.paddingRow edits
         // it.
         Choice(
@@ -423,6 +425,17 @@ val LOOKS =
             listOf("system") + COLOR_VALUES,
             listOf(R.string.indicatorColor_labels) + COLOR_NAMES,
         ),
+        // Where the indicator sits across the strip under the pages (#323); its own sheet holds all of these.
+        Choice(
+            HOME,
+            "indicatorAlign",
+            R.string.set_indicatorAlign,
+            "center",
+            listOf("center", "left", "right"),
+            listOf(R.string.indicatorAlign_center, R.string.indicatorAlign_left, R.string.indicatorAlign_right),
+        ),
+        // Off, the indicator stays put; on, it shows while the pages move and fades out once they settle (#323).
+        onOff(HOME, "indicatorAutoHide", R.string.set_indicatorAutoHide, false, R.string.set_indicatorAutoHide_info),
         onOff(HOME, "infiniteScroll", R.string.set_infiniteScroll, false),
         Choice(
             HOME,
@@ -807,6 +820,9 @@ val LOOKS =
         onOff(LOOK, "iconShadow", R.string.set_iconShadow, false),
         // Nova's Icon style › Android 7.1 icons: an app's older bitmap, where it ships one (icons/OlderIcons.kt).
         onOff(LOOK, "legacyIcons", R.string.set_legacyIcons, false, R.string.set_legacyIcons_info),
+        // On, a work profile app's icon wears Android's briefcase badge; off, only that badge goes, its notifications
+        // and Private Space's badge stay (#338).
+        onOff(LOOK, "workBadge", R.string.set_workBadge, true, R.string.set_workBadge_info),
         // Vulcan's own ticks and its long-press buzz; Android's Touch feedback still wins when that is off.
         onOff(LOOK, "haptics", R.string.set_haptics, true, R.string.set_haptics_info, reload = Reload.LIVE),
         // Off; the held icon's picture sways in its shape (Nova's adaptive-icon animation, home/SwayShadow.kt); every
@@ -982,7 +998,7 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                 R.string.sec_layout_appearance to
                     listOf(
                         "cols+rows+subgrid+pageMargin",
-                        "iconSize+labels+labelSize+labelColor+labelFont+labelLines+labelShadow",
+                        "iconSize+exactIconSize+labels+labelSize+labelColor+labelFont+labelLines+labelShadow",
                         "searchBar+searchStyle+searchIcons+searchColor",
                         "@dock",
                     ),
@@ -990,7 +1006,7 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                     listOf(
                         "@pages",
                         "@defaultPage",
-                        "indicator+indicatorColor",
+                        "indicator+indicatorColor+indicatorAlign+indicatorAutoHide",
                         "scrollEffect",
                         "wallpaperScroll",
                         "infiniteScroll",
@@ -1055,12 +1071,17 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                         "calendarSearch",
                         "hiddenSearch",
                     ),
-                R.string.sec_web_search to listOf("webSearch", "searchEngine"),
+                R.string.sec_web_search to listOf("webSearch", "searchEngine", "@searchEnginesBar"),
+                R.string.sec_search_power to listOf("@searchAliases", "@searchBookmarksNotes", "@searchCommands"),
             ),
         LOOK to
             listOf(
                 R.string.sec_icons to
-                    listOf("iconPack+themedIcons+autogen", "shape+reshape+normalize+iconShadow+legacyIcons"),
+                    listOf(
+                        "iconPack+themedIcons+autogen",
+                        "shape+reshape+normalize+iconShadow+legacyIcons",
+                        "workBadge",
+                    ),
                 R.string.sec_colors_night to listOf("accent", "@colors", "nightMode+nightStart+nightEnd"),
                 R.string.sec_motion_blur to listOf("launchAnim", "wiggle", "blur", "haptics"),
                 R.string.sec_popups to

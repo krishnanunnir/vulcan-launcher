@@ -4,7 +4,7 @@
 #   tools/check.sh                                  format check, unit tests, debug APK
 #   ANDROID_SERIAL=emulator-5560 tools/check.sh     the same, then the on-device checks on that emulator
 #
-# The on-device checks (gestures, pages, homestate, touch, drawercells) change the layout and settings while they run
+# The on-device checks (gestures, pages, homestate, touch, drawercells, search) change the layout and settings while they run
 # and put them back afterwards, so they run on an emulator only, never on a phone you use.
 set -eu
 cd "$(dirname "$0")/.."
@@ -23,7 +23,7 @@ adb -s "$s" shell cmd package set-home-activity dev.vulcanlauncher/.MainActivity
 # drawercells searches with the soft keyboard up, which an emulator with a hardware keyboard otherwise never shows.
 adb -s "$s" shell settings put secure show_ime_with_hard_keyboard 1
 bad=0
-for check in gestures pages homestate touch drawercells importer; do
+for check in gestures pages homestate touch drawercells search importer; do
     adb -s "$s" shell input keyevent KEYCODE_HOME; sleep 3
     out=$(adb -s "$s" shell am instrument -w -r -e check "$check" dev.vulcanlauncher.test/dev.vulcanlauncher.DeviceCheck)
     if echo "$out" | grep -q "INSTRUMENTATION_CODE: -1"; then echo "ok: $check"

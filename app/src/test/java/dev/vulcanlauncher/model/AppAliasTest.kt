@@ -98,7 +98,7 @@ class AppAliasTest {
     }
 
     @Test
-    fun soleByPkgUserOmitsMultiActivityPackagesAndIsolatesProfiles() {
+    fun packageIndexRetainsAmbiguousPackagesAndIsolatesProfiles() {
         val keys =
             listOf(
                 "com.ftband.mono/com.ftband.mono.NewYear/0",
@@ -106,13 +106,17 @@ class AppAliasTest {
                 "com.multi/com.multi.B/0",
                 "com.ftband.mono/com.ftband.mono.Work/10",
             )
-        val singles = soleByPkgUser(keys) { it }
+        val index = packageIndex(keys) { key -> parseAppKey(key)?.let { it.first to it.third } }
+        assertTrue(("com.multi" to 0L) in index)
+        assertNull(index["com.multi" to 0L])
+        assertFalse(("com.multi" to 10L) in index)
         assertEquals(
             mapOf(
+                ("com.multi" to 0L) to null,
                 ("com.ftband.mono" to 0L) to "com.ftband.mono/com.ftband.mono.NewYear/0",
                 ("com.ftband.mono" to 10L) to "com.ftband.mono/com.ftband.mono.Work/10",
             ),
-            singles,
+            index,
         )
     }
 

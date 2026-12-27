@@ -157,6 +157,25 @@ class LooksTest {
             assertTrue("$group section $title has ${keys.size} rows", keys.size <= MAX_SECTION_ROWS)
     }
 
+    /**
+     * The three options added for #338 and #323: on, centred and always shown, so an install that never touches them
+     * looks exactly as it did, and both page indicator options stay in that one sheet's row.
+     */
+    @Test
+    fun theWorkBadgeAndIndicatorOptionsKeepWhatHomeDrewBefore() {
+        val badge = choiceOf("workBadge")!!
+        assertEquals(LOOK, badge.group)
+        assertEquals(setOf("on", "off"), badge.values.toSet())
+        assertEquals("on", badge.default)
+        val align = choiceOf("indicatorAlign")!!
+        assertEquals(HOME, align.group)
+        assertEquals("center", align.default)
+        assertEquals("off", choiceOf("indicatorAutoHide")!!.default)
+        // Clubbed into the Page indicator sheet: the section keeps the rows it had.
+        assertEquals("indicator+indicatorColor+indicatorAlign+indicatorAutoHide", FOCUS_TARGET["indicatorAlign"])
+        assertEquals(FOCUS_TARGET["indicatorAlign"], FOCUS_TARGET["indicatorAutoHide"])
+    }
+
     @Test
     fun pagePaddingReadsSidesTopAndBottom() {
         assertEquals(Triple(16, 8, 24), paddingOf("16x8x24"))

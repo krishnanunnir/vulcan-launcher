@@ -29,9 +29,11 @@ import dev.vulcanlauncher.home.resolveFolderIconTint
 import dev.vulcanlauncher.icons.BadgeStyle
 import dev.vulcanlauncher.icons.IconStyle
 import dev.vulcanlauncher.icons.IconView
+import dev.vulcanlauncher.icons.TAB_ICONS
 import dev.vulcanlauncher.model.ALL_AT
 import dev.vulcanlauncher.model.ALL_COLOR
 import dev.vulcanlauncher.model.ALL_HIDDEN
+import dev.vulcanlauncher.model.ALL_ICON
 import dev.vulcanlauncher.model.ALL_NAME
 import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.BadgeMode
@@ -47,6 +49,10 @@ import dev.vulcanlauncher.model.FolderPlace
 import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.LOOKS
+import dev.vulcanlauncher.model.PRIVATE_AT_BOTTOM
+import dev.vulcanlauncher.model.RECENT_LIMITS
+import dev.vulcanlauncher.model.RECENT_TAB
+import dev.vulcanlauncher.model.RECENT_TAB_LIMIT
 import dev.vulcanlauncher.model.Surface
 import dev.vulcanlauncher.model.TABS_GROUP
 import dev.vulcanlauncher.model.WORK_AT
@@ -54,6 +60,7 @@ import dev.vulcanlauncher.model.WORK_HIDDEN
 import dev.vulcanlauncher.model.allAt
 import dev.vulcanlauncher.model.allAtAfter
 import dev.vulcanlauncher.model.allTabColor
+import dev.vulcanlauncher.model.allTabIcon
 import dev.vulcanlauncher.model.allTabName
 import dev.vulcanlauncher.model.arranged
 import dev.vulcanlauncher.model.choiceName
@@ -71,6 +78,7 @@ import dev.vulcanlauncher.model.name
 import dev.vulcanlauncher.model.nameTaken
 import dev.vulcanlauncher.model.normalizeFolderTabs
 import dev.vulcanlauncher.model.previewSlice
+import dev.vulcanlauncher.model.privateAtBottom
 import dev.vulcanlauncher.model.putData
 import dev.vulcanlauncher.model.setDrawerSort
 import dev.vulcanlauncher.model.setFolderPlace
@@ -286,6 +294,7 @@ fun VulcanActivity.arrangeApps(
             horizontal = listMode,
             font = baseStyle.font,
             lines = if (listMode) 1 else baseStyle.lines,
+            exactSize = baseStyle.exactSize,
         )
     val offBadges = BadgeStyle(BadgeMode.OFF, "topRight", 1f, 0)
     val blank = android.graphics.drawable.ColorDrawable(0)
@@ -698,22 +707,71 @@ private fun VulcanActivity.swipeToDelete(row: View, onDelete: () -> Unit) {
     }
 }
 
+/**
+ * Renders a drawer tab chip label, centering [iconName] beside [label] via ImageSpan so equal/underline tabs stay
+ * balanced (#329).
+ */
+internal fun VulcanActivity.tabChipText(
+    label: String,
+    iconName: String?,
+    ink: Int,
+    textSp: Float = 13f,
+): android.widget.TextView {
+    val content: CharSequence =
+        if (iconName == null) label
+        else
+            android.text.SpannableStringBuilder("\u200b  ").append(label).apply {
+                val s = (16 * dp).roundToInt()
+                setSpan(
+                    android.text.style.ImageSpan(
+                        symbol(iconName, ink, 16f).apply { setBounds(0, 0, s, s) },
+                        if (android.os.Build.VERSION.SDK_INT >= 29) android.text.style.DynamicDrawableSpan.ALIGN_CENTER
+                        else android.text.style.DynamicDrawableSpan.ALIGN_BOTTOM,
+                    ),
+                    0,
+                    1,
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                )
+            }
+    return text(content, textSp, ink, medium = true)
+}
+
 /** App drawer › Apps: Tabs and Folders, each saying what's in it. */
 fun SettingsActivity.tabsLink(): View {
     val tabs = store.groups().filter { it.type == GroupType.TAB }
     val hasVisibleTab = tabs.any { !it.hidden }
     val allShown = !store.data.getBoolean(ALL_HIDDEN, false) || !hasVisibleTab
     val hasWork = home.repo.apps.values.any { home.repo.spaces.isWork(it) } && workTabShown()
-    val hasPrivate = home.repo.spaces.privateUser != null
-    val ordered =
-        withBuiltInTabs(tabs.map { it.name }, store.data.allAt(), store.data.workAt()).flatMap { slot ->
-            when (slot) {
-                ALL_SLOT -> listOfNotNull(allTabName().takeIf { allShown })
-                WORK_SLOT -> listOfNotNull(getString(R.string.tab_work).takeIf { hasWork })
-                else -> listOfNotNull(slot.takeIf { tabs.none { t -> t.name == it && t.hidden } })
+    val hasPrivate = home.repo.spaces.privateTabShown
+    val privateInBar =
+        dev.vulcanlauncher.model.privateTabInBar(
+            hasPrivate,
+            store.data.privateAtBottom() && looks.drawerStyle() != dev.vulcanlauncher.model.DrawerStyle.PAGES,
+            allShown,
+            "",
+        )
+    val hiddenTabNames = tabs.filter { it.hidden }.mapTo(HashSet()) { it.name }
+    val names =
+        dev.vulcanlauncher.model
+            .drawerVisibleTabs(
+                allUserTabs = tabs.map { it.name },
+                hiddenUserTabs = hiddenTabNames,
+                allAt = store.data.allAt(),
+                workAt = store.data.workAt(),
+                allShown = allShown,
+                workShown = hasWork,
+                recentShown = store.recentTab,
+                privateInBar = privateInBar,
+            )
+            .map { key ->
+                when (key) {
+                    "" -> allTabName()
+                    "work" -> getString(R.string.tab_work)
+                    "recent" -> getString(R.string.tab_recent)
+                    dev.vulcanlauncher.model.PRIVATE_TAB -> getString(R.string.tab_private)
+                    else -> key
+                }
             }
-        }
-    val names = ordered + listOfNotNull(getString(R.string.tab_private).takeIf { hasPrivate })
     val summary =
         if (names.size <= 3) names.joinToString()
         else getString(R.string.names_and_more, names.take(3).joinToString(), names.size - 3)
@@ -769,6 +827,24 @@ private fun SettingsActivity.tabBarSheet(c: Choice) {
             changed()
         }
     dlg = compositeSheet(c.title, list, staged = false)
+}
+
+/** How many apps the Recent tab shows (#166): one of [RECENT_LIMITS], from the row's tap. */
+private fun SettingsActivity.recentLimitSheet() {
+    val current = store.recentTabLimit
+    sheet()
+        .setTitle(R.string.recent_max_apps_title)
+        .setSingleChoiceItems(
+            RECENT_LIMITS.map { getString(R.string.recent_apps_count, it) }.toTypedArray(),
+            RECENT_LIMITS.indexOf(current).coerceAtLeast(0),
+        ) { d, i ->
+            d.dismiss()
+            store.edit { data.putInt(RECENT_TAB_LIMIT, RECENT_LIMITS[i]) }
+            home.drawerOrNull?.let { drawer -> if (drawer.visible) drawer.refresh() else drawer.invalidate() }
+            refresh()
+        }
+        .setNegativeButton(R.string.cancel, null)
+        .show()
 }
 
 /** A tab bar in miniature: names as short bars, the open one filled (or underlined), over a few rows of apps. */
@@ -850,24 +926,48 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
     val allShown = !store.data.getBoolean(ALL_HIDDEN, false) || !hasVisibleTab
     val hasWork = home.repo.apps.values.any { home.repo.spaces.isWork(it) }
     val workShown = workTabShown()
+    val recentShown = store.recentTab
     val tabBarMode = looks.str("tabBar")
     val wrap = tabBarMode == "wrap"
     val equal = tabBarMode == "equal" || tabBarMode == "underline"
     val underline = tabBarMode == "underline"
     fun choice(key: String) = LOOKS.first { it.key == key }
 
-    // The bar as the drawer will show it, selected tab first.
+    // The bar as the drawer will show it, selected tab first. Each entry is (key, label, iconName) (#261, #329, #149).
     val allAt = store.data.allAt()
     val workAt = store.data.workAt()
-    val hasPrivate = home.repo.spaces.privateUser != null
-    val shownEntries =
-        withBuiltInTabs(tabs.map { it.name }, allAt, workAt).flatMap { slot ->
-            when (slot) {
-                ALL_SLOT -> listOfNotNull(("" to allTabName()).takeIf { allShown })
-                WORK_SLOT -> listOfNotNull(("work" to getString(R.string.tab_work)).takeIf { hasWork && workShown })
-                else -> listOfNotNull((slot to slot).takeIf { tabs.none { t -> t.name == slot && t.hidden } })
+    val atBottom = store.data.privateAtBottom()
+    val hasPrivate = home.repo.spaces.privateTabShown
+    val privateInBar =
+        dev.vulcanlauncher.model.privateTabInBar(
+            hasPrivate,
+            atBottom && looks.drawerStyle() != dev.vulcanlauncher.model.DrawerStyle.PAGES,
+            allShown,
+            "",
+        )
+    val hiddenTabNames = tabs.filter { it.hidden }.mapTo(HashSet()) { it.name }
+    val shownEntries: List<Triple<String, String, String?>> =
+        dev.vulcanlauncher.model
+            .drawerVisibleTabs(
+                allUserTabs = tabs.map { it.name },
+                hiddenUserTabs = hiddenTabNames,
+                allAt = allAt,
+                workAt = workAt,
+                allShown = allShown,
+                workShown = hasWork && workShown,
+                recentShown = recentShown,
+                privateInBar = privateInBar,
+            )
+            .map { key ->
+                when (key) {
+                    "" -> Triple("", allTabName(), allTabIcon())
+                    "work" -> Triple("work", getString(R.string.tab_work), null)
+                    "recent" -> Triple("recent", getString(R.string.tab_recent), null)
+                    dev.vulcanlauncher.model.PRIVATE_TAB ->
+                        Triple(dev.vulcanlauncher.model.PRIVATE_TAB, getString(R.string.tab_private), null)
+                    else -> Triple(key, key, tabs.firstOrNull { it.name == key }?.icon)
+                }
             }
-        } + listOfNotNull(("private" to getString(R.string.tab_private)).takeIf { hasPrivate })
     val bar =
         DrawerTabs(
                 this,
@@ -894,11 +994,12 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
                     }
                 val own = ownHex?.let { runCatching { Color.parseColor(it) }.getOrNull() }
                 val fill = own ?: drawerTabFill()
-                shownEntries.forEachIndexed { i, (_, n) ->
+                shownEntries.forEachIndexed { i, (_, n, iconName) ->
                     val on = i == 0
                     val ink = if (underline) m3.onSurface else onColor(fill)
+                    val chipInk = if (on) ink else m3.onSurfaceVariant
                     addView(
-                        text(n, 13f, if (on) ink else m3.onSurfaceVariant, medium = true).apply {
+                        tabChipText(n, iconName, chipInk).apply {
                             gravity = Gravity.CENTER
                             setSingleLine()
                             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -1069,12 +1170,40 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
         }
     if (movable.size > 1) movable.forEach { (it as LinearLayout).addView(reorder.handle(it)) }
     val newTab = listItem(symbol("add", m3.primary), getString(R.string.new_tab)) { newGroup(GroupType.TAB) }
-    // Private Space is the system's: kept fixed outside the draggable list and not hidden from here.
+    // Private Space is the system's, kept fixed outside the draggable list. It is a tab in the bar, or,
+    // as Lawnchair and Supernova show it, a section at the bottom of All apps (#149); only a phone with a space has it.
     val privateRow =
         if (home.repo.spaces.privateUser != null)
-            listItem(null, getString(R.string.tab_private), getString(R.string.tab_private_fixed), onClick = null)
+            sheetToggle(
+                title = getString(R.string.private_space),
+                summary =
+                    getString(
+                        if (atBottom) R.string.private_at_bottom_section else R.string.private_at_bottom_tab,
+                    ),
+                checked = atBottom,
+            ) { on ->
+                store.edit { data.putBoolean(PRIVATE_AT_BOTTOM, on) }
+                home.drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
+                refresh()
+            }
         else null
-    panel(list, getString(R.string.tabs_in_bar), movable + listOfNotNull(privateRow) + newTab)
+    // Recent apps (#166): a built-in tab of what was opened here, most recent first. The eye shows or hides it; a tap
+    // picks how many apps it holds.
+    val recentRow =
+        row(
+                getString(R.string.tab_recent),
+                getString(R.string.recent_max_apps, store.recentTabLimit),
+                recentShown,
+                {
+                    store.edit { data.putBoolean(RECENT_TAB, !recentShown) }
+                    home.drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
+                    refresh()
+                },
+            ) {
+                recentLimitSheet()
+            }
+            .apply { tag = RECENT_TAB }
+    panel(list, getString(R.string.tabs_in_bar), movable + listOfNotNull(recentRow, privateRow) + newTab)
     if (tabs.isNotEmpty())
         list.addView(
             text(getString(R.string.tabs_hint), 13f, m3.onSurfaceVariant).apply {
@@ -1105,6 +1234,8 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
                         ),
                     )
                 is Drawer.Entry.FolderE -> Cell(it.group.name, groupIcon(it.group.apps))
+                // A shortcut kept in the drawer (#243) shows as it does there.
+                is Drawer.Entry.ShortcutE -> Cell(it.label, home.resolve(it.item)?.second ?: return@mapNotNull null)
                 else -> null
             }
         }
@@ -1326,12 +1457,156 @@ fun VulcanActivity.sortDrawerFolder(g: Group) {
 }
 
 /**
- * A tab's or folder's sheet: its name (saved when the sheet closes), its apps, a tab's order and colour, turning it
- * into the other kind, and Delete beside Done.
+ * Picks a tab's icon (#329): a grid of the curated built-in symbols, plus None. Done gives the symbol name, or null for
+ * no icon.
+ */
+fun VulcanActivity.pickTabIcon(current: String?, done: (String?) -> Unit) {
+    val none = getString(R.string.tab_icon_none)
+    val choices: List<Pair<String?, String>> =
+        listOf(null to none) +
+            TAB_ICONS.map { name ->
+                name to
+                    getString(
+                        when (name) {
+                            "apps" -> R.string.tab_icon_apps
+                            "star" -> R.string.tab_icon_star
+                            "home" -> R.string.tab_icon_home
+                            "briefcase" -> R.string.tab_icon_briefcase
+                            "folder" -> R.string.tab_icon_folder
+                            "globe" -> R.string.tab_icon_globe
+                            "music" -> R.string.tab_icon_music
+                            "camera" -> R.string.tab_icon_camera
+                            "message" -> R.string.tab_icon_chat
+                            "phone" -> R.string.tab_icon_phone
+                            "mail" -> R.string.tab_icon_mail
+                            "cart" -> R.string.tab_icon_cart
+                            "gamepad" -> R.string.tab_icon_gamepad
+                            "heart" -> R.string.tab_icon_heart
+                            "bolt" -> R.string.tab_icon_bolt
+                            "palette" -> R.string.tab_icon_palette
+                            "book" -> R.string.tab_icon_book
+                            "tool" -> R.string.tab_icon_tool
+                            "settings" -> R.string.tab_icon_settings
+                            "lock" -> R.string.tab_icon_lock
+                            else -> R.string.tab_icon_none
+                        },
+                    )
+            }
+    var picked = current
+    val columns = 4
+    val gap = (8 * dp).toInt()
+    val cellSize = (64 * dp).toInt()
+    val cards = mutableListOf<LinearLayout>()
+    val grid =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            choices.chunked(columns).forEachIndexed { rowIndex, rowItems ->
+                val row =
+                    LinearLayout(context).apply {
+                        isBaselineAligned = false
+                        for (c in 0 until columns) {
+                            val lp =
+                                LinearLayout.LayoutParams(0, cellSize, 1f).apply {
+                                    if (c > 0) marginStart = gap
+                                }
+                            if (c >= rowItems.size) {
+                                addView(View(context), lp)
+                                continue
+                            }
+                            val (key, label) = rowItems[c]
+                            val card =
+                                LinearLayout(context).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    gravity = Gravity.CENTER
+                                    contentDescription = label
+                                    setOnClickListener {
+                                        picked = key
+                                        cards.forEachIndexed { i, cardView ->
+                                            val (k, _) = choices[i]
+                                            val sel = k == picked
+                                            cardView.background =
+                                                pressable(
+                                                    if (sel) rounded(m3.raised, 14 * dp, m3.on, 2 * dp)
+                                                    else rounded(m3.surface, 14 * dp, m3.outlineVariant, dp),
+                                                    14 * dp,
+                                                )
+                                            (cardView.getChildAt(0) as ImageView).apply {
+                                                if (k != null) {
+                                                    visibility = View.VISIBLE
+                                                    setImageDrawable(
+                                                        symbol(
+                                                            k,
+                                                            if (sel) m3.onSurface else m3.onSurfaceVariant,
+                                                            28f,
+                                                        ),
+                                                    )
+                                                } else {
+                                                    visibility = View.GONE
+                                                }
+                                            }
+                                            (cardView.getChildAt(1) as android.widget.TextView).setTextColor(
+                                                if (sel) m3.onSurface else m3.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                }
+                            fun refresh() {
+                                val sel = key == picked
+                                card.background =
+                                    pressable(
+                                        if (sel) rounded(m3.raised, 14 * dp, m3.on, 2 * dp)
+                                        else rounded(m3.surface, 14 * dp, m3.outlineVariant, dp),
+                                        14 * dp,
+                                    )
+                            }
+                            refresh()
+                            card.addView(
+                                ImageView(context).apply {
+                                    if (key != null) {
+                                        setImageDrawable(
+                                            symbol(
+                                                key,
+                                                if (key == picked) m3.onSurface else m3.onSurfaceVariant,
+                                                28f,
+                                            ),
+                                        )
+                                    } else {
+                                        visibility = View.GONE
+                                    }
+                                },
+                                LinearLayout.LayoutParams((28 * dp).toInt(), (28 * dp).toInt()),
+                            )
+                            card.addView(
+                                text(label, 11f, if (key == picked) m3.onSurface else m3.onSurfaceVariant).apply {
+                                    gravity = Gravity.CENTER
+                                    maxLines = 1
+                                    ellipsize = android.text.TextUtils.TruncateAt.END
+                                    setPadding(0, (2 * dp).toInt(), 0, 0)
+                                },
+                            )
+                            cards += card
+                            addView(card, lp)
+                        }
+                    }
+                addView(row, LinearLayout.LayoutParams(-1, -2).apply { if (rowIndex > 0) topMargin = gap })
+            }
+        }
+    sheet()
+        .setTitle(R.string.tab_icon)
+        .setView(ScrollView(this).apply { addView(grid) })
+        .setPositiveButton(R.string.done) { _, _ -> done(picked) }
+        .setNegativeButton(R.string.cancel, null)
+        .show()
+}
+
+/**
+ * A tab's or folder's sheet: its name (saved when the sheet closes), its apps, a tab's order, colour and icon, turning
+ * it into the other kind, and Delete beside Done.
  */
 fun VulcanActivity.editGroup(g: Group) {
     val name = field(g.name, getString(R.string.name))
     var color = g.color
+    var icon = g.icon
     var keepInDrawer = g.keepInDrawer
     var folderTab = g.tab
     lateinit var d: android.app.AlertDialog
@@ -1358,11 +1633,23 @@ fun VulcanActivity.editGroup(g: Group) {
                 }
                 else -> typed
             }
-        if (newName != cur.name || color != cur.color || keepInDrawer != cur.keepInDrawer || folderTab != cur.tab)
+        if (
+            newName != cur.name ||
+                color != cur.color ||
+                icon != cur.icon ||
+                keepInDrawer != cur.keepInDrawer ||
+                folderTab != cur.tab
+        )
             saveGroups(
                 groups.map {
                     if (it.name == now && it.type == g.type)
-                        it.copy(name = newName, color = color, keepInDrawer = keepInDrawer, tab = folderTab)
+                        it.copy(
+                            name = newName,
+                            color = color,
+                            icon = icon,
+                            keepInDrawer = keepInDrawer,
+                            tab = folderTab,
+                        )
                     else it
                 },
                 renamed = cur.name to newName,
@@ -1490,6 +1777,26 @@ fun VulcanActivity.editGroup(g: Group) {
                 }
             },
         )
+        // A tab's own icon (#329), shown beside its name in the drawer's tab bar; saved when this sheet closes.
+        val iconPreview =
+            ImageView(this).apply {
+                layoutParams = LinearLayout.LayoutParams((24 * dp).toInt(), (24 * dp).toInt())
+                scaleType = ImageView.ScaleType.CENTER
+            }
+        fun showIcon() {
+            iconPreview.setImageDrawable(
+                icon?.let { symbol(it, m3.onSurfaceVariant, 20f) } ?: symbol("close", m3.outline, 20f),
+            )
+        }
+        showIcon()
+        rows.addView(
+            listItem(symbol("star"), getString(R.string.tab_icon), trailing = iconPreview) {
+                pickTabIcon(icon) {
+                    icon = it
+                    showIcon()
+                }
+            },
+        )
     }
     val other = if (g.type == GroupType.TAB) GroupType.FOLDER else GroupType.TAB
     rows.addView(
@@ -1507,10 +1814,11 @@ fun VulcanActivity.editGroup(g: Group) {
                                     type = other,
                                     hidden = false,
                                     color = null,
+                                    icon = null,
                                     order = emptyList(),
                                     keepInDrawer = false,
                                 )
-                            else it.copy(type = other, keepInDrawer = true, tab = null)
+                            else it.copy(type = other, keepInDrawer = true, tab = null, icon = null)
                         else it
                     },
                 )
@@ -1570,6 +1878,7 @@ fun VulcanActivity.editGroup(g: Group) {
 fun VulcanActivity.editAllTab() {
     val name = field(allTabName(), getString(R.string.name))
     var color = allTabColor()
+    var icon = allTabIcon()
     lateinit var d: android.app.AlertDialog
     val box =
         LinearLayout(this).apply {
@@ -1625,6 +1934,26 @@ fun VulcanActivity.editAllTab() {
             }
         },
     )
+    // All apps' own icon (#329), shown beside its name in the drawer's tab bar; saved when this sheet closes.
+    val iconPreview =
+        ImageView(this).apply {
+            layoutParams = LinearLayout.LayoutParams((24 * dp).toInt(), (24 * dp).toInt())
+            scaleType = ImageView.ScaleType.CENTER
+        }
+    fun showIcon() {
+        iconPreview.setImageDrawable(
+            icon?.let { symbol(it, m3.onSurfaceVariant, 20f) } ?: symbol("close", m3.outline, 20f),
+        )
+    }
+    showIcon()
+    rows.addView(
+        listItem(symbol("star"), getString(R.string.tab_icon), trailing = iconPreview) {
+            pickTabIcon(icon) {
+                icon = it
+                showIcon()
+            }
+        },
+    )
     rows.addView(
         checkRow(getString(R.string.set_keepInAll), looks.on("keepInAll")) {
             looks[LOOKS.first { c -> c.key == "keepInAll" }] = if (it) "on" else "off"
@@ -1666,6 +1995,7 @@ fun VulcanActivity.editAllTab() {
             data.also {
                 it.putData(ALL_NAME, typed.takeIf { t -> t.isNotEmpty() && t != getString(R.string.tab_all) })
                 it.putData(ALL_COLOR, color)
+                it.putData(ALL_ICON, icon)
             }
         }
         home.drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }

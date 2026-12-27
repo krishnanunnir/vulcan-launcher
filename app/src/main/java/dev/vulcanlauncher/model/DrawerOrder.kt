@@ -152,6 +152,19 @@ fun <T> drawerList(
     }
 }
 
+/**
+ * [drawerList] with the drawer's own shortcuts (#243) among the apps: they have no app of their own, so they sort by
+ * their name, their own launch count and their place arranged by hand, exactly as the apps beside them do, and a folder
+ * shown first still comes before them.
+ */
+fun <T> drawerListWithShortcuts(
+    apps: List<Pair<T, SortKey>>,
+    shortcuts: List<Pair<T, SortKey>>,
+    folders: List<Pair<T, SortKey>>,
+    o: DrawerOrdering,
+    locale: Locale = Locale.getDefault(),
+): List<T> = drawerList(apps + shortcuts, folders, o, locale)
+
 /** The index's mark for the folders shown before the apps: they have no letter in the name order. */
 const val FOLDERS_SECTION = "▤"
 
