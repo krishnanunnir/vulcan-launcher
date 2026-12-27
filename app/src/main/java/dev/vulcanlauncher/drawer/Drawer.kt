@@ -838,7 +838,15 @@ class Drawer(private val a: MainActivity) {
                     val had = cells.rowHeight > 0
                     val area = MeasureSpec.getSize(heightSpec) - list.paddingTop - list.paddingBottom
                     val column = cells.columnWidth
-                    val changed = cells.measure(MeasureSpec.getSize(widthSpec), gridSide, area, keyboard, searching())
+                    // The frequent row is persistent chrome, not a transient inset like the keyboard: it must not
+                    // shrink the rows and the icons below their configured size (#335). Added back before the split;
+                    // what doesn't fit scrolls. PAGES keeps its explicit pager height, so it passes none.
+                    val chrome =
+                        if (style != DrawerStyle.PAGES && frequentRow.visibility == View.VISIBLE)
+                            frequentRow.measuredHeight
+                        else 0
+                    val changed =
+                        cells.measure(MeasureSpec.getSize(widthSpec), gridSide, area, keyboard, searching(), chrome)
                     if (cells.columnWidth != column) {
                         grid.lay()
                         peek.lay()
