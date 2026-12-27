@@ -18,6 +18,7 @@ import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.drawer.EASE
 import dev.vulcanlauncher.icons.snapshot
+import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.MAX_PAGES
 import dev.vulcanlauncher.ui.holdBuzz
 import dev.vulcanlauncher.ui.pressable
@@ -419,16 +420,25 @@ fun MainActivity.removePageAt(i: Int, then: () -> Unit = { reopenOverview() }) {
     val doRemove = {
         if (locked) {
             layoutLock.ask()
-        } else if (pageLayout.pages > 1 && i in 0 until pageLayout.pages) {
-            val (next, gone) = pageLayout.removePageAt(i)
-            editLayout { next }
-            gone.flatMap { it.widgetIds }.forEach(widgetFlow::dropWidget)
-            // After the edit: syncPins reads the items to keep the pins they still use.
-            (gone + gone.flatMap { it.children })
-                .filter { it.isShortcut }
-                .distinctBy { it.pkg to it.user }
-                .forEach { syncPins(it.pkg, it.user) }
-            then()
+        } else {
+            var removed = false
+            var gone: List<Item> = emptyList()
+            editLayout { current ->
+                if (current.pages <= 1 || i !in 0 until current.pages) return@editLayout current
+                val (next, removedItems) = current.removePageAt(i)
+                removed = true
+                gone = removedItems
+                next
+            }
+            if (removed) {
+                gone.flatMap { it.widgetIds }.forEach(widgetFlow::dropWidget)
+                // After the edit: syncPins reads the items to keep the pins they still use.
+                (gone + gone.flatMap { it.children })
+                    .filter { it.isShortcut }
+                    .distinctBy { it.pkg to it.user }
+                    .forEach { syncPins(it.pkg, it.user) }
+                then()
+            }
         }
     }
     if (items.none { it.page == i }) doRemove()

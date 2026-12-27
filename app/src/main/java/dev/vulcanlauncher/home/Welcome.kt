@@ -1017,7 +1017,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
     }
 
     fun resumed() {
-        if (steps[at] == "home" && a.isDefaultHome() && tag != null && isAttachedToWindow) {
+        if (steps[at] == "home" && a.isDefaultHome() && tag != null) {
             val expectedStep = steps[at]
             val target = at + 1
             pendingAdvance?.let(::removeCallbacks)
@@ -1030,12 +1030,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
         }
         // Every widget is back (or the user stopped): lift away onto the finished home.
         // The stored flag, not memory: Android may have restarted Vulcan while a widget's setup screen was open.
-        if (
-            steps[at] == "widgets" &&
-                !a.store.data.getBoolean(RESTORING_WIDGETS, false) &&
-                tag != null &&
-                isAttachedToWindow
-        ) {
+        if (steps[at] == "widgets" && !a.store.data.getBoolean(RESTORING_WIDGETS, false) && tag != null) {
             pendingFinish?.let(::removeCallbacks)
             pendingFinish =
                 Runnable {

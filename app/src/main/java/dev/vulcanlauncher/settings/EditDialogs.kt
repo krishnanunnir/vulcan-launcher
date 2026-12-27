@@ -34,6 +34,7 @@ import dev.vulcanlauncher.ui.readAsSwitch
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
+import java.util.Locale
 import org.json.JSONObject
 
 // Editing one item or app: its label, icon, swipe actions, night icon and badge, and the icon pickers.
@@ -205,7 +206,7 @@ fun MainActivity.editDialog(
                                     .map { it.trim() }
                                     .filter { it.isNotEmpty() }
                                     .joinToString(", ")
-                            trigV = tf.text.toString().trim().lowercase().filter { !it.isWhitespace() }
+                            trigV = tf.text.toString().trim().lowercase(Locale.ROOT).filter { !it.isWhitespace() }
                             fillRows()
                         }
                         .setNegativeButton(R.string.cancel, null)
@@ -312,7 +313,10 @@ fun MainActivity.editItem(
     item: Item,
     swipes: Boolean = true,
     replace: (Item) -> Unit = { new ->
-        items.indexOf(item).takeIf { it >= 0 }?.let { replace(it, new) }
+        editItems { list ->
+            val idx = list.indexOf(item)
+            if (idx >= 0) list[idx] = new
+        }
     },
 ) {
     val default =
@@ -411,7 +415,7 @@ fun MainActivity.editApp(app: App) {
         }
         if (e.nicknames != null || e.trigger != null) {
             val nicks = e.nicknames.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
-            val trig = e.trigger.orEmpty().trim().lowercase().filter { !it.isWhitespace() }
+            val trig = e.trigger.orEmpty().trim().lowercase(Locale.ROOT).filter { !it.isWhitespace() }
             val rest = store.nicknames().filterNot { it.kind == "app" && it.target == app.key }
             val updated =
                 if (nicks.isEmpty() && trig.isEmpty()) rest
@@ -430,7 +434,10 @@ fun MainActivity.editApp(app: App) {
 fun MainActivity.pickItemIcon(
     item: Item,
     replace: (Item) -> Unit = { new ->
-        items.indexOf(item).takeIf { it >= 0 }?.let { replace(it, new) }
+        editItems { list ->
+            val idx = list.indexOf(item)
+            if (idx >= 0) list[idx] = new
+        }
     },
 ) {
     val own = if (item.isApp) "app:${item.pkg}/${item.cls}" else ""

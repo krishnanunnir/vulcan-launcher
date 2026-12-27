@@ -1609,6 +1609,7 @@
     <string name="search_note_body_hint">Escribe una nota…</string>
     <string name="search_bookmarks_empty">Aún no hay marcadores guardados</string>
     <string name="search_notes_empty">Aún no hay notas</string>
+    <string name="search_show_more">Mostrar %1$d más</string>
     <string name="search_copy_url">Copiar URL</string>
     <string name="search_edit">Editar</string>
     <string name="page_vpn">Ajustes de VPN</string>

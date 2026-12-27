@@ -1693,6 +1693,7 @@
     <string name="search_note_body_hint">Napisz notatkę…</string>
     <string name="search_bookmarks_empty">Brak zapisanych zakładek</string>
     <string name="search_notes_empty">Brak notatek</string>
+    <string name="search_show_more">Pokaż więcej (%1$d)</string>
     <string name="search_copy_url">Kopiuj URL</string>
     <string name="search_edit">Edytuj</string>
     <string name="page_vpn">Ustawienia VPN</string>

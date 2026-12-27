@@ -1588,6 +1588,7 @@
     <string name="search_note_body_hint">Écrire une note…</string>
     <string name="search_bookmarks_empty">Aucun favori enregistré</string>
     <string name="search_notes_empty">Aucune note pour l’instant</string>
+    <string name="search_show_more">Afficher %1$d de plus</string>
     <string name="search_copy_url">Copier l’URL</string>
     <string name="search_edit">Modifier</string>
     <string name="page_vpn">Paramètres VPN</string>

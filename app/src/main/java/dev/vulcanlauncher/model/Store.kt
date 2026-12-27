@@ -1063,7 +1063,15 @@ class Store(private val context: Context) {
                     val digest = backupBytesDigest(newestBytes)
                     // Compare both the snapshot's own max mtime (never wall-clock `started`) and slot-0's digest so
                     // same-second overwrites on 1 s mtime filesystems are never skipped.
-                    if (backupFolderSaved == mtime && data.getString(BACKUP_FOLDER_DIGEST, null) == digest) return 0
+                    if (
+                        shouldSkipBackupFolderCopy(
+                            backupFolderSaved,
+                            data.getString(BACKUP_FOLDER_DIGEST, null),
+                            mtime,
+                            digest,
+                        )
+                    )
+                        return 0
                     val snapshot =
                         listOf(files[0].name to newestBytes) + files.drop(1).map { it.name to it.readBytes() }
                     BackupCopySnapshot(folder, mtime, digest, snapshot)
@@ -1433,6 +1441,13 @@ private data class BackupCopySnapshot(
     val newestDigest: String,
     val copies: List<Pair<String, ByteArray>>,
 )
+
+internal fun shouldSkipBackupFolderCopy(
+    savedMtime: Long,
+    savedDigest: String?,
+    newestMtime: Long,
+    newestDigest: String,
+): Boolean = savedMtime == newestMtime && savedDigest != null && savedDigest == newestDigest
 
 private fun backupBytesDigest(bytes: ByteArray): String =
     java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }

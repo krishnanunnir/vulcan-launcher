@@ -236,6 +236,19 @@ class SearchConfigTest {
     }
 
     @Test
+    fun bookmarksHtmlHandlesTruncatedTagTails() {
+        for (tail in listOf("<", "<h", "<h3", "<h3 ", "<a", "<a ", "</d", "</dl", "</dl ")) {
+            assertEquals("tail=$tail", emptyList<BookmarkItem>(), parseChromeBookmarksHtml(tail, now = 100L))
+            val withValid = """<A HREF="https://ok.example">Ok</A>$tail"""
+            assertEquals(
+                "withValid tail=$tail",
+                listOf("https://ok.example"),
+                parseChromeBookmarksHtml(withValid, now = 100L).map { it.url },
+            )
+        }
+    }
+
+    @Test
     fun suffixAliasesDoNotInterceptWorldClockQueries() {
         val cfg =
             SearchConfig(

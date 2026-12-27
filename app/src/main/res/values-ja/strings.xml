@@ -1590,6 +1590,7 @@
     <string name="search_note_body_hint">メモを入力…</string>
     <string name="search_bookmarks_empty">保存したブックマークはまだありません</string>
     <string name="search_notes_empty">メモはまだありません</string>
+    <string name="search_show_more">あと %1$d 件表示</string>
     <string name="search_copy_url">URLをコピー</string>
     <string name="search_edit">編集</string>
     <string name="page_vpn">VPN設定</string>

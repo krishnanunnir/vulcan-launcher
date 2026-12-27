@@ -180,7 +180,8 @@ class BadgeService : NotificationListenerService() {
         worker.removeCallbacks(refreshNow)
         val old =
             synchronized(stateLock) {
-                if (instance === this) instance = null
+                if (instance !== this) return
+                instance = null
                 byPackage.keys.also { byPackage = emptyMap() }
             }
         onChange(old)

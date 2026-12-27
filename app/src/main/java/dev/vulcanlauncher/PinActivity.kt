@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Intent
 import android.content.pm.LauncherApps
+import android.os.Build
 import android.os.Bundle
 import android.os.UserManager
 import android.widget.Toast
@@ -50,6 +51,25 @@ class PinActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState != null && savedInstanceState.containsKey(STATE_HAND_OFF)) {
+            val savedId = savedInstanceState.getInt(STATE_BINDING_ID, 0)
+            val savedReq =
+                if (Build.VERSION.SDK_INT >= 33)
+                    savedInstanceState.getParcelable(STATE_BINDING_REQ, LauncherApps.PinItemRequest::class.java)
+                else @Suppress("DEPRECATION") savedInstanceState.getParcelable(STATE_BINDING_REQ)
+            val savedHandOff = savedInstanceState.getString(STATE_HAND_OFF)
+            if (savedId != 0 && savedReq != null && savedHandOff != null && savedId in Companion.binding) {
+                binding = savedReq to savedId
+                handOff = savedHandOff
+                return
+            }
+            if (savedId != 0) {
+                Companion.binding -= savedId
+                runCatching { pinHost(this).deleteAppWidgetId(savedId) }
+            }
+            finish()
+            return
+        }
         val req = applicationContext.getSystemService(LauncherApps::class.java).getPinItemRequest(intent)
         if (req == null || !req.isValid) {
             finish()
@@ -94,10 +114,21 @@ class PinActivity : Activity() {
         dialog = builder.setOnCancelListener { finish() }.show()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        val pending = binding
+        val openHandOff = handOff
+        if (pending != null && openHandOff != null) {
+            outState.putParcelable(STATE_BINDING_REQ, pending.first)
+            outState.putInt(STATE_BINDING_ID, pending.second)
+            outState.putString(STATE_HAND_OFF, openHandOff)
+        }
+    }
+
     override fun onDestroy() {
         dialog?.dismiss()
         dialog = null
-        if (!isChangingConfigurations && handOff == null) {
+        if (!isChangingConfigurations) {
             binding?.second?.let { id ->
                 Companion.binding -= id
                 runCatching { pinHost(this).deleteAppWidgetId(id) }
@@ -159,8 +190,6 @@ class PinActivity : Activity() {
             finish()
             return
         }
-        // ponytail: not kept across a restart of this activity under Android's question; the Add dialog then shows
-        // again and home's sweep frees the ID.
         binding = req to id
         Companion.binding += id
         handOffs.launch(
@@ -199,6 +228,10 @@ class PinActivity : Activity() {
     }
 
     companion object {
+        private const val STATE_BINDING_REQ = "bindingReq"
+        private const val STATE_BINDING_ID = "bindingId"
+        private const val STATE_HAND_OFF = "handOff"
+
         /** IDs reserved while Android asks whether Vulcan may add widgets: home's sweep leaves them. */
         val binding = HashSet<Int>()
     }

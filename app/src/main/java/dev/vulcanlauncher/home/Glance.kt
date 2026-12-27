@@ -91,7 +91,11 @@ fun MainActivity.clockView(): LinearLayout {
                     )
                 val sizeChanged = kotlin.math.abs(dc.textSize - targetPx) > 0.5f
                 val formatChanged = dc.format12Hour != formatted || dc.format24Hour != formatted
-                if (!sizeChanged && !formatChanged) return
+                if (!sizeChanged && !formatChanged) {
+                    pendingDateApply?.let(::removeCallbacks)
+                    pendingDateApply = null
+                    return
+                }
                 pendingDateSp = sp
                 pendingDateFormat = formatted
                 if (pendingDateApply != null) return

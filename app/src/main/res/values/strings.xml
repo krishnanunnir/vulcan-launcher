@@ -1603,6 +1603,7 @@
     <string name="search_note_body_hint">Write a note…</string>
     <string name="search_bookmarks_empty">No bookmarks saved yet</string>
     <string name="search_notes_empty">No notes yet</string>
+    <string name="search_show_more">Show %1$d more</string>
     <string name="search_copy_url">Copy URL</string>
     <string name="search_edit">Edit</string>
     <string name="page_vpn">VPN settings</string>

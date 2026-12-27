@@ -1670,6 +1670,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="search_note_body_hint">Напишите заметку…</string>
     <string name="search_bookmarks_empty">Сохранённых закладок пока нет</string>
     <string name="search_notes_empty">Заметок пока нет</string>
+    <string name="search_show_more">Показать ещё %1$d</string>
     <string name="search_copy_url">Копировать URL</string>
     <string name="search_edit">Изменить</string>
     <string name="page_vpn">Настройки VPN</string>

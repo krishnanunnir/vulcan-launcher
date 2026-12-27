@@ -961,4 +961,16 @@ class StoreTest {
         assertEquals(k0 + 1, Store.looksRevision.get())
         assertEquals(d0 + 1, Store.dataRevision.get())
     }
+
+    @Test
+    fun backupFolderCopyWatermarkHandlesSameSecondLegacyAndUnchanged() {
+        // Unchanged backup: same mtime and matching digest -> skip.
+        assertTrue(shouldSkipBackupFolderCopy(savedMtime = 1000L, savedDigest = "abc", 1000L, "abc"))
+        // Same-second overwrite: same mtime, different digest -> must copy.
+        assertFalse(shouldSkipBackupFolderCopy(savedMtime = 1000L, savedDigest = "abc", 1000L, "def"))
+        // Legacy upgrade: no digest saved yet -> must copy and record digest.
+        assertFalse(shouldSkipBackupFolderCopy(savedMtime = 1000L, savedDigest = null, 1000L, "abc"))
+        // Newer mtime: different mtime even with matching digest -> must copy.
+        assertFalse(shouldSkipBackupFolderCopy(savedMtime = 1000L, savedDigest = "abc", 2000L, "abc"))
+    }
 }

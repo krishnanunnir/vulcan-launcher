@@ -1542,7 +1542,7 @@ class MainActivity : VulcanActivity() {
             ?.also { pendingShortcutAction = null }
             ?.let { action ->
                 if (!welcoming && viewsReady)
-                    window.decorView.post {
+                    later {
                         if (!isDestroyed && !welcoming) {
                             cutTouch()
                             homeMenus.perform(action)
@@ -2262,33 +2262,39 @@ class MainActivity : VulcanActivity() {
             return nx >= 0 && ny >= 0 && nx + item.w <= cols && ny + item.h <= rows
         }
         fun doStep(dx: Int, dy: Int): Boolean {
-            val idx = items.indexOf(item)
-            if (idx < 0) return false
             val nx = item.x + dx
             val ny = item.y + dy
             if (nx < 0 || ny < 0 || nx + item.w > cols || ny + item.h > rows) return false
-            val blockers = items.filterIndexed { i, o ->
-                i != idx &&
-                    o.page == item.page &&
-                    nx < o.x + o.w &&
-                    nx + item.w > o.x &&
-                    ny < o.y + o.h &&
-                    ny + item.h > o.y
-            }
-            val next = item.copy(x = nx, y = ny)
-            when {
-                blockers.isEmpty() || (item.isBlock && looks.on("widgetOverlap")) -> replace(idx, next)
-                blockers.size == 1 && blockers[0].w == item.w && blockers[0].h == item.h -> {
-                    val other = blockers[0]
-                    val otherIdx = items.indexOf(other)
-                    if (otherIdx < 0) return false
-                    editItems { list ->
+            var moved = false
+            editItems { list ->
+                val idx = list.indexOf(item)
+                if (idx < 0) return@editItems
+                val blockers = list.filterIndexed { i, o ->
+                    i != idx &&
+                        o.page == item.page &&
+                        nx < o.x + o.w &&
+                        nx + item.w > o.x &&
+                        ny < o.y + o.h &&
+                        ny + item.h > o.y
+                }
+                val next = item.copy(x = nx, y = ny)
+                when {
+                    blockers.isEmpty() || (item.isBlock && looks.on("widgetOverlap")) -> {
                         list[idx] = next
-                        list[otherIdx] = other.copy(x = item.x, y = item.y)
+                        moved = true
+                    }
+                    blockers.size == 1 && blockers[0].w == item.w && blockers[0].h == item.h -> {
+                        val other = blockers[0]
+                        val otherIdx = list.indexOf(other)
+                        if (otherIdx >= 0) {
+                            list[idx] = next
+                            list[otherIdx] = other.copy(x = item.x, y = item.y)
+                            moved = true
+                        }
                     }
                 }
-                else -> return false
             }
+            if (!moved) return false
             val msg =
                 if (dockItem) getString(R.string.moved_to_slot, nx + 1)
                 else getString(R.string.moved_to_grid, ny / sub + 1, nx / sub + 1)
@@ -2311,18 +2317,29 @@ class MainActivity : VulcanActivity() {
         sheet()
             .setTitle(R.string.move_to_page)
             .setItems(Array(pages.size) { getString(R.string.page_n, it + 1) }) { _, p ->
-                val others = items.filter { it != item && !isDock(it.page) }
-                val spot = spans.firstNotNullOfOrNull { (w, h) ->
-                    firstFreeSpot(others, pageLayout.pages, looks.cols * sub, looks.rows * sub, w, h, p)
+                var spot: Item? = null
+                var found = false
+                editLayout { current ->
+                    val idx = current.items.indexOf(item)
+                    if (idx < 0) return@editLayout current // gone while the list was open
+                    found = true
+                    val others = current.items.filterIndexed { i, o -> i != idx && !isDock(o.page) }
+                    val dest =
+                        spans.firstNotNullOfOrNull { (w, h) ->
+                            firstFreeSpot(others, current.pages, looks.cols * sub, looks.rows * sub, w, h, p)
+                        } ?: return@editLayout current
+                    spot = dest
+                    val nextItems = current.items.toMutableList()
+                    nextItems[idx] = item.copy(page = dest.page, x = dest.x, y = dest.y, w = dest.w, h = dest.h)
+                    current.copy(items = nextItems)
                 }
-                if (spot == null) {
+                if (!found) return@setItems
+                val dest = spot
+                if (dest == null) {
                     toast(R.string.no_room)
                     return@setItems
                 }
-                val i = items.indexOf(item)
-                if (i < 0) return@setItems // gone while the list was open
-                replace(i, item.copy(page = spot.page, x = spot.x, y = spot.y, w = spot.w, h = spot.h))
-                workspace.snapTo(spot.page)
+                workspace.snapTo(dest.page)
             }
             .show()
     }
@@ -2366,13 +2383,19 @@ class MainActivity : VulcanActivity() {
 
     /** Puts an item on the first free spot, starting at the current page; on a new last page when they are all full. */
     fun addItem(item: Item, quiet: Boolean = false): Boolean {
-        val room = pageLayout.roomFor(item.w, item.h, looks.cols * sub, looks.rows * sub, workspace.current)
-        if (room == null) {
+        var added = false
+        editLayout { current ->
+            val room =
+                current.roomFor(item.w, item.h, looks.cols * sub, looks.rows * sub, workspace.current)
+                    ?: return@editLayout current
+            val (roomy, spot) = room
+            added = true
+            roomy.copy(items = roomy.items + item.copy(page = spot.page, x = spot.x, y = spot.y))
+        }
+        if (!added) {
             if (!quiet) toast(R.string.no_room)
             return false
         }
-        val (roomy, spot) = room
-        editLayout { roomy.copy(items = roomy.items + item.copy(page = spot.page, x = spot.x, y = spot.y)) }
         if (!quiet) toast(R.string.added_to_home)
         return true
     }
@@ -2389,10 +2412,14 @@ class MainActivity : VulcanActivity() {
             }
         if (apps.isEmpty()) return
         // ponytail: apps past the last possible page (MAX_PAGES) are left out with no word; add a count if it happens.
-        val (next, n) = pageLayout.withAll(apps, looks.cols * sub, looks.rows * sub, workspace.current)
-        if (n == 0) return toast(R.string.no_room)
-        editLayout { next }
-        toast(resources.getQuantityString(R.plurals.apps_added, n, n))
+        var addedCount = 0
+        editLayout { current ->
+            val (next, n) = current.withAll(apps, looks.cols * sub, looks.rows * sub, workspace.current)
+            addedCount = n
+            if (n == 0) current else next
+        }
+        if (addedCount == 0) return toast(R.string.no_room)
+        toast(resources.getQuantityString(R.plurals.apps_added, addedCount, addedCount))
     }
 
     @Suppress("DEPRECATION")

@@ -767,6 +767,7 @@ fun parseChromeBookmarksHtml(html: String, now: Long = System.currentTimeMillis(
                 }
             }
             html.regionMatches(lt, "<h3", 0, 3, ignoreCase = true) &&
+                lt + 3 < len &&
                 (html[lt + 3] == '>' || html[lt + 3].isWhitespace()) -> {
                 val gt = html.indexOf('>', lt + 3)
                 if (gt < 0) break

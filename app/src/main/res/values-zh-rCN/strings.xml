@@ -1545,6 +1545,7 @@
     <string name="search_note_body_hint">写点什么…</string>
     <string name="search_bookmarks_empty">尚未保存书签</string>
     <string name="search_notes_empty">还没有笔记</string>
+    <string name="search_show_more">再显示 %1$d 项</string>
     <string name="search_copy_url">复制网址</string>
     <string name="search_edit">编辑</string>
     <string name="page_vpn">VPN 设置</string>

@@ -283,11 +283,15 @@ class NowAhead(private val a: MainActivity) {
     }
 
     /** The page built ahead if it's still fresh ([nowStillFresh]), else null. Either way it's used up. */
-    fun take(): NowPanel? =
-        ready
-            ?.takeIf { nowStillFresh(it.first, it.second, android.os.SystemClock.uptimeMillis(), a.repo.version) }
-            ?.third
-            .also { ready = null }
+    fun take(): NowPanel? {
+        val prev = ready ?: return null
+        ready = null
+        if (nowStillFresh(prev.first, prev.second, android.os.SystemClock.uptimeMillis(), a.repo.version)) {
+            return prev.third
+        }
+        prev.third.clearWidgetListeners()
+        return null
+    }
 }
 
 /**

@@ -1595,6 +1595,7 @@
     <string name="search_note_body_hint">Scrivi una nota…</string>
     <string name="search_bookmarks_empty">Nessun segnalibro salvato</string>
     <string name="search_notes_empty">Ancora nessuna nota</string>
+    <string name="search_show_more">Mostra altri %1$d</string>
     <string name="search_copy_url">Copia URL</string>
     <string name="search_edit">Modifica</string>
     <string name="page_vpn">Impostazioni VPN</string>

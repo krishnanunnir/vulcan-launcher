@@ -1593,6 +1593,7 @@
     <string name="search_note_body_hint">Schrijf een notitie…</string>
     <string name="search_bookmarks_empty">Nog geen bladwijzers opgeslagen</string>
     <string name="search_notes_empty">Nog geen notities</string>
+    <string name="search_show_more">Nog %1$d tonen</string>
     <string name="search_copy_url">URL kopiëren</string>
     <string name="search_edit">Bewerken</string>
     <string name="page_vpn">VPN-instellingen</string>

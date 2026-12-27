@@ -8,7 +8,9 @@ import android.net.Uri
 import android.os.Build
 import android.text.InputType
 import android.view.Gravity
+import android.view.View
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import dev.vulcanlauncher.MainActivity
@@ -50,6 +52,7 @@ import dev.vulcanlauncher.ui.readAsSwitch
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Settings subpages under Search (Pattern #12 tonal icon-well CRUD subpages). */
@@ -267,7 +270,12 @@ private fun SettingsActivity.editEngineAliasesSheet(config: SearchConfig, eng: S
         .setTitle(eng.name)
         .setView(box)
         .setPositiveButton(R.string.save) { _, _ ->
-            val parsed = input.text.toString().split(',', ' ').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+            val parsed =
+                input.text
+                    .toString()
+                    .split(',', ' ')
+                    .map { it.trim().lowercase(Locale.ROOT) }
+                    .filter { it.isNotEmpty() }
             saveSearchConfigAndRefresh(config.copy(engineAliases = config.engineAliases + (eng.id to parsed)))
         }
         .setNegativeButton(R.string.cancel, null)
@@ -345,7 +353,11 @@ private fun SettingsActivity.editCustomEngineSheet(config: SearchConfig, existin
             return@setOnClickListener
         }
         val aliases =
-            aliasField.text.toString().split(',', ' ').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+            aliasField.text
+                .toString()
+                .split(',', ' ')
+                .map { it.trim().lowercase(Locale.ROOT) }
+                .filter { it.isNotEmpty() }
         val item =
             CustomSearchEngine(
                 id = existing?.id ?: "custom:${System.currentTimeMillis()}",
@@ -477,7 +489,12 @@ private fun SettingsActivity.editSectionAliasSheet(config: SearchConfig, scope: 
         .setTitle(title)
         .setView(box)
         .setPositiveButton(R.string.save) { _, _ ->
-            val parsed = input.text.toString().split(',', ' ').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+            val parsed =
+                input.text
+                    .toString()
+                    .split(',', ' ')
+                    .map { it.trim().lowercase(Locale.ROOT) }
+                    .filter { it.isNotEmpty() }
             saveSearchConfigAndRefresh(config.copy(sectionAliases = config.sectionAliases + (scope to parsed)))
         }
         .setNegativeButton(R.string.cancel, null)
@@ -512,7 +529,7 @@ private fun SettingsActivity.editNicknameEntrySheet(entry: NicknameEntry) {
             .setView(ScrollView(this).apply { addView(box) })
             .setPositiveButton(R.string.save) { _, _ ->
                 val nicks = nickField.text.toString().split(',').map { it.trim() }.filter { it.isNotEmpty() }
-                val trig = trigField.text.toString().trim().lowercase().filter { !it.isWhitespace() }
+                val trig = trigField.text.toString().trim().lowercase(Locale.ROOT).filter { !it.isWhitespace() }
                 val rest = store.nicknames().filterNot { it.kind == entry.kind && it.target == entry.target }
                 val updated =
                     if (nicks.isEmpty() && trig.isEmpty()) rest
@@ -535,6 +552,58 @@ private fun SettingsActivity.editNicknameEntrySheet(entry: NicknameEntry) {
 
 // ---- Subpage 3: Bookmarks & quick notes (with Chrome HTML bookmark import via SAF) ----
 
+private const val NOTES_PAGE_CHUNK = 50
+
+private fun SettingsActivity.pagedPanel(
+    list: LinearLayout,
+    title: String,
+    headerRows: List<View>,
+    emptyText: String,
+    total: Int,
+    buildRow: (Int) -> View,
+) {
+    if (total == 0) {
+        panel(list, title, headerRows + listItem(null, emptyText, onClick = null))
+        return
+    }
+    var shown = minOf(NOTES_PAGE_CHUNK, total)
+    panel(list, title, headerRows + List(shown, buildRow))
+    val card = list.getChildAt(list.childCount - 1) as LinearLayout
+    fun addHairline(prev: View) {
+        card.addView(
+            View(this).apply { setBackgroundColor(m3.outlineVariant) },
+            LinearLayout.LayoutParams(-1, maxOf(1, (dp / 2).roundToInt())).apply {
+                marginStart = ((if ((prev as? LinearLayout)?.getChildAt(0) is ImageView) 72 else 16) * dp).toInt()
+                marginEnd = (16 * dp).toInt()
+            },
+        )
+    }
+    fun appendMoreButton() {
+        val remaining = total - shown
+        if (remaining <= 0) return
+        val lastRow = card.getChildAt(card.childCount - 1)
+        val dividerIdx = card.childCount
+        addHairline(lastRow)
+        card.addView(
+            listItem(
+                symbol("down", m3.onPrimaryContainer),
+                getString(R.string.search_show_more, remaining),
+                tonalIcon = true,
+            ) {
+                card.removeViews(dividerIdx, card.childCount - dividerIdx)
+                val end = minOf(shown + NOTES_PAGE_CHUNK, total)
+                for (i in shown until end) {
+                    addHairline(card.getChildAt(card.childCount - 1))
+                    card.addView(buildRow(i))
+                }
+                shown = end
+                appendMoreButton()
+            },
+        )
+    }
+    appendMoreButton()
+}
+
 fun SettingsActivity.searchNotesPage(list: LinearLayout) {
     val config = store.searchConfig()
     val bookmarks = store.bookmarks()
@@ -548,7 +617,7 @@ fun SettingsActivity.searchNotesPage(list: LinearLayout) {
             }
             .apply { readAsSwitch(bmToggle) }
 
-    val bmRows =
+    val bmHeader =
         listOf(
             bmToggleRow,
             listItem(symbol("add", m3.onPrimaryContainer), getString(R.string.search_bookmark_new), tonalIcon = true) {
@@ -567,16 +636,18 @@ fun SettingsActivity.searchNotesPage(list: LinearLayout) {
                         .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/html", "application/xhtml+xml", "*/*"))
                 handOffs.launch(this, REQ_IMPORT_BOOKMARKS, intent)
             },
-        ) +
-            if (bookmarks.isEmpty()) {
-                listOf(listItem(null, getString(R.string.search_bookmarks_empty), onClick = null))
-            } else {
-                bookmarks.map { bm ->
-                    val sub = if (bm.folder.isNotEmpty()) "${bm.folder} · ${urlLabel(bm.url)}" else urlLabel(bm.url)
-                    listItem(symbol("bookmark"), bm.title, sub) { editBookmarkSheet(bm) }
-                }
-            }
-    panel(list, getString(R.string.sec_search_bookmarks), bmRows)
+        )
+    pagedPanel(
+        list,
+        getString(R.string.sec_search_bookmarks),
+        bmHeader,
+        getString(R.string.search_bookmarks_empty),
+        bookmarks.size,
+    ) { i ->
+        val bm = bookmarks[i]
+        val sub = if (bm.folder.isNotEmpty()) "${bm.folder} · ${urlLabel(bm.url)}" else urlLabel(bm.url)
+        listItem(symbol("bookmark"), bm.title, sub) { editBookmarkSheet(bm) }
+    }
 
     val noteToggle = Toggle(this, config.searchNotes)
     val noteToggleRow =
@@ -586,27 +657,29 @@ fun SettingsActivity.searchNotesPage(list: LinearLayout) {
             }
             .apply { readAsSwitch(noteToggle) }
 
-    val noteRows =
+    val noteHeader =
         listOf(
             noteToggleRow,
             listItem(symbol("add", m3.onPrimaryContainer), getString(R.string.search_note_new), tonalIcon = true) {
                 editNoteSheet(null)
             },
-        ) +
-            if (notes.isEmpty()) {
-                listOf(listItem(null, getString(R.string.search_notes_empty), onClick = null))
-            } else {
-                notes.map { note ->
-                    listItem(
-                        symbol("note"),
-                        note.headline.ifBlank { getString(R.string.search_badge_note) },
-                        note.preview.ifEmpty { null },
-                    ) {
-                        editNoteSheet(note)
-                    }
-                }
-            }
-    panel(list, getString(R.string.sec_search_notes), noteRows)
+        )
+    pagedPanel(
+        list,
+        getString(R.string.sec_search_notes),
+        noteHeader,
+        getString(R.string.search_notes_empty),
+        notes.size,
+    ) { i ->
+        val note = notes[i]
+        listItem(
+            symbol("note"),
+            note.headline.ifBlank { getString(R.string.search_badge_note) },
+            note.preview.ifEmpty { null },
+        ) {
+            editNoteSheet(note)
+        }
+    }
 }
 
 /** Handles SAF HTML document selection for Chrome/Firefox exported bookmarks.html. */

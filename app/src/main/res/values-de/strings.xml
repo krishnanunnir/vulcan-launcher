@@ -1587,6 +1587,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="search_note_body_hint">Notiz schreiben…</string>
     <string name="search_bookmarks_empty">Noch keine Lesezeichen gespeichert</string>
     <string name="search_notes_empty">Noch keine Notizen</string>
+    <string name="search_show_more">%1$d weitere anzeigen</string>
     <string name="search_copy_url">URL kopieren</string>
     <string name="search_edit">Bearbeiten</string>
     <string name="page_vpn">VPN-Einstellungen</string>
