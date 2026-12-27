@@ -307,4 +307,12 @@ class DrawerCellsTest {
         assertEquals(null, pagedTabSwipe(keys, "", "swipeLeft", isolated = true))
         assertEquals(null, pagedTabSwipe(keys, "Games", "swipeRight", isolated = true))
     }
+
+    @Test
+    fun searchStripHeightFitsStackedListRowsWithoutClipping() {
+        assertEquals(200 + 16 + 16, searchStripHeight(DrawerStyle.GRID, 4, 200, 0, 16, 16))
+        assertEquals(120 + 16 + 16, searchStripHeight(DrawerStyle.LIST, 1, 120, 32, 16, 16))
+        assertEquals(2 * 120 + 32 + 16 + 16, searchStripHeight(DrawerStyle.LIST, 2, 120, 32, 16, 16))
+        assertEquals(120 + 16 + 16, searchStripHeight(DrawerStyle.LIST, 0, 120, 32, 16, 16))
+    }
 }

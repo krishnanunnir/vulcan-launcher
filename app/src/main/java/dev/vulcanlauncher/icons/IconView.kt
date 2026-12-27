@@ -474,12 +474,13 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
      * logo can't. UI thread only.
      */
     fun framed(): Boolean {
-        val px = pixels16()
+        val px = pixels16() ?: return false
         return listOf(2 + 8 * 16, 13 + 8 * 16, 8 + 2 * 16, 8 + 13 * 16).all { px[it] ushr 24 > 0xC0 }
     }
 
     /** [icon]'s [mainColor], found once per icon drawable (icons are shared) from a 16 px copy. UI thread only. */
-    fun iconColor(): Int = iconColors.getOrPut(icon) { mainColor(pixels16()) }
+    fun iconColor(): Int =
+        iconColors[icon] ?: pixels16()?.let(::mainColor)?.also { iconColors[icon] = it } ?: 0xFF9E9E9E.toInt()
 
     /**
      * Non-blocking [iconColor] for [onDraw]: returns the cached colour or fast-paths software bitmaps immediately, and
@@ -492,7 +493,7 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
         }
         val bmp = (icon as? android.graphics.drawable.BitmapDrawable)?.bitmap
         if (bmp != null && !bmp.isRecycled && bmp.config != Bitmap.Config.HARDWARE) {
-            return mainColor(bitmapPixels16(bmp)).also { iconColors[icon] = it }
+            return bitmapPixels16(bmp)?.let(::mainColor)?.also { iconColors[icon] = it } ?: fallback
         }
         val d = icon
         if (colorWaiters.containsKey(d)) {
@@ -506,7 +507,7 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
         val folderIcon = d as? dev.vulcanlauncher.home.FolderIcon
         if (bmp != null && !bmp.isRecycled) {
             shadowWorker.execute {
-                val c = runCatching { mainColor(bitmapPixels16(bmp)) }.getOrNull() ?: fallback
+                val c = runCatching { bitmapPixels16(bmp)?.let(::mainColor) }.getOrNull() ?: fallback
                 ui.post { finishColor(d, c) }
             }
         } else if (folderIcon != null) {
@@ -528,15 +529,19 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
         } else {
             // Non-BitmapDrawable (other custom drawables): defer past the active draw pass so onDraw stays unblocked.
             ui.post {
-                val c = runCatching { mainColor(pixels16()) }.getOrNull() ?: fallback
+                if (icon !== d) {
+                    colorWaiters.remove(d)?.forEach { it.get()?.invalidate() }
+                    return@post
+                }
+                val c = runCatching { pixels16()?.let(::mainColor) }.getOrNull() ?: fallback
                 finishColor(d, c)
             }
         }
         return fallback
     }
 
-    /** [icon] as 16×16 pixels. */
-    private fun pixels16(): IntArray {
+    /** [icon] as 16×16 pixels, or null if a `HARDWARE` bitmap copy fails. */
+    private fun pixels16(): IntArray? {
         val bmp = (icon as? android.graphics.drawable.BitmapDrawable)?.bitmap
         if (bmp != null && !bmp.isRecycled) return bitmapPixels16(bmp)
         val old = android.graphics.Rect(icon.bounds)
@@ -549,7 +554,7 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
         icon.bounds = old
         val sw =
             if (shot.config != Bitmap.Config.HARDWARE) shot
-            else shot.copy(Bitmap.Config.ARGB_8888, false).also { shot.recycle() }
+            else shot.copy(Bitmap.Config.ARGB_8888, false).also { shot.recycle() } ?: return null
         val px = IntArray(16 * 16).also { sw.getPixels(it, 0, 16, 0, 0, 16, 16) }
         sw.recycle()
         return px
@@ -565,8 +570,10 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
         private val colorWaiters =
             java.util.WeakHashMap<Drawable, MutableList<java.lang.ref.WeakReference<IconImage>>>()
 
-        private fun bitmapPixels16(src: Bitmap): IntArray {
-            val sw = if (src.config == Bitmap.Config.HARDWARE) src.copy(Bitmap.Config.ARGB_8888, false) else src
+        private fun bitmapPixels16(src: Bitmap): IntArray? {
+            val sw =
+                if (src.config == Bitmap.Config.HARDWARE) src.copy(Bitmap.Config.ARGB_8888, false) ?: return null
+                else src
             val small = Bitmap.createScaledBitmap(sw, 16, 16, true)
             val px = IntArray(16 * 16).also { small.getPixels(it, 0, 16, 0, 0, 16, 16) }
             if (small !== sw) small.recycle()
@@ -679,39 +686,43 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
             }
         }
 
-        private fun makeShadowFromBitmap(src: Bitmap, recycleInput: Boolean = false): ShadowBitmap? = runCatching {
-            val sw =
-                if (src.config == Bitmap.Config.HARDWARE) src.copy(Bitmap.Config.ARGB_8888, false) ?: return null
-                else src
-            val scaled =
-                if (sw.width == SHADOW_PX && sw.height == SHADOW_PX) sw
-                else
-                    Bitmap.createBitmap(SHADOW_PX, SHADOW_PX, Bitmap.Config.ARGB_8888).also { dst ->
-                        Canvas(dst)
-                            .drawBitmap(
-                                sw,
-                                null,
-                                android.graphics.Rect(0, 0, SHADOW_PX, SHADOW_PX),
-                                Paint(Paint.FILTER_BITMAP_FLAG),
-                            )
-                    }
+        private fun makeShadowFromBitmap(src: Bitmap, recycleInput: Boolean = false): ShadowBitmap? =
             try {
-                val radius = (SHADOW_PX / 24f).coerceAtLeast(0.5f)
-                val offset = IntArray(2)
-                val alpha =
-                    scaled.extractAlpha(
-                        Paint().apply { maskFilter = BlurMaskFilter(radius, BlurMaskFilter.Blur.NORMAL) },
-                        offset,
-                    )
-                ShadowBitmap(alpha, offset[0], offset[1])
+                runCatching {
+                    val sw =
+                        if (src.config == Bitmap.Config.HARDWARE)
+                            src.copy(Bitmap.Config.ARGB_8888, false) ?: return@runCatching null
+                        else src
+                    val scaled =
+                        if (sw.width == SHADOW_PX && sw.height == SHADOW_PX) sw
+                        else
+                            Bitmap.createBitmap(SHADOW_PX, SHADOW_PX, Bitmap.Config.ARGB_8888).also { dst ->
+                                Canvas(dst)
+                                    .drawBitmap(
+                                        sw,
+                                        null,
+                                        android.graphics.Rect(0, 0, SHADOW_PX, SHADOW_PX),
+                                        Paint(Paint.FILTER_BITMAP_FLAG),
+                                    )
+                            }
+                    try {
+                        val radius = (SHADOW_PX / 24f).coerceAtLeast(0.5f)
+                        val offset = IntArray(2)
+                        val alpha =
+                            scaled.extractAlpha(
+                                Paint().apply { maskFilter = BlurMaskFilter(radius, BlurMaskFilter.Blur.NORMAL) },
+                                offset,
+                            )
+                        ShadowBitmap(alpha, offset[0], offset[1])
+                    } finally {
+                        if (scaled !== sw) scaled.recycle()
+                        if (sw !== src) sw.recycle()
+                    }
+                }
+                    .getOrNull()
             } finally {
-                if (scaled !== sw) scaled.recycle()
-                if (sw !== src) sw.recycle()
                 if (recycleInput && !src.isRecycled) src.recycle()
             }
-        }
-            .getOrNull()
-            .also { if (it == null && recycleInput && !src.isRecycled) src.recycle() }
 
         private fun makeShadow(icon: Drawable): ShadowBitmap? = runCatching {
             (icon as? android.graphics.drawable.BitmapDrawable)

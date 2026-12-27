@@ -2616,9 +2616,25 @@ class Drawer(private val a: MainActivity) {
                 searchPanel.richScroll.visibility = View.GONE
             }
             else -> {
-                val rowH = if (cells.rowHeight > 0) cells.rowHeight else (104 * a.dp).toInt()
+                val rowH =
+                    if (cells.rowHeight > 0) cells.rowHeight
+                    else if (style == DrawerStyle.LIST)
+                        maxOf(
+                            iconStyle.sizePx,
+                            (iconStyle.labelSize * a.resources.displayMetrics.scaledDensity * 1.6f).toInt(),
+                            (48 * a.dp).toInt(),
+                        )
+                    else (104 * a.dp).toInt()
                 val baseBottom = (grid.paddingBottom - privateSectionPad).coerceAtLeast(0)
-                val stripH = rowH + grid.paddingTop + baseBottom
+                val stripH =
+                    searchStripHeight(
+                        style = style,
+                        itemCount = entries.size,
+                        rowHeight = rowH,
+                        verticalSpacing = grid.verticalSpacing,
+                        topPad = grid.paddingTop,
+                        bottomPad = baseBottom,
+                    )
                 content.visibility = View.VISIBLE
                 if (contentLp.height != stripH || contentLp.weight != 0f) {
                     contentLp.height = stripH
@@ -2710,9 +2726,11 @@ class Drawer(private val a: MainActivity) {
                     } else if (parsed.scope == SearchScope.APPS && sq.isEmpty()) {
                         lists.searchable.take(gridCols * 2).mapNotNull { it.toEntry() }
                     } else emptyList()
-                // As Nova: one row of apps, its last cell a key that shows the rest (T2-SE-03).
+                // As Nova: one row of apps, its last cell a key that shows the rest (T2-SE-03). In List style, cap at
+                // 2 vertical items so the strip stays compact above rich results and the keyboard.
+                val previewLimit = if (style == DrawerStyle.LIST) 2 else gridCols
                 val apps =
-                    oneRow(matchedApps, gridCols, expandedApps) { more ->
+                    oneRow(matchedApps, previewLimit, expandedApps) { more ->
                         Entry.ActionE(
                             a.getString(R.string.more_apps),
                             GlyphIcon(m3.primaryContainer, m3.onPrimaryContainer, text = "+$more"),
@@ -3031,9 +3049,9 @@ class Drawer(private val a: MainActivity) {
                 addListener(
                     object : android.animation.AnimatorListenerAdapter() {
                         override fun onAnimationEnd(x: android.animation.Animator) {
-                            tabAnim = null
+                            if (tabAnim === x) tabAnim = null
                             if (!alive()) return
-                            if (landed != null) {
+                            if (landed != null && visible) {
                                 refresh()
                                 grid.setSelection(if (stackFromBottom) adapter.count - 1 else 0)
                             }

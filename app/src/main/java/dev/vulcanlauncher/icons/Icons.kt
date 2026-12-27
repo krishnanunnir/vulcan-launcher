@@ -1221,6 +1221,10 @@ fun appIconTarget(custom: String): String? =
 fun packIconTarget(custom: String): String? =
     custom.takeIf { it.startsWith("pack:") }?.removePrefix("pack:")?.substringBefore(':')?.takeIf { it.isNotEmpty() }
 
+/** The install version stamp for a custom `"pack:pkg:name"` icon, including Alloy's live style revision. */
+internal fun packCustomVersion(pkg: String, packageVer: String, alloyRev: String?): String =
+    if (pkg == ALLOY_PKG) "$packageVer/${alloyRev.orEmpty()}" else packageVer
+
 /** The package an "app:" or "pack:" custom icon depends on, or null. */
 fun customIconTarget(custom: String): String? = appIconTarget(custom) ?: packIconTarget(custom)
 
@@ -1421,6 +1425,7 @@ internal fun cachedFileStamp(
 ): String = if (path.isNullOrEmpty()) "" else cache.getOrPut(path) { stat(path) }
 
 class AppCache(context: Context, private val looks: String) {
+    private val appContext = context.applicationContext ?: context
     private val pm = context.packageManager
     private val appInfo = context.applicationInfo
     private val dir = File(context.cacheDir, "apps")
@@ -1516,7 +1521,9 @@ class AppCache(context: Context, private val looks: String) {
             return "|app:$pkg@${mtime(apk)}@$ov"
         }
         packIconTarget(custom)?.let { pkg ->
-            return "|pack:$pkg@${packageVersion(pm, pkg).orEmpty()}"
+            val base = packageVersion(pm, pkg).orEmpty()
+            val alloyRev = if (pkg == ALLOY_PKG) alloyIconInfo(appContext)?.first else null
+            return "|pack:$pkg@${packCustomVersion(pkg, base, alloyRev)}"
         }
         return ""
     }

@@ -71,6 +71,27 @@ internal fun drawerColumns(width: Int, cols: Int, side: Int): Pair<Int, Int> {
 }
 
 /**
+ * Total height (px) for the compact app-results strip above rich results during search. Grid styles keep a single row
+ * ([rowHeight]); [DrawerStyle.LIST] stacks [itemCount] rows separated by [verticalSpacing] so rows and `+N more` are
+ * never clipped inside a fixed-height sliver.
+ */
+internal fun searchStripHeight(
+    style: DrawerStyle,
+    itemCount: Int,
+    rowHeight: Int,
+    verticalSpacing: Int,
+    topPad: Int,
+    bottomPad: Int,
+): Int {
+    val rowsH =
+        if (style == DrawerStyle.LIST) {
+            val n = itemCount.coerceAtLeast(1)
+            n * rowHeight + (n - 1) * verticalSpacing
+        } else rowHeight
+    return rowsH + topPad + bottomPad
+}
+
+/**
  * Holds the cells of one drawer: its [rows], a row's height, a column's width and the side paddings that centre them.
  * Only [measure] changes them, so no other file can decide them.
  */

@@ -1,5 +1,6 @@
 package dev.vulcanlauncher
 
+import dev.vulcanlauncher.icons.ALLOY_PKG
 import dev.vulcanlauncher.icons.SAMSUNG_THEMEPARK_ICONS_DIR
 import dev.vulcanlauncher.icons.apkSourcePath
 import dev.vulcanlauncher.icons.cachedFileMtime
@@ -9,6 +10,7 @@ import dev.vulcanlauncher.icons.iconStamp
 import dev.vulcanlauncher.icons.isOpaqueOemThemeBroadcast
 import dev.vulcanlauncher.icons.isSamsungThemePark
 import dev.vulcanlauncher.icons.overlayPaths
+import dev.vulcanlauncher.icons.packCustomVersion
 import dev.vulcanlauncher.icons.parseOverlayDumpPaths
 import dev.vulcanlauncher.icons.themeParkIconPaths
 import dev.vulcanlauncher.icons.themeParkIconStamp
@@ -286,5 +288,16 @@ class IconCacheTest {
             },
         )
         assertEquals(1, calls)
+    }
+
+    @Test
+    fun packCustomVersionIncludesAlloyRevision() {
+        assertEquals("100/2", packCustomVersion("com.example.pack", "100/2", "rev9"))
+        assertEquals("100/2/rev9", packCustomVersion(ALLOY_PKG, "100/2", "rev9"))
+        assertNotEquals(
+            packCustomVersion(ALLOY_PKG, "100/2", "rev1"),
+            packCustomVersion(ALLOY_PKG, "100/2", "rev2"),
+        )
+        assertEquals("100/2/", packCustomVersion(ALLOY_PKG, "100/2", null))
     }
 }

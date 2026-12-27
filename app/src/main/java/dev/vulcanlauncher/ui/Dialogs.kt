@@ -59,18 +59,22 @@ fun VulcanActivity.styleDialog(d: AlertDialog, sheet: Boolean = false) {
             decorView.setPadding(0, (20 * dp).toInt(), 0, pad)
             // ponytail: before Android 11 the sheet stops above the navigation bar; setFitInsetsTypes needs API 30.
             if (Build.VERSION.SDK_INT >= 30) {
-                attributes = attributes.apply { fitInsetsTypes = 0 }
                 setDecorFitsSystemWindows(false)
+                // Fit the top edge to the status bar so tall sheets never draw behind it, while leaving the bottom
+                // edge unfitted so the sheet surface runs under the navigation bar on Android 15–17 (#148).
+                attributes = attributes.apply {
+                    fitInsetsTypes = android.view.WindowInsets.Type.statusBars()
+                    fitInsetsSides = android.view.WindowInsets.Side.TOP
+                    isFitInsetsIgnoringVisibility = true
+                }
                 // Without this flag the system paints its own opaque black bar over the sheet's bottom, cutting off
                 // its buttons (Android 17, #148); with it the bar stays transparent over the sheet.
                 addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
                 navigationBarColor = Color.TRANSPARENT
                 isNavigationBarContrastEnforced = false
-                if (onColor(m3.surfaceHigh) != Color.WHITE)
-                    insetsController?.setSystemBarsAppearance(
-                        android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
-                        android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
-                    )
+                val lightNav = android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                val darkSurface = onColor(m3.surfaceHigh) == Color.WHITE
+                insetsController?.setSystemBarsAppearance(if (darkSurface) 0 else lightNav, lightNav)
                 // The keyboard still lifts the sheet: it's padded by whichever is taller, the navigation bar or the
                 // keyboard.
                 // The keyboard's pad lays the sheet out once more in its old, shorter frame before the window grows. A
@@ -99,6 +103,17 @@ fun VulcanActivity.styleDialog(d: AlertDialog, sheet: Boolean = false) {
             var y0 = 0f
             var dragging = false
             var velocity: android.view.VelocityTracker? = null
+            decorView.addOnAttachStateChangeListener(
+                object : View.OnAttachStateChangeListener {
+                    override fun onViewAttachedToWindow(v: View) {}
+
+                    override fun onViewDetachedFromWindow(v: View) {
+                        dragging = false
+                        velocity?.recycle()
+                        velocity = null
+                    }
+                },
+            )
             decorView.setOnTouchListener { v, e ->
                 when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
@@ -142,7 +157,7 @@ fun VulcanActivity.styleDialog(d: AlertDialog, sheet: Boolean = false) {
                             v.animate()
                                 .translationY(v.height.toFloat())
                                 .setDuration(150)
-                                .withEndAction { d.cancel() }
+                                .withEndAction { if (d.isShowing && !isFinishing && !isDestroyed) d.cancel() }
                                 .start()
                         else v.animate().translationY(0f).setDuration(200).start()
                         true

@@ -223,16 +223,18 @@ internal class DrawerMotion(private val a: MainActivity, private val d: Drawer) 
     }
 
     fun gone() {
-        d.closed()
-        d.endTabSwipe()
-        d.root.alpha = 1f
-        d.root.scaleX = 1f
-        d.root.scaleY = 1f
-        for (i in 0 until d.root.childCount) d.root.getChildAt(i).alpha = 1f
         // Every close ends here, whatever started it: the keyboard mustn't stay up over home (#73).
         // Before GONE, which takes the focus and leaves the keyboard behind.
         d.hideKeyboard()
         d.root.visibility = View.GONE
+        // Finish any tab-swipe animation only after the drawer is hidden, so its onAnimationEnd skips refresh()
+        // and d.closed() stays the final teardown.
+        d.endTabSwipe()
+        d.closed()
+        d.root.alpha = 1f
+        d.root.scaleX = 1f
+        d.root.scaleY = 1f
+        for (i in 0 until d.root.childCount) d.root.getChildAt(i).alpha = 1f
         d.root.semBlur(0, 0, 0f)
         // A drag in progress still routes events to a GONE view by its bounds, so move it off-screen too.
         d.root.translationY = d.root.height.toFloat()
