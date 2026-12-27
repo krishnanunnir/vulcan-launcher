@@ -20,6 +20,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.util.zip.ZipInputStream
 import kotlin.math.roundToInt
+import org.json.JSONObject
 
 // Importing another launcher's backup: the shared part. Each format (ImportFavorites.kt, ImportInfoPb.kt,
 // ImportJsonTables.kt)
@@ -524,6 +525,28 @@ fun ImportedDrawer.installedOnly(
             k in installed && k !in iconed && (v.startsWith("uri:") || v.split(':').getOrNull(1) in packs)
         },
     )
+
+/**
+ * Vulcan's app-wide `custom` map with an imported drawer's names ([labels]) and icons ([icons]) merged in, by app key;
+ * [customs] itself is not changed. A merged name or icon keeps the app's other stored field (an imported name doesn't
+ * drop its icon, and vice versa). A drawer custom icon is app-wide in Vulcan, so it also shows on home items the backup
+ * gave no icon of their own, exactly as a drawer icon edit does natively (#273); an item the backup gave its own icon
+ * keeps it, its [Item.icon] winning over the map.
+ */
+fun mergeImportedCustoms(
+    customs: JSONObject,
+    labels: Map<String, String>,
+    icons: Map<String, String>,
+): JSONObject {
+    val out = JSONObject(customs.toString())
+    labels.forEach { (key, label) ->
+        out.put(key, (out.optJSONObject(key) ?: JSONObject().put("icon", "")).put("label", label))
+    }
+    icons.forEach { (key, icon) ->
+        out.put(key, (out.optJSONObject(key) ?: JSONObject().put("label", "")).put("icon", icon))
+    }
+    return out
+}
 
 /**
  * What an import read: the layout, Vulcan settings, the launcher's name (R.string), whether it came from a newer

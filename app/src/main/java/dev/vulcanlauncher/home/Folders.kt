@@ -125,6 +125,28 @@ fun folderPreview(style: String, n: Int, firstBig: Boolean): List<Slot> {
     }
 }
 
+/** How far a clipped folder preview expands about the icon's centre, so its icons reach across the background's rim. */
+private const val CLIP_SPREAD = 1.1f
+
+/**
+ * The preview slots a folder icon draws with [clip] ("Clip to background") and background [bg]. Clipped to a background
+ * with a rim, the layout expands about the icon's centre so the preview icons reach across the rim and the clip visibly
+ * cuts them, as in Nova; unclipped, or with a background that has no rim ("none", "platform"), the slots are exactly
+ * [folderPreview]'s, inset inside the shape (#186).
+ */
+fun folderDrawSlots(style: String, n: Int, firstBig: Boolean, clip: Boolean, bg: String): List<Slot> {
+    val slots = folderPreview(style, n, firstBig)
+    if (!clip || bg == "none" || bg == "platform") return slots
+    return slots.map { s ->
+        Slot(
+            0.5f + (s.cx - 0.5f) * CLIP_SPREAD,
+            0.5f + (s.cy - 0.5f) * CLIP_SPREAD,
+            s.size * CLIP_SPREAD,
+            s.rotation,
+        )
+    }
+}
+
 /** A folder's home-screen icon: background plus previews of its first items. */
 class FolderIcon(
     private val icons: List<Drawable>,
@@ -138,7 +160,7 @@ class FolderIcon(
     private val b = RectF()
     private val oval = RectF()
     private val shape = Path()
-    private val slots = folderPreview(style, icons.size, firstBig)
+    private val slots = folderDrawSlots(style, icons.size, firstBig, clip, bg)
     private val shapeBounds = Rect()
     private var shapeReady = false
     /** "border": the icon shape's outline only, in the folder icon colour, with no fill. */
@@ -1456,11 +1478,14 @@ fun MainActivity.openFolderWindow(
         anchor?.let { minOf(it.width(), it.height()) * if (looks.str("folderBg") == "square") 0.2f else 0.5f } ?: 0f
     // The spots the first icons hold in the folder icon's preview, so each flies out of (and back into) its own.
     // Reuse [order] populated by [fill] above instead of calling resolve() synchronously for each preview slot.
+    // The same slots the icon draws ([folderDrawSlots]): clipped, the preview sits across the rim (#186).
     val slots =
-        folderPreview(
+        folderDrawSlots(
             looks.str("folderPreview"),
             order.take(MAX_FOLDER_PREVIEW).count { it != null },
             looks.on("folderFirstBig"),
+            looks.on("folderClip"),
+            looks.str("folderBg").let { if (it == "icon" || it == "border") "$it:" + looks.str("shape") else it },
         )
     // As Launcher3: the whole folder icon hides while open, its label too (it showed under the window).
     val tile = icon?.parent as? IconView ?: icon

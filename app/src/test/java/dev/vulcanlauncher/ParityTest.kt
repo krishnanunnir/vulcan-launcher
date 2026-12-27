@@ -9,6 +9,7 @@ import dev.vulcanlauncher.home.Slot
 import dev.vulcanlauncher.home.clampResizeHandle
 import dev.vulcanlauncher.home.firstFreeSpot
 import dev.vulcanlauncher.home.fitItems
+import dev.vulcanlauncher.home.folderDrawSlots
 import dev.vulcanlauncher.home.folderGrid
 import dev.vulcanlauncher.home.folderHorizontalBounds
 import dev.vulcanlauncher.home.folderLabelShadow
@@ -394,6 +395,47 @@ class ParityTest {
         assertEquals(0.56f, folderPreview("grid", 3, true)[0].size)
         assertTrue(folderPreview("grid", 0, false).isEmpty())
         assertTrue(folderPreview("grid3", 0, false).isEmpty())
+    }
+
+    @Test
+    fun folderClipSpreadsPreviewsAcrossTheRim() {
+        // Unclipped, or with no rim to clip to, a folder icon draws exactly the plain preview slots (#186).
+        for (s in PREVIEWS) for (n in 1..10) for (big in listOf(false, true)) {
+            val plain = folderPreview(s, n, big)
+            assertEquals(plain, folderDrawSlots(s, n, big, clip = false, bg = "circle"))
+            assertEquals(plain, folderDrawSlots(s, n, big, clip = true, bg = "none"))
+            assertEquals(plain, folderDrawSlots(s, n, big, clip = true, bg = "platform"))
+        }
+        // Clipped to a rimmed background, the layout expands about the centre so icons reach across the rim, yet every
+        // slot, rotation included, still stays inside the icon's bounds.
+        for (s in PREVIEWS) for (n in 1..10) for (big in listOf(false, true)) {
+            val plain = folderPreview(s, n, big)
+            val clipped = folderDrawSlots(s, n, big, clip = true, bg = "circle")
+            assertEquals(plain.size, clipped.size)
+            plain.zip(clipped).forEach { (p, c) ->
+                assertTrue("$s $n $big size", c.size > p.size)
+                assertTrue("$s $n $big rotation", p.rotation == c.rotation)
+                val rot = Math.toRadians(c.rotation.toDouble())
+                val h = c.size / 2 * (kotlin.math.abs(kotlin.math.cos(rot)) + kotlin.math.abs(kotlin.math.sin(rot)))
+                assertTrue("$s $n $big x", c.cx - h >= -0.001f && c.cx + h <= 1.001f)
+                assertTrue("$s $n $big y", c.cy - h >= -0.001f && c.cy + h <= 1.001f)
+            }
+        }
+        // The expansion is what makes the clip visible: a clipped corner icon's outer edge crosses the circle a round
+        // background inscribes, where the plain slot's stays inside it.
+        fun rimDistance(s: Slot): Double {
+            val dx = 0.5f - (s.cx - s.size / 2)
+            val dy = 0.5f - s.cy
+            return kotlin.math.sqrt((dx * dx + dy * dy).toDouble())
+        }
+        for (style in listOf("grid", "grid3")) {
+            val n = if (style == "grid") 4 else 9
+            assertTrue("$style plain stays inside the rim", rimDistance(folderPreview(style, n, false).first()) < 0.5)
+            assertTrue(
+                "$style clipped crosses the rim",
+                rimDistance(folderDrawSlots(style, n, false, clip = true, bg = "circle").first()) > 0.5,
+            )
+        }
     }
 
     @Test
