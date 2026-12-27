@@ -499,7 +499,6 @@
     <string name="settings_no_match">No hay ajustes que coincidan</string>
     <string name="dock_shadow_no_bg">No se usa si el dock no tiene fondo</string>
     <string name="dock_shadow_housing">El dock Carcasa ya tiene su propia sombra</string>
-    <string name="tab_private_fixed">Siempre después de la pestaña Todas</string>
     <string name="badges_off_unused">No se usa con las insignias desactivadas</string>
     <string name="not_used_by_bg">No se usa con el fondo %1$s</string>
     <string name="panels_amoled">Siempre oscuros con el color de tema Negro AMOLED</string>
@@ -723,6 +722,8 @@
     <string name="private_lock">Bloquear espacio privado</string>
     <string name="private_unlock">Desbloquear espacio privado</string>
     <string name="private_install">Instalar aplicaciones en el espacio privado</string>
+    <string name="private_at_bottom_tab">Una pestaña en la barra de pestañas</string>
+    <string name="private_at_bottom_section">Una sección bajo Todas</string>
     <string name="search_web_for">Buscar «%1$s»</string>
     <string name="search_timer">Temporizador de %1$s</string>
     <string name="search_alarm">Alarma %1$s</string>

@@ -503,7 +503,6 @@
     <string name="settings_no_match">Geen overeenkomende instellingen</string>
     <string name="dock_shadow_no_bg">Niet gebruikt zonder dockachtergrond</string>
     <string name="dock_shadow_housing">Het omheind raster heeft zijn eigen schaduw</string>
-    <string name="tab_private_fixed">Altijd achter Alle apps</string>
     <string name="badges_off_unused">Wordt niet gebruikt zolang de badges uitgeschakeld zijn</string>
     <string name="not_used_by_bg">Wordt niet gebruikt door de achtergrond %1$s</string>
     <string name="panels_amoled">Altijd donker met de AMOLED Black-themakleur</string>
@@ -724,6 +723,8 @@
     <string name="private_lock">Privéruimte vergrendelen</string>
     <string name="private_unlock">Ontgrendel privéruimte</string>
     <string name="private_install">Installeer apps in Privéruimte</string>
+    <string name="private_at_bottom_tab">Een tabblad in de tabbladbalk</string>
+    <string name="private_at_bottom_section">Een sectie onder Alle apps</string>
     <string name="search_web_for">Zoeken naar “%1$s”</string>
     <string name="search_timer">Timer %1$s</string>
     <string name="search_alarm">Wekker %1$s</string>

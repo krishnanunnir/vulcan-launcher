@@ -425,7 +425,6 @@
     <string name="settings_no_match">Nessuna impostazione corrispondente</string>
     <string name="dock_shadow_no_bg">Non utilizzata senza uno sfondo del dock</string>
     <string name="dock_shadow_housing">Il dock Contenitore ha un’ombra propria</string>
-    <string name="tab_private_fixed">Sempre dopo Tutte le app</string>
     <string name="badges_off_unused">Non utilizzato quando i badge sono disattivati</string>
     <string name="not_used_by_bg">Non utilizzato dallo sfondo %1$s</string>
     <string name="panels_amoled">Sempre scuro con il colore del tema Nero AMOLED</string>
@@ -606,6 +605,8 @@
     <string name="private_lock">Blocca lo Spazio privato</string>
     <string name="private_unlock">Sblocca lo Spazio privato</string>
     <string name="private_install">Installa app nello Spazio privato</string>
+    <string name="private_at_bottom_tab">Una scheda nella barra delle schede</string>
+    <string name="private_at_bottom_section">Una sezione sotto Tutte le app</string>
     <string name="search_web_for">Cerca «%1$s»</string>
     <string name="search_timer">Timer %1$s</string>
     <string name="search_alarm">Sveglia %1$s</string>

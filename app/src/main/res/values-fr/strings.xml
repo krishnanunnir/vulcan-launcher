@@ -503,7 +503,6 @@
     <string name="settings_no_match">Aucun paramètre correspondant</string>
     <string name="dock_shadow_no_bg">Non utilisé sans arrière-plan de dock</string>
     <string name="dock_shadow_housing">Le dock Boîtier a sa propre ombre</string>
-    <string name="tab_private_fixed">Toujours après Toutes les applis</string>
     <string name="badges_off_unused">Non utilisé tant que les pastilles sont désactivées</string>
     <string name="not_used_by_bg">Non utilisé par l’arrière-plan %1$s</string>
     <string name="panels_amoled">Toujours sombre avec la couleur de thème Noir AMOLED</string>
@@ -724,6 +723,8 @@
     <string name="private_lock">Verrouiller l’espace privé</string>
     <string name="private_unlock">Déverrouiller l’espace privé</string>
     <string name="private_install">Installer des applis dans l’espace privé</string>
+    <string name="private_at_bottom_tab">Un onglet dans la barre d’onglets</string>
+    <string name="private_at_bottom_section">Une section sous Toutes les applis</string>
     <string name="search_web_for">Rechercher « %1$s »</string>
     <string name="search_timer">Minuteur %1$s</string>
     <string name="search_alarm">Alarme %1$s</string>

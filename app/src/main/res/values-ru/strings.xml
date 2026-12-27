@@ -282,6 +282,8 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="preview_radial">Радиальный</string>
     <string name="preview_stack">Стопка</string>
     <string name="private_install">Устанавливать приложения в приватное пространство</string>
+    <string name="private_at_bottom_tab">Вкладка на панели вкладок</string>
+    <string name="private_at_bottom_section">Раздел под «Все приложения»</string>
     <string name="remove">Убрать</string>
     <string name="tab_color">Цвет</string>
     <string name="tab_icon">Значок</string>
@@ -865,7 +867,6 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="choose_hidden_apps">Выбрать скрытые приложения</string>
     <string name="default_home_is">Vulcan используется как главный экран</string>
     <string name="default_page_one">Добавьте ещё одну страницу, чтобы выбрать страницу по умолчанию</string>
-    <string name="tab_private_fixed">Всегда после вкладки «Все приложения»</string>
     <string name="work_paused">Рабочий профиль приостановлен</string>
     <string name="work_resumed">Рабочий профиль включён</string>
     <string name="glanceStyle_theme">Крупный формат в теме Appliance, в остальных — только дата</string>

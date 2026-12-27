@@ -504,7 +504,6 @@
     <string name="settings_no_match">一致する設定がありません</string>
     <string name="dock_shadow_no_bg">ドックの背景がない場合は使われません</string>
     <string name="dock_shadow_housing">Housingドックには専用の影があります</string>
-    <string name="tab_private_fixed">常に「すべてのアプリ」の後</string>
     <string name="badges_off_unused">バッジがオフの間は使われません</string>
     <string name="not_used_by_bg">%1$sの背景では使われません</string>
     <string name="panels_amoled">AMOLEDブラックのテーマカラーでは常にダーク</string>
@@ -727,6 +726,8 @@
     <string name="private_lock">プライベート スペースをロック</string>
     <string name="private_unlock">プライベート スペースのロックを解除</string>
     <string name="private_install">プライベート スペースにアプリをインストール</string>
+    <string name="private_at_bottom_tab">タブバーに表示</string>
+    <string name="private_at_bottom_section">「すべてのアプリ」の下に表示</string>
     <string name="search_web_for">「%1$s」を検索</string>
     <string name="search_timer">タイマー %1$s</string>
     <string name="search_alarm">アラーム %1$s</string>

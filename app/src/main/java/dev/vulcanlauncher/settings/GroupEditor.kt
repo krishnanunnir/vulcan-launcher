@@ -48,6 +48,7 @@ import dev.vulcanlauncher.model.FolderPlace
 import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.LOOKS
+import dev.vulcanlauncher.model.PRIVATE_AT_BOTTOM
 import dev.vulcanlauncher.model.RECENT_LIMITS
 import dev.vulcanlauncher.model.RECENT_TAB
 import dev.vulcanlauncher.model.RECENT_TAB_LIMIT
@@ -74,6 +75,7 @@ import dev.vulcanlauncher.model.name
 import dev.vulcanlauncher.model.nameTaken
 import dev.vulcanlauncher.model.normalizeFolderTabs
 import dev.vulcanlauncher.model.previewSlice
+import dev.vulcanlauncher.model.privateAtBottom
 import dev.vulcanlauncher.model.putData
 import dev.vulcanlauncher.model.setDrawerSort
 import dev.vulcanlauncher.model.setFolderPlace
@@ -1065,10 +1067,22 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
         }
     if (movable.size > 1) movable.forEach { (it as LinearLayout).addView(reorder.handle(it)) }
     val newTab = listItem(symbol("add", m3.primary), getString(R.string.new_tab)) { newGroup(GroupType.TAB) }
-    // Private Space is the system's: always right after All apps, as the preview shows, and not hidden from here.
+    // Private Space is the system's, so it can't be renamed, hidden or dragged. It is a tab right after All apps, or,
+    // as Lawnchair and Supernova show it, a section at the drawer's bottom (#149); only a phone with a space has it.
+    val atBottom = store.data.privateAtBottom()
     val privateRow =
         if (home.repo.spaces.privateUser != null)
-            listItem(null, getString(R.string.tab_private), getString(R.string.tab_private_fixed), onClick = null)
+            sheetToggle(
+                title = getString(R.string.private_space),
+                summary =
+                    getString(
+                        if (atBottom) R.string.private_at_bottom_section else R.string.private_at_bottom_tab,
+                    ),
+                checked = atBottom,
+            ) { on ->
+                store.edit { data.putBoolean(PRIVATE_AT_BOTTOM, on) }
+                home.drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
+            }
         else null
     // Recent apps (#166): a built-in tab of what was opened here, most recent first. The eye shows or hides it; a tap
     // picks how many apps it holds.

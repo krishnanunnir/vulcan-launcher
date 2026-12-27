@@ -1384,6 +1384,7 @@ val DATA_FLAGS =
         ALL_HIDDEN,
         WORK_HIDDEN,
         RECENT_TAB,
+        PRIVATE_AT_BOTTOM,
         "widgetToNow",
     )
 

@@ -648,6 +648,12 @@ const val WORK_HIDDEN = "hideWorkTab"
  */
 const val WORK_AT = "workTabAt"
 
+/**
+ * data key: Private Space is a section at the bottom of All apps instead of a tab in the bar (#149). A data flag rather
+ * than a LOOKS setting: it's the system's space, and the row that sets it only exists on a phone that has one.
+ */
+const val PRIVATE_AT_BOTTOM = "privateAtBottom"
+
 /** A new group's [name] can't be used: another group has it, or it's the key of the Work, Private or Recent tab. */
 fun nameTaken(groups: List<Group>, name: String) =
     name == "work" || name == "private" || name == "recent" || groups.any { it.name == name }
@@ -661,6 +667,9 @@ fun workAtAfter(old: List<String>, new: List<String>, at: Int) =
 
 /** [WORK_AT]'s value: an int, as Store's [dataValue] keeps it whatever a backup held. */
 fun android.content.SharedPreferences.workAt() = getInt(WORK_AT, 0)
+
+/** Whether Private Space sits at the drawer's bottom instead of in its tab bar (#149). */
+fun android.content.SharedPreferences.privateAtBottom() = getBoolean(PRIVATE_AT_BOTTOM, false)
 
 /**
  * [ours] with [theirs] added: a group of the same name and type gets the apps it lacks, after its own; the rest come

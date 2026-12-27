@@ -504,7 +504,6 @@
     <string name="settings_no_match">Nenhuma configuração correspondente</string>
     <string name="dock_shadow_no_bg">Não usada sem um fundo na dock</string>
     <string name="dock_shadow_housing">A dock Invólucro já tem sombra própria</string>
-    <string name="tab_private_fixed">Sempre após Todos os aplicativos</string>
     <string name="badges_off_unused">Não usado enquanto os emblemas estiverem desativados</string>
     <string name="not_used_by_bg">Não usado pelo fundo %1$s</string>
     <string name="panels_amoled">Sempre escuro com a cor do tema Preto AMOLED</string>
@@ -725,6 +724,8 @@
     <string name="private_lock">Bloquear Espaço Privado</string>
     <string name="private_unlock">Desbloquear Espaço Privado</string>
     <string name="private_install">Instalar aplicativos no Espaço Privado</string>
+    <string name="private_at_bottom_tab">Uma aba na barra de abas</string>
+    <string name="private_at_bottom_section">Uma seção sob Todos os aplicativos</string>
     <string name="search_web_for">Pesquisar “%1$s”</string>
     <string name="search_timer">Temporizador %1$s</string>
     <string name="search_alarm">Alarme %1$s</string>

@@ -503,7 +503,6 @@
     <string name="settings_no_match">Brak pasujących ustawień</string>
     <string name="dock_shadow_no_bg">Nieużywane bez tła docku</string>
     <string name="dock_shadow_housing">Dock z ramką ma swój własny cień</string>
-    <string name="tab_private_fixed">Zawsze po karcie Wszystkie aplikacje</string>
     <string name="badges_off_unused">Nieużywane, gdy plakietki są wyłączone</string>
     <string name="not_used_by_bg">Nieużywane przez tło %1$s</string>
     <string name="panels_amoled">Zawsze ciemne przy motywie Czarny AMOLED</string>
@@ -723,6 +722,8 @@
     <string name="private_lock">Zablokuj przestrzeń prywatną</string>
     <string name="private_unlock">Odblokuj przestrzeń prywatną</string>
     <string name="private_install">Zainstaluj aplikacje w przestrzeni prywatnej</string>
+    <string name="private_at_bottom_tab">Zakładka na pasku zakładek</string>
+    <string name="private_at_bottom_section">Sekcja pod Wszystkie aplikacje</string>
     <string name="search_web_for">Szukaj „%1$s”</string>
     <string name="search_timer">Minutnik: %1$s</string>
     <string name="search_alarm">Alarm: %1$s</string>

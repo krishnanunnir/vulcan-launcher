@@ -34,6 +34,17 @@ enum class Surface {
     SUGGEST,
 }
 
+/** The drawer's tab key for Private Space, as a gesture's action and the drawer's own tab use it. */
+const val PRIVATE_TAB = "private"
+
+/**
+ * Whether the drawer's tab bar shows the Private Space tab (#149). Kept as a section at the bottom of All apps (as
+ * Lawnchair and Supernova do) the tab is hidden, unless All apps is hidden too and the section has nothing to sit
+ * under, or that tab is the one open (reached from a gesture), so it can still be left.
+ */
+fun privateTabInBar(hasPrivate: Boolean, atBottom: Boolean, allApps: Boolean, current: String) =
+    hasPrivate && !(atBottom && allApps && current != PRIVATE_TAB)
+
 /** What asking Android to pause or resume came to, best first. ASKED: Android shows its own unlock prompt. */
 enum class Outcome {
     DONE,

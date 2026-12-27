@@ -282,6 +282,8 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="preview_radial">Radial</string>
     <string name="preview_stack">Stapel</string>
     <string name="private_install">Apps im Privaten Bereich installieren</string>
+    <string name="private_at_bottom_tab">Ein Tab in der Tab-Leiste</string>
+    <string name="private_at_bottom_section">Ein Bereich unter „Alle Apps“</string>
     <string name="remove">Entfernen</string>
     <string name="tab_color">Farbe</string>
     <string name="tab_icon">Symbol</string>
@@ -830,7 +832,6 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="choose_hidden_apps">Versteckte Apps auswählen</string>
     <string name="default_home_is">Vulcan ist als Standard-Start-App festgelegt</string>
     <string name="default_page_one">Füge eine weitere Seite hinzu, um die Standardseite auswählen zu können</string>
-    <string name="tab_private_fixed">Immer nach dem Tab „Alle Apps“</string>
     <string name="work_paused">Arbeitsprofil pausiert</string>
     <string name="work_resumed">Arbeitsprofil aktiviert</string>
     <string name="glanceStyle_theme">Groß im Appliance-Theme, bei anderen Themes nur das Datum</string>

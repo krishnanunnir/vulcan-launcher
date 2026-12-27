@@ -52,6 +52,7 @@ import dev.vulcanlauncher.model.FolderPlace
 import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.Item
+import dev.vulcanlauncher.model.PRIVATE_TAB
 import dev.vulcanlauncher.model.ParsedQuery
 import dev.vulcanlauncher.model.SEARCH_ENGINES
 import dev.vulcanlauncher.model.SORT_NAMES
@@ -82,6 +83,8 @@ import dev.vulcanlauncher.model.groups
 import dev.vulcanlauncher.model.matchTrigger
 import dev.vulcanlauncher.model.name
 import dev.vulcanlauncher.model.parseSearchQuery
+import dev.vulcanlauncher.model.privateAtBottom
+import dev.vulcanlauncher.model.privateTabInBar
 import dev.vulcanlauncher.model.recentTabApps
 import dev.vulcanlauncher.model.searchForm
 import dev.vulcanlauncher.model.searchOrderRanked
@@ -512,6 +515,14 @@ class Drawer(private val a: MainActivity) {
     /** No tab bar (Nova's None): tabs change only by swiping, so Isolate tabs can't hold them still. */
     private val tabBarOff = tabBarMode == "off"
     private val isolated = a.looks.on("isolateTabs") && !tabBarOff
+    /**
+     * Private Space sits at the bottom of All apps instead of in the bar (#149), as Lawnchair and Supernova show it.
+     * Not in the paged style, whose list is pages of the tab's own apps: there it stays a tab. Read as the drawer
+     * refreshes, so turning it on in Settings shows at once.
+     */
+    private val privateAtBottom
+        get() = a.store.data.privateAtBottom() && style != DrawerStyle.PAGES
+
     private val tabMetrics =
         drawerTabMetrics(
             a.resources.configuration.smallestScreenWidthDp,
@@ -891,6 +902,134 @@ class Drawer(private val a: MainActivity) {
             visibility = View.GONE
         }
 
+    /** Private Space as a section under All apps (#149), built only while it shows. */
+    private val privateSection =
+        LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+
+    /** What the section shows, so a refresh's rebuild is skipped while it's the same. */
+    private var lastSectionKeys: List<String>? = null
+
+    /**
+     * The app store inside Private Space, for Install: null without one, and on anything older than Android 15, which
+     * has no space to open it in.
+     */
+    private fun privateMarketIntent(): android.content.IntentSender? {
+        // ponytail: checks for a store in the main profile, not the space; a store only in the space hides the button.
+        val hasStore =
+            a.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MARKET), 0) !=
+                null
+        if (!hasStore || android.os.Build.VERSION.SDK_INT < 35) return null
+        return a.repo.spaces.privateUser?.let { u ->
+            runCatching { a.launcherApps.getAppMarketActivityIntent(null, u) }.getOrNull()
+        }
+    }
+
+    /** The Install button's action: the app store, opened inside the space. */
+    private fun installInPrivateSpace(market: android.content.IntentSender) {
+        runCatching {
+            val opts = dev.vulcanlauncher.home.balActivityOptions()
+            if (opts != null) a.startIntentSender(market, null, 0, 0, 0, opts)
+            else a.startIntentSender(market, null, 0, 0, 0)
+        }
+            .onFailure { android.util.Log.w("Vulcan", "can't open the app store in Private Space", it) }
+    }
+
+    /**
+     * The Private Space section at the bottom of All apps, as Lawnchair and Supernova show it: a calm card with Unlock
+     * while the space is locked, and once it's open, its name with Lock and Install over its own apps. [apps] are the
+     * space's apps in the drawer's order; past two rows, the last cell opens the space's tab for the rest.
+     */
+    private fun buildPrivateSection(apps: List<App>) {
+        val locked = a.repo.spaces.privateLocked
+        // Rebuilt only when what it shows moved: the drawer refreshes on every open, and its views were built once.
+        val keys = listOf(locked.toString()) + apps.map { it.key }
+        if (keys == lastSectionKeys) return
+        lastSectionKeys = keys
+        privateSection.removeAllViews()
+        val side = (8 * a.dp).toInt()
+        val card =
+            LinearLayout(a).apply {
+                orientation = LinearLayout.VERTICAL
+                background = a.rounded(m3.raised, 16 * a.dp, m3.outlineVariant, a.dp)
+                setPaddingRelative((12 * a.dp).toInt(), 0, (4 * a.dp).toInt(), if (locked) 0 else side)
+            }
+        card.addView(
+            LinearLayout(a).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = (48 * a.dp).toInt()
+                addView(
+                    android.widget.ImageView(a).apply {
+                        setImageDrawable(a.symbol(if (locked) "lock" else "unlock", m3.onSurfaceVariant, 16f))
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    },
+                    LinearLayout.LayoutParams((16 * a.dp).toInt(), (16 * a.dp).toInt()),
+                )
+                addView(
+                    a.text(a.getString(R.string.private_space), 14f, m3.onSurface, medium = true).apply {
+                        setSingleLine()
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    },
+                    LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = side },
+                )
+                if (locked)
+                    addView(
+                        a.tonalButton(a.getString(R.string.unlock), m3) { a.repo.spaces.setPrivateLocked(false) },
+                    )
+                else {
+                    privateMarketIntent()?.let { market ->
+                        addView(
+                            a.iconButton("download", a.getString(R.string.private_install), m3.onSurfaceVariant) {
+                                installInPrivateSpace(market)
+                            },
+                        )
+                    }
+                    addView(
+                        a.iconButton("lock", a.getString(R.string.private_lock), m3.onSurfaceVariant) {
+                            a.repo.spaces.setPrivateLocked(true)
+                        },
+                    )
+                }
+            },
+            LinearLayout.LayoutParams(-1, -2).apply { marginEnd = side },
+        )
+        if (!locked) {
+            val shown =
+                oneRow(apps.map { Entry.AppE(it) }, gridCols * 2, false) { more ->
+                    Entry.ActionE(
+                        a.getString(R.string.more_apps),
+                        GlyphIcon(m3.primaryContainer, m3.onPrimaryContainer, text = "+$more"),
+                        a.resources.getQuantityString(R.plurals.more_apps_count, more, more),
+                    ) {
+                        showTab(PRIVATE_TAB)
+                    }
+                }
+            // Empty slots keep each icon in its grid column, as the frequent row does.
+            for (row in shown.chunked(gridCols)) card.addView(
+                LinearLayout(a).apply {
+                    for (i in 0 until gridCols) addView(
+                        row.getOrNull(i)?.let { e ->
+                            entryView(e, style = rowStyle).apply {
+                                setOnClickListener { v -> open(e, v) }
+                                onHold { v -> longPress(e, v) }
+                            }
+                        } ?: View(a),
+                        LinearLayout.LayoutParams(0, if (i < row.size) -2 else 0, 1f),
+                    )
+                },
+            )
+        }
+        privateSection.addView(card, LinearLayout.LayoutParams(-1, -2))
+    }
+
+    /**
+     * Whether this phone shows Private Space as the drawer's bottom section: asked for in Settings, All apps in the bar
+     * for it to sit under, and a space really set up (#149).
+     */
+    private fun privateSectionShown() = privateAtBottom && homeTab == "" && a.repo.spaces.privateUser != null
+
     private fun buildPrivateBar() {
         privateBar.removeAllViews()
         val locked = a.repo.spaces.privateLocked
@@ -904,25 +1043,11 @@ class Drawer(private val a: MainActivity) {
             LinearLayout.LayoutParams(0, -2, 1f),
         )
         // Install apps into the space: Android opens the app store inside it. Hidden with no store installed.
-        // ponytail: checks for a store in the main profile, not the space; a store only in the space hides the button.
-        val hasStore =
-            a.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MARKET), 0) !=
-                null
-        val market =
-            if (!locked && hasStore && android.os.Build.VERSION.SDK_INT >= 35)
-                a.repo.spaces.privateUser?.let { u ->
-                    runCatching { a.launcherApps.getAppMarketActivityIntent(null, u) }.getOrNull()
-                }
-            else null
+        val market = if (locked) null else privateMarketIntent()
         if (market != null)
             privateBar.addView(
                 a.iconButton("download", a.getString(R.string.private_install), m3.onSurfaceVariant) {
-                    runCatching {
-                        val opts = dev.vulcanlauncher.home.balActivityOptions()
-                        if (opts != null) a.startIntentSender(market, null, 0, 0, 0, opts)
-                        else a.startIntentSender(market, null, 0, 0, 0)
-                    }
-                        .onFailure { android.util.Log.w("Vulcan", "can't open the app store in Private Space", it) }
+                    installInPrivateSpace(market)
                 },
             )
         privateBar.addView(
@@ -1001,6 +1126,11 @@ class Drawer(private val a: MainActivity) {
                 setOnDragListener(a.drag.passDrag)
                 isClickable = true
                 val pad = (16 * a.dp).toInt()
+                /** The Private Space section's place under the list, level with the grid's own side padding. */
+                val sectionParams =
+                    LinearLayout.LayoutParams(-1, -2).apply {
+                        setMargins((8 * a.dp).toInt(), 0, (8 * a.dp).toInt(), (8 * a.dp).toInt())
+                    }
                 // M3 search bar: a pill with a leading search icon and a trailing menu button. Glass puts it at the
                 // bottom,
                 // under the thumb; it rides up with the keyboard.
@@ -1092,6 +1222,7 @@ class Drawer(private val a: MainActivity) {
                 if (letterIndex) content.addView(index, FrameLayout.LayoutParams((28 * a.dp).toInt(), -1, Gravity.END))
                 if (bottomControls) {
                     addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+                    addView(privateSection, sectionParams)
                     addView(searchPanel.richScroll, LinearLayout.LayoutParams(-1, 0, 1f))
                 }
                 // Nova: above the tabs, except horizontal pages, where it sits under them. A divider closes it off.
@@ -1101,6 +1232,7 @@ class Drawer(private val a: MainActivity) {
                 addView(privateBar, LinearLayout.LayoutParams(-1, -2).apply { setMargins(pad, 0, pad / 2, 0) })
                 if (!bottomControls) {
                     addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+                    addView(privateSection, sectionParams)
                     addView(searchPanel.richScroll, LinearLayout.LayoutParams(-1, 0, 1f))
                 }
                 if (pageIndicator != null) addView(pageIndicator, LinearLayout.LayoutParams(-1, (18 * a.dp).toInt()))
@@ -1143,12 +1275,14 @@ class Drawer(private val a: MainActivity) {
             }
 
     /**
-     * Where a pull down closes the drawer: the bar, the field and the frequent row wherever the list is scrolled (#56),
-     * the list once it's at its top. Points in home's root's coordinates.
+     * Where a pull down closes the drawer: the bar, the field, the frequent row and the Private Space section wherever
+     * the list is scrolled (#56), the list once it's at its top. Points in home's root's coordinates.
      */
     internal fun pullFrom(root: HomeRoot, x: Float, y: Float) =
         when {
-            root.hits(searchBar, x, y) || root.hits(frequentRow, x, y) -> PullFrom.BAR
+            root.hits(searchBar, x, y) ||
+                root.hits(frequentRow, x, y) ||
+                privateSection.isShown && root.hits(privateSection, x, y) -> PullFrom.BAR
             searchPanel.richScroll.isShown &&
                 root.hits(searchPanel.richScroll, x, y) &&
                 !searchPanel.richScroll.canScrollVertically(-1) -> PullFrom.LIST
@@ -1480,7 +1614,7 @@ class Drawer(private val a: MainActivity) {
         motion.settle(open = true)
     }
 
-    /** Opens the drawer directly onto [targetTab] (e.g. `"private"` from a gesture or action shortcut, #149). */
+    /** Opens the drawer directly onto [targetTab] (e.g. `PRIVATE_TAB` from a gesture or action shortcut, #149). */
     fun showTab(targetTab: String) {
         restoreScroll = -1
         tab = targetTab
@@ -1492,6 +1626,17 @@ class Drawer(private val a: MainActivity) {
         }
         keyboardOnOpen = false
         motion.settle(open = true)
+    }
+
+    /**
+     * Opens the drawer where Private Space is: its tab, or the All apps list whose last row the section sits under
+     * (#149), brought into view so the space's Unlock or its apps are what the user lands on.
+     */
+    fun showPrivate() {
+        if (!privateSectionShown()) return showTab(PRIVATE_TAB)
+        showTab(homeTab)
+        val gen = viewGen
+        a.afterLayout(grid) { if (viewGen == gen) grid.setSelection(maxOf(0, adapter.count - 1)) }
     }
 
     /** Opens with [text] searched: what a speech-to-text app heard for the mic (#128). */
@@ -1615,6 +1760,11 @@ class Drawer(private val a: MainActivity) {
             if (frequentRow.childCount > 0) {
                 frequentRow.removeAllViews()
                 lastFrequentKeys = null
+                released = true
+            }
+            if (privateSection.childCount > 0) {
+                privateSection.removeAllViews()
+                lastSectionKeys = null
                 released = true
             }
             if (tabs.childCount > 0) {
@@ -2258,12 +2408,12 @@ class Drawer(private val a: MainActivity) {
         homeTab = lists.homeTab
         if (
             tab == "work" && !lists.workTab ||
-                tab == "private" && !lists.privateTab ||
+                tab == PRIVATE_TAB && !lists.privateTab ||
                 tab == "recent" && !lists.recentTab ||
                 tab == "" && homeTab != "" ||
                 tab.isNotEmpty() &&
                     tab != "work" &&
-                    tab != "private" &&
+                    tab != PRIVATE_TAB &&
                     tab != "recent" &&
                     groups.none { it.name == tab && it.type == GroupType.TAB }
         )
@@ -2476,10 +2626,15 @@ class Drawer(private val a: MainActivity) {
         buildTabs(groups, lists.tabOrder, lists.privateTab, !activeSearch)
         // Locked, the centred lock takes over; the bar (state, install, lock) is for the open space.
         val locked = a.repo.spaces.privateLocked
-        if (!activeSearch && tab == "private" && locked) ensurePrivateLockedView().visibility = View.VISIBLE
+        if (!activeSearch && tab == PRIVATE_TAB && locked) ensurePrivateLockedView().visibility = View.VISIBLE
         else privateLockedView?.visibility = View.GONE
-        privateBar.visibility = if (!activeSearch && tab == "private" && !locked) View.VISIBLE else View.GONE
+        privateBar.visibility = if (!activeSearch && tab == PRIVATE_TAB && !locked) View.VISIBLE else View.GONE
         if (privateBar.visibility == View.VISIBLE) buildPrivateBar()
+        // The space at the bottom of All apps (#149): its own apps, in the drawer's order, as the private tab lists
+        // them.
+        val sectionShown = privateSectionShown() && !activeSearch && tab == ""
+        privateSection.visibility = if (sectionShown) View.VISIBLE else View.GONE
+        if (sectionShown) buildPrivateSection(entriesOf(PRIVATE_TAB).mapNotNull { (it as? Entry.AppE)?.app })
         val prefetchStart =
             if (restoreScroll >= 0 && !activeSearch && !forgetScroll) adapter.lead + restoreScroll else 0
         showEntries()
@@ -2546,6 +2701,7 @@ class Drawer(private val a: MainActivity) {
         // As showEntries: pages, or the list. Not isShown, which is false as the drawer opens, before its root shows.
         if (style == DrawerStyle.PAGES && pager.visibility == View.VISIBLE) walk(pager) else grid.invalidateViews()
         walk(frequentRow)
+        walk(privateSection)
     }
 
     /** The tab keys in chip order, as [buildTabs] last laid them out; empty while the chips are hidden. */
@@ -2648,7 +2804,9 @@ class Drawer(private val a: MainActivity) {
         tabs.removeAllViews()
         val names =
             (if (homeTab == "") listOf("" to a.allTabName()) else emptyList()) +
-                (if (privateTab) listOf("private" to a.getString(R.string.tab_private)) else emptyList()) +
+                (if (privateTabInBar(privateTab, privateAtBottom, homeTab == "", tab))
+                    listOf(PRIVATE_TAB to a.getString(R.string.tab_private))
+                else emptyList()) +
                 order.map {
                     it to
                         when (it) {
@@ -2673,7 +2831,7 @@ class Drawer(private val a: MainActivity) {
             // A tab's own icon (#329), shown beside its name; the All apps tab's comes from its own data key.
             val iconName =
                 if (key == "") a.allTabIcon()
-                else if (key == "work" || key == "private" || key == "recent") null
+                else if (key == "work" || key == PRIVATE_TAB || key == "recent") null
                 else groups.firstOrNull { it.name == key && it.type == GroupType.TAB }?.icon
             val ink = if (underlineTabs) m3.onSurface else onColor(own ?: tabMark)
             val chipInk = if (on) ink else m3.onSurfaceVariant
@@ -2721,7 +2879,7 @@ class Drawer(private val a: MainActivity) {
                         refresh()
                     }
                     if (key == "") onHold { a.editAllTab() }
-                    else if (key != "work" && key != "private" && key != "recent")
+                    else if (key != "work" && key != PRIVATE_TAB && key != "recent")
                         onHold { groups.firstOrNull { it.name == key && it.type == GroupType.TAB }?.let(a::editGroup) }
                 },
             )

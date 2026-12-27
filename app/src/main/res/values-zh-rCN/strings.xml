@@ -425,7 +425,6 @@
     <string name="settings_no_match">没有匹配的设置</string>
     <string name="dock_shadow_no_bg">底栏无背景时不生效</string>
     <string name="dock_shadow_housing">外壳底栏自带阴影</string>
-    <string name="tab_private_fixed">始终位于“所有应用”之后</string>
     <string name="badges_off_unused">角标关闭时不生效</string>
     <string name="not_used_by_bg">使用 %1$s 背景时不生效</string>
     <string name="panels_amoled">使用 AMOLED 纯黑主题色时始终为深色</string>
@@ -608,6 +607,8 @@
     <string name="private_lock">锁定私密空间</string>
     <string name="private_unlock">解锁私密空间</string>
     <string name="private_install">在私密空间中安装应用</string>
+    <string name="private_at_bottom_tab">显示在标签栏中</string>
+    <string name="private_at_bottom_section">显示在“所有应用”下方</string>
     <string name="search_web_for">搜索“%1$s”</string>
     <string name="search_timer">倒计时 %1$s</string>
     <string name="search_alarm">闹钟 %1$s</string>
