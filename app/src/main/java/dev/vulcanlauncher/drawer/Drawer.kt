@@ -465,7 +465,8 @@ class Drawer(private val a: MainActivity) {
     private val showBadges = badgeStyle.style.shows
     private var entries = listOf<Entry>()
     private var tab = ""
-    private var tabInitialized = false
+    /** Whether the next [refresh] should land on [defaultTab] (initial open and after [forgetPosition], #261). */
+    private var resetTab = true
     private var defaultTab = ""
     private var showHidden = false
     private var found: DrawerSearch? = null
@@ -857,10 +858,21 @@ class Drawer(private val a: MainActivity) {
                         pager.layoutParams.height = rows * cells.rowHeight
                     // Rows on show are laid out again without being bound again, and would keep the old height.
                     if (changed && had && grid.isShown) a.afterLayout(this) { grid.invalidateViews() }
+                    updateIndexVisibility(area)
                 }
                 super.onMeasure(widthSpec, heightSpec)
             }
         }
+
+    /**
+     * Hides the A–Z index when every entry fits on one screen, accounting for [frequentRow] reducing visible rows
+     * (#335).
+     */
+    private fun updateIndexVisibility(contentArea: Int = content.height - grid.paddingTop - grid.paddingBottom) {
+        val visibleRows = if (cells.rowHeight > 0 && contentArea > 0) maxOf(1, contentArea / cells.rowHeight) else rows
+        val q = search.text.toString().trim()
+        index.visibility = if (q.isEmpty() && entries.size > cols * visibleRows) View.VISIBLE else View.GONE
+    }
 
     val root =
         object : LinearLayout(a) {
@@ -1324,6 +1336,7 @@ class Drawer(private val a: MainActivity) {
      */
     private fun forgetPosition() {
         tab = defaultTab
+        resetTab = true
         if (style == DrawerStyle.PAGES) {
             pager.snapTo(0, animate = false)
             pageIndicator?.position = 0f
@@ -1365,11 +1378,12 @@ class Drawer(private val a: MainActivity) {
     fun showTab(targetTab: String) {
         restoreScroll = -1
         tab = targetTab
-        tabInitialized = true
+        resetTab = false
         search.setText("")
         prepare()
         if (tab != targetTab) {
             tab = targetTab
+            resetTab = false
             refresh()
         }
         keyboardOnOpen = false
@@ -1405,6 +1419,7 @@ class Drawer(private val a: MainActivity) {
     /** Opens the drawer [save] kept, at once, on its tab, search and scroll; the keyboard stays down. */
     fun restore(state: Bundle) {
         tab = state.getString("tab").orEmpty()
+        resetTab = false
         val text = state.getString("search").orEmpty()
         val at = state.getInt("scroll", -1)
         // Applied once the apps are in: a refresh before that leaves the list empty.
@@ -1501,6 +1516,7 @@ class Drawer(private val a: MainActivity) {
             }
             cachedBaseInputs = null
             cachedLists = null
+            folderFaces.clear()
             bound.clear()
             shown = null
         }
@@ -1591,7 +1607,7 @@ class Drawer(private val a: MainActivity) {
         val homeTab = if (allShown) "" else groups.firstOrNull { it.type == GroupType.TAB }?.name ?: ""
         private val keepInAll = a.looks.on("keepInAll")
         private val keys = snapshot.keys.toList()
-        /** Full visible tab order in bar sequence, including All apps, Private, Work, and custom tabs (#261). */
+        /** Full visible tab order in bar sequence: movable tabs (#261) followed by the fixed Private Space tab. */
         val tabOrder: List<String> by
             lazy(LazyThreadSafetyMode.NONE) {
                 val shownTabs = groups.filter { it.type == GroupType.TAB }.map { it.name }.toSet()
@@ -1603,16 +1619,12 @@ class Drawer(private val a: MainActivity) {
                         )
                         .flatMap { slot ->
                             when (slot) {
-                                ALL_SLOT ->
-                                    listOfNotNull(
-                                        "".takeIf { allShown },
-                                        "private".takeIf { allShown && privateTab },
-                                    )
+                                ALL_SLOT -> listOfNotNull("".takeIf { allShown })
                                 WORK_SLOT -> listOfNotNull("work".takeIf { workTab })
                                 else -> listOfNotNull(slot.takeIf { it in shownTabs })
                             }
                         }
-                base + listOfNotNull("private".takeIf { !allShown && privateTab })
+                base + listOfNotNull("private".takeIf { privateTab })
             }
         /** First visible tab in the bar: opened by default when the drawer opens (#261). */
         val defaultTab: String
@@ -1725,9 +1737,6 @@ class Drawer(private val a: MainActivity) {
 
     fun refresh() {
         viewGen++
-        // Faces are reused while this refresh lays its cells out again and again; the model moved, so nothing older
-        // is still its folder's face.
-        folderFaces.clear()
         val pGen = ++prefetchGen
         scrollDir = if (stackFromBottom) -1 else 1
         val base = baseInputs()
@@ -1745,9 +1754,9 @@ class Drawer(private val a: MainActivity) {
         val groups = lists.groups
         homeTab = lists.homeTab
         defaultTab = lists.defaultTab
-        if (!tabInitialized) {
+        if (resetTab) {
             tab = defaultTab
-            tabInitialized = true
+            resetTab = false
         }
         if (
             tab == "work" && !lists.workTab ||
@@ -1842,7 +1851,7 @@ class Drawer(private val a: MainActivity) {
         // Glass and housing: search results sit just above the bottom search bar, under the thumb.
         grid.isStackFromBottom = stackFromBottom || bottomBar && q.isNotEmpty()
         // No index for a list that fits on one screen: the bar would have nothing to jump to.
-        index.visibility = if (q.isEmpty() && entries.size > cols * rows) View.VISIBLE else View.GONE
+        updateIndexVisibility()
         empty.text = a.getString(R.string.no_apps_match, q)
         empty.visibility = if (q.isNotEmpty() && entries.none { it !is Entry.WebE }) View.VISIBLE else View.GONE
         // All visible tabs in bar order, including All apps, Private, Work, and custom tabs (#261).

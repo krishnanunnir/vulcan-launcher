@@ -506,13 +506,15 @@ fun MainActivity.pickIcon(
     val alive = lifetime.token()
     val (targetPkg, targetCls) = appComponent
     packMatchLoader.execute {
-        val matches = packs.mapNotNull { (packPkg, packName) ->
-            val pack = loadIconPack(applicationContext, packPkg) ?: return@mapNotNull null
-            val drawableName = pack.matchDrawable(targetPkg, targetCls) ?: return@mapNotNull null
-            val icon = icons.custom("pack:$packPkg:$drawableName") ?: return@mapNotNull null
-            Triple(packName, "pack:$packPkg:$drawableName", icon)
+        val matches = ArrayList<Triple<String, String, Drawable>>()
+        for ((packPkg, packName) in packs) {
+            if (!alive()) return@execute
+            val pack = loadIconPack(applicationContext, packPkg, cache = false) ?: continue
+            val drawableName = pack.matchDrawable(targetPkg, targetCls) ?: continue
+            val icon = icons.previewPackIcon(pack, drawableName) ?: continue
+            matches += Triple(packName, "pack:$packPkg:$drawableName", icon)
         }
-        if (matches.isEmpty()) return@execute
+        if (matches.isEmpty() || !alive()) return@execute
         later {
             if (!alive() || !dlg.isShowing) return@later
             val tileW = (72 * dp).toInt()

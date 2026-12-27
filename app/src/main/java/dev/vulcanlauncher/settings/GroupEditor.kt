@@ -708,16 +708,12 @@ fun SettingsActivity.tabsLink(): View {
     val ordered =
         withBuiltInTabs(tabs.map { it.name }, store.data.allAt(), store.data.workAt()).flatMap { slot ->
             when (slot) {
-                ALL_SLOT ->
-                    listOfNotNull(
-                        allTabName().takeIf { allShown },
-                        getString(R.string.tab_private).takeIf { allShown && hasPrivate },
-                    )
+                ALL_SLOT -> listOfNotNull(allTabName().takeIf { allShown })
                 WORK_SLOT -> listOfNotNull(getString(R.string.tab_work).takeIf { hasWork })
                 else -> listOfNotNull(slot.takeIf { tabs.none { t -> t.name == it && t.hidden } })
             }
         }
-    val names = ordered + listOfNotNull(getString(R.string.tab_private).takeIf { !allShown && hasPrivate })
+    val names = ordered + listOfNotNull(getString(R.string.tab_private).takeIf { hasPrivate })
     val summary =
         if (names.size <= 3) names.joinToString()
         else getString(R.string.names_and_more, names.take(3).joinToString(), names.size - 3)
@@ -867,15 +863,11 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
     val shownEntries =
         withBuiltInTabs(tabs.map { it.name }, allAt, workAt).flatMap { slot ->
             when (slot) {
-                ALL_SLOT ->
-                    listOfNotNull(
-                        ("" to allTabName()).takeIf { allShown },
-                        ("private" to getString(R.string.tab_private)).takeIf { allShown && hasPrivate },
-                    )
+                ALL_SLOT -> listOfNotNull(("" to allTabName()).takeIf { allShown })
                 WORK_SLOT -> listOfNotNull(("work" to getString(R.string.tab_work)).takeIf { hasWork && workShown })
                 else -> listOfNotNull((slot to slot).takeIf { tabs.none { t -> t.name == slot && t.hidden } })
             }
-        } + listOfNotNull(("private" to getString(R.string.tab_private)).takeIf { !allShown && hasPrivate })
+        } + listOfNotNull(("private" to getString(R.string.tab_private)).takeIf { hasPrivate })
     val bar =
         DrawerTabs(
                 this,

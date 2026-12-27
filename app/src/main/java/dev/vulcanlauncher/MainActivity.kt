@@ -2082,7 +2082,7 @@ class MainActivity : VulcanActivity() {
             // cache (RAM and disk), so each pause and resume re-decoded a whole work profile, and every drawer folder
             // preview holding one of its apps, over and over (#336, as suspend/unsuspend #205).
             override fun onPackagesAvailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) =
-                reload(pkgs.toList(), homeOnly = true, iconsChanged = false)
+                reload(pkgs.toList(), homeOnly = true, iconsChanged = replacing)
 
             override fun onPackagesUnavailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) =
                 reload(pkgs.toList(), homeOnly = true, iconsChanged = false)

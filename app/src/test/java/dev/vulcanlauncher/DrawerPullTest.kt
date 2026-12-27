@@ -193,6 +193,39 @@ class PagingTest {
         assertFalse(pageLayerActive(useLayer = true, offset = -1.5f, wasActive = true))
         assertFalse(pageLayerActive(useLayer = true, offset = 2f, wasActive = true))
         // Simulate a full swipe from page 0 to page 1: neither page toggles mid-gesture.
+        // Crossing scrollX == width while still dragging or animating keeps scroll active (#279).
+        assertTrue(
+            dev.vulcanlauncher.home.workspaceScrollActive(
+                dragging = true,
+                animating = false,
+                scrollX = 1000,
+                width = 1000,
+            ),
+        )
+        assertTrue(
+            dev.vulcanlauncher.home.workspaceScrollActive(
+                dragging = false,
+                animating = true,
+                scrollX = 1000,
+                width = 1000,
+            ),
+        )
+        assertTrue(
+            dev.vulcanlauncher.home.workspaceScrollActive(
+                dragging = false,
+                animating = false,
+                scrollX = 500,
+                width = 1000,
+            ),
+        )
+        assertFalse(
+            dev.vulcanlauncher.home.workspaceScrollActive(
+                dragging = false,
+                animating = false,
+                scrollX = 1000,
+                width = 1000,
+            ),
+        )
         // Outgoing page 0: o goes 0 → -1. Stays active throughout (entered at 0, -1 < 1.5 exit).
         var outgoingActive = pageLayerActive(useLayer = true, offset = 0f, wasActive = false)
         assertTrue(outgoingActive)

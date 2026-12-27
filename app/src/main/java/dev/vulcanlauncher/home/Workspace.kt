@@ -1,5 +1,7 @@
 package dev.vulcanlauncher.home
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
@@ -66,6 +68,14 @@ fun unwrap(x: Int, to: Int, n: Int, w: Int): Int {
         else -> x
     }
 }
+
+/**
+ * Whether [Workspace] is actively scrolling (#279): true while a horizontal drag or snap animation is in progress, or
+ * while [scrollX] sits between page boundaries. Relying only on `scrollX % width != 0` drops hardware layers for a
+ * single frame whenever a multi-page drag crosses `scrollX == k * width`, defeating [pageLayerActive]'s hysteresis.
+ */
+fun workspaceScrollActive(dragging: Boolean, animating: Boolean, scrollX: Int, width: Int): Boolean =
+    dragging || animating || (width > 0 && scrollX % width != 0)
 
 /**
  * Whether a page keeps a hardware layer mid-swipe (#279). A page enters the layer set inside [enterAt] page widths of
@@ -297,8 +307,27 @@ class Workspace(context: Context) : ViewGroup(context) {
                     if (x == destination) targetSlot = current
                     scrollTo(if (x == destination) end else x, 0)
                 }
+                addListener(
+                    object : AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(animation: Animator) {
+                            if (anim === animation) {
+                                anim = null
+                                releaseLayers()
+                            }
+                        }
+                    },
+                )
                 start()
             }
+    }
+
+    /** Drops page hardware layers once neither a drag nor a snap animation is active (#279). */
+    private fun releaseLayers() {
+        if (workspaceScrollActive(mode == HORIZONTAL, anim?.isRunning == true, scrollX, width)) return
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            if (child.layerType != LAYER_TYPE_NONE) child.setLayerType(LAYER_TYPE_NONE, null)
+        }
     }
 
     override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
@@ -307,7 +336,7 @@ class Workspace(context: Context) : ViewGroup(context) {
         // As Launcher3: pages on screen mid-swipe draw from a hardware layer, so the transition effect moves a cached
         // texture instead of redrawing every icon each frame. At rest no page holds one.
         val w = width
-        val moving = l % w != 0
+        val moving = workspaceScrollActive(mode == HORIZONTAL, anim?.isRunning == true, l, w)
         // [w], not `width`: inside apply that's the page's own, 0 for a page not laid out yet (the overview's new one)
         // (#70).
         // Plain horizontal scrolling ("simple") and overview gaps are pure translations that need no offscreen GPU FBO
@@ -512,6 +541,7 @@ class Workspace(context: Context) : ViewGroup(context) {
         velocity = null
         mode = NONE
         edgePulling = false
+        releaseLayers()
         if (pulledLeft != 0f || pulledRight != 0f) {
             edgeLeft.onRelease()
             edgeRight.onRelease()
@@ -561,6 +591,8 @@ class Workspace(context: Context) : ViewGroup(context) {
     override fun onDetachedFromWindow() {
         anim?.cancel()
         anim = null
+        mode = NONE
+        releaseLayers()
         velocity?.recycle()
         velocity = null
         super.onDetachedFromWindow()

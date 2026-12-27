@@ -25,14 +25,14 @@ class CacheRuleTest {
                 "a shortcut's last live icon, by profile/pkg/id; cleared on restyle and matching package events",
             "model/AppRepo.kt:pendingPrefetch" to "queued icon loads, by app key; each carries its generation check",
             "model/AppRepo.kt:greyedFaces" to
-                "a paused or suspended app's greyed icon by app key, with the icon it was made from; dropped with that" +
-                    " icon (evictAllIcons, clearDiskIcons, invalidatePackages)",
+                "a paused or suspended app's greyed copy keyed weakly by its base drawable; drops with the base icon" +
+                    " and cleared on evictAllIcons/clearDiskIcons",
             "drawer/Drawer.kt:built" to
                 "one tab's sorted list, inside Lists, which baseInputs() (the version) rebuilds",
             "drawer/Drawer.kt:bound" to "view-local: which app a recycled cell shows now (weak keys)",
             "drawer/Drawer.kt:folderFaces" to
                 "a drawer folder's finished icon by folder name, with the model version, contents and folder look it" +
-                    " was drawn from; cleared by refresh() and when the drawer closes",
+                    " was drawn from; cleared when the drawer closes or releases views",
             "drawer/DrawerSearch.kt:places" to "who answers each search kind; cleared once per drawer opening",
             "home/Badges.kt:icons" to
                 "a badge's face, by notification key and post time; dropped with the notification",

@@ -1018,7 +1018,7 @@ internal fun packageVersion(pm: android.content.pm.PackageManager, pkg: String):
 }
     .getOrNull()
 
-fun loadIconPack(context: Context, pkg: String): IconPack? = runCatching {
+fun loadIconPack(context: Context, pkg: String, cache: Boolean = true): IconPack? = runCatching {
     if (pkg == ALLOY_PKG) {
         val rev = alloyIconInfo(context)?.first ?: return null
         val version = "alloy|$rev"
@@ -1046,7 +1046,7 @@ fun loadIconPack(context: Context, pkg: String): IconPack? = runCatching {
                 }
                     .getOrNull()
             }
-            .also { parsedPacks.put(pkg, version to it) }
+            .also { if (cache) parsedPacks.put(pkg, version to it) }
     }
     val cfg = context.resources.configuration
     val night = cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK
@@ -1065,7 +1065,7 @@ fun loadIconPack(context: Context, pkg: String): IconPack? = runCatching {
     val filter = Appfilter()
     readPackXml(res, pkg, "appfilter") { readAppfilter(it, filter) }
     IconPack(pkg, res, filter.map, filter.calendars, filter.back, filter.masks, filter.upons, filter.scale).also {
-        parsedPacks.put(pkg, version to it)
+        if (cache) parsedPacks.put(pkg, version to it)
     }
 }
     .getOrNull()
@@ -2105,6 +2105,10 @@ class Icons(private val context: Context, private val looks: Looks) {
             }
         return finished(icon, fromPack = false).also { builtIcons.put(cacheKey, it) }
     }
+
+    /** Shapes a preview drawable from [pack] without inserting into [customs] (#275). */
+    fun previewPackIcon(pack: IconPack, drawableName: String): Drawable? =
+        pack.drawable(drawableName)?.let { finished(it, fromPack = true) }
 
     fun custom(custom: String): Drawable? {
         if (custom.isEmpty()) return null

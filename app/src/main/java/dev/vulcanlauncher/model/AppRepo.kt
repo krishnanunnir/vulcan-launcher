@@ -192,9 +192,6 @@ internal const val ICON_PRIORITY_VISIBLE = 0
 internal const val ICON_PRIORITY_PREFETCH = 1
 internal const val ICON_PRIORITY_WARM = 2
 
-/** How many apps keep a greyed face of their icon: enough for every app of a work profile and its drawer folders. */
-internal const val GREYED_FACES = 96
-
 /**
  * Whether [cached] is a greyed face of [base], so it can be handed out again instead of minted afresh: a face is only
  * good for the exact drawable it was made from (a restyle or a fresh decode needs a new one, #336).
@@ -301,9 +298,9 @@ class AppRepo(
         synchronized(this) {
             generation++
             iconCache.evictAll()
-            greyedFaces.evictAll()
             shortcutFaces.clear()
         }
+        synchronized(greyedFaces) { greyedFaces.clear() }
         if (::appCache.isInitialized) appCache.clearIcons()
         clearParsedPacks()
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
@@ -363,12 +360,13 @@ class AppRepo(
     }
 
     /** Also ends a [warm] pass: memory pressure calls this, so nothing loads again until home next comes forward. */
-    fun evictAllIcons() =
+    fun evictAllIcons() {
         synchronized(this) {
             generation++
             iconCache.evictAll()
-            greyedFaces.evictAll()
         }
+        synchronized(greyedFaces) { greyedFaces.clear() }
+    }
 
     private fun invalidatePackages(packages: Set<String>) {
         // An app showing another app's icon ("app:") or a secondary icon pack's icon ("pack:") changes with it.
@@ -376,7 +374,6 @@ class AppRepo(
         synchronized(this) {
             generation++
             iconCache.snapshot().keys.filter { it.substringBefore('/') in all }.forEach(iconCache::remove)
-            greyedFaces.snapshot().keys.filter { it.substringBefore('/') in all }.forEach(greyedFaces::remove)
             shortcutFaces.keys.removeAll { it.substringAfter('/').substringBefore('/') in packages }
         }
         appCache.forget(all)
@@ -794,18 +791,20 @@ class AppRepo(
         )
 
     /**
-     * Each app's greyed face, with the drawable it was made from. A face is minted per read otherwise, and every list
-     * reads an icon on every bind of its cell: the new identity missed [IconImage]'s shadow and colour caches (both
-     * keyed by the drawable), so each greyed cell of a paused work profile, and every drawer folder preview holding
-     * one, re-entered the async shadow pass on every layout pass and the drawer redrew itself over and over (#336).
+     * Each drawable's greyed copy, keyed weakly by the base drawable itself. Keying by drawable identity (not app key)
+     * avoids thrashing when a paused work app uses a custom home icon and its default drawer icon at the same time, and
+     * drops automatically when the base drawable is evicted (#336).
      */
-    private val greyedFaces = android.util.LruCache<String, Pair<Drawable, Drawable>>(GREYED_FACES)
+    private val greyedFaces = java.util.WeakHashMap<Drawable, Drawable>()
 
     private fun maybeGreyed(a: App, d: Drawable): Drawable {
         if (!isGreyed(a)) return d
-        val cached = greyedFaces[a.key]
-        if (cached != null && greyedFaceReusable(cached.first, d)) return cached.second
-        return greyed(d).also { greyedFaces.put(a.key, d to it) }
+        synchronized(greyedFaces) {
+            greyedFaces[d]?.let {
+                return it
+            }
+            return greyed(d).also { greyedFaces[d] = it }
+        }
     }
 
     /** Paused work-profile apps (#73) and suspended apps (#205) show greyed out, as in Launcher3. */
@@ -830,15 +829,17 @@ class AppRepo(
 
     /**
      * A greyed copy of [d]: desaturated and faded, and marked so the profile badge drawn over it greys with it (#337).
-     * A copy, because a custom icon is one drawable shared by every item that wears it.
+     * Never mutates [d] in place: falls back to a [android.graphics.drawable.DrawableWrapper] when [d.constantState] is
+     * null so the cached base icon stays un-greyed after the profile resumes.
      */
-    private fun greyed(d: Drawable) =
-        markGreyedFace(
-            (d.constantState?.newDrawable(resources) ?: d).mutate().apply {
-                colorFilter = iconGreyFilter
-                alpha = ICON_GREY_ALPHA
-            },
-        )
+    private fun greyed(d: Drawable): Drawable {
+        val copy =
+            d.constantState?.newDrawable(resources)?.mutate()
+                ?: object : android.graphics.drawable.DrawableWrapper(d) {}
+        copy.colorFilter = iconGreyFilter
+        copy.alpha = ICON_GREY_ALPHA
+        return markGreyedFace(copy)
+    }
 
     /**
      * Each pinned shortcut's last real icon: a paused profile can't be asked for it, and just after it resumes it still
