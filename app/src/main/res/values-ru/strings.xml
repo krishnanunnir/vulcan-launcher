@@ -324,7 +324,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="resize">Изменить размер</string>
     <string name="resize_current">%1$s (текущее)</string>
     <string name="restart">Перезапустить лаунчер</string>
-    <string name="restart_info">Перезагружает рабочий стол и обновляет кэшированные значки</string>
+    <string name="restart_info">Перезагружает главный экран и обновляет кэшированные значки</string>
     <string name="restore_failed">Не удалось восстановить: %1$s</string>
     <string name="save">Сохранить</string>
     <string name="search">Поиск</string>
@@ -703,7 +703,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="review_grid">%1$d × %2$d</string>
     <string name="review_grid_half">, половинные ячейки</string>
     <string name="review_grid_start">, начинается со страницы %1$d</string>
-    <string name="review_kept">Ваш пакет значков, тема и другие настройки Vulcan останутся как есть.</string>
+    <string name="review_kept">Ваш набор значков, тема и другие настройки Vulcan останутся как есть.</string>
     <string name="review_newer">Эта резервная копия из более новой версии %1$s, чем знает Vulcan. Проверьте превью перед импортом.</string>
     <string name="review_row_renamed">Переименованные приложения</string>
     <plurals name="review_tabs"><item quantity="one">%1$d вкладка</item><item quantity="few">%1$d вкладки</item><item quantity="many">%1$d вкладок</item><item quantity="other">%1$d вкладки</item></plurals>
@@ -1078,7 +1078,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="night_schedule_unused">Время начала и окончания используется только при выборе режима «По расписанию».</string>
     <string name="night_sun_note">Для определения местного времени заката и рассвета используется приблизительное местоположение устройства.</string>
     <string name="sec_colors_night">Цвета и ночной режим</string>
-    <string name="sec_motion_blur">Анимация, размытие и вибрация</string>
+    <string name="sec_motion_blur">Анимация, размытие и тактильный отклик</string>
     <string name="launchAnim_system_info">Стандартная анимация запуска приложений Android</string>
     <string name="launchAnim_zoom_info">Приложение открывается с увеличением от нажатого значка</string>
     <string name="launchAnim_reveal_info">Круговое раскрытие, начинающееся от значка приложения</string>
@@ -1138,9 +1138,9 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="fillFromBottom_on">Всё внизу</string>
     <string name="fillFromBottom_off_info">Панель вкладок и первые приложения стоят вверху меню приложений</string>
     <string name="fillFromBottom_controls_info">Панель вкладок опускается под большой палец, приложения по-прежнему начинаются сверху</string>
-    <string name="fillFromBottom_on_info">Панель вкладок и приложения стоят внизу, под большим пальцем; приложения заполняются вверх</string>
-    <string name="glanceStyle_now_clock">Сейчас большие часы</string>
-    <string name="glanceStyle_now_date">Сейчас дата</string>
+    <string name="fillFromBottom_on_info">Панель вкладок и приложения стоят внизу, под большим пальцем; приложения заполняются снизу вверх</string>
+    <string name="glanceStyle_now_clock">Сейчас — большие часы</string>
+    <string name="glanceStyle_now_date">Сейчас — дата</string>
     <string name="set_defaultDockPage">Страница дока по умолчанию</string>
     <string name="action_private">Частное пространство</string>
     <string name="private_not_set_up">Частное пространство не настроено на этом устройстве</string>
@@ -1527,16 +1527,16 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     </plurals>
     <string name="reset_not_saved">Не удалось сохранить сброс. Ничего не изменено</string>
     <plurals name="restore_dropped">
-        <item quantity="one">%1$d элемент рабочего стола не удалось прочитать, он был пропущен (%2$s)</item>
-        <item quantity="few">%1$d элемента рабочего стола не удалось прочитать, они были пропущены (%2$s)</item>
-        <item quantity="many">%1$d элементов рабочего стола не удалось прочитать, они были пропущены (%2$s)</item>
-        <item quantity="other">%1$d элементов рабочего стола не удалось прочитать, они были пропущены (%2$s)</item>
+        <item quantity="one">%1$d элемент главного экрана не удалось прочитать, он был пропущен (%2$s)</item>
+        <item quantity="few">%1$d элемента главного экрана не удалось прочитать, они были пропущены (%2$s)</item>
+        <item quantity="many">%1$d элементов главного экрана не удалось прочитать, они были пропущены (%2$s)</item>
+        <item quantity="other">%1$d элементов главного экрана не удалось прочитать, они были пропущены (%2$s)</item>
     </plurals>
     <plurals name="restore_repaired">
-        <item quantity="one">%1$d элемент рабочего стола находился за пределами сетки и был перемещён на неё</item>
-        <item quantity="few">%1$d элемента рабочего стола находились за пределами сетки и были перемещены на неё</item>
-        <item quantity="many">%1$d элементов рабочего стола находились за пределами сетки и были перемещены на неё</item>
-        <item quantity="other">%1$d элементов рабочего стола находились за пределами сетки и были перемещены на неё</item>
+        <item quantity="one">%1$d элемент главного экрана находился за пределами сетки и был перемещён на неё</item>
+        <item quantity="few">%1$d элемента главного экрана находились за пределами сетки и были перемещены на неё</item>
+        <item quantity="many">%1$d элементов главного экрана находились за пределами сетки и были перемещены на неё</item>
+        <item quantity="other">%1$d элементов главного экрана находились за пределами сетки и были перемещены на неё</item>
     </plurals>
     <string name="search_in_vulcan">Искать в Vulcan</string>
     <string name="search_tile_label">Поиск Vulcan</string>
