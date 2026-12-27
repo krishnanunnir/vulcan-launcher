@@ -18,6 +18,33 @@ import android.view.accessibility.AccessibilityEvent
 private const val TELECOM_PKG = "com.android.server.telecom"
 private const val PHONE_PKG = "com.android.phone"
 
+// Icon type constants from android.graphics.drawable.Icon, duplicated as raw ints so JVM unit tests can exercise the
+// logic without the framework class (#277).
+internal const val ICON_TYPE_RESOURCE = 2
+internal const val ICON_TYPE_URI = 4
+internal const val ICON_TYPE_URI_ADAPTIVE_BITMAP = 6
+
+/**
+ * Whether an icon of [type] may need the posting package's context rather than the launcher's (#277): resource and URI
+ * icons resolve against the package that defined them.
+ */
+internal fun iconNeedsPackageContext(type: Int): Boolean =
+    type == ICON_TYPE_RESOURCE || type == ICON_TYPE_URI || type == ICON_TYPE_URI_ADAPTIVE_BITMAP
+
+/**
+ * Extras keys that can carry a sender avatar as a fallback when getLargeIcon() is null (#277), in the order tried.
+ * Deliberately excludes `android.picture` (BigPictureStyle attachments are full-res photos, not sender avatars).
+ */
+internal val AVATAR_EXTRA_KEYS: List<String> = listOf("android.largeIcon", "android.largeIcon.big")
+
+/** Whether a MessagingStyle message's [senderKey]/[senderName] matches the local user (`EXTRA_MESSAGING_PERSON`). */
+internal fun isSelfSender(selfKey: String?, selfName: String?, senderKey: String?, senderName: String?): Boolean =
+    when {
+        !selfKey.isNullOrEmpty() && !senderKey.isNullOrEmpty() -> selfKey == senderKey
+        !selfName.isNullOrEmpty() && !senderName.isNullOrEmpty() -> selfName == senderName
+        else -> false
+    }
+
 /**
  * How many unread items one notification represents (#257): its explicit [Notification.number] when set (as Launcher3's
  * DotInfo), else the incoming message count from a MessagingStyle's [Notification.EXTRA_MESSAGES] (so five WhatsApp
