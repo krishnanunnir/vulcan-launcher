@@ -617,6 +617,10 @@
     <string name="no_app_shortcuts">Aplikacja %1$s nie ma skrótów</string>
     <string name="activity">Aktywność</string>
     <string name="add_to_home">Dodaj do ekranu głównego</string>
+    <string name="add_to_drawer">Dodaj do szuflady aplikacji</string>
+    <string name="added_to_drawer">Dodano do szuflady aplikacji</string>
+    <string name="move_to_drawer">Przenieś do szuflady aplikacji</string>
+    <string name="moved_to_drawer">Przeniesiono do szuflady aplikacji</string>
         <string name="add_apps">Aplikacje</string>
     <plurals name="apps_added">
         <item quantity="one">Dodano %d aplikację</item>

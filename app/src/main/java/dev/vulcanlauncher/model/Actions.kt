@@ -143,12 +143,17 @@ fun urlLabel(url: String): String =
     url.removePrefix("https://").removePrefix("http://").removePrefix("www.").trimEnd('/').ifEmpty { url }
 
 /**
- * Shortcut ids to keep pinned, by (package, user serial): those on home and in folders, and those an action opens
- * ([codes]: gesture and home button settings; icon swipes are read from [items]). Android drops a pinned-only shortcut
- * (Direct dial) once no launcher pins it.
+ * Shortcut ids to keep pinned, by (package, user serial): those on home, in folders and in the app drawer ([drawer],
+ * the ones that live there instead of on home, #243), and those an action opens ([codes]: gesture and home button
+ * settings; icon swipes are read from [items]). Android drops a pinned-only shortcut (Direct dial) once no launcher
+ * pins it.
  */
-fun pinsByApp(items: List<Item>, codes: Collection<String>): Map<Pair<String, Long>, List<String>> {
-    val all = items + items.flatMap { it.children }
+fun pinsByApp(
+    items: List<Item>,
+    codes: Collection<String>,
+    drawer: List<Item> = emptyList(),
+): Map<Pair<String, Long>, List<String>> {
+    val all = items + items.flatMap { it.children } + drawer
     val placed = all.filter { it.isShortcut }.map { Triple(it.pkg, it.shortcutId, it.user) }
     val opened = (codes + all.flatMap { listOf(it.swipe, it.swipeDown, it.action) }).mapNotNull(::shortcutAction)
     return (placed + opened).groupBy({ it.first to it.third }, { it.second }).mapValues { it.value.distinct() }

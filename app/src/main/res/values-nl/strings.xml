@@ -618,6 +618,10 @@
     <string name="shortcut_requires_home">Stel Vulcan in als uw standaard startscherm-app om app-snelkoppelingen toe te voegen.</string>
     <string name="activity">Activiteit</string>
     <string name="add_to_home">Toevoegen aan startscherm</string>
+    <string name="add_to_drawer">Toevoegen aan app-overzicht</string>
+    <string name="added_to_drawer">Toegevoegd aan app-overzicht</string>
+    <string name="move_to_drawer">Verplaatsen naar app-overzicht</string>
+    <string name="moved_to_drawer">Verplaatst naar app-overzicht</string>
     <string name="add_apps">Apps</string>
     <plurals name="apps_added">
         <item quantity="one">%d app toegevoegd</item>

@@ -619,6 +619,10 @@
     <string name="shortcut_requires_home">Defina o Vulcan como aplicativo de início padrão para adicionar atalhos.</string>
     <string name="activity">Atividade</string>
     <string name="add_to_home">Adicionar à tela inicial</string>
+    <string name="add_to_drawer">Adicionar à gaveta de aplicativos</string>
+    <string name="added_to_drawer">Adicionado à gaveta de aplicativos</string>
+    <string name="move_to_drawer">Mover para a gaveta de aplicativos</string>
+    <string name="moved_to_drawer">Movido para a gaveta de aplicativos</string>
 	<string name="add_apps">Aplicativos</string>
     <plurals name="apps_added">
         <item quantity="one">%d aplicativo adicionado</item>

@@ -32,6 +32,10 @@
     <string name="activity">Aktivität</string>
     <string name="add_to_group">Zur Gruppe hinzufügen</string>
     <string name="add_to_home">Zum Startbildschirm hinzufügen</string>
+    <string name="add_to_drawer">Zum App-Drawer hinzufügen</string>
+    <string name="added_to_drawer">Zum App-Drawer hinzugefügt</string>
+    <string name="move_to_drawer">In den App-Drawer verschieben</string>
+    <string name="moved_to_drawer">In den App-Drawer verschoben</string>
     <string name="added_to_home">Zum Startbildschirm hinzugefügt</string>
     <string name="app_info">App-Info</string>
     <string name="app_not_installed">"App ist nicht installiert"</string>

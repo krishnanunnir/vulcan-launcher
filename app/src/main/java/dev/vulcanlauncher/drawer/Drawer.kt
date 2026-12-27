@@ -26,12 +26,15 @@ import dev.vulcanlauncher.home.MAX_FOLDER_PREVIEW
 import dev.vulcanlauncher.home.PullFrom
 import dev.vulcanlauncher.home.Workspace
 import dev.vulcanlauncher.home.closeOverlay
+import dev.vulcanlauncher.home.drawerShortcutLabel
+import dev.vulcanlauncher.home.drawerShortcutMenu
 import dev.vulcanlauncher.home.folderFace
 import dev.vulcanlauncher.home.folderLabelShadow
 import dev.vulcanlauncher.home.folderPreview
 import dev.vulcanlauncher.home.glassTint
 import dev.vulcanlauncher.home.granted
 import dev.vulcanlauncher.home.launch
+import dev.vulcanlauncher.home.open
 import dev.vulcanlauncher.home.openFolderWindow
 import dev.vulcanlauncher.home.refreshOverlay
 import dev.vulcanlauncher.home.searchInk
@@ -42,6 +45,7 @@ import dev.vulcanlauncher.icons.accessibleActions
 import dev.vulcanlauncher.model.ALL_HIDDEN
 import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.DRAWER_FOLDERS
+import dev.vulcanlauncher.model.DrawerSearchable
 import dev.vulcanlauncher.model.DrawerSort
 import dev.vulcanlauncher.model.DrawerStyle
 import dev.vulcanlauncher.model.FolderPlace
@@ -62,9 +66,13 @@ import dev.vulcanlauncher.model.allTabColor
 import dev.vulcanlauncher.model.allTabIcon
 import dev.vulcanlauncher.model.allTabName
 import dev.vulcanlauncher.model.drawerList
+import dev.vulcanlauncher.model.drawerListWithShortcuts
 import dev.vulcanlauncher.model.drawerOrdering
 import dev.vulcanlauncher.model.drawerRanks
+import dev.vulcanlauncher.model.drawerSearchables
 import dev.vulcanlauncher.model.drawerSections
+import dev.vulcanlauncher.model.drawerShortcutKey
+import dev.vulcanlauncher.model.drawerShortcutSortKey
 import dev.vulcanlauncher.model.drawerStyle
 import dev.vulcanlauncher.model.folderOrderKey
 import dev.vulcanlauncher.model.folderSortKey
@@ -401,6 +409,9 @@ class Drawer(private val a: MainActivity) {
         class AppE(val app: App) : Entry()
 
         class FolderE(val group: Group) : Entry()
+
+        /** A shortcut kept in the drawer rather than on home (#243), with the [label] it sorts and shows by. */
+        class ShortcutE(val item: Item, val label: String) : Entry()
 
         class WebE(val query: String) : Entry()
 
@@ -1376,7 +1387,7 @@ class Drawer(private val a: MainActivity) {
             isHapticFeedbackEnabled = false
             setOnItemLongClickListener { _, v, pos, _ ->
                 val e = this@Drawer.adapter.getItem(pos)
-                if (e != null && settled && (e is Entry.AppE || e is Entry.FolderE)) {
+                if (e != null && settled && (e is Entry.AppE || e is Entry.FolderE || e is Entry.ShortcutE)) {
                     v.holdBuzz()
                     longPress(e, v)
                 }
@@ -1761,19 +1772,33 @@ class Drawer(private val a: MainActivity) {
                 drawerList(snapshot.values.map { it to ranked(it.key, ranks) }, emptyList(), o)
             }
 
-        /** Searchable apps with pre-normalized [searchForm] labels, computed once when typing starts. */
-        val searchable: List<Pair<App, String>> by
+        /** The drawer's own shortcuts (#243), each with its name, as the tab the drawer opens on shows them. */
+        val shortcuts: List<Pair<Item, String>> by
             lazy(LazyThreadSafetyMode.NONE) {
-                val reveal = showHidden || a.looks.on("hiddenSearch")
-                ordered
-                    .filter { spaces.shows(it, Surface.SEARCH, hidden, reveal) }
-                    .map { it to searchForm(facts[it.key]?.label ?: a.repo.label(it)) }
+                a.store.drawerShortcuts().map { it to a.drawerShortcutLabel(it) }
             }
 
-        /** (pkg, user) pairs visible in search, cached once for shortcut filtering. */
+        /**
+         * Searchable apps and drawer shortcuts, with pre-normalized [searchForm] names computed once when typing
+         * starts: a shortcut is named and found as the apps beside it are.
+         */
+        val searchable: List<DrawerSearchable> by
+            lazy(LazyThreadSafetyMode.NONE) {
+                val reveal = showHidden || a.looks.on("hiddenSearch")
+                drawerSearchables(
+                    ordered
+                        .filter { spaces.shows(it, Surface.SEARCH, hidden, reveal) }
+                        .map { it.key to (facts[it.key]?.label ?: a.repo.label(it)) },
+                    shortcuts,
+                )
+            }
+
+        /** (pkg, user) pairs of the apps visible in search, cached once for shortcut filtering. */
         val shownInSearch: Set<Pair<String, android.os.UserHandle>> by
             lazy(LazyThreadSafetyMode.NONE) {
-                searchable.mapTo(HashSet(searchable.size)) { (app, _) -> app.pkg to app.info.user }
+                searchable.mapNotNullTo(HashSet(searchable.size)) { s ->
+                    a.repo.apps[s.key]?.let { it.pkg to it.info.user }
+                }
             }
 
         val searchConfig: SearchConfig by lazy(LazyThreadSafetyMode.NONE) { a.store.searchConfig() }
@@ -1814,10 +1839,18 @@ class Drawer(private val a: MainActivity) {
                     snapshot[k]?.let { Entry.AppE(it) }
                 }
             val ranks = drawerRanks(groups, t, order)
-            val apps =
+            val apps: List<Pair<Entry, SortKey>> =
                 tabApps(keys, groups, t, unlisted, keepInAll, work, workTab, private, homeTab).mapNotNull { k ->
                     snapshot[k]?.let { Entry.AppE(it) to ranked(k, ranks) }
                 }
+            // The drawer's own shortcuts sit with the apps, on the tab that shows them all (#243).
+            val shortcuts: List<Pair<Entry, SortKey>> =
+                if (t == homeTab)
+                    this@Lists.shortcuts.map { (item, label) ->
+                        Entry.ShortcutE(item, label) to
+                            drawerShortcutSortKey(label, launches.optInt(drawerShortcutKey(item)))
+                    }
+                else emptyList()
             val visibleTabs = tabOrder.toSet()
             val folders =
                 if (t == "private") emptyList()
@@ -1827,7 +1860,7 @@ class Drawer(private val a: MainActivity) {
                         Entry.FolderE(g) to
                             folderSortKey(g.name, members, ranks[folderOrderKey(g.name)] ?: Int.MAX_VALUE)
                     }
-            return drawerList(apps, folders, o)
+            return drawerListWithShortcuts(apps, shortcuts, folders, o)
         }
     }
 
@@ -1847,6 +1880,10 @@ class Drawer(private val a: MainActivity) {
         Lists(a.repo.spaces.hidden, a.launches()).let { lists ->
             orderKeys(lists.of(t), a.looks.drawerOrdering().place == FolderPlace.WITH_APPS)
         }
+
+    /** The drawer entry of a searchable: its app, or its drawer shortcut (#243). */
+    private fun DrawerSearchable.toEntry(): Entry? =
+        item?.let { Entry.ShortcutE(it, label) } ?: a.repo.apps[key]?.let { Entry.AppE(it) }
 
     private fun contactsReady() = a.looks.on("contactSearch") && a.granted(android.Manifest.permission.READ_CONTACTS)
 
@@ -1976,7 +2013,7 @@ class Drawer(private val a: MainActivity) {
         val colon = head.startsWith("$alias:")
         if (!colon && !head.startsWith("$alias ")) return
         // "c " alone could still become an app's name ("C Calc"): wait until the next word rules that out.
-        if (!colon && p.query.isEmpty() && cachedLists?.searchable.orEmpty().any { it.second.startsWith("$alias ") })
+        if (!colon && p.query.isEmpty() && cachedLists?.searchable.orEmpty().any { it.form.startsWith("$alias ") })
             return
         if (p.engine != null) explicitEngine = p.engine
         else if (p.scope != SearchScope.ALL) explicitScope = p.scope else return
@@ -2245,7 +2282,7 @@ class Drawer(private val a: MainActivity) {
                         primaryEngineId(),
                         isAppName = { t ->
                             val k = searchForm(t).replace(" ", "")
-                            lists.searchable.any { it.second.replace(" ", "").startsWith(k) }
+                            lists.searchable.any { it.form.replace(" ", "").startsWith(k) }
                         },
                         explicitEngine = explicitEngine,
                         sectionOn = { sc -> sectionOn(sc, config) },
@@ -2260,16 +2297,16 @@ class Drawer(private val a: MainActivity) {
                     if (wantApps && sq.isNotEmpty()) {
                         searchOrderRanked(
                                 lists.searchable,
-                                { it.second },
-                                { lists.nicknamesByApp[it.first.key].orEmpty() },
-                                { lists.launchCount(it.first.key) },
-                                { lists.recencyRank(it.first.key) },
+                                { it.form },
+                                { lists.nicknamesByApp[it.key].orEmpty() },
+                                { lists.launchCount(it.key) },
+                                { lists.recencyRank(it.key) },
                                 sq,
                                 boostUsage = config.usageRanking,
                             )
-                            .map { Entry.AppE(it.first) }
+                            .mapNotNull { it.toEntry() }
                     } else if (parsed.scope == SearchScope.APPS && sq.isEmpty()) {
-                        lists.searchable.take(gridCols * 2).map { Entry.AppE(it.first) }
+                        lists.searchable.take(gridCols * 2).mapNotNull { it.toEntry() }
                     } else emptyList()
                 // As Nova: one row of apps, its last cell a key that shows the rest (T2-SE-03).
                 val apps =
@@ -2939,6 +2976,9 @@ class Drawer(private val a: MainActivity) {
                 v
             }
             is Entry.FolderE -> folderView(e.group, prefetch = deferLoad != null)
+            // A shortcut kept in the drawer (#243): its own icon, or the silhouette while its app is gone.
+            is Entry.ShortcutE ->
+                IconView(a, e.label, a.resolve(e.item)?.second ?: placeholder, iconStyle, badgeStyle, "")
             // Short label so the query survives the one-line ellipsis; the globe says "web".
             is Entry.WebE ->
                 IconView(
@@ -3079,6 +3119,14 @@ class Drawer(private val a: MainActivity) {
                         a.toast(R.string.cant_open, e.name)
                     }
             is Entry.ActionE -> e.run(v)
+            is Entry.ShortcutE -> {
+                if (search.text.isNotBlank()) {
+                    val q = search.text.toString().trim()
+                    searcher().recordOpened("query", q, q)
+                    searcher().recordOpened("shortcut", drawerShortcutKey(e.item), e.label)
+                }
+                a.open(e.item, v)
+            }
         }
     }
 
@@ -3088,6 +3136,8 @@ class Drawer(private val a: MainActivity) {
             is Entry.AppE -> a.drag.startDrag(v, e.app)
             // As an app: drag to copy it to home; its menu (Add, Edit) shows if the finger stays.
             is Entry.FolderE -> a.drag.startDrag(v, e.group)
+            // A drawer shortcut's own menu: Edit, Add to home, Remove (#243).
+            is Entry.ShortcutE -> a.drawerShortcutMenu(v, e.item)
             is Entry.WebE,
             is Entry.ContactE,
             is Entry.ActionE -> {}
@@ -3344,6 +3394,7 @@ class Drawer(private val a: MainActivity) {
                                 when (e) {
                                     is Entry.AppE -> a.repo.label(e.app)
                                     is Entry.FolderE -> e.group.name
+                                    is Entry.ShortcutE -> e.label
                                     else -> ""
                                 }
                             },

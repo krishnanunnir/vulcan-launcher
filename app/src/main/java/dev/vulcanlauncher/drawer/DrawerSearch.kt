@@ -26,6 +26,7 @@ import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.home.granted
 import dev.vulcanlauncher.home.launch
+import dev.vulcanlauncher.home.open
 import dev.vulcanlauncher.home.openFolder
 import dev.vulcanlauncher.home.startShortcut
 import dev.vulcanlauncher.icons.flatIcon
@@ -55,6 +56,7 @@ import dev.vulcanlauncher.model.command
 import dev.vulcanlauncher.model.convert
 import dev.vulcanlauncher.model.dateCalc
 import dev.vulcanlauncher.model.dockIndex
+import dev.vulcanlauncher.model.drawerShortcutKey
 import dev.vulcanlauncher.model.engineSearchUrl
 import dev.vulcanlauncher.model.isDock
 import dev.vulcanlauncher.model.matchCustomCommands
@@ -1625,6 +1627,9 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
             // The command's own row, found by its name, runs it: the saved target is checked again there.
             "command" -> onFillQuery(entry.label)
             "app" -> a.repo.app(entry.value)?.let { a.launch(it, null) }
+            // A shortcut kept in the drawer (#243), found again by its key; one since removed does nothing.
+            "shortcut" ->
+                a.store.drawerShortcuts().firstOrNull { drawerShortcutKey(it) == entry.value }?.let { a.open(it, null) }
             "setting" -> startSafe(Intent(entry.value), entry.label)
             "bookmark" -> startSafe(Intent(Intent.ACTION_VIEW, Uri.parse(entry.value)), entry.label)
             "contact" -> startSafe(Intent(Intent.ACTION_VIEW, Uri.parse(entry.value)), entry.label)

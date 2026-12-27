@@ -914,6 +914,15 @@ class Store(private val context: Context) {
 
     fun putObj(key: String, o: JSONObject) = edit { data.putString(key, o.toString()) }
 
+    /** The shortcuts kept in the app drawer rather than on home (#243), in the order they were added. */
+    fun drawerShortcuts(): List<Item> = drawerShortcutsFromJson(data.getString(DRAWER_SHORTCUTS, null))
+
+    fun saveDrawerShortcuts(items: List<Item>) = edit {
+        // The key goes when the last one does, so a backup of a setup without any carries nothing.
+        if (items.isEmpty()) data.remove(DRAWER_SHORTCUTS)
+        else data.putString(DRAWER_SHORTCUTS, drawerShortcutsToJson(items))
+    }
+
     /** The folder (a document tree the user picked) the automatic backups are also written to, or null (#256). */
     val backupFolder: String?
         get() = data.getString(BACKUP_FOLDER, null)
@@ -1302,7 +1311,7 @@ val BACKUP_HOW_TO =
         "A folder: {\"page\":0,\"x\":0,\"y\":0,\"folder\":true,\"label\":\"Social\",\"children\":[apps, each with page, x and y set to 0]}. An action icon: {\"page\":0,\"x\":2,\"y\":0,\"action\":\"<action code>\",\"label\":\"Lock\"}.",
         "Action codes (gestures, swipe, action icons): see reference.actions, plus page:N (jump to page N, 0-based), app:<pkg>/<cls>/<user> (open an app), url:https://... (open a website in your browser) and uri:intent://... (open a custom Intent URI, for an app with no launcher icon).",
         "icon (on apps, folders, action icons and in data.custom): empty for the app's own icon, \"pack:<icon pack package>:<drawable name>\" for an installed icon pack, or \"uri:<uri>\" for a photo (\"uriraw:<uri>\" draws it without the icon shape).",
-        "data.hidden: app keys (<pkg>/<cls>/<user>) left out of the drawer. data.groups: drawer tabs and folders, [{\"name\":\"Social\",\"type\":\"tab\" or \"folder\",\"apps\":[app keys],\"color\":\"#RRGGBB\" (optional, a tab's own colour),\"order\":[a tab's app keys and \"folder:<name>\" keys, as arranged by hand] (optional),\"keepInDrawer\":false (optional, show a folder's apps only inside the folder, not in the drawer list too),\"tab\":\"Games\" (optional, for a folder: which drawer tab holds it)}]. data.custom: an app's name and icon everywhere it has no home-screen override, {\"<app key>\":{\"label\":\"Mail\",\"icon\":\"\"}}. data.launches: launch counts, for sorting by most used. data.drawerOrder: app keys, and \"folder:<name>\" for the drawer's folders, in the order arranged by hand (the manual sort; a tab keeps its own in its order). data.favourites: app keys pinned above the drawer's tabs, in order. data.allTabName and data.allTabColor: the All apps tab's own name and \"#RRGGBB\" colour. data.recentTab: whether the drawer shows its Recent tab, the apps opened here most recently first; data.recentTabLimit: how many apps it shows; data.recentLaunches: when each app was last opened here, in epoch milliseconds.",
+        "data.hidden: app keys (<pkg>/<cls>/<user>) left out of the drawer. data.groups: drawer tabs and folders, [{\"name\":\"Social\",\"type\":\"tab\" or \"folder\",\"apps\":[app keys],\"color\":\"#RRGGBB\" (optional, a tab's own colour),\"order\":[a tab's app keys and \"folder:<name>\" keys, as arranged by hand] (optional),\"keepInDrawer\":false (optional, show a folder's apps only inside the folder, not in the drawer list too),\"tab\":\"Games\" (optional, for a folder: which drawer tab holds it)}]. data.custom: an app's name and icon everywhere it has no home-screen override, {\"<app key>\":{\"label\":\"Mail\",\"icon\":\"\"}}. data.launches: launch counts, for sorting by most used. data.drawerOrder: app keys, and \"folder:<name>\" for the drawer's folders, in the order arranged by hand (the manual sort; a tab keeps its own in its order). data.drawerShortcuts: shortcuts kept in the app drawer rather than on home, as items without page, x and y: {\"shortcutId\":\"<id>\",\"pkg\":\"<package>\"} for a pinned shortcut, or {\"action\":\"url:https://...\"} for a website. data.favourites: app keys pinned above the drawer's tabs, in order. data.allTabName and data.allTabColor: the All apps tab's own name and \"#RRGGBB\" colour. data.recentTab: whether the drawer shows its Recent tab, the apps opened here most recently first; data.recentTabLimit: how many apps it shows; data.recentLaunches: when each app was last opened here, in epoch milliseconds.",
         "Widgets can't be made from this file; add them on the phone.",
     )
 
@@ -1355,6 +1364,7 @@ private val JSON_DATA_KEYS =
         "launches",
         "unsuggested",
         "drawerOrder",
+        DRAWER_SHORTCUTS,
         "nowCustom",
         RECENT_LAUNCHES,
         SEARCH_CONFIG_KEY,

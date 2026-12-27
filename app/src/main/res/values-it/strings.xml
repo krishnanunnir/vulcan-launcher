@@ -528,6 +528,10 @@
     <string name="shortcut_requires_home">Imposta Vulcan come app Home predefinita per aggiungere scorciatoie delle app.</string>
     <string name="activity">Attività</string>
     <string name="add_to_home">Aggiungi alla schermata Home</string>
+    <string name="add_to_drawer">Aggiungi al drawer delle app</string>
+    <string name="added_to_drawer">Aggiunto al drawer delle app</string>
+    <string name="move_to_drawer">Sposta nel drawer delle app</string>
+    <string name="moved_to_drawer">Spostato nel drawer delle app</string>
     <string name="work_app">%1$s (lavoro)</string>
     <string name="jump_to_page_item">Vai alla pagina…</string>
     <string name="open_app_item">Apri app…</string>

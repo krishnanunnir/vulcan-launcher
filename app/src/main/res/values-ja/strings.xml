@@ -619,6 +619,10 @@
     <string name="shortcut_requires_home">アプリのショートカットを追加するには、Vulcanをデフォルトのホームアプリに設定してください。</string>
     <string name="activity">アクティビティ</string>
     <string name="add_to_home">ホーム画面に追加</string>
+    <string name="add_to_drawer">アプリドロワーに追加</string>
+    <string name="added_to_drawer">アプリドロワーに追加しました</string>
+    <string name="move_to_drawer">アプリドロワーへ移動</string>
+    <string name="moved_to_drawer">アプリドロワーへ移動しました</string>
     <string name="add_apps">アプリ</string>
     <plurals name="apps_added">
         <item quantity="one">%d個のアプリを追加しました</item>

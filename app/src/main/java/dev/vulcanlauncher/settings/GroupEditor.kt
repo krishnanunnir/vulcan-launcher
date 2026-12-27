@@ -1121,6 +1121,8 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
                         ),
                     )
                 is Drawer.Entry.FolderE -> Cell(it.group.name, groupIcon(it.group.apps))
+                // A shortcut kept in the drawer (#243) shows as it does there.
+                is Drawer.Entry.ShortcutE -> Cell(it.label, home.resolve(it.item)?.second ?: return@mapNotNull null)
                 else -> null
             }
         }

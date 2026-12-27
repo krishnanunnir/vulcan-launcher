@@ -17,6 +17,8 @@ import dev.vulcanlauncher.home.widgetSpan
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.Looks
 import dev.vulcanlauncher.model.Store
+import dev.vulcanlauncher.model.asDrawerShortcut
+import dev.vulcanlauncher.model.withDrawerShortcut
 
 /**
  * Accepts "add to home screen" requests from other apps (pinned shortcuts and widgets) and places them on the first
@@ -68,15 +70,26 @@ class PinActivity : Activity() {
         val night =
             resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
                 android.content.res.Configuration.UI_MODE_NIGHT_YES
-        android.app.AlertDialog.Builder(this, if (night) R.style.VulcanDialogDark else R.style.VulcanDialog)
-            .setTitle(R.string.menu_add)
-            .setMessage(label.ifEmpty { getString(R.string.app_name) })
-            .setPositiveButton(R.string.menu_add) { _, _ ->
-                if (req.isValid) add(req) else finish()
-            }
-            .setNegativeButton(R.string.cancel) { _, _ -> finish() }
-            .setOnCancelListener { finish() }
-            .show()
+        val builder =
+            android.app.AlertDialog.Builder(this, if (night) R.style.VulcanDialogDark else R.style.VulcanDialog)
+        // A shortcut can live in the app drawer instead of on home (#243): a web app, a contact, a task. A widget
+        // can't.
+        if (req.requestType == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT)
+            builder
+                .setTitle(label.ifEmpty { getString(R.string.app_shortcut) })
+                .setItems(arrayOf(getString(R.string.add_to_home), getString(R.string.add_to_drawer))) { _, which ->
+                    if (!req.isValid) finish() else if (which == 0) add(req) else addToDrawer(req)
+                }
+                .setNegativeButton(R.string.cancel) { _, _ -> finish() }
+        else
+            builder
+                .setTitle(R.string.menu_add)
+                .setMessage(label.ifEmpty { getString(R.string.app_name) })
+                .setPositiveButton(R.string.menu_add) { _, _ ->
+                    if (req.isValid) add(req) else finish()
+                }
+                .setNegativeButton(R.string.cancel) { _, _ -> finish() }
+        builder.setOnCancelListener { finish() }.show()
     }
 
     /**
@@ -125,6 +138,32 @@ class PinActivity : Activity() {
         else AppWidgetHost(this, MainActivity.HOST_ID).deleteAppWidgetId(id)
         finish()
     }
+
+    /** Accepts a pinned shortcut into the app drawer instead of home (#243): a web app, a contact, a task. */
+    private fun addToDrawer(req: LauncherApps.PinItemRequest) {
+        val item = accepted(this, req)?.let(::asDrawerShortcut)
+        if (item != null) {
+            val store = Store(this)
+            store.saveDrawerShortcuts(withDrawerShortcut(store.drawerShortcuts(), item))
+            Toast.makeText(this, R.string.added_to_drawer, Toast.LENGTH_SHORT).show()
+        }
+        finish()
+    }
+}
+
+/** The item of a pinned shortcut [req] this activity accepts, or null when Android no longer has the request (#243). */
+private fun accepted(activity: Activity, req: LauncherApps.PinItemRequest): Item? {
+    val s = req.shortcutInfo ?: return null
+    if (!req.accept()) return null
+    return Item(
+        0,
+        0,
+        0,
+        pkg = s.`package`,
+        shortcutId = s.id,
+        user = activity.getSystemService(UserManager::class.java).getSerialNumberForUser(s.userHandle),
+        label = s.shortLabel?.toString() ?: "",
+    )
 }
 
 /**
@@ -146,9 +185,6 @@ private fun pin(activity: Activity, req: LauncherApps.PinItemRequest, widgetId: 
     val looks = Looks(activity)
     val sub = looks.sub
     val layout = store.load(sub)
-    val serial = { h: android.os.UserHandle ->
-        activity.getSystemService(UserManager::class.java).getSerialNumberForUser(h)
-    }
     val (w, h) =
         when (req.requestType) {
             LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT -> sub to sub
@@ -179,19 +215,7 @@ private fun pin(activity: Activity, req: LauncherApps.PinItemRequest, widgetId: 
     val (roomy, spot) = room
     val added =
         if (req.requestType == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT) {
-            val s = req.shortcutInfo ?: return false
-            if (!req.accept()) return false
-            Item(
-                spot.page,
-                spot.x,
-                spot.y,
-                w,
-                h,
-                pkg = s.`package`,
-                shortcutId = s.id,
-                user = serial(s.userHandle),
-                label = s.shortLabel?.toString() ?: "",
-            )
+            accepted(activity, req)?.copy(page = spot.page, x = spot.x, y = spot.y, w = w, h = h) ?: return false
         } else {
             if (widgetId == 0) return false
             if (!req.accept(Bundle().apply { putInt(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId) })) return false

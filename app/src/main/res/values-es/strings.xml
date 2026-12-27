@@ -614,6 +614,10 @@
     <string name="shortcut_requires_home">Configura Vulcan como aplicación de inicio predeterminada para añadir accesos directos de aplicaciones.</string>
     <string name="activity">Actividad</string>
     <string name="add_to_home">Añadir a la pantalla de inicio</string>
+    <string name="add_to_drawer">Añadir al cajón de apps</string>
+    <string name="added_to_drawer">Añadido al cajón de apps</string>
+    <string name="move_to_drawer">Mover al cajón de apps</string>
+    <string name="moved_to_drawer">Movido al cajón de apps</string>
     <string name="add_apps">Aplicaciones</string>
     <plurals name="apps_added">
         <item quantity="one">%d aplicación añadida</item>

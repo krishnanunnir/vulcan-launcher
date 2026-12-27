@@ -621,6 +621,10 @@
     <string name="shortcut_requires_home">Set Vulcan as your default home app to add app shortcuts.</string>
     <string name="activity">Activity</string>
     <string name="add_to_home">Add to home screen</string>
+    <string name="add_to_drawer">Add to app drawer</string>
+    <string name="added_to_drawer">Added to app drawer</string>
+    <string name="move_to_drawer">Move to app drawer</string>
+    <string name="moved_to_drawer">Moved to the app drawer</string>
     <string name="add_apps">Apps</string>
     <plurals name="apps_added">
         <item quantity="one">Added %d app</item>

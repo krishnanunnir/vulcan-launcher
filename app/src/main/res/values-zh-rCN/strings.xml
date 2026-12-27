@@ -529,6 +529,10 @@
     <string name="shortcut_requires_home">请将 Vulcan 设为默认主屏幕应用，以添加应用快捷方式。</string>
     <string name="activity">应用界面（Activity）</string>
     <string name="add_to_home">添加到主屏幕</string>
+    <string name="add_to_drawer">添加到应用抽屉</string>
+    <string name="added_to_drawer">已添加到应用抽屉</string>
+    <string name="move_to_drawer">移至应用抽屉</string>
+    <string name="moved_to_drawer">已移至应用抽屉</string>
     <string name="work_app">%1$s（工作）</string>
     <string name="jump_to_page_item">跳转至页面…</string>
     <string name="open_app_item">打开应用…</string>

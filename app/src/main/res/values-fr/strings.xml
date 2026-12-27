@@ -618,6 +618,10 @@
     <string name="shortcut_requires_home">Définissez Vulcan comme appli d’accueil par défaut pour ajouter des raccourcis d’appli.</string>
     <string name="activity">Activité</string>
     <string name="add_to_home">Ajouter à l’écran d’accueil</string>
+    <string name="add_to_drawer">Ajouter au tiroir d’applis</string>
+    <string name="added_to_drawer">Ajouté au tiroir d’applis</string>
+    <string name="move_to_drawer">Déplacer vers le tiroir d’applis</string>
+    <string name="moved_to_drawer">Déplacé vers le tiroir d’applis</string>
     <string name="add_apps">Applis</string>
     <plurals name="apps_added">
         <item quantity="one">%d appli ajoutée</item>

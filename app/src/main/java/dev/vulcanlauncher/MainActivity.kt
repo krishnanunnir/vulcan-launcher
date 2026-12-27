@@ -1592,6 +1592,14 @@ class MainActivity : VulcanActivity() {
                             },
                     )
                 }
+                // Its shortcuts kept in the app drawer go with it, as home's do (#243).
+                val gone = repo.serial(user)
+                store
+                    .drawerShortcuts()
+                    .takeIf { list -> list.any { it.pkg == pkg && it.user == gone } }
+                    ?.let { list ->
+                        store.saveDrawerShortcuts(list.filterNot { it.pkg == pkg && it.user == gone })
+                    }
                 // The widget replacing the search bar went with it: Vulcan's bar comes back.
                 // The widget service may not have dropped the provider yet, so its package is checked too.
                 widgetFlow.searchBarWidgetId.let {
@@ -1720,13 +1728,14 @@ class MainActivity : VulcanActivity() {
     fun settingActions() = LOOKS.filter { it.action }.map { looks[it] }
 
     /**
-     * Pins exactly the shortcuts of [pkg] that home or an action uses (plus [also], about to be), so removed ones are
-     * released.
+     * Pins exactly the shortcuts of [pkg] that home, the app drawer or an action uses (plus [also], about to be), so
+     * removed ones are released.
      */
     // ponytail: runs when a shortcut is picked, placed or removed, not when a gesture is cleared, so that one stays
     // pinned until the next sync
     fun syncPins(pkg: String, user: Long, also: String? = null) {
-        val ids = pinsByApp(items, settingActions())[pkg to user].orEmpty() + listOfNotNull(also)
+        val ids =
+            pinsByApp(items, settingActions(), store.drawerShortcuts())[pkg to user].orEmpty() + listOfNotNull(also)
         // A profile that's gone: userOf would fall back to the personal one, and pinning there unpins that app's own
         // shortcuts.
         val u = um.getUserForSerialNumber(user) ?: return
@@ -2020,9 +2029,9 @@ class MainActivity : VulcanActivity() {
     }
 
     /**
-     * Pins every shortcut the stored layout and actions use: a restored backup's, which this install never pinned
-     * (#103). Android pins only for the default home app, so a restore made before Vulcan is one waits here for
-     * onResume.
+     * Pins every shortcut the stored layout, the app drawer and actions use: a restored backup's, which this install
+     * never pinned (#103). Android pins only for the default home app, so a restore made before Vulcan is one waits
+     * here for onResume.
      */
     fun repinShortcuts() {
         if (!runCatching { launcherApps.hasShortcutHostPermission() }.getOrDefault(false)) {
@@ -2030,7 +2039,7 @@ class MainActivity : VulcanActivity() {
             return
         }
         store.edit { data.remove(REPIN_SHORTCUTS) }
-        pinsByApp(store.load(looks.sub).items, settingActions()).forEach { (key, ids) ->
+        pinsByApp(store.load(looks.sub).items, settingActions(), store.drawerShortcuts()).forEach { (key, ids) ->
             um.getUserForSerialNumber(key.second)?.let { u ->
                 runCatching { launcherApps.pinShortcuts(key.first, ids, u) }
                     .onFailure { android.util.Log.w("Vulcan", "can't pin shortcuts of ${key.first}", it) }
