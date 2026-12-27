@@ -473,6 +473,74 @@ class Symbol(private val name: String, private val color: Int, private val size:
                 poly(4f, 12f, 12f, 4f, 20f, 4f, 20f, 12f, 12f, 20f, close = true)
                 dot(16f, 8f, 1.3f)
             }
+            "music" -> {
+                poly(9f, 18f, 9f, 5f, 19f, 3f, 19f, 16f)
+                circle(6.5f, 18f, 2.5f)
+                circle(16.5f, 16f, 2.5f)
+            }
+            "camera" -> {
+                rect(3f, 7f, 21f, 20f, 2f)
+                poly(8f, 7f, 9.5f, 4f, 14.5f, 4f, 16f, 7f)
+                circle(12f, 13f, 3.5f)
+            }
+            "mail" -> {
+                rect(3f, 5f, 21f, 19f, 2f)
+                poly(3f, 7f, 12f, 13f, 21f, 7f)
+            }
+            "cart" -> {
+                poly(3f, 4f, 5f, 4f, 7f, 15f, 18f, 15f, 20f, 7f, 6f, 7f)
+                circle(9f, 19f, 1.5f)
+                circle(17f, 19f, 1.5f)
+            }
+            "gamepad" -> {
+                path {
+                    moveTo(7f, 8f)
+                    lineTo(17f, 8f)
+                    quadTo(21f, 8f, 21f, 13f)
+                    quadTo(21f, 18f, 17f, 18f)
+                    lineTo(15f, 18f)
+                    lineTo(13f, 15f)
+                    lineTo(11f, 15f)
+                    lineTo(9f, 18f)
+                    lineTo(7f, 18f)
+                    quadTo(3f, 18f, 3f, 13f)
+                    quadTo(3f, 8f, 7f, 8f)
+                    close()
+                }
+                line(7f, 11f, 7f, 15f)
+                line(5f, 13f, 9f, 13f)
+                dot(16f, 12f, 1.2f)
+                dot(18f, 14f, 1.2f)
+            }
+            "heart" ->
+                path {
+                    moveTo(12f, 20f)
+                    cubicTo(12f, 20f, 4f, 15f, 4f, 9f)
+                    cubicTo(4f, 5f, 9f, 4f, 12f, 8f)
+                    cubicTo(15f, 4f, 20f, 5f, 20f, 9f)
+                    cubicTo(20f, 15f, 12f, 20f, 12f, 20f)
+                    close()
+                }
+            "book" -> {
+                poly(4f, 4f, 12f, 4f, 12f, 20f, 4f, 20f, close = true)
+                poly(12f, 4f, 20f, 4f, 20f, 20f, 12f, 20f)
+                line(12f, 4f, 12f, 20f)
+            }
+            "tool" -> {
+                path {
+                    moveTo(14f, 6f)
+                    quadTo(14f, 3f, 17f, 3f)
+                    quadTo(20f, 3f, 20f, 6f)
+                    lineTo(20f, 7f)
+                    lineTo(9f, 18f)
+                    quadTo(7f, 21f, 4f, 21f)
+                    quadTo(3f, 21f, 3f, 19f)
+                    quadTo(3f, 17f, 6f, 15f)
+                    lineTo(17f, 4f)
+                    close()
+                }
+                circle(17f, 6f, 1.5f)
+            }
             else -> dot(12f, 12f, 4f)
         }
         canvas.restore()
@@ -487,3 +555,31 @@ class Symbol(private val name: String, private val color: Int, private val size:
 
     @Deprecated("Required override") override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
+
+/**
+ * The curated set of built-in symbol names offered as drawer tab icons (#329). Every name here is drawn by [Symbol]; a
+ * restored or hand-edited backup naming anything else is ignored ([dev.vulcanlauncher.model.tabIcon]).
+ */
+val TAB_ICONS =
+    listOf(
+        "apps",
+        "star",
+        "home",
+        "briefcase",
+        "folder",
+        "globe",
+        "music",
+        "camera",
+        "message",
+        "phone",
+        "mail",
+        "cart",
+        "gamepad",
+        "heart",
+        "bolt",
+        "palette",
+        "book",
+        "tool",
+        "settings",
+        "lock",
+    )

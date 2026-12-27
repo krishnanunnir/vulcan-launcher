@@ -59,6 +59,7 @@ import dev.vulcanlauncher.model.SortKey
 import dev.vulcanlauncher.model.Surface
 import dev.vulcanlauncher.model.TABS_GROUP
 import dev.vulcanlauncher.model.allTabColor
+import dev.vulcanlauncher.model.allTabIcon
 import dev.vulcanlauncher.model.allTabName
 import dev.vulcanlauncher.model.drawerList
 import dev.vulcanlauncher.model.drawerOrdering
@@ -2595,14 +2596,30 @@ class Drawer(private val a: MainActivity) {
                 (if (key == "") a.allTabColor()
                     else groups.firstOrNull { it.name == key && it.type == GroupType.TAB }?.color)
                     ?.let(android.graphics.Color::parseColor)
+            // A tab's own icon (#329), shown beside its name; the All apps tab's comes from its own data key.
+            val iconName =
+                if (key == "") a.allTabIcon()
+                else if (key == "work" || key == "private") null
+                else groups.firstOrNull { it.name == key && it.type == GroupType.TAB }?.icon
             val ink = if (underlineTabs) m3.onSurface else onColor(own ?: tabMark)
+            val chipInk = if (on) ink else m3.onSurfaceVariant
             tabs.addView(
-                a.text(title, tabMetrics.textSp, if (on) ink else m3.onSurfaceVariant, medium = true).apply {
+                a.text(title, tabMetrics.textSp, chipInk, medium = true).apply {
                     gravity = Gravity.CENTER
                     isSelected = on
                     setSingleLine()
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     val p = ((if (equalTabs) 8 else tabMetrics.horizPadDp) * a.dp).toInt()
+                    if (iconName != null) {
+                        val s = (16 * a.dp).toInt()
+                        compoundDrawablePadding = (6 * a.dp).toInt()
+                        setCompoundDrawablesRelative(
+                            a.symbol(iconName, chipInk, 16f).apply { setBounds(0, 0, s, s) },
+                            null,
+                            null,
+                            null,
+                        )
+                    }
                     setPaddingRelative(p, 0, p, 0)
                     minWidth = (48 * a.dp).toInt()
                     val pill =

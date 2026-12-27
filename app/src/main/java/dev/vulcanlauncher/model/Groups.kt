@@ -2,6 +2,7 @@ package dev.vulcanlauncher.model
 
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.VulcanActivity
+import dev.vulcanlauncher.icons.TAB_ICONS
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -39,6 +40,7 @@ data class Group(
     val order: List<String> = emptyList(),
     val keepInDrawer: Boolean = true,
     val tab: String? = null,
+    val icon: String? = null,
 )
 
 /** Reads drawer tabs and folders directly from [Store] without instantiating [Drawer]. */
@@ -61,6 +63,7 @@ fun groupsFromJson(s: String): List<Group> =
                 val order = o.optJSONArray("order") ?: JSONArray()
                 val keepInDrawer = o.optBoolean("keepInDrawer", true)
                 val tab = if (type == GroupType.FOLDER) (o.opt("tab") as? String)?.trim()?.ifEmpty { null } else null
+                val icon = if (type == GroupType.TAB) tabIcon(o.opt("icon") as? String) else null
                 Group(
                     name,
                     type,
@@ -70,6 +73,7 @@ fun groupsFromJson(s: String): List<Group> =
                     (0 until order.length()).mapNotNull { i -> order.opt(i) as? String },
                     keepInDrawer,
                     tab,
+                    icon,
                 )
             }
             .fold(ArrayList<Group>()) { out, g ->
@@ -91,6 +95,7 @@ fun groupsToJson(groups: List<Group>) =
                         if (it.order.isNotEmpty()) put("order", JSONArray(it.order))
                         if (!it.keepInDrawer) put("keepInDrawer", false)
                         if (it.type == GroupType.FOLDER && !it.tab.isNullOrBlank()) put("tab", it.tab)
+                        if (it.type == GroupType.TAB && it.icon != null) put("icon", it.icon)
                     },
                 )
             }
@@ -614,14 +619,21 @@ const val ALL_HIDDEN = "hideAllTab"
 /** data keys: All apps' own name and colour (#131); unset, R.string.tab_all and the theme's fill. */
 const val ALL_NAME = "allTabName"
 const val ALL_COLOR = "allTabColor"
+/** data key: All apps' own tab icon (a symbol name from [TAB_ICONS]); unset, no icon. */
+const val ALL_ICON = "allTabIcon"
 
 /** [v] when it's a tab colour ("#RRGGBB"), else null: a restored or hand-edited file can hold anything. */
 fun tabColor(v: String?) = v?.takeIf { Regex("#[0-9a-fA-F]{6}").matches(it) }
+
+/** [v] when it's a known tab icon symbol name, else null: a restored or hand-edited file can hold anything. */
+fun tabIcon(v: String?) = v?.takeIf { it in TAB_ICONS }
 
 fun VulcanActivity.allTabName() =
     store.data.getString(ALL_NAME, null)?.trim()?.ifEmpty { null } ?: getString(R.string.tab_all)
 
 fun VulcanActivity.allTabColor() = tabColor(store.data.getString(ALL_COLOR, null))
+
+fun VulcanActivity.allTabIcon() = tabIcon(store.data.getString(ALL_ICON, null))
 
 /**
  * Work apps have their own tab unless it's hidden. Before 0.32 that was the "workTab" setting; its value still counts
