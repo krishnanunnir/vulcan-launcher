@@ -1177,11 +1177,12 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
         when (key) {
             // Consolidated Home screen rows (HomeSheets.kt)
             "cols+rows+subgrid+pageMargin" -> homeGridPaddingRow()
-            "iconSize+labels+labelSize+labelColor+labelFont+labelLines+labelShadow" -> homeIconsLabelsRow()
+            "iconSize+exactIconSize+labels+labelSize+labelColor+labelFont+labelLines+labelShadow" ->
+                homeIconsLabelsRow()
             "searchBar+searchStyle+searchIcons+searchColor" -> homeSearchBarRow()
             "@pages" -> homePagesRow().apply { tag = "pages" }
             "@defaultPage" -> homeDefaultPageRow().apply { tag = "defaultPage" }
-            "indicator+indicatorColor" -> homeIndicatorRow()
+            "indicator+indicatorColor+indicatorAlign+indicatorAutoHide" -> homeIndicatorRow()
             "scrollEffect" -> homeTransitionRow()
             "glanceStyle" -> homeClockStyleRow()
             "wallpaperScroll" -> homeWallpaperScrollRow()
