@@ -86,20 +86,20 @@ private fun SettingsActivity.folderState(): Triple<FolderState, String?, Long> {
     return Triple(state, name, saved)
 }
 
-private fun formatBackupDate(ms: Long): String {
-    val loc = Locale.getDefault()
+private fun SettingsActivity.formatBackupDate(ms: Long): String {
+    val loc = resources.configuration.locales[0]
     val pattern = android.text.format.DateFormat.getBestDateTimePattern(loc, "dMMMHm")
     return SimpleDateFormat(pattern, loc).format(Date(ms))
 }
 
-private fun formatShortDay(ms: Long): String {
-    val loc = Locale.getDefault()
+private fun SettingsActivity.formatShortDay(ms: Long): String {
+    val loc = resources.configuration.locales[0]
     val pattern = android.text.format.DateFormat.getBestDateTimePattern(loc, "dMMM")
     return SimpleDateFormat(pattern, loc).format(Date(ms))
 }
 
-private fun formatShortTime(ms: Long): String {
-    val loc = Locale.getDefault()
+private fun SettingsActivity.formatShortTime(ms: Long): String {
+    val loc = resources.configuration.locales[0]
     val pattern = android.text.format.DateFormat.getBestDateTimePattern(loc, "Hm")
     return SimpleDateFormat(pattern, loc).format(Date(ms))
 }

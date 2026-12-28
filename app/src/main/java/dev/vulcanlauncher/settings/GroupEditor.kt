@@ -188,10 +188,19 @@ fun VulcanActivity.appSwitches(
             }
         }
     val lv =
-        android.widget.ListView(this).apply {
-            this.adapter = adapter
-            divider = null
-        }
+        object : android.widget.ListView(this) {
+                override fun onMeasure(w: Int, h: Int) {
+                    val want = (resources.displayMetrics.heightPixels * 0.62f).toInt()
+                    val limit =
+                        if (MeasureSpec.getMode(h) == MeasureSpec.UNSPECIFIED) want
+                        else minOf(want, MeasureSpec.getSize(h))
+                    super.onMeasure(w, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.EXACTLY))
+                }
+            }
+            .apply {
+                this.adapter = adapter
+                divider = null
+            }
     // A long app list is quicker to search than to scroll. Ticks survive the filter: they're kept by app, not by row.
     val search =
         searchField(getString(R.string.search_apps)).apply {
@@ -218,9 +227,8 @@ fun VulcanActivity.appSwitches(
                     setMargins((24 * dp).toInt(), (4 * dp).toInt(), (24 * dp).toInt(), (8 * dp).toInt())
                 },
             )
-            // A fixed height: inside a dialog a weighted list can measure to nothing. Most of the screen, as the list
-            // was.
-            addView(lv, LinearLayout.LayoutParams(-1, (resources.displayMetrics.heightPixels * 0.62f).toInt()))
+            // Height caps dynamically in lv.onMeasure so rotation/resize keeps dialog buttons on screen.
+            addView(lv, LinearLayout.LayoutParams(-1, -2))
         }
     sheet()
         .setTitle(title)

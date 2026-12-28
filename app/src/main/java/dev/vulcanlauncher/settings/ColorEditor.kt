@@ -740,7 +740,8 @@ private fun VulcanActivity.colorSheet(
     val hexHint =
         text(if (allowAlpha) "#AARRGGBB" else "#RRGGBB", 12f, m3.error).apply {
             visibility = View.GONE
-            setPaddingRelative((6 * dp).toInt(), 0, 0, pad / 2)
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            setPaddingRelative((6 * dp).toInt(), (2 * dp).toInt(), 0, 0)
         }
     fun setHexInvalid(invalid: Boolean) {
         field.background = rounded(m3.well, 16 * dp, if (invalid) m3.error else 0)
@@ -1063,13 +1064,13 @@ private fun VulcanActivity.colorSheet(
     update(color, false)
 
     // The controls scroll beside a fixed sample: under it in portrait, next to it in landscape, where there's no height
-    // for both. Capped so the sample and buttons stay on screen, and bounded by the incoming MeasureSpec so tight
-    // screens (e.g. 360x640 dp) never push the bottom of the scroll region under the Cancel/Done bar.
-    val wide = resources.displayMetrics.run { widthPixels > heightPixels }
+    // for both. Adapts dynamically on rotation/resize and clamps to the incoming MeasureSpec so tight screens
+    // (e.g. 360x640 dp) never push the bottom of the scroll region under the Cancel/Done bar.
+    fun isWide() = resources.displayMetrics.run { widthPixels > heightPixels }
     val scroll =
         object : android.widget.ScrollView(this) {
                 override fun onMeasure(w: Int, h: Int) {
-                    val cap = (resources.displayMetrics.heightPixels * if (wide) 0.5f else 0.45f).toInt()
+                    val cap = (resources.displayMetrics.heightPixels * if (isWide()) 0.5f else 0.45f).toInt()
                     val limit =
                         if (MeasureSpec.getMode(h) == MeasureSpec.UNSPECIFIED) cap
                         else minOf(cap, MeasureSpec.getSize(h))
@@ -1078,17 +1079,29 @@ private fun VulcanActivity.colorSheet(
             }
             .apply { addView(controls) }
     val box =
-        LinearLayout(this).apply {
-            orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-            setPadding(pad, pad / 2, pad, 0)
-            if (wide) {
-                addView(sample, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = pad })
-                addView(scroll, LinearLayout.LayoutParams(0, -2, 1f))
-            } else {
-                addView(sample, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = pad / 2 })
-                addView(scroll, LinearLayout.LayoutParams(-1, -2, 1f))
+        object : LinearLayout(this) {
+                private var laidOutWide: Boolean? = null
+
+                private fun syncLayout(wide: Boolean) {
+                    if (laidOutWide == wide) return
+                    laidOutWide = wide
+                    orientation = if (wide) HORIZONTAL else VERTICAL
+                    sample.layoutParams =
+                        if (wide) LayoutParams(0, -2, 1f).apply { marginEnd = pad }
+                        else LayoutParams(-1, -2).apply { bottomMargin = pad / 2 }
+                    scroll.layoutParams = if (wide) LayoutParams(0, -2, 1f) else LayoutParams(-1, -2, 1f)
+                }
+
+                override fun onMeasure(w: Int, h: Int) {
+                    syncLayout(isWide())
+                    super.onMeasure(w, h)
+                }
             }
-        }
+            .apply {
+                setPadding(pad, pad / 2, pad, 0)
+                addView(sample)
+                addView(scroll)
+            }
     sheet()
         .setTitle(title)
         .setView(box)

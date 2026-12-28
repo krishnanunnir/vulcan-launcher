@@ -62,7 +62,6 @@ import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tick
 import dev.vulcanlauncher.ui.well
 import java.lang.ref.WeakReference
-import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.roundToInt
 
@@ -926,8 +925,8 @@ internal fun SettingsActivity.lookIconShapeRow(): View {
         val shortReshape =
             if (reshape == "unthemed") getString(R.string.reshape_unthemed_short)
             else lookChoiceLabel(reshapeChoice, reshape)
-        val formatted =
-            if (Locale.getDefault().language == "de") shortReshape else shortReshape.lowercase(Locale.getDefault())
+        val loc = resources.configuration.locales[0]
+        val formatted = if (loc.language == "de") shortReshape else shortReshape.lowercase(loc)
         parts += getString(R.string.shape_summary_reshape, formatted)
     }
     if (normalize) parts += getString(R.string.shape_summary_normalized)

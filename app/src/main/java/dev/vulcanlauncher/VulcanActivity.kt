@@ -149,21 +149,24 @@ abstract class VulcanActivity : Activity() {
     /** System window insets, kept for overlays that draw edge to edge. */
     val insets = Rect()
 
-    /** The "Screen orientation" setting. */
-    fun applyOrientation() {
+    /** Effective "Screen orientation" value: natural landscape devices default to "auto" until explicitly set. */
+    fun effectiveOrientation(): String {
         val choice = looks.str("orientation")
-        val explicit = store.data.contains("orientation")
+        val explicit = looks.raw("orientation") != null
         val uiModeType = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK
         val naturalLandscapeDevice =
             resources.configuration.smallestScreenWidthDp >= 600 ||
                 uiModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION ||
                 uiModeType == android.content.res.Configuration.UI_MODE_TYPE_CAR
+        return if (choice == "portrait" && !explicit && naturalLandscapeDevice) "auto" else choice
+    }
+
+    /** The "Screen orientation" setting. */
+    fun applyOrientation() {
         requestedOrientation =
-            when {
-                choice == "portrait" && !explicit && naturalLandscapeDevice ->
-                    ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                choice == "portrait" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                choice == "landscape" -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            when (effectiveOrientation()) {
+                "portrait" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                "landscape" -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                 else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             }
     }

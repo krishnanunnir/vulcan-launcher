@@ -35,10 +35,12 @@ import dev.vulcanlauncher.ui.tick
 import kotlin.math.roundToInt
 
 /**
- * Picks 4 columns for the badge shape grid when every card's longest single word fits inside [cardInnerTextPx], or
- * falls back to 2×2 so large font scales and verbose locales (such as German) never break words mid-word.
+ * Picks 4 columns for a badge card grid when every card's longest single word fits inside [cardInnerTextPx] and
+ * [longestLabelPx] fits within two lines, or falls back to 2×2 so large font scales and verbose locales never break
+ * words mid-word or truncate.
  */
-fun badgeShapeColumns(cardInnerTextPx: Float, longestWordPx: Float): Int = if (longestWordPx > cardInnerTextPx) 2 else 4
+fun badgeShapeColumns(cardInnerTextPx: Float, longestWordPx: Float, longestLabelPx: Float = 0f): Int =
+    if (longestWordPx > cardInnerTextPx || longestLabelPx > cardInnerTextPx * 1.9f) 2 else 4
 
 /**
  * Direct single-screen Notification badges settings page (docs/SETTINGS-PATTERNS.md).
@@ -244,6 +246,7 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
                             addView(
                                 text(choiceName(posChoice, i), 13f, chipInk(selected, enabled), medium = true).apply {
                                     gravity = Gravity.CENTER
+                                    textDirection = View.TEXT_DIRECTION_LOCALE
                                     minimumHeight = (48 * dp).roundToInt()
                                     setPadding(
                                         (8 * dp).roundToInt(),
@@ -440,8 +443,8 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
             val fourColCardInnerPx = (panelWidthPx - (outerInsetDp * dp) - (24 * dp)) / 4f - (16 * dp)
             val longestWordPx =
                 cards.flatMap { it.label.split(Regex("\\s+")) }.maxOfOrNull { labelPaint.measureText(it) } ?: 0f
-            val fitsTwoLines = cards.all { labelPaint.measureText(it.label) <= fourColCardInnerPx * 1.9f }
-            return if (!fitsTwoLines) 2 else badgeShapeColumns(fourColCardInnerPx, longestWordPx)
+            val longestLabelPx = cards.maxOfOrNull { labelPaint.measureText(it.label) } ?: 0f
+            return badgeShapeColumns(fourColCardInnerPx, longestWordPx, longestLabelPx)
         }
 
         // 3. Badge style visual cards (4-up, falling back to 2x2 when labels would wrap mid-word)

@@ -340,7 +340,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
         cancelPending()
         areaAnim?.cancel()
         areaAnim = null
-        if (a.viewsReady && !a.welcoming) a.content.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+        if (a.viewsReady && !a.welcoming) a.chrome.reconcile()
         super.onDetachedFromWindow()
     }
 
@@ -572,7 +572,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
         LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            val compact = resources.displayMetrics.heightPixels < px(640f)
+            val compact = resources.displayMetrics.heightPixels <= px(640f)
             // The picks scroll on a short screen (landscape, Large display size); Continue stays put.
             addView(
                 ScrollView(a).apply {
@@ -1150,7 +1150,6 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
             .withEndAction { (parent as? ViewGroup)?.removeView(this) }
             .start()
         a.depth.applySystemBarAppearance(force = true, welcoming = false)
-        if (a.viewsReady) a.content.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         a.chrome.reconcile()
     }
 }

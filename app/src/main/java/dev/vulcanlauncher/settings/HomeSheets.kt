@@ -2569,7 +2569,7 @@ fun SettingsActivity.dockAfterLaunchRow(): View {
 fun SettingsActivity.homeOrientationRow(): View {
     val c = choiceOf("orientation")!!
     val options = c.values.indices.map { choiceName(c, it) }
-    val chosen = c.values.indexOf(looks[c]).coerceAtLeast(0)
+    val chosen = c.values.indexOf(effectiveOrientation()).coerceAtLeast(0)
     // Auto is SCREEN_ORIENTATION_UNSPECIFIED, which already obeys Android's rotation lock; this only says so.
     val info = if (c.values[chosen] == "auto") getString(R.string.orientation_auto_info) else null
     return segmentedRow(getString(c.title), options, chosen, summary = info) { i ->

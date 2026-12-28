@@ -37,16 +37,21 @@ fun VulcanActivity.rounded(color: Int, radius: Float, stroke: Int = 0, strokeWid
  * M3 state layer: a ripple in the content colour + keyboard/D-pad focus highlight, over [bg] and clipped to [radius].
  */
 fun VulcanActivity.pressable(bg: Drawable?, radius: Float = 0f, content: Int = m3.onSurface): Drawable {
-    val focusedTint = rounded(content and 0xFFFFFF or 0x1A000000, radius, stroke = m3.primary, strokeWidth = 1.5f * dp)
-    val focused = if (bg != null) android.graphics.drawable.LayerDrawable(arrayOf(bg, focusedTint)) else focusedTint
-    val states =
+    val strokeColor = if (content == m3.onSurface) m3.primary else content
+    val focusedTint = rounded(content and 0xFFFFFF or 0x1A000000, radius, stroke = strokeColor, strokeWidth = 1.5f * dp)
+    val focusOverlay =
         android.graphics.drawable.StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_focused), focused)
-            if (bg != null) addState(intArrayOf(), bg)
+            addState(intArrayOf(android.R.attr.state_focused, android.R.attr.state_enabled), focusedTint)
         }
+    val contentLayer: Drawable =
+        if (bg != null)
+            android.graphics.drawable.LayerDrawable(arrayOf(bg, focusOverlay)).apply {
+                paddingMode = android.graphics.drawable.LayerDrawable.PADDING_MODE_STACK
+            }
+        else focusOverlay
     return RippleDrawable(
         ColorStateList.valueOf(content and 0xFFFFFF or 0x1F000000),
-        states,
+        contentLayer,
         rounded(Color.WHITE, radius),
     )
 }

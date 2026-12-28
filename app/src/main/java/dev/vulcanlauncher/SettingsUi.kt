@@ -245,6 +245,7 @@ class SettingsActivity : VulcanActivity() {
     lateinit var pages: android.widget.FrameLayout
     private var leavingForChild = false
     private var userLeft = false
+    internal var intentGen = 0
     internal var pendingBackup: Pair<String, String>? = null
 
     /** Pre-built searchable index of settings choices and launcher subpages, computed once per SettingsActivity. */
@@ -304,7 +305,13 @@ class SettingsActivity : VulcanActivity() {
             finish()
             return
         }
+        intentGen++
+        activeSnackbar?.invoke()
         dialogs.toList().forEach { it.dismiss() }
+        handOff = null
+        leavingForChild = false
+        userLeft = false
+        pendingBackup = null
         leftAt.clear()
         store = h.store
         looks = h.looks
@@ -314,7 +321,7 @@ class SettingsActivity : VulcanActivity() {
         showPage(
             intent.getStringExtra("page").orEmpty(),
             scroll = 0,
-            restoring = false,
+            restoring = true,
             focus = intent.getStringExtra("focus"),
         )
         val openedName = intent.getStringExtra("opened")
@@ -400,8 +407,22 @@ class SettingsActivity : VulcanActivity() {
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
+        val h = MainActivity.running?.get()
+        if (h == null || h.isDestroyed) {
+            finish()
+            return
+        }
+        applyOrientation()
         bars()
-        // Keep open sheets/dialogs alive across rotation and resize, updating their width cap for the new viewport.
+        // Rebuild the underlying page for the new viewport width (preserving scroll and active search query), while
+        // keeping open sheets/dialogs alive and updating their width cap.
+        val activeQuery =
+            panel
+                ?.findViewWithTag<EditText>("settingsSearch")
+                ?.takeIf { it.visibility == View.VISIBLE }
+                ?.text
+                ?.toString()
+        page?.let { showPage(it, scroll?.scrollY ?: 0, restoring = true, searchQuery = activeQuery) }
         val maxW = minOf(resources.displayMetrics.widthPixels, (640 * dp).toInt())
         dialogs.toList().forEach { d ->
             d.window?.let { w ->
@@ -1349,6 +1370,7 @@ fun VulcanActivity.toastMissing() {
 private fun SettingsActivity.openBackup(name: String, fileName: String) {
     val file = EntryActivity.opened(this, fileName) ?: return
     val app = applicationContext
+    val gen = intentGen
     Thread {
         val exists = file.isFile
         val head =
@@ -1357,7 +1379,7 @@ private fun SettingsActivity.openBackup(name: String, fileName: String) {
                     .getOrNull()
             else null
         runOnUiThread {
-            if (isFinishing || isDestroyed || !exists) {
+            if (isFinishing || isDestroyed || intentGen != gen || !exists) {
                 if (!isChangingConfigurations) EntryActivity.deleteAsync(app, fileName)
                 return@runOnUiThread
             }
@@ -1738,6 +1760,7 @@ private fun SettingsActivity.permissionsPage(list: LinearLayout) {
                     }
                 else
                     tonalButton(getString(p.offText), onClick = open).apply {
+                        isFocusable = false
                         setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0)
                     }
             listItem(
