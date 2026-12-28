@@ -141,7 +141,8 @@ fun SettingsActivity.searchEnginesPage(list: LinearLayout) {
                     .takeIf { it.isNotEmpty() }
                     ?.let { getString(R.string.search_engine_aliases_label, it.joinToString(", ")) }
                     ?: getString(R.string.search_engine_no_aliases)
-            val badge = GlyphIcon(m3.surfaceHigh, m3.onSurfaceVariant, text = ce.name.take(2).uppercase())
+            val badgeBg = if (m3.dark) m3.well else m3.surfaceHigh
+            val badge = GlyphIcon(badgeBg, m3.onSurfaceVariant, text = ce.name.take(2).uppercase())
             listItem(badge, ce.name, "${urlLabel(ce.urlTemplate)} · $aliasStr") {
                 editCustomEngineSheet(config, ce)
             }
@@ -188,7 +189,8 @@ fun SettingsActivity.searchEnginesPage(list: LinearLayout) {
                         )
                     }
                 }
-        val badge = GlyphIcon(m3.surfaceHigh, m3.onSurfaceVariant, text = eng.badge)
+        val badgeBg = if (m3.dark) m3.well else m3.surfaceHigh
+        val badge = GlyphIcon(badgeBg, m3.onSurfaceVariant, text = eng.badge)
         return listItem(badge, eng.name, summary, trailing = toggle) {
                 engineOptionsSheet(config, eng, if (on) inBar else emptyList(), idx)
             }
@@ -968,7 +970,7 @@ private fun SettingsActivity.showCommandEditor(
     prefillTarget: String = "",
 ) {
     val kind = existing?.kind ?: defaultKind
-    val pad = (20 * dp).roundToInt()
+    val pad = (24 * dp).roundToInt()
     val gap = (12 * dp).roundToInt()
     val nameField = field(existing?.name ?: prefillName, getString(R.string.search_command_name_hint))
     val targetField =

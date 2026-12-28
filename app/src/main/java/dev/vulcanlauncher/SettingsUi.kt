@@ -959,8 +959,9 @@ private fun SettingsActivity.buildSearchIndex(): List<SettingsActivity.SearchEnt
         if (c.group !in GROUP_TITLES || !shows(c)) continue
         val title = getString(c.title)
         val group = getString(GROUP_TITLES.getValue(c.group))
+        val sub = if (title == group && c.group == DOCK_GROUP) getString(GROUP_TITLES.getValue(HOME)) else group
         val info = if (c.info != 0) getString(c.info) else ""
-        addEntry(title, group, info) { showPage(c.group, focus = c.key) }
+        addEntry(title, sub, info) { showPage(c.group, focus = c.key) }
     }
     val launcher = getString(R.string.panel_launcher)
     val drawerTitle = getString(GROUP_TITLES.getValue(DRAWER))
@@ -1140,7 +1141,9 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
     fun row(c: Choice): View =
         when {
             c.values.toSet() == setOf("on", "off") -> {
-                if (c.key in listOf("dockBehindNav", "dockOverlay", "dockInfinite") && !looks.dockOn) {
+                if (
+                    c.key in listOf("dockBehindNav", "dockOverlay", "dockInfinite", "swipeIndicator") && !looks.dockOn
+                ) {
                     sheetToggle(
                         getString(c.title),
                         getString(R.string.dock_off_unused),

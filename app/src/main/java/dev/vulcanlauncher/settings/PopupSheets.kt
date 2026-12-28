@@ -60,10 +60,11 @@ private fun SettingsActivity.popupGlyph(style: String, wDp: Float, hDp: Float, f
 internal fun SettingsActivity.popupStyleRow(): View {
     val c = choiceOf("popupStyle")!!
     val v = looks.str("popupStyle")
+    val tileFace = if (m3.dark) m3.surfaceHighest else m3.surfaceHigh
     return thumbRow(
         getString(c.title),
         choiceName(c, c.values.indexOf(v).coerceAtLeast(0)),
-        popupGlyph(v, 28f, 24f, m3.surfaceHigh, m3.onSurfaceVariant),
+        popupGlyph(v, 28f, 24f, tileFace, m3.onSurfaceVariant),
     ) {
         showPopupStyleSheet()
     }
@@ -73,13 +74,16 @@ private fun SettingsActivity.showPopupStyleSheet() {
     val c = choiceOf("popupStyle")!!
     var chosen = looks.str("popupStyle")
     val preview = ImageView(this)
-    fun showPreview() = preview.setImageDrawable(popupGlyph(chosen, 180f, 108f, Color.WHITE, 0xFF5F6368.toInt()))
+    val previewFace = if (m3.dark) m3.raised else Color.WHITE
+    val previewInk = if (m3.dark) m3.onSurfaceVariant else 0xFF5F6368.toInt()
+    val tileFace = if (m3.dark) m3.surfaceHighest else m3.surfaceHigh
+    fun showPreview() = preview.setImageDrawable(popupGlyph(chosen, 180f, 108f, previewFace, previewInk))
     val gridHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     fun rebuildGrid() {
         gridHost.removeAllViews()
         val items =
             c.values.mapIndexed { i, s ->
-                VisualCardItem(choiceName(c, i), popupGlyph(s, 52f, 40f, m3.surfaceHigh, m3.onSurfaceVariant))
+                VisualCardItem(choiceName(c, i), popupGlyph(s, 52f, 40f, tileFace, m3.onSurfaceVariant))
             }
         gridHost.addView(
             visualCardGrid(items, c.values.indexOf(chosen).coerceAtLeast(0), columns = 3) { i ->
@@ -195,7 +199,7 @@ private fun SettingsActivity.showPopupItemsSheet() {
             orientation = LinearLayout.VERTICAL
             addView(
                 text(getString(R.string.popup_items_info), 14f, m3.onSurfaceVariant).apply {
-                    setPadding((4 * dp).roundToInt(), 0, (4 * dp).roundToInt(), (12 * dp).roundToInt())
+                    setPadding(0, 0, 0, (12 * dp).roundToInt())
                 },
             )
             addView(sheetPanel(listOf(header) + rows))

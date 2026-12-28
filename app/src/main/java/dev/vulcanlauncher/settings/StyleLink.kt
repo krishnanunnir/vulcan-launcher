@@ -237,10 +237,31 @@ fun SettingsActivity.pasteStyle() {
             // line.
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
         }
+    val err =
+        text("", 12f, m3.error).apply {
+            visibility = android.view.View.GONE
+            accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE
+            setPaddingRelative((4 * dp).toInt(), (6 * dp).toInt(), (4 * dp).toInt(), 0)
+        }
+    fun showErr(msg: String?) {
+        err.text = msg.orEmpty()
+        err.visibility = if (msg.isNullOrBlank()) android.view.View.GONE else android.view.View.VISIBLE
+    }
+    link.addTextChangedListener(
+        object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+
+            override fun afterTextChanged(s: android.text.Editable?) = showErr(null)
+        },
+    )
     val box =
         LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             setPadding(pad, (8 * dp).toInt(), pad, 0)
             addView(link, LinearLayout.LayoutParams(-1, -2))
+            addView(err, LinearLayout.LayoutParams(-1, -2))
         }
     val picker =
         sheet()
@@ -253,13 +274,21 @@ fun SettingsActivity.pasteStyle() {
     picker.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
         val clip = getSystemService(ClipboardManager::class.java).primaryClip
         val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)
-        if (text.isNullOrBlank()) link.error = getString(R.string.apply_style_empty_clipboard)
+        if (text.isNullOrBlank()) showErr(getString(R.string.apply_style_empty_clipboard))
         else {
+            showErr(null)
             link.setText(text)
             link.setSelection(link.length())
         }
     }
     picker.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-        reviewStyleLink(link.text.toString(), onInvalid = { link.error = it }, onProceed = { picker.dismiss() })
+        reviewStyleLink(
+            link.text.toString(),
+            onInvalid = ::showErr,
+            onProceed = {
+                showErr(null)
+                picker.dismiss()
+            },
+        )
     }
 }

@@ -136,7 +136,7 @@ fun SettingsActivity.gestureActionRow(c: Choice): View {
     val labelText = if (assigned) actionName(code, home.repo::appLabel) else getString(R.string.off)
     // Stack the action pill below the gesture title when both wouldn't fit side-by-side (e.g. 1.5x font scale or long
     // German gesture/action labels), preventing mid-word breaks and truncated action pills.
-    val rowAvailPx = minOf(resources.displayMetrics.widthPixels, (640 * dp).roundToInt()) - (114 * dp)
+    val rowAvailPx = minOf(resources.displayMetrics.widthPixels, (640 * dp).roundToInt()) - (96 * dp)
     val titlePaint =
         android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             textSize = 15f * resources.displayMetrics.scaledDensity

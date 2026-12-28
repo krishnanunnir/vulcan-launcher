@@ -1289,10 +1289,10 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
                 orientation = LinearLayout.VERTICAL
                 tag = "foldersFirst"
                 setPadding((16 * dp).toInt(), (16 * dp).toInt(), (16 * dp).toInt(), (16 * dp).toInt())
-                addView(grid)
+                if (cells.isNotEmpty()) addView(grid)
                 addView(
                     text(getString(R.string.folders_in_grid), 14f, m3.onSurfaceVariant).apply {
-                        setPadding(0, (8 * dp).toInt(), 0, (8 * dp).toInt())
+                        setPadding(0, if (cells.isNotEmpty()) (8 * dp).toInt() else 0, 0, (8 * dp).toInt())
                     },
                 )
                 addView(
@@ -1341,7 +1341,7 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
                 null,
                 null,
             )
-            background = pressable(null)
+            background = pressable(null, 16 * dp)
             setOnClickListener { onClick() }
         }
     val adds =

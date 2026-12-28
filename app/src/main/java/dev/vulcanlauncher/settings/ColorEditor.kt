@@ -466,7 +466,7 @@ fun SettingsActivity.pickColor(c: Choice, initial: String = looks[c], save: (Str
 /** A small picture of the part [key] colours, on a stand-in wallpaper, and how to paint it in a colour. */
 private fun SettingsActivity.partSample(key: String): Pair<View, (Int) -> Unit> {
     val pad = (12 * dp).toInt()
-    val icons = List(4) { m3.raised }
+    val icons = List(4) { if (m3.dark) blend(m3.onSurface, m3.surfaceHigh, 0.72f) else m3.raised }
     // App keys, as in the scheme sample.
     fun icon(color: Int, size: Int = 36) =
         View(this).apply {
@@ -565,22 +565,59 @@ private fun SettingsActivity.partSample(key: String): Pair<View, (Int) -> Unit> 
                 }
             }
             "indicatorColor" -> {
-                // The page indicator's pills: this page's full, the others faded, as home draws them.
-                val pills = List(3) { View(this) }
-                wall.addView(
-                    row(
-                        pills.mapIndexed { i, v ->
-                            v.apply {
-                                layoutParams =
-                                    LinearLayout.LayoutParams(((if (i == 0) 18 else 6) * dp).toInt(), (6 * dp).toInt())
-                                        .apply { setMargins(pad / 4, 0, pad / 4, 0) }
+                // Mirror the user's chosen indicator style and alignment rather than a hardcoded centred pill.
+                val indStyle = looks.str("indicator")
+                val indAlign = looks.str("indicatorAlign")
+                val alignGravity =
+                    when (indAlign) {
+                        "left" -> Gravity.START or Gravity.CENTER_VERTICAL
+                        "right" -> Gravity.END or Gravity.CENTER_VERTICAL
+                        else -> Gravity.CENTER
+                    }
+                if (indStyle == "line") {
+                    val track = View(this)
+                    val seg = View(this)
+                    val bar =
+                        android.widget.FrameLayout(this).apply {
+                            addView(track, android.widget.FrameLayout.LayoutParams((64 * dp).toInt(), (4 * dp).toInt()))
+                            addView(seg, android.widget.FrameLayout.LayoutParams((22 * dp).toInt(), (4 * dp).toInt()))
+                        }
+                    wall.addView(
+                        LinearLayout(this).apply {
+                            gravity = alignGravity
+                            setPaddingRelative(pad, 0, pad, 0)
+                            addView(bar)
+                        },
+                        LinearLayout.LayoutParams(-1, -2),
+                    );
+                    { c ->
+                        track.background = rounded(c and 0xFFFFFF or 0x4D000000, 2 * dp)
+                        seg.background = rounded(c, 2 * dp)
+                    }
+                } else {
+                    val pills = List(3) { View(this) }
+                    val stretch = indStyle == "dots"
+                    wall.addView(
+                        LinearLayout(this).apply {
+                            gravity = alignGravity
+                            setPaddingRelative(pad, 0, pad, 0)
+                            pills.forEachIndexed { i, v ->
+                                addView(
+                                    v,
+                                    LinearLayout.LayoutParams(
+                                            ((if (stretch && i == 0) 18 else 6) * dp).toInt(),
+                                            (6 * dp).toInt(),
+                                        )
+                                        .apply { setMargins(pad / 4, 0, pad / 4, 0) },
+                                )
                             }
                         },
-                    ),
-                );
-                { c ->
-                    pills.forEachIndexed { i, v ->
-                        v.background = rounded(if (i == 0) c else c and 0xFFFFFF or 0x80000000.toInt(), 3 * dp)
+                        LinearLayout.LayoutParams(-1, -2),
+                    );
+                    { c ->
+                        pills.forEachIndexed { i, v ->
+                            v.background = rounded(if (i == 0) c else c and 0xFFFFFF or 0x80000000.toInt(), 3 * dp)
+                        }
                     }
                 }
             }
@@ -793,6 +830,7 @@ private fun VulcanActivity.colorSheet(
      * Takes [c] (or the sliders' HSV when null) as the colour and brings every control but the hex field being typed in
      * up to date.
      */
+    var updateFamilyRings: () -> Unit = {}
     update = { c, fromField ->
         extra = extraNext
         extraNext = false
@@ -817,7 +855,7 @@ private fun VulcanActivity.colorSheet(
         fieldDot.setColor(color)
         // The picked swatch: a ring in ink a gap away from it, and a check in the colour's own readable ink.
         for ((v, sc) in rings) {
-            val on = !follow && hex(sc) == hex(color)
+            val on = !follow && !extra && hex(sc) == hex(color)
             ((v.background as android.graphics.drawable.LayerDrawable).getDrawable(0) as GradientDrawable).setStroke(
                 (2 * dp).toInt(),
                 if (on) m3.onSurface else 0,
@@ -825,15 +863,18 @@ private fun VulcanActivity.colorSheet(
             (v as android.widget.ImageView).setImageDrawable(if (on) symbol("check", onColor(sc), 18f) else null)
             v.isSelected = on // TalkBack hears the ring and check as "selected"
         }
+        updateFamilyRings()
         chip.text = (if (follow) "✓  " else "") + getString(autoName)
         chip.isSelected = follow
         chip.contentDescription = getString(autoName)
-        chip.background = rounded(if (follow) m3.raised else 0, 16 * dp, if (follow) 0 else m3.outlineVariant)
+        chip.setTextColor(if (follow) onColor(m3.onSurface) else m3.onSurface)
+        chip.background = rounded(if (follow) m3.onSurface else 0, 16 * dp, if (follow) 0 else m3.outlineVariant)
         extraChip?.apply {
             text = (if (extra) "✓  " else "") + getString(extraName)
             isSelected = extra
             contentDescription = getString(extraName)
-            background = rounded(if (extra) m3.raised else 0, 16 * dp, if (extra) 0 else m3.outlineVariant)
+            setTextColor(if (extra) onColor(m3.onSurface) else m3.onSurface)
+            background = rounded(if (extra) m3.onSurface else 0, 16 * dp, if (extra) 0 else m3.outlineVariant)
         }
         setHexInvalid(false)
         updating = false
@@ -917,15 +958,20 @@ private fun VulcanActivity.colorSheet(
         },
     )
     grid.addView(shadeRow)
-    showFamily = { f ->
-        family = f
+    updateFamilyRings = {
+        val showRing = !follow && !extra
         familyDots.forEachIndexed { i, v ->
+            val on = showRing && i == family
             ((v.background as android.graphics.drawable.LayerDrawable).getDrawable(0) as GradientDrawable).setStroke(
                 (2 * dp).toInt(),
-                if (i == f) m3.onSurface else 0,
+                if (on) m3.onSurface else 0,
             )
-            v.isSelected = i == f
+            v.isSelected = on
         }
+    }
+    showFamily = { f ->
+        family = f
+        updateFamilyRings()
         rings.clear()
         shadeRow.removeAllViews()
         for (sc in families[f]) {
@@ -997,15 +1043,21 @@ private fun VulcanActivity.colorSheet(
             visibility = View.GONE
             for (s in sliders) addSliderRow(s)
         }
+    fun exactChevron(open: Boolean) =
+        symbol(if (open) "up" else "down", m3.onSurfaceVariant, 18f).apply {
+            setBounds(0, 0, intrinsicWidth, intrinsicHeight)
+        }
     val exactHeader =
-        text(getString(R.string.exact_color) + "  ⌄", 15f).apply {
+        text(getString(R.string.exact_color), 15f).apply {
             gravity = Gravity.CENTER_VERTICAL
             minHeight = (48 * dp).toInt()
+            compoundDrawablePadding = (6 * dp).toInt()
+            setCompoundDrawablesRelative(null, null, exactChevron(false), null)
             background = pressable(null, 8 * dp)
             setOnClickListener {
                 val open = exact.visibility != View.VISIBLE
                 exact.visibility = if (open) View.VISIBLE else View.GONE
-                text = getString(R.string.exact_color) + if (open) "  ⌃" else "  ⌄"
+                setCompoundDrawablesRelative(null, null, exactChevron(open), null)
             }
         }
     val fieldBox =

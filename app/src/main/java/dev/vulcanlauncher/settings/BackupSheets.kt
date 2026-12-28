@@ -269,30 +269,35 @@ private fun View.tintRowSummary(color: Int) {
 }
 
 private fun SettingsActivity.confirmReset() {
-    dialog()
-        .setTitle(R.string.reset_defaults)
-        .setMessage(R.string.reset_confirm)
-        .setPositiveButton(R.string.reset) { _, _ ->
-            val h = MainActivity.running?.get()?.takeUnless { it.isDestroyed }
-            if (h == null) {
-                finish()
-                return@setPositiveButton
-            }
-            val widgetIds = h.widgetFlow.heldWidgetIds()
-            // First: its automatic backup notes each widget's provider, which goes with the ID.
-            val notBackedUp = runCatching {
-                store.reset()
-            }
-                .getOrElse {
-                    toast(getString(R.string.reset_not_saved))
+    val d =
+        dialog()
+            .setTitle(R.string.reset_defaults)
+            .setMessage(R.string.reset_confirm)
+            .setPositiveButton(R.string.reset) { _, _ ->
+                val h = MainActivity.running?.get()?.takeUnless { it.isDestroyed }
+                if (h == null) {
+                    finish()
                     return@setPositiveButton
                 }
-            if (notBackedUp != null) toast(getString(R.string.auto_backup_not_saved))
-            widgetIds.forEach(h.widgetFlow::dropWidget)
-            restartHome()
-        }
-        .setNegativeButton(R.string.cancel, null)
-        .show()
+                val widgetIds = h.widgetFlow.heldWidgetIds()
+                // First: its automatic backup notes each widget's provider, which goes with the ID.
+                val notBackedUp = runCatching {
+                    store.reset()
+                }
+                    .getOrElse {
+                        toast(getString(R.string.reset_not_saved))
+                        return@setPositiveButton
+                    }
+                if (notBackedUp != null) toast(getString(R.string.auto_backup_not_saved))
+                widgetIds.forEach(h.widgetFlow::dropWidget)
+                restartHome()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    d.getButton(AlertDialog.BUTTON_POSITIVE)?.apply {
+        setTextColor(m3.error)
+        background = pressable(null, 20 * dp, m3.error)
+    }
 }
 
 // ---- Sheet 1: Daily backups ----
@@ -863,10 +868,30 @@ private fun SettingsActivity.showStyleLinksSheet() {
         field("", getString(R.string.apply_style_hint)).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
         }
+    val importError =
+        text("", 12f, m3.error).apply {
+            visibility = View.GONE
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            setPaddingRelative((4 * dp).roundToInt(), (6 * dp).roundToInt(), (4 * dp).roundToInt(), 0)
+        }
+    fun showImportError(msg: String?) {
+        importError.text = msg.orEmpty()
+        importError.visibility = if (msg.isNullOrBlank()) View.GONE else View.VISIBLE
+    }
+    input.addTextChangedListener(
+        object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+
+            override fun afterTextChanged(s: android.text.Editable?) = showImportError(null)
+        },
+    )
     val importPage =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(input, LinearLayout.LayoutParams(-1, -2))
+            addView(importError, LinearLayout.LayoutParams(-1, -2))
             addView(
                 twoUpActionCards(
                     left =
@@ -877,9 +902,9 @@ private fun SettingsActivity.showStyleLinksSheet() {
                             val clip = getSystemService(ClipboardManager::class.java).primaryClip
                             val pasted =
                                 clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this@showStyleLinksSheet)
-                            if (pasted.isNullOrBlank()) input.error = getString(R.string.apply_style_empty_clipboard)
+                            if (pasted.isNullOrBlank()) showImportError(getString(R.string.apply_style_empty_clipboard))
                             else {
-                                input.error = null
+                                showImportError(null)
                                 input.setText(pasted)
                                 input.setSelection(input.length())
                             }
@@ -892,8 +917,11 @@ private fun SettingsActivity.showStyleLinksSheet() {
                         ) {
                             reviewStyleLink(
                                 raw = input.text.toString(),
-                                onInvalid = { input.error = it },
-                                onProceed = { sheetDlg?.dismiss() },
+                                onInvalid = ::showImportError,
+                                onProceed = {
+                                    showImportError(null)
+                                    sheetDlg?.dismiss()
+                                },
                             )
                         },
                 ),

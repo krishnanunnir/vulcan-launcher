@@ -199,7 +199,8 @@ fun SettingsActivity.segmentedControl(
 ): View =
     LinearLayout(this).apply {
         background = rounded(0, 20 * dp, if (enabled) m3.outline else m3.outlineVariant)
-        setPadding(dp.roundToInt(), dp.roundToInt(), dp.roundToInt(), dp.roundToInt())
+        val inset = (2 * dp).roundToInt()
+        setPadding(inset, inset, inset, inset)
         isBaselineAligned = false
         gravity = Gravity.CENTER_VERTICAL
         val fill = tabFill()

@@ -1583,28 +1583,32 @@ private fun SettingsActivity.showNightModeSheet() {
                         )
                     },
                 )
-                addView(
-                    timelineImg,
-                    LinearLayout.LayoutParams(-1, (10 * dp).roundToInt()).apply { topMargin = (9 * dp).roundToInt() },
-                )
-                addView(
-                    LinearLayout(context).apply {
-                        tickLabels.forEachIndexed { idx, tickLbl ->
-                            addView(
-                                text(tickLbl, 10f, m3.onSurfaceVariant).apply {
-                                    gravity =
-                                        when (idx) {
-                                            0 -> Gravity.START
-                                            4 -> Gravity.END
-                                            else -> Gravity.CENTER_HORIZONTAL
-                                        }
-                                },
-                                LinearLayout.LayoutParams(0, -2, 1f),
-                            )
-                        }
-                    },
-                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = (3 * dp).roundToInt() },
-                )
+                if (mode != "system") {
+                    addView(
+                        timelineImg,
+                        LinearLayout.LayoutParams(-1, (10 * dp).roundToInt()).apply {
+                            topMargin = (9 * dp).roundToInt()
+                        },
+                    )
+                    addView(
+                        LinearLayout(context).apply {
+                            tickLabels.forEachIndexed { idx, tickLbl ->
+                                addView(
+                                    text(tickLbl, 10f, m3.onSurfaceVariant).apply {
+                                        gravity =
+                                            when (idx) {
+                                                0 -> Gravity.START
+                                                4 -> Gravity.END
+                                                else -> Gravity.CENTER_HORIZONTAL
+                                            }
+                                    },
+                                    LinearLayout.LayoutParams(0, -2, 1f),
+                                )
+                            }
+                        },
+                        LinearLayout.LayoutParams(-1, -2).apply { topMargin = (3 * dp).roundToInt() },
+                    )
+                }
             }
         root.addView(sheetPreviewStage(stageContent, wallpaper = false))
 
