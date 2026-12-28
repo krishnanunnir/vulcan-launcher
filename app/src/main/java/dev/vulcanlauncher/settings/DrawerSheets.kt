@@ -454,7 +454,7 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
                             summary =
                                 getString(R.string.drawer_grid_land_auto_info, auto.first, auto.second) +
                                     // Home is held upright: say why this tab changes nothing yet.
-                                    (if (looks.str("orientation") == "portrait")
+                                    (if (effectiveOrientation() == "portrait")
                                         "\n" + getString(R.string.drawer_grid_land_portrait)
                                     else ""),
                             checked = landAuto,

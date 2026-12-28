@@ -192,8 +192,9 @@ fun VulcanActivity.appSwitches(
                 override fun onMeasure(w: Int, h: Int) {
                     val want = (resources.displayMetrics.heightPixels * 0.62f).toInt()
                     val limit =
-                        if (MeasureSpec.getMode(h) == MeasureSpec.UNSPECIFIED) want
-                        else minOf(want, MeasureSpec.getSize(h))
+                        (if (MeasureSpec.getMode(h) == MeasureSpec.UNSPECIFIED) want
+                            else minOf(want, MeasureSpec.getSize(h)))
+                            .coerceAtLeast(0)
                     super.onMeasure(w, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.EXACTLY))
                 }
             }
@@ -228,7 +229,7 @@ fun VulcanActivity.appSwitches(
                 },
             )
             // Height caps dynamically in lv.onMeasure so rotation/resize keeps dialog buttons on screen.
-            addView(lv, LinearLayout.LayoutParams(-1, -2))
+            addView(lv, LinearLayout.LayoutParams(-1, -2, 1f))
         }
     sheet()
         .setTitle(title)

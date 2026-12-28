@@ -416,17 +416,15 @@ class SettingsActivity : VulcanActivity() {
         bars()
         // Rebuild the underlying page for the new viewport width (preserving scroll and active search query), while
         // keeping open sheets/dialogs alive and updating their width cap.
-        val activeQuery =
-            panel
-                ?.findViewWithTag<EditText>("settingsSearch")
-                ?.takeIf { it.visibility == View.VISIBLE }
-                ?.text
-                ?.toString()
+        val searchField = panel?.findViewWithTag<EditText>("settingsSearch")?.takeIf { it.visibility == View.VISIBLE }
+        val activeQuery = searchField?.text?.toString()
+        val searchFocused = searchField?.isFocused == true
         page?.let { showPage(it, scroll?.scrollY ?: 0, restoring = true, searchQuery = activeQuery) }
+        if (searchFocused) panel?.findViewWithTag<EditText>("settingsSearch")?.requestFocus()
         val maxW = minOf(resources.displayMetrics.widthPixels, (640 * dp).toInt())
         dialogs.toList().forEach { d ->
             d.window?.let { w ->
-                if (w.attributes.gravity and Gravity.BOTTOM == Gravity.BOTTOM) {
+                if ((w.attributes.gravity and Gravity.VERTICAL_GRAVITY_MASK) == Gravity.BOTTOM) {
                     w.setLayout(maxW, android.view.WindowManager.LayoutParams.WRAP_CONTENT)
                 }
             }
@@ -1288,9 +1286,10 @@ internal fun SettingsActivity.swatch(c: Choice): View? {
 
 /** [c]'s value now: the page settings are home's layout's, the rest are in [Looks]. */
 internal fun SettingsActivity.valueOf(c: Choice) =
-    when (c) {
-        PAGES_CHOICE -> home.pageLayout.pages.toString()
-        DEFAULT_PAGE_CHOICE -> home.pageLayout.defaultPage.toString()
+    when {
+        c == PAGES_CHOICE -> home.pageLayout.pages.toString()
+        c == DEFAULT_PAGE_CHOICE -> home.pageLayout.defaultPage.toString()
+        c.key == "orientation" -> effectiveOrientation()
         else -> looks[c]
     }
 
@@ -1396,14 +1395,14 @@ private fun SettingsActivity.openBackup(name: String, fileName: String) {
                     }
                     .setOnDismissListener {
                         if (!isChangingConfigurations) {
-                            pendingBackup = null
+                            if (pendingBackup?.second == fileName) pendingBackup = null
                             EntryActivity.deleteAsync(app, fileName)
                         }
                     }
                     .show()
             } else {
                 home.readForReviewAsync(uri) { picked ->
-                    if (picked != null && !isFinishing && !isDestroyed) {
+                    if (picked != null && !isFinishing && !isDestroyed && intentGen == gen) {
                         home.showImport(picked)
                         finish()
                     }

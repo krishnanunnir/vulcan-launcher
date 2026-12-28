@@ -328,7 +328,12 @@ private fun SettingsActivity.showDailyBackupsSheet() {
                             LinearLayout(context).apply {
                                 gravity = Gravity.CENTER_VERTICAL
                                 addView(
-                                    text(slotLabel.uppercase(Locale.getDefault()), 9.5f, m3.onSurfaceVariant, true),
+                                    text(
+                                        slotLabel.uppercase(resources.configuration.locales[0]),
+                                        9.5f,
+                                        m3.onSurfaceVariant,
+                                        true,
+                                    ),
                                     LinearLayout.LayoutParams(0, -2, 1f),
                                 )
                                 if (latest) {
