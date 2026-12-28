@@ -1602,7 +1602,9 @@ fun MainActivity.openFolderWindow(
             }
             if (titlePos != "top") addView(footer)
         }
-    val w = cols * cellW + 2 * (pad * dp).toInt()
+    val minPopupW = if (showTitle) (220 * dp).toInt() else cellW
+    val maxPopupW = maxOf(cellW, right - left - 2 * margin)
+    val w = (maxOf(cols * cellW, minPopupW) + 2 * (pad * dp).toInt()).coerceAtMost(maxPopupW)
     val spot =
         if (full || atBottom || anchor == null) null
         else {

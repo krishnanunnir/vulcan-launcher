@@ -52,6 +52,7 @@ import dev.vulcanlauncher.model.scheduleTime
 import dev.vulcanlauncher.model.withoutCustomIcons
 import dev.vulcanlauncher.panel
 import dev.vulcanlauncher.showPage
+import dev.vulcanlauncher.ui.contrast
 import dev.vulcanlauncher.ui.housingFace
 import dev.vulcanlauncher.ui.legend
 import dev.vulcanlauncher.ui.listItem
@@ -772,7 +773,16 @@ private fun SettingsActivity.shapeThumbDrawable(shape: String, shadow: Boolean):
         }
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = m3.signal }
         canvas.drawPath(path, fill)
-        val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        if (contrast(m3.signal, m3.well) < 1.8) {
+            val edge =
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = dp
+                    color = m3.outlineVariant
+                }
+            canvas.drawPath(path, edge)
+        }
+        val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = onColor(m3.signal) }
         canvas.drawCircle(w / 2f, h / 2f, side * 0.18f, dot)
     }
 

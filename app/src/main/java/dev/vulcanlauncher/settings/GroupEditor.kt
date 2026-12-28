@@ -1325,14 +1325,15 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
     }
     val reorder =
         Reorder(this, rows) { from, to -> saveGroups(reorderGroups(store.groups(), GroupType.FOLDER, from, to)) }
-    if (rows.size > 1 && looks.drawerOrdering().sort == dev.vulcanlauncher.model.DrawerSort.MANUAL)
-        rows.forEach { (it as LinearLayout).addView(reorder.handle(it)) }
+    val canDrag = rows.size > 1 && looks.drawerOrdering().sort == dev.vulcanlauncher.model.DrawerSort.MANUAL
+    if (canDrag) rows.forEach { (it as LinearLayout).addView(reorder.handle(it)) }
     // Two ways to add, side by side.
     fun add(icon: String, label: Int, onClick: () -> Unit) =
         text(getString(label), 14f, m3.primary, medium = true).apply {
             gravity = Gravity.CENTER_VERTICAL
             minHeight = (56 * dp).toInt()
-            setPaddingRelative((16 * dp).toInt(), 0, (8 * dp).toInt(), 0)
+            val vPad = (8 * dp).toInt()
+            setPaddingRelative((16 * dp).toInt(), vPad, (8 * dp).toInt(), vPad)
             compoundDrawablePadding = (12 * dp).toInt()
             setCompoundDrawablesRelative(
                 symbol(icon, m3.primary, 20f).apply { setBounds(0, 0, intrinsicWidth, intrinsicHeight) },
@@ -1363,7 +1364,7 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
                 getString(
                     when {
                         folders.isEmpty() -> R.string.folders_empty
-                        first -> R.string.folders_hint
+                        canDrag -> R.string.folders_hint
                         else -> R.string.folders_hint_sorted
                     },
                 ),

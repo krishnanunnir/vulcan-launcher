@@ -61,6 +61,7 @@ fun VulcanActivity.text(s: CharSequence, sp: Float, color: Int = m3.onSurface, m
         text = s
         textSize = sp
         setTextColor(color)
+        textDirection = View.TEXT_DIRECTION_LOCALE
         if (medium) typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
     }
 
@@ -518,11 +519,12 @@ class Toggle(private val a: VulcanActivity, on: Boolean) : View(a) {
         paint.style = Paint.Style.FILL
         paint.color = blend(p.surfaceHighest, p.on, pos)
         canvas.drawRoundRect(track, track.height() / 2, track.height() / 2, paint)
-        if (pos < 1f) {
+        val lowContrastOn = pos >= 1f && contrast(p.on, p.surfaceContainer) < 2.0
+        if (pos < 1f || lowContrastOn) {
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 2 * d
+            paint.strokeWidth = if (lowContrastOn) d else 2 * d
             paint.color = p.outline
-            paint.alpha = ((1 - pos) * 255).toInt()
+            paint.alpha = if (lowContrastOn) 255 else ((1 - pos) * 255).toInt()
             canvas.drawRoundRect(track, track.height() / 2, track.height() / 2, paint)
         }
         paint.style = Paint.Style.FILL

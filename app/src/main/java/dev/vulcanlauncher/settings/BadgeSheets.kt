@@ -228,7 +228,12 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
                         text(getString(posChoice.title), 14.5f, if (enabled) m3.onSurface else m3.onSurfaceVariant),
                         LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = (12 * dp).roundToInt() },
                     )
-                    addView(text(choiceName(posChoice, currentIdx), 13f, m3.onSurfaceVariant))
+                    addView(
+                        text(choiceName(posChoice, currentIdx), 13f, m3.onSurfaceVariant).apply {
+                            gravity = Gravity.END
+                            textAlignment = View.TEXT_ALIGNMENT_VIEW_END
+                        },
+                    )
                 },
             )
             val gap = (6 * dp).roundToInt()

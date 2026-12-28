@@ -853,10 +853,16 @@ private fun VulcanActivity.colorSheet(
     // screen.
     fun swatch(sc: Int, onTap: () -> Unit) =
         object : android.widget.ImageView(this) {
-                override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, w)
+                override fun onMeasure(w: Int, h: Int) {
+                    val s = minOf(MeasureSpec.getSize(w), (56 * dp).toInt())
+                    setMeasuredDimension(s, s)
+                }
             }
             .apply {
                 scaleType = android.widget.ImageView.ScaleType.CENTER
+                isFocusable = true
+                // Keep LayerDrawable as background (selection ring casts it); draw D-pad focus ring in foreground.
+                foreground = pressable(null, 999 * dp)
                 // Outer ring (shown when picked) around the swatch, inset to leave a gap.
                 background =
                     android.graphics.drawable
@@ -1008,6 +1014,7 @@ private fun VulcanActivity.colorSheet(
             addView(field.apply { minHeight = (32 * dp).toInt() }, LinearLayout.LayoutParams(-1, -2))
             addView(hexHint, LinearLayout.LayoutParams(-1, -2))
         }
+    val hexOwnRow = extraChip != null || resources.configuration.fontScale > 1.35f
     val controls =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1020,8 +1027,8 @@ private fun VulcanActivity.colorSheet(
                         it.minHeight = (32 * dp).toInt()
                         addView(it, LinearLayout.LayoutParams(-2, -2).apply { marginStart = pad / 2 })
                     }
-                    // Two chips leave the hex too little room: it gets its own row.
-                    if (extraChip == null)
+                    // Two chips or large font scale leave the hex too little room: it gets its own row.
+                    if (!hexOwnRow)
                         addView(
                             fieldBox,
                             LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = pad / 2 },
@@ -1029,7 +1036,7 @@ private fun VulcanActivity.colorSheet(
                 },
                 LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = pad / 2 },
             )
-            if (extraChip != null)
+            if (hexOwnRow)
                 addView(
                     fieldBox,
                     LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = pad / 2 },
@@ -1256,9 +1263,10 @@ fun SettingsActivity.pickTheme(c: Choice, save: (String) -> Unit) {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad / 2, pad / 2, pad / 2, pad / 2)
-            // The shared picked-card look: an ink rim, the name in bold (#4).
+            isFocusable = true
+            // The shared picked-card look: an ink rim, the name in bold (#4), pressable so TV D-pad focuses it too.
             background =
-                if (chosen) rounded(m3.raised, 18 * dp, m3.onSurface, 2f * dp)
+                if (chosen) pressable(rounded(m3.raised, 18 * dp, m3.onSurface, 2f * dp), 18 * dp)
                 else pressable(rounded(0, 18 * dp, m3.outlineVariant), 18 * dp)
             addView(picture)
             addView(

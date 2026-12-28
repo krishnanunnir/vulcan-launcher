@@ -748,6 +748,7 @@ class Drawer(private val a: MainActivity) {
             hint = a.getString(R.string.search_apps)
             textSize = if (style == DrawerStyle.GLASS || style == DrawerStyle.HOUSING) 15f else 16f
             setSingleLine()
+            ellipsize = android.text.TextUtils.TruncateAt.END
             setTextColor(barInk)
             setHintTextColor(barInk2)
             background = null

@@ -36,7 +36,9 @@ import dev.vulcanlauncher.home.REQ_DOC
 import dev.vulcanlauncher.home.REQ_RESTORE
 import dev.vulcanlauncher.home.launch
 import dev.vulcanlauncher.home.showQuickStart
+import dev.vulcanlauncher.importer.MAX_BACKUP_BYTES
 import dev.vulcanlauncher.importer.importLaunchers
+import dev.vulcanlauncher.importer.readAtMost
 import dev.vulcanlauncher.model.choiceName
 import dev.vulcanlauncher.model.choiceOf
 import dev.vulcanlauncher.panel
@@ -167,7 +169,7 @@ internal fun SettingsActivity.confirmRestoreFile(uri: Uri) {
 internal fun SettingsActivity.backupPage(list: LinearLayout) {
     val autos = store.autoBackups.filter { it.exists() }
     val (fState, fName, fSaved) = folderState()
-    val changedStyleCount = shareableStyleCount { looks[it] }
+    val changedStyleCount = shareableStyleCount({ looks[it] }, { looks.raw(it) })
 
     val dailySummary =
         if (autos.isEmpty()) getString(R.string.backup_daily_none_summary)
@@ -345,7 +347,9 @@ private fun SettingsActivity.showDailyBackupsSheet() {
                                                     setColor(m3.on)
                                                 }
                                         },
-                                        LinearLayout.LayoutParams((6 * dp).roundToInt(), (6 * dp).roundToInt()),
+                                        LinearLayout.LayoutParams((6 * dp).roundToInt(), (6 * dp).roundToInt()).apply {
+                                            marginStart = (6 * dp).roundToInt()
+                                        },
                                     )
                                 }
                             },
@@ -461,8 +465,12 @@ private fun SettingsActivity.confirmRestoreAuto(file: File, saved: String, onRes
                 return@setPositiveButton
             }
             val s = store
+            val tooLarge = getString(R.string.backup_too_large)
             dev.vulcanlauncher.home.backupIoWorker.execute {
-                val res = runCatching { s.import(file.readText(), h.repo::mainActivity) }
+                val res = runCatching {
+                    val raw = file.inputStream().use { it.readAtMost(MAX_BACKUP_BYTES, tooLarge) }.decodeToString()
+                    s.import(raw, h.repo::mainActivity)
+                }
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
                     res.onSuccess {
@@ -644,7 +652,7 @@ private fun SettingsActivity.showBackupFolderSheet() {
 
 private fun SettingsActivity.showSaveBackupSheet() {
     val layout = store.load(looks.sub)
-    val changedCount = shareableStyleCount { looks[it] }
+    val changedCount = shareableStyleCount({ looks[it] }, { looks.raw(it) })
     var sheetDlg: AlertDialog? = null
 
     val stageContent =
@@ -736,8 +744,8 @@ private fun SettingsActivity.showSaveBackupSheet() {
 // ---- Sheet 4: Style links (2-tab fixed-height sheetTabDeck) ----
 
 private fun SettingsActivity.showStyleLinksSheet() {
-    val url = styleLink { looks[it] }
-    val changedCount = shareableStyleCount { looks[it] }
+    val url = styleLink({ looks[it] }, { looks.raw(it) })
+    val changedCount = shareableStyleCount({ looks[it] }, { looks.raw(it) })
     var activeTab = 0
     var sheetDlg: AlertDialog? = null
 
@@ -754,7 +762,7 @@ private fun SettingsActivity.showStyleLinksSheet() {
             if (idx >= 0) choiceName(c, idx) else looks[c]
         } ?: ""
     val specimenLabel =
-        listOf(themeName, "${looks.int("cols")}×${looks.int("rows")}", shapeName)
+        listOf(themeName, "\u2066${looks.int("cols")}×${looks.int("rows")}\u2069", shapeName)
             .filter { it.isNotBlank() }
             .joinToString(" · ")
 
@@ -805,7 +813,10 @@ private fun SettingsActivity.showStyleLinksSheet() {
                         text(getString(R.string.backup_style_stage_note), 11f, m3.onSurfaceVariant),
                         LinearLayout.LayoutParams(0, -2, 1f),
                     )
-                    addView(text(getString(R.string.backup_style_offline), 11f, m3.onSurfaceVariant))
+                    addView(
+                        text(getString(R.string.backup_style_offline), 11f, m3.onSurfaceVariant),
+                        LinearLayout.LayoutParams(-2, -2).apply { marginStart = (10 * dp).roundToInt() },
+                    )
                 },
             )
         }

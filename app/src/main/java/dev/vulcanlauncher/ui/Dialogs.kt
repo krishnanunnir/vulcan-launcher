@@ -181,7 +181,11 @@ fun VulcanActivity.styleDialog(d: AlertDialog, sheet: Boolean = false) {
         )
         ?.apply {
             // An accent the user made unreadable here must not hide the way back (Reset, Cancel).
-            setTextColor(if (contrast(m3.primary, m3.surfaceHigh) >= 3) m3.primary else m3.onSurface)
+            val btnInk = if (contrast(m3.primary, m3.surfaceHigh) >= 3) m3.primary else m3.onSurface
+            setTextColor(btnInk)
+            // Replace platform button background so TV/D-pad focus uses our readable stroke instead of a solid white
+            // pill.
+            background = pressable(null, 20 * dp, btnInk)
             isAllCaps = false
             typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         }

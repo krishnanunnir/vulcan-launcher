@@ -101,7 +101,11 @@ fun SettingsActivity.canvasDrawable(wDp: Float, hDp: Float, drawBlock: (Canvas, 
  */
 fun SettingsActivity.scaledPreviewHeight(fraction: Float = 0.21f, minDp: Float = 76f, maxDp: Float = 184f): Int {
     val hDp = resources.displayMetrics.heightPixels / dp
-    return (hDp * fraction).coerceIn(minDp, maxDp).let { (it * dp).roundToInt() }
+    // Short landscape screens (~411 dp tall): shrink the minimum proportionally so controls stay visible above the
+    // fold.
+    val effMin = if (hDp < 520f) minOf(minDp, hDp * 0.16f) else minDp
+    val effFrac = if (hDp < 520f) minOf(fraction, 0.17f) else fraction
+    return (hDp * effFrac).coerceIn(effMin, maxDp).let { (it * dp).roundToInt() }
 }
 
 /**
@@ -199,9 +203,20 @@ fun SettingsActivity.segmentedControl(
         isBaselineAligned = false
         gravity = Gravity.CENTER_VERTICAL
         val fill = tabFill()
-        val largeFont = resources.configuration.fontScale > 1.25f
-        val segTextSp = if (largeFont && options.size >= 3) 12f else 13.5f
-        val segPadH = ((if (largeFont && options.size >= 3) 4 else 8) * dp).roundToInt()
+        val fontScale = resources.configuration.fontScale
+        val segTextSp =
+            when {
+                fontScale >= 1.75f && options.size >= 3 -> 10.5f
+                fontScale > 1.25f && options.size >= 3 -> 12f
+                else -> 13.5f
+            }
+        val segPadH =
+            ((when {
+                    fontScale >= 1.75f && options.size >= 3 -> 3
+                    fontScale > 1.25f && options.size >= 3 -> 4
+                    else -> 8
+                }) * dp)
+                .roundToInt()
         options.forEachIndexed { i, label ->
             val selected = i == chosen
             addView(

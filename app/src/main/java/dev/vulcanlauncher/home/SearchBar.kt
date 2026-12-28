@@ -91,26 +91,36 @@ fun MainActivity.searchPill(height: Float, palette: Palette = m3): LinearLayout 
             housing(this, radius, color)
             elevation = 6 * dp
         }
-        background = pressable(background, radius, ink)
         // The logo and the buttons at the end, as Nova's search bar (searchIcons, T1-10).
         val (logo, buttons) = searchIconsOf(looks.str("searchIcons"))
-        setPaddingRelative((18 * dp).toInt(), 0, ((if (buttons.isEmpty()) 18 else 6) * dp).toInt(), 0)
-        when (logo) {
-            "search" -> symbol("search", ink, 22f)
-            "vulcan" -> VulcanMark(ink, (26 * dp).toInt(), (18 * dp).toInt())
-            else -> null
-        }?.let { mark ->
-            addView(
-                ImageView(context).apply { setImageDrawable(mark) },
-                LinearLayout.LayoutParams(-2, -2).apply { marginEnd = (14 * dp).toInt() },
-            )
-        }
+        setPaddingRelative(0, 0, ((if (buttons.isEmpty()) 0 else 6) * dp).toInt(), 0)
+        // Keeping the search tap target as a sibling of the trailing buttons lets D-pad Left/Right move between them.
         addView(
-            text(getString(R.string.search), 15f, ink2).apply {
-                setSingleLine()
-                ellipsize = android.text.TextUtils.TruncateAt.END
+            LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPaddingRelative((18 * dp).toInt(), 0, ((if (buttons.isEmpty()) 18 else 8) * dp).toInt(), 0)
+                background = pressable(null, radius, ink)
+                isFocusable = true
+                when (logo) {
+                    "search" -> symbol("search", ink, 22f)
+                    "vulcan" -> VulcanMark(ink, (26 * dp).toInt(), (18 * dp).toInt())
+                    else -> null
+                }?.let { mark ->
+                    addView(
+                        ImageView(context).apply { setImageDrawable(mark) },
+                        LinearLayout.LayoutParams(-2, -2).apply { marginEnd = (14 * dp).toInt() },
+                    )
+                }
+                addView(
+                    text(getString(R.string.search), 15f, ink2).apply {
+                        setSingleLine()
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    },
+                    LinearLayout.LayoutParams(0, -2, 1f),
+                )
+                setOnClickListener { homeMenus.perform("search") }
             },
-            LinearLayout.LayoutParams(0, -2, 1f),
+            LinearLayout.LayoutParams(0, -1, 1f),
         )
         val wellColor =
             when {
@@ -123,14 +133,14 @@ fun MainActivity.searchPill(height: Float, palette: Palette = m3): LinearLayout 
                 setImageDrawable(symbol(ACTION_SYMBOLS[b] ?: "bolt", ink, 20f))
                 contentDescription = actionName(b)
                 scaleType = ImageView.ScaleType.CENTER
+                isFocusable = true
                 background = pressable(well(minOf(radius, key / 2), wellColor), minOf(radius, key / 2), ink)
                 setOnClickListener { homeMenus.perform(b) }
             },
             LinearLayout.LayoutParams(key.toInt(), key.toInt()).apply {
-                marginStart = ((if (i > 0) 6 else 8) * dp).toInt()
+                marginStart = ((if (i > 0) 6 else 4) * dp).toInt()
             },
         )
-        setOnClickListener { homeMenus.perform("search") }
     }
 }
 

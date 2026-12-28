@@ -934,7 +934,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
         }
 
     private fun keyParams(gap: Float = 0f, h: Float = 56f) =
-        LinearLayout.LayoutParams(-1, px(h)).apply { topMargin = px(gap) }
+        LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(gap) }
 
     private fun title(s: String, sp: Float) =
         TextView(a).apply {
@@ -964,6 +964,8 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
             setTextColor(ink)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             gravity = Gravity.CENTER
+            minHeight = px(56f)
+            setPadding(px(20f), px(12f), px(20f), px(12f))
             isFocusable = true
             val shape =
                 GradientDrawable().apply {

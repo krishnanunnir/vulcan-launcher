@@ -338,7 +338,7 @@
     <string name="group_look">Aspetto</string>
     <string name="group_night">Modalità notturna</string>
     <string name="group_badges">Badge di notifica</string>
-    <string name="group_gestures">Gestures e input</string>
+    <string name="group_gestures">Gesti e input</string>
     <string name="group_now">Pagina Now</string>
     <string name="action_jump_to_page">Vai alla pagina %1$d</string>
     <string name="action_open_app">Apri %1$s</string>
@@ -378,7 +378,7 @@
     <string name="sec_animation">Animazione</string>
     <string name="sec_popups">Menu e popup</string>
     <string name="sec_buttons">Azioni dei pulsanti</string>
-    <string name="sec_gestures">Gestures</string>
+    <string name="sec_gestures">Gesti</string>
     <string name="panel_launcher">Launcher</string>
     <string name="hidden_apps">App nascoste</string>
     <string name="hidden_apps_info">Nascondi le app nel drawer</string>
@@ -758,7 +758,7 @@
     <string name="perm_notifications">Accesso alle notifiche</string>
     <string name="perm_notifications_info">Badge e notifiche nel menu che si apre con una pressione prolungata</string>
     <string name="perm_accessibility">Servizio di accessibilità</string>
-    <string name="perm_accessibility_info">Blocco schermo, app recenti e menu di accensione tramite gestures</string>
+    <string name="perm_accessibility_info">Blocco schermo, app recenti e menu di accensione tramite gesti</string>
     <string name="perm_default">App Home predefinita</string>
     <string name="perm_default_info">Necessaria per le scorciatoie delle app</string>
     <string name="perm_allowed">Consentita</string>
@@ -801,7 +801,7 @@
     <string name="review_newer">Questo backup proviene da una versione di %1$s più recente di quella supportata da Vulcan. Controlla l’anteprima prima di importarlo.</string>
     <string name="review_row_renamed">App rinominate</string>
     <plurals name="review_tabs"><item quantity="one">%1$d scheda</item><item quantity="other">%1$d schede</item></plurals>
-    <plurals name="review_gestures"><item quantity="one">%1$d gesture</item><item quantity="other">%1$d gestures</item></plurals>
+    <plurals name="review_gestures"><item quantity="one">%1$d gesto</item><item quantity="other">%1$d gesti</item></plurals>
     <string name="review_comes_over">Viene trasferito</string>
     <string name="review_stays_behind">Resta dov’è</string>
     <string name="review_row_home">Schermata Home</string>

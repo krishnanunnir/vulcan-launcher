@@ -133,7 +133,10 @@ fun SettingsActivity.homeGridPaddingRow(): View {
     val (curPx, curPt, curPb) = paddingOf(looks[padChoice])
 
     val summary = buildString {
+        // LTR isolate prevents BiDi reversal ("5 × 6" -> "6 × 5") in Arabic/Hebrew locales.
+        append("\u2066")
         append(getString(R.string.review_grid, curCols, curRows))
+        append("\u2069")
         if (curPx != 0 || curPt != 0 || curPb != 0) {
             val padText =
                 if (curPt == curPb) getString(R.string.padding_value, curPx, curPt)
@@ -429,7 +432,8 @@ private class GridPaddingPreview(
 
     override fun onDraw(canvas: Canvas) {
         val m3 = a.m3
-        val s = phoneW / screenW
+        // Scale against the portrait phone frame height so landscape screens don't collapse s by half.
+        val s = phoneH / maxOf(screenW, screenH)
         val edge = 1.5f * dp
         val corner = 16 * dp
         val pl = side
@@ -454,7 +458,8 @@ private class GridPaddingPreview(
 
         val bar = 56 * s
         val dockSearch = dock && (search == "dockAbove" || search == "dockBelow")
-        val top = pt + 28 * s + (if (search == "top") bar else 0f)
+        // Stay below the drawn status bar / camera punch-hole even on narrow covers and short landscape frames.
+        val top = maxOf(pt + 28 * s, sy + 5 * dp) + (if (search == "top") bar else 0f)
         val dockTop = pb - (if (dock) 112 else 28) * s - (if (dockSearch) bar else 0f)
         val bottom = dockTop - (if (search == "bottom") bar else 0f)
         val il = pl + x * s
@@ -1061,9 +1066,10 @@ fun SettingsActivity.homeSearchBarRow(): View {
                         p.color = withAlpha(ink, 0x24)
                         canvas.drawRoundRect(rect, rad, rad, p)
 
-                        // The logo: a loupe, Vulcan's sun over its horizon, or nothing.
+                        // The logo: a loupe, Vulcan's sun over its horizon, or nothing (mirrored in RTL).
+                        val rtlPreview = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
                         val cy = by + barH / 2f
-                        val lx = padX + 14 * dp
+                        val lx = if (rtlPreview) w - padX - 14 * dp else padX + 14 * dp
                         p.color = ink
                         p.strokeWidth = 1.6f * dp
                         when (logo) {
@@ -1085,18 +1091,20 @@ fun SettingsActivity.homeSearchBarRow(): View {
 
                         // Search hint text
                         txt.color = ink2
-                        canvas.drawText(
-                            getString(R.string.search),
-                            padX + (if (logo == "none") 12 else 28) * dp,
-                            cy - (txt.ascent() + txt.descent()) / 2f,
-                            txt,
-                        )
+                        val searchLabel = getString(R.string.search)
+                        val textX =
+                            if (rtlPreview)
+                                w - padX - (if (logo == "none") 12 else 28) * dp - txt.measureText(searchLabel)
+                            else padX + (if (logo == "none") 12 else 28) * dp
+                        canvas.drawText(searchLabel, textX, cy - (txt.ascent() + txt.descent()) / 2f, txt)
 
                         // The buttons at the trailing edge, in their order.
                         buttons.forEachIndexed { i, b ->
                             p.style = Paint.Style.FILL
                             p.color = withAlpha(ink, 0x1A)
-                            val mx = w - padX - 14 * dp - (buttons.size - 1 - i) * 21 * dp
+                            val mx =
+                                if (rtlPreview) padX + 14 * dp + (buttons.size - 1 - i) * 21 * dp
+                                else w - padX - 14 * dp - (buttons.size - 1 - i) * 21 * dp
                             canvas.drawCircle(mx, cy, 9 * dp, p)
                             val g = (5.5f * dp).toInt()
                             symbol(ACTION_SYMBOLS[b] ?: "bolt", ink, 11f).apply {

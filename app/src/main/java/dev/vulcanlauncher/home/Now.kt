@@ -334,7 +334,7 @@ private fun MainActivity.buildNow(): NowPanel {
     val list =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad, pad, insets.bottom + pad)
+            setPadding(pad, pad, pad, pad)
         }
     // M3 filled cards on a translucent surface.
     /**
@@ -1145,10 +1145,10 @@ private fun MainActivity.buildNow(): NowPanel {
         this.widgetBindings.addAll(widgetBindings)
         setBackgroundColor(nowBg)
         isClickable = true
-        // Clipped below the status bar, so the big clock doesn't scroll up under its icons.
+        // Clipped below the status bar and above the nav bar so cards/buttons never slip behind system bars.
         val scroller =
             ScrollView(context).apply {
-                setPadding(0, insets.top, 0, 0)
+                setPadding(insets.left, insets.top, insets.right, insets.bottom)
                 addView(list)
             }
         scrollView = scroller

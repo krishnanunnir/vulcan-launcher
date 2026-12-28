@@ -408,6 +408,8 @@ class HomeChrome(private val a: MainActivity) {
             a.dockBox.syncSemBlurAlpha(alpha)
         }
         if (a.indicator.alpha != alpha) a.indicator.alpha = alpha
+        a.homeSearchBar?.let { if (it.alpha != alpha) it.alpha = alpha }
+        a.homeArrowStrip?.let { if (it.alpha != alpha) it.alpha = alpha }
     }
 
     private fun resetStrayTransforms(v: View) {

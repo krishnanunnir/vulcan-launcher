@@ -331,6 +331,14 @@ class MainActivity : VulcanActivity() {
     lateinit var indicator: Indicator
         private set
 
+    /** Search bar sitting directly in pagesBox (top/bottom or landscape dock search), faded with chrome in overview. */
+    var homeSearchBar: View? = null
+        private set
+
+    /** Optional swipe-up arrow strip above the dock, faded with chrome in overview. */
+    var homeArrowStrip: View? = null
+        private set
+
     /** Where a tap or double tap is home's (not an item's): the pages, the dock and the strips between them. */
     var homeTaps = listOf<View>()
         private set
@@ -1022,7 +1030,9 @@ class MainActivity : VulcanActivity() {
             }
         val search = looks.str("searchBar")
         buildDock(gesture, search)
-        val (pagesBox, arrowStrip) = buildPagesBox(search, dockLabelDp())
+        val (pagesBox, arrowStrip, pagesSearch) = buildPagesBox(search, dockLabelDp())
+        homeArrowStrip = arrowStrip
+        homeSearchBar = pagesSearch
         homeTaps = listOfNotNull(workspace, dock, indicator, arrowStrip)
         content =
             if (!landscape) pagesBox

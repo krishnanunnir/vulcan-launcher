@@ -76,7 +76,7 @@
     <string name="set_hideClock">Verberg de statusbalkklok</string>
     <string name="set_hideClock_info">Op het startscherm. Vereist een eenmalige toestemming gegeven vanaf een computer</string>
     <string name="set_statusBar">Meldingsbalk</string>
-    <string name="statusBar_show">Show</string>
+    <string name="statusBar_show">Tonen</string>
     <string name="statusBar_hide">Verbergen</string>
     <string name="statusBar_solid">Effen</string>
     <string name="statusBar_shadow">Schaduw</string>
@@ -325,7 +325,7 @@
     <string name="preview_grid3">Raster 3×3</string>
     <string name="preview_stack">Stapel</string>
     <string name="preview_line">Lijn</string>
-    <string name="preview_fan">Fan</string>
+    <string name="preview_fan">Waaier</string>
     <string name="preview_radial">Radiaal</string>
     <string name="folderbg_none">Geen</string>
     <string name="folderbg_circle">Cirkel</string>
@@ -339,13 +339,13 @@
     <string name="shape_circle">Ronde</string>
     <string name="shape_square">Vierkant</string>
     <string name="shape_rounded">Afgerond vierkant</string>
-    <string name="shape_squircle">Eekhoorn</string>
+    <string name="shape_squircle">Squircle</string>
     <string name="shape_teardrop">Traan</string>
     <string name="shape_pebble">Kiezelsteen</string>
     <string name="shape_flower">Bloem</string>
-    <string name="shape_vessel">Schip</string>
+    <string name="shape_vessel">Vaas</string>
     <string name="shape_tapered">Taps toelopend</string>
-    <string name="shape_crop">Gewas</string>
+    <string name="shape_crop">Bijsnijden</string>
     <string name="shape_pentagon">Pentagon</string>
     <string name="shape_hexagon">Zeshoek</string>
     <string name="shape_heptagon">Zevenhoek</string>
@@ -779,7 +779,7 @@
     <string name="page_of">Pagina %1$d van %2$d</string>
     <string name="not_launcher_backup">Geen back-up van %1$s</string>
     <!-- The last two of a list: "Lawnchair or Octopi". -->
-    <string name="list_or">%1$s van %2$s</string>
+    <string name="list_or">%1$s of %2$s</string>
     <string name="not_vulcan_backup">Geen Vulcan-back-up</string>
     <string name="backup_empty">Het bestand is leeg. Het is mogelijk dat de back-up nog niet is opgeslagen.</string>
     <string name="backup_other_launcher">Een back-up van een andere launcher: gebruik Importeren hieronder.</string>
@@ -981,7 +981,7 @@
     <string name="review_labels_dock">Dock: %1$s</string>
     <string name="review_no_room">Er is geen ruimte op het startscherm</string>
     <string name="review_wallpaper">Vulcan behoudt de systeemachtergrond</string>
-    <string name="review_damaged">Part of this backup is damaged, so some of it stays behind. Check the preview before you import.</string>
+    <string name="review_damaged">Een deel van deze back-up is beschadigd en wordt overgeslagen. Controleer het voorbeeld voordat je importeert.</string>
     <plurals name="review_tabs"><item quantity="one">Tabblad %1$d</item><item quantity="other">%1$d tabbladen</item></plurals>
     <plurals name="review_gestures"><item quantity="one">%1$d gebaar</item><item quantity="other">%1$d gebaren</item></plurals>
     <string name="review_comes_over">Wordt overgenomen</string>
@@ -1016,7 +1016,7 @@
     <string name="group_drawer_folders">Mappen in de lade</string>
     <string name="set_tabBar">Tabbladbalk</string>
     <string name="tab_bar_scroll">Rol</string>
-    <string name="tab_bar_wrap">Wrap</string>
+    <string name="tab_bar_wrap">Regels</string>
     <string name="names_and_more">%1$s en %2$d meer</string>
     <string name="tabs_in_bar">In de tabbladbalk</string>
     <string name="tabs_hint">Tik op een tabblad om de naam ervan te wijzigen of de kleur ervan te wijzigen. Sleep er één om deze te verplaatsen; schuif het naar links om het te verwijderen.</string>
@@ -1118,9 +1118,9 @@
     <string name="status_bar_solid_info">Toont de status- en navigatiebalken in plaats van de achtergrond</string>
     <string name="status_bar_shadow_toggle">Shadowranden</string>
     <string name="status_bar_shadow_info">Maakt de boven- en onderkant van het startscherm donkerder, zodat de iconen voor status en navigatie goed zichtbaar zijn op een lichte achtergrond</string>
-    <string name="status_bar_shadow_auto">Tonen met shaduw · Automatische kleur</string>
-    <string name="status_bar_shadow_light">Tonen met shaduw · Lichte iconen</string>
-    <string name="status_bar_shadow_dark">Tonen met shaduw · Donkere iconen</string>
+    <string name="status_bar_shadow_auto">Tonen met schaduw · Automatische kleur</string>
+    <string name="status_bar_shadow_light">Tonen met schaduw · Lichte iconen</string>
+    <string name="status_bar_shadow_dark">Tonen met schaduw · Donkere iconen</string>
     <string name="sheet_dock_icons">Iconen &amp; afstanden</string>
     <string name="dock_off_unused">Niet gebruikt als dock is uitgeschakeld</string>
     <plurals name="dock_icons_summary">
@@ -1213,10 +1213,10 @@
         <item quantity="one">Undo %d custom icon?</item>
         <item quantity="other">Undo %d custom icons?</item>
     </plurals>
-    <string name="reset_icons_body">Each one goes back to your icon pack\'s icon, or the app\'s own. Names and other edits stay.</string>
-    <string name="reset_icons_ok">Undo icons</string>
+    <string name="reset_icons_body">Elk icoon keert terug naar het icoon van je iconenpakket of het eigen icoon van de app. Namen en andere aanpassingen blijven behouden.</string>
+    <string name="reset_icons_ok">Iconen herstellen</string>
     <string name="tab_icon_shape">Vorm</string>
-    <string name="tab_icon_legacy_shadow">Erfenis &amp; schaduw</string>
+    <string name="tab_icon_legacy_shadow">Verouderd &amp; schaduw</string>
     <string name="iconPack_system_info">Ingebouwde iconen</string>
     <string name="iconPack_themed">Systeemthema</string>
     <string name="iconPack_themed_info">Achtergrond monochrome iconen (Android 13+)</string>
@@ -1263,8 +1263,8 @@
     <string name="search_engine_unused">Schakel zoeken op internet in om een ​​engine te kiezen</string>
     <string name="now_page_on_info">Veeg vanaf de eerste pagina naar rechts of wijs een gebaar toe</string>
     <string name="now_cards_unused">Schakel de Nu-pagina in om kaarten te kiezen</string>
-    <string name="sec_swipes">Veegt</string>
-    <string name="sec_taps">Kranen</string>
+    <string name="sec_swipes">Veegbewegingen</string>
+    <string name="sec_taps">Tikken</string>
     <string name="sec_pinch_rotate">Knijpen en draaien</string>
     <string name="sec_preview">Voorbeeld</string>
     <string name="home_first_title">Standaardpagina eerst</string>

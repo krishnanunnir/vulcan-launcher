@@ -222,8 +222,8 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
 
     val summary = buildList {
         if (!icons) {
-            add("$currentCols × $currentRows")
-            currentLand?.let { (c, r) -> add("${getString(R.string.drawer_grid_landscape)} $c × $r") }
+            add("\u2066$currentCols × $currentRows\u2069")
+            currentLand?.let { (c, r) -> add("${getString(R.string.drawer_grid_landscape)} \u2066$c × $r\u2069") }
             return@buildList
         }
         add("$currentIconSize dp")

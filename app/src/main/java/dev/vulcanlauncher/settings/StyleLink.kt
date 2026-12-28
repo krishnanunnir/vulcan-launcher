@@ -20,7 +20,11 @@ import dev.vulcanlauncher.model.choiceValueName
 import dev.vulcanlauncher.model.isSchedule
 import dev.vulcanlauncher.model.normalizeSettingValue
 import dev.vulcanlauncher.model.scheduleName
+import dev.vulcanlauncher.model.searchIconsOf
 import dev.vulcanlauncher.model.takesAlpha
+import dev.vulcanlauncher.ui.COLOR_ROLES
+import dev.vulcanlauncher.ui.SURFACE_ROLES
+import dev.vulcanlauncher.ui.colorKey
 import dev.vulcanlauncher.ui.field
 import dev.vulcanlauncher.ui.text
 import java.util.Base64
@@ -30,18 +34,37 @@ import org.json.JSONTokener
 private const val DESIGNER = "https://vulcanlauncher.dev/design/"
 private const val MAX_PAYLOAD = 8192
 private val styleUrl = Regex("https://vulcanlauncher\\.dev/design/?#s=([A-Za-z0-9_-]+)")
+private val hexColor = Regex("#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})")
 
-/** Counts how many portable settings differ from their defaults and would be encoded in [styleLink]. */
-fun shareableStyleCount(value: (Choice) -> String): Int = LOOKS.count { choice ->
-    value(choice).let { v -> v != choice.default && choice.shareable(v) }
+/** All Day (`c_*`) and Night (`cn_*`) custom palette role keys carried in Style Links. */
+private val CUSTOM_COLOR_KEYS: List<Triple<String, Int, Boolean>> =
+    (COLOR_ROLES + SURFACE_ROLES).flatMap { (role, title) ->
+        listOf(Triple(colorKey(role, false), title, false), Triple(colorKey(role, true), title, true))
+    }
+
+private val CUSTOM_COLOR_BY_KEY: Map<String, Pair<Int, Boolean>> = CUSTOM_COLOR_KEYS.associate { (k, title, dark) ->
+    k to (title to dark)
 }
 
+/** Counts how many portable settings differ from their defaults and would be encoded in [styleLink]. */
+fun shareableStyleCount(value: (Choice) -> String): Int = shareableStyleCount(value) { null }
+
+fun shareableStyleCount(value: (Choice) -> String, customColor: (String) -> String?): Int =
+    LOOKS.count { choice -> value(choice).let { v -> v != choice.default && choice.shareable(v) } } +
+        CUSTOM_COLOR_KEYS.count { (k, _, _) -> customColor(k)?.let { hexColor.matches(it) } == true }
+
 /** A Designer #s link holds a UTF-8 JSON object encoded as unpadded URL-safe Base64. */
-fun styleLink(value: (Choice) -> String): String {
+fun styleLink(value: (Choice) -> String): String = styleLink(value) { null }
+
+fun styleLink(value: (Choice) -> String, customColor: (String) -> String?): String {
     val settings = JSONObject()
     for (choice in LOOKS) {
         val v = value(choice)
         if (v != choice.default && choice.shareable(v)) settings.put(choice.key, v)
+    }
+    for ((k, _, _) in CUSTOM_COLOR_KEYS) {
+        val v = customColor(k)
+        if (v != null && hexColor.matches(v)) settings.put(k, v)
     }
     return DESIGNER + "#s=" + Base64.getUrlEncoder().withoutPadding().encodeToString(settings.toString().toByteArray())
 }
@@ -88,6 +111,10 @@ fun readStyleLink(text: String): Map<String, String>? {
                 )
             if (choice.shareable(value)) put(choice.key, value)
         }
+        for ((k, _, _) in CUSTOM_COLOR_KEYS) {
+            val raw = (settings.opt(k) as? String)?.trim() ?: continue
+            if (hexColor.matches(raw)) put(k, raw)
+        }
     }
 }
 
@@ -104,7 +131,7 @@ internal fun SettingsActivity.sendStyleLink(url: String) {
 }
 
 fun SettingsActivity.shareStyle() {
-    val url = styleLink { looks[it] }
+    val url = styleLink({ looks[it] }, { looks.raw(it) })
     dialog()
         .setTitle(R.string.share_style_link)
         .setMessage(R.string.share_style_message)
@@ -131,7 +158,8 @@ internal fun SettingsActivity.reviewStyleLink(
     }
     onProceed()
     val changes = settings.filter { (key, value) ->
-        !looks.str(key).equals(value, ignoreCase = value.startsWith("#"))
+        val cur = if (key in CUSTOM_COLOR_BY_KEY) looks.raw(key).orEmpty() else looks.str(key)
+        !cur.equals(value, ignoreCase = value.startsWith("#"))
     }
     if (changes.isEmpty()) {
         toast(R.string.apply_style_no_changes)
@@ -144,11 +172,32 @@ internal fun SettingsActivity.reviewStyleLink(
             resources.getQuantityString(R.plurals.apply_style_confirm, changes.size, changes.size) +
                 "\n\n" +
                 changes.entries.joinToString("\n") { (k, v) ->
+                    CUSTOM_COLOR_BY_KEY[k]?.let { (roleTitle, dark) ->
+                        val mode = getString(if (dark) R.string.night_dark_label else R.string.night_day_label)
+                        return@joinToString "${getString(roleTitle)} ($mode): $v"
+                    }
                     LOOKS.first { it.key == k }
                         .let { c ->
                             val shown =
-                                if (c.action) actionName(v, home.repo::appLabel)
-                                else if (c.isSchedule) scheduleName(v) ?: v else choiceValueName(c, v)
+                                when {
+                                    c.key == "searchIcons" -> {
+                                        val (logo, buttons) = searchIconsOf(v)
+                                        val logoName =
+                                            when (logo) {
+                                                "search" -> getString(R.string.search_logo_search)
+                                                "vulcan" -> getString(R.string.app_name)
+                                                else -> getString(R.string.none)
+                                            }
+                                        val parts = buildList {
+                                            add(logoName)
+                                            buttons.forEach { add(actionName(it, home.repo::appLabel)) }
+                                        }
+                                        parts.joinToString(" · ")
+                                    }
+                                    c.action -> actionName(v, home.repo::appLabel)
+                                    c.isSchedule -> scheduleName(v) ?: v
+                                    else -> choiceValueName(c, v)
+                                }
                             "${getString(c.title)}: $shown"
                         }
                 },

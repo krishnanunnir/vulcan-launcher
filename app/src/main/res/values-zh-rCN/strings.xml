@@ -89,7 +89,7 @@
     <string name="set_dockColor">背景颜色</string>
     <string name="set_dockAlpha">背景不透明度</string>
     <string name="set_dockBehindNav">延伸至导航栏区域</string>
-    <string name="set_swipeIndicator">程序坞上方的上滑箭头</string>
+    <string name="set_swipeIndicator">底栏上方的上滑箭头</string>
     <string name="set_dockShadow">背景阴影</string>
     <string name="set_dockOverlay">悬浮显示</string>
     <string name="set_dockOverlay_info">主屏幕网格延伸至底栏下方</string>

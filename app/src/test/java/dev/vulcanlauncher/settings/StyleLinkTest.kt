@@ -70,6 +70,22 @@ class StyleLinkTest {
     }
 
     @Test
+    fun customDayAndNightColorsRoundTripThroughStyleLinks() {
+        val custom = mapOf("c_accent" to "#2266EE", "cn_accent" to "#12AB34", "cn_surface" to "#0D1B2A")
+        assertEquals(3, shareableStyleCount({ it.default }, custom::get))
+        val url = styleLink({ if (it.key == "accent") "amoled" else it.default }, custom::get)
+        assertEquals(
+            mapOf("accent" to "amoled", "c_accent" to "#2266EE", "cn_accent" to "#12AB34", "cn_surface" to "#0D1B2A"),
+            readStyleLink(url),
+        )
+        // Malformed custom color hex values and unknown keys are ignored.
+        assertEquals(
+            mapOf("c_accent" to "#2266EE"),
+            readStyleLink(link("""{"c_accent":"#2266EE","cn_accent":"#ZZZ","c_unknown":"#112233"}""")),
+        )
+    }
+
+    @Test
     fun rejectsWrongSitesAndMalformedPayloads() {
         val valid = link("""{"labels":"off"}""")
         for (url in
