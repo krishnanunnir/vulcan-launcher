@@ -147,6 +147,10 @@ class SearchTest {
         assertNull(calc("42")) // a number alone isn't a sum
         assertNull(calc("2048 game"))
         assertNull(calc("1/0"))
+        assertNull(calc("tan(90)"))
+        assertNull(calc("tan(270)"))
+        assertNull(calc("tan(-90)"))
+        assertEquals(1.0, calc("tan(45)")!!, 1e-9)
         assertNull(calc("1+"))
         assertNull(calc("+"))
         assertEquals("0.3333333333", calcText(1 / 3.0))

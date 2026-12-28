@@ -926,7 +926,9 @@ internal fun SettingsActivity.lookIconShapeRow(): View {
         val shortReshape =
             if (reshape == "unthemed") getString(R.string.reshape_unthemed_short)
             else lookChoiceLabel(reshapeChoice, reshape)
-        parts += getString(R.string.shape_summary_reshape, shortReshape.lowercase(Locale.getDefault()))
+        val formatted =
+            if (Locale.getDefault().language == "de") shortReshape else shortReshape.lowercase(Locale.getDefault())
+        parts += getString(R.string.shape_summary_reshape, formatted)
     }
     if (normalize) parts += getString(R.string.shape_summary_normalized)
     if (shadow) parts += getString(R.string.shape_summary_shadow)

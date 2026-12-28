@@ -161,6 +161,9 @@ fun MainActivity.showImport(picked: ImportedBackup) {
 }
 
 private fun MainActivity.addWelcome(v: WelcomeView) {
+    content.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+    content.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+    content.clearFocus()
     root.addView(v, FrameLayout.LayoutParams(-1, -1))
     // HomeRoot's inset listener consumes insets for home's own parts; push the current bars straight into WelcomeView.
     v.applyInsets(insets.top, insets.bottom)
@@ -337,6 +340,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
         cancelPending()
         areaAnim?.cancel()
         areaAnim = null
+        if (a.viewsReady && !a.welcoming) a.content.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         super.onDetachedFromWindow()
     }
 
@@ -363,10 +367,14 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
         tag = WELCOME
         setBackgroundColor(CHARCOAL)
         isClickable = true // nothing reaches home under it
+        stage.clipChildren = false
+        stage.clipToPadding = false
         addView(sun, LayoutParams(sunSize, sunSize, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         addView(
             LinearLayout(a).apply {
                 orientation = LinearLayout.VERTICAL
+                clipChildren = false
+                clipToPadding = false
                 addView(sunArea, LinearLayout.LayoutParams(-1, 0))
                 addView(stage, LinearLayout.LayoutParams(-1, 0, 1f))
             },
@@ -379,6 +387,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
         }
         val first = build(steps[at])
         stage.addView(first)
+        focusPrimary(first)
         // The hello waits for the sunrise; a later step (a restart midway, the import's rebuild) eases in.
         if (ValueAnimator.areAnimatorsEnabled()) {
             hide(first)
@@ -397,8 +406,23 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
         if (height == 0) return
         val hello = steps[at] == "hello"
         val review = steps[at] == "review" || steps[at] == "widgets"
-        val target = topInset + (height * if (hello) 0.47f else if (review) 0.1f else 0.25f).roundToInt()
-        val scale = if (hello) 1f else if (review) 0.26f else 0.4f
+        val style = steps[at] == "style"
+        val compactStyle = style && height < px(760f)
+        val frac =
+            when {
+                hello -> 0.47f
+                review || compactStyle -> 0.11f
+                style -> 0.18f
+                else -> 0.25f
+            }
+        val target = topInset + (height * frac).roundToInt()
+        val scale =
+            when {
+                hello -> 1f
+                review || compactStyle -> 0.26f
+                style -> 0.34f
+                else -> 0.4f
+            }
         areaAnim?.cancel()
         fun set(v: Int) {
             area = v
@@ -548,6 +572,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
         LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
+            val compact = resources.displayMetrics.heightPixels < px(640f)
             // The picks scroll on a short screen (landscape, Large display size); Continue stays put.
             addView(
                 ScrollView(a).apply {
@@ -559,28 +584,28 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                         LinearLayout(a).apply {
                             orientation = LinearLayout.VERTICAL
                             gravity = Gravity.CENTER_HORIZONTAL
-                            addView(title(a.getString(R.string.quick_start_title), 32f))
+                            addView(title(a.getString(R.string.quick_start_title), if (compact) 26f else 32f))
                             addView(
                                 body(a.getString(R.string.quick_start_body)),
-                                LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(16f) },
+                                LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(if (compact) 6f else 16f) },
                             )
                             addView(View(a), LinearLayout.LayoutParams(1, 0, 1f))
                             for (q in QUICK_PICKS) addView(
-                                pickRow(q),
-                                LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(14f) },
+                                pickRow(q, compact),
+                                LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(if (compact) 8f else 14f) },
                             )
-                            addView(View(a), LinearLayout.LayoutParams(1, px(12f), 1f))
+                            addView(View(a), LinearLayout.LayoutParams(1, px(8f), 1f))
                         },
                         FrameLayout.LayoutParams(-1, -2),
                     )
                 },
                 LinearLayout.LayoutParams(-1, 0, 1f),
             )
-            addView(primary(R.string.widgets_continue) { applyPicks() }, keyParams())
+            addView(primary(R.string.widgets_continue) { applyPicks() }, keyParams(gap = 12f))
         }
 
     /** A pick's legend in small tracked capitals, then a tile per value, the chosen one outlined in warm white. */
-    private fun pickRow(q: QuickPick) =
+    private fun pickRow(q: QuickPick, compact: Boolean = false) =
         LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
             picks.getOrPut(q.key) { a.looks.str(q.key) }
@@ -592,7 +617,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                     setTextColor(QUIET)
                     typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 },
-                LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = px(6f) },
+                LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = px(if (compact) 4f else 6f) },
             )
             val row = LinearLayout(a)
             fun mark() =
@@ -600,11 +625,15 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                     val on = picks[q.key] == value
                     row.getChildAt(i).apply {
                         radioAccessibility(on)
+                        val focused = isFocused
                         background =
                             GradientDrawable().apply {
                                 cornerRadius = 14 * dp
-                                if (on) setColor(0x14FFFFFF)
-                                setStroke(px(if (on) 2f else 1f), if (on) WARM_WHITE else EDGE)
+                                if (on || focused) setColor(if (focused) 0x24FFFFFF else 0x14FFFFFF)
+                                setStroke(
+                                    px(if (on || focused) 2f else 1f),
+                                    if (focused) SIGNAL else if (on) WARM_WHITE else EDGE,
+                                )
                             }
                     }
                 }
@@ -613,21 +642,26 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                     LinearLayout(a).apply {
                         orientation = LinearLayout.VERTICAL
                         gravity = Gravity.CENTER
-                        // At least 76dp, taller when a large font wraps a name onto a second line.
-                        minimumHeight = px(76f)
-                        setPadding(px(4f), px(8f), px(4f), px(8f))
-                        addView(mini(q.key, value), LinearLayout.LayoutParams(px(44f), px(28f)))
+                        isFocusable = true
+                        // At least 76dp (60dp on short landscape/TV screens), taller when a large font wraps a name.
+                        minimumHeight = px(if (compact) 60f else 76f)
+                        setPadding(px(4f), px(if (compact) 6f else 8f), px(4f), px(if (compact) 6f else 8f))
+                        addView(
+                            mini(q.key, value),
+                            LinearLayout.LayoutParams(px(if (compact) 38f else 44f), px(if (compact) 24f else 28f)),
+                        )
                         addView(
                             TextView(a).apply {
                                 text = a.getString(q.names[i])
-                                textSize = 13f
+                                textSize = if (compact) 12f else 13f
                                 gravity = Gravity.CENTER
                                 maxLines = 2
                                 ellipsize = android.text.TextUtils.TruncateAt.END
                                 setTextColor(WARM_WHITE)
                             },
-                            LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(6f) },
+                            LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(if (compact) 4f else 6f) },
                         )
+                        setOnFocusChangeListener { _, _ -> mark() }
                         setOnClickListener {
                             it.tick()
                             picks[q.key] = value
@@ -930,12 +964,17 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
             setTextColor(ink)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             gravity = Gravity.CENTER
+            isFocusable = true
             val shape =
                 GradientDrawable().apply {
                     cornerRadius = 28 * dp
                     setColor(fill)
                     if (stroke != 0) setStroke(dp.roundToInt(), stroke)
                 }
+            setOnFocusChangeListener { _, focused ->
+                if (focused) shape.setStroke(px(2f), SIGNAL)
+                else if (stroke != 0) shape.setStroke(dp.roundToInt(), stroke) else shape.setStroke(0, 0)
+            }
             background =
                 RippleDrawable(
                     ColorStateList.valueOf(ink and 0xFFFFFF or 0x24000000),
@@ -950,6 +989,24 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                 onClick()
             }
         }
+
+    /** Moves keyboard/D-pad focus onto the step's first actionable button so keys never fall through to home. */
+    private fun focusPrimary(v: ViewGroup) {
+        post {
+            fun find(g: ViewGroup): View? {
+                for (i in 0 until g.childCount) {
+                    val c = g.getChildAt(i)
+                    if (c.isClickable && c.isFocusable) return c
+                    if (c is ViewGroup)
+                        find(c)?.let {
+                            return it
+                        }
+                }
+                return null
+            }
+            find(v)?.requestFocus()
+        }
+    }
 
     private fun primary(label: Int, onClick: () -> Unit) = key(label, WARM_WHITE, CHARCOAL, 0, onClick)
 
@@ -1003,6 +1060,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
         }
         val next = build(steps[at])
         stage.addView(next)
+        focusPrimary(next)
         if (ValueAnimator.areAnimatorsEnabled()) reveal(next, 160)
         place(animate = true)
     }
@@ -1092,6 +1150,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
             .withEndAction { (parent as? ViewGroup)?.removeView(this) }
             .start()
         a.depth.applySystemBarAppearance(force = true, welcoming = false)
+        if (a.viewsReady) a.content.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         a.chrome.reconcile()
     }
 }

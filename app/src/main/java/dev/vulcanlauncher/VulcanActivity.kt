@@ -99,7 +99,10 @@ abstract class VulcanActivity : Activity() {
             .setTitle(R.string.accessibility_title)
             .setMessage(R.string.accessibility_text)
             .setPositiveButton(R.string.agree_open_settings) { _, _ ->
-                startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                runCatching {
+                    startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                }
+                    .onFailure { toast(R.string.no_app_handles) }
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
@@ -148,10 +151,19 @@ abstract class VulcanActivity : Activity() {
 
     /** The "Screen orientation" setting. */
     fun applyOrientation() {
+        val choice = looks.str("orientation")
+        val explicit = store.data.contains("orientation")
+        val uiModeType = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK
+        val naturalLandscapeDevice =
+            resources.configuration.smallestScreenWidthDp >= 600 ||
+                uiModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION ||
+                uiModeType == android.content.res.Configuration.UI_MODE_TYPE_CAR
         requestedOrientation =
-            when (looks.str("orientation")) {
-                "portrait" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                "landscape" -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            when {
+                choice == "portrait" && !explicit && naturalLandscapeDevice ->
+                    ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                choice == "portrait" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                choice == "landscape" -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                 else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             }
     }

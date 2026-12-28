@@ -377,7 +377,7 @@ private fun MainActivity.buildNow(): NowPanel {
         list.addView(
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(pad / 2, pad, 0, pad * 3 / 2)
+                setPaddingRelative(pad / 2, pad, 0, pad * 3 / 2)
                 addView(
                     TextClock(context).apply {
                         format12Hour = "h:mm"

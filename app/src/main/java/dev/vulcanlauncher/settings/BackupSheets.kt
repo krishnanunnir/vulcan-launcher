@@ -86,11 +86,23 @@ private fun SettingsActivity.folderState(): Triple<FolderState, String?, Long> {
     return Triple(state, name, saved)
 }
 
-private fun formatBackupDate(ms: Long): String = SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(Date(ms))
+private fun formatBackupDate(ms: Long): String {
+    val loc = Locale.getDefault()
+    val pattern = android.text.format.DateFormat.getBestDateTimePattern(loc, "dMMMHm")
+    return SimpleDateFormat(pattern, loc).format(Date(ms))
+}
 
-private fun formatShortDay(ms: Long): String = SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(ms))
+private fun formatShortDay(ms: Long): String {
+    val loc = Locale.getDefault()
+    val pattern = android.text.format.DateFormat.getBestDateTimePattern(loc, "dMMM")
+    return SimpleDateFormat(pattern, loc).format(Date(ms))
+}
 
-private fun formatShortTime(ms: Long): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(ms))
+private fun formatShortTime(ms: Long): String {
+    val loc = Locale.getDefault()
+    val pattern = android.text.format.DateFormat.getBestDateTimePattern(loc, "Hm")
+    return SimpleDateFormat(pattern, loc).format(Date(ms))
+}
 
 private fun SettingsActivity.pickFile(req: Int) =
     handOffs.launch(this, req, Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"))

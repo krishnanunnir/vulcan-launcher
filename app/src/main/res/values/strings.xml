@@ -274,7 +274,7 @@
     <string name="badges_numeric">Numeric dots</string>
     <string name="badges_dynamic">Dynamic (notification picture)</string>
     <string name="accent_appliance">Appliance (warm grey, signal orange)</string>
-    <string name="accent_amoled">AMOLED Black (wallpaper colours on black)</string>
+    <string name="accent_amoled">AMOLED Black (wallpaper colors on black)</string>
     <string name="color_system">Wallpaper colors</string>
     <string name="effect_simple">Simple</string>
     <string name="effect_cube">Cube</string>

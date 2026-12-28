@@ -381,10 +381,14 @@ class HomeChrome(private val a: MainActivity) {
         resetStrayTransforms(a.indicator)
 
         if (a.content.alpha != state.contentAlpha) a.content.alpha = state.contentAlpha
+        val hidden = state.contentAlpha <= 0f || a.welcoming
         val wantA11y =
-            if (state.contentAlpha <= 0f) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-            else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            if (hidden) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
         if (a.content.importantForAccessibility != wantA11y) a.content.importantForAccessibility = wantA11y
+        val wantFocus =
+            if (hidden) android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
+            else android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS
+        if (a.content.descendantFocusability != wantFocus) a.content.descendantFocusability = wantFocus
         val tx = state.contentTranslationXRatio * a.root.width
         if (a.content.translationX != tx) a.content.translationX = tx
         val ty = state.contentTranslationYDp * a.dp

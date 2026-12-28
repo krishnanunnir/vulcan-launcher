@@ -94,7 +94,7 @@
     <string name="dockBg_card">Karte</string>
     <string name="dockBg_glass">Glas</string>
     <string name="dockBg_housing">Housing</string>
-    <string name="dockBg_none">Keine</string>
+    <string name="dockBg_none">Keiner</string>
     <string name="dockBg_rect">Rechteck</string>
     <string name="dockBg_rounded">Abgerundet</string>
     <string name="dock_shadow_housing">Das Housing-Dock hat seinen eigenen Schatten</string>
@@ -562,7 +562,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="role_raised">Karten und Menüs</string>
     <string name="role_well">Dock und Suche</string>
     <string name="role_divider">Trennlinien</string>
-    <string name="color_from_theme">Aus dem Theme</string>
+    <string name="color_from_theme">Aus dem Design</string>
     <string name="exact_color">Genaue Farbe</string>
     <string name="color_default">Standard</string>
     <string name="theme_appliance">Appliance</string>

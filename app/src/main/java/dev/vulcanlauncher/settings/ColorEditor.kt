@@ -737,6 +737,16 @@ private fun VulcanActivity.colorSheet(
             setPaddingRelative((6 * dp).toInt(), 0, pad * 3 / 5, 0)
             compoundDrawablePadding = (8 * dp).toInt()
         }
+    val hexHint =
+        text(if (allowAlpha) "#AARRGGBB" else "#RRGGBB", 12f, m3.error).apply {
+            visibility = View.GONE
+            setPaddingRelative((6 * dp).toInt(), 0, 0, pad / 2)
+        }
+    fun setHexInvalid(invalid: Boolean) {
+        field.background = rounded(m3.well, 16 * dp, if (invalid) m3.error else 0)
+        hexHint.visibility = if (invalid) View.VISIBLE else View.GONE
+        saveButton?.isEnabled = !invalid
+    }
     val fieldDot =
         GradientDrawable().apply {
             shape = GradientDrawable.OVAL
@@ -824,7 +834,7 @@ private fun VulcanActivity.colorSheet(
             contentDescription = getString(extraName)
             background = rounded(if (extra) m3.raised else 0, 16 * dp, if (extra) 0 else m3.outlineVariant)
         }
-        saveButton?.isEnabled = true
+        setHexInvalid(false)
         updating = false
         paint(color)
     }
@@ -991,13 +1001,19 @@ private fun VulcanActivity.colorSheet(
                 text = getString(R.string.exact_color) + if (open) "  ⌃" else "  ⌄"
             }
         }
+    val fieldBox =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(field.apply { minHeight = (32 * dp).toInt() }, LinearLayout.LayoutParams(-1, -2))
+            addView(hexHint, LinearLayout.LayoutParams(-1, -2))
+        }
     val controls =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(
                 LinearLayout(context).apply {
                     // At least 32 dp, not exactly: a large font scale would cut the text off.
-                    gravity = Gravity.CENTER_VERTICAL
+                    gravity = Gravity.TOP
                     addView(chip.apply { minHeight = (32 * dp).toInt() }, LinearLayout.LayoutParams(-2, -2))
                     extraChip?.let {
                         it.minHeight = (32 * dp).toInt()
@@ -1006,7 +1022,7 @@ private fun VulcanActivity.colorSheet(
                     // Two chips leave the hex too little room: it gets its own row.
                     if (extraChip == null)
                         addView(
-                            field.apply { minHeight = (32 * dp).toInt() },
+                            fieldBox,
                             LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = pad / 2 },
                         )
                 },
@@ -1014,13 +1030,14 @@ private fun VulcanActivity.colorSheet(
             )
             if (extraChip != null)
                 addView(
-                    field.apply { minHeight = (32 * dp).toInt() },
+                    fieldBox,
                     LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = pad / 2 },
                 )
             addView(grid)
             alphaSlider?.let { addSliderRow(it) }
             addView(exactHeader, LinearLayout.LayoutParams(-1, -2).apply { topMargin = pad / 2 })
             addView(exact)
+            setPadding(0, 0, 0, pad / 2)
         }
     field.addTextChangedListener(
         object : TextWatcher {
@@ -1032,32 +1049,32 @@ private fun VulcanActivity.colorSheet(
                 if (updating) return
                 val c = parseHexColor(s.toString(), allowAlpha)
                 if (c == null) {
-                    saveButton?.isEnabled = false
+                    setHexInvalid(true)
                     return
                 } // save only what the field shows
                 if (hexArgb(c, allowAlpha) != hexArgb(color, allowAlpha) || follow || extra) {
                     follow = false
                     extraNext = false
                     update(c, true)
-                } else saveButton?.isEnabled = true
+                } else setHexInvalid(false)
             }
         },
     )
     update(color, false)
 
     // The controls scroll beside a fixed sample: under it in portrait, next to it in landscape, where there's no height
-    // for both. Capped so the sample and buttons stay on screen.
+    // for both. Capped so the sample and buttons stay on screen, and bounded by the incoming MeasureSpec so tight
+    // screens (e.g. 360x640 dp) never push the bottom of the scroll region under the Cancel/Done bar.
     val wide = resources.displayMetrics.run { widthPixels > heightPixels }
     val scroll =
         object : android.widget.ScrollView(this) {
-                override fun onMeasure(w: Int, h: Int) =
-                    super.onMeasure(
-                        w,
-                        MeasureSpec.makeMeasureSpec(
-                            (resources.displayMetrics.heightPixels * if (wide) 0.5f else 0.45f).toInt(),
-                            MeasureSpec.AT_MOST,
-                        ),
-                    )
+                override fun onMeasure(w: Int, h: Int) {
+                    val cap = (resources.displayMetrics.heightPixels * if (wide) 0.5f else 0.45f).toInt()
+                    val limit =
+                        if (MeasureSpec.getMode(h) == MeasureSpec.UNSPECIFIED) cap
+                        else minOf(cap, MeasureSpec.getSize(h))
+                    super.onMeasure(w, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST))
+                }
             }
             .apply { addView(controls) }
     val box =
@@ -1069,7 +1086,7 @@ private fun VulcanActivity.colorSheet(
                 addView(scroll, LinearLayout.LayoutParams(0, -2, 1f))
             } else {
                 addView(sample, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = pad / 2 })
-                addView(scroll)
+                addView(scroll, LinearLayout.LayoutParams(-1, -2, 1f))
             }
         }
     sheet()
@@ -1086,7 +1103,7 @@ private fun VulcanActivity.colorSheet(
                     ?.setTextColor(
                         android.content.res.ColorStateList(
                             arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
-                            intArrayOf(blend(m3.onSurface, 0, 0.62f), m3.onSurface),
+                            intArrayOf(blend(m3.onSurface, m3.surfaceHigh, 0.55f), m3.onSurface),
                         ),
                     )
             }
@@ -1193,7 +1210,7 @@ fun SettingsActivity.pickTheme(c: Choice, save: (String) -> Unit) {
         )
     lateinit var d: android.app.AlertDialog
     fun card(value: String, title: Int): View {
-        val p = palette(this, darkPanels, value, looks.colors(darkPanels))
+        val p = palette(this, darkPanels, value)
         val chosen = value == now || title == R.string.theme_yours && mine != null
         val picture =
             LinearLayout(this).apply {
@@ -1262,7 +1279,7 @@ fun SettingsActivity.pickTheme(c: Choice, save: (String) -> Unit) {
     val grid =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(pad, 0, pad, 0)
+            setPadding(pad, pad / 2, pad, 0)
             cards.chunked(2).forEach { two ->
                 addView(
                     LinearLayout(context).apply {

@@ -94,7 +94,7 @@ fun MainActivity.searchPill(height: Float, palette: Palette = m3): LinearLayout 
         background = pressable(background, radius, ink)
         // The logo and the buttons at the end, as Nova's search bar (searchIcons, T1-10).
         val (logo, buttons) = searchIconsOf(looks.str("searchIcons"))
-        setPadding((18 * dp).toInt(), 0, ((if (buttons.isEmpty()) 18 else 6) * dp).toInt(), 0)
+        setPaddingRelative((18 * dp).toInt(), 0, ((if (buttons.isEmpty()) 18 else 6) * dp).toInt(), 0)
         when (logo) {
             "search" -> symbol("search", ink, 22f)
             "vulcan" -> VulcanMark(ink, (26 * dp).toInt(), (18 * dp).toInt())
@@ -127,7 +127,7 @@ fun MainActivity.searchPill(height: Float, palette: Palette = m3): LinearLayout 
                 setOnClickListener { homeMenus.perform(b) }
             },
             LinearLayout.LayoutParams(key.toInt(), key.toInt()).apply {
-                if (i > 0) marginStart = (6 * dp).toInt()
+                marginStart = ((if (i > 0) 6 else 8) * dp).toInt()
             },
         )
         setOnClickListener { homeMenus.perform("search") }

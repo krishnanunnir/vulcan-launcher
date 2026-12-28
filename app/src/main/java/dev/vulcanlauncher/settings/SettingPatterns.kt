@@ -175,7 +175,7 @@ fun SettingsActivity.stepperRow(
             addView(
                 valView,
                 LinearLayout.LayoutParams(-2, -2).apply {
-                    setMargins((4 * dp).roundToInt(), 0, (4 * dp).roundToInt(), 0)
+                    setMargins((6 * dp).roundToInt(), 0, (6 * dp).roundToInt(), 0)
                 },
             )
             addView(btn("+", getString(R.string.stepper_increase, title), enabled && value < max, 1))
@@ -199,12 +199,15 @@ fun SettingsActivity.segmentedControl(
         isBaselineAligned = false
         gravity = Gravity.CENTER_VERTICAL
         val fill = tabFill()
+        val largeFont = resources.configuration.fontScale > 1.25f
+        val segTextSp = if (largeFont && options.size >= 3) 12f else 13.5f
+        val segPadH = ((if (largeFont && options.size >= 3) 4 else 8) * dp).roundToInt()
         options.forEachIndexed { i, label ->
             val selected = i == chosen
             addView(
                 text(
                         label,
-                        13.5f,
+                        segTextSp,
                         when {
                             !enabled -> m3.onSurfaceVariant
                             selected -> onColor(fill)
@@ -216,9 +219,9 @@ fun SettingsActivity.segmentedControl(
                         gravity = Gravity.CENTER
                         minimumHeight = (48 * dp).roundToInt()
                         setPaddingRelative(
-                            (8 * dp).roundToInt(),
+                            segPadH,
                             (6 * dp).roundToInt(),
-                            (8 * dp).roundToInt(),
+                            segPadH,
                             (6 * dp).roundToInt(),
                         )
                         background =
@@ -786,7 +789,7 @@ fun VulcanActivity.sheetSlider(
                 setPaddingRelative(hPad, 0, hPad, 0)
                 addView(
                     text(label, 15f, if (enabled) m3.onSurface else m3.onSurfaceVariant),
-                    LinearLayout.LayoutParams(0, -2, 1f),
+                    LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = (12 * dp).roundToInt() },
                 )
                 if (!showDisabledNote) addView(valView)
             },
@@ -1072,7 +1075,7 @@ fun SettingsActivity.compositeSheet(
 fun SettingsActivity.pageArrow(): View =
     android.widget.ImageView(this).apply {
         setImageDrawable(symbol("right", m3.onSurfaceVariant))
-        if (layoutDirection == View.LAYOUT_DIRECTION_RTL) scaleX = -1f
+        if (resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) scaleX = -1f
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         layoutParams = android.widget.LinearLayout.LayoutParams((24 * dp).roundToInt(), (24 * dp).roundToInt())
     }

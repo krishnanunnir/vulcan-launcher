@@ -676,6 +676,7 @@ fun SettingsActivity.searchNotesPage(list: LinearLayout) {
             symbol("note"),
             note.headline.ifBlank { getString(R.string.search_badge_note) },
             note.preview.ifEmpty { null },
+            summaryLines = 2,
         ) {
             editNoteSheet(note)
         }
@@ -980,7 +981,6 @@ private fun SettingsActivity.showCommandEditor(
             )
             .apply {
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-                isSingleLine = true
             }
     val aliasField =
         field(existing?.aliases?.joinToString(", ").orEmpty(), getString(R.string.search_command_aliases_hint))

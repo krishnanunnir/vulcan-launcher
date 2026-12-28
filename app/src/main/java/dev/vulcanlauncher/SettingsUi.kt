@@ -219,14 +219,15 @@ fun MainActivity.showSettings(
     openedFile: String? = null,
 ) {
     // Its own task, as in Nova and Lawnchair: in home's task the Home gesture animated home away with it (#100).
-    // Cleared each time so it opens on [page], not where it was left.
+    // singleTask + onNewIntent resets Settings to [page] without FLAG_ACTIVITY_CLEAR_TASK destroying MainActivity in
+    // single-task windowing environments.
     startActivity(
         Intent(this, SettingsActivity::class.java)
             .putExtra("page", page)
             .putExtra("focus", focus)
             .putExtra("opened", opened)
             .putExtra("openedFile", openedFile)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     )
 }
 
@@ -288,9 +289,36 @@ class SettingsActivity : VulcanActivity() {
             state?.getInt("scroll") ?: 0,
             restoring = state != null,
             focus = if (state == null) intent.getStringExtra("focus") else null,
+            searchQuery = state?.getString("searchQuery"),
         )
         val openedName = if (state == null) intent.getStringExtra("opened") else state.getString("openedName")
         val openedFile = if (state == null) intent.getStringExtra("openedFile") else state.getString("openedFile")
+        if (openedName != null && openedFile != null) openBackup(openedName, openedFile)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val h = MainActivity.running?.get()
+        if (h == null || h.isDestroyed) {
+            finish()
+            return
+        }
+        dialogs.toList().forEach { it.dismiss() }
+        leftAt.clear()
+        store = h.store
+        looks = h.looks
+        applyOrientation()
+        recolor()
+        bars()
+        showPage(
+            intent.getStringExtra("page").orEmpty(),
+            scroll = 0,
+            restoring = false,
+            focus = intent.getStringExtra("focus"),
+        )
+        val openedName = intent.getStringExtra("opened")
+        val openedFile = intent.getStringExtra("openedFile")
         if (openedName != null && openedFile != null) openBackup(openedName, openedFile)
     }
 
@@ -370,6 +398,20 @@ class SettingsActivity : VulcanActivity() {
         if (userLeft && !leavingForChild && !isChangingConfigurations && dialogs.isEmpty()) finish()
     }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        bars()
+        // Keep open sheets/dialogs alive across rotation and resize, updating their width cap for the new viewport.
+        val maxW = minOf(resources.displayMetrics.widthPixels, (640 * dp).toInt())
+        dialogs.toList().forEach { d ->
+            d.window?.let { w ->
+                if (w.attributes.gravity and Gravity.BOTTOM == Gravity.BOTTOM) {
+                    w.setLayout(maxW, android.view.WindowManager.LayoutParams.WRAP_CONTENT)
+                }
+            }
+        }
+    }
+
     override fun onSaveInstanceState(out: android.os.Bundle) {
         super.onSaveInstanceState(out)
         out.putString(HAND_OFF, handOff)
@@ -377,6 +419,10 @@ class SettingsActivity : VulcanActivity() {
             out.putString("page", it)
             out.putInt("scroll", scroll?.scrollY ?: 0)
         }
+        panel
+            ?.findViewWithTag<EditText>("settingsSearch")
+            ?.takeIf { it.visibility == View.VISIBLE }
+            ?.let { out.putString("searchQuery", it.text.toString()) }
         pendingBackup?.let { (name, file) ->
             out.putString("openedName", name)
             out.putString("openedFile", file)
@@ -508,7 +554,18 @@ class SettingsActivity : VulcanActivity() {
 }
 
 /** [focus]: a setting's key (from a search); the page opens with that row centred and briefly highlighted. */
-fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean = false, focus: String? = null) {
+fun SettingsActivity.showPage(
+    page: String,
+    scroll: Int = 0,
+    restoring: Boolean = false,
+    focus: String? = null,
+    searchQuery: String? = null,
+) {
+    val h = MainActivity.running?.get()
+    if (h == null || h.isDestroyed) {
+        finish()
+        return
+    }
     // Page to page, the old page stays until the new one covers it.
     val old = panel
     val backward = old != null && !restoring && depth(page) < depth(this.page!!)
@@ -631,6 +688,7 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(m3.surface)
             isClickable = true
+            isFocusable = false
             addView(
                 LinearLayout(context).apply {
                     gravity = Gravity.CENTER_VERTICAL
@@ -646,6 +704,13 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
             addView(scrollView, LinearLayout.LayoutParams(-1, 0, 1f))
             tag = back
         }
+    if (searchQuery != null && field != null) {
+        searchButton?.visibility = View.GONE
+        title.visibility = View.GONE
+        field.visibility = View.VISIBLE
+        field.setText(searchQuery)
+        field.setSelection(searchQuery.length)
+    }
     // Drop any previous pages still fading out so rapid navigation never leaks view trees in pages.
     for (i in pages.childCount - 1 downTo 0) {
         val child = pages.getChildAt(i)
@@ -937,8 +1002,11 @@ private fun SettingsActivity.pickLanguage() {
         .show()
 }
 
+private var cachedVersionName: String? = null
+
 private val SettingsActivity.versionName
-    get() = packageManager.getPackageInfo(packageName, 0).versionName
+    get() =
+        cachedVersionName ?: packageManager.getPackageInfo(packageName, 0).versionName.also { cachedVersionName = it }
 
 /** Rows on one raised face, divided by hairlines, under a printed legend: one panel of the appliance. */
 fun SettingsActivity.panel(list: LinearLayout, title: String?, rows: List<View>) {
@@ -1668,7 +1736,10 @@ private fun SettingsActivity.permissionsPage(list: LinearLayout) {
                             },
                         )
                     }
-                else tonalButton(getString(p.offText), onClick = open)
+                else
+                    tonalButton(getString(p.offText), onClick = open).apply {
+                        setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0)
+                    }
             listItem(
                 symbol(p.icon, m3.onPrimaryContainer),
                 getString(p.title),
