@@ -139,7 +139,7 @@
     <string name="frequent_shortcuts">Aplicaciones y accesos directos</string>
     <string name="set_showKeyboard">Mostrar el teclado al abrir</string>
     <string name="set_pullToSearch">Deslizar abajo para buscar</string>
-    <string name="set_pullToSearch_info">En lugar de cerrar</string>
+    <string name="set_pullToSearch_info">El tercio inferior busca; arriba desplaza o cierra al inicio</string>
     <string name="set_rememberPosition">Recordar pestaña y desplazamiento</string>
     <string name="set_closeAfterLaunch">Cerrar al abrir una aplicación</string>
     <string name="set_fastScroll">Barra de desplazamiento rápido</string>

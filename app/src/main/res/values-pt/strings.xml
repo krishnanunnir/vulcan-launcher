@@ -144,7 +144,7 @@
     <string name="frequent_shortcuts">Aplicativos e atalhos</string>
     <string name="set_showKeyboard">Mostrar teclado ao abrir</string>
     <string name="set_pullToSearch">Puxar para baixo para pesquisar</string>
-    <string name="set_pullToSearch_info">Em vez de fechar</string>
+    <string name="set_pullToSearch_info">Terço inferior pesquisa; acima rola ou fecha no topo</string>
     <string name="set_rememberPosition">Lembrar aba e posição de rolagem</string>
     <string name="set_closeAfterLaunch">Fechar após abrir um aplicativo</string>
     <string name="set_fastScroll">Barra de rolagem rápida</string>

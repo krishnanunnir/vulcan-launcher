@@ -437,7 +437,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="set_popupNotifications">Уведомления в меню долгого нажатия</string>
     <string name="set_popupShortcuts">Ярлыки приложений в меню долгого нажатия</string>
     <string name="set_pullToSearch">Потянуть вниз для поиска</string>
-    <string name="set_pullToSearch_info">Вместо закрытия</string>
+    <string name="set_pullToSearch_info">Нижняя треть ищет; выше прокручивает или закрывает вверху</string>
     <string name="set_rememberPosition">Запоминать вкладку и позицию прокрутки</string>
     <string name="set_reshape">Изменять форму старых значков</string>
     <string name="set_rows">Строки</string>

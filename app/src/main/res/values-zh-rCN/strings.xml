@@ -112,7 +112,7 @@
     <string name="set_frequent">常用应用栏</string>
     <string name="set_showKeyboard">打开时显示键盘</string>
     <string name="set_pullToSearch">下拉搜索</string>
-    <string name="set_pullToSearch_info">下拉时搜索而非关闭抽屉</string>
+    <string name="set_pullToSearch_info">底部三分之一搜索；上方区域滚动或顶部关闭</string>
     <string name="set_rememberPosition">记住标签页和滚动位置</string>
     <string name="set_closeAfterLaunch">启动应用后关闭抽屉</string>
     <string name="set_fastScroll">快速滚动条</string>

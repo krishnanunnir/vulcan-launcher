@@ -2108,7 +2108,7 @@
               "type": "boolean"
             }
           ],
-          "description": "App drawer. Instead of closing Values: on (On), off (Off).",
+          "description": "App drawer. Bottom third opens search; top two-thirds scrolls up or closes at top. Values: on (On), off (Off).",
           "title": "Pull down to search"
         },
         "blur": {

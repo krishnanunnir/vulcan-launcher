@@ -142,7 +142,7 @@
     <string name="frequent_shortcuts">Aplikacje i skróty</string>
     <string name="set_showKeyboard">Pokaż klawiaturę po otwarciu</string>
     <string name="set_pullToSearch">Przeciągnij w dół, aby wyszukać</string>
-    <string name="set_pullToSearch_info">Zamiast zamykania</string>
+    <string name="set_pullToSearch_info">Dolna trzecia szuka; wyżej przewija lub zamyka u góry</string>
     <string name="set_rememberPosition">Zapamiętaj zakładkę i pozycję przewijania</string>
     <string name="set_closeAfterLaunch">Zamknij po uruchomieniu aplikacji</string>
     <string name="set_fastScroll">Szybki pasek przewijania</string>

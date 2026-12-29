@@ -437,7 +437,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="set_popupNotifications">Benachrichtigungen im Menü bei langem Drücken</string>
     <string name="set_popupShortcuts">App-Verknüpfungen im Menü bei langem Drücken</string>
     <string name="set_pullToSearch">Zum Suchen herunterziehen</string>
-    <string name="set_pullToSearch_info">Statt zu schließen</string>
+    <string name="set_pullToSearch_info">Unteres Drittel öffnet Suche; darüber scrollt oder schließt oben</string>
     <string name="set_rememberPosition">Tab- und Scrollposition merken</string>
     <string name="set_reshape">Alte Symbole umformen</string>
     <string name="set_rows">Zeilen</string>

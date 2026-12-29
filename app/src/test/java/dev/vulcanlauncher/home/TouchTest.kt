@@ -28,7 +28,6 @@ class TouchTest {
         var scrolls: (Int) -> Boolean = { false }
         var pullsDrawer = true
         var pullFrom = PullFrom.NONE
-        var pullToSearch = false
         var tabs = false
         var items = emptyList<Pair<Float, Float>>() // icons at (x, y) ± 50, where a tap is the icon's
         val did = mutableListOf<String>()
@@ -62,8 +61,6 @@ class TouchTest {
         override fun pullsDrawer() = pullsDrawer
 
         override fun pullFrom(x: Float, y: Float) = pullFrom
-
-        override fun pullToSearch() = pullToSearch
 
         override fun tabsAt(x: Float, y: Float) = tabs
 
@@ -430,11 +427,61 @@ class TouchTest {
     @Test
     fun pullToSearchSearchesOnce() {
         home.shows = HomeShows.DRAWER
-        home.pullFrom = PullFrom.LIST
-        home.pullToSearch = true
+        home.pullFrom = PullFrom.LIST_SEARCH
         assertEquals("drawer close", swipe(500f, 900f, 0f, 400f, steps = 20))
         assertEquals(listOf("search"), home.did)
         assertTrue(home.closes.isEmpty())
+    }
+
+    @Test
+    fun bottomThirdBoundary() {
+        assertFalse(inBottomThird(0f, 900f))
+        assertFalse(inBottomThird(599.9f, 900f))
+        assertTrue(inBottomThird(600f, 900f))
+        assertTrue(inBottomThird(899f, 900f))
+        assertFalse(inBottomThird(500f, 0f))
+    }
+
+    @Test
+    fun drawerListPullRuleMatchesZoneAndScrollState() {
+        val h = 900f
+        // Pull-to-search ON: bottom third ALWAYS opens search (at top or scrolled down).
+        assertEquals(
+            PullFrom.LIST_SEARCH,
+            dev.vulcanlauncher.drawer.drawerListPullTarget(700f, h, pullSearch = true, canScrollUp = false, searching = false),
+        )
+        assertEquals(
+            PullFrom.LIST_SEARCH,
+            dev.vulcanlauncher.drawer.drawerListPullTarget(700f, h, pullSearch = true, canScrollUp = true, searching = false),
+        )
+        // Pull-to-search ON: top two-thirds scrolls if scrolled down, closes if already at top.
+        assertEquals(
+            PullFrom.NONE,
+            dev.vulcanlauncher.drawer.drawerListPullTarget(300f, h, pullSearch = true, canScrollUp = true, searching = false),
+        )
+        assertEquals(
+            PullFrom.LIST,
+            dev.vulcanlauncher.drawer.drawerListPullTarget(300f, h, pullSearch = true, canScrollUp = false, searching = false),
+        )
+        // Boundary pixel just above bottom third (599) does NOT open search.
+        assertEquals(
+            PullFrom.LIST,
+            dev.vulcanlauncher.drawer.drawerListPullTarget(599f, h, pullSearch = true, canScrollUp = false, searching = false),
+        )
+        // While actively searching, never hijacks bottom-third scroll/close.
+        assertEquals(
+            PullFrom.NONE,
+            dev.vulcanlauncher.drawer.drawerListPullTarget(700f, h, pullSearch = true, canScrollUp = true, searching = true),
+        )
+        // Pull-to-search OFF: never opens search even in bottom third.
+        assertEquals(
+            PullFrom.LIST,
+            dev.vulcanlauncher.drawer.drawerListPullTarget(700f, h, pullSearch = false, canScrollUp = false, searching = false),
+        )
+        assertEquals(
+            PullFrom.NONE,
+            dev.vulcanlauncher.drawer.drawerListPullTarget(700f, h, pullSearch = false, canScrollUp = true, searching = false),
+        )
     }
 
     @Test

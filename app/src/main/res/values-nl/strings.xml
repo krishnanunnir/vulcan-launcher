@@ -143,7 +143,7 @@
     <string name="frequent_shortcuts">Apps en koppelingen</string>
     <string name="set_showKeyboard">Toon toetsenbord wanneer geopend</string>
     <string name="set_pullToSearch">Trek naar beneden om te zoeken</string>
-    <string name="set_pullToSearch_info">In plaats van te sluiten</string>
+    <string name="set_pullToSearch_info">Onderste derde zoekt; erboven scrolt of sluit bovenaan</string>
     <string name="set_rememberPosition">Onthoud de tab- en scrollpositie</string>
     <string name="set_closeAfterLaunch">Sluit na het starten van een app</string>
     <string name="set_fastScroll">Snelle schuifbalk</string>

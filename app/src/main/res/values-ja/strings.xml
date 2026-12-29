@@ -144,7 +144,7 @@
     <string name="frequent_shortcuts">アプリとショートカット</string>
     <string name="set_showKeyboard">開いたときにキーボードを表示</string>
     <string name="set_pullToSearch">下に引いて検索</string>
-    <string name="set_pullToSearch_info">閉じる代わりに</string>
+    <string name="set_pullToSearch_info">下3分の1で検索、上ではスクロールし先頭で閉じます</string>
     <string name="set_rememberPosition">タブとスクロール位置を記憶</string>
     <string name="set_closeAfterLaunch">アプリ起動後に閉じる</string>
     <string name="set_fastScroll">高速スクロールバー</string>

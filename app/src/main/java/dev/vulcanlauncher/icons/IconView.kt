@@ -410,14 +410,6 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
             else badgeStyle.color
         paint.color = fill
         canvas.drawPath(path, paint)
-        if (badgeStyle.fromIcon) {
-            // In the icon's own colour, a light rim keeps the badge apart from the corner it sits on.
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = maxOf(1f, r * 0.14f)
-            paint.color = 0xE6FFFFFF.toInt()
-            canvas.drawPath(path, paint)
-            paint.style = Paint.Style.FILL
-        }
         if (text != null) {
             paint.color = onColor(fill) // readable on a bright badge (#82), by the same contrast rule as the rest
             paint.textAlign = Paint.Align.CENTER

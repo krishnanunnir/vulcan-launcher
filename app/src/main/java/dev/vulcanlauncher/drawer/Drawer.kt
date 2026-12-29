@@ -34,6 +34,7 @@ import dev.vulcanlauncher.home.folderLabelShadow
 import dev.vulcanlauncher.home.folderPreview
 import dev.vulcanlauncher.home.glassTint
 import dev.vulcanlauncher.home.granted
+import dev.vulcanlauncher.home.inBottomThird
 import dev.vulcanlauncher.home.launch
 import dev.vulcanlauncher.home.open
 import dev.vulcanlauncher.home.openDrawerShortcut
@@ -382,6 +383,24 @@ fun pagedTabSwipe(
  */
 internal fun drawerPageIndicatorStyle(homeIndicator: String): String =
     if (homeIndicator == "none" || homeIndicator.isBlank()) "signal" else homeIndicator
+
+/**
+ * Pure pull-down rule for the drawer list: with [pullSearch] on and not actively [searching], starting in the bottom
+ * third of the page ([screenHeight]) always opens search ([PullFrom.LIST_SEARCH]); anywhere above scrolls up if
+ * [canScrollUp] else closes the drawer ([PullFrom.LIST]).
+ */
+internal fun drawerListPullTarget(
+    y: Float,
+    screenHeight: Float,
+    pullSearch: Boolean,
+    canScrollUp: Boolean,
+    searching: Boolean,
+): PullFrom =
+    when {
+        pullSearch && !searching && inBottomThird(y, screenHeight) -> PullFrom.LIST_SEARCH
+        !canScrollUp -> PullFrom.LIST
+        else -> PullFrom.NONE
+    }
 
 /**
  * Search results' apps in one row of [cols], as Nova: past that, the row's last cell is [more] (how many it holds
@@ -1232,7 +1251,7 @@ class Drawer(private val a: MainActivity) {
     /** The search split that waited for the first row height ([updateSearchSplit]), run once it's measured. */
     private var splitAgain: (() -> Unit)? = null
 
-    private val content =
+    private val content: FrameLayout =
         object : FrameLayout(a) {
             override fun onMeasure(widthSpec: Int, heightSpec: Int) {
                 if (MeasureSpec.getMode(heightSpec) != MeasureSpec.UNSPECIFIED) {
@@ -1475,11 +1494,15 @@ class Drawer(private val a: MainActivity) {
             }
 
     /**
-     * Where a pull down closes the drawer: the bar, the field, the frequent row and the Private Space section wherever
-     * the list is scrolled (#56), the list once it's at its top. Points in home's root's coordinates.
+     * Where a pull down acts in the drawer: the bar, field and frequent row ([PullFrom.BAR]) always close wherever
+     * the list is scrolled (#56). With `pullToSearch` on, pulling down in the bottom third of the page opens search
+     * ([PullFrom.LIST_SEARCH]) at any scroll position; in the top two-thirds, a scrolled list scrolls back up
+     * ([PullFrom.NONE]) and a list already at its top (or paged) closes the drawer ([PullFrom.LIST]). Points in
+     * home's root's coordinates.
      */
-    internal fun pullFrom(root: HomeRoot, x: Float, y: Float) =
-        when {
+    internal fun pullFrom(root: HomeRoot, x: Float, y: Float): PullFrom {
+        val pullSearch = a.looks.on("pullToSearch")
+        return when {
             root.hits(searchBar, x, y) || root.hits(frequentRow, x, y) -> PullFrom.BAR
             searchPanel.richScroll.isShown &&
                 root.hits(searchPanel.richScroll, x, y) &&
@@ -1487,10 +1510,18 @@ class Drawer(private val a: MainActivity) {
             // Within the list area: the pager keeps its height under the keyboard and runs past it.
             style == DrawerStyle.PAGES &&
                 (root.hits(content, x, y) && pager.isShown || pageIndicator?.let { root.hits(it, x, y) } == true) ->
-                PullFrom.LIST
-            root.hits(content, x, y) && grid.isShown && !grid.canScrollVertically(-1) -> PullFrom.LIST
+                drawerListPullTarget(y, root.height.toFloat(), pullSearch, canScrollUp = false, searching = false)
+            root.hits(content, x, y) && grid.isShown ->
+                drawerListPullTarget(
+                    y,
+                    root.height.toFloat(),
+                    pullSearch,
+                    canScrollUp = grid.canScrollVertically(-1),
+                    searching = searching(),
+                )
             else -> PullFrom.NONE
         }
+    }
 
     /**
      * Lands a settling tab-swipe animation before [HomeTouch] hit-tests a new touch inside the drawer list area (#242).
@@ -1531,19 +1562,43 @@ class Drawer(private val a: MainActivity) {
      * callback glides the bottom padding in sync with the keyboard.
      */
     private var imeAnimWired = false
+    private var imeAnimCount = 0
     private var restBottom = 0
+    private var targetInsets: dev.vulcanlauncher.ui.SystemInsets? = null
 
     fun applyInsets(s: dev.vulcanlauncher.ui.SystemInsets) {
-        keyboard = s.keyboard
+        targetInsets = s
         restBottom = (s.bottom - s.keyboard).coerceAtLeast(0)
-        root.setPadding(s.left, s.top + if (housing) (sheetGap + gripArea).toInt() else 0, s.right, s.bottom)
+        val topPad = s.top + if (housing) (sheetGap + gripArea).toInt() else 0
         if (!imeAnimWired) {
             imeAnimWired = true
-            root.attachImeBottomAnimation({ restBottom }) { bottom ->
+            root.attachImeBottomAnimation(
+                restBottom = { restBottom },
+                onState = { starting ->
+                    imeAnimCount = if (starting) imeAnimCount + 1 else (imeAnimCount - 1).coerceAtLeast(0)
+                    if (!starting && imeAnimCount == 0) {
+                        val end = targetInsets ?: return@attachImeBottomAnimation
+                        val endTop = end.top + if (housing) (sheetGap + gripArea).toInt() else 0
+                        keyboard = end.keyboard
+                        root.setPadding(end.left, endTop, end.right, end.bottom)
+                    }
+                },
+            ) { bottom ->
+                // Keep `keyboard` in lockstep with animated bottom padding so DrawerCells keeps the resting row
+                // height throughout IME open/close animations instead of compressing and expanding each frame.
+                keyboard = (bottom - restBottom).coerceAtLeast(0)
                 if (root.paddingBottom != bottom) {
                     root.setPadding(root.paddingLeft, root.paddingTop, root.paddingRight, bottom)
                 }
             }
+        }
+        // On API 30+, onApplyWindowInsets reports the *final* IME height before the animation runs; keep the active
+        // padding and `keyboard` until onProgress/onEnd advance them so rows never jump or squash during slide-down.
+        if (imeAnimCount > 0) {
+            root.setPadding(s.left, topPad, s.right, root.paddingBottom)
+        } else {
+            keyboard = s.keyboard
+            root.setPadding(s.left, topPad, s.right, s.bottom)
         }
     }
 

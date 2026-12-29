@@ -146,7 +146,7 @@
     <string name="frequent_shortcuts">Apps and shortcuts</string>
     <string name="set_showKeyboard">Show keyboard when opened</string>
     <string name="set_pullToSearch">Pull down to search</string>
-    <string name="set_pullToSearch_info">Instead of closing</string>
+    <string name="set_pullToSearch_info">Bottom third opens search; above scrolls or closes at top</string>
     <string name="set_rememberPosition">Remember tab and scroll position</string>
     <string name="set_closeAfterLaunch">Close after launching an app</string>
     <string name="set_fastScroll">Fast scrollbar</string>

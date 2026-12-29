@@ -152,10 +152,18 @@ fun View.padForInsets(extraBottom: Int = 0) = setOnApplyWindowInsetsListener { v
  * Glides this view's bottom padding in sync with the IME animation on API 30+, keeping at least [restBottom] (the
  * navigation bar inset). Centralized here so Insets.kt stays the sole reader of platform WindowInsets APIs.
  */
-fun View.attachImeBottomAnimation(restBottom: () -> Int, onBottom: (Int) -> Unit) {
+fun View.attachImeBottomAnimation(
+    restBottom: () -> Int,
+    onState: ((animating: Boolean) -> Unit)? = null,
+    onBottom: (Int) -> Unit,
+) {
     if (Build.VERSION.SDK_INT < 30) return
     setWindowInsetsAnimationCallback(
         object : android.view.WindowInsetsAnimation.Callback(DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+            override fun onPrepare(animation: android.view.WindowInsetsAnimation) {
+                if (animation.typeMask and WindowInsets.Type.ime() != 0) onState?.invoke(true)
+            }
+
             override fun onProgress(
                 insets: WindowInsets,
                 running: MutableList<android.view.WindowInsetsAnimation>,
@@ -164,6 +172,10 @@ fun View.attachImeBottomAnimation(restBottom: () -> Int, onBottom: (Int) -> Unit
                 val nav = insets.getInsets(WindowInsets.Type.navigationBars()).bottom
                 onBottom(maxOf(restBottom(), nav, ime))
                 return insets
+            }
+
+            override fun onEnd(animation: android.view.WindowInsetsAnimation) {
+                if (animation.typeMask and WindowInsets.Type.ime() != 0) onState?.invoke(false)
             }
         },
     )

@@ -143,7 +143,7 @@
     <string name="frequent_shortcuts">Applis et raccourcis</string>
     <string name="set_showKeyboard">Afficher le clavier à l’ouverture</string>
     <string name="set_pullToSearch">Tirer vers le bas pour rechercher</string>
-    <string name="set_pullToSearch_info">Au lieu de fermer</string>
+    <string name="set_pullToSearch_info">Le tiers inférieur recherche ; au-dessus défile ou ferme en haut</string>
     <string name="set_rememberPosition">Mémoriser l’onglet et la position de défilement</string>
     <string name="set_closeAfterLaunch">Fermer après le lancement d’une appli</string>
     <string name="set_fastScroll">Barre de défilement rapide</string>

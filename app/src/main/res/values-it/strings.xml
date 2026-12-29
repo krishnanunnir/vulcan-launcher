@@ -112,7 +112,7 @@
     <string name="set_frequent">Riga delle app usate di frequente</string>
     <string name="set_showKeyboard">Mostra la tastiera all’apertura</string>
     <string name="set_pullToSearch">Trascina verso il basso per cercare</string>
-    <string name="set_pullToSearch_info">Invece di chiudere</string>
+    <string name="set_pullToSearch_info">Il terzo inferiore cerca; sopra scorre o chiude in cima</string>
     <string name="set_rememberPosition">Ricorda scheda e posizione di scorrimento</string>
     <string name="set_closeAfterLaunch">Chiudi dopo aver avviato un’app</string>
     <string name="set_fastScroll">Barra di scorrimento rapido</string>
