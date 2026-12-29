@@ -847,7 +847,7 @@
     <string name="save_anyway">Zapisz mimo to</string>
     <string name="theme_system">Kolory systemowe</string>
     <string name="colors_day_info">Kolory dzienne są używane, gdy Vulcan jest jasny. Nieustawiony kolor jest pobierany z motywu.</string>
-    <string name="colors_night_info">Kolory nocne są używane, gdy Vulcan jest ciemny: w nocy lub gdy motyw panelu jest ustawiony na Ciemny.</string>
+    <string name="colors_night_info">Kolory nocne są używane, gdy Vulcan jest ciemny: w nocy lub gdy tryb nocny jest włączony.</string>
     <string name="colors_everywhere">Wszędzie</string>
     <string name="colors_surfaces">Powierzchnie</string>
     <string name="colors_parts">Elementy · takie same w dzień i w nocy</string>

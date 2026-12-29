@@ -82,6 +82,8 @@ fun MainActivity.searchPill(height: Float, palette: Palette = m3): LinearLayout 
             else -> height / 2
         }
     val key = 40 * dp
+    val hit = 48 * dp
+    val hitInset = ((hit - key) / 2).toInt()
     return LinearLayout(this).apply {
         gravity = Gravity.CENTER_VERTICAL
         if (translucent) {
@@ -93,12 +95,12 @@ fun MainActivity.searchPill(height: Float, palette: Palette = m3): LinearLayout 
         }
         // The logo and the buttons at the end, as Nova's search bar (searchIcons, T1-10).
         val (logo, buttons) = searchIconsOf(looks.str("searchIcons"))
-        setPaddingRelative(0, 0, ((if (buttons.isEmpty()) 0 else 6) * dp).toInt(), 0)
+        setPaddingRelative(0, 0, ((if (buttons.isEmpty()) 0 else 2) * dp).toInt(), 0)
         // Keeping the search tap target as a sibling of the trailing buttons lets D-pad Left/Right move between them.
         addView(
             LinearLayout(context).apply {
                 gravity = Gravity.CENTER_VERTICAL
-                setPaddingRelative((18 * dp).toInt(), 0, ((if (buttons.isEmpty()) 18 else 8) * dp).toInt(), 0)
+                setPaddingRelative((18 * dp).toInt(), 0, ((if (buttons.isEmpty()) 18 else 4) * dp).toInt(), 0)
                 background = pressable(null, radius, ink)
                 isFocusable = true
                 when (logo) {
@@ -134,11 +136,15 @@ fun MainActivity.searchPill(height: Float, palette: Palette = m3): LinearLayout 
                 contentDescription = actionName(b)
                 scaleType = ImageView.ScaleType.CENTER
                 isFocusable = true
-                background = pressable(well(minOf(radius, key / 2), wellColor), minOf(radius, key / 2), ink)
+                background =
+                    android.graphics.drawable.InsetDrawable(
+                        pressable(well(minOf(radius, key / 2), wellColor), minOf(radius, key / 2), ink),
+                        hitInset,
+                    )
                 setOnClickListener { homeMenus.perform(b) }
             },
-            LinearLayout.LayoutParams(key.toInt(), key.toInt()).apply {
-                marginStart = ((if (i > 0) 6 else 4) * dp).toInt()
+            LinearLayout.LayoutParams(hit.toInt(), hit.toInt()).apply {
+                if (i > 0) marginStart = (2 * dp).toInt()
             },
         )
     }

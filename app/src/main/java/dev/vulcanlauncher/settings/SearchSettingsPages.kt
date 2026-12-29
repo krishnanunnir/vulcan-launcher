@@ -48,6 +48,7 @@ import dev.vulcanlauncher.ui.Toggle
 import dev.vulcanlauncher.ui.field
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.pickList
+import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.readAsSwitch
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.symbol
@@ -172,29 +173,36 @@ fun SettingsActivity.searchEnginesPage(list: LinearLayout) {
         val toggle =
             if (isWeb) null
             else
-                Toggle(this, on).also { t ->
-                    t.setOnClickListener {
-                        t.checked = !t.checked
-                        // Turned on, an engine joins the end of the bar rather than its built-in place.
-                        val ids = config.allEngines().map { it.id }.toMutableList()
-                        if (t.checked) {
-                            ids.remove(eng.id)
-                            ids.add(inBar.lastOrNull()?.let { ids.indexOf(it.id) + 1 } ?: 0, eng.id)
+                Toggle(this, on).let { t ->
+                    android.widget.FrameLayout(this).apply {
+                        minimumHeight = (48 * dp).roundToInt()
+                        contentDescription = eng.name
+                        isFocusable = true
+                        background = pressable(null, 24 * dp)
+                        readAsSwitch(t)
+                        addView(t, android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+                        setOnClickListener {
+                            t.checked = !t.checked
+                            // Turned on, an engine joins the end of the bar rather than its built-in place.
+                            val ids = config.allEngines().map { it.id }.toMutableList()
+                            if (t.checked) {
+                                ids.remove(eng.id)
+                                ids.add(inBar.lastOrNull()?.let { ids.indexOf(it.id) + 1 } ?: 0, eng.id)
+                            }
+                            saveSearchConfigAndRefresh(
+                                config.copy(
+                                    enabledOverrides = config.enabledOverrides + (eng.id to t.checked),
+                                    engineOrder = ids,
+                                ),
+                            )
                         }
-                        saveSearchConfigAndRefresh(
-                            config.copy(
-                                enabledOverrides = config.enabledOverrides + (eng.id to t.checked),
-                                engineOrder = ids,
-                            ),
-                        )
                     }
                 }
         val badgeBg = if (m3.dark) m3.well else m3.surfaceHigh
         val badge = GlyphIcon(badgeBg, m3.onSurfaceVariant, text = eng.badge)
         return listItem(badge, eng.name, summary, trailing = toggle) {
-                engineOptionsSheet(config, eng, if (on) inBar else emptyList(), idx)
-            }
-            .apply { toggle?.let(::readAsSwitch) }
+            engineOptionsSheet(config, eng, if (on) inBar else emptyList(), idx)
+        }
     }
     panel(list, getString(R.string.sec_search_engines_bar), inBar.mapIndexed { i, e -> engineRow(e, true, i) })
     if (more.isNotEmpty())

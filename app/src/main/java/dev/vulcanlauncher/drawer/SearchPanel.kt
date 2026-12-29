@@ -212,14 +212,14 @@ internal class SearchPanel(
                 LinearLayout(a).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    minimumHeight = (36 * dp).roundToInt()
+                    minimumHeight = (48 * dp).roundToInt()
                     setPadding(
                         (10 * dp).roundToInt(),
-                        (4 * dp).roundToInt(),
+                        (6 * dp).roundToInt(),
                         (12 * dp).roundToInt(),
-                        (4 * dp).roundToInt(),
+                        (6 * dp).roundToInt(),
                     )
-                    background = a.pressable(chipBg, 18 * dp, fg)
+                    background = a.pressable(chipBg, 24 * dp, fg)
                     val badge =
                         a.text(eng.badge, 11f, if (active) fg else m3.onSurfaceVariant, medium = true).apply {
                             gravity = Gravity.CENTER
@@ -256,10 +256,10 @@ internal class SearchPanel(
                 setImageDrawable(a.symbol("settings", m3.onSurfaceVariant, 18f))
                 contentDescription = a.getString(R.string.search_engines_page)
                 scaleType = ImageView.ScaleType.CENTER
-                background = a.pressable(a.well(18 * dp, m3.well, m3.dark), 18 * dp)
+                background = a.pressable(a.well(24 * dp, m3.well, m3.dark), 24 * dp)
                 setOnClickListener { onManage() }
             }
-        engineRow.addView(manage, LinearLayout.LayoutParams((36 * dp).roundToInt(), (36 * dp).roundToInt()))
+        engineRow.addView(manage, LinearLayout.LayoutParams((48 * dp).roundToInt(), (48 * dp).roundToInt()))
         engineBar.visibility = View.VISIBLE
     }
 
@@ -296,9 +296,9 @@ internal class SearchPanel(
                     )
                     .apply {
                         gravity = Gravity.CENTER
-                        minimumHeight = (34 * dp).roundToInt()
+                        minimumHeight = (48 * dp).roundToInt()
                         setPadding((12 * dp).roundToInt(), 0, (12 * dp).roundToInt(), 0)
-                        background = a.pressable(a.rounded(m3.onSurface, 17 * dp), 17 * dp, onColor(m3.onSurface))
+                        background = a.pressable(a.rounded(m3.onSurface, 24 * dp), 24 * dp, onColor(m3.onSurface))
                         setOnClickListener {
                             historyShowItems = !historyShowItems
                             renderHistoryBar(config, entries, onSelect, onRemove, onClearAll)
@@ -324,9 +324,9 @@ internal class SearchPanel(
                 LinearLayout(a).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    minimumHeight = (34 * dp).roundToInt()
+                    minimumHeight = (48 * dp).roundToInt()
                     setPadding((10 * dp).roundToInt(), 0, (12 * dp).roundToInt(), 0)
-                    background = a.pressable(bg, 17 * dp)
+                    background = a.pressable(bg, 24 * dp)
                     addView(
                         ImageView(a).apply { setImageDrawable(a.symbol(sym, m3.onSurfaceVariant, 15f)) },
                         LinearLayout.LayoutParams((16 * dp).roundToInt(), (16 * dp).roundToInt()).apply {
@@ -352,9 +352,9 @@ internal class SearchPanel(
         val clearBtn =
             a.text(a.getString(R.string.search_history_clear), 12f, m3.onSurfaceVariant, medium = true).apply {
                 gravity = Gravity.CENTER
-                minimumHeight = (34 * dp).roundToInt()
-                setPadding((10 * dp).roundToInt(), 0, (10 * dp).roundToInt(), 0)
-                background = a.pressable(a.well(17 * dp, m3.well, m3.dark), 17 * dp)
+                minimumHeight = (48 * dp).roundToInt()
+                setPadding((12 * dp).roundToInt(), 0, (12 * dp).roundToInt(), 0)
+                background = a.pressable(a.well(24 * dp, m3.well, m3.dark), 24 * dp)
                 setOnClickListener { onClearAll() }
             }
         historyRow.addView(clearBtn, LinearLayout.LayoutParams(-2, -2))
@@ -455,9 +455,9 @@ internal class SearchPanel(
                                 LinearLayout(a).apply {
                                     orientation = LinearLayout.HORIZONTAL
                                     gravity = Gravity.CENTER_VERTICAL
-                                    minimumHeight = (34 * dp).roundToInt()
-                                    setPadding((12 * dp).roundToInt(), 0, (12 * dp).roundToInt(), 0)
-                                    background = a.pressable(pillBg, 16 * dp, fg)
+                                    minimumHeight = (48 * dp).roundToInt()
+                                    setPadding((14 * dp).roundToInt(), 0, (14 * dp).roundToInt(), 0)
+                                    background = a.pressable(pillBg, 24 * dp, fg)
                                     act.symbol?.let { sym ->
                                         addView(
                                             ImageView(a).apply { setImageDrawable(a.symbol(sym, fg, 16f)) },

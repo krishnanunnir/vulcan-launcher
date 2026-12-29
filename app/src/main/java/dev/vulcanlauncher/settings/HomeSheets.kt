@@ -643,10 +643,10 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
 
     val summary =
         if (!curLabels) {
-            "$curIconSize dp · ${getString(R.string.set_labels)} ${getString(R.string.off).lowercase(Locale.getDefault())}"
+            "\u2066$curIconSize dp\u2069 · ${getString(R.string.set_labels)} ${getString(R.string.off).lowercase(Locale.getDefault())}"
         } else {
             buildString {
-                append("$curIconSize dp · $curLabelSize sp")
+                append("\u2066$curIconSize dp\u2069 · \u2066$curLabelSize sp\u2069")
                 if (curLabelLines == 2) {
                     append(" · ")
                     append(getString(R.string.labelLines_2))
@@ -799,7 +799,7 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
                     listOf(
                         sheetSlider(
                             getString(iconSizeChoice.title),
-                            "$iconSize dp",
+                            "\u2066$iconSize dp\u2069",
                             iconSizeChoice.values.size - 1,
                             iconSizeChoice.values.indexOf(iconSize.toString()).coerceAtLeast(0),
                             note = sizeHint,
@@ -826,7 +826,7 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
                         },
                         sheetSlider(
                             getString(labelSizeChoice.title),
-                            if (labelsOn) "$labelSize sp" else getString(R.string.off),
+                            if (labelsOn) "\u2066$labelSize sp\u2069" else getString(R.string.off),
                             labelSizeChoice.values.size - 1,
                             labelSizeChoice.values.indexOf(labelSize.toString()).coerceAtLeast(0),
                             enabled = labelsOn,
@@ -1428,7 +1428,7 @@ fun SettingsActivity.homeIndicatorRow(): View {
 
         val caption =
             text(
-                    getString(R.string.indicator_tap_preview, activePage + 1, pageCount),
+                    "\u2068${getString(R.string.indicator_tap_preview, activePage + 1, pageCount)}\u2069",
                     12.5f,
                     withAlpha(Color.WHITE, 0xCC),
                 )
@@ -1546,7 +1546,7 @@ fun SettingsActivity.homeIndicatorRow(): View {
         fun updateIndicatorCaption() {
             caption.text =
                 if (selectedStyle == "none") getString(R.string.indicator_hidden_preview)
-                else getString(R.string.indicator_tap_preview, activePage + 1, pageCount)
+                else "\u2068${getString(R.string.indicator_tap_preview, activePage + 1, pageCount)}\u2069"
         }
         updateIndicatorCaption()
 
@@ -1976,7 +1976,9 @@ fun SettingsActivity.homeWidgetFrameRow(): View {
     val curOverlap = looks.on("widgetOverlap")
 
     val summary = buildString {
+        append("\u2068")
         append(getString(R.string.widget_frame_summary, curRadius, curPadding))
+        append("\u2069")
         if (curOverlap) {
             append(" · ")
             append(getString(overlapChoice.title))
@@ -2702,7 +2704,9 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
             getString(R.string.dock_off_unused)
         } else {
             buildString {
+                append("\u2068")
                 append(resources.getQuantityString(R.plurals.dock_icons_summary, curCols, curCols, curSize))
+                append("\u2069")
                 if (curPages > 1) {
                     append(" · ")
                     append(resources.getQuantityString(R.plurals.review_pages, curPages, curPages))

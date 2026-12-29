@@ -463,7 +463,7 @@
     <string name="hidden_apps">Verborgen apps</string>
     <string name="hidden_apps_info">Houd apps uit het overzicht</string>
     <string name="backup_restore">Back-up en herstel</string>
-    <string name="backup_restore_info">Back-ups, stijllinks en importeren vanuit andere draagraketten</string>
+    <string name="backup_restore_info">Back-ups, stijllinks en importeren vanuit andere launchers</string>
     <string name="permissions">Machtigingen</string>
     <string name="permissions_info">Waartoe deze app toegang heeft</string>
     <string name="default_home">Standaard startscherm-app</string>
@@ -837,7 +837,7 @@
     <string name="save_anyway">Toch sparen</string>
     <string name="theme_system">Systeemkleuren</string>
     <string name="colors_day_info">Dagkleuren worden gebruikt als Vulcan in de lichte modus staat. Stelt u een kleur niet zelf in, dan wordt die door het thema bepaald.</string>
-    <string name="colors_night_info">Nachtkleuren worden gebruikt als Vulcan in de donkere modus staat: ’s nachts, of wanneer het donkere paneelthema is ingesteld.</string>
+    <string name="colors_night_info">Nachtkleuren worden gebruikt als Vulcan in de donkere modus staat: ’s nachts, of wanneer Nachtmodus op Aan staat.</string>
     <string name="colors_everywhere">Overal</string>
     <string name="colors_surfaces">Oppervlakken</string>
     <string name="colors_parts">Delen · gelijk voor dag en nacht</string>
@@ -1116,7 +1116,7 @@
     <string name="status_bar_icons_auto_info">Donker of licht, afhankelijk van de leesbaarheid</string>
     <string name="status_bar_solid_toggle">Effen balken</string>
     <string name="status_bar_solid_info">Toont de status- en navigatiebalken in plaats van de achtergrond</string>
-    <string name="status_bar_shadow_toggle">Shadowranden</string>
+    <string name="status_bar_shadow_toggle">Schaduwranden</string>
     <string name="status_bar_shadow_info">Maakt de boven- en onderkant van het startscherm donkerder, zodat de iconen voor status en navigatie goed zichtbaar zijn op een lichte achtergrond</string>
     <string name="status_bar_shadow_auto">Tonen met schaduw · Automatische kleur</string>
     <string name="status_bar_shadow_light">Tonen met schaduw · Lichte iconen</string>
@@ -1210,8 +1210,8 @@
         <item quantity="other">%d zelfgekozen iconen</item>
     </plurals>
     <plurals name="reset_icons_title">
-        <item quantity="one">Undo %d custom icon?</item>
-        <item quantity="other">Undo %d custom icons?</item>
+        <item quantity="one">%d zelfgekozen icoon terugdraaien?</item>
+        <item quantity="other">%d zelfgekozen iconen terugdraaien?</item>
     </plurals>
     <string name="reset_icons_body">Elk icoon keert terug naar het icoon van je iconenpakket of het eigen icoon van de app. Namen en andere aanpassingen blijven behouden.</string>
     <string name="reset_icons_ok">Iconen herstellen</string>

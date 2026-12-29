@@ -174,12 +174,14 @@ internal fun SettingsActivity.backupPage(list: LinearLayout) {
     val dailySummary =
         if (autos.isEmpty()) getString(R.string.backup_daily_none_summary)
         else
-            resources.getQuantityString(
-                R.plurals.backup_daily_summary,
-                autos.size,
-                autos.size,
-                formatBackupDate(autos[0].lastModified()),
-            )
+            "\u2068" +
+                resources.getQuantityString(
+                    R.plurals.backup_daily_summary,
+                    autos.size,
+                    autos.size,
+                    "\u2068${formatBackupDate(autos[0].lastModified())}\u2069",
+                ) +
+                "\u2069"
     val folderSummary =
         when (fState) {
             FolderState.OFF -> getString(R.string.backup_folder_off_summary)
@@ -795,7 +797,7 @@ private fun SettingsActivity.showStyleLinksSheet() {
                     }
                     addView(
                         text(specimenLabel, 12.5f, m3.onSurface, medium = true).apply {
-                            maxLines = 1
+                            maxLines = 2
                             ellipsize = TextUtils.TruncateAt.END
                             setPaddingRelative((8 * dp).roundToInt(), 0, (6 * dp).roundToInt(), 0)
                         },
@@ -832,6 +834,7 @@ private fun SettingsActivity.showStyleLinksSheet() {
             addView(
                 text(url, 11.5f, m3.onSurfaceVariant).apply {
                     typeface = Typeface.MONOSPACE
+                    textDirection = View.TEXT_DIRECTION_LTR
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
                     background = if (m3.housing) well(10 * dp) else rounded(m3.well, 10 * dp)
@@ -867,6 +870,7 @@ private fun SettingsActivity.showStyleLinksSheet() {
     val input =
         field("", getString(R.string.apply_style_hint)).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            textDirection = View.TEXT_DIRECTION_LTR
         }
     val importError =
         text("", 12f, m3.error).apply {

@@ -118,7 +118,7 @@ class Palette(
 
     val surfaceContainer = step(0.05f, r(n1, 94, 12, 0xFFDEDBD5, 0xFF33332F))
     val surfaceHigh = step(0.08f, r(n1, 92, 17, 0xFFD8D5CE, 0xFF383834))
-    val surfaceHighest = step(0.11f, r(n1, 90, 22, 0xFFD1CEC7, 0xFF3E3E3A))
+    val surfaceHighest = step(0.11f, r(n1, 90, 28, 0xFFD1CEC7, 0xFF3E3E3A))
     /** A raised key or card on the housing: menus and folder windows. */
     val raised = ov["raised"] ?: r(n1, 97, 22, 0xFFF3F2EE, 0xFF363632)
     /** A recessed well (search slot, dock channel): always darker than the housing around it. */
@@ -129,7 +129,7 @@ class Palette(
     val inverseSurface = n1(t(20, 90))
     val inverseOnSurface = n1(t(95, 20))
     val inversePrimary = a1(t(80, 40))
-    val error = t(0xFFB3261E.toInt(), 0xFFF2B8B5.toInt())
+    val error = t(0xFFA92018.toInt(), 0xFFF2B8B5.toInt())
     val onError = t(Color.WHITE, 0xFF601410.toInt())
     val errorContainer = t(0xFFF9DEDC.toInt(), 0xFF8C1D18.toInt())
     val onErrorContainer = t(0xFF410E0B.toInt(), 0xFFF9DEDC.toInt())

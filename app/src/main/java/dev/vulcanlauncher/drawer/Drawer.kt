@@ -749,6 +749,8 @@ class Drawer(private val a: MainActivity) {
             textSize = if (style == DrawerStyle.GLASS || style == DrawerStyle.HOUSING) 15f else 16f
             setSingleLine()
             ellipsize = android.text.TextUtils.TruncateAt.END
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
             setTextColor(barInk)
             setHintTextColor(barInk2)
             background = null

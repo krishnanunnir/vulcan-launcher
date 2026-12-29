@@ -26,7 +26,14 @@ import kotlin.math.roundToInt
 // Look & feel › Menus & popups: the long-press menu's style and which of its optional actions show (Nova's Popup menu).
 
 /** A long-press menu in [style]: two shortcut rows and a row of action tiles, one panel or ([style] separate) three. */
-private fun SettingsActivity.popupGlyph(style: String, wDp: Float, hDp: Float, face: Int, ink: Int): Drawable =
+private fun SettingsActivity.popupGlyph(
+    style: String,
+    wDp: Float,
+    hDp: Float,
+    face: Int,
+    ink: Int,
+    border: Int = 0,
+): Drawable =
     canvasDrawable(wDp, hDp) { c: Canvas, w: Float, h: Float ->
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         val gap = if (style == "separate") h * 0.06f else 0f
@@ -43,6 +50,20 @@ private fun SettingsActivity.popupGlyph(style: String, wDp: Float, hDp: Float, f
         p.color = face
         if (style == "separate") tops.zip(heights).forEach { (t, hh) -> c.drawRoundRect(0f, t, w, t + hh, r, r, p) }
         else c.drawRoundRect(0f, 0f, w, h, r, r, p)
+        if (border != 0) {
+            val s =
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = border
+                    this.style = Paint.Style.STROKE
+                    strokeWidth = maxOf(1f, 0.75f * dp)
+                }
+            val ins = s.strokeWidth / 2f
+            if (style == "separate")
+                tops.zip(heights).forEach { (t, hh) ->
+                    c.drawRoundRect(ins, t + ins, w - ins, t + hh - ins, r, r, s)
+                }
+            else c.drawRoundRect(ins, ins, w - ins, h - ins, r, r, s)
+        }
         p.color = ink
         for (i in 0..1) {
             val cy = tops[i] + rowH / 2
@@ -64,7 +85,7 @@ internal fun SettingsActivity.popupStyleRow(): View {
     return thumbRow(
         getString(c.title),
         choiceName(c, c.values.indexOf(v).coerceAtLeast(0)),
-        popupGlyph(v, 28f, 24f, tileFace, m3.onSurfaceVariant),
+        popupGlyph(v, 28f, 24f, tileFace, m3.onSurfaceVariant, border = m3.outlineVariant),
     ) {
         showPopupStyleSheet()
     }
@@ -83,7 +104,10 @@ private fun SettingsActivity.showPopupStyleSheet() {
         gridHost.removeAllViews()
         val items =
             c.values.mapIndexed { i, s ->
-                VisualCardItem(choiceName(c, i), popupGlyph(s, 52f, 40f, tileFace, m3.onSurfaceVariant))
+                VisualCardItem(
+                    choiceName(c, i),
+                    popupGlyph(s, 52f, 40f, tileFace, m3.onSurfaceVariant, border = m3.outlineVariant),
+                )
             }
         gridHost.addView(
             visualCardGrid(items, c.values.indexOf(chosen).coerceAtLeast(0), columns = 3) { i ->

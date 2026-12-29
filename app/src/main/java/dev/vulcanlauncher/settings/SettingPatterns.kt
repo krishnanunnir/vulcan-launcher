@@ -301,7 +301,7 @@ fun SettingsActivity.segmentedRow(
 internal fun SettingsActivity.chipFace(selected: Boolean, enabled: Boolean, radius: Float = 12 * dp): Drawable =
     when {
         selected && enabled -> rounded(tabFill(), radius)
-        selected -> rounded(m3.surfaceHighest, radius)
+        selected -> rounded(m3.surfaceHighest, radius, m3.outlineVariant)
         else -> rounded(0, radius, if (enabled) m3.outline else m3.outlineVariant)
     }
 

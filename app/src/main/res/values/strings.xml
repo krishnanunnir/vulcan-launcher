@@ -853,7 +853,7 @@
     <string name="save_anyway">Save anyway</string>
     <string name="theme_system">System colors</string>
     <string name="colors_day_info">Day colors are used while Vulcan is light. A color you don\'t set comes from the theme.</string>
-    <string name="colors_night_info">Night colors are used while Vulcan is dark: at night, or with Panel theme set to Dark.</string>
+    <string name="colors_night_info">Night colors are used while Vulcan is dark: at night, or with Night mode set to On.</string>
     <string name="colors_everywhere">Everywhere</string>
     <string name="colors_surfaces">Surfaces</string>
     <string name="colors_parts">Parts · same day and night</string>
@@ -1130,7 +1130,7 @@
     <string name="tab_bar_wrap">Wrap</string>
     <string name="names_and_more">%1$s and %2$d more</string>
     <string name="tabs_in_bar">In the tab bar</string>
-    <string name="tabs_hint">Tap a tab to rename or recolour it. Drag one to move it; slide it left to delete it.</string>
+    <string name="tabs_hint">Tap a tab to rename or recolor it. Drag one to move it; slide it left to delete it.</string>
     <string name="tab_hidden">Hidden</string>
     <string name="tab_show">Show %s</string>
     <string name="tab_hide">Hide %s</string>

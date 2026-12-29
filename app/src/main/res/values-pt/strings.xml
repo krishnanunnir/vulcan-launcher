@@ -838,7 +838,7 @@
     <string name="save_anyway">Salvar mesmo assim</string>
 	<string name="theme_system">Cores do sistema</string>
     <string name="colors_day_info">As cores diurnas são usadas enquanto o tema Vulcan é claro. Uma cor que você não definir virá do tema.</string>
-    <string name="colors_night_info">As cores noturnas são usadas quando o Vulcan está no modo escuro: à noite ou com o tema do painel definido como Escuro.</string>
+    <string name="colors_night_info">As cores noturnas são usadas quando o Vulcan está no modo escuro: à noite ou com o modo noturno ativado.</string>
     <string name="colors_everywhere">Em todo lugar</string>
     <string name="colors_surfaces">Superfícies</string>
     <string name="colors_parts">Partes · iguais de dia e de noite</string>

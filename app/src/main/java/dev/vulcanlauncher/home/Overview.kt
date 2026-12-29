@@ -71,7 +71,7 @@ fun MainActivity.showOverview(enter: Boolean = true, pop: Int = -1) {
         if (row.childCount == 0) grid.addView(row, LinearLayout.LayoutParams(-2, -2)) // centred by the grid's gravity
         row.addView(
             v,
-            LinearLayout.LayoutParams(w, h + (24 * dp).toInt()).apply {
+            LinearLayout.LayoutParams(w, -2).apply {
                 setMargins((6 * dp).toInt(), (6 * dp).toInt(), (6 * dp).toInt(), (6 * dp).toInt())
             },
         )
@@ -174,7 +174,8 @@ fun MainActivity.showOverview(enter: Boolean = true, pop: Int = -1) {
                         )
                         .apply {
                             gravity = Gravity.CENTER
-                            setPadding((8 * dp).toInt(), (6 * dp).toInt(), (8 * dp).toInt(), 0)
+                            minHeight = (48 * dp).toInt()
+                            setPadding((12 * dp).toInt(), (6 * dp).toInt(), (12 * dp).toInt(), (6 * dp).toInt())
                             compoundDrawablePadding = (4 * dp).toInt()
                             setCompoundDrawablesRelative(
                                 symbol("home", if (i == default) 0xFFFFFFFF.toInt() else 0x80FFFFFF.toInt(), 14f)
@@ -335,10 +336,11 @@ fun MainActivity.showOverview(enter: Boolean = true, pop: Int = -1) {
                     // The hint and the Remove target share one slot: Remove shows only while a page is held.
                     addView(
                         FrameLayout(context).apply {
-                            addView(hint, FrameLayout.LayoutParams(-1, -1))
-                            addView(remove, FrameLayout.LayoutParams(-2, -1, Gravity.CENTER))
+                            minimumHeight = (48 * dp).toInt()
+                            addView(hint, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+                            addView(remove, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
                         },
-                        LinearLayout.LayoutParams(-1, (48 * dp).toInt()).apply {
+                        LinearLayout.LayoutParams(-1, -2).apply {
                             setMargins(0, (16 * dp).toInt(), 0, (8 * dp).toInt())
                         },
                     )

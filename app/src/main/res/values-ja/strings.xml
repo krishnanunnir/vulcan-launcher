@@ -840,7 +840,7 @@
     <string name="save_anyway">それでも保存</string>
     <string name="theme_system">システムカラー</string>
     <string name="colors_day_info">昼の色はVulcanがライト表示のときに使われます。設定していない色はテーマから取得されます。</string>
-    <string name="colors_night_info">夜の色はVulcanがダーク表示のとき（夜間、またはパネルテーマが「ダーク」のとき）に使われます。</string>
+    <string name="colors_night_info">夜の色はVulcanがダーク表示のとき（夜間、またはナイトモードがオンのとき）に使われます。</string>
     <string name="colors_everywhere">全体</string>
     <string name="colors_surfaces">背景面</string>
     <string name="colors_parts">パーツ · 昼夜共通</string>

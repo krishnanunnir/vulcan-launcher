@@ -1323,7 +1323,7 @@
     <string name="reset_not_saved">Impossibile salvare il ripristino. Non è stato modificato nulla</string>
     <string name="theme_system">Colori di sistema</string>
     <string name="colors_day_info">I colori diurni si usano quando Vulcan è chiaro. Un colore non impostato viene dal tema.</string>
-    <string name="colors_night_info">I colori notturni si usano quando Vulcan è scuro: di notte o con il tema dei pannelli su Scuro.</string>
+    <string name="colors_night_info">I colori notturni si usano quando Vulcan è scuro: di notte o con la modalità notturna attiva.</string>
     <string name="colors_everywhere">Ovunque</string>
     <string name="colors_surfaces">Superfici</string>
     <string name="colors_parts">Elementi · uguali giorno e notte</string>

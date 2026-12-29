@@ -836,7 +836,7 @@
     <string name="save_anyway">Guardar igualmente</string>
     <string name="theme_system">Colores del sistema</string>
     <string name="colors_day_info">Los colores de día se usan mientras Vulcan está claro. Un color que no definas sale del tema.</string>
-    <string name="colors_night_info">Los colores de noche se usan mientras Vulcan está oscuro: por la noche o con el tema de los paneles en Oscuro.</string>
+    <string name="colors_night_info">Los colores de noche se usan mientras Vulcan está oscuro: por la noche o con el modo nocturno activado.</string>
     <string name="colors_everywhere">En todas partes</string>
     <string name="colors_surfaces">Superficies</string>
     <string name="colors_parts">Elementos · iguales de día y de noche</string>

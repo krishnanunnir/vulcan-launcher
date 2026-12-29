@@ -76,8 +76,8 @@ fun SettingsActivity.colorsLink(): View {
     return listItem(
         null,
         getString(R.string.custom_colors),
-        if (day + night == 0) resources.getQuantityString(R.plurals.custom_colors_set, 0, 0)
-        else getString(R.string.custom_colors_day_night, day, night),
+        if (day + night == 0) "\u2068${resources.getQuantityString(R.plurals.custom_colors_set, 0, 0)}\u2069"
+        else "\u2068${getString(R.string.custom_colors_day_night, day, night)}\u2069",
         pageArrow(),
     ) {
         showPage(COLORS)
@@ -209,15 +209,15 @@ private fun VulcanActivity.swatches(): List<List<Int>> {
  * can be tapped or typed in.
  */
 private fun VulcanActivity.schemePreview(): Pair<View, (Palette) -> Unit> {
-    val pad = (12 * dp).toInt()
+    val pad = (8 * dp).toInt()
     fun px(v: Int) = (v * dp).toInt()
     fun bar(w: Int, h: Float = 4f) =
         View(this).apply { layoutParams = LinearLayout.LayoutParams(px(w), (h * dp).toInt()) }
     fun key(size: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(px(size), px(size)) }
     fun dot(size: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(px(size), px(size)) }
     // Home row: four app keys, each with its name as a bar under it.
-    val keys = List(4) { key(36) }
-    val names = List(4) { bar(26, 3f).apply { (layoutParams as LinearLayout.LayoutParams).topMargin = px(5) } }
+    val keys = List(4) { key(28) }
+    val names = List(4) { bar(22, 3f).apply { (layoutParams as LinearLayout.LayoutParams).topMargin = px(3) } }
     val apps =
         LinearLayout(this).apply {
             keys.zip(names).forEach { (k, n) ->
@@ -233,20 +233,20 @@ private fun VulcanActivity.schemePreview(): Pair<View, (Palette) -> Unit> {
             }
         }
     // The menu: rows with an icon well and a name, a hairline under the first.
-    val wells = List(3) { dot(18) }
-    val lines = listOf(bar(80), bar(56), bar(68))
+    val wells = List(3) { dot(12) }
+    val lines = listOf(bar(76), bar(52), bar(64))
     val rule = View(this)
     val menu =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, pad / 3, 0, pad / 3)
+            setPadding(0, pad / 4, 0, pad / 4)
             wells.zip(lines).forEachIndexed { i, (w, l) ->
                 addView(
                     LinearLayout(context).apply {
                         gravity = Gravity.CENTER_VERTICAL
-                        setPadding(pad, pad / 2, pad, pad / 2)
+                        setPadding(pad, pad / 3, pad, pad / 3)
                         addView(w)
-                        addView(l.apply { (layoutParams as LinearLayout.LayoutParams).marginStart = px(10) })
+                        addView(l.apply { (layoutParams as LinearLayout.LayoutParams).marginStart = px(8) })
                     },
                 )
                 if (i == 0)
@@ -256,25 +256,25 @@ private fun VulcanActivity.schemePreview(): Pair<View, (Palette) -> Unit> {
                     )
             }
         }
-    val dots = List(3) { dot(6) }
-    val dockKeys = List(3) { key(30) }
+    val dots = List(3) { dot(5) }
+    val dockKeys = List(3) { key(22) }
     val slot = android.widget.ImageView(this).apply { scaleType = android.widget.ImageView.ScaleType.CENTER }
     val dock =
         LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPaddingRelative(px(10), px(6), px(6), px(6))
+            setPaddingRelative(px(8), px(4), px(4), px(4))
             dockKeys.forEach {
-                addView(it, (it.layoutParams as LinearLayout.LayoutParams).apply { marginEnd = px(10) })
+                addView(it, (it.layoutParams as LinearLayout.LayoutParams).apply { marginEnd = px(8) })
             }
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
-            addView(slot, LinearLayout.LayoutParams(px(64), px(30)))
+            addView(slot, LinearLayout.LayoutParams(px(52), px(22)))
         }
     val wall =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad + pad / 3, pad, pad)
+            setPadding(pad, pad, pad, pad)
             addView(apps, LinearLayout.LayoutParams(-1, -2))
-            addView(menu, LinearLayout.LayoutParams(px(176), -2).apply { setMargins(pad / 2, pad, 0, pad) })
+            addView(menu, LinearLayout.LayoutParams(px(160), -2).apply { setMargins(pad / 2, pad / 2, 0, pad / 2) })
             addView(
                 LinearLayout(context).apply {
                     gravity = Gravity.CENTER
@@ -285,7 +285,7 @@ private fun VulcanActivity.schemePreview(): Pair<View, (Palette) -> Unit> {
                         )
                     }
                 },
-                LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = pad * 2 / 3 },
+                LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = pad / 2 },
             )
             addView(dock, LinearLayout.LayoutParams(-1, -2))
         }
@@ -667,41 +667,65 @@ private fun SettingsActivity.partSample(key: String): Pair<View, (Int) -> Unit> 
                 val surface =
                     if (key == "drawerLabelColor") surfacePalette("drawer", "drawerAccent").surface
                     else folderSurfaceColor()
-                val names = icons.map { text(getString(R.string.app_name), 12f).apply { gravity = Gravity.CENTER } }
+                val labelSp = 12f / (resources.configuration.fontScale / 1.3f).coerceAtLeast(1f)
+                val names = icons.map {
+                    text(getString(R.string.app_name), labelSp).apply {
+                        gravity = Gravity.CENTER
+                        setSingleLine()
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    }
+                }
                 val window =
                     LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
                         setPadding(pad, pad, pad, pad)
                         background = rounded(surface or 0xFF000000.toInt(), 20 * dp)
                         addView(
-                            row(
-                                icons.zip(names).map { (ic, n) ->
-                                    LinearLayout(context).apply {
-                                        orientation = LinearLayout.VERTICAL
-                                        gravity = Gravity.CENTER_HORIZONTAL
-                                        addView(icon(ic, 34))
-                                        addView(n)
-                                    }
-                                },
-                            ),
+                            LinearLayout(context).apply {
+                                gravity = Gravity.CENTER
+                                icons.zip(names).forEach { (ic, n) ->
+                                    addView(
+                                        LinearLayout(context).apply {
+                                            orientation = LinearLayout.VERTICAL
+                                            gravity = Gravity.CENTER_HORIZONTAL
+                                            addView(icon(ic, 34))
+                                            addView(n, LinearLayout.LayoutParams(-1, -2))
+                                        },
+                                        LinearLayout.LayoutParams(0, -2, 1f),
+                                    )
+                                }
+                            },
+                            LinearLayout.LayoutParams(-1, -2),
                         )
                     }
-                wall.addView(window, LinearLayout.LayoutParams(-2, -2));
+                wall.addView(window, LinearLayout.LayoutParams(-1, -2));
                 { c -> names.forEach { it.setTextColor(c) } }
             }
             else -> { // labelColor: icons with their names under them
-                val names = icons.map { text(getString(R.string.app_name), 12f).apply { gravity = Gravity.CENTER } }
+                val labelSp = 12f / (resources.configuration.fontScale / 1.3f).coerceAtLeast(1f)
+                val names = icons.map {
+                    text(getString(R.string.app_name), labelSp).apply {
+                        gravity = Gravity.CENTER
+                        setSingleLine()
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    }
+                }
                 wall.addView(
-                    row(
-                        icons.zip(names).map { (ic, n) ->
-                            LinearLayout(this).apply {
-                                orientation = LinearLayout.VERTICAL
-                                gravity = Gravity.CENTER_HORIZONTAL
-                                addView(icon(ic, 44))
-                                addView(n)
-                            }
-                        },
-                    ),
+                    LinearLayout(this).apply {
+                        gravity = Gravity.CENTER
+                        icons.zip(names).forEach { (ic, n) ->
+                            addView(
+                                LinearLayout(context).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    gravity = Gravity.CENTER_HORIZONTAL
+                                    addView(icon(ic, 44))
+                                    addView(n, LinearLayout.LayoutParams(-1, -2))
+                                },
+                                LinearLayout.LayoutParams(0, -2, 1f),
+                            )
+                        }
+                    },
+                    LinearLayout.LayoutParams(-1, -2),
                 );
                 { c -> names.forEach { it.setTextColor(c) } }
             }
@@ -949,6 +973,7 @@ private fun VulcanActivity.colorSheet(
                     addView(dot, cell())
                 }
             },
+            LinearLayout.LayoutParams(-1, -2),
         )
     }
     grid.addView(
@@ -1025,12 +1050,12 @@ private fun VulcanActivity.colorSheet(
                 gravity = Gravity.CENTER_VERTICAL
                 addView(
                     step(-1, R.string.step_less),
-                    LinearLayout.LayoutParams((40 * dp).toInt(), (40 * dp).toInt()),
+                    LinearLayout.LayoutParams((48 * dp).toInt(), (48 * dp).toInt()),
                 )
-                addView(s.bar, LinearLayout.LayoutParams(0, (40 * dp).toInt(), 1f))
+                addView(s.bar, LinearLayout.LayoutParams(0, (48 * dp).toInt(), 1f))
                 addView(
                     step(1, R.string.step_more),
-                    LinearLayout.LayoutParams((40 * dp).toInt(), (40 * dp).toInt()),
+                    LinearLayout.LayoutParams((48 * dp).toInt(), (48 * dp).toInt()),
                 )
             },
         )
@@ -1063,7 +1088,7 @@ private fun VulcanActivity.colorSheet(
     val fieldBox =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(field.apply { minHeight = (32 * dp).toInt() }, LinearLayout.LayoutParams(-1, -2))
+            addView(field.apply { minHeight = (48 * dp).toInt() }, LinearLayout.LayoutParams(-1, -2))
             addView(hexHint, LinearLayout.LayoutParams(-1, -2))
         }
     val hexOwnRow = extraChip != null || resources.configuration.fontScale > 1.35f
@@ -1072,11 +1097,11 @@ private fun VulcanActivity.colorSheet(
             orientation = LinearLayout.VERTICAL
             addView(
                 LinearLayout(context).apply {
-                    // At least 32 dp, not exactly: a large font scale would cut the text off.
+                    // At least 48 dp touch target, not fixed: a large font scale expands cleanly.
                     gravity = Gravity.TOP
-                    addView(chip.apply { minHeight = (32 * dp).toInt() }, LinearLayout.LayoutParams(-2, -2))
+                    addView(chip.apply { minHeight = (48 * dp).toInt() }, LinearLayout.LayoutParams(-2, -2))
                     extraChip?.let {
-                        it.minHeight = (32 * dp).toInt()
+                        it.minHeight = (48 * dp).toInt()
                         addView(it, LinearLayout.LayoutParams(-2, -2).apply { marginStart = pad / 2 })
                     }
                     // Two chips or large font scale leave the hex too little room: it gets its own row.
@@ -1137,6 +1162,22 @@ private fun VulcanActivity.colorSheet(
                 }
             }
             .apply { addView(controls) }
+    val sampleHolder =
+        object : android.widget.ScrollView(this) {
+                override fun onMeasure(w: Int, h: Int) {
+                    if (isWide()) {
+                        val cap = (resources.displayMetrics.heightPixels * 0.5f).toInt()
+                        val limit =
+                            if (MeasureSpec.getMode(h) == MeasureSpec.UNSPECIFIED) cap
+                            else minOf(cap, MeasureSpec.getSize(h))
+                        super.onMeasure(w, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST))
+                    } else super.onMeasure(w, h)
+                }
+            }
+            .apply {
+                isVerticalScrollBarEnabled = false
+                addView(sample, android.widget.FrameLayout.LayoutParams(-1, -2))
+            }
     val box =
         object : LinearLayout(this) {
                 private var laidOutWide: Boolean? = null
@@ -1145,7 +1186,7 @@ private fun VulcanActivity.colorSheet(
                     if (laidOutWide == wide) return
                     laidOutWide = wide
                     orientation = if (wide) HORIZONTAL else VERTICAL
-                    sample.layoutParams =
+                    sampleHolder.layoutParams =
                         if (wide) LayoutParams(0, -2, 1f).apply { marginEnd = pad }
                         else LayoutParams(-1, -2).apply { bottomMargin = pad / 2 }
                     scroll.layoutParams = if (wide) LayoutParams(0, -2, 1f) else LayoutParams(-1, -2, 1f)
@@ -1158,7 +1199,7 @@ private fun VulcanActivity.colorSheet(
             }
             .apply {
                 setPadding(pad, pad / 2, pad, 0)
-                addView(sample)
+                addView(sampleHolder)
                 addView(scroll)
             }
     sheet()

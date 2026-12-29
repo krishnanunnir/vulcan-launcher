@@ -93,7 +93,7 @@
     <string name="delete">Löschen</string>
     <string name="dockBg_card">Karte</string>
     <string name="dockBg_glass">Glas</string>
-    <string name="dockBg_housing">Housing</string>
+    <string name="dockBg_housing">Gehäuse</string>
     <string name="dockBg_none">Keiner</string>
     <string name="dockBg_rect">Rechteck</string>
     <string name="dockBg_rounded">Abgerundet</string>
@@ -1134,7 +1134,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="corner_squircle">Squircle</string>
     <string name="corner_cut">Abgeschnitten</string>
     <string name="colors_day_info">Die Tagesfarben gelten, wenn Vulcan im Hellmodus läuft. Nicht festgelegte Farben werden aus dem Theme übernommen.</string>
-    <string name="colors_night_info">Die Nachtfarben werden verwendet, wenn Vulcan im Dunkelmodus läuft: nachts oder wenn das Panel-Theme auf Dunkel eingestellt ist.</string>
+    <string name="colors_night_info">Die Nachtfarben werden verwendet, wenn Vulcan im Dunkelmodus läuft: nachts oder wenn der Nachtmodus auf Ein eingestellt ist.</string>
     <string name="colors_everywhere">Überall</string>
     <string name="colors_surfaces">Oberflächen</string>
     <string name="colors_parts">Elemente · in beiden Modi gleich</string>

@@ -663,6 +663,8 @@ fun SettingsActivity.showPage(
             hint = getString(R.string.settings_search)
             setSingleLine()
             textSize = 18f
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
             setTextColor(m3.onSurface)
             setHintTextColor(m3.onSurfaceVariant)
             background = null

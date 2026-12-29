@@ -1253,7 +1253,7 @@
     <string name="reset_not_saved">无法保存重置操作，未作任何更改</string>
     <string name="theme_system">系统颜色</string>
     <string name="colors_day_info">Vulcan 处于浅色模式时使用日间颜色。未设置的颜色将跟随主题。</string>
-    <string name="colors_night_info">Vulcan 处于深色模式时使用夜间颜色：夜间，或当面板主题设为深色时。</string>
+    <string name="colors_night_info">Vulcan 处于深色模式时使用夜间颜色：夜间，或当夜间模式开启时。</string>
     <string name="colors_everywhere">全局</string>
     <string name="colors_surfaces">表面</string>
     <string name="colors_parts">部件 · 日夜相同</string>
