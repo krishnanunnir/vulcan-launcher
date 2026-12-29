@@ -520,7 +520,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                                 },
                                 keyParams(),
                             )
-                            addView(quiet(R.string.widgets_skip) { skipWidgets() }, keyParams(gap = 8f, h = 48f))
+                            addView(quiet(R.string.widgets_skip) { skipWidgets() }, keyParams(gap = 8f))
                         },
                         FrameLayout.LayoutParams(-1, -2),
                     )
@@ -609,7 +609,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                                     addView(primary(R.string.welcome_home_set) { askHomeRole() }, keyParams())
                                     addView(
                                         quiet(R.string.welcome_not_now) { go(at + 1) },
-                                        keyParams(gap = 8f, h = 48f),
+                                        keyParams(gap = 8f),
                                     )
                                 }
                                 else -> {
@@ -620,7 +620,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                                     )
                                     addView(
                                         quiet(R.string.welcome_fresh) { go(steps.indexOf("style")) },
-                                        keyParams(gap = 8f, h = 48f),
+                                        keyParams(gap = 8f),
                                     )
                                 }
                             }
@@ -911,7 +911,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                 },
                 keyParams(),
             )
-            addView(quiet(R.string.review_another) { pickBackup() }, keyParams(gap = 8f, h = 48f))
+            addView(quiet(R.string.review_another) { pickBackup() }, keyParams(gap = 8f))
         }
 
     /** A launcher backup from the file picker: read now, so a file that isn't one is said at once, then the review. */
@@ -1001,8 +1001,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                 }
         }
 
-    private fun keyParams(gap: Float = 0f, h: Float = 56f) =
-        LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(gap) }
+    private fun keyParams(gap: Float = 0f) = LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(gap) }
 
     private fun title(s: String, sp: Float) =
         TextView(a).apply {
@@ -1063,6 +1062,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
     /** Moves keyboard/D-pad focus onto the step's first actionable button so keys never fall through to home. */
     private fun focusPrimary(v: ViewGroup) {
         post {
+            if (!isAttachedToWindow || !v.isAttachedToWindow || tag == null) return@post
             fun find(g: ViewGroup): View? {
                 for (i in 0 until g.childCount) {
                     val c = g.getChildAt(i)

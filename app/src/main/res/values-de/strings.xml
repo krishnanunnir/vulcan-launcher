@@ -97,7 +97,7 @@
     <string name="dockBg_none">Keiner</string>
     <string name="dockBg_rect">Rechteck</string>
     <string name="dockBg_rounded">Abgerundet</string>
-    <string name="dock_shadow_housing">Das Housing-Dock hat seinen eigenen Schatten</string>
+    <string name="dock_shadow_housing">Das Gehäuse-Dock hat seinen eigenen Schatten</string>
     <string name="dock_shadow_no_bg">Wird ohne Dock-Hintergrund nicht verwendet</string>
     <string name="drawerStyle_glass">Glas-Raster</string>
     <string name="drawerStyle_grid">Vertikales Raster</string>

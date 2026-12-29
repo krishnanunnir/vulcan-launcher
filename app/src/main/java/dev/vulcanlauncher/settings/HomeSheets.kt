@@ -462,7 +462,9 @@ private class GridPaddingPreview(
         // Stay below the drawn status bar / camera punch-hole even on narrow covers and short landscape frames.
         val top = maxOf(pt + 28 * s, sy + 5 * dp) + (if (search == "top") bar else 0f)
         val dockBottom = pb - (if (bottomBar) 28 * s + bar else 0f)
-        val dockTop = dockBottom - (if (dock) 112 else 28) * s - (if (dockSearch) bar else 0f)
+        val dockTop =
+            if (dock) dockBottom - 112 * s - (if (dockSearch) bar else 0f)
+            else if (bottomBar) dockBottom else pb - 28 * s
         val bottom = dockTop
         val il = pl + x * s
         val ir = pr - x * s
@@ -532,7 +534,7 @@ private class GridPaddingPreview(
         if (dock) {
             val dw = (phoneW - 2 * edge) / dockCols
             val dc = minOf(dw, 64 * s) * 0.66f
-            val dy = pb - 64 * s - (if (search == "dockBelow") bar else 0f)
+            val dy = dockBottom - 64 * s - (if (search == "dockBelow") bar else 0f)
             for (i in 0 until dockCols) {
                 drawScaledShape(
                     canvas,
@@ -937,7 +939,7 @@ fun SettingsActivity.homeSearchBarRow(): View {
             val p = Paint(Paint.ANTI_ALIAS_FLAG)
             drawDuskBg(c, w, h, 7 * dp, p)
             val fill = parseColorOr(curColor, m3.surface)
-            val dockY = if (curBar == "dockBelow") h - 13 * dp else h - 7 * dp
+            val dockY = if (curBar == "dockBelow" || curBar == "bottom") h - 13 * dp else h - 7 * dp
             // Mini grid dots
             p.color = withAlpha(Color.WHITE, 0x55)
             for (i in 0 until 4) {
@@ -994,18 +996,14 @@ fun SettingsActivity.homeSearchBarRow(): View {
                     val topOffset = if (placement == "top") barH + 12 * dp else 10 * dp
                     val dockH = 26 * dp
                     val dockY =
-                        if (placement == "dockBelow") h - barH - dockH / 2f - 10 * dp else h - dockH / 2f - 6 * dp
+                        if (placement == "dockBelow" || placement == "bottom") h - barH - dockH / 2f - 10 * dp
+                        else h - dockH / 2f - 6 * dp
                     val indicatorY =
                         when (placement) {
                             "dockAbove" -> dockY - dockH / 2f - barH - 12 * dp
                             else -> dockY - dockH / 2f - 8 * dp
                         }
-                    val gridBottom =
-                        when (placement) {
-                            "bottom" -> indicatorY - barH - 8 * dp
-                            "dockAbove" -> indicatorY - 6 * dp
-                            else -> indicatorY - 6 * dp
-                        }
+                    val gridBottom = indicatorY - 6 * dp
                     val row1Y = topOffset + (gridBottom - topOffset) * 0.28f
                     val row2Y = topOffset + (gridBottom - topOffset) * 0.78f
                     val iconSize = 17 * dp

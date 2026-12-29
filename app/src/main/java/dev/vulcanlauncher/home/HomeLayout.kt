@@ -75,7 +75,7 @@ internal fun MainActivity.buildPagesBox(search: String, labelHeight: Int): HomeP
                     },
                     LinearLayout.LayoutParams(-1, (14 * dp).toInt()),
                 )
-            if (looks.on("swipeIndicator"))
+            if (looks.on("swipeIndicator") && looks.dockOn)
                 addView(
                     FrameLayout(context).apply {
                         arrowStrip = this

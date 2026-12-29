@@ -34,7 +34,12 @@ import org.json.JSONTokener
 private const val DESIGNER = "https://vulcanlauncher.dev/design/"
 private const val MAX_PAYLOAD = 8192
 private val styleUrl = Regex("https://vulcanlauncher\\.dev/design/?#s=([A-Za-z0-9_-]+)")
-private val hexColor = Regex("#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})")
+private val hexRgb = Regex("#[0-9a-fA-F]{6}")
+private val hexArgb = Regex("#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})")
+
+/** Only the Now surface role allows alpha (matching [ColorEditor]); all other custom palette roles must be opaque. */
+private fun validCustomHex(key: String, value: String): Boolean =
+    (if (key == "c_now" || key == "cn_now") hexArgb else hexRgb).matches(value)
 
 /** All Day (`c_*`) and Night (`cn_*`) custom palette role keys carried in Style Links. */
 private val CUSTOM_COLOR_KEYS: List<Triple<String, Int, Boolean>> =
@@ -51,7 +56,7 @@ fun shareableStyleCount(value: (Choice) -> String): Int = shareableStyleCount(va
 
 fun shareableStyleCount(value: (Choice) -> String, customColor: (String) -> String?): Int =
     LOOKS.count { choice -> value(choice).let { v -> v != choice.default && choice.shareable(v) } } +
-        CUSTOM_COLOR_KEYS.count { (k, _, _) -> customColor(k)?.let { hexColor.matches(it) } == true }
+        CUSTOM_COLOR_KEYS.count { (k, _, _) -> customColor(k)?.let { validCustomHex(k, it) } == true }
 
 /** A Designer #s link holds a UTF-8 JSON object encoded as unpadded URL-safe Base64. */
 fun styleLink(value: (Choice) -> String): String = styleLink(value) { null }
@@ -64,7 +69,7 @@ fun styleLink(value: (Choice) -> String, customColor: (String) -> String?): Stri
     }
     for ((k, _, _) in CUSTOM_COLOR_KEYS) {
         val v = customColor(k)
-        if (v != null && hexColor.matches(v)) settings.put(k, v)
+        if (v != null && validCustomHex(k, v)) settings.put(k, v)
     }
     return DESIGNER + "#s=" + Base64.getUrlEncoder().withoutPadding().encodeToString(settings.toString().toByteArray())
 }
@@ -113,7 +118,7 @@ fun readStyleLink(text: String): Map<String, String>? {
         }
         for ((k, _, _) in CUSTOM_COLOR_KEYS) {
             val raw = (settings.opt(k) as? String)?.trim() ?: continue
-            if (hexColor.matches(raw)) put(k, raw)
+            if (validCustomHex(k, raw)) put(k, raw)
         }
     }
 }

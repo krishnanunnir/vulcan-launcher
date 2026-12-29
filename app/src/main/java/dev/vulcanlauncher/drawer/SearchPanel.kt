@@ -272,6 +272,7 @@ internal class SearchPanel(
         engineBar.visibility = View.VISIBLE
         activeChip?.let { target ->
             a.afterLayout(engineBar) {
+                if (!target.isAttachedToWindow || target.parent !== engineRow) return@afterLayout
                 val x = (target.left - pad).coerceAtLeast(0)
                 engineBar.smoothScrollTo(x, 0)
             }

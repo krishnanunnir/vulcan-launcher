@@ -296,9 +296,11 @@ private fun SettingsActivity.confirmReset() {
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+    val inset = (4 * dp).roundToInt()
     d.getButton(AlertDialog.BUTTON_POSITIVE)?.apply {
         setTextColor(m3.error)
-        background = pressable(null, 20 * dp, m3.error)
+        background =
+            android.graphics.drawable.InsetDrawable(pressable(null, 20 * dp, m3.error), inset, inset, inset, inset)
     }
 }
 

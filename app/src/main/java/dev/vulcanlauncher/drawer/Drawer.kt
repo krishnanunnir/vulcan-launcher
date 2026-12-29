@@ -808,7 +808,12 @@ class Drawer(private val a: MainActivity) {
                             a.homeMenus.closeMenu()
                         } else if (text.isNotEmpty() || pinned()) {
                             unpin()
-                            text.clear()
+                            clearing = true
+                            try {
+                                text.clear()
+                            } finally {
+                                clearing = false
+                            }
                             refresh()
                         } else hide()
                         true
@@ -2780,7 +2785,8 @@ class Drawer(private val a: MainActivity) {
                     parsed.scope == SearchScope.ALL &&
                         pq.isNotEmpty() &&
                         pq.none(Char::isLetter) &&
-                        pq.any { it in "+*/^=()%" }
+                        pq.any { it in "+*/^=()%" } &&
+                        dev.vulcanlauncher.model.phoneNumber(pq) == null
                 val placesRows =
                     if (parsed.engine == null && parsed.scope == SearchScope.ALL && !pureMathExpr) {
                         s.placesRich(
