@@ -2724,6 +2724,11 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                     append(getString(R.string.set_dockLabels))
                     if (looks[labelsChoice] != "on")
                         append(" ").append(dockLabelName(labelsChoice, looks[labelsChoice]))
+                } else {
+                    append(" · ")
+                    append(getString(R.string.set_dockLabels))
+                    append(" ")
+                    append(getString(R.string.off).lowercase(Locale.getDefault()))
                 }
             }
         }

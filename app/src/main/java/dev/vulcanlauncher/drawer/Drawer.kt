@@ -3550,7 +3550,12 @@ class Drawer(private val a: MainActivity) {
             IconView(
                     a,
                     group.name,
-                    kept ?: a.folderFace(icons, m3.surfaceHigh),
+                    kept
+                        ?: a.folderFace(
+                            icons,
+                            m3.surfaceHigh,
+                            if (m3.dark) m3.onSurfaceVariant else m3.surfaceHigh,
+                        ),
                     iconStyle,
                     badgeStyle,
                     keys,
@@ -3581,7 +3586,12 @@ class Drawer(private val a: MainActivity) {
                     // Refresh the drawable identity with an immutable snapshot so its off-thread shadow/colour reads
                     // never race with UI-thread updates.
                     if (icons.none { it === placeholder }) {
-                        val face = a.folderFace(icons.toList(), m3.surfaceHigh)
+                        val face =
+                            a.folderFace(
+                                icons.toList(),
+                                m3.surfaceHigh,
+                                if (m3.dark) m3.onSurfaceVariant else m3.surfaceHigh,
+                            )
                         image.icon = face
                         folderFaces[group.name] = stamp to face
                     } else image.invalidate()

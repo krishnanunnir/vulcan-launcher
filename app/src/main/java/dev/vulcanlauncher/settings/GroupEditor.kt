@@ -841,19 +841,16 @@ private fun SettingsActivity.tabBarSheet(c: Choice) {
 /** How many apps the Recent tab shows (#166): one of [RECENT_LIMITS], from the row's tap. */
 private fun SettingsActivity.recentLimitSheet() {
     val current = store.recentTabLimit
-    sheet()
-        .setTitle(R.string.recent_max_apps_title)
-        .setSingleChoiceItems(
-            RECENT_LIMITS.map { getString(R.string.recent_apps_count, it) }.toTypedArray(),
-            RECENT_LIMITS.indexOf(current).coerceAtLeast(0),
-        ) { d, i ->
-            d.dismiss()
+    var dlg: android.app.AlertDialog? = null
+    val items = RECENT_LIMITS.map { VisualRadioItem(getString(R.string.recent_apps_count, it)) }
+    val list =
+        visualRadioList(items, RECENT_LIMITS.indexOf(current).coerceAtLeast(0)) { i ->
+            dlg?.dismiss()
             store.edit { data.putInt(RECENT_TAB_LIMIT, RECENT_LIMITS[i]) }
             home.drawerOrNull?.let { drawer -> if (drawer.visible) drawer.refresh() else drawer.invalidate() }
             refresh()
         }
-        .setNegativeButton(R.string.cancel, null)
-        .show()
+    dlg = compositeSheet(R.string.recent_max_apps_title, list, staged = false)
 }
 
 /** A tab bar in miniature: names as short bars, the open one filled (or underlined), over a few rows of apps. */

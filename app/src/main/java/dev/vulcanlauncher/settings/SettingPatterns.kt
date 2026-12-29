@@ -598,7 +598,7 @@ fun SettingsActivity.visualCardGrid(
         }
     }
 
-data class VisualRadioItem(val title: String, val summary: String? = null, val drawable: Drawable)
+data class VisualRadioItem(val title: String, val summary: String? = null, val drawable: Drawable? = null)
 
 /**
  * Pattern #14: Normal single-column radio option list where every choice carries a drawn graphic on the right. Ideal
@@ -630,18 +630,20 @@ fun SettingsActivity.visualRadioList(
                     }
             }
         val graphic =
-            FrameLayout(this).apply {
-                background = rounded(m3.well, 9 * dp)
-                val p = (2 * dp).roundToInt()
-                setPadding(p, p, p, p)
-                addView(
-                    ImageView(context).apply {
-                        setImageDrawable(item.drawable)
-                        scaleType = ImageView.ScaleType.FIT_CENTER
-                    },
-                    FrameLayout.LayoutParams(-1, -1, Gravity.CENTER),
-                )
-                layoutParams = LinearLayout.LayoutParams((48 * dp).roundToInt(), (32 * dp).roundToInt())
+            item.drawable?.let { drawable ->
+                FrameLayout(this).apply {
+                    background = rounded(m3.well, 9 * dp)
+                    val p = (2 * dp).roundToInt()
+                    setPadding(p, p, p, p)
+                    addView(
+                        ImageView(context).apply {
+                            setImageDrawable(drawable)
+                            scaleType = ImageView.ScaleType.FIT_CENTER
+                        },
+                        FrameLayout.LayoutParams(-1, -1, Gravity.CENTER),
+                    )
+                    layoutParams = LinearLayout.LayoutParams((48 * dp).roundToInt(), (32 * dp).roundToInt())
+                }
             }
         LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -670,10 +672,12 @@ fun SettingsActivity.visualRadioList(
                 },
                 LinearLayout.LayoutParams(0, -2, 1f),
             )
-            addView(
-                graphic,
-                (graphic.layoutParams as LinearLayout.LayoutParams).apply { marginStart = (12 * dp).roundToInt() },
-            )
+            if (graphic != null) {
+                addView(
+                    graphic,
+                    (graphic.layoutParams as LinearLayout.LayoutParams).apply { marginStart = (12 * dp).roundToInt() },
+                )
+            }
             isSelected = selected
             accessibilityDelegate =
                 object : View.AccessibilityDelegate() {

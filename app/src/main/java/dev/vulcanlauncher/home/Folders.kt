@@ -448,15 +448,21 @@ fun MainActivity.folderTint(surfaceFallback: Int = m3.surfaceHigh) =
 fun MainActivity.folderIcon(children: List<Item>) =
     folderFace(children.take(MAX_FOLDER_PREVIEW).mapNotNull { resolve(it)?.second })
 
-internal fun MainActivity.folderFace(previews: List<Drawable>, surfaceFallback: Int = m3.surfaceHigh) =
-    FolderIcon(
+internal fun MainActivity.folderFace(
+    previews: List<Drawable>,
+    surfaceFallback: Int = m3.surfaceHigh,
+    borderFallback: Int = if (m3.dark) m3.onSurfaceVariant else surfaceFallback,
+): FolderIcon {
+    val bg = looks.str("folderBg")
+    return FolderIcon(
         previews,
         looks.str("folderPreview"),
-        looks.str("folderBg").let { if (it == "icon" || it == "border") "$it:" + looks.str("shape") else it },
-        folderTint(surfaceFallback),
+        if (bg == "icon" || bg == "border") "$bg:" + looks.str("shape") else bg,
+        folderTint(if (bg == "border") borderFallback else surfaceFallback),
         looks.on("folderClip"),
         looks.on("folderFirstBig"),
     )
+}
 
 /**
  * Drag feedback for folders: the hover disc while making one, and the settle of a folder icon whose contents changed.
