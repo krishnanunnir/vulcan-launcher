@@ -1674,7 +1674,7 @@
     <string name="search_clipboard_suggest_info">Po otwarciu wyszukiwania proponuj otwarcie lub skopiowanie właśnie skopiowanego linku, numeru lub koloru</string>
     <string name="search_clear_history_now">Wyczyść historię wyszukiwania</string>
     <string name="search_add_app_nickname">Dodaj pseudonim aplikacji…</string>
-    <string name="search_nicknames_empty">Przytrzymaj dowolną aplikację lub dotknij powyżej, aby nadać jej pseudonimy wyszukiwania lub słowo szybkiego wyzwalacza.</string>
+    <string name="search_nicknames_empty">Przytrzymaj dowolną aplikację lub dotknij tutaj, aby nadać jej pseudonimy wyszukiwania lub słowo szybkiego wyzwalacza.</string>
     <string name="search_enable_bookmarks">Przeszukuj zakładki</string>
     <string name="search_enable_notes">Przeszukuj szybkie notatki</string>
     <string name="search_import_bookmarks">Importuj zakładki Chrome (.html)</string>

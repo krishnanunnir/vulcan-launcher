@@ -1651,7 +1651,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="search_clipboard_suggest_info">При открытии поиска предлагать открыть или скопировать только что скопированную ссылку, номер или цвет</string>
     <string name="search_clear_history_now">Очистить историю поиска</string>
     <string name="search_add_app_nickname">Добавить псевдоним приложения…</string>
-    <string name="search_nicknames_empty">Удерживайте любое приложение или нажмите выше, чтобы задать ему псевдонимы для поиска или слово мгновенного триггера.</string>
+    <string name="search_nicknames_empty">Удерживайте любое приложение или нажмите здесь, чтобы задать ему псевдонимы для поиска или слово мгновенного триггера.</string>
     <string name="search_enable_bookmarks">Искать в закладках</string>
     <string name="search_enable_notes">Искать в быстрых заметках</string>
     <string name="search_import_bookmarks">Импортировать закладки Chrome (.html)</string>

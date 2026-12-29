@@ -1576,7 +1576,7 @@
     <string name="search_clipboard_suggest_info">Bij het openen van zoeken een zojuist gekopieerde link, nummer of kleur aanbieden om te openen of te kopiëren</string>
     <string name="search_clear_history_now">Zoekgeschiedenis wissen</string>
     <string name="search_add_app_nickname">App-bijnaam toevoegen…</string>
-    <string name="search_nicknames_empty">Houd een app ingedrukt of tik hierboven om zoekbijnamen of een direct triggerwoord in te stellen.</string>
+    <string name="search_nicknames_empty">Houd een app ingedrukt of tik hier om zoekbijnamen of een direct triggerwoord in te stellen.</string>
     <string name="search_enable_bookmarks">Bladwijzers doorzoeken</string>
     <string name="search_enable_notes">Snelle notities doorzoeken</string>
     <string name="search_import_bookmarks">Chrome-bladwijzers importeren (.html)</string>

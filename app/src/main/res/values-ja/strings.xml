@@ -1573,7 +1573,7 @@
     <string name="search_clipboard_suggest_info">検索を開いたとき、コピーしたばかりのリンク、番号、色を開くかコピーするよう提案します</string>
     <string name="search_clear_history_now">検索履歴を消去</string>
     <string name="search_add_app_nickname">アプリのニックネームを追加…</string>
-    <string name="search_nicknames_empty">アプリを長押しするか上をタップすると、検索用のニックネームやインスタントトリガーを設定できます。</string>
+    <string name="search_nicknames_empty">アプリを長押しするかここをタップすると、検索用のニックネームやインスタントトリガーを設定できます。</string>
     <string name="search_enable_bookmarks">ブックマークを検索</string>
     <string name="search_enable_notes">クイックメモを検索</string>
     <string name="search_import_bookmarks">Chromeのブックマークをインポート（.html）</string>

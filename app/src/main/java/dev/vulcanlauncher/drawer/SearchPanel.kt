@@ -85,6 +85,8 @@ internal class SearchPanel(
     val engineBar: HorizontalScrollView =
         HorizontalScrollView(a).apply {
             isHorizontalScrollBarEnabled = false
+            isHorizontalFadingEdgeEnabled = true
+            setFadingEdgeLength((24 * dp).roundToInt())
             visibility = View.GONE
             addView(engineRow, FrameLayout.LayoutParams(-2, -2))
         }
@@ -201,6 +203,7 @@ internal class SearchPanel(
             return
         }
         val gap = (8 * dp).roundToInt()
+        var activeChip: View? = null
         for (eng in engines) {
             val active = eng.id == highlightedId
             val chipBg =
@@ -213,7 +216,7 @@ internal class SearchPanel(
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     minimumHeight = (48 * dp).roundToInt()
-                    setPadding(
+                    setPaddingRelative(
                         (10 * dp).roundToInt(),
                         (6 * dp).roundToInt(),
                         (12 * dp).roundToInt(),
@@ -225,14 +228,19 @@ internal class SearchPanel(
                             gravity = Gravity.CENTER
                             minWidth = (20 * dp).roundToInt()
                             minHeight = (20 * dp).roundToInt()
-                            setPadding((4 * dp).roundToInt(), 0, (4 * dp).roundToInt(), 0)
+                            setPadding(
+                                (5 * dp).roundToInt(),
+                                (2 * dp).roundToInt(),
+                                (5 * dp).roundToInt(),
+                                (2 * dp).roundToInt(),
+                            )
                             background =
-                                if (active) a.rounded((fg and 0xFFFFFF) or 0x22000000, 10 * dp)
-                                else a.well(10 * dp, m3.well, m3.dark)
+                                if (active) a.rounded((fg and 0xFFFFFF) or 0x22000000, 12 * dp)
+                                else a.well(12 * dp, m3.well, m3.dark)
                         }
                     addView(
                         badge,
-                        LinearLayout.LayoutParams(-2, (20 * dp).roundToInt()).apply {
+                        LinearLayout.LayoutParams(-2, -2).apply {
                             marginEnd = (6 * dp).roundToInt()
                         },
                     )
@@ -248,6 +256,7 @@ internal class SearchPanel(
                         onLongPress(eng)
                     }
                 }
+            if (active) activeChip = chip
             engineRow.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = gap })
         }
         // Compact settings chip at the end of the strip to customize engines/aliases.
@@ -261,6 +270,12 @@ internal class SearchPanel(
             }
         engineRow.addView(manage, LinearLayout.LayoutParams((48 * dp).roundToInt(), (48 * dp).roundToInt()))
         engineBar.visibility = View.VISIBLE
+        activeChip?.let { target ->
+            a.afterLayout(engineBar) {
+                val x = (target.left - pad).coerceAtLeast(0)
+                engineBar.smoothScrollTo(x, 0)
+            }
+        }
     }
 
     /** Renders the opt-in local search history strip while the search field is focused and empty. */
@@ -325,7 +340,7 @@ internal class SearchPanel(
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     minimumHeight = (48 * dp).roundToInt()
-                    setPadding((10 * dp).roundToInt(), 0, (12 * dp).roundToInt(), 0)
+                    setPaddingRelative((10 * dp).roundToInt(), 0, (12 * dp).roundToInt(), 0)
                     background = a.pressable(bg, 24 * dp)
                     addView(
                         ImageView(a).apply { setImageDrawable(a.symbol(sym, m3.onSurfaceVariant, 15f)) },
@@ -338,6 +353,8 @@ internal class SearchPanel(
                             setSingleLine()
                             maxWidth = (180 * dp).roundToInt()
                             ellipsize = TextUtils.TruncateAt.END
+                            textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+                            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
                         },
                     )
                     setOnClickListener { onSelect(entry) }
@@ -423,6 +440,8 @@ internal class SearchPanel(
                                     a.text(ans.headline, 21f, m3.onSurface, medium = true).apply {
                                         maxLines = 2
                                         ellipsize = TextUtils.TruncateAt.END
+                                        textDirection = View.TEXT_DIRECTION_LTR
+                                        textAlignment = View.TEXT_ALIGNMENT_VIEW_START
                                     },
                                 )
                                 if (ans.detail.isNotEmpty()) {
@@ -430,6 +449,8 @@ internal class SearchPanel(
                                         a.text(ans.detail, 13f, m3.onSurfaceVariant).apply {
                                             maxLines = 2
                                             ellipsize = TextUtils.TruncateAt.END
+                                            textDirection = View.TEXT_DIRECTION_LTR
+                                            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
                                             setPadding(0, (2 * dp).roundToInt(), 0, 0)
                                         },
                                     )
@@ -585,29 +606,32 @@ internal class SearchPanel(
                 )
 
                 // Inline quick action buttons (Call, SMS, WhatsApp, Telegram, Signal, Meet)
-                val btnSize = (38 * dp).roundToInt()
+                val hitSize = (48 * dp).roundToInt()
+                val btnInset = (5 * dp).roundToInt()
                 for (act in c.actions.take(4)) {
+                    val wellBg =
+                        android.graphics.drawable.InsetDrawable(
+                            a.pressable(a.well(19 * dp, m3.well, m3.dark), 19 * dp),
+                            btnInset,
+                        )
                     val btn: View =
                         if (act.symbol != null) {
                             ImageView(a).apply {
                                 setImageDrawable(a.symbol(act.symbol, m3.onSurface, 18f))
                                 scaleType = ImageView.ScaleType.CENTER
                                 contentDescription = act.label
-                                background = a.pressable(a.well(19 * dp, m3.well, m3.dark), 19 * dp)
+                                background = wellBg
                                 setOnClickListener { act.run() }
                             }
                         } else {
                             a.text(act.badge.orEmpty(), 11f, m3.onSurface, medium = true).apply {
                                 gravity = Gravity.CENTER
                                 contentDescription = act.label
-                                background = a.pressable(a.well(19 * dp, m3.well, m3.dark), 19 * dp)
+                                background = wellBg
                                 setOnClickListener { act.run() }
                             }
                         }
-                    addView(
-                        btn,
-                        LinearLayout.LayoutParams(btnSize, btnSize).apply { marginStart = (6 * dp).roundToInt() },
-                    )
+                    addView(btn, LinearLayout.LayoutParams(hitSize, hitSize))
                 }
 
                 setOnClickListener { c.onOpen() }
@@ -655,6 +679,8 @@ internal class SearchPanel(
                             a.text(r.title, 15f, m3.onSurface).apply {
                                 maxLines = 1
                                 ellipsize = TextUtils.TruncateAt.END
+                                textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+                                textAlignment = View.TEXT_ALIGNMENT_VIEW_START
                             },
                         )
                         if (r.subtitle.isNotEmpty()) {
@@ -662,6 +688,8 @@ internal class SearchPanel(
                                 a.text(r.subtitle, 12.5f, m3.onSurfaceVariant).apply {
                                     maxLines = 1
                                     ellipsize = TextUtils.TruncateAt.END
+                                    textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+                                    textAlignment = View.TEXT_ALIGNMENT_VIEW_START
                                 },
                             )
                         }
@@ -670,20 +698,21 @@ internal class SearchPanel(
                 )
 
                 r.trailingAction?.let { act ->
+                    val hitSize = (48 * dp).roundToInt()
+                    val inset = (6 * dp).roundToInt()
                     val btn =
                         ImageView(a).apply {
                             setImageDrawable(a.symbol(act.symbol ?: "copy", m3.onSurfaceVariant, 18f))
                             scaleType = ImageView.ScaleType.CENTER
                             contentDescription = act.label
-                            background = a.pressable(a.well(18 * dp, m3.well, m3.dark), 18 * dp)
+                            background =
+                                android.graphics.drawable.InsetDrawable(
+                                    a.pressable(a.well(18 * dp, m3.well, m3.dark), 18 * dp),
+                                    inset,
+                                )
                             setOnClickListener { act.run() }
                         }
-                    addView(
-                        btn,
-                        LinearLayout.LayoutParams((36 * dp).roundToInt(), (36 * dp).roundToInt()).apply {
-                            marginStart = (8 * dp).roundToInt()
-                        },
-                    )
+                    addView(btn, LinearLayout.LayoutParams(hitSize, hitSize))
                 }
 
                 setOnClickListener { v -> r.onClick(v) }
@@ -779,14 +808,24 @@ internal class SearchPanel(
                     )
             }
 
+        val ltrTitle =
+            hit is ClipboardHit.ColorHit ||
+                hit is ClipboardHit.UnitHit ||
+                hit is ClipboardHit.CalcHit ||
+                hit is ClipboardHit.ClockHit
         val pill =
             LinearLayout(a).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding((12 * dp).roundToInt(), (8 * dp).roundToInt(), (6 * dp).roundToInt(), (8 * dp).roundToInt())
+                setPaddingRelative(
+                    (12 * dp).roundToInt(),
+                    (4 * dp).roundToInt(),
+                    (2 * dp).roundToInt(),
+                    (4 * dp).roundToInt(),
+                )
                 background =
                     a.pressable(
-                        if (m3.housing) a.housingFace(m3.raised, 16 * dp)
+                        if (m3.housing) a.housingFace(m3.raised, 16 * dp, m3.dark)
                         else a.rounded(m3.raised, 16 * dp, stroke = m3.outlineVariant, strokeWidth = maxOf(1f, dp / 2)),
                         16 * dp,
                     )
@@ -802,49 +841,63 @@ internal class SearchPanel(
                 addView(
                     LinearLayout(a).apply {
                         orientation = LinearLayout.VERTICAL
+                        setPadding(0, (4 * dp).roundToInt(), 0, (4 * dp).roundToInt())
                         addView(
                             a.text(titleText, 14f, m3.onSurface, medium = true).apply {
                                 maxLines = 1
                                 ellipsize = TextUtils.TruncateAt.END
+                                textDirection =
+                                    if (ltrTitle) View.TEXT_DIRECTION_LTR else View.TEXT_DIRECTION_FIRST_STRONG
+                                textAlignment = View.TEXT_ALIGNMENT_VIEW_START
                             },
                         )
                         addView(
                             a.text(subText, 11f, m3.onSurfaceVariant).apply {
-                                maxLines = 1
+                                maxLines = 2
                                 ellipsize = TextUtils.TruncateAt.END
+                                textDirection =
+                                    if (ltrTitle) View.TEXT_DIRECTION_LTR else View.TEXT_DIRECTION_FIRST_STRONG
+                                textAlignment = View.TEXT_ALIGNMENT_VIEW_START
                             },
                         )
                     },
                     LinearLayout.LayoutParams(0, -2, 1f),
                 )
                 if (onSecondary != null && secondaryLabel != null) {
+                    val vInset = (8 * dp).roundToInt()
                     val secBtn =
                         a.text(secondaryLabel, 12f, m3.onSurface, medium = true).apply {
-                            val hp = (10 * dp).roundToInt()
-                            val vp = (5 * dp).roundToInt()
-                            setPadding(hp, vp, hp, vp)
-                            background = a.pressable(a.rounded(m3.well, 12 * dp), 12 * dp)
+                            val hp = (12 * dp).roundToInt()
+                            gravity = Gravity.CENTER
+                            minimumHeight = (48 * dp).roundToInt()
+                            minimumWidth = (48 * dp).roundToInt()
+                            setPadding(hp, vInset, hp, vInset)
+                            background =
+                                android.graphics.drawable.InsetDrawable(
+                                    a.pressable(a.rounded(m3.well, 12 * dp), 12 * dp),
+                                    0,
+                                    vInset,
+                                    0,
+                                    vInset,
+                                )
                             setOnClickListener { onSecondary(hit) }
                         }
                     addView(
                         secBtn,
-                        LinearLayout.LayoutParams(-2, -2).apply { marginStart = (8 * dp).roundToInt() },
+                        LinearLayout.LayoutParams(-2, -2).apply { marginStart = (4 * dp).roundToInt() },
                     )
                 }
+                val dismissHit = (48 * dp).roundToInt()
+                val dismissInset = (8 * dp).roundToInt()
                 val dismissBtn =
                     ImageView(a).apply {
                         setImageDrawable(a.symbol("close", m3.onSurfaceVariant, 16f))
                         contentDescription = a.getString(R.string.clipboard_dismiss)
                         scaleType = ImageView.ScaleType.CENTER
-                        background = a.pressable(null, 16 * dp)
+                        background = android.graphics.drawable.InsetDrawable(a.pressable(null, 16 * dp), dismissInset)
                         setOnClickListener { onDismiss() }
                     }
-                addView(
-                    dismissBtn,
-                    LinearLayout.LayoutParams((32 * dp).roundToInt(), (32 * dp).roundToInt()).apply {
-                        marginStart = (4 * dp).roundToInt()
-                    },
-                )
+                addView(dismissBtn, LinearLayout.LayoutParams(dismissHit, dismissHit))
             }
         clipboardBar.addView(pill, LinearLayout.LayoutParams(-1, -2))
         clipboardBar.visibility = View.VISIBLE

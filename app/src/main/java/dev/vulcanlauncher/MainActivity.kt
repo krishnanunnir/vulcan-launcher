@@ -862,7 +862,7 @@ class MainActivity : VulcanActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (!viewsReady || isDestroyed) return
-        val drawerState = drawerOrNull?.takeIf { it.visible }?.let { Bundle().also(it::save) }
+        val drawerState = drawerOrNull?.takeIf { it.visible }?.let { Bundle().also(it::save).getBundle("drawer") }
         rebuild(keepWidgets = true)
         drawerState?.let { if (!welcoming) drawer.restore(it) }
     }
@@ -1298,7 +1298,9 @@ class MainActivity : VulcanActivity() {
             addView(drag.dropBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
             setOnApplyWindowInsetsListener { r, ins ->
                 val s = r.systemInsets(ins, statusHidden = barHidden)
-                val behind = looks.on("dockBehindNav") && looks.dockOn && !floatingDock && !landscape && solid.isEmpty()
+                val dockBehind = looks.on("dockBehindNav") && looks.dockOn
+                val behind =
+                    dockBehind && !floatingDock && !landscape && solid.isEmpty() && looks.str("searchBar") != "bottom"
                 // The keyboard (renaming a folder) mustn't squash home: only the drawer and the folder card move for
                 // it.
                 content.setPadding(s.left, s.top, s.right, if (behind) 0 else s.bars)

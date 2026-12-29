@@ -58,7 +58,7 @@ fun MainActivity.searchBar(): View {
 
 /** Ink that reads on a search bar of [color]: [behind]'s where the bar is mostly see-through, else dark on light. */
 fun searchInk(color: Int, behind: Int): Int =
-    if (color ushr 24 < SEARCH_SEE_THROUGH) behind else if (isLight(color)) 0xFF2A2A28.toInt() else Color.WHITE
+    if (color ushr 24 <= SEARCH_SEE_THROUGH) behind else if (isLight(color)) 0xFF2A2A28.toInt() else Color.WHITE
 
 private fun isLight(color: Int) =
     (color shr 16 and 0xFF) * 0.299 + (color shr 8 and 0xFF) * 0.587 + (color and 0xFF) * 0.114 > 150
@@ -87,7 +87,8 @@ fun MainActivity.searchPill(height: Float, palette: Palette = m3): LinearLayout 
     return LinearLayout(this).apply {
         gravity = Gravity.CENTER_VERTICAL
         if (translucent) {
-            background = rounded(color, radius, if (alpha < 40) 0x33FFFFFF else 0, dp)
+            background =
+                rounded(color, radius, if (alpha <= SEARCH_SEE_THROUGH) (ink and 0xFFFFFF) or 0x33000000 else 0, dp)
             elevation = 0f
         } else {
             housing(this, radius, color)

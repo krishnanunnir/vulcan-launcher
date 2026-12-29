@@ -1579,7 +1579,7 @@
     <string name="search_clipboard_suggest_info">Ao abrir a pesquisa, oferecer abrir ou copiar um link, número ou cor que acabou de copiar</string>
     <string name="search_clear_history_now">Limpar histórico de pesquisa</string>
     <string name="search_add_app_nickname">Adicionar apelido de aplicativo…</string>
-    <string name="search_nicknames_empty">Toque e segure um aplicativo ou toque acima para dar a ele apelidos de pesquisa ou uma palavra de gatilho instantâneo.</string>
+    <string name="search_nicknames_empty">Toque e segure um aplicativo ou toque aqui para dar a ele apelidos de pesquisa ou uma palavra de gatilho instantâneo.</string>
     <string name="search_enable_bookmarks">Pesquisar favoritos</string>
     <string name="search_enable_notes">Pesquisar notas rápidas</string>
     <string name="search_import_bookmarks">Importar favoritos do Chrome (.html)</string>

@@ -458,10 +458,12 @@ private class GridPaddingPreview(
 
         val bar = 56 * s
         val dockSearch = dock && (search == "dockAbove" || search == "dockBelow")
+        val bottomBar = search == "bottom"
         // Stay below the drawn status bar / camera punch-hole even on narrow covers and short landscape frames.
         val top = maxOf(pt + 28 * s, sy + 5 * dp) + (if (search == "top") bar else 0f)
-        val dockTop = pb - (if (dock) 112 else 28) * s - (if (dockSearch) bar else 0f)
-        val bottom = dockTop - (if (search == "bottom") bar else 0f)
+        val dockBottom = pb - (if (bottomBar) 28 * s + bar else 0f)
+        val dockTop = dockBottom - (if (dock) 112 else 28) * s - (if (dockSearch) bar else 0f)
+        val bottom = dockTop
         val il = pl + x * s
         val ir = pr - x * s
         val it = top + yt * s
@@ -547,9 +549,9 @@ private class GridPaddingPreview(
         val sy2 =
             when (search) {
                 "top" -> top - bar / 2f
-                "bottom" -> bottom + bar / 2f
+                "bottom" -> pb - 28 * s - bar / 2f
                 "dockAbove" -> if (dock) dockTop + bar / 2f else null
-                "dockBelow" -> if (dock) pb - 28 * s - bar / 2f else null
+                "dockBelow" -> if (dock) dockBottom - 28 * s - bar / 2f else null
                 else -> null
             }
         if (sy2 != null) {
@@ -952,7 +954,6 @@ fun SettingsActivity.homeSearchBarRow(): View {
                 val by =
                     when (curBar) {
                         "top" -> 4 * dp
-                        "bottom" -> dockY - 9 * dp
                         "dockAbove" -> dockY - 7.5f * dp
                         else -> h - 7.5f * dp
                     }
@@ -1049,7 +1050,6 @@ fun SettingsActivity.homeSearchBarRow(): View {
                         val by =
                             when (placement) {
                                 "top" -> 4 * dp
-                                "bottom" -> indicatorY - barH - 5 * dp
                                 "dockAbove" -> dockY - dockH / 2f - barH - 4 * dp
                                 else -> h - barH - 4 * dp
                             }
