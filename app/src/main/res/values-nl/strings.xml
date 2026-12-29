@@ -1422,7 +1422,7 @@
     <string name="backup_style_default_summary">Standaardinstellingen · Importeer een URL</string>
     <string name="backup_style_default_pill">Standaard</string>
     <string name="backup_style_stage_note">Alleen instellingen · Zonder apps &amp; widgets</string>
-    <string name="backup_style_offline">Offline URL</string>
+    <string name="backup_style_offline">Offline-URL</string>
     <string name="backup_style_tab_share">Deel URL</string>
     <string name="backup_style_tab_import">Importeer URL</string>
     <string name="backup_style_copy_info">Naar klembord</string>

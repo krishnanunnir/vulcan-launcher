@@ -457,7 +457,7 @@
     <string name="sec_results">Resultados</string>
     <string name="sec_icons">Ícones</string>
     <string name="sec_animation">Animação</string>
-    <string name="sec_popups">Menus &amp; popups</string>
+    <string name="sec_popups">Menus e pop-ups</string>
     <string name="sec_buttons">Ações dos botões</string>
     <string name="sec_gestures">Gestos</string>
     <string name="panel_launcher">Launcher</string>
@@ -1563,7 +1563,7 @@
     <string name="search_engine_aliases_hint">Aliases (separados por vírgula, ex.: gh, code)</string>
     <string name="search_engine_browser">Abrir com o navegador</string>
     <string name="search_engine_browser_default">Padrão do sistema</string>
-    <string name="search_engine_aliases_label">Aliases: %1$s</string>
+    <string name="search_engine_aliases_label">Atalhos: %1$s</string>
     <string name="search_engine_no_aliases">Sem alias</string>
     <string name="search_engine_edit_aliases">Editar aliases</string>
     <string name="search_engine_move_up">Mover para cima</string>

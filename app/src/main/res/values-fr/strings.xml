@@ -1359,7 +1359,7 @@
     <string name="tab_all_uncategorized">Uniquement les applis non classées</string>
     <string name="backup_panel_auto">Sauvegardes automatiques</string>
     <string name="backup_panel_manual">Sauvegarde manuelle</string>
-    <string name="backup_panel_style_migration">Style &amp; migration</string>
+    <string name="backup_panel_style_migration">Style et migration</string>
     <string name="backup_daily_title">Sauvegardes quotidiennes</string>
     <string name="backup_daily_none_summary">Aucune copie · Enregistre une fois par jour</string>
     <string name="backup_daily_stage_policy">1/jour · garde les 3 dernières</string>

@@ -625,7 +625,7 @@
     <string name="search_vulcan_setting">%1$s (impostazione)</string>
     <string name="search_event">%1$s, %2$s</string>
     <string name="search_store">Cerca «%2$s» su %1$s</string>
-    <string name="search_store_any">app store</string>
+    <string name="search_store_any">store delle app</string>
     <string name="copied">Copiato</string>
     <string name="no_clock_app">Nessuna app Orologio può eseguire questa azione</string>
     <string name="page_wifi">Impostazioni WiFi</string>
