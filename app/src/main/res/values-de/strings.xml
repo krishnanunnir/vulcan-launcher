@@ -33,10 +33,10 @@
     <string name="activity">Aktivität</string>
     <string name="add_to_group">Zur Gruppe hinzufügen</string>
     <string name="add_to_home">Zum Startbildschirm hinzufügen</string>
-    <string name="add_to_drawer">Zum App-Drawer hinzufügen</string>
-    <string name="added_to_drawer">Zum App-Drawer hinzugefügt</string>
-    <string name="move_to_drawer">In den App-Drawer verschieben</string>
-    <string name="moved_to_drawer">In den App-Drawer verschoben</string>
+    <string name="add_to_drawer">Zur App-Übersicht hinzufügen</string>
+    <string name="added_to_drawer">Zur App-Übersicht hinzugefügt</string>
+    <string name="move_to_drawer">In die App-Übersicht verschieben</string>
+    <string name="moved_to_drawer">In die App-Übersicht verschoben</string>
     <string name="added_to_home">Zum Startbildschirm hinzugefügt</string>
     <string name="app_info">App-Info</string>
     <string name="app_not_installed">"App ist nicht installiert"</string>
@@ -172,7 +172,7 @@
 adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
 
 Einmal ausführen, dann den Launcher neu öffnen."</string>
-    <string name="housing_follows_theme">Housing (folgt dem Theme)</string>
+    <string name="housing_follows_theme">Gehäuse (folgt dem Theme)</string>
     <string name="icon">Symbol</string>
     <string name="iconPack_system">Systemsymbole</string>
     <string name="icon_default_option">Standardsymbol</string>
@@ -562,7 +562,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="role_raised">Karten und Menüs</string>
     <string name="role_well">Dock und Suche</string>
     <string name="role_divider">Trennlinien</string>
-    <string name="color_from_theme">Aus dem Design</string>
+    <string name="color_from_theme">Aus dem Theme</string>
     <string name="exact_color">Genaue Farbe</string>
     <string name="color_default">Standard</string>
     <string name="theme_appliance">Appliance</string>
@@ -1271,7 +1271,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="set_legacyIcons">Android-7.1-Symbole</string>
     <string name="set_legacyIcons_info">Das ältere quadratische oder runde App-Symbol verwenden, falls vorhanden</string>
     <string name="set_workBadge">Arbeitsprofil-Kennzeichnung</string>
-    <string name="set_workBadge_info">Den Aktenkoffer neben den Symbolen von Apps im Arbeitsprofil anzeigen</string>
+    <string name="set_workBadge_info">Den Aktenkoffer auf den Symbolen von Apps im Arbeitsprofil anzeigen</string>
     <string name="shape_custom">Eigene Form</string>
     <string name="sheet_custom_shape">Eigene Form</string>
     <string name="bring_to_front">In den Vordergrund</string>
@@ -1559,7 +1559,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="search_engine_edit_aliases">Aliasse bearbeiten</string>
     <string name="search_engine_move_up">Nach oben</string>
     <string name="search_engine_move_down">Nach unten</string>
-    <string name="search_engine_bar_info">Aktive Suchmaschinen erscheinen in dieser Reihenfolge in der Leiste über der Tastatur. Tippe auf eine, um sie zu verschieben oder ihre Kürzel zu ändern. Lange auf eine Suchmaschine in der Suche drücken öffnet sie im Browser.</string>
+    <string name="search_engine_bar_info">Aktive Suchmaschinen erscheinen in dieser Reihenfolge in der Leiste über der Tastatur. Tippe auf eine, um sie zu verschieben oder ihre Kürzel zu ändern. Langes Drücken auf eine Suchmaschine in der Suche öffnet sie im Browser.</string>
     <string name="search_suffix_aliases">Aliasse am Ende</string>
     <string name="search_suffix_aliases_info">Aliasse auch am Ende einer Suchanfrage erkennen (z. B. „lo-fi yt“ oder „mom c“)</string>
     <string name="search_usage_ranking">Häufige Apps bevorzugen</string>
