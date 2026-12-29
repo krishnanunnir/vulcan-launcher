@@ -331,6 +331,14 @@ class MainActivity : VulcanActivity() {
     lateinit var indicator: Indicator
         private set
 
+    /** Search bar sitting directly in pagesBox (top/bottom or landscape dock search), faded with chrome in overview. */
+    var homeSearchBar: View? = null
+        private set
+
+    /** Optional swipe-up arrow strip above the dock, faded with chrome in overview. */
+    var homeArrowStrip: View? = null
+        private set
+
     /** Where a tap or double tap is home's (not an item's): the pages, the dock and the strips between them. */
     var homeTaps = listOf<View>()
         private set
@@ -854,7 +862,7 @@ class MainActivity : VulcanActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (!viewsReady || isDestroyed) return
-        val drawerState = drawerOrNull?.takeIf { it.visible }?.let { Bundle().also(it::save) }
+        val drawerState = drawerOrNull?.takeIf { it.visible }?.let { Bundle().also(it::save).getBundle("drawer") }
         rebuild(keepWidgets = true)
         drawerState?.let { if (!welcoming) drawer.restore(it) }
     }
@@ -1022,7 +1030,9 @@ class MainActivity : VulcanActivity() {
             }
         val search = looks.str("searchBar")
         buildDock(gesture, search)
-        val (pagesBox, arrowStrip) = buildPagesBox(search, dockLabelDp())
+        val (pagesBox, arrowStrip, pagesSearch) = buildPagesBox(search, dockLabelDp())
+        homeArrowStrip = arrowStrip
+        homeSearchBar = pagesSearch
         homeTaps = listOfNotNull(workspace, dock, indicator, arrowStrip)
         content =
             if (!landscape) pagesBox
@@ -1288,7 +1298,9 @@ class MainActivity : VulcanActivity() {
             addView(drag.dropBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
             setOnApplyWindowInsetsListener { r, ins ->
                 val s = r.systemInsets(ins, statusHidden = barHidden)
-                val behind = looks.on("dockBehindNav") && looks.dockOn && !floatingDock && !landscape && solid.isEmpty()
+                val dockBehind = looks.on("dockBehindNav") && looks.dockOn
+                val behind =
+                    dockBehind && !floatingDock && !landscape && solid.isEmpty() && looks.str("searchBar") != "bottom"
                 // The keyboard (renaming a folder) mustn't squash home: only the drawer and the folder card move for
                 // it.
                 content.setPadding(s.left, s.top, s.right, if (behind) 0 else s.bars)

@@ -748,6 +748,9 @@ class Drawer(private val a: MainActivity) {
             hint = a.getString(R.string.search_apps)
             textSize = if (style == DrawerStyle.GLASS || style == DrawerStyle.HOUSING) 15f else 16f
             setSingleLine()
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
             setTextColor(barInk)
             setHintTextColor(barInk2)
             background = null
@@ -801,9 +804,16 @@ class Drawer(private val a: MainActivity) {
                             true
                         } else false
                     android.view.KeyEvent.KEYCODE_ESCAPE -> {
-                        if (text.isNotEmpty() || pinned()) {
+                        if (a.overlays.menu != null) {
+                            a.homeMenus.closeMenu()
+                        } else if (text.isNotEmpty() || pinned()) {
                             unpin()
-                            text.clear()
+                            clearing = true
+                            try {
+                                text.clear()
+                            } finally {
+                                clearing = false
+                            }
                             refresh()
                         } else hide()
                         true
@@ -1884,6 +1894,8 @@ class Drawer(private val a: MainActivity) {
             Bundle().apply {
                 putString("tab", tab)
                 putString("search", text)
+                putString("scope", explicitScope.key)
+                putString("engine", explicitEngine?.id.orEmpty())
                 putInt("scroll", at)
             },
         )
@@ -1894,15 +1906,25 @@ class Drawer(private val a: MainActivity) {
         tab = state.getString("tab").orEmpty()
         resetTab = false
         val text = state.getString("search").orEmpty()
+        explicitScope = SearchScope.of(state.getString("scope"))
+        val engineId = state.getString("engine").orEmpty()
+        explicitEngine =
+            if (engineId.isNotEmpty()) a.store.searchConfig().allEngines().firstOrNull { it.id == engineId } else null
         val at = state.getInt("scroll", -1)
         // Applied once the apps are in: a refresh before that leaves the list empty.
-        if (style == DrawerStyle.PAGES) pendingPage = at.takeIf { it >= 0 } else if (text.isEmpty()) restoreScroll = at
-        refresh()
-        if (text.isNotEmpty()) {
+        if (style == DrawerStyle.PAGES) pendingPage = at.takeIf { it >= 0 }
+        else if (text.isEmpty() && !pinned()) restoreScroll = at
+        if (text.isNotEmpty() || pinned()) {
             if (barOff) searchBar.visibility = View.VISIBLE
-            search.setText(text)
-            search.setSelection(search.text.length)
+            clearing = true
+            try {
+                search.setText(text)
+                search.setSelection(search.text.length)
+            } finally {
+                clearing = false
+            }
         }
+        refresh()
         motion.openNow()
     }
 
@@ -2013,6 +2035,7 @@ class Drawer(private val a: MainActivity) {
     /** [animate] false for a drag leaving the drawer: it must be out of the way at once. */
     fun hide(animate: Boolean = true) {
         if (!visible) return
+        a.homeMenus.closeMenu()
         pager.animate().cancel()
         pager.translationX = 0f
         pager.alpha = 1f
@@ -2547,17 +2570,29 @@ class Drawer(private val a: MainActivity) {
 
     private fun readSafeClipboardText(): String? = runCatching {
         val cm = a.getSystemService(android.content.ClipboardManager::class.java) ?: return@runCatching null
-        if (!cm.hasPrimaryClip()) return@runCatching null
-        val desc = cm.primaryClipDescription ?: return@runCatching null
+        if (!cm.hasPrimaryClip()) {
+            clipStamp = -1L
+            clipCache = null
+            return@runCatching null
+        }
+        val desc =
+            cm.primaryClipDescription
+                ?: run {
+                    clipStamp = -1L
+                    clipCache = null
+                    return@runCatching null
+                }
         if (
             android.os.Build.VERSION.SDK_INT >= 33 &&
                 desc.extras?.getBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, false) == true
         ) {
+            clipStamp = desc.timestamp
+            clipCache = null
             return@runCatching null
         }
         // Reading the clip makes Android 12+ say "Vulcan pasted from your clipboard": read each copy once, not on every
         // drawer opening. The description, which carries the copy's time, is read without that notice.
-        if (desc.timestamp == clipStamp) return@runCatching clipCache
+        if (desc.timestamp > 0L && desc.timestamp == clipStamp) return@runCatching clipCache
         clipStamp = desc.timestamp
         clipCache = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(a)?.toString()
         clipCache
@@ -2744,8 +2779,16 @@ class Drawer(private val a: MainActivity) {
                 val answers = if (parsed.engine == null) s.quickAnswers(parsed) { invalidate() } else emptyList()
                 lastAnswers = answers
                 val engineRows = s.targetedEngineHit(parsed)
+                // Pure operator math queries ("2+2", "1/0", "((1+1") strip symbols in searchForm ("22", "10", "11")
+                // and would otherwise spuriously match numbered bookmarks/notes in All scope.
+                val pureMathExpr =
+                    parsed.scope == SearchScope.ALL &&
+                        pq.isNotEmpty() &&
+                        pq.none(Char::isLetter) &&
+                        pq.any { it in "+*/^=()%" } &&
+                        dev.vulcanlauncher.model.phoneNumber(pq) == null
                 val placesRows =
-                    if (parsed.engine == null && parsed.scope == SearchScope.ALL) {
+                    if (parsed.engine == null && parsed.scope == SearchScope.ALL && !pureMathExpr) {
                         s.placesRich(
                             groups,
                             pq,
@@ -2760,13 +2803,16 @@ class Drawer(private val a: MainActivity) {
                 val bookmarkRows =
                     if (
                         parsed.engine == null &&
+                            !pureMathExpr &&
                             (parsed.scope == SearchScope.ALL || parsed.scope == SearchScope.BOOKMARKS)
                     ) {
                         s.bookmarksRich(pq, parsed.scope == SearchScope.BOOKMARKS, config) { invalidate() }
                     } else emptyList()
                 val noteRows =
                     if (
-                        parsed.engine == null && (parsed.scope == SearchScope.ALL || parsed.scope == SearchScope.NOTES)
+                        parsed.engine == null &&
+                            !pureMathExpr &&
+                            (parsed.scope == SearchScope.ALL || parsed.scope == SearchScope.NOTES)
                     ) {
                         s.notesRich(
                             pq,
@@ -2897,7 +2943,10 @@ class Drawer(private val a: MainActivity) {
         // Nothing opened here yet on the Recent tab: it says what the tab is for instead of standing empty (#166).
         val recentEmpty = !activeSearch && tab == "recent" && entries.isEmpty()
         if (recentEmpty) empty.text = a.getString(R.string.recent_empty)
-        empty.visibility = if (recentEmpty || activeSearch && entries.isEmpty() && !hasRich) View.VISIBLE else View.GONE
+        val awaitingEngineQuery = lastParsed?.engine != null && lastParsed?.query.isNullOrEmpty()
+        empty.visibility =
+            if (recentEmpty || activeSearch && !awaitingEngineQuery && entries.isEmpty() && !hasRich) View.VISIBLE
+            else View.GONE
         // All visible tabs in bar order, including All apps, Work, Recent, Private, and custom tabs (#261, #166, #149).
         buildTabs(groups, lists.tabOrder(tab), !activeSearch)
         // Locked, the centred lock takes over; the bar (state, install, lock) is for the open space.
@@ -3507,7 +3556,12 @@ class Drawer(private val a: MainActivity) {
             IconView(
                     a,
                     group.name,
-                    kept ?: a.folderFace(icons, m3.surfaceHigh),
+                    kept
+                        ?: a.folderFace(
+                            icons,
+                            m3.surfaceHigh,
+                            if (m3.dark) m3.onSurfaceVariant else m3.surfaceHigh,
+                        ),
                     iconStyle,
                     badgeStyle,
                     keys,
@@ -3538,7 +3592,12 @@ class Drawer(private val a: MainActivity) {
                     // Refresh the drawable identity with an immutable snapshot so its off-thread shadow/colour reads
                     // never race with UI-thread updates.
                     if (icons.none { it === placeholder }) {
-                        val face = a.folderFace(icons.toList(), m3.surfaceHigh)
+                        val face =
+                            a.folderFace(
+                                icons.toList(),
+                                m3.surfaceHigh,
+                                if (m3.dark) m3.onSurfaceVariant else m3.surfaceHigh,
+                            )
                         image.icon = face
                         folderFaces[group.name] = stamp to face
                     } else image.invalidate()

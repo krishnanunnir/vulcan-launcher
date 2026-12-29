@@ -219,14 +219,15 @@ fun MainActivity.showSettings(
     openedFile: String? = null,
 ) {
     // Its own task, as in Nova and Lawnchair: in home's task the Home gesture animated home away with it (#100).
-    // Cleared each time so it opens on [page], not where it was left.
+    // singleTask + onNewIntent resets Settings to [page] without FLAG_ACTIVITY_CLEAR_TASK destroying MainActivity in
+    // single-task windowing environments.
     startActivity(
         Intent(this, SettingsActivity::class.java)
             .putExtra("page", page)
             .putExtra("focus", focus)
             .putExtra("opened", opened)
             .putExtra("openedFile", openedFile)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     )
 }
 
@@ -244,6 +245,7 @@ class SettingsActivity : VulcanActivity() {
     lateinit var pages: android.widget.FrameLayout
     private var leavingForChild = false
     private var userLeft = false
+    internal var intentGen = 0
     internal var pendingBackup: Pair<String, String>? = null
 
     /** Pre-built searchable index of settings choices and launcher subpages, computed once per SettingsActivity. */
@@ -288,9 +290,42 @@ class SettingsActivity : VulcanActivity() {
             state?.getInt("scroll") ?: 0,
             restoring = state != null,
             focus = if (state == null) intent.getStringExtra("focus") else null,
+            searchQuery = state?.getString("searchQuery"),
         )
         val openedName = if (state == null) intent.getStringExtra("opened") else state.getString("openedName")
         val openedFile = if (state == null) intent.getStringExtra("openedFile") else state.getString("openedFile")
+        if (openedName != null && openedFile != null) openBackup(openedName, openedFile)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val h = MainActivity.running?.get()
+        if (h == null || h.isDestroyed) {
+            finish()
+            return
+        }
+        intentGen++
+        activeSnackbar?.invoke()
+        dialogs.toList().forEach { it.dismiss() }
+        handOff = null
+        leavingForChild = false
+        userLeft = false
+        pendingBackup = null
+        leftAt.clear()
+        store = h.store
+        looks = h.looks
+        applyOrientation()
+        recolor()
+        bars()
+        showPage(
+            intent.getStringExtra("page").orEmpty(),
+            scroll = 0,
+            restoring = true,
+            focus = intent.getStringExtra("focus"),
+        )
+        val openedName = intent.getStringExtra("opened")
+        val openedFile = intent.getStringExtra("openedFile")
         if (openedName != null && openedFile != null) openBackup(openedName, openedFile)
     }
 
@@ -370,6 +405,32 @@ class SettingsActivity : VulcanActivity() {
         if (userLeft && !leavingForChild && !isChangingConfigurations && dialogs.isEmpty()) finish()
     }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val h = MainActivity.running?.get()
+        if (h == null || h.isDestroyed) {
+            finish()
+            return
+        }
+        applyOrientation()
+        bars()
+        // Rebuild the underlying page for the new viewport width (preserving scroll and active search query), while
+        // keeping open sheets/dialogs alive and updating their width cap.
+        val searchField = panel?.findViewWithTag<EditText>("settingsSearch")?.takeIf { it.visibility == View.VISIBLE }
+        val activeQuery = searchField?.text?.toString()
+        val searchFocused = searchField?.isFocused == true
+        page?.let { showPage(it, scroll?.scrollY ?: 0, restoring = true, searchQuery = activeQuery) }
+        if (searchFocused) panel?.findViewWithTag<EditText>("settingsSearch")?.requestFocus()
+        val maxW = minOf(resources.displayMetrics.widthPixels, (640 * dp).toInt())
+        dialogs.toList().forEach { d ->
+            d.window?.let { w ->
+                if ((w.attributes.gravity and Gravity.VERTICAL_GRAVITY_MASK) == Gravity.BOTTOM) {
+                    w.setLayout(maxW, android.view.WindowManager.LayoutParams.WRAP_CONTENT)
+                }
+            }
+        }
+    }
+
     override fun onSaveInstanceState(out: android.os.Bundle) {
         super.onSaveInstanceState(out)
         out.putString(HAND_OFF, handOff)
@@ -377,6 +438,10 @@ class SettingsActivity : VulcanActivity() {
             out.putString("page", it)
             out.putInt("scroll", scroll?.scrollY ?: 0)
         }
+        panel
+            ?.findViewWithTag<EditText>("settingsSearch")
+            ?.takeIf { it.visibility == View.VISIBLE }
+            ?.let { out.putString("searchQuery", it.text.toString()) }
         pendingBackup?.let { (name, file) ->
             out.putString("openedName", name)
             out.putString("openedFile", file)
@@ -508,7 +573,18 @@ class SettingsActivity : VulcanActivity() {
 }
 
 /** [focus]: a setting's key (from a search); the page opens with that row centred and briefly highlighted. */
-fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean = false, focus: String? = null) {
+fun SettingsActivity.showPage(
+    page: String,
+    scroll: Int = 0,
+    restoring: Boolean = false,
+    focus: String? = null,
+    searchQuery: String? = null,
+) {
+    val h = MainActivity.running?.get()
+    if (h == null || h.isDestroyed) {
+        finish()
+        return
+    }
     // Page to page, the old page stays until the new one covers it.
     val old = panel
     val backward = old != null && !restoring && depth(page) < depth(this.page!!)
@@ -587,6 +663,8 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
             hint = getString(R.string.settings_search)
             setSingleLine()
             textSize = 18f
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
             setTextColor(m3.onSurface)
             setHintTextColor(m3.onSurfaceVariant)
             background = null
@@ -631,6 +709,7 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(m3.surface)
             isClickable = true
+            isFocusable = false
             addView(
                 LinearLayout(context).apply {
                     gravity = Gravity.CENTER_VERTICAL
@@ -646,6 +725,13 @@ fun SettingsActivity.showPage(page: String, scroll: Int = 0, restoring: Boolean 
             addView(scrollView, LinearLayout.LayoutParams(-1, 0, 1f))
             tag = back
         }
+    if (searchQuery != null && field != null) {
+        searchButton?.visibility = View.GONE
+        title.visibility = View.GONE
+        field.visibility = View.VISIBLE
+        field.setText(searchQuery)
+        field.setSelection(searchQuery.length)
+    }
     // Drop any previous pages still fading out so rapid navigation never leaks view trees in pages.
     for (i in pages.childCount - 1 downTo 0) {
         val child = pages.getChildAt(i)
@@ -875,8 +961,10 @@ private fun SettingsActivity.buildSearchIndex(): List<SettingsActivity.SearchEnt
         if (c.group !in GROUP_TITLES || !shows(c)) continue
         val title = getString(c.title)
         val group = getString(GROUP_TITLES.getValue(c.group))
+        val sub = if (title == group && c.group == DOCK_GROUP) getString(GROUP_TITLES.getValue(HOME)) else group
         val info = if (c.info != 0) getString(c.info) else ""
-        addEntry(title, group, info) { showPage(c.group, focus = c.key) }
+        val optionNames = c.names.joinToString(" ") { getString(it) }
+        addEntry(title, sub, "$info $optionNames") { showPage(c.group, focus = c.key) }
     }
     val launcher = getString(R.string.panel_launcher)
     val drawerTitle = getString(GROUP_TITLES.getValue(DRAWER))
@@ -937,8 +1025,11 @@ private fun SettingsActivity.pickLanguage() {
         .show()
 }
 
+private var cachedVersionName: String? = null
+
 private val SettingsActivity.versionName
-    get() = packageManager.getPackageInfo(packageName, 0).versionName
+    get() =
+        cachedVersionName ?: packageManager.getPackageInfo(packageName, 0).versionName.also { cachedVersionName = it }
 
 /** Rows on one raised face, divided by hairlines, under a printed legend: one panel of the appliance. */
 fun SettingsActivity.panel(list: LinearLayout, title: String?, rows: List<View>) {
@@ -1053,7 +1144,9 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
     fun row(c: Choice): View =
         when {
             c.values.toSet() == setOf("on", "off") -> {
-                if (c.key in listOf("dockBehindNav", "dockOverlay", "dockInfinite") && !looks.dockOn) {
+                if (
+                    c.key in listOf("dockBehindNav", "dockOverlay", "dockInfinite", "swipeIndicator") && !looks.dockOn
+                ) {
                     sheetToggle(
                         getString(c.title),
                         getString(R.string.dock_off_unused),
@@ -1090,11 +1183,12 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
         when (key) {
             // Consolidated Home screen rows (HomeSheets.kt)
             "cols+rows+subgrid+pageMargin" -> homeGridPaddingRow()
-            "iconSize+labels+labelSize+labelColor+labelFont+labelLines+labelShadow" -> homeIconsLabelsRow()
+            "iconSize+exactIconSize+labels+labelSize+labelColor+labelFont+labelLines+labelShadow" ->
+                homeIconsLabelsRow()
             "searchBar+searchStyle+searchIcons+searchColor" -> homeSearchBarRow()
             "@pages" -> homePagesRow().apply { tag = "pages" }
             "@defaultPage" -> homeDefaultPageRow().apply { tag = "defaultPage" }
-            "indicator+indicatorColor" -> homeIndicatorRow()
+            "indicator+indicatorColor+indicatorAlign+indicatorAutoHide" -> homeIndicatorRow()
             "scrollEffect" -> homeTransitionRow()
             "glanceStyle" -> homeClockStyleRow()
             "wallpaperScroll" -> homeWallpaperScrollRow()
@@ -1199,9 +1293,10 @@ internal fun SettingsActivity.swatch(c: Choice): View? {
 
 /** [c]'s value now: the page settings are home's layout's, the rest are in [Looks]. */
 internal fun SettingsActivity.valueOf(c: Choice) =
-    when (c) {
-        PAGES_CHOICE -> home.pageLayout.pages.toString()
-        DEFAULT_PAGE_CHOICE -> home.pageLayout.defaultPage.toString()
+    when {
+        c == PAGES_CHOICE -> home.pageLayout.pages.toString()
+        c == DEFAULT_PAGE_CHOICE -> home.pageLayout.defaultPage.toString()
+        c.key == "orientation" -> effectiveOrientation()
         else -> looks[c]
     }
 
@@ -1281,6 +1376,7 @@ fun VulcanActivity.toastMissing() {
 private fun SettingsActivity.openBackup(name: String, fileName: String) {
     val file = EntryActivity.opened(this, fileName) ?: return
     val app = applicationContext
+    val gen = intentGen
     Thread {
         val exists = file.isFile
         val head =
@@ -1289,7 +1385,7 @@ private fun SettingsActivity.openBackup(name: String, fileName: String) {
                     .getOrNull()
             else null
         runOnUiThread {
-            if (isFinishing || isDestroyed || !exists) {
+            if (isFinishing || isDestroyed || intentGen != gen || !exists) {
                 if (!isChangingConfigurations) EntryActivity.deleteAsync(app, fileName)
                 return@runOnUiThread
             }
@@ -1306,14 +1402,14 @@ private fun SettingsActivity.openBackup(name: String, fileName: String) {
                     }
                     .setOnDismissListener {
                         if (!isChangingConfigurations) {
-                            pendingBackup = null
+                            if (pendingBackup?.second == fileName) pendingBackup = null
                             EntryActivity.deleteAsync(app, fileName)
                         }
                     }
                     .show()
             } else {
                 home.readForReviewAsync(uri) { picked ->
-                    if (picked != null && !isFinishing && !isDestroyed) {
+                    if (picked != null && !isFinishing && !isDestroyed && intentGen == gen) {
                         home.showImport(picked)
                         finish()
                     }
@@ -1668,7 +1764,11 @@ private fun SettingsActivity.permissionsPage(list: LinearLayout) {
                             },
                         )
                     }
-                else tonalButton(getString(p.offText), onClick = open)
+                else
+                    tonalButton(getString(p.offText), onClick = open).apply {
+                        isFocusable = false
+                        setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0)
+                    }
             listItem(
                 symbol(p.icon, m3.onPrimaryContainer),
                 getString(p.title),

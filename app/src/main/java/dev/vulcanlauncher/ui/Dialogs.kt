@@ -181,7 +181,16 @@ fun VulcanActivity.styleDialog(d: AlertDialog, sheet: Boolean = false) {
         )
         ?.apply {
             // An accent the user made unreadable here must not hide the way back (Reset, Cancel).
-            setTextColor(if (contrast(m3.primary, m3.surfaceHigh) >= 3) m3.primary else m3.onSurface)
+            val btnInk = if (contrast(m3.primary, m3.surfaceHigh) >= 3) m3.primary else m3.onSurface
+            setTextColor(btnInk)
+            // Replace platform button background so TV/D-pad focus uses our readable stroke instead of a solid white
+            // pill; InsetDrawable restores the uniform inter-button gap across 2-button, 3-button, TV, and stacked
+            // button bars.
+            val inset = (4 * dp).toInt()
+            background = InsetDrawable(pressable(null, 20 * dp, btnInk), inset, inset, inset, inset)
+            setPaddingRelative((18 * dp).toInt(), (14 * dp).toInt(), (18 * dp).toInt(), (14 * dp).toInt())
+            minWidth = (64 * dp).toInt()
+            minHeight = (48 * dp).toInt()
             isAllCaps = false
             typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         }

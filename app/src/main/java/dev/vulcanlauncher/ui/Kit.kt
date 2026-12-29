@@ -33,15 +33,35 @@ fun VulcanActivity.rounded(color: Int, radius: Float, stroke: Int = 0, strokeWid
         if (stroke != 0) setStroke(strokeWidth.roundToInt(), stroke)
     }
 
-/** M3 state layer: a ripple in the content colour, over [bg] and clipped to [radius]. */
-fun VulcanActivity.pressable(bg: Drawable?, radius: Float = 0f, content: Int = m3.onSurface) =
-    RippleDrawable(ColorStateList.valueOf(content and 0xFFFFFF or 0x1F000000), bg, rounded(Color.WHITE, radius))
+/**
+ * M3 state layer: a ripple in the content colour + keyboard/D-pad focus highlight, over [bg] and clipped to [radius].
+ */
+fun VulcanActivity.pressable(bg: Drawable?, radius: Float = 0f, content: Int = m3.onSurface): Drawable {
+    val strokeColor = if (content == m3.onSurface) m3.primary else content
+    val focusedTint = rounded(content and 0xFFFFFF or 0x1A000000, radius, stroke = strokeColor, strokeWidth = 1.5f * dp)
+    val focusOverlay =
+        android.graphics.drawable.StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused, android.R.attr.state_enabled), focusedTint)
+        }
+    val contentLayer: Drawable =
+        if (bg != null)
+            android.graphics.drawable.LayerDrawable(arrayOf(bg, focusOverlay)).apply {
+                paddingMode = android.graphics.drawable.LayerDrawable.PADDING_MODE_STACK
+            }
+        else focusOverlay
+    return RippleDrawable(
+        ColorStateList.valueOf(content and 0xFFFFFF or 0x1F000000),
+        contentLayer,
+        rounded(Color.WHITE, radius),
+    )
+}
 
 fun VulcanActivity.text(s: CharSequence, sp: Float, color: Int = m3.onSurface, medium: Boolean = false) =
     TextView(this).apply {
         text = s
         textSize = sp
         setTextColor(color)
+        textDirection = View.TEXT_DIRECTION_LOCALE
         if (medium) typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
     }
 
@@ -54,6 +74,7 @@ fun VulcanActivity.iconButton(name: String, label: String, color: Int = m3.onSur
         setImageDrawable(symbol(name, color))
         contentDescription = label
         scaleType = ImageView.ScaleType.CENTER
+        isFocusable = true
         background = pressable(null, 24 * dp)
         layoutParams = LinearLayout.LayoutParams((48 * dp).toInt(), (48 * dp).toInt())
         setOnClickListener(onClick)
@@ -64,6 +85,7 @@ fun VulcanActivity.tonalButton(label: String, m3: Palette = this.m3, onClick: ()
     text(label, 14f, m3.onSecondaryContainer, medium = true).apply {
         gravity = Gravity.CENTER
         minHeight = (48 * dp).toInt()
+        isFocusable = true
         setPadding((24 * dp).toInt(), 0, (24 * dp).toInt(), 0)
         background = pressable(rounded(m3.secondaryContainer, 24 * dp), 24 * dp, m3.onSecondaryContainer)
         setOnClickListener { onClick() }
@@ -90,6 +112,7 @@ fun VulcanActivity.listItem(
         val h = ((if (dense) 12 else 16) * dp).toInt()
         setPaddingRelative(h, (8 * dp).toInt(), if (dense) h else (24 * dp).toInt(), (8 * dp).toInt())
         if (onClick != null) {
+            isFocusable = true
             background = pressable(null)
             setOnClickListener(onClick)
         }
@@ -496,11 +519,12 @@ class Toggle(private val a: VulcanActivity, on: Boolean) : View(a) {
         paint.style = Paint.Style.FILL
         paint.color = blend(p.surfaceHighest, p.on, pos)
         canvas.drawRoundRect(track, track.height() / 2, track.height() / 2, paint)
-        if (pos < 1f) {
+        val lowContrastOn = pos >= 1f && contrast(p.on, p.surfaceContainer) < 2.0
+        if (pos < 1f || lowContrastOn) {
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 2 * d
+            paint.strokeWidth = if (lowContrastOn) d else 2 * d
             paint.color = p.outline
-            paint.alpha = ((1 - pos) * 255).toInt()
+            paint.alpha = if (lowContrastOn) 255 else ((1 - pos) * 255).toInt()
             canvas.drawRoundRect(track, track.height() / 2, track.height() / 2, paint)
         }
         paint.style = Paint.Style.FILL

@@ -45,21 +45,24 @@ internal class PersonaProfile(private val activity: SettingsActivity, val person
             }
         addView(header, LayoutParams(-1, px(64)))
         val scroll =
-            ScrollView(activity).apply {
-                isFillViewport = true
-                isVerticalScrollBarEnabled = false
-                addView(ProfileContent(), FrameLayout.LayoutParams(-1, -2))
-            }
+            object : ScrollView(activity) {
+                    override fun onMeasure(w: Int, h: Int) {
+                        val maxW = px(640)
+                        val clamped =
+                            if (MeasureSpec.getMode(w) != MeasureSpec.UNSPECIFIED && MeasureSpec.getSize(w) > maxW)
+                                MeasureSpec.makeMeasureSpec(maxW, MeasureSpec.getMode(w))
+                            else w
+                        super.onMeasure(clamped, h)
+                    }
+                }
+                .apply {
+                    isFillViewport = true
+                    isVerticalScrollBarEnabled = false
+                    addView(ProfileContent(), FrameLayout.LayoutParams(-1, -2))
+                }
         addView(
             FrameLayout(activity).apply {
-                addView(
-                    scroll,
-                    FrameLayout.LayoutParams(
-                        minOf(resources.displayMetrics.widthPixels, px(640)),
-                        -1,
-                        Gravity.CENTER_HORIZONTAL,
-                    ),
-                )
+                addView(scroll, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER_HORIZONTAL))
             },
             LayoutParams(-1, 0, 1f),
         )
@@ -69,23 +72,36 @@ internal class PersonaProfile(private val activity: SettingsActivity, val person
                 gravity = Gravity.CENTER_HORIZONTAL
                 setPadding(px(24), px(12), px(24), px(16))
                 addView(
-                    Button(activity).apply {
-                        tag = "persona/share"
-                        setText(R.string.persona_share)
-                        textSize = 16f
-                        isAllCaps = false
-                        setTextColor(activity.m3.surface)
-                        minimumHeight = px(56)
-                        setPadding(px(24), px(12), px(24), px(12))
-                        background =
-                            activity.pressable(
-                                activity.rounded(activity.m3.onSurface, 16 * dp),
-                                16 * dp,
-                                activity.m3.surface,
-                            )
-                        setOnClickListener { share() }
-                    },
-                    LayoutParams(minOf(resources.displayMetrics.widthPixels - px(48), px(592)), -2),
+                    object : Button(activity) {
+                            override fun onMeasure(w: Int, h: Int) {
+                                val maxW = px(592)
+                                val clamped =
+                                    if (
+                                        MeasureSpec.getMode(w) != MeasureSpec.UNSPECIFIED &&
+                                            MeasureSpec.getSize(w) > maxW
+                                    )
+                                        MeasureSpec.makeMeasureSpec(maxW, MeasureSpec.getMode(w))
+                                    else w
+                                super.onMeasure(clamped, h)
+                            }
+                        }
+                        .apply {
+                            tag = "persona/share"
+                            setText(R.string.persona_share)
+                            textSize = 16f
+                            isAllCaps = false
+                            setTextColor(activity.m3.surface)
+                            minimumHeight = px(56)
+                            setPadding(px(24), px(12), px(24), px(12))
+                            background =
+                                activity.pressable(
+                                    activity.rounded(activity.m3.onSurface, 16 * dp),
+                                    16 * dp,
+                                    activity.m3.surface,
+                                )
+                            setOnClickListener { share() }
+                        },
+                    LayoutParams(-1, -2),
                 )
             },
             LayoutParams(-1, -2),

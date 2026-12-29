@@ -20,6 +20,7 @@ import dev.vulcanlauncher.home.CellLayout
 import dev.vulcanlauncher.model.BadgeMode
 import dev.vulcanlauncher.model.badgeKeyProfile
 import dev.vulcanlauncher.ui.onColor
+import dev.vulcanlauncher.ui.pressable
 
 /** How an icon looks on one surface (home, dock, drawer, folder). */
 class IconStyle(
@@ -801,6 +802,9 @@ class IconView(
         val profileKey = if (showProfile) badgeKey else ""
         contentDescription = profileLabel(context, label, profileKey)
         clipChildren = false // the badge pokes past the icon's corner
+        (context as? dev.vulcanlauncher.VulcanActivity)?.let { a ->
+            background = with(a) { pressable(null, 12 * resources.displayMetrics.density, style.labelColor) }
+        }
         addView(image, LayoutParams(sizePx, sizePx))
         text?.let { addView(it) }
         image.profile = profileBadge(context, profileKey)

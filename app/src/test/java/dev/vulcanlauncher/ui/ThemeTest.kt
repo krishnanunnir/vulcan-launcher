@@ -145,6 +145,11 @@ class ThemeTest {
         // Surface containers step away from the surface in order.
         val steps = listOf(p.surface, p.surfaceContainer, p.surfaceHigh, p.surfaceHighest).map(::lum)
         assertEquals(steps, if (dark) steps.sorted() else steps.sortedDescending())
+        // Dark surfaceHighest stays brighter than raised so glyphs/chips over raised cards remain visible.
+        if (dark) assertTrue("$name surfaceHighest > raised", lum(p.surfaceHighest) > lum(p.raised))
+        // Inline error copy over sheet surfaceHigh meets WCAG AA 4.5:1.
+        val errRatio = contrast(p.error, p.surfaceHigh)
+        assertTrue("$name error-on-surfaceHigh $errRatio", errRatio >= 4.5)
     }
 
     @Test

@@ -133,7 +133,10 @@ fun SettingsActivity.homeGridPaddingRow(): View {
     val (curPx, curPt, curPb) = paddingOf(looks[padChoice])
 
     val summary = buildString {
+        // LTR isolate prevents BiDi reversal ("5 × 6" -> "6 × 5") in Arabic/Hebrew locales.
+        append("\u2066")
         append(getString(R.string.review_grid, curCols, curRows))
+        append("\u2069")
         if (curPx != 0 || curPt != 0 || curPb != 0) {
             val padText =
                 if (curPt == curPb) getString(R.string.padding_value, curPx, curPt)
@@ -429,7 +432,8 @@ private class GridPaddingPreview(
 
     override fun onDraw(canvas: Canvas) {
         val m3 = a.m3
-        val s = phoneW / screenW
+        // Scale against the portrait phone frame height so landscape screens don't collapse s by half.
+        val s = phoneH / maxOf(screenW, screenH)
         val edge = 1.5f * dp
         val corner = 16 * dp
         val pl = side
@@ -454,9 +458,14 @@ private class GridPaddingPreview(
 
         val bar = 56 * s
         val dockSearch = dock && (search == "dockAbove" || search == "dockBelow")
-        val top = pt + 28 * s + (if (search == "top") bar else 0f)
-        val dockTop = pb - (if (dock) 112 else 28) * s - (if (dockSearch) bar else 0f)
-        val bottom = dockTop - (if (search == "bottom") bar else 0f)
+        val bottomBar = search == "bottom"
+        // Stay below the drawn status bar / camera punch-hole even on narrow covers and short landscape frames.
+        val top = maxOf(pt + 28 * s, sy + 5 * dp) + (if (search == "top") bar else 0f)
+        val dockBottom = pb - (if (bottomBar) 28 * s + bar else 0f)
+        val dockTop =
+            if (dock) dockBottom - 112 * s - (if (dockSearch) bar else 0f)
+            else if (bottomBar) dockBottom else pb - 28 * s
+        val bottom = dockTop
         val il = pl + x * s
         val ir = pr - x * s
         val it = top + yt * s
@@ -525,7 +534,7 @@ private class GridPaddingPreview(
         if (dock) {
             val dw = (phoneW - 2 * edge) / dockCols
             val dc = minOf(dw, 64 * s) * 0.66f
-            val dy = pb - 64 * s - (if (search == "dockBelow") bar else 0f)
+            val dy = dockBottom - 64 * s - (if (search == "dockBelow") bar else 0f)
             for (i in 0 until dockCols) {
                 drawScaledShape(
                     canvas,
@@ -542,9 +551,9 @@ private class GridPaddingPreview(
         val sy2 =
             when (search) {
                 "top" -> top - bar / 2f
-                "bottom" -> bottom + bar / 2f
+                "bottom" -> pb - 28 * s - bar / 2f
                 "dockAbove" -> if (dock) dockTop + bar / 2f else null
-                "dockBelow" -> if (dock) pb - 28 * s - bar / 2f else null
+                "dockBelow" -> if (dock) dockBottom - 28 * s - bar / 2f else null
                 else -> null
             }
         if (sy2 != null) {
@@ -638,10 +647,10 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
 
     val summary =
         if (!curLabels) {
-            "$curIconSize dp · ${getString(R.string.set_labels)} ${getString(R.string.off).lowercase(Locale.getDefault())}"
+            "\u2066$curIconSize dp\u2069 · ${getString(R.string.set_labels)} ${getString(R.string.off).lowercase(Locale.getDefault())}"
         } else {
             buildString {
-                append("$curIconSize dp · $curLabelSize sp")
+                append("\u2066$curIconSize dp\u2069 · \u2066$curLabelSize sp\u2069")
                 if (curLabelLines == 2) {
                     append(" · ")
                     append(getString(R.string.labelLines_2))
@@ -794,13 +803,13 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
                     listOf(
                         sheetSlider(
                             getString(iconSizeChoice.title),
-                            "$iconSize dp",
+                            "\u2066$iconSize dp\u2069",
                             iconSizeChoice.values.size - 1,
                             iconSizeChoice.values.indexOf(iconSize.toString()).coerceAtLeast(0),
                             note = sizeHint,
                         ) { i, valView ->
                             iconSize = iconSizeChoice.values[i].toInt()
-                            valView.text = choiceName(iconSizeChoice, i)
+                            valView.text = "\u2066${choiceName(iconSizeChoice, i)}\u2069"
                             renderPreview()
                         },
                         sheetToggle(
@@ -821,13 +830,13 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
                         },
                         sheetSlider(
                             getString(labelSizeChoice.title),
-                            if (labelsOn) "$labelSize sp" else getString(R.string.off),
+                            if (labelsOn) "\u2066$labelSize sp\u2069" else getString(R.string.off),
                             labelSizeChoice.values.size - 1,
                             labelSizeChoice.values.indexOf(labelSize.toString()).coerceAtLeast(0),
                             enabled = labelsOn,
                         ) { i, valView ->
                             labelSize = labelSizeChoice.values[i].toInt()
-                            valView.text = choiceName(labelSizeChoice, i)
+                            valView.text = "\u2066${choiceName(labelSizeChoice, i)}\u2069"
                             renderPreview()
                         },
                         sheetToggle(
@@ -930,7 +939,7 @@ fun SettingsActivity.homeSearchBarRow(): View {
             val p = Paint(Paint.ANTI_ALIAS_FLAG)
             drawDuskBg(c, w, h, 7 * dp, p)
             val fill = parseColorOr(curColor, m3.surface)
-            val dockY = if (curBar == "dockBelow") h - 13 * dp else h - 7 * dp
+            val dockY = if (curBar == "dockBelow" || curBar == "bottom") h - 13 * dp else h - 7 * dp
             // Mini grid dots
             p.color = withAlpha(Color.WHITE, 0x55)
             for (i in 0 until 4) {
@@ -947,7 +956,6 @@ fun SettingsActivity.homeSearchBarRow(): View {
                 val by =
                     when (curBar) {
                         "top" -> 4 * dp
-                        "bottom" -> dockY - 9 * dp
                         "dockAbove" -> dockY - 7.5f * dp
                         else -> h - 7.5f * dp
                     }
@@ -988,18 +996,14 @@ fun SettingsActivity.homeSearchBarRow(): View {
                     val topOffset = if (placement == "top") barH + 12 * dp else 10 * dp
                     val dockH = 26 * dp
                     val dockY =
-                        if (placement == "dockBelow") h - barH - dockH / 2f - 10 * dp else h - dockH / 2f - 6 * dp
+                        if (placement == "dockBelow" || placement == "bottom") h - barH - dockH / 2f - 10 * dp
+                        else h - dockH / 2f - 6 * dp
                     val indicatorY =
                         when (placement) {
                             "dockAbove" -> dockY - dockH / 2f - barH - 12 * dp
                             else -> dockY - dockH / 2f - 8 * dp
                         }
-                    val gridBottom =
-                        when (placement) {
-                            "bottom" -> indicatorY - barH - 8 * dp
-                            "dockAbove" -> indicatorY - 6 * dp
-                            else -> indicatorY - 6 * dp
-                        }
+                    val gridBottom = indicatorY - 6 * dp
                     val row1Y = topOffset + (gridBottom - topOffset) * 0.28f
                     val row2Y = topOffset + (gridBottom - topOffset) * 0.78f
                     val iconSize = 17 * dp
@@ -1044,7 +1048,6 @@ fun SettingsActivity.homeSearchBarRow(): View {
                         val by =
                             when (placement) {
                                 "top" -> 4 * dp
-                                "bottom" -> indicatorY - barH - 5 * dp
                                 "dockAbove" -> dockY - dockH / 2f - barH - 4 * dp
                                 else -> h - barH - 4 * dp
                             }
@@ -1061,9 +1064,10 @@ fun SettingsActivity.homeSearchBarRow(): View {
                         p.color = withAlpha(ink, 0x24)
                         canvas.drawRoundRect(rect, rad, rad, p)
 
-                        // The logo: a loupe, Vulcan's sun over its horizon, or nothing.
+                        // The logo: a loupe, Vulcan's sun over its horizon, or nothing (mirrored in RTL).
+                        val rtlPreview = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
                         val cy = by + barH / 2f
-                        val lx = padX + 14 * dp
+                        val lx = if (rtlPreview) w - padX - 14 * dp else padX + 14 * dp
                         p.color = ink
                         p.strokeWidth = 1.6f * dp
                         when (logo) {
@@ -1085,18 +1089,20 @@ fun SettingsActivity.homeSearchBarRow(): View {
 
                         // Search hint text
                         txt.color = ink2
-                        canvas.drawText(
-                            getString(R.string.search),
-                            padX + (if (logo == "none") 12 else 28) * dp,
-                            cy - (txt.ascent() + txt.descent()) / 2f,
-                            txt,
-                        )
+                        val searchLabel = getString(R.string.search)
+                        val textX =
+                            if (rtlPreview)
+                                w - padX - (if (logo == "none") 12 else 28) * dp - txt.measureText(searchLabel)
+                            else padX + (if (logo == "none") 12 else 28) * dp
+                        canvas.drawText(searchLabel, textX, cy - (txt.ascent() + txt.descent()) / 2f, txt)
 
                         // The buttons at the trailing edge, in their order.
                         buttons.forEachIndexed { i, b ->
                             p.style = Paint.Style.FILL
                             p.color = withAlpha(ink, 0x1A)
-                            val mx = w - padX - 14 * dp - (buttons.size - 1 - i) * 21 * dp
+                            val mx =
+                                if (rtlPreview) padX + 14 * dp + (buttons.size - 1 - i) * 21 * dp
+                                else w - padX - 14 * dp - (buttons.size - 1 - i) * 21 * dp
                             canvas.drawCircle(mx, cy, 9 * dp, p)
                             val g = (5.5f * dp).toInt()
                             symbol(ACTION_SYMBOLS[b] ?: "bolt", ink, 11f).apply {
@@ -1420,7 +1426,7 @@ fun SettingsActivity.homeIndicatorRow(): View {
 
         val caption =
             text(
-                    getString(R.string.indicator_tap_preview, activePage + 1, pageCount),
+                    "\u2068${getString(R.string.indicator_tap_preview, activePage + 1, pageCount)}\u2069",
                     12.5f,
                     withAlpha(Color.WHITE, 0xCC),
                 )
@@ -1538,7 +1544,7 @@ fun SettingsActivity.homeIndicatorRow(): View {
         fun updateIndicatorCaption() {
             caption.text =
                 if (selectedStyle == "none") getString(R.string.indicator_hidden_preview)
-                else getString(R.string.indicator_tap_preview, activePage + 1, pageCount)
+                else "\u2068${getString(R.string.indicator_tap_preview, activePage + 1, pageCount)}\u2069"
         }
         updateIndicatorCaption()
 
@@ -1968,7 +1974,9 @@ fun SettingsActivity.homeWidgetFrameRow(): View {
     val curOverlap = looks.on("widgetOverlap")
 
     val summary = buildString {
+        append("\u2068")
         append(getString(R.string.widget_frame_summary, curRadius, curPadding))
+        append("\u2069")
         if (curOverlap) {
             append(" · ")
             append(getString(overlapChoice.title))
@@ -2569,7 +2577,7 @@ fun SettingsActivity.dockAfterLaunchRow(): View {
 fun SettingsActivity.homeOrientationRow(): View {
     val c = choiceOf("orientation")!!
     val options = c.values.indices.map { choiceName(c, it) }
-    val chosen = c.values.indexOf(looks[c]).coerceAtLeast(0)
+    val chosen = c.values.indexOf(effectiveOrientation()).coerceAtLeast(0)
     // Auto is SCREEN_ORIENTATION_UNSPECIFIED, which already obeys Android's rotation lock; this only says so.
     val info = if (c.values[chosen] == "auto") getString(R.string.orientation_auto_info) else null
     return segmentedRow(getString(c.title), options, chosen, summary = info) { i ->
@@ -2694,20 +2702,31 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
             getString(R.string.dock_off_unused)
         } else {
             buildString {
+                append("\u2068")
                 append(resources.getQuantityString(R.plurals.dock_icons_summary, curCols, curCols, curSize))
+                append("\u2069")
                 if (curPages > 1) {
                     append(" · ")
+                    append("\u2068")
                     append(resources.getQuantityString(R.plurals.review_pages, curPages, curPages))
+                    append("\u2069")
                 }
                 if (curPadX != 0 || curPadY != 0) {
                     append(" · ")
+                    append("\u2066")
                     append(getString(R.string.padding_value, curPadX, curPadY))
+                    append("\u2069")
                 }
                 if (curLabels) {
                     append(" · ")
                     append(getString(R.string.set_dockLabels))
                     if (looks[labelsChoice] != "on")
                         append(" ").append(dockLabelName(labelsChoice, looks[labelsChoice]))
+                } else {
+                    append(" · ")
+                    append(getString(R.string.set_dockLabels))
+                    append(" ")
+                    append(getString(R.string.off).lowercase(Locale.getDefault()))
                 }
             }
         }

@@ -364,10 +364,20 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
     /** Installed-package checks for messenger and engine apps, reset on [forget]; read on the worker and UI thread. */
     private val installedCache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
 
-    private fun isInstalled(pkg: String): Boolean =
-        installedCache.getOrPut(pkg) {
+    private fun isInstalled(pkg: String): Boolean {
+        installedCache[pkg]?.let {
+            return it
+        }
+        if (a.repo.apps.values.any { it.pkg == pkg }) {
+            installedCache[pkg] = true
+            return true
+        }
+        // Avoid main-thread PackageManager disk reads (StrictMode) while typing; launchable targets are in repo.apps.
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return false
+        return installedCache.getOrPut(pkg) {
             runCatching { a.packageManager.getPackageInfo(pkg, 0) != null }.getOrDefault(false)
         }
+    }
 
     private fun hasWhatsApp(): Boolean = WHATSAPP_PKGS.any(::isInstalled)
 

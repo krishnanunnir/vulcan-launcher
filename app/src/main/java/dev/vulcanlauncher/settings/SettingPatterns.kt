@@ -101,7 +101,11 @@ fun SettingsActivity.canvasDrawable(wDp: Float, hDp: Float, drawBlock: (Canvas, 
  */
 fun SettingsActivity.scaledPreviewHeight(fraction: Float = 0.21f, minDp: Float = 76f, maxDp: Float = 184f): Int {
     val hDp = resources.displayMetrics.heightPixels / dp
-    return (hDp * fraction).coerceIn(minDp, maxDp).let { (it * dp).roundToInt() }
+    // Short landscape screens (~411 dp tall): shrink the minimum proportionally so controls stay visible above the
+    // fold.
+    val effMin = if (hDp < 520f) minOf(minDp, hDp * 0.16f) else minDp
+    val effFrac = if (hDp < 520f) minOf(fraction, 0.17f) else fraction
+    return (hDp * effFrac).coerceIn(effMin, maxDp).let { (it * dp).roundToInt() }
 }
 
 /**
@@ -175,7 +179,7 @@ fun SettingsActivity.stepperRow(
             addView(
                 valView,
                 LinearLayout.LayoutParams(-2, -2).apply {
-                    setMargins((4 * dp).roundToInt(), 0, (4 * dp).roundToInt(), 0)
+                    setMargins((6 * dp).roundToInt(), 0, (6 * dp).roundToInt(), 0)
                 },
             )
             addView(btn("+", getString(R.string.stepper_increase, title), enabled && value < max, 1))
@@ -195,16 +199,31 @@ fun SettingsActivity.segmentedControl(
 ): View =
     LinearLayout(this).apply {
         background = rounded(0, 20 * dp, if (enabled) m3.outline else m3.outlineVariant)
-        setPadding(dp.roundToInt(), dp.roundToInt(), dp.roundToInt(), dp.roundToInt())
+        val inset = (2 * dp).roundToInt()
+        setPadding(inset, inset, inset, inset)
         isBaselineAligned = false
         gravity = Gravity.CENTER_VERTICAL
         val fill = tabFill()
+        val fontScale = resources.configuration.fontScale
+        val segTextSp =
+            when {
+                fontScale >= 1.75f && options.size >= 3 -> 10.5f
+                fontScale > 1.25f && options.size >= 3 -> 12f
+                else -> 13.5f
+            }
+        val segPadH =
+            ((when {
+                    fontScale >= 1.75f && options.size >= 3 -> 3
+                    fontScale > 1.25f && options.size >= 3 -> 4
+                    else -> 8
+                }) * dp)
+                .roundToInt()
         options.forEachIndexed { i, label ->
             val selected = i == chosen
             addView(
                 text(
                         label,
-                        13.5f,
+                        segTextSp,
                         when {
                             !enabled -> m3.onSurfaceVariant
                             selected -> onColor(fill)
@@ -216,9 +235,9 @@ fun SettingsActivity.segmentedControl(
                         gravity = Gravity.CENTER
                         minimumHeight = (48 * dp).roundToInt()
                         setPaddingRelative(
-                            (8 * dp).roundToInt(),
+                            segPadH,
                             (6 * dp).roundToInt(),
-                            (8 * dp).roundToInt(),
+                            segPadH,
                             (6 * dp).roundToInt(),
                         )
                         background =
@@ -282,7 +301,7 @@ fun SettingsActivity.segmentedRow(
 internal fun SettingsActivity.chipFace(selected: Boolean, enabled: Boolean, radius: Float = 12 * dp): Drawable =
     when {
         selected && enabled -> rounded(tabFill(), radius)
-        selected -> rounded(m3.surfaceHighest, radius)
+        selected -> rounded(m3.surfaceHighest, radius, m3.outlineVariant)
         else -> rounded(0, radius, if (enabled) m3.outline else m3.outlineVariant)
     }
 
@@ -579,7 +598,7 @@ fun SettingsActivity.visualCardGrid(
         }
     }
 
-data class VisualRadioItem(val title: String, val summary: String? = null, val drawable: Drawable)
+data class VisualRadioItem(val title: String, val summary: String? = null, val drawable: Drawable? = null)
 
 /**
  * Pattern #14: Normal single-column radio option list where every choice carries a drawn graphic on the right. Ideal
@@ -611,18 +630,20 @@ fun SettingsActivity.visualRadioList(
                     }
             }
         val graphic =
-            FrameLayout(this).apply {
-                background = rounded(m3.well, 9 * dp)
-                val p = (2 * dp).roundToInt()
-                setPadding(p, p, p, p)
-                addView(
-                    ImageView(context).apply {
-                        setImageDrawable(item.drawable)
-                        scaleType = ImageView.ScaleType.FIT_CENTER
-                    },
-                    FrameLayout.LayoutParams(-1, -1, Gravity.CENTER),
-                )
-                layoutParams = LinearLayout.LayoutParams((48 * dp).roundToInt(), (32 * dp).roundToInt())
+            item.drawable?.let { drawable ->
+                FrameLayout(this).apply {
+                    background = rounded(m3.well, 9 * dp)
+                    val p = (2 * dp).roundToInt()
+                    setPadding(p, p, p, p)
+                    addView(
+                        ImageView(context).apply {
+                            setImageDrawable(drawable)
+                            scaleType = ImageView.ScaleType.FIT_CENTER
+                        },
+                        FrameLayout.LayoutParams(-1, -1, Gravity.CENTER),
+                    )
+                    layoutParams = LinearLayout.LayoutParams((48 * dp).roundToInt(), (32 * dp).roundToInt())
+                }
             }
         LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -651,10 +672,12 @@ fun SettingsActivity.visualRadioList(
                 },
                 LinearLayout.LayoutParams(0, -2, 1f),
             )
-            addView(
-                graphic,
-                (graphic.layoutParams as LinearLayout.LayoutParams).apply { marginStart = (12 * dp).roundToInt() },
-            )
+            if (graphic != null) {
+                addView(
+                    graphic,
+                    (graphic.layoutParams as LinearLayout.LayoutParams).apply { marginStart = (12 * dp).roundToInt() },
+                )
+            }
             isSelected = selected
             accessibilityDelegate =
                 object : View.AccessibilityDelegate() {
@@ -786,7 +809,7 @@ fun VulcanActivity.sheetSlider(
                 setPaddingRelative(hPad, 0, hPad, 0)
                 addView(
                     text(label, 15f, if (enabled) m3.onSurface else m3.onSurfaceVariant),
-                    LinearLayout.LayoutParams(0, -2, 1f),
+                    LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = (12 * dp).roundToInt() },
                 )
                 if (!showDisabledNote) addView(valView)
             },
@@ -1072,7 +1095,7 @@ fun SettingsActivity.compositeSheet(
 fun SettingsActivity.pageArrow(): View =
     android.widget.ImageView(this).apply {
         setImageDrawable(symbol("right", m3.onSurfaceVariant))
-        if (layoutDirection == View.LAYOUT_DIRECTION_RTL) scaleX = -1f
+        if (resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) scaleX = -1f
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         layoutParams = android.widget.LinearLayout.LayoutParams((24 * dp).roundToInt(), (24 * dp).roundToInt())
     }

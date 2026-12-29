@@ -26,7 +26,14 @@ import kotlin.math.roundToInt
 // Look & feel › Menus & popups: the long-press menu's style and which of its optional actions show (Nova's Popup menu).
 
 /** A long-press menu in [style]: two shortcut rows and a row of action tiles, one panel or ([style] separate) three. */
-private fun SettingsActivity.popupGlyph(style: String, wDp: Float, hDp: Float, face: Int, ink: Int): Drawable =
+private fun SettingsActivity.popupGlyph(
+    style: String,
+    wDp: Float,
+    hDp: Float,
+    face: Int,
+    ink: Int,
+    border: Int = 0,
+): Drawable =
     canvasDrawable(wDp, hDp) { c: Canvas, w: Float, h: Float ->
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         val gap = if (style == "separate") h * 0.06f else 0f
@@ -43,6 +50,20 @@ private fun SettingsActivity.popupGlyph(style: String, wDp: Float, hDp: Float, f
         p.color = face
         if (style == "separate") tops.zip(heights).forEach { (t, hh) -> c.drawRoundRect(0f, t, w, t + hh, r, r, p) }
         else c.drawRoundRect(0f, 0f, w, h, r, r, p)
+        if (border != 0) {
+            val s =
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = border
+                    this.style = Paint.Style.STROKE
+                    strokeWidth = maxOf(1f, 0.75f * dp)
+                }
+            val ins = s.strokeWidth / 2f
+            if (style == "separate")
+                tops.zip(heights).forEach { (t, hh) ->
+                    c.drawRoundRect(ins, t + ins, w - ins, t + hh - ins, r, r, s)
+                }
+            else c.drawRoundRect(ins, ins, w - ins, h - ins, r, r, s)
+        }
         p.color = ink
         for (i in 0..1) {
             val cy = tops[i] + rowH / 2
@@ -60,10 +81,11 @@ private fun SettingsActivity.popupGlyph(style: String, wDp: Float, hDp: Float, f
 internal fun SettingsActivity.popupStyleRow(): View {
     val c = choiceOf("popupStyle")!!
     val v = looks.str("popupStyle")
+    val tileFace = if (m3.dark) m3.surfaceHighest else m3.surfaceHigh
     return thumbRow(
         getString(c.title),
         choiceName(c, c.values.indexOf(v).coerceAtLeast(0)),
-        popupGlyph(v, 28f, 24f, m3.surfaceHigh, m3.onSurfaceVariant),
+        popupGlyph(v, 28f, 24f, tileFace, m3.onSurfaceVariant, border = m3.outlineVariant),
     ) {
         showPopupStyleSheet()
     }
@@ -73,13 +95,19 @@ private fun SettingsActivity.showPopupStyleSheet() {
     val c = choiceOf("popupStyle")!!
     var chosen = looks.str("popupStyle")
     val preview = ImageView(this)
-    fun showPreview() = preview.setImageDrawable(popupGlyph(chosen, 180f, 108f, Color.WHITE, 0xFF5F6368.toInt()))
+    val previewFace = if (m3.dark) m3.raised else Color.WHITE
+    val previewInk = if (m3.dark) m3.onSurfaceVariant else 0xFF5F6368.toInt()
+    val tileFace = if (m3.dark) m3.surfaceHighest else m3.surfaceHigh
+    fun showPreview() = preview.setImageDrawable(popupGlyph(chosen, 180f, 108f, previewFace, previewInk))
     val gridHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     fun rebuildGrid() {
         gridHost.removeAllViews()
         val items =
             c.values.mapIndexed { i, s ->
-                VisualCardItem(choiceName(c, i), popupGlyph(s, 52f, 40f, m3.surfaceHigh, m3.onSurfaceVariant))
+                VisualCardItem(
+                    choiceName(c, i),
+                    popupGlyph(s, 52f, 40f, tileFace, m3.onSurfaceVariant, border = m3.outlineVariant),
+                )
             }
         gridHost.addView(
             visualCardGrid(items, c.values.indexOf(chosen).coerceAtLeast(0), columns = 3) { i ->
@@ -195,7 +223,7 @@ private fun SettingsActivity.showPopupItemsSheet() {
             orientation = LinearLayout.VERTICAL
             addView(
                 text(getString(R.string.popup_items_info), 14f, m3.onSurfaceVariant).apply {
-                    setPadding((4 * dp).roundToInt(), 0, (4 * dp).roundToInt(), (12 * dp).roundToInt())
+                    setPadding(0, 0, 0, (12 * dp).roundToInt())
                 },
             )
             addView(sheetPanel(listOf(header) + rows))

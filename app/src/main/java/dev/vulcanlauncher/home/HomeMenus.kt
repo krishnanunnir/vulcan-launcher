@@ -399,6 +399,11 @@ class HomeMenus(private val a: MainActivity) {
                 a.root.height - a.insets.bottom,
                 margin,
             )
+        if (content.measuredHeight > h) {
+            card.isVerticalScrollBarEnabled = true
+            card.isVerticalFadingEdgeEnabled = true
+            card.setFadingEdgeLength((24 * a.dp).toInt())
+        }
         val up = y >= anchor.bottom
         // As Nova: an arrow joins the menu to its anchor, in the menu's own glass (or housing) with its hairline edge.
         // Its base overlaps the panel by the edge's width, covering the edge there so the two read as one shape.

@@ -1185,7 +1185,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="corner_squircle">Сквиркл</string>
     <string name="corner_cut">Срезанный</string>
     <string name="colors_day_info">Дневные цвета используются, когда Vulcan работает в светлом режиме. Не заданные вручную цвета берутся из темы.</string>
-    <string name="colors_night_info">Ночные цвета используются, когда Vulcan работает в тёмном режиме: ночью или при тёмной теме панелей.</string>
+    <string name="colors_night_info">Ночные цвета используются, когда Vulcan работает в тёмном режиме: ночью или при включённом ночном режиме.</string>
     <string name="colors_everywhere">Везде</string>
     <string name="colors_surfaces">Поверхности</string>
     <string name="colors_parts">Элементы · одинаковые в обоих режимах</string>
@@ -1212,7 +1212,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="drawer_grid_land_auto_info">%1$d × %2$d, на основе портретной сетки</string>
     <string name="drawer_grid_land_portrait">Используется, только если ориентация экрана — автоматическая или альбомная</string>
     <string name="drawerAnim_slide">Сдвиг вверх</string>
-    <string name="drawerAnim_zoom">Масштабирование</string>
+    <string name="drawerAnim_zoom">Масштаб</string>
     <string name="drawerAnim_fade">Плавное появление и исчезновение</string>
     <string name="folderWindow_bottom">Снизу</string>
     <string name="folderbg_border">Контур</string>
@@ -1242,7 +1242,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="dockAfterLaunch_stay">Оставить как есть</string>
     <string name="dockAfterLaunch_first">Первая страница</string>
     <string name="dockAfterLaunch_close">Скрыть док</string>
-    <string name="dockAfterLaunch_stay_info">Док остаётся на той странице, на которой ты его оставил, и сохраняет прежнее состояние: показан он или скрыт.</string>
+    <string name="dockAfterLaunch_stay_info">Док остаётся на той странице, на которой вы его оставили, и сохраняет прежнее состояние: показан он или скрыт.</string>
     <string name="dockAfterLaunch_first_info">При возвращении на главный экран док снова показывает страницу по умолчанию.</string>
     <string name="dockAfterLaunch_close_info">При открытии приложения док скрывается. Снова показать его можно жестом «Переключить док».</string>
     <string name="dockAfterLaunch_first_one_page">Для режима «Первая страница» в доке должно быть несколько страниц.</string>
@@ -1651,7 +1651,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="search_clipboard_suggest_info">При открытии поиска предлагать открыть или скопировать только что скопированную ссылку, номер или цвет</string>
     <string name="search_clear_history_now">Очистить историю поиска</string>
     <string name="search_add_app_nickname">Добавить псевдоним приложения…</string>
-    <string name="search_nicknames_empty">Удерживайте любое приложение или нажмите выше, чтобы задать ему псевдонимы для поиска или слово мгновенного триггера.</string>
+    <string name="search_nicknames_empty">Удерживайте любое приложение или нажмите здесь, чтобы задать ему псевдонимы для поиска или слово мгновенного триггера.</string>
     <string name="search_enable_bookmarks">Искать в закладках</string>
     <string name="search_enable_notes">Искать в быстрых заметках</string>
     <string name="search_import_bookmarks">Импортировать закладки Chrome (.html)</string>

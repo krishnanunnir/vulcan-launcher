@@ -274,7 +274,7 @@
     <string name="badges_numeric">Numeric dots</string>
     <string name="badges_dynamic">Dynamic (notification picture)</string>
     <string name="accent_appliance">Appliance (warm grey, signal orange)</string>
-    <string name="accent_amoled">AMOLED Black (wallpaper colours on black)</string>
+    <string name="accent_amoled">AMOLED Black (wallpaper colors on black)</string>
     <string name="color_system">Wallpaper colors</string>
     <string name="effect_simple">Simple</string>
     <string name="effect_cube">Cube</string>
@@ -853,7 +853,7 @@
     <string name="save_anyway">Save anyway</string>
     <string name="theme_system">System colors</string>
     <string name="colors_day_info">Day colors are used while Vulcan is light. A color you don\'t set comes from the theme.</string>
-    <string name="colors_night_info">Night colors are used while Vulcan is dark: at night, or with Panel theme set to Dark.</string>
+    <string name="colors_night_info">Night colors are used while Vulcan is dark: at night, or with Night mode set to On.</string>
     <string name="colors_everywhere">Everywhere</string>
     <string name="colors_surfaces">Surfaces</string>
     <string name="colors_parts">Parts · same day and night</string>
@@ -1130,7 +1130,7 @@
     <string name="tab_bar_wrap">Wrap</string>
     <string name="names_and_more">%1$s and %2$d more</string>
     <string name="tabs_in_bar">In the tab bar</string>
-    <string name="tabs_hint">Tap a tab to rename or recolour it. Drag one to move it; slide it left to delete it.</string>
+    <string name="tabs_hint">Tap a tab to rename or recolor it. Drag one to move it; slide it left to delete it.</string>
     <string name="tab_hidden">Hidden</string>
     <string name="tab_show">Show %s</string>
     <string name="tab_hide">Hide %s</string>
@@ -1583,10 +1583,10 @@
     <string name="search_save_history">Save search history</string>
     <string name="search_save_history_info">Keep recent queries and opened results on this device only</string>
     <string name="search_clipboard_suggest">Suggest from clipboard</string>
-    <string name="search_clipboard_suggest_info">When search opens, offer to open or copy a link, number or colour you just copied</string>
+    <string name="search_clipboard_suggest_info">When search opens, offer to open or copy a link, number or color you just copied</string>
     <string name="search_clear_history_now">Clear search history</string>
     <string name="search_add_app_nickname">Add app nickname…</string>
-    <string name="search_nicknames_empty">Long-press any app or tap above to give it search nicknames or an instant trigger word.</string>
+    <string name="search_nicknames_empty">Long-press any app or tap here to give it search nicknames or an instant trigger word.</string>
     <string name="search_enable_bookmarks">Search bookmarks</string>
     <string name="search_enable_notes">Search quick notes</string>
     <string name="search_import_bookmarks">Import Chrome bookmarks (.html)</string>

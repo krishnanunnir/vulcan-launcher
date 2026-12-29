@@ -133,9 +133,25 @@ fun SettingsActivity.gestureActionRow(c: Choice): View {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
 
+    val labelText = if (assigned) actionName(code, home.repo::appLabel) else getString(R.string.off)
+    // Stack the action pill below the gesture title when both wouldn't fit side-by-side (e.g. 1.5x font scale or long
+    // German gesture/action labels), preventing mid-word breaks and truncated action pills.
+    val rowAvailPx = minOf(resources.displayMetrics.widthPixels, (640 * dp).roundToInt()) - (96 * dp)
+    val titlePaint =
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 15f * resources.displayMetrics.scaledDensity
+        }
+    val pillPaint =
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 12.5f * resources.displayMetrics.scaledDensity
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        }
+    val pillWidthPx =
+        if (assigned) pillPaint.measureText(labelText) + 39f * dp else pillPaint.measureText(labelText) + 8f * dp
+    val stackAction = assigned && (titlePaint.measureText(title) + pillWidthPx + 16f * dp > rowAvailPx)
+
     val trailing: View =
         if (assigned) {
-            val label = actionName(code, home.repo::appLabel)
             LinearLayout(this).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 background =
@@ -158,15 +174,15 @@ fun SettingsActivity.gestureActionRow(c: Choice): View {
                     },
                 )
                 addView(
-                    text(label, 12.5f, m3.onSurface, medium = true).apply {
-                        maxLines = 1
+                    text(labelText, 12.5f, m3.onSurface, medium = true).apply {
+                        maxLines = if (stackAction) 2 else 1
                         ellipsize = TextUtils.TruncateAt.END
-                        maxWidth = (132 * dp).roundToInt()
+                        if (!stackAction) maxWidth = (156 * dp).roundToInt()
                     },
                 )
             }
         } else {
-            text(getString(R.string.off), 12.5f, m3.onSurfaceVariant).apply {
+            text(labelText, 12.5f, m3.onSurfaceVariant).apply {
                 setPaddingRelative((4 * dp).roundToInt(), 0, (4 * dp).roundToInt(), 0)
             }
         }
@@ -180,6 +196,7 @@ fun SettingsActivity.gestureActionRow(c: Choice): View {
             (16 * dp).roundToInt(),
             (9 * dp).roundToInt(),
         )
+        isFocusable = true
         background = pressable(null)
         addView(
             glyphView,
@@ -194,10 +211,16 @@ fun SettingsActivity.gestureActionRow(c: Choice): View {
                 if (sub != null) {
                     addView(text(sub, 12.5f, m3.onSurfaceVariant))
                 }
+                if (stackAction) {
+                    addView(
+                        trailing,
+                        LinearLayout.LayoutParams(-2, -2).apply { topMargin = (6 * dp).roundToInt() },
+                    )
+                }
             },
-            LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = (10 * dp).roundToInt() },
+            LinearLayout.LayoutParams(0, -2, 1f).apply { if (!stackAction) marginEnd = (10 * dp).roundToInt() },
         )
-        addView(trailing)
+        if (!stackAction) addView(trailing)
         setOnClickListener { openGestureActionSheet(c) }
         tag = c.key
     }

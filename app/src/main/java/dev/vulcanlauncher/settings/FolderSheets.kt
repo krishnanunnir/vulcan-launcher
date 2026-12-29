@@ -80,10 +80,12 @@ private fun SettingsActivity.folderTintColor(
     iconColorKey: String,
     windowColorKey: String,
     alphaPct: Int,
+    border: Boolean = false,
 ): Int {
+    val fallback = if (border && m3.dark) m3.onSurfaceVariant else m3.surfaceHigh
     val base =
-        if (windowColorKey == "system") m3.surfaceHigh
-        else runCatching { Color.parseColor(windowColorKey) }.getOrDefault(m3.surfaceHigh)
+        if (windowColorKey == "system") fallback
+        else runCatching { Color.parseColor(windowColorKey) }.getOrDefault(fallback)
     return resolveFolderIconTint(iconColorKey, base, alphaPct) {
         runCatching { Color.parseColor(it) }.getOrNull()
     }
@@ -107,7 +109,7 @@ private fun SettingsActivity.folderIconPreviewDrawable(
             folderPreviewIcons(),
             preview,
             resolvedBg,
-            folderTintColor(iconColorKey, colorKey, alphaPct),
+            folderTintColor(iconColorKey, colorKey, alphaPct, border = bg == "border"),
             clip,
             firstBig,
         )

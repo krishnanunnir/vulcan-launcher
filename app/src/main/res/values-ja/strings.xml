@@ -106,7 +106,7 @@
     <string name="set_dockColor">背景色</string>
     <string name="set_dockAlpha">背景の不透明度</string>
     <string name="set_dockBehindNav">ナビゲーションバーの背面にも描画</string>
-    <string name="set_swipeIndicator">ドックの上の上スワイプ矢印</string>
+    <string name="set_swipeIndicator">ドックの上のスワイプ矢印</string>
     <string name="set_dockShadow">背景の影</string>
     <string name="set_dockOverlay">オーバーレイとして表示</string>
     <string name="set_dockOverlay_info">ホームグリッドがドックの背面まで続く</string>
@@ -840,7 +840,7 @@
     <string name="save_anyway">それでも保存</string>
     <string name="theme_system">システムカラー</string>
     <string name="colors_day_info">昼の色はVulcanがライト表示のときに使われます。設定していない色はテーマから取得されます。</string>
-    <string name="colors_night_info">夜の色はVulcanがダーク表示のとき（夜間、またはパネルテーマが「ダーク」のとき）に使われます。</string>
+    <string name="colors_night_info">夜の色はVulcanがダーク表示のとき（夜間、またはナイトモードがオンのとき）に使われます。</string>
     <string name="colors_everywhere">全体</string>
     <string name="colors_surfaces">背景面</string>
     <string name="colors_parts">パーツ · 昼夜共通</string>
@@ -883,7 +883,7 @@
     <string name="name">名前</string>
     <string name="backup_panel_auto">自動バックアップ</string>
     <string name="backup_panel_manual">手動バックアップ</string>
-    <string name="backup_panel_style_migration">スタイル &amp; 移行</string>
+    <string name="backup_panel_style_migration">スタイルと移行</string>
     <string name="backup_panel_reset">最初からやり直す</string>
     <string name="backup_daily_title">毎日のバックアップ</string>
     <string name="backup_daily_none_summary">まだコピーがありません · 1日1回保存</string>
@@ -1328,7 +1328,7 @@
     <string name="shape_preview_legacy">7.1 アイコン</string>
     <string name="shape_preview_styled">パックでスタイル化</string>
     <string name="reshape_unthemed_short">テーマなし</string>
-    <string name="shape_summary_reshape">%1$s の形を変更</string>
+    <string name="shape_summary_reshape">%1$sの形を変更</string>
     <string name="shape_summary_normalized">正規化</string>
     <string name="shape_summary_shadow">影</string>
     <string name="shape_summary_legacy">7.1 アイコン</string>
@@ -1573,7 +1573,7 @@
     <string name="search_clipboard_suggest_info">検索を開いたとき、コピーしたばかりのリンク、番号、色を開くかコピーするよう提案します</string>
     <string name="search_clear_history_now">検索履歴を消去</string>
     <string name="search_add_app_nickname">アプリのニックネームを追加…</string>
-    <string name="search_nicknames_empty">アプリを長押しするか上をタップすると、検索用のニックネームやインスタントトリガーを設定できます。</string>
+    <string name="search_nicknames_empty">アプリを長押しするかここをタップすると、検索用のニックネームやインスタントトリガーを設定できます。</string>
     <string name="search_enable_bookmarks">ブックマークを検索</string>
     <string name="search_enable_notes">クイックメモを検索</string>
     <string name="search_import_bookmarks">Chromeのブックマークをインポート（.html）</string>

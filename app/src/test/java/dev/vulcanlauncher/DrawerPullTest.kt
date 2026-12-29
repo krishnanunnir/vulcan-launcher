@@ -516,5 +516,6 @@ class DrawerTabsLayoutTest {
         assertEquals(0xFF2A2A28.toInt(), searchInk(0xFFFFFFFF.toInt(), 0x11111111)) // a light bar: dark ink
         assertEquals(-1, searchInk(0xFF202020.toInt(), 0x11111111)) // a dark bar: white ink
         assertEquals(0x11111111, searchInk(0x40FFFFFF, 0x11111111)) // see-through: the ink of what is behind
+        assertEquals(0x11111111, searchInk(0x80FFFFFF.toInt(), 0x11111111)) // 50% alpha stays see-through
     }
 }

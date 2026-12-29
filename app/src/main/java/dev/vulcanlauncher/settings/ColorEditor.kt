@@ -76,8 +76,8 @@ fun SettingsActivity.colorsLink(): View {
     return listItem(
         null,
         getString(R.string.custom_colors),
-        if (day + night == 0) resources.getQuantityString(R.plurals.custom_colors_set, 0, 0)
-        else getString(R.string.custom_colors_day_night, day, night),
+        if (day + night == 0) "\u2068${resources.getQuantityString(R.plurals.custom_colors_set, 0, 0)}\u2069"
+        else "\u2068${getString(R.string.custom_colors_day_night, day, night)}\u2069",
         pageArrow(),
     ) {
         showPage(COLORS)
@@ -209,15 +209,15 @@ private fun VulcanActivity.swatches(): List<List<Int>> {
  * can be tapped or typed in.
  */
 private fun VulcanActivity.schemePreview(): Pair<View, (Palette) -> Unit> {
-    val pad = (12 * dp).toInt()
+    val pad = (8 * dp).toInt()
     fun px(v: Int) = (v * dp).toInt()
     fun bar(w: Int, h: Float = 4f) =
         View(this).apply { layoutParams = LinearLayout.LayoutParams(px(w), (h * dp).toInt()) }
     fun key(size: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(px(size), px(size)) }
     fun dot(size: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(px(size), px(size)) }
     // Home row: four app keys, each with its name as a bar under it.
-    val keys = List(4) { key(36) }
-    val names = List(4) { bar(26, 3f).apply { (layoutParams as LinearLayout.LayoutParams).topMargin = px(5) } }
+    val keys = List(4) { key(28) }
+    val names = List(4) { bar(22, 3f).apply { (layoutParams as LinearLayout.LayoutParams).topMargin = px(3) } }
     val apps =
         LinearLayout(this).apply {
             keys.zip(names).forEach { (k, n) ->
@@ -233,20 +233,20 @@ private fun VulcanActivity.schemePreview(): Pair<View, (Palette) -> Unit> {
             }
         }
     // The menu: rows with an icon well and a name, a hairline under the first.
-    val wells = List(3) { dot(18) }
-    val lines = listOf(bar(80), bar(56), bar(68))
+    val wells = List(3) { dot(12) }
+    val lines = listOf(bar(76), bar(52), bar(64))
     val rule = View(this)
     val menu =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, pad / 3, 0, pad / 3)
+            setPadding(0, pad / 4, 0, pad / 4)
             wells.zip(lines).forEachIndexed { i, (w, l) ->
                 addView(
                     LinearLayout(context).apply {
                         gravity = Gravity.CENTER_VERTICAL
-                        setPadding(pad, pad / 2, pad, pad / 2)
+                        setPadding(pad, pad / 3, pad, pad / 3)
                         addView(w)
-                        addView(l.apply { (layoutParams as LinearLayout.LayoutParams).marginStart = px(10) })
+                        addView(l.apply { (layoutParams as LinearLayout.LayoutParams).marginStart = px(8) })
                     },
                 )
                 if (i == 0)
@@ -256,25 +256,25 @@ private fun VulcanActivity.schemePreview(): Pair<View, (Palette) -> Unit> {
                     )
             }
         }
-    val dots = List(3) { dot(6) }
-    val dockKeys = List(3) { key(30) }
+    val dots = List(3) { dot(5) }
+    val dockKeys = List(3) { key(22) }
     val slot = android.widget.ImageView(this).apply { scaleType = android.widget.ImageView.ScaleType.CENTER }
     val dock =
         LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPaddingRelative(px(10), px(6), px(6), px(6))
+            setPaddingRelative(px(8), px(4), px(4), px(4))
             dockKeys.forEach {
-                addView(it, (it.layoutParams as LinearLayout.LayoutParams).apply { marginEnd = px(10) })
+                addView(it, (it.layoutParams as LinearLayout.LayoutParams).apply { marginEnd = px(8) })
             }
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
-            addView(slot, LinearLayout.LayoutParams(px(64), px(30)))
+            addView(slot, LinearLayout.LayoutParams(px(52), px(22)))
         }
     val wall =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad + pad / 3, pad, pad)
+            setPadding(pad, pad, pad, pad)
             addView(apps, LinearLayout.LayoutParams(-1, -2))
-            addView(menu, LinearLayout.LayoutParams(px(176), -2).apply { setMargins(pad / 2, pad, 0, pad) })
+            addView(menu, LinearLayout.LayoutParams(px(160), -2).apply { setMargins(pad / 2, pad / 2, 0, pad / 2) })
             addView(
                 LinearLayout(context).apply {
                     gravity = Gravity.CENTER
@@ -285,7 +285,7 @@ private fun VulcanActivity.schemePreview(): Pair<View, (Palette) -> Unit> {
                         )
                     }
                 },
-                LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = pad * 2 / 3 },
+                LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = pad / 2 },
             )
             addView(dock, LinearLayout.LayoutParams(-1, -2))
         }
@@ -466,7 +466,7 @@ fun SettingsActivity.pickColor(c: Choice, initial: String = looks[c], save: (Str
 /** A small picture of the part [key] colours, on a stand-in wallpaper, and how to paint it in a colour. */
 private fun SettingsActivity.partSample(key: String): Pair<View, (Int) -> Unit> {
     val pad = (12 * dp).toInt()
-    val icons = List(4) { m3.raised }
+    val icons = List(4) { if (m3.dark) blend(m3.onSurface, m3.surfaceHigh, 0.72f) else m3.raised }
     // App keys, as in the scheme sample.
     fun icon(color: Int, size: Int = 36) =
         View(this).apply {
@@ -565,22 +565,59 @@ private fun SettingsActivity.partSample(key: String): Pair<View, (Int) -> Unit> 
                 }
             }
             "indicatorColor" -> {
-                // The page indicator's pills: this page's full, the others faded, as home draws them.
-                val pills = List(3) { View(this) }
-                wall.addView(
-                    row(
-                        pills.mapIndexed { i, v ->
-                            v.apply {
-                                layoutParams =
-                                    LinearLayout.LayoutParams(((if (i == 0) 18 else 6) * dp).toInt(), (6 * dp).toInt())
-                                        .apply { setMargins(pad / 4, 0, pad / 4, 0) }
+                // Mirror the user's chosen indicator style and alignment rather than a hardcoded centred pill.
+                val indStyle = looks.str("indicator")
+                val indAlign = looks.str("indicatorAlign")
+                val alignGravity =
+                    when (indAlign) {
+                        "left" -> Gravity.START or Gravity.CENTER_VERTICAL
+                        "right" -> Gravity.END or Gravity.CENTER_VERTICAL
+                        else -> Gravity.CENTER
+                    }
+                if (indStyle == "line") {
+                    val track = View(this)
+                    val seg = View(this)
+                    val bar =
+                        android.widget.FrameLayout(this).apply {
+                            addView(track, android.widget.FrameLayout.LayoutParams((64 * dp).toInt(), (4 * dp).toInt()))
+                            addView(seg, android.widget.FrameLayout.LayoutParams((22 * dp).toInt(), (4 * dp).toInt()))
+                        }
+                    wall.addView(
+                        LinearLayout(this).apply {
+                            gravity = alignGravity
+                            setPaddingRelative(pad, 0, pad, 0)
+                            addView(bar)
+                        },
+                        LinearLayout.LayoutParams(-1, -2),
+                    );
+                    { c ->
+                        track.background = rounded(c and 0xFFFFFF or 0x4D000000, 2 * dp)
+                        seg.background = rounded(c, 2 * dp)
+                    }
+                } else {
+                    val pills = List(3) { View(this) }
+                    val stretch = indStyle == "dots"
+                    wall.addView(
+                        LinearLayout(this).apply {
+                            gravity = alignGravity
+                            setPaddingRelative(pad, 0, pad, 0)
+                            pills.forEachIndexed { i, v ->
+                                addView(
+                                    v,
+                                    LinearLayout.LayoutParams(
+                                            ((if (stretch && i == 0) 18 else 6) * dp).toInt(),
+                                            (6 * dp).toInt(),
+                                        )
+                                        .apply { setMargins(pad / 4, 0, pad / 4, 0) },
+                                )
                             }
                         },
-                    ),
-                );
-                { c ->
-                    pills.forEachIndexed { i, v ->
-                        v.background = rounded(if (i == 0) c else c and 0xFFFFFF or 0x80000000.toInt(), 3 * dp)
+                        LinearLayout.LayoutParams(-1, -2),
+                    );
+                    { c ->
+                        pills.forEachIndexed { i, v ->
+                            v.background = rounded(if (i == 0) c else c and 0xFFFFFF or 0x80000000.toInt(), 3 * dp)
+                        }
                     }
                 }
             }
@@ -630,41 +667,65 @@ private fun SettingsActivity.partSample(key: String): Pair<View, (Int) -> Unit> 
                 val surface =
                     if (key == "drawerLabelColor") surfacePalette("drawer", "drawerAccent").surface
                     else folderSurfaceColor()
-                val names = icons.map { text(getString(R.string.app_name), 12f).apply { gravity = Gravity.CENTER } }
+                val labelSp = 12f / (resources.configuration.fontScale / 1.3f).coerceAtLeast(1f)
+                val names = icons.map {
+                    text(getString(R.string.app_name), labelSp).apply {
+                        gravity = Gravity.CENTER
+                        setSingleLine()
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    }
+                }
                 val window =
                     LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
                         setPadding(pad, pad, pad, pad)
                         background = rounded(surface or 0xFF000000.toInt(), 20 * dp)
                         addView(
-                            row(
-                                icons.zip(names).map { (ic, n) ->
-                                    LinearLayout(context).apply {
-                                        orientation = LinearLayout.VERTICAL
-                                        gravity = Gravity.CENTER_HORIZONTAL
-                                        addView(icon(ic, 34))
-                                        addView(n)
-                                    }
-                                },
-                            ),
+                            LinearLayout(context).apply {
+                                gravity = Gravity.CENTER
+                                icons.zip(names).forEach { (ic, n) ->
+                                    addView(
+                                        LinearLayout(context).apply {
+                                            orientation = LinearLayout.VERTICAL
+                                            gravity = Gravity.CENTER_HORIZONTAL
+                                            addView(icon(ic, 34))
+                                            addView(n, LinearLayout.LayoutParams(-1, -2))
+                                        },
+                                        LinearLayout.LayoutParams(0, -2, 1f),
+                                    )
+                                }
+                            },
+                            LinearLayout.LayoutParams(-1, -2),
                         )
                     }
-                wall.addView(window, LinearLayout.LayoutParams(-2, -2));
+                wall.addView(window, LinearLayout.LayoutParams(-1, -2));
                 { c -> names.forEach { it.setTextColor(c) } }
             }
             else -> { // labelColor: icons with their names under them
-                val names = icons.map { text(getString(R.string.app_name), 12f).apply { gravity = Gravity.CENTER } }
+                val labelSp = 12f / (resources.configuration.fontScale / 1.3f).coerceAtLeast(1f)
+                val names = icons.map {
+                    text(getString(R.string.app_name), labelSp).apply {
+                        gravity = Gravity.CENTER
+                        setSingleLine()
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    }
+                }
                 wall.addView(
-                    row(
-                        icons.zip(names).map { (ic, n) ->
-                            LinearLayout(this).apply {
-                                orientation = LinearLayout.VERTICAL
-                                gravity = Gravity.CENTER_HORIZONTAL
-                                addView(icon(ic, 44))
-                                addView(n)
-                            }
-                        },
-                    ),
+                    LinearLayout(this).apply {
+                        gravity = Gravity.CENTER
+                        icons.zip(names).forEach { (ic, n) ->
+                            addView(
+                                LinearLayout(context).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    gravity = Gravity.CENTER_HORIZONTAL
+                                    addView(icon(ic, 44))
+                                    addView(n, LinearLayout.LayoutParams(-1, -2))
+                                },
+                                LinearLayout.LayoutParams(0, -2, 1f),
+                            )
+                        }
+                    },
+                    LinearLayout.LayoutParams(-1, -2),
                 );
                 { c -> names.forEach { it.setTextColor(c) } }
             }
@@ -737,6 +798,17 @@ private fun VulcanActivity.colorSheet(
             setPaddingRelative((6 * dp).toInt(), 0, pad * 3 / 5, 0)
             compoundDrawablePadding = (8 * dp).toInt()
         }
+    val hexHint =
+        text(if (allowAlpha) "#AARRGGBB" else "#RRGGBB", 12f, m3.error).apply {
+            visibility = View.GONE
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            setPaddingRelative((6 * dp).toInt(), (2 * dp).toInt(), 0, 0)
+        }
+    fun setHexInvalid(invalid: Boolean) {
+        field.background = rounded(m3.well, 16 * dp, if (invalid) m3.error else 0)
+        hexHint.visibility = if (invalid) View.VISIBLE else View.GONE
+        saveButton?.isEnabled = !invalid
+    }
     val fieldDot =
         GradientDrawable().apply {
             shape = GradientDrawable.OVAL
@@ -782,6 +854,7 @@ private fun VulcanActivity.colorSheet(
      * Takes [c] (or the sliders' HSV when null) as the colour and brings every control but the hex field being typed in
      * up to date.
      */
+    var updateFamilyRings: () -> Unit = {}
     update = { c, fromField ->
         extra = extraNext
         extraNext = false
@@ -806,7 +879,7 @@ private fun VulcanActivity.colorSheet(
         fieldDot.setColor(color)
         // The picked swatch: a ring in ink a gap away from it, and a check in the colour's own readable ink.
         for ((v, sc) in rings) {
-            val on = !follow && hex(sc) == hex(color)
+            val on = !follow && !extra && hex(sc) == hex(color)
             ((v.background as android.graphics.drawable.LayerDrawable).getDrawable(0) as GradientDrawable).setStroke(
                 (2 * dp).toInt(),
                 if (on) m3.onSurface else 0,
@@ -814,17 +887,20 @@ private fun VulcanActivity.colorSheet(
             (v as android.widget.ImageView).setImageDrawable(if (on) symbol("check", onColor(sc), 18f) else null)
             v.isSelected = on // TalkBack hears the ring and check as "selected"
         }
+        updateFamilyRings()
         chip.text = (if (follow) "✓  " else "") + getString(autoName)
         chip.isSelected = follow
         chip.contentDescription = getString(autoName)
-        chip.background = rounded(if (follow) m3.raised else 0, 16 * dp, if (follow) 0 else m3.outlineVariant)
+        chip.setTextColor(if (follow) onColor(m3.onSurface) else m3.onSurface)
+        chip.background = rounded(if (follow) m3.onSurface else 0, 16 * dp, if (follow) 0 else m3.outlineVariant)
         extraChip?.apply {
             text = (if (extra) "✓  " else "") + getString(extraName)
             isSelected = extra
             contentDescription = getString(extraName)
-            background = rounded(if (extra) m3.raised else 0, 16 * dp, if (extra) 0 else m3.outlineVariant)
+            setTextColor(if (extra) onColor(m3.onSurface) else m3.onSurface)
+            background = rounded(if (extra) m3.onSurface else 0, 16 * dp, if (extra) 0 else m3.outlineVariant)
         }
-        saveButton?.isEnabled = true
+        setHexInvalid(false)
         updating = false
         paint(color)
     }
@@ -842,10 +918,16 @@ private fun VulcanActivity.colorSheet(
     // screen.
     fun swatch(sc: Int, onTap: () -> Unit) =
         object : android.widget.ImageView(this) {
-                override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, w)
+                override fun onMeasure(w: Int, h: Int) {
+                    val s = minOf(MeasureSpec.getSize(w), (56 * dp).toInt())
+                    setMeasuredDimension(s, s)
+                }
             }
             .apply {
                 scaleType = android.widget.ImageView.ScaleType.CENTER
+                isFocusable = true
+                // Keep LayerDrawable as background (selection ring casts it); draw D-pad focus ring in foreground.
+                foreground = pressable(null, 999 * dp)
                 // Outer ring (shown when picked) around the swatch, inset to leave a gap.
                 background =
                     android.graphics.drawable
@@ -867,6 +949,10 @@ private fun VulcanActivity.colorSheet(
                 contentDescription = hex(sc)
                 setOnClickListener { onTap() }
             }
+    fun swatchCell(v: View) =
+        android.widget.FrameLayout(this).apply {
+            addView(v, android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        }
     fun cell() =
         LinearLayout.LayoutParams(0, -2, 1f).apply {
             setMargins((2 * dp).toInt(), (2 * dp).toInt(), (2 * dp).toInt(), (2 * dp).toInt())
@@ -888,9 +974,10 @@ private fun VulcanActivity.colorSheet(
                             update((f[3] and 0xFFFFFF) or (alpha shl 24), false)
                         }
                     familyDots += dot
-                    addView(dot, cell())
+                    addView(swatchCell(dot), cell())
                 }
             },
+            LinearLayout.LayoutParams(-1, -2),
         )
     }
     grid.addView(
@@ -899,16 +986,21 @@ private fun VulcanActivity.colorSheet(
             setMargins((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt())
         },
     )
-    grid.addView(shadeRow)
-    showFamily = { f ->
-        family = f
+    grid.addView(shadeRow, LinearLayout.LayoutParams(-1, -2))
+    updateFamilyRings = {
+        val showRing = !follow && !extra
         familyDots.forEachIndexed { i, v ->
+            val on = showRing && i == family
             ((v.background as android.graphics.drawable.LayerDrawable).getDrawable(0) as GradientDrawable).setStroke(
                 (2 * dp).toInt(),
-                if (i == f) m3.onSurface else 0,
+                if (on) m3.onSurface else 0,
             )
-            v.isSelected = i == f
+            v.isSelected = on
         }
+    }
+    showFamily = { f ->
+        family = f
+        updateFamilyRings()
         rings.clear()
         shadeRow.removeAllViews()
         for (sc in families[f]) {
@@ -918,7 +1010,7 @@ private fun VulcanActivity.colorSheet(
                     update((sc and 0xFFFFFF) or (alpha shl 24), false)
                 }
             rings += v to sc
-            shadeRow.addView(v, cell())
+            shadeRow.addView(swatchCell(v), cell())
         }
     }
     showFamily(family)
@@ -949,7 +1041,7 @@ private fun VulcanActivity.colorSheet(
         fun step(sign: Int, label: Int) =
             text(if (sign < 0) "−" else "+", 22f).apply {
                 gravity = Gravity.CENTER
-                background = pressable(null, 20 * dp)
+                background = pressable(null, 24 * dp)
                 contentDescription = getString(label, getString(s.name))
                 setOnClickListener {
                     s.set((s.get() + sign).coerceIn(0, s.limit))
@@ -962,12 +1054,12 @@ private fun VulcanActivity.colorSheet(
                 gravity = Gravity.CENTER_VERTICAL
                 addView(
                     step(-1, R.string.step_less),
-                    LinearLayout.LayoutParams((40 * dp).toInt(), (40 * dp).toInt()),
+                    LinearLayout.LayoutParams((48 * dp).toInt(), (48 * dp).toInt()),
                 )
-                addView(s.bar, LinearLayout.LayoutParams(0, (40 * dp).toInt(), 1f))
+                addView(s.bar, LinearLayout.LayoutParams(0, (48 * dp).toInt(), 1f))
                 addView(
                     step(1, R.string.step_more),
-                    LinearLayout.LayoutParams((40 * dp).toInt(), (40 * dp).toInt()),
+                    LinearLayout.LayoutParams((48 * dp).toInt(), (48 * dp).toInt()),
                 )
             },
         )
@@ -980,47 +1072,61 @@ private fun VulcanActivity.colorSheet(
             visibility = View.GONE
             for (s in sliders) addSliderRow(s)
         }
+    fun exactChevron(open: Boolean) =
+        symbol(if (open) "up" else "down", m3.onSurfaceVariant, 18f).apply {
+            setBounds(0, 0, intrinsicWidth, intrinsicHeight)
+        }
     val exactHeader =
-        text(getString(R.string.exact_color) + "  ⌄", 15f).apply {
+        text(getString(R.string.exact_color), 15f).apply {
             gravity = Gravity.CENTER_VERTICAL
             minHeight = (48 * dp).toInt()
+            compoundDrawablePadding = (6 * dp).toInt()
+            setCompoundDrawablesRelative(null, null, exactChevron(false), null)
             background = pressable(null, 8 * dp)
             setOnClickListener {
                 val open = exact.visibility != View.VISIBLE
                 exact.visibility = if (open) View.VISIBLE else View.GONE
-                text = getString(R.string.exact_color) + if (open) "  ⌃" else "  ⌄"
+                setCompoundDrawablesRelative(null, null, exactChevron(open), null)
             }
         }
+    val fieldBox =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(field.apply { minHeight = (48 * dp).toInt() }, LinearLayout.LayoutParams(-1, -2))
+            addView(hexHint, LinearLayout.LayoutParams(-1, -2))
+        }
+    val hexOwnRow = extraChip != null || resources.configuration.fontScale > 1.35f
     val controls =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(
                 LinearLayout(context).apply {
-                    // At least 32 dp, not exactly: a large font scale would cut the text off.
-                    gravity = Gravity.CENTER_VERTICAL
-                    addView(chip.apply { minHeight = (32 * dp).toInt() }, LinearLayout.LayoutParams(-2, -2))
+                    // At least 48 dp touch target, not fixed: a large font scale expands cleanly.
+                    gravity = Gravity.TOP
+                    addView(chip.apply { minHeight = (48 * dp).toInt() }, LinearLayout.LayoutParams(-2, -2))
                     extraChip?.let {
-                        it.minHeight = (32 * dp).toInt()
+                        it.minHeight = (48 * dp).toInt()
                         addView(it, LinearLayout.LayoutParams(-2, -2).apply { marginStart = pad / 2 })
                     }
-                    // Two chips leave the hex too little room: it gets its own row.
-                    if (extraChip == null)
+                    // Two chips or large font scale leave the hex too little room: it gets its own row.
+                    if (!hexOwnRow)
                         addView(
-                            field.apply { minHeight = (32 * dp).toInt() },
+                            fieldBox,
                             LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = pad / 2 },
                         )
                 },
                 LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = pad / 2 },
             )
-            if (extraChip != null)
+            if (hexOwnRow)
                 addView(
-                    field.apply { minHeight = (32 * dp).toInt() },
+                    fieldBox,
                     LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = pad / 2 },
                 )
             addView(grid)
             alphaSlider?.let { addSliderRow(it) }
             addView(exactHeader, LinearLayout.LayoutParams(-1, -2).apply { topMargin = pad / 2 })
             addView(exact)
+            setPadding(0, 0, 0, pad / 2)
         }
     field.addTextChangedListener(
         object : TextWatcher {
@@ -1032,46 +1138,74 @@ private fun VulcanActivity.colorSheet(
                 if (updating) return
                 val c = parseHexColor(s.toString(), allowAlpha)
                 if (c == null) {
-                    saveButton?.isEnabled = false
+                    setHexInvalid(true)
                     return
                 } // save only what the field shows
                 if (hexArgb(c, allowAlpha) != hexArgb(color, allowAlpha) || follow || extra) {
                     follow = false
                     extraNext = false
                     update(c, true)
-                } else saveButton?.isEnabled = true
+                } else setHexInvalid(false)
             }
         },
     )
     update(color, false)
 
     // The controls scroll beside a fixed sample: under it in portrait, next to it in landscape, where there's no height
-    // for both. Capped so the sample and buttons stay on screen.
-    val wide = resources.displayMetrics.run { widthPixels > heightPixels }
+    // for both. Adapts dynamically on rotation/resize and clamps to the incoming MeasureSpec so tight screens
+    // (e.g. 360x640 dp) never push the bottom of the scroll region under the Cancel/Done bar.
+    fun isWide() = resources.displayMetrics.run { widthPixels > heightPixels }
     val scroll =
         object : android.widget.ScrollView(this) {
-                override fun onMeasure(w: Int, h: Int) =
-                    super.onMeasure(
-                        w,
-                        MeasureSpec.makeMeasureSpec(
-                            (resources.displayMetrics.heightPixels * if (wide) 0.5f else 0.45f).toInt(),
-                            MeasureSpec.AT_MOST,
-                        ),
-                    )
+                override fun onMeasure(w: Int, h: Int) {
+                    val cap = (resources.displayMetrics.heightPixels * if (isWide()) 0.5f else 0.45f).toInt()
+                    val limit =
+                        if (MeasureSpec.getMode(h) == MeasureSpec.UNSPECIFIED) cap
+                        else minOf(cap, MeasureSpec.getSize(h))
+                    super.onMeasure(w, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST))
+                }
             }
             .apply { addView(controls) }
+    val sampleHolder =
+        object : android.widget.ScrollView(this) {
+                override fun onMeasure(w: Int, h: Int) {
+                    if (isWide()) {
+                        val cap = (resources.displayMetrics.heightPixels * 0.5f).toInt()
+                        val limit =
+                            if (MeasureSpec.getMode(h) == MeasureSpec.UNSPECIFIED) cap
+                            else minOf(cap, MeasureSpec.getSize(h))
+                        super.onMeasure(w, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST))
+                    } else super.onMeasure(w, h)
+                }
+            }
+            .apply {
+                isVerticalScrollBarEnabled = false
+                addView(sample, android.widget.FrameLayout.LayoutParams(-1, -2))
+            }
     val box =
-        LinearLayout(this).apply {
-            orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-            setPadding(pad, pad / 2, pad, 0)
-            if (wide) {
-                addView(sample, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = pad })
-                addView(scroll, LinearLayout.LayoutParams(0, -2, 1f))
-            } else {
-                addView(sample, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = pad / 2 })
+        object : LinearLayout(this) {
+                private var laidOutWide: Boolean? = null
+
+                private fun syncLayout(wide: Boolean) {
+                    if (laidOutWide == wide) return
+                    laidOutWide = wide
+                    orientation = if (wide) HORIZONTAL else VERTICAL
+                    sampleHolder.layoutParams =
+                        if (wide) LayoutParams(0, -2, 1f).apply { marginEnd = pad }
+                        else LayoutParams(-1, -2).apply { bottomMargin = pad / 2 }
+                    scroll.layoutParams = if (wide) LayoutParams(0, -2, 1f) else LayoutParams(-1, -2, 1f)
+                }
+
+                override fun onMeasure(w: Int, h: Int) {
+                    syncLayout(isWide())
+                    super.onMeasure(w, h)
+                }
+            }
+            .apply {
+                setPadding(pad, pad / 2, pad, 0)
+                addView(sampleHolder)
                 addView(scroll)
             }
-        }
     sheet()
         .setTitle(title)
         .setView(box)
@@ -1086,7 +1220,7 @@ private fun VulcanActivity.colorSheet(
                     ?.setTextColor(
                         android.content.res.ColorStateList(
                             arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
-                            intArrayOf(blend(m3.onSurface, 0, 0.62f), m3.onSurface),
+                            intArrayOf(blend(m3.onSurface, m3.surfaceHigh, 0.55f), m3.onSurface),
                         ),
                     )
             }
@@ -1193,7 +1327,7 @@ fun SettingsActivity.pickTheme(c: Choice, save: (String) -> Unit) {
         )
     lateinit var d: android.app.AlertDialog
     fun card(value: String, title: Int): View {
-        val p = palette(this, darkPanels, value, looks.colors(darkPanels))
+        val p = palette(this, darkPanels, value)
         val chosen = value == now || title == R.string.theme_yours && mine != null
         val picture =
             LinearLayout(this).apply {
@@ -1226,9 +1360,10 @@ fun SettingsActivity.pickTheme(c: Choice, save: (String) -> Unit) {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad / 2, pad / 2, pad / 2, pad / 2)
-            // The shared picked-card look: an ink rim, the name in bold (#4).
+            isFocusable = true
+            // The shared picked-card look: an ink rim, the name in bold (#4), pressable so TV D-pad focuses it too.
             background =
-                if (chosen) rounded(m3.raised, 18 * dp, m3.onSurface, 2f * dp)
+                if (chosen) pressable(rounded(m3.raised, 18 * dp, m3.onSurface, 2f * dp), 18 * dp)
                 else pressable(rounded(0, 18 * dp, m3.outlineVariant), 18 * dp)
             addView(picture)
             addView(
@@ -1262,7 +1397,7 @@ fun SettingsActivity.pickTheme(c: Choice, save: (String) -> Unit) {
     val grid =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(pad, 0, pad, 0)
+            setPadding(pad, pad / 2, pad, 0)
             cards.chunked(2).forEach { two ->
                 addView(
                     LinearLayout(context).apply {

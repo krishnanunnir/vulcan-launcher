@@ -847,7 +847,7 @@
     <string name="save_anyway">Zapisz mimo to</string>
     <string name="theme_system">Kolory systemowe</string>
     <string name="colors_day_info">Kolory dzienne są używane, gdy Vulcan jest jasny. Nieustawiony kolor jest pobierany z motywu.</string>
-    <string name="colors_night_info">Kolory nocne są używane, gdy Vulcan jest ciemny: w nocy lub gdy motyw panelu jest ustawiony na Ciemny.</string>
+    <string name="colors_night_info">Kolory nocne są używane, gdy Vulcan jest ciemny: w nocy lub gdy tryb nocny jest włączony.</string>
     <string name="colors_everywhere">Wszędzie</string>
     <string name="colors_surfaces">Powierzchnie</string>
     <string name="colors_parts">Elementy · takie same w dzień i w nocy</string>
@@ -1674,7 +1674,7 @@
     <string name="search_clipboard_suggest_info">Po otwarciu wyszukiwania proponuj otwarcie lub skopiowanie właśnie skopiowanego linku, numeru lub koloru</string>
     <string name="search_clear_history_now">Wyczyść historię wyszukiwania</string>
     <string name="search_add_app_nickname">Dodaj pseudonim aplikacji…</string>
-    <string name="search_nicknames_empty">Przytrzymaj dowolną aplikację lub dotknij powyżej, aby nadać jej pseudonimy wyszukiwania lub słowo szybkiego wyzwalacza.</string>
+    <string name="search_nicknames_empty">Przytrzymaj dowolną aplikację lub dotknij tutaj, aby nadać jej pseudonimy wyszukiwania lub słowo szybkiego wyzwalacza.</string>
     <string name="search_enable_bookmarks">Przeszukuj zakładki</string>
     <string name="search_enable_notes">Przeszukuj szybkie notatki</string>
     <string name="search_import_bookmarks">Importuj zakładki Chrome (.html)</string>

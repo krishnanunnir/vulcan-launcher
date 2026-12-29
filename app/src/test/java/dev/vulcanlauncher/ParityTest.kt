@@ -687,6 +687,8 @@ class ParityTest {
         // Badge shape grid stays 4-up when every word fits and wraps to 2x2 at large font scales or verbose locales.
         assertEquals(4, badgeShapeColumns(cardInnerTextPx = 170f, longestWordPx = 140f))
         assertEquals(2, badgeShapeColumns(cardInnerTextPx = 170f, longestWordPx = 185f))
+        assertEquals(4, badgeShapeColumns(cardInnerTextPx = 170f, longestWordPx = 140f, longestLabelPx = 300f))
+        assertEquals(2, badgeShapeColumns(cardInnerTextPx = 170f, longestWordPx = 140f, longestLabelPx = 340f))
     }
 
     @Test

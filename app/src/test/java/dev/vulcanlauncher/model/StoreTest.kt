@@ -973,4 +973,16 @@ class StoreTest {
         // Newer mtime: different mtime even with matching digest -> must copy.
         assertFalse(shouldSkipBackupFolderCopy(savedMtime = 1000L, savedDigest = "abc", 2000L, "abc"))
     }
+
+    @Test
+    fun wellFormedCapsDeepFolderNestingAndHugeLabels() {
+        var leaf = Item(0, 0, 0, pkg = "a", cls = "A", label = "x".repeat(1000))
+        repeat(20) {
+            leaf = Item(0, 0, 0, folder = true, label = "f$it", children = listOf(leaf))
+        }
+        // Deeply nested folders past the depth cap collapse cleanly without throwing StackOverflowError.
+        assertEquals(null, wellFormed(leaf))
+        val flat = wellFormed(Item(0, 0, 0, pkg = "a", cls = "A", label = "y".repeat(1000)))!!
+        assertEquals(256, flat.label.length)
+    }
 }

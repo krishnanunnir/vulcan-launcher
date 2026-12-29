@@ -85,8 +85,8 @@ private fun SettingsActivity.askSearchTemplate(current: String, onPicked: (Strin
             .setNegativeButton(R.string.cancel, null)
             .show()
     d.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-        val code = "url:" + normalizeUrlInput(input.text.toString())
-        if (searchTemplate(code) == null) toast(getString(R.string.engine_custom_invalid))
+        val code = normalizeUrlInput(input.text.toString())?.let { "url:$it" }
+        if (code == null || searchTemplate(code) == null) toast(getString(R.string.engine_custom_invalid))
         else {
             d.dismiss()
             onPicked(code)

@@ -12,16 +12,17 @@ import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.model.dockPaddingOf
 
-internal data class HomePages(val box: LinearLayout, val arrow: View?)
+internal data class HomePages(val box: LinearLayout, val arrow: View?, val searchBar: View?)
 
 internal fun MainActivity.buildPagesBox(search: String, labelHeight: Int): HomePages {
     var arrowStrip: View? = null
+    var pagesSearch: View? = null
     val dockPadY = dockPaddingOf(looks.str("dockPadding")).second
     val dockHeight = ((dockIconDp() + 28 + labelHeight + 2 * dockPadY) * dp).toInt()
     val box =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            if (search == "top") addView(searchBar())
+            if (search == "top") addView(searchBar().also { pagesSearch = it })
             // As an overlay, later children (indicator, dock) are pulled up over the bottom of the pages.
             val overlay = looks.on("dockOverlay") && looks.dockOn && !landscape
             addView(workspace, LinearLayout.LayoutParams(-1, 0, 1f).apply { if (overlay) bottomMargin = -dockHeight })
@@ -74,7 +75,7 @@ internal fun MainActivity.buildPagesBox(search: String, labelHeight: Int): HomeP
                     },
                     LinearLayout.LayoutParams(-1, (14 * dp).toInt()),
                 )
-            if (looks.on("swipeIndicator"))
+            if (looks.on("swipeIndicator") && looks.dockOn)
                 addView(
                     FrameLayout(context).apply {
                         arrowStrip = this
@@ -98,7 +99,7 @@ internal fun MainActivity.buildPagesBox(search: String, labelHeight: Int): HomeP
                     },
                     LinearLayout.LayoutParams(-1, (20 * dp).toInt()),
                 )
-            if (landscape && search in listOf("dockAbove", "dockBelow")) addView(searchBar())
+            if (landscape && search in listOf("dockAbove", "dockBelow")) addView(searchBar().also { pagesSearch = it })
             if (!landscape)
                 addView(
                     dockBox,
@@ -107,7 +108,7 @@ internal fun MainActivity.buildPagesBox(search: String, labelHeight: Int): HomeP
                             setMargins((14 * dp).toInt(), (4 * dp).toInt(), (14 * dp).toInt(), (10 * dp).toInt())
                     },
                 )
-            if (search == "bottom") addView(searchBar())
+            if (search == "bottom") addView(searchBar().also { pagesSearch = it })
             // Spring-loaded, the page is a card: holding a drag beside it turns the page, as the edge of a full page
             // does.
             setOnDragListener { v, e ->
@@ -129,7 +130,7 @@ internal fun MainActivity.buildPagesBox(search: String, labelHeight: Int): HomeP
                 e.action != DragEvent.ACTION_DROP
             }
         }
-    return HomePages(box, arrowStrip)
+    return HomePages(box, arrowStrip, pagesSearch)
 }
 
 /** Remove, App info and Uninstall, shown at the top while an item is dragged. */

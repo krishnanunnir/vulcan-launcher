@@ -64,11 +64,15 @@ class IconGridActivity : VulcanActivity() {
         super.onCreate(state)
         val h = MainActivity.running?.get()
         val pkg = intent.getStringExtra("pack").orEmpty()
-        val pack = loadIconPack(this, pkg) // parsed already by pickPackIcon
         pickToken = intent.getLongExtra("pickToken", 0L)
         picked = if (pickToken == activeToken) onPicked else null
         // Brought back alone after the process died: nobody is waiting for the pick.
-        if (h == null || h.isDestroyed || picked == null || pack == null) {
+        if (h == null || h.isDestroyed || picked == null) {
+            finish()
+            return
+        }
+        val pack = loadIconPack(this, pkg) // parsed already by pickPackIcon
+        if (pack == null) {
             finish()
             return
         }

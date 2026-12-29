@@ -188,10 +188,20 @@ fun VulcanActivity.appSwitches(
             }
         }
     val lv =
-        android.widget.ListView(this).apply {
-            this.adapter = adapter
-            divider = null
-        }
+        object : android.widget.ListView(this) {
+                override fun onMeasure(w: Int, h: Int) {
+                    val want = (resources.displayMetrics.heightPixels * 0.62f).toInt()
+                    val limit =
+                        (if (MeasureSpec.getMode(h) == MeasureSpec.UNSPECIFIED) want
+                            else minOf(want, MeasureSpec.getSize(h)))
+                            .coerceAtLeast(0)
+                    super.onMeasure(w, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.EXACTLY))
+                }
+            }
+            .apply {
+                this.adapter = adapter
+                divider = null
+            }
     // A long app list is quicker to search than to scroll. Ticks survive the filter: they're kept by app, not by row.
     val search =
         searchField(getString(R.string.search_apps)).apply {
@@ -218,9 +228,8 @@ fun VulcanActivity.appSwitches(
                     setMargins((24 * dp).toInt(), (4 * dp).toInt(), (24 * dp).toInt(), (8 * dp).toInt())
                 },
             )
-            // A fixed height: inside a dialog a weighted list can measure to nothing. Most of the screen, as the list
-            // was.
-            addView(lv, LinearLayout.LayoutParams(-1, (resources.displayMetrics.heightPixels * 0.62f).toInt()))
+            // Height caps dynamically in lv.onMeasure so rotation/resize keeps dialog buttons on screen.
+            addView(lv, LinearLayout.LayoutParams(-1, -2, 1f))
         }
     sheet()
         .setTitle(title)
@@ -832,19 +841,16 @@ private fun SettingsActivity.tabBarSheet(c: Choice) {
 /** How many apps the Recent tab shows (#166): one of [RECENT_LIMITS], from the row's tap. */
 private fun SettingsActivity.recentLimitSheet() {
     val current = store.recentTabLimit
-    sheet()
-        .setTitle(R.string.recent_max_apps_title)
-        .setSingleChoiceItems(
-            RECENT_LIMITS.map { getString(R.string.recent_apps_count, it) }.toTypedArray(),
-            RECENT_LIMITS.indexOf(current).coerceAtLeast(0),
-        ) { d, i ->
-            d.dismiss()
+    var dlg: android.app.AlertDialog? = null
+    val items = RECENT_LIMITS.map { VisualRadioItem(getString(R.string.recent_apps_count, it)) }
+    val list =
+        visualRadioList(items, RECENT_LIMITS.indexOf(current).coerceAtLeast(0)) { i ->
+            dlg?.dismiss()
             store.edit { data.putInt(RECENT_TAB_LIMIT, RECENT_LIMITS[i]) }
             home.drawerOrNull?.let { drawer -> if (drawer.visible) drawer.refresh() else drawer.invalidate() }
             refresh()
         }
-        .setNegativeButton(R.string.cancel, null)
-        .show()
+    dlg = compositeSheet(R.string.recent_max_apps_title, list, staged = false)
 }
 
 /** A tab bar in miniature: names as short bars, the open one filled (or underlined), over a few rows of apps. */
@@ -1280,10 +1286,10 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
                 orientation = LinearLayout.VERTICAL
                 tag = "foldersFirst"
                 setPadding((16 * dp).toInt(), (16 * dp).toInt(), (16 * dp).toInt(), (16 * dp).toInt())
-                addView(grid)
+                if (cells.isNotEmpty()) addView(grid)
                 addView(
                     text(getString(R.string.folders_in_grid), 14f, m3.onSurfaceVariant).apply {
-                        setPadding(0, (8 * dp).toInt(), 0, (8 * dp).toInt())
+                        setPadding(0, if (cells.isNotEmpty()) (8 * dp).toInt() else 0, 0, (8 * dp).toInt())
                     },
                 )
                 addView(
@@ -1316,14 +1322,15 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
     }
     val reorder =
         Reorder(this, rows) { from, to -> saveGroups(reorderGroups(store.groups(), GroupType.FOLDER, from, to)) }
-    if (rows.size > 1 && looks.drawerOrdering().sort == dev.vulcanlauncher.model.DrawerSort.MANUAL)
-        rows.forEach { (it as LinearLayout).addView(reorder.handle(it)) }
+    val canDrag = rows.size > 1 && looks.drawerOrdering().sort == dev.vulcanlauncher.model.DrawerSort.MANUAL
+    if (canDrag) rows.forEach { (it as LinearLayout).addView(reorder.handle(it)) }
     // Two ways to add, side by side.
     fun add(icon: String, label: Int, onClick: () -> Unit) =
         text(getString(label), 14f, m3.primary, medium = true).apply {
             gravity = Gravity.CENTER_VERTICAL
             minHeight = (56 * dp).toInt()
-            setPaddingRelative((16 * dp).toInt(), 0, (8 * dp).toInt(), 0)
+            val vPad = (8 * dp).toInt()
+            setPaddingRelative((16 * dp).toInt(), vPad, (8 * dp).toInt(), vPad)
             compoundDrawablePadding = (12 * dp).toInt()
             setCompoundDrawablesRelative(
                 symbol(icon, m3.primary, 20f).apply { setBounds(0, 0, intrinsicWidth, intrinsicHeight) },
@@ -1331,7 +1338,7 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
                 null,
                 null,
             )
-            background = pressable(null)
+            background = pressable(null, 16 * dp)
             setOnClickListener { onClick() }
         }
     val adds =
@@ -1354,7 +1361,7 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
                 getString(
                     when {
                         folders.isEmpty() -> R.string.folders_empty
-                        first -> R.string.folders_hint
+                        canDrag -> R.string.folders_hint
                         else -> R.string.folders_hint_sorted
                     },
                 ),

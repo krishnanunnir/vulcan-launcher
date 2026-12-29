@@ -93,11 +93,11 @@
     <string name="delete">Löschen</string>
     <string name="dockBg_card">Karte</string>
     <string name="dockBg_glass">Glas</string>
-    <string name="dockBg_housing">Housing</string>
-    <string name="dockBg_none">Keine</string>
+    <string name="dockBg_housing">Gehäuse</string>
+    <string name="dockBg_none">Keiner</string>
     <string name="dockBg_rect">Rechteck</string>
     <string name="dockBg_rounded">Abgerundet</string>
-    <string name="dock_shadow_housing">Das Housing-Dock hat seinen eigenen Schatten</string>
+    <string name="dock_shadow_housing">Das Gehäuse-Dock hat seinen eigenen Schatten</string>
     <string name="dock_shadow_no_bg">Wird ohne Dock-Hintergrund nicht verwendet</string>
     <string name="drawerStyle_glass">Glas-Raster</string>
     <string name="drawerStyle_grid">Vertikales Raster</string>
@@ -562,7 +562,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="role_raised">Karten und Menüs</string>
     <string name="role_well">Dock und Suche</string>
     <string name="role_divider">Trennlinien</string>
-    <string name="color_from_theme">Aus dem Theme</string>
+    <string name="color_from_theme">Aus dem Design</string>
     <string name="exact_color">Genaue Farbe</string>
     <string name="color_default">Standard</string>
     <string name="theme_appliance">Appliance</string>
@@ -870,7 +870,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="set_hiddenSearch">Versteckte Apps einbeziehen</string>
     <string name="set_hiddenSearch_info">Versteckte Apps lassen sich anhand ihres Namens finden. In der alphabetischen App-Liste bleiben sie ausgeblendet.</string>
     <string name="set_quickAnswers">Schnelle Antworten</string>
-    <string name="set_quickAnswers_info">Berechnungen, Einheiten, Timer, Wecker, Telefonnummern und Links</string>
+    <string name="set_quickAnswers_info">Berechnungen, Einheiten, Datum, Weltuhr, Farben, Timer, Wecker, Telefonnummern und Links</string>
     <string name="set_searchSettings">Android-Einstellungen</string>
     <string name="set_searchSettings_info">Zum Beispiel die Bereiche „WLAN“ oder „Akku“</string>
     <string name="set_searchShortcuts">App-Verknüpfungen</string>
@@ -1134,7 +1134,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="corner_squircle">Squircle</string>
     <string name="corner_cut">Abgeschnitten</string>
     <string name="colors_day_info">Die Tagesfarben gelten, wenn Vulcan im Hellmodus läuft. Nicht festgelegte Farben werden aus dem Theme übernommen.</string>
-    <string name="colors_night_info">Die Nachtfarben werden verwendet, wenn Vulcan im Dunkelmodus läuft: nachts oder wenn das Panel-Theme auf Dunkel eingestellt ist.</string>
+    <string name="colors_night_info">Die Nachtfarben werden verwendet, wenn Vulcan im Dunkelmodus läuft: nachts oder wenn der Nachtmodus auf Ein eingestellt ist.</string>
     <string name="colors_everywhere">Überall</string>
     <string name="colors_surfaces">Oberflächen</string>
     <string name="colors_parts">Elemente · in beiden Modi gleich</string>
@@ -1570,7 +1570,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="search_clipboard_suggest_info">Beim Öffnen der Suche einen gerade kopierten Link, eine Nummer oder Farbe zum Öffnen oder Kopieren anbieten</string>
     <string name="search_clear_history_now">Suchverlauf löschen</string>
     <string name="search_add_app_nickname">App-Spitznamen hinzufügen…</string>
-    <string name="search_nicknames_empty">Halte eine App gedrückt oder tippe oben, um ihr Such-Spitznamen oder ein Sofort-Auslösewort zu geben.</string>
+    <string name="search_nicknames_empty">Halte eine App gedrückt oder tippe hier, um ihr Such-Spitznamen oder ein Sofort-Auslösewort zu geben.</string>
     <string name="search_enable_bookmarks">Lesezeichen durchsuchen</string>
     <string name="search_enable_notes">Schnelle Notizen durchsuchen</string>
     <string name="search_import_bookmarks">Chrome-Lesezeichen importieren (.html)</string>
