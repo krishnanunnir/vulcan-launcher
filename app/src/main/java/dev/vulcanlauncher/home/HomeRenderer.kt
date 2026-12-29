@@ -1,5 +1,8 @@
 package dev.vulcanlauncher.home
 
+import android.os.Bundle
+import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.icons.BadgeStyle
 import dev.vulcanlauncher.icons.IconStyle
@@ -36,18 +39,62 @@ internal class HomeRenderer(private val a: MainActivity) {
             val v = itemView(item, if (isDock(item.page)) dockStyle else home, badge) ?: return
             v.layoutParams = CellLayout.CellParams(item.x, item.y, item.w, item.h)
             v.onHold { drag.startDrag(it, item) }
-            accessibleActions(
-                v,
-                { homeMenus.showPopup(v, item) },
-                if (locked || isDock(item.page)) null
-                else {
-                    { moveToPage(item) }
-                },
-            )
+            attachActions(v, item)
             cell.addView(v)
             views[item] = v
             viewItems[v] = item
         }
+
+    private fun attachActions(v: View, item: Item): Unit =
+        with(a) {
+            val inner =
+                accessibleActions(
+                    v,
+                    { homeMenus.showPopup(v, item) },
+                    if (locked) null
+                    else {
+                        { moveToPage(item) }
+                    },
+                    if (locked) emptyMap() else accessibleMoveDirs(item),
+                )
+            if (v is WidgetStack) preserveStackScrollActions(v, inner)
+        }
+
+    /** Re-applies item accessibility actions, e.g. after the layout lock changes which moves are offered. */
+    fun refreshAccessibility(): Unit =
+        with(a) {
+            for ((v, item) in viewItems) attachActions(v, item)
+        }
+
+    /**
+     * [accessibleActions] installs a delegate, whose defaults dispatch to View's `*Internal` hooks and so bypass
+     * [WidgetStack]'s public overrides for scrolling. Wrap [inner] directly (without using API 29's
+     * `getAccessibilityDelegate`) so TalkBack keeps both the menu/move actions and stack scroll actions.
+     */
+    private fun preserveStackScrollActions(v: WidgetStack, inner: View.AccessibilityDelegate) {
+        v.accessibilityDelegate =
+            object : View.AccessibilityDelegate() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                    inner.onInitializeAccessibilityNodeInfo(host, info)
+                    info.isScrollable = true
+                    info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD)
+                    info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)
+                }
+
+                override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean =
+                    when (action) {
+                        AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> {
+                            v.flipBy(1)
+                            true
+                        }
+                        AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> {
+                            v.flipBy(-1)
+                            true
+                        }
+                        else -> inner.performAccessibilityAction(host, action, args)
+                    }
+            }
+    }
 
     /** Populates any off-screen pages deferred past frame 1. Safe to call repeatedly; no-op once flushed. */
     fun flush(): Unit =

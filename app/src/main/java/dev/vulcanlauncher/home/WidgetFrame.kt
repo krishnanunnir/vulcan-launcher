@@ -192,6 +192,8 @@ class WidgetStack(
     /**
      * Shows widget [to] at once (TalkBack's scroll actions, which its touch exploration needs instead of the swipe).
      */
+    internal fun flipBy(delta: Int) = flipTo(shown + delta)
+
     private fun flipTo(to: Int) {
         anim?.end()
         shown = (to + frames.size) % frames.size

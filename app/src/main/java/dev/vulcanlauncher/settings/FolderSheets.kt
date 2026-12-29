@@ -562,7 +562,7 @@ fun SettingsActivity.folderIconRow(): View {
                                 sheetToggle(
                                     getString(clipChoice.title),
                                     clipSummary,
-                                    checked = clip && clipApplies,
+                                    checked = clip,
                                     enabled = clipApplies,
                                 ) { checked ->
                                     clip = checked
@@ -1014,8 +1014,8 @@ fun SettingsActivity.folderGridRow(): View {
             val cols = colsVal.toIntOrNull() ?: 3
             val totalRows = ceil(9.0 / cols).toInt()
             val maxVis = rowsVal.toIntOrNull() ?: totalRows
-            val visRows = minOf(totalRows, maxVis).coerceIn(1, 4)
-            val scrolls = rowsVal != "auto" && totalRows > maxVis
+            val visRows = minOf(totalRows, maxVis).coerceIn(1, 5)
+            val scrolls = (rowsVal != "auto" && totalRows > maxVis) || totalRows > visRows
 
             previewImg.setImageDrawable(
                 canvasDrawable(220f, previewH / dp) { canvas, w, h ->

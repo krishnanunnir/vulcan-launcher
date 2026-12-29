@@ -124,6 +124,9 @@ class LauncherImportTest {
     @Test
     fun archiveCapsHoldAgainstBombsAndJunk() {
         assertThrows(IOException::class.java) { archive(zip("big.db" to ByteArray((MAX_BACKUP_BYTES + 1).toInt()))) }
+        // Exactly the entry cap is accepted; one more is refused.
+        val capped = zip(*(0 until MAX_IMPORT_ROWS).map { "$it.png" to ByteArray(0) }.toTypedArray())
+        assertTrue(archive(capped).files.isEmpty())
         assertThrows(IOException::class.java) {
             archive(zip(*(0..MAX_IMPORT_ROWS).map { "$it.png" to ByteArray(0) }.toTypedArray()))
         }
@@ -830,6 +833,28 @@ class LauncherImportTest {
         val (rows, ranks, _) = jsonTablesToRows(odd) { 0 }
         importToItems(rows, ranks, 5).items.forEach { assertTrue(it.x in 0..MAX_CELL && it.y in 0..MAX_CELL) }
         assertFalse(rows.isEmpty())
+    }
+
+    @Test
+    fun nestedDrawerFolderAndItsTabSurviveInstalledOnly() {
+        val drawer =
+            novaDrawer(
+                listOf(
+                    NovaGroup(1L, "Work Tab", "TAB_APP_GROUP", 0, 262914),
+                    NovaGroup(7L, "Tools", "FOLDER_APP_GROUP", 1, 262914, hideApps = true),
+                ),
+                listOf(1L to "com.teslacoilsw.launcher/FOLDER:7#-1", 7L to "com.t/.Tool#0"),
+                emptyList(),
+            )
+        val toolKey = "com.t/com.t.Tool/0"
+        assertEquals(emptyList<String>(), drawer.groups.first { it.type == GroupType.TAB }.apps)
+        assertEquals(listOf(toolKey), drawer.groups.first { it.type == GroupType.FOLDER }.apps)
+        val kept = drawer.installedOnly(setOf(toolKey))
+        assertEquals(listOf("Work Tab", "Tools"), kept.groups.map { it.name })
+        assertEquals(listOf(GroupType.TAB, GroupType.FOLDER), kept.groups.map { it.type })
+        assertEquals("Work Tab", kept.groups.first { it.type == GroupType.FOLDER }.tab)
+        // The folder's app isn't here, so both folder and its empty tab go.
+        assertEquals(emptyList<Group>(), drawer.installedOnly(setOf("other/X/0")).groups)
     }
 
     @Test

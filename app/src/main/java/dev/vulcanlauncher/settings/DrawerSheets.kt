@@ -409,7 +409,7 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
                 ownStart = iconChoice.values.indexOf(looks.int("iconSize").toString()).coerceAtLeast(1),
                 homeText = "${looks.int("iconSize")} dp",
                 readout = { sizeName(iconChoice, it) },
-                note = if (icons) sizeHint else null,
+                note = null,
             ) { i ->
                 iconIdx = i
                 redraw()
@@ -507,6 +507,7 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
                 }
                 if (icons) {
                     addView(sheetPanel(listOf(iconSlider, labelsToggle, labelSizeSlot, labelColorSlot)), gap(10f))
+                    addView(sizeHint, gap(6f))
                 } else {
                     addView(tabsHolder, gap(14f))
                     addView(deck, gap(10f))

@@ -158,7 +158,15 @@ class HomeMenus(private val a: MainActivity) {
                         body.toString(),
                         long = { BadgeService.instance?.cancelNotification(n.key) },
                     ) {
-                        runCatching { n.notification.contentIntent?.sendAllowed() }
+                        n.notification.contentIntent?.let { ci ->
+                            runCatching { ci.sendAllowed() }
+                                .onSuccess {
+                                    a.leftForApp()
+                                    if (a.drawerOrNull?.visible == true && a.looks.on("closeAfterLaunch"))
+                                        a.drawerOrNull?.hide(animate = false)
+                                    if (a.overlays.panel?.kind == OverlayKind.FOLDER) a.closeOverlay(animate = false)
+                                }
+                        }
                     }
                 }
         }
@@ -1072,6 +1080,10 @@ class HomeMenus(private val a: MainActivity) {
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                         )
                     }
+                        .onSuccess {
+                            if (a.looks.on("closeAfterLaunch")) a.drawerOrNull?.hide(animate = false)
+                            a.leftForApp()
+                        }
                         .onFailure { a.toast(R.string.no_app_handles) }
                 }
             else ->

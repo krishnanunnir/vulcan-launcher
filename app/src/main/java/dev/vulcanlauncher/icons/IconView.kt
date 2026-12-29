@@ -127,8 +127,8 @@ fun accessibleActions(
     menu: () -> Unit,
     move: (() -> Unit)? = null,
     moveDirs: Map<Int, () -> Boolean> = emptyMap(),
-) {
-    v.accessibilityDelegate =
+): View.AccessibilityDelegate {
+    val delegate =
         object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
                 super.onInitializeAccessibilityNodeInfo(host, info)
@@ -164,6 +164,8 @@ fun accessibleActions(
                     else -> super.performAccessibilityAction(host, action, args)
                 }
         }
+    v.accessibilityDelegate = delegate
+    return delegate
 }
 
 /**

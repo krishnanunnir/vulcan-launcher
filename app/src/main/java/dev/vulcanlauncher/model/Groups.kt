@@ -693,8 +693,21 @@ fun workAtAfter(old: List<String>, new: List<String>, at: Int) =
     if (new.size >= old.size) at else at - old.take(at.coerceAtLeast(0)).count { it !in new }
 
 /** [ALL_AT] after user tabs changed from [old] to [new] while Work was at [workAt] (#261). */
-fun allAtAfter(old: List<String>, new: List<String>, allAt: Int, workAt: Int): Int {
-    val oldWithWork = old.toMutableList().apply { add(workAt.coerceIn(0, size), "\u0000work") }
+fun allAtAfter(
+    old: List<String>,
+    new: List<String>,
+    allAt: Int,
+    workAt: Int,
+    renamed: Pair<String, String>? = null,
+): Int {
+    val oldWithWork =
+        old.toMutableList().apply {
+            renamed?.let { (from, to) ->
+                val i = indexOf(from)
+                if (i >= 0) set(i, to)
+            }
+            add(workAt.coerceIn(0, size), "\u0000work")
+        }
     val kept = new.toSet() + "\u0000work"
     return oldWithWork.take(allAt.coerceIn(0, oldWithWork.size)).count { it in kept }
 }

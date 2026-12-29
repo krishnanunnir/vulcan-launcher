@@ -11,12 +11,15 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Process
 import android.service.notification.StatusBarNotification
+import android.view.View
+import android.view.ViewGroup
 import dev.vulcanlauncher.AVATAR_EXTRA_KEYS
 import dev.vulcanlauncher.BadgeService
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.badgeCount
 import dev.vulcanlauncher.iconNeedsPackageContext
 import dev.vulcanlauncher.icons.IconImage
+import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.isSelfSender
 import dev.vulcanlauncher.model.BadgeMode
 import dev.vulcanlauncher.model.badgeMode
@@ -53,6 +56,23 @@ class Badges(private val a: MainActivity) {
         loading.retainAll(live)
         for (v in a.iconViews) if (pkgs == null || v.badgeKey.split("|").any { it.substringBefore('/') in pkgs })
             show(v.image, if (on) v.badgeKey else "")
+        // Open folder windows and the Now page build their own tiles, not through a.iconViews.
+        a.overlays.panel
+            ?.takeIf { it.kind == OverlayKind.FOLDER || it.kind == OverlayKind.NOW }
+            ?.let {
+                refreshIcons(it.view, pkgs, on)
+            }
+    }
+
+    /** Re-badges every [IconView] inside [v], skipping keys from packages not in [pkgs]. */
+    private fun refreshIcons(v: View, pkgs: Set<String>?, on: Boolean) {
+        if (
+            v is IconView &&
+                v.badgeKey.isNotEmpty() &&
+                (pkgs == null || v.badgeKey.split("|").any { it.substringBefore('/') in pkgs })
+        )
+            show(v.image, if (on) v.badgeKey else "")
+        if (v is ViewGroup) for (i in 0 until v.childCount) refreshIcons(v.getChildAt(i), pkgs, on)
     }
 
     /**
@@ -154,9 +174,10 @@ class Badges(private val a: MainActivity) {
             return pkgContext
         }
         fun Icon.load(): Drawable? {
-            val direct = if (!iconNeedsPackageContext(type)) runCatching { loadDrawable(a) }.getOrNull() else null
+            val needsPkg = Build.VERSION.SDK_INT >= 28 && iconNeedsPackageContext(type)
+            val direct = if (!needsPkg) runCatching { loadDrawable(a) }.getOrNull() else null
             if (direct != null) return shrink(direct)
-            val ctx = if (iconNeedsPackageContext(type)) postingContext() ?: a else a
+            val ctx = if (needsPkg) postingContext() ?: a else a
             val d =
                 runCatching { loadDrawable(ctx) }.getOrNull()
                     ?: if (ctx !== a) runCatching { loadDrawable(a) }.getOrNull() else null
@@ -173,7 +194,7 @@ class Badges(private val a: MainActivity) {
     /** The newest incoming message's sender's picture, skipping the local user (`EXTRA_MESSAGING_PERSON`, #277). */
     @Suppress("DEPRECATION")
     private fun sender(n: Notification): Icon? {
-        if (Build.VERSION.SDK_INT < 28) return null
+        if (Build.VERSION.SDK_INT < 30) return null
         val extras = n.extras ?: return null
         val raw = extras.getParcelableArray(Notification.EXTRA_MESSAGES) ?: return null
         val self = runCatching { extras.getParcelable(Notification.EXTRA_MESSAGING_PERSON) as? Person }.getOrNull()
@@ -210,7 +231,8 @@ class Badges(private val a: MainActivity) {
             val obj = runCatching { extras.get(key) }.getOrNull() ?: continue
             when (obj) {
                 is Icon -> {
-                    val ctx = if (iconNeedsPackageContext(obj.type)) postingContext() ?: a else a
+                    val needsPkg = Build.VERSION.SDK_INT >= 28 && iconNeedsPackageContext(obj.type)
+                    val ctx = if (needsPkg) postingContext() ?: a else a
                     val d =
                         runCatching { obj.loadDrawable(ctx) }.getOrNull()
                             ?: if (ctx !== a) runCatching { obj.loadDrawable(a) }.getOrNull() else null

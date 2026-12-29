@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.model.Group
+import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.MAX_PAGES
 import dev.vulcanlauncher.model.WIDGET_SLOT
@@ -478,8 +479,8 @@ fun readArchive(input: InputStream, tooLarge: String, damaged: String): BackupAr
     try {
         ZipInputStream(buffered).use { zip ->
             for (count in 0..MAX_IMPORT_ROWS) {
-                if (count == MAX_IMPORT_ROWS) throw IOException(tooLarge)
                 val e = zip.nextEntry ?: break
+                if (count == MAX_IMPORT_ROWS) throw IOException(tooLarge)
                 val name = e.name.substringAfterLast('/').substringAfterLast('\\')
                 fun copy(out: OutputStream, max: Long) {
                     left -= zip.copyAtMost(out, minOf(max, left), tooLarge)
@@ -510,9 +511,9 @@ class ImportedDrawer(
 
 /**
  * Only the apps installed here: a hidden flag or a name for an app this phone doesn't have would sit in the settings
- * forever and pile up import after import. Groups left with no apps go too. Apps already [named] in Vulcan keep that
- * name, those it already gave an icon ([iconed]) keep that icon, and an icon comes over only from a [packs] installed
- * here.
+ * forever and pile up import after import. Groups left with no apps go too, except a tab a kept folder still belongs
+ * to. Apps already [named] in Vulcan keep that name, those it already gave an icon ([iconed]) keep that icon, and an
+ * icon comes over only from a [packs] installed here.
  */
 fun ImportedDrawer.installedOnly(
     installed: Set<String>,
@@ -521,7 +522,17 @@ fun ImportedDrawer.installedOnly(
     packs: Collection<String> = emptySet(),
 ) =
     ImportedDrawer(
-        groups.map { it.copy(apps = it.apps.filter(installed::contains)) }.filter { it.apps.isNotEmpty() },
+        run {
+            val filtered = groups.map { it.copy(apps = it.apps.filter(installed::contains)) }
+            val folderTabs =
+                filtered.filter { it.type == GroupType.FOLDER && it.apps.isNotEmpty() }.mapNotNull { it.tab }
+            filtered.filter { g ->
+                when (g.type) {
+                    GroupType.FOLDER -> g.apps.isNotEmpty()
+                    GroupType.TAB -> g.apps.isNotEmpty() || g.name in folderTabs
+                }
+            }
+        },
         hidden.filterTo(mutableSetOf(), installed::contains),
         labels.filterKeys { it in installed && it !in named },
         icons.filter { (k, v) ->

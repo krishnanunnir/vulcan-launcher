@@ -64,8 +64,10 @@ internal class SearchPanel(
     val richScroll: ScrollView =
         object : ScrollView(a) {
                 override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
-                    if (ev.actionMasked == MotionEvent.ACTION_MOVE) onScrollDrag()
-                    return super.onInterceptTouchEvent(ev)
+                    val intercepting = super.onInterceptTouchEvent(ev)
+                    // Only once the finger passes touch slop and the panel starts scrolling, never on tap jitter.
+                    if (intercepting) onScrollDrag()
+                    return intercepting
                 }
             }
             .apply {
@@ -119,18 +121,27 @@ internal class SearchPanel(
 
     fun clear() {
         richList.removeAllViews()
+        clearSelection()
         rowViews.clear()
-        selectedIndex = -1
+        richScroll.scrollTo(0, 0)
         richScroll.visibility = View.GONE
         engineBar.visibility = View.GONE
         historyBar.visibility = View.GONE
         clipboardBar.visibility = View.GONE
     }
 
+    /** Drops the keyboard highlight when the split hides the rich panel. */
+    fun clearSelection() {
+        if (selectedIndex in rowViews.indices) rowViews[selectedIndex].first.isActivated = false
+        selectedIndex = -1
+    }
+
     /** Moves hardware-keyboard selection by [delta] (+1 down, -1 up); returns true if selection moved inside panel. */
     fun moveSelection(delta: Int): Boolean {
-        if (rowViews.isEmpty()) return false
-        val next = (selectedIndex + delta).coerceIn(0, rowViews.lastIndex)
+        if (richScroll.visibility != View.VISIBLE || rowViews.isEmpty()) return false
+        val next =
+            if (selectedIndex < 0) (if (delta < 0) rowViews.lastIndex else 0)
+            else (selectedIndex + delta).coerceIn(0, rowViews.lastIndex)
         if (next == selectedIndex) return true
         select(next)
         return true
@@ -138,6 +149,7 @@ internal class SearchPanel(
 
     /** Activates the currently keyboard-highlighted rich item, or the first rich item if [fallbackFirst] is true. */
     fun activateSelected(fallbackFirst: Boolean = false): Boolean {
+        if (richScroll.visibility != View.VISIBLE) return false
         val idx =
             if (selectedIndex in rowViews.indices) selectedIndex
             else if (fallbackFirst && rowViews.isNotEmpty()) 0 else -1
@@ -161,6 +173,7 @@ internal class SearchPanel(
         answers: List<RichHit.Answer>,
         contacts: List<RichHit.Contact>,
         rows: List<RichHit.Row>,
+        resetScroll: Boolean = true,
     ) {
         richList.removeAllViews()
         rowViews.clear()
@@ -186,6 +199,7 @@ internal class SearchPanel(
         }
 
         richScroll.visibility = if (richList.childCount > 0) View.VISIBLE else View.GONE
+        if (resetScroll) richScroll.scrollTo(0, 0)
     }
 
     /** Renders the compact horizontal search engine strip above the keyboard / next to the search bar. */

@@ -1184,6 +1184,7 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
         val entries =
             listOf(
                 Triple("settings", a.getString(R.string.edit)) {
+                    a.drawerOrNull?.closeOnStop = true
                     a.showSettings(dev.vulcanlauncher.settings.SEARCH_COMMANDS_PAGE)
                 },
                 Triple("delete", a.getString(R.string.remove)) {

@@ -82,10 +82,17 @@ fun View.semBlur(radius: Int, tint: Int, corner: Float) {
         .onFailure { semFailed = true }
     if (radius <= 0) {
         (getTag(R.id.tag_blur_bg) as? Drawable)?.let { bg -> if (background == null) background = bg }
+        setTag(R.id.tag_blur_bg, null)
     }
 }
 
-private class BlurSpec(val radius: Int, val tint: Int, val corner: Float, var lastRadius: Int = radius)
+private class BlurSpec(
+    val radius: Int,
+    val tint: Int,
+    val corner: Float,
+    var lastRadius: Int = radius,
+    var lastTint: Int = tint,
+)
 
 /** Records the base Samsung blur spec on this view so [syncSemBlurAlpha] can fade blur in step with view alpha. */
 fun View.setSemBlurWithAlpha(radius: Int, tint: Int, corner: Float) {
@@ -101,10 +108,11 @@ fun View.syncSemBlurAlpha(alpha: Float) {
     val spec = getTag(R.id.tag_blur_spec) as? BlurSpec ?: return
     val a = alpha.coerceIn(0f, 1f)
     val r = if (a <= 0.02f) 0 else semBlurStep((spec.radius * a).toInt())
-    if (r == spec.lastRadius) return
-    spec.lastRadius = r
     val baseA = spec.tint ushr 24
     val tint = (spec.tint and 0xFFFFFF) or (((baseA * a).toInt().coerceIn(0, 255)) shl 24)
+    if (r == spec.lastRadius && tint == spec.lastTint) return
+    spec.lastRadius = r
+    spec.lastTint = tint
     semBlur(r, tint, spec.corner)
 }
 

@@ -1149,7 +1149,7 @@ fun snapshot(w: Int, h: Int, draw: (Canvas) -> Unit): Bitmap {
  * Vulcan's APK mtime keeps the disk cache warm across ordinary app updates, avoiding a 15–30 MB `.apk mmap` burst from
  * re-opening every installed app's APK on the first launch after an update.
  */
-private const val ICON_CACHE_VERSION = 5
+private const val ICON_CACHE_VERSION = 6
 
 /** Samsung One UI icon theme constants matching Android framework's `SemAppIconSolution` / `SamsungThemeConstants`. */
 internal const val SAMSUNG_APPICON_THEME_KEY = "current_sec_appicon_theme_package"
@@ -1622,8 +1622,7 @@ class AppCache(context: Context, private val looks: String) {
             try {
                 dir.listFiles()?.forEach { f ->
                     val n = f.name
-                    if (n != "labels.bin" && n != "date-icons.bin" && n != PACK_CALENDARS && !n.endsWith(".tmp"))
-                        f.delete()
+                    if (n != "labels.bin" && n != "date-icons.bin" && n != PACK_CALENDARS) f.delete()
                 }
             } finally {
                 clearingIcons.decrementAndGet()
@@ -1671,14 +1670,17 @@ class AppCache(context: Context, private val looks: String) {
                 if (k !in keySet && labels.remove(k) != null) removed = true
             }
             if (removed) flushLabelsSoon()
+            val now = System.currentTimeMillis()
             dir.listFiles()?.forEach { f ->
                 val n = f.name
+                val staleTmp = n.endsWith(".tmp") && now - f.lastModified() > 60_000L
                 if (
                     n != "labels.bin" &&
                         n != "date-icons.bin" &&
                         n != PACK_CALENDARS &&
-                        !n.endsWith(".tmp") &&
-                        (n.endsWith(".label") || n.substringBeforeLast('.').removeSuffix(NIGHT) !in names)
+                        (staleTmp ||
+                            (!n.endsWith(".tmp") &&
+                                (n.endsWith(".label") || n.substringBeforeLast('.').removeSuffix(NIGHT) !in names)))
                 )
                     f.delete()
             }
@@ -1819,7 +1821,7 @@ class Icons(private val context: Context, private val looks: Looks) {
 
     /** The largest size any surface shows an icon at, in px: every icon is drawn once at this size (see [flat]). */
     internal val size =
-        (listOf("iconSize", "dockIconSize", "drawerIconSize").maxOf { looks.iconDp(it) } *
+        (listOf("iconSize", "dockIconSize", "drawerIconSize", "folderIconSize").maxOf { looks.iconDp(it) } *
                 context.resources.displayMetrics.density)
             .toInt()
     /**
@@ -2039,6 +2041,9 @@ class Icons(private val context: Context, private val looks: Looks) {
     /** Drops custom icons drawn from [pkgs] (both `"app:"` and `"pack:"`) and any parsed pack for [pkgs]. */
     fun forgetApps(pkgs: Set<String>) {
         for (k in customs.snapshot().keys) if (customIconTarget(k) in pkgs) customs.remove(k)
+        for (k in builtIcons.snapshot().keys) {
+            if (k.startsWith("act:") && k.removePrefix("act:").substringBefore('/') in pkgs) builtIcons.remove(k)
+        }
         clearParsedPacks(pkgs)
     }
 

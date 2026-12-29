@@ -64,6 +64,14 @@ const val SEARCH_COMMANDS_PAGE = "SearchCommands"
 
 private const val MAX_BOOKMARKS_HTML_BYTES = 4L * 1024L * 1024L
 
+/** The same normalization storage applies in cleanAliasList, so the editor shows what will be saved. */
+private fun cleanAliases(raw: String): List<String> =
+    raw.split(',', ' ')
+        .map { it.trim().lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}_-]"), "") }
+        .filter { it.isNotEmpty() && it.length <= 16 }
+        .distinct()
+        .take(8)
+
 fun SettingsActivity.searchEnginesLink() =
     listItem(
         symbol("globe", m3.onPrimaryContainer),
@@ -148,15 +156,17 @@ fun SettingsActivity.searchEnginesPage(list: LinearLayout) {
                 editCustomEngineSheet(config, ce)
             }
         } +
-            listOf(
-                listItem(
-                    symbol("add", m3.onPrimaryContainer),
-                    getString(R.string.search_add_engine),
-                    tonalIcon = true,
-                ) {
-                    editCustomEngineSheet(config, null)
-                },
-            )
+            if (customs.size >= 24) emptyList()
+            else
+                listOf(
+                    listItem(
+                        symbol("add", m3.onPrimaryContainer),
+                        getString(R.string.search_add_engine),
+                        tonalIcon = true,
+                    ) {
+                        editCustomEngineSheet(config, null)
+                    },
+                )
     panel(list, getString(R.string.sec_search_engines_custom), customRows)
 
     // The bar's engines first, in the bar's order (tap one to move it); the rest wait under More engines.
@@ -283,12 +293,7 @@ private fun SettingsActivity.editEngineAliasesSheet(config: SearchConfig, eng: S
         .setTitle(eng.name)
         .setView(box)
         .setPositiveButton(R.string.save) { _, _ ->
-            val parsed =
-                input.text
-                    .toString()
-                    .split(',', ' ')
-                    .map { it.trim().lowercase(Locale.ROOT) }
-                    .filter { it.isNotEmpty() }
+            val parsed = cleanAliases(input.text.toString())
             saveSearchConfigAndRefresh(config.copy(engineAliases = config.engineAliases + (eng.id to parsed)))
         }
         .setNegativeButton(R.string.cancel, null)
@@ -369,12 +374,7 @@ private fun SettingsActivity.editCustomEngineSheet(config: SearchConfig, existin
             toast(getString(R.string.engine_custom_invalid))
             return@setOnClickListener
         }
-        val aliases =
-            aliasField.text
-                .toString()
-                .split(',', ' ')
-                .map { it.trim().lowercase(Locale.ROOT) }
-                .filter { it.isNotEmpty() }
+        val aliases = cleanAliases(aliasField.text.toString())
         val item =
             CustomSearchEngine(
                 id = existing?.id ?: "custom:${System.currentTimeMillis()}",
@@ -506,12 +506,7 @@ private fun SettingsActivity.editSectionAliasSheet(config: SearchConfig, scope: 
         .setTitle(title)
         .setView(box)
         .setPositiveButton(R.string.save) { _, _ ->
-            val parsed =
-                input.text
-                    .toString()
-                    .split(',', ' ')
-                    .map { it.trim().lowercase(Locale.ROOT) }
-                    .filter { it.isNotEmpty() }
+            val parsed = cleanAliases(input.text.toString())
             saveSearchConfigAndRefresh(config.copy(sectionAliases = config.sectionAliases + (scope to parsed)))
         }
         .setNegativeButton(R.string.cancel, null)
@@ -922,25 +917,27 @@ fun SettingsActivity.searchCommandsPage(list: LinearLayout) {
         panel(list, getString(R.string.search_command_starters), starterRows)
     }
     val addRows =
-        listOf(
-            listItem(
-                symbol("bolt", m3.onPrimaryContainer),
-                getString(R.string.search_command_add_uri),
-                getString(R.string.search_command_add_uri_info),
-                tonalIcon = true,
-            ) {
-                showCommandEditor(existing = null, defaultKind = CommandKind.URI)
-            },
-            listItem(
-                symbol("apps", m3.onPrimaryContainer),
-                getString(R.string.search_command_add_activity),
-                getString(R.string.search_command_add_activity_info),
-                tonalIcon = true,
-            ) {
-                pickExportedActivityForCommand()
-            },
-        )
-    panel(list, getString(R.string.search_command_new), addRows)
+        if (commands.size >= 100) emptyList()
+        else
+            listOf(
+                listItem(
+                    symbol("bolt", m3.onPrimaryContainer),
+                    getString(R.string.search_command_add_uri),
+                    getString(R.string.search_command_add_uri_info),
+                    tonalIcon = true,
+                ) {
+                    showCommandEditor(existing = null, defaultKind = CommandKind.URI)
+                },
+                listItem(
+                    symbol("apps", m3.onPrimaryContainer),
+                    getString(R.string.search_command_add_activity),
+                    getString(R.string.search_command_add_activity_info),
+                    tonalIcon = true,
+                ) {
+                    pickExportedActivityForCommand()
+                },
+            )
+    if (addRows.isNotEmpty()) panel(list, getString(R.string.search_command_new), addRows)
 }
 
 private fun SettingsActivity.pickExportedActivityForCommand() {

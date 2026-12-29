@@ -71,6 +71,7 @@ abstract class VulcanActivity : Activity() {
 
     override fun onCreate(state: android.os.Bundle?) {
         super.onCreate(state)
+        CrashLog.install(applicationContext)
         if (android.os.Build.VERSION.SDK_INT >= 27)
             WallpaperManager.getInstance(this).addOnColorsChangedListener(wallpaperColors!!, Handler(mainLooper))
         // Android 16 no longer dispatches onBackPressed for apps targeting API 36.

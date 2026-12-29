@@ -71,6 +71,31 @@ class DrawerOrderTest {
     }
 
     @Test
+    fun zaKeepsTheLocalesOwnScriptFirst() {
+        val ru = Locale("ru")
+        val names = listOf("Банк", "Яблоко", "Alpha", "Zulu")
+        val keys = names.map { SortKey(it, 0, 0) }
+        assertEquals(
+            listOf("Банк", "Яблоко", "Alpha", "Zulu"),
+            keys.sortedWith(drawerComparator(DrawerSort.AZ, ru)).map { it.label },
+        )
+        assertEquals(
+            listOf("Яблоко", "Банк", "Zulu", "Alpha"),
+            keys.sortedWith(drawerComparator(DrawerSort.ZA, ru)).map { it.label },
+        )
+        assertEquals(
+            listOf("Яблоко", "Банк", "Zulu", "Alpha"),
+            drawerList(
+                    names.map { E(it) to SortKey(it, 0, 0) },
+                    emptyList(),
+                    DrawerOrdering(DrawerSort.ZA, FolderPlace.WITH_APPS),
+                    ru,
+                )
+                .map { it.name },
+        )
+    }
+
+    @Test
     fun sortGroupAppsSortsResolvedAlphabeticallyAndKeepsUnresolvedAtEnd() {
         val g = Group("Tools", GroupType.FOLDER, listOf("z/c/0", "gone/x/0", "a/c/0", "m/c/0"))
         val labels = mapOf("z/c/0" to "Zoom", "a/c/0" to "Alpha", "m/c/0" to "Maps")

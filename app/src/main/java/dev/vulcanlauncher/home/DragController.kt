@@ -930,8 +930,17 @@ class DragController(private val a: MainActivity) {
     /** The payload as a home item, a drawer folder included. */
     private fun asItem(p: Any?) = if (p is Group) groupItem(p) else p as? Item
 
+    /** True when [payload] is a folder's child and the folder under ([px], [py]) in [cell] is its own. */
+    private fun ownFolder(cell: CellLayout, px: Float, py: Float, payload: Any?): Boolean {
+        if (payload !is FolderChild || cell.page != payload.page) return false
+        val (fx, fy) = cell.cellAt(px, py)
+        val target = cell.viewAt(fx, fy)?.let { a.viewItems[it] } ?: return false
+        return target.folder && target.page == payload.page && target.x == payload.x && target.y == payload.y
+    }
+
     /** Where dropping [payload] at ([px], [py]) would place it (grid units), or null when it can't go there. */
     private fun landing(cell: CellLayout, px: Float, py: Float, payload: Any?): Rect? {
+        if (ownFolder(cell, px, py, payload)) return null
         val moving = asItem(payload)
         if (moving == null && asChild(payload) == null) return null
         val toDock = isDock(cell.page)
@@ -960,6 +969,7 @@ class DragController(private val a: MainActivity) {
 
     private fun drop(cell: CellLayout, px: Float, py: Float, payload: Any?): Boolean {
         if (!dragMoved) return false
+        if (ownFolder(cell, px, py, payload)) return true
         val child = asChild(payload)
         val target = a.mergeTarget(cell, px, py, payload)
         if (child != null && target != null) {
@@ -1092,27 +1102,31 @@ fun solveReorder(
     val s = step.coerceAtLeast(1)
     for (idx in ordered) {
         val b = out[idx]
-        var bestX = -1
-        var bestY = -1
-        var bestDist = Int.MAX_VALUE
-        var cy = 0
-        while (cy + b.h <= rows) {
-            var cx = 0
-            while (cx + b.w <= cols) {
-                if (placed.none { hits(it, cx, cy, b.w, b.h) }) {
-                    val dist = kotlin.math.abs(cx - b.x) + kotlin.math.abs(cy - b.y)
-                    if (dist < bestDist) {
-                        bestDist = dist
-                        bestX = cx
-                        bestY = cy
+        fun scan(range: Int): Pair<Int, Int>? {
+            var bestX = -1
+            var bestY = -1
+            var bestDist = Int.MAX_VALUE
+            var cy = 0
+            while (cy + b.h <= rows) {
+                var cx = 0
+                while (cx + b.w <= cols) {
+                    if (placed.none { hits(it, cx, cy, b.w, b.h) }) {
+                        val dist = kotlin.math.abs(cx - b.x) + kotlin.math.abs(cy - b.y)
+                        if (dist < bestDist) {
+                            bestDist = dist
+                            bestX = cx
+                            bestY = cy
+                        }
                     }
+                    cx += range
                 }
-                cx += s
+                cy += range
             }
-            cy += s
+            return if (bestX < 0) null else bestX to bestY
         }
-        if (bestX < 0) return null
-        val relocated = b.copy(x = bestX, y = bestY)
+        // On a subgrid, try aligned spots first and fall back to every sub-cell for odd-sized widgets.
+        val spot = (if (s > 1) scan(s) else null) ?: scan(1) ?: return null
+        val relocated = b.copy(x = spot.first, y = spot.second)
         out[idx] = relocated
         placed += relocated
     }

@@ -1065,23 +1065,34 @@ class Store(private val context: Context) {
                     val folder = backupFolder ?: return 0
                     val files = autoBackups.filter { it.exists() }
                     if (files.isEmpty()) return 0
-                    val mtime = files.maxOf { it.lastModified() }
-                    val newestBytes = files[0].readBytes()
-                    val digest = backupBytesDigest(newestBytes)
-                    // Compare both the snapshot's own max mtime (never wall-clock `started`) and slot-0's digest so
-                    // same-second overwrites on 1 s mtime filesystems are never skipped.
-                    if (
-                        shouldSkipBackupFolderCopy(
-                            backupFolderSaved,
-                            data.getString(BACKUP_FOLDER_DIGEST, null),
-                            mtime,
-                            digest,
-                        )
-                    )
-                        return 0
-                    val snapshot =
-                        listOf(files[0].name to newestBytes) + files.drop(1).map { it.name to it.readBytes() }
-                    BackupCopySnapshot(folder, mtime, digest, snapshot)
+                    val read =
+                        // fallback: an unreadable backup or digest copies nothing now; the next call retries
+                        runCatching {
+                            val mtime = files.maxOf { it.lastModified() }
+                            val newestBytes = files[0].readBytes()
+                            val digest = backupBytesDigest(newestBytes)
+                            // Compare both snapshot's own max mtime (never wall-clock `started`) and slot-0's digest
+                            // so same-second overwrites on 1 s mtime filesystems are never skipped.
+                            if (
+                                shouldSkipBackupFolderCopy(
+                                    backupFolderSaved,
+                                    data.getString(BACKUP_FOLDER_DIGEST, null),
+                                    mtime,
+                                    digest,
+                                )
+                            )
+                                null
+                            else
+                                BackupCopySnapshot(
+                                    folder,
+                                    mtime,
+                                    digest,
+                                    listOf(files[0].name to newestBytes) +
+                                        files.drop(1).map { it.name to it.readBytes() },
+                                )
+                        }
+                    if (read.isFailure) return null
+                    read.getOrNull() ?: return 0
                 }
             val tree = android.net.Uri.parse(folder)
             val cr = context.contentResolver
@@ -1123,18 +1134,23 @@ class Store(private val context: Context) {
                 .onFailure { android.util.Log.w("Vulcan", "backup folder: not saved", it) }
                 .isSuccess
             // Not for a folder picked meanwhile: its copies are still to be written.
-            edit {
-                if (backupFolder == folder) {
-                    if (ok) {
-                        data.putString(BACKUP_FOLDER_SAVED, "$newestMtime")
-                        data.putString(BACKUP_FOLDER_DIGEST, newestDigest)
-                    } else {
-                        data.putString(BACKUP_FOLDER_SAVED, "-1")
-                        data.remove(BACKUP_FOLDER_DIGEST)
+            val saved =
+            // fallback: a failed watermark edit leaves it stale, so the next copy rewrites the folder
+            runCatching {
+                edit {
+                    if (backupFolder == folder) {
+                        if (ok) {
+                            data.putString(BACKUP_FOLDER_SAVED, "$newestMtime")
+                            data.putString(BACKUP_FOLDER_DIGEST, newestDigest)
+                        } else {
+                            data.putString(BACKUP_FOLDER_SAVED, "-1")
+                            data.remove(BACKUP_FOLDER_DIGEST)
+                        }
                     }
                 }
             }
-            if (ok) copies.size else null
+                .isSuccess
+            if (ok && saved) copies.size else null
         }
 
     /**
@@ -1279,6 +1295,16 @@ class Store(private val context: Context) {
      */
     fun reset(): Throwable? =
         replace(backupRequired = false) {
+                backupFolder?.let { old ->
+                    // fallback: a folder whose SAF grant Android already dropped has nothing left to release
+                    runCatching {
+                        context.contentResolver.releasePersistableUriPermission(
+                            android.net.Uri.parse(old),
+                            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                        )
+                    }
+                }
                 clearKeeping(FILES + "usage", KEPT_ON_RESET)
                 data.putBoolean(USER_RESET, true)
             }
@@ -1858,8 +1884,8 @@ fun legacyBackupFiles(root: JSONObject): BackupFiles {
                         .associateWith { key ->
                             val raw =
                                 when (val v = o.get(key)) {
-                                    true -> "on"
-                                    false -> "off"
+                                    true -> if (name == "looks") "on" else "true"
+                                    false -> if (name == "looks") "off" else "false"
                                     else -> v.toString()
                                 }
                             if (name == "looks") normalizeSettingValue(key, raw) else raw

@@ -681,6 +681,26 @@ class StoreTest {
         // A rename, an added tab or a reorder leaves it alone.
         assertEquals(2, workAtAfter(listOf("A", "B"), listOf("A", "X"), 2))
         assertEquals(1, workAtAfter(listOf("A"), listOf("A", "B"), 1))
+        // Renaming a tab before All apps keeps All apps in its place, as deleting it would move it earlier.
+        assertEquals(2, allAtAfter(listOf("A", "B"), listOf("X", "B"), allAt = 2, workAt = 0, renamed = "A" to "X"))
+        assertEquals(1, allAtAfter(listOf("A", "B"), listOf("B"), allAt = 2, workAt = 0))
+    }
+
+    @Test
+    fun legacyBackupDataBooleansRestoreAsFlags() {
+        val root =
+            org.json.JSONObject(
+                """{"format":"vulcan-backup-1","data":{"recentTab":true,"hideWorkTab":true,"hideAllTab":false}}""",
+            )
+        val (files, rejected) = legacyBackupFiles(root)
+        assertEquals(emptyList<String>(), rejected)
+        assertEquals(
+            mapOf("recentTab" to "true", "hideWorkTab" to "true", "hideAllTab" to "false"),
+            files["data"],
+        )
+        assertEquals(true, dataValue("recentTab", files["data"]!!["recentTab"]))
+        assertEquals(true, dataValue("hideWorkTab", files["data"]!!["hideWorkTab"]))
+        assertEquals(false, dataValue("hideAllTab", files["data"]!!["hideAllTab"]))
     }
 
     @Test

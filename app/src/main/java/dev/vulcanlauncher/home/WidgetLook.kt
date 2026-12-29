@@ -66,7 +66,9 @@ fun MainActivity.tintWidget(item: Item) {
 fun MainActivity.restack(item: Item, front: Boolean) {
     editItems { list ->
         val next = restacked(list, item, front)
-        list.clear()
-        list.addAll(next)
+        if (next !== list) {
+            list.clear()
+            list.addAll(next)
+        }
     }
 }

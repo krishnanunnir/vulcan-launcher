@@ -31,6 +31,7 @@ class ApplyIconPackActivity : Activity() {
 
     private val l10n = L10n.Holder()
     private var localeOverride: String? = null
+    private var dialog: AlertDialog? = null
 
     override fun attachBaseContext(newBase: Context) {
         localeOverride = L10n.legacyOverride(newBase)
@@ -41,6 +42,11 @@ class ApplyIconPackActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashLog.install(applicationContext)
+        if (savedInstanceState != null) {
+            finish()
+            return
+        }
         val requested =
             PKG_EXTRAS.firstNotNullOfOrNull { k -> intent?.getStringExtra(k)?.trim()?.takeIf { it.isNotEmpty() } }
                 ?: callingPackage
@@ -56,18 +62,25 @@ class ApplyIconPackActivity : Activity() {
             return
         }
         val (pkg, label) = match
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(R.string.apply_icon_pack)
-            .setMessage(getString(R.string.apply_icon_pack_confirm, label))
-            .setNegativeButton(R.string.cancel) { _, _ -> finish() }
-            .setPositiveButton(R.string.apply_style_apply) { _, _ ->
-                Looks(this)["iconPack"] = pkg
-                MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.stale = true
-                Toast.makeText(applicationContext, getString(R.string.icon_pack_applied, label), Toast.LENGTH_SHORT)
-                    .show()
-                finish()
-            }
-            .setOnCancelListener { finish() }
-            .show()
+        dialog =
+            AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(R.string.apply_icon_pack)
+                .setMessage(getString(R.string.apply_icon_pack_confirm, label))
+                .setNegativeButton(R.string.cancel) { _, _ -> finish() }
+                .setPositiveButton(R.string.apply_style_apply) { _, _ ->
+                    Looks(this)["iconPack"] = pkg
+                    MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.stale = true
+                    Toast.makeText(applicationContext, getString(R.string.icon_pack_applied, label), Toast.LENGTH_SHORT)
+                        .show()
+                    finish()
+                }
+                .setOnCancelListener { finish() }
+                .show()
+    }
+
+    override fun onDestroy() {
+        dialog?.dismiss()
+        dialog = null
+        super.onDestroy()
     }
 }

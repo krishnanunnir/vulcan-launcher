@@ -49,11 +49,8 @@ const val COLORS = "Colors"
 
 fun hex(c: Int) = String.format("#%06X", c and 0xFFFFFF)
 
-/** Formats [c] as `#RRGGBB` when opaque (or when [allowAlpha] is false), and `#AARRGGBB` when translucent (#168). */
-fun hexArgb(c: Int, allowAlpha: Boolean = false): String {
-    val a = (c ushr 24) and 0xFF
-    return if (allowAlpha && a < 0xFF) String.format("#%08X", c) else hex(c)
-}
+/** Formats [c] as `#RRGGBB` when [allowAlpha] is false, and always `#AARRGGBB` when true so 100% opacity persists. */
+fun hexArgb(c: Int, allowAlpha: Boolean = false): String = if (allowAlpha) String.format("#%08X", c) else hex(c)
 
 /**
  * Parses a `#RRGGBB` or `#AARRGGBB` hex string (with or without `#`). When [allowAlpha] is false, returns an opaque
@@ -1327,7 +1324,7 @@ fun SettingsActivity.pickTheme(c: Choice, save: (String) -> Unit) {
         )
     lateinit var d: android.app.AlertDialog
     fun card(value: String, title: Int): View {
-        val p = palette(this, darkPanels, value)
+        val p = palette(this, darkPanels, value, looks.colors(darkPanels))
         val chosen = value == now || title == R.string.theme_yours && mine != null
         val picture =
             LinearLayout(this).apply {

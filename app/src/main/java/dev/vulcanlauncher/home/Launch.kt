@@ -43,6 +43,7 @@ fun MainActivity.open(item: Item, v: View?) {
                 )
                 leftForApp()
             } catch (e: Exception) {
+                endCircle()
                 unavailableToast(item) ?: toast(R.string.cant_open_activity)
             }
         else -> repo.app(item)?.let { launch(it, v) } ?: unavailableToast(item) ?: toast(R.string.app_not_installed)
@@ -65,12 +66,10 @@ fun MainActivity.launch(a: App, v: View?) {
         .isSuccess
     // If an app switched its dynamic <activity-alias> before onPackageChanged arrived (#200), resolve live and retry.
     if (!ok) {
-        val fresh = runCatching {
-            repo.activities(a.pkg, a.info.user)
-        }
-            .getOrNull()
-            ?.singleOrNull()
-            ?.takeIf { it.cls != a.cls }
+        val activities = runCatching { repo.activities(a.pkg, a.info.user) }.getOrNull().orEmpty()
+        val main = packageManager.getLaunchIntentForPackage(a.pkg)?.component?.className
+        val fresh =
+            activities.firstOrNull { it.cls == main && it.cls != a.cls } ?: activities.firstOrNull { it.cls != a.cls }
         if (fresh != null) {
             ok =
                 runCatching { launcherApps.startMainActivity(fresh.info.componentName, fresh.info.user, rect, opts) }
@@ -83,6 +82,7 @@ fun MainActivity.launch(a: App, v: View?) {
         }
     }
     if (!ok) {
+        endCircle()
         android.util.Log.w("Vulcan", "can't launch ${a.key}", err)
         toast(R.string.cant_open, repo.label(a))
         return
@@ -121,9 +121,12 @@ fun MainActivity.startShortcut(pkg: String, id: String, user: UserHandle, v: Vie
     .onSuccess {
         // Counted as apps are, for the drawer's suggested shortcuts.
         store.countLaunch(shortcutCode(pkg, id, repo.serial(user)))
+        if (overlays.panel?.kind == OverlayKind.FOLDER) closeOverlay(animate = false)
+        if (drawerOrNull?.visible == true && looks.on("closeAfterLaunch")) drawerOrNull?.hide(animate = false)
         leftForApp()
     }
     .onFailure {
+        endCircle()
         android.util.Log.w("Vulcan", "can't start shortcut $pkg/$id", it)
         toast(R.string.shortcut_unavailable)
     }

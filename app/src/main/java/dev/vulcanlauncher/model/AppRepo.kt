@@ -653,11 +653,15 @@ class AppRepo(
             if (restyled || customs.toString() != customsWere) evictAllIcons()
             restyled = false
             // Defer disk-cache pruning past startup so cold start doesn't spawn the cache writer thread or scan
-            // cacheDir/apps/ while home is decoding visible icons.
+            // cacheDir/apps/ while home is decoding visible icons. Skip it while any profile is locked or unavailable,
+            // since its apps are absent from `apps` and pruning would delete their cached disk icons and labels.
+            val allProfilesAvailable = profiles.all {
+                spaces.kind(it) != Profile.UNKNOWN && spaces.state(it) == SpaceState.ON
+            }
             keepOnlyTask?.let(ui::removeCallbacks)
             val task = Runnable {
                 keepOnlyTask = null
-                if (!destroyed) appCache.keepOnly(apps.keys.toSet())
+                if (!destroyed && allProfilesAvailable) appCache.keepOnly(apps.keys.toSet())
             }
             keepOnlyTask = task
             ui.postDelayed(task, 4000L)

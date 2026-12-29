@@ -893,6 +893,8 @@ class MainActivity : VulcanActivity() {
      */
     private fun teardown(keepWidgets: Boolean = false) {
         cutTouch()
+        activeSnackbar?.invoke()
+        activeSnackbar = null
         overlays.closeAll()
         folderFx.clearOpenFolder()
         drag.reset()
@@ -1107,7 +1109,6 @@ class MainActivity : VulcanActivity() {
         // Before 0.24 the clock was a strip fixed above the first page ("glance"); now it's an item on the first free
         // row.
         if (looks.raw("glance") == "on") {
-            looks["glance"] = "item"
             firstFreeSpot(
                     next.items.filter { !isDock(it.page) },
                     next.pages,
@@ -1116,7 +1117,10 @@ class MainActivity : VulcanActivity() {
                     looks.cols * sub,
                     sub,
                 )
-                ?.let { next = next.copy(items = next.items + it.copy(action = "clock")) }
+                ?.let {
+                    looks["glance"] = "item"
+                    next = next.copy(items = next.items + it.copy(action = "clock"))
+                }
         }
         editLayout(redraw = false, automatic = true) { next }
     }
@@ -1684,8 +1688,10 @@ class MainActivity : VulcanActivity() {
             lm.getProviders(true)
                 .mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
                 .maxByOrNull { it.time } ?: return
-        looks["lat"] = loc.latitude.toString()
-        looks["lon"] = loc.longitude.toString()
+        val lat = loc.latitude.toString()
+        val lon = loc.longitude.toString()
+        if (looks.raw("lat") != lat) looks["lat"] = lat
+        if (looks.raw("lon") != lon) looks["lon"] = lon
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -2140,6 +2146,8 @@ class MainActivity : VulcanActivity() {
 
     fun render(deferOffscreen: Boolean = false) = renderer.render(deferOffscreen)
 
+    internal fun refreshAccessibility() = renderer.refreshAccessibility()
+
     internal fun renderEdit() = renderer.edited()
 
     fun flushDeferredRender() = renderer.flush()
@@ -2260,7 +2268,7 @@ class MainActivity : VulcanActivity() {
      * Directional TalkBack move actions for a home or dock item: steps one cell (or dock slot) in the chosen direction,
      * swapping with a same-sized occupant or moving into a free cell and announcing the new position.
      */
-    private fun accessibleMoveDirs(item: Item): Map<Int, () -> Boolean> {
+    internal fun accessibleMoveDirs(item: Item): Map<Int, () -> Boolean> {
         val dockItem = isDock(item.page)
         val cols = if (dockItem) looks.dockCols else looks.cols * sub
         val rows = if (dockItem) 1 else looks.rows * sub
@@ -2274,6 +2282,7 @@ class MainActivity : VulcanActivity() {
             return nx >= 0 && ny >= 0 && nx + item.w <= cols && ny + item.h <= rows
         }
         fun doStep(dx: Int, dy: Int): Boolean {
+            if (locked) return false
             val nx = item.x + dx
             val ny = item.y + dy
             if (nx < 0 || ny < 0 || nx + item.w > cols || ny + item.h > rows) return false
@@ -2323,12 +2332,14 @@ class MainActivity : VulcanActivity() {
 
     /** Moves a home or dock item to the first free spot on a page picked from a list: the TalkBack way to move it. */
     fun moveToPage(item: Item) {
+        if (locked) return
         val spans =
             if (isDock(item.page)) homeSpans(item, sub, looks.cols * sub, looks.rows * sub)
             else listOf(item.w to item.h)
         sheet()
             .setTitle(R.string.move_to_page)
             .setItems(Array(pages.size) { getString(R.string.page_n, it + 1) }) { _, p ->
+                if (locked) return@setItems
                 var spot: Item? = null
                 var found = false
                 editLayout { current ->
@@ -2388,9 +2399,12 @@ class MainActivity : VulcanActivity() {
     }
 
     fun uninstall(a: App) {
-        startActivity(
-            Intent(Intent.ACTION_DELETE, Uri.parse("package:${a.pkg}")).putExtra(Intent.EXTRA_USER, a.info.user),
-        )
+        runCatching {
+            startActivity(
+                Intent(Intent.ACTION_DELETE, Uri.parse("package:${a.pkg}")).putExtra(Intent.EXTRA_USER, a.info.user),
+            )
+        }
+            .onFailure { toast(R.string.no_app_handles) }
     }
 
     /** Puts an item on the first free spot, starting at the current page; on a new last page when they are all full. */
@@ -2508,7 +2522,9 @@ class MainActivity : VulcanActivity() {
      */
     fun repinShortcuts() {
         if (!runCatching { launcherApps.hasShortcutHostPermission() }.getOrDefault(false)) {
-            store.edit { data.putBoolean(REPIN_SHORTCUTS, true) }
+            if (!store.data.getBoolean(REPIN_SHORTCUTS, false)) {
+                store.edit { data.putBoolean(REPIN_SHORTCUTS, true) }
+            }
             return
         }
         store.edit { data.remove(REPIN_SHORTCUTS) }

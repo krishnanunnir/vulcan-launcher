@@ -51,6 +51,7 @@ class PinActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashLog.install(applicationContext)
         if (savedInstanceState != null && savedInstanceState.containsKey(STATE_HAND_OFF)) {
             val savedId = savedInstanceState.getInt(STATE_BINDING_ID, 0)
             val savedReq =
@@ -72,8 +73,11 @@ class PinActivity : Activity() {
             finish()
             return
         }
-        val req = applicationContext.getSystemService(LauncherApps::class.java).getPinItemRequest(intent)
-        if (req == null || !req.isValid) {
+        val req = runCatching {
+            applicationContext.getSystemService(LauncherApps::class.java).getPinItemRequest(intent)
+        }
+            .getOrNull()
+        if (req == null || !runCatching { req.isValid }.getOrDefault(false)) {
             finish()
             return
         }
@@ -102,7 +106,8 @@ class PinActivity : Activity() {
             builder
                 .setTitle(label.ifEmpty { getString(R.string.app_shortcut) })
                 .setItems(arrayOf(getString(R.string.add_to_home), getString(R.string.add_to_drawer))) { _, which ->
-                    if (!req.isValid) finish() else if (which == 0) add(req) else addToDrawer(req)
+                    if (!runCatching { req.isValid }.getOrDefault(false)) finish()
+                    else if (which == 0) add(req) else addToDrawer(req)
                 }
                 .setNegativeButton(R.string.cancel) { _, _ -> finish() }
         else
@@ -110,7 +115,7 @@ class PinActivity : Activity() {
                 .setTitle(R.string.menu_add)
                 .setMessage(label.ifEmpty { getString(R.string.app_name) })
                 .setPositiveButton(R.string.menu_add) { _, _ ->
-                    if (req.isValid) add(req) else finish()
+                    if (runCatching { req.isValid }.getOrDefault(false)) add(req) else finish()
                 }
                 .setNegativeButton(R.string.cancel) { _, _ -> finish() }
         dialog = builder.setOnCancelListener { finish() }.show()
@@ -213,7 +218,8 @@ class PinActivity : Activity() {
     private fun bound(ok: Boolean) {
         val (req, id) = binding ?: return
         binding = null
-        if (ok && req.isValid) addPinned(this, req, id) else runCatching { pinHost(this).deleteAppWidgetId(id) }
+        if (ok && runCatching { req.isValid }.getOrDefault(false)) addPinned(this, req, id)
+        else runCatching { pinHost(this).deleteAppWidgetId(id) }
         Companion.binding -= id
         finish()
     }

@@ -31,7 +31,9 @@ import dev.vulcanlauncher.drawer.EASE
 import dev.vulcanlauncher.icons.IconStyle
 import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.model.Item
+import dev.vulcanlauncher.model.Store
 import dev.vulcanlauncher.model.Surface
+import dev.vulcanlauncher.model.badgeMode
 import dev.vulcanlauncher.model.itemsFromJson
 import dev.vulcanlauncher.model.itemsToJson
 import dev.vulcanlauncher.settings.Reorder
@@ -230,8 +232,14 @@ private const val NOW_FRESH_MS = 5 * 60_000L
  * model at [version]: its apps, profiles, hidden apps, names and date are the model's, its calendar and media drift
  * with time.
  */
-fun nowStillFresh(builtAt: Long, builtVersion: Long, now: Long, version: Long) =
-    builtVersion == version && now - builtAt < NOW_FRESH_MS
+fun nowStillFresh(
+    builtAt: Long,
+    builtVersion: Long,
+    now: Long,
+    version: Long,
+    builtDataRevision: Long = 0L,
+    dataRevision: Long = 0L,
+) = builtVersion == version && builtDataRevision == dataRevision && now - builtAt < NOW_FRESH_MS
 
 /**
  * Builds the Now page ahead, once home has been quiet for a moment, so the swipe that opens it only slides it in. Built
@@ -240,8 +248,12 @@ fun nowStillFresh(builtAt: Long, builtVersion: Long, now: Long, version: Long) =
  * keeps one, as `nowAhead`.
  */
 class NowAhead(private val a: MainActivity) {
-    /** The page built ahead, when, and from which model [dev.vulcanlauncher.model.AppRepo.version]. */
-    private var ready: Triple<Long, Long, NowPanel>? = null
+    /**
+     * The page built ahead, when, and from which model [dev.vulcanlauncher.model.AppRepo.version] and data revision.
+     */
+    private class Ready(val at: Long, val version: Long, val dataRevision: Long, val panel: NowPanel)
+
+    private var ready: Ready? = null
     private var scheduled = false
     private val builder = Runnable {
         scheduled = false
@@ -249,7 +261,7 @@ class NowAhead(private val a: MainActivity) {
     }
 
     private fun scheduleBuild() {
-        ready?.third?.clearWidgetListeners()
+        ready?.panel?.clearWidgetListeners()
         ready = null
         if (a.resumed && a.looks.on("nowPage") && a.looks.str("g_swipeRight") == "now") {
             // Do not cancel/re-post an already pending build: notification bursts would otherwise starve prebuilding.
@@ -269,7 +281,7 @@ class NowAhead(private val a: MainActivity) {
 
     /** Drops any prebuilt panel and cancels a pending build (called on rebuild/destroy). */
     fun clear() {
-        ready?.third?.clearWidgetListeners()
+        ready?.panel?.clearWidgetListeners()
         ready = null
         scheduled = false
         a.root.removeCallbacks(builder)
@@ -279,17 +291,19 @@ class NowAhead(private val a: MainActivity) {
     private fun build() {
         if (a.overlay?.kind == OverlayKind.NOW || a.isFinishing || a.isDestroyed || !a.looks.on("nowPage")) return
         val version = a.repo.version
-        ready = Triple(android.os.SystemClock.uptimeMillis(), version, a.buildNow())
+        val revision = Store.dataRevision.get()
+        ready = Ready(android.os.SystemClock.uptimeMillis(), version, revision, a.buildNow())
     }
 
     /** The page built ahead if it's still fresh ([nowStillFresh]), else null. Either way it's used up. */
     fun take(): NowPanel? {
         val prev = ready ?: return null
         ready = null
-        if (nowStillFresh(prev.first, prev.second, android.os.SystemClock.uptimeMillis(), a.repo.version)) {
-            return prev.third
+        val now = android.os.SystemClock.uptimeMillis()
+        if (nowStillFresh(prev.at, prev.version, now, a.repo.version, prev.dataRevision, Store.dataRevision.get())) {
+            return prev.panel
         }
-        prev.third.clearWidgetListeners()
+        prev.panel.clearWidgetListeners()
         return null
     }
 }
@@ -935,19 +949,14 @@ private fun MainActivity.buildNow(): NowPanel {
                         )
                     }
                 top.forEach { app ->
+                    val key = repo.badgeKey(app.pkg, app.serial)
+                    val tile = IconView(context, repo.label(app), repo.icon(app), st, badgeStyle(), key)
+                    if (looks.badgeMode().shows) badges.show(tile.image, key)
                     addView(
-                        IconView(
-                                context,
-                                repo.label(app),
-                                repo.icon(app),
-                                st,
-                                badgeStyle(),
-                                repo.badgeKey(app.pkg, app.serial),
-                            )
-                            .apply {
-                                setOnClickListener { v -> launch(app, v) }
-                                onHold { whenTouchEnds { up -> if (up) menuAtFinger(appMenu(app)) } }
-                            },
+                        tile.apply {
+                            setOnClickListener { v -> launch(app, v) }
+                            onHold { whenTouchEnds { up -> if (up) menuAtFinger(appMenu(app)) } }
+                        },
                         LinearLayout.LayoutParams(0, (st.sizePx + 16 * dp).toInt(), 1f),
                     )
                 }
@@ -1045,16 +1054,11 @@ private fun MainActivity.buildNow(): NowPanel {
                     addView(
                         LinearLayout(context).apply {
                             row.forEach { (child, li) ->
+                                val key = repo.badgeKey(child.pkg, child.user)
+                                val tile = IconView(context, li.first, li.second, st, badgeStyle(), key)
+                                if (looks.badgeMode().shows) badges.show(tile.image, key)
                                 addView(
-                                    IconView(
-                                            context,
-                                            li.first,
-                                            li.second,
-                                            st,
-                                            badgeStyle(),
-                                            repo.badgeKey(child.pkg, child.user),
-                                        )
-                                        .apply { setOnClickListener { v -> open(child, v) } },
+                                    tile.apply { setOnClickListener { v -> open(child, v) } },
                                     LinearLayout.LayoutParams(0, (st.sizePx + 40 * dp).toInt(), 1f),
                                 )
                             }
@@ -1187,7 +1191,9 @@ fun MainActivity.refreshNowMedia() {
 
 /** Builds the open Now page again in place (after play/pause or a card moved), keeping it open and scrolled. */
 fun MainActivity.reopenNow() {
-    val savedY = (overlay?.view as? NowPanel)?.scrollView?.scrollY ?: 0
+    val currentPanel = overlay?.view as? NowPanel ?: return
+    if (overlay?.kind != OverlayKind.NOW || currentPanel.isClosing) return
+    val savedY = currentPanel.scrollView?.scrollY ?: 0
     closeOverlay(animate = false)
     showNow(slide = false)
     (overlay?.view as? NowPanel)?.let { panel ->

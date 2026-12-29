@@ -329,7 +329,12 @@ fun novaDrawer(
                         if (g.flags and NOVA_AUTO_FOLDER != 0) return@mapNotNull null else GroupType.FOLDER
                     else -> return@mapNotNull null
                 }
-            val keys = apps[g.id].orEmpty()
+            val keys =
+                rawMembers[g.id]
+                    .orEmpty()
+                    .filter { novaFolderRefId(it) == null }
+                    .mapNotNull { componentKey(it) }
+                    .distinct()
             // Keep a tab that only holds nested drawer folders so those folders aren't orphaned onto All apps.
             val hasNestedFolders =
                 type == GroupType.TAB && rawMembers[g.id].orEmpty().any { novaFolderRefId(it) != null }

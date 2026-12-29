@@ -52,21 +52,42 @@ fun Looks.setDrawerSort(sort: DrawerSort) = set("drawerSort", sort.key)
 /** Saves [place] as where the drawer's folders go. */
 fun Looks.setFolderPlace(place: FolderPlace) = set("foldersFirst", if (place == FolderPlace.FIRST) "on" else "off")
 
-private fun <T> sortComparator(sort: DrawerSort, keyOf: (T) -> SortKey, byLabel: Comparator<T>): Comparator<T> =
+private fun <T> sortComparator(
+    sort: DrawerSort,
+    keyOf: (T) -> SortKey,
+    byLabel: Comparator<T>,
+    zaLabel: Comparator<T>,
+): Comparator<T> =
     when (sort) {
         DrawerSort.AZ -> byLabel
-        DrawerSort.ZA -> byLabel.reversed()
+        DrawerSort.ZA -> zaLabel
         DrawerSort.INSTALLED -> compareByDescending<T> { keyOf(it).installed }.then(byLabel)
         DrawerSort.USED -> compareByDescending<T> { keyOf(it).launches }.then(byLabel)
         DrawerSort.MANUAL -> compareBy<T> { keyOf(it).rank }.then(byLabel)
     }
+
+/** Z→A label order: the locale's own script first, with only the collation reversed. */
+private fun zaLabelOrder(locale: Locale): Comparator<String> {
+    val asc = labelOrder(locale)
+    val own = ownScript(locale)
+    return Comparator { x, y ->
+        val fx = isForeignScript(x, own)
+        val fy = isForeignScript(y, own)
+        if (fx != fy) (if (fx) 1 else -1) else asc.compare(y, x)
+    }
+}
 
 /**
  * The comparator of [sort]. Ties fall to the label in [locale]'s order, so the list never shuffles between two opens.
  * MANUAL: arranged entries by their [SortKey.rank], then the never arranged ones A–Z.
  */
 fun drawerComparator(sort: DrawerSort, locale: Locale = Locale.getDefault()): Comparator<SortKey> =
-    sortComparator(sort, { it }, compareBy(labelOrder(locale)) { k: SortKey -> k.label })
+    sortComparator(
+        sort,
+        { it },
+        compareBy(labelOrder(locale)) { k: SortKey -> k.label },
+        compareBy(zaLabelOrder(locale)) { k: SortKey -> k.label },
+    )
 
 /** A drawer folder's entry in data.drawerOrder, beside the app keys ("pkg/cls/user", never with ':'). */
 fun folderOrderKey(name: String) = "folder:$name"
@@ -116,7 +137,11 @@ private fun <T> sortByKey(items: List<Pair<T, SortKey>>, sort: DrawerSort, local
         Comparator<Keyed<T>> { a, b ->
             if (a.foreign != b.foreign) (if (a.foreign) 1 else -1) else a.collation.compareTo(b.collation)
         }
-    java.util.Arrays.sort(keyed, sortComparator(sort, { it.key }, byLabel))
+    val zaLabel =
+        Comparator<Keyed<T>> { a, b ->
+            if (a.foreign != b.foreign) (if (a.foreign) 1 else -1) else b.collation.compareTo(a.collation)
+        }
+    java.util.Arrays.sort(keyed, sortComparator(sort, { it.key }, byLabel, zaLabel))
     return ArrayList<T>(keyed.size).apply { for (e in keyed) add(e.value) }
 }
 

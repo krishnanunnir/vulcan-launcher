@@ -955,12 +955,22 @@ fun folderGrid(
     return cols to minOf(cellW, avail / cols)
 }
 
-/** Safe horizontal span `[left, right]` inside a [rootWidth]-px window, clear of bars, cutouts and a side dock. */
-fun folderHorizontalBounds(rootWidth: Int, insetLeft: Int, insetRight: Int, dockLeft: Int?): Pair<Int, Int> {
+/**
+ * Safe horizontal span `[left, right]` inside a [rootWidth]-px window, clear of bars, cutouts and a side dock: a column
+ * dock on the right limits the right edge ([dockLeft]), one on the left (RTL) limits the left edge ([dockRight]).
+ */
+fun folderHorizontalBounds(
+    rootWidth: Int,
+    insetLeft: Int,
+    insetRight: Int,
+    dockLeft: Int?,
+    dockRight: Int? = null,
+): Pair<Int, Int> {
     val left = insetLeft.coerceIn(0, maxOf(0, rootWidth))
     val safeRight = (rootWidth - insetRight).coerceIn(left, maxOf(0, rootWidth))
-    val right = if (dockLeft != null) dockLeft.coerceIn(left, safeRight) else safeRight
-    return left to right
+    val start = if (dockRight != null) maxOf(left, dockRight.coerceIn(left, safeRight)) else left
+    val right = if (dockLeft != null) dockLeft.coerceIn(start, safeRight) else safeRight
+    return start to right
 }
 
 /**
@@ -1013,12 +1023,15 @@ fun MainActivity.openFolderWindow(
     // Stay clear of horizontal bars/cutouts and the dock: above it in portrait, left of its column in landscape.
     val dockR = if (dockBox.visibility == View.VISIBLE && dockBox.isLaidOut) homeMenus.screenRect(dockBox) else null
     val bottom = if (dockR != null && dockR.width() > dockR.height()) dockR.top else root.height - insets.bottom
+    val columnDock = dockR?.takeIf { it.width() <= it.height() }
+    val dockOnLeft = columnDock != null && columnDock.left + columnDock.right < root.width
     val (left, right) =
         folderHorizontalBounds(
             root.width,
             insets.left,
             insets.right,
-            dockR?.takeIf { it.width() <= it.height() }?.left,
+            dockLeft = columnDock?.takeIf { !dockOnLeft }?.left,
+            dockRight = columnDock?.takeIf { dockOnLeft }?.right,
         )
     val pad = folderPadding(full)
     // Within the safe horizontal span, less the window's margins (16 dp each side) and padding.

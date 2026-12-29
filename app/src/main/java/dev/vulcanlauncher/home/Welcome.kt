@@ -474,7 +474,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             val compact = resources.displayMetrics.heightPixels <= px(640f)
-            val slots = a.items.count { it.isWidgetSlot }
+            val slots = a.items.sumOf { it.spots.size }
             addView(
                 ScrollView(a).apply {
                     isFillViewport = true
@@ -1343,6 +1343,7 @@ class LayoutPreview(
             .sortedWith(compareBy({ if (isDock(it.page)) 1 else 0 }, { it.y }, { it.x }))
             .map { Tile(it, iconOf(it)?.let { d -> d.constantState?.newDrawable(resources)?.mutate() ?: d }) }
     private var p = if (ValueAnimator.areAnimatorsEnabled()) 0f else 1f
+    private var anim: ValueAnimator? = null
     private val frame =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
@@ -1389,17 +1390,25 @@ class LayoutPreview(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         if (p == 1f) return
-        ValueAnimator.ofFloat(0f, 1f)
-            .apply {
-                duration = 500L + tiles.size * 70L
-                startDelay = 380
-                interpolator = null
-                addUpdateListener {
-                    p = it.animatedValue as Float
-                    invalidate()
+        anim?.cancel()
+        anim =
+            ValueAnimator.ofFloat(0f, 1f)
+                .apply {
+                    duration = 500L + tiles.size * 70L
+                    startDelay = 380
+                    interpolator = null
+                    addUpdateListener {
+                        p = it.animatedValue as Float
+                        invalidate()
+                    }
                 }
-            }
-            .start()
+                .also { it.start() }
+    }
+
+    override fun onDetachedFromWindow() {
+        anim?.cancel()
+        anim = null
+        super.onDetachedFromWindow()
     }
 
     override fun onDraw(c: Canvas) {

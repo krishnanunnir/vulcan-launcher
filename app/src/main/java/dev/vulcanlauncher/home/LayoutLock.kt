@@ -26,12 +26,16 @@ class LayoutLock(private val a: MainActivity) {
 
     /** [relock]: unlocked until home is left; otherwise the lock is turned off. */
     fun unlock(relock: Boolean) {
+        val was = locked
         if (relock) unlockedForNow = true else a.looks["lockLayout"] = "off"
+        if (locked != was) a.refreshAccessibility()
     }
 
     fun lock() {
+        val was = locked
         unlockedForNow = false
         a.looks["lockLayout"] = "on"
+        if (locked != was) a.refreshAccessibility()
     }
 
     /**
@@ -39,7 +43,10 @@ class LayoutLock(private val a: MainActivity) {
      * opened for its answer (a widget's setup, an image) it hasn't been left.
      */
     fun leftHome(rotating: Boolean) {
-        if (!rotating && a.handOffs.current == null) unlockedForNow = false
+        if (!rotating && a.handOffs.current == null && unlockedForNow) {
+            unlockedForNow = false
+            a.refreshAccessibility()
+        }
     }
 
     fun save(out: Bundle) = out.putBoolean("unlockedForNow", unlockedForNow)

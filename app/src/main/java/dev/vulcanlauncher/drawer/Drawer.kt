@@ -1247,9 +1247,15 @@ class Drawer(private val a: MainActivity) {
                     // shrink the rows and the icons below their configured size (#335). Added back before the split;
                     // what doesn't fit scrolls. PAGES keeps its explicit pager height, so it passes none.
                     val chrome =
-                        if (style != DrawerStyle.PAGES && frequentRow.visibility == View.VISIBLE)
-                            frequentRow.measuredHeight
-                        else 0
+                        if (style != DrawerStyle.PAGES) {
+                            var height = 0
+                            if (frequentRow.visibility == View.VISIBLE) height += frequentRow.measuredHeight
+                            if (searchPanel.clipboardBar.visibility == View.VISIBLE)
+                                height += searchPanel.clipboardBar.measuredHeight
+                            if (searchPanel.historyBar.visibility == View.VISIBLE)
+                                height += searchPanel.historyBar.measuredHeight
+                            height
+                        } else 0
                     val changed =
                         cells.measure(MeasureSpec.getSize(widthSpec), gridSide, area, keyboard, searching(), chrome)
                     if (cells.columnWidth != column) {
@@ -2035,6 +2041,7 @@ class Drawer(private val a: MainActivity) {
     /** [animate] false for a drag leaving the drawer: it must be out of the way at once. */
     fun hide(animate: Boolean = true) {
         if (!visible) return
+        found?.cancel()
         a.homeMenus.closeMenu()
         pager.animate().cancel()
         pager.translationX = 0f
@@ -2389,7 +2396,7 @@ class Drawer(private val a: MainActivity) {
         }
 
     private fun updateBarChrome(parsed: ParsedQuery? = lastParsed) {
-        val hasText = search.text.isNotEmpty()
+        val hasText = search.text.isNotBlank()
         val hasScope = pinned() || parsed?.aliasUsed != null
         val live = search.hasFocus()
         val chipName =
@@ -2448,7 +2455,7 @@ class Drawer(private val a: MainActivity) {
 
     private fun updateHistoryStrip() {
         updateClipboardStrip()
-        if (search.text.isNotEmpty() || pinned() || !search.hasFocus()) {
+        if (search.text.isNotBlank() || pinned() || !search.hasFocus()) {
             searchPanel.historyBar.visibility = View.GONE
             return
         }
@@ -2481,7 +2488,7 @@ class Drawer(private val a: MainActivity) {
             !visible ||
                 !a.store.searchConfig().clipboardSuggest ||
                 !a.looks.on("quickAnswers") ||
-                search.text.isNotEmpty() ||
+                search.text.isNotBlank() ||
                 pinned()
         ) {
             searchPanel.clipboardBar.visibility = View.GONE
@@ -2631,6 +2638,7 @@ class Drawer(private val a: MainActivity) {
                     content.layoutParams = contentLp
                 }
                 searchPanel.richScroll.visibility = View.GONE
+                searchPanel.clearSelection()
             }
             !hasApps -> {
                 content.visibility = View.GONE
@@ -2649,6 +2657,7 @@ class Drawer(private val a: MainActivity) {
                     content.layoutParams = contentLp
                 }
                 searchPanel.richScroll.visibility = View.GONE
+                searchPanel.clearSelection()
             }
             else -> {
                 val rowH =
@@ -2867,8 +2876,8 @@ class Drawer(private val a: MainActivity) {
                 val alive = a.lifetime.token()
                 if (parsed.engine == null) {
                     s.laterRich(parsed, lists.shownInSearch, iconStyle.sizePx) { shortcuts, contacts, events ->
-                        if (!alive() || (shortcuts.isEmpty() && contacts.isEmpty() && events.isEmpty()))
-                            return@laterRich
+                        if (!alive() || !visible || closing) return@laterRich
+                        if (shortcuts.isEmpty() && contacts.isEmpty() && events.isEmpty()) return@laterRich
                         val merged =
                             engineRows +
                                 commandRows +
@@ -2879,7 +2888,7 @@ class Drawer(private val a: MainActivity) {
                                 placesRows +
                                 settingRows +
                                 vulcanRows
-                        searchPanel.renderRich(answers, contacts, merged)
+                        searchPanel.renderRich(answers, contacts, merged, resetScroll = false)
                         val nowHasRich = searchPanel.hasRichContent
                         empty.visibility = if (apps.isEmpty() && !nowHasRich) View.VISIBLE else View.GONE
                         updateSearchSplit(

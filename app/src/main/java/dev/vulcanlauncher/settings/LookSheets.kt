@@ -563,15 +563,20 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
     lateinit var refreshBuiltins: () -> Unit
     lateinit var refreshPackCard: (String, String) -> Unit
     lateinit var refreshOptions: () -> Unit
+    lateinit var recomputePackPreviewsAsync: () -> Unit
 
     fun selectBuiltin(themed: Boolean) {
         val prevPkg = selectedPkg
+        val changed = themedOn != themed
         selectedPkg = ""
         themedOn = themed
         applyChoice(packChoice, "")
         if (Build.VERSION.SDK_INT >= 33) applyChoice(themedChoice, if (themed) "on" else "off")
         refreshBuiltins()
-        if (prevPkg.isNotEmpty()) {
+        if (changed && installedPacks.isNotEmpty()) {
+            previewCache.clear()
+            recomputePackPreviewsAsync()
+        } else if (prevPkg.isNotEmpty()) {
             installedPacks.firstOrNull { it.first == prevPkg }?.let { refreshPackCard(it.first, it.second) }
         }
         refreshOptions()
@@ -670,7 +675,7 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
         }
     }
 
-    fun recomputePackPreviewsAsync() {
+    recomputePackPreviewsAsync = {
         val gen = loadGen.incrementAndGet()
         loadPackPreviewsAsync(gen, samples, autogenOn, themedOn)
     }
@@ -747,9 +752,10 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
         val loadedSamples = runCatching { act.collectSampleApps(5) }.getOrDefault(emptyList())
         MAIN_HANDLER.post {
             val ui = actRef.get() ?: return@post
-            if (!ui.isDestroyed && host.isAttachedToWindow && loadGen.get() == initialGen) {
+            if (!ui.isDestroyed && host.isAttachedToWindow) {
                 samples = loadedSamples
                 refreshBuiltins()
+                if (loadGen.get() != initialGen) recomputePackPreviewsAsync()
             }
         }
         act.run { loadPackPreviewsAsync(initialGen, loadedSamples, autogenOn, themedOn) }

@@ -401,7 +401,10 @@ fun VulcanActivity.arrangeApps(
         sheet()
             .setTitle(title)
             .setView(scroll)
-            .setPositiveButton(R.string.save) { _, _ -> onSave(order) }
+            .setPositiveButton(R.string.save) { _, _ ->
+                grid.finishPendingMove()
+                onSave(order)
+            }
             .setNegativeButton(R.string.cancel, null)
             .create()
     d.setOnDismissListener { open = false }
@@ -474,7 +477,7 @@ fun VulcanActivity.saveGroups(saved: List<Group>, renamed: Pair<String, String>?
     val at = store.data.workAt()
     val newAt = workAtAfter(oldTabs, newTabs, at)
     val allAt = store.data.allAt()
-    val newAllAt = allAtAfter(oldTabs, newTabs, allAt, at)
+    val newAllAt = allAtAfter(oldTabs, newTabs, allAt, at, renamed)
     val order = store.strings("drawerOrder").toList()
     val newOrder = foldersInOrder(order, groups, renamed)
     store.edit {
@@ -1320,10 +1323,12 @@ fun SettingsActivity.foldersPage(list: LinearLayout) {
             }
             .also { swipeToDelete(it) { deleteGroup(g) } }
     }
-    val reorder =
-        Reorder(this, rows) { from, to -> saveGroups(reorderGroups(store.groups(), GroupType.FOLDER, from, to)) }
     val canDrag = rows.size > 1 && looks.drawerOrdering().sort == dev.vulcanlauncher.model.DrawerSort.MANUAL
-    if (canDrag) rows.forEach { (it as LinearLayout).addView(reorder.handle(it)) }
+    if (canDrag) {
+        val reorder =
+            Reorder(this, rows) { from, to -> saveGroups(reorderGroups(store.groups(), GroupType.FOLDER, from, to)) }
+        rows.forEach { (it as LinearLayout).addView(reorder.handle(it)) }
+    }
     // Two ways to add, side by side.
     fun add(icon: String, label: Int, onClick: () -> Unit) =
         text(getString(label), 14f, m3.primary, medium = true).apply {
@@ -1449,6 +1454,7 @@ private fun VulcanActivity.chooseApps(
             .setMessage(resources.getQuantityString(R.plurals.move_apps_message, shared.size, shared.size))
             .setPositiveButton(R.string.move_apps_move) { _, _ -> onDone(apps, withoutApps(groups, shared, name)) }
             .setNegativeButton(R.string.move_apps_keep) { _, _ -> onDone(apps, groups) }
+            .setOnCancelListener { onDone(apps, groups) }
             .show()
     }
 }

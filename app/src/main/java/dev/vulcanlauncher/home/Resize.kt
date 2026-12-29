@@ -283,6 +283,7 @@ class ResizeFrame(
                     args: android.os.Bundle?,
                 ): Boolean {
                     val step = if (cell.rows <= 1) 1 else a.sub
+                    var nl = l
                     var nr = r
                     var nb = b
                     if (cell.transposed) {
@@ -294,18 +295,25 @@ class ResizeFrame(
                             else -> return super.performAccessibilityAction(host, action, args)
                         }
                     } else {
+                        // RTL mirrors the grid's columns: the visual right edge is the grid's left one.
+                        val mirrored = cell.mirrored
                         when (action) {
-                            dev.vulcanlauncher.R.id.action_move_right -> nr = (r + step).coerceIn(l + minW, cell.cols)
-                            dev.vulcanlauncher.R.id.action_move_left -> nr = (r - step).coerceIn(l + minW, cell.cols)
+                            dev.vulcanlauncher.R.id.action_move_right ->
+                                if (mirrored) nl = (l - step).coerceIn(0, r - minW)
+                                else nr = (r + step).coerceIn(l + minW, cell.cols)
+                            dev.vulcanlauncher.R.id.action_move_left ->
+                                if (mirrored) nl = (l + step).coerceIn(0, r - minW)
+                                else nr = (r - step).coerceIn(l + minW, cell.cols)
                             dev.vulcanlauncher.R.id.action_move_down -> nb = (b + step).coerceIn(t + minH, cell.rows)
                             dev.vulcanlauncher.R.id.action_move_up -> nb = (b - step).coerceIn(t + minH, cell.rows)
                             else -> return super.performAccessibilityAction(host, action, args)
                         }
                     }
                     if (
-                        (nr != r || nb != b) &&
-                            (cell.isFree(l, t, nr - l, nb - t, widget) || a.looks.on("widgetOverlap"))
+                        (nl != l || nr != r || nb != b) &&
+                            (cell.isFree(nl, t, nr - nl, nb - t, widget) || a.looks.on("widgetOverlap"))
                     ) {
+                        l = nl
                         r = nr
                         b = nb
                         invalidate()

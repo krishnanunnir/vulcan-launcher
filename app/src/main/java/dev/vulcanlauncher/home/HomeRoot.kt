@@ -90,8 +90,9 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
     private var tapOnHome = false
     private val tapSlop = ViewConfiguration.get(a).scaledTouchSlop.toFloat()
 
-    /** The home or dock item under the point, and the point in the item's own coordinates. */
-    private fun item(x: Float, y: Float) = a.workspace.itemAt(this, x, y) ?: a.dock.itemAt(this, x, y)
+    /** The dock or home item under the point, and the point in the item's own coordinates. */
+    private fun item(x: Float, y: Float) =
+        a.dock.takeIf { a.dockBox.visibility == View.VISIBLE }?.itemAt(this, x, y) ?: a.workspace.itemAt(this, x, y)
 
     private val at = IntArray(2)
     private val origin = IntArray(2)

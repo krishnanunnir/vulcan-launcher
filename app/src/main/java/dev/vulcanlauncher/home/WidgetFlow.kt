@@ -95,6 +95,7 @@ class WidgetFlow(private val a: MainActivity) {
             buildSet {
                 for (item in a.items) addAll(item.widgetIds)
                 for (card in a.nowCards()) addAll(card.widgetIds)
+                addAll(undoWidgetIds)
                 if (searchBarWidgetId > 0) add(searchBarWidgetId)
             },
         )
@@ -934,20 +935,27 @@ class WidgetFlow(private val a: MainActivity) {
      * widget is placed without it. One given up (no answer came) frees its ID; an imported spot then waits for a tap.
      */
     fun setupEnded(h: HandOff, end: HandOffEnd) {
-        val s =
-            decode(h.payload)
-                ?: return run {
-                    runCatching { JSONObject(h.payload).getInt("id") }.getOrNull()?.let(::dropWidget)
-                    a.store.edit { data.remove(RESTORING_WIDGETS) }
-                    a.refreshWelcome()
-                }
+        val s = decode(h.payload)
+        if (s == null) {
+            runCatching { JSONObject(h.payload).getInt("id") }
+                .getOrNull()
+                ?.takeUnless(::widgetPlaced)
+                ?.let(::dropWidget)
+            a.store.edit { data.remove(RESTORING_WIDGETS) }
+            a.refreshWelcome()
+            return
+        }
         when {
-            end == HandOffEnd.EXPIRED -> cancelWidget(s)
+            end == HandOffEnd.EXPIRED -> if (!widgetPlaced(s.id)) cancelWidget(s)
             h.code == REQ_BIND -> if (end == HandOffEnd.DELIVERED) configureWidget(s) else cancelWidget(s)
             end == HandOffEnd.CANCELLED -> if (s.slot != null) skipWidget(s) else cancelWidget(s)
             else -> placeWidget(s)
         }
     }
+
+    /** Whether widget [id] is already on home, the Now page or the search bar, so its ID must not be freed. */
+    private fun widgetPlaced(id: Int) =
+        a.items.any { id in it.widgetIds } || a.nowCards().any { id in it.widgetIds } || searchBarWidgetId == id
 
     /** [s] as a hand-off's payload: it must outlive the process while Android's screen is open. */
     private fun encode(s: WidgetSetup) =
