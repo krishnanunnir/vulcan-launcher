@@ -407,19 +407,24 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
         val hello = steps[at] == "hello"
         val review = steps[at] == "review" || steps[at] == "widgets"
         val style = steps[at] == "style"
+        val compact = height <= px(640f)
         val compactStyle = style && height < px(760f)
         val frac =
             when {
+                hello && compact -> 0.24f
                 hello -> 0.47f
                 review || compactStyle -> 0.11f
+                compact -> 0.14f
                 style -> 0.18f
                 else -> 0.25f
             }
         val target = topInset + (height * frac).roundToInt()
         val scale =
             when {
+                hello && compact -> 0.55f
                 hello -> 1f
                 review || compactStyle -> 0.26f
+                compact -> 0.3f
                 style -> 0.34f
                 else -> 0.4f
             }

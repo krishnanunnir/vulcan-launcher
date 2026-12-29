@@ -204,9 +204,9 @@ internal class SearchPanel(
         for (eng in engines) {
             val active = eng.id == highlightedId
             val chipBg =
-                if (active) a.rounded(m3.onSurface, 18 * dp)
-                else if (m3.housing) a.housingFace(m3.raised, 18 * dp, m3.dark)
-                else a.rounded(m3.surfaceHighest, 18 * dp)
+                if (active) a.rounded(m3.onSurface, 24 * dp)
+                else if (m3.housing) a.housingFace(m3.raised, 24 * dp, m3.dark)
+                else a.rounded(m3.surfaceHighest, 24 * dp)
             val fg = if (active) onColor(m3.onSurface) else m3.onSurface
             val chip =
                 LinearLayout(a).apply {
@@ -319,7 +319,7 @@ internal class SearchPanel(
                     else -> "history"
                 }
             val bg =
-                if (m3.housing) a.housingFace(m3.raised, 17 * dp, m3.dark) else a.rounded(m3.surfaceHighest, 17 * dp)
+                if (m3.housing) a.housingFace(m3.raised, 24 * dp, m3.dark) else a.rounded(m3.surfaceHighest, 24 * dp)
             val chip =
                 LinearLayout(a).apply {
                     orientation = LinearLayout.HORIZONTAL
@@ -449,7 +449,7 @@ internal class SearchPanel(
                         allActions.forEachIndexed { idx, act ->
                             val primary = idx == 0
                             val pillBg =
-                                if (primary) a.rounded(m3.onSurface, 16 * dp) else a.well(16 * dp, m3.well, m3.dark)
+                                if (primary) a.rounded(m3.onSurface, 24 * dp) else a.well(24 * dp, m3.well, m3.dark)
                             val fg = if (primary) onColor(m3.onSurface) else m3.onSurface
                             val pill =
                                 LinearLayout(a).apply {

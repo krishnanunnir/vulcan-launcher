@@ -399,7 +399,7 @@ fun seedWidgetColors(seed: Int) =
 
 /**
  * AMOLED Black: always dark, the background pure black and cards a few tones above it, accents from [base] (the
- * wallpaper's colours). Dark surfaces sit at tones 6–22; shifting them down 6 puts the surface at 0, while recessed
+ * wallpaper's colours). Dark surfaces sit at tones 6–28; shifting them down 6 puts the surface at 0, while recessed
  * wells stay at tone 4 so gated controls and inset slots remain distinct from the pure-black background.
  */
 fun amoledPalette(base: Palette, neutral: (Int) -> Int = { tone(0xFF808080.toInt(), it, 0f, 0f) }) =

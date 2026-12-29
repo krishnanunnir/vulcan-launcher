@@ -184,17 +184,13 @@ fun VulcanActivity.styleDialog(d: AlertDialog, sheet: Boolean = false) {
             val btnInk = if (contrast(m3.primary, m3.surfaceHigh) >= 3) m3.primary else m3.onSurface
             setTextColor(btnInk)
             // Replace platform button background so TV/D-pad focus uses our readable stroke instead of a solid white
-            // pill; restore horizontal padding and spacing that the platform InsetDrawable previously supplied.
-            background = pressable(null, 20 * dp, btnInk)
-            setPaddingRelative((14 * dp).toInt(), (10 * dp).toInt(), (14 * dp).toInt(), (10 * dp).toInt())
+            // pill; InsetDrawable restores the uniform inter-button gap across 2-button, 3-button, TV, and stacked
+            // button bars.
+            val inset = (4 * dp).toInt()
+            background = InsetDrawable(pressable(null, 20 * dp, btnInk), inset, inset, inset, inset)
+            setPaddingRelative((18 * dp).toInt(), (14 * dp).toInt(), (18 * dp).toInt(), (14 * dp).toInt())
             minWidth = (64 * dp).toInt()
             minHeight = (48 * dp).toInt()
-            if (b == AlertDialog.BUTTON_POSITIVE) {
-                (layoutParams as? android.widget.LinearLayout.LayoutParams)?.let { lp ->
-                    lp.marginStart = (8 * dp).toInt()
-                    layoutParams = lp
-                }
-            }
             isAllCaps = false
             typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         }

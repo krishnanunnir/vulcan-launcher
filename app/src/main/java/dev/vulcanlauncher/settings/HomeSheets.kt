@@ -805,7 +805,7 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
                             note = sizeHint,
                         ) { i, valView ->
                             iconSize = iconSizeChoice.values[i].toInt()
-                            valView.text = choiceName(iconSizeChoice, i)
+                            valView.text = "\u2066${choiceName(iconSizeChoice, i)}\u2069"
                             renderPreview()
                         },
                         sheetToggle(
@@ -832,7 +832,7 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
                             enabled = labelsOn,
                         ) { i, valView ->
                             labelSize = labelSizeChoice.values[i].toInt()
-                            valView.text = choiceName(labelSizeChoice, i)
+                            valView.text = "\u2066${choiceName(labelSizeChoice, i)}\u2069"
                             renderPreview()
                         },
                         sheetToggle(
@@ -2709,11 +2709,15 @@ fun SettingsActivity.dockIconsLayoutRow(): View {
                 append("\u2069")
                 if (curPages > 1) {
                     append(" · ")
+                    append("\u2068")
                     append(resources.getQuantityString(R.plurals.review_pages, curPages, curPages))
+                    append("\u2069")
                 }
                 if (curPadX != 0 || curPadY != 0) {
                     append(" · ")
+                    append("\u2066")
                     append(getString(R.string.padding_value, curPadX, curPadY))
+                    append("\u2069")
                 }
                 if (curLabels) {
                     append(" · ")

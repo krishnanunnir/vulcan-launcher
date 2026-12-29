@@ -84,6 +84,7 @@ fun MainActivity.showOverview(enter: Boolean = true, pop: Int = -1) {
     val remove =
         text(getString(R.string.page_remove), 14f, medium = true).apply {
             gravity = Gravity.CENTER
+            minHeight = (48 * dp).toInt()
             val p = (16 * dp).toInt()
             setPadding(p, 0, p, 0)
             compoundDrawablePadding = p / 2

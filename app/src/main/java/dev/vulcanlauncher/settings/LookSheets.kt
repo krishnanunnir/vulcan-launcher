@@ -1612,9 +1612,10 @@ private fun SettingsActivity.showNightModeSheet() {
             }
         root.addView(sheetPreviewStage(stageContent, wallpaper = false))
 
-        // 5-column mode card row, wrapping to 3+2 at large font scales so "System" / "Schedule" never split mid-word.
-        val largeFont = resources.configuration.fontScale > 1.35f
-        val cols = if (largeFont) 3 else NIGHT_MODES.size
+        // 5-column mode card row, wrapping to 3+2 at large font scales or narrow cover widths so "System" / "Schedule"
+        // never split mid-word.
+        val wrapGrid = resources.configuration.fontScale > 1.35f || resources.configuration.screenWidthDp < 360
+        val cols = if (wrapGrid) 3 else NIGHT_MODES.size
         val modeGrid =
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL

@@ -174,8 +174,11 @@ fun SettingsActivity.searchEnginesPage(list: LinearLayout) {
             if (isWeb) null
             else
                 Toggle(this, on).let { t ->
+                    t.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    val hPad = (4 * dp).roundToInt()
                     android.widget.FrameLayout(this).apply {
                         minimumHeight = (48 * dp).roundToInt()
+                        setPadding(hPad, 0, hPad, 0)
                         contentDescription = eng.name
                         isFocusable = true
                         background = pressable(null, 24 * dp)

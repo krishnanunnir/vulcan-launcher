@@ -949,6 +949,10 @@ private fun VulcanActivity.colorSheet(
                 contentDescription = hex(sc)
                 setOnClickListener { onTap() }
             }
+    fun swatchCell(v: View) =
+        android.widget.FrameLayout(this).apply {
+            addView(v, android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        }
     fun cell() =
         LinearLayout.LayoutParams(0, -2, 1f).apply {
             setMargins((2 * dp).toInt(), (2 * dp).toInt(), (2 * dp).toInt(), (2 * dp).toInt())
@@ -970,7 +974,7 @@ private fun VulcanActivity.colorSheet(
                             update((f[3] and 0xFFFFFF) or (alpha shl 24), false)
                         }
                     familyDots += dot
-                    addView(dot, cell())
+                    addView(swatchCell(dot), cell())
                 }
             },
             LinearLayout.LayoutParams(-1, -2),
@@ -982,7 +986,7 @@ private fun VulcanActivity.colorSheet(
             setMargins((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt())
         },
     )
-    grid.addView(shadeRow)
+    grid.addView(shadeRow, LinearLayout.LayoutParams(-1, -2))
     updateFamilyRings = {
         val showRing = !follow && !extra
         familyDots.forEachIndexed { i, v ->
@@ -1006,7 +1010,7 @@ private fun VulcanActivity.colorSheet(
                     update((sc and 0xFFFFFF) or (alpha shl 24), false)
                 }
             rings += v to sc
-            shadeRow.addView(v, cell())
+            shadeRow.addView(swatchCell(v), cell())
         }
     }
     showFamily(family)
@@ -1037,7 +1041,7 @@ private fun VulcanActivity.colorSheet(
         fun step(sign: Int, label: Int) =
             text(if (sign < 0) "−" else "+", 22f).apply {
                 gravity = Gravity.CENTER
-                background = pressable(null, 20 * dp)
+                background = pressable(null, 24 * dp)
                 contentDescription = getString(label, getString(s.name))
                 setOnClickListener {
                     s.set((s.get() + sign).coerceIn(0, s.limit))
