@@ -930,6 +930,14 @@ val LOOKS =
             listOf("small", "medium", "large"),
             listOf(R.string.badgeSize_small, R.string.badgeSize_medium, R.string.badgeSize_large),
         ),
+        Choice(
+            BADGES,
+            "badgeInset",
+            R.string.set_badgeInset,
+            "0",
+            listOf("0", "1", "2", "3", "4"),
+            shown = listOf("0 dp", "1 dp", "2 dp", "3 dp", "4 dp"),
+        ),
         // "match": each badge in its own app icon's main colour.
         Choice(
             BADGES,
@@ -1124,7 +1132,7 @@ val FOCUS_TARGET: Map<String, String> =
 
 /** Rows that fold away while their master setting is off: search lands on the master row instead. */
 val FOCUS_FALLBACK: Map<String, String> =
-    listOf("badgePos", "badgeShape", "badgeSize", "badgeColor").associateWith { "badges" }
+    listOf("badgePos", "badgeShape", "badgeSize", "badgeInset", "badgeColor").associateWith { "badges" }
 
 /**
  * Defaults before 0.16, for settings whose default changed then. "glance" on becomes a clock item

@@ -115,4 +115,17 @@ class BadgeCountTest {
         assertNull(dev.vulcanlauncher.home.badgeBitmapSize(64, 64))
         assertEquals(96 to 48, dev.vulcanlauncher.home.badgeBitmapSize(1024, 512))
     }
+
+    @Test
+    fun pickPreviewAppKeyPrefersSystemAppsAndWrapsSeed() {
+        val sys = listOf("com.android.settings", "com.android.camera", "com.android.phone")
+        val all = sys + listOf("org.example.app")
+        assertEquals("com.android.settings", dev.vulcanlauncher.settings.pickPreviewAppKey(sys, all, 0))
+        assertEquals("com.android.camera", dev.vulcanlauncher.settings.pickPreviewAppKey(sys, all, 1))
+        assertEquals("com.android.phone", dev.vulcanlauncher.settings.pickPreviewAppKey(sys, all, -1))
+        assertEquals("com.android.camera", dev.vulcanlauncher.settings.pickPreviewAppKey(sys, all, 4))
+        // Falls back to all apps when no system apps exist; null when both are empty.
+        assertEquals("org.example.app", dev.vulcanlauncher.settings.pickPreviewAppKey(emptyList(), listOf("org.example.app"), 0))
+        assertNull(dev.vulcanlauncher.settings.pickPreviewAppKey(emptyList(), emptyList(), 0))
+    }
 }

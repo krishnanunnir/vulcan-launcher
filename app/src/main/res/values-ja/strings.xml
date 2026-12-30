@@ -243,6 +243,7 @@
     <string name="badgePos_bottomleft">左下</string>
     <string name="badgePos_bottomright">右下</string>
     <string name="set_badgeSize">サイズ</string>
+    <string name="set_badgeInset">内側の余白</string>
     <string name="badgeSize_small">小</string>
     <string name="badgeSize_medium">中</string>
     <string name="badgeSize_large">大</string>

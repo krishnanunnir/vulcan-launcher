@@ -1580,14 +1580,21 @@ class Drawer(private val a: MainActivity) {
                         val end = targetInsets ?: return@attachImeBottomAnimation
                         val endTop = end.top + if (housing) (sheetGap + gripArea).toInt() else 0
                         keyboard = end.keyboard
-                        root.setPadding(end.left, endTop, end.right, end.bottom)
+                        if (
+                            root.paddingLeft != end.left ||
+                                root.paddingTop != endTop ||
+                                root.paddingRight != end.right ||
+                                root.paddingBottom != end.bottom
+                        ) {
+                            root.setPadding(end.left, endTop, end.right, end.bottom)
+                        }
                     }
                 },
             ) { bottom ->
                 // Keep `keyboard` in lockstep with animated bottom padding so DrawerCells keeps the resting row
                 // height throughout IME open/close animations instead of compressing and expanding each frame.
-                keyboard = (bottom - restBottom).coerceAtLeast(0)
                 if (root.paddingBottom != bottom) {
+                    keyboard = (bottom - restBottom).coerceAtLeast(0)
                     root.setPadding(root.paddingLeft, root.paddingTop, root.paddingRight, bottom)
                 }
             }
@@ -1595,10 +1602,19 @@ class Drawer(private val a: MainActivity) {
         // On API 30+, onApplyWindowInsets reports the *final* IME height before the animation runs; keep the active
         // padding and `keyboard` until onProgress/onEnd advance them so rows never jump or squash during slide-down.
         if (imeAnimCount > 0) {
-            root.setPadding(s.left, topPad, s.right, root.paddingBottom)
+            if (root.paddingLeft != s.left || root.paddingTop != topPad || root.paddingRight != s.right) {
+                root.setPadding(s.left, topPad, s.right, root.paddingBottom)
+            }
         } else {
             keyboard = s.keyboard
-            root.setPadding(s.left, topPad, s.right, s.bottom)
+            if (
+                root.paddingLeft != s.left ||
+                    root.paddingTop != topPad ||
+                    root.paddingRight != s.right ||
+                    root.paddingBottom != s.bottom
+            ) {
+                root.setPadding(s.left, topPad, s.right, s.bottom)
+            }
         }
     }
 

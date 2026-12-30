@@ -242,6 +242,7 @@
     <string name="badgePos_bottomleft">Linksonder</string>
     <string name="badgePos_bottomright">Rechtsonder</string>
     <string name="set_badgeSize">Maat</string>
+    <string name="set_badgeInset">Inspringing</string>
     <string name="badgeSize_small">Klein</string>
     <string name="badgeSize_medium">Gemiddeld</string>
     <string name="badgeSize_large">Groot</string>

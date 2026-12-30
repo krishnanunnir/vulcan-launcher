@@ -299,6 +299,7 @@
             "badgePos",
             "badgeShape",
             "badgeSize",
+            "badgeInset",
             "badgeColor"
           ],
           "title": ""
@@ -3895,6 +3896,18 @@
             "small",
             "medium",
             "large"
+          ]
+        },
+        "badgeInset": {
+          "default": "0",
+          "description": "Notification badges. Inward offset in dp from the icon corner.",
+          "title": "Inward offset",
+          "enum": [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4"
           ]
         },
         "searchBar": {

@@ -242,6 +242,7 @@
     <string name="badgePos_bottomleft">En bas à gauche</string>
     <string name="badgePos_bottomright">En bas à droite</string>
     <string name="set_badgeSize">Taille</string>
+    <string name="set_badgeInset">Décalage intérieur</string>
     <string name="badgeSize_small">Petite</string>
     <string name="badgeSize_medium">Moyenne</string>
     <string name="badgeSize_large">Grande</string>

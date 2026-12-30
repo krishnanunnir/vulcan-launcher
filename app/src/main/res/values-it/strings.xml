@@ -187,6 +187,7 @@
     <string name="badgePos_bottomleft">In basso a sinistra</string>
     <string name="badgePos_bottomright">In basso a destra</string>
     <string name="set_badgeSize">Dimensione</string>
+    <string name="set_badgeInset">Rientro interno</string>
     <string name="badgeSize_small">Piccola</string>
     <string name="badgeSize_medium">Media</string>
     <string name="badgeSize_large">Grande</string>

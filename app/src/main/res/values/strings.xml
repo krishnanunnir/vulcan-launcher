@@ -245,6 +245,7 @@
     <string name="badgePos_bottomleft">Bottom left</string>
     <string name="badgePos_bottomright">Bottom right</string>
     <string name="set_badgeSize">Size</string>
+    <string name="set_badgeInset">Inward offset</string>
     <string name="badgeSize_small">Small</string>
     <string name="badgeSize_medium">Medium</string>
     <string name="badgeSize_large">Large</string>

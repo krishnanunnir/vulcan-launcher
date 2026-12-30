@@ -347,6 +347,7 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="set_badgeColor">Farbe</string>
     <string name="set_badgePos">Position</string>
     <string name="set_badgeSize">Größe</string>
+    <string name="set_badgeInset">Einzug nach innen</string>
     <string name="set_badges">Badge-Stil</string>
     <string name="set_blur">Startbildschirm hinter Panels weichzeichnen</string>
     <string name="set_blur_info">Benötigt Android 12+</string>

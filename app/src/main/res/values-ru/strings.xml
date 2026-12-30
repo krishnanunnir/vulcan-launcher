@@ -347,6 +347,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="set_badgeColor">Цвет</string>
     <string name="set_badgePos">Положение</string>
     <string name="set_badgeSize">Размер</string>
+    <string name="set_badgeInset">Смещение внутрь</string>
     <string name="set_badges">Стиль значков уведомлений</string>
     <string name="set_blur">Размытие главного экрана за панелями</string>
     <string name="set_blur_info">Нужен Android 12+</string>

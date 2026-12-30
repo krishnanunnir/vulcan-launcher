@@ -238,6 +238,7 @@
     <string name="badgePos_bottomleft">Abajo a la izquierda</string>
     <string name="badgePos_bottomright">Abajo a la derecha</string>
     <string name="set_badgeSize">Tamaño</string>
+    <string name="set_badgeInset">Margen interior</string>
     <string name="badgeSize_small">Pequeño</string>
     <string name="badgeSize_medium">Mediano</string>
     <string name="badgeSize_large">Grande</string>

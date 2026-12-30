@@ -243,6 +243,7 @@
     <string name="badgePos_bottomleft">Inferior esquerdo</string>
     <string name="badgePos_bottomright">Inferior direito</string>
     <string name="set_badgeSize">Tamanho</string>
+    <string name="set_badgeInset">Recuo interno</string>
     <string name="badgeSize_small">Pequeno</string>
     <string name="badgeSize_medium">Médio</string>
     <string name="badgeSize_large">Grande</string>

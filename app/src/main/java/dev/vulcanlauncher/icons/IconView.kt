@@ -19,6 +19,7 @@ import dev.vulcanlauncher.R
 import dev.vulcanlauncher.home.CellLayout
 import dev.vulcanlauncher.model.BadgeMode
 import dev.vulcanlauncher.model.badgeKeyProfile
+import dev.vulcanlauncher.ui.blend
 import dev.vulcanlauncher.ui.onColor
 import dev.vulcanlauncher.ui.pressable
 
@@ -42,7 +43,10 @@ class IconStyle(
         }
 }
 
-/** Badge settings: style "off" / "dots" / "numeric" / "dynamic". [fromIcon]: each badge in its icon's [mainColor]. */
+/**
+ * Badge settings: style "off" / "dots" / "numeric" / "dynamic". [fromIcon]: each badge in its icon's [mainColor].
+ * [insetDp]: inward shift (dp) from the corner overhang for dots and numeric badges.
+ */
 class BadgeStyle(
     val style: BadgeMode,
     val pos: String,
@@ -50,7 +54,34 @@ class BadgeStyle(
     val color: Int,
     val shape: String = "circle",
     val fromIcon: Boolean = false,
-)
+    val insetDp: Float = 0f,
+) {
+    /** Pre-lightened fixed badge colour and contrast ink (computed once, reused across every icon when !fromIcon). */
+    val lightColor: Int by lazy(LazyThreadSafetyMode.NONE) { lightenBadgeColor(color) }
+    val lightInk: Int by lazy(LazyThreadSafetyMode.NONE) { onColor(lightColor) }
+}
+
+/** Fraction to blend DOTS and NUMERIC badges' resolved colour toward white (brighter shade). */
+const val BADGE_LIGHTEN = 0.30f
+
+/** Returns [color] lightened toward white by [factor] while preserving its alpha channel. */
+fun lightenBadgeColor(color: Int, factor: Float = BADGE_LIGHTEN): Int {
+    val rgb = blend(color, 0xFFFFFFFF.toInt(), factor.coerceIn(0f, 1f))
+    return (color and 0xFF000000.toInt()) or (rgb and 0x00FFFFFF)
+}
+
+/** Badge center coordinate along one axis, shifted inward by [inset] px from the corner overhang. */
+fun badgeAxisCenter(
+    edge: Float,
+    half: Float,
+    over: Float,
+    room: Float,
+    inset: Float,
+    atEnd: Boolean,
+): Float {
+    val shift = minOf(over, room) - inset
+    return if (atEnd) edge - half + shift else edge + half - shift
+}
 
 /**
  * The colour an icon reads as, from its ARGB [pixels]: the most common hue among its colourful pixels, or the average
@@ -295,8 +326,13 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
         }
 
     private val badgeOutline = badgeOutline(badgeStyle.shape, badgeStyle.pos)
+    private val badgeInsetPx = badgeStyle.insetDp * resources.displayMetrics.density
     private val badgeRect = android.graphics.Rect()
     private var badgePath: android.graphics.Path? = null // rebuilt only when the badge moves or resizes
+    private var hasCachedBadgeColor = false
+    private var cachedRawBadgeColor = 0
+    private var cachedLightBadgeColor = 0
+    private var cachedBadgeInk = 0
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { color = 0x66000000 }
     private val shadowDst = android.graphics.RectF()
@@ -365,13 +401,23 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
         // In the first or last column a 64 dp icon is 4 dp from the screen edge, which cut the badge off: it moves in
         // to fit.
         val over = r * 0.55f
+        val insetPx = if (showsDyn) 0f else badgeInsetPx
         val cx =
-            if (badgeStyle.pos.endsWith("Right")) l + s - halfW + minOf(over, width - l - s + roomRight.toFloat())
-            else l + halfW - minOf(over, l + roomLeft.toFloat())
+            if (badgeStyle.pos.endsWith("Right"))
+                badgeAxisCenter(
+                    (l + s).toFloat(),
+                    halfW,
+                    over,
+                    (width - l - s + roomRight).toFloat(),
+                    insetPx,
+                    atEnd = true,
+                )
+            else badgeAxisCenter(l.toFloat(), halfW, over, (l + roomLeft).toFloat(), insetPx, atEnd = false)
         // Vertically only as far as its own view's blank space, or it covers the label of the row above (or its own).
         val cy =
-            if (badgeStyle.pos.startsWith("top")) t + r - minOf(r * 0.55f, roomUp.toFloat())
-            else t + s - r + minOf(r * 0.55f, roomDown.toFloat())
+            if (badgeStyle.pos.startsWith("top"))
+                badgeAxisCenter(t.toFloat(), r, over, roomUp.toFloat(), insetPx, atEnd = false)
+            else badgeAxisCenter((t + s).toFloat(), r, over, roomDown.toFloat(), insetPx, atEnd = true)
         val l2 = (cx - halfW).toInt()
         val t2 = (cy - r).toInt()
         val r2 = (cx + halfW).toInt()
@@ -400,18 +446,30 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
             canvas.restore()
             return
         }
-        val fill =
-            if (
-                badgeStyle.fromIcon &&
-                    icon !is ShapePlaceholderDrawable &&
-                    (icon as? dev.vulcanlauncher.home.FolderIcon)?.hasPlaceholders != true
-            )
-                iconColorAsync(badgeStyle.color)
-            else badgeStyle.color
+        val useIconColor =
+            badgeStyle.fromIcon &&
+                icon !is ShapePlaceholderDrawable &&
+                (icon as? dev.vulcanlauncher.home.FolderIcon)?.hasPlaceholders != true
+        val fill: Int
+        val ink: Int
+        if (useIconColor) {
+            val raw = iconColorAsync(badgeStyle.color)
+            if (!hasCachedBadgeColor || raw != cachedRawBadgeColor) {
+                hasCachedBadgeColor = true
+                cachedRawBadgeColor = raw
+                cachedLightBadgeColor = lightenBadgeColor(raw)
+                cachedBadgeInk = onColor(cachedLightBadgeColor)
+            }
+            fill = cachedLightBadgeColor
+            ink = cachedBadgeInk
+        } else {
+            fill = badgeStyle.lightColor
+            ink = badgeStyle.lightInk
+        }
         paint.color = fill
         canvas.drawPath(path, paint)
         if (text != null) {
-            paint.color = onColor(fill) // readable on a bright badge (#82), by the same contrast rule as the rest
+            paint.color = ink // readable on a bright badge (#82), by the same contrast rule as the rest
             paint.textAlign = Paint.Align.CENTER
             paint.textSize = r * 1.2f
             paint.typeface = Typeface.DEFAULT_BOLD

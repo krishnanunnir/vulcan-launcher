@@ -242,6 +242,7 @@
     <string name="badgePos_bottomleft">Dolny lewy róg</string>
     <string name="badgePos_bottomright">Dolny prawy róg</string>
     <string name="set_badgeSize">Rozmiar</string>
+    <string name="set_badgeInset">Wcięcie do wewnątrz</string>
     <string name="badgeSize_small">Mały</string>
     <string name="badgeSize_medium">Średni</string>
     <string name="badgeSize_large">Duży</string>
