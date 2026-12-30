@@ -164,7 +164,7 @@
     <string name="set_searchSettings">Configurações do Android</string>
     <string name="set_searchSettings_info">Como Wi-Fi ou Bateria</string>
     <string name="set_quickAnswers">Respostas rápidas</string>
-    <string name="set_quickAnswers_info">Somas, unidades, temporizadores, alarmes, números de telefone e links</string>
+    <string name="set_quickAnswers_info">Calculadora, unidades, datas, relógio mundial, cores, cronômetros, alarmes, números de telefone e links</string>
     <string name="set_calendarSearch">Pesquisar agenda</string>
     <string name="set_calendarSearch_info">Próximos eventos. Solicita permissão de calendário</string>
     <string name="set_hiddenSearch">Incluir aplicativos ocultos</string>
@@ -199,7 +199,7 @@
     <string name="set_legacyIcons">Ícones do Android 7.1</string>
     <string name="set_legacyIcons_info">Usa o ícone quadrado ou redondo mais antigo de um app quando ele tiver um</string>
     <string name="set_workBadge">Selo do perfil de trabalho</string>
-    <string name="set_workBadge_info">Mostrar a pasta nos ícones dos apps do perfil de trabalho</string>
+    <string name="set_workBadge_info">Mostrar o emblema de maleta nos ícones de aplicativos do perfil de trabalho</string>
     <string name="set_wiggle">Balançar ícones ao arrastar e soltar</string>
     <string name="wiggle_off_info">Os ícones ficam parados</string>
     <string name="wiggle_held">Ícone pressionado</string>
@@ -869,7 +869,7 @@
     <string name="custom_colors_day_night">%1$d dia · %2$d noite</string>
     <string name="set_indicatorColor">Cor do indicador</string>
     <string name="indicatorColor_labels">Igual aos rótulos</string>
-    <string name="night_surface_hint">Para manter a gaveta ou a página Agora clara à noite, defina uma cor noturna em Cores personalizadas.</string>
+    <string name="night_surface_hint">Para manter a gaveta ou a Página Now clara à noite, defina uma cor noturna em Cores personalizadas.</string>
     <string name="set_drawerSearch">Barra de pesquisa</string>
     <string name="drawerSearch_style">Segue o estilo da gaveta</string>
     <string name="labelSize_home">Igual à tela inicial</string>
@@ -1220,7 +1220,7 @@
     <string name="status_bar_shown_dark">Exibida · Ícones escuros</string>
     <string name="status_bar_no_clock">Sem relógio</string>
     <string name="status_bar_no_clock_page">Não há relógio na página padrão</string>
-    <string name="status_bar_shown_auto">Exibido · Ícones automáticos</string>
+    <string name="status_bar_shown_auto">Mostrado · Ícones automáticos</string>
     <string name="status_bar_solid_auto">Sólido · Ícones automáticos</string>
     <string name="status_bar_solid_light">Sólido · Ícones claros</string>
     <string name="status_bar_solid_dark">Sólido · Ícones escuros</string>
@@ -1421,8 +1421,8 @@
     <string name="fillFromBottom_off_info">A barra de abas e os primeiros apps ficam no topo da gaveta</string>
     <string name="fillFromBottom_controls_info">A barra de abas desce para baixo do polegar; os apps ainda começam no topo</string>
     <string name="fillFromBottom_on_info">A barra de abas e os apps ficam embaixo, sob o polegar; os apps preenchem para cima</string>
-    <string name="glanceStyle_now_clock">Agora relógio grande</string>
-    <string name="glanceStyle_now_date">Agora data</string>
+    <string name="glanceStyle_now_clock">Relógio grande agora</string>
+    <string name="glanceStyle_now_date">Data agora</string>
 
     <!-- Default dock page (#203) & Action URIs (#165, #149) -->
     <string name="set_defaultDockPage">Página padrão da dock</string>
@@ -1436,7 +1436,7 @@
 
     <!-- Custom Intent URI actions (#295) -->
     <string name="intent_uri_item">URI de intent personalizado…</string>
-    <string name="intent_uri_info">Para uma app sem ícone próprio: cola o URI de intent</string>
+    <string name="intent_uri_info">Para um app sem ícone próprio: cola o URI de intent</string>
     <string name="intent_uri_hint">intent://…#Intent;…;end</string>
     <string name="intent_uri_invalid">Insira um URI de intenção válido, como intent:#Intent;component=com.example/.Main;end</string>
     <string name="action_open_intent">Abrir %1$s</string>
@@ -1456,12 +1456,12 @@
     <string name="dockAfterLaunch_stay">Manter como está</string>
     <string name="dockAfterLaunch_first">Primeira página</string>
     <string name="dockAfterLaunch_close">Fechar dock</string>
-    <string name="dockAfterLaunch_stay_info">A dock continua na página em que você saiu, visível ou oculto como estava</string>
+    <string name="dockAfterLaunch_stay_info">A dock continua na página em que você saiu, visível ou oculta como estava</string>
     <string name="dockAfterLaunch_first_info">Ao voltar à tela inicial, a dock volta para a página padrão</string>
     <string name="dockAfterLaunch_close_info">A dock se oculta assim que um aplicativo abre; o gesto Alternar dock exibe novamente</string>
     <string name="dockAfterLaunch_first_one_page">A primeira página precisa de uma dock com mais de uma página</string>
     <string name="dockAfterLaunch_needs_toggle">Fechar dock exige um gesto configurado para Alternar dock, senão o dock ficaria oculto</string>
-    <string name="dock_infinite_single_page">Adicione uma segunda página de encaixe para envolver a área</string>
+    <string name="dock_infinite_single_page">Adicionar uma segunda página da dock para rolagem contínua</string>
     <string name="tab_bar_equal">Igual</string>
     <string name="tab_bar_underline">Sublinhado</string>
     <string name="tab_bar_off">Oculta</string>
@@ -1536,7 +1536,6 @@
     <string name="search_history_cleared">Histórico de pesquisa limpo</string>
     <plurals name="search_history_count">
         <item quantity="one">%d pesquisa</item>
-        <item quantity="many">%d pesquisas</item>
         <item quantity="other">%d pesquisas</item>
     </plurals>
     <string name="sec_search_engines_more">Mais buscadores</string>
