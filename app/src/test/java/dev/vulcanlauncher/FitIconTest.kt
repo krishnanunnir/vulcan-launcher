@@ -1,9 +1,9 @@
 package dev.vulcanlauncher
 
 import dev.vulcanlauncher.home.scaleSpan
-import dev.vulcanlauncher.icons.fitIcon
 import dev.vulcanlauncher.icons.BADGE_LIGHTEN
 import dev.vulcanlauncher.icons.badgeAxisCenter
+import dev.vulcanlauncher.icons.fitIcon
 import dev.vulcanlauncher.icons.lightenBadgeColor
 import dev.vulcanlauncher.icons.mainColor
 import dev.vulcanlauncher.icons.sampleSize
