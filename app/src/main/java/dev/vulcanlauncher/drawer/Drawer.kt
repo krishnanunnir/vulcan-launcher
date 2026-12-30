@@ -62,6 +62,7 @@ import dev.vulcanlauncher.model.SORT_NAMES
 import dev.vulcanlauncher.model.SearchConfig
 import dev.vulcanlauncher.model.SearchEngineDef
 import dev.vulcanlauncher.model.SearchScope
+import dev.vulcanlauncher.model.SearchRanker
 import dev.vulcanlauncher.model.Section
 import dev.vulcanlauncher.model.SortKey
 import dev.vulcanlauncher.model.Surface
@@ -2821,10 +2822,14 @@ class Drawer(private val a: MainActivity) {
                     if (wantApps && sq.isNotEmpty()) {
                         searchOrderRanked(
                                 lists.searchable,
-                                { it.form },
-                                { lists.nicknamesByApp[it.key].orEmpty() },
-                                { lists.launchCount(it.key) },
-                                { lists.recencyRank(it.key) },
+                                SearchRanker(
+                                    normalizedLabel = { it.form },
+                                    nicknames = { lists.nicknamesByApp[it.key].orEmpty() },
+                                    launches = { lists.launchCount(it.key) },
+                                    recencyRank = { lists.recencyRank(it.key) },
+                                    camelForm = { it.camel },
+                                    pkgForm = { it.pkgForm },
+                                ),
                                 sq,
                                 boostUsage = config.usageRanking,
                             )

@@ -90,45 +90,228 @@ private fun trimWhitespace(sb: StringBuilder): String {
 
 private fun isSpace(c: Char) = c == ' ' || c in '\t'..'\r' || c.isWhitespace()
 
+private const val SCORE_PREFIX = 5
+private const val SCORE_WORD_PREFIX = 4
+private const val SCORE_SUBSTRING = 3
+private const val SCORE_ACRONYM = 2
+private const val SCORE_FUZZY = 1
+private const val MIN_ACRONYM_LEN = 2
+private const val MIN_PKG_QUERY_LEN = 3
+private const val MIN_FUZZY_LEN = 4
+private const val TWO_EDIT_FUZZY_LEN = 7
+private const val MAX_FUZZY_EDITS_SHORT = 1
+private const val MAX_FUZZY_EDITS_LONG = 2
+private const val MAX_SEARCH_WORDS = 16
+private const val MAX_TOKEN_SEARCH_STEPS = 256
+
+private enum class CharKind {
+    OTHER,
+    LOWER,
+    UPPER,
+    DIGIT,
+}
+
+private fun charKind(cp: Int): CharKind =
+    when {
+        !Character.isLetterOrDigit(cp) -> CharKind.OTHER
+        Character.isLowerCase(cp) -> CharKind.LOWER
+        Character.isUpperCase(cp) -> CharKind.UPPER
+        else -> CharKind.DIGIT
+    }
+
+private fun isCamelBoundary(prev: CharKind, label: String, nextIdx: Int): Boolean {
+    if (prev == CharKind.LOWER || prev == CharKind.DIGIT) return true
+    return prev == CharKind.UPPER &&
+        nextIdx < label.length &&
+        Character.isLowerCase(Character.codePointAt(label, nextIdx))
+}
+
+/**
+ * Lowercase initials of [label] capturing CamelCase boundaries ("YouTube" → "yt", "YouTube Music" → "ytm", "GitHub" →
+ * "gh", "PDFReader" → "pr"). Returns empty when the label has no internal CamelCase transition (plain multi-word names
+ * like "Google Maps" are already handled by [matchWordAcronym]) or fewer than two characters.
+ */
+internal fun camelAcronym(label: String): String {
+    val len = label.length
+    if (len < MIN_ACRONYM_LEN) return ""
+    val sb = StringBuilder(8)
+    var hasInternal = false
+    var prev = CharKind.OTHER
+    var i = 0
+    while (i < len) {
+        val cp = Character.codePointAt(label, i)
+        val nextIdx = i + Character.charCount(cp)
+        val kind = charKind(cp)
+        when {
+            kind == CharKind.OTHER -> Unit
+            prev == CharKind.OTHER -> sb.appendCodePoint(Character.toLowerCase(cp))
+            kind == CharKind.UPPER && isCamelBoundary(prev, label, nextIdx) -> {
+                sb.appendCodePoint(Character.toLowerCase(cp))
+                hasInternal = true
+            }
+        }
+        prev = kind
+        i = nextIdx
+    }
+    return if (hasInternal && sb.length >= MIN_ACRONYM_LEN) sb.toString() else ""
+}
+
+private val PKG_BOILERPLATE =
+    hashSetOf("com", "org", "net", "io", "app", "android", "www", "co", "me", "dev", "uk", "de", "fr", "in")
+
+private fun isPkgSeparator(c: Char) = c == '.' || c == '_'
+
+/**
+ * Searchable tokens from an Android package name, stripping common boilerplate segments so queries like "com" or
+ * "android" produce no false positives ("com.google.android.gm" → "google gm", "org.fossify.phone" → "fossify phone").
+ */
+internal fun packageSearchForm(pkg: String): String {
+    val len = pkg.length
+    if (len == 0) return ""
+    val sb = StringBuilder(len)
+    var i = 0
+    while (i < len) {
+        while (i < len && isPkgSeparator(pkg[i])) i++
+        val start = i
+        while (i < len && !isPkgSeparator(pkg[i])) i++
+        if (i > start) {
+            val seg = pkg.substring(start, i).lowercase(Locale.ROOT)
+            if (seg !in PKG_BOILERPLATE) {
+                if (sb.isNotEmpty()) sb.append(' ')
+                sb.append(seg)
+            }
+        }
+    }
+    return sb.toString()
+}
+
+private fun collectWordSpans(text: String, starts: IntArray, ends: IntArray): Int {
+    val len = text.length
+    val cap = minOf(starts.size, ends.size)
+    var words = 0
+    var i = 0
+    while (i < len && words < cap) {
+        while (i < len && isSpace(text[i])) i++
+        if (i >= len) break
+        val st = i
+        while (i < len && !isSpace(text[i])) i++
+        starts[words] = st
+        ends[words] = i
+        words++
+    }
+    return words
+}
+
+private fun matchWordPrefix(text: String, q: String): Boolean {
+    val tLen = text.length
+    val qLen = q.length
+    if (tLen == 0 || qLen == 0) return false
+    var i = 0
+    while (i < tLen) {
+        while (i < tLen && isSpace(text[i])) i++
+        if (i >= tLen) break
+        if (i + qLen <= tLen && text.regionMatches(i, q, 0, qLen)) return true
+        while (i < tLen && !isSpace(text[i])) i++
+    }
+    return false
+}
+
 /**
  * How well pre-normalized [l] ([searchForm] of a label) matches pre-normalized query [s] ([searchForm] of a query).
  * Callers scanning many labels against one query avoid re-normalizing the query (and cached labels) per item.
  */
-internal fun matchNormalized(l: String, s: String, sHasSpace: Boolean = s.any(::isSpace)): Int =
-    QueryMatcher(s, sHasSpace).score(l)
+internal fun matchNormalized(
+    l: String,
+    s: String,
+    sHasSpace: Boolean = s.any(::isSpace),
+    camel: String = "",
+): Int = QueryMatcher(s, sHasSpace).score(l, camel)
 
-// One scan owns its scratch rows. Allocate them only when a word is long enough for fuzzy matching.
-private class QueryMatcher(private val s: String, private val sHasSpace: Boolean = s.any(::isSpace)) {
+// One scan owns its scratch rows and tokenized query. Allocate them only when needed.
+private class QueryMatcher(private val s: String, val hasSpace: Boolean = s.any(::isSpace)) {
     private var rows: Array<IntArray>? = null
+    private var queryTokens: Array<String>? = null
 
-    fun score(l: String): Int {
-        val sLen = s.length
-        if (sLen == 0 || l.isEmpty()) return 0
-        if (l.startsWith(s)) return 5
-        val lLen = l.length
-        // Word prefix match: a single word contains no spaces, so multi-word queries cannot match a word prefix.
-        if (!sHasSpace) {
-            var i = 0
-            while (i < lLen) {
-                while (i < lLen && isSpace(l[i])) i++
-                if (i >= lLen) break
-                if (i + sLen <= lLen && l.regionMatches(i, s, 0, sLen)) return 4
-                while (i < lLen && !isSpace(l[i])) i++
-            }
-        }
-        if (l.contains(s)) return 3
-        if (sLen >= 2 && !sHasSpace && matchWordAcronym(l, s)) return 2
-        if (sLen >= 4) {
-            val max = if (sLen >= 7) 2 else 1
-            var i = 0
-            while (i < lLen) {
-                while (i < lLen && isSpace(l[i])) i++
-                val start = i
-                while (i < lLen && !isSpace(l[i])) i++
-                if (i > start && nearPrefixRange(l, start, i, max)) return 1
-            }
-        }
+    fun score(l: String, camel: String = ""): Int {
+        if (s.isEmpty() || l.isEmpty()) return 0
+        if (l.startsWith(s)) return SCORE_PREFIX
+        if (!hasSpace && matchWordPrefix(l, s)) return SCORE_WORD_PREFIX
+        if (l.contains(s)) return SCORE_SUBSTRING
+        if (matchesAcronym(l, camel)) return SCORE_ACRONYM
+        if (hasSpace && matchAllTokens(l)) return SCORE_ACRONYM
+        if (matchesNearPrefix(l)) return SCORE_FUZZY
         return 0
+    }
+
+    private fun matchesAcronym(l: String, camel: String): Boolean {
+        if (hasSpace || s.length < MIN_ACRONYM_LEN) return false
+        return matchWordAcronym(l, s) || (camel.isNotEmpty() && camel.startsWith(s))
+    }
+
+    private fun matchesNearPrefix(l: String): Boolean {
+        val sLen = s.length
+        if (sLen < MIN_FUZZY_LEN) return false
+        val maxEdits = if (sLen >= TWO_EDIT_FUZZY_LEN) MAX_FUZZY_EDITS_LONG else MAX_FUZZY_EDITS_SHORT
+        val lLen = l.length
+        var i = 0
+        while (i < lLen) {
+            while (i < lLen && isSpace(l[i])) i++
+            val start = i
+            while (i < lLen && !isSpace(l[i])) i++
+            if (i > start && nearPrefixRange(l, start, i, maxEdits)) return true
+        }
+        return false
+    }
+
+    private fun buildQueryTokens(): Array<String> {
+        val parts = s.split(' ').filter { it.isNotEmpty() }
+        val eligible = parts.size in MIN_ACRONYM_LEN..MAX_SEARCH_WORDS && parts.any { it.length >= MIN_ACRONYM_LEN }
+        return if (eligible) parts.sortedByDescending { it.length }.toTypedArray() else emptyArray()
+    }
+
+    /**
+     * Order-independent multi-word token prefix match: each query token must match a distinct word prefix in [l].
+     * Requires at least two tokens with at least one token of length >= 2 so "g m" stays 0 while "g map", "cal g",
+     * "mus play", and "map goo" match.
+     */
+    private fun matchAllTokens(l: String): Boolean {
+        val tokens = queryTokens ?: buildQueryTokens().also { queryTokens = it }
+        if (tokens.isEmpty()) return false
+        val starts = IntArray(MAX_SEARCH_WORDS)
+        val ends = IntArray(MAX_SEARCH_WORDS)
+        val words = collectWordSpans(l, starts, ends)
+        if (words < tokens.size) return false
+        return TokenMatcher(l, tokens, starts, ends, words).match(tIdx = 0, usedMask = 0)
+    }
+
+    private class TokenMatcher(
+        private val label: String,
+        private val tokens: Array<String>,
+        private val starts: IntArray,
+        private val ends: IntArray,
+        private val words: Int,
+    ) {
+        private var remainingSteps = MAX_TOKEN_SEARCH_STEPS
+
+        fun match(tIdx: Int, usedMask: Int): Boolean {
+            if (tIdx == tokens.size) return true
+            if (--remainingSteps < 0) return false
+            val tok = tokens[tIdx]
+            val tLen = tok.length
+            for (w in 0 until words) {
+                val bit = 1 shl w
+                val st = starts[w]
+                if (
+                    (usedMask and bit) == 0 &&
+                        ends[w] - st >= tLen &&
+                        label.regionMatches(st, tok, 0, tLen) &&
+                        match(tIdx + 1, usedMask or bit)
+                ) {
+                    return true
+                }
+            }
+            return false
+        }
     }
 
     /**
@@ -178,13 +361,14 @@ private class QueryMatcher(private val s: String, private val sHasSpace: Boolean
 
 /**
  * How well [label] matches the query [q], higher is better, 0 none: the label starts with it (5), a word does (4), it's
- * inside (3), the words' initials start with it ("gm", Google Maps: 2), or a word starts with it but for one slip of
- * the finger (two in a query of 7 or more letters: 1).
+ * inside (3), the words' or CamelCase initials start with it ("gm", Google Maps; "yt", YouTube: 2) or all space-separated
+ * query tokens match distinct word prefixes in any order ("map goo", Google Maps: 2), or a word starts with it but for
+ * one slip of the finger (two in a query of 7 or more letters: 1).
  */
 fun matchScore(label: String, q: String): Int {
     val s = searchForm(q)
     if (s.isEmpty()) return 0
-    return matchNormalized(searchForm(label), s)
+    return matchNormalized(searchForm(label), s, camel = camelAcronym(label))
 }
 
 /**
@@ -192,23 +376,11 @@ fun matchScore(label: String, q: String): Int {
  * ("gm" → "google maps", "pla" → "pro launcher", "gma" → "google maps"), requiring at least two words to participate.
  */
 private fun matchWordAcronym(l: String, s: String): Boolean {
-    val lLen = l.length
     val sLen = s.length
-    // Collect word start/end spans (at most 16 words to stay allocation-minimal and bounded).
-    val starts = IntArray(16)
-    val ends = IntArray(16)
-    var words = 0
-    var i = 0
-    while (i < lLen && words < 16) {
-        while (i < lLen && isSpace(l[i])) i++
-        if (i >= lLen) break
-        val st = i
-        while (i < lLen && !isSpace(l[i])) i++
-        starts[words] = st
-        ends[words] = i
-        words++
-    }
-    if (words < 2) return false
+    val starts = IntArray(MAX_SEARCH_WORDS)
+    val ends = IntArray(MAX_SEARCH_WORDS)
+    val words = collectWordSpans(l, starts, ends)
+    if (words < MIN_ACRONYM_LEN) return false
     var totalChars = 0
     for (w in 0 until words) totalChars += ends[w] - starts[w]
     if (sLen > totalChars) return false
@@ -282,52 +454,83 @@ internal fun <T> searchOrderNormalized(
 }
 
 /**
- * Usage-boosted and nickname-aware search ordering: matches either the app's [normalizedLabel] or any of its custom
- * [nicknames] (pre-normalized), keeps higher match scores first, and within equal scores promotes apps with higher
- * [recencyRank] (recently picked in search) and higher local [launches] when [boostUsage] is true. Remaining ties keep
- * [ordered]'s original drawer order.
+ * Field extractors for [searchOrderRanked], grouped so callers avoid long parameter lists (Sonar S107).
+ */
+internal class SearchRanker<T>(
+    val normalizedLabel: (T) -> String,
+    val nicknames: (T) -> List<String> = { emptyList() },
+    val launches: (T) -> Int = { 0 },
+    val recencyRank: (T) -> Int = { 0 },
+    val camelForm: (T) -> String = { "" },
+    val pkgForm: (T) -> String = { "" },
+)
+
+private fun <T> scoreRankedItem(
+    matcher: QueryMatcher,
+    ranker: SearchRanker<T>,
+    item: T,
+    query: String,
+    checkPkg: Boolean,
+): Int {
+    var best = matcher.score(ranker.normalizedLabel(item), ranker.camelForm(item))
+    if (best < SCORE_PREFIX) {
+        for (nickname in ranker.nicknames(item)) {
+            val sc = matcher.score(nickname)
+            if (sc > best) best = sc
+            if (best == SCORE_PREFIX) break
+        }
+    }
+    if (best == 0 && checkPkg && matchWordPrefix(ranker.pkgForm(item), query)) {
+        return SCORE_FUZZY
+    }
+    return best
+}
+
+private class RankedHit<T>(val item: T, val recent: Int, val count: Int)
+
+private fun <T> appendRankedBucket(out: MutableList<T>, bucket: ArrayList<RankedHit<T>>, boostUsage: Boolean) {
+    if (bucket.isEmpty()) return
+    if (boostUsage && bucket.size > 1) {
+        // Stable sort keeps drawer order on ties. Read usage once per hit, outside the comparator.
+        bucket.sortWith { first, second ->
+            val recent = second.recent.compareTo(first.recent)
+            if (recent != 0) recent else second.count.compareTo(first.count)
+        }
+    }
+    for (hit in bucket) out.add(hit.item)
+}
+
+/**
+ * Usage-boosted and nickname-aware search ordering: matches the app's label (with optional precomputed CamelCase
+ * initials) or any of its custom nicknames, falling back at score 1 to a word-prefix match on boilerplate-stripped
+ * package tokens when no label or nickname matches and the single-token query is at least 3 characters. Keeps higher
+ * match scores first, and within equal scores promotes apps with higher recency rank and local launches when
+ * [boostUsage] is true. Remaining ties keep [ordered]'s original drawer order.
  */
 internal fun <T> searchOrderRanked(
     ordered: List<T>,
-    normalizedLabel: (T) -> String,
-    nicknames: (T) -> List<String>,
-    launches: (T) -> Int,
-    recencyRank: (T) -> Int,
+    ranker: SearchRanker<T>,
     s: String,
     boostUsage: Boolean = true,
 ): List<T> {
     if (s.isEmpty()) return emptyList()
     val matcher = QueryMatcher(s)
-    class Hit(val item: T, val recent: Int, val count: Int)
-    val buckets = Array(6) { ArrayList<Hit>() }
-    for (item in ordered) {
-        var best = matcher.score(normalizedLabel(item))
-        if (best < 5) {
-            for (n in nicknames(item)) {
-                val sc = matcher.score(n)
-                if (sc > best) best = sc
-                if (best == 5) break
-            }
-        }
-        if (best > 0) {
-            buckets[best].add(if (boostUsage) Hit(item, recencyRank(item), launches(item)) else Hit(item, 0, 0))
-        }
-    }
+    val checkPkg = s.length >= MIN_PKG_QUERY_LEN && !matcher.hasSpace
+    val buckets = Array(SCORE_PREFIX + 1) { ArrayList<RankedHit<T>>() }
     var total = 0
-    for (b in 1..5) total += buckets[b].size
+    for (item in ordered) {
+        val best = scoreRankedItem(matcher, ranker, item, s, checkPkg)
+        if (best == 0) continue
+        val hit =
+            if (boostUsage) RankedHit(item, ranker.recencyRank(item), ranker.launches(item))
+            else RankedHit(item, 0, 0)
+        buckets[best].add(hit)
+        total++
+    }
     if (total == 0) return emptyList()
     val out = ArrayList<T>(total)
-    for (b in 5 downTo 1) {
-        val list = buckets[b]
-        if (list.isEmpty()) continue
-        if (boostUsage && list.size > 1) {
-            // Stable sort keeps drawer order on ties. Read usage once per hit, outside the comparator.
-            list.sortWith { a, b ->
-                val recent = b.recent.compareTo(a.recent)
-                if (recent != 0) recent else b.count.compareTo(a.count)
-            }
-        }
-        for (hit in list) out.add(hit.item)
+    for (bucket in SCORE_PREFIX downTo SCORE_FUZZY) {
+        appendRankedBucket(out, buckets[bucket], boostUsage)
     }
     return out
 }

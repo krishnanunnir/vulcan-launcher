@@ -59,14 +59,33 @@ fun drawerShortcutSortKey(label: String, launches: Int) = SortKey(label, 0L, lau
 
 /**
  * One thing the drawer's search finds (#243): an app, by its [key] ([appKey]), or a drawer shortcut, by its [item].
- * [label] is its name as the drawer shows it, [form] that name as search matches it ([searchForm]).
+ * [label] is its name as the drawer shows it, [form] that name as search matches it ([searchForm]), [camel] its
+ * CamelCase initials ([camelAcronym]), and [pkgForm] the boilerplate-stripped package tokens ([packageSearchForm]) for
+ * apps only.
  */
-class DrawerSearchable(val key: String, val label: String, val form: String, val item: Item? = null)
+class DrawerSearchable(
+    val key: String,
+    val label: String,
+    val form: String,
+    val item: Item? = null,
+    val camel: String = "",
+    val pkgForm: String = "",
+)
 
 /**
  * The drawer's search list: [apps] (each its app key and name, in the drawer's order) and [shortcuts] (each with its
  * name), so typing a shortcut's name finds it with the apps and the drawer's order breaks ties, as it does there.
  */
 fun drawerSearchables(apps: List<Pair<String, String>>, shortcuts: List<Pair<Item, String>>): List<DrawerSearchable> =
-    apps.map { (key, name) -> DrawerSearchable(key, name, searchForm(name)) } +
-        shortcuts.map { (item, name) -> DrawerSearchable(drawerShortcutKey(item), name, searchForm(name), item) }
+    apps.map { (key, name) ->
+        DrawerSearchable(
+            key,
+            name,
+            searchForm(name),
+            camel = camelAcronym(name),
+            pkgForm = packageSearchForm(key.substringBefore('/')),
+        )
+    } +
+        shortcuts.map { (item, name) ->
+            DrawerSearchable(drawerShortcutKey(item), name, searchForm(name), item, camel = camelAcronym(name))
+        }
