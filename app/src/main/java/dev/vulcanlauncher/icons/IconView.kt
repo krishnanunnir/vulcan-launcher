@@ -64,10 +64,17 @@ class BadgeStyle(
 /** Fraction to blend DOTS and NUMERIC badges' resolved colour toward white (brighter shade). */
 const val BADGE_LIGHTEN = 0.30f
 
+/** Fraction of a badge's radius that overhangs past the icon corner before any inward offset is applied. */
+internal const val BADGE_OVERHANG_RATIO = 0.55f
+
+private const val COLOR_ALPHA_MASK = 0xFF000000.toInt()
+private const val COLOR_RGB_MASK = 0x00FFFFFF
+private const val COLOR_OPAQUE_WHITE = 0xFFFFFFFF.toInt()
+
 /** Returns [color] lightened toward white by [factor] while preserving its alpha channel. */
 fun lightenBadgeColor(color: Int, factor: Float = BADGE_LIGHTEN): Int {
-    val rgb = blend(color, 0xFFFFFFFF.toInt(), factor.coerceIn(0f, 1f))
-    return (color and 0xFF000000.toInt()) or (rgb and 0x00FFFFFF)
+    val rgb = blend(color, COLOR_OPAQUE_WHITE, factor.coerceIn(0f, 1f))
+    return (color and COLOR_ALPHA_MASK) or (rgb and COLOR_RGB_MASK)
 }
 
 /** Badge center coordinate along one axis, shifted inward by [inset] px from the corner overhang. */
@@ -400,7 +407,7 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
         // Sits half off the icon's corner; IconView lets it draw past the image (#82).
         // In the first or last column a 64 dp icon is 4 dp from the screen edge, which cut the badge off: it moves in
         // to fit.
-        val over = r * 0.55f
+        val over = r * BADGE_OVERHANG_RATIO
         val insetPx = if (showsDyn) 0f else badgeInsetPx
         val cx =
             if (badgeStyle.pos.endsWith("Right"))
@@ -422,50 +429,38 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
         val t2 = (cy - r).toInt()
         val r2 = (cx + halfW).toInt()
         val b2 = (cy + r).toInt()
-        if (
-            badgePath == null ||
-                badgeRect.left != l2 ||
-                badgeRect.top != t2 ||
-                badgeRect.right != r2 ||
-                badgeRect.bottom != b2
-        ) {
-            badgeRect.set(l2, t2, r2, b2)
-            badgePath =
-                if (halfW > r + 0.5f)
-                    android.graphics.Path().apply {
-                        addRoundRect(android.graphics.RectF(badgeRect), r, r, android.graphics.Path.Direction.CW)
-                    }
-                else outlinePath(badgeOutline, badgeRect)
-        }
-        val path = badgePath!!
+        val existingPath = badgePath
+        val path =
+            if (
+                existingPath != null &&
+                    badgeRect.left == l2 &&
+                    badgeRect.top == t2 &&
+                    badgeRect.right == r2 &&
+                    badgeRect.bottom == b2
+            ) {
+                existingPath
+            } else {
+                badgeRect.set(l2, t2, r2, b2)
+                (if (halfW > r + 0.5f) {
+                        android.graphics.Path().apply {
+                            addRoundRect(android.graphics.RectF(badgeRect), r, r, android.graphics.Path.Direction.CW)
+                        }
+                    } else {
+                        outlinePath(badgeOutline, badgeRect)
+                    })
+                    .also { badgePath = it }
+            }
         if (showsDyn) {
-            dyn!!.bounds = badgeRect
+            dyn.bounds = badgeRect
             canvas.save()
             canvas.clipPath(path)
             dyn.draw(canvas)
             canvas.restore()
             return
         }
-        val useIconColor =
-            badgeStyle.fromIcon &&
-                icon !is ShapePlaceholderDrawable &&
-                (icon as? dev.vulcanlauncher.home.FolderIcon)?.hasPlaceholders != true
-        val fill: Int
-        val ink: Int
-        if (useIconColor) {
-            val raw = iconColorAsync(badgeStyle.color)
-            if (!hasCachedBadgeColor || raw != cachedRawBadgeColor) {
-                hasCachedBadgeColor = true
-                cachedRawBadgeColor = raw
-                cachedLightBadgeColor = lightenBadgeColor(raw)
-                cachedBadgeInk = onColor(cachedLightBadgeColor)
-            }
-            fill = cachedLightBadgeColor
-            ink = cachedBadgeInk
-        } else {
-            fill = badgeStyle.lightColor
-            ink = badgeStyle.lightInk
-        }
+        val useIconColor = usesDynamicBadgeColor()
+        val fill = if (useIconColor) updateAndGetIconBadgeFill() else badgeStyle.lightColor
+        val ink = if (useIconColor) cachedBadgeInk else badgeStyle.lightInk
         paint.color = fill
         canvas.drawPath(path, paint)
         if (text != null) {
@@ -480,6 +475,22 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
                 paint,
             )
         }
+    }
+
+    private fun usesDynamicBadgeColor(): Boolean =
+        badgeStyle.fromIcon &&
+            icon !is ShapePlaceholderDrawable &&
+            (icon as? dev.vulcanlauncher.home.FolderIcon)?.hasPlaceholders != true
+
+    private fun updateAndGetIconBadgeFill(): Int {
+        val raw = iconColorAsync(badgeStyle.color)
+        if (!hasCachedBadgeColor || raw != cachedRawBadgeColor) {
+            hasCachedBadgeColor = true
+            cachedRawBadgeColor = raw
+            cachedLightBadgeColor = lightenBadgeColor(raw)
+            cachedBadgeInk = onColor(cachedLightBadgeColor)
+        }
+        return cachedLightBadgeColor
     }
 
     /**

@@ -1,6 +1,7 @@
 package dev.vulcanlauncher
 
 import dev.vulcanlauncher.home.badgeFace
+import dev.vulcanlauncher.settings.pickPreviewAppKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -120,12 +121,12 @@ class BadgeCountTest {
     fun pickPreviewAppKeyPrefersSystemAppsAndWrapsSeed() {
         val sys = listOf("com.android.settings", "com.android.camera", "com.android.phone")
         val all = sys + listOf("org.example.app")
-        assertEquals("com.android.settings", dev.vulcanlauncher.settings.pickPreviewAppKey(sys, all, 0))
-        assertEquals("com.android.camera", dev.vulcanlauncher.settings.pickPreviewAppKey(sys, all, 1))
-        assertEquals("com.android.phone", dev.vulcanlauncher.settings.pickPreviewAppKey(sys, all, -1))
-        assertEquals("com.android.camera", dev.vulcanlauncher.settings.pickPreviewAppKey(sys, all, 4))
+        assertEquals("com.android.settings", pickPreviewAppKey(sys, all, 0))
+        assertEquals("com.android.camera", pickPreviewAppKey(sys, all, 1))
+        assertEquals("com.android.phone", pickPreviewAppKey(sys, all, -1))
+        assertEquals("com.android.camera", pickPreviewAppKey(sys, all, 4))
         // Falls back to all apps when no system apps exist; null when both are empty.
-        assertEquals("org.example.app", dev.vulcanlauncher.settings.pickPreviewAppKey(emptyList(), listOf("org.example.app"), 0))
-        assertNull(dev.vulcanlauncher.settings.pickPreviewAppKey(emptyList(), emptyList(), 0))
+        assertEquals("org.example.app", pickPreviewAppKey(emptyList(), listOf("org.example.app"), 0))
+        assertNull(pickPreviewAppKey(emptyList(), emptyList(), 0))
     }
 }
