@@ -53,8 +53,8 @@
     <string name="search_logo_vulcan">Vulcan</string>
     <string name="search_buttons">Botões</string>
     <string name="search_buttons_info">Até dois, no final, na ordem em que você tocar</string>
-    <string name="search_tab_place">Posição e forma</string>
-    <string name="search_tab_inside">Logotipo e botões</string>
+    <string name="search_tab_place">Posição &amp; forma</string>
+    <string name="search_tab_inside">Logotipo &amp; botões</string>
     <string name="searchStyle_rect">Retângulo</string>
     <string name="searchStyle_rounded">Arredondado</string>
     <string name="searchStyle_pill">Pílula</string>
@@ -108,7 +108,7 @@
     <string name="set_dockColor">Cor de fundo</string>
     <string name="set_dockAlpha">Opacidade do fundo</string>
     <string name="set_dockBehindNav">Desenhar atrás da barra de navegação</string>
-    <string name="set_swipeIndicator">Seta de deslizar para cima acima da dock</string>
+    <string name="set_swipeIndicator">Seta de deslizar para cima acima do dock</string>
     <string name="set_dockShadow">Sombra de fundo</string>
     <string name="set_dockOverlay">Exibir como sobreposição</string>
     <string name="set_dockOverlay_info">A grade da tela inicial continua atrás da dock</string>
@@ -150,7 +150,7 @@
     <string name="set_rememberPosition">Lembrar aba e posição de rolagem</string>
     <string name="set_closeAfterLaunch">Fechar após abrir um aplicativo</string>
     <string name="set_fastScroll">Barra de rolagem rápida</string>
-    <string name="set_fillFromBottom">Posição das abas e da lista</string>
+    <string name="set_fillFromBottom">Posição das abas &amp; da lista</string>
     <string name="set_fillFromBottom_info">Aplicativos e abas começam na parte inferior da tela, ao alcance do polegar</string>
     <string name="set_foldersFirst">Pastas primeiro</string>
     <string name="set_keepInAll">Também mostrar aplicativos que estão em outras abas</string>
@@ -164,7 +164,7 @@
     <string name="set_searchSettings">Configurações do Android</string>
     <string name="set_searchSettings_info">Como Wi-Fi ou Bateria</string>
     <string name="set_quickAnswers">Respostas rápidas</string>
-    <string name="set_quickAnswers_info">Calculadora, unidades, datas, relógio mundial, cores, temporizadores, alarmes, números de telefone e links</string>
+    <string name="set_quickAnswers_info">Somas, unidades, temporizadores, alarmes, números de telefone e links</string>
     <string name="set_calendarSearch">Pesquisar agenda</string>
     <string name="set_calendarSearch_info">Próximos eventos. Solicita permissão de calendário</string>
     <string name="set_hiddenSearch">Incluir aplicativos ocultos</string>
@@ -359,8 +359,8 @@
     <string name="corner_all">Todos os cantos</string>
     <string name="corner_top_left">Canto superior esquerdo</string>
     <string name="corner_top_right">Canto superior direito</string>
-    <string name="corner_bottom_right">Canto inferior direito</string>
-    <string name="corner_bottom_left">Canto inferior esquerdo</string>
+    <string name="corner_bottom_right">Canto direito</string>
+    <string name="corner_bottom_left">Canto esquerdo</string>
     <string name="corner_size">Tamanho do canto</string>
     <string name="corner_style">Estilo do canto</string>
     <string name="corner_round">Redondo</string>
@@ -459,7 +459,7 @@
     <string name="sec_results">Resultados</string>
     <string name="sec_icons">Ícones</string>
     <string name="sec_animation">Animação</string>
-    <string name="sec_popups">Menus e pop-ups</string>
+    <string name="sec_popups">Menus &amp; pop-ups</string>
     <string name="sec_buttons">Ações dos botões</string>
     <string name="sec_gestures">Gestos</string>
     <string name="panel_launcher">Launcher</string>
@@ -869,7 +869,7 @@
     <string name="custom_colors_day_night">%1$d dia · %2$d noite</string>
     <string name="set_indicatorColor">Cor do indicador</string>
     <string name="indicatorColor_labels">Igual aos rótulos</string>
-    <string name="night_surface_hint">Para manter a gaveta ou a página Now clara à noite, defina uma cor noturna em Cores personalizadas.</string>
+    <string name="night_surface_hint">Para manter a gaveta ou a página Agora clara à noite, defina uma cor noturna em Cores personalizadas.</string>
     <string name="set_drawerSearch">Barra de pesquisa</string>
     <string name="drawerSearch_style">Segue o estilo da gaveta</string>
     <string name="labelSize_home">Igual à tela inicial</string>
@@ -896,7 +896,7 @@
     <string name="name">Nome</string>
     <string name="backup_panel_auto">Backups automáticos</string>
     <string name="backup_panel_manual">Backup manual</string>
-    <string name="backup_panel_style_migration">Estilo e migração</string>
+    <string name="backup_panel_style_migration">Estilo &amp; migração</string>
     <string name="backup_panel_reset">Recomeçar</string>
     <string name="backup_daily_title">Backups diários</string>
     <string name="backup_daily_none_summary">Nenhuma cópia ainda · Salva uma vez por dia</string>
@@ -949,7 +949,7 @@
     <string name="backup_to_file">Salvar um backup</string>
     <string name="backup_save_summary">Salvar em arquivo ou enviar para um app</string>
     <string name="backup_save_stage_title">Configuração atual do Vulcan</string>
-    <string name="backup_save_stage_sub">Backup offline completo (.json) · Layout, pastas, widgets e configurações</string>
+    <string name="backup_save_stage_sub">Backup offline completo (.json) · Layout, pastas, widgets &amp; configurações</string>
     <plurals name="backup_chip_pages">
         <item quantity="one">%1$d página</item>
         <item quantity="other">%1$d páginas</item>
@@ -985,7 +985,7 @@
     </plurals>
     <string name="backup_style_default_summary">Configurações padrão · Importar um URL</string>
     <string name="backup_style_default_pill">Padrão</string>
-    <string name="backup_style_stage_note">Apenas configurações · Exclui apps e widgets</string>
+    <string name="backup_style_stage_note">Apenas configurações · Exclui apps &amp; widgets</string>
     <string name="backup_style_offline">URL offline</string>
     <string name="backup_style_tab_share">Compartilhar URL</string>
     <string name="backup_style_tab_import">Importar URL</string>
@@ -1233,7 +1233,7 @@
     <string name="status_bar_shadow_light">Exibida com sombra · Ícones claros</string>
     <string name="status_bar_shadow_dark">Exibida com sombra · Ícones escuros</string>
     <string name="sheet_dock_icons">Ícones &amp; espaçamento</string>
-    <string name="dock_off_unused">Não usado enquanto a dock estiver desativada</string>
+    <string name="dock_off_unused">Não usado enquanto o dock estiver desativado</string>
     <plurals name="dock_icons_summary">
         <item quantity="one">%1$d ícone · %2$d dp</item>
         <item quantity="other">%1$d ícones · %2$d dp</item>
@@ -1292,8 +1292,8 @@
     </plurals>
     <string name="folder_cols_auto_info">Se auto ajusta ao conteúdo</string>
     <plurals name="folder_cols_fixed_info">
-        <item quantity="one">Fixo em %1$d coluna de largura</item>
-        <item quantity="other">Fixo em %1$d colunas de largura</item>
+        <item quantity="one">Fixo %1$d Coluna na largura</item>
+        <item quantity="other">Fixo %1$d Colunas na largura</item>
     </plurals>
     <string name="folder_rows_auto_info">Auto exibe tudo sem rolar</string>
     <plurals name="folder_rows_fixed_info">
@@ -1313,7 +1313,7 @@
 
     <!-- Look & feel consolidated sheets -->
     <string name="sec_colors_night">Cores &amp; modo noturno</string>
-    <string name="sec_motion_blur">Movimento, desfoque e vibração</string>
+    <string name="sec_motion_blur">Movimento, desfoque &amp; vibração</string>
     <string name="sheet_icon_shape_style">Formato de ícone &amp; estilo</string>
     <string name="reset_icons">Desfazer ícones personalizados</string>
     <plurals name="reset_icons_info">
@@ -1436,9 +1436,9 @@
 
     <!-- Custom Intent URI actions (#295) -->
     <string name="intent_uri_item">URI de intent personalizado…</string>
-    <string name="intent_uri_info">Para um app sem ícone próprio: cole o URI de intent</string>
+    <string name="intent_uri_info">Para uma app sem ícone próprio: cola o URI de intent</string>
     <string name="intent_uri_hint">intent://…#Intent;…;end</string>
-    <string name="intent_uri_invalid">Insira um URI de intent válido, como intent:#Intent;component=com.example/.Main;end</string>
+    <string name="intent_uri_invalid">Insira um URI de intenção válido, como intent:#Intent;component=com.example/.Main;end</string>
     <string name="action_open_intent">Abrir %1$s</string>
 
     <!-- v0.36.2 Nova parity settings: folders, dock & drawer tabs -->
@@ -1456,12 +1456,12 @@
     <string name="dockAfterLaunch_stay">Manter como está</string>
     <string name="dockAfterLaunch_first">Primeira página</string>
     <string name="dockAfterLaunch_close">Fechar dock</string>
-    <string name="dockAfterLaunch_stay_info">A dock continua na página em que você saiu, visível ou oculta como estava</string>
+    <string name="dockAfterLaunch_stay_info">A dock continua na página em que você saiu, visível ou oculto como estava</string>
     <string name="dockAfterLaunch_first_info">Ao voltar à tela inicial, a dock volta para a página padrão</string>
     <string name="dockAfterLaunch_close_info">A dock se oculta assim que um aplicativo abre; o gesto Alternar dock exibe novamente</string>
     <string name="dockAfterLaunch_first_one_page">A primeira página precisa de uma dock com mais de uma página</string>
-    <string name="dockAfterLaunch_needs_toggle">Fechar dock exige um gesto configurado para Alternar dock, senão a dock ficaria oculta</string>
-    <string name="dock_infinite_single_page">Adicione uma segunda página na dock para usar a rolagem infinita</string>
+    <string name="dockAfterLaunch_needs_toggle">Fechar dock exige um gesto configurado para Alternar dock, senão o dock ficaria oculto</string>
+    <string name="dock_infinite_single_page">Adicione uma segunda página de encaixe para envolver a área</string>
     <string name="tab_bar_equal">Igual</string>
     <string name="tab_bar_underline">Sublinhado</string>
     <string name="tab_bar_off">Oculta</string>
@@ -1494,12 +1494,12 @@
     <string name="search_cat_calendar">Agenda</string>
     <string name="search_cat_bookmarks">Favoritos</string>
     <string name="search_cat_notes">Notas</string>
-    <string name="search_cat_folders">Pastas e abas</string>
+    <string name="search_cat_folders">Pastas &amp; abas</string>
     <string name="search_cat_settings">Configurações do dispositivo</string>
     <string name="search_cat_vulcan">Configurações do Vulcan</string>
     <string name="search_badge_calc">Calculadora</string>
     <string name="search_badge_convert">Conversão de unidades</string>
-    <string name="search_badge_date">Data e hora</string>
+    <string name="search_badge_date">Data &amp; hora</string>
     <string name="search_badge_clock">Relógio mundial</string>
     <string name="search_badge_color">Cor</string>
     <string name="search_badge_phone">Número de telefone</string>
@@ -1536,6 +1536,7 @@
     <string name="search_history_cleared">Histórico de pesquisa limpo</string>
     <plurals name="search_history_count">
         <item quantity="one">%d pesquisa</item>
+        <item quantity="many">%d pesquisas</item>
         <item quantity="other">%d pesquisas</item>
     </plurals>
     <string name="sec_search_engines_more">Mais buscadores</string>
@@ -1543,24 +1544,24 @@
     <string name="search_engine_use_for_web">Usar na pesquisa na web</string>
     <string name="search_engine_web_default">Pesquisa na web</string>
     <string name="search_choose_number">Escolha um número</string>
-    <string name="search_edit_nickname">Apelido e gatilho</string>
+    <string name="search_edit_nickname">Apelido &amp; gatilho</string>
     <string name="search_nickname_hint">Apelidos (separados por vírgula, ex.: bank, pay)</string>
     <string name="search_trigger_hint">Gatilho instantâneo (opcional, ex.: gm + espaço)</string>
     <string name="search_nickname_saved">Apelido salvo</string>
     <string name="search_nickname_summary">Apelidos: %1$s</string>
     <string name="search_trigger_summary">Gatilho: %1$s + espaço</string>
     <string name="search_nickname_none">Não definido</string>
-    <string name="search_engines_page">Mecanismos de pesquisa e barra</string>
+    <string name="search_engines_page">Mecanismos de pesquisa &amp; barra</string>
     <string name="search_engines_page_info">Quais buscadores aparecem acima do teclado e seus atalhos</string>
-    <string name="search_aliases_page">Aliases, apelidos e histórico</string>
+    <string name="search_aliases_page">Aliases, apelidos &amp; histórico</string>
     <string name="search_aliases_page_info">Aliases de seções, apelidos de aplicativos, ranking de uso e histórico local</string>
-    <string name="search_notes_page">Favoritos e notas rápidas</string>
+    <string name="search_notes_page">Favoritos &amp; notas rápidas</string>
     <string name="search_notes_page_info">Favoritos locais, importação HTML do Chrome e notas pesquisáveis</string>
-    <string name="sec_search_power">Ferramentas avançadas e dados locais</string>
+    <string name="sec_search_power">Ferramentas avançadas &amp; dados locais</string>
     <string name="sec_search_engines_custom">Mecanismos de pesquisa personalizados</string>
-    <string name="sec_search_section_aliases">Aliases de seções e ferramentas</string>
-    <string name="sec_search_behavior">Ranking e histórico</string>
-    <string name="sec_search_nicknames">Apelidos e gatilhos instantâneos</string>
+    <string name="sec_search_section_aliases">Aliases de seções &amp; ferramentas</string>
+    <string name="sec_search_behavior">Ranking &amp; histórico</string>
+    <string name="sec_search_nicknames">Apelidos &amp; gatilhos instantâneos</string>
     <string name="sec_search_bookmarks">Favoritos</string>
     <string name="sec_search_notes">Notas rápidas</string>
     <string name="search_add_engine">Adicionar mecanismo de pesquisa personalizado</string>
@@ -1609,7 +1610,7 @@
     <string name="page_vpn">Configurações de VPN</string>
     <string name="page_nfc">Configurações de NFC</string>
     <string name="page_data_usage">Uso de dados</string>
-    <string name="page_cast">Transmitir e compartilhar tela</string>
+    <string name="page_cast">Transmitir &amp; compartilhar tela</string>
     <string name="page_night_light">Modo noturno</string>
     <string name="page_dnd">Não perturbe</string>
     <string name="page_notifications">Notificações</string>
@@ -1618,9 +1619,9 @@
     <string name="page_home_app">App de início padrão</string>
     <string name="page_assistant">Assistente digital</string>
     <string name="page_privacy">Configurações de privacidade</string>
-    <string name="page_biometrics">Biometria e impressão digital</string>
-    <string name="page_accounts">Contas e sincronização</string>
-    <string name="page_keyboard">Teclado e entrada</string>
+    <string name="page_biometrics">Biometria &amp; impressão digital</string>
+    <string name="page_accounts">Contas &amp; sincronização</string>
+    <string name="page_keyboard">Teclado &amp; entrada</string>
     <string name="page_system_update">Atualização do sistema</string>
     <string name="page_printing">Impressão</string>
     <string name="page_usage_access">Acesso ao uso</string>
@@ -1635,8 +1636,8 @@
     <string name="clipboard_action_inspect">Inspecionar</string>
     <string name="clipboard_dismiss">Dispensar sugestão da área de transferência</string>
     <string name="clipboard_copied">%1$s copiado</string>
-    <string name="now_notes_bookmarks">Notas e favoritos</string>
-    <string name="now_notes_hide">Ocultar Notas e favoritos</string>
+    <string name="now_notes_bookmarks">Notas &amp; favoritos</string>
+    <string name="now_notes_hide">Ocultar Notas &amp; favoritos</string>
     <string name="now_add_note">Adicionar nota</string>
     <string name="search_cat_commands">Comandos</string>
     <string name="search_commands_page">Comandos</string>
