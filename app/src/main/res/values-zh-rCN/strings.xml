@@ -89,7 +89,7 @@
     <string name="set_dockColor">背景颜色</string>
     <string name="set_dockAlpha">背景不透明度</string>
     <string name="set_dockBehindNav">延伸至导航栏区域</string>
-    <string name="set_swipeIndicator">程序坞上方的上滑箭头</string>
+    <string name="set_swipeIndicator">底栏上方的上滑箭头</string>
     <string name="set_dockShadow">背景阴影</string>
     <string name="set_dockOverlay">悬浮显示</string>
     <string name="set_dockOverlay_info">主屏幕网格延伸至底栏下方</string>
@@ -1253,7 +1253,7 @@
     <string name="reset_not_saved">无法保存重置操作，未作任何更改</string>
     <string name="theme_system">系统颜色</string>
     <string name="colors_day_info">Vulcan 处于浅色模式时使用日间颜色。未设置的颜色将跟随主题。</string>
-    <string name="colors_night_info">Vulcan 处于深色模式时使用夜间颜色：夜间，或当面板主题设为深色时。</string>
+    <string name="colors_night_info">Vulcan 处于深色模式时使用夜间颜色：夜间，或当夜间模式开启时。</string>
     <string name="colors_everywhere">全局</string>
     <string name="colors_surfaces">表面</string>
     <string name="colors_parts">部件 · 日夜相同</string>
@@ -1529,7 +1529,7 @@
     <string name="search_clipboard_suggest_info">打开搜索时，提供打开或复制刚复制的链接、号码或颜色</string>
     <string name="search_clear_history_now">清除搜索记录</string>
     <string name="search_add_app_nickname">添加应用昵称…</string>
-    <string name="search_nicknames_empty">长按任意应用或点按上方，即可为其设置搜索昵称或即时触发词。</string>
+    <string name="search_nicknames_empty">长按任意应用或点按此处，即可为其设置搜索昵称或即时触发词。</string>
     <string name="search_enable_bookmarks">搜索书签</string>
     <string name="search_enable_notes">搜索快速笔记</string>
     <string name="search_import_bookmarks">导入 Chrome 书签（.html）</string>

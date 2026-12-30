@@ -52,4 +52,21 @@ class SettingsTableTest {
             assertTrue(out.length() > 0)
         }
     }
+
+    @Test
+    fun everyConsolidatedAndLinkSectionTokenIsWired() {
+        val settingsUi = File("src/main/java/dev/vulcanlauncher/SettingsUi.kt").readText()
+        val nowSheets = File("src/main/java/dev/vulcanlauncher/settings/SearchNowSheets.kt").readText()
+        val missing =
+            SECTIONS.entries
+                .flatMap { (group, sections) ->
+                    sections.flatMap { it.second }.map { token -> group to token }
+                }
+                .filter { (_, token) -> '+' in token || token.startsWith("@") }
+                .filterNot { (group, token) ->
+                    val literal = "\"$token\""
+                    literal in settingsUi || (group == NOW && literal in nowSheets)
+                }
+        assertEquals("SECTIONS tokens missing from SettingsUi.kt", emptyList<Pair<String, String>>(), missing)
+    }
 }

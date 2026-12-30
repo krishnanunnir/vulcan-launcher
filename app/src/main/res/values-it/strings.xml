@@ -338,7 +338,7 @@
     <string name="group_look">Aspetto</string>
     <string name="group_night">Modalità notturna</string>
     <string name="group_badges">Badge di notifica</string>
-    <string name="group_gestures">Gestures e input</string>
+    <string name="group_gestures">Gesti e input</string>
     <string name="group_now">Pagina Now</string>
     <string name="action_jump_to_page">Vai alla pagina %1$d</string>
     <string name="action_open_app">Apri %1$s</string>
@@ -378,7 +378,7 @@
     <string name="sec_animation">Animazione</string>
     <string name="sec_popups">Menu e popup</string>
     <string name="sec_buttons">Azioni dei pulsanti</string>
-    <string name="sec_gestures">Gestures</string>
+    <string name="sec_gestures">Gesti</string>
     <string name="panel_launcher">Launcher</string>
     <string name="hidden_apps">App nascoste</string>
     <string name="hidden_apps_info">Nascondi le app nel drawer</string>
@@ -625,7 +625,7 @@
     <string name="search_vulcan_setting">%1$s (impostazione)</string>
     <string name="search_event">%1$s, %2$s</string>
     <string name="search_store">Cerca «%2$s» su %1$s</string>
-    <string name="search_store_any">app store</string>
+    <string name="search_store_any">store delle app</string>
     <string name="copied">Copiato</string>
     <string name="no_clock_app">Nessuna app Orologio può eseguire questa azione</string>
     <string name="page_wifi">Impostazioni WiFi</string>
@@ -758,7 +758,7 @@
     <string name="perm_notifications">Accesso alle notifiche</string>
     <string name="perm_notifications_info">Badge e notifiche nel menu che si apre con una pressione prolungata</string>
     <string name="perm_accessibility">Servizio di accessibilità</string>
-    <string name="perm_accessibility_info">Blocco schermo, app recenti e menu di accensione tramite gestures</string>
+    <string name="perm_accessibility_info">Blocco schermo, app recenti e menu di accensione tramite gesti</string>
     <string name="perm_default">App Home predefinita</string>
     <string name="perm_default_info">Necessaria per le scorciatoie delle app</string>
     <string name="perm_allowed">Consentita</string>
@@ -801,7 +801,7 @@
     <string name="review_newer">Questo backup proviene da una versione di %1$s più recente di quella supportata da Vulcan. Controlla l’anteprima prima di importarlo.</string>
     <string name="review_row_renamed">App rinominate</string>
     <plurals name="review_tabs"><item quantity="one">%1$d scheda</item><item quantity="other">%1$d schede</item></plurals>
-    <plurals name="review_gestures"><item quantity="one">%1$d gesture</item><item quantity="other">%1$d gestures</item></plurals>
+    <plurals name="review_gestures"><item quantity="one">%1$d gesto</item><item quantity="other">%1$d gesti</item></plurals>
     <string name="review_comes_over">Viene trasferito</string>
     <string name="review_stays_behind">Resta dov’è</string>
     <string name="review_row_home">Schermata Home</string>
@@ -1323,7 +1323,7 @@
     <string name="reset_not_saved">Impossibile salvare il ripristino. Non è stato modificato nulla</string>
     <string name="theme_system">Colori di sistema</string>
     <string name="colors_day_info">I colori diurni si usano quando Vulcan è chiaro. Un colore non impostato viene dal tema.</string>
-    <string name="colors_night_info">I colori notturni si usano quando Vulcan è scuro: di notte o con il tema dei pannelli su Scuro.</string>
+    <string name="colors_night_info">I colori notturni si usano quando Vulcan è scuro: di notte o con la modalità notturna attiva.</string>
     <string name="colors_everywhere">Ovunque</string>
     <string name="colors_surfaces">Superfici</string>
     <string name="colors_parts">Elementi · uguali giorno e notte</string>
@@ -1578,7 +1578,7 @@
     <string name="search_clipboard_suggest_info">All’apertura della ricerca, proponi di aprire o copiare un link, un numero o un colore appena copiato</string>
     <string name="search_clear_history_now">Cancella cronologia di ricerca</string>
     <string name="search_add_app_nickname">Aggiungi soprannome app…</string>
-    <string name="search_nicknames_empty">Tieni premuta un’app o tocca sopra per assegnarle soprannomi di ricerca o una parola di attivazione istantanea.</string>
+    <string name="search_nicknames_empty">Tieni premuta un’app o tocca qui per assegnarle soprannomi di ricerca o una parola di attivazione istantanea.</string>
     <string name="search_enable_bookmarks">Cerca nei segnalibri</string>
     <string name="search_enable_notes">Cerca nelle note rapide</string>
     <string name="search_import_bookmarks">Importa segnalibri di Chrome (.html)</string>

@@ -36,7 +36,9 @@ import dev.vulcanlauncher.home.REQ_DOC
 import dev.vulcanlauncher.home.REQ_RESTORE
 import dev.vulcanlauncher.home.launch
 import dev.vulcanlauncher.home.showQuickStart
+import dev.vulcanlauncher.importer.MAX_BACKUP_BYTES
 import dev.vulcanlauncher.importer.importLaunchers
+import dev.vulcanlauncher.importer.readAtMost
 import dev.vulcanlauncher.model.choiceName
 import dev.vulcanlauncher.model.choiceOf
 import dev.vulcanlauncher.panel
@@ -86,11 +88,23 @@ private fun SettingsActivity.folderState(): Triple<FolderState, String?, Long> {
     return Triple(state, name, saved)
 }
 
-private fun formatBackupDate(ms: Long): String = SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(Date(ms))
+private fun SettingsActivity.formatBackupDate(ms: Long): String {
+    val loc = resources.configuration.locales[0]
+    val pattern = android.text.format.DateFormat.getBestDateTimePattern(loc, "dMMMHm")
+    return SimpleDateFormat(pattern, loc).format(Date(ms))
+}
 
-private fun formatShortDay(ms: Long): String = SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(ms))
+private fun SettingsActivity.formatShortDay(ms: Long): String {
+    val loc = resources.configuration.locales[0]
+    val pattern = android.text.format.DateFormat.getBestDateTimePattern(loc, "dMMM")
+    return SimpleDateFormat(pattern, loc).format(Date(ms))
+}
 
-private fun formatShortTime(ms: Long): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(ms))
+private fun SettingsActivity.formatShortTime(ms: Long): String {
+    val loc = resources.configuration.locales[0]
+    val pattern = android.text.format.DateFormat.getBestDateTimePattern(loc, "Hm")
+    return SimpleDateFormat(pattern, loc).format(Date(ms))
+}
 
 private fun SettingsActivity.pickFile(req: Int) =
     handOffs.launch(this, req, Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"))
@@ -155,17 +169,19 @@ internal fun SettingsActivity.confirmRestoreFile(uri: Uri) {
 internal fun SettingsActivity.backupPage(list: LinearLayout) {
     val autos = store.autoBackups.filter { it.exists() }
     val (fState, fName, fSaved) = folderState()
-    val changedStyleCount = shareableStyleCount { looks[it] }
+    val changedStyleCount = shareableStyleCount({ looks[it] }, { looks.raw(it) })
 
     val dailySummary =
         if (autos.isEmpty()) getString(R.string.backup_daily_none_summary)
         else
-            resources.getQuantityString(
-                R.plurals.backup_daily_summary,
-                autos.size,
-                autos.size,
-                formatBackupDate(autos[0].lastModified()),
-            )
+            "\u2068" +
+                resources.getQuantityString(
+                    R.plurals.backup_daily_summary,
+                    autos.size,
+                    autos.size,
+                    "\u2068${formatBackupDate(autos[0].lastModified())}\u2069",
+                ) +
+                "\u2069"
     val folderSummary =
         when (fState) {
             FolderState.OFF -> getString(R.string.backup_folder_off_summary)
@@ -255,30 +271,37 @@ private fun View.tintRowSummary(color: Int) {
 }
 
 private fun SettingsActivity.confirmReset() {
-    dialog()
-        .setTitle(R.string.reset_defaults)
-        .setMessage(R.string.reset_confirm)
-        .setPositiveButton(R.string.reset) { _, _ ->
-            val h = MainActivity.running?.get()?.takeUnless { it.isDestroyed }
-            if (h == null) {
-                finish()
-                return@setPositiveButton
-            }
-            val widgetIds = h.widgetFlow.heldWidgetIds()
-            // First: its automatic backup notes each widget's provider, which goes with the ID.
-            val notBackedUp = runCatching {
-                store.reset()
-            }
-                .getOrElse {
-                    toast(getString(R.string.reset_not_saved))
+    val d =
+        dialog()
+            .setTitle(R.string.reset_defaults)
+            .setMessage(R.string.reset_confirm)
+            .setPositiveButton(R.string.reset) { _, _ ->
+                val h = MainActivity.running?.get()?.takeUnless { it.isDestroyed }
+                if (h == null) {
+                    finish()
                     return@setPositiveButton
                 }
-            if (notBackedUp != null) toast(getString(R.string.auto_backup_not_saved))
-            widgetIds.forEach(h.widgetFlow::dropWidget)
-            restartHome()
-        }
-        .setNegativeButton(R.string.cancel, null)
-        .show()
+                val widgetIds = h.widgetFlow.heldWidgetIds()
+                // First: its automatic backup notes each widget's provider, which goes with the ID.
+                val notBackedUp = runCatching {
+                    store.reset()
+                }
+                    .getOrElse {
+                        toast(getString(R.string.reset_not_saved))
+                        return@setPositiveButton
+                    }
+                if (notBackedUp != null) toast(getString(R.string.auto_backup_not_saved))
+                widgetIds.forEach(h.widgetFlow::dropWidget)
+                restartHome()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    val inset = (4 * dp).roundToInt()
+    d.getButton(AlertDialog.BUTTON_POSITIVE)?.apply {
+        setTextColor(m3.error)
+        background =
+            android.graphics.drawable.InsetDrawable(pressable(null, 20 * dp, m3.error), inset, inset, inset, inset)
+    }
 }
 
 // ---- Sheet 1: Daily backups ----
@@ -316,7 +339,12 @@ private fun SettingsActivity.showDailyBackupsSheet() {
                             LinearLayout(context).apply {
                                 gravity = Gravity.CENTER_VERTICAL
                                 addView(
-                                    text(slotLabel.uppercase(Locale.getDefault()), 9.5f, m3.onSurfaceVariant, true),
+                                    text(
+                                        slotLabel.uppercase(resources.configuration.locales[0]),
+                                        9.5f,
+                                        m3.onSurfaceVariant,
+                                        true,
+                                    ),
                                     LinearLayout.LayoutParams(0, -2, 1f),
                                 )
                                 if (latest) {
@@ -328,7 +356,9 @@ private fun SettingsActivity.showDailyBackupsSheet() {
                                                     setColor(m3.on)
                                                 }
                                         },
-                                        LinearLayout.LayoutParams((6 * dp).roundToInt(), (6 * dp).roundToInt()),
+                                        LinearLayout.LayoutParams((6 * dp).roundToInt(), (6 * dp).roundToInt()).apply {
+                                            marginStart = (6 * dp).roundToInt()
+                                        },
                                     )
                                 }
                             },
@@ -444,8 +474,12 @@ private fun SettingsActivity.confirmRestoreAuto(file: File, saved: String, onRes
                 return@setPositiveButton
             }
             val s = store
+            val tooLarge = getString(R.string.backup_too_large)
             dev.vulcanlauncher.home.backupIoWorker.execute {
-                val res = runCatching { s.import(file.readText(), h.repo::mainActivity) }
+                val res = runCatching {
+                    val raw = file.inputStream().use { it.readAtMost(MAX_BACKUP_BYTES, tooLarge) }.decodeToString()
+                    s.import(raw, h.repo::mainActivity)
+                }
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
                     res.onSuccess {
@@ -627,7 +661,7 @@ private fun SettingsActivity.showBackupFolderSheet() {
 
 private fun SettingsActivity.showSaveBackupSheet() {
     val layout = store.load(looks.sub)
-    val changedCount = shareableStyleCount { looks[it] }
+    val changedCount = shareableStyleCount({ looks[it] }, { looks.raw(it) })
     var sheetDlg: AlertDialog? = null
 
     val stageContent =
@@ -719,8 +753,8 @@ private fun SettingsActivity.showSaveBackupSheet() {
 // ---- Sheet 4: Style links (2-tab fixed-height sheetTabDeck) ----
 
 private fun SettingsActivity.showStyleLinksSheet() {
-    val url = styleLink { looks[it] }
-    val changedCount = shareableStyleCount { looks[it] }
+    val url = styleLink({ looks[it] }, { looks.raw(it) })
+    val changedCount = shareableStyleCount({ looks[it] }, { looks.raw(it) })
     var activeTab = 0
     var sheetDlg: AlertDialog? = null
 
@@ -737,7 +771,7 @@ private fun SettingsActivity.showStyleLinksSheet() {
             if (idx >= 0) choiceName(c, idx) else looks[c]
         } ?: ""
     val specimenLabel =
-        listOf(themeName, "${looks.int("cols")}×${looks.int("rows")}", shapeName)
+        listOf(themeName, "\u2066${looks.int("cols")}×${looks.int("rows")}\u2069", shapeName)
             .filter { it.isNotBlank() }
             .joinToString(" · ")
 
@@ -765,7 +799,7 @@ private fun SettingsActivity.showStyleLinksSheet() {
                     }
                     addView(
                         text(specimenLabel, 12.5f, m3.onSurface, medium = true).apply {
-                            maxLines = 1
+                            maxLines = 2
                             ellipsize = TextUtils.TruncateAt.END
                             setPaddingRelative((8 * dp).roundToInt(), 0, (6 * dp).roundToInt(), 0)
                         },
@@ -788,7 +822,10 @@ private fun SettingsActivity.showStyleLinksSheet() {
                         text(getString(R.string.backup_style_stage_note), 11f, m3.onSurfaceVariant),
                         LinearLayout.LayoutParams(0, -2, 1f),
                     )
-                    addView(text(getString(R.string.backup_style_offline), 11f, m3.onSurfaceVariant))
+                    addView(
+                        text(getString(R.string.backup_style_offline), 11f, m3.onSurfaceVariant),
+                        LinearLayout.LayoutParams(-2, -2).apply { marginStart = (10 * dp).roundToInt() },
+                    )
                 },
             )
         }
@@ -799,6 +836,7 @@ private fun SettingsActivity.showStyleLinksSheet() {
             addView(
                 text(url, 11.5f, m3.onSurfaceVariant).apply {
                     typeface = Typeface.MONOSPACE
+                    textDirection = View.TEXT_DIRECTION_LTR
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
                     background = if (m3.housing) well(10 * dp) else rounded(m3.well, 10 * dp)
@@ -834,11 +872,32 @@ private fun SettingsActivity.showStyleLinksSheet() {
     val input =
         field("", getString(R.string.apply_style_hint)).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            textDirection = View.TEXT_DIRECTION_LTR
         }
+    val importError =
+        text("", 12f, m3.error).apply {
+            visibility = View.GONE
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            setPaddingRelative((4 * dp).roundToInt(), (6 * dp).roundToInt(), (4 * dp).roundToInt(), 0)
+        }
+    fun showImportError(msg: String?) {
+        importError.text = msg.orEmpty()
+        importError.visibility = if (msg.isNullOrBlank()) View.GONE else View.VISIBLE
+    }
+    input.addTextChangedListener(
+        object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+
+            override fun afterTextChanged(s: android.text.Editable?) = showImportError(null)
+        },
+    )
     val importPage =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(input, LinearLayout.LayoutParams(-1, -2))
+            addView(importError, LinearLayout.LayoutParams(-1, -2))
             addView(
                 twoUpActionCards(
                     left =
@@ -849,9 +908,9 @@ private fun SettingsActivity.showStyleLinksSheet() {
                             val clip = getSystemService(ClipboardManager::class.java).primaryClip
                             val pasted =
                                 clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this@showStyleLinksSheet)
-                            if (pasted.isNullOrBlank()) input.error = getString(R.string.apply_style_empty_clipboard)
+                            if (pasted.isNullOrBlank()) showImportError(getString(R.string.apply_style_empty_clipboard))
                             else {
-                                input.error = null
+                                showImportError(null)
                                 input.setText(pasted)
                                 input.setSelection(input.length())
                             }
@@ -864,8 +923,11 @@ private fun SettingsActivity.showStyleLinksSheet() {
                         ) {
                             reviewStyleLink(
                                 raw = input.text.toString(),
-                                onInvalid = { input.error = it },
-                                onProceed = { sheetDlg?.dismiss() },
+                                onInvalid = ::showImportError,
+                                onProceed = {
+                                    showImportError(null)
+                                    sheetDlg?.dismiss()
+                                },
                             )
                         },
                 ),

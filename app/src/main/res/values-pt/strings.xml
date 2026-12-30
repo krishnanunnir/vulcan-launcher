@@ -459,7 +459,7 @@
     <string name="sec_results">Resultados</string>
     <string name="sec_icons">Ícones</string>
     <string name="sec_animation">Animação</string>
-    <string name="sec_popups">Menus &amp; popups</string>
+    <string name="sec_popups">Menus e pop-ups</string>
     <string name="sec_buttons">Ações dos botões</string>
     <string name="sec_gestures">Gestos</string>
     <string name="panel_launcher">Launcher</string>
@@ -853,7 +853,7 @@
     <string name="save_anyway">Salvar mesmo assim</string>
     <string name="theme_system">Cores do sistema</string>
     <string name="colors_day_info">As cores diurnas são usadas enquanto o tema Vulcan é claro. Uma cor que você não definir virá do tema.</string>
-    <string name="colors_night_info">As cores noturnas são usadas quando o Vulcan está no modo escuro: à noite ou com o tema do painel definido como Escuro.</string>
+    <string name="colors_night_info">As cores noturnas são usadas quando o Vulcan está no modo escuro: à noite ou com o modo noturno ativado.</string>
     <string name="colors_everywhere">Em todo lugar</string>
     <string name="colors_surfaces">Superfícies</string>
     <string name="colors_parts">Partes · iguais de dia e de noite</string>
@@ -1570,7 +1570,7 @@
     <string name="search_engine_aliases_hint">Aliases (separados por vírgula, ex.: gh, code)</string>
     <string name="search_engine_browser">Abrir com o navegador</string>
     <string name="search_engine_browser_default">Padrão do sistema</string>
-    <string name="search_engine_aliases_label">Aliases: %1$s</string>
+    <string name="search_engine_aliases_label">Atalhos: %1$s</string>
     <string name="search_engine_no_aliases">Sem alias</string>
     <string name="search_engine_edit_aliases">Editar aliases</string>
     <string name="search_engine_move_up">Mover para cima</string>
@@ -1586,7 +1586,7 @@
     <string name="search_clipboard_suggest_info">Ao abrir a pesquisa, oferecer abrir ou copiar um link, número ou cor que acabou de copiar</string>
     <string name="search_clear_history_now">Limpar histórico de pesquisa</string>
     <string name="search_add_app_nickname">Adicionar apelido de aplicativo…</string>
-    <string name="search_nicknames_empty">Toque e segure um aplicativo ou toque acima para dar a ele apelidos de pesquisa ou uma palavra de gatilho instantâneo.</string>
+    <string name="search_nicknames_empty">Toque e segure um aplicativo ou toque aqui para dar a ele apelidos de pesquisa ou uma palavra de gatilho instantâneo.</string>
     <string name="search_enable_bookmarks">Pesquisar favoritos</string>
     <string name="search_enable_notes">Pesquisar notas rápidas</string>
     <string name="search_import_bookmarks">Importar favoritos do Chrome (.html)</string>

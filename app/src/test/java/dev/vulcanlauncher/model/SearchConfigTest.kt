@@ -47,6 +47,12 @@ class SearchConfigTest {
         assertEquals("youtube", p4.engine?.id)
         assertEquals("lo-fi beats", p4.query)
 
+        // Engine alias with trailing space pins the chip cleanly before the query is typed
+        val p4b = parseSearchQuery("yt ", cfg)
+        assertEquals("youtube", p4b.engine?.id)
+        assertEquals("", p4b.query)
+        assertEquals("yt", p4b.aliasUsed)
+
         // Suffix aliases are opt-in: a word typed last stays a word by default.
         assertFalse(cfg.suffixAliases)
         val sfx = cfg.copy(suffixAliases = true)

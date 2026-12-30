@@ -48,6 +48,7 @@ import dev.vulcanlauncher.ui.Toggle
 import dev.vulcanlauncher.ui.field
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.pickList
+import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.readAsSwitch
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.symbol
@@ -141,7 +142,8 @@ fun SettingsActivity.searchEnginesPage(list: LinearLayout) {
                     .takeIf { it.isNotEmpty() }
                     ?.let { getString(R.string.search_engine_aliases_label, it.joinToString(", ")) }
                     ?: getString(R.string.search_engine_no_aliases)
-            val badge = GlyphIcon(m3.surfaceHigh, m3.onSurfaceVariant, text = ce.name.take(2).uppercase())
+            val badgeBg = if (m3.dark) m3.well else m3.surfaceHigh
+            val badge = GlyphIcon(badgeBg, m3.onSurfaceVariant, text = ce.name.take(2).uppercase())
             listItem(badge, ce.name, "${urlLabel(ce.urlTemplate)} · $aliasStr") {
                 editCustomEngineSheet(config, ce)
             }
@@ -171,28 +173,39 @@ fun SettingsActivity.searchEnginesPage(list: LinearLayout) {
         val toggle =
             if (isWeb) null
             else
-                Toggle(this, on).also { t ->
-                    t.setOnClickListener {
-                        t.checked = !t.checked
-                        // Turned on, an engine joins the end of the bar rather than its built-in place.
-                        val ids = config.allEngines().map { it.id }.toMutableList()
-                        if (t.checked) {
-                            ids.remove(eng.id)
-                            ids.add(inBar.lastOrNull()?.let { ids.indexOf(it.id) + 1 } ?: 0, eng.id)
+                Toggle(this, on).let { t ->
+                    t.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    val hPad = (4 * dp).roundToInt()
+                    android.widget.FrameLayout(this).apply {
+                        minimumHeight = (48 * dp).roundToInt()
+                        setPadding(hPad, 0, hPad, 0)
+                        contentDescription = eng.name
+                        isFocusable = true
+                        background = pressable(null, 24 * dp)
+                        readAsSwitch(t)
+                        addView(t, android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+                        setOnClickListener {
+                            t.checked = !t.checked
+                            // Turned on, an engine joins the end of the bar rather than its built-in place.
+                            val ids = config.allEngines().map { it.id }.toMutableList()
+                            if (t.checked) {
+                                ids.remove(eng.id)
+                                ids.add(inBar.lastOrNull()?.let { ids.indexOf(it.id) + 1 } ?: 0, eng.id)
+                            }
+                            saveSearchConfigAndRefresh(
+                                config.copy(
+                                    enabledOverrides = config.enabledOverrides + (eng.id to t.checked),
+                                    engineOrder = ids,
+                                ),
+                            )
                         }
-                        saveSearchConfigAndRefresh(
-                            config.copy(
-                                enabledOverrides = config.enabledOverrides + (eng.id to t.checked),
-                                engineOrder = ids,
-                            ),
-                        )
                     }
                 }
-        val badge = GlyphIcon(m3.surfaceHigh, m3.onSurfaceVariant, text = eng.badge)
+        val badgeBg = if (m3.dark) m3.well else m3.surfaceHigh
+        val badge = GlyphIcon(badgeBg, m3.onSurfaceVariant, text = eng.badge)
         return listItem(badge, eng.name, summary, trailing = toggle) {
-                engineOptionsSheet(config, eng, if (on) inBar else emptyList(), idx)
-            }
-            .apply { toggle?.let(::readAsSwitch) }
+            engineOptionsSheet(config, eng, if (on) inBar else emptyList(), idx)
+        }
     }
     panel(list, getString(R.string.sec_search_engines_bar), inBar.mapIndexed { i, e -> engineRow(e, true, i) })
     if (more.isNotEmpty())
@@ -294,27 +307,31 @@ private fun SettingsActivity.editCustomEngineSheet(config: SearchConfig, existin
         field(existing?.aliases?.joinToString(", ").orEmpty(), getString(R.string.search_engine_aliases_hint))
     val browsers = installedBrowsers(packageManager)
     var chosenBrowser = existing?.browserPkg.orEmpty()
+    var browserSummary: android.widget.TextView? = null
     val browserRow =
         listItem(
-            symbol("globe"),
-            getString(R.string.search_engine_browser),
-            browsers.firstOrNull { it.first == chosenBrowser }?.second
-                ?: getString(R.string.search_engine_browser_default),
-        ) {
-            val labels = listOf(getString(R.string.search_engine_browser_default)) + browsers.map { it.second }
-            val currentIdx =
-                if (chosenBrowser.isEmpty()) 0
-                else (browsers.indexOfFirst { it.first == chosenBrowser } + 1).coerceAtLeast(0)
-            sheet()
-                .setTitle(R.string.search_engine_browser)
-                .setSingleChoiceItems(labels.toTypedArray(), currentIdx) { d, i ->
-                    chosenBrowser = if (i == 0) "" else browsers[i - 1].first
-                    (((it as LinearLayout).getChildAt(1) as LinearLayout).getChildAt(1) as android.widget.TextView)
-                        .text = labels[i]
-                    d.dismiss()
-                }
-                .show()
-        }
+                symbol("globe"),
+                getString(R.string.search_engine_browser),
+                browsers.firstOrNull { it.first == chosenBrowser }?.second
+                    ?: getString(R.string.search_engine_browser_default),
+            ) {
+                val labels = listOf(getString(R.string.search_engine_browser_default)) + browsers.map { it.second }
+                val currentIdx =
+                    if (chosenBrowser.isEmpty()) 0
+                    else (browsers.indexOfFirst { it.first == chosenBrowser } + 1).coerceAtLeast(0)
+                sheet()
+                    .setTitle(R.string.search_engine_browser)
+                    .setSingleChoiceItems(labels.toTypedArray(), currentIdx) { d, i ->
+                        chosenBrowser = if (i == 0) "" else browsers[i - 1].first
+                        browserSummary?.text = labels[i]
+                        d.dismiss()
+                    }
+                    .show()
+            }
+            .also { row ->
+                val texts = (row as? LinearLayout)?.getChildAt(1) as? LinearLayout
+                browserSummary = texts?.getChildAt(1) as? android.widget.TextView
+            }
     val box =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -326,7 +343,7 @@ private fun SettingsActivity.editCustomEngineSheet(config: SearchConfig, existin
                 browserRow,
                 LinearLayout.LayoutParams(-1, -2).apply {
                     topMargin = gap
-                    marginStart = (-16 * dp).roundToInt()
+                    marginStart = -pad
                     marginEnd = -pad
                 },
             )
@@ -646,7 +663,7 @@ fun SettingsActivity.searchNotesPage(list: LinearLayout) {
     ) { i ->
         val bm = bookmarks[i]
         val sub = if (bm.folder.isNotEmpty()) "${bm.folder} · ${urlLabel(bm.url)}" else urlLabel(bm.url)
-        listItem(symbol("bookmark"), bm.title, sub) { editBookmarkSheet(bm) }
+        listItem(symbol("bookmark"), bm.title, sub) { editBookmarkSheet(bm) }.applyFirstStrongText()
     }
 
     val noteToggle = Toggle(this, config.searchNotes)
@@ -673,12 +690,14 @@ fun SettingsActivity.searchNotesPage(list: LinearLayout) {
     ) { i ->
         val note = notes[i]
         listItem(
-            symbol("note"),
-            note.headline.ifBlank { getString(R.string.search_badge_note) },
-            note.preview.ifEmpty { null },
-        ) {
-            editNoteSheet(note)
-        }
+                symbol("note"),
+                note.headline.ifBlank { getString(R.string.search_badge_note) },
+                note.preview.ifEmpty { null },
+                summaryLines = 2,
+            ) {
+                editNoteSheet(note)
+            }
+            .applyFirstStrongText()
     }
 }
 
@@ -766,6 +785,16 @@ private fun SettingsActivity.editBookmarkSheet(existing: BookmarkItem?) {
     }
 }
 
+private fun View.applyFirstStrongText(): View {
+    if (this is android.widget.TextView) {
+        textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+        textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+    } else if (this is android.view.ViewGroup) {
+        for (i in 0 until childCount) getChildAt(i).applyFirstStrongText()
+    }
+    return this
+}
+
 private fun SettingsActivity.editNoteSheet(existing: NoteItem?) {
     val pad = (24 * dp).roundToInt()
     val gap = (12 * dp).roundToInt()
@@ -783,10 +812,14 @@ private fun SettingsActivity.editNoteSheet(existing: NoteItem?) {
             textSize = 15f
             setTextColor(m3.onSurface)
             setHintTextColor(m3.onSurfaceVariant)
-            val p = (14 * dp).roundToInt()
-            setPadding(p, p, p, p)
+            val p = (16 * dp).roundToInt()
+            setPadding(p, (14 * dp).roundToInt(), p, (14 * dp).roundToInt())
             gravity = Gravity.TOP or Gravity.START
-            background = rounded(0, 8 * dp, m3.outline, dp)
+            fun outline(f: Boolean) {
+                background = rounded(0, 4 * dp, if (f) m3.primary else m3.outline, if (f) 2 * dp else dp)
+            }
+            outline(false)
+            setOnFocusChangeListener { _, f -> outline(f) }
         }
     val box =
         LinearLayout(this).apply {
@@ -799,22 +832,7 @@ private fun SettingsActivity.editNoteSheet(existing: NoteItem?) {
         sheet()
             .setTitle(if (existing == null) R.string.search_note_new else R.string.search_badge_note)
             .setView(ScrollView(this).apply { addView(box) })
-            .setPositiveButton(R.string.save) { _, _ ->
-                val title = titleField.text.toString().trim()
-                val body = bodyField.text.toString().trim()
-                if (title.isEmpty() && body.isEmpty()) return@setPositiveButton
-                val list = store.notes().filterNot { existing != null && it.id == existing.id }
-                val item =
-                    NoteItem(
-                        id = existing?.id ?: "note_${System.currentTimeMillis()}",
-                        title = title,
-                        body = body,
-                        updatedAt = System.currentTimeMillis(),
-                    )
-                store.saveNotes(listOf(item) + list)
-                MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.drawerOrNull?.invalidate()
-                refresh()
-            }
+            .setPositiveButton(R.string.save, null)
             .setNegativeButton(R.string.cancel, null)
     if (existing != null) {
         b.setNeutralButton(R.string.remove) { _, _ ->
@@ -823,7 +841,27 @@ private fun SettingsActivity.editNoteSheet(existing: NoteItem?) {
             refresh()
         }
     }
-    b.show()
+    val d = b.show()
+    d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        val title = titleField.text.toString().trim()
+        val body = bodyField.text.toString().trim()
+        if (title.isEmpty() && body.isEmpty()) {
+            titleField.requestFocus()
+            return@setOnClickListener
+        }
+        val list = store.notes().filterNot { existing != null && it.id == existing.id }
+        val item =
+            NoteItem(
+                id = existing?.id ?: "note_${System.currentTimeMillis()}",
+                title = title,
+                body = body,
+                updatedAt = System.currentTimeMillis(),
+            )
+        store.saveNotes(listOf(item) + list)
+        MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.drawerOrNull?.invalidate()
+        d.dismiss()
+        refresh()
+    }
 }
 
 // ---- Subpage 4: Custom commands & deep links ----
@@ -967,7 +1005,7 @@ private fun SettingsActivity.showCommandEditor(
     prefillTarget: String = "",
 ) {
     val kind = existing?.kind ?: defaultKind
-    val pad = (20 * dp).roundToInt()
+    val pad = (24 * dp).roundToInt()
     val gap = (12 * dp).roundToInt()
     val nameField = field(existing?.name ?: prefillName, getString(R.string.search_command_name_hint))
     val targetField =
@@ -980,7 +1018,6 @@ private fun SettingsActivity.showCommandEditor(
             )
             .apply {
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-                isSingleLine = true
             }
     val aliasField =
         field(existing?.aliases?.joinToString(", ").orEmpty(), getString(R.string.search_command_aliases_hint))

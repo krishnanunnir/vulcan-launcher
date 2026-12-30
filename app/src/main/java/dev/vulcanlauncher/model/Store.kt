@@ -273,15 +273,18 @@ const val MAX_CELL = 1000
  */
 class Decoded<T>(val value: T?, val dropped: List<String> = emptyList(), val repaired: List<String> = emptyList())
 
+private const val MAX_FOLDER_DEPTH = 4
+private const val MAX_LABEL_CHARS = 256
+
 /**
  * [i] as home can place it: a size of 1 to [MAX_CELL] and a cell from 0 to [MAX_CELL]. An item with a cell outside that
  * (negative, or a hand-written 2147483647) or a size below 1 is put at cell [MAX_CELL], off any grid, for fitItems to
  * move to the first free one. A page is held within ±[MAX_CELL]. Children too, and a folder left with none is null.
  */
-fun wellFormed(i: Item): Item? {
+fun wellFormed(i: Item, depth: Int = 0): Item? {
     // Drop legacy v0.35 Vulcan Card items cleanly on upgrade or backup restore.
     if (i.action == "card") return null
-    val kids = i.children.mapNotNull(::wellFormed)
+    val kids = if (depth < MAX_FOLDER_DEPTH) i.children.mapNotNull { wellFormed(it, depth + 1) } else emptyList()
     if (i.folder && kids.isEmpty()) return null
     val off = i.x !in 0..MAX_CELL || i.y !in 0..MAX_CELL || i.w < 1 || i.h < 1
     return i.copy(
@@ -291,9 +294,10 @@ fun wellFormed(i: Item): Item? {
         w = i.w.coerceIn(1, MAX_CELL),
         h = i.h.coerceIn(1, MAX_CELL),
         children = kids,
+        label = i.label.take(MAX_LABEL_CHARS),
         pad = if (i.pad in 0..200) (i.pad + 12) / 25 * 25 else -1, // on the Padding slider's 25% steps
         tint = i.tint.takeIf { Regex("#[0-9a-fA-F]{6}").matches(it) }.orEmpty(),
-        own = i.own?.let(::wellFormed),
+        own = if (depth < 2) i.own?.let { wellFormed(it, depth + 1) } else null,
         homeW = i.homeW.coerceIn(0, MAX_CELL),
         homeH = i.homeH.coerceIn(0, MAX_CELL),
     )
@@ -303,7 +307,7 @@ fun wellFormed(i: Item): Item? {
 /** Reads a string field from JSON, treating explicit JSON `null` as empty instead of Android's literal `"null"`. */
 private fun JSONObject.str(key: String): String = if (isNull(key)) "" else optString(key)
 
-private fun itemFromJson(o: JSONObject, dropped: MutableList<String>? = null, name: String = ""): Item =
+private fun itemFromJson(o: JSONObject, dropped: MutableList<String>? = null, name: String = "", depth: Int = 0): Item =
     Item(
         o.getInt("page"),
         o.getInt("x"),
@@ -317,15 +321,17 @@ private fun itemFromJson(o: JSONObject, dropped: MutableList<String>? = null, na
         o.str("shortcutId"),
         o.str("action"),
         o.optBoolean("folder"),
-        o.optJSONArray("children")?.let { a ->
-            (0 until a.length()).mapNotNull { n ->
-                // fallback: a child that can't be read is left out of its folder, and said in dropped
-                runCatching { itemFromJson(a.getJSONObject(n), dropped, "$name child $n") }
-                    .getOrNull()
-                    .also { if (it == null) dropped?.add("$name child $n") }
-            }
-        } ?: emptyList(),
-        o.str("label"),
+        if (depth < MAX_FOLDER_DEPTH)
+            o.optJSONArray("children")?.let { a ->
+                (0 until a.length()).mapNotNull { n ->
+                    // fallback: a child that can't be read is left out of its folder, and said in dropped
+                    runCatching { itemFromJson(a.getJSONObject(n), dropped, "$name child $n", depth + 1) }
+                        .getOrNull()
+                        .also { if (it == null) dropped?.add("$name child $n") }
+                }
+            } ?: emptyList()
+        else emptyList(),
+        o.str("label").take(MAX_LABEL_CHARS),
         o.str("icon"),
         o.str("swipe"),
         o.str("swipeDown"),
@@ -333,7 +339,8 @@ private fun itemFromJson(o: JSONObject, dropped: MutableList<String>? = null, na
         o.optInt("pad", -1),
         o.str("tint"),
         // fallback: an own look that can't be read is left out; the widget keeps the stack's
-        o.optJSONObject("own")?.let { runCatching { itemFromJson(it) }.getOrNull() },
+        if (depth < 2) o.optJSONObject("own")?.let { runCatching { itemFromJson(it, depth = depth + 1) }.getOrNull() }
+        else null,
         o.optInt("homeW"),
         o.optInt("homeH"),
     )
@@ -346,7 +353,7 @@ fun decodeItems(a: JSONArray): Decoded<List<Item>> {
         (0 until a.length()).mapNotNull { n ->
             // fallback: an item that can't be read is left out, and said in dropped
             val raw = runCatching { itemFromJson(a.getJSONObject(n), dropped, "item $n") }.getOrNull()
-            val item = raw?.let(::wellFormed)
+            val item = raw?.let { wellFormed(it) }
             if (item == null) dropped += "item $n" else if (item != raw) repaired += "item $n"
             item
         }

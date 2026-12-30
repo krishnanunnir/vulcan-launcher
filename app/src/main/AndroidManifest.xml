@@ -160,7 +160,9 @@
              palette (SettingsActivity.bars). -->
         <activity
             android:name=".SettingsActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation"
             android:exported="false"
+            android:launchMode="singleTask"
             android:excludeFromRecents="true"
             android:autoRemoveFromRecents="true"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar"

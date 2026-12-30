@@ -544,6 +544,9 @@ fun parseSearchQuery(
         sectionMap[tok]?.let { scope ->
             return ParsedQuery(raw, "", scope = scope, aliasUsed = tok, browseSection = true)
         }
+        engineMap[tok]?.let { eng ->
+            return ParsedQuery(raw, "", scope = SearchScope.ALL, engine = eng, aliasUsed = tok)
+        }
     }
 
     // 3. Suffix with space: "lo-fi yt", "mom c" (when enabled and query is not a tool expression).

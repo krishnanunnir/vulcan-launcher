@@ -1,4 +1,4 @@
-- App drawer: movable All apps tab, A-Z folder sort, faster folder-heavy drawers, label colour & auto-sorted folders
-- Nova parity: hold Edit for icon picker, pack default icons, hidden folder app shortcuts, Home menu gesture & 3×3 folder scaling
-- Now page: background opacity in Custom colours, plus mid-drag close fix
-- Fixes: work-profile badge fit, paused-profile icon flicker and badge colour, icon pack picker OOM, clock alignment, Nova import keyboard, badge reconnect & Samsung blur
+- Offline search: quick answers, engine bar, alias chips, bookmarks/notes, clipboard pill & custom commands
+- Drawer: Private Space section, Recent tab, tab icons, pinned shortcuts, movable All apps tab & A-Z folder sort
+- Folders & gestures: larger fan previews, fitted windows, folder icon swipes, exact icon sizes & Intent URI actions
+- Fixes: dynamic badges (Forkgram), work-profile badges, rotation search restore, AMOLED/RTL/a11y polish & DE/RU translations

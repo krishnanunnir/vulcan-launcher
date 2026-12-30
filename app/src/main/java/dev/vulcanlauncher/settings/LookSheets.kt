@@ -52,6 +52,7 @@ import dev.vulcanlauncher.model.scheduleTime
 import dev.vulcanlauncher.model.withoutCustomIcons
 import dev.vulcanlauncher.panel
 import dev.vulcanlauncher.showPage
+import dev.vulcanlauncher.ui.contrast
 import dev.vulcanlauncher.ui.housingFace
 import dev.vulcanlauncher.ui.legend
 import dev.vulcanlauncher.ui.listItem
@@ -62,7 +63,6 @@ import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tick
 import dev.vulcanlauncher.ui.well
 import java.lang.ref.WeakReference
-import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.roundToInt
 
@@ -773,7 +773,16 @@ private fun SettingsActivity.shapeThumbDrawable(shape: String, shadow: Boolean):
         }
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = m3.signal }
         canvas.drawPath(path, fill)
-        val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        if (contrast(m3.signal, m3.well) < 1.8) {
+            val edge =
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = dp
+                    color = m3.outlineVariant
+                }
+            canvas.drawPath(path, edge)
+        }
+        val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = onColor(m3.signal) }
         canvas.drawCircle(w / 2f, h / 2f, side * 0.18f, dot)
     }
 
@@ -926,7 +935,9 @@ internal fun SettingsActivity.lookIconShapeRow(): View {
         val shortReshape =
             if (reshape == "unthemed") getString(R.string.reshape_unthemed_short)
             else lookChoiceLabel(reshapeChoice, reshape)
-        parts += getString(R.string.shape_summary_reshape, shortReshape.lowercase(Locale.getDefault()))
+        val loc = resources.configuration.locales[0]
+        val formatted = if (loc.language == "de") shortReshape else shortReshape.lowercase(loc)
+        parts += getString(R.string.shape_summary_reshape, formatted)
     }
     if (normalize) parts += getString(R.string.shape_summary_normalized)
     if (shadow) parts += getString(R.string.shape_summary_shadow)
@@ -1572,88 +1583,105 @@ private fun SettingsActivity.showNightModeSheet() {
                         )
                     },
                 )
-                addView(
-                    timelineImg,
-                    LinearLayout.LayoutParams(-1, (10 * dp).roundToInt()).apply { topMargin = (9 * dp).roundToInt() },
-                )
-                addView(
-                    LinearLayout(context).apply {
-                        tickLabels.forEachIndexed { idx, tickLbl ->
-                            addView(
-                                text(tickLbl, 10f, m3.onSurfaceVariant).apply {
-                                    gravity =
-                                        when (idx) {
-                                            0 -> Gravity.START
-                                            4 -> Gravity.END
-                                            else -> Gravity.CENTER_HORIZONTAL
-                                        }
-                                },
-                                LinearLayout.LayoutParams(0, -2, 1f),
-                            )
-                        }
-                    },
-                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = (3 * dp).roundToInt() },
-                )
+                if (mode != "system") {
+                    addView(
+                        timelineImg,
+                        LinearLayout.LayoutParams(-1, (10 * dp).roundToInt()).apply {
+                            topMargin = (9 * dp).roundToInt()
+                        },
+                    )
+                    addView(
+                        LinearLayout(context).apply {
+                            tickLabels.forEachIndexed { idx, tickLbl ->
+                                addView(
+                                    text(tickLbl, 10f, m3.onSurfaceVariant).apply {
+                                        gravity =
+                                            when (idx) {
+                                                0 -> Gravity.START
+                                                4 -> Gravity.END
+                                                else -> Gravity.CENTER_HORIZONTAL
+                                            }
+                                    },
+                                    LinearLayout.LayoutParams(0, -2, 1f),
+                                )
+                            }
+                        },
+                        LinearLayout.LayoutParams(-1, -2).apply { topMargin = (3 * dp).roundToInt() },
+                    )
+                }
             }
         root.addView(sheetPreviewStage(stageContent, wallpaper = false))
 
-        // 5-column mode card row
-        val modeRow =
+        // 5-column mode card row, wrapping to 3+2 at large font scales or narrow cover widths so "System" / "Schedule"
+        // never split mid-word.
+        val wrapGrid = resources.configuration.fontScale > 1.35f || resources.configuration.screenWidthDp < 360
+        val cols = if (wrapGrid) 3 else NIGHT_MODES.size
+        val modeGrid =
             LinearLayout(this).apply {
-                isBaselineAligned = false
+                orientation = LinearLayout.VERTICAL
                 val gap = (5 * dp).roundToInt()
-                NIGHT_MODES.forEachIndexed { idx, m ->
-                    val selected = m == mode
-                    val bg =
-                        if (selected) rounded(m3.raised, 13 * dp, m3.onSurface, 2f * dp)
-                        else rounded(m3.well, 13 * dp, m3.outlineVariant, dp)
-                    val tint = if (selected) m3.signal else m3.onSurfaceVariant
-                    addView(
+                NIGHT_MODES.chunked(cols).forEachIndexed { rowIdx, rowModes ->
+                    val row =
                         LinearLayout(context).apply {
-                            orientation = LinearLayout.VERTICAL
-                            gravity = Gravity.CENTER_HORIZONTAL
-                            minimumHeight = (54 * dp).roundToInt()
-                            setPadding(
-                                (3 * dp).roundToInt(),
-                                (9 * dp).roundToInt(),
-                                (3 * dp).roundToInt(),
-                                (8 * dp).roundToInt(),
-                            )
-                            background = pressable(bg, 13 * dp)
-                            radioAccessibility(selected)
-                            contentDescription = lookChoiceLabel(modeChoice, m)
-                            addView(
-                                ImageView(context).apply { setImageDrawable(nightModeGlyph(m, tint)) },
-                                LinearLayout.LayoutParams((20 * dp).roundToInt(), (20 * dp).roundToInt()),
-                            )
-                            addView(
-                                text(
-                                        shortModeName(m),
-                                        10.5f,
-                                        if (selected) m3.onSurface else m3.onSurfaceVariant,
-                                        medium = selected,
-                                    )
-                                    .apply {
-                                        gravity = Gravity.CENTER
-                                        maxLines = 2
-                                        ellipsize = TextUtils.TruncateAt.END
-                                        setPadding(0, (5 * dp).roundToInt(), 0, 0)
+                            isBaselineAligned = false
+                            rowModes.forEachIndexed { idx, m ->
+                                val selected = m == mode
+                                val bg =
+                                    if (selected) rounded(m3.raised, 13 * dp, m3.onSurface, 2f * dp)
+                                    else rounded(m3.well, 13 * dp, m3.outlineVariant, dp)
+                                val tint = if (selected) m3.signal else m3.onSurfaceVariant
+                                addView(
+                                    LinearLayout(context).apply {
+                                        orientation = LinearLayout.VERTICAL
+                                        gravity = Gravity.CENTER_HORIZONTAL
+                                        minimumHeight = (54 * dp).roundToInt()
+                                        setPadding(
+                                            (3 * dp).roundToInt(),
+                                            (9 * dp).roundToInt(),
+                                            (3 * dp).roundToInt(),
+                                            (8 * dp).roundToInt(),
+                                        )
+                                        background = pressable(bg, 13 * dp)
+                                        radioAccessibility(selected)
+                                        contentDescription = lookChoiceLabel(modeChoice, m)
+                                        addView(
+                                            ImageView(context).apply { setImageDrawable(nightModeGlyph(m, tint)) },
+                                            LinearLayout.LayoutParams((20 * dp).roundToInt(), (20 * dp).roundToInt()),
+                                        )
+                                        addView(
+                                            text(
+                                                    shortModeName(m),
+                                                    10.5f,
+                                                    if (selected) m3.onSurface else m3.onSurfaceVariant,
+                                                    medium = selected,
+                                                )
+                                                .apply {
+                                                    gravity = Gravity.CENTER
+                                                    maxLines = 2
+                                                    ellipsize = TextUtils.TruncateAt.END
+                                                    setPadding(0, (5 * dp).roundToInt(), 0, 0)
+                                                },
+                                        )
+                                        setOnClickListener {
+                                            tick()
+                                            mode = m
+                                            rebuild()
+                                        }
                                     },
-                            )
-                            setOnClickListener {
-                                tick()
-                                mode = m
-                                rebuild()
+                                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                                        if (idx > 0) marginStart = gap
+                                    },
+                                )
                             }
-                        },
-                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
-                            if (idx > 0) marginStart = gap
-                        },
+                        }
+                    addView(
+                        row,
+                        LinearLayout.LayoutParams(-1, -2).apply { if (rowIdx > 0) topMargin = gap },
                     )
                 }
             }
         root.addView(
-            modeRow,
+            modeGrid,
             LinearLayout.LayoutParams(-1, -2).apply {
                 topMargin = (10 * dp).roundToInt()
                 bottomMargin = (10 * dp).roundToInt()

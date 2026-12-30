@@ -472,7 +472,10 @@ fun calc(q: String, grouping: Char = localGrouping()): Double? {
                                 "abs" -> abs(arg)
                                 "sin" -> sin(Math.toRadians(arg))
                                 "cos" -> cos(Math.toRadians(arg))
-                                "tan" -> tan(Math.toRadians(arg))
+                                "tan" -> {
+                                    val mod = ((arg % 180.0) + 180.0) % 180.0
+                                    if (abs(mod - 90.0) < 1e-9) Double.NaN else tan(Math.toRadians(arg))
+                                }
                                 "ln" -> ln(arg)
                                 "log" -> log10(arg)
                                 "round" -> round(arg)
