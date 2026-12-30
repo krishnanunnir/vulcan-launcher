@@ -1650,6 +1650,20 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="search_save_history_info">Хранить недавние запросы и открытые результаты только на этом устройстве</string>
     <string name="search_clipboard_suggest">Подсказки из буфера обмена</string>
     <string name="search_clipboard_suggest_info">При открытии поиска предлагать открыть или скопировать только что скопированную ссылку, номер или цвет</string>
+    <string name="search_learn_habits">Запоминать привычки поиска</string>
+    <string name="search_learn_habits_info">Локально запоминает приложения, выбранные два и более раз по запросу, и ставит их выше</string>
+    <string name="search_app_quick_actions">Быстрые действия под первым приложением</string>
+    <string name="search_app_quick_actions_info">Показывает до 3 ярлыков, а также О приложении, Скрыть и Удалить под первым результатом</string>
+    <string name="search_auto_launch_exact">Автозапуск точного совпадения</string>
+    <string name="search_auto_launch_exact_info">Открывает приложение автоматически, если при вводе осталось одно точное имя или псевдоним</string>
+    <string name="search_clear_habits_now">Очистить привычки поиска</string>
+    <string name="search_habits_cleared">Привычки поиска очищены</string>
+    <plurals name="search_habits_count">
+        <item quantity="one">%d привычка</item>
+        <item quantity="few">%d привычки</item>
+        <item quantity="many">%d привычек</item>
+        <item quantity="other">%d привычки</item>
+    </plurals>
     <string name="search_clear_history_now">Очистить историю поиска</string>
     <string name="search_add_app_nickname">Добавить псевдоним приложения…</string>
     <string name="search_nicknames_empty">Удерживайте любое приложение или нажмите здесь, чтобы задать ему псевдонимы для поиска или слово мгновенного триггера.</string>

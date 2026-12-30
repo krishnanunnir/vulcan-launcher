@@ -1580,7 +1580,19 @@
     <string name="search_suffix_aliases">Suffix aliases</string>
     <string name="search_suffix_aliases_info">Also match aliases at the end of a query (e.g. “lo-fi yt” or “mom c”)</string>
     <string name="search_usage_ranking">Boost frequent apps</string>
-    <string name="search_usage_ranking_info">Rank apps you open more often higher among equal matches, using local counts</string>
+    <string name="search_usage_ranking_info">Rank recently and frequently opened apps higher among equal matches, using local 14-day decay</string>
+    <string name="search_learn_habits">Learn search habits</string>
+    <string name="search_learn_habits_info">Remember apps picked twice or more for a query and promote them to the top, on this device only</string>
+    <string name="search_app_quick_actions">Quick actions under top app</string>
+    <string name="search_app_quick_actions_info">Show up to 3 shortcuts plus App info, Hide, and Uninstall below the #1 matched app</string>
+    <string name="search_auto_launch_exact">Auto-launch exact match</string>
+    <string name="search_auto_launch_exact_info">Open an app automatically when typing forward reaches a single exact name or nickname match</string>
+    <string name="search_clear_habits_now">Clear search habits</string>
+    <string name="search_habits_cleared">Search habits cleared</string>
+    <plurals name="search_habits_count">
+        <item quantity="one">%d habit</item>
+        <item quantity="other">%d habits</item>
+    </plurals>
     <string name="search_save_history">Save search history</string>
     <string name="search_save_history_info">Keep recent queries and opened results on this device only</string>
     <string name="search_clipboard_suggest">Suggest from clipboard</string>

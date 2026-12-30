@@ -12,8 +12,19 @@ class SearchConfigTest {
     fun whatIsNewStartsOff() {
         val c = SearchConfig()
         assertTrue(c.activeEngines().isEmpty())
-        assertFalse(c.usageRanking || c.searchBookmarks || c.searchNotes || c.clipboardSuggest || c.saveHistory)
+        assertFalse(
+            c.usageRanking ||
+                c.searchBookmarks ||
+                c.searchNotes ||
+                c.clipboardSuggest ||
+                c.saveHistory ||
+                c.learnHabits ||
+                c.autoLaunchExact,
+        )
+        assertTrue(c.appQuickActions)
         assertEquals(c, searchConfigFromJson(searchConfigToJson(c)))
+        val toggled = c.copy(learnHabits = true, appQuickActions = false, autoLaunchExact = true)
+        assertEquals(toggled, searchConfigFromJson(searchConfigToJson(toggled)))
         // A turned-off engine's alias, or a turned-off section's, is a plain word.
         assertNull(parseSearchQuery("yt lo-fi", c).engine)
         val p = parseSearchQuery("c mom", c, sectionOn = { it != SearchScope.CONTACTS })

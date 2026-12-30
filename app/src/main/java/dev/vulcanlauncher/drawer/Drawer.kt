@@ -62,6 +62,8 @@ import dev.vulcanlauncher.model.SORT_NAMES
 import dev.vulcanlauncher.model.SearchConfig
 import dev.vulcanlauncher.model.SearchEngineDef
 import dev.vulcanlauncher.model.SearchScope
+import dev.vulcanlauncher.model.AutoLaunchCheck
+import dev.vulcanlauncher.model.RankingSignals
 import dev.vulcanlauncher.model.SearchRanker
 import dev.vulcanlauncher.model.Section
 import dev.vulcanlauncher.model.SortKey
@@ -85,6 +87,7 @@ import dev.vulcanlauncher.model.folderSortKey
 import dev.vulcanlauncher.model.frequentApps
 import dev.vulcanlauncher.model.frequentShortcuts
 import dev.vulcanlauncher.model.groups
+import dev.vulcanlauncher.model.indexHabitsByQuery
 import dev.vulcanlauncher.model.matchTrigger
 import dev.vulcanlauncher.model.name
 import dev.vulcanlauncher.model.parseSearchQuery
@@ -93,6 +96,7 @@ import dev.vulcanlauncher.model.privateTabInBar
 import dev.vulcanlauncher.model.recentTabApps
 import dev.vulcanlauncher.model.searchForm
 import dev.vulcanlauncher.model.searchOrderRanked
+import dev.vulcanlauncher.model.shouldAutoLaunchExact
 import dev.vulcanlauncher.model.sectionAt
 import dev.vulcanlauncher.model.setDrawerSort
 import dev.vulcanlauncher.model.shows
@@ -806,7 +810,9 @@ class Drawer(private val a: MainActivity) {
                                 }
                             }
                         }
+                        typedForward = raw.length > prevLen
                         refresh()
+                        typedForward = false
                         if (raw.length > prevLen && !pinned()) pinTypedAlias(raw)
                     }
                 },
@@ -1443,6 +1449,7 @@ class Drawer(private val a: MainActivity) {
                 privateSection.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> syncPrivateSectionFooter() }
                 if (bottomControls) {
                     addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+                    addView(searchPanel.appActionBar, LinearLayout.LayoutParams(-1, -2))
                     addView(searchPanel.richScroll, LinearLayout.LayoutParams(-1, 0, 1f))
                 }
                 // Nova: above the tabs, except horizontal pages, where it sits under them. A divider closes it off.
@@ -1453,6 +1460,7 @@ class Drawer(private val a: MainActivity) {
                 addView(workBar, LinearLayout.LayoutParams(-1, -2).apply { setMargins(pad, 0, pad / 2, 0) })
                 if (!bottomControls) {
                     addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+                    addView(searchPanel.appActionBar, LinearLayout.LayoutParams(-1, -2))
                     addView(searchPanel.richScroll, LinearLayout.LayoutParams(-1, 0, 1f))
                 }
                 if (pageIndicator != null) addView(pageIndicator, LinearLayout.LayoutParams(-1, (18 * a.dp).toInt()))
@@ -2143,10 +2151,18 @@ class Drawer(private val a: MainActivity) {
      * Launch counts matter to the most-used order, frequent row, and Recent tab (#166); otherwise every launch rebuilt
      * the drawer on its next pull.
      */
-    private fun usage() =
-        if (a.looks.drawerOrdering().sort == DrawerSort.USED || a.looks.str("frequent") != "off" || a.store.recentTab)
-            a.store.usageState
-        else null
+    private var typedForward = false
+    private var lastActionKey: String? = null
+    private var lastActionHidden = false
+    private var lastActionShortcutCount = -1
+
+    private fun usage(): Any? {
+        if (a.looks.drawerOrdering().sort == DrawerSort.USED || a.looks.str("frequent") != "off" || a.store.recentTab) {
+            return a.store.usageState
+        }
+        val cfg = a.store.searchConfig()
+        return if (cfg.usageRanking || cfg.learnHabits) a.store.usageState else null
+    }
 
     private var shown: List<Any?>? = null
     private var cachedBaseInputs: List<Any?>? = null
@@ -2308,9 +2324,19 @@ class Drawer(private val a: MainActivity) {
                 recent.mapIndexed { idx, entry -> entry.value to (recent.size - idx) }.toMap()
             }
 
+        private val searchRecents: Map<String, Long> by
+            lazy(LazyThreadSafetyMode.NONE) { if (recentTab) recents else a.store.recentLaunches() }
+
+        private val habitsByQuery: Map<String, Map<String, Int>> by
+            lazy(LazyThreadSafetyMode.NONE) { indexHabitsByQuery(a.store.searchHabits()) }
+
         fun launchCount(key: String): Int = facts[key]?.launches ?: launches.optInt(key)
 
+        fun lastOpenedMs(key: String): Long = searchRecents[key] ?: 0L
+
         fun recencyRank(key: String): Int = recencyByApp[key] ?: 0
+
+        fun habitCounts(normalizedQuery: String): Map<String, Int> = habitsByQuery[normalizedQuery].orEmpty()
 
         private fun ranked(k: String, ranks: Map<String, Int>) =
             facts[k]?.let { SortKey(it.label, it.installed, it.launches, ranks[k] ?: Int.MAX_VALUE) }
@@ -2684,6 +2710,100 @@ class Drawer(private val a: MainActivity) {
      * Keeps [content] (`grid`) at exact [DrawerCells.rowHeight] while giving [searchPanel.richScroll] the remaining
      * vertical area whenever rich results exist, and collapses [content] cleanly when only rich results matched.
      */
+    private fun buildAppActionPills(
+        s: DrawerSearch,
+        app: App,
+        shortcutPills: List<QuickActionPill>,
+    ): List<QuickActionPill> {
+        val hidden = app.key in a.repo.spaces.hidden
+        val actionPills = mutableListOf<QuickActionPill>()
+        actionPills +=
+            QuickActionPill(a.getString(R.string.app_info), a.symbol("info", m3.onSurfaceVariant, 16f)) {
+                s.openAppInfo(app)
+            }
+        actionPills +=
+            QuickActionPill(
+                a.getString(if (hidden) R.string.unhide else R.string.hide),
+                a.symbol(if (hidden) "show" else "hide", m3.onSurfaceVariant, 16f),
+            ) {
+                s.toggleAppHidden(app.key)
+            }
+        if (!s.isSystemApp(app)) {
+            actionPills +=
+                QuickActionPill(
+                    a.getString(R.string.uninstall),
+                    a.symbol("delete", m3.signal, 16f),
+                    danger = true,
+                ) {
+                    a.uninstall(app)
+                }
+        }
+        return shortcutPills + actionPills
+    }
+
+    private fun renderAppActionsIfNeeded(s: DrawerSearch, app: App?, shortcutPills: List<QuickActionPill>) {
+        if (app == null) {
+            if (lastActionKey != null) {
+                lastActionKey = null
+                lastActionShortcutCount = -1
+                searchPanel.renderAppActionBar("", emptyList())
+            }
+            return
+        }
+        val hidden = app.key in a.repo.spaces.hidden
+        if (
+            app.key == lastActionKey &&
+                hidden == lastActionHidden &&
+                shortcutPills.size == lastActionShortcutCount
+        ) {
+            return
+        }
+        lastActionKey = app.key
+        lastActionHidden = hidden
+        lastActionShortcutCount = shortcutPills.size
+        searchPanel.renderAppActionBar(a.repo.label(app), buildAppActionPills(s, app, shortcutPills))
+    }
+
+    private fun maybeAutoLaunchExact(
+        config: SearchConfig,
+        parsed: ParsedQuery,
+        sq: String,
+        ranked: List<DrawerSearchable>,
+        lists: Lists,
+        hasCompeting: Boolean,
+    ): Boolean {
+        if (!config.autoLaunchExact) return false
+        val first = ranked.firstOrNull()
+        val exact =
+            first != null &&
+                (first.form == sq || sq in lists.nicknamesByApp[first.key].orEmpty())
+        val check =
+            AutoLaunchCheck(
+                enabled = true,
+                typedForward = typedForward,
+                pinned = pinned(),
+                hasEngine = parsed.engine != null,
+                inAppScope = parsed.scope == SearchScope.ALL || parsed.scope == SearchScope.APPS,
+                normalizedQuery = sq,
+                matchCount = ranked.size,
+            )
+        if (!shouldAutoLaunchExact(check, exact, hasCompeting)) return false
+        val app = first?.let { a.repo.app(it.key) } ?: return false
+        typedForward = false
+        clearing = true
+        try {
+            search.setText("")
+        } finally {
+            clearing = false
+        }
+        lastActionKey = null
+        lastActionShortcutCount = -1
+        searchPanel.clear()
+        searcher().recordAppPicked(sq, sq, app.key, a.repo.label(app))
+        a.launch(app, null)
+        return true
+    }
+
     private fun updateSearchSplit(searching: Boolean, hasApps: Boolean, hasRich: Boolean, expandedApps: Boolean) {
         val contentLp = content.layoutParams as? LinearLayout.LayoutParams ?: return
         val richLp = searchPanel.richScroll.layoutParams as? LinearLayout.LayoutParams ?: return
@@ -2818,25 +2938,36 @@ class Drawer(private val a: MainActivity) {
                 val wantApps =
                     parsed.engine == null && (parsed.scope == SearchScope.ALL || parsed.scope == SearchScope.APPS)
                 expandedApps = wantApps && (allAppsFor == pq || parsed.scope == SearchScope.APPS)
-                val matchedApps =
+                val rankedSearchables =
                     if (wantApps && sq.isNotEmpty()) {
+                        val habitMap = if (config.learnHabits) lists.habitCounts(sq) else emptyMap()
+                        val nowMs = System.currentTimeMillis()
                         searchOrderRanked(
-                                lists.searchable,
-                                SearchRanker(
-                                    normalizedLabel = { it.form },
-                                    nicknames = { lists.nicknamesByApp[it.key].orEmpty() },
-                                    launches = { lists.launchCount(it.key) },
-                                    recencyRank = { lists.recencyRank(it.key) },
-                                    camelForm = { it.camel },
-                                    pkgForm = { it.pkgForm },
-                                ),
-                                sq,
-                                boostUsage = config.usageRanking,
-                            )
-                            .mapNotNull { it.toEntry() }
-                    } else if (parsed.scope == SearchScope.APPS && sq.isEmpty()) {
-                        lists.searchable.take(gridCols * 2).mapNotNull { it.toEntry() }
+                            lists.searchable,
+                            SearchRanker(
+                                normalizedLabel = { it.form },
+                                nicknames = { lists.nicknamesByApp[it.key].orEmpty() },
+                                camelForm = { it.camel },
+                                pkgForm = { it.pkgForm },
+                                signals =
+                                    RankingSignals(
+                                        launches = { lists.launchCount(it.key) },
+                                        lastOpenedMs = { lists.lastOpenedMs(it.key) },
+                                        recencyRank = { lists.recencyRank(it.key) },
+                                        habitCount = { habitMap[it.key] ?: 0 },
+                                        nowMs = nowMs,
+                                    ),
+                            ),
+                            sq,
+                            boostUsage = config.usageRanking,
+                            boostHabits = config.learnHabits,
+                        )
                     } else emptyList()
+                val matchedApps =
+                    if (wantApps && sq.isNotEmpty()) rankedSearchables.mapNotNull { it.toEntry() }
+                    else if (parsed.scope == SearchScope.APPS && sq.isEmpty())
+                        lists.searchable.take(gridCols * 2).mapNotNull { it.toEntry() }
+                    else emptyList()
                 // As Nova: one row of apps, its last cell a key that shows the rest (T2-SE-03). In List style, cap at
                 // 2 vertical items so the strip stays compact above rich results and the keyboard.
                 val previewLimit = if (style == DrawerStyle.LIST) 2 else gridCols
@@ -2919,6 +3050,26 @@ class Drawer(private val a: MainActivity) {
                         s.commandsRich(q, config) { invalidate() }
                     } else emptyList()
 
+                if (
+                    maybeAutoLaunchExact(
+                        config = config,
+                        parsed = parsed,
+                        sq = sq,
+                        ranked = rankedSearchables,
+                        lists = lists,
+                        hasCompeting = answers.isNotEmpty() || commandRows.isNotEmpty(),
+                    )
+                ) {
+                    return
+                }
+
+                val topApp =
+                    if (config.appQuickActions && wantApps && !expandedApps && sq.isNotEmpty())
+                        (matchedApps.firstOrNull() as? Entry.AppE)?.app
+                    else null
+                val cachedShortcuts = topApp?.let { s.cachedTopAppShortcuts(it.key) }
+                renderAppActionsIfNeeded(s, topApp, cachedShortcuts.orEmpty())
+
                 val syncRows =
                     engineRows + commandRows + noteRows + bookmarkRows + placesRows + settingRows + vulcanRows
                 searchPanel.renderRich(answers, emptyList(), syncRows)
@@ -2965,6 +3116,16 @@ class Drawer(private val a: MainActivity) {
                             expandedApps = expandedApps,
                         )
                     }
+                    if (topApp != null && cachedShortcuts == null) {
+                        val targetKey = topApp.key
+                        val shortcutIconPx = (18 * a.dp).toInt()
+                        s.laterTopAppShortcuts(topApp, shortcutIconPx, alive) { shortcutPills ->
+                            if (shortcutPills.isEmpty()) return@laterTopAppShortcuts
+                            val curTop = (entries.firstOrNull() as? Entry.AppE)?.app
+                            if (curTop?.key != targetKey) return@laterTopAppShortcuts
+                            renderAppActionsIfNeeded(s, topApp, shortcutPills)
+                        }
+                    }
                 } else {
                     s.cancel()
                 }
@@ -2972,6 +3133,8 @@ class Drawer(private val a: MainActivity) {
             } else {
                 lastParsed = null
                 lastAnswers = emptyList()
+                lastActionKey = null
+                lastActionShortcutCount = -1
                 found?.cancel()
                 searchPanel.clear()
                 entriesOf(tab)
@@ -3707,8 +3870,8 @@ class Drawer(private val a: MainActivity) {
             is Entry.AppE -> {
                 if (search.text.isNotBlank()) {
                     val q = search.text.toString().trim()
-                    searcher().recordOpened("query", q, q)
-                    searcher().recordOpened("app", e.app.key, a.repo.label(e.app))
+                    val habitQ = lastParsed?.query?.ifBlank { q } ?: q
+                    searcher().recordAppPicked(q, habitQ, e.app.key, a.repo.label(e.app))
                 }
                 a.launch(e.app, v)
             }

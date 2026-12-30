@@ -1572,6 +1572,17 @@
     <string name="search_save_history_info">最近の検索語と開いた結果をこの端末だけに保存します</string>
     <string name="search_clipboard_suggest">クリップボードから提案</string>
     <string name="search_clipboard_suggest_info">検索を開いたとき、コピーしたばかりのリンク、番号、色を開くかコピーするよう提案します</string>
+    <string name="search_learn_habits">検索の学習</string>
+    <string name="search_learn_habits_info">同じ検索で2回以上選んだアプリをこの端末内に記憶し、先頭に表示します</string>
+    <string name="search_app_quick_actions">トップアプリのクイック操作</string>
+    <string name="search_app_quick_actions_info">先頭アプリの下に最大3件のショートカット、アプリ情報、非表示、アンインストールを表示</string>
+    <string name="search_auto_launch_exact">完全一致で自動起動</string>
+    <string name="search_auto_launch_exact_info">入力中に名前やニックネームの完全一致が1件だけになったとき自動で開きます</string>
+    <string name="search_clear_habits_now">検索の学習データを消去</string>
+    <string name="search_habits_cleared">検索の学習データを消去しました</string>
+    <plurals name="search_habits_count">
+        <item quantity="other">%d 件の学習データ</item>
+    </plurals>
     <string name="search_clear_history_now">検索履歴を消去</string>
     <string name="search_add_app_nickname">アプリのニックネームを追加…</string>
     <string name="search_nicknames_empty">アプリを長押しするかここをタップすると、検索用のニックネームやインスタントトリガーを設定できます。</string>

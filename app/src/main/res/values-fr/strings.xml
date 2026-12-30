@@ -1570,6 +1570,19 @@
     <string name="search_save_history_info">Conserver les recherches récentes et les résultats ouverts uniquement sur cet appareil</string>
     <string name="search_clipboard_suggest">Suggérer depuis le presse-papiers</string>
     <string name="search_clipboard_suggest_info">À l’ouverture de la recherche, proposer d’ouvrir ou de copier un lien, un numéro ou une couleur que vous venez de copier</string>
+    <string name="search_learn_habits">Apprendre les habitudes</string>
+    <string name="search_learn_habits_info">Mémorise en local les applis choisies deux fois ou plus pour une recherche et les place en premier</string>
+    <string name="search_app_quick_actions">Actions rapides sous la 1re appli</string>
+    <string name="search_app_quick_actions_info">Affiche jusqu’à 3 raccourcis, Infos, Masquer et Désinstaller sous le premier résultat</string>
+    <string name="search_auto_launch_exact">Ouvrir la correspondance exacte</string>
+    <string name="search_auto_launch_exact_info">Ouvre automatiquement l’appli lorsqu’une seule correspondance exacte reste pendant la saisie</string>
+    <string name="search_clear_habits_now">Effacer les habitudes</string>
+    <string name="search_habits_cleared">Habitudes effacées</string>
+    <plurals name="search_habits_count">
+        <item quantity="one">%d habitude</item>
+        <item quantity="many">%d habitudes</item>
+        <item quantity="other">%d habitudes</item>
+    </plurals>
     <string name="search_clear_history_now">Effacer l’historique de recherche</string>
     <string name="search_add_app_nickname">Ajouter un surnom d’appli…</string>
     <string name="search_nicknames_empty">Appuyez longuement sur une appli ou touchez ici pour lui donner des surnoms de recherche ou un mot déclencheur instantané.</string>

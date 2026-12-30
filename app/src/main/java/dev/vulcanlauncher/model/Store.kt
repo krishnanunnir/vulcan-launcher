@@ -764,18 +764,29 @@ class Store(private val context: Context) {
      */
     val usageState: Any?
         get() =
-            Triple(
+            listOf(
                 usage.getString("launches", null),
                 usage.getStringSet("unsuggested", null),
                 usage.getString(RECENT_LAUNCHES, null),
+                usage.getString(SEARCH_HABITS_KEY, null),
             )
 
     // ---- Super Search config, nicknames, bookmarks, notes (backed up in `data`) and opt-in local history (`usage`)
     // ----
 
-    fun searchConfig(): SearchConfig = searchConfigFromJson(data.getString(SEARCH_CONFIG_KEY, null))
+    @Volatile private var searchConfigCache: Pair<String?, SearchConfig>? = null
 
-    fun saveSearchConfig(config: SearchConfig) = edit { data.putString(SEARCH_CONFIG_KEY, searchConfigToJson(config)) }
+    fun searchConfig(): SearchConfig {
+        val raw = data.getString(SEARCH_CONFIG_KEY, null)
+        searchConfigCache?.takeIf { it.first == raw }?.let { return it.second }
+        return searchConfigFromJson(raw).also { searchConfigCache = raw to it }
+    }
+
+    fun saveSearchConfig(config: SearchConfig) {
+        val raw = searchConfigToJson(config)
+        searchConfigCache = raw to config
+        edit { data.putString(SEARCH_CONFIG_KEY, raw) }
+    }
 
     fun nicknames(): List<NicknameEntry> = nicknamesFromJson(data.getString(SEARCH_NICKNAMES_KEY, null))
 
@@ -805,6 +816,44 @@ class Store(private val context: Context) {
     }
 
     fun clearSearchHistory() = edit { usage.remove(SEARCH_HISTORY_KEY) }
+
+    /** Local-only learned `(query → appKey)` habits (in `usage`, never exported to backups). */
+    fun searchHabits(): List<SearchHabit> = habitsFromJson(usage.getString(SEARCH_HABITS_KEY, null))
+
+    fun saveSearchHabits(entries: List<SearchHabit>) = edit {
+        usage.putString(SEARCH_HABITS_KEY, habitsToJson(entries))
+    }
+
+    fun clearSearchHabits() = edit { usage.remove(SEARCH_HABITS_KEY) }
+
+    /** Writes search history (query + app) and/or learned habit in a single async `apply()`. */
+    fun recordSearchAppPick(
+        historyQuery: String,
+        habitQuery: String,
+        appKey: String,
+        appLabel: String,
+        saveHistory: Boolean,
+        saveHabit: Boolean,
+    ) {
+        if (!saveHistory && !saveHabit) return
+        val now = System.currentTimeMillis()
+        edit {
+            val curUsage = current("usage")
+            if (saveHistory) {
+                var history = historyFromJson(curUsage.getString(SEARCH_HISTORY_KEY, null))
+                val hq = historyQuery.trim()
+                if (hq.isNotEmpty()) {
+                    history = recordHistory(history, SearchHistoryEntry("query", hq, hq, now))
+                }
+                history = recordHistory(history, SearchHistoryEntry("app", appKey, appLabel, now))
+                usage.putString(SEARCH_HISTORY_KEY, historyToJson(history))
+            }
+            if (saveHabit) {
+                val habits = habitsFromJson(curUsage.getString(SEARCH_HABITS_KEY, null))
+                usage.putString(SEARCH_HABITS_KEY, habitsToJson(recordHabit(habits, habitQuery, appKey, now)))
+            }
+        }
+    }
 
     /** Nothing saved yet: first run, or after a reset. */
     val isNew

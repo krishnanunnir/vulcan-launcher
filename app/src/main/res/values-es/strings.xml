@@ -1590,6 +1590,19 @@
     <string name="search_save_history_info">Guarda las búsquedas recientes y los resultados abiertos solo en este dispositivo</string>
     <string name="search_clipboard_suggest">Sugerir desde el portapapeles</string>
     <string name="search_clipboard_suggest_info">Al abrir la búsqueda, ofrecer abrir o copiar un enlace, número o color que acabas de copiar</string>
+    <string name="search_learn_habits">Aprender hábitos de búsqueda</string>
+    <string name="search_learn_habits_info">Recuerda localmente las apps elegidas dos o más veces para una consulta y las pone arriba</string>
+    <string name="search_app_quick_actions">Acciones rápidas bajo la app principal</string>
+    <string name="search_app_quick_actions_info">Muestra hasta 3 accesos directos, Info de la app, Ocultar y Desinstalar bajo el primer resultado</string>
+    <string name="search_auto_launch_exact">Abrir coincidencia exacta</string>
+    <string name="search_auto_launch_exact_info">Abre una app automáticamente cuando al escribir queda un único nombre o apodo exacto</string>
+    <string name="search_clear_habits_now">Borrar hábitos de búsqueda</string>
+    <string name="search_habits_cleared">Hábitos de búsqueda borrados</string>
+    <plurals name="search_habits_count">
+        <item quantity="one">%d hábito</item>
+        <item quantity="many">%d hábitos</item>
+        <item quantity="other">%d hábitos</item>
+    </plurals>
     <string name="search_clear_history_now">Borrar historial de búsqueda</string>
     <string name="search_add_app_nickname">Añadir apodo de aplicación…</string>
     <string name="search_nicknames_empty">Mantén pulsada cualquier aplicación o toca aquí para darle apodos de búsqueda o una palabra de activación instantánea.</string>

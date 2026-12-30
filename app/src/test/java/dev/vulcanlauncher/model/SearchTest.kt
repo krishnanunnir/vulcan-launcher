@@ -15,14 +15,17 @@ class SearchTest {
                 apps,
                 SearchRanker(
                     normalizedLabel = { it },
-                    launches = {
-                        reads++
-                        1
-                    },
-                    recencyRank = {
-                        reads++
-                        if (it == "music") 2 else 0
-                    },
+                    signals =
+                        RankingSignals(
+                            launches = {
+                                reads++
+                                1
+                            },
+                            recencyRank = {
+                                reads++
+                                if (it == "music") 2 else 0
+                            },
+                        ),
                 ),
                 "m",
                 boost,
@@ -189,16 +192,19 @@ class SearchTest {
                     apps,
                     SearchRanker(
                         normalizedLabel = { it.form },
-                        launches = {
-                            usageReads++
-                            0
-                        },
-                        recencyRank = {
-                            usageReads++
-                            0
-                        },
                         camelForm = { it.camel },
                         pkgForm = { it.pkgForm },
+                        signals =
+                            RankingSignals(
+                                launches = {
+                                    usageReads++
+                                    0
+                                },
+                                recencyRank = {
+                                    usageReads++
+                                    0
+                                },
+                            ),
                     ),
                     searchForm(q),
                     boostUsage = boost,
@@ -428,8 +434,11 @@ class SearchTest {
                 SearchRanker(
                     normalizedLabel = ::searchForm,
                     nicknames = { nicks[it].orEmpty() },
-                    launches = { launches[it] ?: 0 },
-                    recencyRank = { if (it == "Calculator") 5 else 0 },
+                    signals =
+                        RankingSignals(
+                            launches = { launches[it] ?: 0 },
+                            recencyRank = { if (it == "Calculator") 5 else 0 },
+                        ),
                 ),
                 searchForm("ca"),
                 boostUsage = true,
@@ -444,6 +453,67 @@ class SearchTest {
                 boostUsage = true,
             )
         assertEquals(listOf("BankingApp"), nickHit)
+    }
+
+    @Test
+    fun frecencyAndCrossTierHabitsRankCorrectly() {
+        val dayMs = 86_400_000L
+        val now = 60L * dayMs
+        val apps = listOf("Maps", "Google Maps", "Mail", "Music")
+        val counts = mapOf("Maps" to 5, "Mail" to 20, "Music" to 8, "Google Maps" to 1)
+        val times =
+            mapOf(
+                "Maps" to now - dayMs, // ~4.76 frecency
+                "Mail" to now - 42L * dayMs, // 20 * 0.125 = 2.5 frecency (stale!)
+                "Music" to now, // 8.0 frecency
+                "Google Maps" to now,
+            )
+        val byFrecency =
+            searchOrderRanked(
+                apps,
+                SearchRanker(
+                    normalizedLabel = ::searchForm,
+                    signals =
+                        RankingSignals(
+                            launches = { counts[it] ?: 0 },
+                            lastOpenedMs = { times[it] ?: 0L },
+                            nowMs = now,
+                        ),
+                ),
+                "m",
+                boostUsage = true,
+            )
+        assertEquals(listOf("Music", "Maps", "Mail", "Google Maps"), byFrecency)
+
+        // Cross-tier habit: "Google Maps" (word-prefix score 4) picked 2+ times for "map" beats "Maps" (prefix 5).
+        val habits = mapOf("Google Maps" to 2)
+        val withHabit =
+            searchOrderRanked(
+                listOf("Maps", "Google Maps"),
+                SearchRanker(
+                    normalizedLabel = ::searchForm,
+                    signals = RankingSignals(habitCount = { habits[it] ?: 0 }),
+                ),
+                "map",
+                boostUsage = false,
+                boostHabits = true,
+            )
+        assertEquals(listOf("Google Maps", "Maps"), withHabit)
+
+        // Single pick (below HABIT_MIN_COUNT = 2) does not override higher tier.
+        val weakHabit = mapOf("Google Maps" to 1)
+        val withoutPromo =
+            searchOrderRanked(
+                listOf("Maps", "Google Maps"),
+                SearchRanker(
+                    normalizedLabel = ::searchForm,
+                    signals = RankingSignals(habitCount = { weakHabit[it] ?: 0 }),
+                ),
+                "map",
+                boostUsage = false,
+                boostHabits = true,
+            )
+        assertEquals(listOf("Maps", "Google Maps"), withoutPromo)
     }
 
     @Test

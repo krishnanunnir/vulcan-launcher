@@ -1673,6 +1673,20 @@
     <string name="search_save_history_info">Przechowuj ostatnie zapytania i otwarte wyniki tylko na tym urządzeniu</string>
     <string name="search_clipboard_suggest">Podpowiedzi ze schowka</string>
     <string name="search_clipboard_suggest_info">Po otwarciu wyszukiwania proponuj otwarcie lub skopiowanie właśnie skopiowanego linku, numeru lub koloru</string>
+    <string name="search_learn_habits">Ucz się nawyków wyszukiwania</string>
+    <string name="search_learn_habits_info">Lokalnie zapamiętuje aplikacje wybrane co najmniej dwa razy dla danego zapytania i pokazuje je jako pierwsze</string>
+    <string name="search_app_quick_actions">Szybkie akcje pod pierwszą aplikacją</string>
+    <string name="search_app_quick_actions_info">Pokaż do 3 skrótów oraz Informacje, Ukryj i Odinstaluj pod pierwszym wynikiem</string>
+    <string name="search_auto_launch_exact">Automatycznie otwieraj dokładne dopasowanie</string>
+    <string name="search_auto_launch_exact_info">Otwiera aplikację automatycznie, gdy podczas wpisywania zostanie jedna dokładna nazwa lub pseudonim</string>
+    <string name="search_clear_habits_now">Wyczyść nawyki wyszukiwania</string>
+    <string name="search_habits_cleared">Nawyki wyszukiwania wyczyszczone</string>
+    <plurals name="search_habits_count">
+        <item quantity="one">%d nawyk</item>
+        <item quantity="few">%d nawyki</item>
+        <item quantity="many">%d nawyków</item>
+        <item quantity="other">%d nawyku</item>
+    </plurals>
     <string name="search_clear_history_now">Wyczyść historię wyszukiwania</string>
     <string name="search_add_app_nickname">Dodaj pseudonim aplikacji…</string>
     <string name="search_nicknames_empty">Przytrzymaj dowolną aplikację lub dotknij tutaj, aby nadać jej pseudonimy wyszukiwania lub słowo szybkiego wyzwalacza.</string>

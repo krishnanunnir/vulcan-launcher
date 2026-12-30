@@ -454,15 +454,26 @@ internal fun <T> searchOrderNormalized(
 }
 
 /**
+ * Optional usage, frecency, and per-query habit callbacks for [searchOrderRanked] (grouped for Sonar S107).
+ */
+internal class RankingSignals<T>(
+    val launches: (T) -> Int = { 0 },
+    val lastOpenedMs: (T) -> Long = { 0L },
+    val recencyRank: (T) -> Int = { 0 },
+    val habitCount: (T) -> Int = { 0 },
+    val nowMs: Long = 0L,
+    val halfLifeDays: Double = FRECENCY_HALF_LIFE_DAYS,
+)
+
+/**
  * Field extractors for [searchOrderRanked], grouped so callers avoid long parameter lists (Sonar S107).
  */
 internal class SearchRanker<T>(
     val normalizedLabel: (T) -> String,
     val nicknames: (T) -> List<String> = { emptyList() },
-    val launches: (T) -> Int = { 0 },
-    val recencyRank: (T) -> Int = { 0 },
     val camelForm: (T) -> String = { "" },
     val pkgForm: (T) -> String = { "" },
+    val signals: RankingSignals<T> = RankingSignals(),
 )
 
 private fun <T> scoreRankedItem(
@@ -486,25 +497,41 @@ private fun <T> scoreRankedItem(
     return best
 }
 
-private class RankedHit<T>(val item: T, val recent: Int, val count: Int)
+private class RankedHit<T>(val item: T, val habit: Int, val recent: Int, val frecency: Double)
 
-private fun <T> appendRankedBucket(out: MutableList<T>, bucket: ArrayList<RankedHit<T>>, boostUsage: Boolean) {
+private fun <T> buildRankedHit(
+    item: T,
+    signals: RankingSignals<T>,
+    habit: Int,
+    boostUsage: Boolean,
+): RankedHit<T> {
+    if (!boostUsage) return RankedHit(item, habit, 0, 0.0)
+    val recent = signals.recencyRank(item)
+    val frecency = frecencyScore(signals.launches(item), signals.lastOpenedMs(item), signals.nowMs, signals.halfLifeDays)
+    return RankedHit(item, habit, recent, frecency)
+}
+
+private fun <T> appendRankedBucket(out: MutableList<T>, bucket: ArrayList<RankedHit<T>>, shouldSort: Boolean) {
     if (bucket.isEmpty()) return
-    if (boostUsage && bucket.size > 1) {
-        // Stable sort keeps drawer order on ties. Read usage once per hit, outside the comparator.
+    if (shouldSort && bucket.size > 1) {
+        // Stable sort keeps drawer order on ties. Read signals once per hit, outside the comparator.
         bucket.sortWith { first, second ->
-            val recent = second.recent.compareTo(first.recent)
-            if (recent != 0) recent else second.count.compareTo(first.count)
+            val byHabit = second.habit.compareTo(first.habit)
+            if (byHabit != 0) return@sortWith byHabit
+            val byRecent = second.recent.compareTo(first.recent)
+            if (byRecent != 0) return@sortWith byRecent
+            second.frecency.compareTo(first.frecency)
         }
     }
     for (hit in bucket) out.add(hit.item)
 }
 
 /**
- * Usage-boosted and nickname-aware search ordering: matches the app's label (with optional precomputed CamelCase
- * initials) or any of its custom nicknames, falling back at score 1 to a word-prefix match on boilerplate-stripped
- * package tokens when no label or nickname matches and the single-token query is at least 3 characters. Keeps higher
- * match scores first, and within equal scores promotes apps with higher recency rank and local launches when
+ * Usage-boosted, habit-aware, and nickname-aware search ordering: matches the app's label (with optional precomputed
+ * CamelCase initials) or custom nicknames, falling back at score 1 to a word-prefix match on boilerplate-stripped
+ * package tokens when no label or nickname matches and the single-token query is at least 3 characters. When
+ * [boostHabits] is true, learned habits meeting [HABIT_MIN_COUNT] promote cross-tier into the top bucket. Within equal
+ * buckets, learned habit count leads, followed by search-history recency rank and time-decayed frecency when
  * [boostUsage] is true. Remaining ties keep [ordered]'s original drawer order.
  */
 internal fun <T> searchOrderRanked(
@@ -512,6 +539,7 @@ internal fun <T> searchOrderRanked(
     ranker: SearchRanker<T>,
     s: String,
     boostUsage: Boolean = true,
+    boostHabits: Boolean = false,
 ): List<T> {
     if (s.isEmpty()) return emptyList()
     val matcher = QueryMatcher(s)
@@ -519,18 +547,19 @@ internal fun <T> searchOrderRanked(
     val buckets = Array(SCORE_PREFIX + 1) { ArrayList<RankedHit<T>>() }
     var total = 0
     for (item in ordered) {
-        val best = scoreRankedItem(matcher, ranker, item, s, checkPkg)
-        if (best == 0) continue
-        val hit =
-            if (boostUsage) RankedHit(item, ranker.recencyRank(item), ranker.launches(item))
-            else RankedHit(item, 0, 0)
-        buckets[best].add(hit)
+        val baseScore = scoreRankedItem(matcher, ranker, item, s, checkPkg)
+        if (baseScore == 0) continue
+        val rawHabit = if (boostHabits) ranker.signals.habitCount(item) else 0
+        val habit = if (rawHabit >= HABIT_MIN_COUNT) rawHabit else 0
+        val bucket = if (habit > 0) SCORE_PREFIX else baseScore
+        buckets[bucket].add(buildRankedHit(item, ranker.signals, habit, boostUsage))
         total++
     }
     if (total == 0) return emptyList()
     val out = ArrayList<T>(total)
+    val shouldSort = boostUsage || boostHabits
     for (bucket in SCORE_PREFIX downTo SCORE_FUZZY) {
-        appendRankedBucket(out, buckets[bucket], boostUsage)
+        appendRankedBucket(out, buckets[bucket], shouldSort)
     }
     return out
 }

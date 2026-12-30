@@ -31,6 +31,14 @@ import dev.vulcanlauncher.ui.tick
 import dev.vulcanlauncher.ui.well
 import kotlin.math.roundToInt
 
+/** One compact pill inside [SearchPanel.appActionBar] under the #1 matched app. */
+internal class QuickActionPill(
+    val label: String,
+    val icon: android.graphics.drawable.Drawable?,
+    val danger: Boolean = false,
+    val onClick: (View) -> Unit,
+)
+
 /**
  * Appliance-styled rich search surface for [Drawer]:
  * - [richScroll]: scrollable structured cards (Quick Answer hero cards, Contact cards with inline Call/SMS/WhatsApp/
@@ -114,6 +122,22 @@ internal class SearchPanel(
             visibility = View.GONE
         }
 
+    private val appActionRow =
+        LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(pad, (2 * dp).roundToInt(), pad, (4 * dp).roundToInt())
+        }
+
+    val appActionBar: HorizontalScrollView =
+        HorizontalScrollView(a).apply {
+            isHorizontalScrollBarEnabled = false
+            isHorizontalFadingEdgeEnabled = true
+            setFadingEdgeLength((24 * dp).roundToInt())
+            visibility = View.GONE
+            addView(appActionRow, FrameLayout.LayoutParams(-2, -2))
+        }
+
     val hasRichContent: Boolean
         get() = richList.childCount > 0
 
@@ -125,6 +149,63 @@ internal class SearchPanel(
         engineBar.visibility = View.GONE
         historyBar.visibility = View.GONE
         clipboardBar.visibility = View.GONE
+        appActionRow.removeAllViews()
+        appActionBar.visibility = View.GONE
+    }
+
+    /** Renders inline shortcuts + quick-action pills for the #1 matched app beneath the search app row. */
+    fun renderAppActionBar(appLabel: String, pills: List<QuickActionPill>) {
+        appActionRow.removeAllViews()
+        if (pills.isEmpty()) {
+            appActionBar.visibility = View.GONE
+            return
+        }
+        val gap = (8 * dp).roundToInt()
+        appActionRow.addView(
+            a.text("$appLabel:", 12f, m3.onSurfaceVariant, medium = true).apply {
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                maxWidth = (100 * dp).roundToInt()
+            },
+            LinearLayout.LayoutParams(-2, -2).apply { marginEnd = gap },
+        )
+        for (pill in pills) {
+            appActionRow.addView(buildQuickActionPill(pill), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = gap })
+        }
+        appActionBar.visibility = View.VISIBLE
+    }
+
+    private fun buildQuickActionPill(pill: QuickActionPill): View {
+        val fg = if (pill.danger) m3.signal else m3.onSurface
+        val bg = a.well(20 * dp, m3.well, m3.dark)
+        val iconSide = (18 * dp).roundToInt()
+        return LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = (48 * dp).roundToInt()
+            setPadding((10 * dp).roundToInt(), (6 * dp).roundToInt(), (12 * dp).roundToInt(), (6 * dp).roundToInt())
+            background = a.pressable(bg, 20 * dp, fg)
+            if (pill.icon != null) {
+                addView(
+                    ImageView(a).apply {
+                        setImageDrawable(pill.icon)
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                    },
+                    LinearLayout.LayoutParams(iconSide, iconSide).apply { marginEnd = (6 * dp).roundToInt() },
+                )
+            }
+            addView(
+                a.text(pill.label, 12.5f, fg, medium = true).apply {
+                    setSingleLine()
+                    ellipsize = TextUtils.TruncateAt.END
+                    maxWidth = (150 * dp).roundToInt()
+                },
+            )
+            setOnClickListener {
+                tick()
+                pill.onClick(it)
+            }
+        }
     }
 
     /** Moves hardware-keyboard selection by [delta] (+1 down, -1 up); returns true if selection moved inside panel. */

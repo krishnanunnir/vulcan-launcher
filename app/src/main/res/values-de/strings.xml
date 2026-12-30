@@ -1569,6 +1569,18 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="search_save_history_info">Letzte Suchanfragen und geöffnete Ergebnisse nur auf diesem Gerät behalten</string>
     <string name="search_clipboard_suggest">Vorschläge aus der Zwischenablage</string>
     <string name="search_clipboard_suggest_info">Beim Öffnen der Suche einen gerade kopierten Link, eine Nummer oder Farbe zum Öffnen oder Kopieren anbieten</string>
+    <string name="search_learn_habits">Suchgewohnheiten lernen</string>
+    <string name="search_learn_habits_info">Apps, die zwei- oder mehrmals für eine Suche gewählt wurden, lokal ganz oben anzeigen</string>
+    <string name="search_app_quick_actions">Schnellaktionen unter Top-App</string>
+    <string name="search_app_quick_actions_info">Bis zu 3 Verknüpfungen sowie App-Info, Ausblenden und Deinstallieren unter dem ersten Treffer anzeigen</string>
+    <string name="search_auto_launch_exact">Exakten Treffer direkt öffnen</string>
+    <string name="search_auto_launch_exact_info">App automatisch öffnen, sobald beim Eintippen ein einzelner exakter Name oder Spitzname übrig bleibt</string>
+    <string name="search_clear_habits_now">Suchgewohnheiten löschen</string>
+    <string name="search_habits_cleared">Suchgewohnheiten gelöscht</string>
+    <plurals name="search_habits_count">
+        <item quantity="one">%d Gewohnheit</item>
+        <item quantity="other">%d Gewohnheiten</item>
+    </plurals>
     <string name="search_clear_history_now">Suchverlauf löschen</string>
     <string name="search_add_app_nickname">App-Spitznamen hinzufügen…</string>
     <string name="search_nicknames_empty">Halte eine App gedrückt oder tippe hier, um ihr Such-Spitznamen oder ein Sofort-Auslösewort zu geben.</string>

@@ -285,6 +285,12 @@ data class SearchConfig(
     val searchNotes: Boolean = false,
     /** The strip offering to open or copy a link, number or colour just copied, when search opens. */
     val clipboardSuggest: Boolean = false,
+    /** Learn `(query → chosen app)` habits locally in `usage` prefs and promote habits with 2+ picks cross-tier. */
+    val learnHabits: Boolean = false,
+    /** Show a horizontal shortcut + quick-action pill strip beneath the #1 matched app in search. */
+    val appQuickActions: Boolean = true,
+    /** Automatically launch the single matched app when typing forward into an exact label or nickname match. */
+    val autoLaunchExact: Boolean = false,
 ) {
     /** All known engines (built-in + custom), in user's preferred order. */
     fun allEngines(): List<SearchEngineDef> {
@@ -417,6 +423,9 @@ fun searchConfigFromJson(raw: String?): SearchConfig {
         searchBookmarks = o.optBoolean("searchBookmarks", false),
         searchNotes = o.optBoolean("searchNotes", false),
         clipboardSuggest = o.optBoolean("clipboardSuggest", false),
+        learnHabits = o.optBoolean("learnHabits", false),
+        appQuickActions = o.optBoolean("appQuickActions", true),
+        autoLaunchExact = o.optBoolean("autoLaunchExact", false),
     )
 }
 
@@ -458,6 +467,9 @@ fun searchConfigToJson(c: SearchConfig): String =
             put("searchBookmarks", c.searchBookmarks)
             put("searchNotes", c.searchNotes)
             put("clipboardSuggest", c.clipboardSuggest)
+            put("learnHabits", c.learnHabits)
+            put("appQuickActions", c.appQuickActions)
+            put("autoLaunchExact", c.autoLaunchExact)
         }
         .toString()
 
