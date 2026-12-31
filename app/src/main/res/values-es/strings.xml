@@ -1418,6 +1418,15 @@
     <string name="backup_save_summary">Guardar en un archivo o enviar a una app</string>
     <string name="backup_save_stage_title">Configuración actual de Vulcan</string>
     <string name="backup_save_stage_sub">Copia completa sin conexión (.json) · Diseño, carpetas, widgets y ajustes</string>
+    <string name="backup_include_title">Incluir en la copia</string>
+    <string name="backup_include_usage">Uso de apps y frecuencia reciente</string>
+    <string name="backup_include_usage_info">Contadores de apertura, fechas recientes y sugerencias ocultas</string>
+    <string name="backup_include_search_config">Ajustes y opciones de búsqueda</string>
+    <string name="backup_include_search_config_info">Motores, alias, hábitos, acciones rápidas y apertura automática</string>
+    <string name="backup_include_search_habits">Hábitos de búsqueda aprendidos</string>
+    <string name="backup_include_search_habits_info">Apps que elegiste repetidamente para consultas concretas</string>
+    <string name="backup_include_search_history">Historial de búsqueda</string>
+    <string name="backup_include_search_history_info">Consultas recientes y resultados abiertos</string>
     <string name="backup_save_file_card">Guardar en archivo</string>
     <string name="backup_save_file_card_info">Elige una carpeta en este teléfono</string>
     <string name="backup_send_card">Enviar a una app</string>

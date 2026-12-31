@@ -1404,6 +1404,15 @@
     <string name="backup_save_summary">Enregistrer dans un fichier ou envoyer à une appli</string>
     <string name="backup_save_stage_title">Configuration Vulcan actuelle</string>
     <string name="backup_save_stage_sub">Sauvegarde hors ligne complète (.json) · Disposition, dossiers, widgets &amp; paramètres</string>
+    <string name="backup_include_title">Inclure dans la sauvegarde</string>
+    <string name="backup_include_usage">Utilisation &amp; fréquence récente</string>
+    <string name="backup_include_usage_info">Nombre d’ouvertures, dates récentes et suggestions masquées</string>
+    <string name="backup_include_search_config">Paramètres de recherche</string>
+    <string name="backup_include_search_config_info">Moteurs, alias, habitudes, actions rapides et lancement auto</string>
+    <string name="backup_include_search_habits">Habitudes de recherche apprises</string>
+    <string name="backup_include_search_habits_info">Applis choisies à plusieurs reprises pour une recherche donnée</string>
+    <string name="backup_include_search_history">Historique de recherche</string>
+    <string name="backup_include_search_history_info">Requêtes récentes et résultats ouverts</string>
     <string name="backup_save_file_card">Enregistrer dans un fichier</string>
     <string name="backup_save_file_card_info">Choisir un dossier sur ce téléphone</string>
     <string name="backup_send_card">Envoyer à une appli</string>

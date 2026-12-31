@@ -1100,6 +1100,15 @@
     <string name="backup_save_summary">保存到文件或发送到其他应用</string>
     <string name="backup_save_stage_title">当前 Vulcan 配置</string>
     <string name="backup_save_stage_sub">完整离线备份 (.json) · 布局、文件夹、小组件和设置</string>
+    <string name="backup_include_title">备份内容</string>
+    <string name="backup_include_usage">应用使用情况与频率</string>
+    <string name="backup_include_usage_info">启动次数、最近使用时间及已隐藏的建议</string>
+    <string name="backup_include_search_config">搜索设置与开关</string>
+    <string name="backup_include_search_config_info">搜索引擎、别名、习惯、快捷操作及自动启动</string>
+    <string name="backup_include_search_habits">已学习的搜索习惯</string>
+    <string name="backup_include_search_habits_info">针对特定搜索词多次选择的应用</string>
+    <string name="backup_include_search_history">搜索历史</string>
+    <string name="backup_include_search_history_info">最近的原始搜索词与打开的结果</string>
     <string name="backup_save_file_card">保存到文件</string>
     <string name="backup_save_file_card_info">选择此手机上的文件夹</string>
     <string name="backup_send_card">发送到应用</string>

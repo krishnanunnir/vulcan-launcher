@@ -938,6 +938,15 @@
     <string name="backup_save_summary">ファイルに保存、またはアプリに送信</string>
     <string name="backup_save_stage_title">現在のVulcan設定</string>
     <string name="backup_save_stage_sub">完全なオフラインバックアップ（.json）· レイアウト、フォルダ、ウィジェット &amp; 設定</string>
+    <string name="backup_include_title">バックアップに含める項目</string>
+    <string name="backup_include_usage">アプリの使用状況と頻度</string>
+    <string name="backup_include_usage_info">起動回数、最近の使用日時、非表示の候補</string>
+    <string name="backup_include_search_config">検索設定とスイッチ</string>
+    <string name="backup_include_search_config_info">エンジン、エイリアス、学習、クイック操作、自動起動</string>
+    <string name="backup_include_search_habits">学習した検索習慣</string>
+    <string name="backup_include_search_habits_info">特定の検索語で繰り返し選んだアプリ</string>
+    <string name="backup_include_search_history">検索履歴</string>
+    <string name="backup_include_search_history_info">最近の検索語と開いた結果</string>
     <plurals name="backup_chip_pages">
         <item quantity="one">%1$dページ</item>
         <item quantity="other">%1$dページ</item>

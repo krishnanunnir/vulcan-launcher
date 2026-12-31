@@ -1406,6 +1406,15 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="backup_save_summary">Als Datei speichern oder an App senden</string>
     <string name="backup_save_stage_title">Aktuelle Vulcan-Einrichtung</string>
     <string name="backup_save_stage_sub">Vollständiges Offline-Backup (.json) · Layout, Ordner, Widgets &amp; Einstellungen</string>
+    <string name="backup_include_title">Im Backup einschließen</string>
+    <string name="backup_include_usage">App-Nutzung &amp; Frecency</string>
+    <string name="backup_include_usage_info">Startzähler, letzte Startzeiten und ausgeblendete Vorschläge</string>
+    <string name="backup_include_search_config">Sucheinstellungen &amp; Schalter</string>
+    <string name="backup_include_search_config_info">Suchmaschinen, Aliase, Gewohnheiten, Schnellaktionen und Autostart</string>
+    <string name="backup_include_search_habits">Gelernte Suchgewohnheiten</string>
+    <string name="backup_include_search_habits_info">Apps, die Sie wiederholt für bestimmte Suchen gewählt haben</string>
+    <string name="backup_include_search_history">Suchverlauf</string>
+    <string name="backup_include_search_history_info">Letzte Suchanfragen und geöffnete Ergebnisse</string>
     <string name="backup_save_file_card">In Datei speichern</string>
     <string name="backup_save_file_card_info">Ordner auf diesem Gerät wählen</string>
     <string name="backup_send_card">An App senden</string>

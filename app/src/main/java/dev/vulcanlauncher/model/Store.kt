@@ -808,7 +808,14 @@ class Store(private val context: Context) {
         data.putString(SEARCH_COMMANDS_KEY, commandsToJson(items))
     }
 
-    /** Local-only search history (in `usage`, never exported to backups unless explicitly copied). */
+    /** Backup category toggles stored locally in `data` (excluded from backups via [PASSING_STATE]). */
+    fun backupOptions(): BackupOptions = backupOptionsFromJson(data.getString(BACKUP_OPTIONS_KEY, null))
+
+    fun saveBackupOptions(options: BackupOptions) = edit {
+        data.putString(BACKUP_OPTIONS_KEY, backupOptionsToJson(options))
+    }
+
+    /** Local search history (in `usage`; exported only when [BackupOptions.includeSearchHistory] is enabled). */
     fun searchHistory(): List<SearchHistoryEntry> = historyFromJson(usage.getString(SEARCH_HISTORY_KEY, null))
 
     fun saveSearchHistory(entries: List<SearchHistoryEntry>) = edit {
@@ -817,7 +824,7 @@ class Store(private val context: Context) {
 
     fun clearSearchHistory() = edit { usage.remove(SEARCH_HISTORY_KEY) }
 
-    /** Local-only learned `(query → appKey)` habits (in `usage`, never exported to backups). */
+    /** Learned `(query → appKey)` habits (in `usage`; exported when [BackupOptions.includeSearchHabits] is enabled). */
     fun searchHabits(): List<SearchHabit> = habitsFromJson(usage.getString(SEARCH_HABITS_KEY, null))
 
     fun saveSearchHabits(entries: List<SearchHabit>) = edit {
@@ -1190,7 +1197,7 @@ class Store(private val context: Context) {
      * Whole configuration as one readable JSON document (see [readableBackup]), for backup files. [apps] are listed in
      * it so whoever edits the file knows what is installed.
      */
-    fun export(apps: List<App> = emptyList()): String {
+    fun export(apps: List<App> = emptyList(), options: BackupOptions = backupOptions()): String {
         // Sorted: the same setup always reads as the same text, which is how rotateAutoBackup spots one it already
         // keeps.
         val looks =
@@ -1231,23 +1238,16 @@ class Store(private val context: Context) {
         // A backup keeps the launch counts where they always were, in data, and notes each Now widget card's provider
         // so a restore onto another phone can tell its own widget IDs from foreign ones.
         val data =
-            (data.all
-                    .filterKeys { it !in PASSING_STATE && it !in LEGACY_CARD_DATA_KEYS }
-                    .mapValues { (k, v) ->
-                        val raw = v.toString()
-                        if (k == "nowCustom")
-                            // fallback: cards that don't parse go into the backup as stored
-                            runCatching { itemsToJson(itemsFromJson(raw).map(::annotateWidget)) }.getOrDefault(raw)
-                        else raw
-                    } +
-                    listOfNotNull(
-                        usage.getString("launches", null)?.let { "launches" to it },
-                        usage.getString(RECENT_LAUNCHES, null)?.let { RECENT_LAUNCHES to it },
-                        unsuggested()
-                            .takeIf { it.isNotEmpty() }
-                            ?.let { "unsuggested" to JSONArray(it.sorted()).toString() },
-                    ))
-                .toSortedMap()
+            buildBackupDataMap(
+                storedData = data.all,
+                options = options,
+                readUsage = { key -> usage.getString(key, null) },
+                unsuggestedKeys = unsuggested(),
+                annotateNowCustom = { raw ->
+                    // fallback: cards that don't parse go into the backup as stored
+                    runCatching { itemsToJson(itemsFromJson(raw).map(::annotateWidget)) }.getOrDefault(raw)
+                },
+            )
         return readableBackup(
                 looks,
                 items,
@@ -1407,6 +1407,9 @@ fun SavedEdit.restore(
             "launches",
             RECENT_LAUNCHES -> usage.putString(k, v)
             "unsuggested" -> unsuggestedSet(v)?.let { usage.putStringSet(k, it) }
+            SEARCH_HABITS_KEY -> habitsFromJson(v).takeIf { it.isNotEmpty() }?.let { usage.putString(k, habitsToJson(it)) }
+            SEARCH_HISTORY_KEY ->
+                historyFromJson(v).takeIf { it.isNotEmpty() }?.let { usage.putString(k, historyToJson(it)) }
             NOW_CUSTOM ->
                 data.putString(
                     k,
@@ -1549,17 +1552,79 @@ val PASSING_STATE =
         RESTORING_WIDGETS,
         SKIPPED_WIDGETS,
         REPIN_SHORTCUTS,
+        BACKUP_OPTIONS_KEY,
         dev.vulcanlauncher.L10n.PREF_LANGUAGE,
     ) + BACKUP_FOLDER_KEYS
 
 /** Legacy v0.35 Vulcan Card keys ignored on export and restore now that Cards live in a separate app. */
 private val LEGACY_CARD_DATA_KEYS = setOf("cards", "cardParams", "cardState")
 
+const val BACKUP_OPTIONS_KEY = "backupOptions"
 const val SEARCH_CONFIG_KEY = "searchConfig"
 const val SEARCH_NICKNAMES_KEY = "searchNicknames"
 const val SEARCH_BOOKMARKS_KEY = "searchBookmarks"
 const val SEARCH_NOTES_KEY = "searchNotes"
 const val SEARCH_HISTORY_KEY = "searchHistory"
+
+private const val BACKUP_OPT_USAGE = "usage"
+private const val EMPTY_JSON_ARRAY = "[]"
+private val VOLATILE_BACKUP_KEYS = setOf("launches", RECENT_LAUNCHES, SEARCH_HABITS_KEY, SEARCH_HISTORY_KEY)
+
+/** User-controlled toggles deciding which optional usage/search categories go into backup JSON files. */
+data class BackupOptions(
+    val includeUsage: Boolean = true,
+    val includeSearchConfig: Boolean = true,
+    val includeSearchHabits: Boolean = true,
+    val includeSearchHistory: Boolean = false,
+)
+
+fun backupOptionsFromJson(raw: String?): BackupOptions {
+    if (raw.isNullOrBlank()) return BackupOptions()
+    val o = runCatching { JSONObject(raw) }.getOrNull() ?: return BackupOptions()
+    return BackupOptions(
+        includeUsage = o.optBoolean(BACKUP_OPT_USAGE, true),
+        includeSearchConfig = o.optBoolean(SEARCH_CONFIG_KEY, true),
+        includeSearchHabits = o.optBoolean(SEARCH_HABITS_KEY, true),
+        includeSearchHistory = o.optBoolean(SEARCH_HISTORY_KEY, false),
+    )
+}
+
+fun backupOptionsToJson(opts: BackupOptions): String =
+    JSONObject()
+        .put(BACKUP_OPT_USAGE, opts.includeUsage)
+        .put(SEARCH_CONFIG_KEY, opts.includeSearchConfig)
+        .put(SEARCH_HABITS_KEY, opts.includeSearchHabits)
+        .put(SEARCH_HISTORY_KEY, opts.includeSearchHistory)
+        .toString()
+
+/** Single-pass builder for the sorted `data` map written into backups, honoring [options]. */
+internal fun buildBackupDataMap(
+    storedData: Map<String, Any?>,
+    options: BackupOptions,
+    readUsage: (String) -> String?,
+    unsuggestedKeys: Set<String>,
+    annotateNowCustom: (String) -> String = { it },
+): Map<String, String> {
+    val out = java.util.TreeMap<String, String>()
+    for ((k, v) in storedData) {
+        if (k in PASSING_STATE || k in LEGACY_CARD_DATA_KEYS || (!options.includeSearchConfig && k == SEARCH_CONFIG_KEY))
+            continue
+        val raw = v.toString()
+        out[k] = if (k == NOW_CUSTOM) annotateNowCustom(raw) else raw
+    }
+    if (options.includeUsage) {
+        readUsage("launches")?.let { out["launches"] = it }
+        readUsage(RECENT_LAUNCHES)?.let { out[RECENT_LAUNCHES] = it }
+        if (unsuggestedKeys.isNotEmpty()) out["unsuggested"] = JSONArray(unsuggestedKeys.sorted()).toString()
+    }
+    if (options.includeSearchHabits) putNonEmptyArray(out, SEARCH_HABITS_KEY, readUsage(SEARCH_HABITS_KEY))
+    if (options.includeSearchHistory) putNonEmptyArray(out, SEARCH_HISTORY_KEY, readUsage(SEARCH_HISTORY_KEY))
+    return out
+}
+
+private fun putNonEmptyArray(out: MutableMap<String, String>, key: String, raw: String?) {
+    if (!raw.isNullOrBlank() && raw != EMPTY_JSON_ARRAY) out[key] = raw
+}
 
 /** data keys whose stored string value is JSON (not plain user text like allTabName). */
 private val JSON_DATA_KEYS =
@@ -1579,6 +1644,8 @@ private val JSON_DATA_KEYS =
         SEARCH_BOOKMARKS_KEY,
         SEARCH_NOTES_KEY,
         SEARCH_COMMANDS_KEY,
+        SEARCH_HABITS_KEY,
+        SEARCH_HISTORY_KEY,
     )
 
 /** data keys read with getBoolean, which throws on text: on every start, for a hand-edited "hideWorkTab": "on". */
@@ -1696,18 +1763,13 @@ fun File.moveTo(to: File) {
 }
 
 /**
- * A backup's content ignoring launch counts (`data.launches`) and when each app was last opened
- * (`data.recentLaunches`), so daily app launches don't churn backup slots.
+ * A backup's content ignoring volatile usage data (`launches`, `recentLaunches`, `searchHabits`, `searchHistory`) so
+ * daily app launches and searches don't churn backup slots.
  */
 // fallback: text that isn't JSON is its own identity
 fun backupIdentity(text: String): String = runCatching {
     JSONObject(text)
-        .apply {
-            optJSONObject("data")?.apply {
-                remove("launches")
-                remove("recentLaunches")
-            }
-        }
+        .apply { optJSONObject("data")?.let { dataObj -> for (key in VOLATILE_BACKUP_KEYS) dataObj.remove(key) } }
         .toString()
 }
     .getOrDefault(text)

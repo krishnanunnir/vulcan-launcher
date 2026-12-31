@@ -1481,6 +1481,15 @@
     <string name="backup_save_summary">Zapisz w pliku lub wyślij do aplikacji</string>
     <string name="backup_save_stage_title">Bieżąca konfiguracja Vulcan</string>
     <string name="backup_save_stage_sub">Pełna kopia offline (.json) · Układ, foldery, widżety i ustawienia</string>
+    <string name="backup_include_title">Dołącz do kopii</string>
+    <string name="backup_include_usage">Użycie aplikacji i aktualność</string>
+    <string name="backup_include_usage_info">Liczniki uruchomień, ostatnie czasy i ukryte sugestie</string>
+    <string name="backup_include_search_config">Ustawienia wyszukiwania</string>
+    <string name="backup_include_search_config_info">Wyszukiwarki, aliasy, nawyki, szybkie akcje i autootwieranie</string>
+    <string name="backup_include_search_habits">Wyuczone nawyki wyszukiwania</string>
+    <string name="backup_include_search_habits_info">Aplikacje często wybierane dla konkretnych zapytań</string>
+    <string name="backup_include_search_history">Historia wyszukiwania</string>
+    <string name="backup_include_search_history_info">Ostatnie zapytania i otwarte wyniki</string>
     <string name="backup_save_file_card">Zapisz w pliku</string>
     <string name="backup_save_file_card_info">Wybierz folder w tym telefonie</string>
     <string name="backup_send_card">Wyślij do aplikacji</string>

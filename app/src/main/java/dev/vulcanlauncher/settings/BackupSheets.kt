@@ -24,6 +24,7 @@ import android.view.WindowManager
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import dev.vulcanlauncher.BackupProvider
 import dev.vulcanlauncher.EntryActivity
@@ -39,14 +40,18 @@ import dev.vulcanlauncher.home.showQuickStart
 import dev.vulcanlauncher.importer.MAX_BACKUP_BYTES
 import dev.vulcanlauncher.importer.importLaunchers
 import dev.vulcanlauncher.importer.readAtMost
+import dev.vulcanlauncher.model.BackupOptions
 import dev.vulcanlauncher.model.choiceName
 import dev.vulcanlauncher.model.choiceOf
 import dev.vulcanlauncher.panel
 import dev.vulcanlauncher.restoreBackup
 import dev.vulcanlauncher.toastRestored
+import dev.vulcanlauncher.ui.Toggle
 import dev.vulcanlauncher.ui.field
 import dev.vulcanlauncher.ui.housingFace
+import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.pressable
+import dev.vulcanlauncher.ui.readAsSwitch
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tick
@@ -659,6 +664,55 @@ private fun SettingsActivity.showBackupFolderSheet() {
 
 // ---- Sheet 3: Save a backup ----
 
+private class BackupToggleSpec(
+    val titleRes: Int,
+    val infoRes: Int,
+    val isOn: (BackupOptions) -> Boolean,
+    val apply: (BackupOptions, Boolean) -> BackupOptions,
+)
+
+private fun SettingsActivity.addBackupOptionsPanel(parent: LinearLayout) {
+    val specs =
+        listOf(
+            BackupToggleSpec(
+                R.string.backup_include_usage,
+                R.string.backup_include_usage_info,
+                { it.includeUsage },
+                { o, v -> o.copy(includeUsage = v) },
+            ),
+            BackupToggleSpec(
+                R.string.backup_include_search_config,
+                R.string.backup_include_search_config_info,
+                { it.includeSearchConfig },
+                { o, v -> o.copy(includeSearchConfig = v) },
+            ),
+            BackupToggleSpec(
+                R.string.backup_include_search_habits,
+                R.string.backup_include_search_habits_info,
+                { it.includeSearchHabits },
+                { o, v -> o.copy(includeSearchHabits = v) },
+            ),
+            BackupToggleSpec(
+                R.string.backup_include_search_history,
+                R.string.backup_include_search_history_info,
+                { it.includeSearchHistory },
+                { o, v -> o.copy(includeSearchHistory = v) },
+            ),
+        )
+    var opts = store.backupOptions()
+    val rows =
+        specs.map { spec ->
+            val toggle = Toggle(this, spec.isOn(opts))
+            listItem(null, getString(spec.titleRes), getString(spec.infoRes), trailing = toggle) {
+                    toggle.checked = !toggle.checked
+                    opts = spec.apply(opts, toggle.checked)
+                    store.saveBackupOptions(opts)
+                }
+                .apply { readAsSwitch(toggle) }
+        }
+    panel(parent, getString(R.string.backup_include_title), rows)
+}
+
 private fun SettingsActivity.showSaveBackupSheet() {
     val layout = store.load(looks.sub)
     val changedCount = shareableStyleCount({ looks[it] }, { looks.raw(it) })
@@ -741,11 +795,17 @@ private fun SettingsActivity.showSaveBackupSheet() {
                 },
         )
 
-    val root =
+    val content =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(sheetPreviewStage(stageContent, wallpaper = true))
+            addBackupOptionsPanel(this)
             addView(cards, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10 * dp).roundToInt() })
+        }
+    val root =
+        ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            addView(content, LinearLayout.LayoutParams(-1, -2))
         }
     sheetDlg = compositeSheet(R.string.backup_to_file, root, staged = false)
 }

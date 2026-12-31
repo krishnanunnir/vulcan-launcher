@@ -1412,6 +1412,15 @@
     <string name="backup_save_summary">Opslaan als bestand of verzenden naar een app</string>
     <string name="backup_save_stage_title">Huidige Vulcan-instelling</string>
     <string name="backup_save_stage_sub">Volledige offline back-up (.json) · Indeling, mappen, widgets &amp; instellingen</string>
+    <string name="backup_include_title">Opnemen in back-up</string>
+    <string name="backup_include_usage">App-gebruik &amp; recentheid</string>
+    <string name="backup_include_usage_info">Starttellers, recente tijden en verborgen suggesties</string>
+    <string name="backup_include_search_config">Zoekinstellingen &amp; schakelaars</string>
+    <string name="backup_include_search_config_info">Zoekmachines, aliassen, gewoonten, snelle acties en automatisch openen</string>
+    <string name="backup_include_search_habits">Geleerde zoekgewoonten</string>
+    <string name="backup_include_search_habits_info">Apps die je herhaaldelijk voor bepaalde zoekopdrachten koos</string>
+    <string name="backup_include_search_history">Zoekgeschiedenis</string>
+    <string name="backup_include_search_history_info">Recente zoekopdrachten en geopende resultaten</string>
     <string name="backup_save_file_card">Opslaan als bestand</string>
     <string name="backup_save_file_card_info">Kies een map op deze telefoon</string>
     <string name="backup_send_card">Verzenden naar een app</string>

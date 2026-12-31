@@ -951,6 +951,15 @@
     <string name="backup_save_summary">Save to file or send to an app</string>
     <string name="backup_save_stage_title">Current Vulcan setup</string>
     <string name="backup_save_stage_sub">Full offline backup (.json) · Layout, folders, widgets &amp; settings</string>
+    <string name="backup_include_title">Include in backup</string>
+    <string name="backup_include_usage">App usage &amp; frecency</string>
+    <string name="backup_include_usage_info">Launch counts, recent timestamps, and hidden suggestions</string>
+    <string name="backup_include_search_config">Search settings &amp; toggles</string>
+    <string name="backup_include_search_config_info">Engines, aliases, habits, quick actions, and auto-launch toggles</string>
+    <string name="backup_include_search_habits">Learned search habits</string>
+    <string name="backup_include_search_habits_info">Apps you repeatedly picked for specific search queries</string>
+    <string name="backup_include_search_history">Search history</string>
+    <string name="backup_include_search_history_info">Recent raw queries and opened search results</string>
     <plurals name="backup_chip_pages">
         <item quantity="one">%1$d page</item>
         <item quantity="other">%1$d pages</item>
