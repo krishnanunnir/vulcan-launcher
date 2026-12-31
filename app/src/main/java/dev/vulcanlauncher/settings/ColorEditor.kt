@@ -1133,11 +1133,20 @@ private fun VulcanActivity.colorSheet(
 
             override fun afterTextChanged(s: Editable) {
                 if (updating) return
-                val c = parseHexColor(s.toString(), allowAlpha)
+                val raw = s.toString()
+                val c = parseHexColor(raw, allowAlpha)
                 if (c == null) {
                     setHexInvalid(true)
                     return
                 } // save only what the field shows
+                // Non-alpha pickers strip any #AARRGGBB alpha prefix and normalize the field to #RRGGBB.
+                if (!allowAlpha && raw.trim().removePrefix("#").length == 8) {
+                    val normalized = hexArgb(c, false)
+                    updating = true
+                    field.setText(normalized)
+                    field.setSelection(normalized.length)
+                    updating = false
+                }
                 if (hexArgb(c, allowAlpha) != hexArgb(color, allowAlpha) || follow || extra) {
                     follow = false
                     extraNext = false
@@ -1284,7 +1293,11 @@ fun VulcanActivity.pickWidgetColor(current: String, done: (String?) -> Unit) {
             minHeight = (64 * dp).toInt()
             setPadding(pad, pad, pad, pad)
         }
-    val auto = m3.primary
+    val systemPalette = palette(this, m3.dark, "system")
+    val auto =
+        if (android.os.Build.VERSION.SDK_INT >= 31)
+            runCatching { getColor(android.R.color.system_accent1_500) }.getOrDefault(systemPalette.primary)
+        else systemPalette.primary
     colorSheet(
         R.string.widget_color,
         runCatching { Color.parseColor(current) }.getOrNull() ?: auto,
@@ -1293,12 +1306,13 @@ fun VulcanActivity.pickWidgetColor(current: String, done: (String?) -> Unit) {
         R.string.widget_color_phone,
         sample,
         { c ->
-            val p = seedPalette(c, m3.dark)
+            val p = if (hex(c) == hex(auto)) systemPalette else seedPalette(c, m3.dark)
             sample.background = rounded(p.primaryContainer, 20 * dp)
             sample.setTextColor(p.onPrimaryContainer)
         },
     ) { c ->
-        done(c?.let(::hex))
+        // Following "Phone's colors", or picking its colour again: revert tint to "" rather than pinning a hex.
+        done(if (c == null || hex(c) == hex(auto)) null else hex(c))
     }
 }
 

@@ -222,6 +222,11 @@ class StoreTest {
             emptyList<Item>(),
             restore(listOf(Item(0, 0, 0, pkg = "p", cls = "W", widgetId = 5)), canAdd = false),
         )
+        // Live with no provider noted (a backup from before 0.35 whose widget ID is still live here): kept (#233).
+        assertEquals(
+            listOf(Item(0, 0, 0, widgetId = 7)),
+            restore(listOf(Item(0, 0, 0, widgetId = 7))),
+        )
         // A stack keeps what's left of it, and the widget it lost comes back as a spot in it.
         val stack = Item(0, 0, 0, pkg = "p", cls = "W", widgetId = 5).withWidgets(listOf(5, 8))!!
         assertEquals(listOf(8), restore(listOf(stack))[0].widgetIds)

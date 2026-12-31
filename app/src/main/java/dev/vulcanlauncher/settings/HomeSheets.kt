@@ -22,9 +22,11 @@ import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.applyChoice
+import dev.vulcanlauncher.home.SEARCH_WIDGET_ID
 import dev.vulcanlauncher.home.granted
 import dev.vulcanlauncher.home.indicatorRowStart
 import dev.vulcanlauncher.icons.IconStyle
@@ -38,6 +40,7 @@ import dev.vulcanlauncher.model.DOCK_PAD_Y_STEPS
 import dev.vulcanlauncher.model.DockBg
 import dev.vulcanlauncher.model.PADDING_STEPS
 import dev.vulcanlauncher.model.PAGES_CHOICE
+import dev.vulcanlauncher.model.Reload
 import dev.vulcanlauncher.model.SEARCH_BUTTONS
 import dev.vulcanlauncher.model.SEARCH_LOGOS
 import dev.vulcanlauncher.model.actionName
@@ -51,6 +54,7 @@ import dev.vulcanlauncher.model.searchIconsValue
 import dev.vulcanlauncher.model.togglesDock
 import dev.vulcanlauncher.ui.SIGNAL
 import dev.vulcanlauncher.ui.blend
+import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.onColor
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.symbol
@@ -922,9 +926,19 @@ fun SettingsActivity.homeSearchBarRow(): View {
     val curBar = looks[barChoice]
     val curStyle = looks[styleChoice]
     val curColor = looks[colorChoice]
+    val searchWidgetId = store.data.getInt(SEARCH_WIDGET_ID, -1)
+    val hasWidget = searchWidgetId > 0
+    val widgetLabel =
+        if (hasWidget) {
+            home.awm
+                .getAppWidgetInfo(searchWidgetId)
+                ?.let { runCatching { it.loadLabel(packageManager) }.getOrNull() }
+                ?.takeIf { it.isNotBlank() } ?: getString(R.string.now_card_widget)
+        } else ""
 
     val summary =
         if (curBar == "off") getString(R.string.searchBar_off)
+        else if (hasWidget) "${valueName(barChoice)} · $widgetLabel"
         else "${valueName(barChoice)} · ${valueName(styleChoice)}"
 
     fun searchBarCorner(style: String, height: Float): Float =
@@ -938,7 +952,7 @@ fun SettingsActivity.homeSearchBarRow(): View {
         canvasDrawable(44f, 34f) { c, w, h ->
             val p = Paint(Paint.ANTI_ALIAS_FLAG)
             drawDuskBg(c, w, h, 7 * dp, p)
-            val fill = parseColorOr(curColor, m3.surface)
+            val fill = if (hasWidget) m3.raised else parseColorOr(curColor, m3.surface)
             val dockY = if (curBar == "dockBelow" || curBar == "bottom") h - 13 * dp else h - 7 * dp
             // Mini grid dots
             p.color = withAlpha(Color.WHITE, 0x55)
@@ -950,7 +964,7 @@ fun SettingsActivity.homeSearchBarRow(): View {
             for (i in 0 until 4) {
                 c.drawCircle(9 * dp + i * 8.5f * dp, dockY, 2.1f * dp, p)
             }
-            // Search bar pill
+            // Search bar pill (or replacement widget card)
             if (curBar != "off") {
                 val bh = 5.5f * dp
                 val by =
@@ -959,9 +973,15 @@ fun SettingsActivity.homeSearchBarRow(): View {
                         "dockAbove" -> dockY - 7.5f * dp
                         else -> h - 7.5f * dp
                     }
-                val r = searchBarCorner(curStyle, bh)
+                val r = if (hasWidget) 2.2f * dp else searchBarCorner(curStyle, bh)
                 p.color = fill
                 c.drawRoundRect(5 * dp, by, w - 5 * dp, by + bh, r, r, p)
+                if (hasWidget) {
+                    p.style = Paint.Style.STROKE
+                    p.strokeWidth = 0.8f * dp
+                    p.color = m3.signal
+                    c.drawRoundRect(5 * dp, by, w - 5 * dp, by + bh, r, r, p)
+                }
             }
         }
 
@@ -970,13 +990,15 @@ fun SettingsActivity.homeSearchBarRow(): View {
         var style = curStyle
         var colorVal = curColor
         var (logo, buttons) = searchIconsOf(looks[iconsChoice])
+        var restoredWidget = false
+        fun customWidget() = hasWidget && !restoredWidget
         val shape = shapePath(looks.str("shape"), Rect(0, 0, 100, 100))
 
         val preview =
             object : View(this) {
                 private val p = Paint(Paint.ANTI_ALIAS_FLAG)
                 private val txt =
-                    Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                         textSize = 11.5f * resources.displayMetrics.scaledDensity
                         typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                     }
@@ -1043,7 +1065,7 @@ fun SettingsActivity.homeSearchBarRow(): View {
                         drawScaledShape(canvas, shape, cx, dockY, 17 * dp, SAMPLE_ICON_COLORS[i], p)
                     }
 
-                    // Search bar
+                    // Search bar (or replacement search widget)
                     if (placement != "off") {
                         val by =
                             when (placement) {
@@ -1051,66 +1073,100 @@ fun SettingsActivity.homeSearchBarRow(): View {
                                 "dockAbove" -> dockY - dockH / 2f - barH - 4 * dp
                                 else -> h - barH - 4 * dp
                             }
-                        val fill = parseColorOr(colorVal, m3.surface)
-                        val ink = if (colorVal == "system") m3.onSurface else onColor(fill)
-                        val ink2 = if (colorVal == "system") m3.onSurfaceVariant else withAlpha(ink, 0xB3)
-                        val rad = searchBarCorner(style, barH)
-                        rect.set(padX, by, w - padX, by + barH)
-                        p.style = Paint.Style.FILL
-                        p.color = fill
-                        canvas.drawRoundRect(rect, rad, rad, p)
-                        p.style = Paint.Style.STROKE
-                        p.strokeWidth = dp
-                        p.color = withAlpha(ink, 0x24)
-                        canvas.drawRoundRect(rect, rad, rad, p)
-
-                        // The logo: a loupe, Vulcan's sun over its horizon, or nothing (mirrored in RTL).
-                        val rtlPreview = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
-                        val cy = by + barH / 2f
-                        val lx = if (rtlPreview) w - padX - 14 * dp else padX + 14 * dp
-                        p.color = ink
-                        p.strokeWidth = 1.6f * dp
-                        when (logo) {
-                            "search" -> {
-                                canvas.drawCircle(lx, cy - 1 * dp, 4.5f * dp, p)
-                                canvas.drawLine(lx + 3.2f * dp, cy + 2.2f * dp, lx + 6.5f * dp, cy + 5.5f * dp, p)
-                            }
-                            "vulcan" -> {
-                                p.style = Paint.Style.FILL
-                                p.color = SIGNAL
-                                canvas.drawArc(lx - 5 * dp, cy - 5 * dp, lx + 5 * dp, cy + 5 * dp, 180f, 180f, true, p)
-                                p.style = Paint.Style.STROKE
-                                p.color = ink
-                                p.strokeCap = Paint.Cap.ROUND
-                                canvas.drawLine(lx - 4.6f * dp, cy + 2.6f * dp, lx + 4.6f * dp, cy + 2.6f * dp, p)
-                                p.strokeCap = Paint.Cap.BUTT
-                            }
-                        }
-
-                        // Search hint text
-                        txt.color = ink2
-                        val searchLabel = getString(R.string.search)
-                        val textX =
-                            if (rtlPreview)
-                                w - padX - (if (logo == "none") 12 else 28) * dp - txt.measureText(searchLabel)
-                            else padX + (if (logo == "none") 12 else 28) * dp
-                        canvas.drawText(searchLabel, textX, cy - (txt.ascent() + txt.descent()) / 2f, txt)
-
-                        // The buttons at the trailing edge, in their order.
-                        buttons.forEachIndexed { i, b ->
+                        if (customWidget()) {
+                            val rad = 10 * dp
+                            rect.set(padX, by, w - padX, by + barH)
                             p.style = Paint.Style.FILL
-                            p.color = withAlpha(ink, 0x1A)
-                            val mx =
-                                if (rtlPreview) padX + 14 * dp + (buttons.size - 1 - i) * 21 * dp
-                                else w - padX - 14 * dp - (buttons.size - 1 - i) * 21 * dp
-                            canvas.drawCircle(mx, cy, 9 * dp, p)
-                            val g = (5.5f * dp).toInt()
-                            symbol(ACTION_SYMBOLS[b] ?: "bolt", ink, 11f).apply {
-                                setBounds(mx.toInt() - g, cy.toInt() - g, mx.toInt() + g, cy.toInt() + g)
-                                draw(canvas)
+                            p.color = m3.raised
+                            canvas.drawRoundRect(rect, rad, rad, p)
+                            p.style = Paint.Style.STROKE
+                            p.strokeWidth = 1.2f * dp
+                            p.color = m3.signal
+                            canvas.drawRoundRect(rect, rad, rad, p)
+                            val cy = by + barH / 2f
+                            txt.color = m3.onSurface
+                            val clipped =
+                                TextUtils.ellipsize(
+                                        widgetLabel,
+                                        txt,
+                                        (w - padX * 2 - 24 * dp).coerceAtLeast(24 * dp),
+                                        TextUtils.TruncateAt.END,
+                                    )
+                                    .toString()
+                            val tx = (w - txt.measureText(clipped)) / 2f
+                            canvas.drawText(clipped, tx, cy - (txt.ascent() + txt.descent()) / 2f, txt)
+                            p.style = Paint.Style.STROKE
+                        } else {
+                            val fill = parseColorOr(colorVal, m3.surface)
+                            val ink = if (colorVal == "system") m3.onSurface else onColor(fill)
+                            val ink2 = if (colorVal == "system") m3.onSurfaceVariant else withAlpha(ink, 0xB3)
+                            val rad = searchBarCorner(style, barH)
+                            rect.set(padX, by, w - padX, by + barH)
+                            p.style = Paint.Style.FILL
+                            p.color = fill
+                            canvas.drawRoundRect(rect, rad, rad, p)
+                            p.style = Paint.Style.STROKE
+                            p.strokeWidth = dp
+                            p.color = withAlpha(ink, 0x24)
+                            canvas.drawRoundRect(rect, rad, rad, p)
+
+                            // The logo: a loupe, Vulcan's sun over its horizon, or nothing (mirrored in RTL).
+                            val rtlPreview = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+                            val cy = by + barH / 2f
+                            val lx = if (rtlPreview) w - padX - 14 * dp else padX + 14 * dp
+                            p.color = ink
+                            p.strokeWidth = 1.6f * dp
+                            when (logo) {
+                                "search" -> {
+                                    canvas.drawCircle(lx, cy - 1 * dp, 4.5f * dp, p)
+                                    canvas.drawLine(lx + 3.2f * dp, cy + 2.2f * dp, lx + 6.5f * dp, cy + 5.5f * dp, p)
+                                }
+                                "vulcan" -> {
+                                    p.style = Paint.Style.FILL
+                                    p.color = SIGNAL
+                                    canvas.drawArc(
+                                        lx - 5 * dp,
+                                        cy - 5 * dp,
+                                        lx + 5 * dp,
+                                        cy + 5 * dp,
+                                        180f,
+                                        180f,
+                                        true,
+                                        p,
+                                    )
+                                    p.style = Paint.Style.STROKE
+                                    p.color = ink
+                                    p.strokeCap = Paint.Cap.ROUND
+                                    canvas.drawLine(lx - 4.6f * dp, cy + 2.6f * dp, lx + 4.6f * dp, cy + 2.6f * dp, p)
+                                    p.strokeCap = Paint.Cap.BUTT
+                                }
                             }
+
+                            // Search hint text
+                            txt.color = ink2
+                            val searchLabel = getString(R.string.search)
+                            val textX =
+                                if (rtlPreview)
+                                    w - padX - (if (logo == "none") 12 else 28) * dp - txt.measureText(searchLabel)
+                                else padX + (if (logo == "none") 12 else 28) * dp
+                            canvas.drawText(searchLabel, textX, cy - (txt.ascent() + txt.descent()) / 2f, txt)
+
+                            // The buttons at the trailing edge, in their order.
+                            buttons.forEachIndexed { i, b ->
+                                p.style = Paint.Style.FILL
+                                p.color = withAlpha(ink, 0x1A)
+                                val mx =
+                                    if (rtlPreview) padX + 14 * dp + (buttons.size - 1 - i) * 21 * dp
+                                    else w - padX - 14 * dp - (buttons.size - 1 - i) * 21 * dp
+                                canvas.drawCircle(mx, cy, 9 * dp, p)
+                                val g = (5.5f * dp).toInt()
+                                symbol(ACTION_SYMBOLS[b] ?: "bolt", ink, 11f).apply {
+                                    setBounds(mx.toInt() - g, cy.toInt() - g, mx.toInt() + g, cy.toInt() + g)
+                                    draw(canvas)
+                                }
+                            }
+                            p.style = Paint.Style.STROKE
                         }
-                        p.style = Paint.Style.STROKE
                     }
                 }
             }
@@ -1124,6 +1180,9 @@ fun SettingsActivity.homeSearchBarRow(): View {
         lateinit var rebuildControls: () -> Unit
         rebuildControls = {
             val active = placement != "off"
+            val widgetActive = customWidget()
+            val pillActive = active && !widgetActive
+            val disabledReason = if (!active) getString(R.string.search_bar_off_unused) else widgetLabel
             val styleRow =
                 LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
@@ -1132,14 +1191,14 @@ fun SettingsActivity.homeSearchBarRow(): View {
                             getString(styleChoice.title),
                             styleOptions,
                             styleChoice.values.indexOf(style).coerceAtLeast(0),
-                            enabled = active,
+                            enabled = pillActive,
                         ) { i ->
                             style = styleChoice.values[i]
                             preview.invalidate()
                             rebuildControls()
                         },
                     )
-                    if (!active) addView(disabledNote(getString(R.string.search_bar_off_unused)))
+                    if (!pillActive) addView(disabledNote(disabledReason))
                 }
 
             val placeRows = {
@@ -1170,7 +1229,7 @@ fun SettingsActivity.homeSearchBarRow(): View {
                             )
                         },
                         SEARCH_LOGOS.indexOf(logo),
-                        enabled = active,
+                        enabled = pillActive,
                     ) { i ->
                         logo = SEARCH_LOGOS[i]
                         preview.invalidate()
@@ -1181,7 +1240,7 @@ fun SettingsActivity.homeSearchBarRow(): View {
                         getString(R.string.search_buttons),
                         SEARCH_BUTTONS.map { actionName(it) },
                         -1,
-                        enabled = active,
+                        enabled = pillActive,
                         footer = text(getString(R.string.search_buttons_info), 13f, m3.onSurfaceVariant),
                         picked = buttons.map(SEARCH_BUTTONS::indexOf).toSet(),
                     ) { i ->
@@ -1193,8 +1252,8 @@ fun SettingsActivity.homeSearchBarRow(): View {
                     colorLinkRow(
                         colorChoice,
                         colorVal,
-                        enabled = active,
-                        disabledSummary = getString(R.string.search_bar_off_unused),
+                        enabled = pillActive,
+                        disabledSummary = disabledReason,
                     ) { picked ->
                         colorVal = picked
                         preview.invalidate()
@@ -1238,6 +1297,22 @@ fun SettingsActivity.homeSearchBarRow(): View {
             controlsHolder.addView(
                 LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
+                    if (widgetActive) {
+                        val restoreRow =
+                            listItem(
+                                symbol("refresh", m3.onSurface),
+                                getString(R.string.search_bar_restore),
+                                widgetLabel,
+                            ) {
+                                restoredWidget = true
+                                preview.invalidate()
+                                rebuildControls()
+                            }
+                        addView(
+                            sheetPanel(listOf(restoreRow)),
+                            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = (10 * dp).roundToInt() },
+                        )
+                    }
                     addView(tabsHolder, LinearLayout.LayoutParams(-1, -2))
                     addView(
                         deck,
@@ -1261,6 +1336,10 @@ fun SettingsActivity.homeSearchBarRow(): View {
             applyChoice(styleChoice, style)
             applyChoice(iconsChoice, searchIconsValue(logo, buttons))
             applyChoice(colorChoice, colorVal)
+            if (hasWidget && (restoredWidget || placement == "off")) {
+                store.edit { data.remove(SEARCH_WIDGET_ID) }
+                MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.widgetFlow?.dropWidget(searchWidgetId)
+            }
             changed()
         }
     }
@@ -1975,7 +2054,11 @@ fun SettingsActivity.homeWidgetFrameRow(): View {
 
     val summary = buildString {
         append("\u2068")
-        append(getString(R.string.widget_frame_summary, curRadius, curPadding))
+        append(
+            if (curRadius == 0)
+                "${getString(R.string.color_default)} · ${getString(R.string.widget_padding)} $curPadding%"
+            else getString(R.string.widget_frame_summary, curRadius, curPadding),
+        )
         append("\u2069")
         if (curOverlap) {
             append(" · ")
@@ -1999,7 +2082,9 @@ fun SettingsActivity.homeWidgetFrameRow(): View {
             val padFrac = (curPadding / 200f).coerceIn(0f, 1f)
             val inset = padFrac * 5 * dp
             val card = RectF(cell.left + inset, cell.top + inset, cell.right - inset, cell.bottom - inset)
-            val rad = (curRadius / 32f) * minOf(card.width(), card.height()) * 0.45f
+            // 0 leaves each widget's own native corners untouched; preview with a natural 16 dp corner feel.
+            val effRadius = if (curRadius == 0) 16f else curRadius.toFloat()
+            val rad = (effRadius / 32f) * minOf(card.width(), card.height()) * 0.45f
             p.style = Paint.Style.FILL
             p.color = m3.raised
             c.drawRoundRect(card, rad, rad, p)
@@ -2073,7 +2158,9 @@ fun SettingsActivity.homeWidgetFrameRow(): View {
 
                     val inset = (padding / 200f) * 20 * dp
                     rect.set(cell.left + inset, cell.top + inset, cell.right - inset, cell.bottom - inset)
-                    val corner = minOf(radius * dp, minOf(rect.width(), rect.height()) / 2f)
+                    // 0 leaves each widget's own native corners untouched; preview with a natural 16 dp corner feel.
+                    val effRadius = if (radius == 0) 16f else radius.toFloat()
+                    val corner = minOf(effRadius * dp, minOf(rect.width(), rect.height()) / 2f)
 
                     p.style = Paint.Style.FILL
                     p.color = m3.raised
@@ -2111,17 +2198,19 @@ fun SettingsActivity.homeWidgetFrameRow(): View {
 
         val radiusIdx = radiusChoice.values.indexOf(radius.toString()).coerceAtLeast(0)
         val paddingIdx = paddingChoice.values.indexOf(padding.toString()).coerceAtLeast(0)
+        fun radiusLabel(r: Int, idx: Int) =
+            if (r == 0) getString(R.string.color_default) else choiceName(radiusChoice, idx)
         val controls =
             sheetPanel(
                 listOf(
                     sheetSlider(
                         getString(radiusChoice.title),
-                        choiceName(radiusChoice, radiusIdx),
+                        radiusLabel(radius, radiusIdx),
                         radiusChoice.values.size - 1,
                         radiusIdx,
                     ) { i, valView ->
                         radius = radiusChoice.values[i].toInt()
-                        valView.text = choiceName(radiusChoice, i)
+                        valView.text = radiusLabel(radius, i)
                         preview.invalidate()
                     },
                     sheetSlider(
@@ -2149,10 +2238,12 @@ fun SettingsActivity.homeWidgetFrameRow(): View {
             sheetBody(sheetPreviewStage(preview, wallpaper = false), controls),
             staged = true,
         ) {
+            val frameChanged = radius != curRadius || padding != curPadding
             applyChoice(radiusChoice, radius.toString())
             applyChoice(paddingChoice, padding.toString())
-            applyChoice(overlapChoice, if (overlap) "on" else "off")
-            changed()
+            // widgetOverlap is read at placement/resize/menu time; toggling it off must not rebuild and refit home.
+            if (overlap != curOverlap) looks[overlapChoice] = if (overlap) "on" else "off"
+            changed(if (frameChanged) Reload.REBUILD else Reload.LIVE)
         }
     }
 }

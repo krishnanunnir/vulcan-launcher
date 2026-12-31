@@ -467,6 +467,20 @@ class AppRepo(
 
     fun userOf(serial: Long): UserHandle = um.getUserForSerialNumber(serial) ?: Process.myUserHandle()
 
+    /** The profile for [serial], or null when unknown or removed (never substitutes personal, #179). */
+    fun userOfOrNull(serial: Long): UserHandle? =
+        um.getUserForSerialNumber(serial)?.takeIf { um.getSerialNumberForUser(it) == serial }
+
+    /**
+     * True when [user] is a locked Private Space or an unidentifiable Android 15+ profile, so none of its apps,
+     * widgets, or pinned shortcuts may be shown or resolved (#176).
+     */
+    fun isProfileHidden(user: UserHandle): Boolean {
+        if (user == Process.myUserHandle()) return false
+        val kind = spaces.kind(user)
+        return kind == Profile.UNKNOWN || (kind == Profile.PRIVATE && spaces.stateNow(user) != SpaceState.ON)
+    }
+
     /** Profiles and hidden apps: what kind each profile is, whether it is on, and where an app may show. */
     val spaces = Spaces(um, launcherApps, store)
 
@@ -594,6 +608,14 @@ class AppRepo(
         val profiles =
             pre?.profiles ?: runCatching { launcherApps.profiles }.getOrElse { listOf(Process.myUserHandle()) }
         spaces.load(profiles)
+        // Drop cached shortcut faces for locked Private Space, unknown, or removed profiles so icons never leak (#176).
+        synchronized(this) {
+            shortcutFaces.keys.removeAll { k ->
+                val s = k.substringBefore('/').toLongOrNull() ?: return@removeAll true
+                val u = userOfOrNull(s) ?: return@removeAll true
+                isProfileHidden(u)
+            }
+        }
         // A locked Private Space (and any unidentifiable Android 15+ profile) shows none of its apps, anywhere.
         val loaded =
             profiles
@@ -779,7 +801,7 @@ class AppRepo(
      */
     fun appInfo(item: Item): android.content.pm.ApplicationInfo? {
         val user = um.getUserForSerialNumber(item.user) ?: return null
-        if (user == spaces.privateUser && spaces.privateLocked) return null
+        if (isProfileHidden(user)) return null
         return runCatching {
             launcherApps.getApplicationInfo(item.pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES, user)
         }
@@ -865,7 +887,8 @@ class AppRepo(
     private val shortcutFaces = HashMap<String, Drawable.ConstantState>()
 
     fun shortcutFace(item: Item, s: ShortcutInfo?, custom: String = ""): Drawable? {
-        val u = userOf(item.user)
+        val u = userOfOrNull(item.user) ?: return null
+        if (isProfileHidden(u)) return null
         val grey =
             iconGreyed(
                 spaces.state(u),
@@ -1243,28 +1266,34 @@ class AppRepo(
                 .setQueryFlags(
                     LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST,
                 )
-        // A locked profile throws; its shortcuts are left out.
-        return launcherApps.profiles.flatMap { u ->
+        // A locked or hidden profile is skipped so its shortcuts never leak into search (#176).
+        return launcherApps.profiles.filterNot(::isProfileHidden).flatMap { u ->
             runCatching { launcherApps.getShortcuts(query, u).orEmpty() }.getOrDefault(emptyList())
         }
     }
 
-    fun pinnedShortcut(item: Item): ShortcutInfo? = runCatching {
-        launcherApps
-            .getShortcuts(
-                LauncherApps.ShortcutQuery()
-                    .setPackage(item.pkg)
-                    .setShortcutIds(listOf(item.shortcutId))
-                    .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED),
-                userOf(item.user),
-            )
-            ?.firstOrNull()
+    fun pinnedShortcut(item: Item): ShortcutInfo? {
+        val u = userOfOrNull(item.user) ?: return null
+        if (isProfileHidden(u)) return null
+        return runCatching {
+            launcherApps
+                .getShortcuts(
+                    LauncherApps.ShortcutQuery()
+                        .setPackage(item.pkg)
+                        .setShortcutIds(listOf(item.shortcutId))
+                        .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED),
+                    u,
+                )
+                ?.firstOrNull()
+        }
+            .getOrNull()
     }
-        .getOrNull()
 
     /** The shortcut a "shortcut:pkg/id/user" [code] opens, while its app still offers it; null otherwise. */
     fun shortcutOf(code: String): ShortcutInfo? {
         val (pkg, id, user) = shortcutAction(code) ?: return null
+        val u = userOfOrNull(user) ?: return null
+        if (isProfileHidden(u)) return null
         return runCatching {
             launcherApps.getShortcuts(
                 LauncherApps.ShortcutQuery()
@@ -1275,7 +1304,7 @@ class AppRepo(
                             LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
                             LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED,
                     ),
-                userOf(user),
+                u,
             )
         }
             .getOrNull()

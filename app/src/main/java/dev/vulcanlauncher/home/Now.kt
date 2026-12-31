@@ -129,11 +129,33 @@ fun MainActivity.saveNowCards(cards: List<Item>) {
 
 /**
  * Default pixel height of a Now widget card before the user resizes it: [minHeightPx], or `targetCellHeight * 74 dp`
- * for Android 12+ widgets that declare `0×0` min dimensions and only target cells, floored at `64 dp`.
+ * for Android 12+ widgets that declare `0×0` min dimensions and only target cells, floored at `64 dp` and clamped to
+ * `[NOW_CARD_MIN, NOW_CARD_MAX]`.
  */
 fun nowWidgetDefaultHeightPx(minHeightPx: Int, targetCellHeight: Int, dp: Float): Int {
-    val fromCells = if (minHeightPx <= 0 && targetCellHeight > 0) (targetCellHeight * 74 * dp).toInt() else 0
-    return maxOf(minHeightPx, fromCells, (64 * dp).toInt())
+    val safeDp = dp.takeIf { it > 0f && it.isFinite() } ?: 1f
+    val minPx = (NOW_CARD_MIN * safeDp).roundToInt()
+    val maxPx = (NOW_CARD_MAX * safeDp).roundToInt()
+    val fromCells =
+        if (minHeightPx <= 0 && targetCellHeight > 0) {
+            val cellDp = (targetCellHeight.toLong() * 74L).coerceAtMost(NOW_CARD_MAX.toLong())
+            (cellDp * safeDp).roundToInt()
+        } else 0
+    return maxOf(minHeightPx, fromCells, (64 * safeDp).toInt()).coerceIn(minPx, maxPx)
+}
+
+/**
+ * Pixel height of a Now widget card from its persisted step count [savedSteps] (`<= 1` uses the provider default),
+ * clamped to `[NOW_CARD_MIN, NOW_CARD_MAX]` so corrupted or oversized values never overflow.
+ */
+fun nowCardHeightPx(savedSteps: Int, minHeightPx: Int, targetCellHeight: Int, dp: Float): Int {
+    val safeDp = dp.takeIf { it > 0f && it.isFinite() } ?: 1f
+    if (savedSteps > 1) {
+        val lo = (NOW_CARD_MIN + NOW_CARD_STEP - 1) / NOW_CARD_STEP
+        val hi = NOW_CARD_MAX / NOW_CARD_STEP
+        return (savedSteps.coerceIn(lo, hi) * NOW_CARD_STEP * safeDp).roundToInt()
+    }
+    return nowWidgetDefaultHeightPx(minHeightPx, targetCellHeight, safeDp)
 }
 
 /**
@@ -149,10 +171,15 @@ const val NOW_CARD_MIN = 48
 const val NOW_CARD_MAX = 960
 
 /** The steps of a widget card [dp] tall: the nearest, clamped to [minDp]..[maxDp]. */
-fun nowCardSteps(dp: Float, minDp: Int, maxDp: Int = NOW_CARD_MAX) =
-    (dp / NOW_CARD_STEP)
-        .roundToInt()
-        .coerceIn((minDp + NOW_CARD_STEP - 1) / NOW_CARD_STEP, maxOf(minDp, maxDp) / NOW_CARD_STEP)
+fun nowCardSteps(dp: Float, minDp: Int, maxDp: Int = NOW_CARD_MAX): Int {
+    val lo =
+        ((minDp.toLong().coerceAtLeast(0L) + NOW_CARD_STEP - 1L) / NOW_CARD_STEP)
+            .coerceAtMost(Int.MAX_VALUE.toLong())
+            .toInt()
+    val hi = maxOf(lo, maxDp / NOW_CARD_STEP)
+    val raw = if (dp.isFinite()) (dp / NOW_CARD_STEP).roundToInt() else lo
+    return raw.coerceIn(lo, hi)
+}
 
 /**
  * Adds a card of apps picked from a list, of a widget (through the widget picker, see placeWidget), or the search bar
@@ -255,12 +282,14 @@ class NowAhead(private val a: MainActivity) {
 
     private var ready: Ready? = null
     private var scheduled = false
+    private var building = false
     private val builder = Runnable {
         scheduled = false
         build()
     }
 
     private fun scheduleBuild() {
+        if (building) return
         ready?.panel?.clearWidgetListeners()
         ready = null
         if (a.resumed && a.looks.on("nowPage") && a.looks.str("g_swipeRight") == "now") {
@@ -279,6 +308,12 @@ class NowAhead(private val a: MainActivity) {
         scheduleBuild()
     }
 
+    /** Schedules a prewarm if none is ready or pending (e.g. after a rebuild while resumed, #127). */
+    internal fun ensurePrepared() {
+        if (ready != null || scheduled || building || a.overlay?.kind == OverlayKind.NOW) return
+        scheduleBuild()
+    }
+
     /** Drops any prebuilt panel and cancels a pending build (called on rebuild/destroy). */
     fun clear() {
         ready?.panel?.clearWidgetListeners()
@@ -291,8 +326,17 @@ class NowAhead(private val a: MainActivity) {
     private fun build() {
         if (a.overlay?.kind == OverlayKind.NOW || a.isFinishing || a.isDestroyed || !a.looks.on("nowPage")) return
         val version = a.repo.version
+        building = true
+        val panel =
+            try {
+                a.buildNow()
+            } finally {
+                building = false
+            }
+        // Stamp dataRevision after buildNow() so dead-card pruning inside buildNow() doesn't immediately invalidate
+        // the freshly prewarmed panel (#125).
         val revision = Store.dataRevision.get()
-        ready = Ready(android.os.SystemClock.uptimeMillis(), version, revision, a.buildNow())
+        ready = Ready(android.os.SystemClock.uptimeMillis(), version, revision, panel)
     }
 
     /** The page built ahead if it's still fresh ([nowStillFresh]), else null. Either way it's used up. */
@@ -329,8 +373,18 @@ fun MainActivity.showNow(slide: Boolean = true) {
     // No depth blur: home fades out behind the nearly opaque page anyway (NowPanel.progress).
     // Back slides it out the way it came.
     showOverlay(
-        Overlay(OverlayKind.NOW, panel, exit = { done -> panel.exitOut(done) }) {
-            panel.clearWidgetListeners()
+        Overlay(
+            OverlayKind.NOW,
+            panel,
+            exit = { done -> panel.exitOut(done) },
+            refresh = {
+                if (looks.on("nowPage")) {
+                    reopenNow()
+                    true
+                } else false
+            },
+        ) {
+            if (!panel.isExiting) panel.clearWidgetListeners()
             chrome.setNowProgress(0f)
             nowAhead.prepare()
         },
@@ -344,6 +398,7 @@ fun MainActivity.showNow(slide: Boolean = true) {
 private fun MainActivity.buildNow(): NowPanel {
     // The page's own palette when it has a background in Custom colors: its theme, light or dark (T2-NO-06).
     val m3 = surfacePalette("now")
+    val panel = NowPanel(this, m3)
     val pad = (16 * dp).toInt()
     val list =
         LinearLayout(this).apply {
@@ -382,6 +437,15 @@ private fun MainActivity.buildNow(): NowPanel {
             with(homeMenus) { addActions(menu, 4, emptySet()) }
         }
     }
+    // TalkBack / keyboard long-click has no live touch stream: anchor at the view's center instead of stale lastDown.
+    fun menuAtView(anchor: View, menu: List<Triple<String, String, () -> Unit>>) {
+        val loc = IntArray(2).also(anchor::getLocationInWindow)
+        val cx = loc[0] + anchor.width / 2
+        val cy = loc[1] + anchor.height / 2
+        homeMenus.showMenu(android.graphics.Rect(cx, cy, cx, cy), narrow = true) {
+            with(homeMenus) { addActions(menu, 4, emptySet()) }
+        }
+    }
     fun text(s: CharSequence, size: Float = 15f) = text(s, size, m3.onSurface)
     fun action(label: String, onClick: () -> Unit) =
         LinearLayout(this).apply { addView(tonalButton(label, m3, onClick)) }
@@ -416,26 +480,23 @@ private fun MainActivity.buildNow(): NowPanel {
     // As Nova's "show when media is playing": a card with nothing to show stays away, so the page keeps only what's
     // live.
     fun media(): View? {
-        if (!looks.on("nowMedia")) return null
-        val sessions = runCatching {
-            getSystemService(MediaSessionManager::class.java)
-                .getActiveSessions(ComponentName(this, BadgeService::class.java))
+        val picked = pickNowMedia()
+        when (picked) {
+            NowMedia.Off,
+            NowMedia.None -> return null
+            NowMedia.NoAccess ->
+                return card(
+                    getString(R.string.now_media),
+                    action(getString(R.string.now_notification_access)) {
+                        runCatching {
+                            startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        }
+                    },
+                )
+            is NowMedia.Active -> Unit
         }
-        if (sessions.isFailure)
-            return card(
-                getString(R.string.now_media),
-                action(getString(R.string.now_notification_access)) {
-                    runCatching {
-                        startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                    }
-                },
-            )
+        val c = picked.controller
         val hidden = csv(store.data.getString(NOW_MEDIA_HIDDEN, null))
-        val active = sessions.getOrNull()?.filter { it.packageName !in hidden }.orEmpty()
-        val c =
-            active.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
-                ?: active.firstOrNull()
-                ?: return null
         // One line, as Nova's compact card: the song, and play/pause only.
         val compact = store.data.getString(NOW_MEDIA_COMPACT, null) == "on"
         fun mediaTitle(m: android.media.MediaMetadata?): String? =
@@ -460,9 +521,8 @@ private fun MainActivity.buildNow(): NowPanel {
             )
         }
         val md = c.metadata
-        val title = mediaTitle(md)
-        val artist = mediaArtist(md)
-        if (title == null && artist.isEmpty()) return null
+        val title = picked.title
+        val artist = picked.artist
         val art = (if (compact) 32 * dp else 56 * dp).toInt()
         lateinit var artView: ImageView
         lateinit var titleView: TextView
@@ -955,7 +1015,10 @@ private fun MainActivity.buildNow(): NowPanel {
                     addView(
                         tile.apply {
                             setOnClickListener { v -> launch(app, v) }
-                            onHold { whenTouchEnds { up -> if (up) menuAtFinger(appMenu(app)) } }
+                            onHold {
+                                if (panel.touchActive) whenTouchEnds { up -> if (up) menuAtFinger(appMenu(app)) }
+                                else menuAtView(this, appMenu(app))
+                            }
                         },
                         LinearLayout.LayoutParams(0, (st.sizePx + 16 * dp).toInt(), 1f),
                     )
@@ -966,10 +1029,11 @@ private fun MainActivity.buildNow(): NowPanel {
 
     // A widget card whose app was uninstalled goes (kept while any profile is paused or locked).
     val rawCards = nowCards()
-    val cards =
-        rawCards
-            .filter { !it.isWidget || widgetAlive(it.widgetId) }
-            .also { if (it.size != rawCards.size) saveNowCards(it) }
+    val (cards, deadCards) = rawCards.partition { !it.isWidget || widgetAlive(it.widgetId) }
+    if (deadCards.isNotEmpty()) {
+        saveNowCards(cards)
+        deadCards.forEach { if (it.isWidget) widgetFlow.dropWidget(it.widgetId) }
+    }
     fun custom(c: Item): View? {
         // Picked from the card's menu, so no second question: as Nova's, and as a home widget's Remove.
         val remove =
@@ -981,14 +1045,15 @@ private fun MainActivity.buildNow(): NowPanel {
         // Home's search bar in the Now page's colours, without a card around it; a tap opens the drawer's search.
         if (c.action == NOW_SEARCH)
             return LinearLayout(this).apply {
+                val searchHeight = SEARCH_BAR_HEIGHT_DP * dp
                 val pill =
-                    searchPill(52 * dp, palette = m3).apply {
+                    searchPill(searchHeight, palette = m3).apply {
                         setOnClickListener {
                             closeOverlay(animate = false)
                             homeMenus.perform("search")
                         }
                     }
-                addView(pill, LinearLayout.LayoutParams(-1, (52 * dp).toInt()))
+                addView(pill, LinearLayout.LayoutParams(-1, searchHeight.toInt()))
                 // Room for the pill's shadow, as home's bar: below it, and out into the page's side padding.
                 setPadding(0, 0, 0, pad * 3 / 4)
                 clipToPadding = false
@@ -1001,17 +1066,8 @@ private fun MainActivity.buildNow(): NowPanel {
             val info = awm.getAppWidgetInfo(c.widgetId) ?: return null
             val frame = widgetFlow.widgetView(c) ?: return null
             val targetRows = if (Build.VERSION.SDK_INT >= 31) info.targetCellHeight else 0
-            frame.layoutParams =
-                LinearLayout.LayoutParams(
-                    -1,
-                    if (c.h > 1) (c.h * NOW_CARD_STEP * dp).toInt()
-                    else nowWidgetDefaultHeightPx(info.minHeight, targetRows, dp),
-                )
-            val reconfigurable =
-                info.configure != null &&
-                    (Build.VERSION.SDK_INT < 28 ||
-                        info.widgetFeatures and android.appwidget.AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE !=
-                            0)
+            frame.layoutParams = LinearLayout.LayoutParams(-1, nowCardHeightPx(c.h, info.minHeight, targetRows, dp))
+            val reconfigurable = info.isReconfigurable()
             val cardMenu = buildList {
                 add(entry("resize", getString(R.string.resize)) { resizeNowCard(c, info, frame) })
                 if (reconfigurable)
@@ -1110,6 +1166,12 @@ private fun MainActivity.buildNow(): NowPanel {
             reorder.onTouch(ev)
         }
         val start = View.OnLongClickListener {
+            if (!panel.touchActive) {
+                val menu = menus[v] ?: return@OnLongClickListener false
+                it.holdBuzz()
+                menuAtView(v, menu)
+                return@OnLongClickListener true
+            }
             menuOnUp = v in menus
             if (shown.size > 1) reorder.begin(v, downY)
             // However the hold ends, even when the view that fired it never sees the release (a widget's frame, #105).
@@ -1144,43 +1206,107 @@ private fun MainActivity.buildNow(): NowPanel {
         resolveNowBackground(looks.raw(colorKey("now", darkPanels)), m3.surface) {
             runCatching { android.graphics.Color.parseColor(it) }.getOrNull()
         }
-    return NowPanel(this, m3).apply {
+    return panel.apply {
         mediaKey = builtMediaKey
         this.widgetBindings.addAll(widgetBindings)
         setBackgroundColor(nowBg)
         isClickable = true
         // Clipped below the status bar and above the nav bar so cards/buttons never slip behind system bars.
+        // Let vertically scrollable child widgets (ListView/StackView/RecyclerView) consume drags in a direction they
+        // can still scroll (#129).
         val scroller =
-            ScrollView(context).apply {
-                setPadding(insets.left, insets.top, insets.right, insets.bottom)
-                addView(list)
-            }
+            object : ScrollView(context) {
+                    private var downX = 0f
+                    private var downY = 0f
+                    private var downId = -1
+
+                    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+                        when (ev.actionMasked) {
+                            MotionEvent.ACTION_DOWN -> {
+                                downId = ev.getPointerId(0)
+                                downX = ev.x
+                                downY = ev.y
+                            }
+                            MotionEvent.ACTION_MOVE -> {
+                                val idx = ev.findPointerIndex(downId).takeIf { it >= 0 } ?: 0
+                                val dy = ev.getY(idx) - downY
+                                if (dy != 0f) {
+                                    val dir = if (dy < 0f) 1 else -1
+                                    val child = getChildAt(0)
+                                    val px = downX + scrollX
+                                    val py = downY + scrollY
+                                    if (
+                                        child != null &&
+                                            px >= child.left &&
+                                            px < child.right &&
+                                            py >= child.top &&
+                                            py < child.bottom &&
+                                            scrollsAt(child, px - child.left, py - child.top, dir)
+                                    ) {
+                                        return false
+                                    }
+                                }
+                            }
+                            MotionEvent.ACTION_UP,
+                            MotionEvent.ACTION_CANCEL -> downId = -1
+                        }
+                        return super.onInterceptTouchEvent(ev)
+                    }
+                }
+                .apply {
+                    setPadding(insets.left, insets.top, insets.right, insets.bottom)
+                    addView(list)
+                }
         scrollView = scroller
         addView(scroller)
     }
 }
 
-/** Identifies the currently active media session shown on Now, or null when none / access denied. */
-private fun MainActivity.activeNowMediaKey(): String? {
-    if (!looks.on("nowMedia")) return null
-    val sessions =
-        runCatching {
-            getSystemService(MediaSessionManager::class.java)
-                .getActiveSessions(ComponentName(this, BadgeService::class.java))
+private sealed interface NowMedia {
+    data object Off : NowMedia
+
+    data object NoAccess : NowMedia
+
+    data object None : NowMedia
+
+    class Active(val controller: android.media.session.MediaController, val title: String?, val artist: String) :
+        NowMedia
+}
+
+/** Single selection rule for the Now page's media card and [activeNowMediaKey] (#245). */
+private fun MainActivity.pickNowMedia(): NowMedia {
+    if (!looks.on("nowMedia")) return NowMedia.Off
+    val sessions = runCatching {
+        getSystemService(MediaSessionManager::class.java)
+            .getActiveSessions(ComponentName(this, BadgeService::class.java))
+    }
+        .getOrElse {
+            return NowMedia.NoAccess
         }
-            .getOrNull() ?: return "no-access"
     val hidden = csv(store.data.getString(NOW_MEDIA_HIDDEN, null))
     val active = sessions.filter { it.packageName !in hidden }
-    val c = active.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: active.firstOrNull()
-    if (c == null) return null
+    val c =
+        active.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+            ?: active.firstOrNull()
+            ?: return NowMedia.None
     val md = c.metadata
-    val hasTitle = !md?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank()
-    val hasArtist =
-        !md?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST).isNullOrBlank() ||
-            !md?.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM_ARTIST).isNullOrBlank()
-    if (!hasTitle && !hasArtist) return null
-    return "${c.packageName}:${c.sessionToken}"
+    val title = md?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() }
+    val artist =
+        (md?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)?.takeIf { it.isNotBlank() }
+                ?: md?.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM_ARTIST)?.takeIf { it.isNotBlank() })
+            .orEmpty()
+    if (title == null && artist.isEmpty()) return NowMedia.None
+    return NowMedia.Active(c, title, artist)
 }
+
+/** Identifies the currently active media session shown on Now, or null when none / access denied. */
+private fun MainActivity.activeNowMediaKey(): String? =
+    when (val m = pickNowMedia()) {
+        NowMedia.Off,
+        NowMedia.None -> null
+        NowMedia.NoAccess -> "no-access"
+        is NowMedia.Active -> "${m.controller.packageName}:${m.controller.sessionToken}"
+    }
 
 /** Refreshes an open Now page in place when the active media session appears, disappears, or switches apps. */
 fun MainActivity.refreshNowMedia() {
@@ -1194,11 +1320,16 @@ fun MainActivity.reopenNow() {
     val currentPanel = overlay?.view as? NowPanel ?: return
     if (overlay?.kind != OverlayKind.NOW || currentPanel.isClosing) return
     val savedY = currentPanel.scrollView?.scrollY ?: 0
+    cutTouch()
     closeOverlay(animate = false)
     showNow(slide = false)
     (overlay?.view as? NowPanel)?.let { panel ->
         panel.progress = 1f
-        if (savedY > 0) panel.scrollView?.post { panel.scrollView?.scrollTo(0, savedY) }
+        if (savedY > 0) {
+            afterLayout(panel) {
+                if (overlay?.view === panel) panel.scrollView?.scrollTo(0, savedY)
+            }
+        }
     }
 }
 
@@ -1217,21 +1348,28 @@ private fun MainActivity.resizeNowCard(c: Item, info: android.appwidget.AppWidge
         card.removeView(it)
         return
     }
-    // As home: a widget that resizes vertically keeps its minResizeHeight; one that doesn't can shrink to NOW_CARD_MIN.
+    // As home: a widget that resizes vertically keeps its minResizeHeight (and API 31+ maxResizeHeight); one that
+    // doesn't can shrink to NOW_CARD_MIN.
     val vertical = info.resizeMode and android.appwidget.AppWidgetProviderInfo.RESIZE_VERTICAL != 0
     val min =
         maxOf(
-            NOW_CARD_MIN,
-            if (vertical) ((info.minResizeHeight.takeIf { it > 0 } ?: info.minHeight) / dp).roundToInt() else 0,
-        )
+                NOW_CARD_MIN,
+                if (vertical) ((info.minResizeHeight.takeIf { it > 0 } ?: info.minHeight) / dp).roundToInt() else 0,
+            )
+            .coerceAtMost(NOW_CARD_MAX)
+    val max =
+        if (vertical && Build.VERSION.SDK_INT >= 31 && info.maxResizeHeight > 0)
+            (info.maxResizeHeight / dp).roundToInt().coerceIn(min, NOW_CARD_MAX)
+        else NOW_CARD_MAX
     val save = { steps: Int ->
         saveNowCards(nowCards().map { if (nowCardId(it) == nowCardId(c)) it.copy(h = steps) else it })
     }
     if (touchExploring) {
-        val now = nowCardSteps(frame.height / dp, min)
-        // Twelve heights 48dp apart from the least, and the current one.
-        val first = nowCardSteps(0f, min)
-        val sizes = (List(12) { first + it * 48 / NOW_CARD_STEP } + now).distinct().sorted()
+        val now = nowCardSteps(frame.height / dp, min, max)
+        // Twelve heights 48dp apart from the least, capped at the provider's maximum, and the current one.
+        val first = nowCardSteps(0f, min, max)
+        val last = nowCardSteps(max.toFloat(), min, max)
+        val sizes = (List(12) { (first + it * 48 / NOW_CARD_STEP).coerceAtMost(last) } + now).distinct().sorted()
         val names = sizes.map { steps ->
             val s = getString(R.string.now_card_height, steps * NOW_CARD_STEP)
             if (steps == now) getString(R.string.resize_current, s) else s
@@ -1247,6 +1385,7 @@ private fun MainActivity.resizeNowCard(c: Item, info: android.appwidget.AppWidge
     }
     var downY = 0f
     var start = 0
+    var origLpHeight = frame.layoutParams.height
     var steps = -1
     card.addView(
         FrameLayout(this).apply {
@@ -1261,19 +1400,28 @@ private fun MainActivity.resizeNowCard(c: Item, info: android.appwidget.AppWidge
                     // The page scrolls, and closes on a sideways swipe: neither while the edge is held.
                     MotionEvent.ACTION_DOWN -> {
                         downY = ev.rawY
-                        start = frame.height
+                        origLpHeight = frame.layoutParams.height
+                        start = frame.height.takeIf { it > 0 } ?: origLpHeight.coerceAtLeast(0)
+                        steps = -1
                         v.parent.requestDisallowInterceptTouchEvent(true)
                     }
                     MotionEvent.ACTION_MOVE -> {
-                        steps = nowCardSteps((start + ev.rawY - downY) / dp, min)
-                        frame.layoutParams.height = (steps * NOW_CARD_STEP * dp).toInt()
+                        steps = nowCardSteps((start + ev.rawY - downY) / dp, min, max)
+                        frame.layoutParams.height = (steps * NOW_CARD_STEP * dp).roundToInt()
                         frame.requestLayout()
                     }
                     // Removed once the touch is through: removing a view while it's handling the touch crashes.
-                    MotionEvent.ACTION_UP,
-                    MotionEvent.ACTION_CANCEL -> {
-                        card.post { card.removeView(v) }
+                    MotionEvent.ACTION_UP -> {
+                        later { if (v.parent === card) card.removeView(v) }
                         if (steps > 0) save(steps)
+                    }
+                    MotionEvent.ACTION_CANCEL -> {
+                        if (steps > 0) {
+                            frame.layoutParams.height = origLpHeight
+                            frame.requestLayout()
+                            steps = -1
+                        }
+                        later { if (v.parent === card) card.removeView(v) }
                     }
                 }
                 true
@@ -1311,22 +1459,41 @@ fun MainActivity.pullNow(px: Float, vx: Float, end: Boolean): Boolean {
 class NowPanel(private val a: MainActivity, val m3: Palette) : FrameLayout(a) {
     private var anim: android.animation.ValueAnimator? = null
     private var settlingOpen = false
+    internal var isExiting = false
+        private set
+
+    internal var touchActive = false
+        private set
+
     internal var scrollView: ScrollView? = null
     internal var mediaKey: String? = null
     internal val widgetBindings = ArrayList<Pair<WidgetFrame, View>>()
 
     /**
-     * Clears hold listeners attached to cached [WidgetFrame]s only when still parented under this panel's card, so a
-     * closed panel doesn't retain its view tree across `rebuild(keepWidgets = true)` or clobber a newer panel.
+     * Clears hold listeners attached to cached [WidgetFrame]s and detaches each frame from its card container when
+     * still parented under this panel, so discarded panels are immediately eligible for GC (#124).
      */
     internal fun clearWidgetListeners() {
         for ((frame, card) in widgetBindings) {
             if (frame.parent === card) {
                 frame.setOnTouchListener(null)
                 frame.setOnLongClickListener(null)
+                (frame.parent as? android.view.ViewGroup)?.removeView(frame)
             }
         }
         widgetBindings.clear()
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                touchActive = true
+                a.whenTouchEnds { touchActive = false }
+            }
+            MotionEvent.ACTION_UP,
+            MotionEvent.ACTION_CANCEL -> touchActive = false
+        }
+        return super.dispatchTouchEvent(ev)
     }
 
     val isClosing
@@ -1392,14 +1559,18 @@ class NowPanel(private val a: MainActivity, val m3: Palette) : FrameLayout(a) {
         anim?.cancel()
         settlingOpen = false
         if (progress <= 0f) {
+            clearWidgetListeners()
             done()
             return
         }
+        isExiting = true
         val alive = a.lifetime.token()
         var finished = false
         fun finish() {
             if (!finished) {
                 finished = true
+                isExiting = false
+                clearWidgetListeners()
                 done()
             }
         }
@@ -1439,7 +1610,16 @@ class NowPanel(private val a: MainActivity, val m3: Palette) : FrameLayout(a) {
         anim = null
         velocity?.recycle()
         velocity = null
-        clearWidgetListeners()
+        touchActive = false
+        // Clear listeners immediately; frame detachment happens in closed() / exitOut finish so a slide-out animation
+        // keeps drawing the widget card without flashing blank, while destroyed activities detach at once.
+        for ((frame, card) in widgetBindings) {
+            if (frame.parent === card) {
+                frame.setOnTouchListener(null)
+                frame.setOnLongClickListener(null)
+            }
+        }
+        if (a.isFinishing || a.isDestroyed) clearWidgetListeners()
         super.onDetachedFromWindow()
     }
 

@@ -154,6 +154,8 @@ class HomeChrome(private val a: MainActivity) {
     private var lastMove = 0L
     private var fadeSettle: Runnable? = null
     private var fadeAnim: ValueAnimator? = null
+    // Set by reset() during teardown so the matching build() reschedules Now prewarming while resumed (#127).
+    private var needsNowPrewarm = false
 
     fun initBar(hidden: Boolean) {
         barHidden = hidden
@@ -212,7 +214,12 @@ class HomeChrome(private val a: MainActivity) {
      * and an overlay own.
      */
     fun pagesMoved() {
-        if (!a.viewsReady || !a.looks.on("indicatorAutoHide")) return
+        if (!a.viewsReady) return
+        if (needsNowPrewarm) {
+            needsNowPrewarm = false
+            a.nowAhead.ensurePrepared()
+        }
+        if (!a.looks.on("indicatorAutoHide")) return
         fadeAnim?.cancel()
         fadeAnim = null
         if (a.indicator.fade != 1f) a.indicator.fade = 1f
@@ -275,6 +282,7 @@ class HomeChrome(private val a: MainActivity) {
         nowProgress = 0f
         overviewChrome = 1f
         overviewChromeTarget = 1f
+        needsNowPrewarm = true
     }
 
     fun updateDockCover() {

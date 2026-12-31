@@ -205,14 +205,17 @@ class HomeMenus(private val a: MainActivity) {
                     tile("resize", a.getString(R.string.resize)) { a.widgetFlow.resizeWidget(item) }
                 // A widget's own settings change what it shows, not where it is, so a locked layout keeps them.
                 val widget = if (item.isWidget) a.awm.getAppWidgetInfo(a.widgetFlow.shownWidget(item)) else null
-                val reconfigurable =
-                    widget?.configure != null &&
-                        (android.os.Build.VERSION.SDK_INT < 28 ||
-                            widget.widgetFeatures and
-                                android.appwidget.AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0)
-                if (reconfigurable)
+                if (widget.isReconfigurable())
                     tile("settings", a.getString(R.string.settings)) {
-                        if (!a.handOffs.launchWidgetSetup(a, a.host, a.widgetFlow.shownWidget(item), REQ_RECONFIG))
+                        if (
+                            !a.handOffs.launchWidgetSetup(
+                                a,
+                                a.host,
+                                a.widgetFlow.shownWidget(item),
+                                REQ_RECONFIG,
+                                profile = widget?.profile,
+                            )
+                        )
                             a.toast(R.string.cant_open, widget!!.loadLabel(a.packageManager))
                     }
                 if (!locked && item.isWidget && item.children.isNotEmpty() && a.widgetFlow.shownWidget(item) != -1)
@@ -222,8 +225,7 @@ class HomeMenus(private val a: MainActivity) {
                     // Below Android 12 there's no way to recolour another app's widget.
                     // shortcut: Android 17 refuses a launcher's widget colours ("no resources were overlaid"), so
                     // Color is left off there; open it to 37 once a recoloured widget changes on it.
-                    if (android.os.Build.VERSION.SDK_INT in 31..36)
-                        tile("palette", a.getString(R.string.menu_color)) { a.tintWidget(item) }
+                    if (supportsWidgetColors()) tile("palette", a.getString(R.string.menu_color)) { a.tintWidget(item) }
                 }
                 // Only where it shows: overlap on, and another item sharing its cells.
                 if (!locked && item.isBlock && a.looks.on("widgetOverlap"))
@@ -297,9 +299,16 @@ class HomeMenus(private val a: MainActivity) {
                 ?.let { page ->
                     tile("download", a.getString(R.string.tile_store)) { startAny(page) }
                 }
-            if (app != null && !a.locked && shown("widgets") && a.widgetFlow.hasWidgets(app))
+            if (app != null && shown("widgets") && a.widgetFlow.hasWidgets(app))
                 tile("widgets", a.getString(R.string.widgets)) {
-                    a.widgetFlow.pickWidget(app.pkg, user = app.info.user)
+                    val open = {
+                        a.drawerOrNull?.let { d ->
+                            d.closeOnStop = true
+                            if (d.visible) d.hide(animate = false)
+                        }
+                        a.widgetFlow.pickWidget(app.pkg, user = app.info.user)
+                    }
+                    if (a.locked) a.layoutLock.ask(open) else open()
                 }
             if (app != null && shown("saveApk")) tile("archive", a.getString(R.string.save_apk)) { saveApk(app) }
             if (app != null && shown("uninstall") && !isSystemApp(app))
@@ -413,6 +422,9 @@ class HomeMenus(private val a: MainActivity) {
             card.setFadingEdgeLength((24 * a.dp).toInt())
         }
         val up = y >= anchor.bottom
+        // When menuY falls back to overlapping a tall/full-height anchor, hide the arrow so it never floats over the
+        // card (#100).
+        val overlapsAnchor = y < anchor.bottom && y + h > anchor.top
         // As Nova: an arrow joins the menu to its anchor, in the menu's own glass (or housing) with its hairline edge.
         // Its base overlaps the panel by the edge's width, covering the edge there so the two read as one shape.
         // ponytail: on Samsung's blur the arrow is the glass tint without the blur behind it; close, not identical.
@@ -458,6 +470,7 @@ class HomeMenus(private val a: MainActivity) {
                 .apply {
                     elevation = card.elevation
                     outlineProvider = null
+                    if (overlapsAnchor) visibility = View.GONE
                 }
         val shade =
             FrameLayout(a).apply {
@@ -499,8 +512,10 @@ class HomeMenus(private val a: MainActivity) {
         // As Nova: the panel reveals out of the anchor, then its contents fade in.
         // ponytail: a circular reveal; Launcher3 reveals a growing rounded rectangle.
         card.visibility = View.INVISIBLE
-        arrow.alpha = 0f
-        arrow.animate().alpha(1f).setDuration(100).start()
+        if (!overlapsAnchor) {
+            arrow.alpha = 0f
+            arrow.animate().alpha(1f).setDuration(100).start()
+        }
         for (i in 0 until content.childCount) content.getChildAt(i).apply {
             alpha = 0f
             animate().alpha(1f).setStartDelay(90).setDuration(150).start()
@@ -510,8 +525,8 @@ class HomeMenus(private val a: MainActivity) {
             card.visibility = View.VISIBLE
             android.view.ViewAnimationUtils.createCircularReveal(
                     card,
-                    ax - x + aw / 2,
-                    if (up) 0 else card.height,
+                    if (overlapsAnchor) card.width / 2 else ax - x + aw / 2,
+                    if (overlapsAnchor) card.height / 2 else if (up) 0 else card.height,
                     0f,
                     hypot(card.width.toFloat(), card.height.toFloat()),
                 )
@@ -699,7 +714,7 @@ class HomeMenus(private val a: MainActivity) {
         val (pkg, serial, name) = payload.split(" ", limit = 3).takeIf { it.size == 3 } ?: return
         if (end == HandOffEnd.FAILED) return a.toast(R.string.apk_not_saved, name)
         if (uri == null) return
-        val user = a.repo.userOf(serial.toLongOrNull() ?: 0L)
+        val user = a.repo.userOfOrNull(serial.toLongOrNull() ?: 0L) ?: return a.toast(R.string.apk_not_saved, name)
         val resolver = a.contentResolver
         Thread {
             val ok = runCatching {
@@ -953,6 +968,7 @@ class HomeMenus(private val a: MainActivity) {
                         val list =
                             a.packageManager
                                 .queryIntentActivities(Intent(Intent.ACTION_CREATE_SHORTCUT), 0)
+                                .filter { it.activityInfo.packageName != a.packageName }
                                 .sortedWith(compareBy(labelOrder()) { it.loadLabel(a.packageManager).toString() })
                         // Each with its app's icon and name: shortcut names alone ("Contact", "Direct dial") don't say
                         // whose they are.
@@ -1069,7 +1085,9 @@ class HomeMenus(private val a: MainActivity) {
                 a.repo.app(action.removePrefix("app:"))?.let { a.launch(it, null) }
                     ?: a.toast(R.string.app_not_installed)
             action.startsWith("shortcut:") ->
-                shortcutAction(action)?.let { (p, id, u) -> a.startShortcut(p, id, a.repo.userOf(u), null) }
+                shortcutAction(action)?.let { (p, id, u) ->
+                    a.repo.userOfOrNull(u)?.let { user -> a.startShortcut(p, id, user, null) }
+                }
             action.startsWith(LEGACY_INTENT) -> a.startLegacyShortcut(action)
             action.startsWith(URI_ACTION) -> a.startIntentUri(action)
             action.startsWith("url:") ->
@@ -1114,7 +1132,13 @@ class HomeMenus(private val a: MainActivity) {
                     "settings" -> a.showSettings()
                     "homemenu" ->
                         homeMenu(Rect(a.root.width / 2, a.root.height / 2, a.root.width / 2, a.root.height / 2))
-                    "widgets" -> a.widgetFlow.pickWidget()
+                    "widgets" -> {
+                        a.drawerOrNull?.let { d ->
+                            d.closeOnStop = true
+                            if (d.visible) d.hide(animate = false)
+                        }
+                        a.widgetFlow.pickWidget()
+                    }
                     "wallpaper" -> runCatching {
                             a.startActivity(
                                 Intent.createChooser(

@@ -77,6 +77,10 @@ class TouchArbiter(
         if (owner == null) childOwns = true
     }
 
+    fun clearChildClaim() {
+        childOwns = false
+    }
+
     /**
      * [f] runs once when this touch ends, with true for an UP: whoever owns it, and whether or not the end reached the
      * view that asked. For a long-press or hold timer, whose view may never see the UP (#60, #105).

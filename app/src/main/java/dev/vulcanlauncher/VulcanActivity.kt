@@ -478,13 +478,17 @@ abstract class VulcanActivity : Activity() {
         }
         pickApp(getString(R.string.app_shortcut)) { app ->
             val listed = home.repo.shortcutsFor(app)
+            // PackageManager only queries the personal profile and startActivityForResult launches in it: skip
+            // mismatched personal-profile shortcut makers for non-personal apps (#42) and Vulcan's own shortcut screen.
             val makers =
-                packageManager
-                    .queryIntentActivities(
-                        android.content.Intent(android.content.Intent.ACTION_CREATE_SHORTCUT).setPackage(app.pkg),
-                        0,
-                    )
-                    .filter { it.activityInfo.exported }
+                if (app.info.user != android.os.Process.myUserHandle()) emptyList()
+                else
+                    packageManager
+                        .queryIntentActivities(
+                            android.content.Intent(android.content.Intent.ACTION_CREATE_SHORTCUT).setPackage(app.pkg),
+                            0,
+                        )
+                        .filter { it.activityInfo.exported && it.activityInfo.packageName != packageName }
             if (listed.isEmpty() && makers.isEmpty()) {
                 toast(R.string.no_app_shortcuts, home.repo.label(app))
                 return@pickApp
@@ -531,6 +535,10 @@ abstract class VulcanActivity : Activity() {
             return
         }
         val s = req.shortcutInfo ?: return
+        if (home.repo.isProfileHidden(s.userHandle)) {
+            toast(R.string.shortcut_unavailable)
+            return
+        }
         // The default home app can change while the other app's screen is open.
         if (runCatching { req.accept() }.getOrDefault(false))
             done(shortcutCode(s.`package`, s.id, home.um.getSerialNumberForUser(s.userHandle)))

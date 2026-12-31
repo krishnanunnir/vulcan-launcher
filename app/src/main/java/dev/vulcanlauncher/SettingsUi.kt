@@ -1341,7 +1341,8 @@ internal fun SettingsActivity.applyChoice(c: Choice, value: String) {
         DEFAULT_PAGE_CHOICE -> h.editLayout(redraw = false) { it.withDefault(value.toInt()) }
         else -> looks[c] = value
     }
-    if (c.reload == Reload.REBUILD) h.stale = true
+    // widgetOverlap is read at placement/resize/menu time; toggling it must not trigger a home rebuild/refit.
+    if (c.reload == Reload.REBUILD && c.key != "widgetOverlap") h.stale = true
     val perm =
         when {
             value == "on" && c.key in listOf("contactSearch", "nowContacts") ->
@@ -1669,7 +1670,10 @@ fun VulcanActivity.importNote(backup: ImportedBackup): ImportNote {
  * folders by name, hidden apps, app names and icons), in one edit; home is rebuilt after (restart). False, with a
  * message and nothing changed, when it can't be saved.
  */
-fun VulcanActivity.applyImport(backup: ImportedBackup): Boolean {
+fun VulcanActivity.applyImport(
+    backup: ImportedBackup,
+    extraData: (android.content.SharedPreferences.Editor.() -> Unit)? = null,
+): Boolean {
     val (layout, settings) = backup.layout to backup.settings
     val drawer = backup.drawer
     val sub = if (layout.subgrid) 2 else 1
@@ -1702,6 +1706,7 @@ fun VulcanActivity.applyImport(backup: ImportedBackup): Boolean {
                     "custom",
                     mergeImportedCustoms(store.obj("custom"), drawer.labels, drawer.icons).toString(),
                 )
+            extraData?.invoke(data)
         }
     }
     saved.exceptionOrNull()?.let {

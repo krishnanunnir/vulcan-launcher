@@ -20,12 +20,24 @@ import dev.vulcanlauncher.settings.editItem
 // shortcuts, and the links Vulcan makes itself. They are one list under data.drawerShortcuts
 // (model/DrawerShortcuts.kt), which the drawer, its search, the pin sync and backups all read from there.
 
-/** A drawer shortcut's name: its own, or the one its shortcut or action has. */
-fun MainActivity.drawerShortcutLabel(i: Item): String =
-    i.label.ifEmpty {
+/**
+ * Whether drawer shortcut [i] belongs to a locked Private Space, unidentifiable profile, or removed profile, so it must
+ * stay hidden from the drawer and search (#176, #179).
+ */
+fun MainActivity.isDrawerShortcutHidden(i: Item): Boolean {
+    if (!i.isShortcut) return false
+    val u = repo.userOfOrNull(i.user) ?: return true
+    return repo.isProfileHidden(u)
+}
+
+/** A drawer shortcut's name: its own, or the one its shortcut or action has (empty when its profile is hidden). */
+fun MainActivity.drawerShortcutLabel(i: Item): String {
+    if (isDrawerShortcutHidden(i)) return ""
+    return i.label.ifEmpty {
         if (i.isShortcut) repo.pinnedShortcut(i)?.shortLabel?.toString().orEmpty()
         else actionName(i.action, repo::appLabel)
     }
+}
 
 /**
  * Moves [item] off home into the app drawer (#243). Both lists count for [syncPins], so Android keeps its pinned
@@ -73,7 +85,13 @@ fun MainActivity.editDrawerShortcut(item: Item) =
 fun MainActivity.openDrawerShortcut(item: Item, v: View?) {
     val ok =
         when {
-            item.isShortcut -> startShortcut(item.pkg, item.shortcutId, repo.userOf(item.user), v)
+            item.isShortcut -> {
+                val u = repo.userOfOrNull(item.user)
+                if (u == null || repo.isProfileHidden(u)) {
+                    toast(R.string.shortcut_unavailable)
+                    false
+                } else startShortcut(item.pkg, item.shortcutId, u, v)
+            }
             item.action.startsWith(URI_ACTION) -> startIntentUri(item.action)
             item.action.startsWith(LEGACY_INTENT) -> startLegacyShortcut(item.action)
             item.action.startsWith("url:") ->

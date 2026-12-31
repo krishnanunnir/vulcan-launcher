@@ -75,6 +75,9 @@ class DragController(private val a: MainActivity) {
         dragSource?.alpha = 1f
         dragSource = null
         pageDragging = false
+        dragGrabX = 0.5f
+        dragGrabY = 0.5f
+        removed = false
         pending = null
         springAnim?.cancel()
         springAnim = null
@@ -116,6 +119,7 @@ class DragController(private val a: MainActivity) {
 
     /** Recovers stranded overview/drag state when returning to home with no active menu or drag. */
     fun recoverToNormal() {
+        endPageDrag()
         if (homeState == HomeState.NORMAL) return
         homeState = HomeState.NORMAL
         removePlusPage()
@@ -173,6 +177,8 @@ class DragController(private val a: MainActivity) {
 
     private var dragPayload: Any? = null
     private var dragStart: PointF? = null
+    private var dragGrabX = 0.5f
+    private var dragGrabY = 0.5f
     var dragMoved = false
         private set
 
@@ -187,15 +193,12 @@ class DragController(private val a: MainActivity) {
         dragStart = null
         dragMoved = false
         dropped = false
+        removed = false
         dragFrom = (payload as? Item)?.page?.takeIf { !isDock(it) }
         (dropBar.getChildAt(0) as TextView).text =
             a.getString(if (payload is Item || payload is FolderChild) R.string.remove else R.string.cancel)
-        val system =
-            appOf(payload)?.info?.applicationInfo?.let {
-                it.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0
-            }
         dropBar.getChildAt(1).visibility = if (infoOf(payload) != null) View.VISIBLE else View.GONE
-        dropBar.getChildAt(2).visibility = if (system == false) View.VISIBLE else View.GONE
+        dropBar.getChildAt(2).visibility = if (uninstallOf(payload) != null) View.VISIBLE else View.GONE
         // As Launcher3: the lifted icon stays where it was under the finger (the default shadow centres on it), and
         // its cell is left empty.
         val at = IntArray(2).also { v.getLocationInWindow(it) }
@@ -204,6 +207,8 @@ class DragController(private val a: MainActivity) {
                 (a.lastDown.x - at[0]).toInt().coerceIn(0, v.width),
                 (a.lastDown.y - at[1]).toInt().coerceIn(0, v.height),
             )
+        dragGrabX = if (v.width > 0) touch.x.toFloat() / v.width else 0.5f
+        dragGrabY = if (v.height > 0) touch.y.toFloat() / v.height else 0.5f
         // The system drag waits for the finger to move (onTouch): started at the long-press itself, it held the main
         // thread 25–30 ms (performDrag) and sent a stream of pointer-icon calls, on every press that only wanted the
         // menu.
@@ -257,7 +262,9 @@ class DragController(private val a: MainActivity) {
     }
 
     private fun lift(v: View, payload: Any, touch: Point) {
-        val shadow = SwayShadow(v, touch, sways = a.looks.str("wiggle") == "held")
+        val shadow: View.DragShadowBuilder =
+            if (v is WidgetFrame) widgetShadow(v, touch)
+            else SwayShadow(v, touch, sways = a.looks.str("wiggle") == "held")
         val started =
             v.isAttachedToWindow &&
                 v.startDragAndDrop(ClipData.newPlainText("", ""), shadow, payload, View.DRAG_FLAG_OPAQUE)
@@ -266,7 +273,7 @@ class DragController(private val a: MainActivity) {
             dragSource = null
             return
         }
-        sway = shadow
+        sway = shadow as? SwayShadow
         if (payload is Item) v.alpha = 0f
         if (a.looks.on("wiggle"))
             wiggles =
@@ -278,6 +285,39 @@ class DragController(private val a: MainActivity) {
                         start()
                     }
                 }
+    }
+
+    /**
+     * Drag shadow for a widget or widget stack: draws the live widget on hardware shadow canvases (with a translucent
+     * card fallback on error), and skips drawing live [WidgetHostView] descendants onto software canvases where
+     * hardware bitmaps would trip [WidgetHostView.failed] and corrupt the live widget (#92).
+     */
+    private fun widgetShadow(v: WidgetFrame, touch: Point) =
+        object : View.DragShadowBuilder(v) {
+            override fun onProvideShadowMetrics(size: Point, touchPoint: Point) {
+                size.set(v.width.coerceAtLeast(1), v.height.coerceAtLeast(1))
+                touchPoint.set(touch.x.coerceIn(0, size.x), touch.y.coerceIn(0, size.y))
+            }
+
+            override fun onDrawShadow(canvas: android.graphics.Canvas) {
+                if (!canvas.isHardwareAccelerated) {
+                    drawWidgetPlaceholder(canvas, v.width, v.height)
+                    return
+                }
+                val save = canvas.saveCount
+                try {
+                    v.draw(canvas)
+                } catch (_: Throwable) {
+                    canvas.restoreToCount(save)
+                    drawWidgetPlaceholder(canvas, v.width, v.height)
+                }
+            }
+        }
+
+    private fun drawWidgetPlaceholder(canvas: android.graphics.Canvas, w: Int, h: Int) {
+        val card = pageCard()
+        card.setBounds(0, 0, w.coerceAtLeast(1), h.coerceAtLeast(1))
+        card.draw(canvas)
     }
 
     private var wiggles = listOf<android.animation.Animator>()
@@ -350,7 +390,7 @@ class DragController(private val a: MainActivity) {
                 edgeFlip(if (isDock(cell.page)) a.dock else a.workspace, e.x, cell.width)
                 val merge = a.mergeTarget(cell, e.x, e.y, e.localState)
                 a.folderFx.hover(cell, merge)
-                val stack = a.widgetFlow.stackTarget(cell, e.x, e.y, e.localState)
+                val stack = stackTarget(cell, e.x, e.y, e.localState)
                 cell.landing =
                     when {
                         stack != null -> Rect(stack.x, stack.y, stack.x + stack.w, stack.y + stack.h)
@@ -438,7 +478,8 @@ class DragController(private val a: MainActivity) {
                             when (kind) {
                                 "remove" ->
                                     when (p) {
-                                        is PageMove ->
+                                        is PageMove -> {
+                                            endPageDrag()
                                             a.later {
                                                 a.removePageAt(p.index) {
                                                     a.afterLayout(a.workspace) {
@@ -450,10 +491,28 @@ class DragController(private val a: MainActivity) {
                                                     }
                                                 }
                                             }
-                                        is Item -> a.removeItem(p)
+                                        }
+                                        is Item -> {
+                                            a.removeItem(p)
+                                            removed = true
+                                        }
                                         is FolderChild -> a.removeFromFolder(p, redraw = false)
                                     }
-                                "uninstall" -> appOf(p)?.let { a.uninstall(it) }
+                                "uninstall" ->
+                                    appOf(p)?.let { a.uninstall(it) }
+                                        ?: uninstallOf(p)?.let { (pkg, user) ->
+                                            runCatching {
+                                                a.startActivity(
+                                                    android.content
+                                                        .Intent(
+                                                            android.content.Intent.ACTION_DELETE,
+                                                            android.net.Uri.parse("package:$pkg"),
+                                                        )
+                                                        .putExtra(android.content.Intent.EXTRA_USER, user),
+                                                )
+                                            }
+                                                .onFailure { a.toast(R.string.no_app_handles) }
+                                        }
                                 "info" ->
                                     infoOf(p)?.let { (c, user) ->
                                         runCatching { a.launcherApps.startAppDetailsActivity(c, user, null, null) }
@@ -568,11 +627,23 @@ class DragController(private val a: MainActivity) {
             2 * a.dp,
         )
 
+    /** Resets overview page-drag state so a cancelled, declined or single-page drop never leaves it stuck (#91). */
+    private fun endPageDrag() {
+        if (!pageDragging) return
+        cancelEdgeFlip()
+        pageDragging = false
+        dropBar.visibility = View.GONE
+        a.pages.forEach { it.alpha = 1f }
+    }
+
     fun dragEnded() {
         cancelEdgeFlip()
         a.folderFx.clearHover()
+        endPageDrag()
         val src = dragSource ?: return // ENDED can fan out to several listeners; first one wins
         dragSource = null
+        dragGrabX = 0.5f
+        dragGrabY = 0.5f
         wiggles.forEach { it.cancel() }
         a.iconViews.forEach { it.image.rotation = 0f }
         wiggles = emptyList()
@@ -593,8 +664,8 @@ class DragController(private val a: MainActivity) {
             if (!moved && src.isAttachedToWindow) {
                 if (a.homeMenus.menu == null) a.homeMenus.showPopup(src, payload)
             } else {
-                if (!rendered) a.render()
-                settleDragPages()
+                val rebuilt = settleDragPages()
+                if (!rendered && !rebuilt) a.render()
             }
         }
     }
@@ -610,6 +681,7 @@ class DragController(private val a: MainActivity) {
      */
     fun setHomeState(s: HomeState, animate: Boolean = true) {
         if (s == homeState) return
+        if (s != HomeState.OVERVIEW) endPageDrag()
         homeState = s
         if (s == HomeState.OVERVIEW) addPlusPage() else removePlusPage()
         springLoad(s != HomeState.NORMAL, animate)
@@ -724,7 +796,7 @@ class DragController(private val a: MainActivity) {
 
                     override fun onDrawShadow(c: android.graphics.Canvas) {
                         c.scale(s, s)
-                        runCatching { page.draw(c) }
+                        drawPageSafe(page, c) { w, h -> drawWidgetPlaceholder(c, w, h) }
                     }
                 },
                 PageMove(i),
@@ -746,12 +818,7 @@ class DragController(private val a: MainActivity) {
                 if (homeState == HomeState.OVERVIEW && cell !== plusPage && cell.page != m.index)
                     a.later { a.movePageTo(m.index, cell.page) { a.workspace.snapTo(cell.page) } }
             }
-            DragEvent.ACTION_DRAG_ENDED -> {
-                cancelEdgeFlip()
-                pageDragging = false
-                dropBar.visibility = View.GONE
-                a.pages.forEach { it.alpha = 1f }
-            }
+            DragEvent.ACTION_DRAG_ENDED -> endPageDrag()
         }
         return true
     }
@@ -787,6 +854,7 @@ class DragController(private val a: MainActivity) {
     private var dragPage: CellLayout? = null
     private var dragFrom: Int? = null
     private var dropped = false
+    private var removed = false
 
     /**
      * As Launcher3: while dragging, an empty page waits after the last one (up to the Pages setting's 9), unless the
@@ -794,7 +862,13 @@ class DragController(private val a: MainActivity) {
      */
     // ponytail: the page dots don't count it until the drop; Launcher3 shows it as one more dot while dragging.
     private fun addDragPage() {
-        if (dragPage != null || a.pages.size >= MAX_PAGES || a.pages.last().childCount == 0) return
+        val last = a.pages.lastOrNull() ?: return
+        if (
+            dragPage != null ||
+                a.pages.size >= MAX_PAGES ||
+                (last.childCount == 0 && a.items.none { it.page == last.page })
+        )
+            return
         newPage(a.pages.size).also {
             it.outlineColor = workspaceAccent()
             it.background = pageCard().apply { alpha = (spring * 255).toInt() }
@@ -803,17 +877,19 @@ class DragController(private val a: MainActivity) {
         }
     }
 
-    /** After a drag: [settlePages]'s rules, then a rebuild only when the page count changes. */
-    private fun settleDragPages() {
+    /** After a drag: [settlePages]'s rules, then a rebuild only when the page count changes. True when rebuilt. */
+    private fun settleDragPages(): Boolean {
         val extra = dragPage
         dragPage = null
-        val (next, gone) = a.pageLayout.settleDrag(if (dropped) dragFrom else null)
+        val settleFrom = if (dropped || removed) dragFrom else null
+        removed = false
+        val (next, gone) = a.pageLayout.settleDrag(settleFrom)
         if (next.pages == a.pageLayout.pages && gone < 0 && (extra == null || extra.page >= next.pages)) {
             extra?.let {
                 a.detachPage(it)
                 a.workspace.snapTo(a.workspace.current.coerceAtMost(a.pages.size - 1))
             }
-            return
+            return false
         }
         val show = (a.workspace.current - if (gone in 0 until a.workspace.current) 1 else 0).coerceIn(0, next.pages - 1)
         // Built again even when the count comes out the same (a page added and one removed): the drag's extra page
@@ -821,6 +897,7 @@ class DragController(private val a: MainActivity) {
         a.editLayout(redraw = false) { next }
         a.rebuild()
         a.workspace.snapTo(show, animate = false)
+        return true
     }
 
     /** Stops any pending edge-flip alarm when a drag leaves the edge zone or ends. */
@@ -883,14 +960,27 @@ class DragController(private val a: MainActivity) {
         }
         val item = (p as? Item) ?: (p as? FolderChild)?.child ?: return null
         if (item.isWidget) {
-            val shown = a.widgetFlow.shownWidget(item).takeIf { it != -1 } ?: item.widgetId
-            return (a.awm.getAppWidgetInfo(shown) ?: a.awm.getAppWidgetInfo(item.widgetId))?.let {
-                it.provider to it.profile
-            }
+            val shown = a.widgetFlow.shownWidget(item)
+            if (shown <= 0) return null
+            return a.awm.getAppWidgetInfo(shown)?.let { it.provider to it.profile }
         }
         if (item.pkg.isEmpty() || item.folder || item.isBlock) return null
         val info = a.repo.appInfo(item) ?: return null
         return ComponentName(info.packageName, info.packageName) to UserHandle.getUserHandleForUid(info.uid)
+    }
+
+    /** Non-system app package & profile that can be uninstalled from the drop bar (including a shown widget's app). */
+    private fun uninstallOf(p: Any?): Pair<String, UserHandle>? {
+        appOf(p)?.let { app ->
+            val sys = app.info.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0
+            return if (sys) null else app.pkg to app.info.user
+        }
+        val item = p as? Item ?: return null
+        if (!item.isWidget) return null
+        val (comp, user) = infoOf(item) ?: return null
+        val ai = runCatching { a.launcherApps.getApplicationInfo(comp.packageName, 0, user) }.getOrNull() ?: return null
+        val sys = ai.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0
+        return if (sys) null else comp.packageName to user
     }
 
     /** The payload as a 1×1 item that can live in a folder, or null (widgets, folders). */
@@ -952,17 +1042,48 @@ class DragController(private val a: MainActivity) {
         return spans.firstNotNullOfOrNull { (w, h) -> landing(cell, px, py, payload, w, h) }
     }
 
+    /**
+     * Same-size widget under the drop that [payload] should stack onto, or null when overlap mode is on (so same-size
+     * widgets can overlap instead of auto-merging) or when the candidate is occluded by another item or hidden behind
+     * [payload] itself (#93).
+     */
+    private fun stackTarget(cell: CellLayout, px: Float, py: Float, payload: Any?): Item? {
+        if (a.looks.on("widgetOverlap")) return null
+        val moving = payload as? Item ?: return null
+        val onto = a.widgetFlow.stackTarget(cell, px, py, payload) ?: return null
+        val ontoIdx = a.items.indexOf(onto)
+        if (ontoIdx < 0) return null
+        val movingIdx = a.items.indexOf(moving)
+        val occluded =
+            a.items.indices.any { i ->
+                if (i <= ontoIdx) return@any false
+                val o = a.items[i]
+                o.page == onto.page &&
+                    o.x <= onto.x &&
+                    o.y <= onto.y &&
+                    o.x + o.w >= onto.x + onto.w &&
+                    o.y + o.h >= onto.y + onto.h &&
+                    (i != movingIdx || (moving.page == cell.page && moving.x == onto.x && moving.y == onto.y))
+            }
+        return if (occluded) null else onto
+    }
+
     private fun landing(cell: CellLayout, px: Float, py: Float, payload: Any?, w: Int, h: Int): Rect? {
         val moving = asItem(payload)
         val toDock = isDock(cell.page)
         val (gx, gy) = cell.toGrid(px, py)
-        val x = (gx - w / 2f + 0.5f).toInt().coerceIn(0, maxOf(0, cell.cols - w))
-        val y = (gy - h / 2f + 0.5f).toInt().coerceIn(0, maxOf(0, cell.rows - h))
+        val grabX = if (moving?.isBlock == true) (if (cell.transposed) dragGrabY else dragGrabX) else 0.5f
+        val grabY = if (moving?.isBlock == true) (if (cell.transposed) dragGrabX else dragGrabY) else 0.5f
+        val x = kotlin.math.floor(gx - w * grabX + 0.5f).toInt().coerceIn(0, maxOf(0, cell.cols - w))
+        val y = kotlin.math.floor(gy - h * grabY + 0.5f).toInt().coerceIn(0, maxOf(0, cell.rows - h))
         val overlap = a.looks.on("widgetOverlap") && moving?.isBlock == true
         if (!overlap && !cell.isFree(x, y, w, h, ignore = moving?.let { a.views[it] })) {
             val rest = a.detached(a.items, payload) ?: return null
+            val visibleOnPage = rest.filter {
+                it.page == cell.page && it.x + it.w <= cell.cols && it.y + it.h <= cell.rows && it in a.views
+            }
             val step = if (toDock) 1 else a.sub
-            if (solveReorder(rest, cell.page, cell.cols, cell.rows, x, y, w, h, step) == null) return null
+            if (solveReorder(visibleOnPage, cell.page, cell.cols, cell.rows, x, y, w, h, step) == null) return null
         }
         return Rect(x, y, x + w, y + h)
     }
@@ -979,7 +1100,7 @@ class DragController(private val a: MainActivity) {
                 a.syncPins(child.pkg, child.user) // as the plain drop below: an unpinned shortcut stops resolving
             return true
         }
-        a.widgetFlow.stackTarget(cell, px, py, payload)?.let { onto ->
+        stackTarget(cell, px, py, payload)?.let { onto ->
             val moving = payload as Item
             var stacked = false
             a.editItems(redraw = false) {
@@ -1025,29 +1146,34 @@ class DragController(private val a: MainActivity) {
             // Gone from where it came from (its app was removed, its folder changed) since the drag began: placing it
             // would make a second one.
             val rest = a.detached(current.items, payload) ?: return@editLayout current
+            val (visibleOnPage, untouched) =
+                rest.partition {
+                    it.page == cell.page && it.x + it.w <= cell.cols && it.y + it.h <= cell.rows && it in a.views
+                }
             val occupied =
                 !overlap &&
-                    rest.any {
-                        it.page == cell.page &&
-                            overlaps(it.x, it.y, it.w, it.h, spot.left, spot.top, spot.width(), spot.height())
+                    visibleOnPage.any {
+                        overlaps(it.x, it.y, it.w, it.h, spot.left, spot.top, spot.width(), spot.height())
                     }
             val finalRest =
                 if (occupied) {
-                    solveReorder(
-                        rest,
-                        cell.page,
-                        cell.cols,
-                        cell.rows,
-                        spot.left,
-                        spot.top,
-                        spot.width(),
-                        spot.height(),
-                        step,
-                    )
-                        ?: run {
-                            reorderFailed = true
-                            return@editLayout current
-                        }
+                    val moved =
+                        solveReorder(
+                            visibleOnPage,
+                            cell.page,
+                            cell.cols,
+                            cell.rows,
+                            spot.left,
+                            spot.top,
+                            spot.width(),
+                            spot.height(),
+                            step,
+                        )
+                            ?: run {
+                                reorderFailed = true
+                                return@editLayout current
+                            }
+                    untouched + moved
                 } else rest
             // Where it was in the drawing order, so a widget sent to back stays behind what it overlaps; a new one goes
             // on top.
@@ -1066,6 +1192,26 @@ class DragController(private val a: MainActivity) {
         if (placed.isShortcut) a.syncPins(placed.pkg, placed.user)
         a.renderEdit()
         return true
+    }
+}
+
+/**
+ * Draws [page] onto [canvas], avoiding invoking live [WidgetFrame] children on a software canvas where a widget holding
+ * hardware bitmaps would trip [WidgetHostView.failed] and swap the live widget to its error view (#92).
+ */
+internal fun drawPageSafe(page: ViewGroup, canvas: android.graphics.Canvas, placeholder: (Int, Int) -> Unit) {
+    if (canvas.isHardwareAccelerated) {
+        runCatching { page.draw(canvas) }
+        return
+    }
+    page.background?.draw(canvas)
+    for (i in 0 until page.childCount) {
+        val c = page.getChildAt(i)
+        if (c.visibility != View.VISIBLE) continue
+        val save = canvas.save()
+        canvas.translate(c.left + c.translationX, c.top + c.translationY)
+        if (c is WidgetFrame) placeholder(c.width, c.height) else runCatching { c.draw(canvas) }
+        canvas.restoreToCount(save)
     }
 }
 

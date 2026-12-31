@@ -77,6 +77,12 @@ class CacheRuleTest {
             "home/WidgetFlow.kt:widgetFrames" to "view-local: widget frames by id, kept across renders; keepViews",
             "home/WidgetFlow.kt:tints" to "view-local: a kept widget view's colour; keepViews",
             "home/WidgetFlow.kt:stackShown" to "view-local: the widget a stack shows; keepViews",
+            "home/WidgetFlow.kt:providerInfos" to
+                "cached AppWidgetProviderInfo by widget id; dropped in keepViews, dropWidget and invalidateProviderCache",
+            "home/WidgetFlow.kt:defaultPaddings" to
+                "cached widget default padding by provider component; cleared on density change and invalidateProviderCache",
+            "home/WidgetFlow.kt:profileProviders" to
+                "cached installed widget providers by profile serial for restored slots; cleared in invalidateProviderCache",
             "home/Welcome.kt:picks" to "the welcome's picks, read from the store once and written back",
             "settings/Reorder.kt:siblingTargets" to "view-local: one drag's sibling positions",
             "SettingsUi.kt:leftAt" to "where each settings page was scrolled; positions, not model data",

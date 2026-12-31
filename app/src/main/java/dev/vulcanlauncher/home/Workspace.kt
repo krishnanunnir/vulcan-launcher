@@ -5,6 +5,7 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.os.Build
 import android.os.Bundle
 import android.view.MotionEvent
@@ -367,12 +368,27 @@ class Workspace(context: Context) : ViewGroup(context) {
             else -> 0
         }
 
+    private val invMatrix = Matrix()
+    private val tmpPoint = FloatArray(2)
+
     /** The item of the current page under ([wx], [wy]) in this view's coordinates, and the point in the item's own. */
     private fun itemAt(wx: Float, wy: Float): Pair<View, FloatArray>? {
         val page = getChildAt(current) as? ViewGroup ?: return null
-        // Into the page's own coordinates: Page margins inset it in its slot (#96); a borrowed page sits a round off.
-        val x = wx - page.left - wrapShift(current, scrollX, width) + scrollX
-        val y = wy - page.top
+        if (page.visibility != View.VISIBLE || page.alpha <= 0f) return null
+        // Into the page's own coordinates, inverting any active effect/gap/wrap transform (#87, #96).
+        var x = wx - page.left + scrollX
+        var y = wy - page.top + scrollY
+        val m = page.matrix
+        if (!m.isIdentity) {
+            if (!m.invert(invMatrix)) return null
+            tmpPoint[0] = x
+            tmpPoint[1] = y
+            invMatrix.mapPoints(tmpPoint)
+            x = tmpPoint[0]
+            y = tmpPoint[1]
+        }
+        val clip = page.clipBounds
+        if (clip != null && !clip.contains(x.toInt(), y.toInt())) return null
         for (i in page.childCount - 1 downTo 0) {
             val c = page.getChildAt(i)
             if (c.visibility == View.VISIBLE && x >= c.left && x < c.right && y >= c.top && y < c.bottom)
@@ -386,11 +402,11 @@ class Workspace(context: Context) : ViewGroup(context) {
 
     /** [itemAt] for a point in [root]'s coordinates, while this view is showing. */
     fun itemAt(root: View, rx: Float, ry: Float): Pair<View, FloatArray>? {
-        if (!isShown) return null
+        if (!isShown || scaleX <= 0f || scaleY <= 0f) return null
         getLocationInWindow(at)
         root.getLocationInWindow(origin)
-        val x = rx - (at[0] - origin[0])
-        val y = ry - (at[1] - origin[1])
+        val x = (rx - (at[0] - origin[0])) / scaleX
+        val y = (ry - (at[1] - origin[1])) / scaleY
         return if (x < 0 || y < 0 || x >= width || y >= height) null else itemAt(x, y)
     }
 

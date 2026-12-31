@@ -13,6 +13,11 @@ import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tick
 
+private const val HANDOFF_RELOCK_MS = 2 * 60_000L
+
+/** Hand-offs that leave home temporarily to complete a layout edit (binding/configuring a widget, picking an icon). */
+private val EDIT_HANDOFFS = setOf(REQ_BIND, REQ_CONFIG, REQ_SHORTCUT, REQ_ICON, REQ_RECONFIG, REQ_ACTION_SHORTCUT)
+
 /**
  * The layout lock (`lockLayout`) and Nova's "unlock with automatic relock": an unlock for now ends whenever home is out
  * of sight (an app, Recents, Settings, the screen off), so Settings never shows a lock that home isn't keeping. A
@@ -20,6 +25,8 @@ import dev.vulcanlauncher.ui.tick
  */
 class LayoutLock(private val a: MainActivity) {
     private var unlockedForNow = false
+    private var unlockedAt = 0L
+    private var keptForHandOff: HandOff? = null
 
     val locked
         get() = a.looks.on("lockLayout") && !unlockedForNow
@@ -27,32 +34,57 @@ class LayoutLock(private val a: MainActivity) {
     /** [relock]: unlocked until home is left; otherwise the lock is turned off. */
     fun unlock(relock: Boolean) {
         val was = locked
-        if (relock) unlockedForNow = true else a.looks["lockLayout"] = "off"
+        if (relock) {
+            unlockedForNow = true
+            unlockedAt = System.currentTimeMillis()
+            keptForHandOff = null
+        } else a.looks["lockLayout"] = "off"
         if (locked != was) a.refreshAccessibility()
     }
 
     fun lock() {
         val was = locked
         unlockedForNow = false
+        unlockedAt = 0L
+        keptForHandOff = null
         a.looks["lockLayout"] = "on"
         if (locked != was) a.refreshAccessibility()
     }
 
     /**
-     * onStop: home went out of sight. [rotating]: only recreated for a configuration change. Behind a screen home
-     * opened for its answer (a widget's setup, an image) it hasn't been left.
+     * onStop: home went out of sight. [rotating]: only recreated for a configuration change. Behind a fresh edit screen
+     * home just opened for its answer (a widget's setup, an image) it hasn't been left, once per hand-off; a stale or
+     * abandoned hand-off still relocks cleanly (#106).
      */
     fun leftHome(rotating: Boolean) {
-        if (!rotating && a.handOffs.current == null && unlockedForNow) {
-            unlockedForNow = false
-            a.refreshAccessibility()
+        if (rotating || !unlockedForNow) return
+        val now = System.currentTimeMillis()
+        val h = a.handOffs.current
+        val keep =
+            h != null &&
+                h != keptForHandOff &&
+                h.code in EDIT_HANDOFFS &&
+                h.at >= unlockedAt &&
+                now - h.at in 0 until HANDOFF_RELOCK_MS
+        if (keep) {
+            keptForHandOff = h
+            return
         }
+        keptForHandOff = null
+        unlockedForNow = false
+        unlockedAt = 0L
+        a.refreshAccessibility()
     }
 
-    fun save(out: Bundle) = out.putBoolean("unlockedForNow", unlockedForNow)
+    fun save(out: Bundle) {
+        out.putBoolean("unlockedForNow", unlockedForNow)
+        out.putLong("unlockedAt", unlockedAt)
+    }
 
     fun restore(state: Bundle?) {
         unlockedForNow = state?.getBoolean("unlockedForNow") == true
+        unlockedAt = state?.getLong("unlockedAt") ?: 0L
+        keptForHandOff = null
     }
 
     /**

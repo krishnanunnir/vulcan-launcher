@@ -8,6 +8,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
+import dev.vulcanlauncher.icons.accessibleActions
 import dev.vulcanlauncher.model.ACTION_SYMBOLS
 import dev.vulcanlauncher.model.actionName
 import dev.vulcanlauncher.model.searchIconsOf
@@ -27,32 +28,30 @@ import dev.vulcanlauncher.ui.well
  */
 const val SEARCH_SEE_THROUGH = 128
 
+/** Inner height in dp of the home and Now search bar slot (used for both Vulcan's pill and replacement widgets). */
+const val SEARCH_BAR_HEIGHT_DP = 52
+
+/** Horizontal outer padding in dp around the home search bar slot. */
+const val SEARCH_BAR_PAD_H_DP = 16
+
 /**
  * Search bar on the home screen, an Appliance part: a raised housing pill with a machined rim, the glyph and label
  * printed on it, and the mic as a key sunk in a round well. Tap opens drawer search, the mic starts voice search.
  */
 fun MainActivity.searchBar(): View {
-    val height = 52 * dp
-    widgetFlow.searchBarWidgetView()?.let { hosted ->
-        return FrameLayout(this).apply {
-            val p = (16 * dp).toInt()
-            val v = (4 * dp).toInt()
-            setPadding(p, v, p, v)
-            clipToPadding = false
-            addView(hosted, FrameLayout.LayoutParams(-1, height.toInt()))
-        }
-    }
-    val pill =
-        searchPill(height).apply {
-            onHold { searchBarMenu() }
-        }
-    // Swipe up from the bar is home's (HomeTouch pulls the drawer up); a tap or hold stays the pill's.
+    val height = SEARCH_BAR_HEIGHT_DP * dp
+    val p = (SEARCH_BAR_PAD_H_DP * dp).toInt()
+    val content =
+        widgetFlow.searchBarWidgetView()?.also { hosted -> accessibleActions(hosted, menu = { searchBarMenu() }) }
+            ?: searchPill(height).apply {
+                onHold { searchBarMenu() }
+            }
+    // Swipe up from the bar is home's (HomeTouch pulls the drawer up); a tap or hold stays the bar's.
     return FrameLayout(this).apply {
-        val p = (16 * dp).toInt()
-        // Room under the pill for its shadow.
+        // Room under the bar for the pill's shadow; kept identical for replacement widgets so slot height stays steady.
         setPadding(p, p / 2, p, (10 * dp).toInt())
         clipToPadding = false
-        addView(pill, FrameLayout.LayoutParams(-1, height.toInt()))
+        addView(content, FrameLayout.LayoutParams(-1, height.toInt()))
     }
 }
 
@@ -215,11 +214,8 @@ private class VulcanMark(ink: Int, private val w: Int, private val h: Int) : and
 internal fun MainActivity.searchBarMenu() {
     val searchId = widgetFlow.searchBarWidgetId
     val info = if (searchId > 0) awm.getAppWidgetInfo(searchId) else null
-    val hasWidget = info != null
-    val reconfigurable =
-        info?.configure != null &&
-            (android.os.Build.VERSION.SDK_INT < 28 ||
-                info.widgetFeatures and android.appwidget.AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0)
+    val hasWidget = searchId > 0
+    val reconfigurable = info.isReconfigurable()
     val items =
         buildList<Pair<String, () -> Unit>> {
             if (reconfigurable)
@@ -230,12 +226,19 @@ internal fun MainActivity.searchBarMenu() {
                                 toast(R.string.cant_open, info!!.loadLabel(packageManager))
                         },
                 )
-            add(getString(R.string.search_bar_replace) to { widgetFlow.pickWidget(target = WidgetTarget.SEARCH_BAR) })
+            add(
+                getString(R.string.search_bar_replace) to
+                    {
+                        if (locked) layoutLock.ask { widgetFlow.pickWidget(target = WidgetTarget.SEARCH_BAR) }
+                        else widgetFlow.pickWidget(target = WidgetTarget.SEARCH_BAR)
+                    },
+            )
             if (hasWidget)
                 add(
                     getString(R.string.search_bar_restore) to
                         {
-                            if (locked) layoutLock.ask() else widgetFlow.setSearchBarWidget(-1)
+                            if (locked) layoutLock.ask { widgetFlow.setSearchBarWidget(-1) }
+                            else widgetFlow.setSearchBarWidget(-1)
                         },
                 )
             add(getString(R.string.search_bar_home_menu) to { homeMenus.homeMenu() })

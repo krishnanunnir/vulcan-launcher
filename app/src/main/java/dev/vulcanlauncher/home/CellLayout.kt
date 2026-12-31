@@ -18,11 +18,12 @@ fun overlaps(ax: Int, ay: Int, aw: Int, ah: Int, bx: Int, by: Int, bw: Int, bh: 
     ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah
 
 /**
- * Whether another item on [item]'s page that shares its cells draws over it (true) or under it (false); null when none
- * shares them. Home draws a page's items in list order, the last on top.
+ * Whether another item on [item]'s page that shares its cells draws over it (true) or under it (false); null when
+ * [item] isn't in [items] or nothing shares its cells (#84). Home draws a page's items in list order, the last on top.
  */
 fun drawnUnder(items: List<Item>, item: Item): Boolean? {
     val at = items.indexOf(item)
+    if (at < 0) return null
     val sharing =
         items.indices.filter { i ->
             val o = items[i]
@@ -30,6 +31,13 @@ fun drawnUnder(items: List<Item>, item: Item): Boolean? {
         }
     return if (sharing.isEmpty()) null else sharing.any { it > at }
 }
+
+/**
+ * Pixel coordinate of cell boundary [index] out of [count] across [spanPx] px, distributing integer remainder pixels
+ * cleanly so adjacent cells stay flush and the grid fills the full width/height without a dead edge strip (#83).
+ */
+fun cellEdge(index: Int, count: Int, spanPx: Int): Int =
+    if (count <= 0) 0 else ((index.toLong() * spanPx) / count).toInt()
 
 /** [items] with [item] moved last, so it draws over the others ([front]), or first, under them. */
 fun restacked(items: List<Item>, item: Item, front: Boolean): List<Item> =
@@ -254,14 +262,19 @@ class CellLayout(context: Context, val cols: Int, val rows: Int, val page: Int, 
     fun cellRect(x: Int, y: Int, w: Int, h: Int, inset: Float = 0f): RectF {
         if (transposed)
             tmpRect.set(
-                (y * cellH).toFloat(),
-                (x * cellW).toFloat(),
-                ((y + h) * cellH).toFloat(),
-                ((x + w) * cellW).toFloat(),
+                cellEdge(y, rows, width).toFloat(),
+                cellEdge(x, cols, height).toFloat(),
+                cellEdge(y + h, rows, width).toFloat(),
+                cellEdge(x + w, cols, height).toFloat(),
             )
         else {
-            val left = spanLeft(x, w).toFloat()
-            tmpRect.set(left, (y * cellH).toFloat(), left + w * cellW, ((y + h) * cellH).toFloat())
+            val colStart = if (mirrored) cols - x - w else x
+            tmpRect.set(
+                cellEdge(colStart, cols, width).toFloat(),
+                cellEdge(y, rows, height).toFloat(),
+                cellEdge(colStart + w, cols, width).toFloat(),
+                cellEdge(y + h, rows, height).toFloat(),
+            )
         }
         tmpRect.inset(inset, inset)
         return tmpRect
@@ -293,10 +306,14 @@ class CellLayout(context: Context, val cols: Int, val rows: Int, val page: Int, 
         get() = !transposed && layoutDirection == LAYOUT_DIRECTION_RTL
 
     /** Left edge (px) of a [w]-column span starting at column [x]. */
-    fun spanLeft(x: Int, w: Int) = (if (mirrored) cols - x - w else x) * cellW
+    fun spanLeft(x: Int, w: Int) = cellEdge(if (mirrored) cols - x - w else x, cols, width)
 
     /** Grid column under [px] (px from this view's left edge), fractional. */
-    fun column(px: Float) = if (mirrored) cols - px / cellW else px / cellW
+    fun column(px: Float): Float {
+        if (width <= 0) return 0f
+        val c = px * cols / width
+        return if (mirrored) cols - c else c
+    }
 
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
         val w = MeasureSpec.getSize(widthSpec)
@@ -308,27 +325,56 @@ class CellLayout(context: Context, val cols: Int, val rows: Int, val page: Int, 
         for (i in 0 until childCount) {
             val c = getChildAt(i)
             val p = c.layoutParams as CellParams
-            val (cw, ch) = if (transposed) w / rows * p.h to h / cols * p.w else w / cols * p.w to h / rows * p.h
+            val cw: Int
+            val ch: Int
+            if (transposed) {
+                cw = cellEdge(p.y + p.h, rows, w) - cellEdge(p.y, rows, w)
+                ch = cellEdge(p.x + p.w, cols, h) - cellEdge(p.x, cols, h)
+            } else {
+                val colStart = if (mirrored) cols - p.x - p.w else p.x
+                cw = cellEdge(colStart + p.w, cols, w) - cellEdge(colStart, cols, w)
+                ch = cellEdge(p.y + p.h, rows, h) - cellEdge(p.y, rows, h)
+            }
             c.measure(
-                MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(ch, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(cw.coerceAtLeast(0), MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(ch.coerceAtLeast(0), MeasureSpec.EXACTLY),
             )
         }
         setMeasuredDimension(w, h)
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val w = r - l
+        val h = b - t
         for (i in 0 until childCount) {
             val c = getChildAt(i)
             val p = c.layoutParams as CellParams
-            val left = if (transposed) p.y * cellH else spanLeft(p.x, p.w)
-            val top = if (transposed) p.x * cellW else p.y * cellH
-            c.layout(left, top, left + c.measuredWidth, top + c.measuredHeight)
+            if (transposed) {
+                c.layout(
+                    cellEdge(p.y, rows, w),
+                    cellEdge(p.x, cols, h),
+                    cellEdge(p.y + p.h, rows, w),
+                    cellEdge(p.x + p.w, cols, h),
+                )
+            } else {
+                val colStart = if (mirrored) cols - p.x - p.w else p.x
+                c.layout(
+                    cellEdge(colStart, cols, w),
+                    cellEdge(p.y, rows, h),
+                    cellEdge(colStart + p.w, cols, w),
+                    cellEdge(p.y + p.h, rows, h),
+                )
+            }
         }
     }
 
     /** Touch point (px, relative to this view) in grid units along x and y. */
-    fun toGrid(px: Float, py: Float) = if (transposed) py / cellW to px / cellH else column(px) to py / cellH
+    fun toGrid(px: Float, py: Float): Pair<Float, Float> =
+        if (transposed) {
+            (if (height > 0) py * cols / height else 0f) to (if (width > 0) px * rows / width else 0f)
+        } else {
+            column(px) to (if (height > 0) py * rows / height else 0f)
+        }
 
     fun cellAt(px: Float, py: Float) =
         toGrid(px, py).let { (gx, gy) ->

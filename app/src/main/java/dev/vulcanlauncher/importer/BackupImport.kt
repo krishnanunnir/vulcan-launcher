@@ -170,7 +170,15 @@ fun importToItems(
     var skipped = 0
     var shortcuts = 0
     var noRoom = 0
-    fun miss(r: ImportRow) = if (r.itemType == ITEM_SHORTCUT) shortcuts++ else skipped++
+    var missingWidgets = 0
+    fun miss(r: ImportRow) =
+        when {
+            r.itemType == ITEM_SHORTCUT -> shortcuts++
+            // Malformed/missing widget provider (not the other launcher's own "#custom-widget") counts as a missing
+            // widget rather than "only works in <launcher>" (#157).
+            (r.itemType == ITEM_WIDGET || r.itemType == ITEM_CUSTOM_WIDGET) && '#' !in r.provider -> missingWidgets++
+            else -> skipped++
+        }
     fun leaf(r: ImportRow): Item? {
         val user = maxOf(0L, r.profileId)
         val label = if (r.itemType == ITEM_APP && !r.named) "" else r.title
@@ -256,7 +264,14 @@ fun importToItems(
         // Held to what home can place, as a stored layout is (an off-grid cell moves to the first free one).
         wellFormed(item)?.let { out += it } ?: skipped++
     }
-    return ImportedLayout(out, subgrid, skipped, shortcuts = shortcuts, noRoom = noRoom)
+    return ImportedLayout(
+        out,
+        subgrid,
+        skipped,
+        shortcuts = shortcuts,
+        noRoom = noRoom,
+        missingWidgets = missingWidgets,
+    )
 }
 
 /** A cell or span from a backup row, in whole cells: NaN (which roundToInt throws on) is -1, off the grid. */

@@ -104,7 +104,7 @@ internal fun MainActivity.leftForApp() = chrome.launched()
 fun balActivityOptions(): Bundle? =
     if (Build.VERSION.SDK_INT >= 34) {
         val mode =
-            if (Build.VERSION.SDK_INT >= 36) ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS
+            if (Build.VERSION.SDK_INT >= 36) ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE
             else ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
         ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(mode).toBundle()
     } else null

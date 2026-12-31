@@ -416,6 +416,16 @@ private val shortcutFaceLoader =
         Thread(r, "vulcan-drawer-shortcuts").apply { isDaemon = true }
     }
 
+/** True when profile [serial] resolves to a hidden/locked Private Space or is an unknown non-zero profile serial. */
+internal fun MainActivity.isProfileSerialHidden(serial: Long): Boolean {
+    val user = repo.userOfOrNull(serial)
+    return if (user == null) serial != 0L else repo.isProfileHidden(user)
+}
+
+/** True when [item] is a pinned shortcut belonging to a hidden/locked Private Space or an unknown profile. */
+internal fun MainActivity.isDrawerShortcutHidden(item: Item): Boolean =
+    item.isShortcut && isProfileSerialHidden(item.user)
+
 /** Material "emphasized" easing: quick start, long soft landing. */
 val EASE = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
 
@@ -2201,7 +2211,10 @@ class Drawer(private val a: MainActivity) {
         /** The drawer's own shortcuts (#243), each with its name, as the tab the drawer opens on shows them. */
         val shortcuts: List<Pair<Item, String>> by
             lazy(LazyThreadSafetyMode.NONE) {
-                a.store.drawerShortcuts().map { it to a.drawerShortcutLabel(it) }
+                a.store
+                    .drawerShortcuts()
+                    .filterNot { a.isDrawerShortcutHidden(it) }
+                    .map { it to a.drawerShortcutLabel(it) }
             }
 
         /**
@@ -2460,7 +2473,12 @@ class Drawer(private val a: MainActivity) {
             return
         }
         val config = a.store.searchConfig()
-        val history = a.store.searchHistory()
+        val history =
+            a.store.searchHistory().filterNot { entry ->
+                entry.kind == "shortcut" &&
+                    entry.value.startsWith("shortcut:") &&
+                    entry.value.substringAfterLast('/').toLongOrNull()?.let(a::isProfileSerialHidden) == true
+            }
         searchPanel.renderHistoryBar(
             config = config,
             entries = history,
@@ -2705,12 +2723,17 @@ class Drawer(private val a: MainActivity) {
         val q = rawQ.trim()
         val lists =
             if (base == cachedBaseInputs && cachedLists != null) cachedLists!!
-            else
+            else {
+                if (a.repo.spaces.privateLocked) {
+                    shortcutFaces.clear()
+                    found?.forget()
+                }
                 Lists(a.repo.spaces.hidden, a.launches()).also {
                     cachedBaseInputs = base
                     cachedLists = it
                     lastFrequentKeys = null
                 }
+            }
         val groups = lists.groups
         homeTab = lists.homeTab
         defaultTab = lists.defaultTab
@@ -3488,7 +3511,8 @@ class Drawer(private val a: MainActivity) {
                     shortcutFaceLoader.execute {
                         val face = runCatching { a.resolve(item)?.second }.getOrNull() ?: return@execute
                         a.later {
-                            if (!alive() || (!persistAcrossTabs && viewGen != gen)) return@later
+                            if (!alive() || a.isDrawerShortcutHidden(item) || (!persistAcrossTabs && viewGen != gen))
+                                return@later
                             shortcutFaces[scKey] = face
                             ref.get()
                                 ?.takeIf { it.tag == SHORTCUT_VIEW && it.getTag(R.id.tag_drawer_shortcut_key) == scKey }

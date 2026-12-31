@@ -90,12 +90,12 @@ fun importedLayout(items: List<Item>, pages: Int?, defaultPage: Int): PageLayout
 }
 
 /**
- * [items] held to what the stored layout allows, as [decodeLayout] reads it: well-formed items, a page count in range,
- * a default page on one of them.
+ * [items] held to what the stored layout allows, as [decodeLayout] reads it: well-formed items with globally unique
+ * widget IDs (#63, #65), a page count in range, a default page on one of them.
  */
 fun PageLayout.checked(): PageLayout {
     val n = pages.coerceIn(1, MAX_PAGES)
-    return PageLayout(items.mapNotNull(::wellFormed), n, defaultPage.coerceIn(0, n - 1))
+    return PageLayout(dedupeWidgets(items.mapNotNull(::wellFormed)), n, defaultPage.coerceIn(0, n - 1))
 }
 
 /** [items] with every icon picked in Edit back to its default, folders' apps too, and how many there were. */

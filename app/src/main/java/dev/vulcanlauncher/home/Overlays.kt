@@ -5,6 +5,7 @@ import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.model.Item
 import dev.vulcanlauncher.model.isDock
+import dev.vulcanlauncher.model.keepWidgets
 import dev.vulcanlauncher.ui.snackbar
 
 /**
@@ -136,20 +137,38 @@ fun MainActivity.showUndo(item: Item, finalize: () -> Unit) {
         },
     ) {
         widgetFlow.undoWidgetIds -= ids
+        if (locked) {
+            finalize()
+            toast(R.string.layout_locked)
+            return@snackbar
+        }
+        val restored =
+            if (item.isWidget) {
+                val kept = keepWidgets(listOf(item), ::widgetAlive).singleOrNull()
+                if (kept == null) {
+                    finalize()
+                    return@snackbar
+                }
+                (item.widgetIds - kept.widgetIds.toSet()).forEach(widgetFlow::dropWidget)
+                kept
+            } else item
         // Its page may have been removed or its cells taken in the meantime: it then goes to the first free spot.
-        val validPage = isDock(item.page) || item.page in 0 until pageLayout.pages
+        val validPage = isDock(restored.page) || restored.page in 0 until pageLayout.pages
         val occupied =
             !validPage ||
-                items.any { it.page == item.page && overlaps(item.x, item.y, item.w, item.h, it.x, it.y, it.w, it.h) }
+                items.any {
+                    it.page == restored.page &&
+                        overlaps(restored.x, restored.y, restored.w, restored.h, it.x, it.y, it.w, it.h)
+                }
         if (occupied) {
             // A dock item counts whole dock columns: on home it takes sub-cells.
-            val (w, h) = dropSpan(item, toDock = false, sub, looks.cols * sub, looks.rows * sub)
-            if (!addItem(if (isDock(item.page)) item.copy(w = w, h = h) else item, quiet = true)) {
+            val (w, h) = dropSpan(restored, toDock = false, sub, looks.cols * sub, looks.rows * sub)
+            if (!addItem(if (isDock(restored.page)) restored.copy(w = w, h = h) else restored, quiet = true)) {
                 finalize()
                 toast(R.string.no_room)
             }
         } else {
-            editItems { it += item }
+            editItems { it += restored }
         }
     }
 }

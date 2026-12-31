@@ -451,7 +451,13 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                 codes
                     .asSequence()
                     .mapNotNull { code ->
-                        runCatching { a.repo.shortcutOf(code)?.let { code to it } }.getOrNull()
+                        runCatching {
+                            a.repo
+                                .shortcutOf(code)
+                                ?.takeUnless { a.repo.isProfileHidden(it.userHandle) }
+                                ?.let { code to it }
+                        }
+                            .getOrNull()
                     }
                     .mapNotNull { (code, s) ->
                         runCatching {
@@ -1479,7 +1485,7 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
         val sq = searchForm(q)
         val now = opening
         val all = shortcuts ?: a.repo.allShortcuts().also { if (opening == now) shortcuts = it }
-        val visible = all.filter { (it.`package` to it.userHandle) in shown }
+        val visible = all.filter { !a.repo.isProfileHidden(it.userHandle) && (it.`package` to it.userHandle) in shown }
         val limit = if (browse) 10 else 5
         val picked =
             if (browse && sq.isEmpty()) visible.take(limit)
@@ -1640,7 +1646,9 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                 true
             }
             "shortcut" -> {
-                val s = a.repo.shortcutOf(entry.target) ?: return false
+                val s =
+                    a.repo.shortcutOf(entry.target)?.takeUnless { a.repo.isProfileHidden(it.userHandle) }
+                        ?: return false
                 a.startShortcut(s.`package`, s.id, s.userHandle, null)
                 true
             }
@@ -1656,7 +1664,10 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
             "app" -> a.repo.app(entry.value)?.let { a.launch(it, null) }
             // A shortcut kept in the drawer (#243), found again by its key; one since removed does nothing.
             "shortcut" ->
-                a.store.drawerShortcuts().firstOrNull { drawerShortcutKey(it) == entry.value }?.let { a.open(it, null) }
+                a.store
+                    .drawerShortcuts()
+                    .firstOrNull { drawerShortcutKey(it) == entry.value && !a.isDrawerShortcutHidden(it) }
+                    ?.let { a.open(it, null) }
             "setting" -> startSafe(Intent(entry.value), entry.label)
             "bookmark" -> startSafe(Intent(Intent.ACTION_VIEW, Uri.parse(entry.value)), entry.label)
             "contact" -> startSafe(Intent(Intent.ACTION_VIEW, Uri.parse(entry.value)), entry.label)

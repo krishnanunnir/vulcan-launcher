@@ -131,12 +131,16 @@ fun MainActivity.showOverview(enter: Boolean = true, pop: Int = -1) {
         // and its outline drew a second border inside the thumbnail's.
         val card = page.background
         page.background = null
-        // Before Android 15 some widgets hold hardware bitmaps a software canvas can't draw; the thumbnail is then left
-        // blank.
+        // Before Android 15 some widgets hold hardware bitmaps a software canvas can't draw; draw a safe placeholder
+        // for widget frames on software canvases so WidgetHostView.failed() is never tripped on live widgets (#92).
         val bmp = runCatching {
-            snapshot(w, h) {
-                it.scale(w / maxOf(1f, page.width.toFloat()), h / maxOf(1f, page.height.toFloat()))
-                page.draw(it)
+            snapshot(w, h) { c ->
+                c.scale(w / maxOf(1f, page.width.toFloat()), h / maxOf(1f, page.height.toFloat()))
+                drawPageSafe(page, c) { cw, ch ->
+                    val box = rounded(0x2EFFFFFF, 16 * dp)
+                    box.setBounds(0, 0, cw.coerceAtLeast(1), ch.coerceAtLeast(1))
+                    box.draw(c)
+                }
             }
         }
             .getOrElse { Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888) }

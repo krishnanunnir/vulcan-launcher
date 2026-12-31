@@ -45,12 +45,19 @@ data class JsonTables(
     val gesturesLeft: Int,
 )
 
+/** Maximum Android user ID whose `id * 100_000` fits in a non-negative 32-bit UID (#155). */
+private const val MAX_OCTOPI_USER_ID = Int.MAX_VALUE / 100_000
+
 /**
- * Resolves an Octopi `profile` string (e.g. `"UserHandle{10}"`) to a local serial, or null when that profile is gone.
+ * Resolves an Octopi `profile` string (e.g. `"UserHandle{10}"`) to a local serial, or null when the profile is
+ * malformed, out of range, or not present on this phone (#155).
  */
-private fun resolveOctopiUser(profile: String, serialOf: (Int) -> Long): Long? {
-    if (profile.isBlank()) return 0L
-    val id = Regex("\\d+").find(profile)?.value?.toIntOrNull() ?: return 0L
+internal fun resolveOctopiUser(profile: String, serialOf: (Int) -> Long): Long? {
+    val trimmed = profile.trim()
+    if (trimmed.isEmpty()) return 0L
+    val match = Regex("""^(?:UserHandle\{(\d+)\}|(\d+))$""").matchEntire(trimmed) ?: return null
+    val digits = match.groupValues[1].ifEmpty { match.groupValues[2] }
+    val id = digits.toIntOrNull()?.takeIf { it in 0..MAX_OCTOPI_USER_ID } ?: return null
     return serialOf(id).takeIf { it >= 0L }
 }
 
@@ -85,13 +92,31 @@ fun jsonTablesToRows(tables: Map<String, String>, serialOf: (Int) -> Long): Json
     val cols = screen.optInt("homeIconsX", 5).coerceAtLeast(1)
     val rowCount = screen.optInt("homeIconsY", 6).coerceAtLeast(1)
     val placed = (icons + folders).filter { it.optLong("homeScreenOwnerId") in ranks }
-    // A cell is as big as an icon there; the grid starts where most icons line up.
-    val cellW =
-        commonest(placed.map { it.optDouble("width") }.sizes())
-            ?: ((screen.optDouble("screenWidth", 1080.0) -
-                screen.optDouble("leftPadding", 0.0) -
-                screen.optDouble("rightPadding", 0.0)) / cols)
-    val cellH = commonest(placed.map { it.optDouble("height") }.sizes()) ?: cellW
+    val dock =
+        table("HomePanels").firstOrNull {
+            it.optLong("screenOwnerId") == screenId && it.optString("panelType").startsWith("DOCK")
+        }
+    // A cell is as big as an icon there; the grid starts where most icons line up. On widget-only screens (no icons or
+    // folders), infer cellH from screenHeight / homeIconsY (minus dock/paddings) instead of copying cellW (#154).
+    val rawScreenW = screen.optDouble("screenWidth", 1080.0).takeIf { it.isFinite() && it > 0.0 } ?: 1080.0
+    val leftPad = screen.optDouble("leftPadding", 0.0).takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+    val rightPad = screen.optDouble("rightPadding", 0.0).takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+    val fallbackCellW = ((rawScreenW - leftPad - rightPad).takeIf { it > 0.0 } ?: rawScreenW) / cols
+    val cellW = commonest(placed.map { it.optDouble("width") }.sizes()) ?: fallbackCellW
+    val screenH = screen.optDouble("screenHeight")
+    val fallbackCellH =
+        if (screenH.isFinite() && screenH > 0.0) {
+            val topPad = screen.optDouble("topPadding", 0.0).takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+            val bottomPad = screen.optDouble("bottomPadding", 0.0).takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+            val dockH = dock?.optDouble("height", 0.0)?.takeIf { it.isFinite() && it > 0.0 } ?: 0.0
+            val usable = screenH - topPad - bottomPad - dockH
+            (if (usable > 0.0) usable else screenH) / rowCount
+        } else {
+            val landscape = screen.optString("screenOrientation") == "LANDSCAPE"
+            val estScreenH = if (landscape) rawScreenW * 9.0 / 16.0 else rawScreenW * 16.0 / 9.0
+            (estScreenH / rowCount).takeIf { it.isFinite() && it > 0.0 } ?: cellW
+        }
+    val cellH = commonest(placed.map { it.optDouble("height") }.sizes()) ?: fallbackCellH
     fun origin(key: String, size: Double) =
         if (!size.isFinite() || size <= 0.0) 0.0
         else
@@ -182,10 +207,6 @@ fun jsonTablesToRows(tables: Map<String, String>, serialOf: (Int) -> Long): Json
                 w.optString("provider"),
             )
     }
-    val dock =
-        table("HomePanels").firstOrNull {
-            it.optLong("screenOwnerId") == screenId && it.optString("panelType").startsWith("DOCK")
-        }
     val dockCols = dock?.optInt("maxGridItemsX", 5)?.coerceAtLeast(1) ?: 5
     if (dock != null) {
         val slot = dock.optDouble("width", cellW * dockCols) / dockCols
@@ -300,6 +321,8 @@ object JsonTablesFormat : BackupFormat {
                 .map { (k, v) -> k.removeSuffix(".txt") to v.decodeToString() }
                 .toMap()
         val serialOf = { id: Int ->
+            if (id !in 0..MAX_OCTOPI_USER_ID) -1L
+            else
             // fallback: a user this phone doesn't have is -1, which no app key holds
             runCatching { users.getSerialNumberForUser(UserHandle.getUserHandleForUid(id * 100_000)) }.getOrDefault(-1L)
         }
