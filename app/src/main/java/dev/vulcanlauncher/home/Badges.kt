@@ -5,10 +5,13 @@ import android.app.Person
 import android.content.Context
 import android.content.pm.LauncherApps
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Rect
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.os.Bundle
 import android.os.Process
 import android.service.notification.StatusBarNotification
 import android.view.View
@@ -23,13 +26,15 @@ import dev.vulcanlauncher.icons.IconView
 import dev.vulcanlauncher.isSelfSender
 import dev.vulcanlauncher.model.BadgeMode
 import dev.vulcanlauncher.model.badgeMode
-import java.util.concurrent.Executors
 
 /** Maximum pixel size kept for a dynamic badge avatar in RAM (#277). */
 internal const val MAX_BADGE_FACE_PX = 96
 
 /** Maximum notifications per badged icon inspected when looking for a dynamic avatar face. */
 private const val MAX_FACE_CANDIDATES = 5
+
+/** Maximum badge face loads queued at once, so a hung provider can't grow the queue or `loading` forever. */
+private const val MAX_PENDING_FACES = 8
 
 /** Target `(w, h)` for downsampling a [w]×[h] badge bitmap to fit within [maxPx], or null when already small enough. */
 internal fun badgeBitmapSize(w: Int, h: Int, maxPx: Int = MAX_BADGE_FACE_PX): Pair<Int, Int>? {
@@ -53,7 +58,6 @@ class Badges(private val a: MainActivity) {
         val live = BadgeService.byPackage.values.flatMapTo(HashSet()) { list -> list.map(::faceKey) }
         icons.keys.retainAll(live)
         noFace.retainAll(live)
-        loading.retainAll(live)
         for (v in a.iconViews) if (pkgs == null || v.badgeKey.split("|").any { it.substringBefore('/') in pkgs })
             show(v.image, if (on) v.badgeKey else "")
         // Open folder windows and the Now page build their own tiles, not through a.iconViews.
@@ -142,19 +146,25 @@ class Badges(private val a: MainActivity) {
     /** Loads [sbn]'s badge face off the UI thread so drawer scroll and badge updates never block on IPC or decode. */
     private fun loadFaceAsync(sbn: StatusBarNotification, pkgKey: String) {
         val fk = faceKey(sbn)
-        if (!loading.add(fk)) return
+        if (fk in loading || loading.size >= MAX_PENDING_FACES) return
+        loading += fk
         val gen = loadGen
         val alive = a.lifetime.token()
-        faceLoader.execute {
-            val loaded = runCatching { face(sbn) }.getOrNull()
-            a.later {
-                if (!alive() || gen != loadGen) return@later
-                loading.remove(fk)
-                if (loaded != null) icons[fk] = loaded else noFace += fk
-                val touched = setOf(pkgKey)
-                update(touched)
-                a.drawerOrNull?.refreshBadges()
+        try {
+            faceLoader.execute {
+                if (!alive() || gen != loadGen) return@execute
+                val loaded = runCatching { face(sbn) }.getOrNull()
+                a.later {
+                    if (!alive() || gen != loadGen) return@later
+                    loading.remove(fk)
+                    if (loaded != null) icons[fk] = loaded else noFace += fk
+                    val touched = setOf(pkgKey)
+                    update(touched)
+                    a.drawerOrNull?.refreshBadges()
+                }
             }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            loading.remove(fk)
         }
     }
 
@@ -174,14 +184,11 @@ class Badges(private val a: MainActivity) {
             return pkgContext
         }
         fun Icon.load(): Drawable? {
+            fun loadWith(ctx: Context): Drawable? = runCatching { loadDrawable(ctx)?.let { shrink(it) } }.getOrNull()
             val needsPkg = Build.VERSION.SDK_INT >= 28 && iconNeedsPackageContext(type)
-            val direct = if (!needsPkg) runCatching { loadDrawable(a) }.getOrNull() else null
-            if (direct != null) return shrink(direct)
-            val ctx = if (needsPkg) postingContext() ?: a else a
-            val d =
-                runCatching { loadDrawable(ctx) }.getOrNull()
-                    ?: if (ctx !== a) runCatching { loadDrawable(a) }.getOrNull() else null
-            return d?.let(::shrink)
+            if (!needsPkg) return loadWith(a)
+            val ctx = postingContext() ?: a
+            return loadWith(ctx) ?: if (ctx !== a) loadWith(a) else null
         }
         return badgeFace(
             { sender(n)?.load() },
@@ -194,14 +201,14 @@ class Badges(private val a: MainActivity) {
     /** The newest incoming message's sender's picture, skipping the local user (`EXTRA_MESSAGING_PERSON`, #277). */
     @Suppress("DEPRECATION")
     private fun sender(n: Notification): Icon? {
-        if (Build.VERSION.SDK_INT < 30) return null
+        if (Build.VERSION.SDK_INT < 28) return null
         val extras = n.extras ?: return null
         val raw = extras.getParcelableArray(Notification.EXTRA_MESSAGES) ?: return null
         val self = runCatching { extras.getParcelable(Notification.EXTRA_MESSAGING_PERSON) as? Person }.getOrNull()
         val selfKey = self?.key
         val selfName = self?.name?.toString()
-        return Notification.MessagingStyle.Message.getMessagesFromBundleArray(raw).asReversed().firstNotNullOfOrNull {
-            val p = it.senderPerson ?: return@firstNotNullOfOrNull null
+        return raw.reversedArray().firstNotNullOfOrNull { item ->
+            val p = (item as? Bundle)?.getParcelable("sender_person") as? Person ?: return@firstNotNullOfOrNull null
             if (isSelfSender(selfKey, selfName, p.key, p.name?.toString())) return@firstNotNullOfOrNull null
             p.icon
         }
@@ -234,9 +241,10 @@ class Badges(private val a: MainActivity) {
                     val needsPkg = Build.VERSION.SDK_INT >= 28 && iconNeedsPackageContext(obj.type)
                     val ctx = if (needsPkg) postingContext() ?: a else a
                     val d =
-                        runCatching { obj.loadDrawable(ctx) }.getOrNull()
-                            ?: if (ctx !== a) runCatching { obj.loadDrawable(a) }.getOrNull() else null
-                    if (d != null) return shrink(d)
+                        runCatching { obj.loadDrawable(ctx)?.let { shrink(it) } }.getOrNull()
+                            ?: if (ctx !== a) runCatching { obj.loadDrawable(a)?.let { shrink(it) } }.getOrNull()
+                            else null
+                    if (d != null) return d
                 }
                 is Bitmap -> return BitmapDrawable(a.resources, downscale(obj))
                 is Drawable -> return shrink(obj)
@@ -247,15 +255,41 @@ class Badges(private val a: MainActivity) {
 
     /** Caps cached bitmap drawables to [MAX_BADGE_FACE_PX] so full-res avatars never bloat RAM (#277). */
     private fun shrink(d: Drawable): Drawable {
-        if (d !is BitmapDrawable) return d
-        val bmp = d.bitmap ?: return d
-        val scaled = downscale(bmp)
-        return if (scaled === bmp) d else BitmapDrawable(a.resources, scaled)
+        val bmp = (d as? BitmapDrawable)?.bitmap
+        if (bmp != null) {
+            val scaled = downscale(bmp)
+            return if (scaled === bmp) d else BitmapDrawable(a.resources, scaled)
+        }
+        val iw = d.intrinsicWidth.takeIf { it > 0 } ?: MAX_BADGE_FACE_PX
+        val ih = d.intrinsicHeight.takeIf { it > 0 } ?: MAX_BADGE_FACE_PX
+        val (w, h) = badgeBitmapSize(iw, ih) ?: (iw to ih)
+        val out = runCatching { Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888) }.getOrNull() ?: return d
+        val old = Rect(d.bounds)
+        return try {
+            val ok = runCatching {
+                d.setBounds(0, 0, w, h)
+                d.draw(Canvas(out))
+            }
+                .isSuccess
+            if (ok) BitmapDrawable(a.resources, out)
+            else {
+                out.recycle()
+                d
+            }
+        } finally {
+            d.bounds = old
+        }
     }
 
     private fun downscale(bmp: Bitmap): Bitmap {
         val (w, h) = badgeBitmapSize(bmp.width, bmp.height) ?: return bmp
         return runCatching { Bitmap.createScaledBitmap(bmp, w, h, true) }.getOrDefault(bmp)
+    }
+
+    /** Drops badge face references held by existing views so trim actually releases badge bitmaps. */
+    private fun clearFaces(v: View) {
+        if (v is IconView) v.image.badgeIcon = null
+        else if (v is ViewGroup) for (i in 0 until v.childCount) clearFaces(v.getChildAt(i))
     }
 
     /** Forgets the loaded badge faces, under memory pressure. */
@@ -264,11 +298,20 @@ class Badges(private val a: MainActivity) {
         icons.clear()
         noFace.clear()
         loading.clear()
+        for (v in a.iconViews) v.image.badgeIcon = null
+        a.overlays.panel?.view?.let(::clearFaces)
     }
 
     companion object {
-        private val faceLoader = Executors.newSingleThreadExecutor { r ->
-            Thread(r, "vulcan-badge-faces").apply { isDaemon = true }
-        }
+        private val faceLoader =
+            java.util.concurrent.ThreadPoolExecutor(
+                1,
+                1,
+                0L,
+                java.util.concurrent.TimeUnit.MILLISECONDS,
+                java.util.concurrent.ArrayBlockingQueue(MAX_PENDING_FACES),
+            ) { r ->
+                Thread(r, "vulcan-badge-faces").apply { isDaemon = true }
+            }
     }
 }

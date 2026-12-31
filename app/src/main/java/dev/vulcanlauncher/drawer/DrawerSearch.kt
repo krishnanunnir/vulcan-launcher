@@ -319,7 +319,8 @@ private const val LATER_RICH_DELAY_MS = 48L
 /** Subsample factor for a [width]×[height] contact photo rendered inside a [targetPx] avatar, or 0 if invalid. */
 internal fun contactPhotoSampleSize(width: Int, height: Int, targetPx: Int): Int {
     if (width <= 0 || height <= 0) return 0
-    return dev.vulcanlauncher.icons.sampleSize(minOf(width, height), targetPx.coerceAtLeast(1))
+    // Bound the longer side too: a 40dp avatar of an extreme-aspect photo must not decode a multi-MB bitmap.
+    return dev.vulcanlauncher.icons.sampleSize(maxOf(width, height), targetPx.coerceAtLeast(1))
 }
 
 private val WHATSAPP_PKGS = listOf("com.whatsapp", "com.whatsapp.w4b")
@@ -1510,7 +1511,8 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                 category = HitCategory.SHORTCUT,
                 title = s.shortLabel?.toString().orEmpty(),
                 subtitle = appName,
-                icon = cachedShortcutIcon(s, iconPx, now),
+                // One bad shortcut drawable must not drop the whole shortcut result list.
+                icon = runCatching { cachedShortcutIcon(s, iconPx, now) }.getOrNull(),
                 onClick = { v -> a.startShortcut(s.`package`, s.id, s.userHandle, v) },
             )
         }

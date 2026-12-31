@@ -30,18 +30,23 @@ class CacheRuleTest {
             "drawer/Drawer.kt:built" to
                 "one tab's sorted list, inside Lists, which baseInputs() (the version) rebuilds",
             "drawer/Drawer.kt:bound" to "view-local: which app a recycled cell shows now (weak keys)",
+            "drawer/Drawer.kt:folderBound" to
+                "view-local: which folder and stamp a recycled folder cell shows now (weak keys); cleared on trimMemory",
             "drawer/Drawer.kt:folderFaces" to
                 "a drawer folder's finished icon by folder name, with the model version, contents and folder look it" +
-                    " was drawn from; cleared when the drawer closes or releases views",
+                    " was drawn from; cleared on invalidate, private-lock refresh or trimMemory",
             "drawer/Drawer.kt:shortcutFaces" to
-                "resolved drawer shortcut icons by model version and shortcut key; cleared when the drawer closes or" +
-                    " releases views",
+                "resolved drawer shortcut icons by model version and shortcut key; cleared on invalidate, private-lock" +
+                    " refresh or trimMemory",
             "drawer/DrawerSearch.kt:installedCache" to
                 "whether a messenger or engine app is installed, by package; cleared once per drawer opening",
             "drawer/DrawerSearch.kt:shortcutIcons" to
                 "a shortcut's rendered search icon, by profile/pkg/id/px; cleared once per drawer opening",
             "home/Badges.kt:icons" to
                 "a badge's face, by notification key and post time; dropped with the notification",
+            "home/HomeMenus.kt:shortcutIconStates" to
+                "bounded LruCache of shortcut icon ConstantStates by pkg/id/density/timestamp; recreated when" +
+                    " HomeMenus is rebuilt with MainActivity",
             // Disk icons and what draws them.
             "icons/Icons.kt:mtimes" to "APK mtimes by path; cleared by every package event (AppCache.forget)",
             "icons/Icons.kt:fileStamps" to
@@ -52,6 +57,11 @@ class CacheRuleTest {
             "icons/Icons.kt:customs" to
                 "custom faces by custom string, per Icons (its settings); app:/pack: faces dropped on package events",
             "icons/Icons.kt:builtIcons" to "shaped and action icons by their spec, per Icons (its settings)",
+            "icons/Icons.kt:cachedBitmaps" to
+                "weak-key set of bitmaps owned by an Icons LruCache so AppCache.icon never recycles a shared custom" +
+                    " icon; drops with the bitmap",
+            "icons/Icons.kt:badImageUris" to
+                "negative cache of unreadable picked image URIs; cleared in Icons.evictCaches() on restyle/trim",
             "icons/Icons.kt:parsedPacks" to
                 "parsed packs keyed by package, install version, night, density and systemIconTheme; cleared on restyle/package events",
             "icons/Icons.kt:shapeOutlines" to "immutable input: a shape's outline by its name",

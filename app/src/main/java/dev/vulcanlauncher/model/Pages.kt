@@ -102,9 +102,13 @@ fun PageLayout.checked(): PageLayout {
 fun withoutCustomIcons(items: List<Item>): Pair<List<Item>, Int> {
     var n = 0
     fun reset(i: Item): Item {
-        if (i.icon.isNotEmpty() && !(i.isApp && i.icon == "app:${i.pkg}/${i.cls}")) n++
+        val own = if (i.isApp) "app:${i.pkg}/${i.cls}" else null
+        val customIcon = i.icon.isNotEmpty() && i.icon != own
+        val customNight = i.nightIcon.isNotEmpty() && i.nightIcon != own
+        if (customIcon || customNight) n++
         val kids = i.children.map(::reset)
-        return if (i.icon.isEmpty() && kids == i.children) i else i.copy(icon = "", children = kids)
+        return if (i.icon.isEmpty() && i.nightIcon.isEmpty() && kids == i.children) i
+        else i.copy(icon = "", nightIcon = "", children = kids)
     }
     return items.map(::reset) to n
 }

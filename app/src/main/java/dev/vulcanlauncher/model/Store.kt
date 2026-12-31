@@ -362,6 +362,41 @@ class Decoded<T>(val value: T?, val dropped: List<String> = emptyList(), val rep
 private const val MAX_FOLDER_DEPTH = 4
 private const val MAX_LABEL_CHARS = 256
 
+/** Only these custom icon prefixes are meaningful to [dev.vulcanlauncher.icons.Icons.custom]. */
+private fun validIconValue(v: String): String {
+    if (v.isEmpty() || v == "first") return v
+    if (v.startsWith("app:")) {
+        val rest = v.removePrefix("app:")
+        if ('/' in rest && rest.substringBefore('/').isNotEmpty() && rest.substringAfter('/').isNotEmpty()) return v
+    } else if (v.startsWith("pack:") && v.length > 5) {
+        return v
+    } else if (v.startsWith("uriraw:") && v.length > 7) {
+        return v
+    } else if (v.startsWith("uri:") && v.length > 4) {
+        return v
+    } else if (v.startsWith("glyph:") && v.length > 6) {
+        return v
+    }
+    return ""
+}
+
+/** Keeps only well-formed icon values in a stored `custom` JSON map. */
+// fallback: malformed JSON is left untouched for the caller's existing parser to ignore safely
+private fun validCustoms(raw: String): String = runCatching {
+    val o = JSONObject(raw)
+    for (k in o.keys().asSequence().toList()) {
+        val c = o.optJSONObject(k) ?: continue
+        for (field in listOf("icon", "night")) {
+            if (!c.has(field)) continue
+            val v = if (c.isNull(field)) "" else c.optString(field, "")
+            val good = validIconValue(v)
+            if (good != v) c.put(field, good)
+        }
+    }
+    o.toString()
+}
+    .getOrDefault(raw)
+
 /**
  * [i] as home can place it: a size of 1 to [MAX_CELL] and a cell from 0 to [MAX_CELL]. An item with a cell outside that
  * (negative, or a hand-written 2147483647) or a size below 1 is put at cell [MAX_CELL], off any grid, for fitItems to
@@ -405,6 +440,8 @@ fun wellFormed(i: Item, depth: Int = 0): Item? {
         folder = folder,
         children = kids,
         label = i.label.take(MAX_LABEL_CHARS),
+        icon = validIconValue(i.icon),
+        nightIcon = validIconValue(i.nightIcon),
         pad = if (i.pad in 0..200) (i.pad + 12) / 25 * 25 else -1, // on the Padding slider's 25% steps
         tint = i.tint.takeIf { Regex("#[0-9a-fA-F]{6}").matches(it) }.orEmpty(),
         own =
@@ -877,9 +914,10 @@ class Store(private val context: Context) {
             ) ?: return
         runCatching {
             val keepPaused = pausedWidgetPredicate()
+            val safe = sanitizeRestoredFiles(files, ArrayList())
             edit(sync = true) {
                 restore(
-                    files,
+                    safe,
                     layoutReadable = true,
                     ::widgetProvider,
                     ::canAddWidget,
@@ -1302,6 +1340,7 @@ class Store(private val context: Context) {
             val cr = context.contentResolver
             // ponytail: each copy is written in place, so a write cut short leaves that one damaged until the next
             // run (the copies inside Vulcan stay whole). Upgrade to write-then-rename if a folder app is seen to do it.
+            // fallback: skip a single unwritable icon file; the item falls back to its default app icon
             val ok = runCatching {
                 val dir = DocumentsContract.getTreeDocumentId(tree)
                 val there = HashMap<String, String>() // name to document ID
@@ -1419,17 +1458,104 @@ class Store(private val context: Context) {
                             ?.let { "unsuggested" to JSONArray(it.sorted()).toString() },
                     ))
                 .toSortedMap()
-        return readableBackup(
-                looks,
-                items,
-                sub,
-                data,
-                apps.map { Triple(it.title, it.pkg, it.cls) to it.serial },
-                stored.pages,
-                stored.defaultPage,
-                context::getString,
-            )
-            .toString(2)
+        val doc =
+            readableBackup(
+                    looks,
+                    items,
+                    sub,
+                    data,
+                    apps.map { Triple(it.title, it.pkg, it.cls) to it.serial },
+                    stored.pages,
+                    stored.defaultPage,
+                    context::getString,
+                )
+                .also { d -> customIconFilesPayload()?.let { d.put("customIconFiles", it) } }
+        return doc.toString(2)
+    }
+
+    private fun customIconFilesPayload(): JSONObject? {
+        val out = JSONObject()
+        var total = 0
+        for (dir in BACKUP_ICON_DIRS) {
+            val files = File(context.filesDir, dir).listFiles() ?: continue
+            for (f in files.sortedBy { it.name }) {
+                if (!f.isFile) continue
+                val name = f.name
+                if (name.isEmpty() || name == "." || name == ".." || '/' in name || '\\' in name) continue
+                val len = f.length()
+                if (len <= 0 || len > MAX_BACKUP_ICON_BYTES || total + len > MAX_BACKUP_ICON_TOTAL) continue
+                // fallback: skip unreadable local icon file rather than failing the whole backup export
+                val bytes = runCatching { f.readBytes() }.getOrNull() ?: continue
+                if (bytes.size > MAX_BACKUP_ICON_BYTES || total + bytes.size > MAX_BACKUP_ICON_TOTAL) continue
+                total += bytes.size
+                out.put("$dir/$name", java.util.Base64.getEncoder().encodeToString(bytes))
+            }
+        }
+        return out.takeIf { it.length() > 0 }
+    }
+
+    private fun restoreCustomIconFiles(
+        json: String,
+        files: Map<String, Map<String, String>>,
+    ): Map<String, Map<String, String>> {
+        // fallback: unreadable JSON means no embedded icon files to restore; caller already parsed the backup
+        val root = runCatching { JSONObject(json.removePrefix("\uFEFF")) }.getOrNull() ?: return files
+        val embedded = root.optJSONObject("customIconFiles") ?: return files
+        val replacements = HashMap<String, String>()
+        var total = 0
+        for (key in embedded.keys().asSequence().toList()) {
+            if (embedded.isNull(key)) continue
+            val rel = key.trim().split('/')
+            if (rel.size != 2) continue
+            val dir = rel[0]
+            val name = rel[1]
+            if (dir !in BACKUP_ICON_DIRS) continue
+            if (name.isEmpty() || name == "." || name == ".." || '/' in name || '\\' in name) continue
+            val raw = embedded.optString(key, "")
+            if (raw.isEmpty()) continue
+            // fallback: skip invalid base64 icon entry rather than aborting the backup restore
+            val bytes = runCatching { java.util.Base64.getDecoder().decode(raw) }.getOrNull() ?: continue
+            if (bytes.isEmpty() || bytes.size > MAX_BACKUP_ICON_BYTES || total + bytes.size > MAX_BACKUP_ICON_TOTAL)
+                continue
+            total += bytes.size
+            val dirFile = File(context.filesDir, dir).apply { mkdirs() }
+            val out = File(dirFile, name)
+            // fallback: skip a single unwritable icon file; the item falls back to its default app icon
+            val ok = runCatching {
+                val tmp = File(dirFile, ".$name.tmp")
+                tmp.writeBytes(bytes)
+                if (out.exists() && !out.delete()) {
+                    tmp.delete()
+                    return@runCatching false
+                }
+                if (!tmp.renameTo(out)) {
+                    tmp.delete()
+                    return@runCatching false
+                }
+                true
+            }
+                .getOrDefault(false)
+            if (ok) replacements["$dir/$name"] = android.net.Uri.fromFile(out).toString()
+        }
+        if (replacements.isEmpty()) return files
+        return rewriteIconFiles(files, replacements)
+    }
+
+    private fun sanitizeRestoredFiles(
+        files: Map<String, Map<String, String>>,
+        rejected: MutableList<String>,
+    ): Map<String, Map<String, String>> {
+        val looks = files["looks"] ?: return files
+        val pack = looks["iconPack"] ?: return files
+        if (pack.isEmpty()) return files
+        // fallback: if querying installed packs fails, treat pack as uninstalled and reset to default
+        val installed = runCatching {
+            dev.vulcanlauncher.icons.iconPacks(context).map { it.first }
+        }
+            .getOrDefault(emptyList())
+        if (pack in installed) return files
+        rejected += "iconPack=$pack"
+        return files + ("looks" to (looks + ("iconPack" to "")))
     }
 
     /**
@@ -1451,11 +1577,13 @@ class Store(private val context: Context) {
     fun import(json: String, cls: (pkg: String, user: Long) -> String? = { _, _ -> null }): RestoreResult {
         // Read the whole file before writing anything, so a bad one leaves the current setup untouched.
         val backup = decodeBackup(json, cls)
-        val (files, rejected) =
+        val (rawFiles, rawRejected) =
             backup.value
                 ?: throw IllegalArgumentException(
                     backup.dropped.firstOrNull() ?: context.getString(notBackupReason(json)),
                 )
+        val rejected = rawRejected.toMutableList()
+        val files = restoreCustomIconFiles(json, sanitizeRestoredFiles(rawFiles, rejected))
         val replacedLayout = "layout" in files
         return try {
             // What's about to be replaced stays restorable from Settings: nothing is replaced if it can't be saved.
@@ -1559,6 +1687,7 @@ class Store(private val context: Context) {
         if (kind == Profile.PRIVATE || kind == Profile.UNKNOWN) return false
         val c = android.content.ComponentName(slot.pkg, slot.cls)
         // fallback: a profile Vulcan can't read (locked) has no provider to offer; its spot goes
+        // fallback: non-JSON strings need no URI rewriting and are returned unchanged
         return runCatching {
             android.appwidget.AppWidgetManager.getInstance(context).getInstalledProvidersForProfile(user)
         }
@@ -1712,7 +1841,7 @@ fun SavedEdit.restore(
                         }
                         .getOrDefault(v),
                 )
-            else -> data.putData(k, dataValue(k, v))
+            else -> data.putData(k, dataValue(k, if (k == "custom") validCustoms(v) else v))
         }
     }
     if (whole) {
@@ -2006,6 +2135,76 @@ fun backupIdentity(text: String): String = runCatching {
  */
 fun rotatedBackups(now: String, kept: List<String>, slots: Int) =
     (listOf(now) + kept).distinctBy(::backupIdentity).take(slots)
+
+private val BACKUP_ICON_DIRS = listOf("custom-icons", "imported-icons", "shortcut-icons")
+private const val MAX_BACKUP_ICON_BYTES = 256 * 1024
+private const val MAX_BACKUP_ICON_TOTAL = 4 * 1024 * 1024
+
+private fun rewriteIconUri(v: String, replacements: Map<String, String>): String {
+    val prefix =
+        when {
+            v.startsWith("uriraw:") -> "uriraw:"
+            v.startsWith("uri:") -> "uri:"
+            else -> return v
+        }
+    val uri = v.substring(prefix.length)
+    // fallback: malformed percent-encoding keeps the original URI string for suffix matching
+    val decoded = runCatching { android.net.Uri.decode(uri) }.getOrDefault(uri)
+    val match =
+        replacements.entries.firstOrNull { (rel, _) ->
+            uri.endsWith("/$rel") || decoded.endsWith("/$rel")
+        } ?: return v
+    return prefix + match.value
+}
+
+private fun rewriteJsonStrings(v: Any?, replacements: Map<String, String>) {
+    when (v) {
+        is JSONObject ->
+            for (k in v.keys().asSequence().toList()) {
+                val x = v.opt(k)
+                if (x is String) {
+                    val next = rewriteIconUri(x, replacements)
+                    if (next != x) v.put(k, next)
+                } else rewriteJsonStrings(x, replacements)
+            }
+        is JSONArray ->
+            for (i in 0 until v.length()) {
+                val x = v.opt(i)
+                if (x is String) {
+                    val next = rewriteIconUri(x, replacements)
+                    if (next != x) v.put(i, next)
+                } else rewriteJsonStrings(x, replacements)
+            }
+    }
+}
+
+private fun rewriteIconText(text: String, replacements: Map<String, String>): String {
+    if ("uri:" !in text && "uriraw:" !in text) return text
+    val t = text.trim()
+    // fallback: non-JSON strings need no URI rewriting and are returned unchanged
+    return runCatching {
+            when {
+                t.startsWith("{") -> JSONObject(t).also { rewriteJsonStrings(it, replacements) }.toString()
+                t.startsWith("[") -> JSONArray(t).also { rewriteJsonStrings(it, replacements) }.toString()
+                else -> text
+            }
+        }
+        .getOrDefault(text)
+}
+
+private fun rewriteIconFiles(
+    files: Map<String, Map<String, String>>,
+    replacements: Map<String, String>,
+): Map<String, Map<String, String>> = files.mapValues { (name, entries) ->
+    entries.mapValues { (k, v) ->
+        when {
+            name == "layout" && k == "items" -> rewriteIconText(v, replacements)
+            name == "data" && (k == "custom" || k == NOW_CUSTOM || k == DRAWER_SHORTCUTS) ->
+                rewriteIconText(v, replacements)
+            else -> v
+        }
+    }
+}
 
 fun readableBackup(
     looks: Map<String, String>,

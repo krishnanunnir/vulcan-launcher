@@ -175,6 +175,7 @@ fun novaRows(
     dockCols: Int,
     drawerFolders: Map<Long, Pair<String, List<String>>> = emptyMap(),
     pagedDock: Boolean? = null,
+    packs: Set<String>? = null,
 ): Pair<List<ImportRow>, Int> {
     // Nova 8's dock has pages: screen is the page and cellX the slot on it. An older one-page dock has the slot in
     // both.
@@ -182,6 +183,12 @@ fun novaRows(
     var left = 0
     var syntheticId = (rows.maxOfOrNull { it.id } ?: 0L) + 10_000L
     val expandedChildren = ArrayList<ImportRow>()
+    val expansionCap = (MAX_IMPORT_ROWS - rows.size).coerceAtLeast(0)
+    fun iconFor(source: String): String {
+        val v = icon(source)
+        if (packs == null || !v.startsWith("pack:")) return v
+        return if (v.removePrefix("pack:").substringBefore(':') in packs) v else ""
+    }
     val out = rows.map { r ->
         val e = extras[r.id] ?: NovaExtra()
         val component = intentComponent(r.intent)
@@ -193,8 +200,9 @@ fun novaRows(
         val drawerFolder = drawerFolderId?.let(drawerFolders::get)?.takeIf { it.second.isNotEmpty() }
         if (drawerFolder != null) {
             val (folderTitle, appKeys) = drawerFolder
-            appKeys.forEachIndexed { idx, key ->
-                val parsed = dev.vulcanlauncher.model.parseAppKey(key) ?: return@forEachIndexed
+            for ((idx, key) in appKeys.withIndex()) {
+                if (expandedChildren.size >= expansionCap) break
+                val parsed = dev.vulcanlauncher.model.parseAppKey(key) ?: continue
                 expandedChildren +=
                     ImportRow(
                         id = syntheticId++,
@@ -220,7 +228,7 @@ fun novaRows(
                 itemType = ITEM_FOLDER,
                 action = "",
                 named = true,
-                icon = icon(e.iconSource),
+                icon = iconFor(e.iconSource),
                 swipe = if (e.flags and NOVA_SWIPE_FOLDER != 0) "folder" else up.orEmpty(),
                 swipeDown = down.orEmpty(),
                 cellX = if (paged && r.container == -101L) r.screen * dockCols + r.cellX else r.cellX,
@@ -250,7 +258,7 @@ fun novaRows(
                 e.flags and NOVA_CUSTOM_TITLE != 0 ||
                     r.itemType == ITEM_APP &&
                         component?.let { (p, c) -> appKey(p, c, maxOf(0L, r.profileId)) } in renamed,
-            icon = icon(e.iconSource),
+            icon = iconFor(e.iconSource),
             swipe = if (r.itemType == ITEM_FOLDER && e.flags and NOVA_SWIPE_FOLDER != 0) "folder" else up.orEmpty(),
             swipeDown = down.orEmpty(),
             cellX = if (paged && r.container == -101L) r.screen * dockCols + r.cellX else r.cellX,
@@ -1167,6 +1175,9 @@ object NovaFormat :
                 dockCols,
                 nova.drawerFolders,
                 pagedDock = pagedDock,
+                // fallback: if installed icon packs can't be queried, keep imported pack refs unfiltered
+                packs =
+                    runCatching { dev.vulcanlauncher.icons.iconPacks(context).map { it.first }.toSet() }.getOrNull(),
             )
         // Nova stores a setting only once it's changed: one the backup doesn't hold is Nova's default.
         val all = NOVA_DEFAULTS + values

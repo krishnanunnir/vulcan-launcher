@@ -161,6 +161,21 @@ class PagesTest {
         val (unpinned, m) = withoutCustomIcons(listOf(pinned))
         assertEquals(0, m)
         assertEquals("", unpinned.single().icon)
+        // L31-1: night-only custom icons (on home and inside folders) are also counted and cleared.
+        val nightOnly = Item(0, 4, 0, pkg = "e", cls = "E", nightIcon = "uri:file:///tmp/n.png")
+        val nightFolder =
+            Item(
+                0,
+                5,
+                0,
+                folder = true,
+                label = "NF",
+                children = listOf(Item(0, 0, 0, pkg = "f", cls = "F", nightIcon = "pack:p:n")),
+            )
+        val (clearedNight, nightCount) = withoutCustomIcons(listOf(nightOnly, nightFolder))
+        assertEquals(2, nightCount)
+        assertEquals("", clearedNight[0].nightIcon)
+        assertEquals("", clearedNight[1].children[0].nightIcon)
     }
 
     @Test

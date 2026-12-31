@@ -6,6 +6,9 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.os.Process
@@ -66,6 +69,52 @@ import java.io.File
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
+/** Background loader for menu/shortcut/activity icons, so opening a menu never inflates drawables on the UI thread. */
+private val menuIconLoader =
+    java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "vulcan-menu-icons").apply { isDaemon = true }
+    }
+
+/** Shortcut drawable constant states, bounded as the drawer's faces are; shared across popup opens. */
+private val shortcutIconStates = java.util.concurrent.ConcurrentHashMap<String, Drawable.ConstantState>()
+
+private fun putShortcutIconState(key: String, d: Drawable) {
+    if (shortcutIconStates.size >= 128) shortcutIconStates.clear()
+    d.constantState?.let { shortcutIconStates[key] = it }
+}
+
+/** A Drawable slot that starts blank and receives its icon from [menuIconLoader] without changing menu layout. */
+private class AsyncIconDrawable : Drawable() {
+    @Volatile private var inner: Drawable? = null
+
+    fun set(d: Drawable) {
+        inner = d
+        d.setBounds(bounds)
+        invalidateSelf()
+    }
+
+    override fun draw(canvas: Canvas) {
+        inner?.let {
+            it.setBounds(bounds)
+            it.draw(canvas)
+        }
+    }
+
+    override fun getIntrinsicWidth() = inner?.intrinsicWidth ?: -1
+
+    override fun getIntrinsicHeight() = inner?.intrinsicHeight ?: -1
+
+    override fun setAlpha(alpha: Int) {
+        inner?.alpha = alpha
+    }
+
+    override fun setColorFilter(colorFilter: ColorFilter?) {
+        inner?.colorFilter = colorFilter
+    }
+
+    @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
 /** The long-press menu, the home overview and menu, and the actions a gesture or a menu row can run. */
 class HomeMenus(private val a: MainActivity) {
     // ---- Long-press menu ----
@@ -87,13 +136,13 @@ class HomeMenus(private val a: MainActivity) {
             summary: String? = null,
             long: ((View) -> Unit)? = null,
             click: () -> Unit,
-        ) {
+        ): View {
             // As Nova: a draggable row (a shortcut) shows a grip at its end.
             val grip =
                 if (long != null && summary == null)
                     ImageView(a).apply { setImageDrawable(a.symbol("drag", a.m3.onSurfaceVariant, 20f)) }
                 else null
-            rows +=
+            val view =
                 a.listItem(icon, text, summary, trailing = grip, dense = true, summaryLines = 2) {
                         closeMenu()
                         click()
@@ -106,6 +155,8 @@ class HomeMenus(private val a: MainActivity) {
                                 if (a.drag.dragSource !== v) closeMenu()
                             }
                     }
+            rows += view
+            return view
         }
         fun tile(sym: String, title: String, onLong: (() -> Unit)? = null, click: () -> Unit) {
             tiles += PopupTile(sym, title, click, onLong)
@@ -135,12 +186,27 @@ class HomeMenus(private val a: MainActivity) {
             app ?: shortcut?.let { s -> a.repo.apps.values.firstOrNull { it.pkg == s.pkg && it.serial == s.user } }
         if (shortcutApp != null && a.looks.on("popupShortcuts"))
             a.repo.shortcutsFor(shortcutApp).forEach { s ->
+                val key = "${s.`package`}/${s.id}/${s.userHandle?.hashCode() ?: 0}"
+                val cached = shortcutIconStates[key]?.newDrawable(a.resources)
+                val icon: Drawable = cached ?: AsyncIconDrawable()
                 row(
-                    a.repo.shortcutIcon(s),
+                    icon,
                     s.shortLabel?.toString() ?: "",
                     long = if (a.locked) null else { v -> a.drag.startDrag(v, s) },
                 ) {
                     a.startShortcut(s.`package`, s.id, s.userHandle, anchor)
+                }
+                if (cached == null) {
+                    val holder = icon as AsyncIconDrawable
+                    menuIconLoader.execute {
+                        val loaded = runCatching { a.repo.shortcutIcon(s) }.getOrNull()
+                        if (loaded != null) {
+                            putShortcutIconState(key, loaded)
+                            a.runOnUiThread {
+                                if (!a.isDestroyed) holder.set(loaded.constantState?.newDrawable(a.resources) ?: loaded)
+                            }
+                        }
+                    }
                 }
             }
         if (owner != null && a.looks.on("popupNotifications")) {
@@ -965,18 +1031,30 @@ class HomeMenus(private val a: MainActivity) {
                             a.toast(R.string.shortcut_requires_home)
                             return@setItems
                         }
+                        val pm = a.packageManager
                         val list =
-                            a.packageManager
-                                .queryIntentActivities(Intent(Intent.ACTION_CREATE_SHORTCUT), 0)
+                            pm.queryIntentActivities(Intent(Intent.ACTION_CREATE_SHORTCUT), 0)
                                 .filter { it.activityInfo.packageName != a.packageName }
-                                .sortedWith(compareBy(labelOrder()) { it.loadLabel(a.packageManager).toString() })
+                                .sortedWith(compareBy(labelOrder()) { it.loadLabel(pm).toString() })
                         // Each with its app's icon and name: shortcut names alone ("Contact", "Direct dial") don't say
-                        // whose they are.
+                        // whose they are. Icons inflate off the UI thread into the shown rows.
+                        val rows: List<Pair<Drawable?, CharSequence>> = list.map { info ->
+                            val slot = AsyncIconDrawable()
+                            menuIconLoader.execute {
+                                val loaded = runCatching { info.loadIcon(pm) }.getOrNull()
+                                if (loaded != null)
+                                    a.runOnUiThread {
+                                        if (!a.isDestroyed)
+                                            slot.set(loaded.constantState?.newDrawable(a.resources) ?: loaded)
+                                    }
+                            }
+                            (slot as Drawable) to info.loadLabel(pm)
+                        }
                         a.pickList(
                             a.getString(R.string.app_shortcut),
-                            list.map { it.loadIcon(a.packageManager) to it.loadLabel(a.packageManager) },
+                            rows,
                             appIcon = true,
-                            summaries = list.map { it.activityInfo.applicationInfo.loadLabel(a.packageManager) },
+                            summaries = list.map { it.activityInfo.applicationInfo.loadLabel(pm) },
                         ) { i ->
                             a.widgetFlow.createShortcut(list[i].activityInfo)
                         }
@@ -1010,24 +1088,40 @@ class HomeMenus(private val a: MainActivity) {
                             // (Settings'
                             // homepage ones) can't inflate without loading its code into ours, which we won't; they get
                             // a blank slot.
-                            val res = runCatching { a.packageManager.getResourcesForApplication(app.pkg) }.getOrNull()
-                            val icons = named.map { (a, _) ->
-                                if (a.icon == 0 || a.icon == a.applicationInfo.icon || res == null) null
-                                else
-                                    runCatching {
-                                        res.getDrawable(
-                                            a.icon,
-                                            res.newTheme().apply {
-                                                applyStyle(a.applicationInfo.theme, true)
-                                                applyStyle(a.themeResource, true)
-                                            },
-                                        )
-                                    }
-                                        .getOrNull()
+                            val pm = a.packageManager
+                            val res = runCatching { pm.getResourcesForApplication(app.pkg) }.getOrNull()
+                            val hasOwn = named.map { (act, _) ->
+                                act.icon != 0 && act.icon != act.applicationInfo.icon && res != null
                             }
                             // An empty slot keeps the names lined up; no slot at all when no row has an icon.
-                            val anyIcon = icons.any { it != null }
-                            val rows = named.mapIndexed { i, (_, name) ->
+                            val anyIcon = hasOwn.any { it }
+                            val icons = named.mapIndexed { i, (act, _) ->
+                                if (!hasOwn[i] || res == null) null
+                                else {
+                                    val slot = AsyncIconDrawable()
+                                    menuIconLoader.execute {
+                                        val loaded = runCatching {
+                                            res.getDrawable(
+                                                act.icon,
+                                                res.newTheme().apply {
+                                                    applyStyle(act.applicationInfo.theme, true)
+                                                    applyStyle(act.themeResource, true)
+                                                },
+                                            )
+                                        }
+                                            .getOrNull()
+                                        if (loaded != null)
+                                            a.runOnUiThread {
+                                                if (!a.isDestroyed)
+                                                    slot.set(
+                                                        loaded.constantState?.newDrawable(a.resources) ?: loaded,
+                                                    )
+                                            }
+                                    }
+                                    slot as Drawable
+                                }
+                            }
+                            val rows: List<Pair<Drawable?, CharSequence>> = named.mapIndexed { i, (_, name) ->
                                 (icons[i] ?: if (anyIcon) android.graphics.drawable.ColorDrawable(0) else null) to name
                             }
                             a.pickList(

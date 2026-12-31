@@ -61,6 +61,7 @@ import dev.vulcanlauncher.home.REQ_SAVE_APK
 import dev.vulcanlauncher.home.REQ_SHORTCUT
 import dev.vulcanlauncher.home.REQ_VOICE
 import dev.vulcanlauncher.home.WidgetFlow
+import dev.vulcanlauncher.home.WidgetFrame
 import dev.vulcanlauncher.home.WidgetHostView
 import dev.vulcanlauncher.home.Workspace
 import dev.vulcanlauncher.home.answerClose
@@ -740,26 +741,34 @@ class MainActivity : VulcanActivity() {
             }
         }
 
+    /** Uptime of the last accepted external OEM theme broadcast, to rate-limit bursts/spoofed floods. */
+    private var lastThemeBroadcast = 0L
+
     private val themeReceiver =
         object : android.content.BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
                 if (isDestroyed) return
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now - lastThemeBroadcast < 2000L) return
                 val action = i.action
-                if (action == ACTION_SAMSUNG_THEME_APPLY) {
-                    forceIconRefresh = true
-                    stale = true
-                    if (resumed) {
-                        mainHandler.removeCallbacks(rebuildStale)
-                        mainHandler.post(rebuildStale)
+                val samsung = android.os.Build.MANUFACTURER.equals("samsung", ignoreCase = true)
+                when {
+                    action == ACTION_SAMSUNG_THEME_APPLY -> {
+                        if (!samsung) return
+                        forceIconRefresh = true
+                        stale = true
                     }
-                } else if (isOpaqueOemThemeBroadcast(action, android.os.Build.MANUFACTURER)) {
-                    repo.clearDiskIcons()
-                    forceIconRefresh = true
-                    stale = true
-                    if (resumed) {
-                        mainHandler.removeCallbacks(rebuildStale)
-                        mainHandler.post(rebuildStale)
+                    isOpaqueOemThemeBroadcast(action, android.os.Build.MANUFACTURER) -> {
+                        repo.clearDiskIcons()
+                        forceIconRefresh = true
+                        stale = true
                     }
+                    else -> return
+                }
+                lastThemeBroadcast = now
+                if (resumed) {
+                    mainHandler.removeCallbacks(rebuildStale)
+                    mainHandler.post(rebuildStale)
                 }
             }
         }
@@ -1311,8 +1320,12 @@ class MainActivity : VulcanActivity() {
         padY: Int = dockPaddingOf(looks.str("dockPadding")).second,
     ): Int {
         val m = resources.displayMetrics
+        val density = m.density.coerceAtLeast(1f)
+        val floatMargin = if (floatingDock) 14f else 0f
         val avail =
-            (if (landscape) m.heightPixels / m.density - 2 * padY else m.widthPixels / m.density - 2 * padX)
+            (if (landscape)
+                    m.heightPixels / density - (insets.top + insets.bottom) / density - 2 * padY - 2 * floatMargin
+                else m.widthPixels / density - (insets.left + insets.right) / density - 2 * padX - 2 * floatMargin)
                 .coerceAtLeast(cols * 24f)
         val cell = avail / cols
         return minOf(size, (cell * 10 / 11).toInt())
@@ -1392,7 +1405,34 @@ class MainActivity : VulcanActivity() {
      * other, and come back when the dock is toggled off. Widgets stay, they're what the space behind is for. Layout
      * positions, not screen ones, so a shrunk page in the overview doesn't change the answer.
      */
-    fun coverDock() = chrome.updateDockCover()
+    fun coverDock() {
+        if (!viewsReady) return
+        val overlay = looks.on("dockOverlay")
+        val visible = dockBox.visibility == View.VISIBLE
+        val laidOut = dockBox.isLaidOut && dock.isLaidOut && workspace.isLaidOut
+        val dockTop =
+            when {
+                !overlay || landscape || !visible -> Int.MAX_VALUE
+                !laidOut -> return
+                else -> {
+                    var top = dockBox.top + dock.top
+                    val search = looks.str("searchBar")
+                    // A search bar above the dock sits inside dockBox; cover it as part of the dock too.
+                    if (search == "dockAbove" || search == "dockBelow") top = minOf(top, dockBox.top)
+                    top
+                }
+            }
+        for (cell in pages) for (i in 0 until cell.childCount) {
+            val child = cell.getChildAt(i)
+            if (child is WidgetFrame || viewItems[child]?.let { it.isWidget || it.isWidgetSlot } == true) continue
+            if (dockTop == Int.MAX_VALUE || (cell.isLaidOut && child.isLaidOut)) {
+                val want =
+                    if (workspace.top + cell.top + child.top + child.height / 2 > dockTop) View.INVISIBLE
+                    else View.VISIBLE
+                if (child.visibility != want) child.visibility = want
+            }
+        }
+    }
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
         // Before lastDown moves: a new DOWN must drop a pending drag measured from the old one.
@@ -2128,7 +2168,9 @@ class MainActivity : VulcanActivity() {
                     redraw ||
                         affectedWidgets.isNotEmpty() ||
                         (items + items.flatMap { it.children }).any {
-                            it.pkg in allPkgs || customIconTarget(it.icon) in iconPkgs
+                            it.pkg in allPkgs ||
+                                customIconTarget(it.icon) in iconPkgs ||
+                                customIconTarget(it.nightIcon) in iconPkgs
                         }
                 if (homeAffected) cutTouch()
                 if (allPkgs.isNotEmpty()) {
@@ -2221,7 +2263,9 @@ class MainActivity : VulcanActivity() {
     // ---- Home screen ----
 
     fun style(surface: String): IconStyle {
-        val size = looks.iconDp(if (surface == "") "iconSize" else "${surface}IconSize")
+        val size =
+            if (surface == "dock") dockIconDp()
+            else looks.iconDp(if (surface == "") "iconSize" else "${surface}IconSize")
         val labels = looks.str(if (surface == "") "labels" else "${surface}Labels") != "off"
         return IconStyle(
             (size * dp).toInt(),
@@ -2576,6 +2620,7 @@ class MainActivity : VulcanActivity() {
     fun syncBar() {
         val hasFlag = window.attributes.flags and WindowManager.LayoutParams.FLAG_FULLSCREEN != 0
         if (hasFlag != barHidden) applyBar()
+        coverDock()
     }
 
     @Volatile private var wallpaperPages = -1
@@ -2682,10 +2727,35 @@ class MainActivity : VulcanActivity() {
                     ?.data
                     ?.takeIf { ok }
                     ?.let { uri ->
-                        runCatching {
-                            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        if (callback == null) {
+                            runCatching {
+                                contentResolver.releasePersistableUriPermission(
+                                    uri,
+                                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                                )
+                            }
+                            restarted()
+                        } else {
+                            val local = importPickedIcon(this, uri)
+                            if (local != null) {
+                                runCatching {
+                                    contentResolver.releasePersistableUriPermission(
+                                        uri,
+                                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                                    )
+                                }
+                                callback(local)
+                            } else {
+                                // Fallback when the copy fails: keep the original URI readable across restarts.
+                                runCatching {
+                                    contentResolver.takePersistableUriPermission(
+                                        uri,
+                                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                                    )
+                                }
+                                callback(uri)
+                            }
                         }
-                        callback?.invoke(uri) ?: restarted()
                     }
             }
         // REQ_RECONFIG and REQ_HOME: the answer changes nothing here; the widget redraws itself, onResume checks home.
@@ -2727,6 +2797,80 @@ class MainActivity : VulcanActivity() {
         if (added) reloadItems()
     }
 }
+
+/**
+ * Copies a gallery-picked icon image into app-private storage as an EXIF-rotated PNG bounded to 512 px, so custom icons
+ * survive reboot, reinstalls and backup restore instead of depending on a volatile `content://` URI or persisted grant.
+ */
+private fun importPickedIcon(context: Context, uri: Uri): Uri? = runCatching {
+    val cr = context.contentResolver
+    val orientation = runCatching {
+        cr.openInputStream(uri)?.use {
+            android.media
+                .ExifInterface(it)
+                .getAttributeInt(
+                    android.media.ExifInterface.TAG_ORIENTATION,
+                    android.media.ExifInterface.ORIENTATION_NORMAL,
+                )
+        } ?: android.media.ExifInterface.ORIENTATION_NORMAL
+    }
+        .getOrDefault(android.media.ExifInterface.ORIENTATION_NORMAL)
+    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    cr.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+    val side = maxOf(bounds.outWidth, bounds.outHeight)
+    if (side <= 0) return@runCatching null
+    val opts =
+        android.graphics.BitmapFactory.Options().apply {
+            inSampleSize = dev.vulcanlauncher.icons.sampleSize(side, 512)
+            inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
+        }
+    val decoded =
+        cr.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }
+            ?: return@runCatching null
+    val matrix = android.graphics.Matrix()
+    when (orientation) {
+        android.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
+        android.media.ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
+        android.media.ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.setScale(1f, -1f)
+        android.media.ExifInterface.ORIENTATION_TRANSPOSE -> {
+            matrix.setRotate(90f)
+            matrix.postScale(-1f, 1f)
+        }
+        android.media.ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
+        android.media.ExifInterface.ORIENTATION_TRANSVERSE -> {
+            matrix.setRotate(270f)
+            matrix.postScale(-1f, 1f)
+        }
+        android.media.ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(270f)
+    }
+    val oriented =
+        if (matrix.isIdentity) decoded
+        else android.graphics.Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
+    val maxSide = maxOf(oriented.width, oriented.height)
+    val scaled =
+        if (maxSide > 512) {
+            val ratio = 512f / maxSide
+            android.graphics.Bitmap.createScaledBitmap(
+                oriented,
+                (oriented.width * ratio).toInt().coerceAtLeast(1),
+                (oriented.height * ratio).toInt().coerceAtLeast(1),
+                true,
+            )
+        } else oriented
+    val dir = java.io.File(context.filesDir, "custom-icons").apply { mkdirs() }
+    val tmp = java.io.File.createTempFile("icon-", ".png", dir)
+    try {
+        java.io.FileOutputStream(tmp).use { scaled.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(tmp.readBytes())
+        val name = digest.joinToString("") { String.format(java.util.Locale.US, "%02x", it) } + ".png"
+        val out = java.io.File(dir, name)
+        if (!out.exists() && !tmp.renameTo(out)) tmp.copyTo(out, overwrite = true)
+        Uri.fromFile(out)
+    } finally {
+        if (tmp.exists()) tmp.delete()
+    }
+}
+    .getOrNull()
 
 /**
  * A readable name from an activity's class: "a.b.FaceEnrollConfirmationActivity" → "Face enroll confirmation"; acronyms

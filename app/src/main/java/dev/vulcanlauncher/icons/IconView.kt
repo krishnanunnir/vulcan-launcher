@@ -59,6 +59,7 @@ class BadgeStyle(
 fun mainColor(pixels: IntArray): Int {
     val hues = Array(12) { LongArray(4) } // per 30° of hue: count, red, green, blue
     val all = LongArray(4)
+    var colorful = 0L
     for (p in pixels) {
         if (p ushr 24 < 128) continue
         val r = p shr 16 and 0xFF
@@ -70,6 +71,7 @@ fun mainColor(pixels: IntArray): Int {
         if (max >= 50 && d >= max / 4f) {
             val h = if (max == r) (g - b) / d else if (max == g) 2 + (b - r) / d else 4 + (r - g) / d
             sums += hues[((h * 2 + 12) % 12).toInt().coerceIn(0, 11)]
+            colorful++
         }
         for (s in sums) {
             s[0]++
@@ -79,7 +81,7 @@ fun mainColor(pixels: IntArray): Int {
         }
     }
     if (all[0] == 0L) return 0xFF9E9E9E.toInt()
-    val best = hues.maxBy { it[0] }.takeIf { it[0] * 5 >= all[0] } ?: all
+    val best = hues.maxBy { it[0] }.takeIf { colorful > 0 && colorful * 5 >= all[0] } ?: all
     return (0xFF shl 24) or
         ((best[1] / best[0]).toInt() shl 16) or
         ((best[2] / best[0]).toInt() shl 8) or
@@ -157,10 +159,7 @@ fun accessibleActions(
                         move()
                         true
                     }
-                    action in moveDirs -> {
-                        moveDirs.getValue(action).invoke()
-                        true
-                    }
+                    action in moveDirs -> moveDirs.getValue(action).invoke()
                     else -> super.performAccessibilityAction(host, action, args)
                 }
         }
@@ -208,10 +207,9 @@ class ShapePlaceholderDrawable(private val shape: String, color: Int) : Drawable
 }
 
 /** The desaturated, faded look a paused space's (#73) or a suspended app's (#205) icon draws with. */
-internal val iconGreyFilter: android.graphics.ColorFilter by
-    lazy(LazyThreadSafetyMode.NONE) {
-        android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) })
-    }
+internal val iconGreyFilter: android.graphics.ColorFilter by lazy {
+    android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) })
+}
 
 /** How faded a greyed icon draws. */
 internal const val ICON_GREY_ALPHA = 140
@@ -300,6 +298,11 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
     private val badgeRect = android.graphics.Rect()
     private var badgePath: android.graphics.Path? = null // rebuilt only when the badge moves or resizes
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val greyedPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            colorFilter = iconGreyFilter
+            alpha = ICON_GREY_ALPHA
+        }
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { color = 0x66000000 }
     private val shadowDst = android.graphics.RectF()
     /**
@@ -435,19 +438,23 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
     }
 
     /**
-     * Draws [d] desaturated and faded, as the greyed icon under it draws, then puts its own colour and alpha back: a
-     * profile badge is shared by every icon of its profile.
+     * Draws [d] desaturated and faded, as the greyed icon under it draws. Uses a layer so the profile badge drawable,
+     * which is shared by every icon of its profile, is never mutated.
      */
     private fun drawGreyed(canvas: Canvas, d: Drawable) {
-        val filter = d.colorFilter
-        val alpha = d.alpha
-        d.colorFilter = iconGreyFilter
-        d.alpha = ICON_GREY_ALPHA
+        val b = d.bounds
+        val layer =
+            canvas.saveLayer(
+                b.left.toFloat(),
+                b.top.toFloat(),
+                b.right.toFloat(),
+                b.bottom.toFloat(),
+                greyedPaint,
+            )
         try {
             d.draw(canvas)
         } finally {
-            d.colorFilter = filter
-            d.alpha = alpha
+            canvas.restoreToCount(layer)
         }
     }
 
@@ -546,21 +553,34 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
     /** [icon] as 16×16 pixels, or null if a `HARDWARE` bitmap copy fails. */
     private fun pixels16(): IntArray? {
         val bmp = (icon as? android.graphics.drawable.BitmapDrawable)?.bitmap
-        if (bmp != null && !bmp.isRecycled) return bitmapPixels16(bmp)
+        if (bmp != null && !bmp.isRecycled) return runCatching { bitmapPixels16(bmp) }.getOrNull()
         val old = android.graphics.Rect(icon.bounds)
-        // A software canvas refuses icons held by the GPU only (HARDWARE_ICONS), a folder's too: drawn as a window is.
-        val shot =
-            snapshot(16, 16) {
-                icon.setBounds(0, 0, 16, 16)
-                icon.draw(it)
+        return try {
+            runCatching {
+                // A software canvas refuses icons held by the GPU only (HARDWARE_ICONS), a folder's too: drawn as
+                // a window is.
+                val shot =
+                    snapshot(16, 16) {
+                        icon.setBounds(0, 0, 16, 16)
+                        icon.draw(it)
+                    }
+                val sw =
+                    if (shot.config != Bitmap.Config.HARDWARE) shot
+                    else {
+                        val copy = runCatching { shot.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
+                        shot.recycle()
+                        copy ?: return@runCatching null
+                    }
+                try {
+                    IntArray(16 * 16).also { sw.getPixels(it, 0, 16, 0, 0, 16, 16) }
+                } finally {
+                    sw.recycle()
+                }
             }
-        icon.bounds = old
-        val sw =
-            if (shot.config != Bitmap.Config.HARDWARE) shot
-            else shot.copy(Bitmap.Config.ARGB_8888, false).also { shot.recycle() } ?: return null
-        val px = IntArray(16 * 16).also { sw.getPixels(it, 0, 16, 0, 0, 16, 16) }
-        sw.recycle()
-        return px
+                .getOrNull()
+        } finally {
+            icon.bounds = old
+        }
     }
 
     companion object {
@@ -575,13 +595,20 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
 
         private fun bitmapPixels16(src: Bitmap): IntArray? {
             val sw =
-                if (src.config == Bitmap.Config.HARDWARE) src.copy(Bitmap.Config.ARGB_8888, false) ?: return null
+                if (src.config == Bitmap.Config.HARDWARE)
+                    runCatching { src.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull() ?: return null
                 else src
-            val small = Bitmap.createScaledBitmap(sw, 16, 16, true)
-            val px = IntArray(16 * 16).also { small.getPixels(it, 0, 16, 0, 0, 16, 16) }
-            if (small !== sw) small.recycle()
-            if (sw !== src) sw.recycle()
-            return px
+            var small: Bitmap? = null
+            try {
+                return runCatching {
+                    small = Bitmap.createScaledBitmap(sw, 16, 16, true)
+                    IntArray(16 * 16).also { small!!.getPixels(it, 0, 16, 0, 0, 16, 16) }
+                }
+                    .getOrNull()
+            } finally {
+                if (small != null && small !== sw) small.recycle()
+                if (sw !== src) sw.recycle()
+            }
         }
 
         private fun finishColor(d: Drawable, color: Int) {
@@ -928,21 +955,26 @@ fun profileBadgeOnLeft(rtl: Boolean, hasBadge: Boolean, badgePos: String): Boole
     if (rtl) !(hasBadge && badgePos == "bottomLeft") else (hasBadge && badgePos == "bottomRight")
 
 /**
- * Each profile's badge by `(serial, densityDpi, uiModeNight)`, shared by every icon in it (UI thread). Cleared on
- * memory pressure ([clearProfileCaches]).
+ * Each profile's badge by `(serial, densityDpi, uiModeNight)`, shared by every icon in it. Cleared on memory pressure
+ * ([clearProfileCaches]).
  */
-private val profileBadges = HashMap<Triple<Long, Int, Int>, Drawable?>()
+private val profileBadges = HashMap<Triple<Long, Int, Int>, Drawable>()
 
 /**
- * Each profile's TalkBack label template `(prefix, suffix)` by `(serial, localeTag)` (UI thread), so [IconView.bind]
- * never runs UserManager / PackageManager Binder IPCs while scrolling the drawer.
+ * Each profile's TalkBack label template `(prefix, suffix)` by `(serial, systemLocaleTag)`, so [IconView.bind] never
+ * runs UserManager / PackageManager Binder IPCs while scrolling the drawer.
  */
 private val profileLabelTemplates = HashMap<Pair<Long, String>, Pair<String, String>?>()
 
-/** Releases cached profile badges and TalkBack label templates under memory pressure. UI thread only. */
+/** Guards [profileBadges] and [profileLabelTemplates]: widget picker workers read them off the UI thread (#243). */
+private val profileCacheLock = Any()
+
+/** Releases cached profile badges and TalkBack label templates under memory pressure. */
 fun clearProfileCaches() {
-    profileBadges.clear()
-    profileLabelTemplates.clear()
+    synchronized(profileCacheLock) {
+        profileBadges.clear()
+        profileLabelTemplates.clear()
+    }
 }
 
 /**
@@ -1103,49 +1135,76 @@ internal fun normalizeProfileBadge(
     }
 }
 
+/** A fresh copy of [d] so a caller can mutate it without touching the shared profile cache entry. */
+private fun copyProfileDrawable(d: Drawable, res: android.content.res.Resources): Drawable =
+    d.constantState?.newDrawable(res)?.mutate() ?: d
+
 /** The badge of the profile [badgeKey] names ([badgeKeyProfile]), null for the user's own. */
 private fun profileBadge(context: Context, badgeKey: String): Drawable? {
     val serial = badgeKeyProfile(badgeKey) ?: return null
     // The work profile's briefcase badge can be turned off (#338); every surface that draws one asks here.
     if (serial in hiddenProfileBadgeSerials) return null
-    val night = context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
-    val key = Triple(serial, context.resources.displayMetrics.densityDpi, night)
-    if (key !in profileBadges)
-        profileBadges[key] =
-            context.getSystemService(android.os.UserManager::class.java).getUserForSerialNumber(serial)?.let { user ->
-                // The badge alone: Android draws it into a blank square's bitmap, filling it.
-                val n = 128
-                val blank =
-                    android.graphics.drawable.BitmapDrawable(
-                        context.resources,
-                        Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888),
-                    )
-                val raw =
-                    context.packageManager.getUserBadgedDrawableForDensity(
-                        blank,
-                        user,
-                        android.graphics.Rect(0, 0, n, n),
-                        0,
-                    )
-                normalizeProfileBadge(context.resources, raw)
-            }
-    return profileBadges[key]
+    val res = context.resources
+    val night = res.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+    val key = Triple(serial, res.displayMetrics.densityDpi, night)
+    val cached = synchronized(profileCacheLock) { profileBadges[key] }
+    if (cached != null) {
+        return if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) cached
+        else copyProfileDrawable(cached, res)
+    }
+    val badge = runCatching {
+        val user =
+            context.getSystemService(android.os.UserManager::class.java)?.getUserForSerialNumber(serial)
+                ?: return@runCatching null
+        // The badge alone: Android draws it into a blank square's bitmap, filling it.
+        val n = 128
+        val blank =
+            android.graphics.drawable.BitmapDrawable(
+                res,
+                Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888),
+            )
+        val raw =
+            context.packageManager.getUserBadgedDrawableForDensity(
+                blank,
+                user,
+                android.graphics.Rect(0, 0, n, n),
+                0,
+            )
+        normalizeProfileBadge(res, raw)
+    }
+        .getOrNull()
+    if (badge != null) synchronized(profileCacheLock) { profileBadges[key] = badge }
+    return badge
 }
 
 /** TalkBack label badged for [badgeKey]'s profile (e.g. "Work Chrome"), or [label] for the user's own profile. */
 private fun profileLabel(context: Context, label: CharSequence, badgeKey: String): CharSequence {
     if (label.isEmpty()) return label
     val serial = badgeKeyProfile(badgeKey) ?: return label
-    val key = serial to context.resources.configuration.locales.toLanguageTags()
-    if (key !in profileLabelTemplates) {
-        profileLabelTemplates[key] =
-            context.getSystemService(android.os.UserManager::class.java).getUserForSerialNumber(serial)?.let { user ->
-                runCatching { context.packageManager.getUserBadgedLabel(PROFILE_LABEL_SENTINEL, user) }
-                    .getOrNull()
-                    ?.let(::parseProfileLabelTemplate)
-            }
+    // getBadgedLabel uses Resources.getSystem(), so it follows the system locale, not Vulcan's locale override.
+    val key = serial to java.util.Locale.getDefault().toLanguageTag()
+    var hit = false
+    var template: Pair<String, String>? = null
+    synchronized(profileCacheLock) {
+        if (key in profileLabelTemplates) {
+            hit = true
+            template = profileLabelTemplates[key]
+        }
     }
-    return formatProfileLabel(label, profileLabelTemplates[key])
+    if (!hit) {
+        val user = runCatching {
+            context.getSystemService(android.os.UserManager::class.java)?.getUserForSerialNumber(serial)
+        }
+            .getOrNull()
+        if (user != null) {
+            val result = runCatching { context.packageManager.getUserBadgedLabel(PROFILE_LABEL_SENTINEL, user) }
+            if (result.isSuccess) {
+                template = result.getOrNull()?.let(::parseProfileLabelTemplate)
+                synchronized(profileCacheLock) { profileLabelTemplates[key] = template }
+            }
+        }
+    }
+    return formatProfileLabel(label, template)
 }
 
 /**
@@ -1160,6 +1219,10 @@ fun withProfileBadge(context: Context, icon: Drawable, badgeKey: String): Drawab
     val base = ownIcon ?: icon
     val ownBadge = sharedBadge.constantState?.newDrawable(res)?.mutate()
     val badge = ownBadge ?: sharedBadge
+    if (ownBadge != null && isGreyedFace(icon)) {
+        ownBadge.colorFilter = iconGreyFilter
+        ownBadge.alpha = ICON_GREY_ALPHA
+    }
     val rtl = res.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
     return object : Drawable() {
         override fun draw(canvas: Canvas) {

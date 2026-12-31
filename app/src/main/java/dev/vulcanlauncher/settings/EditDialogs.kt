@@ -39,6 +39,28 @@ import org.json.JSONObject
 
 // Editing one item or app: its label, icon, swipe actions, night icon and badge, and the icon pickers.
 
+/** App icon code for [pkg]/[cls] in [user], carrying the profile serial only for a non-personal profile. */
+private fun ownIconCode(pkg: String, cls: String, user: Long) = "app:$pkg/$cls" + if (user == 0L) "" else "/$user"
+
+/** Removes day and night drawer icon overrides for [key], dropping the entry only when nothing is left. */
+private fun MainActivity.clearDrawerIcons(key: String, pkg: String): Boolean {
+    val changed =
+        synchronized(repo.customs) {
+            val c = repo.customs.optJSONObject(key) ?: return@synchronized false
+            if (c.optString("icon").isEmpty() && c.optString("night").isEmpty()) return@synchronized false
+            c.remove("icon")
+            c.remove("night")
+            if (c.length() == 0) repo.customs.remove(key)
+            store.putObj("custom", repo.customs)
+            true
+        }
+    if (changed) {
+        repo.loadApps(listOf(pkg))
+        drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
+    }
+    return changed
+}
+
 /** What the Edit sheet edits. A null field has no row there: the item doesn't take it. */
 data class ItemEdit(
     val label: String,
@@ -174,6 +196,16 @@ fun MainActivity.editDialog(
                     pickIcon(folder, getString(R.string.night_icon_same_option), appComponent, onNightPicked)
                 },
             )
+        if (edit.nightIcon != null && looks.nightMode() != NightMode.OFF) {
+            imageIcon(nightV)?.let { (uri, reshape) ->
+                rows.addView(
+                    checkRow(getString(R.string.reshape_icon), reshape) { on ->
+                        nightV = if (on) "uri:$uri" else "uriraw:$uri"
+                        fillRows()
+                    },
+                )
+            }
+        }
         if (edit.nicknames != null) {
             val summary =
                 listOfNotNull(
@@ -327,7 +359,7 @@ fun MainActivity.editItem(
         }
     // An app's Default is its own icon: without it, Default here fell back to an icon set from the drawer's Edit, so
     // that one could never be undone from the home screen (#92). Saved as no override, the drawer's icon cleared.
-    val own = if (item.isApp) "app:${item.pkg}/${item.cls}" else ""
+    val own = if (item.isApp) ownIconCode(item.pkg, item.cls, item.user) else ""
     editDialog(
         getString(if (item.folder) R.string.edit_folder else R.string.edit),
         ItemEdit(
@@ -351,22 +383,8 @@ fun MainActivity.editItem(
         item.pkg.takeIf { item.isApp },
         (item.pkg to item.cls).takeIf { item.isApp },
     ) { e ->
-        var clearedDrawerCustom = false
-        if (own.isNotEmpty() && e.icon == own)
-            synchronized(repo.customs) {
-                    repo.customs
-                        .optJSONObject(item.appKey)
-                        ?.takeIf { it.optString("icon").isNotEmpty() }
-                        ?.also {
-                            it.put("icon", "")
-                            store.putObj("custom", repo.customs)
-                        }
-                }
-                ?.let {
-                    clearedDrawerCustom = true
-                    repo.loadApps(listOf(item.pkg))
-                    drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
-                }
+        val clearedDrawerCustom =
+            if (own.isNotEmpty() && e.icon == own) clearDrawerIcons(item.appKey, item.pkg) else false
         e.badge?.let { setBadge(item.appKey, item.pkg, it) }
         val next =
             item.copy(
@@ -384,6 +402,8 @@ fun MainActivity.editItem(
 /** Drawer edits apply to the app everywhere it has no home-screen override. */
 fun MainActivity.editApp(app: App) {
     val c = repo.customs.optJSONObject(app.key)
+    val self = "app:${app.pkg}/${app.cls}"
+    val own = ownIconCode(app.pkg, app.cls, app.serial)
     val existingNick = store.nicknames().firstOrNull { it.kind == "app" && it.target == app.key }
     editDialog(
         getString(R.string.edit_app),
@@ -406,11 +426,14 @@ fun MainActivity.editApp(app: App) {
         pkg = app.pkg,
         appComponent = app.pkg to app.cls,
     ) { e ->
+        val resetIcon = e.icon.isEmpty() || e.icon == self || e.icon == own
         synchronized(repo.customs) {
-            val entry = repo.customs.optJSONObject(app.key) ?: JSONObject().also { repo.customs.put(app.key, it) }
-            entry.put("label", e.label).put("icon", e.icon)
+            val entry = repo.customs.optJSONObject(app.key) ?: JSONObject()
+            if (e.label.isEmpty()) entry.remove("label") else entry.put("label", e.label)
+            if (resetIcon) entry.remove("icon") else entry.put("icon", e.icon)
             if (e.nightIcon.isNullOrEmpty()) entry.remove("night") else entry.put("night", e.nightIcon)
             if (e.badge == false) entry.put("badge", false) else entry.remove("badge")
+            if (entry.length() == 0) repo.customs.remove(app.key) else repo.customs.put(app.key, entry)
             store.putObj("custom", repo.customs)
         }
         if (e.nicknames != null || e.trigger != null) {
@@ -440,25 +463,11 @@ fun MainActivity.pickItemIcon(
         }
     },
 ) {
-    val own = if (item.isApp) "app:${item.pkg}/${item.cls}" else ""
+    val own = if (item.isApp) ownIconCode(item.pkg, item.cls, item.user) else ""
     pickIcon(item.folder, appComponent = (item.pkg to item.cls).takeIf { item.isApp }) { chosen ->
         val resolved = chosen.ifEmpty { own }
-        var clearedDrawerCustom = false
-        if (own.isNotEmpty() && resolved == own)
-            synchronized(repo.customs) {
-                    repo.customs
-                        .optJSONObject(item.appKey)
-                        ?.takeIf { it.optString("icon").isNotEmpty() }
-                        ?.also {
-                            it.put("icon", "")
-                            store.putObj("custom", repo.customs)
-                        }
-                }
-                ?.let {
-                    clearedDrawerCustom = true
-                    repo.loadApps(listOf(item.pkg))
-                    drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
-                }
+        val clearedDrawerCustom =
+            if (own.isNotEmpty() && resolved == own) clearDrawerIcons(item.appKey, item.pkg) else false
         val next = item.copy(icon = if (resolved == own) "" else resolved)
         replace(next)
         if (clearedDrawerCustom && next == item) render()
@@ -467,11 +476,24 @@ fun MainActivity.pickItemIcon(
 
 /** Opens the icon picker directly for drawer [app] (e.g. holding the Edit tile in a popup menu, #272). */
 fun MainActivity.pickAppIcon(app: App) {
+    val self = "app:${app.pkg}/${app.cls}"
+    val own = ownIconCode(app.pkg, app.cls, app.serial)
     pickIcon(appComponent = app.pkg to app.cls) { chosen ->
+        val reset = chosen.isEmpty() || chosen == self || chosen == own
         synchronized(repo.customs) {
-            val entry = repo.customs.optJSONObject(app.key) ?: JSONObject().also { repo.customs.put(app.key, it) }
-            entry.put("icon", chosen)
-            store.putObj("custom", repo.customs)
+            val existing = repo.customs.optJSONObject(app.key)
+            if (reset) {
+                if (existing != null) {
+                    existing.remove("icon")
+                    existing.remove("night")
+                    if (existing.length() == 0) repo.customs.remove(app.key)
+                    store.putObj("custom", repo.customs)
+                }
+            } else {
+                val entry = existing ?: JSONObject().also { repo.customs.put(app.key, it) }
+                entry.put("icon", chosen)
+                store.putObj("custom", repo.customs)
+            }
         }
         repo.loadApps(listOf(app.pkg))
         drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }

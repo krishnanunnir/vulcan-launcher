@@ -981,7 +981,7 @@ private fun MainActivity.buildNow(): NowPanel {
                 // The row runs right to left in a right-to-left language: there, left is later in the list.
                 val left = if (resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) 1 else -1
                 if (at + left in pins.indices)
-                    add(entry("back", getString(R.string.move_left)) { pin(movedBy(pins, app.key, left)) })
+                    add(entry("left", getString(R.string.move_left)) { pin(movedBy(pins, app.key, left)) })
                 if (at - left in pins.indices)
                     add(entry("right", getString(R.string.move_right)) { pin(movedBy(pins, app.key, -left)) })
                 add(entry("pin", getString(R.string.now_unpin)) { pin(pins - app.key) })

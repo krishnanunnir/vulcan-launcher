@@ -114,6 +114,7 @@ class Symbol(private val name: String, private val color: Int, private val size:
                 poly(11f, 6f, 5f, 12f, 11f, 18f)
             }
             "right" -> poly(9f, 6f, 15f, 12f, 9f, 18f)
+            "left" -> poly(15f, 6f, 9f, 12f, 15f, 18f)
             "up" -> {
                 line(12f, 19f, 12f, 5f)
                 poly(6f, 11f, 12f, 5f, 18f, 11f)
@@ -466,7 +467,8 @@ class Symbol(private val name: String, private val color: Int, private val size:
             "filter" -> poly(4f, 5.5f, 20f, 5.5f, 14f, 12.5f, 14f, 19f, 10f, 17.5f, 10f, 12.5f, close = true)
             "history" -> {
                 arc(4.5f, 4.5f, 19.5f, 19.5f, -40f, 290f)
-                poly(4f, 6.5f, 4.5f, 11f, 9f, 10f)
+                // Arrowhead tip at the arc's end (9.43, 4.95), barbs behind it along the tangent.
+                poly(6.7f, 9.8f, 9.4f, 5f, 4.3f, 3f)
                 poly(12f, 8f, 12f, 12.5f, 15f, 14.5f)
             }
             "tag" -> {

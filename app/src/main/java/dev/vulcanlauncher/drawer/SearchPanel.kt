@@ -562,11 +562,12 @@ internal class SearchPanel(
     }
 
     private fun contactRow(c: RichHit.Contact): View {
+        val avatarSize = (40 * dp).roundToInt()
+        val hitSize = (48 * dp).roundToInt()
+        val btnInset = (5 * dp).roundToInt()
         val row =
             LinearLayout(a).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = (60 * dp).roundToInt()
+                orientation = LinearLayout.VERTICAL
                 setPaddingRelative(
                     (12 * dp).roundToInt(),
                     (8 * dp).roundToInt(),
@@ -575,78 +576,101 @@ internal class SearchPanel(
                 )
                 background = rowBackground()
 
-                // Avatar / initial well
-                val avatarSize = (40 * dp).roundToInt()
-                val avatar: View =
-                    if (c.photo != null) {
-                        ImageView(a).apply {
-                            setImageDrawable(c.photo)
-                            scaleType = ImageView.ScaleType.CENTER_CROP
-                            background = a.rounded(m3.well, 20 * dp)
-                            clipToOutline = true
-                        }
-                    } else {
-                        a.text(c.name.take(1).uppercase(), 16f, m3.onSurface, medium = true).apply {
-                            gravity = Gravity.CENTER
-                            background = a.well(20 * dp, m3.well, m3.dark)
-                        }
-                    }
-                avatar.setOnClickListener { c.onOpen() }
-                addView(
-                    avatar,
-                    LinearLayout.LayoutParams(avatarSize, avatarSize).apply { marginEnd = (12 * dp).roundToInt() },
-                )
-
-                // Name + phone subtitle
                 addView(
                     LinearLayout(a).apply {
-                        orientation = LinearLayout.VERTICAL
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        minimumHeight = (60 * dp).roundToInt()
+
+                        // Avatar / initial well
+                        val avatar: View =
+                            if (c.photo != null) {
+                                ImageView(a).apply {
+                                    setImageDrawable(c.photo)
+                                    scaleType = ImageView.ScaleType.CENTER_CROP
+                                    background = a.rounded(m3.well, 20 * dp)
+                                    clipToOutline = true
+                                }
+                            } else {
+                                a.text(c.name.take(1).uppercase(), 16f, m3.onSurface, medium = true).apply {
+                                    gravity = Gravity.CENTER
+                                    background = a.well(20 * dp, m3.well, m3.dark)
+                                }
+                            }
+                        avatar.setOnClickListener { c.onOpen() }
                         addView(
-                            a.text(c.name, 15f, m3.onSurface, medium = true).apply {
-                                setSingleLine()
-                                ellipsize = TextUtils.TruncateAt.END
+                            avatar,
+                            LinearLayout.LayoutParams(avatarSize, avatarSize).apply {
+                                marginEnd = (12 * dp).roundToInt()
                             },
                         )
-                        if (c.phone.isNotEmpty()) {
-                            val sub = if (c.allPhones.size > 1) "${c.phone} (+${c.allPhones.size - 1})" else c.phone
-                            addView(
-                                a.text(sub, 12.5f, m3.onSurfaceVariant).apply {
-                                    setSingleLine()
-                                    ellipsize = TextUtils.TruncateAt.END
-                                },
-                            )
-                        }
+
+                        // Name + phone subtitle
+                        addView(
+                            LinearLayout(a).apply {
+                                orientation = LinearLayout.VERTICAL
+                                addView(
+                                    a.text(c.name, 15f, m3.onSurface, medium = true).apply {
+                                        setSingleLine()
+                                        ellipsize = TextUtils.TruncateAt.END
+                                    },
+                                )
+                                if (c.phone.isNotEmpty()) {
+                                    val sub =
+                                        if (c.allPhones.size > 1) "${c.phone} (+${c.allPhones.size - 1})" else c.phone
+                                    addView(
+                                        a.text(sub, 12.5f, m3.onSurfaceVariant).apply {
+                                            setSingleLine()
+                                            ellipsize = TextUtils.TruncateAt.END
+                                        },
+                                    )
+                                }
+                            },
+                            LinearLayout.LayoutParams(0, -2, 1f),
+                        )
                     },
-                    LinearLayout.LayoutParams(0, -2, 1f),
+                    LinearLayout.LayoutParams(-1, -2),
                 )
 
-                // Inline quick action buttons (Call, SMS, WhatsApp, Telegram, Signal, Meet)
-                val hitSize = (48 * dp).roundToInt()
-                val btnInset = (5 * dp).roundToInt()
-                for (act in c.actions.take(4)) {
-                    val wellBg =
-                        android.graphics.drawable.InsetDrawable(
-                            a.pressable(a.well(19 * dp, m3.well, m3.dark), 19 * dp),
-                            btnInset,
-                        )
-                    val btn: View =
-                        if (act.symbol != null) {
-                            ImageView(a).apply {
-                                setImageDrawable(a.symbol(act.symbol, m3.onSurface, 18f))
-                                scaleType = ImageView.ScaleType.CENTER
-                                contentDescription = act.label
-                                background = wellBg
-                                setOnClickListener { act.run() }
-                            }
-                        } else {
-                            a.text(act.badge.orEmpty(), 11f, m3.onSurface, medium = true).apply {
-                                gravity = Gravity.CENTER
-                                contentDescription = act.label
-                                background = wellBg
-                                setOnClickListener { act.run() }
-                            }
-                        }
-                    addView(btn, LinearLayout.LayoutParams(hitSize, hitSize))
+                // Quick action buttons (Call, SMS, WhatsApp, Telegram, Signal, Meet): every action contactsRich found
+                // stays reachable, scrolling sideways when the row is too narrow to fit them all.
+                if (c.actions.isNotEmpty()) {
+                    addView(
+                        HorizontalScrollView(a).apply {
+                            isHorizontalScrollBarEnabled = false
+                            addView(
+                                LinearLayout(a).apply {
+                                    orientation = LinearLayout.HORIZONTAL
+                                    for (act in c.actions) {
+                                        val wellBg =
+                                            android.graphics.drawable.InsetDrawable(
+                                                a.pressable(a.well(19 * dp, m3.well, m3.dark), 19 * dp),
+                                                btnInset,
+                                            )
+                                        val btn: View =
+                                            if (act.symbol != null) {
+                                                ImageView(a).apply {
+                                                    setImageDrawable(a.symbol(act.symbol, m3.onSurface, 18f))
+                                                    scaleType = ImageView.ScaleType.CENTER
+                                                    contentDescription = act.label
+                                                    background = wellBg
+                                                    setOnClickListener { act.run() }
+                                                }
+                                            } else {
+                                                a.text(act.badge.orEmpty(), 11f, m3.onSurface, medium = true).apply {
+                                                    gravity = Gravity.CENTER
+                                                    contentDescription = act.label
+                                                    background = wellBg
+                                                    setOnClickListener { act.run() }
+                                                }
+                                            }
+                                        addView(btn, LinearLayout.LayoutParams(hitSize, hitSize))
+                                    }
+                                },
+                            )
+                        },
+                        LinearLayout.LayoutParams(-1, -2).apply { topMargin = (2 * dp).roundToInt() },
+                    )
                 }
 
                 setOnClickListener { c.onOpen() }

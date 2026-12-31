@@ -47,15 +47,20 @@ class ApplyIconPackActivity : Activity() {
             finish()
             return
         }
+        val packs = iconPacks(this)
+        val caller = callingPackage?.takeIf { p -> packs.any { it.first == p } }
         val requested =
-            PKG_EXTRAS.firstNotNullOfOrNull { k -> intent?.getStringExtra(k)?.trim()?.takeIf { it.isNotEmpty() } }
+            caller
+                ?: PKG_EXTRAS.firstNotNullOfOrNull { k ->
+                    intent?.getStringExtra(k)?.trim()?.takeIf { it.isNotEmpty() }
+                }
                 ?: callingPackage
                 ?: referrer?.host
         if (requested.isNullOrBlank()) {
             finish()
             return
         }
-        val match = iconPacks(this).firstOrNull { it.first == requested }
+        val match = packs.firstOrNull { it.first == requested }
         if (match == null) {
             Toast.makeText(applicationContext, getString(R.string.icon_pack_unreadable), Toast.LENGTH_SHORT).show()
             finish()
@@ -68,14 +73,33 @@ class ApplyIconPackActivity : Activity() {
                 .setMessage(getString(R.string.apply_icon_pack_confirm, label))
                 .setNegativeButton(R.string.cancel) { _, _ -> finish() }
                 .setPositiveButton(R.string.apply_style_apply) { _, _ ->
-                    Looks(this)["iconPack"] = pkg
-                    MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.stale = true
-                    Toast.makeText(applicationContext, getString(R.string.icon_pack_applied, label), Toast.LENGTH_SHORT)
-                        .show()
+                    val stillInstalled = iconPacks(this).any { it.first == pkg }
+                    if (stillInstalled) {
+                        Looks(this)["iconPack"] = pkg
+                        MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.stale = true
+                        Toast.makeText(
+                                applicationContext,
+                                getString(R.string.icon_pack_applied, label),
+                                Toast.LENGTH_SHORT,
+                            )
+                            .show()
+                    } else {
+                        Toast.makeText(applicationContext, getString(R.string.icon_pack_unreadable), Toast.LENGTH_SHORT)
+                            .show()
+                    }
                     finish()
                 }
                 .setOnCancelListener { finish() }
                 .show()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) {
+            dialog?.dismiss()
+            dialog = null
+            finish()
+        }
     }
 
     override fun onDestroy() {

@@ -299,45 +299,110 @@ private fun unescapeXml(s: String): String =
             }
         }
 
+/** Linear-time attribute parser for a tag's attribute text. */
+private fun prefAttrs(raw: String): Map<String, String> {
+    val out = HashMap<String, String>()
+    var i = 0
+    val n = raw.length
+    while (i < n) {
+        while (i < n && raw[i].isWhitespace()) i++
+        val nameStart = i
+        while (
+            i < n && (raw[i].isLetterOrDigit() || raw[i] == '_' || raw[i] == '-' || raw[i] == '.' || raw[i] == ':')
+        ) i++
+        if (i == nameStart) {
+            i++
+            continue
+        }
+        val key = raw.substring(nameStart, i)
+        while (i < n && raw[i].isWhitespace()) i++
+        if (i < n && raw[i] == '=') {
+            i++
+            while (i < n && raw[i].isWhitespace()) i++
+            if (i < n && (raw[i] == '"' || raw[i] == '\'')) {
+                val q = raw[i++]
+                val vStart = i
+                while (i < n && raw[i] != q) i++
+                if (i < n) {
+                    out[key] = unescapeXml(raw.substring(vStart, i))
+                    i++
+                } else {
+                    out[key] = unescapeXml(raw.substring(vStart))
+                    i = n
+                }
+            } else {
+                val vStart = i
+                while (i < n && !raw[i].isWhitespace()) i++
+                out[key] = unescapeXml(raw.substring(vStart, i))
+            }
+        }
+    }
+    return out
+}
+
 /** A SharedPreferences XML file's int, long, float, boolean and string values by name. */
 fun prefValues(xml: String): Map<String, String> {
     val out = LinkedHashMap<String, String>()
-    val attr = Regex("""(\w+)\s*=\s*"([^"]*)"""")
-    // Self-closing scalar tags (<int name="…" value="…" /> in either attribute order).
-    Regex("""<(?:int|long|float|boolean|string)\s+([^>]*?)\s*/>""").findAll(xml).forEach { m ->
-        val attrs = attr.findAll(m.groupValues[1]).associate { it.groupValues[1] to unescapeXml(it.groupValues[2]) }
-        val name = attrs["name"] ?: return@forEach
-        out[name] = attrs["value"] ?: ""
-    }
-    // <string name="…">…</string>, with CDATA or XML entities (not self-closing <string .../>).
-    // Linear scan avoids quadratic regex backtracking on crafted/unclosed <string> tags.
     var pos = 0
-    while (pos < xml.length) {
-        val start = xml.indexOf("<string", pos)
-        if (start < 0) break
-        val afterTag = start + 7
-        if (afterTag >= xml.length || !xml[afterTag].isWhitespace()) {
-            pos = afterTag
+    val n = xml.length
+    while (pos < n) {
+        val lt = xml.indexOf('<', pos)
+        if (lt < 0) break
+        var i = lt + 1
+        if (i >= n) break
+        if (xml.startsWith("!--", i)) {
+            val end = xml.indexOf("-->", i + 3)
+            if (end < 0) break
+            pos = end + 3
             continue
         }
-        val gt = xml.indexOf('>', afterTag)
-        if (gt < 0) break
-        if (xml[gt - 1] == '/') {
+        if (xml[i] == '/' || xml[i] == '?' || xml[i] == '!') {
+            val gt = xml.indexOf('>', i)
+            if (gt < 0) break
             pos = gt + 1
             continue
         }
-        val end = xml.indexOf("</string>", gt + 1)
-        if (end < 0) break
-        val attrs =
-            attr.findAll(xml.substring(afterTag, gt)).associate { it.groupValues[1] to unescapeXml(it.groupValues[2]) }
-        val name = attrs["name"]
-        if (name != null) {
-            val body = xml.substring(gt + 1, end)
-            out[name] =
-                if (body.startsWith("<![CDATA[") && body.endsWith("]]>")) body.substring(9, body.length - 3)
-                else unescapeXml(body)
+        val nameStart = i
+        while (
+            i < n && (xml[i].isLetterOrDigit() || xml[i] == '_' || xml[i] == '-' || xml[i] == '.' || xml[i] == ':')
+        ) i++
+        val tag = xml.substring(nameStart, i)
+        var quote = '\u0000'
+        var gt = -1
+        var j = i
+        while (j < n) {
+            val c = xml[j]
+            if (quote != '\u0000') {
+                if (c == quote) quote = '\u0000'
+            } else if (c == '"' || c == '\'') {
+                quote = c
+            } else if (c == '>') {
+                gt = j
+                break
+            }
+            j++
         }
-        pos = end + 9
+        if (gt < 0) break
+        val selfClosing = gt > lt && xml[gt - 1] == '/'
+        val interesting = tag == "string" || tag == "int" || tag == "long" || tag == "float" || tag == "boolean"
+        if (interesting) {
+            val attrs = prefAttrs(xml.substring(i, if (selfClosing) gt - 1 else gt))
+            val name = attrs["name"]
+            if (tag == "string" && !selfClosing) {
+                val end = xml.indexOf("</string>", gt + 1)
+                if (end < 0) break
+                if (name != null) {
+                    val body = xml.substring(gt + 1, end)
+                    out[name] =
+                        if (body.startsWith("<![CDATA[") && body.endsWith("]]>")) body.substring(9, body.length - 3)
+                        else unescapeXml(body)
+                }
+                pos = end + 9
+                continue
+            }
+            if (selfClosing && name != null) out[name] = attrs["value"] ?: ""
+        }
+        pos = gt + 1
     }
     return out
 }

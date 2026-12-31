@@ -24,9 +24,11 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.TextView
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.applyChoice
@@ -37,6 +39,7 @@ import dev.vulcanlauncher.icons.customCorners
 import dev.vulcanlauncher.icons.customShape
 import dev.vulcanlauncher.icons.iconPacks
 import dev.vulcanlauncher.icons.loadIconPack
+import dev.vulcanlauncher.icons.maskDrawsShape
 import dev.vulcanlauncher.icons.shapePath
 import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.Choice
@@ -64,6 +67,7 @@ import dev.vulcanlauncher.ui.tick
 import dev.vulcanlauncher.ui.well
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -97,6 +101,8 @@ private val PACK_LOADER =
         }
         .apply { allowCoreThreadTimeOut(true) }
 private val MAIN_HANDLER = Handler(Looper.getMainLooper())
+
+@Volatile private var iconPacksCache: List<Pair<String, String>>? = null
 
 private val SYSTEM_SWATCH_COLORS =
     intArrayOf(0xFF2F6CE5.toInt(), 0xFF4E8F3A.toInt(), 0xFFE8721C.toInt(), 0xFF7C5CE0.toInt())
@@ -242,7 +248,8 @@ private fun SettingsActivity.themedVariant(raw: Drawable): Drawable {
         val mono = raw.monochrome
         if (mono != null) {
             val (bg, fg) = systemThemePair()
-            val copy = mono.constantState?.newDrawable(resources)?.mutate() ?: mono.mutate()
+            // Never pass Vulcan's Resources to another app's monochrome drawable (#291).
+            val copy = runCatching { mono.constantState?.newDrawable()?.mutate() }.getOrNull() ?: mono.mutate()
             copy.setTint(fg)
             return AdaptiveIconDrawable(ColorDrawable(bg), copy)
         }
@@ -251,44 +258,46 @@ private fun SettingsActivity.themedVariant(raw: Drawable): Drawable {
 }
 
 private fun SettingsActivity.autogenPreview(pack: IconPack, raw: Drawable, pkg: String, sizePx: Int): Drawable {
-    if (pack.back.isEmpty()) return raw
+    fun pick(list: List<String>) = if (list.isEmpty()) null else pack.drawable(list[abs(pkg.hashCode() % list.size)])
+    val back = pick(pack.back)
+    val mask = pick(pack.masks)
+    val upon = pick(pack.upons)
+    if (back == null && mask == null && upon == null) return raw
     return try {
-        val back = pack.drawable(pack.back[Math.floorMod(pkg.hashCode(), pack.back.size)]) ?: return raw
         val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val inner = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         try {
             val c = Canvas(bmp)
-            back.setBounds(0, 0, sizePx, sizePx)
-            back.draw(c)
+            back?.let {
+                it.setBounds(0, 0, sizePx, sizePx)
+                it.draw(c)
+            }
             val ic = Canvas(inner)
-            val pad = ((1f - pack.scale) * sizePx / 2f).toInt().coerceIn(0, sizePx / 3)
+            val pad = ((1f - pack.scale.coerceIn(0.3f, 1f)) * sizePx / 2f).toInt()
             val copy = runCatching { raw.constantState?.newDrawable()?.mutate() }.getOrNull() ?: raw
             copy.setBounds(pad, pad, sizePx - pad, sizePx - pad)
             copy.draw(ic)
-            pack.mask
-                ?.let { pack.drawable(it) }
-                ?.let { mask ->
-                    val maskBmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-                    try {
-                        mask.setBounds(0, 0, sizePx, sizePx)
-                        mask.draw(Canvas(maskBmp))
-                        ic.drawBitmap(
-                            maskBmp,
-                            0f,
-                            0f,
-                            Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) },
-                        )
-                    } finally {
-                        maskBmp.recycle()
-                    }
+            mask?.let { m ->
+                val maskBmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+                try {
+                    m.setBounds(0, 0, sizePx, sizePx)
+                    m.draw(Canvas(maskBmp))
+                    val mode = if (maskDrawsShape(maskBmp)) PorterDuff.Mode.DST_IN else PorterDuff.Mode.DST_OUT
+                    ic.drawBitmap(
+                        maskBmp,
+                        0f,
+                        0f,
+                        Paint().apply { xfermode = PorterDuffXfermode(mode) },
+                    )
+                } finally {
+                    maskBmp.recycle()
                 }
+            }
             c.drawBitmap(inner, 0f, 0f, null)
-            pack.upon
-                ?.let { pack.drawable(it) }
-                ?.let { upon ->
-                    upon.setBounds(0, 0, sizePx, sizePx)
-                    upon.draw(c)
-                }
+            upon?.let {
+                it.setBounds(0, 0, sizePx, sizePx)
+                it.draw(c)
+            }
             android.graphics.drawable.BitmapDrawable(resources, bmp)
         } catch (_: Throwable) {
             bmp.recycle()
@@ -301,17 +310,23 @@ private fun SettingsActivity.autogenPreview(pack: IconPack, raw: Drawable, pkg: 
     }
 }
 
-private fun SettingsActivity.iconPackThumbDrawable(activePkg: String, themed: Boolean): Drawable {
-    val activeIcon =
-        if (activePkg.isNotEmpty()) runCatching { packageManager.getApplicationIcon(activePkg) }.getOrNull() else null
+private fun SettingsActivity.iconPackThumbDrawable(
+    activePkg: String,
+    themed: Boolean,
+    activeIcon: Drawable? = null,
+): Drawable {
+    val icon =
+        activeIcon
+            ?: if (activePkg.isNotEmpty()) runCatching { packageManager.getApplicationIcon(activePkg) }.getOrNull()
+            else null
     val (bgThemed, fgThemed) = systemThemePair()
     return canvasDrawable(44f, 32f) { canvas, w, h ->
-        if (activeIcon != null) {
+        if (icon != null) {
             val side = (minOf(w, h) * 0.82f).roundToInt()
             val l = ((w - side) / 2f).roundToInt()
             val t = ((h - side) / 2f).roundToInt()
-            activeIcon.setBounds(l, t, l + side, t + side)
-            activeIcon.draw(canvas)
+            icon.setBounds(l, t, l + side, t + side)
+            icon.draw(canvas)
             return@canvasDrawable
         }
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -334,31 +349,61 @@ private fun SettingsActivity.iconPackThumbDrawable(activePkg: String, themed: Bo
 }
 
 internal fun SettingsActivity.lookIconPackRow(): View {
-    val packs = iconPacks(this)
     val activePkg = looks.iconPack
     val themed = looks.on("themedIcons") && Build.VERSION.SDK_INT >= 33
     val autogen = looks.on("autogen")
-    val packLabel = packs.firstOrNull { it.first == activePkg }?.second
-    val summary =
+    fun summaryFor(packLabel: String?): String =
         when {
             activePkg.isNotEmpty() && packLabel != null ->
                 if (autogen) "$packLabel · ${getString(R.string.iconPack_autogen_short)}" else packLabel
             themed -> getString(R.string.iconPack_themed)
             else -> getString(R.string.iconPack_system)
         }
-    return thumbRow(
-        getString(R.string.set_iconPack),
-        summary,
-        iconPackThumbDrawable(activePkg, activePkg.isEmpty() && themed),
-    ) {
-        showPage(ICON_PACK_PAGE)
+    val cachedLabel = iconPacksCache?.firstOrNull { it.first == activePkg }?.second
+    // No PackageManager/Alloy I/O on the UI thread: draw the swatch first, then swap in the active pack icon.
+    val row =
+        thumbRow(
+            getString(R.string.set_iconPack),
+            summaryFor(cachedLabel),
+            iconPackThumbDrawable("", activePkg.isEmpty() && themed),
+        ) {
+            showPage(ICON_PACK_PAGE)
+        }
+    val summaryView = ((row as? LinearLayout)?.getChildAt(0) as? LinearLayout)?.getChildAt(1) as? TextView
+    val thumbView = ((row as? LinearLayout)?.getChildAt(1) as? FrameLayout)?.getChildAt(0) as? ImageView
+    val appCtx = applicationContext
+    val actRef = WeakReference(this)
+    PACK_LOADER.execute {
+        val packs = runCatching { iconPacks(appCtx) }.getOrDefault(emptyList())
+        iconPacksCache = packs
+        val label = packs.firstOrNull { it.first == activePkg }?.second
+        val activeIcon =
+            if (activePkg.isNotEmpty() && label != null)
+                runCatching { appCtx.packageManager.getApplicationIcon(activePkg) }.getOrNull()
+            else null
+        MAIN_HANDLER.post {
+            val ui = actRef.get() ?: return@post
+            if (ui.isDestroyed || !row.isAttachedToWindow) return@post
+            val summary =
+                when {
+                    activePkg.isNotEmpty() && label != null ->
+                        if (autogen) "$label · ${ui.getString(R.string.iconPack_autogen_short)}" else label
+                    themed -> ui.getString(R.string.iconPack_themed)
+                    else -> ui.getString(R.string.iconPack_system)
+                }
+            summaryView?.text = summary
+            if (label != null && activeIcon != null && thumbView != null) {
+                thumbView.setImageDrawable(ui.iconPackThumbDrawable(activePkg, false, activeIcon))
+            }
+        }
     }
+    return row
 }
 
 /** Dedicated Icon pack subpage pushed from Look & feel: spacious 5-icon preview cards + clean Pack options panel. */
 fun SettingsActivity.iconPackPage(list: LinearLayout) {
-    val installedPacks = iconPacks(this)
-    val packChoice = iconPackSettingChoice(installedPacks)
+    var installedPacks = iconPacksCache ?: emptyList()
+    var packChoice = iconPackSettingChoice(installedPacks)
     val themedChoice = choiceOf("themedIcons")!!
     val autogenChoice = choiceOf("autogen")!!
     val shape = looks.str("shape")
@@ -381,6 +426,7 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
     val builtinHolder = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     val packHolders = LinkedHashMap<String, FrameLayout>()
     val optionsHolder = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    val installedSection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
     fun radioIndicator(selected: Boolean): View =
         View(this).apply {
@@ -552,7 +598,10 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
             if (uncApp != null) {
                 val base = if (useThemed) themedVariant(uncApp.raw) else uncApp.raw
                 val rendered =
-                    if (useAutogen && loaded.back.isNotEmpty()) {
+                    if (
+                        useAutogen &&
+                            (loaded.back.isNotEmpty() || loaded.masks.isNotEmpty() || loaded.upons.isNotEmpty())
+                    ) {
                         autogenPreview(loaded, base, uncApp.app.pkg, iconPx)
                     } else base
                 flattenPreview(rendered, iconPx)
@@ -564,6 +613,8 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
     lateinit var refreshPackCard: (String, String) -> Unit
     lateinit var refreshOptions: () -> Unit
     lateinit var recomputePackPreviewsAsync: () -> Unit
+    lateinit var renderInstalled: () -> Unit
+    lateinit var refreshInstalledPacks: () -> Unit
 
     fun selectBuiltin(themed: Boolean) {
         val prevPkg = selectedPkg
@@ -582,7 +633,7 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
         refreshOptions()
     }
 
-    fun selectInstalledPack(pkg: String) {
+    fun applyInstalledPack(pkg: String) {
         val prevPkg = selectedPkg
         selectedPkg = pkg
         applyChoice(packChoice, pkg)
@@ -592,6 +643,20 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
         }
         installedPacks.firstOrNull { it.first == pkg }?.let { refreshPackCard(it.first, it.second) }
         refreshOptions()
+    }
+
+    fun selectInstalledPack(pkg: String) {
+        // Re-check off the UI thread before applying: the pack may have been uninstalled while the picker was open.
+        val actRef = WeakReference(this)
+        val appCtx = applicationContext
+        PACK_LOADER.execute {
+            val installed = runCatching { appCtx.packageManager.getApplicationInfo(pkg, 0) }.isSuccess
+            MAIN_HANDLER.post {
+                val ui = actRef.get() ?: return@post
+                if (ui.isDestroyed || !host.isAttachedToWindow) return@post
+                if (installed) applyInstalledPack(pkg) else refreshInstalledPacks()
+            }
+        }
     }
 
     refreshBuiltins = {
@@ -649,10 +714,38 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
         }
     }
 
+    renderInstalled = {
+        installedSection.removeAllViews()
+        packHolders.clear()
+        if (installedPacks.isEmpty()) {
+            installedSection.addView(
+                text(getString(R.string.iconPack_none_installed), 13.5f, m3.onSurfaceVariant).apply {
+                    background = if (m3.housing) well(16 * dp) else rounded(m3.well, 16 * dp, m3.outlineVariant, dp)
+                    val p = (14 * dp).roundToInt()
+                    setPadding(p, p, p, p)
+                },
+                LinearLayout.LayoutParams(-1, -2).apply { setMargins(hMargin, 0, hMargin, 0) },
+            )
+        } else {
+            installedPacks.forEachIndexed { idx, (pkg, label) ->
+                val slot = FrameLayout(this)
+                packHolders[pkg] = slot
+                installedSection.addView(
+                    slot,
+                    LinearLayout.LayoutParams(-1, -2).apply {
+                        setMargins(hMargin, if (idx == 0) 0 else cardGap, hMargin, 0)
+                    },
+                )
+                refreshPackCard(pkg, label)
+            }
+            installedSection.addView(optionsHolder, LinearLayout.LayoutParams(-1, -2))
+        }
+    }
+
     fun loadPackPreviewsAsync(gen: Int, curSamples: List<SampleApp>, useAutogen: Boolean, useThemed: Boolean) {
         val actRef = WeakReference(this)
         PACK_LOADER.execute {
-            for ((pkg, label) in installedPacks) {
+            for ((pkg, label) in installedPacks.toList()) {
                 if (loadGen.get() != gen) return@execute
                 val a = actRef.get() ?: return@execute
                 if (a.isDestroyed) return@execute
@@ -678,6 +771,32 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
     recomputePackPreviewsAsync = {
         val gen = loadGen.incrementAndGet()
         loadPackPreviewsAsync(gen, samples, autogenOn, themedOn)
+    }
+
+    refreshInstalledPacks = {
+        val actRef = WeakReference(this)
+        val appCtx = applicationContext
+        PACK_LOADER.execute {
+            val loaded = runCatching { iconPacks(appCtx) }.getOrDefault(emptyList())
+            iconPacksCache = loaded
+            MAIN_HANDLER.post {
+                val ui = actRef.get() ?: return@post
+                if (ui.isDestroyed || !host.isAttachedToWindow) return@post
+                if (loaded == installedPacks) return@post
+                val selectedGone = selectedPkg.isNotEmpty() && loaded.none { it.first == selectedPkg }
+                installedPacks = loaded
+                packChoice = iconPackSettingChoice(loaded)
+                if (selectedGone) {
+                    selectedPkg = ""
+                    ui.applyChoice(packChoice, "")
+                    refreshBuiltins()
+                }
+                previewCache.keys.retainAll(loaded.map { it.first }.toSet())
+                renderInstalled()
+                refreshOptions()
+                recomputePackPreviewsAsync()
+            }
+        }
     }
 
     refreshOptions = {
@@ -716,32 +835,26 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
     host.addView(sectionLabel(R.string.sec_icon_pack_builtin, first = true))
     host.addView(builtinHolder, LinearLayout.LayoutParams(-1, -2))
     host.addView(sectionLabel(R.string.sec_icon_pack_installed))
-    if (installedPacks.isEmpty()) {
-        host.addView(
-            text(getString(R.string.iconPack_none_installed), 13.5f, m3.onSurfaceVariant).apply {
-                background = if (m3.housing) well(16 * dp) else rounded(m3.well, 16 * dp, m3.outlineVariant, dp)
-                val p = (14 * dp).roundToInt()
-                setPadding(p, p, p, p)
-            },
-            LinearLayout.LayoutParams(-1, -2).apply { setMargins(hMargin, 0, hMargin, 0) },
-        )
-    } else {
-        installedPacks.forEachIndexed { idx, (pkg, label) ->
-            val slot = FrameLayout(this)
-            packHolders[pkg] = slot
-            host.addView(
-                slot,
-                LinearLayout.LayoutParams(-1, -2).apply {
-                    setMargins(hMargin, if (idx == 0) 0 else cardGap, hMargin, 0)
-                },
-            )
-            refreshPackCard(pkg, label)
-        }
-        host.addView(optionsHolder, LinearLayout.LayoutParams(-1, -2))
-    }
+    host.addView(installedSection, LinearLayout.LayoutParams(-1, -2))
 
     refreshBuiltins()
+    renderInstalled()
     refreshOptions()
+    refreshInstalledPacks()
+
+    val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
+        if (hasFocus) refreshInstalledPacks()
+    }
+    host.viewTreeObserver.addOnWindowFocusChangeListener(focusListener)
+    host.addOnAttachStateChangeListener(
+        object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {}
+
+            override fun onViewDetachedFromWindow(v: View) {
+                v.viewTreeObserver.removeOnWindowFocusChangeListener(focusListener)
+            }
+        },
+    )
 
     // Load sample icons and installed icon packs off the UI thread so the page opens with zero main-thread disk I/O.
     val initialGen = loadGen.incrementAndGet()
@@ -1215,7 +1328,8 @@ private fun SettingsActivity.customIconCount(): Int =
     withoutCustomIcons(home.items).second +
         synchronized(home.repo.customs) {
             home.repo.customs.keys().asSequence().count {
-                home.repo.customs.optJSONObject(it)?.optString("icon").orEmpty().isNotEmpty()
+                val c = home.repo.customs.optJSONObject(it)
+                c?.optString("icon").orEmpty().isNotEmpty() || c?.optString("night").orEmpty().isNotEmpty()
             }
         }
 
@@ -1227,12 +1341,14 @@ private fun SettingsActivity.resetCustomIcons() {
         synchronized(h.repo.customs) {
             val keys =
                 h.repo.customs.keys().asSequence().toList().filter {
-                    h.repo.customs.optJSONObject(it)?.optString("icon").orEmpty().isNotEmpty()
+                    val c = h.repo.customs.optJSONObject(it)
+                    c?.optString("icon").orEmpty().isNotEmpty() || c?.optString("night").orEmpty().isNotEmpty()
                 }
             keys.forEach { k ->
                 val c = h.repo.customs.getJSONObject(k)
                 c.remove("icon")
-                if (c.optString("label").isEmpty()) h.repo.customs.remove(k)
+                c.remove("night")
+                if (c.length() == 0) h.repo.customs.remove(k)
             }
             store.putObj("custom", h.repo.customs)
             keys.map { it.substringBefore('/') }.distinct()
@@ -1326,11 +1442,11 @@ private fun SettingsActivity.showCustomShapeSheet(current: String, onDone: (Stri
             sheetSlider(
                 getString(R.string.corner_size),
                 getString(R.string.percent, shown.second),
-                10,
-                shown.second / 5,
+                50,
+                shown.second.coerceIn(0, 50),
             ) { i, value ->
-                set { (style, _) -> style to i * 5 }
-                value.text = getString(R.string.percent, i * 5)
+                set { (style, _) -> style to i }
+                value.text = getString(R.string.percent, i)
             },
         )
         controls.addView(

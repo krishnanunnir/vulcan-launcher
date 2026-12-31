@@ -151,7 +151,8 @@ fun SettingsActivity.searchEnginesPage(list: LinearLayout) {
                     ?.let { getString(R.string.search_engine_aliases_label, it.joinToString(", ")) }
                     ?: getString(R.string.search_engine_no_aliases)
             val badgeBg = if (m3.dark) m3.well else m3.surfaceHigh
-            val badge = GlyphIcon(badgeBg, m3.onSurfaceVariant, text = ce.name.take(2).uppercase())
+            val badge =
+                GlyphIcon(badgeBg, m3.onSurfaceVariant, text = dev.vulcanlauncher.home.glyphInitials(ce.name, 2))
             listItem(badge, ce.name, "${urlLabel(ce.urlTemplate)} · $aliasStr") {
                 editCustomEngineSheet(config, ce)
             }

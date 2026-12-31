@@ -11,6 +11,8 @@ import android.widget.EditText
 import android.widget.GridView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import dev.vulcanlauncher.icons.ALLOY_PKG
+import dev.vulcanlauncher.icons.IconPack
 import dev.vulcanlauncher.icons.flatIcon
 import dev.vulcanlauncher.icons.loadIconPack
 import dev.vulcanlauncher.ui.iconButton
@@ -44,6 +46,7 @@ class IconGridActivity : VulcanActivity() {
     private var picked: ((String) -> Unit)? = null
     private var pickToken: Long = 0L
     private var userLeft = false
+    private var filterText = ""
 
     override fun onResume() {
         super.onResume()
@@ -60,6 +63,11 @@ class IconGridActivity : VulcanActivity() {
         if (userLeft && !isChangingConfigurations) finish()
     }
 
+    override fun onSaveInstanceState(outState: android.os.Bundle) {
+        outState.putString("filter", filterText)
+        super.onSaveInstanceState(outState)
+    }
+
     override fun onCreate(state: android.os.Bundle?) {
         super.onCreate(state)
         val h = MainActivity.running?.get()
@@ -71,23 +79,47 @@ class IconGridActivity : VulcanActivity() {
             finish()
             return
         }
-        val pack = loadIconPack(this, pkg) // parsed already by pickPackIcon
-        if (pack == null) {
-            finish()
-            return
-        }
         store = h.store
         looks = h.looks
         applyOrientation()
         recolor()
-        val all = pack.names
+        val savedFilter = state?.getString("filter") ?: filterText
+        val token = pickToken
+        root = android.widget.FrameLayout(this)
+        setContentView(root)
+        loader.execute {
+            val app = applicationContext
+            val pack = loadIconPack(app, pkg)
+            if (pack == null) {
+                runOnUiThread { if (!isDestroyed && !isFinishing) finish() }
+                return@execute
+            }
+            val all = runCatching {
+                pack.names
+            }
+                .getOrDefault(emptyList())
+                .filter { name ->
+                    if (pkg == ALLOY_PKG) true
+                    else
+                        pack.res.getIdentifier(name, "drawable", pack.pkg) != 0 ||
+                            pack.res.getIdentifier(name, "mipmap", pack.pkg) != 0
+                }
+            runOnUiThread {
+                if (isDestroyed || isFinishing || pickToken != token) return@runOnUiThread
+                buildGrid(pkg, pack, all, savedFilter)
+            }
+        }
+    }
+
+    private fun buildGrid(pkg: String, pack: IconPack, all: List<String>, savedFilter: String) {
         var shown = all
         val cell = (72 * dp).toInt()
         val pad = (10 * dp).toInt()
         // ponytail: ~150 icons kept (a few screens' worth, ~10 MB drawn at cell size); a pack's thousands are redrawn
         // as they scroll back in.
         val cache = android.util.LruCache<String, Drawable>(150)
-        val adapter =
+        var adapter: BaseAdapter? = null
+        val adapterImpl =
             object : BaseAdapter() {
                 override fun getCount() = shown.size
 
@@ -109,20 +141,34 @@ class IconGridActivity : VulcanActivity() {
                             setImageDrawable(cache.get(n))
                             if (cache.get(n) == null)
                                 loader.execute {
-                                    if (tag != n) return@execute // scrolled past before its turn
-                                    val d =
-                                        pack.drawable(n)?.let { flatIcon(this@IconGridActivity, it, cell - 2 * pad) }
-                                            ?: return@execute
+                                    if (isDestroyed || isFinishing || tag != n) return@execute
+                                    val d = runCatching {
+                                        pack.drawable(n)?.let {
+                                            flatIcon(applicationContext, it, cell - 2 * pad)
+                                        }
+                                    }
+                                        .getOrNull()
+                                    if (d == null) {
+                                        // A missing drawable is removed rather than left as a blank cell forever.
+                                        runOnUiThread {
+                                            if (!isDestroyed && !isFinishing && n in shown) {
+                                                shown = shown.filter { it != n }
+                                                adapter?.notifyDataSetChanged()
+                                            }
+                                        }
+                                        return@execute
+                                    }
                                     cache.put(n, d)
                                     post { if (tag == n) setImageDrawable(d) }
                                 }
                         }
             }
+        adapter = adapterImpl
         val grid =
             GridView(this).apply {
                 numColumns = GridView.AUTO_FIT
                 columnWidth = cell
-                this.adapter = adapter
+                this.adapter = adapterImpl
                 val pad = (12 * dp).toInt()
                 setPadding(pad, 0, pad, pad)
                 clipToPadding = false
@@ -142,8 +188,9 @@ class IconGridActivity : VulcanActivity() {
                 addTextChangedListener(
                     object : TextWatcher {
                         override fun afterTextChanged(s: Editable?) {
-                            shown = all.filter { it.contains(s.toString(), true) }
-                            adapter.notifyDataSetChanged()
+                            filterText = s?.toString().orEmpty()
+                            shown = all.filter { it.contains(filterText, true) }
+                            adapterImpl.notifyDataSetChanged()
                         }
 
                         override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -152,6 +199,10 @@ class IconGridActivity : VulcanActivity() {
                     },
                 )
             }
+        if (savedFilter.isNotEmpty()) {
+            filter.setText(savedFilter)
+            filter.setSelection(filter.text.length)
+        }
         val panel =
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL

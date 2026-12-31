@@ -727,12 +727,8 @@ fun SettingsActivity.homeIconsLabelsRow(): View {
                     exactSize = exactIconSize,
                 )
             val shown = page?.let { shownIconDp(style, it.width / looks.cols, it.height / looks.rows) } ?: 0
-            // Exact size: the icon shows at the configured dp, so there is no "capped" hint to show.
-            if (!exactIconSize) {
-                sizeHint.showFit(shown, iconSize) { getString(R.string.icon_size_fits, shown, looks.cols, looks.rows) }
-            } else {
-                sizeHint.visibility = View.GONE
-            }
+            // Exact size still clamps to the cell width, so show the hint when the chosen size gets capped.
+            sizeHint.showFit(shown, iconSize) { getString(R.string.icon_size_fits, shown, looks.cols, looks.rows) }
             // The icons as large as home shows them.
             val previewDp = if (shown > 0) minOf(shown, iconSize) else iconSize
             val iconPx = (previewDp * 0.85f * dp).roundToInt()

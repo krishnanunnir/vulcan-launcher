@@ -83,7 +83,7 @@ private fun Choice.shareable(value: String) =
     !value.startsWith("app:") &&
         !value.startsWith("shortcut:") &&
         !value.startsWith(LEGACY_INTENT) &&
-        !value.startsWith("url:") &&
+        (key == "searchEngine" || !value.startsWith("url:")) &&
         !value.startsWith(URI_ACTION) &&
         (!value.startsWith("#") || value.length == 7 || (takesAlpha && value.length == 9)) &&
         accepts(value)

@@ -410,6 +410,8 @@ internal fun underlineTab(color: Int, thickness: Int): android.graphics.drawable
 private const val APP_VIEW = "app"
 /** Tag on a drawer view that shows a pinned shortcut or link (#243), recycled independently of [APP_VIEW]. */
 private const val SHORTCUT_VIEW = "drawerShortcut"
+/** Tag on a drawer view that shows a folder, recycled independently of app and shortcut cells. */
+private const val FOLDER_VIEW = "drawerFolder"
 
 private val shortcutFaceLoader =
     java.util.concurrent.Executors.newSingleThreadExecutor { r ->
@@ -1954,9 +1956,6 @@ class Drawer(private val a: MainActivity) {
     internal fun closed(release: Boolean = true) {
         prefetchGen++
         flinging = false
-        // Nothing shows them, and each face holds its folder's preview icons: let them go with the drawer.
-        folderFaces.clear()
-        shortcutFaces.clear()
         found?.forget()
         lastAsyncHits = emptyList()
         lastAsyncPeople = emptyList()
@@ -2043,6 +2042,7 @@ class Drawer(private val a: MainActivity) {
             folderFaces.clear()
             shortcutFaces.clear()
             bound.clear()
+            folderBound.clear()
             shown = null
         }
         return released
@@ -3032,6 +3032,9 @@ class Drawer(private val a: MainActivity) {
      * they read moved ([baseInputs], with the model's version), so they aren't dropped here.
      */
     fun invalidate() {
+        // Icons or looks changed: cached folder/shortcut faces may show the old ones.
+        folderFaces.clear()
+        shortcutFaces.clear()
         if (visible) refresh()
         else {
             shown = null
@@ -3047,15 +3050,22 @@ class Drawer(private val a: MainActivity) {
         if (visible) drawBadges()
     }
 
-    private fun drawBadges() {
+    /** Walks every [IconView] currently shown in the drawer's live cells (pages, list, peek, frequent, private). */
+    private fun walkIcons(action: (IconView) -> Unit) {
         fun walk(v: View) {
-            if (v is IconView) a.badges.show(v.image, if (showBadges) v.badgeKey else "")
-            else if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+            if (v is IconView) action(v) else if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
         }
         // As showEntries: pages, or the list. Not isShown, which is false as the drawer opens, before its root shows.
-        if (style == DrawerStyle.PAGES && pager.visibility == View.VISIBLE) walk(pager) else grid.invalidateViews()
+        if (style == DrawerStyle.PAGES && pager.visibility == View.VISIBLE) walk(pager) else walk(grid)
+        if (peekTab != null && peek.adapter != null) walk(peek)
         walk(frequentRow)
         walk(privateSection)
+    }
+
+    private fun drawBadges() {
+        // Update the cells already on screen in place: GridView.invalidateViews() rebinds every visible cell and
+        // cancels their reveal animations on every badge notification.
+        walkIcons { v -> a.badges.show(v.image, if (showBadges) v.badgeKey else "") }
     }
 
     /** The tab keys in chip order, as [buildTabs] last laid them out; empty while the chips are hidden. */
@@ -3408,6 +3418,11 @@ class Drawer(private val a: MainActivity) {
     /** [recycled]: a view GridView no longer shows; an app's view is rebound instead of built again. */
     /** The app each recycled cell shows now, so a late icon lands only where it still belongs (read off-thread). */
     private val bound = java.util.Collections.synchronizedMap(java.util.WeakHashMap<IconView, App>())
+    /**
+     * The folder each recycled cell shows now (with its stamp), so a late preview lands only where it still belongs.
+     */
+    private val folderBound =
+        java.util.Collections.synchronizedMap(java.util.WeakHashMap<IconView, Pair<Group, String>>())
     private val placeholder =
         ShapePlaceholderDrawable(
             a.looks.str("shape"),
@@ -3475,7 +3490,7 @@ class Drawer(private val a: MainActivity) {
                 }
                 v
             }
-            is Entry.FolderE -> folderView(e.group, prefetch = deferLoad != null)
+            is Entry.FolderE -> folderView(e.group, recycled, prefetch = deferLoad != null)
             // A shortcut kept in the drawer (#243): cached and resolved off the UI thread so scrolling never blocks on
             // LauncherApps Binder IPC, recycling the IconView across cells.
             is Entry.ShortcutE -> {
@@ -3508,16 +3523,50 @@ class Drawer(private val a: MainActivity) {
                     val ref = java.lang.ref.WeakReference(v)
                     val item = e.item
                     val alive = a.lifetime.token()
-                    shortcutFaceLoader.execute {
-                        val face = runCatching { a.resolve(item)?.second }.getOrNull() ?: return@execute
-                        a.later {
-                            if (!alive() || a.isDrawerShortcutHidden(item) || (!persistAcrossTabs && viewGen != gen))
-                                return@later
-                            shortcutFaces[scKey] = face
-                            ref.get()
-                                ?.takeIf { it.tag == SHORTCUT_VIEW && it.getTag(R.id.tag_drawer_shortcut_key) == scKey }
-                                ?.image
-                                ?.revealIcon(face, animate = true)
+                    val flightKey = "$gen|$scKey"
+                    val first =
+                        synchronized(shortcutWaiters) {
+                            val waiters = shortcutWaiters[flightKey]
+                            if (waiters != null) {
+                                waiters += ref
+                                false
+                            } else {
+                                shortcutWaiters[flightKey] = mutableListOf(ref)
+                                true
+                            }
+                        }
+                    if (first) {
+                        shortcutFaceLoader.execute {
+                            val live = {
+                                synchronized(shortcutWaiters) { shortcutWaiters[flightKey] }
+                                    ?.any { w ->
+                                        w.get()?.let {
+                                            it.tag == SHORTCUT_VIEW && it.getTag(R.id.tag_drawer_shortcut_key) == scKey
+                                        } == true
+                                    } == true
+                            }
+                            // Skip Binder IPC when every waiting cell was recycled to another shortcut first.
+                            val face = runCatching { if (live()) a.resolve(item)?.second else null }.getOrNull()
+                            a.later {
+                                val waiters =
+                                    synchronized(shortcutWaiters) { shortcutWaiters.remove(flightKey) }.orEmpty()
+                                if (
+                                    face == null ||
+                                        !alive() ||
+                                        a.isDrawerShortcutHidden(item) ||
+                                        (!persistAcrossTabs && viewGen != gen)
+                                )
+                                    return@later
+                                shortcutFaces[scKey] = face
+                                for (w in waiters) {
+                                    w.get()
+                                        ?.takeIf {
+                                            it.tag == SHORTCUT_VIEW && it.getTag(R.id.tag_drawer_shortcut_key) == scKey
+                                        }
+                                        ?.image
+                                        ?.revealIcon(face, animate = true)
+                                }
+                            }
                         }
                     }
                 }
@@ -3537,7 +3586,12 @@ class Drawer(private val a: MainActivity) {
                 IconView(
                     a,
                     e.name,
-                    e.photo ?: GlyphIcon(m3.primaryContainer, m3.onPrimaryContainer, text = e.name.take(1).uppercase()),
+                    e.photo
+                        ?: GlyphIcon(
+                            m3.primaryContainer,
+                            m3.onPrimaryContainer,
+                            text = dev.vulcanlauncher.home.glyphInitials(e.name, 1),
+                        ),
                     iconStyle,
                     badgeStyle,
                     "",
@@ -3559,6 +3613,14 @@ class Drawer(private val a: MainActivity) {
     private val folderFaces = HashMap<String, Pair<String, Drawable>>()
     /** Resolved drawer shortcut icons by model version and shortcut key, avoiding Binder IPC in getView (#243). */
     private val shortcutFaces = HashMap<String, Drawable>()
+    /**
+     * Views waiting for a shortcut face already being resolved, keyed by `generation|shortcut key` so a rebind before
+     * the load starts coalesces onto it instead of queueing duplicate Binder work on the single loader.
+     */
+    private val shortcutWaiters =
+        java.util.Collections.synchronizedMap(
+            HashMap<String, MutableList<java.lang.ref.WeakReference<IconView>>>(),
+        )
 
     /** What a folder's face is drawn from: its previews, the folder look, and the model they were read at. */
     private fun folderStamp(apps: List<App>) =
@@ -3578,49 +3640,50 @@ class Drawer(private val a: MainActivity) {
             .joinToString("|")
 
     /** Bind only drawn slots, keeping every member for badges. Never open an APK or decode a bitmap during scroll. */
-    private fun folderView(group: Group, prefetch: Boolean): IconView {
+    private fun folderView(group: Group, recycled: View?, prefetch: Boolean): IconView {
         val apps = folderApps(group, cachedLists?.hidden)
         val keys = apps.map { a.repo.badgeKey(it.pkg, it.serial) }.distinct().joinToString("|")
         val stamp = folderStamp(apps)
         val icons = MutableList(minOf(previewLimit, apps.size)) { a.repo.cachedIcon(apps[it]) ?: placeholder }
         val done = icons.none { it === placeholder }
         val kept = folderFaces[group.name]?.takeIf { done && it.first == stamp }?.second
+        val face = kept ?: a.folderFace(icons, m3.surfaceHigh, if (m3.dark) m3.onSurfaceVariant else m3.surfaceHigh)
         val view =
-            IconView(
-                    a,
-                    group.name,
-                    kept
-                        ?: a.folderFace(
-                            icons,
-                            m3.surfaceHigh,
-                            if (m3.dark) m3.onSurfaceVariant else m3.surfaceHigh,
-                        ),
-                    iconStyle,
-                    badgeStyle,
-                    keys,
-                    showProfile = false,
-                )
-                .apply {
-                    contentDescription =
-                        if (group.name.isEmpty()) a.getString(R.string.folder)
-                        else a.getString(R.string.a11y_folder_item, group.name)
+            (recycled as? IconView)?.takeIf { it.tag == FOLDER_VIEW }?.apply { bind(group.name, face, keys) }
+                ?: IconView(a, group.name, face, iconStyle, badgeStyle, keys, showProfile = false).apply {
+                    tag = FOLDER_VIEW
+                    // Installed once at view creation; reads the folder currently bound so recycling allocates nothing.
+                    accessibleActions(
+                        this,
+                        { folderBound[this]?.first?.let { g -> a.homeMenus.showPopup(this, g) } },
+                    )
                 }
+        view.contentDescription =
+            if (group.name.isEmpty()) a.getString(R.string.folder)
+            else a.getString(R.string.a11y_folder_item, group.name)
+        folderBound[view] = group to stamp
         if (showBadges) a.badges.show(view.image, keys)
-        accessibleActions(view, { a.homeMenus.showPopup(view, group) })
         if (done) {
             folderFaces[group.name] = stamp to view.image.icon
             return view
         }
 
-        // Folder views are never rebound. A tab change or a released view cancels outstanding work.
+        // Recycled views rebind, so a load only lands while its view still shows this folder at this stamp.
         val gen = viewGen
-        val ref = java.lang.ref.WeakReference(view.image)
-        val needed = { viewGen == gen && ref.get() != null }
+        val ref = java.lang.ref.WeakReference(view)
+        val needed = {
+            viewGen == gen &&
+                ref.get()?.let { v ->
+                    folderBound[v]?.let { it.first.name == group.name && it.second == stamp } == true
+                } == true
+        }
         for (i in icons.indices) {
             if (icons[i] !== placeholder) continue
             val hit =
                 a.repo.iconLater(apps[i], stillNeeded = needed, prefetch = prefetch) { icon ->
-                    val image = ref.get() ?: return@iconLater
+                    val v = ref.get() ?: return@iconLater
+                    if (folderBound[v]?.let { it.first.name == group.name && it.second == stamp } != true)
+                        return@iconLater
                     icons[i] = icon
                     // Refresh the drawable identity with an immutable snapshot so its off-thread shadow/colour reads
                     // never race with UI-thread updates.
@@ -3631,9 +3694,9 @@ class Drawer(private val a: MainActivity) {
                                 m3.surfaceHigh,
                                 if (m3.dark) m3.onSurfaceVariant else m3.surfaceHigh,
                             )
-                        image.icon = face
+                        v.image.icon = face
                         folderFaces[group.name] = stamp to face
-                    } else image.invalidate()
+                    } else v.image.invalidate()
                 }
             if (hit != null) icons[i] = hit
         }
