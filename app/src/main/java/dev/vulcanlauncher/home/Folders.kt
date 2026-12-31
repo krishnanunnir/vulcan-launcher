@@ -137,14 +137,14 @@ fun folderPreview(style: String, n: Int, firstBig: Boolean): List<Slot> {
 private const val CLIP_SPREAD = 1.1f
 
 /**
- * The preview slots a folder icon draws with [clip] ("Clip to background") and background [bg]. Clipped to a background
- * with a rim, the layout expands about the icon's centre so the preview icons reach across the rim and the clip visibly
- * cuts them, as in Nova; unclipped, or with a background that has no rim ("none", "platform"), the slots are exactly
- * [folderPreview]'s, inset inside the shape (#186).
+ * The preview slots a folder icon draws with [clip] (`"off"` = inset, `"on"` = spread and cut at the rim, `"overhang"`
+ * = spread and drawn past the rim, #186, #227) and background [bg]. With `"on"` or `"overhang"` on a background with a
+ * rim, the layout expands about the icon's centre so preview icons reach across the rim; with `"off"` or a rimless
+ * background (`"none"`, `"platform"`), the slots are [folderPreview]'s, inset inside the shape.
  */
-fun folderDrawSlots(style: String, n: Int, firstBig: Boolean, clip: Boolean, bg: String): List<Slot> {
+fun folderDrawSlots(style: String, n: Int, firstBig: Boolean, clip: String, bg: String): List<Slot> {
     val slots = folderPreview(style, n, firstBig)
-    if (!clip || bg == "none" || bg == "platform") return slots
+    if (clip == "off" || bg == "none" || bg == "platform") return slots
     return slots.map { s ->
         Slot(
             0.5f + (s.cx - 0.5f) * CLIP_SPREAD,
@@ -161,7 +161,7 @@ class FolderIcon(
     private val style: String,
     private val bg: String,
     private val color: Int,
-    private val clip: Boolean,
+    private val clip: String,
     private val firstBig: Boolean,
 ) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -213,7 +213,7 @@ class FolderIcon(
                     p.color = color or 0xFF000000.toInt()
                     canvas.drawPath(path, p)
                 }
-                if (clip && bg != "platform") path else null
+                if (clip == "on" && bg != "platform") path else null
             } else null
         val bmpPaint = Paint(Paint.FILTER_BITMAP_FLAG)
         canvas.save()
@@ -304,7 +304,7 @@ class FolderIcon(
             canvas.drawPath(shape, paint)
         }
         canvas.save()
-        if (clip && bg != "none" && bg != "platform") canvas.clipPath(shape)
+        if (clip == "on" && bg != "none" && bg != "platform") canvas.clipPath(shape)
         for (i in slots.indices.reversed()) { // first item on top
             val s = slots[i]
             val half = s.size * w / 2
@@ -494,7 +494,7 @@ internal fun MainActivity.folderFace(
         looks.str("folderPreview"),
         if (bg == "icon" || bg == "border") "$bg:" + looks.str("shape") else bg,
         folderTint(if (bg == "border") borderFallback else surfaceFallback),
-        looks.on("folderClip"),
+        looks.str("folderClip"),
         looks.on("folderFirstBig"),
     )
 }
@@ -1061,6 +1061,7 @@ fun MainActivity.openFolderWindow(
             font = folderFont,
             lines = base.lines,
             exactSize = base.exactSize,
+            swipeHints = looks.on("iconSwipeHints"),
         )
     // Stay clear of horizontal bars/cutouts and the dock: above it in portrait, left of its column in landscape.
     val dockR = if (dockBox.visibility == View.VISIBLE && dockBox.isLaidOut) homeMenus.screenRect(dockBox) else null
@@ -1772,7 +1773,7 @@ fun MainActivity.openFolderWindow(
             looks.str("folderPreview"),
             order.take(MAX_FOLDER_PREVIEW).count { it != null },
             looks.on("folderFirstBig"),
-            looks.on("folderClip"),
+            looks.str("folderClip"),
             looks.str("folderBg").let { if (it == "icon" || it == "border") "$it:" + looks.str("shape") else it },
         )
     // As Launcher3: the whole folder icon hides while open, its label too (it showed under the window).

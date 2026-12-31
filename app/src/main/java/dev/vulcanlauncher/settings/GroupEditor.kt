@@ -96,6 +96,7 @@ import dev.vulcanlauncher.ui.field
 import dev.vulcanlauncher.ui.iconButton
 import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.onColor
+import dev.vulcanlauncher.ui.pickList
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.readAsSwitch
 import dev.vulcanlauncher.ui.rounded
@@ -264,7 +265,7 @@ private fun VulcanActivity.drawerFolderIcon(g: Group): Drawable {
         looks.str("folderPreview"),
         looks.str("folderBg").let { if (it == "icon" || it == "border") "$it:" + looks.str("shape") else it },
         tint,
-        looks.on("folderClip"),
+        looks.str("folderClip"),
         looks.on("folderFirstBig"),
     )
 }
@@ -720,8 +721,16 @@ private fun VulcanActivity.swipeToDelete(row: View, onDelete: () -> Unit) {
 }
 
 /**
+ * Resolves a tab icon code ([TAB_ICONS] symbol name or custom `pack:`/`app:`/`uri:`/`uriraw:` code, #348) into a
+ * drawable. Built-in symbols tint with [ink]; custom pack/app/photo icons stay untinted in their own colours.
+ */
+internal fun VulcanActivity.tabIconDrawable(iconCode: String, ink: Int, sizeDp: Float): Drawable? =
+    if (iconCode in TAB_ICONS) symbol(iconCode, ink, sizeDp)
+    else home.icons.custom(iconCode)?.let { d -> d.constantState?.newDrawable(resources)?.mutate() ?: d }
+
+/**
  * Renders a drawer tab chip label, centering [iconName] beside [label] via ImageSpan so equal/underline tabs stay
- * balanced (#329).
+ * balanced (#329, #348).
  */
 internal fun VulcanActivity.tabChipText(
     label: String,
@@ -729,14 +738,15 @@ internal fun VulcanActivity.tabChipText(
     ink: Int,
     textSp: Float = 13f,
 ): android.widget.TextView {
+    val drawable = iconName?.let { tabIconDrawable(it, ink, 16f) }
     val content: CharSequence =
-        if (iconName == null) label
+        if (drawable == null) label
         else
             android.text.SpannableStringBuilder("\u200b  ").append(label).apply {
                 val s = (16 * dp).roundToInt()
                 setSpan(
                     android.text.style.ImageSpan(
-                        symbol(iconName, ink, 16f).apply { setBounds(0, 0, s, s) },
+                        drawable.apply { setBounds(0, 0, s, s) },
                         if (android.os.Build.VERSION.SDK_INT >= 29) android.text.style.DynamicDrawableSpan.ALIGN_CENTER
                         else android.text.style.DynamicDrawableSpan.ALIGN_BOTTOM,
                     ),
@@ -1132,9 +1142,11 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
             )
         else null
     val tabRows = tabs.map { g ->
+        val countText = resources.getQuantityString(R.plurals.group_apps, g.apps.size, g.apps.size)
+        val tabSummary = if (g.catchAll) "$countText · ${getString(R.string.tab_catch_new_short)}" else countText
         row(
                 g.name,
-                resources.getQuantityString(R.plurals.group_apps, g.apps.size, g.apps.size),
+                tabSummary,
                 !g.hidden,
                 {
                     saveGroups(
@@ -1179,6 +1191,23 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
         }
     if (movable.size > 1) movable.forEach { (it as LinearLayout).addView(reorder.handle(it)) }
     val newTab = listItem(symbol("add", m3.primary), getString(R.string.new_tab)) { newGroup(GroupType.TAB) }
+    // Explicit toggle for merging Work apps into All apps vs keeping them on their own tab (#321, backed by
+    // WORK_HIDDEN).
+    val separateWorkRow =
+        if (hasWork)
+            sheetToggle(
+                title = getString(R.string.drawer_work_tab),
+                summary =
+                    getString(
+                        if (workShown) R.string.drawer_work_tab_separate else R.string.drawer_work_tab_merged,
+                    ),
+                checked = workShown,
+            ) { on ->
+                store.edit { data.putBoolean(WORK_HIDDEN, !on) }
+                home.drawerOrNull?.let { d -> if (d.visible) d.refresh() else d.invalidate() }
+                refresh()
+            }
+        else null
     // Private Space is the system's, kept fixed outside the draggable list. It is a tab in the bar, or,
     // as Lawnchair and Supernova show it, a section at the bottom of All apps (#149); only a phone with a space has it.
     val privateRow =
@@ -1212,7 +1241,11 @@ fun SettingsActivity.tabsPage(list: LinearLayout) {
                 recentLimitSheet()
             }
             .apply { tag = RECENT_TAB }
-    panel(list, getString(R.string.tabs_in_bar), movable + listOfNotNull(recentRow, privateRow) + newTab)
+    panel(
+        list,
+        getString(R.string.tabs_in_bar),
+        movable + listOfNotNull(recentRow, separateWorkRow, privateRow) + newTab,
+    )
     if (tabs.isNotEmpty())
         list.addView(
             text(getString(R.string.tabs_hint), 13f, m3.onSurfaceVariant).apply {
@@ -1470,8 +1503,9 @@ fun VulcanActivity.sortDrawerFolder(g: Group) {
 }
 
 /**
- * Picks a tab's icon (#329): a grid of the curated built-in symbols, plus None. Done gives the symbol name, or null for
- * no icon.
+ * Picks a tab's icon (#329, #348): searchable grid of built-in symbols plus None, and custom icon pickers (installed
+ * icon packs, app icons, and gallery image when opened from Home). Done gives the symbol name / custom icon code, or
+ * null for no icon.
  */
 fun VulcanActivity.pickTabIcon(current: String?, done: (String?) -> Unit) {
     val none = getString(R.string.tab_icon_none)
@@ -1501,6 +1535,40 @@ fun VulcanActivity.pickTabIcon(current: String?, done: (String?) -> Unit) {
                             "tool" -> R.string.tab_icon_tool
                             "settings" -> R.string.tab_icon_settings
                             "lock" -> R.string.tab_icon_lock
+                            "calendar" -> R.string.tab_icon_calendar
+                            "clock" -> R.string.tab_icon_clock
+                            "search" -> R.string.tab_icon_search
+                            "mic" -> R.string.tab_icon_mic
+                            "person" -> R.string.tab_icon_person
+                            "play" -> R.string.tab_icon_play
+                            "download" -> R.string.tab_icon_download
+                            "link" -> R.string.tab_icon_link
+                            "pin" -> R.string.tab_icon_pin
+                            "tag" -> R.string.tab_icon_tag
+                            "archive" -> R.string.tab_icon_archive
+                            "shield" -> R.string.tab_icon_shield
+                            "refresh" -> R.string.tab_icon_refresh
+                            "history" -> R.string.tab_icon_history
+                            "bookmark" -> R.string.tab_icon_bookmark
+                            "note" -> R.string.tab_icon_note
+                            "image" -> R.string.tab_icon_image
+                            "sun" -> R.string.tab_icon_sun
+                            "moon" -> R.string.tab_icon_moon
+                            "sparkle" -> R.string.tab_icon_sparkle
+                            "widgets" -> R.string.tab_icon_widgets
+                            "layers" -> R.string.tab_icon_layers
+                            "cloud" -> R.string.tab_icon_cloud
+                            "plane" -> R.string.tab_icon_plane
+                            "car" -> R.string.tab_icon_car
+                            "wallet" -> R.string.tab_icon_wallet
+                            "gift" -> R.string.tab_icon_gift
+                            "film" -> R.string.tab_icon_film
+                            "headphones" -> R.string.tab_icon_headphones
+                            "code" -> R.string.tab_icon_code
+                            "flag" -> R.string.tab_icon_flag
+                            "coffee" -> R.string.tab_icon_coffee
+                            "map" -> R.string.tab_icon_map
+                            "paw" -> R.string.tab_icon_paw
                             else -> R.string.tab_icon_none
                         },
                     )
@@ -1509,107 +1577,205 @@ fun VulcanActivity.pickTabIcon(current: String?, done: (String?) -> Unit) {
     val columns = 4
     val gap = (8 * dp).toInt()
     val cellSize = (64 * dp).toInt()
-    val cards = mutableListOf<LinearLayout>()
-    val grid =
+    lateinit var dlg: android.app.AlertDialog
+    val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    val scroll = ScrollView(this).apply { addView(grid) }
+
+    fun renderGrid(query: String) {
+        grid.removeAllViews()
+        val shown = dev.vulcanlauncher.icons.filterTabIcons(choices, query)
+        val cards = mutableListOf<Pair<String?, LinearLayout>>()
+        shown.chunked(columns).forEachIndexed { rowIndex, rowItems ->
+            val row =
+                LinearLayout(this).apply {
+                    isBaselineAligned = false
+                    for (c in 0 until columns) {
+                        val lp =
+                            LinearLayout.LayoutParams(0, cellSize, 1f).apply {
+                                if (c > 0) marginStart = gap
+                            }
+                        if (c >= rowItems.size) {
+                            addView(View(context), lp)
+                            continue
+                        }
+                        val (key, label) = rowItems[c]
+                        val card =
+                            LinearLayout(context).apply {
+                                orientation = LinearLayout.VERTICAL
+                                gravity = Gravity.CENTER
+                                contentDescription = label
+                                setOnClickListener {
+                                    picked = key
+                                    cards.forEach { (k, cardView) ->
+                                        val sel = k == picked
+                                        cardView.background =
+                                            pressable(
+                                                if (sel) rounded(m3.raised, 14 * dp, m3.on, 2 * dp)
+                                                else rounded(m3.surface, 14 * dp, m3.outlineVariant, dp),
+                                                14 * dp,
+                                            )
+                                        (cardView.getChildAt(0) as ImageView).apply {
+                                            if (k != null) {
+                                                visibility = View.VISIBLE
+                                                setImageDrawable(
+                                                    symbol(k, if (sel) m3.onSurface else m3.onSurfaceVariant, 28f),
+                                                )
+                                            } else {
+                                                visibility = View.GONE
+                                            }
+                                        }
+                                        (cardView.getChildAt(1) as android.widget.TextView).setTextColor(
+                                            if (sel) m3.onSurface else m3.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        val sel = key == picked
+                        card.background =
+                            pressable(
+                                if (sel) rounded(m3.raised, 14 * dp, m3.on, 2 * dp)
+                                else rounded(m3.surface, 14 * dp, m3.outlineVariant, dp),
+                                14 * dp,
+                            )
+                        card.addView(
+                            ImageView(context).apply {
+                                if (key != null) {
+                                    setImageDrawable(symbol(key, if (sel) m3.onSurface else m3.onSurfaceVariant, 28f))
+                                } else {
+                                    visibility = View.GONE
+                                }
+                            },
+                            LinearLayout.LayoutParams((28 * dp).toInt(), (28 * dp).toInt()),
+                        )
+                        card.addView(
+                            text(label, 11f, if (sel) m3.onSurface else m3.onSurfaceVariant).apply {
+                                gravity = Gravity.CENTER
+                                maxLines = 1
+                                ellipsize = android.text.TextUtils.TruncateAt.END
+                                setPadding(0, (2 * dp).toInt(), 0, 0)
+                            },
+                        )
+                        cards += key to card
+                        addView(card, lp)
+                    }
+                }
+            grid.addView(row, LinearLayout.LayoutParams(-1, -2).apply { if (rowIndex > 0) topMargin = gap })
+        }
+        scroll.scrollTo(0, 0)
+    }
+
+    val searchField =
+        field("", getString(R.string.search_icons)).apply {
+            addTextChangedListener(
+                object : android.text.TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+
+                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+
+                    override fun afterTextChanged(s: android.text.Editable?) {
+                        renderGrid(s?.toString().orEmpty())
+                    }
+                },
+            )
+        }
+
+    fun customChip(icon: String, label: String, onClick: () -> Unit): View =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            val hp = (12 * dp).toInt()
+            val vp = (7 * dp).toInt()
+            setPadding(hp, vp, hp, vp)
+            background = pressable(rounded(m3.surface, 20 * dp, m3.outlineVariant, dp), 20 * dp)
+            addView(
+                ImageView(context).apply { setImageDrawable(symbol(icon, m3.onSurfaceVariant, 16f)) },
+                LinearLayout.LayoutParams((16 * dp).toInt(), (16 * dp).toInt()).apply { marginEnd = (6 * dp).toInt() },
+            )
+            addView(text(label, 12.5f, m3.onSurface, medium = true))
+            setOnClickListener { onClick() }
+        }
+
+    val packs = dev.vulcanlauncher.icons.iconPacks(this)
+    val customRow =
+        android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    if (packs.isNotEmpty()) {
+                        addView(
+                            customChip("palette", getString(R.string.set_iconPack)) {
+                                val packRows = packs.map { (pkg, name) ->
+                                    runCatching { packageManager.getApplicationIcon(pkg) }.getOrNull() to name
+                                }
+                                pickList(getString(R.string.set_iconPack), packRows) { idx ->
+                                    val pkg = packs[idx].first
+                                    if (dev.vulcanlauncher.icons.loadIconPack(this@pickTabIcon, pkg) == null) {
+                                        toast(getString(R.string.icon_pack_unreadable))
+                                    } else {
+                                        val token =
+                                            dev.vulcanlauncher.IconGridActivity.setPick { code ->
+                                                dlg.dismiss()
+                                                done(code)
+                                            }
+                                        startActivity(
+                                            android.content
+                                                .Intent(
+                                                    this@pickTabIcon,
+                                                    dev.vulcanlauncher.IconGridActivity::class.java,
+                                                )
+                                                .putExtra("pack", pkg)
+                                                .putExtra("pickToken", token)
+                                                .addFlags(
+                                                    android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                                                        android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK,
+                                                ),
+                                        )
+                                    }
+                                }
+                            },
+                            LinearLayout.LayoutParams(-2, -2).apply { marginEnd = gap },
+                        )
+                    }
+                    addView(
+                        customChip("apps", getString(R.string.icon_from_app)) {
+                            pickApp(getString(R.string.icon_from_app)) { app ->
+                                dlg.dismiss()
+                                done("app:${app.pkg}/${app.cls}")
+                            }
+                        },
+                        LinearLayout.LayoutParams(-2, -2).apply { marginEnd = gap },
+                    )
+                    (this@pickTabIcon as? dev.vulcanlauncher.MainActivity)?.let { main ->
+                        addView(
+                            customChip("image", getString(R.string.icon_from_gallery)) {
+                                dlg.dismiss()
+                                main.pickImage { uri -> done("uri:$uri") }
+                            },
+                            LinearLayout.LayoutParams(-2, -2),
+                        )
+                    }
+                },
+            )
+        }
+
+    renderGrid("")
+    val box =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            choices.chunked(columns).forEachIndexed { rowIndex, rowItems ->
-                val row =
-                    LinearLayout(context).apply {
-                        isBaselineAligned = false
-                        for (c in 0 until columns) {
-                            val lp =
-                                LinearLayout.LayoutParams(0, cellSize, 1f).apply {
-                                    if (c > 0) marginStart = gap
-                                }
-                            if (c >= rowItems.size) {
-                                addView(View(context), lp)
-                                continue
-                            }
-                            val (key, label) = rowItems[c]
-                            val card =
-                                LinearLayout(context).apply {
-                                    orientation = LinearLayout.VERTICAL
-                                    gravity = Gravity.CENTER
-                                    contentDescription = label
-                                    setOnClickListener {
-                                        picked = key
-                                        cards.forEachIndexed { i, cardView ->
-                                            val (k, _) = choices[i]
-                                            val sel = k == picked
-                                            cardView.background =
-                                                pressable(
-                                                    if (sel) rounded(m3.raised, 14 * dp, m3.on, 2 * dp)
-                                                    else rounded(m3.surface, 14 * dp, m3.outlineVariant, dp),
-                                                    14 * dp,
-                                                )
-                                            (cardView.getChildAt(0) as ImageView).apply {
-                                                if (k != null) {
-                                                    visibility = View.VISIBLE
-                                                    setImageDrawable(
-                                                        symbol(
-                                                            k,
-                                                            if (sel) m3.onSurface else m3.onSurfaceVariant,
-                                                            28f,
-                                                        ),
-                                                    )
-                                                } else {
-                                                    visibility = View.GONE
-                                                }
-                                            }
-                                            (cardView.getChildAt(1) as android.widget.TextView).setTextColor(
-                                                if (sel) m3.onSurface else m3.onSurfaceVariant,
-                                            )
-                                        }
-                                    }
-                                }
-                            fun refresh() {
-                                val sel = key == picked
-                                card.background =
-                                    pressable(
-                                        if (sel) rounded(m3.raised, 14 * dp, m3.on, 2 * dp)
-                                        else rounded(m3.surface, 14 * dp, m3.outlineVariant, dp),
-                                        14 * dp,
-                                    )
-                            }
-                            refresh()
-                            card.addView(
-                                ImageView(context).apply {
-                                    if (key != null) {
-                                        setImageDrawable(
-                                            symbol(
-                                                key,
-                                                if (key == picked) m3.onSurface else m3.onSurfaceVariant,
-                                                28f,
-                                            ),
-                                        )
-                                    } else {
-                                        visibility = View.GONE
-                                    }
-                                },
-                                LinearLayout.LayoutParams((28 * dp).toInt(), (28 * dp).toInt()),
-                            )
-                            card.addView(
-                                text(label, 11f, if (key == picked) m3.onSurface else m3.onSurfaceVariant).apply {
-                                    gravity = Gravity.CENTER
-                                    maxLines = 1
-                                    ellipsize = android.text.TextUtils.TruncateAt.END
-                                    setPadding(0, (2 * dp).toInt(), 0, 0)
-                                },
-                            )
-                            cards += card
-                            addView(card, lp)
-                        }
-                    }
-                addView(row, LinearLayout.LayoutParams(-1, -2).apply { if (rowIndex > 0) topMargin = gap })
-            }
+            val p = (16 * dp).toInt()
+            setPadding(p, (8 * dp).toInt(), p, (8 * dp).toInt())
+            addView(searchField, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = (10 * dp).toInt() })
+            addView(customRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = (10 * dp).toInt() })
+            addView(scroll, LinearLayout.LayoutParams(-1, (280 * dp).toInt()))
         }
-    sheet()
-        .setTitle(R.string.tab_icon)
-        .setView(ScrollView(this).apply { addView(grid) })
-        .setPositiveButton(R.string.done) { _, _ -> done(picked) }
-        .setNegativeButton(R.string.cancel, null)
-        .show()
+    dlg =
+        sheet()
+            .setTitle(R.string.tab_icon)
+            .setView(box)
+            .setPositiveButton(R.string.done) { _, _ -> done(picked) }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
 }
 
 /**
@@ -1622,6 +1788,7 @@ fun VulcanActivity.editGroup(g: Group) {
     var icon = g.icon
     var keepInDrawer = g.keepInDrawer
     var folderTab = g.tab
+    var catchAll = g.catchAll
     lateinit var d: android.app.AlertDialog
     /** The group's name now: the typed one once [keep] has saved it. */
     var now = g.name
@@ -1651,7 +1818,8 @@ fun VulcanActivity.editGroup(g: Group) {
                 color != cur.color ||
                 icon != cur.icon ||
                 keepInDrawer != cur.keepInDrawer ||
-                folderTab != cur.tab
+                folderTab != cur.tab ||
+                catchAll != cur.catchAll
         )
             saveGroups(
                 groups.map {
@@ -1662,8 +1830,9 @@ fun VulcanActivity.editGroup(g: Group) {
                             icon = icon,
                             keepInDrawer = keepInDrawer,
                             tab = folderTab,
+                            catchAll = catchAll,
                         )
-                    else it
+                    else if (catchAll && it.type == GroupType.TAB && it.catchAll) it.copy(catchAll = false) else it
                 },
                 renamed = cur.name to newName,
             )
@@ -1798,7 +1967,7 @@ fun VulcanActivity.editGroup(g: Group) {
             }
         fun showIcon() {
             iconPreview.setImageDrawable(
-                icon?.let { symbol(it, m3.onSurfaceVariant, 20f) } ?: symbol("close", m3.outline, 20f),
+                icon?.let { tabIconDrawable(it, m3.onSurfaceVariant, 20f) } ?: symbol("close", m3.outline, 20f),
             )
         }
         showIcon()
@@ -1809,6 +1978,20 @@ fun VulcanActivity.editGroup(g: Group) {
                     showIcon()
                 }
             },
+        )
+        // Catch new / uncategorized apps in this tab so hiding All apps never strands new installs (#258).
+        val catchToggle = Toggle(this, catchAll)
+        rows.addView(
+            listItem(
+                    symbol("download"),
+                    getString(R.string.tab_catch_new),
+                    getString(R.string.tab_catch_new_info),
+                    trailing = catchToggle,
+                ) {
+                    catchAll = !catchAll
+                    catchToggle.checked = catchAll
+                }
+                .apply { readAsSwitch(catchToggle) },
         )
     }
     val other = if (g.type == GroupType.TAB) GroupType.FOLDER else GroupType.TAB
@@ -1828,10 +2011,11 @@ fun VulcanActivity.editGroup(g: Group) {
                                     hidden = false,
                                     color = null,
                                     icon = null,
+                                    catchAll = false,
                                     order = emptyList(),
                                     keepInDrawer = false,
                                 )
-                            else it.copy(type = other, keepInDrawer = true, tab = null, icon = null)
+                            else it.copy(type = other, keepInDrawer = true, tab = null, icon = null, catchAll = false)
                         else it
                     },
                 )

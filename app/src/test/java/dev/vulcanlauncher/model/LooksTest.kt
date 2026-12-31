@@ -145,7 +145,7 @@ class LooksTest {
             assertEquals(group, listed.size, listed.toSet().size)
             val keys =
                 LOOKS.filter { it.group == group }.map { it.key } +
-                    if (group == LOOK) listOf("iconPack") else emptyList()
+                    if (group == LOOK) listOf("iconPack", "nightIconPack") else emptyList()
             assertEquals(group, keys.toSet(), listed.toSet())
         }
     }

@@ -521,7 +521,7 @@ private fun SettingsActivity.partSample(key: String): Pair<View, (Int) -> Unit> 
                             looks.str("folderPreview"),
                             if (bg == "none") "icon:" + looks.str("shape") else bg,
                             c,
-                            looks.on("folderClip"),
+                            looks.str("folderClip"),
                             looks.on("folderFirstBig"),
                         ),
                     )

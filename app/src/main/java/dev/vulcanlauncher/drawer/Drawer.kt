@@ -644,6 +644,14 @@ class Drawer(private val a: MainActivity) {
     private val bottomBar = if (searchPlace == "style") glass || housing else searchPlace == "bottom"
     /** As Nova's "None": no search bar, except while searching (pull to search, show keyboard). */
     private val barOff = searchPlace == "off"
+    internal val searchBarOff
+        get() = barOff
+
+    /** Opened for search alone (#345): hides apps, tabs and frequent row until text is typed. */
+    private var alone = false
+
+    private fun blankAlone() = alone && search.text.isBlank() && !pinned()
+
     /**
      * One-handed bottom controls (`controls` or `on`): tabs and frequent row sit below the app list, near the thumb.
      * [stackFromBottom] (`on` only) also fills the app list from the bottom up (#180). Neither applies to paged style.
@@ -872,7 +880,7 @@ class Drawer(private val a: MainActivity) {
                 index.invalidate()
                 updateBarChrome()
                 updateHistoryStrip()
-                if (!f && barOff && text.isBlank() && !pinned()) searchBar.visibility = View.GONE
+                if (!f && barOff && !alone && text.isBlank() && !pinned()) searchBar.visibility = View.GONE
             }
         }
 
@@ -1234,7 +1242,8 @@ class Drawer(private val a: MainActivity) {
     private val motion = DrawerMotion(a, this)
 
     /** A search is under way: a query is typed, a filter scope is set, or the hidden bar is showing for one. */
-    private fun searching() = search.text.isNotBlank() || pinned() || barOff && searchBar.visibility == View.VISIBLE
+    private fun searching() =
+        search.text.isNotBlank() || pinned() || alone || barOff && searchBar.visibility == View.VISIBLE
 
     /**
      * The list area: the grid, or the paged style's pager. The one place the cells are measured, before either measures
@@ -1499,6 +1508,7 @@ class Drawer(private val a: MainActivity) {
     internal fun pullFrom(root: HomeRoot, x: Float, y: Float) =
         when {
             root.hits(searchBar, x, y) || root.hits(frequentRow, x, y) -> PullFrom.BAR
+            blankAlone() && root.hits(content, x, y) -> PullFrom.BAR
             searchPanel.richScroll.isShown &&
                 root.hits(searchPanel.richScroll, x, y) &&
                 !searchPanel.richScroll.canScrollVertically(-1) -> PullFrom.LIST
@@ -1856,9 +1866,14 @@ class Drawer(private val a: MainActivity) {
 
     fun pull(up: Float, vy: Float, end: Boolean) = motion.pull(up, vy, end)
 
-    fun show(keyboard: Boolean) {
+    fun show(keyboard: Boolean, searchOnly: Boolean = false) {
         prepare()
-        keyboardOnOpen = keyboard
+        alone = searchOnly
+        if (alone) {
+            if (barOff) searchBar.visibility = View.VISIBLE
+            refresh()
+        }
+        keyboardOnOpen = keyboard || searchOnly
         motion.settle(open = true)
     }
 
@@ -1915,6 +1930,7 @@ class Drawer(private val a: MainActivity) {
                 putString("scope", explicitScope.key)
                 putString("engine", explicitEngine?.id.orEmpty())
                 putInt("scroll", at)
+                putBoolean("alone", alone)
             },
         )
     }
@@ -1929,17 +1945,20 @@ class Drawer(private val a: MainActivity) {
         explicitEngine =
             if (engineId.isNotEmpty()) a.store.searchConfig().allEngines().firstOrNull { it.id == engineId } else null
         val at = state.getInt("scroll", -1)
+        alone = state.getBoolean("alone", false)
         // Applied once the apps are in: a refresh before that leaves the list empty.
         if (style == DrawerStyle.PAGES) pendingPage = at.takeIf { it >= 0 }
         else if (text.isEmpty() && !pinned()) restoreScroll = at
-        if (text.isNotEmpty() || pinned()) {
+        if (text.isNotEmpty() || pinned() || alone) {
             if (barOff) searchBar.visibility = View.VISIBLE
-            clearing = true
-            try {
-                search.setText(text)
-                search.setSelection(search.text.length)
-            } finally {
-                clearing = false
+            if (text.isNotEmpty() || pinned()) {
+                clearing = true
+                try {
+                    search.setText(text)
+                    search.setSelection(search.text.length)
+                } finally {
+                    clearing = false
+                }
             }
         }
         refresh()
@@ -1961,6 +1980,7 @@ class Drawer(private val a: MainActivity) {
         lastAsyncPeople = emptyList()
         letterBubble.visibility = View.GONE
         showHidden = false
+        alone = false
         unpin()
         allAppsFor = null
         lastParsed = null
@@ -2475,7 +2495,7 @@ class Drawer(private val a: MainActivity) {
 
     private fun updateHistoryStrip() {
         updateClipboardStrip()
-        if (search.text.isNotBlank() || pinned() || !search.hasFocus()) {
+        if (blankAlone() || search.text.isNotBlank() || pinned() || !search.hasFocus()) {
             searchPanel.historyBar.visibility = View.GONE
             return
         }
@@ -2511,6 +2531,7 @@ class Drawer(private val a: MainActivity) {
     private fun updateClipboardStrip() {
         if (
             !visible ||
+                blankAlone() ||
                 !a.store.searchConfig().clipboardSuggest ||
                 !a.looks.on("quickAnswers") ||
                 search.text.isNotBlank() ||
@@ -2726,7 +2747,7 @@ class Drawer(private val a: MainActivity) {
         scrollDir = if (stackFromBottom) -1 else 1
         val base = baseInputs()
         val rawQ = search.text.toString()
-        shown = base + listOf(tab, rawQ, explicitScope, explicitEngine?.id)
+        shown = base + listOf(tab, rawQ, explicitScope, explicitEngine?.id, alone)
         val q = rawQ.trim()
         val lists =
             if (base == cachedBaseInputs && cachedLists != null) cachedLists!!
@@ -2760,10 +2781,17 @@ class Drawer(private val a: MainActivity) {
                     groups.none { it.name == tab && it.type == GroupType.TAB }
         )
             tab = defaultTab
-        val activeSearch = q.isNotEmpty() || pinned()
+        val isBlankAlone = alone && q.isEmpty() && !pinned()
+        val activeSearch = q.isNotEmpty() || pinned() || isBlankAlone
         var expandedApps = false
         entries =
-            if (activeSearch) {
+            if (isBlankAlone) {
+                lastParsed = null
+                lastAnswers = emptyList()
+                found?.cancel()
+                searchPanel.clear()
+                emptyList()
+            } else if (activeSearch) {
                 val s = searcher()
                 val config = lists.searchConfig
                 val parsed =
@@ -2984,7 +3012,8 @@ class Drawer(private val a: MainActivity) {
         if (recentEmpty) empty.text = a.getString(R.string.recent_empty)
         val awaitingEngineQuery = lastParsed?.engine != null && lastParsed?.query.isNullOrEmpty()
         empty.visibility =
-            if (recentEmpty || activeSearch && !awaitingEngineQuery && entries.isEmpty() && !hasRich) View.VISIBLE
+            if (recentEmpty || activeSearch && !isBlankAlone && !awaitingEngineQuery && entries.isEmpty() && !hasRich)
+                View.VISIBLE
             else View.GONE
         // All visible tabs in bar order, including All apps, Work, Recent, Private, and custom tabs (#261, #166, #149).
         buildTabs(groups, lists.tabOrder(tab), !activeSearch)
@@ -3379,12 +3408,23 @@ class Drawer(private val a: MainActivity) {
 
     /** Puts [entries] on show. The paged style has pages for its apps and a scrolling list for a query's results. */
     private fun showEntries() {
+        val emptyAlone = blankAlone()
+        content.setOnClickListener(if (emptyAlone) View.OnClickListener { hide() } else null)
+        content.isClickable = emptyAlone
+        if (emptyAlone) {
+            grid.visibility = View.GONE
+            if (style == DrawerStyle.PAGES) pager.visibility = View.GONE
+            pageIndicator?.suppressed = true
+            return
+        }
         val list = style != DrawerStyle.PAGES || search.text.isNotBlank() || pinned()
         if (style == DrawerStyle.PAGES) {
             // Each search starts at its first result, not where the last one was left.
             if (list && grid.visibility != View.VISIBLE) forgetScroll = true
             grid.visibility = if (list) View.VISIBLE else View.GONE
             pager.visibility = if (list) View.GONE else View.VISIBLE
+        } else {
+            grid.visibility = View.VISIBLE
         }
         pageIndicator?.suppressed = list
         if (list) {
@@ -3661,7 +3701,7 @@ class Drawer(private val a: MainActivity) {
                 a.looks.str("folderIconColor"),
                 a.looks.str("folderColor"),
                 a.looks.int("folderAlpha"),
-                a.looks.on("folderClip"),
+                a.looks.str("folderClip"),
                 a.looks.on("folderFirstBig"),
                 m3.surfaceHigh,
             )

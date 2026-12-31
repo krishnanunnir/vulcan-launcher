@@ -971,7 +971,8 @@ private fun SettingsActivity.buildSearchIndex(): List<SettingsActivity.SearchEnt
         out += SettingsActivity.SearchEntry(title, subtitle, title.lowercase(), hay, open)
     }
     val iconPack = Choice(LOOK, "iconPack", R.string.set_iconPack, "", listOf(""))
-    for (c in listOf(iconPack) + LOOKS + PAGE_CHOICES) {
+    val nightIconPack = Choice(LOOK, "nightIconPack", R.string.set_nightIconPack, "", listOf(""))
+    for (c in listOf(iconPack, nightIconPack) + LOOKS + PAGE_CHOICES) {
         if (c.group !in GROUP_TITLES || !shows(c)) continue
         val title = getString(c.title)
         val group = getString(GROUP_TITLES.getValue(c.group))
@@ -1239,7 +1240,7 @@ private fun SettingsActivity.settingsCategory(group: String, list: LinearLayout)
             "folderCols+folderRows" -> folderGridRow()
             "folderIconSize+folderNames+folderLabelSize+folderLabelFont+folderLabelColor" -> folderLabelsRow()
             // Consolidated Look & feel rows (LookSheets.kt)
-            "iconPack+themedIcons+autogen" -> lookIconPackRow()
+            "iconPack+nightIconPack+themedIcons+autogen" -> lookIconPackRow()
             "shape+reshape+normalize+iconShadow+legacyIcons" -> lookIconShapeRow()
             "nightMode+nightStart+nightEnd" -> lookNightModeRow()
             "launchAnim" -> lookAppAnimRow()

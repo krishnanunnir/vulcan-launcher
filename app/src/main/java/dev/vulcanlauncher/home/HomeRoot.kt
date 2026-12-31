@@ -45,7 +45,7 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
 
             override fun tapsHome(x: Float, y: Float) = a.homeTaps.any { hits(it, x, y) } && item(x, y) == null
 
-            override fun pullsDrawer() = a.looks.str("g_swipeUp") == "drawer"
+            override fun pullsDrawer(x: Float, y: Float) = a.looks.str("g_swipeUp") == "drawer" || onDockBar(x, y)
 
             override fun pullFrom(x: Float, y: Float) = a.drawer.pullFrom(this@HomeRoot, x, y)
 
@@ -94,6 +94,10 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
     /** The dock or home item under the point, and the point in the item's own coordinates. */
     private fun item(x: Float, y: Float) =
         a.dock.takeIf { a.dockBox.visibility == View.VISIBLE }?.itemAt(this, x, y) ?: a.workspace.itemAt(this, x, y)
+
+    /** On the dock, page indicator, or swipe arrow strip above it: a swipe up here always pulls the drawer (#344). */
+    private fun onDockBar(x: Float, y: Float) =
+        hits(a.dockBox, x, y) || a.homeArrowStrip?.let { hits(it, x, y) } == true || hits(a.indicator, x, y)
 
     /** The hosted search-bar widget frame, whether placed above/below pages or inside the dock box (#238). */
     private fun hostedSearchWidget(): WidgetFrame? {

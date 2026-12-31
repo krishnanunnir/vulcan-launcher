@@ -62,6 +62,7 @@ import dev.vulcanlauncher.ui.listItem
 import dev.vulcanlauncher.ui.onColor
 import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
+import dev.vulcanlauncher.ui.symbol
 import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tick
 import dev.vulcanlauncher.ui.well
@@ -350,21 +351,28 @@ private fun SettingsActivity.iconPackThumbDrawable(
 
 internal fun SettingsActivity.lookIconPackRow(): View {
     val activePkg = looks.iconPack
+    val nightPkg = looks.nightIconPack
     val themed = looks.on("themedIcons") && Build.VERSION.SDK_INT >= 33
     val autogen = looks.on("autogen")
-    fun summaryFor(packLabel: String?): String =
-        when {
-            activePkg.isNotEmpty() && packLabel != null ->
-                if (autogen) "$packLabel · ${getString(R.string.iconPack_autogen_short)}" else packLabel
-            themed -> getString(R.string.iconPack_themed)
-            else -> getString(R.string.iconPack_system)
-        }
+    fun summaryFor(packLabel: String?, nightLabel: String?): String {
+        val base =
+            when {
+                activePkg.isNotEmpty() && packLabel != null ->
+                    if (autogen) "$packLabel · ${getString(R.string.iconPack_autogen_short)}" else packLabel
+                themed -> getString(R.string.iconPack_themed)
+                else -> getString(R.string.iconPack_system)
+            }
+        return if (nightPkg.isNotEmpty() && nightLabel != null) {
+            "$base · ${getString(R.string.nightIconPack_short, nightLabel)}"
+        } else base
+    }
     val cachedLabel = iconPacksCache?.firstOrNull { it.first == activePkg }?.second
+    val cachedNightLabel = iconPacksCache?.firstOrNull { it.first == nightPkg }?.second
     // No PackageManager/Alloy I/O on the UI thread: draw the swatch first, then swap in the active pack icon.
     val row =
         thumbRow(
             getString(R.string.set_iconPack),
-            summaryFor(cachedLabel),
+            summaryFor(cachedLabel, cachedNightLabel),
             iconPackThumbDrawable("", activePkg.isEmpty() && themed),
         ) {
             showPage(ICON_PACK_PAGE)
@@ -377,6 +385,7 @@ internal fun SettingsActivity.lookIconPackRow(): View {
         val packs = runCatching { iconPacks(appCtx) }.getOrDefault(emptyList())
         iconPacksCache = packs
         val label = packs.firstOrNull { it.first == activePkg }?.second
+        val nightLabel = packs.firstOrNull { it.first == nightPkg }?.second
         val activeIcon =
             if (activePkg.isNotEmpty() && label != null)
                 runCatching { appCtx.packageManager.getApplicationIcon(activePkg) }.getOrNull()
@@ -384,14 +393,17 @@ internal fun SettingsActivity.lookIconPackRow(): View {
         MAIN_HANDLER.post {
             val ui = actRef.get() ?: return@post
             if (ui.isDestroyed || !row.isAttachedToWindow) return@post
-            val summary =
+            val base =
                 when {
                     activePkg.isNotEmpty() && label != null ->
                         if (autogen) "$label · ${ui.getString(R.string.iconPack_autogen_short)}" else label
                     themed -> ui.getString(R.string.iconPack_themed)
                     else -> ui.getString(R.string.iconPack_system)
                 }
-            summaryView?.text = summary
+            summaryView?.text =
+                if (nightPkg.isNotEmpty() && nightLabel != null) {
+                    "$base · ${ui.getString(R.string.nightIconPack_short, nightLabel)}"
+                } else base
             if (label != null && activeIcon != null && thumbView != null) {
                 thumbView.setImageDrawable(ui.iconPackThumbDrawable(activePkg, false, activeIcon))
             }
@@ -411,6 +423,7 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
 
     var samples: List<SampleApp> = emptyList()
     var selectedPkg = looks.iconPack
+    var nightPkg = looks.nightIconPack
     var themedOn = looks.on("themedIcons") && Build.VERSION.SDK_INT >= 33
     var autogenOn = looks.on("autogen")
 
@@ -828,6 +841,39 @@ fun SettingsActivity.iconPackPage(list: LinearLayout) {
                         recomputePackPreviewsAsync()
                     }
             }
+            // Optional separate icon pack while Night mode is active (#285).
+            val nightPackLabel =
+                if (nightPkg.isEmpty()) getString(R.string.nightIconPack_same)
+                else
+                    installedPacks.firstOrNull { it.first == nightPkg }?.second
+                        ?: getString(R.string.nightIconPack_same)
+            rows +=
+                listItem(
+                    symbol("moon"),
+                    getString(R.string.set_nightIconPack),
+                    nightPackLabel,
+                ) {
+                    val nightChoice =
+                        Choice(
+                            LOOK,
+                            "nightIconPack",
+                            R.string.set_nightIconPack,
+                            "",
+                            listOf("") + installedPacks.map { it.first },
+                            shown = listOf(getString(R.string.nightIconPack_same)) + installedPacks.map { it.second },
+                        )
+                    val labels = nightChoice.shown!!.toTypedArray()
+                    val checkedIdx = nightChoice.values.indexOf(nightPkg).coerceAtLeast(0)
+                    sheet()
+                        .setTitle(R.string.set_nightIconPack)
+                        .setSingleChoiceItems(labels, checkedIdx) { dlg, idx ->
+                            dlg.dismiss()
+                            nightPkg = nightChoice.values[idx]
+                            applyChoice(nightChoice, nightPkg)
+                            refreshOptions()
+                        }
+                        .show()
+                }
             panel(optionsHolder, getString(R.string.sec_icon_pack_options), rows)
         }
     }

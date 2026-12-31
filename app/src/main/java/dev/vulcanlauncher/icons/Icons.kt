@@ -1068,56 +1068,72 @@ internal fun packageVersion(pm: android.content.pm.PackageManager, pkg: String):
 }
     .getOrNull()
 
-fun loadIconPack(context: Context, pkg: String, cache: Boolean = true): IconPack? = runCatching {
-    if (pkg == ALLOY_PKG) {
-        val rev = alloyIconInfo(context)?.first ?: return null
-        val version = "alloy|$rev"
+/** Active icon pack package for day/night (#285): falls back to [dayPack] when [nightPack] is unset or missing. */
+fun effectiveIconPack(
+    dayPack: String,
+    nightPack: String,
+    isNight: Boolean,
+    installed: (String) -> Boolean = { true },
+): String = if (isNight && nightPack.isNotEmpty() && installed(nightPack)) nightPack else dayPack
+
+fun loadIconPack(context: Context, pkg: String, cache: Boolean = true, nightMode: Boolean? = null): IconPack? =
+    runCatching {
+        if (pkg == ALLOY_PKG) {
+            val rev = alloyIconInfo(context)?.first ?: return null
+            val version = "alloy|$rev"
+            parsedPacks
+                .get(pkg)
+                ?.takeIf { it.first == version }
+                ?.let {
+                    return it.second
+                }
+            val json =
+                context.contentResolver
+                    .openInputStream(Uri.parse("content://$ALLOY_ICONS_AUTHORITY/mappings"))
+                    ?.bufferedReader()
+                    ?.use { it.readText() } ?: return null
+            val (map, calendars) = readAlloyMappings(json)
+            val appCtx = context.applicationContext ?: context
+            return IconPack(pkg, appCtx.resources, map, calendars, emptyList(), emptyList(), emptyList(), 1f) { name ->
+                    runCatching {
+                        val uri = Uri.parse("content://$ALLOY_ICONS_AUTHORITY/icon/$name?size=192")
+                        appCtx.contentResolver.openInputStream(uri)?.use { stream ->
+                            android.graphics.BitmapFactory.decodeStream(stream)?.let { bmp ->
+                                BitmapDrawable(appCtx.resources, bmp)
+                            }
+                        }
+                    }
+                        .getOrNull()
+                }
+                .also { if (cache) parsedPacks.put(pkg, version to it) }
+        }
+        val cfg =
+            Configuration(context.resources.configuration).apply {
+                if (nightMode != null) {
+                    uiMode =
+                        (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                            if (nightMode) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+                }
+            }
+        val night = cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        val pkgVer = packageVersion(context.packageManager, pkg) ?: return null
+        val version = "$pkgVer|$night|${cfg.densityDpi}|${systemIconTheme(context)}"
         parsedPacks
             .get(pkg)
             ?.takeIf { it.first == version }
             ?.let {
                 return it.second
             }
-        val json =
-            context.contentResolver
-                .openInputStream(Uri.parse("content://$ALLOY_ICONS_AUTHORITY/mappings"))
-                ?.bufferedReader()
-                ?.use { it.readText() } ?: return null
-        val (map, calendars) = readAlloyMappings(json)
-        val appCtx = context.applicationContext ?: context
-        return IconPack(pkg, appCtx.resources, map, calendars, emptyList(), emptyList(), emptyList(), 1f) { name ->
-                runCatching {
-                    val uri = Uri.parse("content://$ALLOY_ICONS_AUTHORITY/icon/$name?size=192")
-                    appCtx.contentResolver.openInputStream(uri)?.use { stream ->
-                        android.graphics.BitmapFactory.decodeStream(stream)?.let { bmp ->
-                            BitmapDrawable(appCtx.resources, bmp)
-                        }
-                    }
-                }
-                    .getOrNull()
-            }
-            .also { if (cache) parsedPacks.put(pkg, version to it) }
-    }
-    val cfg = context.resources.configuration
-    val night = cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK
-    val pkgVer = packageVersion(context.packageManager, pkg) ?: return null
-    val version = "$pkgVer|$night|${cfg.densityDpi}|${systemIconTheme(context)}"
-    parsedPacks
-        .get(pkg)
-        ?.takeIf { it.first == version }
-        ?.let {
-            return it.second
+        // Match Vulcan's chosen day/night configuration rather than the phone's system night mode.
+        val res =
+            runCatching { context.createPackageContext(pkg, 0).createConfigurationContext(cfg).resources }.getOrNull()
+                ?: context.packageManager.getResourcesForApplication(pkg)
+        val filter = Appfilter()
+        readPackXml(res, pkg, "appfilter") { readAppfilter(it, filter) }
+        IconPack(pkg, res, filter.map, filter.calendars, filter.back, filter.masks, filter.upons, filter.scale).also {
+            if (cache) parsedPacks.put(pkg, version to it)
         }
-    // Match Vulcan's chosen day/night configuration rather than the phone's system night mode.
-    val res =
-        runCatching { context.createPackageContext(pkg, 0).createConfigurationContext(cfg).resources }.getOrNull()
-            ?: context.packageManager.getResourcesForApplication(pkg)
-    val filter = Appfilter()
-    readPackXml(res, pkg, "appfilter") { readAppfilter(it, filter) }
-    IconPack(pkg, res, filter.map, filter.calendars, filter.back, filter.masks, filter.upons, filter.scale).also {
-        if (cache) parsedPacks.put(pkg, version to it)
     }
-}
     .getOrNull()
 
 /**
@@ -1850,9 +1866,12 @@ private fun isNightNow(context: Context, looks: Looks): Boolean {
 }
 
 /** App icons with the chosen icon pack, shape and legacy-icon options applied. Built once per activity. */
-class Icons(private val context: Context, private val looks: Looks) {
+class Icons(private val context: Context, private val looks: Looks, private val isNight: Boolean = false) {
     private val outline = shapeOutline(looks.str("shape"))
-    private val packPkg: String = looks.iconPack
+    private val packPkg: String =
+        effectiveIconPack(looks.iconPack, looks.nightIconPack, isNight) { pkg ->
+            pkg == ALLOY_PKG || packageVersion(context.packageManager, pkg) != null
+        }
     @Volatile private var cachedPack: IconPack? = null
     @Volatile private var packLoaded = false
     @Volatile private var cachedCalendars: Map<String, String>? = null
@@ -1870,7 +1889,7 @@ class Icons(private val context: Context, private val looks: Looks) {
             }
             return synchronized(this) {
                 if (!packLoaded) {
-                    val loaded = loadIconPack(context, packPkg)
+                    val loaded = loadIconPack(context, packPkg, nightMode = isNight)
                     if (loaded != null) {
                         cachedPack = loaded
                         packLoaded = true

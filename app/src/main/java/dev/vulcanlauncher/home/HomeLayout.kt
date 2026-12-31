@@ -98,6 +98,17 @@ internal fun MainActivity.buildPagesBox(search: String, labelHeight: Int): HomeP
                                 setTextColor(looks.color("labelColor"))
                                 contentDescription = getString(R.string.action_drawer)
                                 setOnClickListener { homeMenus.perform("drawer") }
+                                setOnLongClickListener {
+                                    // Hold the dock arrow to open a search bar alone (#345).
+                                    val cancel = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
+                                    workspace.dispatchTouchEvent(cancel)
+                                    cancel.recycle()
+                                    if (looks.on("haptics")) {
+                                        performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                                    }
+                                    drawer.show(keyboard = true, searchOnly = true)
+                                    true
+                                }
                                 setOnTouchListener { v, e ->
                                     toPages.onTouch(v, e)
                                     false

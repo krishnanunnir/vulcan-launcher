@@ -25,6 +25,24 @@ import kotlin.math.abs
 fun stackOffset(raw: Float, width: Int): Float = if (width > 0) raw.coerceIn(-width.toFloat(), width.toFloat()) else raw
 
 /**
+ * In-place flip angles (degrees around Y) and face choice for a [WidgetStack] card drag at [offset] over [width]
+ * (#290). The first half (`|p| <= 0.5`) turns the current widget 0°→±90°; the second half (`|p| > 0.5`) turns the
+ * neighbour ∓90°→0°. Neither widget rotates past ±90°, so content never mirrors and two widgets never sit side by side.
+ */
+data class StackFlip(val currentAngle: Float, val nextAngle: Float, val showNext: Boolean)
+
+fun stackFlip(offset: Float, width: Int): StackFlip {
+    if (width <= 0 || offset == 0f) return StackFlip(0f, 0f, false)
+    val p = (stackOffset(offset, width) / width).coerceIn(-1f, 1f)
+    return if (abs(p) <= 0.5f) {
+        StackFlip(currentAngle = p * 180f, nextAngle = 0f, showNext = false)
+    } else {
+        val nextAngle = if (p < 0f) (p + 1f) * 180f else (p - 1f) * 180f
+        StackFlip(currentAngle = 0f, nextAngle = nextAngle, showNext = true)
+    }
+}
+
+/**
  * Decides whether a released [WidgetStack] drag at [offset] px with horizontal release velocity [vx] (px/s) flips to
  * the next card (`1`), previous card (`-1`), or snaps back (`0`). Requires either a genuine fling velocity agreeing
  * with a meaningful net drag distance ([minDist]) or a slow drag past a fifth of [width] (#47).
@@ -194,11 +212,22 @@ class WidgetStack(
             f.isLongClickable = false
             f.accessibilityDelegate = null
             f.translationX = 0f
+            f.rotationY = 0f
+            f.cameraDistance = 8000f * dp
             f.visibility = if (i == shown) VISIBLE else INVISIBLE
             addView(f, LayoutParams(-1, -1))
         }
         contentDescription = stackLabel()
         setWillNotDraw(false)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        frames.forEach { f ->
+            f.pivotX = w / 2f
+            f.pivotY = h / 2f
+            f.cameraDistance = 8000f * dp
+        }
     }
 
     private fun stackLabel(): String {
@@ -209,7 +238,7 @@ class WidgetStack(
         else shownLabel.toString()
     }
 
-    /** How far the shown widget is pulled sideways; the neighbour it reveals follows it in. */
+    /** How far the shown widget is turned sideways; swaps to the neighbour edge-on at 90° (#290). */
     private var offset = 0f
         set(raw) {
             val v = stackOffset(raw, width)
@@ -217,9 +246,29 @@ class WidgetStack(
             val n = frames.size
             if (n == 0) return
             val next = if (v < 0) (shown + 1) % n else (shown - 1 + n) % n
+            val flip = stackFlip(v, width)
+            val cx = width / 2f
+            val cy = height / 2f
             frames.forEachIndexed { i, f ->
-                f.translationX = if (i == shown) v else v + if (v < 0) width else -width
-                f.visibility = if (i == shown || i == next && v != 0f) VISIBLE else INVISIBLE
+                f.translationX = 0f
+                if (width > 0 && height > 0) {
+                    f.pivotX = cx
+                    f.pivotY = cy
+                }
+                when {
+                    i == shown && !flip.showNext -> {
+                        f.rotationY = flip.currentAngle
+                        f.visibility = VISIBLE
+                    }
+                    i == next && flip.showNext -> {
+                        f.rotationY = flip.nextAngle
+                        f.visibility = VISIBLE
+                    }
+                    else -> {
+                        f.rotationY = 0f
+                        f.visibility = INVISIBLE
+                    }
+                }
             }
         }
 
@@ -376,6 +425,10 @@ class WidgetStack(
         running?.cancel()
         dragging = false
         offset = 0f
+        frames.forEach { f ->
+            f.rotationY = 0f
+            f.translationX = 0f
+        }
         velocity?.recycle()
         velocity = null
         super.onDetachedFromWindow()

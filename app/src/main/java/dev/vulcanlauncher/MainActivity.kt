@@ -1162,10 +1162,14 @@ class MainActivity : VulcanActivity() {
     ) {
         sub = looks.sub
         lastConfigThemeToken = configThemeToken(resources.configuration.toString())
-        icons = Icons(this, looks)
-        repo.restyle(icons, force = forceIcons)
-        if (looks.iconPack == dev.vulcanlauncher.icons.ALLOY_PKG) ensureAlloyObserver()
         recolor()
+        icons = Icons(this, looks, isNight = night)
+        repo.restyle(icons, force = forceIcons)
+        if (
+            looks.iconPack == dev.vulcanlauncher.icons.ALLOY_PKG ||
+                looks.nightIconPack == dev.vulcanlauncher.icons.ALLOY_PKG
+        )
+            ensureAlloyObserver()
         repo.night = night
         applyOrientation()
         repo.loadApps(prefetched = prefetchedApps)
@@ -2288,6 +2292,7 @@ class MainActivity : VulcanActivity() {
             font = looks.str("labelFont"),
             lines = looks.int("labelLines"),
             exactSize = looks.on("exactIconSize"),
+            swipeHints = surface != "drawer" && looks.on("iconSwipeHints"),
         )
     }
 

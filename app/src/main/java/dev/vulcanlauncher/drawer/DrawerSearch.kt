@@ -1521,7 +1521,10 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
     /** Pre-resolved Vulcan settings titles and their [searchForm]s, built once per drawer instead of per keystroke. */
     private val vulcanCatalog: List<Triple<Choice, String, String>> by
         lazy(LazyThreadSafetyMode.NONE) {
-            (LOOKS + PAGE_CHOICES + Choice(LOOK, "iconPack", R.string.set_iconPack, "", listOf("")))
+            (LOOKS +
+                    PAGE_CHOICES +
+                    Choice(LOOK, "iconPack", R.string.set_iconPack, "", listOf("")) +
+                    Choice(LOOK, "nightIconPack", R.string.set_nightIconPack, "", listOf("")))
                 .filter {
                     it.group in GROUP_TITLES && (it.key != "hideClock" || Build.VERSION.SDK_INT < 37)
                 }

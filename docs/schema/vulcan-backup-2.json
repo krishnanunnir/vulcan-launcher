@@ -250,7 +250,8 @@
             "themedIcons",
             "iconShadow",
             "legacyIcons",
-            "workBadge"
+            "workBadge",
+            "iconSwipeHints"
           ],
           "title": "Icons"
         },
@@ -2075,21 +2076,23 @@
         "folderClip": {
           "default": "off",
           "x-names": {
-            "off": "Off",
-            "on": "On"
+            "off": "Inset",
+            "on": "Cut at rim",
+            "overhang": "Overhang"
           },
           "anyOf": [
             {
               "enum": [
+                "off",
                 "on",
-                "off"
+                "overhang"
               ]
             },
             {
               "type": "boolean"
             }
           ],
-          "description": "Folders. Values: on (On), off (Off).",
+          "description": "Folders. Values: off (Inset), on (Cut at rim), overhang (Overhang).",
           "title": "Clip to background"
         },
         "pullToSearch": {
@@ -2296,6 +2299,26 @@
           ],
           "description": "Look & feel. Values: on (On), off (Off).",
           "title": "Work profile badge"
+        },
+        "iconSwipeHints": {
+          "default": "off",
+          "x-names": {
+            "off": "Off",
+            "on": "On"
+          },
+          "anyOf": [
+            {
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            {
+              "type": "boolean"
+            }
+          ],
+          "description": "Look & feel. Values: on (On), off (Off).",
+          "title": "Swipe action hints"
         },
         "statusBar": {
           "default": "show",

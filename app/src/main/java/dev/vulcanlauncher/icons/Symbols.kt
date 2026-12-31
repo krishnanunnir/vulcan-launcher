@@ -543,6 +543,147 @@ class Symbol(private val name: String, private val color: Int, private val size:
                 }
                 circle(17f, 6f, 1.5f)
             }
+            "cloud" ->
+                path {
+                    moveTo(7.5f, 18f)
+                    lineTo(17.5f, 18f)
+                    quadTo(21f, 18f, 21f, 14.5f)
+                    quadTo(21f, 11.2f, 17.8f, 11f)
+                    quadTo(17.2f, 6.5f, 12.5f, 6.5f)
+                    quadTo(8.5f, 6.5f, 7.6f, 10.2f)
+                    quadTo(4f, 10.4f, 4f, 14.2f)
+                    quadTo(4f, 18f, 7.5f, 18f)
+                    close()
+                }
+            "plane" ->
+                poly(
+                    12f,
+                    3f,
+                    14f,
+                    9.5f,
+                    20.5f,
+                    13f,
+                    20.5f,
+                    15f,
+                    14f,
+                    13.5f,
+                    14f,
+                    18f,
+                    16.5f,
+                    19.5f,
+                    16.5f,
+                    21f,
+                    12f,
+                    19.5f,
+                    7.5f,
+                    21f,
+                    7.5f,
+                    19.5f,
+                    10f,
+                    18f,
+                    10f,
+                    13.5f,
+                    3.5f,
+                    15f,
+                    3.5f,
+                    13f,
+                    10f,
+                    9.5f,
+                    close = true,
+                )
+            "car" -> {
+                poly(5f, 11f, 7.5f, 6.5f, 16.5f, 6.5f, 19f, 11f)
+                rect(3.5f, 11f, 20.5f, 17f, 2f)
+                circle(7.5f, 17.5f, 1.8f)
+                circle(16.5f, 17.5f, 1.8f)
+            }
+            "wallet" -> {
+                rect(3.5f, 6f, 20.5f, 18.5f, 2.5f)
+                rect(15f, 10.5f, 20.5f, 14.5f, 1.2f)
+                dot(17.5f, 12.5f, 0.9f)
+            }
+            "gift" -> {
+                rect(4f, 8.5f, 20f, 12f, 1f)
+                rect(5.5f, 12f, 18.5f, 20f, 1.5f)
+                line(12f, 8.5f, 12f, 20f)
+                circle(9.5f, 6.5f, 2f)
+                circle(14.5f, 6.5f, 2f)
+            }
+            "film" -> {
+                rect(3.5f, 5f, 20.5f, 19f, 2f)
+                line(7.5f, 5f, 7.5f, 19f)
+                line(16.5f, 5f, 16.5f, 19f)
+                line(3.5f, 9.5f, 7.5f, 9.5f)
+                line(3.5f, 14.5f, 7.5f, 14.5f)
+                line(16.5f, 9.5f, 20.5f, 9.5f)
+                line(16.5f, 14.5f, 20.5f, 14.5f)
+            }
+            "headphones" -> {
+                path {
+                    moveTo(4f, 14f)
+                    lineTo(4f, 12f)
+                    quadTo(4f, 5f, 12f, 5f)
+                    quadTo(20f, 5f, 20f, 12f)
+                    lineTo(20f, 14f)
+                }
+                rect(3.5f, 13.5f, 7.5f, 19.5f, 1.8f)
+                rect(16.5f, 13.5f, 20.5f, 19.5f, 1.8f)
+            }
+            "code" -> {
+                poly(8f, 8f, 3.5f, 12f, 8f, 16f)
+                poly(16f, 8f, 20.5f, 12f, 16f, 16f)
+                line(13.5f, 6f, 10.5f, 18f)
+            }
+            "flag" -> {
+                line(5.5f, 4f, 5.5f, 20f)
+                poly(5.5f, 5f, 18.5f, 5f, 16f, 9.5f, 18.5f, 14f, 5.5f, 14f)
+            }
+            "coffee" -> {
+                rect(4f, 8f, 15.5f, 17.5f, 2.5f)
+                path {
+                    moveTo(15.5f, 9.5f)
+                    quadTo(20f, 9.5f, 20f, 12.5f)
+                    quadTo(20f, 15.5f, 15.5f, 15.5f)
+                }
+                line(4f, 20f, 16.5f, 20f)
+            }
+            "map" -> {
+                poly(
+                    3.5f,
+                    6.5f,
+                    9f,
+                    4.5f,
+                    15f,
+                    7f,
+                    20.5f,
+                    5f,
+                    20.5f,
+                    17.5f,
+                    15f,
+                    19.5f,
+                    9f,
+                    17f,
+                    3.5f,
+                    19f,
+                    close = true,
+                )
+                line(9f, 4.5f, 9f, 17f)
+                line(15f, 7f, 15f, 19.5f)
+            }
+            "paw" -> {
+                circle(7f, 8.5f, 1.8f)
+                circle(11f, 6f, 1.8f)
+                circle(15.5f, 6.8f, 1.8f)
+                circle(18.5f, 10.2f, 1.7f)
+                path {
+                    moveTo(12f, 11.5f)
+                    quadTo(16.5f, 11.5f, 16.5f, 16.5f)
+                    quadTo(16.5f, 19.5f, 12f, 18.5f)
+                    quadTo(7.5f, 19.5f, 7.5f, 16.5f)
+                    quadTo(7.5f, 11.5f, 12f, 11.5f)
+                    close()
+                }
+            }
             else -> dot(12f, 12f, 4f)
         }
         canvas.restore()
@@ -559,8 +700,9 @@ class Symbol(private val name: String, private val color: Int, private val size:
 }
 
 /**
- * The curated set of built-in symbol names offered as drawer tab icons (#329). Every name here is drawn by [Symbol]; a
- * restored or hand-edited backup naming anything else is ignored ([dev.vulcanlauncher.model.tabIcon]).
+ * The curated set of built-in symbol names offered as drawer tab icons (#329, #348). Every name here is drawn by
+ * [Symbol]; a restored or hand-edited backup naming anything else (other than a valid custom icon code) is ignored
+ * ([dev.vulcanlauncher.model.tabIcon]).
  */
 val TAB_ICONS =
     listOf(
@@ -584,4 +726,49 @@ val TAB_ICONS =
         "tool",
         "settings",
         "lock",
+        "calendar",
+        "clock",
+        "search",
+        "mic",
+        "person",
+        "play",
+        "download",
+        "link",
+        "pin",
+        "tag",
+        "archive",
+        "shield",
+        "refresh",
+        "history",
+        "bookmark",
+        "note",
+        "image",
+        "sun",
+        "moon",
+        "sparkle",
+        "widgets",
+        "layers",
+        "cloud",
+        "plane",
+        "car",
+        "wallet",
+        "gift",
+        "film",
+        "headphones",
+        "code",
+        "flag",
+        "coffee",
+        "map",
+        "paw",
     )
+
+/**
+ * Filters tab icon picker entries by lowercase substring against either localized label or English symbol key (#348).
+ */
+fun filterTabIcons(items: List<Pair<String?, String>>, query: String): List<Pair<String?, String>> {
+    val q = query.trim().lowercase()
+    if (q.isEmpty()) return items
+    return items.filter { (key, label) ->
+        label.lowercase().contains(q) || (key != null && key.lowercase().contains(q))
+    }
+}

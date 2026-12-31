@@ -34,6 +34,7 @@ class IconStyle(
     val font: String = "sans-serif",
     val lines: Int = 1,
     val exactSize: Boolean = false,
+    val swipeHints: Boolean = false,
 ) {
     /** Resolved once per surface style instead of calling Typeface.create() for every IconView. */
     val typeface: Typeface by
@@ -41,6 +42,12 @@ class IconStyle(
             if (font == "system") Typeface.DEFAULT else Typeface.create(font, Typeface.NORMAL)
         }
 }
+
+/** Which edges of an icon show a swipe-action hint bar (#285): up = top edge, down = bottom edge. */
+data class SwipeHintEdges(val top: Boolean, val bottom: Boolean)
+
+fun swipeHintEdges(enabled: Boolean, hasUp: Boolean, hasDown: Boolean) =
+    SwipeHintEdges(top = enabled && hasUp, bottom = enabled && hasDown)
 
 /** Badge settings: style "off" / "dots" / "numeric" / "dynamic". [fromIcon]: each badge in its icon's [mainColor]. */
 class BadgeStyle(
@@ -314,6 +321,33 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
     /** Pixels from this image to its page's left and right edges; a badge never draws past them, off the screen. */
     var roomLeft = Int.MAX_VALUE / 2
     var roomRight = Int.MAX_VALUE / 2
+    /** Directional swipe-action hint bars (#285): top edge for swipe-up, bottom edge for swipe-down. */
+    var swipeTop = false
+        set(v) {
+            if (field != v) {
+                field = v
+                invalidate()
+            }
+        }
+
+    var swipeBottom = false
+        set(v) {
+            if (field != v) {
+                field = v
+                invalidate()
+            }
+        }
+
+    var swipeHintColor = 0xFFFFFFFF.toInt()
+    private val swipeHintPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            setShadowLayer(
+                2f * resources.displayMetrics.density,
+                0f,
+                0.75f * resources.displayMetrics.density,
+                0x80000000.toInt(),
+            )
+        }
 
     override fun onDraw(canvas: Canvas) {
         val s = minOf(width, height)
@@ -343,6 +377,23 @@ class IconImage(context: Context, icon: Drawable, private val shadow: Boolean, v
         }
         icon.setBounds(l, t, l + s, t + s)
         if (swayX == 0f && swayY == 0f) icon.draw(canvas) else drawSwayed(canvas, l, t, s)
+        if (swipeTop || swipeBottom) {
+            val dp = resources.displayMetrics.density
+            val barW = s * 0.34f
+            val barH = maxOf(2f * dp, s * 0.045f)
+            val rad = barH / 2f
+            val cx = l + s / 2f
+            val inset = 1.5f * dp
+            swipeHintPaint.color = (swipeHintColor and 0x00FFFFFF) or 0xE6000000.toInt()
+            if (swipeTop) {
+                val topY = t + inset
+                canvas.drawRoundRect(cx - barW / 2f, topY, cx + barW / 2f, topY + barH, rad, rad, swipeHintPaint)
+            }
+            if (swipeBottom) {
+                val botY = t + s - inset - barH
+                canvas.drawRoundRect(cx - barW / 2f, botY, cx + barW / 2f, botY + barH, rad, rad, swipeHintPaint)
+            }
+        }
         profile?.let {
             val b = (s * 0.4f).toInt()
             val hasBadge = badgeCount > 0 && badgeStyle.style != BadgeMode.OFF
@@ -798,9 +849,20 @@ class IconView(
     var badgeKey = badgeKey
         private set
 
-    val image = IconImage(context, icon, style.iconShadow, badge)
+    val image = IconImage(context, icon, style.iconShadow, badge).apply { swipeHintColor = style.labelColor }
+    private val swipeHints = style.swipeHints
     var onSwipe: (() -> Unit)? = null
+        set(v) {
+            field = v
+            image.swipeTop = swipeHintEdges(swipeHints, v != null, onSwipeDown != null).top
+        }
+
     var onSwipeDown: (() -> Unit)? = null
+        set(v) {
+            field = v
+            image.swipeBottom = swipeHintEdges(swipeHints, onSwipe != null, v != null).bottom
+        }
+
     private val sizePx = style.sizePx
     private val exactSize = style.exactSize
     private val text: TextView? =

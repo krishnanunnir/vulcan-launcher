@@ -636,14 +636,32 @@ class StoreTest {
             listOf(Group("F", GroupType.FOLDER, emptyList())),
             groupsFromJson("""[{"name":"F","type":"folder","apps":[],"icon":"star"}]"""),
         )
-        // tabIcon validates against the curated TAB_ICONS list.
+        // tabIcon validates against the curated TAB_ICONS list and custom pack:/app:/uri:/uriraw: codes (#348).
         assertEquals("star", tabIcon("star"))
         assertEquals("apps", tabIcon("apps"))
+        assertEquals("cloud", tabIcon("cloud"))
+        assertEquals("pack:com.ex.pack:ic_home", tabIcon("pack:com.ex.pack:ic_home"))
+        assertEquals("app:com.ex.app/com.ex.Main", tabIcon("app:com.ex.app/com.ex.Main"))
+        assertEquals("uri:content://media/1", tabIcon("uri:content://media/1"))
+        assertEquals("uriraw:content://media/1", tabIcon("uriraw:content://media/1"))
+        assertEquals(null, tabIcon("pack:broken"))
+        assertEquals(null, tabIcon("pack:pkg:"))
+        assertEquals(null, tabIcon("app:no_slash"))
+        assertEquals(null, tabIcon("uri:"))
+        assertEquals(null, tabIcon("uriraw:"))
         assertEquals(null, tabIcon("nonexistent"))
         assertEquals(null, tabIcon(""))
         assertEquals(null, tabIcon(null))
         // Every name in TAB_ICONS is accepted by tabIcon.
         for (name in dev.vulcanlauncher.icons.TAB_ICONS) assertEquals(name, tabIcon(name))
+        // Custom tab icon survives JSON round-trip.
+        val customTab = Group("Custom", GroupType.TAB, emptyList(), icon = "pack:com.ex.pack:ic_home")
+        assertEquals(listOf(customTab), groupsFromJson(groupsToJson(listOf(customTab))))
+        // filterTabIcons matches both localized labels and English keys (#348).
+        val sampleIcons = listOf(null to "None", "briefcase" to "Arbeit", "cloud" to "Wolke")
+        assertEquals(sampleIcons, dev.vulcanlauncher.icons.filterTabIcons(sampleIcons, "  "))
+        assertEquals(listOf("briefcase" to "Arbeit"), dev.vulcanlauncher.icons.filterTabIcons(sampleIcons, "brief"))
+        assertEquals(listOf("cloud" to "Wolke"), dev.vulcanlauncher.icons.filterTabIcons(sampleIcons, "wolk"))
     }
 
     @Test

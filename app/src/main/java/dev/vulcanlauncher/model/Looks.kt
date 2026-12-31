@@ -729,7 +729,14 @@ val LOOKS =
         color(FOLDERS, "folderColor", R.string.set_folderColor, "system", themed = true),
         // The open folder's window, as the drawer's Background opacity.
         percent(FOLDERS, "folderAlpha", R.string.set_drawerAlpha, "100"),
-        onOff(FOLDERS, "folderClip", R.string.set_folderClip, false),
+        Choice(
+            FOLDERS,
+            "folderClip",
+            R.string.set_folderClip,
+            "off",
+            listOf("off", "on", "overhang"),
+            listOf(R.string.folderClip_off, R.string.folderClip_on, R.string.folderClip_overhang),
+        ),
         onOff(FOLDERS, "folderFirstBig", R.string.set_folderFirstBig, false),
         Choice(
             FOLDERS,
@@ -831,6 +838,8 @@ val LOOKS =
         // On, a work profile app's icon wears Android's briefcase badge; off, only that badge goes, its notifications
         // and Private Space's badge stay (#338).
         onOff(LOOK, "workBadge", R.string.set_workBadge, true, R.string.set_workBadge_info),
+        // Subtle directional bars on icons that have a swipe-up or swipe-down action (#285).
+        onOff(LOOK, "iconSwipeHints", R.string.set_iconSwipeHints, false, R.string.set_iconSwipeHints_info),
         // Vulcan's own ticks and its long-press buzz; Android's Touch feedback still wins when that is off.
         onOff(LOOK, "haptics", R.string.set_haptics, true, R.string.set_haptics_info, reload = Reload.LIVE),
         // Off; the held icon's picture sways in its shape (Nova's adaptive-icon animation, home/SwayShadow.kt); every
@@ -1086,9 +1095,10 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
             listOf(
                 R.string.sec_icons to
                     listOf(
-                        "iconPack+themedIcons+autogen",
+                        "iconPack+nightIconPack+themedIcons+autogen",
                         "shape+reshape+normalize+iconShadow+legacyIcons",
                         "workBadge",
+                        "iconSwipeHints",
                     ),
                 R.string.sec_colors_night to listOf("accent", "@colors", "nightMode+nightStart+nightEnd"),
                 R.string.sec_motion_blur to listOf("launchAnim", "wiggle", "blur", "haptics"),
@@ -1274,6 +1284,10 @@ class Looks(context: Context) {
 
     val iconPack
         get() = prefs.getString("iconPack", "")!!
+
+    /** Optional icon pack used while Night mode is active (#285); empty follows [iconPack]. */
+    val nightIconPack
+        get() = prefs.getString("nightIconPack", "")!!
 }
 
 /** Whether the dock sits vertically on the right edge in landscape (#347). */
