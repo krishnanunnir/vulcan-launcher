@@ -130,7 +130,8 @@
             "swipeIndicator",
             "dockOverlay",
             "dockInfinite",
-            "dockAfterLaunch"
+            "dockAfterLaunch",
+            "dockLandscape"
           ],
           "title": "Advanced"
         }
@@ -3083,6 +3084,21 @@
             "stay",
             "first",
             "close"
+          ]
+        },
+        "dockLandscape": {
+          "default": "auto",
+          "x-names": {
+            "auto": "Automatic",
+            "side": "Side",
+            "bottom": "Bottom"
+          },
+          "description": "Dock. Values: auto (Automatic), side (Side), bottom (Bottom).",
+          "title": "Position in landscape",
+          "enum": [
+            "auto",
+            "side",
+            "bottom"
           ]
         },
         "drawerStyle": {

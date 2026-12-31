@@ -601,6 +601,14 @@ val LOOKS =
             listOf(R.string.dockAfterLaunch_stay, R.string.dockAfterLaunch_first, R.string.dockAfterLaunch_close),
         ),
         Choice(
+            DOCK_GROUP,
+            "dockLandscape",
+            R.string.set_dockLandscape,
+            "auto",
+            listOf("auto", "side", "bottom"),
+            listOf(R.string.dockLandscape_auto, R.string.dockLandscape_side, R.string.dockLandscape_bottom),
+        ),
+        Choice(
             DRAWER,
             "drawerStyle",
             R.string.set_drawerStyle,
@@ -1029,7 +1037,7 @@ val SECTIONS: Map<String, List<Pair<Int, List<String>>>> =
                         "dockBehindNav",
                     ),
                 R.string.sec_dock_behavior to
-                    listOf("swipeIndicator", "dockOverlay", "dockInfinite", "dockAfterLaunch"),
+                    listOf("swipeIndicator", "dockOverlay", "dockInfinite", "dockAfterLaunch", "dockLandscape"),
             ),
         DRAWER to
             listOf(
@@ -1266,4 +1274,14 @@ class Looks(context: Context) {
 
     val iconPack
         get() = prefs.getString("iconPack", "")!!
+}
+
+/** Whether the dock sits vertically on the right edge in landscape (#347). */
+fun dockOnSide(orientation: Int, smallestWidthDp: Int, mode: String): Boolean {
+    if (orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE) return false
+    return when (mode) {
+        "side" -> true
+        "bottom" -> false
+        else -> smallestWidthDp < 600
+    }
 }

@@ -1662,4 +1662,8 @@
     <string name="search_clear_filter">Clear %1$s filter</string>
     <string name="search_scope_empty">Nothing in %1$s yet</string>
     <string name="search_scope_off">%1$s search is off. Turn it on in Settings › Search.</string>
+    <string name="set_dockLandscape">Position in landscape</string>
+    <string name="dockLandscape_auto">Automatic</string>
+    <string name="dockLandscape_side">Side</string>
+    <string name="dockLandscape_bottom">Bottom</string>
 </resources>

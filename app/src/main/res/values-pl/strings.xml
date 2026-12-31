@@ -1752,4 +1752,8 @@
     <string name="search_clear_filter">Wyczyść filtr: %1$s</string>
     <string name="search_scope_empty">Na razie nic w: %1$s</string>
     <string name="search_scope_off">Wyszukiwanie w: %1$s jest wyłączone. Włącz je w Ustawienia › Wyszukiwanie.</string>
+    <string name="set_dockLandscape">Położenie w orientacji poziomej</string>
+    <string name="dockLandscape_auto">Automatycznie</string>
+    <string name="dockLandscape_side">Z boku</string>
+    <string name="dockLandscape_bottom">Na dole</string>
 </resources>

@@ -1604,4 +1604,8 @@
     <string name="search_clear_filter">清除 %1$s 筛选</string>
     <string name="search_scope_empty">%1$s 中还没有内容</string>
     <string name="search_scope_off">%1$s 搜索已关闭。请在“设置 › 搜索”中开启。</string>
+    <string name="set_dockLandscape">横屏位置</string>
+    <string name="dockLandscape_auto">自动</string>
+    <string name="dockLandscape_side">侧边</string>
+    <string name="dockLandscape_bottom">底部</string>
 </resources>

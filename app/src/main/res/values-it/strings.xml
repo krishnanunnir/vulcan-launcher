@@ -1654,4 +1654,8 @@
     <string name="search_clear_filter">Rimuovi filtro %1$s</string>
     <string name="search_scope_empty">Ancora niente in %1$s</string>
     <string name="search_scope_off">La ricerca in %1$s è disattivata. Attivala in Impostazioni › Ricerca.</string>
+    <string name="set_dockLandscape">Posizione in orizzontale</string>
+    <string name="dockLandscape_auto">Automatica</string>
+    <string name="dockLandscape_side">Laterale</string>
+    <string name="dockLandscape_bottom">In basso</string>
 </resources>

@@ -104,8 +104,8 @@ fun folderPreview(style: String, n: Int, firstBig: Boolean): List<Slot> {
             val count = minOf(n, 3)
             List(count) { Slot(0.5f + 0.3f * (it - (count - 1) / 2f), 0.5f, 0.28f) }
         }
-        // As Nova: the first in front, the next two upright behind it, reaching the folder's edges.
-        "fan" -> listOf(Slot(0.5f, 0.5f, 0.6f), Slot(0.76f, 0.5f, 0.48f), Slot(0.24f, 0.5f, 0.48f)).take(n)
+        "fan" ->
+            listOf(Slot(0.5f, 0.52f, 0.52f), Slot(0.36f, 0.56f, 0.48f, -18f), Slot(0.64f, 0.56f, 0.48f, 18f)).take(n)
         "radial" -> {
             val count = minOf(n, 6)
             if (count == 1) listOf(Slot(0.5f, 0.5f, 0.3f))
@@ -969,10 +969,10 @@ fun MainActivity.setFolderChildren(old: Item, children: List<Item>) {
 }
 
 /**
- * Room in dp around the grid of an open folder. As Nova: none in the pop-up and bottom card, whose cells already hold
- * 18 dp either side of each icon; full screen keeps 16 off the edges.
+ * Room in dp around the grid of an open folder: symmetric 16 dp padding on all sides so top icons don't press against
+ * the card's upper rim (#352).
  */
-fun folderPadding(full: Boolean) = if (full) 16 else 0
+fun folderPadding(full: Boolean) = 16
 
 /** Start of a [size] span centred on [center], kept within [min]..[max] (or at [min] if it doesn't fit). */
 fun spanAround(center: Int, size: Int, min: Int, max: Int) = (center - size / 2).coerceIn(min, maxOf(min, max - size))

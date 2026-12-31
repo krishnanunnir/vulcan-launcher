@@ -1729,4 +1729,8 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="search_clear_filter">Сбросить фильтр «%1$s»</string>
     <string name="search_scope_empty">В разделе «%1$s» пока пусто</string>
     <string name="search_scope_off">Поиск по разделу «%1$s» выключен. Включите его в Настройки › Поиск.</string>
+    <string name="set_dockLandscape">Расположение в альбомной ориентации</string>
+    <string name="dockLandscape_auto">Автоматически</string>
+    <string name="dockLandscape_side">Сбоку</string>
+    <string name="dockLandscape_bottom">Снизу</string>
 </resources>

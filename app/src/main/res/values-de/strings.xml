@@ -1646,4 +1646,8 @@ Einmal ausführen, dann den Launcher neu öffnen."</string>
     <string name="search_clear_filter">Filter „%1$s“ entfernen</string>
     <string name="search_scope_empty">Noch nichts in %1$s</string>
     <string name="search_scope_off">Suche in %1$s ist aus. Schalte sie unter Einstellungen › Suche ein.</string>
+    <string name="set_dockLandscape">Position im Querformat</string>
+    <string name="dockLandscape_auto">Automatisch</string>
+    <string name="dockLandscape_side">Seitlich</string>
+    <string name="dockLandscape_bottom">Unten</string>
 </resources>

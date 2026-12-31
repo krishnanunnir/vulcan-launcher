@@ -1647,4 +1647,8 @@
     <string name="search_clear_filter">Effacer le filtre %1$s</string>
     <string name="search_scope_empty">Rien dans %1$s pour l’instant</string>
     <string name="search_scope_off">La recherche %1$s est désactivée. Activez-la dans Paramètres › Recherche.</string>
+    <string name="set_dockLandscape">Position en mode paysage</string>
+    <string name="dockLandscape_auto">Automatique</string>
+    <string name="dockLandscape_side">Sur le côté</string>
+    <string name="dockLandscape_bottom">En bas</string>
 </resources>

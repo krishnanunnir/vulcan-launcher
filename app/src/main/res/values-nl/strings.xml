@@ -1652,4 +1652,8 @@
     <string name="search_clear_filter">Filter %1$s wissen</string>
     <string name="search_scope_empty">Nog niets in %1$s</string>
     <string name="search_scope_off">Zoeken in %1$s staat uit. Zet het aan via Instellingen › Zoeken.</string>
+    <string name="set_dockLandscape">Positie in liggende stand</string>
+    <string name="dockLandscape_auto">Automatisch</string>
+    <string name="dockLandscape_side">Zijkant</string>
+    <string name="dockLandscape_bottom">Onderaan</string>
 </resources>

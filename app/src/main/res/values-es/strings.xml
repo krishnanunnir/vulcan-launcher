@@ -1668,4 +1668,8 @@
     <string name="search_clear_filter">Quitar filtro de %1$s</string>
     <string name="search_scope_empty">Aún no hay nada en %1$s</string>
     <string name="search_scope_off">La búsqueda de %1$s está desactivada. Actívala en Ajustes › Búsqueda.</string>
+    <string name="set_dockLandscape">Posición en horizontal</string>
+    <string name="dockLandscape_auto">Automática</string>
+    <string name="dockLandscape_side">Lateral</string>
+    <string name="dockLandscape_bottom">Abajo</string>
 </resources>

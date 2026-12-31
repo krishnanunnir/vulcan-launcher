@@ -1649,4 +1649,8 @@
     <string name="search_clear_filter">%1$sの絞り込みを解除</string>
     <string name="search_scope_empty">%1$sにはまだ何もありません</string>
     <string name="search_scope_off">%1$sの検索はオフです。設定 › 検索でオンにしてください。</string>
+    <string name="set_dockLandscape">横画面での位置</string>
+    <string name="dockLandscape_auto">自動</string>
+    <string name="dockLandscape_side">横</string>
+    <string name="dockLandscape_bottom">下</string>
 </resources>

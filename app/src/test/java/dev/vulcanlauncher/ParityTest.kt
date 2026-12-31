@@ -394,11 +394,11 @@ class ParityTest {
             folderPreview("grid", 3, false).map { it.cx to it.cy },
         )
         assertEquals(0.56f, folderPreview("grid", 3, true)[0].size)
-        // Fan, as Nova: upright, the front icon biggest, the pair behind it level and reaching the folder's edges.
-        val (front, right, left) = folderPreview("fan", 3, false)
-        assertEquals(Slot(0.5f, 0.5f, 0.6f), front)
-        assertEquals(1f, right.cx + right.size / 2, 0.001f)
-        assertEquals(0f, left.cx - left.size / 2, 0.001f)
+        // Fan (#352): front icon upright, side pair tilted behind it with clean breathing room inside the rim.
+        val (front, left, right) = folderPreview("fan", 3, false)
+        assertEquals(Slot(0.5f, 0.52f, 0.52f), front)
+        assertEquals(Slot(0.36f, 0.56f, 0.48f, -18f), left)
+        assertEquals(Slot(0.64f, 0.56f, 0.48f, 18f), right)
         assertTrue(folderPreview("grid", 0, false).isEmpty())
         assertTrue(folderPreview("grid3", 0, false).isEmpty())
     }
@@ -412,9 +412,8 @@ class ParityTest {
             assertEquals(plain, folderDrawSlots(s, n, big, clip = true, bg = "none"))
             assertEquals(plain, folderDrawSlots(s, n, big, clip = true, bg = "platform"))
         }
-        // Clipped to a rimmed background, the layout expands about the centre so icons reach across the rim;
-        // edge-to-edge
-        // styles like fan (#287) extend up to 5% past 0..1 and are clipped cleanly by FolderIcon's shape path.
+        // Clipped to a rimmed background, the layout expands about the centre so icons reach across the rim without
+        // overflowing 0..1 (#186, #352).
         for (s in PREVIEWS) for (n in 1..10) for (big in listOf(false, true)) {
             val plain = folderPreview(s, n, big)
             val clipped = folderDrawSlots(s, n, big, clip = true, bg = "circle")
@@ -424,8 +423,8 @@ class ParityTest {
                 assertTrue("$s $n $big rotation", p.rotation == c.rotation)
                 val rot = Math.toRadians(c.rotation.toDouble())
                 val h = c.size / 2 * (kotlin.math.abs(kotlin.math.cos(rot)) + kotlin.math.abs(kotlin.math.sin(rot)))
-                assertTrue("$s $n $big x", c.cx - h >= -0.055f && c.cx + h <= 1.055f)
-                assertTrue("$s $n $big y", c.cy - h >= -0.055f && c.cy + h <= 1.055f)
+                assertTrue("$s $n $big x", c.cx - h >= -0.001f && c.cx + h <= 1.001f)
+                assertTrue("$s $n $big y", c.cy - h >= -0.001f && c.cy + h <= 1.001f)
             }
         }
         // The expansion is what makes the clip visible: a clipped corner icon's outer edge crosses the circle a round
@@ -550,8 +549,8 @@ class ParityTest {
     }
 
     @Test
-    fun folderWindowHugsItsGridAsNova() {
-        assertEquals(0, folderPadding(full = false))
+    fun folderWindowKeepsSymmetricPadding() {
+        assertEquals(16, folderPadding(full = false))
         assertEquals(16, folderPadding(full = true))
     }
 

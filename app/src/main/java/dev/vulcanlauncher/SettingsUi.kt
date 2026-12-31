@@ -977,7 +977,7 @@ private fun SettingsActivity.buildSearchIndex(): List<SettingsActivity.SearchEnt
         val group = getString(GROUP_TITLES.getValue(c.group))
         val sub = if (title == group && c.group == DOCK_GROUP) getString(GROUP_TITLES.getValue(HOME)) else group
         val info = if (c.info != 0) getString(c.info) else ""
-        val optionNames = c.names.joinToString(" ") { getString(it) }
+        val optionNames = c.values.indices.joinToString(" ") { choiceName(c, it) }
         addEntry(title, sub, "$info $optionNames") { showPage(c.group, focus = c.key) }
     }
     val launcher = getString(R.string.panel_launcher)

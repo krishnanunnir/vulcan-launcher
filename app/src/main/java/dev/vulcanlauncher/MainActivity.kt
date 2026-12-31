@@ -480,11 +480,14 @@ class MainActivity : VulcanActivity() {
     val locked
         get() = layoutLock.locked
 
-    /** True when the dock sits vertically on the right edge (landscape phones, not tablets/unfolded foldables). */
+    /** True when the dock sits vertically on the right edge (landscape phones, or tablets when set to side, #347). */
     val landscape
         get() =
-            resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE &&
-                resources.configuration.smallestScreenWidthDp < 600
+            dev.vulcanlauncher.model.dockOnSide(
+                resources.configuration.orientation,
+                resources.configuration.smallestScreenWidthDp,
+                looks.str("dockLandscape"),
+            )
 
     /** Housing, card and glass docks float above the bottom edge instead of running under the navigation bar. */
     val floatingDock
@@ -897,7 +900,11 @@ class MainActivity : VulcanActivity() {
         super.onConfigurationChanged(newConfig)
         if (!viewsReady || isDestroyed) return
         val newLandscape =
-            newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE && newConfig.smallestScreenWidthDp < 600
+            dev.vulcanlauncher.model.dockOnSide(
+                newConfig.orientation,
+                newConfig.smallestScreenWidthDp,
+                looks.str("dockLandscape"),
+            )
         val structural =
             newLandscape != builtLandscape ||
                 newConfig.orientation != builtOrientation ||
@@ -1650,6 +1657,8 @@ class MainActivity : VulcanActivity() {
         if (overlay?.kind != OverlayKind.NOW) nowAhead.prepare()
         chrome.reconcile(snapAnimations = true)
         depth.applySystemBarAppearance(force = true)
+        // Re-sync system/IME insets after returning from another app so stale keyboard padding never lingers (#363).
+        if (viewsReady) window.decorView.requestApplyInsets()
         // Every resume, not only the first: a restyle or memory pressure may have emptied the cache since. Last, so a
         // rebuild above can't drop it with the views it replaced.
         afterLayout(root) { repo.warm { resumed } }
@@ -1730,6 +1739,7 @@ class MainActivity : VulcanActivity() {
         else {
             chrome.reconcile(snapAnimations = true)
             depth.applySystemBarAppearance(force = true)
+            window.decorView.requestApplyInsets()
             // The first build scrolls to its page before the window has a token, so that offset was dropped, and a
             // home that never scrolls (one page) sent none until something rebuilt it: the wallpaper sat wherever it
             // was left (#253). Here rather than on attach: Android passes on only what a window on screen sends.

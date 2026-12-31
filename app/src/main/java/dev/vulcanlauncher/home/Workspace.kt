@@ -71,6 +71,21 @@ fun unwrap(x: Int, to: Int, n: Int, w: Int): Int {
 }
 
 /**
+ * Start and destination `scrollX` for a wrapping [Workspace.snapTo] settle (#351). When [scrollX] is already past the
+ * seam (`< 0` or `> (count - 1) * width`), unwrapping directly toward canonical `current * width` lets the animator
+ * finish at rest with zero final-frame coordinate jump; when [scrollX] is still inside `0..(count - 1) * width` (a
+ * reverse fling across the seam), keep `slot * width` so the departing interior page slides off smoothly first.
+ */
+internal fun wrapSnapTarget(scrollX: Int, slot: Int, current: Int, count: Int, width: Int): Pair<Int, Int> {
+    val end = current * width
+    val slotX = slot * width
+    if (width <= 0 || count <= 1) return scrollX to end
+    val pastSeam = scrollX < 0 || scrollX > (count - 1) * width
+    val destination = if (slot != current && pastSeam) end else slotX
+    return unwrap(scrollX, destination, count, width) to destination
+}
+
+/**
  * Whether [Workspace] is actively scrolling (#279): true while a horizontal drag or snap animation is in progress, or
  * while [scrollX] sits between page boundaries. Relying only on `scrollX % width != 0` drops hardware layers for a
  * single frame whenever a multi-page drag crosses `scrollX == k * width`, defeating [pageLayerActive]'s hysteresis.
@@ -291,8 +306,10 @@ class Workspace(context: Context) : ViewGroup(context) {
         targetSlot = slot
         anim?.cancel()
         val end = current * width
-        val destination = slot * width
-        if (wraps) scrollTo(unwrap(scrollX, destination, childCount, width), 0)
+        val (unwrapped, destination) =
+            if (wraps && width > 0) wrapSnapTarget(scrollX, slot, current, childCount, width)
+            else scrollX to (slot * width)
+        if (wraps && unwrapped != scrollX) scrollTo(unwrapped, 0)
         if (!animate || width == 0 || scrollX == destination) {
             targetSlot = current
             scrollTo(end, 0)
@@ -344,8 +361,10 @@ class Workspace(context: Context) : ViewGroup(context) {
         // (each page hardware layer allocates a full-screen ~10 MB Scratch RenderTarget). Only use a hardware layer
         // when a non-trivial transition effect is actively moving pages.
         val useLayer = moving && gap == 0f && effect != "simple"
+        var shiftChanged = false
         for (i in 0 until childCount) getChildAt(i).apply {
             val shift = wrapShift(i, l, w)
+            if (shift != wrapShift(i, oldl, w)) shiftChanged = true
             val o = (i * w + shift - l) / w.toFloat()
             applyTransform(if (gap > 0f) IDENTITY_TRANSFORM else pageTransform(effect, o))
             if (gap > 0f) translationX = gap * o.coerceIn(-1f, 1f)
@@ -356,6 +375,10 @@ class Workspace(context: Context) : ViewGroup(context) {
             val type = if (active) LAYER_TYPE_HARDWARE else LAYER_TYPE_NONE
             if (layerType != type) setLayerType(type, null)
         }
+        // View.scrollTo() schedules postInvalidateOnAnimation() (next vsync), while child.translationX updates its
+        // RenderNode on this vsync. When a wrap jumps scrollX and drops wrapShift together, invalidate synchronously so
+        // Workspace re-records its DisplayList in the same frame and never blanks for one frame (#351).
+        if (shiftChanged || (wraps && abs(l - oldl) >= w)) invalidate()
         onScroll(l / width.toFloat())
     }
 

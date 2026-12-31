@@ -1317,7 +1317,7 @@ class Drawer(private val a: MainActivity) {
                         // landing rebuilds the
                         // chips and frequent row, and the new views aren't laid out yet, so a tap on them would hit
                         // nothing.
-                        (grid.parent as? View)?.takeIf { ev.y >= it.top && ev.y < it.bottom }?.let { tabAnim?.end() }
+                        (grid.parent as? View)?.takeIf { ev.y >= it.top && ev.y < it.bottom }?.let { endTabSwipe() }
                     }
                     return super.dispatchTouchEvent(ev)
                 }
@@ -1516,7 +1516,7 @@ class Drawer(private val a: MainActivity) {
      */
     internal fun prepareTouch(root: HomeRoot, x: Float, y: Float) {
         if (!visible || !root.hits(content, x, y)) return
-        tabAnim?.end()
+        endTabSwipe()
         if (style == DrawerStyle.PAGES && (pager.translationX != 0f || pager.alpha != 1f)) {
             pager.animate().cancel()
             pager.translationX = 0f
@@ -1966,6 +1966,13 @@ class Drawer(private val a: MainActivity) {
         lastParsed = null
         lastAnswers = emptyList()
         searchPanel.clear()
+        // Clear any stale IME inset/padding if the drawer closed while the keyboard was dismissing on app launch
+        // (#363).
+        keyboard = 0
+        if (root.paddingBottom != restBottom) {
+            root.setPadding(root.paddingLeft, root.paddingTop, root.paddingRight, restBottom)
+        }
+        finishTabSwap()
         updateSearchSplit(searching = false, hasApps = true, hasRich = false, expandedApps = false)
         // Here, once it's gone, not as the close starts: that rebuilt the list on the close's first frame, and the
         // results swapped to the tab's apps while the sheet faded. Clearing silently avoids a full refresh while GONE.
@@ -3072,9 +3079,22 @@ class Drawer(private val a: MainActivity) {
     private var tabKeys = listOf<String>()
 
     private var tabAnim: android.animation.ValueAnimator? = null
+    private var tabSwapGen = 0
+    private var pendingTabSwap = false
+
+    private fun finishTabSwap() {
+        tabSwapGen++
+        if (!pendingTabSwap) return
+        pendingTabSwap = false
+        grid.translationX = 0f
+        peek.visibility = View.GONE
+        peekTab = null
+        index.alpha = 1f
+    }
 
     internal fun endTabSwipe() {
         tabAnim?.end()
+        finishTabSwap()
     }
 
     /**
@@ -3083,7 +3103,7 @@ class Drawer(private val a: MainActivity) {
      */
     private fun dragTabs(dx: Float) {
         if (isolated) return
-        tabAnim?.end()
+        endTabSwipe()
         val w = grid.width.toFloat()
         val offset = dx.coerceIn(-w, w)
         val rtl = root.layoutDirection == View.LAYOUT_DIRECTION_RTL
@@ -3145,6 +3165,14 @@ class Drawer(private val a: MainActivity) {
                             if (landed != null && visible) {
                                 refresh()
                                 grid.setSelection(if (stackFromBottom) adapter.count - 1 else 0)
+                                // Keep peek onscreen until grid lays out the new tab's cells so grid doesn't flash the
+                                // old tab for one frame (#351).
+                                val gen = ++tabSwapGen
+                                pendingTabSwap = true
+                                a.afterLayout(grid) {
+                                    if (tabSwapGen == gen && pendingTabSwap) finishTabSwap()
+                                }
+                                return
                             }
                             grid.translationX = 0f
                             peek.visibility = View.GONE
@@ -3224,7 +3252,7 @@ class Drawer(private val a: MainActivity) {
                         else pill
                     // A swipe still settling would otherwise land after this and take its tab back.
                     setOnClickListener {
-                        tabAnim?.end()
+                        endTabSwipe()
                         if (key != tab && style == DrawerStyle.PAGES) pendingPage = 0
                         tab = key
                         refresh()
