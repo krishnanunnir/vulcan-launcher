@@ -239,6 +239,20 @@ class MainActivity : VulcanActivity() {
                     }
                 }
                 .apply { allowCoreThreadTimeOut(true) }
+        /**
+         * Broadcast, LauncherApps and settings registrations ([BackgroundRegistration]): Binder calls into
+         * system_server, kept off the UI thread so its lock contention can't freeze home (an ANR on 0.37.1).
+         */
+        private val listenWorker =
+            java.util.concurrent
+                .ThreadPoolExecutor(
+                    1,
+                    1,
+                    10L,
+                    java.util.concurrent.TimeUnit.SECONDS,
+                    java.util.concurrent.LinkedBlockingQueue(),
+                ) { r -> Thread(r, "vulcan-listen").apply { isDaemon = true } }
+                .apply { allowCoreThreadTimeOut(true) }
         private val wallpaperThread = android.os.HandlerThread("vulcan-wallpaper").apply { start() }
         private val wallpaperWorker = android.os.Handler(wallpaperThread.looper)
         @Volatile private var wallpaperZoomBroken = false
@@ -654,9 +668,8 @@ class MainActivity : VulcanActivity() {
         }
     }
 
-    private var receiversRegistered = false
-    private var packageFallbackRegistered = false
-    private var themeObserversRegistered = false
+    /** [registerListeners]'s receivers, LauncherApps callback and settings observers, registered off the UI thread. */
+    private val listening = dev.vulcanlauncher.home.BackgroundRegistration(listenWorker)
     private var alloyObserverRegistered = false
 
     private val alloyObserver =
@@ -776,13 +789,33 @@ class MainActivity : VulcanActivity() {
             }
         }
 
+    /**
+     * Registers home's receivers, LauncherApps callback and settings observers, once, off the UI thread
+     * ([addListeners]).
+     */
+    private fun registerListeners() {
+        if (isDestroyed) return
+        if (listening.start(register = ::addListeners, undo = ::removeListeners)) ensureAlloyObserver()
+    }
+
+    /**
+     * Whether home runs in a secondary or private user, where LauncherApps callbacks may not come and package
+     * broadcasts stand in for them.
+     */
+    private val inOtherUser
+        get() = android.os.Process.myUserHandle().hashCode() != 0
+
+    /**
+     * [registerListeners]'s work, on [listenWorker]: every call here is a Binder call into system_server. Receivers and
+     * observers still run on the UI thread (a receiver registered with no scheduler runs on the main thread; the
+     * observers and the LauncherApps callback get [mainHandler]).
+     */
     @SuppressLint(
         "UnspecifiedRegisterReceiverFlag",
     ) // API 33+ passes RECEIVER_EXPORTED / RECEIVER_NOT_EXPORTED; older APIs have no flags overload.
-    private fun registerListeners() {
-        if (isDestroyed || receiversRegistered) return
-        receiversRegistered = true
-        launcherApps.registerCallback(appsCallback)
+    private fun addListeners() {
+        // With no handler, LauncherApps posts to the calling thread's looper, which this worker hasn't got.
+        launcherApps.registerCallback(appsCallback, mainHandler)
         val dateFilter =
             android.content.IntentFilter(Intent.ACTION_DATE_CHANGED).apply {
                 addAction(Intent.ACTION_TIME_CHANGED)
@@ -834,7 +867,7 @@ class MainActivity : VulcanActivity() {
         if (android.os.Build.VERSION.SDK_INT >= 33)
             registerReceiver(screenOffReceiver, screenOffFilter, RECEIVER_NOT_EXPORTED)
         else registerReceiver(screenOffReceiver, screenOffFilter)
-        if (android.os.Process.myUserHandle().hashCode() != 0 && !packageFallbackRegistered) {
+        if (inOtherUser) {
             val pkgFilter =
                 android.content.IntentFilter().apply {
                     addAction(Intent.ACTION_PACKAGE_ADDED)
@@ -846,25 +879,33 @@ class MainActivity : VulcanActivity() {
             if (android.os.Build.VERSION.SDK_INT >= 33)
                 registerReceiver(packageFallbackReceiver, pkgFilter, RECEIVER_NOT_EXPORTED)
             else registerReceiver(packageFallbackReceiver, pkgFilter)
-            packageFallbackRegistered = true
         }
-        if (!themeObserversRegistered) {
-            val cr = contentResolver
-            for (uri in
-                listOf(
-                    Settings.System.getUriFor(SAMSUNG_APPICON_THEME_KEY),
-                    Settings.Global.getUriFor(SAMSUNG_COLORTHEME_APP_ICON_KEY),
-                    Settings.System.getUriFor(SAMSUNG_COLORTHEME_APP_ICON_KEY),
-                    Settings.Secure.getUriFor(AOSP_THEME_CUSTOMIZATION_KEY),
-                )) {
-                if (uri == null) continue
-                runCatching {
-                    cr.registerContentObserver(uri, false, themeSettingsObserver)
-                    themeObserversRegistered = true
-                }
-            }
+        val cr = contentResolver
+        for (uri in
+            listOf(
+                Settings.System.getUriFor(SAMSUNG_APPICON_THEME_KEY),
+                Settings.Global.getUriFor(SAMSUNG_COLORTHEME_APP_ICON_KEY),
+                Settings.System.getUriFor(SAMSUNG_COLORTHEME_APP_ICON_KEY),
+                Settings.Secure.getUriFor(AOSP_THEME_CUSTOMIZATION_KEY),
+            )) {
+            if (uri == null) continue
+            runCatching { cr.registerContentObserver(uri, false, themeSettingsObserver) }
         }
-        ensureAlloyObserver()
+    }
+
+    /**
+     * Undoes [addListeners]: from [onDestroy] once it has finished, or on [listenWorker] if home was destroyed while it
+     * ran. Each step stands alone, so one that was never registered doesn't skip the rest.
+     */
+    private fun removeListeners() {
+        runCatching { launcherApps.unregisterCallback(appsCallback) }
+        runCatching { unregisterReceiver(dateReceiver) }
+        runCatching { unregisterReceiver(profileReceiver) }
+        runCatching { unregisterReceiver(overlayReceiver) }
+        runCatching { unregisterReceiver(themeReceiver) }
+        runCatching { unregisterReceiver(screenOffReceiver) }
+        if (inOtherUser) runCatching { unregisterReceiver(packageFallbackReceiver) }
+        runCatching { contentResolver.unregisterContentObserver(themeSettingsObserver) }
     }
 
     private val screenOffReceiver =
@@ -1472,23 +1513,8 @@ class MainActivity : VulcanActivity() {
         if (window.decorView.viewTreeObserver.isAlive)
             window.decorView.viewTreeObserver.removeOnGlobalLayoutListener(coverDockListener)
         onPickedImage = null
-        if (receiversRegistered) {
-            receiversRegistered = false
-            launcherApps.unregisterCallback(appsCallback)
-            unregisterReceiver(dateReceiver)
-            unregisterReceiver(profileReceiver)
-            unregisterReceiver(overlayReceiver)
-            unregisterReceiver(themeReceiver)
-            unregisterReceiver(screenOffReceiver)
-        }
-        if (packageFallbackRegistered) {
-            packageFallbackRegistered = false
-            unregisterReceiver(packageFallbackReceiver)
-        }
-        if (themeObserversRegistered) {
-            themeObserversRegistered = false
-            runCatching { contentResolver.unregisterContentObserver(themeSettingsObserver) }
-        }
+        // Not yet registered: the queued registration is dropped, or undoes itself on its worker when it ends.
+        if (listening.cancel()) removeListeners()
         if (alloyObserverRegistered) {
             alloyObserverRegistered = false
             runCatching { contentResolver.unregisterContentObserver(alloyObserver) }
