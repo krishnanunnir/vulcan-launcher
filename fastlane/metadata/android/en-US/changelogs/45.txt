@@ -1,0 +1,4 @@
+- Dock & drawer: swipe up on dock for drawer, bar-only arrow search, tablet landscape dock position (auto/side/bottom)
+- Tabs & icons: Separate Work tab toggle, Catch new apps per tab, 54 searchable tab icons, Night icon pack, swipe hints & 3-way folder clip
+- Widgets: in-place stack flip + widget, icon & backup reliability fixes
+- Fixes: Settings search crash, drawer keyboard gap, infinite-scroll flicker, folder padding/fan preview, Big clock & cold-start ANR
