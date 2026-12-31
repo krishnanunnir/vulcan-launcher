@@ -4,6 +4,8 @@ import dev.vulcanlauncher.home.widgetSizes
 import dev.vulcanlauncher.importer.REPIN_SHORTCUTS
 import dev.vulcanlauncher.importer.readAtMost
 import dev.vulcanlauncher.settings.pickerResult
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -838,6 +840,164 @@ class StoreTest {
         assertEquals(null, blankStoreRecovery(hasItems = false, userReset = false, backups = sequenceOf("", "{bad")))
         assertTrue(USER_RESET in PASSING_STATE)
         assertFalse(restoredKey("data", USER_RESET))
+    }
+
+    @Test
+    fun backupOptionsRoundTripAndStayLocal() {
+        assertEquals(BackupOptions(), backupOptionsFromJson(null))
+        assertEquals(BackupOptions(), backupOptionsFromJson("not-json"))
+        val custom =
+            BackupOptions(
+                includeUsage = false,
+                includeSearchConfig = true,
+                includeSearchHabits = false,
+                includeSearchHistory = true,
+            )
+        assertEquals(custom, backupOptionsFromJson(backupOptionsToJson(custom)))
+        assertTrue(BACKUP_OPTIONS_KEY in PASSING_STATE)
+        assertFalse(restoredKey("data", BACKUP_OPTIONS_KEY))
+    }
+
+    @Test
+    fun backupOptionsFilterExportDataMapInOnePass() {
+        val stored =
+            mapOf<String, Any?>(
+                SEARCH_CONFIG_KEY to "{}",
+                "hidden" to "[\"a/A/0\"]",
+                BACKUP_OPTIONS_KEY to "{}",
+            )
+        val usage =
+            mapOf(
+                "launches" to "{\"a/A/0\":2}",
+                RECENT_LAUNCHES to "{\"a/A/0\":1000}",
+                SEARCH_HABITS_KEY to "[{\"q\":\"m\",\"k\":\"a/A/0\",\"c\":2,\"t\":1000}]",
+                SEARCH_HISTORY_KEY to "[{\"kind\":\"query\",\"value\":\"m\",\"label\":\"m\",\"ts\":1000}]",
+            )
+        val allOn =
+            buildBackupDataMap(
+                storedData = stored,
+                options = BackupOptions(includeSearchHistory = true),
+                readUsage = { usage[it] },
+                unsuggestedKeys = setOf("b/B/0"),
+            )
+        assertEquals(
+            setOf(
+                "hidden",
+                SEARCH_CONFIG_KEY,
+                "launches",
+                RECENT_LAUNCHES,
+                "unsuggested",
+                SEARCH_HABITS_KEY,
+                SEARCH_HISTORY_KEY,
+            ),
+            allOn.keys,
+        )
+        val noneOn =
+            buildBackupDataMap(
+                storedData = stored,
+                options =
+                    BackupOptions(
+                        includeUsage = false,
+                        includeSearchConfig = false,
+                        includeSearchHabits = false,
+                        includeSearchHistory = false,
+                    ),
+                readUsage = { usage[it] },
+                unsuggestedKeys = setOf("b/B/0"),
+            )
+        assertEquals(setOf("hidden"), noneOn.keys)
+        // Empty habit/history arrays are omitted cleanly even when toggled ON.
+        val emptyArrays =
+            buildBackupDataMap(
+                storedData = emptyMap(),
+                options =
+                    BackupOptions(
+                        includeUsage = false,
+                        includeSearchConfig = false,
+                        includeSearchHabits = true,
+                        includeSearchHistory = true,
+                    ),
+                readUsage = { "[]" },
+                unsuggestedKeys = emptySet(),
+            )
+        assertTrue(emptyArrays.isEmpty())
+    }
+
+    @Test
+    fun backupRoundTripsSearchHabitsHistoryConfigAndIgnoresVolatileIdentity() {
+        val habitsJson = habitsToJson(listOf(SearchHabit("m", "com.maps/cls/0", 3, 2000L)))
+        val historyJson = historyToJson(listOf(SearchHistoryEntry("query", "maps", "maps", 2000L)))
+        val cfg = SearchConfig(learnHabits = true, appQuickActions = false, autoLaunchExact = true)
+        val cfgJson = searchConfigToJson(cfg)
+        val recentsJson = recentLaunchesJson(mapOf("com.maps/cls/0" to 2000L))
+        fun sampleBackup(extra: Map<String, String>) =
+            readableBackup(
+                mapOf("pullToSearch" to "on", "badgeInset" to "3"),
+                listOf(Item(0, 0, 0, pkg = "com.maps", cls = "cls")),
+                1,
+                extra,
+                emptyList(),
+            ) {
+                "s$it"
+            }
+
+        val backup =
+            sampleBackup(
+                mapOf(
+                    SEARCH_CONFIG_KEY to cfgJson,
+                    RECENT_LAUNCHES to recentsJson,
+                    SEARCH_HABITS_KEY to habitsJson,
+                    SEARCH_HISTORY_KEY to historyJson,
+                ),
+            )
+        // Written as real JSON arrays/objects, not escaped strings.
+        val dataObj = backup.getJSONObject("data")
+        assertTrue(dataObj.get(SEARCH_HABITS_KEY) is JSONArray)
+        assertTrue(dataObj.get(SEARCH_HISTORY_KEY) is JSONArray)
+        assertTrue(dataObj.get(SEARCH_CONFIG_KEY) is JSONObject)
+
+        val decoded = decodeBackup(backup.toString()) { _, _ -> null }.value!!.first
+        val f = FakeFiles()
+        editSaved(f::get) { restore(decoded, layoutReadable = true, provider = { null }, canAdd = { true }) }
+        assertEquals("on", f["looks"].getString("pullToSearch", null))
+        assertEquals("3", f["looks"].getString("badgeInset", null))
+        assertEquals(cfg, searchConfigFromJson(f["data"].getString(SEARCH_CONFIG_KEY, null)))
+        assertEquals(
+            listOf(SearchHabit("m", "com.maps/cls/0", 3, 2000L)),
+            habitsFromJson(f["usage"].getString(SEARCH_HABITS_KEY, null)),
+        )
+        assertEquals(
+            listOf(SearchHistoryEntry("query", "maps", "maps", 2000L)),
+            historyFromJson(f["usage"].getString(SEARCH_HISTORY_KEY, null)),
+        )
+        assertEquals(mapOf("com.maps/cls/0" to 2000L), recentLaunches(f["usage"].getString(RECENT_LAUNCHES, null)))
+
+        // Volatile usage fields never change backupIdentity (prevents daily auto-backup churn).
+        val changed =
+            sampleBackup(
+                    mapOf(
+                        SEARCH_CONFIG_KEY to cfgJson,
+                        RECENT_LAUNCHES to recentLaunchesJson(mapOf("com.cam/cls/0" to 9999L)),
+                        SEARCH_HABITS_KEY to habitsToJson(listOf(SearchHabit("c", "com.cam/cls/0", 9, 9999L))),
+                        SEARCH_HISTORY_KEY to historyToJson(listOf(SearchHistoryEntry("query", "cam", "cam", 9999L))),
+                    ),
+                )
+                .toString()
+        assertEquals(backupIdentity(backup.toString()), backupIdentity(changed))
+
+        // Corrupt habit/history payloads are dropped safely without throwing.
+        val fBad = FakeFiles()
+        val hostile =
+            mapOf(
+                "data" to
+                    mapOf(
+                        SEARCH_HABITS_KEY to """[{"q":"","k":"a","c":2,"t":1},{"q":"m","k":"a","c":0,"t":1}]""",
+                        SEARCH_HISTORY_KEY to """[{"kind":"bad","value":"x","label":"x","ts":1}]""",
+                    ),
+            )
+        editSaved(fBad::get) { restore(hostile, layoutReadable = true, provider = { null }, canAdd = { true }) }
+        assertEquals(null, fBad["usage"].getString(SEARCH_HABITS_KEY, null))
+        assertEquals(null, fBad["usage"].getString(SEARCH_HISTORY_KEY, null))
     }
 
     // ---- Saved state has one write path (editSaved) ----

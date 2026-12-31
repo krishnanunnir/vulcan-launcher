@@ -12,6 +12,7 @@ import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.VulcanActivity
 import dev.vulcanlauncher.applyChoice
+import dev.vulcanlauncher.icons.lightenBadgeColor
 import dev.vulcanlauncher.model.Choice
 import dev.vulcanlauncher.model.allTabName
 import dev.vulcanlauncher.model.choiceOf
@@ -657,7 +658,7 @@ private fun SettingsActivity.partSample(key: String): Pair<View, (Int) -> Unit> 
                         it.background =
                             GradientDrawable().apply {
                                 shape = GradientDrawable.OVAL
-                                setColor(c)
+                                setColor(lightenBadgeColor(c))
                             }
                     }
                 }

@@ -143,7 +143,7 @@
     <string name="frequent_shortcuts">Apps en koppelingen</string>
     <string name="set_showKeyboard">Toon toetsenbord wanneer geopend</string>
     <string name="set_pullToSearch">Trek naar beneden om te zoeken</string>
-    <string name="set_pullToSearch_info">In plaats van te sluiten</string>
+    <string name="set_pullToSearch_info">Onderste derde zoekt; erboven scrolt of sluit bovenaan</string>
     <string name="set_rememberPosition">Onthoud de tab- en scrollpositie</string>
     <string name="set_closeAfterLaunch">Sluit na het starten van een app</string>
     <string name="set_fastScroll">Snelle schuifbalk</string>
@@ -242,6 +242,7 @@
     <string name="badgePos_bottomleft">Linksonder</string>
     <string name="badgePos_bottomright">Rechtsonder</string>
     <string name="set_badgeSize">Maat</string>
+    <string name="set_badgeInset">Inspringing</string>
     <string name="badgeSize_small">Klein</string>
     <string name="badgeSize_medium">Gemiddeld</string>
     <string name="badgeSize_large">Groot</string>
@@ -1411,6 +1412,15 @@
     <string name="backup_save_summary">Opslaan als bestand of verzenden naar een app</string>
     <string name="backup_save_stage_title">Huidige Vulcan-instelling</string>
     <string name="backup_save_stage_sub">Volledige offline back-up (.json) · Indeling, mappen, widgets &amp; instellingen</string>
+    <string name="backup_include_title">Opnemen in back-up</string>
+    <string name="backup_include_usage">App-gebruik &amp; recentheid</string>
+    <string name="backup_include_usage_info">Starttellers, recente tijden en verborgen suggesties</string>
+    <string name="backup_include_search_config">Zoekinstellingen &amp; schakelaars</string>
+    <string name="backup_include_search_config_info">Zoekmachines, aliassen, gewoonten, snelle acties en automatisch openen</string>
+    <string name="backup_include_search_habits">Geleerde zoekgewoonten</string>
+    <string name="backup_include_search_habits_info">Apps die je herhaaldelijk voor bepaalde zoekopdrachten koos</string>
+    <string name="backup_include_search_history">Zoekgeschiedenis</string>
+    <string name="backup_include_search_history_info">Recente zoekopdrachten en geopende resultaten</string>
     <string name="backup_save_file_card">Opslaan als bestand</string>
     <string name="backup_save_file_card_info">Kies een map op deze telefoon</string>
     <string name="backup_send_card">Verzenden naar een app</string>
@@ -1574,6 +1584,18 @@
     <string name="search_save_history_info">Recente zoekopdrachten en geopende resultaten alleen op dit apparaat bewaren</string>
     <string name="search_clipboard_suggest">Suggesties van klembord</string>
     <string name="search_clipboard_suggest_info">Bij het openen van zoeken een zojuist gekopieerde link, nummer of kleur aanbieden om te openen of te kopiëren</string>
+    <string name="search_learn_habits">Zoekgewoonten leren</string>
+    <string name="search_learn_habits_info">Onthoudt lokaal apps die twee keer of vaker voor een zoekopdracht zijn gekozen en zet ze bovenaan</string>
+    <string name="search_app_quick_actions">Snelle acties onder top-app</string>
+    <string name="search_app_quick_actions_info">Toon tot 3 snelkoppelingen plus App-info, Verbergen en Verwijderen onder het eerste resultaat</string>
+    <string name="search_auto_launch_exact">Exacte overeenkomst direct openen</string>
+    <string name="search_auto_launch_exact_info">Opent een app automatisch zodra typen één exacte naam of bijnaam oplevert</string>
+    <string name="search_clear_habits_now">Zoekgewoonten wissen</string>
+    <string name="search_habits_cleared">Zoekgewoonten gewist</string>
+    <plurals name="search_habits_count">
+        <item quantity="one">%d gewoonte</item>
+        <item quantity="other">%d gewoonten</item>
+    </plurals>
     <string name="search_clear_history_now">Zoekgeschiedenis wissen</string>
     <string name="search_add_app_nickname">App-bijnaam toevoegen…</string>
     <string name="search_nicknames_empty">Houd een app ingedrukt of tik hier om zoekbijnamen of een direct triggerwoord in te stellen.</string>

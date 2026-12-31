@@ -394,6 +394,7 @@ private fun SettingsActivity.editCustomEngineSheet(config: SearchConfig, existin
 fun SettingsActivity.searchAliasesPage(list: LinearLayout) {
     val config = store.searchConfig()
     val historyCount = store.searchHistory().size
+    val habitCount = store.searchHabits().size
 
     fun toggleRow(titleRes: Int, infoRes: Int, checked: Boolean, onToggle: (Boolean) -> Unit): android.view.View {
         val t = Toggle(this, checked)
@@ -409,6 +410,23 @@ fun SettingsActivity.searchAliasesPage(list: LinearLayout) {
             toggleRow(R.string.search_usage_ranking, R.string.search_usage_ranking_info, config.usageRanking) { on ->
                 saveSearchConfigAndRefresh(config.copy(usageRanking = on))
             },
+            toggleRow(R.string.search_learn_habits, R.string.search_learn_habits_info, config.learnHabits) { on ->
+                saveSearchConfigAndRefresh(config.copy(learnHabits = on))
+            },
+            toggleRow(
+                R.string.search_app_quick_actions,
+                R.string.search_app_quick_actions_info,
+                config.appQuickActions,
+            ) { on ->
+                saveSearchConfigAndRefresh(config.copy(appQuickActions = on))
+            },
+            toggleRow(
+                R.string.search_auto_launch_exact,
+                R.string.search_auto_launch_exact_info,
+                config.autoLaunchExact,
+            ) { on ->
+                saveSearchConfigAndRefresh(config.copy(autoLaunchExact = on))
+            },
             toggleRow(R.string.search_suffix_aliases, R.string.search_suffix_aliases_info, config.suffixAliases) { on ->
                 saveSearchConfigAndRefresh(config.copy(suffixAliases = on))
             },
@@ -423,8 +441,21 @@ fun SettingsActivity.searchAliasesPage(list: LinearLayout) {
                 saveSearchConfigAndRefresh(config.copy(clipboardSuggest = on))
             },
         ) +
-            // Only when there's something to clear: an empty history has no action to offer.
-            if (historyCount == 0) emptyList()
+            // Only when there's something to clear: an empty list has no action to offer.
+            (if (habitCount == 0) emptyList()
+            else
+                listOf(
+                    listItem(
+                        symbol("delete"),
+                        getString(R.string.search_clear_habits_now),
+                        resources.getQuantityString(R.plurals.search_habits_count, habitCount, habitCount),
+                    ) {
+                        store.clearSearchHabits()
+                        toast(R.string.search_habits_cleared)
+                        refresh()
+                    },
+                )) +
+            (if (historyCount == 0) emptyList()
             else
                 listOf(
                     listItem(
@@ -436,7 +467,7 @@ fun SettingsActivity.searchAliasesPage(list: LinearLayout) {
                         toast(R.string.search_history_cleared)
                         refresh()
                     },
-                )
+                ))
     panel(list, getString(R.string.sec_search_behavior), behaviorRows)
 
     val scopes =

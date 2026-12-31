@@ -13,16 +13,20 @@ class SearchTest {
         fun rank(boost: Boolean) =
             searchOrderRanked(
                 apps,
-                { it },
-                { emptyList() },
-                {
-                    reads++
-                    1
-                },
-                {
-                    reads++
-                    if (it == "music") 2 else 0
-                },
+                SearchRanker(
+                    normalizedLabel = { it },
+                    signals =
+                        RankingSignals(
+                            launches = {
+                                reads++
+                                1
+                            },
+                            recencyRank = {
+                                reads++
+                                if (it == "music") 2 else 0
+                            },
+                        ),
+                ),
                 "m",
                 boost,
             )
@@ -39,7 +43,7 @@ class SearchTest {
         for (q in listOf("clac", "calclator", "calendat", "calcu", "caclulator")) {
             val expected = apps.filter { matchScore(it, q) > 0 }.sortedByDescending { matchScore(it, q) }
             assertEquals(expected, searchOrderNormalized(apps, { it }, q))
-            assertEquals(expected, searchOrderRanked(apps, { it }, { emptyList() }, { 0 }, { 0 }, q))
+            assertEquals(expected, searchOrderRanked(apps, SearchRanker(normalizedLabel = { it }), q))
         }
     }
 
@@ -121,6 +125,105 @@ class SearchTest {
         assertEquals(5, matchScore("Google Maps", "google  maps"))
         assertEquals(5, matchScore("Google Maps", "google\u00A0maps"))
         assertTrue(matchScore("Calendar", "cal") > matchScore("Local", "cal"))
+    }
+
+    @Test
+    fun camelCaseInitials() {
+        assertEquals("yt", camelAcronym("YouTube"))
+        assertEquals("ytm", camelAcronym("YouTube Music"))
+        assertEquals("gh", camelAcronym("GitHub"))
+        assertEquals("sc", camelAcronym("SoundCloud"))
+        assertEquals("pp", camelAcronym("PayPal"))
+        assertEquals("wa", camelAcronym("WhatsApp"))
+        assertEquals("pr", camelAcronym("PDFReader"))
+        assertEquals("", camelAcronym("Google Maps"))
+        assertEquals("", camelAcronym("SMS"))
+        assertEquals("", camelAcronym("A"))
+        assertEquals(2, matchScore("YouTube", "yt"))
+        assertEquals(2, matchScore("YouTube Music", "ytm"))
+        assertEquals(2, matchScore("YouTube Music", "ymu"))
+        assertEquals(2, matchScore("GitHub", "gh"))
+        assertEquals(2, matchScore("SoundCloud", "sc"))
+        assertEquals(2, matchScore("PayPal", "pp"))
+        assertEquals(2, matchScore("WhatsApp", "wa"))
+        assertEquals(2, matchScore("PDFReader", "pr"))
+        assertEquals(1, matchScore("WhatsApp", "whats app"))
+        assertEquals(1, matchScore("YouTube", "you tube"))
+        assertEquals(0, matchScore("Camera", "cmr"))
+    }
+
+    @Test
+    fun multiWordTokenMatchingIsOrderIndependent() {
+        assertEquals(2, matchScore("Google Maps", "map goo"))
+        assertEquals(3, matchScore("Google Play Music", "play mus")) // contiguous substring
+        assertEquals(2, matchScore("Google Play Music", "mus play"))
+        assertEquals(2, matchScore("Google Play Music", "goo mus"))
+        assertEquals(2, matchScore("Google Maps", "g map"))
+        assertEquals(2, matchScore("Google Calendar", "cal g"))
+        assertEquals(2, matchScore("Google Go", "go goo"))
+        assertEquals(0, matchScore("Google Maps", "g m"))
+        assertEquals(5, matchScore("Google Maps", "google m"))
+        assertEquals(0, matchScore("Camera", "cam cal"))
+        assertEquals(0, matchScore("Google Maps", "map map"))
+    }
+
+    @Test
+    fun packageFallbackStripsBoilerplateAndRanksLast() {
+        assertEquals("google gm", packageSearchForm("com.google.android.gm"))
+        assertEquals("fossify phone", packageSearchForm("org.fossify.phone"))
+        assertEquals("whatsapp", packageSearchForm("com.whatsapp"))
+        assertEquals("chrome", packageSearchForm("com.android.chrome"))
+        assertEquals("", packageSearchForm("com.org.android"))
+        assertEquals("github foo bar", packageSearchForm("io.github.foo_bar"))
+
+        val apps =
+            drawerSearchables(
+                listOf(
+                    "com.google.android.gm/cls/0" to "Gmail",
+                    "com.google.android.apps.maps/cls/0" to "Google Maps",
+                    "com.google.android.youtube/cls/0" to "YouTube",
+                    "org.fossify.phone/cls/0" to "Phone",
+                ),
+                listOf(Item(0, 0, 0, label = "Google Note") to "Google Note"),
+            )
+        var usageReads = 0
+        fun search(q: String, boost: Boolean = false) =
+            searchOrderRanked(
+                    apps,
+                    SearchRanker(
+                        normalizedLabel = { it.form },
+                        camelForm = { it.camel },
+                        pkgForm = { it.pkgForm },
+                        signals =
+                            RankingSignals(
+                                launches = {
+                                    usageReads++
+                                    0
+                                },
+                                recencyRank = {
+                                    usageReads++
+                                    0
+                                },
+                            ),
+                    ),
+                    searchForm(q),
+                    boostUsage = boost,
+                )
+                .map { it.label }
+
+        // Label prefix matches rank ahead of package-name fallback (score 1).
+        assertEquals(listOf("Google Maps", "Google Note", "Gmail", "YouTube"), search("google"))
+        assertEquals(0, usageReads)
+        assertEquals(listOf("YouTube"), search("yt"))
+        assertEquals(listOf("Phone"), search("fos"))
+        assertEquals(listOf("Phone"), search("fossify"))
+        // Boilerplate segments and < 3-char queries produce no package fallback hits.
+        assertEquals(emptyList<String>(), search("com"))
+        assertEquals(emptyList<String>(), search("android"))
+        assertEquals(emptyList<String>(), search("org"))
+        // 2-char queries do not trigger package fallback ("go" misses Gmail/YouTube; "fo" misses Phone).
+        assertEquals(listOf("Google Maps", "Google Note"), search("go"))
+        assertEquals(emptyList<String>(), search("fo"))
     }
 
     @Test
@@ -328,10 +431,15 @@ class SearchTest {
         val res =
             searchOrderRanked(
                 apps,
-                ::searchForm,
-                { nicks[it].orEmpty() },
-                { launches[it] ?: 0 },
-                { if (it == "Calculator") 5 else 0 },
+                SearchRanker(
+                    normalizedLabel = ::searchForm,
+                    nicknames = { nicks[it].orEmpty() },
+                    signals =
+                        RankingSignals(
+                            launches = { launches[it] ?: 0 },
+                            recencyRank = { if (it == "Calculator") 5 else 0 },
+                        ),
+                ),
                 searchForm("ca"),
                 boostUsage = true,
             )
@@ -340,14 +448,72 @@ class SearchTest {
         val nickHit =
             searchOrderRanked(
                 apps,
-                ::searchForm,
-                { nicks[it].orEmpty() },
-                { 0 },
-                { 0 },
+                SearchRanker(normalizedLabel = ::searchForm, nicknames = { nicks[it].orEmpty() }),
                 searchForm("wallet"),
                 boostUsage = true,
             )
         assertEquals(listOf("BankingApp"), nickHit)
+    }
+
+    @Test
+    fun frecencyAndCrossTierHabitsRankCorrectly() {
+        val dayMs = 86_400_000L
+        val now = 60L * dayMs
+        val apps = listOf("Maps", "Google Maps", "Mail", "Music")
+        val counts = mapOf("Maps" to 5, "Mail" to 20, "Music" to 8, "Google Maps" to 1)
+        val times =
+            mapOf(
+                "Maps" to now - dayMs, // ~4.76 frecency
+                "Mail" to now - 42L * dayMs, // 20 * 0.125 = 2.5 frecency (stale!)
+                "Music" to now, // 8.0 frecency
+                "Google Maps" to now,
+            )
+        val byFrecency =
+            searchOrderRanked(
+                apps,
+                SearchRanker(
+                    normalizedLabel = ::searchForm,
+                    signals =
+                        RankingSignals(
+                            launches = { counts[it] ?: 0 },
+                            lastOpenedMs = { times[it] ?: 0L },
+                            nowMs = now,
+                        ),
+                ),
+                "m",
+                boostUsage = true,
+            )
+        assertEquals(listOf("Music", "Maps", "Mail", "Google Maps"), byFrecency)
+
+        // Cross-tier habit: "Google Maps" (word-prefix score 4) picked 2+ times for "map" beats "Maps" (prefix 5).
+        val habits = mapOf("Google Maps" to 2)
+        val withHabit =
+            searchOrderRanked(
+                listOf("Maps", "Google Maps"),
+                SearchRanker(
+                    normalizedLabel = ::searchForm,
+                    signals = RankingSignals(habitCount = { habits[it] ?: 0 }),
+                ),
+                "map",
+                boostUsage = false,
+                boostHabits = true,
+            )
+        assertEquals(listOf("Google Maps", "Maps"), withHabit)
+
+        // Single pick (below HABIT_MIN_COUNT = 2) does not override higher tier.
+        val weakHabit = mapOf("Google Maps" to 1)
+        val withoutPromo =
+            searchOrderRanked(
+                listOf("Maps", "Google Maps"),
+                SearchRanker(
+                    normalizedLabel = ::searchForm,
+                    signals = RankingSignals(habitCount = { weakHabit[it] ?: 0 }),
+                ),
+                "map",
+                boostUsage = false,
+                boostHabits = true,
+            )
+        assertEquals(listOf("Maps", "Google Maps"), withoutPromo)
     }
 
     @Test

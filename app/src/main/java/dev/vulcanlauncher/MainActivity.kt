@@ -2134,6 +2134,7 @@ class MainActivity : VulcanActivity() {
             looks.color("badgeColor"),
             looks.str("badgeShape"),
             fromIcon = looks.str("badgeColor") == "match",
+            insetDp = looks.int("badgeInset").toFloat(),
         )
 
     private val renderer = HomeRenderer(this)

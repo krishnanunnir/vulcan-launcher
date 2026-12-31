@@ -112,7 +112,7 @@
     <string name="set_frequent">Riga delle app usate di frequente</string>
     <string name="set_showKeyboard">Mostra la tastiera all’apertura</string>
     <string name="set_pullToSearch">Trascina verso il basso per cercare</string>
-    <string name="set_pullToSearch_info">Invece di chiudere</string>
+    <string name="set_pullToSearch_info">Il terzo inferiore cerca; sopra scorre o chiude in cima</string>
     <string name="set_rememberPosition">Ricorda scheda e posizione di scorrimento</string>
     <string name="set_closeAfterLaunch">Chiudi dopo aver avviato un’app</string>
     <string name="set_fastScroll">Barra di scorrimento rapido</string>
@@ -187,6 +187,7 @@
     <string name="badgePos_bottomleft">In basso a sinistra</string>
     <string name="badgePos_bottomright">In basso a destra</string>
     <string name="set_badgeSize">Dimensione</string>
+    <string name="set_badgeInset">Rientro interno</string>
     <string name="badgeSize_small">Piccola</string>
     <string name="badgeSize_medium">Media</string>
     <string name="badgeSize_large">Grande</string>
@@ -1160,6 +1161,15 @@
     <string name="backup_save_summary">Salva su file o invia a un’app</string>
     <string name="backup_save_stage_title">Configurazione attuale di Vulcan</string>
     <string name="backup_save_stage_sub">Backup completo offline (.json) · Layout, cartelle, widget e impostazioni</string>
+    <string name="backup_include_title">Includi nel backup</string>
+    <string name="backup_include_usage">Utilizzo app e frequenza recente</string>
+    <string name="backup_include_usage_info">Conteggi di apertura, date recenti e suggerimenti nascosti</string>
+    <string name="backup_include_search_config">Impostazioni di ricerca</string>
+    <string name="backup_include_search_config_info">Motori, alias, abitudini, azioni rapide e avvio automatico</string>
+    <string name="backup_include_search_habits">Abitudini di ricerca apprese</string>
+    <string name="backup_include_search_habits_info">App scelte ripetutamente per determinate ricerche</string>
+    <string name="backup_include_search_history">Cronologia di ricerca</string>
+    <string name="backup_include_search_history_info">Ricerche recenti e risultati aperti</string>
     <string name="backup_save_file_card">Salva su file</string>
     <string name="backup_save_file_card_info">Scegli una cartella su questo telefono</string>
     <string name="backup_send_card">Invia a un’app</string>
@@ -1576,6 +1586,19 @@
     <string name="search_save_history_info">Conserva ricerche recenti e risultati aperti solo su questo dispositivo</string>
     <string name="search_clipboard_suggest">Suggerisci dagli appunti</string>
     <string name="search_clipboard_suggest_info">All’apertura della ricerca, proponi di aprire o copiare un link, un numero o un colore appena copiato</string>
+    <string name="search_learn_habits">Impara abitudini di ricerca</string>
+    <string name="search_learn_habits_info">Ricorda in locale le app scelte almeno due volte per una ricerca e le mette in cima</string>
+    <string name="search_app_quick_actions">Azioni rapide sotto la prima app</string>
+    <string name="search_app_quick_actions_info">Mostra fino a 3 scorciatoie, Info app, Nascondi e Disinstalla sotto il primo risultato</string>
+    <string name="search_auto_launch_exact">Avvio automatico corrispondenza esatta</string>
+    <string name="search_auto_launch_exact_info">Apre un’app automaticamente quando scrivendo resta un solo nome o soprannome esatto</string>
+    <string name="search_clear_habits_now">Cancella abitudini di ricerca</string>
+    <string name="search_habits_cleared">Abitudini di ricerca cancellate</string>
+    <plurals name="search_habits_count">
+        <item quantity="one">%d abitudine</item>
+        <item quantity="many">%d abitudini</item>
+        <item quantity="other">%d abitudini</item>
+    </plurals>
     <string name="search_clear_history_now">Cancella cronologia di ricerca</string>
     <string name="search_add_app_nickname">Aggiungi soprannome app…</string>
     <string name="search_nicknames_empty">Tieni premuta un’app o tocca qui per assegnarle soprannomi di ricerca o una parola di attivazione istantanea.</string>

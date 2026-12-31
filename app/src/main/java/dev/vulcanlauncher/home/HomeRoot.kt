@@ -48,8 +48,6 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
 
             override fun pullFrom(x: Float, y: Float) = a.drawer.pullFrom(this@HomeRoot, x, y)
 
-            override fun pullToSearch() = a.looks.on("pullToSearch")
-
             override fun tabsAt(x: Float, y: Float) = a.drawer.tabsAt(this@HomeRoot, x, y)
 
             override fun velocity() =

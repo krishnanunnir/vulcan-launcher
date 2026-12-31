@@ -146,7 +146,7 @@
     <string name="frequent_shortcuts">Apps and shortcuts</string>
     <string name="set_showKeyboard">Show keyboard when opened</string>
     <string name="set_pullToSearch">Pull down to search</string>
-    <string name="set_pullToSearch_info">Instead of closing</string>
+    <string name="set_pullToSearch_info">Bottom third opens search; above scrolls or closes at top</string>
     <string name="set_rememberPosition">Remember tab and scroll position</string>
     <string name="set_closeAfterLaunch">Close after launching an app</string>
     <string name="set_fastScroll">Fast scrollbar</string>
@@ -245,6 +245,7 @@
     <string name="badgePos_bottomleft">Bottom left</string>
     <string name="badgePos_bottomright">Bottom right</string>
     <string name="set_badgeSize">Size</string>
+    <string name="set_badgeInset">Inward offset</string>
     <string name="badgeSize_small">Small</string>
     <string name="badgeSize_medium">Medium</string>
     <string name="badgeSize_large">Large</string>
@@ -950,6 +951,15 @@
     <string name="backup_save_summary">Save to file or send to an app</string>
     <string name="backup_save_stage_title">Current Vulcan setup</string>
     <string name="backup_save_stage_sub">Full offline backup (.json) · Layout, folders, widgets &amp; settings</string>
+    <string name="backup_include_title">Include in backup</string>
+    <string name="backup_include_usage">App usage &amp; frecency</string>
+    <string name="backup_include_usage_info">Launch counts, recent timestamps, and hidden suggestions</string>
+    <string name="backup_include_search_config">Search settings &amp; toggles</string>
+    <string name="backup_include_search_config_info">Engines, aliases, habits, quick actions, and auto-launch toggles</string>
+    <string name="backup_include_search_habits">Learned search habits</string>
+    <string name="backup_include_search_habits_info">Apps you repeatedly picked for specific search queries</string>
+    <string name="backup_include_search_history">Search history</string>
+    <string name="backup_include_search_history_info">Recent raw queries and opened search results</string>
     <plurals name="backup_chip_pages">
         <item quantity="one">%1$d page</item>
         <item quantity="other">%1$d pages</item>
@@ -1579,7 +1589,19 @@
     <string name="search_suffix_aliases">Suffix aliases</string>
     <string name="search_suffix_aliases_info">Also match aliases at the end of a query (e.g. “lo-fi yt” or “mom c”)</string>
     <string name="search_usage_ranking">Boost frequent apps</string>
-    <string name="search_usage_ranking_info">Rank apps you open more often higher among equal matches, using local counts</string>
+    <string name="search_usage_ranking_info">Rank recently and frequently opened apps higher among equal matches, using local 14-day decay</string>
+    <string name="search_learn_habits">Learn search habits</string>
+    <string name="search_learn_habits_info">Remember apps picked twice or more for a query and promote them to the top, on this device only</string>
+    <string name="search_app_quick_actions">Quick actions under top app</string>
+    <string name="search_app_quick_actions_info">Show up to 3 shortcuts plus App info, Hide, and Uninstall below the #1 matched app</string>
+    <string name="search_auto_launch_exact">Auto-launch exact match</string>
+    <string name="search_auto_launch_exact_info">Open an app automatically when typing forward reaches a single exact name or nickname match</string>
+    <string name="search_clear_habits_now">Clear search habits</string>
+    <string name="search_habits_cleared">Search habits cleared</string>
+    <plurals name="search_habits_count">
+        <item quantity="one">%d habit</item>
+        <item quantity="other">%d habits</item>
+    </plurals>
     <string name="search_save_history">Save search history</string>
     <string name="search_save_history_info">Keep recent queries and opened results on this device only</string>
     <string name="search_clipboard_suggest">Suggest from clipboard</string>

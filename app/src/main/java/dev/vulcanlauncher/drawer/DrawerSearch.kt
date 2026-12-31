@@ -39,6 +39,8 @@ import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.GroupType
 import dev.vulcanlauncher.model.LOOK
 import dev.vulcanlauncher.model.LOOKS
+import dev.vulcanlauncher.model.MAX_INLINE_SHORTCUTS
+import dev.vulcanlauncher.model.MIN_SHORTCUT_QUERY_LEN
 import dev.vulcanlauncher.model.NicknameEntry
 import dev.vulcanlauncher.model.NoteItem
 import dev.vulcanlauncher.model.PAGE_CHOICES
@@ -51,6 +53,7 @@ import dev.vulcanlauncher.model.SearchScope
 import dev.vulcanlauncher.model.bareCommand
 import dev.vulcanlauncher.model.calc
 import dev.vulcanlauncher.model.calcText
+import dev.vulcanlauncher.model.camelAcronym
 import dev.vulcanlauncher.model.colorQuery
 import dev.vulcanlauncher.model.command
 import dev.vulcanlauncher.model.convert
@@ -353,12 +356,15 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
     @Volatile private var asked = 0
     private val uiHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var pendingLater: Runnable? = null
+    private var pendingTopShortcuts: Runnable? = null
 
-    /** Drops what [laterRich] has under way; the next results come from a new query. */
+    /** Drops what [laterRich] and [laterTopAppShortcuts] have under way; the next results come from a new query. */
     fun cancel() {
         asked++
         pendingLater?.let(uiHandler::removeCallbacks)
         pendingLater = null
+        pendingTopShortcuts?.let(uiHandler::removeCallbacks)
+        pendingTopShortcuts = null
     }
 
     /** Installed-package checks for messenger and engine apps, reset on [forget]; read on the worker and UI thread. */
@@ -395,6 +401,33 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
         val next =
             recordHistory(a.store.searchHistory(), SearchHistoryEntry(kind, v, label, System.currentTimeMillis()))
         a.store.saveSearchHistory(next)
+    }
+
+    /** Records an opened app from search (history + learned habit) in a single batched prefs write. */
+    fun recordAppPicked(historyQuery: String, habitQuery: String, appKey: String, appLabel: String) {
+        val cfg = a.store.searchConfig()
+        a.store.recordSearchAppPick(
+            historyQuery = historyQuery,
+            habitQuery = habitQuery,
+            appKey = appKey,
+            appLabel = appLabel,
+            saveHistory = cfg.saveHistory,
+            saveHabit = cfg.learnHabits,
+        )
+    }
+
+    fun isSystemApp(app: dev.vulcanlauncher.model.App): Boolean =
+        (app.info.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+
+    fun openAppInfo(app: dev.vulcanlauncher.model.App) {
+        runCatching { a.launcherApps.startAppDetailsActivity(app.info.componentName, app.info.user, null, null) }
+    }
+
+    fun toggleAppHidden(key: String) {
+        val hidden = a.repo.spaces.hidden
+        if (!hidden.remove(key)) hidden += key
+        a.repo.spaces.setHidden(hidden)
+        a.drawerOrNull?.refresh()
     }
 
     /**
@@ -1441,6 +1474,8 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
     @Volatile private var shortcuts: List<android.content.pm.ShortcutInfo>? = null
     /** Rendered shortcut icons for the current drawer opening (`user/pkg/id@px`), cleared in [forget] on close. */
     private val shortcutIcons = java.util.concurrent.ConcurrentHashMap<String, Drawable>()
+    @Volatile private var cachedTopAppKey: String? = null
+    @Volatile private var cachedTopAppPills: List<QuickActionPill> = emptyList()
     /** Bumped by [forget]: a read that was under way then is of the drawer's last opening, and isn't kept. */
     @Volatile private var opening = 0
 
@@ -1448,6 +1483,8 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
         cancel()
         opening++
         shortcuts = null
+        cachedTopAppKey = null
+        cachedTopAppPills = emptyList()
         shortcutIcons.clear()
         installedCache.clear()
     }
@@ -1466,6 +1503,88 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
         return shortcutIcons[key] ?: rendered
     }
 
+    private fun matchShortcutScore(shortLabel: String, longLabel: String, sq: String, hasSpace: Boolean): Int {
+        val shortScore =
+            if (shortLabel.isNotEmpty()) matchNormalized(searchForm(shortLabel), sq, hasSpace, camelAcronym(shortLabel))
+            else 0
+        if (shortScore == 5 || longLabel.isEmpty() || longLabel == shortLabel) return shortScore
+        val longScore = matchNormalized(searchForm(longLabel), sq, hasSpace, camelAcronym(longLabel))
+        return maxOf(shortScore, minOf(longScore, 4))
+    }
+
+    private fun insertTopShortcut(
+        best: ArrayList<android.content.pm.ShortcutInfo>,
+        candidate: android.content.pm.ShortcutInfo,
+        limit: Int,
+    ) {
+        var pos = best.size
+        while (pos > 0 && candidate.rank < best[pos - 1].rank) pos--
+        if (pos >= limit) return
+        if (best.size == limit) best.removeAt(limit - 1)
+        best.add(pos, candidate)
+    }
+
+    private fun pickTopShortcutPills(
+        all: List<android.content.pm.ShortcutInfo>,
+        app: dev.vulcanlauncher.model.App,
+        iconPx: Int,
+        limit: Int,
+        openToken: Int,
+    ): List<QuickActionPill> {
+        val top = ArrayList<android.content.pm.ShortcutInfo>(limit)
+        for (shortcut in all) {
+            if (
+                shortcut.`package` == app.pkg &&
+                    shortcut.userHandle == app.info.user &&
+                    shortcut.isEnabled &&
+                    !shortcut.shortLabel.isNullOrBlank()
+            ) {
+                insertTopShortcut(top, shortcut, limit)
+            }
+        }
+        return top.map { s ->
+            val title = s.shortLabel?.toString().orEmpty().trim()
+            val icon = runCatching { cachedShortcutIcon(s, iconPx, openToken) }.getOrNull()
+            QuickActionPill(title, icon) { v -> a.startShortcut(s.`package`, s.id, s.userHandle, v) }
+        }
+    }
+
+    fun cachedTopAppShortcuts(appKey: String): List<QuickActionPill>? =
+        if (cachedTopAppKey == appKey) cachedTopAppPills else null
+
+    /** Up to [MAX_INLINE_SHORTCUTS] shortcuts for the #1 matched app, debounced and cached off the UI thread. */
+    fun laterTopAppShortcuts(
+        app: dev.vulcanlauncher.model.App,
+        iconPx: Int,
+        alive: () -> Boolean,
+        done: (List<QuickActionPill>) -> Unit,
+    ) {
+        if (!a.looks.on("searchShortcuts")) return
+        if (cachedTopAppKey == app.key) {
+            done(cachedTopAppPills)
+            return
+        }
+        pendingTopShortcuts?.let(uiHandler::removeCallbacks)
+        val mine = asked
+        val now = opening
+        val dispatch = Runnable {
+            pendingTopShortcuts = null
+            if (!alive() || asked != mine || opening != now) return@Runnable
+            searchWorker.execute {
+                if (!alive() || asked != mine || opening != now) return@execute
+                val all = shortcuts ?: a.repo.allShortcuts().also { if (opening == now) shortcuts = it }
+                val pills = pickTopShortcutPills(all, app, iconPx, MAX_INLINE_SHORTCUTS, now)
+                if (opening == now) {
+                    cachedTopAppPills = pills
+                    cachedTopAppKey = app.key
+                }
+                a.runOnUiThread { if (alive() && asked == mine && opening == now) done(pills) }
+            }
+        }
+        pendingTopShortcuts = dispatch
+        uiHandler.postDelayed(dispatch, LATER_RICH_DELAY_MS)
+    }
+
     /** Up to 5 matching app shortcuts (up to 10 in Shortcuts scope), off the UI thread. */
     private fun shortcutsRich(
         q: String,
@@ -1474,8 +1593,9 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
         browse: Boolean,
     ): List<RichHit.Row> {
         if (!a.looks.on("searchShortcuts") && !browse) return emptyList()
-        if (!browse && q.length < 2) return emptyList()
+        if (!browse && q.length < MIN_SHORTCUT_QUERY_LEN) return emptyList()
         val sq = searchForm(q)
+        val hasSpace = sq.any(Char::isWhitespace)
         val now = opening
         val all = shortcuts ?: a.repo.allShortcuts().also { if (opening == now) shortcuts = it }
         val visible = all.filter { (it.`package` to it.userHandle) in shown }
@@ -1486,7 +1606,9 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                 if (sq.isEmpty()) return emptyList()
                 visible
                     .mapNotNull { s ->
-                        val score = matchNormalized(searchForm(s.shortLabel?.toString() ?: ""), sq)
+                        val shortLabel = s.shortLabel?.toString().orEmpty()
+                        val longLabel = s.longLabel?.toString().orEmpty()
+                        val score = matchShortcutScore(shortLabel, longLabel, sq, hasSpace)
                         if (score >= 2) s to score else null
                     }
                     .sortedByDescending { it.second }

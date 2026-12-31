@@ -1,10 +1,14 @@
 package dev.vulcanlauncher
 
 import dev.vulcanlauncher.home.scaleSpan
+import dev.vulcanlauncher.icons.BADGE_LIGHTEN
+import dev.vulcanlauncher.icons.badgeAxisCenter
 import dev.vulcanlauncher.icons.fitIcon
+import dev.vulcanlauncher.icons.lightenBadgeColor
 import dev.vulcanlauncher.icons.mainColor
 import dev.vulcanlauncher.icons.sampleSize
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FitIconTest {
@@ -88,5 +92,40 @@ class SampleSizeTest {
         assertEquals(0xFF8A7878.toInt(), mainColor(IntArray(100) { if (it < 10) red else 0xFF808080.toInt() }))
         // Nothing opaque: grey.
         assertEquals(0xFF9E9E9E.toInt(), mainColor(IntArray(16)))
+    }
+
+    @Test
+    fun lightenBadgeColorBrightensAndPreservesAlpha() {
+        val red = 0xFFE53935.toInt()
+        val darkBlue = 0xFF1A237E.toInt()
+        val grey = 0xFF808080.toInt()
+        val white = 0xFFFFFFFF.toInt()
+        assertEquals(red, lightenBadgeColor(red, 0f))
+        assertEquals(white, lightenBadgeColor(red, 1f))
+        assertEquals(white, lightenBadgeColor(white, BADGE_LIGHTEN))
+        // Default brighter shade strictly increases every RGB channel for non-white colours.
+        for (c in listOf(red, darkBlue, grey)) {
+            val out = lightenBadgeColor(c)
+            assertEquals(c ushr 24, out ushr 24)
+            assertTrue((out shr 16 and 0xFF) > (c shr 16 and 0xFF))
+            assertTrue((out shr 8 and 0xFF) > (c shr 8 and 0xFF))
+            assertTrue((out and 0xFF) > (c and 0xFF))
+        }
+        // Non-opaque alpha channel is preserved untouched.
+        val semiRed = 0x80E53935.toInt()
+        assertEquals(0x80, lightenBadgeColor(semiRed) ushr 24)
+    }
+
+    @Test
+    fun badgeAxisCenterMovesInwardFromAllEdges() {
+        // Without inset, matches the previous overhang formula exactly.
+        assertEquals(100f - 20f + 11f, badgeAxisCenter(100f, 20f, 11f, 30f, 0f, atEnd = true), 0.001f)
+        assertEquals(0f + 20f - 11f, badgeAxisCenter(0f, 20f, 11f, 30f, 0f, atEnd = false), 0.001f)
+        // With inward inset, right/bottom decrease and left/top increase.
+        assertEquals(100f - 20f + 11f - 12f, badgeAxisCenter(100f, 20f, 11f, 30f, 12f, atEnd = true), 0.001f)
+        assertEquals(0f + 20f - 11f + 12f, badgeAxisCenter(0f, 20f, 11f, 30f, 12f, atEnd = false), 0.001f)
+        // When edge room clamps overhang to 0, inset still shifts inward cleanly.
+        assertEquals(100f - 20f - 6f, badgeAxisCenter(100f, 20f, 11f, 0f, 6f, atEnd = true), 0.001f)
+        assertEquals(0f + 20f + 6f, badgeAxisCenter(0f, 20f, 11f, 0f, 6f, atEnd = false), 0.001f)
     }
 }

@@ -299,6 +299,7 @@
             "badgePos",
             "badgeShape",
             "badgeSize",
+            "badgeInset",
             "badgeColor"
           ],
           "title": ""
@@ -2108,7 +2109,7 @@
               "type": "boolean"
             }
           ],
-          "description": "App drawer. Instead of closing Values: on (On), off (Off).",
+          "description": "App drawer. Bottom third opens search; top two-thirds scrolls up or closes at top. Values: on (On), off (Off).",
           "title": "Pull down to search"
         },
         "blur": {
@@ -3895,6 +3896,18 @@
             "small",
             "medium",
             "large"
+          ]
+        },
+        "badgeInset": {
+          "default": "0",
+          "description": "Notification badges. Inward offset in dp from the icon corner.",
+          "title": "Inward offset",
+          "enum": [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4"
           ]
         },
         "searchBar": {
@@ -6060,6 +6073,143 @@
             "type": "integer"
           },
           "type": "object"
+        },
+        "recentLaunches": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "searchConfig": {
+          "type": "object",
+          "properties": {
+            "engineOrder": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "enabled": {
+              "additionalProperties": {
+                "type": "boolean"
+              },
+              "type": "object"
+            },
+            "engineAliases": {
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "sectionAliases": {
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "customEngines": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "suffixAliases": {
+              "type": "boolean"
+            },
+            "usageRanking": {
+              "type": "boolean"
+            },
+            "learnHabits": {
+              "type": "boolean"
+            },
+            "appQuickActions": {
+              "type": "boolean"
+            },
+            "autoLaunchExact": {
+              "type": "boolean"
+            },
+            "saveHistory": {
+              "type": "boolean"
+            },
+            "searchBookmarks": {
+              "type": "boolean"
+            },
+            "searchNotes": {
+              "type": "boolean"
+            },
+            "clipboardSuggest": {
+              "type": "boolean"
+            }
+          }
+        },
+        "searchHabits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "q",
+              "k",
+              "c",
+              "t"
+            ],
+            "properties": {
+              "q": {
+                "type": "string"
+              },
+              "k": {
+                "type": "string"
+              },
+              "c": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "t": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "searchHistory": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "kind",
+              "value",
+              "label",
+              "ts"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "query",
+                  "app",
+                  "setting",
+                  "bookmark",
+                  "note",
+                  "contact",
+                  "command"
+                ]
+              },
+              "value": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "ts": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
         },
         "unsuggested": {
           "type": "array",

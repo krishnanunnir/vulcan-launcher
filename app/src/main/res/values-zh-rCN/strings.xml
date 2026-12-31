@@ -112,7 +112,7 @@
     <string name="set_frequent">常用应用栏</string>
     <string name="set_showKeyboard">打开时显示键盘</string>
     <string name="set_pullToSearch">下拉搜索</string>
-    <string name="set_pullToSearch_info">下拉时搜索而非关闭抽屉</string>
+    <string name="set_pullToSearch_info">底部三分之一搜索；上方区域滚动或顶部关闭</string>
     <string name="set_rememberPosition">记住标签页和滚动位置</string>
     <string name="set_closeAfterLaunch">启动应用后关闭抽屉</string>
     <string name="set_fastScroll">快速滚动条</string>
@@ -187,6 +187,7 @@
     <string name="badgePos_bottomleft">左下角</string>
     <string name="badgePos_bottomright">右下角</string>
     <string name="set_badgeSize">大小</string>
+    <string name="set_badgeInset">内缩偏移</string>
     <string name="badgeSize_small">小</string>
     <string name="badgeSize_medium">中</string>
     <string name="badgeSize_large">大</string>
@@ -1099,6 +1100,15 @@
     <string name="backup_save_summary">保存到文件或发送到其他应用</string>
     <string name="backup_save_stage_title">当前 Vulcan 配置</string>
     <string name="backup_save_stage_sub">完整离线备份 (.json) · 布局、文件夹、小组件和设置</string>
+    <string name="backup_include_title">备份内容</string>
+    <string name="backup_include_usage">应用使用情况与频率</string>
+    <string name="backup_include_usage_info">启动次数、最近使用时间及已隐藏的建议</string>
+    <string name="backup_include_search_config">搜索设置与开关</string>
+    <string name="backup_include_search_config_info">搜索引擎、别名、习惯、快捷操作及自动启动</string>
+    <string name="backup_include_search_habits">已学习的搜索习惯</string>
+    <string name="backup_include_search_habits_info">针对特定搜索词多次选择的应用</string>
+    <string name="backup_include_search_history">搜索历史</string>
+    <string name="backup_include_search_history_info">最近的原始搜索词与打开的结果</string>
     <string name="backup_save_file_card">保存到文件</string>
     <string name="backup_save_file_card_info">选择此手机上的文件夹</string>
     <string name="backup_send_card">发送到应用</string>
@@ -1527,6 +1537,17 @@
     <string name="search_save_history_info">仅在本设备上保留最近的搜索词和打开过的结果</string>
     <string name="search_clipboard_suggest">剪贴板建议</string>
     <string name="search_clipboard_suggest_info">打开搜索时，提供打开或复制刚复制的链接、号码或颜色</string>
+    <string name="search_learn_habits">学习搜索习惯</string>
+    <string name="search_learn_habits_info">仅在本机记住同一搜索中选择两次及以上的应用并优先置顶</string>
+    <string name="search_app_quick_actions">首选应用下的快捷操作</string>
+    <string name="search_app_quick_actions_info">在首个匹配应用下方显示最多 3 个快捷方式以及应用信息、隐藏和卸载</string>
+    <string name="search_auto_launch_exact">精确匹配自动启动</string>
+    <string name="search_auto_launch_exact_info">输入时若仅剩唯一精确匹配的名称或别名则自动打开应用</string>
+    <string name="search_clear_habits_now">清除搜索习惯</string>
+    <string name="search_habits_cleared">搜索习惯已清除</string>
+    <plurals name="search_habits_count">
+        <item quantity="other">%d 条习惯</item>
+    </plurals>
     <string name="search_clear_history_now">清除搜索记录</string>
     <string name="search_add_app_nickname">添加应用昵称…</string>
     <string name="search_nicknames_empty">长按任意应用或点按此处，即可为其设置搜索昵称或即时触发词。</string>

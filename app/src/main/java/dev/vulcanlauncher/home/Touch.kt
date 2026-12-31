@@ -173,12 +173,20 @@ enum class HomeShows {
     OVERLAY,
 }
 
-/** Where a pull down closes the open drawer from: its bar, field or frequent row ([BAR]), or the list at its top. */
+/**
+ * Where a pull down acts in the open drawer: its bar, field or frequent row ([BAR]), the list closing ([LIST]), or the
+ * list opening search ([LIST_SEARCH]).
+ */
 enum class PullFrom {
     NONE,
     BAR,
     LIST,
+    LIST_SEARCH,
 }
+
+/** Whether a downward pull starting at [downY] in a screen of [screenHeight] px is in the bottom third. */
+fun inBottomThird(downY: Float, screenHeight: Float): Boolean =
+    screenHeight > 0f && downY >= screenHeight * 2f / 3f
 
 /** What home's claimants ask of its views, and do to them. Coordinates are the root's. */
 interface HomeTouchEnv {
@@ -207,8 +215,6 @@ interface HomeTouchEnv {
     fun pullsDrawer(): Boolean
 
     fun pullFrom(x: Float, y: Float): PullFrom
-
-    fun pullToSearch(): Boolean
 
     /** On the drawer's list, which a sideways swipe moves between tabs. */
     fun tabsAt(x: Float, y: Float): Boolean
@@ -340,10 +346,10 @@ class HomeTouch(
 
     private fun pullDown(t: Touch): Boolean {
         val down = t.y - downY
-        val search = from == PullFrom.LIST && env.pullToSearch()
+        val search = from == PullFrom.LIST_SEARCH
         if (!closing) {
             // The list claims at the slop: it would start its own scroll there and keep the touch.
-            val at = if (from == PullFrom.LIST) slop else 24 * dp
+            val at = if (from == PullFrom.BAR) 24 * dp else slop
             if (t.action != MotionEvent.ACTION_MOVE || down <= at || down <= abs(t.x - downX)) return false
             closing = true
             closeStart = t.y

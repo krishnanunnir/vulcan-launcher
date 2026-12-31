@@ -347,6 +347,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="set_badgeColor">Цвет</string>
     <string name="set_badgePos">Положение</string>
     <string name="set_badgeSize">Размер</string>
+    <string name="set_badgeInset">Смещение внутрь</string>
     <string name="set_badges">Стиль значков уведомлений</string>
     <string name="set_blur">Размытие главного экрана за панелями</string>
     <string name="set_blur_info">Нужен Android 12+</string>
@@ -437,7 +438,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="set_popupNotifications">Уведомления в меню долгого нажатия</string>
     <string name="set_popupShortcuts">Ярлыки приложений в меню долгого нажатия</string>
     <string name="set_pullToSearch">Потянуть вниз для поиска</string>
-    <string name="set_pullToSearch_info">Вместо закрытия</string>
+    <string name="set_pullToSearch_info">Нижняя треть ищет; выше прокручивает или закрывает вверху</string>
     <string name="set_rememberPosition">Запоминать вкладку и позицию прокрутки</string>
     <string name="set_reshape">Изменять форму старых значков</string>
     <string name="set_rows">Строки</string>
@@ -1468,6 +1469,15 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="backup_save_summary">Сохранить в файл или отправить в приложение</string>
     <string name="backup_save_stage_title">Текущая конфигурация Vulcan</string>
     <string name="backup_save_stage_sub">Полная офлайн-копия (.json) · Макет, папки, виджеты и настройки</string>
+    <string name="backup_include_title">Включить в копию</string>
+    <string name="backup_include_usage">Использование и частота</string>
+    <string name="backup_include_usage_info">Счётчики запусков, время последних открытий и скрытые подсказки</string>
+    <string name="backup_include_search_config">Настройки поиска</string>
+    <string name="backup_include_search_config_info">Поисковики, псевдонимы, привычки, быстрые действия и автозапуск</string>
+    <string name="backup_include_search_habits">Изученные привычки поиска</string>
+    <string name="backup_include_search_habits_info">Приложения, которые вы часто выбирали по запросам</string>
+    <string name="backup_include_search_history">История поиска</string>
+    <string name="backup_include_search_history_info">Недавние запросы и открытые результаты</string>
     <string name="backup_save_file_card">Сохранить в файл</string>
     <string name="backup_save_file_card_info">Выбрать папку на этом телефоне</string>
     <string name="backup_send_card">Отправить в приложение</string>
@@ -1649,6 +1659,20 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="search_save_history_info">Хранить недавние запросы и открытые результаты только на этом устройстве</string>
     <string name="search_clipboard_suggest">Подсказки из буфера обмена</string>
     <string name="search_clipboard_suggest_info">При открытии поиска предлагать открыть или скопировать только что скопированную ссылку, номер или цвет</string>
+    <string name="search_learn_habits">Запоминать привычки поиска</string>
+    <string name="search_learn_habits_info">Локально запоминает приложения, выбранные два и более раз по запросу, и ставит их выше</string>
+    <string name="search_app_quick_actions">Быстрые действия под первым приложением</string>
+    <string name="search_app_quick_actions_info">Показывает до 3 ярлыков, а также О приложении, Скрыть и Удалить под первым результатом</string>
+    <string name="search_auto_launch_exact">Автозапуск точного совпадения</string>
+    <string name="search_auto_launch_exact_info">Открывает приложение автоматически, если при вводе осталось одно точное имя или псевдоним</string>
+    <string name="search_clear_habits_now">Очистить привычки поиска</string>
+    <string name="search_habits_cleared">Привычки поиска очищены</string>
+    <plurals name="search_habits_count">
+        <item quantity="one">%d привычка</item>
+        <item quantity="few">%d привычки</item>
+        <item quantity="many">%d привычек</item>
+        <item quantity="other">%d привычки</item>
+    </plurals>
     <string name="search_clear_history_now">Очистить историю поиска</string>
     <string name="search_add_app_nickname">Добавить псевдоним приложения…</string>
     <string name="search_nicknames_empty">Удерживайте любое приложение или нажмите здесь, чтобы задать ему псевдонимы для поиска или слово мгновенного триггера.</string>

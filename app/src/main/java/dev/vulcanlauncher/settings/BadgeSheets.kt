@@ -1,8 +1,13 @@
 package dev.vulcanlauncher.settings
 
+import android.animation.ValueAnimator
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
@@ -14,6 +19,7 @@ import android.provider.Settings
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
+import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -21,8 +27,13 @@ import dev.vulcanlauncher.BadgeService
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.applyChoice
+import dev.vulcanlauncher.icons.BADGE_OVERHANG_RATIO
+import dev.vulcanlauncher.icons.badgeAxisCenter
 import dev.vulcanlauncher.icons.badgeOutline
+import dev.vulcanlauncher.icons.lightenBadgeColor
+import dev.vulcanlauncher.icons.mainColor
 import dev.vulcanlauncher.icons.outlinePath
+import dev.vulcanlauncher.icons.shapeOutline
 import dev.vulcanlauncher.model.BadgeMode
 import dev.vulcanlauncher.model.choiceName
 import dev.vulcanlauncher.model.choiceOf
@@ -32,7 +43,327 @@ import dev.vulcanlauncher.ui.pressable
 import dev.vulcanlauncher.ui.rounded
 import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.tick
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.random.Random
+
+private const val DEMO_COLOR_SAMPLE_PX = 16
+private const val REFERENCE_ICON_DP = 64f
+private const val INSET_DEMO_DP = 66
+private const val INSET_DEMO_ICON_RATIO = 0.72f
+private const val ICON_CORNER_RATIO = 0.24f
+private const val DEMO_GUIDE_DASH_DP = 3f
+private const val INSET_ANIM_MS = 200L
+private const val INSET_ANIM_MIN_DELTA_DP = 0.01f
+private const val INSET_ANIM_STEP_DP = 0.02f
+private const val DYN_AVATAR_BG = 0xFF5B6CE2.toInt()
+private const val DYN_AVATAR_FG = 0xFFEEF1FF.toInt()
+private const val DOT_DEMO_SCALE = 0.8f
+private const val NUMERIC_DEMO_SCALE = 1.25f
+
+private class BadgeDemoApp(
+    val icon: Drawable?,
+    val label: String?,
+    val shapePoints: List<Pair<Float, Float>>?,
+    private val sampleColor: () -> Int?,
+) {
+    val iconColor: Int? by lazy(LazyThreadSafetyMode.NONE) { sampleColor() }
+}
+
+private class PreviewBadgeSpec(
+    val mode: BadgeMode,
+    val pos: String,
+    val shape: String,
+    val scale: Float,
+    val color: Int,
+    val countText: String?,
+    val boldTypeface: Typeface,
+)
+
+private class PreviewBadgeCache(private val spec: PreviewBadgeSpec, avatar: Boolean) {
+    private val right = spec.pos.endsWith("Right")
+    private val top = spec.pos.startsWith("top")
+    private val showsDyn = spec.mode == BadgeMode.DYNAMIC && avatar
+    private val shapePoints = badgeOutline(spec.shape, spec.pos)
+    private val lightFill = lightenBadgeColor(spec.color)
+    private val ink = onColor(lightFill)
+    private val countText = if (spec.mode != BadgeMode.DOTS && !showsDyn) spec.countText else null
+    private val badgeRect = Rect()
+    private var badgePath: Path? = null
+
+    fun draw(canvas: Canvas, paint: Paint, left: Float, topEdge: Float, iconSize: Float, radius: Float, insetDp: Float) {
+        if (spec.mode == BadgeMode.OFF) return
+        val over = radius * BADGE_OVERHANG_RATIO
+        val insetPx = if (showsDyn) 0f else insetDp * (iconSize / REFERENCE_ICON_DP)
+        val cx = badgeAxisCenter(if (right) left + iconSize else left, radius, over, over, insetPx, atEnd = right)
+        val cy = badgeAxisCenter(if (top) topEdge else topEdge + iconSize, radius, over, over, insetPx, atEnd = !top)
+        val path =
+            resolvePath(
+                (cx - radius).roundToInt(),
+                (cy - radius).roundToInt(),
+                (cx + radius).roundToInt(),
+                (cy + radius).roundToInt(),
+            )
+        if (showsDyn) {
+            drawDynamicAvatar(canvas, paint, path, cx, cy, radius)
+            return
+        }
+        paint.color = lightFill
+        canvas.drawPath(path, paint)
+        if (countText != null) {
+            paint.color = ink
+            paint.textSize = radius * 1.18f
+            paint.typeface = spec.boldTypeface
+            paint.textAlign = Paint.Align.CENTER
+            val baseline = cy - (paint.ascent() + paint.descent()) / 2f
+            canvas.drawText(countText, cx, baseline, paint)
+        }
+    }
+
+    private fun resolvePath(left: Int, top: Int, right: Int, bottom: Int): Path {
+        val cached = badgePath
+        if (
+            cached != null &&
+                badgeRect.left == left &&
+                badgeRect.top == top &&
+                badgeRect.right == right &&
+                badgeRect.bottom == bottom
+        ) {
+            return cached
+        }
+        badgeRect.set(left, top, right, bottom)
+        return outlinePath(shapePoints, badgeRect).also { badgePath = it }
+    }
+
+    private fun drawDynamicAvatar(canvas: Canvas, paint: Paint, path: Path, cx: Float, cy: Float, radius: Float) {
+        canvas.save()
+        canvas.clipPath(path)
+        paint.color = DYN_AVATAR_BG
+        canvas.drawRect(badgeRect, paint)
+        paint.color = DYN_AVATAR_FG
+        canvas.drawCircle(cx, cy - radius * 0.20f, radius * 0.34f, paint)
+        canvas.drawCircle(cx, cy + radius * 0.66f, radius * 0.58f, paint)
+        canvas.restore()
+    }
+}
+
+private fun drawIconShape(canvas: Canvas, path: Path?, rectF: RectF, iconSize: Float, paint: Paint) {
+    if (path != null) {
+        canvas.drawPath(path, paint)
+    } else {
+        val corner = iconSize * ICON_CORNER_RATIO
+        canvas.drawRoundRect(rectF, corner, corner, paint)
+    }
+}
+
+private fun SettingsActivity.sampleDrawableColor(drawable: Drawable): Int? =
+    runCatching {
+        val bmp = Bitmap.createBitmap(DEMO_COLOR_SAMPLE_PX, DEMO_COLOR_SAMPLE_PX, Bitmap.Config.ARGB_8888)
+        try {
+            val prev = drawable.copyBounds()
+            drawable.setBounds(0, 0, DEMO_COLOR_SAMPLE_PX, DEMO_COLOR_SAMPLE_PX)
+            drawable.draw(Canvas(bmp))
+            drawable.bounds = prev
+            val pixels =
+                IntArray(DEMO_COLOR_SAMPLE_PX * DEMO_COLOR_SAMPLE_PX).also {
+                    bmp.getPixels(it, 0, DEMO_COLOR_SAMPLE_PX, 0, 0, DEMO_COLOR_SAMPLE_PX, DEMO_COLOR_SAMPLE_PX)
+                }
+            mainColor(pixels)
+        } finally {
+            bmp.recycle()
+        }
+    }
+        .getOrNull()
+
+private fun SettingsActivity.pickBadgeDemoApp(): BadgeDemoApp {
+    val personalKeys = ArrayList<String>()
+    val systemKeys = ArrayList<String>()
+    for (app in home.repo.apps.values) {
+        if (home.repo.spaces.isWork(app) || home.repo.spaces.isPrivate(app)) continue
+        personalKeys += app.key
+        if ((app.info.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0) systemKeys += app.key
+    }
+    val demoApp = pickPreviewAppKey(systemKeys, personalKeys, Random.nextInt())?.let { home.repo.app(it) }
+    val demoIcon =
+        demoApp?.let { app ->
+            runCatching { home.repo.icon(app).let { d -> d.constantState?.newDrawable(resources)?.mutate() ?: d } }
+                .getOrNull()
+        }
+    return BadgeDemoApp(
+        icon = demoIcon,
+        label = demoApp?.let { home.repo.label(it) },
+        shapePoints = shapeOutline(looks.str("shape")),
+        sampleColor = { demoIcon?.let { sampleDrawableColor(it) } },
+    )
+}
+
+private class InsetDemoView(
+    private val activity: SettingsActivity,
+    private val demoApp: BadgeDemoApp,
+    private val spec: PreviewBadgeSpec,
+    private val onInsetStep: (Float) -> Unit,
+    private val currentInset: () -> Float,
+) : View(activity) {
+    private val dp = activity.dp
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val guidePaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1f * dp
+            color = activity.m3.outlineVariant
+            pathEffect = DashPathEffect(floatArrayOf(DEMO_GUIDE_DASH_DP * dp, DEMO_GUIDE_DASH_DP * dp), 0f)
+        }
+    private val iconRect = Rect()
+    private val iconRectF = RectF()
+    private val badgeCache = PreviewBadgeCache(spec, avatar = true)
+    private var guidePath: Path? = null
+    private var guideW = -1
+    private var guideH = -1
+    private var animator: ValueAnimator? = null
+
+    fun animateInsetTo(target: Float, fromStart: Float = currentInset()) {
+        animator?.cancel()
+        if (!ValueAnimator.areAnimatorsEnabled() || abs(target - fromStart) < INSET_ANIM_MIN_DELTA_DP) {
+            onInsetStep(target)
+            invalidate()
+            return
+        }
+        animator =
+            ValueAnimator.ofFloat(fromStart, target).apply {
+                duration = INSET_ANIM_MS
+                interpolator = DecelerateInterpolator()
+                addUpdateListener {
+                    val next = it.animatedValue as Float
+                    if (abs(next - currentInset()) >= INSET_ANIM_STEP_DP || next == target) {
+                        onInsetStep(next)
+                        invalidate()
+                    }
+                }
+                start()
+            }
+    }
+
+    override fun onDetachedFromWindow() {
+        animator?.cancel()
+        animator = null
+        super.onDetachedFromWindow()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val side = minOf(width, height).toFloat()
+        val isz = side * INSET_DEMO_ICON_RATIO
+        val left = (width - isz) / 2f
+        val top = (height - isz) / 2f
+        if (width != guideW || height != guideH) {
+            guideW = width
+            guideH = height
+            iconRect.set(left.roundToInt(), top.roundToInt(), (left + isz).roundToInt(), (top + isz).roundToInt())
+            iconRectF.set(iconRect)
+            guidePath = demoApp.shapePoints?.let { outlinePath(it, iconRect) }
+        }
+        drawIconShape(canvas, guidePath, iconRectF, isz, guidePaint)
+        val icon = demoApp.icon
+        if (icon != null) {
+            icon.bounds = iconRect
+            icon.draw(canvas)
+        } else {
+            paint.color = activity.m3.onSurfaceVariant
+            drawIconShape(canvas, guidePath, iconRectF, isz, paint)
+        }
+        if (spec.mode == BadgeMode.OFF) return
+        val modeFactor = if (spec.mode == BadgeMode.DOTS) DOT_DEMO_SCALE else NUMERIC_DEMO_SCALE
+        val badgeRadius = isz * 0.16f * spec.scale * modeFactor
+        badgeCache.draw(canvas, paint, left, top, isz, badgeRadius, currentInset())
+    }
+}
+
+private class BadgePreviewIconSpec(
+    val sizeDp: Float,
+    val iconBg: Int,
+    val glyph: Int, // 0=none, 1=chat, 2=mail, 3=cal
+    val badge: PreviewBadgeSpec,
+    val avatar: Boolean,
+    val insetDpOf: () -> Float = { 0f },
+)
+
+private class GlyphDrawState(
+    val rectF: RectF = RectF(),
+    val path: Path = Path(),
+    val paint: Paint = Paint(Paint.ANTI_ALIAS_FLAG),
+)
+
+private fun drawPreviewGlyph(
+    canvas: Canvas,
+    state: GlyphDrawState,
+    spec: BadgePreviewIconSpec,
+    l: Float,
+    t: Float,
+    isz: Float,
+) {
+    if (spec.glyph == 0) return
+    val paint = state.paint
+    val rectF = state.rectF
+    val glyphPath = state.path
+    paint.color = withAlpha(Color.WHITE, 0xF0)
+    when (spec.glyph) {
+        1 -> { // Chat bubble
+            rectF.set(l + isz * 0.22f, t + isz * 0.26f, l + isz * 0.78f, t + isz * 0.68f)
+            canvas.drawRoundRect(rectF, isz * 0.14f, isz * 0.14f, paint)
+            glyphPath.reset()
+            glyphPath.moveTo(l + isz * 0.34f, t + isz * 0.65f)
+            glyphPath.lineTo(l + isz * 0.26f, t + isz * 0.78f)
+            glyphPath.lineTo(l + isz * 0.48f, t + isz * 0.65f)
+            glyphPath.close()
+            canvas.drawPath(glyphPath, paint)
+        }
+        2 -> { // Envelope
+            rectF.set(l + isz * 0.20f, t + isz * 0.29f, l + isz * 0.80f, t + isz * 0.71f)
+            canvas.drawRoundRect(rectF, isz * 0.08f, isz * 0.08f, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = isz * 0.06f
+            paint.color = spec.iconBg
+            glyphPath.reset()
+            glyphPath.moveTo(l + isz * 0.23f, t + isz * 0.33f)
+            glyphPath.lineTo(l + isz * 0.50f, t + isz * 0.54f)
+            glyphPath.lineTo(l + isz * 0.77f, t + isz * 0.33f)
+            canvas.drawPath(glyphPath, paint)
+            paint.style = Paint.Style.FILL
+        }
+        3 -> { // Calendar
+            rectF.set(l + isz * 0.22f, t + isz * 0.22f, l + isz * 0.78f, t + isz * 0.78f)
+            canvas.drawRoundRect(rectF, isz * 0.11f, isz * 0.11f, paint)
+            paint.color = withAlpha(Color.BLACK, 0x26)
+            rectF.set(l + isz * 0.22f, t + isz * 0.22f, l + isz * 0.78f, t + isz * 0.38f)
+            canvas.drawRoundRect(rectF, isz * 0.08f, isz * 0.08f, paint)
+            paint.color = spec.iconBg
+            paint.textSize = isz * 0.30f
+            paint.typeface = spec.badge.boldTypeface
+            paint.textAlign = Paint.Align.CENTER
+            canvas.drawText("7", l + isz * 0.5f, t + isz * 0.68f, paint)
+        }
+    }
+}
+
+private fun SettingsActivity.badgeIconDrawable(spec: BadgePreviewIconSpec): Drawable {
+    val drawState = GlyphDrawState()
+    val badgeCache = PreviewBadgeCache(spec.badge, spec.avatar)
+    return canvasDrawable(spec.sizeDp, spec.sizeDp) { canvas, w, h ->
+        val side = minOf(w, h)
+        val pad = side * 0.11f
+        val isz = side - pad * 2f
+        val l = (w - isz) / 2f
+        val t = (h - isz) / 2f
+        drawState.paint.color = spec.iconBg
+        drawState.rectF.set(l, t, l + isz, t + isz)
+        canvas.drawRoundRect(drawState.rectF, isz * 0.28f, isz * 0.28f, drawState.paint)
+        drawPreviewGlyph(canvas, drawState, spec, l, t, isz)
+        val mode = spec.badge.mode
+        if (mode == BadgeMode.OFF) return@canvasDrawable
+        val baseRad = if (mode == BadgeMode.DOTS) isz * 0.135f else isz * 0.195f
+        val br = (baseRad * spec.badge.scale).coerceIn(isz * 0.095f, isz * 0.27f)
+        badgeCache.draw(canvas, drawState.paint, l, t, isz, br, spec.insetDpOf())
+    }
+}
 
 /**
  * Picks 4 columns for a badge card grid when every card's longest single word fits inside [cardInnerTextPx] and
@@ -42,18 +373,30 @@ import kotlin.math.roundToInt
 fun badgeShapeColumns(cardInnerTextPx: Float, longestWordPx: Float, longestLabelPx: Float = 0f): Int =
     if (longestWordPx > cardInnerTextPx || longestLabelPx > cardInnerTextPx * 1.9f) 2 else 4
 
+/** Picks one key from [systemKeys] (falling back to [allKeys]) using [seed], or null when both are empty. */
+fun pickPreviewAppKey(systemKeys: List<String>, allKeys: List<String>, seed: Int): String? {
+    val pool = systemKeys.ifEmpty { allKeys }
+    if (pool.isEmpty()) return null
+    return pool[Math.floorMod(seed, pool.size)]
+}
+
 /**
  * Direct single-screen Notification badges settings page (docs/SETTINGS-PATTERNS.md).
  *
- * Only 5 real settings (`badges`, `badgePos`, `badgeShape`, `badgeSize`, `badgeColor`), so everything lives directly on
- * one live screen with zero nested picker dialogs (only Color opens Vulcan's shared [pickColor] sheet).
+ * 6 real settings (`badges`, `badgePos`, `badgeShape`, `badgeSize`, `badgeInset`, `badgeColor`), so everything lives
+ * directly on one live screen with zero nested picker dialogs (only Color opens Vulcan's shared [pickColor] sheet).
  */
 fun SettingsActivity.badgesPage(list: LinearLayout) {
     val styleChoice = choiceOf("badges")!!
     val posChoice = choiceOf("badgePos")!!
     val shapeChoice = choiceOf("badgeShape")!!
     val sizeChoice = choiceOf("badgeSize")!!
+    val insetChoice = choiceOf("badgeInset")!!
     val colorChoice = choiceOf("badgeColor")!!
+
+    val demoApp = pickBadgeDemoApp()
+    val boldTypeface = Typeface.create("sans-serif", Typeface.BOLD)
+    var sweptOnce = false
 
     val previewHolder = FrameLayout(this)
     val bannerHolder = FrameLayout(this)
@@ -98,119 +441,6 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
             "numeric" -> getString(R.string.badges_numeric_short)
             "dynamic" -> getString(R.string.badges_dynamic_short)
             else -> choiceName(styleChoice, styleChoice.values.indexOf(key).coerceAtLeast(0))
-        }
-
-    fun badgeIconDrawable(
-        sizeDp: Float,
-        iconBg: Int,
-        glyph: Int, // 0=none, 1=chat, 2=mail, 3=cal
-        mode: BadgeMode,
-        pos: String,
-        shape: String,
-        scale: Float,
-        badgeColor: Int,
-        count: Int,
-        avatar: Boolean,
-    ): Drawable =
-        canvasDrawable(sizeDp, sizeDp) { canvas, w, h ->
-            val p = Paint(Paint.ANTI_ALIAS_FLAG)
-            val r = RectF()
-            val s = minOf(w, h)
-            val pad = s * 0.11f
-            val isz = s - pad * 2f
-            val l = (w - isz) / 2f
-            val t = (h - isz) / 2f
-
-            // App icon blank
-            p.color = iconBg
-            r.set(l, t, l + isz, t + isz)
-            canvas.drawRoundRect(r, isz * 0.28f, isz * 0.28f, p)
-
-            // Crisp vector glyph for preview stage icons
-            if (glyph != 0) {
-                p.color = withAlpha(Color.WHITE, 0xF0)
-                when (glyph) {
-                    1 -> { // Chat bubble
-                        r.set(l + isz * 0.22f, t + isz * 0.26f, l + isz * 0.78f, t + isz * 0.68f)
-                        canvas.drawRoundRect(r, isz * 0.14f, isz * 0.14f, p)
-                        val tail =
-                            Path().apply {
-                                moveTo(l + isz * 0.34f, t + isz * 0.65f)
-                                lineTo(l + isz * 0.26f, t + isz * 0.78f)
-                                lineTo(l + isz * 0.48f, t + isz * 0.65f)
-                                close()
-                            }
-                        canvas.drawPath(tail, p)
-                    }
-                    2 -> { // Envelope
-                        r.set(l + isz * 0.20f, t + isz * 0.29f, l + isz * 0.80f, t + isz * 0.71f)
-                        canvas.drawRoundRect(r, isz * 0.08f, isz * 0.08f, p)
-                        p.style = Paint.Style.STROKE
-                        p.strokeWidth = isz * 0.06f
-                        p.color = iconBg
-                        val v =
-                            Path().apply {
-                                moveTo(l + isz * 0.23f, t + isz * 0.33f)
-                                lineTo(l + isz * 0.50f, t + isz * 0.54f)
-                                lineTo(l + isz * 0.77f, t + isz * 0.33f)
-                            }
-                        canvas.drawPath(v, p)
-                        p.style = Paint.Style.FILL
-                    }
-                    3 -> { // Calendar
-                        r.set(l + isz * 0.22f, t + isz * 0.22f, l + isz * 0.78f, t + isz * 0.78f)
-                        canvas.drawRoundRect(r, isz * 0.11f, isz * 0.11f, p)
-                        p.color = withAlpha(Color.BLACK, 0x26)
-                        r.set(l + isz * 0.22f, t + isz * 0.22f, l + isz * 0.78f, t + isz * 0.38f)
-                        canvas.drawRoundRect(r, isz * 0.08f, isz * 0.08f, p)
-                        p.color = iconBg
-                        p.textSize = isz * 0.30f
-                        p.typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                        p.textAlign = Paint.Align.CENTER
-                        canvas.drawText(
-                            "7",
-                            l + isz * 0.5f,
-                            t + isz * 0.68f,
-                            p,
-                        )
-                    }
-                }
-            }
-
-            if (mode == BadgeMode.OFF) return@canvasDrawable
-
-            val right = pos.endsWith("Right")
-            val top = pos.startsWith("top")
-            val baseRad = if (mode == BadgeMode.DOTS) isz * 0.135f else isz * 0.195f
-            val br = (baseRad * scale).coerceIn(isz * 0.095f, isz * 0.27f)
-            // Mirrors IconView.kt (over = 0.55r -> center sits 0.45r inside the icon edge).
-            val cx = if (right) l + isz - br * 0.45f else l + br * 0.45f
-            val cy = if (top) t + br * 0.45f else t + isz - br * 0.45f
-            val rect =
-                Rect((cx - br).roundToInt(), (cy - br).roundToInt(), (cx + br).roundToInt(), (cy + br).roundToInt())
-            val path = outlinePath(badgeOutline(shape, pos), rect)
-
-            if (mode == BadgeMode.DYNAMIC && avatar) {
-                canvas.save()
-                canvas.clipPath(path)
-                p.color = 0xFF5B6CE2.toInt()
-                canvas.drawRect(rect, p)
-                p.color = 0xFFEEF1FF.toInt()
-                canvas.drawCircle(cx, cy - br * 0.20f, br * 0.34f, p)
-                canvas.drawCircle(cx, cy + br * 0.66f, br * 0.58f, p)
-                canvas.restore()
-            } else {
-                p.color = badgeColor
-                canvas.drawPath(path, p)
-                if (mode != BadgeMode.DOTS) {
-                    p.color = onColor(badgeColor)
-                    p.textSize = br * 1.18f
-                    p.typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                    p.textAlign = Paint.Align.CENTER
-                    val baseline = cy - (p.ascent() + p.descent()) / 2f
-                    canvas.drawText(count.toString(), cx, baseline, p)
-                }
-            }
         }
 
     fun posGrid(currentPos: String, enabled: Boolean, onPick: (String) -> Unit): View {
@@ -287,10 +517,16 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
         val shape = looks[shapeChoice]
         val sizeKey = looks[sizeChoice]
         val scale = badgeScaleOf(sizeKey)
+        val insetKey = looks[insetChoice]
+        val insetTargetDp = insetKey.toFloatOrNull() ?: 0f
+        var animInsetDp =
+            if (!sweptOnce && insetTargetDp > 0f && ValueAnimator.areAnimatorsEnabled()) 0f else insetTargetDp
+        val insetIdx = insetChoice.values.indexOf(insetKey).coerceAtLeast(0)
         val colorKey = looks[colorChoice]
         // "From the app icon": the samples show each in their own icon's colour, the cards in the default red.
         val fromIcon = colorKey == "match"
         val badgeColor = if (fromIcon) Color.parseColor(colorChoice.default) else looks.color("badgeColor")
+        val previewIcons = mutableListOf<ImageView>()
 
         // 1. Live 3-icon wallpaper preview
         val samples =
@@ -317,19 +553,27 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
                                         ImageView(context).apply {
                                             setImageDrawable(
                                                 badgeIconDrawable(
-                                                    46f,
-                                                    tint,
-                                                    glyph,
-                                                    mode,
-                                                    pos,
-                                                    shape,
-                                                    scale,
-                                                    if (fromIcon) tint else badgeColor,
-                                                    count,
-                                                    avatar = idx == 0,
+                                                    BadgePreviewIconSpec(
+                                                        sizeDp = 46f,
+                                                        iconBg = tint,
+                                                        glyph = glyph,
+                                                        badge =
+                                                            PreviewBadgeSpec(
+                                                                mode,
+                                                                pos,
+                                                                shape,
+                                                                scale,
+                                                                if (fromIcon) tint else badgeColor,
+                                                                count.toString(),
+                                                                boldTypeface,
+                                                            ),
+                                                        avatar = idx == 0,
+                                                        insetDpOf = { animInsetDp },
+                                                    ),
                                                 ),
                                             )
                                             scaleType = ImageView.ScaleType.FIT_CENTER
+                                            if (mode != BadgeMode.DYNAMIC || idx != 0) previewIcons += this
                                         },
                                         LinearLayout.LayoutParams(iconSide, iconSide),
                                     )
@@ -458,16 +702,14 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
                 VisualCardItem(
                     shortStyleLabel(key),
                     badgeIconDrawable(
-                        30f,
-                        m3.onSurfaceVariant,
-                        0,
-                        BadgeMode.of(key),
-                        pos,
-                        shape,
-                        1.0f,
-                        badgeColor,
-                        3,
-                        avatar = true,
+                        BadgePreviewIconSpec(
+                            sizeDp = 30f,
+                            iconBg = m3.onSurfaceVariant,
+                            glyph = 0,
+                            badge = PreviewBadgeSpec(BadgeMode.of(key), pos, shape, 1.0f, badgeColor, "3", boldTypeface),
+                            avatar = true,
+                            insetDpOf = { animInsetDp },
+                        ),
                     ),
                 )
             }
@@ -512,16 +754,13 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
                 VisualCardItem(
                     choiceName(shapeChoice, i),
                     badgeIconDrawable(
-                        28f,
-                        m3.onSurfaceVariant,
-                        0,
-                        BadgeMode.DOTS,
-                        pos,
-                        sh,
-                        1.25f,
-                        badgeColor,
-                        3,
-                        avatar = false,
+                        BadgePreviewIconSpec(
+                            sizeDp = 28f,
+                            iconBg = m3.onSurfaceVariant,
+                            glyph = 0,
+                            badge = PreviewBadgeSpec(BadgeMode.DOTS, pos, sh, 1.25f, badgeColor, "3", boldTypeface),
+                            avatar = false,
+                        ),
                     ),
                 )
             }
@@ -583,6 +822,76 @@ fun SettingsActivity.badgesPage(list: LinearLayout) {
                         (8 * dp).roundToInt(),
                     )
                 }
+
+        val demoSizePx = (INSET_DEMO_DP * dp).roundToInt()
+        val demoFill = if (fromIcon) demoApp.iconColor ?: badgeColor else badgeColor
+        val demoSpec =
+            PreviewBadgeSpec(
+                mode = mode,
+                pos = pos,
+                shape = shape,
+                scale = scale,
+                color = demoFill,
+                countText = if (mode == BadgeMode.NUMERIC) "4" else null,
+                boldTypeface = boldTypeface,
+            )
+        val insetDemoView =
+            InsetDemoView(
+                    activity = this,
+                    demoApp = demoApp,
+                    spec = demoSpec,
+                    onInsetStep = { next ->
+                        animInsetDp = next
+                        previewIcons.forEach { it.invalidate() }
+                    },
+                    currentInset = { animInsetDp },
+                )
+                .apply {
+                    background = rounded(m3.well, 14 * dp)
+                    contentDescription = demoApp.label ?: getString(insetChoice.title)
+                }
+
+        var lastInsetIdx = insetIdx
+        val insetSlider =
+            sheetSlider(
+                    title = getString(insetChoice.title),
+                    valueText = choiceName(insetChoice, insetIdx),
+                    max = insetChoice.values.lastIndex,
+                    progress = insetIdx,
+                    enabled = enabled,
+                ) { idx, valView ->
+                    if (idx == lastInsetIdx) return@sheetSlider
+                    lastInsetIdx = idx
+                    val v = insetChoice.values[idx]
+                    val targetDp = v.toFloatOrNull() ?: 0f
+                    valView.text = choiceName(insetChoice, idx)
+                    applyChoice(insetChoice, v)
+                    insetDemoView.animateInsetTo(targetDp)
+                }
+                .apply { tag = "badgeInset" }
+
+        rows +=
+            LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPaddingRelative(
+                    (16 * dp).roundToInt(),
+                    (8 * dp).roundToInt(),
+                    (16 * dp).roundToInt(),
+                    (8 * dp).roundToInt(),
+                )
+                addView(
+                    insetSlider,
+                    LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = (12 * dp).roundToInt() },
+                )
+                addView(insetDemoView, LinearLayout.LayoutParams(demoSizePx, demoSizePx))
+            }
+
+        if (!sweptOnce) {
+            sweptOnce = true
+            if (insetTargetDp > 0f && ValueAnimator.areAnimatorsEnabled()) {
+                insetDemoView.post { insetDemoView.animateInsetTo(insetTargetDp, fromStart = 0f) }
+            }
+        }
 
         rows +=
             colorLinkRow(
