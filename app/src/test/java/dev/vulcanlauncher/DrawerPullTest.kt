@@ -20,6 +20,7 @@ import dev.vulcanlauncher.home.snapDuration
 import dev.vulcanlauncher.home.unwrap
 import dev.vulcanlauncher.home.wallpaperOffset
 import dev.vulcanlauncher.home.wallpaperStep
+import dev.vulcanlauncher.home.wrapSnapTarget
 import dev.vulcanlauncher.model.DrawerSort
 import dev.vulcanlauncher.model.Group
 import dev.vulcanlauncher.model.GroupType
@@ -139,6 +140,24 @@ class PagingTest {
         assertEquals(1500, unwrap(1500, 3000, 4, 1000))
         // 2 pages: the second swipe back from 1 (reached by wrapping back from 0) starts just past page 1, not at -999.
         assertEquals(1001, unwrap(-999, 1000, 2, 1000))
+    }
+
+    /**
+     * #351: wrapping settles already past the seam animate straight to canonical end so no final jump blanks a frame.
+     */
+    @Test
+    fun wrapSnapTargetEliminatesFinalJumpOncePastSeam() {
+        // 5 pages (0..4) of 1000 px: forward wrap past page 4 (4300) toward slot 5 (current 0) unwraps to -700 -> 0.
+        assertEquals(-700 to 0, wrapSnapTarget(4300, slot = 5, current = 0, count = 5, width = 1000))
+        // Backward wrap past page 0 (-300) toward slot -1 (current 4) unwraps to 4700 -> 4000.
+        assertEquals(4700 to 4000, wrapSnapTarget(-300, slot = -1, current = 4, count = 5, width = 1000))
+        // 2 pages: both wrap directions settle directly to canonical 0 or 1000.
+        assertEquals(-700 to 0, wrapSnapTarget(1300, slot = 2, current = 0, count = 2, width = 1000))
+        assertEquals(1700 to 1000, wrapSnapTarget(-300, slot = -1, current = 1, count = 2, width = 1000))
+        // Reverse fling started inside interior (scrollX=50, slot=-1): keeps slotX=-1000 so page 1 exits cleanly first.
+        assertEquals(50 to -1000, wrapSnapTarget(50, slot = -1, current = 4, count = 5, width = 1000))
+        // Non-wrap interior settle unchanged.
+        assertEquals(1300 to 2000, wrapSnapTarget(1300, slot = 2, current = 2, count = 5, width = 1000))
     }
 
     @Test

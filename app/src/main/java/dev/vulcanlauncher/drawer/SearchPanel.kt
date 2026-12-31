@@ -64,8 +64,10 @@ internal class SearchPanel(
     val richScroll: ScrollView =
         object : ScrollView(a) {
                 override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
-                    if (ev.actionMasked == MotionEvent.ACTION_MOVE) onScrollDrag()
-                    return super.onInterceptTouchEvent(ev)
+                    val intercepting = super.onInterceptTouchEvent(ev)
+                    // Only once the finger passes touch slop and the panel starts scrolling, never on tap jitter.
+                    if (intercepting) onScrollDrag()
+                    return intercepting
                 }
             }
             .apply {
@@ -119,18 +121,27 @@ internal class SearchPanel(
 
     fun clear() {
         richList.removeAllViews()
+        clearSelection()
         rowViews.clear()
-        selectedIndex = -1
+        richScroll.scrollTo(0, 0)
         richScroll.visibility = View.GONE
         engineBar.visibility = View.GONE
         historyBar.visibility = View.GONE
         clipboardBar.visibility = View.GONE
     }
 
+    /** Drops the keyboard highlight when the split hides the rich panel. */
+    fun clearSelection() {
+        if (selectedIndex in rowViews.indices) rowViews[selectedIndex].first.isActivated = false
+        selectedIndex = -1
+    }
+
     /** Moves hardware-keyboard selection by [delta] (+1 down, -1 up); returns true if selection moved inside panel. */
     fun moveSelection(delta: Int): Boolean {
-        if (rowViews.isEmpty()) return false
-        val next = (selectedIndex + delta).coerceIn(0, rowViews.lastIndex)
+        if (richScroll.visibility != View.VISIBLE || rowViews.isEmpty()) return false
+        val next =
+            if (selectedIndex < 0) (if (delta < 0) rowViews.lastIndex else 0)
+            else (selectedIndex + delta).coerceIn(0, rowViews.lastIndex)
         if (next == selectedIndex) return true
         select(next)
         return true
@@ -138,6 +149,7 @@ internal class SearchPanel(
 
     /** Activates the currently keyboard-highlighted rich item, or the first rich item if [fallbackFirst] is true. */
     fun activateSelected(fallbackFirst: Boolean = false): Boolean {
+        if (richScroll.visibility != View.VISIBLE) return false
         val idx =
             if (selectedIndex in rowViews.indices) selectedIndex
             else if (fallbackFirst && rowViews.isNotEmpty()) 0 else -1
@@ -161,6 +173,7 @@ internal class SearchPanel(
         answers: List<RichHit.Answer>,
         contacts: List<RichHit.Contact>,
         rows: List<RichHit.Row>,
+        resetScroll: Boolean = true,
     ) {
         richList.removeAllViews()
         rowViews.clear()
@@ -186,6 +199,7 @@ internal class SearchPanel(
         }
 
         richScroll.visibility = if (richList.childCount > 0) View.VISIBLE else View.GONE
+        if (resetScroll) richScroll.scrollTo(0, 0)
     }
 
     /** Renders the compact horizontal search engine strip above the keyboard / next to the search bar. */
@@ -548,11 +562,12 @@ internal class SearchPanel(
     }
 
     private fun contactRow(c: RichHit.Contact): View {
+        val avatarSize = (40 * dp).roundToInt()
+        val hitSize = (48 * dp).roundToInt()
+        val btnInset = (5 * dp).roundToInt()
         val row =
             LinearLayout(a).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = (60 * dp).roundToInt()
+                orientation = LinearLayout.VERTICAL
                 setPaddingRelative(
                     (12 * dp).roundToInt(),
                     (8 * dp).roundToInt(),
@@ -561,78 +576,101 @@ internal class SearchPanel(
                 )
                 background = rowBackground()
 
-                // Avatar / initial well
-                val avatarSize = (40 * dp).roundToInt()
-                val avatar: View =
-                    if (c.photo != null) {
-                        ImageView(a).apply {
-                            setImageDrawable(c.photo)
-                            scaleType = ImageView.ScaleType.CENTER_CROP
-                            background = a.rounded(m3.well, 20 * dp)
-                            clipToOutline = true
-                        }
-                    } else {
-                        a.text(c.name.take(1).uppercase(), 16f, m3.onSurface, medium = true).apply {
-                            gravity = Gravity.CENTER
-                            background = a.well(20 * dp, m3.well, m3.dark)
-                        }
-                    }
-                avatar.setOnClickListener { c.onOpen() }
-                addView(
-                    avatar,
-                    LinearLayout.LayoutParams(avatarSize, avatarSize).apply { marginEnd = (12 * dp).roundToInt() },
-                )
-
-                // Name + phone subtitle
                 addView(
                     LinearLayout(a).apply {
-                        orientation = LinearLayout.VERTICAL
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        minimumHeight = (60 * dp).roundToInt()
+
+                        // Avatar / initial well
+                        val avatar: View =
+                            if (c.photo != null) {
+                                ImageView(a).apply {
+                                    setImageDrawable(c.photo)
+                                    scaleType = ImageView.ScaleType.CENTER_CROP
+                                    background = a.rounded(m3.well, 20 * dp)
+                                    clipToOutline = true
+                                }
+                            } else {
+                                a.text(c.name.take(1).uppercase(), 16f, m3.onSurface, medium = true).apply {
+                                    gravity = Gravity.CENTER
+                                    background = a.well(20 * dp, m3.well, m3.dark)
+                                }
+                            }
+                        avatar.setOnClickListener { c.onOpen() }
                         addView(
-                            a.text(c.name, 15f, m3.onSurface, medium = true).apply {
-                                setSingleLine()
-                                ellipsize = TextUtils.TruncateAt.END
+                            avatar,
+                            LinearLayout.LayoutParams(avatarSize, avatarSize).apply {
+                                marginEnd = (12 * dp).roundToInt()
                             },
                         )
-                        if (c.phone.isNotEmpty()) {
-                            val sub = if (c.allPhones.size > 1) "${c.phone} (+${c.allPhones.size - 1})" else c.phone
-                            addView(
-                                a.text(sub, 12.5f, m3.onSurfaceVariant).apply {
-                                    setSingleLine()
-                                    ellipsize = TextUtils.TruncateAt.END
-                                },
-                            )
-                        }
+
+                        // Name + phone subtitle
+                        addView(
+                            LinearLayout(a).apply {
+                                orientation = LinearLayout.VERTICAL
+                                addView(
+                                    a.text(c.name, 15f, m3.onSurface, medium = true).apply {
+                                        setSingleLine()
+                                        ellipsize = TextUtils.TruncateAt.END
+                                    },
+                                )
+                                if (c.phone.isNotEmpty()) {
+                                    val sub =
+                                        if (c.allPhones.size > 1) "${c.phone} (+${c.allPhones.size - 1})" else c.phone
+                                    addView(
+                                        a.text(sub, 12.5f, m3.onSurfaceVariant).apply {
+                                            setSingleLine()
+                                            ellipsize = TextUtils.TruncateAt.END
+                                        },
+                                    )
+                                }
+                            },
+                            LinearLayout.LayoutParams(0, -2, 1f),
+                        )
                     },
-                    LinearLayout.LayoutParams(0, -2, 1f),
+                    LinearLayout.LayoutParams(-1, -2),
                 )
 
-                // Inline quick action buttons (Call, SMS, WhatsApp, Telegram, Signal, Meet)
-                val hitSize = (48 * dp).roundToInt()
-                val btnInset = (5 * dp).roundToInt()
-                for (act in c.actions.take(4)) {
-                    val wellBg =
-                        android.graphics.drawable.InsetDrawable(
-                            a.pressable(a.well(19 * dp, m3.well, m3.dark), 19 * dp),
-                            btnInset,
-                        )
-                    val btn: View =
-                        if (act.symbol != null) {
-                            ImageView(a).apply {
-                                setImageDrawable(a.symbol(act.symbol, m3.onSurface, 18f))
-                                scaleType = ImageView.ScaleType.CENTER
-                                contentDescription = act.label
-                                background = wellBg
-                                setOnClickListener { act.run() }
-                            }
-                        } else {
-                            a.text(act.badge.orEmpty(), 11f, m3.onSurface, medium = true).apply {
-                                gravity = Gravity.CENTER
-                                contentDescription = act.label
-                                background = wellBg
-                                setOnClickListener { act.run() }
-                            }
-                        }
-                    addView(btn, LinearLayout.LayoutParams(hitSize, hitSize))
+                // Quick action buttons (Call, SMS, WhatsApp, Telegram, Signal, Meet): every action contactsRich found
+                // stays reachable, scrolling sideways when the row is too narrow to fit them all.
+                if (c.actions.isNotEmpty()) {
+                    addView(
+                        HorizontalScrollView(a).apply {
+                            isHorizontalScrollBarEnabled = false
+                            addView(
+                                LinearLayout(a).apply {
+                                    orientation = LinearLayout.HORIZONTAL
+                                    for (act in c.actions) {
+                                        val wellBg =
+                                            android.graphics.drawable.InsetDrawable(
+                                                a.pressable(a.well(19 * dp, m3.well, m3.dark), 19 * dp),
+                                                btnInset,
+                                            )
+                                        val btn: View =
+                                            if (act.symbol != null) {
+                                                ImageView(a).apply {
+                                                    setImageDrawable(a.symbol(act.symbol, m3.onSurface, 18f))
+                                                    scaleType = ImageView.ScaleType.CENTER
+                                                    contentDescription = act.label
+                                                    background = wellBg
+                                                    setOnClickListener { act.run() }
+                                                }
+                                            } else {
+                                                a.text(act.badge.orEmpty(), 11f, m3.onSurface, medium = true).apply {
+                                                    gravity = Gravity.CENTER
+                                                    contentDescription = act.label
+                                                    background = wellBg
+                                                    setOnClickListener { act.run() }
+                                                }
+                                            }
+                                        addView(btn, LinearLayout.LayoutParams(hitSize, hitSize))
+                                    }
+                                },
+                            )
+                        },
+                        LinearLayout.LayoutParams(-1, -2).apply { topMargin = (2 * dp).roundToInt() },
+                    )
                 }
 
                 setOnClickListener { c.onOpen() }

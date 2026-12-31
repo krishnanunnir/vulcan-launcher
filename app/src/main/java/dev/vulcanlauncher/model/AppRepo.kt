@@ -70,7 +70,8 @@ fun resolveAppKey(key: String, activeKeys: Set<String>): String? {
  * The profile serial an icon's badge key ([AppRepo.badgeKey]) names, or null for the user's own profile and for a
  * folder's joined keys: an icon shows its profile's badge from this, so no icon is loaded with one baked in (#320).
  */
-fun badgeKeyProfile(key: String): Long? = if ('|' in key) null else key.substringAfter('#', "").toLongOrNull()
+fun badgeKeyProfile(key: String): Long? =
+    if ('|' in key) null else key.substringAfter('#', "").substringBefore('/').toLongOrNull()
 
 /** Rebinds stale `<activity-alias>` classes on home/dock items and folder children using [resolve]. */
 fun rebindItems(items: List<Item>, resolve: (String) -> String?): Pair<List<Item>, Boolean> {
@@ -172,11 +173,13 @@ internal fun drawnFrom(customs: org.json.JSONObject, pkgs: Set<String>): Set<Str
         .asSequence()
         .filter { k ->
             val c = customs.optJSONObject(k)
-            c != null &&
-                (customIconTarget(c.optString("icon")) in pkgs || customIconTarget(c.optString("night")) in pkgs)
+            c != null && (customIconTarget(c.str("icon")) in pkgs || customIconTarget(c.str("night")) in pkgs)
         }
         .map { it.substringBefore('/') }
         .toSet()
+
+/** Reads a string field from JSON, treating explicit JSON `null` as empty instead of Android's literal `"null"`. */
+private fun JSONObject.str(k: String): String = if (isNull(k)) "" else optString(k, "")
 
 /** About 1% of usable RAM, bounded on both small and large devices. Keep the existing stretch-effect policy. */
 fun memoryBudget(totalMemBytes: Long, lowRam: Boolean): MemoryBudget {
@@ -243,14 +246,21 @@ class AppRepo(
      * setting keeps them, so home isn't drawn from disk again (#100, #270).
      */
     fun restyle(icons: Icons, force: Boolean = false) {
-        val clearUiCaches =
+        var first = false
+        val same =
             synchronized(this) {
-                val first = !::icons.isInitialized
+                first = !::icons.isInitialized
                 val same =
                     !force && !first && this.icons.signature == icons.signature && this.icons.uiNight == icons.uiNight
+                if (same) this.icons = icons
+                same
+            }
+        if (same) return
+        val nextCache = AppCache(context, icons.signature, icons.uiNight)
+        val clearUiCaches =
+            synchronized(this) {
                 this.icons = icons
-                if (same) return
-                appCache = AppCache(context, icons.signature)
+                appCache = nextCache
                 shortcutFaces.clear()
                 generation++
                 restyled = true
@@ -367,8 +377,10 @@ class AppRepo(
         synchronized(this) {
             generation++
             iconCache.evictAll()
+            shortcutFaces.clear()
         }
         synchronized(greyedFaces) { greyedFaces.clear() }
+        if (::icons.isInitialized) icons.evictCaches()
     }
 
     private fun invalidatePackages(packages: Set<String>) {
@@ -440,7 +452,7 @@ class AppRepo(
             field = v
             synchronized(this) {
                 generation++
-                for (k in customs.keys()) if (!customs.optJSONObject(k)?.optString("night").isNullOrEmpty())
+                for (k in customs.keys()) if (!customs.optJSONObject(k)?.str("night").isNullOrEmpty())
                     iconCache.remove(k)
             }
             changed()
@@ -466,6 +478,20 @@ class AppRepo(
     fun badgeKey(pkg: String, user: Long) = if (user == 0L || user == ownSerial) pkg else "$pkg#$user"
 
     fun userOf(serial: Long): UserHandle = um.getUserForSerialNumber(serial) ?: Process.myUserHandle()
+
+    /** The profile for [serial], or null when unknown or removed (never substitutes personal, #179). */
+    fun userOfOrNull(serial: Long): UserHandle? =
+        um.getUserForSerialNumber(serial)?.takeIf { um.getSerialNumberForUser(it) == serial }
+
+    /**
+     * True when [user] is a locked Private Space or an unidentifiable Android 15+ profile, so none of its apps,
+     * widgets, or pinned shortcuts may be shown or resolved (#176).
+     */
+    fun isProfileHidden(user: UserHandle): Boolean {
+        if (user == Process.myUserHandle()) return false
+        val kind = spaces.kind(user)
+        return kind == Profile.UNKNOWN || (kind == Profile.PRIVATE && spaces.stateNow(user) != SpaceState.ON)
+    }
 
     /** Profiles and hidden apps: what kind each profile is, whether it is on, and where an app may show. */
     val spaces = Spaces(um, launcherApps, store)
@@ -594,6 +620,14 @@ class AppRepo(
         val profiles =
             pre?.profiles ?: runCatching { launcherApps.profiles }.getOrElse { listOf(Process.myUserHandle()) }
         spaces.load(profiles)
+        // Drop cached shortcut faces for locked Private Space, unknown, or removed profiles so icons never leak (#176).
+        synchronized(this) {
+            shortcutFaces.keys.removeAll { k ->
+                val s = k.substringBefore('/').toLongOrNull() ?: return@removeAll true
+                val u = userOfOrNull(s) ?: return@removeAll true
+                isProfileHidden(u)
+            }
+        }
         // A locked Private Space (and any unidentifiable Android 15+ profile) shows none of its apps, anywhere.
         val loaded =
             profiles
@@ -626,20 +660,37 @@ class AppRepo(
         // icon.
         if (changed != null && changed.isNotEmpty() && dateIconsLoaded) {
             val changedSet = if (changed is Set<String>) changed else changed.toSet()
-            val updated = HashMap(dateIcons)
-            updated.keys.removeAll { it.substringBefore('/') in changedSet }
-            for (pkg in changedSet) {
-                val res =
-                    packageManager.queryIntentActivities(
-                        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(pkg),
-                        PackageManager.GET_META_DATA,
-                    )
-                updated.putAll(extractDateIcons(res))
-            }
-            if (updated != dateIcons) {
-                dateIcons = updated
-                dateIconsVersion++
-                writeDateIconsCache(updated)
+            maintenanceLoader.execute {
+                if (destroyed) return@execute
+                val scanned = HashMap<String, Int>()
+                for (pkg in changedSet) {
+                    val res = runCatching {
+                        packageManager.queryIntentActivities(
+                            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(pkg),
+                            PackageManager.GET_META_DATA,
+                        )
+                    }
+                        .getOrDefault(emptyList())
+                    scanned.putAll(extractDateIcons(res))
+                }
+                ui.post {
+                    if (destroyed) return@post
+                    val updated = HashMap(dateIcons)
+                    updated.keys.removeAll { it.substringBefore('/') in changedSet }
+                    updated.putAll(scanned)
+                    if (updated != dateIcons) {
+                        val diffPkgs =
+                            (updated.keys + dateIcons.keys)
+                                .filter { updated[it] != dateIcons[it] }
+                                .mapTo(HashSet()) { it.substringBefore('/') }
+                        dateIcons = updated
+                        dateIconsVersion++
+                        invalidatePackages(diffPkgs)
+                        changed()
+                        onDateIconsChanged?.invoke()
+                        writeDateIconsCache(updated)
+                    }
+                }
             }
         } else if (!dateIconsLoaded) {
             val cached = readDateIconsCache()
@@ -653,11 +704,15 @@ class AppRepo(
             if (restyled || customs.toString() != customsWere) evictAllIcons()
             restyled = false
             // Defer disk-cache pruning past startup so cold start doesn't spawn the cache writer thread or scan
-            // cacheDir/apps/ while home is decoding visible icons.
+            // cacheDir/apps/ while home is decoding visible icons. Skip it while any profile is locked or unavailable,
+            // since its apps are absent from `apps` and pruning would delete their cached disk icons and labels.
+            val allProfilesAvailable = profiles.all {
+                spaces.kind(it) != Profile.UNKNOWN && spaces.state(it) == SpaceState.ON
+            }
             keepOnlyTask?.let(ui::removeCallbacks)
             val task = Runnable {
                 keepOnlyTask = null
-                if (!destroyed) appCache.keepOnly(apps.keys.toSet())
+                if (!destroyed && allProfilesAvailable) appCache.keepOnly(apps.keys.toSet())
             }
             keepOnlyTask = task
             ui.postDelayed(task, 4000L)
@@ -775,7 +830,7 @@ class AppRepo(
      */
     fun appInfo(item: Item): android.content.pm.ApplicationInfo? {
         val user = um.getUserForSerialNumber(item.user) ?: return null
-        if (user == spaces.privateUser && spaces.privateLocked) return null
+        if (isProfileHidden(user)) return null
         return runCatching {
             launcherApps.getApplicationInfo(item.pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES, user)
         }
@@ -795,7 +850,7 @@ class AppRepo(
         return info.loadLabel(packageManager) to greyed(d)
     }
 
-    fun label(a: App): String = customs.optJSONObject(a.key)?.optString("label")?.takeIf { it.isNotEmpty() } ?: a.title
+    fun label(a: App): String = customs.optJSONObject(a.key)?.str("label")?.takeIf { it.isNotEmpty() } ?: a.title
 
     private fun isGreyed(a: App): Boolean =
         iconGreyed(
@@ -842,13 +897,25 @@ class AppRepo(
 
     /**
      * A greyed copy of [d]: desaturated and faded, and marked so the profile badge drawn over it greys with it (#337).
-     * Never mutates [d] in place: falls back to a [android.graphics.drawable.DrawableWrapper] when [d.constantState] is
-     * null so the cached base icon stays un-greyed after the profile resumes.
+     * Never mutates [d] in place: when [d.constantState] is null it renders into a fresh [BitmapDrawable] so the cached
+     * base icon stays un-greyed after the profile resumes.
      */
     private fun greyed(d: Drawable): Drawable {
         val copy =
             d.constantState?.newDrawable(resources)?.mutate()
-                ?: object : android.graphics.drawable.DrawableWrapper(d) {}
+                ?: run {
+                    val fallback =
+                        if (::icons.isInitialized) icons.size else (48 * resources.displayMetrics.density).toInt()
+                    val w = d.intrinsicWidth.takeIf { it > 0 } ?: fallback
+                    val h = d.intrinsicHeight.takeIf { it > 0 } ?: fallback
+                    val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+                    val canvas = android.graphics.Canvas(bmp)
+                    val old = android.graphics.Rect(d.bounds)
+                    d.setBounds(0, 0, w, h)
+                    d.draw(canvas)
+                    d.bounds = old
+                    BitmapDrawable(resources, bmp)
+                }
         copy.colorFilter = iconGreyFilter
         copy.alpha = ICON_GREY_ALPHA
         return markGreyedFace(copy)
@@ -858,10 +925,11 @@ class AppRepo(
      * Each pinned shortcut's last real icon: a paused profile can't be asked for it, and just after it resumes it still
      * can't (#103).
      */
-    private val shortcutFaces = HashMap<String, Drawable.ConstantState>()
+    private val shortcutFaces = HashMap<String, Pair<Long, Drawable.ConstantState>>()
 
     fun shortcutFace(item: Item, s: ShortcutInfo?, custom: String = ""): Drawable? {
-        val u = userOf(item.user)
+        val u = userOfOrNull(item.user) ?: return null
+        if (isProfileHidden(u)) return null
         val grey =
             iconGreyed(
                 spaces.state(u),
@@ -872,23 +940,38 @@ class AppRepo(
                 },
             )
         fun applyGrey(d: Drawable) = if (grey) greyed(d) else d
-        synchronized(this) { icons }
-            .custom(custom)
-            ?.let {
+        val ic = synchronized(this) { icons }
+        ic.custom(custom)?.let {
+            return applyGrey(it)
+        }
+        val key = "${item.user}/${item.pkg}/${item.shortcutId}"
+        val cached = synchronized(this) { shortcutFaces[key] }
+        if (s == null) {
+            val d =
+                cached?.second?.newDrawable(resources)
+                    ?: return apps.values.firstOrNull { it.pkg == item.pkg && it.info.user == u }?.let(::icon)
+            return applyGrey(d)
+        }
+        val stamp = s.lastChangedTimestamp
+        if (cached != null && cached.first == stamp) {
+            cached.second.newDrawable(resources)?.let {
                 return applyGrey(it)
             }
-        val key = "${item.user}/${item.pkg}/${item.shortcutId}"
-        val live = s?.let {
-            runCatching { launcherApps.getShortcutIconDrawable(it, resources.displayMetrics.densityDpi) }.getOrNull()
         }
+        val live = runCatching {
+            launcherApps.getShortcutIconDrawable(s, resources.displayMetrics.densityDpi)
+        }
+            .getOrNull()
         if (live != null) {
-            live.constantState?.let { synchronized(this) { shortcutFaces[key] = it } } ?: return applyGrey(live)
+            val shaped = ic.finished(live, fromPack = false)
+            shaped.constantState?.let { synchronized(this) { shortcutFaces[key] = stamp to it } }
+            return applyGrey(shaped)
         }
         // Not seen since Vulcan started (#103): its app's icon, as Launcher3 shows it, not Android's generic one.
         val d =
-            synchronized(this) { shortcutFaces[key] }?.newDrawable(resources)
+            cached?.second?.newDrawable(resources)
                 ?: return apps.values.firstOrNull { it.pkg == item.pkg && it.info.user == u }?.let(::icon)
-        return if (grey) greyed(d) else d
+        return applyGrey(d)
     }
 
     /**
@@ -920,7 +1003,7 @@ class AppRepo(
         val custom =
             synchronized(customs) {
                 customs.optJSONObject(a.key)?.let { c ->
-                    c.optString("night").takeIf { night && it.isNotEmpty() } ?: c.optString("icon")
+                    c.str("night").takeIf { night && it.isNotEmpty() } ?: c.str("icon")
                 }
             } ?: ""
         val dated = dateIcons["${a.pkg}/${a.cls}"]?.takeIf { a.info.user == Process.myUserHandle() }
@@ -1051,7 +1134,9 @@ class AppRepo(
     /** Returns [a]'s icon from memory without decoding, applying paused/suspended greying, or null on a miss. */
     fun cachedIcon(a: App): Drawable? = iconCache.get(a.key)?.let { maybeGreyed(a, it) }
 
-    private val pendingPrefetch = java.util.concurrent.ConcurrentHashMap<String, () -> Boolean>()
+    private class PendingPrefetch(val gen: Long, val needed: () -> Boolean)
+
+    private val pendingPrefetch = java.util.concurrent.ConcurrentHashMap<String, PendingPrefetch>()
 
     /**
      * [a]'s icon if it's in memory; else null, and [ready] gets it on the UI thread once decoded off it. Visible cells
@@ -1071,13 +1156,21 @@ class AppRepo(
                     IconTask(prio, taskSeq.incrementAndGet()) {
                         if (destroyed || !stillNeeded()) return@IconTask
                         val gen = generation
-                        val current = apps[a.key] ?: return@IconTask
-                        val d = workerIcon(current, gen)
+                        val current = apps[a.key]
+                        val d = current?.let { runCatching { workerIcon(it, gen) }.getOrNull() }
                         ui.post {
                             if (destroyed || !stillNeeded()) return@post
-                            val latest = apps[a.key] ?: return@post
-                            if (gen == generation && d != null) ready(maybeGreyed(latest, d))
-                            else iconLater(latest, stillNeeded, prefetch, ready)?.let(ready)
+                            val latest = apps[a.key]
+                            if (latest != null && gen != generation) {
+                                iconLater(latest, stillNeeded, prefetch, ready)?.let(ready)
+                                return@post
+                            }
+                            val target = latest ?: a
+                            val face =
+                                d?.let { maybeGreyed(target, it) }
+                                    ?: runCatching { maybeGreyed(target, icon(target)) }.getOrNull()
+                                    ?: packageManager.defaultActivityIcon
+                            ready(face)
                         }
                     },
                 )
@@ -1095,14 +1188,15 @@ class AppRepo(
         for (app in apps) {
             if (iconCache.get(app.key) != null) continue
             val prev = pendingPrefetch[app.key]
-            if (prev != null && prev()) continue
-            pendingPrefetch[app.key] = stillNeeded
+            if (prev != null && prev.gen == gen && prev.needed()) continue
+            val entry = PendingPrefetch(gen, stillNeeded)
+            pendingPrefetch[app.key] = entry
             iconLoader.execute(
                 IconTask(ICON_PRIORITY_PREFETCH, taskSeq.incrementAndGet()) {
                     try {
                         if (!destroyed && gen == generation && stillNeeded()) workerIcon(app, gen)
                     } finally {
-                        pendingPrefetch.remove(app.key, stillNeeded)
+                        pendingPrefetch.remove(app.key, entry)
                     }
                 },
             )
@@ -1239,28 +1333,34 @@ class AppRepo(
                 .setQueryFlags(
                     LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST,
                 )
-        // A locked profile throws; its shortcuts are left out.
-        return launcherApps.profiles.flatMap { u ->
+        // A locked or hidden profile is skipped so its shortcuts never leak into search (#176).
+        return launcherApps.profiles.filterNot(::isProfileHidden).flatMap { u ->
             runCatching { launcherApps.getShortcuts(query, u).orEmpty() }.getOrDefault(emptyList())
         }
     }
 
-    fun pinnedShortcut(item: Item): ShortcutInfo? = runCatching {
-        launcherApps
-            .getShortcuts(
-                LauncherApps.ShortcutQuery()
-                    .setPackage(item.pkg)
-                    .setShortcutIds(listOf(item.shortcutId))
-                    .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED),
-                userOf(item.user),
-            )
-            ?.firstOrNull()
+    fun pinnedShortcut(item: Item): ShortcutInfo? {
+        val u = userOfOrNull(item.user) ?: return null
+        if (isProfileHidden(u)) return null
+        return runCatching {
+            launcherApps
+                .getShortcuts(
+                    LauncherApps.ShortcutQuery()
+                        .setPackage(item.pkg)
+                        .setShortcutIds(listOf(item.shortcutId))
+                        .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED),
+                    u,
+                )
+                ?.firstOrNull()
+        }
+            .getOrNull()
     }
-        .getOrNull()
 
     /** The shortcut a "shortcut:pkg/id/user" [code] opens, while its app still offers it; null otherwise. */
     fun shortcutOf(code: String): ShortcutInfo? {
         val (pkg, id, user) = shortcutAction(code) ?: return null
+        val u = userOfOrNull(user) ?: return null
+        if (isProfileHidden(u)) return null
         return runCatching {
             launcherApps.getShortcuts(
                 LauncherApps.ShortcutQuery()
@@ -1271,7 +1371,7 @@ class AppRepo(
                             LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
                             LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED,
                     ),
-                userOf(user),
+                u,
             )
         }
             .getOrNull()

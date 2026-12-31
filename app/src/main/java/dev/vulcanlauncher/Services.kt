@@ -170,6 +170,11 @@ class BadgeService : NotificationListenerService() {
     private val worker = Handler(workerThread.looper)
     private val refreshNow = Runnable { refresh() }
 
+    override fun onCreate() {
+        CrashLog.install(applicationContext)
+        super.onCreate()
+    }
+
     override fun onListenerConnected() {
         synchronized(stateLock) { instance = this }
         worker.removeCallbacks(refreshNow)
@@ -292,12 +297,17 @@ class ActionService : AccessibilityService() {
         var instance: ActionService? = null
     }
 
+    override fun onCreate() {
+        CrashLog.install(applicationContext)
+        super.onCreate()
+    }
+
     override fun onServiceConnected() {
         instance = this
     }
 
     override fun onUnbind(intent: android.content.Intent?): Boolean {
-        instance = null
+        if (instance === this) instance = null
         return super.onUnbind(intent)
     }
 
@@ -317,6 +327,11 @@ class ActionService : AccessibilityService() {
  * requiring an overlay permission.
  */
 class SearchTileService : android.service.quicksettings.TileService() {
+    override fun onCreate() {
+        CrashLog.install(applicationContext)
+        super.onCreate()
+    }
+
     override fun onStartListening() {
         qsTile?.apply {
             state = android.service.quicksettings.Tile.STATE_INACTIVE

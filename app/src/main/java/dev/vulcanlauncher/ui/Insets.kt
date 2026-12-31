@@ -165,6 +165,13 @@ fun View.attachImeBottomAnimation(restBottom: () -> Int, onBottom: (Int) -> Unit
                 onBottom(maxOf(restBottom(), nav, ime))
                 return insets
             }
+
+            override fun onEnd(animation: android.view.WindowInsetsAnimation) {
+                val ins = rootWindowInsets
+                val ime = ins?.getInsets(WindowInsets.Type.ime())?.bottom ?: 0
+                val nav = ins?.getInsets(WindowInsets.Type.navigationBars())?.bottom ?: 0
+                onBottom(maxOf(restBottom(), nav, ime))
+            }
         },
     )
 }

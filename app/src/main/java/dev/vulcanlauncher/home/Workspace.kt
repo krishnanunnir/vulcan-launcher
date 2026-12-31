@@ -5,6 +5,7 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.os.Build
 import android.os.Bundle
 import android.view.MotionEvent
@@ -67,6 +68,21 @@ fun unwrap(x: Int, to: Int, n: Int, w: Int): Int {
         x > (n - 1) * w && abs(x - round - to) < abs(x - to) -> x - round
         else -> x
     }
+}
+
+/**
+ * Start and destination `scrollX` for a wrapping [Workspace.snapTo] settle (#351). When [scrollX] is already past the
+ * seam (`< 0` or `> (count - 1) * width`), unwrapping directly toward canonical `current * width` lets the animator
+ * finish at rest with zero final-frame coordinate jump; when [scrollX] is still inside `0..(count - 1) * width` (a
+ * reverse fling across the seam), keep `slot * width` so the departing interior page slides off smoothly first.
+ */
+internal fun wrapSnapTarget(scrollX: Int, slot: Int, current: Int, count: Int, width: Int): Pair<Int, Int> {
+    val end = current * width
+    val slotX = slot * width
+    if (width <= 0 || count <= 1) return scrollX to end
+    val pastSeam = scrollX < 0 || scrollX > (count - 1) * width
+    val destination = if (slot != current && pastSeam) end else slotX
+    return unwrap(scrollX, destination, count, width) to destination
 }
 
 /**
@@ -290,8 +306,10 @@ class Workspace(context: Context) : ViewGroup(context) {
         targetSlot = slot
         anim?.cancel()
         val end = current * width
-        val destination = slot * width
-        if (wraps) scrollTo(unwrap(scrollX, destination, childCount, width), 0)
+        val (unwrapped, destination) =
+            if (wraps && width > 0) wrapSnapTarget(scrollX, slot, current, childCount, width)
+            else scrollX to (slot * width)
+        if (wraps && unwrapped != scrollX) scrollTo(unwrapped, 0)
         if (!animate || width == 0 || scrollX == destination) {
             targetSlot = current
             scrollTo(end, 0)
@@ -343,8 +361,10 @@ class Workspace(context: Context) : ViewGroup(context) {
         // (each page hardware layer allocates a full-screen ~10 MB Scratch RenderTarget). Only use a hardware layer
         // when a non-trivial transition effect is actively moving pages.
         val useLayer = moving && gap == 0f && effect != "simple"
+        var shiftChanged = false
         for (i in 0 until childCount) getChildAt(i).apply {
             val shift = wrapShift(i, l, w)
+            if (shift != wrapShift(i, oldl, w)) shiftChanged = true
             val o = (i * w + shift - l) / w.toFloat()
             applyTransform(if (gap > 0f) IDENTITY_TRANSFORM else pageTransform(effect, o))
             if (gap > 0f) translationX = gap * o.coerceIn(-1f, 1f)
@@ -355,6 +375,10 @@ class Workspace(context: Context) : ViewGroup(context) {
             val type = if (active) LAYER_TYPE_HARDWARE else LAYER_TYPE_NONE
             if (layerType != type) setLayerType(type, null)
         }
+        // View.scrollTo() schedules postInvalidateOnAnimation() (next vsync), while child.translationX updates its
+        // RenderNode on this vsync. When a wrap jumps scrollX and drops wrapShift together, invalidate synchronously so
+        // Workspace re-records its DisplayList in the same frame and never blanks for one frame (#351).
+        if (shiftChanged || (wraps && abs(l - oldl) >= w)) invalidate()
         onScroll(l / width.toFloat())
     }
 
@@ -367,12 +391,27 @@ class Workspace(context: Context) : ViewGroup(context) {
             else -> 0
         }
 
+    private val invMatrix = Matrix()
+    private val tmpPoint = FloatArray(2)
+
     /** The item of the current page under ([wx], [wy]) in this view's coordinates, and the point in the item's own. */
     private fun itemAt(wx: Float, wy: Float): Pair<View, FloatArray>? {
         val page = getChildAt(current) as? ViewGroup ?: return null
-        // Into the page's own coordinates: Page margins inset it in its slot (#96); a borrowed page sits a round off.
-        val x = wx - page.left - wrapShift(current, scrollX, width) + scrollX
-        val y = wy - page.top
+        if (page.visibility != View.VISIBLE || page.alpha <= 0f) return null
+        // Into the page's own coordinates, inverting any active effect/gap/wrap transform (#87, #96).
+        var x = wx - page.left + scrollX
+        var y = wy - page.top + scrollY
+        val m = page.matrix
+        if (!m.isIdentity) {
+            if (!m.invert(invMatrix)) return null
+            tmpPoint[0] = x
+            tmpPoint[1] = y
+            invMatrix.mapPoints(tmpPoint)
+            x = tmpPoint[0]
+            y = tmpPoint[1]
+        }
+        val clip = page.clipBounds
+        if (clip != null && !clip.contains(x.toInt(), y.toInt())) return null
         for (i in page.childCount - 1 downTo 0) {
             val c = page.getChildAt(i)
             if (c.visibility == View.VISIBLE && x >= c.left && x < c.right && y >= c.top && y < c.bottom)
@@ -386,11 +425,11 @@ class Workspace(context: Context) : ViewGroup(context) {
 
     /** [itemAt] for a point in [root]'s coordinates, while this view is showing. */
     fun itemAt(root: View, rx: Float, ry: Float): Pair<View, FloatArray>? {
-        if (!isShown) return null
+        if (!isShown || scaleX <= 0f || scaleY <= 0f) return null
         getLocationInWindow(at)
         root.getLocationInWindow(origin)
-        val x = rx - (at[0] - origin[0])
-        val y = ry - (at[1] - origin[1])
+        val x = (rx - (at[0] - origin[0])) / scaleX
+        val y = (ry - (at[1] - origin[1])) / scaleY
         return if (x < 0 || y < 0 || x >= width || y >= height) null else itemAt(x, y)
     }
 

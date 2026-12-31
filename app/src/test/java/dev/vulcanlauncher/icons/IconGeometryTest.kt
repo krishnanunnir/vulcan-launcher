@@ -35,8 +35,38 @@ class IconGeometryTest {
     fun badgeKeysNameTheirProfile() {
         assertNull(badgeKeyProfile("com.example"))
         assertEquals(11L, badgeKeyProfile("com.example#11"))
+        assertEquals(11L, badgeKeyProfile("com.example#11/shortcut_1"))
+        assertNull(badgeKeyProfile("com.example/shortcut_1"))
         assertNull(badgeKeyProfile("com.a#11|com.b")) // a folder shows no profile badge
         assertNull(badgeKeyProfile(""))
+    }
+
+    @Test
+    fun iconAuditRegressions() {
+        // L04-1: parseComponent accepts bare flat pkg/cls and trims inner whitespace.
+        assertEquals("com.demo/com.demo.Main", parseComponent("com.demo/com.demo.Main"))
+        assertEquals("com.demo/com.demo.Main", parseComponent("com.demo/.Main"))
+        assertEquals("com.demo/com.demo.Main", parseComponent("ComponentInfo{ com.demo / .Main }"))
+        assertNull(parseComponent("com.demo/."))
+
+        // L06-4: full-bleed opaque mask draws shape (DST_IN), not cut-out (DST_OUT).
+        assertTrue(maskDrawsShape(intArrayOf(255, 255, 255, 255), 255))
+
+        // L21-1: multicolour icon picks dominant hue instead of falling back to grey.
+        val multi =
+            IntArray(100) { i ->
+                when {
+                    i < 35 -> 0xFF1A73E8.toInt() // blue
+                    i < 65 -> 0xFF34A853.toInt() // green
+                    else -> 0xFFEA4335.toInt() // red
+                }
+            }
+        val picked = mainColor(multi)
+        assertTrue(kotlin.math.abs((picked shr 16 and 0xFF) - (picked and 0xFF)) > 30)
+
+        // L33-4: supplementary code-point initials never split surrogate pairs into tofu.
+        assertEquals("A\uD83D\uDE00", dev.vulcanlauncher.home.glyphInitials("A\uD83D\uDE00", 2))
+        assertEquals("\uD83D\uDE80", dev.vulcanlauncher.home.glyphInitials("\uD83D\uDE80Rocket", 1))
     }
 
     @Test

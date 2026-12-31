@@ -222,6 +222,11 @@ class StoreTest {
             emptyList<Item>(),
             restore(listOf(Item(0, 0, 0, pkg = "p", cls = "W", widgetId = 5)), canAdd = false),
         )
+        // Live with no provider noted (a backup from before 0.35 whose widget ID is still live here): kept (#233).
+        assertEquals(
+            listOf(Item(0, 0, 0, widgetId = 7)),
+            restore(listOf(Item(0, 0, 0, widgetId = 7))),
+        )
         // A stack keeps what's left of it, and the widget it lost comes back as a spot in it.
         val stack = Item(0, 0, 0, pkg = "p", cls = "W", widgetId = 5).withWidgets(listOf(5, 8))!!
         assertEquals(listOf(8), restore(listOf(stack))[0].widgetIds)
@@ -631,14 +636,32 @@ class StoreTest {
             listOf(Group("F", GroupType.FOLDER, emptyList())),
             groupsFromJson("""[{"name":"F","type":"folder","apps":[],"icon":"star"}]"""),
         )
-        // tabIcon validates against the curated TAB_ICONS list.
+        // tabIcon validates against the curated TAB_ICONS list and custom pack:/app:/uri:/uriraw: codes (#348).
         assertEquals("star", tabIcon("star"))
         assertEquals("apps", tabIcon("apps"))
+        assertEquals("cloud", tabIcon("cloud"))
+        assertEquals("pack:com.ex.pack:ic_home", tabIcon("pack:com.ex.pack:ic_home"))
+        assertEquals("app:com.ex.app/com.ex.Main", tabIcon("app:com.ex.app/com.ex.Main"))
+        assertEquals("uri:content://media/1", tabIcon("uri:content://media/1"))
+        assertEquals("uriraw:content://media/1", tabIcon("uriraw:content://media/1"))
+        assertEquals(null, tabIcon("pack:broken"))
+        assertEquals(null, tabIcon("pack:pkg:"))
+        assertEquals(null, tabIcon("app:no_slash"))
+        assertEquals(null, tabIcon("uri:"))
+        assertEquals(null, tabIcon("uriraw:"))
         assertEquals(null, tabIcon("nonexistent"))
         assertEquals(null, tabIcon(""))
         assertEquals(null, tabIcon(null))
         // Every name in TAB_ICONS is accepted by tabIcon.
         for (name in dev.vulcanlauncher.icons.TAB_ICONS) assertEquals(name, tabIcon(name))
+        // Custom tab icon survives JSON round-trip.
+        val customTab = Group("Custom", GroupType.TAB, emptyList(), icon = "pack:com.ex.pack:ic_home")
+        assertEquals(listOf(customTab), groupsFromJson(groupsToJson(listOf(customTab))))
+        // filterTabIcons matches both localized labels and English keys (#348).
+        val sampleIcons = listOf(null to "None", "briefcase" to "Arbeit", "cloud" to "Wolke")
+        assertEquals(sampleIcons, dev.vulcanlauncher.icons.filterTabIcons(sampleIcons, "  "))
+        assertEquals(listOf("briefcase" to "Arbeit"), dev.vulcanlauncher.icons.filterTabIcons(sampleIcons, "brief"))
+        assertEquals(listOf("cloud" to "Wolke"), dev.vulcanlauncher.icons.filterTabIcons(sampleIcons, "wolk"))
     }
 
     @Test
@@ -681,6 +704,26 @@ class StoreTest {
         // A rename, an added tab or a reorder leaves it alone.
         assertEquals(2, workAtAfter(listOf("A", "B"), listOf("A", "X"), 2))
         assertEquals(1, workAtAfter(listOf("A"), listOf("A", "B"), 1))
+        // Renaming a tab before All apps keeps All apps in its place, as deleting it would move it earlier.
+        assertEquals(2, allAtAfter(listOf("A", "B"), listOf("X", "B"), allAt = 2, workAt = 0, renamed = "A" to "X"))
+        assertEquals(1, allAtAfter(listOf("A", "B"), listOf("B"), allAt = 2, workAt = 0))
+    }
+
+    @Test
+    fun legacyBackupDataBooleansRestoreAsFlags() {
+        val root =
+            org.json.JSONObject(
+                """{"format":"vulcan-backup-1","data":{"recentTab":true,"hideWorkTab":true,"hideAllTab":false}}""",
+            )
+        val (files, rejected) = legacyBackupFiles(root)
+        assertEquals(emptyList<String>(), rejected)
+        assertEquals(
+            mapOf("recentTab" to "true", "hideWorkTab" to "true", "hideAllTab" to "false"),
+            files["data"],
+        )
+        assertEquals(true, dataValue("recentTab", files["data"]!!["recentTab"]))
+        assertEquals(true, dataValue("hideWorkTab", files["data"]!!["hideWorkTab"]))
+        assertEquals(false, dataValue("hideAllTab", files["data"]!!["hideAllTab"]))
     }
 
     @Test

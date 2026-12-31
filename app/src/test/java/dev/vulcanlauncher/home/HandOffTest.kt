@@ -199,11 +199,14 @@ class HandOffTest {
             )
         val answer = Regex("\\bonActivityResult\\(")
         val code = Regex("\\bREQ_[A-Z_]+\\s*=")
-        val root = File("src/main/java/dev/vulcanlauncher")
+        val root =
+            listOf(File("src/main/java/dev/vulcanlauncher"), File("app/src/main/java/dev/vulcanlauncher")).firstOrNull {
+                it.isDirectory
+            } ?: error("Could not locate src/main/java/dev/vulcanlauncher")
+        val files = root.walkTopDown().filter { it.extension == "kt" || it.extension == "java" }.toList()
+        assertTrue("Expected Kotlin/Java source files under $root", files.isNotEmpty())
         val offenders =
-            root
-                .walkTopDown()
-                .filter { it.extension == "kt" || it.extension == "java" }
+            files
                 .flatMap { f ->
                     val path = f.relativeTo(root).invariantSeparatorsPath
                     f.readLines().mapIndexedNotNull { i, line ->

@@ -315,4 +315,18 @@ class DrawerCellsTest {
         assertEquals(2 * 120 + 32 + 16 + 16, searchStripHeight(DrawerStyle.LIST, 2, 120, 32, 16, 16))
         assertEquals(120 + 16 + 16, searchStripHeight(DrawerStyle.LIST, 0, 120, 32, 16, 16))
     }
+
+    /** #363: clearing stale keyboard state after launching from search restores full resting row height. */
+    @Test
+    fun issue363_recoversFullRowHeightAfterStaleKeyboardClear() {
+        for (style in grids) {
+            val cells = DrawerCells(style, 6, 4)
+            // First measure happened while shrunk to half-height with keyboard=0 (stale padding):
+            cells.measure(1080, 0, 700, 0, false)
+            assertEquals(116, cells.rowHeight)
+            // After closed() resets padding to restBottom and keyboard=0, resting full area restores full rows:
+            assertTrue("$style recovers", cells.measure(1080, 0, 1200, 0, false))
+            assertEquals("$style full rowHeight", 200, cells.rowHeight)
+        }
+    }
 }

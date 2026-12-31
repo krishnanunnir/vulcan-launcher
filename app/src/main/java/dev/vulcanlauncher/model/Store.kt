@@ -63,7 +63,7 @@ data class Item(
     val homeH: Int = 0,
 ) {
     val isWidget
-        get() = widgetId != -1
+        get() = widgetId > 0
 
     val isShortcut
         get() = shortcutId.isNotEmpty()
@@ -100,19 +100,21 @@ data class Item(
  */
 val Item.spots: List<Item>
     get() =
-        (if (isWidgetSlot) listOf(copy(children = emptyList())) else emptyList()) +
+        (if (isWidgetSlot) listOf(copy(children = emptyList(), own = null)) else emptyList()) +
             (if (isWidget || isWidgetSlot) children.filter { it.isWidgetSlot } else emptyList()).map {
                 it.copy(page = page, x = x, y = y, w = w, h = h)
             }
 
 /**
  * This item with [id], a new widget from [slot]'s provider, in place of the first of its [spots] that adds that widget:
- * its own spot, or one in its stack. Null when it has no such spot.
+ * its own spot, or one in its stack. Prefers an exact match on `(pkg, cls, user, pad, tint)` before falling back to
+ * `(pkg, cls, user)` so duplicate-provider spots in one stack keep their own look (#64). Null when it has no such spot.
  */
 fun Item.fillSlot(slot: Item, id: Int): Item? {
-    fun adds(s: Item) = s.isWidgetSlot && s.pkg == slot.pkg && s.cls == slot.cls && s.user == slot.user
-    if (adds(this))
-        return Item(
+    fun sameProvider(s: Item) = s.isWidgetSlot && s.pkg == slot.pkg && s.cls == slot.cls && s.user == slot.user
+    fun exact(s: Item) = sameProvider(s) && s.pad == slot.pad && s.tint == slot.tint
+    fun fillFront(): Item =
+        Item(
             page,
             x,
             y,
@@ -122,51 +124,88 @@ fun Item.fillSlot(slot: Item, id: Int): Item? {
             children = children,
             pad = pad,
             tint = tint,
+            own = own?.copy(widgetId = id),
             homeW = homeW,
             homeH = homeH,
         )
-    val n = children.indexOfFirst(::adds).takeIf { it >= 0 && (isWidget || isWidgetSlot) } ?: return null
-    val rest = children.filterIndexed { i, _ -> i != n }
-    val added = Item(0, 0, 0, widgetId = id, pad = children[n].pad, tint = children[n].tint)
-    // A stack's widgets come first, then its spots; on a spot's own stack, the first widget added fronts it.
-    return if (isWidget) copy(children = rest.filter { it.isWidget } + added + rest.filter { it.isWidgetSlot })
-    else
-        Item(
-            page,
-            x,
-            y,
-            w,
-            h,
-            widgetId = id,
-            children = listOf(copy(page = 0, x = 0, y = 0, w = 1, h = 1, children = emptyList())) + rest,
-            pad = pad,
-            tint = tint,
-            own = added,
-            homeW = homeW,
-            homeH = homeH,
-        )
+    fun fillChild(n: Int): Item {
+        val rest = children.filterIndexed { i, _ -> i != n }
+        val added = Item(0, 0, 0, widgetId = id, pad = children[n].pad, tint = children[n].tint)
+        // A stack's widgets come first, then its spots; on a spot's own stack, the first widget added fronts it.
+        return if (isWidget) copy(children = rest.filter { it.isWidget } + added + rest.filter { it.isWidgetSlot })
+        else {
+            val frontSpot =
+                copy(
+                    page = 0,
+                    x = 0,
+                    y = 0,
+                    w = 1,
+                    h = 1,
+                    children = emptyList(),
+                    pad = own?.pad ?: pad,
+                    tint = own?.tint ?: tint,
+                    own = null,
+                )
+            Item(
+                page,
+                x,
+                y,
+                w,
+                h,
+                widgetId = id,
+                children = listOf(frontSpot) + rest,
+                pad = pad,
+                tint = tint,
+                own = added,
+                homeW = homeW,
+                homeH = homeH,
+            )
+        }
+    }
+    if (exact(this)) return fillFront()
+    if (isWidget || isWidgetSlot) {
+        children
+            .indexOfFirst(::exact)
+            .takeIf { it >= 0 }
+            ?.let {
+                return fillChild(it)
+            }
+    }
+    if (sameProvider(this)) return fillFront()
+    if (isWidget || isWidgetSlot) {
+        children
+            .indexOfFirst(::sameProvider)
+            .takeIf { it >= 0 }
+            ?.let {
+                return fillChild(it)
+            }
+    }
+    return null
 }
 
 /**
  * This widget holding the stack [ids] (the first one fronts it in the layout), or null when none are left. A widget in
  * [known] keeps its own entry, so its padding and colour come back when it leaves the stack. The spots in [known] stay
- * in the stack after its widgets; with no widget left, the first of them fronts it.
+ * in the stack after its widgets; with no widget left, the first of them fronts it, keeping stack-level [pad]/[tint]
+ * while more than one spot remains (#66).
  */
 fun Item.withWidgets(ids: List<Int>, known: List<Item> = children): Item? {
+    val unique = ids.filter { it > 0 }.distinct()
     val spots = known.filter { it.isWidgetSlot }
     fun entry(id: Int) = (known + listOfNotNull(own)).firstOrNull { it.widgetId == id }
-    return ids.firstOrNull()?.let {
+    return unique.firstOrNull()?.let {
         val front = entry(it)
-        val alone = ids.size == 1 && spots.isEmpty()
+        val alone = unique.size == 1 && spots.isEmpty()
         copy(
             widgetId = it,
-            children = ids.drop(1).map { id -> entry(id) ?: Item(0, 0, 0, widgetId = id) } + spots,
+            children = unique.drop(1).map { id -> entry(id) ?: Item(0, 0, 0, widgetId = id) } + spots,
             pad = front?.pad?.takeIf { alone } ?: pad,
             tint = front?.tint?.takeIf { alone } ?: tint,
             own = front.takeUnless { alone },
         )
     }
         ?: spots.firstOrNull()?.let { s ->
+            val alone = spots.size == 1
             Item(
                 page,
                 x,
@@ -178,8 +217,12 @@ fun Item.withWidgets(ids: List<Int>, known: List<Item> = children): Item? {
                 user = s.user,
                 action = WIDGET_SLOT,
                 children = spots.drop(1),
-                pad = s.pad,
-                tint = s.tint,
+                pad = if (alone) s.pad else pad,
+                tint = if (alone) s.tint else tint,
+                own =
+                    Item(0, 0, 0, pad = s.pad, tint = s.tint).takeIf {
+                        !alone && (s.pad != pad || s.tint != tint)
+                    },
                 homeW = homeW,
                 homeH = homeH,
             )
@@ -197,40 +240,83 @@ fun keepWidgets(items: List<Item>, valid: (Int) -> Boolean): List<Item> = items.
 
 /**
  * A restored layout's widgets. An ID [provider] ("pkg/cls", null when gone) still knows stays, and the front one only
- * as the widget the backup noted (IDs are small numbers; another phone's can name a different widget here). A widget
- * left with none, whose noted provider [canAdd] takes, becomes a spot to add it again: an import or reset freed its ID.
- * In a stack, each such widget becomes a spot of its own in the stack, so the whole stack can be added again.
+ * as the widget the backup noted (IDs are small numbers; another phone's can name a different widget here). When
+ * [providerUser] returns a profile serial and the widget is annotated, the profile must match too (#138). When
+ * [provider] is null because a profile is paused or locked and [keepPaused] accepts the ID, the live widget is kept
+ * with its annotation intact (#137). A widget left with none, whose noted provider [canAdd] takes, becomes a spot to
+ * add it again: an import or reset freed its ID. In a stack, each such widget becomes a spot of its own in the stack,
+ * so the whole stack can be added again.
  */
-fun restoredWidgets(items: List<Item>, provider: (Int) -> String?, canAdd: (Item) -> Boolean): List<Item> =
-    items.mapNotNull { i ->
-        if (!i.isWidget) return@mapNotNull i
-        fun noted(w: Item) = if (w.pkg.isEmpty()) null else "${w.pkg}/${w.cls}"
-        val frontMismatch = noted(i) != null && provider(i.widgetId).let { it != null && it != noted(i) }
-        fun stays(w: Item): Boolean {
-            if (!w.isWidget) return false
-            val actual = provider(w.widgetId) ?: return false
-            val expected = noted(w)
-            return if (expected != null) actual == expected else !frontMismatch
-        }
-        val (kept, gone) = (listOf(i) + i.children).partition(::stays)
-        val spots = gone.mapNotNull { w ->
-            val look = w.own ?: w
-            Item(
-                    0,
-                    0,
-                    0,
-                    pkg = w.pkg,
-                    cls = w.cls,
-                    user = w.user,
-                    action = WIDGET_SLOT,
-                    pad = look.pad,
-                    tint = look.tint,
-                )
-                .takeIf { noted(w) != null && canAdd(it) }
-        }
-        i.copy(pkg = "", cls = "", user = 0, children = emptyList())
-            .withWidgets(kept.map { it.widgetId }, i.children.filter { it.isWidget } + spots)
+fun restoredWidgets(
+    items: List<Item>,
+    provider: (Int) -> String?,
+    canAdd: (Item) -> Boolean,
+): List<Item> = restoredWidgets(items, provider, canAdd, { null }, { false }, { it.user })
+
+fun restoredWidgets(
+    items: List<Item>,
+    provider: (Int) -> String?,
+    canAdd: (Item) -> Boolean,
+    providerUser: (Int) -> Long? = { null },
+    keepPaused: (Int) -> Boolean = { false },
+    remapSpotUser: (Item) -> Long = { it.user },
+): List<Item> = items.mapNotNull { i ->
+    if (!i.isWidget) return@mapNotNull i
+    fun noted(w: Item) = if (w.pkg.isEmpty()) null else "${w.pkg}/${w.cls}"
+    fun userMatches(w: Item): Boolean {
+        if (w.pkg.isEmpty()) return true
+        val actualUser = providerUser(w.widgetId) ?: return true
+        return actualUser == w.user
     }
+    val frontMismatch =
+        noted(i) != null && provider(i.widgetId).let { p -> p != null && (p != noted(i) || !userMatches(i)) }
+    fun stays(w: Item): Boolean {
+        if (!w.isWidget) return false
+        val actual = provider(w.widgetId) ?: return keepPaused(w.widgetId)
+        val expected = noted(w)
+        return if (expected != null) actual == expected && userMatches(w) else !frontMismatch
+    }
+    val (kept, gone) = (listOf(i) + i.children).partition(::stays)
+    val spots = gone.mapNotNull { w ->
+        if (noted(w) == null) return@mapNotNull null
+        val look = w.own ?: w
+        val rawSpot =
+            Item(
+                0,
+                0,
+                0,
+                pkg = w.pkg,
+                cls = w.cls,
+                user = w.user,
+                action = WIDGET_SLOT,
+                pad = look.pad,
+                tint = look.tint,
+            )
+        val mappedUser = remapSpotUser(rawSpot)
+        val spot = if (mappedUser == rawSpot.user) rawSpot else rawSpot.copy(user = mappedUser)
+        spot.takeIf(canAdd)
+    }
+    val frontKept = kept.firstOrNull()
+    val frontPaused = frontKept != null && provider(frontKept.widgetId) == null
+    val cleanedOwn =
+        i.own?.let { o ->
+            if (o.isWidget && provider(o.widgetId) != null) o.copy(pkg = "", cls = "", user = 0) else o
+        }
+    val cleanedChildren =
+        i.children
+            .filter { it.isWidget }
+            .map { c ->
+                if (provider(c.widgetId) != null) c.copy(pkg = "", cls = "", user = 0) else c
+            }
+    i.copy(
+            pkg = if (frontPaused) frontKept!!.pkg else "",
+            cls = if (frontPaused) frontKept!!.cls else "",
+            user = if (frontPaused) frontKept!!.user else 0,
+            children = emptyList(),
+            own = cleanedOwn,
+        )
+        .withWidgets(kept.map { it.widgetId }, cleanedChildren + spots)
+}
 
 fun appKey(pkg: String, cls: String, user: Long) = "$pkg/$cls/$user"
 
@@ -276,6 +362,41 @@ class Decoded<T>(val value: T?, val dropped: List<String> = emptyList(), val rep
 private const val MAX_FOLDER_DEPTH = 4
 private const val MAX_LABEL_CHARS = 256
 
+/** Only these custom icon prefixes are meaningful to [dev.vulcanlauncher.icons.Icons.custom]. */
+private fun validIconValue(v: String): String {
+    if (v.isEmpty() || v == "first") return v
+    if (v.startsWith("app:")) {
+        val rest = v.removePrefix("app:")
+        if ('/' in rest && rest.substringBefore('/').isNotEmpty() && rest.substringAfter('/').isNotEmpty()) return v
+    } else if (v.startsWith("pack:") && v.length > 5) {
+        return v
+    } else if (v.startsWith("uriraw:") && v.length > 7) {
+        return v
+    } else if (v.startsWith("uri:") && v.length > 4) {
+        return v
+    } else if (v.startsWith("glyph:") && v.length > 6) {
+        return v
+    }
+    return ""
+}
+
+/** Keeps only well-formed icon values in a stored `custom` JSON map. */
+// fallback: malformed JSON is left untouched for the caller's existing parser to ignore safely
+private fun validCustoms(raw: String): String = runCatching {
+    val o = JSONObject(raw)
+    for (k in o.keys().asSequence().toList()) {
+        val c = o.optJSONObject(k) ?: continue
+        for (field in listOf("icon", "night")) {
+            if (!c.has(field)) continue
+            val v = if (c.isNull(field)) "" else c.optString(field, "")
+            val good = validIconValue(v)
+            if (good != v) c.put(field, good)
+        }
+    }
+    o.toString()
+}
+    .getOrDefault(raw)
+
 /**
  * [i] as home can place it: a size of 1 to [MAX_CELL] and a cell from 0 to [MAX_CELL]. An item with a cell outside that
  * (negative, or a hand-written 2147483647) or a size below 1 is put at cell [MAX_CELL], off any grid, for fitItems to
@@ -284,8 +405,29 @@ private const val MAX_LABEL_CHARS = 256
 fun wellFormed(i: Item, depth: Int = 0): Item? {
     // Drop legacy v0.35 Vulcan Card items cleanly on upgrade or backup restore.
     if (i.action == "card") return null
-    val kids = if (depth < MAX_FOLDER_DEPTH) i.children.mapNotNull { wellFormed(it, depth + 1) } else emptyList()
-    if (i.folder && kids.isEmpty()) return null
+    val badWidgetId = i.widgetId != -1 && i.widgetId <= 0
+    val widgetId = if (badWidgetId) -1 else i.widgetId
+    if (badWidgetId && i.pkg.isEmpty() && i.action.isEmpty() && i.shortcutId.isEmpty() && !i.folder) return null
+    // Resolve widget+slot/folder hybrids cleanly: a positive widgetId is a live widget, never a slot or folder (#65).
+    val isWidget = widgetId > 0
+    val action = if (isWidget && i.action == WIDGET_SLOT) "" else i.action
+    val isWidgetSlot = !isWidget && action == WIDGET_SLOT
+    val folder = i.folder && !isWidget && !isWidgetSlot
+    val rawKids = if (depth < MAX_FOLDER_DEPTH) i.children.mapNotNull { wellFormed(it, depth + 1) } else emptyList()
+    val kids =
+        when {
+            // Folders never hold widgets or widget spots (#65).
+            folder -> rawKids.filterNot { it.isWidget || it.isWidgetSlot }
+            // Widget stacks are strictly 1-level, hold only widgets/spots, and never duplicate a widgetId (#63, #65).
+            isWidget || isWidgetSlot -> {
+                val seen = if (isWidget) hashSetOf(widgetId) else HashSet()
+                rawKids
+                    .filter { (it.isWidget && seen.add(it.widgetId)) || it.isWidgetSlot }
+                    .map { if (it.children.isEmpty()) it else it.copy(children = emptyList()) }
+            }
+            else -> emptyList()
+        }
+    if (folder && kids.isEmpty()) return null
     val off = i.x !in 0..MAX_CELL || i.y !in 0..MAX_CELL || i.w < 1 || i.h < 1
     return i.copy(
         page = i.page.coerceIn(-MAX_CELL, MAX_CELL),
@@ -293,14 +435,50 @@ fun wellFormed(i: Item, depth: Int = 0): Item? {
         y = if (off) MAX_CELL else i.y,
         w = i.w.coerceIn(1, MAX_CELL),
         h = i.h.coerceIn(1, MAX_CELL),
+        widgetId = widgetId,
+        action = action,
+        folder = folder,
         children = kids,
         label = i.label.take(MAX_LABEL_CHARS),
+        icon = validIconValue(i.icon),
+        nightIcon = validIconValue(i.nightIcon),
         pad = if (i.pad in 0..200) (i.pad + 12) / 25 * 25 else -1, // on the Padding slider's 25% steps
         tint = i.tint.takeIf { Regex("#[0-9a-fA-F]{6}").matches(it) }.orEmpty(),
-        own = if (depth < 2) i.own?.let { wellFormed(it, depth + 1) } else null,
+        own =
+            if (depth < 2 && (isWidget || isWidgetSlot))
+                i.own?.let { wellFormed(it, depth + 1) }?.copy(children = emptyList(), own = null)
+            else null,
         homeW = i.homeW.coerceIn(0, MAX_CELL),
         homeH = i.homeH.coerceIn(0, MAX_CELL),
     )
+}
+
+/** Strips any live [Item.widgetId] already seen earlier in the layout so two items/stacks never share one ID (#63). */
+private fun dedupeWidgetItem(item: Item, seen: MutableSet<Int>): Item? =
+    when {
+        item.isWidget ->
+            if (seen.add(item.widgetId)) {
+                val kids = item.children.filter { !it.isWidget || seen.add(it.widgetId) }
+                when {
+                    kids.size == item.children.size -> item
+                    kids.isEmpty() && item.own != null -> item.withWidgets(listOf(item.widgetId), emptyList())
+                    else -> item.copy(children = kids)
+                }
+            } else {
+                val keptIds = item.children.filter { it.isWidget && seen.add(it.widgetId) }.map { it.widgetId }
+                item.withWidgets(keptIds)
+            }
+        item.isWidgetSlot && item.children.any { it.isWidget } -> {
+            val kids = item.children.filter { !it.isWidget || seen.add(it.widgetId) }
+            if (kids.size == item.children.size) item else item.copy(children = kids)
+        }
+        else -> item
+    }
+
+/** Deduplicates live [Item.widgetId]s globally across [items] and their widget stacks (#63). */
+internal fun dedupeWidgets(items: List<Item>): List<Item> {
+    val seen = HashSet<Int>()
+    return items.mapNotNull { dedupeWidgetItem(it, seen) }
 }
 
 /** The item [o] as written, unchecked; [decodeItems] is what reads one from outside. */
@@ -321,16 +499,23 @@ private fun itemFromJson(o: JSONObject, dropped: MutableList<String>? = null, na
         o.str("shortcutId"),
         o.str("action"),
         o.optBoolean("folder"),
-        if (depth < MAX_FOLDER_DEPTH)
-            o.optJSONArray("children")?.let { a ->
-                (0 until a.length()).mapNotNull { n ->
+        if (depth < MAX_FOLDER_DEPTH) {
+            val arr = o.optJSONArray("children")
+            if (arr != null) {
+                (0 until arr.length()).mapNotNull { n ->
                     // fallback: a child that can't be read is left out of its folder, and said in dropped
-                    runCatching { itemFromJson(a.getJSONObject(n), dropped, "$name child $n", depth + 1) }
+                    runCatching { itemFromJson(arr.getJSONObject(n), dropped, "$name child $n", depth + 1) }
                         .getOrNull()
                         .also { if (it == null) dropped?.add("$name child $n") }
                 }
-            } ?: emptyList()
-        else emptyList(),
+            } else {
+                if (o.has("children") && !o.isNull("children")) dropped?.add("$name children")
+                emptyList()
+            }
+        } else {
+            if (o.has("children") && !o.isNull("children")) dropped?.add("$name children")
+            emptyList()
+        },
         o.str("label").take(MAX_LABEL_CHARS),
         o.str("icon"),
         o.str("swipe"),
@@ -345,15 +530,18 @@ private fun itemFromJson(o: JSONObject, dropped: MutableList<String>? = null, na
         o.optInt("homeH"),
     )
 
-/** The items of [a], each [wellFormed]: one that can't be read is dropped, not the whole list. */
+/**
+ * The items of [a], each [wellFormed] with unique widget IDs: one that can't be read is dropped, not the whole list.
+ */
 fun decodeItems(a: JSONArray): Decoded<List<Item>> {
     val dropped = ArrayList<String>()
     val repaired = ArrayList<String>()
+    val seenWidgets = HashSet<Int>()
     val items =
         (0 until a.length()).mapNotNull { n ->
             // fallback: an item that can't be read is left out, and said in dropped
             val raw = runCatching { itemFromJson(a.getJSONObject(n), dropped, "item $n") }.getOrNull()
-            val item = raw?.let { wellFormed(it) }
+            val item = raw?.let { wellFormed(it) }?.let { dedupeWidgetItem(it, seenWidgets) }
             if (item == null) dropped += "item $n" else if (item != raw) repaired += "item $n"
             item
         }
@@ -549,8 +737,50 @@ fun layoutIn(items: List<Item>, saved: Int?, current: Int): List<Item> =
     when {
         saved == null || saved == current -> items
         current > saved -> scaleItems(items, current / saved)
-        else -> scaleItems(items, -(saved / current))
+        else -> scaleDownItems(items, saved / current)
     }
+
+/** Scales subgrid home items down by [f] without creating new overlaps when all 4 rounded corners clash (#82). */
+private fun scaleDownItems(items: List<Item>, f: Int): List<Item> {
+    val out = ArrayList<Item>(items.size)
+    for (it in items) {
+        if (isDock(it.page)) {
+            out += it.copy(homeW = (it.homeW + f - 1) / f, homeH = (it.homeH + f - 1) / f)
+            continue
+        }
+        val (w, h) = maxOf(1, it.w / f) to maxOf(1, it.h / f)
+        fun clash(c: Item) =
+            out.indices.any { j ->
+                val o = out[j]
+                val was = items[j]
+                o.page == c.page &&
+                    dev.vulcanlauncher.home.overlaps(c.x, c.y, w, h, o.x, o.y, o.w, o.h) &&
+                    !dev.vulcanlauncher.home.overlaps(it.x, it.y, it.w, it.h, was.x, was.y, was.w, was.h)
+            }
+        val (fx, fy, cx, cy) = listOf(it.x / f, it.y / f, (it.x + f - 1) / f, (it.y + f - 1) / f)
+        val spots = listOf(fx to fy, cx to fy, fx to cy, cx to cy).map { (x, y) -> it.copy(x = x, y = y, w = w, h = h) }
+        out += spots.firstOrNull { c -> !clash(c) } ?: nearestFreeSpot(it, fx, fy, w, h, ::clash) ?: spots[0]
+    }
+    return out
+}
+
+/** Searches expanding Manhattan rings around ([fx], [fy]) for the nearest non-clashing cell on the same page (#82). */
+private fun nearestFreeSpot(base: Item, fx: Int, fy: Int, w: Int, h: Int, clash: (Item) -> Boolean): Item? {
+    val maxX = MAX_CELL - w
+    val maxY = MAX_CELL - h
+    for (d in 1..minOf(MAX_CELL, 64)) {
+        for (dy in 0..d) {
+            val dx = d - dy
+            val candidates = listOf(fx + dx to fy + dy, fx - dx to fy + dy, fx + dx to fy - dy, fx - dx to fy - dy)
+            for ((x, y) in candidates) {
+                if (x !in 0..maxX || y !in 0..maxY) continue
+                val c = base.copy(x = x, y = y, w = w, h = h)
+                if (!clash(c)) return c
+            }
+        }
+    }
+    return null
+}
 
 /** Held by every write to saved state ([editSaved]) and to the automatic backups, in every Store and activity. */
 private val SAVED_LOCK = Any()
@@ -683,7 +913,19 @@ class Store(private val context: Context) {
                 backups = autoBackups.asSequence().map { f -> runCatching { f.readText() }.getOrDefault("") },
             ) ?: return
         runCatching {
-            edit(sync = true) { restore(files, layoutReadable = true, ::widgetProvider, ::canAddWidget) }
+            val keepPaused = pausedWidgetPredicate()
+            val safe = sanitizeRestoredFiles(files, ArrayList())
+            edit(sync = true) {
+                restore(
+                    safe,
+                    layoutReadable = true,
+                    ::widgetProvider,
+                    ::canAddWidget,
+                    ::widgetProviderUser,
+                    keepPaused,
+                    ::resolveSpotUser,
+                )
+            }
             android.util.Log.w("Vulcan", "store: recovered blank layout from auto-backup")
         }
             .onFailure { android.util.Log.w("Vulcan", "store: blank recovery failed", it) }
@@ -1065,28 +1307,40 @@ class Store(private val context: Context) {
                     val folder = backupFolder ?: return 0
                     val files = autoBackups.filter { it.exists() }
                     if (files.isEmpty()) return 0
-                    val mtime = files.maxOf { it.lastModified() }
-                    val newestBytes = files[0].readBytes()
-                    val digest = backupBytesDigest(newestBytes)
-                    // Compare both the snapshot's own max mtime (never wall-clock `started`) and slot-0's digest so
-                    // same-second overwrites on 1 s mtime filesystems are never skipped.
-                    if (
-                        shouldSkipBackupFolderCopy(
-                            backupFolderSaved,
-                            data.getString(BACKUP_FOLDER_DIGEST, null),
-                            mtime,
-                            digest,
-                        )
-                    )
-                        return 0
-                    val snapshot =
-                        listOf(files[0].name to newestBytes) + files.drop(1).map { it.name to it.readBytes() }
-                    BackupCopySnapshot(folder, mtime, digest, snapshot)
+                    val read =
+                        // fallback: an unreadable backup or digest copies nothing now; the next call retries
+                        runCatching {
+                            val mtime = files.maxOf { it.lastModified() }
+                            val newestBytes = files[0].readBytes()
+                            val digest = backupBytesDigest(newestBytes)
+                            // Compare both snapshot's own max mtime (never wall-clock `started`) and slot-0's digest
+                            // so same-second overwrites on 1 s mtime filesystems are never skipped.
+                            if (
+                                shouldSkipBackupFolderCopy(
+                                    backupFolderSaved,
+                                    data.getString(BACKUP_FOLDER_DIGEST, null),
+                                    mtime,
+                                    digest,
+                                )
+                            )
+                                null
+                            else
+                                BackupCopySnapshot(
+                                    folder,
+                                    mtime,
+                                    digest,
+                                    listOf(files[0].name to newestBytes) +
+                                        files.drop(1).map { it.name to it.readBytes() },
+                                )
+                        }
+                    if (read.isFailure) return null
+                    read.getOrNull() ?: return 0
                 }
             val tree = android.net.Uri.parse(folder)
             val cr = context.contentResolver
             // ponytail: each copy is written in place, so a write cut short leaves that one damaged until the next
             // run (the copies inside Vulcan stay whole). Upgrade to write-then-rename if a folder app is seen to do it.
+            // fallback: skip a single unwritable icon file; the item falls back to its default app icon
             val ok = runCatching {
                 val dir = DocumentsContract.getTreeDocumentId(tree)
                 val there = HashMap<String, String>() // name to document ID
@@ -1123,18 +1377,23 @@ class Store(private val context: Context) {
                 .onFailure { android.util.Log.w("Vulcan", "backup folder: not saved", it) }
                 .isSuccess
             // Not for a folder picked meanwhile: its copies are still to be written.
-            edit {
-                if (backupFolder == folder) {
-                    if (ok) {
-                        data.putString(BACKUP_FOLDER_SAVED, "$newestMtime")
-                        data.putString(BACKUP_FOLDER_DIGEST, newestDigest)
-                    } else {
-                        data.putString(BACKUP_FOLDER_SAVED, "-1")
-                        data.remove(BACKUP_FOLDER_DIGEST)
+            val saved =
+            // fallback: a failed watermark edit leaves it stale, so the next copy rewrites the folder
+            runCatching {
+                edit {
+                    if (backupFolder == folder) {
+                        if (ok) {
+                            data.putString(BACKUP_FOLDER_SAVED, "$newestMtime")
+                            data.putString(BACKUP_FOLDER_DIGEST, newestDigest)
+                        } else {
+                            data.putString(BACKUP_FOLDER_SAVED, "-1")
+                            data.remove(BACKUP_FOLDER_DIGEST)
+                        }
                     }
                 }
             }
-            if (ok) copies.size else null
+                .isSuccess
+            if (ok && saved) copies.size else null
         }
 
     /**
@@ -1199,17 +1458,104 @@ class Store(private val context: Context) {
                             ?.let { "unsuggested" to JSONArray(it.sorted()).toString() },
                     ))
                 .toSortedMap()
-        return readableBackup(
-                looks,
-                items,
-                sub,
-                data,
-                apps.map { Triple(it.title, it.pkg, it.cls) to it.serial },
-                stored.pages,
-                stored.defaultPage,
-                context::getString,
-            )
-            .toString(2)
+        val doc =
+            readableBackup(
+                    looks,
+                    items,
+                    sub,
+                    data,
+                    apps.map { Triple(it.title, it.pkg, it.cls) to it.serial },
+                    stored.pages,
+                    stored.defaultPage,
+                    context::getString,
+                )
+                .also { d -> customIconFilesPayload()?.let { d.put("customIconFiles", it) } }
+        return doc.toString(2)
+    }
+
+    private fun customIconFilesPayload(): JSONObject? {
+        val out = JSONObject()
+        var total = 0
+        for (dir in BACKUP_ICON_DIRS) {
+            val files = File(context.filesDir, dir).listFiles() ?: continue
+            for (f in files.sortedBy { it.name }) {
+                if (!f.isFile) continue
+                val name = f.name
+                if (name.isEmpty() || name == "." || name == ".." || '/' in name || '\\' in name) continue
+                val len = f.length()
+                if (len <= 0 || len > MAX_BACKUP_ICON_BYTES || total + len > MAX_BACKUP_ICON_TOTAL) continue
+                // fallback: skip unreadable local icon file rather than failing the whole backup export
+                val bytes = runCatching { f.readBytes() }.getOrNull() ?: continue
+                if (bytes.size > MAX_BACKUP_ICON_BYTES || total + bytes.size > MAX_BACKUP_ICON_TOTAL) continue
+                total += bytes.size
+                out.put("$dir/$name", java.util.Base64.getEncoder().encodeToString(bytes))
+            }
+        }
+        return out.takeIf { it.length() > 0 }
+    }
+
+    private fun restoreCustomIconFiles(
+        json: String,
+        files: Map<String, Map<String, String>>,
+    ): Map<String, Map<String, String>> {
+        // fallback: unreadable JSON means no embedded icon files to restore; caller already parsed the backup
+        val root = runCatching { JSONObject(json.removePrefix("\uFEFF")) }.getOrNull() ?: return files
+        val embedded = root.optJSONObject("customIconFiles") ?: return files
+        val replacements = HashMap<String, String>()
+        var total = 0
+        for (key in embedded.keys().asSequence().toList()) {
+            if (embedded.isNull(key)) continue
+            val rel = key.trim().split('/')
+            if (rel.size != 2) continue
+            val dir = rel[0]
+            val name = rel[1]
+            if (dir !in BACKUP_ICON_DIRS) continue
+            if (name.isEmpty() || name == "." || name == ".." || '/' in name || '\\' in name) continue
+            val raw = embedded.optString(key, "")
+            if (raw.isEmpty()) continue
+            // fallback: skip invalid base64 icon entry rather than aborting the backup restore
+            val bytes = runCatching { java.util.Base64.getDecoder().decode(raw) }.getOrNull() ?: continue
+            if (bytes.isEmpty() || bytes.size > MAX_BACKUP_ICON_BYTES || total + bytes.size > MAX_BACKUP_ICON_TOTAL)
+                continue
+            total += bytes.size
+            val dirFile = File(context.filesDir, dir).apply { mkdirs() }
+            val out = File(dirFile, name)
+            // fallback: skip a single unwritable icon file; the item falls back to its default app icon
+            val ok = runCatching {
+                val tmp = File(dirFile, ".$name.tmp")
+                tmp.writeBytes(bytes)
+                if (out.exists() && !out.delete()) {
+                    tmp.delete()
+                    return@runCatching false
+                }
+                if (!tmp.renameTo(out)) {
+                    tmp.delete()
+                    return@runCatching false
+                }
+                true
+            }
+                .getOrDefault(false)
+            if (ok) replacements["$dir/$name"] = android.net.Uri.fromFile(out).toString()
+        }
+        if (replacements.isEmpty()) return files
+        return rewriteIconFiles(files, replacements)
+    }
+
+    private fun sanitizeRestoredFiles(
+        files: Map<String, Map<String, String>>,
+        rejected: MutableList<String>,
+    ): Map<String, Map<String, String>> {
+        val looks = files["looks"] ?: return files
+        val pack = looks["iconPack"] ?: return files
+        if (pack.isEmpty()) return files
+        // fallback: if querying installed packs fails, treat pack as uninstalled and reset to default
+        val installed = runCatching {
+            dev.vulcanlauncher.icons.iconPacks(context).map { it.first }
+        }
+            .getOrDefault(emptyList())
+        if (pack in installed) return files
+        rejected += "iconPack=$pack"
+        return files + ("looks" to (looks + ("iconPack" to "")))
     }
 
     /**
@@ -1231,17 +1577,28 @@ class Store(private val context: Context) {
     fun import(json: String, cls: (pkg: String, user: Long) -> String? = { _, _ -> null }): RestoreResult {
         // Read the whole file before writing anything, so a bad one leaves the current setup untouched.
         val backup = decodeBackup(json, cls)
-        val (files, rejected) =
+        val (rawFiles, rawRejected) =
             backup.value
                 ?: throw IllegalArgumentException(
                     backup.dropped.firstOrNull() ?: context.getString(notBackupReason(json)),
                 )
+        val rejected = rawRejected.toMutableList()
+        val files = restoreCustomIconFiles(json, sanitizeRestoredFiles(rawFiles, rejected))
         val replacedLayout = "layout" in files
         return try {
             // What's about to be replaced stays restorable from Settings: nothing is replaced if it can't be saved.
             // shortcut: a backup that can't take its slot after the restore is committed (a failed rename) only logs.
+            val keepPaused = pausedWidgetPredicate()
             replace(backupRequired = replacedLayout) {
-                    restore(files, layoutReadable, ::widgetProvider, ::canAddWidget)
+                    restore(
+                        files,
+                        layoutReadable,
+                        ::widgetProvider,
+                        ::canAddWidget,
+                        ::widgetProviderUser,
+                        keepPaused,
+                        ::resolveSpotUser,
+                    )
                     RestoreResult(replacedLayout, rejected, backup.dropped, backup.repaired)
                 }
                 .also { (_, e) ->
@@ -1259,31 +1616,112 @@ class Store(private val context: Context) {
             "${it.packageName}/${it.className}"
         }
 
+    /** The profile serial of widget [id] on this install, or null when it has none (#138). */
+    fun widgetProviderUser(id: Int): Long? {
+        val info = android.appwidget.AppWidgetManager.getInstance(context).getAppWidgetInfo(id) ?: return null
+        return context.getSystemService(android.os.UserManager::class.java).getSerialNumberForUser(info.profile)
+    }
+
+    private fun profileKind(user: android.os.UserHandle): Profile {
+        val la = context.getSystemService(android.content.pm.LauncherApps::class.java)
+        val typedApi = android.os.Build.VERSION.SDK_INT >= 35
+        val type =
+            if (android.os.Build.VERSION.SDK_INT >= 35)
+                // fallback: an unreadable profile type on Android 15+ counts as UNKNOWN so Private Space can't leak
+                runCatching { la.getLauncherUserInfo(user)?.userType }.getOrNull()
+            else null
+        return profileOf(user == android.os.Process.myUserHandle(), type, user.hashCode(), typedApi = typedApi)
+    }
+
+    /**
+     * Predicate returning true for widget IDs still owned by Vulcan's host while any profile is paused or locked
+     * (#137), so restore/recovery does not wipe work or Private Space widgets whose provider info is temporarily null.
+     */
+    private fun pausedWidgetPredicate(): (Int) -> Boolean {
+        val um = context.getSystemService(android.os.UserManager::class.java)
+        val la = context.getSystemService(android.content.pm.LauncherApps::class.java)
+        // fallback: if profiles can't be queried, assume none are paused so foreign IDs aren't kept
+        val anyInactive = runCatching {
+            la.profiles.any { spaceState(um.isQuietModeEnabled(it), um.isUserUnlocked(it)) != SpaceState.ON }
+        }
+            .getOrDefault(false)
+        if (!anyInactive) return { false }
+        val host =
+            android.appwidget.AppWidgetHost(
+                context.applicationContext ?: context,
+                dev.vulcanlauncher.MainActivity.HOST_ID,
+            )
+        // fallback: if host IDs can't be queried, don't keep unverified IDs
+        val owned = runCatching { host.appWidgetIds.toSet() }.getOrDefault(emptySet())
+        return { id -> id > 0 && id in owned }
+    }
+
+    /**
+     * Maps a restored widget spot's saved profile serial to a local profile serial (#148). Keeps serial 0 (personal)
+     * and any serial present on this device; for a non-personal serial absent here, remaps to the unique local work
+     * profile that has the provider installed.
+     */
+    private fun resolveSpotUser(slot: Item): Long {
+        if (slot.user <= 0L) return 0L
+        val um = context.getSystemService(android.os.UserManager::class.java)
+        if (um.getUserForSerialNumber(slot.user) != null) return slot.user
+        val la = context.getSystemService(android.content.pm.LauncherApps::class.java)
+        val awm = android.appwidget.AppWidgetManager.getInstance(context)
+        val c = android.content.ComponentName(slot.pkg, slot.cls)
+        // fallback: if profiles can't be listed, keep the saved serial (canAddWidget will drop it)
+        val profiles = runCatching { la.profiles }.getOrDefault(emptyList())
+        val workMatches = profiles.filter { u ->
+            profileKind(u) == Profile.WORK &&
+                // fallback: a profile whose providers can't be queried doesn't match
+                runCatching { awm.getInstalledProvidersForProfile(u) }.getOrNull().orEmpty().any { it.provider == c }
+        }
+        return if (workMatches.size == 1) um.getSerialNumberForUser(workMatches[0]) else slot.user
+    }
+
     /** Whether widget spot [slot]'s provider is installed for its profile, so it can be added again. */
     fun canAddWidget(slot: Item): Boolean {
-        val user = context.getSystemService(android.os.UserManager::class.java).getUserForSerialNumber(slot.user)
+        val user =
+            context.getSystemService(android.os.UserManager::class.java).getUserForSerialNumber(slot.user)
+                ?: return false
+        val kind = profileKind(user)
+        if (kind == Profile.PRIVATE || kind == Profile.UNKNOWN) return false
         val c = android.content.ComponentName(slot.pkg, slot.cls)
-        return user != null &&
-            // fallback: a profile Vulcan can't read (locked) has no provider to offer; its spot goes
-            runCatching {
-                android.appwidget.AppWidgetManager.getInstance(context).getInstalledProvidersForProfile(user)
-            }
-                .getOrNull()
-                .orEmpty()
-                .any { it.provider == c }
+        // fallback: a profile Vulcan can't read (locked) has no provider to offer; its spot goes
+        // fallback: non-JSON strings need no URI rewriting and are returned unchanged
+        return runCatching {
+            android.appwidget.AppWidgetManager.getInstance(context).getInstalledProvidersForProfile(user)
+        }
+            .getOrNull()
+            .orEmpty()
+            .any { it.provider == c }
     }
 
     /**
      * Clears everything in one edit, after saving what was there as an automatic backup. The reset was asked for, so it
-     * goes on without one: why is returned (null: backed up). Files beside the preferences go once it is committed.
+     * goes on without one: why is returned (null: backed up). Files beside the preferences and the SAF backup-folder
+     * grant are released only once the multi-file commit succeeds (#141).
      */
-    fun reset(): Throwable? =
-        replace(backupRequired = false) {
+    fun reset(): Throwable? {
+        val (oldFolder, backupError) =
+            replace(backupRequired = false) {
+                val old = current("data").getString(BACKUP_FOLDER, null)
                 clearKeeping(FILES + "usage", KEPT_ON_RESET)
                 data.putBoolean(USER_RESET, true)
+                old
             }
-            .second
-            .also { File(context.filesDir, "vulcan-cards.json").delete() }
+        oldFolder?.let { old ->
+            // fallback: a folder whose SAF grant Android already dropped has nothing left to release
+            runCatching {
+                context.contentResolver.releasePersistableUriPermission(
+                    android.net.Uri.parse(old),
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }
+        }
+        File(context.filesDir, "vulcan-cards.json").delete()
+        return backupError
+    }
 
     companion object {
         val FILES = listOf("layout", "looks", "data")
@@ -1333,18 +1771,34 @@ fun SavedEdit.restore(
     layoutReadable: Boolean,
     provider: (Int) -> String?,
     canAdd: (Item) -> Boolean,
+    providerUser: (Int) -> Long? = { null },
+    keepPaused: (Int) -> Boolean = { false },
+    remapSpotUser: (Item) -> Long = { it.user },
 ) {
     val whole = "layout" in files
     if (whole) clearKeeping(Store.FILES + "usage", KEPT_ON_RESTORE)
     var homeIds = emptySet<Int>()
     files["layout"]?.let { l ->
-        val items = restoredWidgets(itemsFromJson(l.getValue("items")), provider, canAdd)
+        val items =
+            restoredWidgets(
+                itemsFromJson(l.getValue("items")),
+                provider,
+                canAdd,
+                providerUser,
+                keepPaused,
+                remapSpotUser,
+            )
         homeIds = items.flatMap { it.widgetIds }.toSet()
         file("layout").apply {
             l.forEach { (k, v) -> putString(k, v) }
             putString("items", itemsToJson(items))
         }
     }
+    // Validate the kept search-bar widget ID before restoring NOW_CUSTOM so Now and SearchBar never share an ID (#134).
+    val rawSearchId = if (whole) current("data").all["searchWidgetId"] as? Int ?: -1 else -1
+    val keepSearchId =
+        rawSearchId > 0 && (provider(rawSearchId) != null || keepPaused(rawSearchId)) && rawSearchId !in homeIds
+    val searchId = if (keepSearchId) rawSearchId else -1
     files["looks"]?.forEach { (k, v) ->
         if (!restoredKey("looks", k)) return@forEach
         if (!whole && k in PAGE_KEYS && layoutReadable) {
@@ -1352,6 +1806,7 @@ fun SavedEdit.restore(
             looks.remove(k)
         } else looks.putString(k, v)
     }
+    val seenNowIds = HashSet<Int>()
     files["data"]?.forEach { (k, v) ->
         if (!restoredKey("data", k)) return@forEach
         when (k) {
@@ -1364,23 +1819,34 @@ fun SavedEdit.restore(
                     // fallback: cards that don't parse are kept as they are; home reads them as none
                     runCatching {
                             itemsToJson(
-                                itemsFromJson(v).filter { c ->
-                                    !c.isWidget ||
-                                        (c.pkg.isNotEmpty() &&
-                                            provider(c.widgetId) == "${c.pkg}/${c.cls}" &&
-                                            c.widgetId !in homeIds)
+                                itemsFromJson(v).mapNotNull { c ->
+                                    if (!c.isWidget) return@mapNotNull c
+                                    if (c.widgetId in homeIds || c.widgetId == searchId || !seenNowIds.add(c.widgetId))
+                                        return@mapNotNull null
+                                    val actual = provider(c.widgetId)
+                                    if (actual == null) {
+                                        if (keepPaused(c.widgetId)) c else null
+                                    } else {
+                                        val matches =
+                                            if (c.pkg.isEmpty()) true
+                                            else {
+                                                val actualUser = providerUser(c.widgetId)
+                                                actual == "${c.pkg}/${c.cls}" &&
+                                                    (actualUser == null || actualUser == c.user)
+                                            }
+                                        if (matches) c.copy(pkg = "", cls = "", user = 0) else null
+                                    }
                                 },
                             )
                         }
                         .getOrDefault(v),
                 )
-            else -> data.putData(k, dataValue(k, v))
+            else -> data.putData(k, dataValue(k, if (k == "custom") validCustoms(v) else v))
         }
     }
     if (whole) {
         data.putBoolean(REPIN_SHORTCUTS, true)
-        val searchId = current("data").all["searchWidgetId"] as? Int ?: -1
-        if (searchId > 0 && (provider(searchId) == null || searchId in homeIds)) data.remove("searchWidgetId")
+        if (rawSearchId > 0 && !keepSearchId) data.remove("searchWidgetId")
     }
 }
 
@@ -1670,6 +2136,76 @@ fun backupIdentity(text: String): String = runCatching {
 fun rotatedBackups(now: String, kept: List<String>, slots: Int) =
     (listOf(now) + kept).distinctBy(::backupIdentity).take(slots)
 
+private val BACKUP_ICON_DIRS = listOf("custom-icons", "imported-icons", "shortcut-icons")
+private const val MAX_BACKUP_ICON_BYTES = 256 * 1024
+private const val MAX_BACKUP_ICON_TOTAL = 4 * 1024 * 1024
+
+private fun rewriteIconUri(v: String, replacements: Map<String, String>): String {
+    val prefix =
+        when {
+            v.startsWith("uriraw:") -> "uriraw:"
+            v.startsWith("uri:") -> "uri:"
+            else -> return v
+        }
+    val uri = v.substring(prefix.length)
+    // fallback: malformed percent-encoding keeps the original URI string for suffix matching
+    val decoded = runCatching { android.net.Uri.decode(uri) }.getOrDefault(uri)
+    val match =
+        replacements.entries.firstOrNull { (rel, _) ->
+            uri.endsWith("/$rel") || decoded.endsWith("/$rel")
+        } ?: return v
+    return prefix + match.value
+}
+
+private fun rewriteJsonStrings(v: Any?, replacements: Map<String, String>) {
+    when (v) {
+        is JSONObject ->
+            for (k in v.keys().asSequence().toList()) {
+                val x = v.opt(k)
+                if (x is String) {
+                    val next = rewriteIconUri(x, replacements)
+                    if (next != x) v.put(k, next)
+                } else rewriteJsonStrings(x, replacements)
+            }
+        is JSONArray ->
+            for (i in 0 until v.length()) {
+                val x = v.opt(i)
+                if (x is String) {
+                    val next = rewriteIconUri(x, replacements)
+                    if (next != x) v.put(i, next)
+                } else rewriteJsonStrings(x, replacements)
+            }
+    }
+}
+
+private fun rewriteIconText(text: String, replacements: Map<String, String>): String {
+    if ("uri:" !in text && "uriraw:" !in text) return text
+    val t = text.trim()
+    // fallback: non-JSON strings need no URI rewriting and are returned unchanged
+    return runCatching {
+            when {
+                t.startsWith("{") -> JSONObject(t).also { rewriteJsonStrings(it, replacements) }.toString()
+                t.startsWith("[") -> JSONArray(t).also { rewriteJsonStrings(it, replacements) }.toString()
+                else -> text
+            }
+        }
+        .getOrDefault(text)
+}
+
+private fun rewriteIconFiles(
+    files: Map<String, Map<String, String>>,
+    replacements: Map<String, String>,
+): Map<String, Map<String, String>> = files.mapValues { (name, entries) ->
+    entries.mapValues { (k, v) ->
+        when {
+            name == "layout" && k == "items" -> rewriteIconText(v, replacements)
+            name == "data" && (k == "custom" || k == NOW_CUSTOM || k == DRAWER_SHORTCUTS) ->
+                rewriteIconText(v, replacements)
+            else -> v
+        }
+    }
+}
+
 fun readableBackup(
     looks: Map<String, String>,
     items: List<Item>,
@@ -1858,8 +2394,8 @@ fun legacyBackupFiles(root: JSONObject): BackupFiles {
                         .associateWith { key ->
                             val raw =
                                 when (val v = o.get(key)) {
-                                    true -> "on"
-                                    false -> "off"
+                                    true -> if (name == "looks") "on" else "true"
+                                    false -> if (name == "looks") "off" else "false"
                                     else -> v.toString()
                                 }
                             if (name == "looks") normalizeSettingValue(key, raw) else raw

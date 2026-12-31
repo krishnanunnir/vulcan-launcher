@@ -40,11 +40,12 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
                 }
 
             override fun scrollsAt(x: Float, y: Float, dir: Int) =
-                item(x, y)?.let { (v, p) -> v is WidgetFrame && scrollsAt(v, p[0], p[1], dir) } == true
+                item(x, y)?.let { (v, p) -> v is WidgetFrame && scrollsAt(v, p[0], p[1], dir) } == true ||
+                    searchBarScrollsAt(x, y, dir)
 
             override fun tapsHome(x: Float, y: Float) = a.homeTaps.any { hits(it, x, y) } && item(x, y) == null
 
-            override fun pullsDrawer() = a.looks.str("g_swipeUp") == "drawer"
+            override fun pullsDrawer(x: Float, y: Float) = a.looks.str("g_swipeUp") == "drawer" || onDockBar(x, y)
 
             override fun pullFrom(x: Float, y: Float) = a.drawer.pullFrom(this@HomeRoot, x, y)
 
@@ -90,8 +91,45 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
     private var tapOnHome = false
     private val tapSlop = ViewConfiguration.get(a).scaledTouchSlop.toFloat()
 
-    /** The home or dock item under the point, and the point in the item's own coordinates. */
-    private fun item(x: Float, y: Float) = a.workspace.itemAt(this, x, y) ?: a.dock.itemAt(this, x, y)
+    /** The dock or home item under the point, and the point in the item's own coordinates. */
+    private fun item(x: Float, y: Float) =
+        a.dock.takeIf { a.dockBox.visibility == View.VISIBLE }?.itemAt(this, x, y) ?: a.workspace.itemAt(this, x, y)
+
+    /** On the dock, page indicator, or swipe arrow strip above it: a swipe up here always pulls the drawer (#344). */
+    private fun onDockBar(x: Float, y: Float) =
+        hits(a.dockBox, x, y) || a.homeArrowStrip?.let { hits(it, x, y) } == true || hits(a.indicator, x, y)
+
+    /** The hosted search-bar widget frame, whether placed above/below pages or inside the dock box (#238). */
+    private fun hostedSearchWidget(): WidgetFrame? {
+        fun frameIn(v: View?) = (v as? android.view.ViewGroup)?.getChildAt(0) as? WidgetFrame
+        frameIn(a.homeSearchBar)
+            ?.takeIf { it.isShown }
+            ?.let {
+                return it
+            }
+        if (a.dockBox.visibility == View.VISIBLE) {
+            for (i in 0 until a.dockBox.childCount) {
+                val c = a.dockBox.getChildAt(i)
+                if (c !== a.dock)
+                    frameIn(c)
+                        ?.takeIf { it.isShown }
+                        ?.let {
+                            return it
+                        }
+            }
+        }
+        return null
+    }
+
+    /** True when a hosted search-bar widget under ([x], [y]) in root coordinates can still scroll [dir] (#238). */
+    private fun searchBarScrollsAt(x: Float, y: Float, dir: Int): Boolean {
+        val wf = hostedSearchWidget() ?: return false
+        if (!hits(wf, x, y)) return false
+        val sx = wf.scaleX
+        val sy = wf.scaleY
+        if (sx == 0f || sy == 0f) return false
+        return scrollsAt(wf, (x - (at[0] - origin[0])) / sx, (y - (at[1] - origin[1])) / sy, dir)
+    }
 
     private val at = IntArray(2)
     private val origin = IntArray(2)
@@ -282,6 +320,15 @@ class HomeRoot(private val a: MainActivity) : FrameLayout(a) {
 
     // Every touch is home's to arbitrate, even where no child takes the DOWN.
     @SuppressLint("ClickableViewAccessibility") override fun onTouchEvent(ev: MotionEvent) = true
+
+    /**
+     * Releases a child view's touch claim so home claimants (such as a waiting long-press drag lift) can take over
+     * without sending a synthetic CANCEL (#54).
+     */
+    fun clearChildClaim() {
+        touch.arbiter.clearChildClaim()
+        super.requestDisallowInterceptTouchEvent(false)
+    }
 
     override fun requestDisallowInterceptTouchEvent(disallow: Boolean) {
         if (disallow) touch.arbiter.childClaimed()

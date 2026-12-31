@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.ColorFilter
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
@@ -19,15 +20,22 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
+import android.media.ExifInterface
 import android.net.Uri
 import android.provider.Settings
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.model.App
 import dev.vulcanlauncher.model.Looks
+import dev.vulcanlauncher.model.NightMode
+import dev.vulcanlauncher.model.isNight
+import dev.vulcanlauncher.model.isNightSun
 import dev.vulcanlauncher.model.labelOrder
+import dev.vulcanlauncher.model.nightMode
+import dev.vulcanlauncher.model.sunTimes
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
+import java.util.Calendar
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -282,10 +290,28 @@ fun legacyFill(px: IntArray, n: Int, shape: BooleanArray = circleMask(n)): Legac
                 }
                 return total > 0 && colored * 50 >= total
             }
+            fun plateOpaque(a: IntArray): Int {
+                var count = 0
+                for (p in a) {
+                    if (p ushr 24 <= 200) continue
+                    val r = p shr 16 and 0xFF
+                    val g = p shr 8 and 0xFF
+                    val b = p and 0xFF
+                    val mn = minOf(r, g, b)
+                    if (mn >= 0xD8 && maxOf(r, g, b) - mn <= 16) count++
+                }
+                return count
+            }
+            val innerOpaque = opaque(inner)
             val peeled =
                 solidEdge(inner, n, n / 32)
                     ?.takeIf {
-                        it.second < extent * 0.9f && opaque(px) - opaque(inner) >= n * n / 4 && hasColor(inner)
+                        it.second < extent * 0.9f &&
+                            opaque(px) - innerOpaque >= n * n / 4 &&
+                            hasColor(inner) &&
+                            // A hollow coloured outline around a white interior is a mark on the plate, not a solid
+                            // icon.
+                            plateOpaque(inner) * 8 <= innerOpaque
                     }
                     ?.let { (fill, e) -> LegacyFill(fill, e, peel = true) }
             if (peeled != null && iconBody(inner, n) { it != 0 }) {
@@ -335,7 +361,7 @@ fun plateTint(px: IntArray, n: Int): Int {
         val chroma = maxOf(r, g, b) - minOf(r, g, b)
         if (chroma < 48) continue
         colouredCount++
-        val bucket = hue(c) / 30
+        val bucket = ((hue(c) + 15) % 360) / 30
         if (firstSeen[bucket] == Int.MAX_VALUE) firstSeen[bucket] = seenOrder++
         chromaSum[bucket] += chroma
         bucketCount[bucket]++
@@ -361,7 +387,7 @@ fun plateTint(px: IntArray, n: Int): Int {
         val g = c shr 8 and 0xFF
         val b = c and 0xFF
         if (maxOf(r, g, b) - minOf(r, g, b) < 48) continue
-        if (hue(c) / 30 == best) {
+        if (((hue(c) + 15) % 360) / 30 == best) {
             rs[k] = r
             gs[k] = g
             bs[k] = b
@@ -373,7 +399,7 @@ fun plateTint(px: IntArray, n: Int): Int {
     java.util.Arrays.sort(bs)
     val mid = cnt / 2
     val c = 0xFF shl 24 or (rs[mid] shl 16) or (gs[mid] shl 8) or bs[mid]
-    if (hue(c) < 45 || hue(c) >= 315) return android.graphics.Color.WHITE
+    if (hue(c) < 45 || hue(c) >= 345) return android.graphics.Color.WHITE
     fun tint(v: Int) = 255 - (255 - v) * 46 / 100
     return 0xFF shl 24 or (tint(rs[mid]) shl 16) or (tint(gs[mid]) shl 8) or tint(bs[mid])
 }
@@ -524,6 +550,7 @@ private fun keepsArt(px: IntArray, n: Int, extent: Float, shape: BooleanArray): 
     val s = 1.04f / extent
     val limit = n * n / 1000
     var art = 0
+    var holes = 0
     val invStep = 48.0 / PI
     for (y in 0 until n) {
         val row = y * n
@@ -533,9 +560,23 @@ private fun keepsArt(px: IntArray, n: Int, extent: Float, shape: BooleanArray): 
         val vRow = v * n
         for (x in 0 until n) {
             val p = px[row + x]
-            if (p ushr 24 <= 200) continue
             val u = Math.round(c + (x - c) * s)
-            if (vIn && u in 0 until n && shape[vRow + u]) continue
+            val inside = vIn && u in 0 until n && shape[vRow + u]
+            if (p ushr 24 < 250) {
+                // A transparent/semi-transparent cutout inside the shape would be erased by extendEdge(). Ignore one
+                // boundary pixel for anti-aliasing and a peeled rim that rounds past the shape edge.
+                val inner =
+                    inside &&
+                        u in 1 until n - 1 &&
+                        v in 1 until n - 1 &&
+                        shape[vRow + u - 1] &&
+                        shape[vRow + u + 1] &&
+                        shape[vRow - n + u] &&
+                        shape[vRow + n + u]
+                if (inner && ++holes > limit) return false
+                continue
+            }
+            if (inside) continue
             val k = Math.floorMod(Math.round(Math.atan2(dy, (x - c).toDouble()) * invStep).toInt(), 96)
             if (diff(p, ring[k]) > 120 && ++art > limit) return false
         }
@@ -717,12 +758,12 @@ private fun solidEdge(px: IntArray, n: Int, skip: Int = 0): Pair<Int, Float>? {
     return (0xFF shl 24 or (r shl 16) or (g shl 8) or b) to extent
 }
 
-/** "ComponentInfo{pkg/cls}" from an icon pack's appfilter.xml → "pkg/cls", expanding a relative ".cls". */
+/** "ComponentInfo{pkg/cls}" or "pkg/cls" from an icon pack's appfilter.xml → "pkg/cls", expanding a relative ".cls". */
 fun parseComponent(s: String): String? {
-    val inner = s.substringAfter("{", "").substringBefore("}", "")
-    val pkg = inner.substringBefore("/", "")
-    val cls = inner.substringAfter("/", "")
-    if (pkg.isEmpty() || cls.isEmpty()) return null
+    val inner = (if ("{" in s) s.substringAfter("{").substringBefore("}") else s).trim()
+    val pkg = inner.substringBefore("/").trim()
+    val cls = inner.substringAfter("/", "").trim()
+    if (pkg.isEmpty() || cls.isEmpty() || cls == ".") return null
     return "$pkg/" + if (cls.startsWith(".")) pkg + cls else cls
 }
 
@@ -873,6 +914,9 @@ class IconPack(
         }
     }
 
+    private fun resourceId(name: String): Int =
+        res.getIdentifier(name, "drawable", pkg).takeIf { it != 0 } ?: res.getIdentifier(name, "mipmap", pkg)
+
     /** The pack's default mapped drawable name for [pkg]/[cls], or null when this pack has no entry for it (#275). */
     fun matchDrawable(
         pkg: String,
@@ -880,12 +924,12 @@ class IconPack(
         dayOfMonth: Int = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH),
     ): String? =
         matchPackDrawable(map, calendars, packageFallback, pkg, cls, dayOfMonth) { name ->
-            loader != null || res.getIdentifier(name, "drawable", this.pkg) != 0
+            loader != null || resourceId(name) != 0
         }
 
     fun drawable(name: String): Drawable? {
         if (loader != null) return loader.invoke(name)
-        val id = res.getIdentifier(name, "drawable", pkg)
+        val id = resourceId(name)
         return if (id == 0) null else runCatching { res.getDrawable(id, null) }.getOrNull()
     }
 
@@ -935,16 +979,22 @@ class Appfilter(
 fun readAppfilter(p: XmlPullParser, into: Appfilter = Appfilter()): Appfilter = into.apply {
     while (p.next() != XmlPullParser.END_DOCUMENT) {
         if (p.eventType != XmlPullParser.START_TAG) continue
-        fun attrs() = (0 until p.attributeCount).map { p.getAttributeValue(it) }.filter { it.isNotEmpty() }
+        fun attrs() =
+            (0 until p.attributeCount)
+                .filter { p.getAttributeName(it)?.startsWith("img") == true }
+                .map { p.getAttributeValue(it) }
+                .filter { it.isNotEmpty() }
         when (p.name) {
             "item" -> {
                 val c = parseComponent(p.getAttributeValue(null, "component") ?: continue) ?: continue
-                map.putIfAbsent(c, p.getAttributeValue(null, "drawable") ?: continue)
+                val drawable = p.getAttributeValue(null, "drawable")?.takeIf { it.isNotEmpty() } ?: continue
+                map.putIfAbsent(c, drawable)
             }
             // A date icon: the pack's <item> for it shows one fixed day, for launchers that can't do this.
             "calendar" -> {
                 val c = parseComponent(p.getAttributeValue(null, "component") ?: continue) ?: continue
-                calendars.putIfAbsent(c, p.getAttributeValue(null, "prefix") ?: continue)
+                val prefix = p.getAttributeValue(null, "prefix")?.takeIf { it.isNotEmpty() } ?: continue
+                calendars.putIfAbsent(c, prefix)
             }
             "iconback" -> back += attrs()
             "iconmask" -> masks += attrs()
@@ -966,32 +1016,32 @@ fun readAppfilter(p: XmlPullParser, into: Appfilter = Appfilter()): Appfilter = 
  * a whole pack. Throws only when the file isn't there.
  */
 private fun readPackXml(res: Resources, pkg: String, name: String, read: (XmlPullParser) -> Unit) {
-    fun safely(p: XmlPullParser) =
+    fun safely(build: () -> XmlPullParser) {
         try {
-            read(p)
+            val p = build()
+            try {
+                read(p)
+            } finally {
+                runCatching { (p as? AutoCloseable)?.close() }
+            }
         } catch (e: Exception) {
             android.util.Log.w("Vulcan", "icon pack $pkg: $name.xml stops early", e)
         }
+    }
     val xmlId = res.getIdentifier(name, "xml", pkg)
     if (xmlId != 0) {
-        res.getXml(xmlId).let { p ->
-            try {
-                safely(p)
-            } finally {
-                p.close()
-            }
-        }
+        safely { res.getXml(xmlId) }
         return
     }
     val rawId = res.getIdentifier(name, "raw", pkg)
     if (rawId != 0) {
         res.openRawResource(rawId).use { s ->
-            safely(XmlPullParserFactory.newInstance().newPullParser().apply { setInput(s, null) })
+            safely { XmlPullParserFactory.newInstance().newPullParser().apply { setInput(s, null) } }
         }
         return
     }
     res.assets.open("$name.xml").use { s ->
-        safely(XmlPullParserFactory.newInstance().newPullParser().apply { setInput(s, null) })
+        safely { XmlPullParserFactory.newInstance().newPullParser().apply { setInput(s, null) } }
     }
 }
 
@@ -1018,56 +1068,72 @@ internal fun packageVersion(pm: android.content.pm.PackageManager, pkg: String):
 }
     .getOrNull()
 
-fun loadIconPack(context: Context, pkg: String, cache: Boolean = true): IconPack? = runCatching {
-    if (pkg == ALLOY_PKG) {
-        val rev = alloyIconInfo(context)?.first ?: return null
-        val version = "alloy|$rev"
+/** Active icon pack package for day/night (#285): falls back to [dayPack] when [nightPack] is unset or missing. */
+fun effectiveIconPack(
+    dayPack: String,
+    nightPack: String,
+    isNight: Boolean,
+    installed: (String) -> Boolean = { true },
+): String = if (isNight && nightPack.isNotEmpty() && installed(nightPack)) nightPack else dayPack
+
+fun loadIconPack(context: Context, pkg: String, cache: Boolean = true, nightMode: Boolean? = null): IconPack? =
+    runCatching {
+        if (pkg == ALLOY_PKG) {
+            val rev = alloyIconInfo(context)?.first ?: return null
+            val version = "alloy|$rev"
+            parsedPacks
+                .get(pkg)
+                ?.takeIf { it.first == version }
+                ?.let {
+                    return it.second
+                }
+            val json =
+                context.contentResolver
+                    .openInputStream(Uri.parse("content://$ALLOY_ICONS_AUTHORITY/mappings"))
+                    ?.bufferedReader()
+                    ?.use { it.readText() } ?: return null
+            val (map, calendars) = readAlloyMappings(json)
+            val appCtx = context.applicationContext ?: context
+            return IconPack(pkg, appCtx.resources, map, calendars, emptyList(), emptyList(), emptyList(), 1f) { name ->
+                    runCatching {
+                        val uri = Uri.parse("content://$ALLOY_ICONS_AUTHORITY/icon/$name?size=192")
+                        appCtx.contentResolver.openInputStream(uri)?.use { stream ->
+                            android.graphics.BitmapFactory.decodeStream(stream)?.let { bmp ->
+                                BitmapDrawable(appCtx.resources, bmp)
+                            }
+                        }
+                    }
+                        .getOrNull()
+                }
+                .also { if (cache) parsedPacks.put(pkg, version to it) }
+        }
+        val cfg =
+            Configuration(context.resources.configuration).apply {
+                if (nightMode != null) {
+                    uiMode =
+                        (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                            if (nightMode) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+                }
+            }
+        val night = cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        val pkgVer = packageVersion(context.packageManager, pkg) ?: return null
+        val version = "$pkgVer|$night|${cfg.densityDpi}|${systemIconTheme(context)}"
         parsedPacks
             .get(pkg)
             ?.takeIf { it.first == version }
             ?.let {
                 return it.second
             }
-        val json =
-            context.contentResolver
-                .openInputStream(Uri.parse("content://$ALLOY_ICONS_AUTHORITY/mappings"))
-                ?.bufferedReader()
-                ?.use { it.readText() } ?: return null
-        val (map, calendars) = readAlloyMappings(json)
-        val appCtx = context.applicationContext ?: context
-        return IconPack(pkg, appCtx.resources, map, calendars, emptyList(), emptyList(), emptyList(), 1f) { name ->
-                runCatching {
-                    val uri = Uri.parse("content://$ALLOY_ICONS_AUTHORITY/icon/$name?size=192")
-                    appCtx.contentResolver.openInputStream(uri)?.use { stream ->
-                        android.graphics.BitmapFactory.decodeStream(stream)?.let { bmp ->
-                            BitmapDrawable(appCtx.resources, bmp)
-                        }
-                    }
-                }
-                    .getOrNull()
-            }
-            .also { if (cache) parsedPacks.put(pkg, version to it) }
-    }
-    val cfg = context.resources.configuration
-    val night = cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK
-    val pkgVer = packageVersion(context.packageManager, pkg) ?: return null
-    val version = "$pkgVer|$night|${cfg.densityDpi}|${systemIconTheme(context)}"
-    parsedPacks
-        .get(pkg)
-        ?.takeIf { it.first == version }
-        ?.let {
-            return it.second
+        // Match Vulcan's chosen day/night configuration rather than the phone's system night mode.
+        val res =
+            runCatching { context.createPackageContext(pkg, 0).createConfigurationContext(cfg).resources }.getOrNull()
+                ?: context.packageManager.getResourcesForApplication(pkg)
+        val filter = Appfilter()
+        readPackXml(res, pkg, "appfilter") { readAppfilter(it, filter) }
+        IconPack(pkg, res, filter.map, filter.calendars, filter.back, filter.masks, filter.upons, filter.scale).also {
+            if (cache) parsedPacks.put(pkg, version to it)
         }
-    // Match Vulcan's chosen day/night configuration rather than the phone's system night mode.
-    val res =
-        runCatching { context.createPackageContext(pkg, 0).createConfigurationContext(cfg).resources }.getOrNull()
-            ?: context.packageManager.getResourcesForApplication(pkg)
-    val filter = Appfilter()
-    readPackXml(res, pkg, "appfilter") { readAppfilter(it, filter) }
-    IconPack(pkg, res, filter.map, filter.calendars, filter.back, filter.masks, filter.upons, filter.scale).also {
-        if (cache) parsedPacks.put(pkg, version to it)
     }
-}
     .getOrNull()
 
 /**
@@ -1112,36 +1178,42 @@ fun rendered(w: Int, h: Int, draw: (Canvas) -> Unit): Bitmap =
  */
 fun snapshot(w: Int, h: Int, draw: (Canvas) -> Unit): Bitmap {
     if (android.os.Build.VERSION.SDK_INT < 35) return rendered(w, h, draw) // as HARDWARE_ICONS, spelled out for lint
-    val node = android.graphics.RenderNode("snapshot").apply { setPosition(0, 0, w, h) }
-    val reader =
-        android.media.ImageReader.newInstance(
-            w,
-            h,
-            android.graphics.PixelFormat.RGBA_8888,
-            1,
-            android.hardware.HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or
-                android.hardware.HardwareBuffer.USAGE_GPU_COLOR_OUTPUT,
-        )
-    var renderer: android.graphics.HardwareRenderer? = null
-    try {
-        renderer = android.graphics.HardwareRenderer()
-        draw(node.beginRecording())
-        node.endRecording()
-        renderer.isOpaque = false
-        renderer.setSurface(reader.surface)
-        renderer.setContentRoot(node)
-        renderer.createRenderRequest().setWaitForPresent(true).syncAndDraw()
-        // The bitmap keeps the buffer alive after the image and the reader close.
-        val bmp =
-            reader.acquireNextImage()?.use { img ->
-                img.hardwareBuffer?.use { Bitmap.wrapHardwareBuffer(it, null) }
-            }
-        return bmp ?: rendered(w, h, draw)
-    } finally {
-        renderer?.destroy()
-        reader.close()
-        node.discardDisplayList()
+    return runCatching {
+        val node = android.graphics.RenderNode("snapshot").apply { setPosition(0, 0, w, h) }
+        var reader: android.media.ImageReader? = null
+        var renderer: android.graphics.HardwareRenderer? = null
+        try {
+            val r =
+                android.media.ImageReader.newInstance(
+                    w,
+                    h,
+                    android.graphics.PixelFormat.RGBA_8888,
+                    1,
+                    android.hardware.HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or
+                        android.hardware.HardwareBuffer.USAGE_GPU_COLOR_OUTPUT,
+                )
+            reader = r
+            val hr = android.graphics.HardwareRenderer()
+            renderer = hr
+            draw(node.beginRecording())
+            node.endRecording()
+            hr.isOpaque = false
+            hr.setSurface(r.surface)
+            hr.setContentRoot(node)
+            hr.createRenderRequest().setWaitForPresent(true).syncAndDraw()
+            // The bitmap keeps the buffer alive after the image and the reader close.
+            val bmp =
+                r.acquireNextImage()?.use { img ->
+                    img.hardwareBuffer?.use { Bitmap.wrapHardwareBuffer(it, null) }
+                }
+            bmp ?: rendered(w, h, draw)
+        } finally {
+            renderer?.destroy()
+            reader?.close()
+            node.discardDisplayList()
+        }
     }
+        .getOrElse { rendered(w, h, draw) }
 }
 
 /**
@@ -1149,7 +1221,7 @@ fun snapshot(w: Int, h: Int, draw: (Canvas) -> Unit): Bitmap {
  * Vulcan's APK mtime keeps the disk cache warm across ordinary app updates, avoiding a 15–30 MB `.apk mmap` burst from
  * re-opening every installed app's APK on the first launch after an update.
  */
-private const val ICON_CACHE_VERSION = 5
+private const val ICON_CACHE_VERSION = 7
 
 /** Samsung One UI icon theme constants matching Android framework's `SemAppIconSolution` / `SamsungThemeConstants`. */
 internal const val SAMSUNG_APPICON_THEME_KEY = "current_sec_appicon_theme_package"
@@ -1424,16 +1496,30 @@ internal fun cachedFileStamp(
     stat: (String) -> String = { fileStamp(File(it)) },
 ): String = if (path.isNullOrEmpty()) "" else cache.getOrPut(path) { stat(path) }
 
-class AppCache(context: Context, private val looks: String) {
+/** Bitmaps held by an [Icons] cache, so [AppCache.icon] never recycles a shared cached custom icon. */
+private val cachedBitmaps = java.util.Collections.synchronizedMap(java.util.WeakHashMap<Bitmap, Boolean>())
+
+private fun markCachedBitmap(d: Drawable) {
+    (d as? BitmapDrawable)?.bitmap?.let { cachedBitmaps[it] = true }
+}
+
+/** Picked image URIs that failed to open or decode, so repeated renders don't retry them until [Icons.evictCaches]. */
+private val badImageUris = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+private fun clearBadImageUris() = badImageUris.clear()
+
+class AppCache(
+    context: Context,
+    private val looks: String,
+    private val night: Boolean =
+        context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES,
+) {
     private val appContext = context.applicationContext ?: context
     private val pm = context.packageManager
     private val appInfo = context.applicationInfo
     private val dir = File(context.cacheDir, "apps")
     private val labelsFile = File(dir, "labels.bin")
     private val locale = context.resources.configuration.locales.toLanguageTags()
-    /** Home's night mode: icons are kept apart per mode, so a day/night flip draws neither again. */
-    private val night =
-        context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
     /** Active Samsung app-icon theme package at cache creation (empty on non-Samsung or default icons). */
     private val samsungIconPkg = samsungAppIconThemePackage(context)
     private val samsungThemePark = isSamsungThemePark(samsungIconPkg)
@@ -1463,7 +1549,12 @@ class AppCache(context: Context, private val looks: String) {
      * - Samsung Theme Park `state_applied.txt` and `icons/` directory mtime
      * - MIUI `/data/system/theme/icons` (when readable)
      */
-    private val oemGlobalStamp: String by lazy {
+    @Volatile private var oemGlobalStampCache: String? = null
+
+    private val oemGlobalStamp: String
+        get() = oemGlobalStampCache ?: computeOemGlobalStamp().also { oemGlobalStampCache = it }
+
+    private fun computeOemGlobalStamp(): String {
         val parts = ArrayList<String>(4)
         val selfOverlays = overlayStamp(appInfo, ::stat)
         if (selfOverlays.isNotEmpty()) parts += "self=$selfOverlays"
@@ -1481,7 +1572,7 @@ class AppCache(context: Context, private val looks: String) {
             val miui = stat("/data/system/theme/icons")
             if (miui.isNotEmpty()) parts += "miui=$miui"
         }
-        parts.joinToString(";")
+        return parts.joinToString(";")
     }
 
     private fun perAppOverlays(pkg: String, cls: String, info: android.content.pm.ApplicationInfo?): String {
@@ -1575,9 +1666,12 @@ class AppCache(context: Context, private val looks: String) {
         }
     }
 
+    private val clearGen = java.util.concurrent.atomic.AtomicLong(0L)
+
     fun icon(a: App, custom: String, make: () -> Bitmap): Bitmap {
         val f = File(dir, name(a.key) + (if (night) NIGHT else "") + ".png")
         val s = stamp(a, "$looks|$custom${drawnFrom(custom)}")
+        val gen = clearGen.get()
         if (clearingIcons.get() == 0 && !forgotten.containsKey(a.pkg)) {
             read(f, s) { stream ->
                     val opts =
@@ -1598,10 +1692,11 @@ class AppCache(context: Context, private val looks: String) {
         // (Delta's is 2.5 MB) on the next miss, and forced GCs here paused every thread mid-scroll (#218).
         val b = make()
         val result = if (HARDWARE_ICONS) b.copy(Bitmap.Config.HARDWARE, false) ?: b else b
-        val recycleSource = custom.isEmpty() && result !== b
+        val recycleSource = result !== b && !cachedBitmaps.containsKey(b)
         writer.execute {
             try {
-                write(f, s) { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                // A clearIcons()/forget() since this miss must win over a late write of the stale PNG.
+                if (clearGen.get() == gen) write(f, s) { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
             } finally {
                 if (recycleSource) b.recycle()
             }
@@ -1615,15 +1710,16 @@ class AppCache(context: Context, private val looks: String) {
 
     /** Drops every cached icon PNG on disk (keeping labels and metadata), for opaque OEM theme broadcasts (#270). */
     fun clearIcons() {
+        oemGlobalStampCache = null
         mtimes.clear()
         fileStamps.clear()
+        clearGen.incrementAndGet()
         clearingIcons.incrementAndGet()
         writer.execute {
             try {
                 dir.listFiles()?.forEach { f ->
                     val n = f.name
-                    if (n != "labels.bin" && n != "date-icons.bin" && n != PACK_CALENDARS && !n.endsWith(".tmp"))
-                        f.delete()
+                    if (n != "labels.bin" && n != "date-icons.bin" && n != PACK_CALENDARS) f.delete()
                 }
             } finally {
                 clearingIcons.decrementAndGet()
@@ -1633,8 +1729,10 @@ class AppCache(context: Context, private val looks: String) {
 
     /** Drops the entries of [pkgs]: an app can change its icon or label without an update. */
     fun forget(pkgs: Collection<String>) {
+        oemGlobalStampCache = null
         mtimes.clear()
         fileStamps.clear()
+        clearGen.incrementAndGet()
         val copy = pkgs.toSet()
         val seq = forgetSeq.incrementAndGet()
         for (pkg in copy) forgotten[pkg] = seq
@@ -1671,14 +1769,17 @@ class AppCache(context: Context, private val looks: String) {
                 if (k !in keySet && labels.remove(k) != null) removed = true
             }
             if (removed) flushLabelsSoon()
+            val now = System.currentTimeMillis()
             dir.listFiles()?.forEach { f ->
                 val n = f.name
+                val staleTmp = n.endsWith(".tmp") && now - f.lastModified() > 60_000L
                 if (
                     n != "labels.bin" &&
                         n != "date-icons.bin" &&
                         n != PACK_CALENDARS &&
-                        !n.endsWith(".tmp") &&
-                        (n.endsWith(".label") || n.substringBeforeLast('.').removeSuffix(NIGHT) !in names)
+                        (staleTmp ||
+                            (!n.endsWith(".tmp") &&
+                                (n.endsWith(".label") || n.substringBeforeLast('.').removeSuffix(NIGHT) !in names)))
                 )
                     f.delete()
             }
@@ -1746,12 +1847,34 @@ fun imageIcon(custom: String): Pair<String, Boolean>? =
         else -> null
     }
 
+/** Vulcan's active night mode (setting/schedule/sun times, falling back to system uiMode), like VulcanActivity. */
+private fun isNightNow(context: Context, looks: Looks): Boolean {
+    val sys =
+        context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    val cal = Calendar.getInstance()
+    val mode = looks.nightMode()
+    if (mode == NightMode.SUN) {
+        val lat = looks.raw("lat")?.toDoubleOrNull()
+        val lon = looks.raw("lon")?.toDoubleOrNull()
+        val offset = cal.timeZone.getOffset(cal.timeInMillis) / 3_600_000.0
+        val sun = if (lat != null && lon != null) sunTimes(lat, lon, cal.get(Calendar.DAY_OF_YEAR), offset) else null
+        if (sun != null) return isNightSun(cal.get(Calendar.HOUR_OF_DAY) + cal.get(Calendar.MINUTE) / 60.0, sun)
+    }
+    val effective = mode.takeIf { it != NightMode.SUN } ?: NightMode.SCHEDULE
+    val minute = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+    return isNight(effective, minute, looks.minutes("nightStart"), looks.minutes("nightEnd"), sys)
+}
+
 /** App icons with the chosen icon pack, shape and legacy-icon options applied. Built once per activity. */
-class Icons(private val context: Context, private val looks: Looks) {
+class Icons(private val context: Context, private val looks: Looks, private val isNight: Boolean = false) {
     private val outline = shapeOutline(looks.str("shape"))
-    private val packPkg: String = looks.iconPack
+    private val packPkg: String =
+        effectiveIconPack(looks.iconPack, looks.nightIconPack, isNight) { pkg ->
+            pkg == ALLOY_PKG || packageVersion(context.packageManager, pkg) != null
+        }
     @Volatile private var cachedPack: IconPack? = null
     @Volatile private var packLoaded = false
+    @Volatile private var cachedCalendars: Map<String, String>? = null
 
     /**
      * Active icon pack, parsed lazily on first disk-cache miss and released on [trim]. Eagerly parsing large packs
@@ -1766,8 +1889,15 @@ class Icons(private val context: Context, private val looks: Looks) {
             }
             return synchronized(this) {
                 if (!packLoaded) {
-                    cachedPack = loadIconPack(context, packPkg)
-                    packLoaded = true
+                    val loaded = loadIconPack(context, packPkg, nightMode = isNight)
+                    if (loaded != null) {
+                        cachedPack = loaded
+                        packLoaded = true
+                    } else if (packageVersion(context.packageManager, packPkg) == null) {
+                        // Not installed: no point retrying. A transient failure with the pack installed retries next
+                        // time.
+                        packLoaded = true
+                    }
                 }
                 cachedPack
             }
@@ -1784,19 +1914,44 @@ class Icons(private val context: Context, private val looks: Looks) {
      * The active pack's date icons (`<calendar>`), as [IconPack.calendars]. Kept on disk under the pack's version, so
      * knowing which icons change at midnight doesn't parse the pack at every cold start.
      */
-    val calendars: Map<String, String> by lazy {
-        if (packPkg.isEmpty()) return@lazy emptyMap()
-        val version = "$packPkg|$packUpdated"
-        val file = java.io.File(java.io.File(context.cacheDir, "apps"), PACK_CALENDARS)
-        runCatching {
-            java.io.DataInputStream(file.inputStream().buffered()).use { s ->
-                if (s.readUTF() == version)
-                    return@lazy HashMap<String, String>().apply {
-                        repeat(s.readInt()) { put(s.readUTF(), s.readUTF()) }
-                    }
+    val calendars: Map<String, String>
+        get() {
+            cachedCalendars?.let {
+                return it
+            }
+            synchronized(this) {
+                cachedCalendars?.let {
+                    return it
+                }
+                val loaded = loadCalendars()
+                if (loaded != null) {
+                    cachedCalendars = loaded
+                    return loaded
+                }
+                return emptyMap()
             }
         }
-        val found = pack?.calendars ?: return@lazy emptyMap()
+
+    private fun loadCalendars(): Map<String, String>? {
+        if (packPkg.isEmpty()) return emptyMap()
+        val version = "$packPkg|$packUpdated"
+        val file = java.io.File(java.io.File(context.cacheDir, "apps"), PACK_CALENDARS)
+        val cached = runCatching {
+            java.io.DataInputStream(file.inputStream().buffered()).use { s ->
+                if (s.readUTF() != version) return@use null
+                val count = s.readInt()
+                if (count !in 0..20_000) return@use null
+                HashMap<String, String>(count).also { map -> repeat(count) { map[s.readUTF()] = s.readUTF() } }
+            }
+        }
+            .getOrNull()
+        if (cached != null) return cached
+        val p = pack
+        if (p == null) {
+            // Retry after a transient pack-load failure; an uninstalled pack has no calendars.
+            return if (packageVersion(context.packageManager, packPkg) == null) emptyMap() else null
+        }
+        val found = p.calendars
         runCatching {
             file.parentFile?.mkdirs()
             val tmp = java.io.File(file.parentFile, "pack-calendars.${System.nanoTime()}.tmp")
@@ -1810,7 +1965,7 @@ class Icons(private val context: Context, private val looks: Looks) {
             }
             if (!tmp.renameTo(file)) tmp.delete()
         }
-        found
+        return found
     }
 
     /** Returns the active pack only if it is already in memory, without triggering a cold XML parse. */
@@ -1819,32 +1974,28 @@ class Icons(private val context: Context, private val looks: Looks) {
 
     /** The largest size any surface shows an icon at, in px: every icon is drawn once at this size (see [flat]). */
     internal val size =
-        (listOf("iconSize", "dockIconSize", "drawerIconSize").maxOf { looks.iconDp(it) } *
+        (listOf("iconSize", "dockIconSize", "drawerIconSize", "folderIconSize").maxOf { looks.iconDp(it) } *
                 context.resources.displayMetrics.density)
             .toInt()
+    /**
+     * Vulcan's active night mode at the time this [Icons] was built, kept apart from [signature] so day/night files
+     * stay separate and themed icons follow the launcher's own night mode rather than the system uiMode.
+     */
+    internal val uiNight: Boolean = isNightNow(context, looks)
+
     /**
      * Themed icons (Android 13+): an app's monochrome layer in the system's wallpaper colours, light or dark, as the
      * platform's own launcher pairs them. Null when off.
      */
     private val themeColors: Pair<Int, Int>? =
         if (android.os.Build.VERSION.SDK_INT >= 33 && looks.on("themedIcons")) {
-            val night =
-                context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
-                    Configuration.UI_MODE_NIGHT_YES
-            if (night)
+            if (uiNight)
                 context.getColor(android.R.color.system_neutral1_800) to
                     context.getColor(android.R.color.system_accent1_100)
             else
                 context.getColor(android.R.color.system_accent1_100) to
                     context.getColor(android.R.color.system_neutral2_700)
         } else null
-
-    /**
-     * System UI night mode at the time this [Icons] was built, kept apart from [signature] so day/night files stay
-     * separate.
-     */
-    internal val uiNight: Boolean =
-        context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
     /**
      * Snapshot of persistent OS/OEM icon theme settings at build time; compared on resume to catch live theme changes.
@@ -1926,7 +2077,7 @@ class Icons(private val context: Context, private val looks: Looks) {
      * A legacy icon reshaped or normalized as the settings say (a pack's own icons and an [OlderIcon], picked to be
      * seen as drawn, only by "always"), then [drawn].
      */
-    private fun finished(icon: Drawable, fromPack: Boolean): Drawable {
+    internal fun finished(icon: Drawable, fromPack: Boolean): Drawable {
         if (icon is AdaptiveIconDrawable) return drawn(icon)
         val reshape = looks.str("reshape")
         if (reshape == "always" || reshape == "unthemed" && !fromPack) return drawnReshaped(icon)
@@ -2039,6 +2190,9 @@ class Icons(private val context: Context, private val looks: Looks) {
     /** Drops custom icons drawn from [pkgs] (both `"app:"` and `"pack:"`) and any parsed pack for [pkgs]. */
     fun forgetApps(pkgs: Set<String>) {
         for (k in customs.snapshot().keys) if (customIconTarget(k) in pkgs) customs.remove(k)
+        for (k in builtIcons.snapshot().keys) {
+            if (k.startsWith("act:") && k.removePrefix("act:").substringBefore('/') in pkgs) builtIcons.remove(k)
+        }
         clearParsedPacks(pkgs)
     }
 
@@ -2049,6 +2203,7 @@ class Icons(private val context: Context, private val looks: Looks) {
             if (cachedPack != null) dropped = true
             cachedPack = null
             packLoaded = false
+            cachedCalendars = null
         }
         if (parsedPacks.size() > 0) dropped = true
         parsedPacks.evictAll()
@@ -2057,6 +2212,13 @@ class Icons(private val context: Context, private val looks: Looks) {
 
     /** Cached shaped/action icons, kept separate from user [customs] so neither evicts the other (#204). */
     private val builtIcons = android.util.LruCache<String, Drawable>(32)
+
+    /** Evicts in-memory icon caches on memory pressure, without dropping parsed pack metadata. */
+    fun evictCaches() {
+        customs.evictAll()
+        builtIcons.evictAll()
+        clearBadImageUris()
+    }
 
     /**
      * Releases cached custom icons and parsed icon packs under memory pressure or when hidden. Returns true if any
@@ -2070,6 +2232,7 @@ class Icons(private val context: Context, private val looks: Looks) {
             if (cachedPack != null) dropped = true
             cachedPack = null
             packLoaded = false
+            cachedCalendars = null
         }
         if (all) {
             if (parsedPacks.size() > 0) dropped = true
@@ -2090,7 +2253,10 @@ class Icons(private val context: Context, private val looks: Looks) {
         }
         val adaptive =
             AdaptiveIconDrawable(ColorDrawable(colors.first), InsetDrawable(Symbol(symbol, colors.second, 0), 1f / 3f))
-        return drawn(adaptive).also { builtIcons.put(key, it) }
+        return drawn(adaptive).also {
+            builtIcons.put(key, it)
+            markCachedBitmap(it)
+        }
     }
 
     /**
@@ -2110,7 +2276,10 @@ class Icons(private val context: Context, private val looks: Looks) {
                         mono.mutate().apply { setTint(themeColors.second) },
                     )
             }
-        return finished(icon, fromPack = false).also { builtIcons.put(cacheKey, it) }
+        return finished(icon, fromPack = false).also {
+            builtIcons.put(cacheKey, it)
+            markCachedBitmap(it)
+        }
     }
 
     /** Shapes a preview drawable from [pack] without inserting into [customs] (#275). */
@@ -2122,7 +2291,10 @@ class Icons(private val context: Context, private val looks: Looks) {
         customs.get(custom)?.let {
             return it
         }
-        return customUncached(custom)?.also { customs.put(custom, it) }
+        return customUncached(custom)?.also {
+            customs.put(custom, it)
+            markCachedBitmap(it)
+        }
     }
 
     private fun customUncached(custom: String): Drawable? {
@@ -2165,22 +2337,70 @@ class Icons(private val context: Context, private val looks: Looks) {
     }
         .getOrNull()
 
-    private fun image(uri: Uri): Drawable? = runCatching {
-        // A photo picked as an icon can be 12 MP (48 MB decoded): read its size first and decode it subsampled.
-        val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(uri)!!.use {
-            android.graphics.BitmapFactory.decodeStream(it, null, opts)
-        }
-        opts.inSampleSize = sampleSize(minOf(opts.outWidth, opts.outHeight), size)
-        opts.inJustDecodeBounds = false
-        context.contentResolver.openInputStream(uri)!!.use {
-            // Null for a file that isn't a readable image: the default icon shows, not an empty one.
-            android.graphics.BitmapFactory.decodeStream(it, null, opts)?.let { b ->
-                BitmapDrawable(context.resources, b)
-            }
-        }
+    private fun image(uri: Uri): Drawable? {
+        val key = uri.toString()
+        if (key in badImageUris) return null
+        val drawable = runCatching { loadImage(uri) }.getOrNull()
+        if (drawable == null) badImageUris.add(key)
+        return drawable
     }
-        .getOrNull()
+
+    private fun loadImage(uri: Uri): Drawable? {
+        // A photo picked as an icon can be 12 MP (48 MB decoded): read its size first and decode it subsampled.
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        val boundsStream = context.contentResolver.openInputStream(uri) ?: return null
+        boundsStream.use { BitmapFactory.decodeStream(it, null, opts) }
+        if (opts.outWidth <= 0 || opts.outHeight <= 0) return null
+        // Bound the long side too, or a 150x100000 panorama decodes at full height (L45-3).
+        opts.inSampleSize = sampleSize(maxOf(opts.outWidth, opts.outHeight), size)
+        opts.inJustDecodeBounds = false
+        var b =
+            context.contentResolver.openInputStream(uri)?.use {
+                // Null for a file that isn't a readable image: the default icon shows, not an empty one.
+                BitmapFactory.decodeStream(it, null, opts)
+            } ?: return null
+        val orientation =
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.use {
+                    ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+                }
+            }
+                .getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
+        b = orientBitmap(b, orientation)
+        val side = minOf(b.width, b.height)
+        if (b.width != side || b.height != side) {
+            val square = Bitmap.createBitmap(b, (b.width - side) / 2, (b.height - side) / 2, side, side)
+            if (square !== b) b.recycle()
+            b = square
+        }
+        return BitmapDrawable(context.resources, b)
+    }
+
+    private fun orientBitmap(b: Bitmap, orientation: Int): Bitmap {
+        val m = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.setScale(-1f, 1f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> m.setRotate(180f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> {
+                m.setRotate(180f)
+                m.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                m.setRotate(90f)
+                m.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_90 -> m.setRotate(90f)
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                m.setRotate(-90f)
+                m.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_270 -> m.setRotate(-90f)
+            else -> return b
+        }
+        return runCatching { Bitmap.createBitmap(b, 0, 0, b.width, b.height, m, true) }
+            .getOrNull()
+            ?.also { if (it !== b) b.recycle() } ?: b
+    }
 
     /** ADW-style theming for apps the pack doesn't list: back plate, masked and scaled icon, overlay. */
     private fun autogen(icon: Drawable, pkg: String, p: IconPack): Drawable? {
@@ -2227,9 +2447,9 @@ class Icons(private val context: Context, private val looks: Looks) {
  * the cut-away border (transparent center, opaque corners → `DST_OUT`).
  */
 internal fun maskDrawsShape(cornersAlpha: IntArray, centerAlpha: Int): Boolean =
-    centerAlpha > 128 && cornersAlpha.all { it < 128 }
+    centerAlpha > 128 // An opaque center draws the kept shape, including a full-bleed opaque square mask (DST_IN).
 
-private fun maskDrawsShape(bmp: Bitmap): Boolean {
+internal fun maskDrawsShape(bmp: Bitmap): Boolean {
     val w = bmp.width
     val h = bmp.height
     if (w < 3 || h < 3) return false

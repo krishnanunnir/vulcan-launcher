@@ -19,13 +19,22 @@ internal fun MainActivity.buildPagesBox(search: String, labelHeight: Int): HomeP
     var pagesSearch: View? = null
     val dockPadY = dockPaddingOf(looks.str("dockPadding")).second
     val dockHeight = ((dockIconDp() + 28 + labelHeight + 2 * dockPadY) * dp).toInt()
+    val overlay = looks.on("dockOverlay") && looks.dockOn && !landscape
+    val arrowShown = looks.on("swipeIndicator") && looks.dockOn
+    val arrowHeight = if (arrowShown) (20 * dp).toInt() else 0
+    val indicatorHeight = if (looks.str("indicator") != "none") (14 * dp).toInt() else 0
+    val searchInDock = !landscape && (search == "dockAbove" || search == "dockBelow")
+    val dockBoxHeight =
+        dockHeight +
+            (if (searchInDock) ((SEARCH_BAR_HEIGHT_DP + 18) * dp).toInt() else 0) +
+            (if (floatingDock) (14 * dp).toInt() else 0)
+    val overlayExtra = if (overlay) dockBoxHeight + arrowHeight + indicatorHeight else 0
     val box =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             if (search == "top") addView(searchBar().also { pagesSearch = it })
-            // As an overlay, later children (indicator, dock) are pulled up over the bottom of the pages.
-            val overlay = looks.on("dockOverlay") && looks.dockOn && !landscape
-            addView(workspace, LinearLayout.LayoutParams(-1, 0, 1f).apply { if (overlay) bottomMargin = -dockHeight })
+            // As an overlay, later children (indicator, arrow, dock) are pulled up over the bottom of the pages.
+            addView(workspace, LinearLayout.LayoutParams(-1, 0, 1f).apply { if (overlay) bottomMargin = -overlayExtra })
             // Even for one page (it's gone then): a page added in the overview brings it in without a rebuild.
             // The strips between pages and dock pass their touches on to the pages, so swipes and double taps start
             // there too (#68).
@@ -75,7 +84,7 @@ internal fun MainActivity.buildPagesBox(search: String, labelHeight: Int): HomeP
                     },
                     LinearLayout.LayoutParams(-1, (14 * dp).toInt()),
                 )
-            if (looks.on("swipeIndicator") && looks.dockOn)
+            if (arrowShown)
                 addView(
                     FrameLayout(context).apply {
                         arrowStrip = this
@@ -89,6 +98,17 @@ internal fun MainActivity.buildPagesBox(search: String, labelHeight: Int): HomeP
                                 setTextColor(looks.color("labelColor"))
                                 contentDescription = getString(R.string.action_drawer)
                                 setOnClickListener { homeMenus.perform("drawer") }
+                                setOnLongClickListener {
+                                    // Hold the dock arrow to open a search bar alone (#345).
+                                    val cancel = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
+                                    workspace.dispatchTouchEvent(cancel)
+                                    cancel.recycle()
+                                    if (looks.on("haptics")) {
+                                        performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                                    }
+                                    drawer.show(keyboard = true, searchOnly = true)
+                                    true
+                                }
                                 setOnTouchListener { v, e ->
                                     toPages.onTouch(v, e)
                                     false

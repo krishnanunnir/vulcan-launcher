@@ -131,7 +131,11 @@ fun persistHandOff(
 fun HandOffs.launch(activity: Activity, code: Int, intent: Intent, payload: String = "") =
     start(code, payload) { activity.startActivityForResult(intent, code) }
 
-/** Opens widget [id]'s own setup screen for its answer; AppWidgetHost starts it with startIntentSenderForResult. */
+/**
+ * Opens widget [id]'s own setup screen for its answer; AppWidgetHost starts it with startIntentSenderForResult. When
+ * that fails, falls back to launching [configure] directly only for the personal profile so a secondary/work [profile]
+ * widget never mislaunches the personal profile's configure activity (#40).
+ */
 @Suppress("DEPRECATION")
 fun HandOffs.launchWidgetSetup(
     activity: Activity,
@@ -140,17 +144,19 @@ fun HandOffs.launchWidgetSetup(
     code: Int,
     payload: String = "",
     configure: ComponentName? = null,
+    profile: android.os.UserHandle? = null,
 ) =
     start(code, payload) {
         try {
             host.startAppWidgetConfigureActivityForResult(activity, id, 0, code, balActivityOptions())
         } catch (e: Exception) {
-            if (configure == null) throw e
+            if (configure == null || (profile != null && profile != android.os.Process.myUserHandle())) throw e
             activity.startActivityForResult(
                 Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
                     .setComponent(configure)
                     .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id),
                 code,
+                balActivityOptions(),
             )
         }
     }

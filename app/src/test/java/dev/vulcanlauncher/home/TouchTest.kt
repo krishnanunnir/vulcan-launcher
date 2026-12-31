@@ -27,6 +27,7 @@ class TouchTest {
         var iconSwipeDown: Pair<Float, Float>? = null // an icon with a swipe-down action
         var scrolls: (Int) -> Boolean = { false }
         var pullsDrawer = true
+        var pullsDrawerAt: ((Float, Float) -> Boolean)? = null
         var pullFrom = PullFrom.NONE
         var pullToSearch = false
         var tabs = false
@@ -59,7 +60,7 @@ class TouchTest {
         override fun tapsHome(x: Float, y: Float) =
             items.none { near(it, x, y) } && !near(iconSwipe, x, y) && !near(iconSwipeDown, x, y)
 
-        override fun pullsDrawer() = pullsDrawer
+        override fun pullsDrawer(x: Float, y: Float) = pullsDrawerAt?.invoke(x, y) ?: pullsDrawer
 
         override fun pullFrom(x: Float, y: Float) = pullFrom
 
@@ -771,5 +772,34 @@ class TouchTest {
         home.shows = HomeShows.DRAWER_MOVING
         ev(ACTION_UP, 502f, 1502f)
         assertTrue(home.did.isEmpty())
+    }
+
+    @Test
+    fun swipeUpFromDockPullsDrawerEvenWhenHomeSwipeUpIsBoundElsewhere() {
+        // #344: swipe up starting on dock/indicator/arrow pulls drawer regardless of g_swipeUp,
+        // while a swipe starting on the page runs the home gesture and a dock icon's own swipe still wins.
+        home.pullsDrawer = false
+        home.pullsDrawerAt = { _, y -> y >= 1800f }
+
+        // Start on dock -> pulls drawer.
+        ev(ACTION_DOWN, 500f, 1900f)
+        ev(ACTION_MOVE, 500f, 1850f)
+        ev(ACTION_UP, 500f, 1800f)
+        assertEquals(listOf("pullEnd"), home.did)
+
+        // Start on workspace page -> home swipeUp gesture, not drawer pull.
+        home.did.clear()
+        ev(ACTION_DOWN, 500f, 900f)
+        ev(ACTION_MOVE, 500f, 800f)
+        ev(ACTION_UP, 500f, 700f)
+        assertEquals(listOf("swipeUp"), home.did)
+
+        // Start on a dock icon that has its own swipe action -> icon swipe wins over drawer pull.
+        home.did.clear()
+        home.iconSwipe = 500f to 1900f
+        ev(ACTION_DOWN, 500f, 1900f)
+        ev(ACTION_MOVE, 500f, 1850f)
+        ev(ACTION_UP, 500f, 1800f)
+        assertEquals(listOf("iconSwipe"), home.did)
     }
 }

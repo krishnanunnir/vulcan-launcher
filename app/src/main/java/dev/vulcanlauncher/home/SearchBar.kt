@@ -1,6 +1,10 @@
 package dev.vulcanlauncher.home
 
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.PixelFormat
+import android.graphics.drawable.Drawable
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -8,6 +12,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
+import dev.vulcanlauncher.icons.accessibleActions
 import dev.vulcanlauncher.model.ACTION_SYMBOLS
 import dev.vulcanlauncher.model.actionName
 import dev.vulcanlauncher.model.searchIconsOf
@@ -23,42 +28,41 @@ import dev.vulcanlauncher.ui.text
 import dev.vulcanlauncher.ui.well
 
 /**
- * A search bar colour under this alpha (half) shows more wallpaper than colour: its text is white, as home's labels.
+ * A search bar colour under this alpha (half + 1) shows more wallpaper than colour: its text is white, as home's
+ * labels. Strict `<` keeps the home bar, drawer bar and Settings preview on the same threshold (alpha 128 and below).
  */
-const val SEARCH_SEE_THROUGH = 128
+const val SEARCH_SEE_THROUGH = 129
+
+/** Inner height in dp of the home and Now search bar slot (used for both Vulcan's pill and replacement widgets). */
+const val SEARCH_BAR_HEIGHT_DP = 52
+
+/** Horizontal outer padding in dp around the home search bar slot. */
+const val SEARCH_BAR_PAD_H_DP = 16
 
 /**
  * Search bar on the home screen, an Appliance part: a raised housing pill with a machined rim, the glyph and label
  * printed on it, and the mic as a key sunk in a round well. Tap opens drawer search, the mic starts voice search.
  */
 fun MainActivity.searchBar(): View {
-    val height = 52 * dp
-    widgetFlow.searchBarWidgetView()?.let { hosted ->
-        return FrameLayout(this).apply {
-            val p = (16 * dp).toInt()
-            val v = (4 * dp).toInt()
-            setPadding(p, v, p, v)
-            clipToPadding = false
-            addView(hosted, FrameLayout.LayoutParams(-1, height.toInt()))
-        }
-    }
-    val pill =
-        searchPill(height).apply {
-            onHold { searchBarMenu() }
-        }
-    // Swipe up from the bar is home's (HomeTouch pulls the drawer up); a tap or hold stays the pill's.
+    val height = SEARCH_BAR_HEIGHT_DP * dp
+    val p = (SEARCH_BAR_PAD_H_DP * dp).toInt()
+    val content =
+        widgetFlow.searchBarWidgetView()?.also { hosted -> accessibleActions(hosted, menu = { searchBarMenu() }) }
+            ?: searchPill(height).apply {
+                onHold { searchBarMenu() }
+            }
+    // Swipe up from the bar is home's (HomeTouch pulls the drawer up); a tap or hold stays the bar's.
     return FrameLayout(this).apply {
-        val p = (16 * dp).toInt()
-        // Room under the pill for its shadow.
+        // Room under the bar for the pill's shadow; kept identical for replacement widgets so slot height stays steady.
         setPadding(p, p / 2, p, (10 * dp).toInt())
         clipToPadding = false
-        addView(pill, FrameLayout.LayoutParams(-1, height.toInt()))
+        addView(content, FrameLayout.LayoutParams(-1, height.toInt()))
     }
 }
 
 /** Ink that reads on a search bar of [color]: [behind]'s where the bar is mostly see-through, else dark on light. */
 fun searchInk(color: Int, behind: Int): Int =
-    if (color ushr 24 <= SEARCH_SEE_THROUGH) behind else if (isLight(color)) 0xFF2A2A28.toInt() else Color.WHITE
+    if (color ushr 24 < SEARCH_SEE_THROUGH) behind else if (isLight(color)) 0xFF2A2A28.toInt() else Color.WHITE
 
 private fun isLight(color: Int) =
     (color shr 16 and 0xFF) * 0.299 + (color shr 8 and 0xFF) * 0.587 + (color and 0xFF) * 0.114 > 150
@@ -75,6 +79,12 @@ fun MainActivity.searchPill(height: Float, palette: Palette = m3): LinearLayout 
     val light = isLight(color)
     val ink = if (system) palette.onSurface else searchInk(color, Color.WHITE)
     val ink2 = if (system) palette.onSurfaceVariant else ink and 0xFFFFFF or 0xB3000000.toInt()
+    val shadowed = translucent && (ink and 0xFFFFFF) == 0xFFFFFF
+    val shadowColor = 0x99000000.toInt()
+    fun icon(name: String, size: Float): Drawable {
+        val d = symbol(name, ink, size)
+        return if (shadowed) ShadowedDrawable(d, symbol(name, shadowColor, size), dp) else d
+    }
     val radius =
         when (looks.str("searchStyle")) {
             "rect" -> 0f
@@ -94,8 +104,15 @@ fun MainActivity.searchPill(height: Float, palette: Palette = m3): LinearLayout 
             background = pressable(null, radius, ink)
             isFocusable = true
             when (logo) {
-                "search" -> symbol("search", ink, 22f)
-                "vulcan" -> VulcanMark(ink, (26 * dp).toInt(), (18 * dp).toInt())
+                "search" -> icon("search", 22f)
+                "vulcan" ->
+                    VulcanMark(
+                        ink,
+                        (26 * dp).toInt(),
+                        (18 * dp).toInt(),
+                        if (shadowed) shadowColor else 0,
+                        if (shadowed) dp else 0f,
+                    )
                 else -> null
             }?.let { mark ->
                 addView(
@@ -107,6 +124,7 @@ fun MainActivity.searchPill(height: Float, palette: Palette = m3): LinearLayout 
                 text(getString(R.string.search), 15f, ink2).apply {
                     setSingleLine()
                     ellipsize = android.text.TextUtils.TruncateAt.END
+                    if (shadowed) setShadowLayer(2.5f * dp, 0f, dp, shadowColor)
                 },
                 LinearLayout.LayoutParams(0, -2, 1f),
             )
@@ -137,7 +155,7 @@ fun MainActivity.searchPill(height: Float, palette: Palette = m3): LinearLayout 
                     rounded(
                         color,
                         radius,
-                        if (alpha <= SEARCH_SEE_THROUGH) (ink and 0xFFFFFF) or 0x33000000 else 0,
+                        if (alpha < SEARCH_SEE_THROUGH) (ink and 0xFFFFFF) or 0x33000000 else 0,
                         dp,
                     )
                 elevation = 0f
@@ -156,7 +174,7 @@ fun MainActivity.searchPill(height: Float, palette: Palette = m3): LinearLayout 
                 }
             for ((i, b) in buttons.withIndex()) addView(
                 ImageView(context).apply {
-                    setImageDrawable(symbol(ACTION_SYMBOLS[b] ?: "bolt", ink, 20f))
+                    setImageDrawable(icon(ACTION_SYMBOLS[b] ?: "bolt", 20f))
                     contentDescription = actionName(b)
                     scaleType = ImageView.ScaleType.CENTER
                     isFocusable = true
@@ -174,11 +192,50 @@ fun MainActivity.searchPill(height: Float, palette: Palette = m3): LinearLayout 
         }
 }
 
+/** Draws a subtle offset shadow copy of [main] under it, for white ink over a see-through bar. */
+private class ShadowedDrawable(
+    private val main: Drawable,
+    private val shadow: Drawable,
+    private val dy: Float,
+) : Drawable() {
+    override fun draw(canvas: Canvas) {
+        main.setBounds(bounds)
+        shadow.setBounds(bounds)
+        canvas.save()
+        canvas.translate(0f, dy)
+        shadow.draw(canvas)
+        canvas.restore()
+        main.draw(canvas)
+    }
+
+    override fun getIntrinsicWidth() = main.intrinsicWidth
+
+    override fun getIntrinsicHeight() = main.intrinsicHeight
+
+    override fun setAlpha(alpha: Int) {
+        main.alpha = alpha
+        shadow.alpha = alpha
+    }
+
+    override fun setColorFilter(colorFilter: ColorFilter?) {
+        main.colorFilter = colorFilter
+        shadow.colorFilter = colorFilter
+    }
+
+    @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
 /**
  * Vulcan's mark for the search bar: the launcher icon's sun over its horizon (ic_launcher_foreground.xml), the sun in
  * the brand orange and the horizon in the bar's [ink], so it reads on a light bar too.
  */
-private class VulcanMark(ink: Int, private val w: Int, private val h: Int) : android.graphics.drawable.Drawable() {
+private class VulcanMark(
+    private val ink: Int,
+    private val w: Int,
+    private val h: Int,
+    private val shadow: Int = 0,
+    private val shadowDy: Float = 0f,
+) : android.graphics.drawable.Drawable() {
     private val sun = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = SIGNAL }
     private val horizon =
         android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -195,6 +252,12 @@ private class VulcanMark(ink: Int, private val w: Int, private val h: Int) : and
         val r = 23.92f * s
         canvas.drawArc(x + 54 * s - r, y + 58.44f * s - r, x + 54 * s + r, y + 58.44f * s + r, 180f, 180f, true, sun)
         horizon.strokeWidth = 5.06f * s
+        if (shadow != 0) {
+            horizon.color = shadow
+            val dy = y + 66.72f * s + shadowDy
+            canvas.drawLine(x + 31.92f * s, dy, x + 76.08f * s, dy, horizon)
+            horizon.color = ink
+        }
         canvas.drawLine(x + 31.92f * s, y + 66.72f * s, x + 76.08f * s, y + 66.72f * s, horizon)
     }
 
@@ -215,11 +278,8 @@ private class VulcanMark(ink: Int, private val w: Int, private val h: Int) : and
 internal fun MainActivity.searchBarMenu() {
     val searchId = widgetFlow.searchBarWidgetId
     val info = if (searchId > 0) awm.getAppWidgetInfo(searchId) else null
-    val hasWidget = info != null
-    val reconfigurable =
-        info?.configure != null &&
-            (android.os.Build.VERSION.SDK_INT < 28 ||
-                info.widgetFeatures and android.appwidget.AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0)
+    val hasWidget = searchId > 0
+    val reconfigurable = info.isReconfigurable()
     val items =
         buildList<Pair<String, () -> Unit>> {
             if (reconfigurable)
@@ -230,12 +290,19 @@ internal fun MainActivity.searchBarMenu() {
                                 toast(R.string.cant_open, info!!.loadLabel(packageManager))
                         },
                 )
-            add(getString(R.string.search_bar_replace) to { widgetFlow.pickWidget(target = WidgetTarget.SEARCH_BAR) })
+            add(
+                getString(R.string.search_bar_replace) to
+                    {
+                        if (locked) layoutLock.ask { widgetFlow.pickWidget(target = WidgetTarget.SEARCH_BAR) }
+                        else widgetFlow.pickWidget(target = WidgetTarget.SEARCH_BAR)
+                    },
+            )
             if (hasWidget)
                 add(
                     getString(R.string.search_bar_restore) to
                         {
-                            if (locked) layoutLock.ask() else widgetFlow.setSearchBarWidget(-1)
+                            if (locked) layoutLock.ask { widgetFlow.setSearchBarWidget(-1) }
+                            else widgetFlow.setSearchBarWidget(-1)
                         },
                 )
             add(getString(R.string.search_bar_home_menu) to { homeMenus.homeMenu() })

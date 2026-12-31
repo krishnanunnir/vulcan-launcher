@@ -154,6 +154,8 @@ class HomeChrome(private val a: MainActivity) {
     private var lastMove = 0L
     private var fadeSettle: Runnable? = null
     private var fadeAnim: ValueAnimator? = null
+    // Set by reset() during teardown so the matching build() reschedules Now prewarming while resumed (#127).
+    private var needsNowPrewarm = false
 
     fun initBar(hidden: Boolean) {
         barHidden = hidden
@@ -212,7 +214,12 @@ class HomeChrome(private val a: MainActivity) {
      * and an overlay own.
      */
     fun pagesMoved() {
-        if (!a.viewsReady || !a.looks.on("indicatorAutoHide")) return
+        if (!a.viewsReady) return
+        if (needsNowPrewarm) {
+            needsNowPrewarm = false
+            a.nowAhead.ensurePrepared()
+        }
+        if (!a.looks.on("indicatorAutoHide")) return
         fadeAnim?.cancel()
         fadeAnim = null
         if (a.indicator.fade != 1f) a.indicator.fade = 1f
@@ -260,20 +267,22 @@ class HomeChrome(private val a: MainActivity) {
         fadeSettle = null
         fadeAnim?.cancel()
         fadeAnim = null
+        if (a.viewsReady && a.looks.on("indicatorAutoHide")) a.indicator.fade = 0f
     }
 
     fun cancel() {
+        cancelFade()
         overviewChromeAnim?.cancel()
         overviewChromeAnim = null
     }
 
     fun reset() {
         cancel()
-        cancelFade()
         dockToggled = false
         nowProgress = 0f
         overviewChrome = 1f
         overviewChromeTarget = 1f
+        needsNowPrewarm = true
     }
 
     fun updateDockCover() {
@@ -290,7 +299,7 @@ class HomeChrome(private val a: MainActivity) {
             ) ?: return
         for (cell in a.pages) for (i in 0 until cell.childCount) {
             val child = cell.getChildAt(i)
-            if (child is WidgetFrame) continue
+            if (child is WidgetFrame || a.viewItems[child]?.let { it.isWidget || it.isWidgetSlot } == true) continue
             if (dockTop == Int.MAX_VALUE || (cell.isLaidOut && child.isLaidOut)) {
                 child.visibility =
                     if (isIconCoveredByDock(a.workspace.top + cell.top + child.top + child.height / 2, dockTop))

@@ -251,6 +251,7 @@ class Reorder(
             .translationZ(0f)
             .setDuration(150)
             .withEndAction {
+                if (!row.isAttachedToWindow) return@withEndAction
                 settling = false
                 rows.forEach {
                     it.animate().cancel()
@@ -466,6 +467,8 @@ class ReorderGrid(
 
     private var from = -1
     private var to = -1
+    private var pendingFrom = -1
+    private var pendingTo = -1
     private var activeChild = -1
     private var settling = false
     private var grabOffsetX = 0f
@@ -550,6 +553,8 @@ class ReorderGrid(
         clearOutlines()
         from = -1
         to = -1
+        pendingFrom = -1
+        pendingTo = -1
         activeChild = -1
         settling = false
         siblingTargets.clear()
@@ -696,6 +701,8 @@ class ReorderGrid(
         }
         from = -1
         to = -1
+        pendingFrom = -1
+        pendingTo = -1
         activeChild = -1
         settling = false
         super.onDetachedFromWindow()
@@ -838,6 +845,8 @@ class ReorderGrid(
         val t = if (up) to else f
         from = -1
         to = -1
+        pendingFrom = f
+        pendingTo = t
         stopAutoScroll()
         setDropHighlight(-1)
         settling = true
@@ -869,7 +878,11 @@ class ReorderGrid(
             .setDuration(160)
             .setInterpolator(EASE)
             .withEndAction {
-                if (!isAttachedToWindow) return@withEndAction
+                if (!isAttachedToWindow || pendingFrom < 0) return@withEndAction
+                val pf = pendingFrom
+                val pt = pendingTo
+                pendingFrom = -1
+                pendingTo = -1
                 settling = false
                 activeChild = -1
                 siblingTargets.clear()
@@ -889,9 +902,40 @@ class ReorderGrid(
                     liftedRestoreBg = null
                     lifted = null
                 }
-                if (t != f) commitMove(f, t) else invalidate()
+                if (pt != pf) commitMove(pf, pt) else invalidate()
             }
             .start()
+    }
+
+    /** Commits a still-settling drop right away so a Save tap never reads the pre-drop order. */
+    fun finishPendingMove() {
+        if (!settling || pendingFrom < 0 || pendingTo < 0 || pendingFrom == pendingTo) return
+        val f = pendingFrom
+        val t = pendingTo
+        pendingFrom = -1
+        pendingTo = -1
+        settling = false
+        activeChild = -1
+        siblingTargets.clear()
+        val dragged = getChildAt(f)
+        dragged?.animate()?.cancel()
+        for (i in 0 until childCount) {
+            getChildAt(i).apply {
+                animate().cancel()
+                translationX = 0f
+                translationY = 0f
+                scaleX = 1f
+                scaleY = 1f
+                translationZ = 0f
+                alpha = 1f
+            }
+        }
+        if (lifted != null && lifted === dragged) {
+            dragged.background = liftedRestoreBg
+            liftedRestoreBg = null
+            lifted = null
+        }
+        commitMove(f, t)
     }
 
     private fun commitMove(f: Int, t: Int) {

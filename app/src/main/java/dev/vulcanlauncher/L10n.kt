@@ -472,7 +472,8 @@ private class L10nResources(private val base: Resources, private val pack: L10nP
 
     override fun getInteger(id: Int): Int = base.getInteger(id)
 
-    override fun getFloat(id: Int): Float = if (Build.VERSION.SDK_INT >= 29) base.getFloat(id) else super.getFloat(id)
+    override fun getFloat(id: Int): Float =
+        if (Build.VERSION.SDK_INT >= 29) base.getFloat(id) else TypedValue().also { base.getValue(id, it, true) }.float
 
     override fun getFont(id: Int): Typeface = base.getFont(id)
 

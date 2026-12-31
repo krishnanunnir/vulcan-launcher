@@ -77,6 +77,10 @@ class TouchArbiter(
         if (owner == null) childOwns = true
     }
 
+    fun clearChildClaim() {
+        childOwns = false
+    }
+
     /**
      * [f] runs once when this touch ends, with true for an UP: whoever owns it, and whether or not the end reached the
      * view that asked. For a long-press or hold timer, whose view may never see the UP (#60, #105).
@@ -203,8 +207,8 @@ interface HomeTouchEnv {
     /** On the pages, the dock or the strips under them, and not on an item: where a tap counts toward a double tap. */
     fun tapsHome(x: Float, y: Float): Boolean
 
-    /** Swipe up pulls the drawer with the finger. */
-    fun pullsDrawer(): Boolean
+    /** Swipe up starting at ([x], [y]) pulls the drawer with the finger. */
+    fun pullsDrawer(x: Float, y: Float): Boolean
 
     fun pullFrom(x: Float, y: Float): PullFrom
 
@@ -456,7 +460,8 @@ class HomeTouch(
 
     private var pulling = false
     private var pullDone = false
-    private val drawerPull = Claimant("drawer pull", { shows == HomeShows.HOME && env.pullsDrawer() }, ::pullUp)
+    private val drawerPull =
+        Claimant("drawer pull", { shows == HomeShows.HOME && env.pullsDrawer(it.x, it.y) }, ::pullUp)
 
     private fun pullUp(t: Touch): Boolean {
         val up = downY - t.y

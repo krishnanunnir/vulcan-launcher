@@ -120,35 +120,35 @@ class Spaces(private val um: UserManager, private val launcherApps: LauncherApps
     // ponytail: kept in memory only, so after a restart the first press of the work switch learns it again.
     private val refused = HashSet<UserHandle>()
 
+    private fun classify(u: UserHandle, samsung: Boolean): Profile {
+        val typedApi = Build.VERSION.SDK_INT >= 35
+        val type =
+            if (Build.VERSION.SDK_INT >= 35)
+                runCatching { launcherApps.getLauncherUserInfo(u)?.userType }
+                    .onFailure { android.util.Log.w("Vulcan", "profile type", it) }
+                    .getOrNull()
+            else null
+        if (type == null && u in refused) return Profile.CLONE
+        val kind = profileOf(u == Process.myUserHandle(), type, u.hashCode(), typedApi = typedApi)
+        // Samsung One UI 8 exposes Secure Folder as USER_TYPE_PROFILE_PRIVATE with zero apps to third-party
+        // launchers; treat an unlocked empty Samsung private profile as CLONE so no dead Private tab appears.
+        return if (
+            kind == Profile.PRIVATE &&
+                samsung &&
+                !um.isQuietModeEnabled(u) &&
+                runCatching { launcherApps.getActivityList(null, u).isEmpty() }.getOrDefault(false)
+        )
+            Profile.CLONE
+        else kind
+    }
+
     /** Reads every profile's kind and state; [AppRepo.loadApps] calls it, so both are as of the app list on screen. */
     fun load(profiles: List<UserHandle>) {
         val samsung = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
-        val typedApi = Build.VERSION.SDK_INT >= 35
         // Drop stale entries when a profile is removed so recreated work profiles are never stuck as CLONE.
         refused.retainAll(profiles.toSet())
         // hashCode is the user id: UserHandle has no public getter for it.
-        kinds = profiles.associateWith { u ->
-            val type =
-                if (typedApi)
-                    runCatching { launcherApps.getLauncherUserInfo(u)?.userType }
-                        .onFailure { android.util.Log.w("Vulcan", "profile type", it) }
-                        .getOrNull()
-                else null
-            if (type == null && u in refused) Profile.CLONE
-            else {
-                val kind = profileOf(u == Process.myUserHandle(), type, u.hashCode(), typedApi = typedApi)
-                // Samsung One UI 8 exposes Secure Folder as USER_TYPE_PROFILE_PRIVATE with zero apps to third-party
-                // launchers; treat an unlocked empty Samsung private profile as CLONE so no dead Private tab appears.
-                if (
-                    kind == Profile.PRIVATE &&
-                        samsung &&
-                        !um.isQuietModeEnabled(u) &&
-                        runCatching { launcherApps.getActivityList(null, u).isEmpty() }.getOrDefault(false)
-                )
-                    Profile.CLONE
-                else kind
-            }
-        }
+        kinds = profiles.associateWith { u -> classify(u, samsung) }
         states = profiles.associateWith(::stateNow)
         privateEntryHidden =
             Build.VERSION.SDK_INT >= 36 &&
@@ -167,7 +167,7 @@ class Spaces(private val um: UserManager, private val launcherApps: LauncherApps
     /** Asked of Android now, for a profile [load] may not have seen. */
     fun stateNow(u: UserHandle) = spaceState(um.isQuietModeEnabled(u), um.isUserUnlocked(u))
 
-    fun kind(u: UserHandle) = kinds[u] ?: Profile.PERSONAL
+    fun kind(u: UserHandle): Profile = kinds[u] ?: classify(u, Build.MANUFACTURER.equals("samsung", ignoreCase = true))
 
     fun state(u: UserHandle) = states[u] ?: SpaceState.ON
 

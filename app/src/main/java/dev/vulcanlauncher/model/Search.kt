@@ -64,11 +64,15 @@ fun searchForm(s: String): String {
         val cp = Character.codePointAt(norm, i)
         val n = Character.charCount(cp)
         val type = Character.getType(cp)
-        if (type != Character.NON_SPACING_MARK.toInt()) {
+        val mark = type == Character.NON_SPACING_MARK.toInt() || type == Character.COMBINING_SPACING_MARK.toInt()
+        val strip =
+            mark && (cp in 0x0300..0x036F || cp in 0x1AB0..0x1AFF || cp in 0x1DC0..0x1DFF || cp in 0xFE20..0xFE2F)
+        if (!strip) {
             when {
                 Character.isLetterOrDigit(cp) ||
                     type == Character.LETTER_NUMBER.toInt() ||
-                    type == Character.OTHER_NUMBER.toInt() -> sb.appendCodePoint(cp)
+                    type == Character.OTHER_NUMBER.toInt() ||
+                    mark -> sb.appendCodePoint(cp)
                 cp == ' '.code ||
                     cp in '\t'.code..'\r'.code ||
                     type == Character.SPACE_SEPARATOR.toInt() ||

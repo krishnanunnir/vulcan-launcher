@@ -94,7 +94,7 @@ private fun SettingsActivity.folderTintColor(
 private fun SettingsActivity.folderIconPreviewDrawable(
     preview: String,
     bg: String,
-    clip: Boolean,
+    clip: String,
     firstBig: Boolean,
     iconColorKey: String,
     colorKey: String,
@@ -401,7 +401,7 @@ fun SettingsActivity.folderIconRow(): View {
 
     val curPrev = looks[prevChoice]
     val curBg = looks[bgChoice]
-    val curClip = looks.on("folderClip")
+    val curClip = looks[clipChoice]
     val curBig = looks.on("folderFirstBig")
     val curIconColor = looks[iconColorChoice]
     val curColor = looks.str("folderColor")
@@ -415,9 +415,12 @@ fun SettingsActivity.folderIconRow(): View {
                 append(choiceLabel(prevChoice, curPrev))
                 append(" · ")
                 append(bgText)
-                if (curClip && curBg != "none" && curBg != "platform") {
+                if (curClip != "off" && curBg != "none" && curBg != "platform") {
                     append(" · ")
-                    append(getString(R.string.folder_clipped_short))
+                    append(
+                        if (curClip == "overhang") getString(R.string.folderClip_overhang)
+                        else getString(R.string.folder_clipped_short),
+                    )
                 }
                 if (curIconColor != "window" && curBg != "none") {
                     val idx = iconColorChoice.values.indexOf(curIconColor)
@@ -559,14 +562,19 @@ fun SettingsActivity.folderIconRow(): View {
                                     updatePreview()
                                     rebuild()
                                 },
-                                sheetToggle(
+                                wrappingChipsRow(
                                     getString(clipChoice.title),
-                                    clipSummary,
-                                    checked = clip && clipApplies,
+                                    clipChoice.values.indices.map { i -> choiceName(clipChoice, i) },
+                                    clipChoice.values.indexOf(clip).coerceAtLeast(0),
                                     enabled = clipApplies,
-                                ) { checked ->
-                                    clip = checked
+                                    footer =
+                                        text(clipSummary, 12f, m3.onSurfaceVariant).apply {
+                                            setPadding(0, (4 * dp).roundToInt(), 0, 0)
+                                        },
+                                ) { idx ->
+                                    clip = clipChoice.values[idx]
                                     updatePreview()
+                                    rebuild()
                                 },
                             ),
                         ),
@@ -586,7 +594,7 @@ fun SettingsActivity.folderIconRow(): View {
         ) {
             applyChoice(prevChoice, preview)
             applyChoice(bgChoice, bg)
-            applyChoice(clipChoice, if (clip) "on" else "off")
+            applyChoice(clipChoice, clip)
             applyChoice(bigChoice, if (firstBig) "on" else "off")
             applyChoice(iconColorChoice, iconColor)
             changed()
@@ -1014,8 +1022,8 @@ fun SettingsActivity.folderGridRow(): View {
             val cols = colsVal.toIntOrNull() ?: 3
             val totalRows = ceil(9.0 / cols).toInt()
             val maxVis = rowsVal.toIntOrNull() ?: totalRows
-            val visRows = minOf(totalRows, maxVis).coerceIn(1, 4)
-            val scrolls = rowsVal != "auto" && totalRows > maxVis
+            val visRows = minOf(totalRows, maxVis).coerceIn(1, 5)
+            val scrolls = (rowsVal != "auto" && totalRows > maxVis) || totalRows > visRows
 
             previewImg.setImageDrawable(
                 canvasDrawable(220f, previewH / dp) { canvas, w, h ->

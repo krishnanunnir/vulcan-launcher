@@ -107,6 +107,11 @@ class SearchTest {
         assertEquals(1, matchScore("Spotify", "spotfy"))
         assertEquals(5, matchScore("Wi-Fi", "wifi"))
         assertEquals(5, matchScore("Café", "cafe"))
+        // Combining marks outside Latin diacritic blocks (Indic matras, Thai vowels/tones) are kept.
+        assertEquals("क\u093E", searchForm("का"))
+        assertEquals("क\u093F", searchForm("कि"))
+        assertTrue(searchForm("का") != searchForm("कि"))
+        assertEquals("ก\u0E48", searchForm("ก่"))
         assertEquals(0, matchScore("Camera", "xyzw"))
         assertEquals(0, matchScore("Camera", "cmr")) // too short to guess at
         assertEquals(5, matchScore("Google Maps", "google m")) // multi-word prefix
@@ -390,6 +395,14 @@ class SearchTest {
         } finally {
             java.util.Locale.setDefault(prev)
         }
+    }
+
+    @Test
+    fun bookmarkHtmlDecodesAmpLast() {
+        val html = """<DT><A HREF="https://example.com/?q=&amp;lt;">&amp;lt;b&amp;gt; &amp;amp;</A>"""
+        val b = parseChromeBookmarksHtml(html, now = 1L).single()
+        assertEquals("&lt;b&gt; &amp;", b.title)
+        assertEquals("https://example.com/?q=&lt;", b.url)
     }
 
     @Test

@@ -410,11 +410,23 @@ internal fun underlineTab(color: Int, thickness: Int): android.graphics.drawable
 private const val APP_VIEW = "app"
 /** Tag on a drawer view that shows a pinned shortcut or link (#243), recycled independently of [APP_VIEW]. */
 private const val SHORTCUT_VIEW = "drawerShortcut"
+/** Tag on a drawer view that shows a folder, recycled independently of app and shortcut cells. */
+private const val FOLDER_VIEW = "drawerFolder"
 
 private val shortcutFaceLoader =
     java.util.concurrent.Executors.newSingleThreadExecutor { r ->
         Thread(r, "vulcan-drawer-shortcuts").apply { isDaemon = true }
     }
+
+/** True when profile [serial] resolves to a hidden/locked Private Space or is an unknown non-zero profile serial. */
+internal fun MainActivity.isProfileSerialHidden(serial: Long): Boolean {
+    val user = repo.userOfOrNull(serial)
+    return if (user == null) serial != 0L else repo.isProfileHidden(user)
+}
+
+/** True when [item] is a pinned shortcut belonging to a hidden/locked Private Space or an unknown profile. */
+internal fun MainActivity.isDrawerShortcutHidden(item: Item): Boolean =
+    item.isShortcut && isProfileSerialHidden(item.user)
 
 /** Material "emphasized" easing: quick start, long soft landing. */
 val EASE = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
@@ -632,6 +644,14 @@ class Drawer(private val a: MainActivity) {
     private val bottomBar = if (searchPlace == "style") glass || housing else searchPlace == "bottom"
     /** As Nova's "None": no search bar, except while searching (pull to search, show keyboard). */
     private val barOff = searchPlace == "off"
+    internal val searchBarOff
+        get() = barOff
+
+    /** Opened for search alone (#345): hides apps, tabs and frequent row until text is typed. */
+    private var alone = false
+
+    private fun blankAlone() = alone && search.text.isBlank() && !pinned()
+
     /**
      * One-handed bottom controls (`controls` or `on`): tabs and frequent row sit below the app list, near the thumb.
      * [stackFromBottom] (`on` only) also fills the app list from the bottom up (#180). Neither applies to paged style.
@@ -860,7 +880,7 @@ class Drawer(private val a: MainActivity) {
                 index.invalidate()
                 updateBarChrome()
                 updateHistoryStrip()
-                if (!f && barOff && text.isBlank() && !pinned()) searchBar.visibility = View.GONE
+                if (!f && barOff && !alone && text.isBlank() && !pinned()) searchBar.visibility = View.GONE
             }
         }
 
@@ -1222,7 +1242,8 @@ class Drawer(private val a: MainActivity) {
     private val motion = DrawerMotion(a, this)
 
     /** A search is under way: a query is typed, a filter scope is set, or the hidden bar is showing for one. */
-    private fun searching() = search.text.isNotBlank() || pinned() || barOff && searchBar.visibility == View.VISIBLE
+    private fun searching() =
+        search.text.isNotBlank() || pinned() || alone || barOff && searchBar.visibility == View.VISIBLE
 
     /**
      * The list area: the grid, or the paged style's pager. The one place the cells are measured, before either measures
@@ -1247,9 +1268,15 @@ class Drawer(private val a: MainActivity) {
                     // shrink the rows and the icons below their configured size (#335). Added back before the split;
                     // what doesn't fit scrolls. PAGES keeps its explicit pager height, so it passes none.
                     val chrome =
-                        if (style != DrawerStyle.PAGES && frequentRow.visibility == View.VISIBLE)
-                            frequentRow.measuredHeight
-                        else 0
+                        if (style != DrawerStyle.PAGES) {
+                            var height = 0
+                            if (frequentRow.visibility == View.VISIBLE) height += frequentRow.measuredHeight
+                            if (searchPanel.clipboardBar.visibility == View.VISIBLE)
+                                height += searchPanel.clipboardBar.measuredHeight
+                            if (searchPanel.historyBar.visibility == View.VISIBLE)
+                                height += searchPanel.historyBar.measuredHeight
+                            height
+                        } else 0
                     val changed =
                         cells.measure(MeasureSpec.getSize(widthSpec), gridSide, area, keyboard, searching(), chrome)
                     if (cells.columnWidth != column) {
@@ -1299,7 +1326,7 @@ class Drawer(private val a: MainActivity) {
                         // landing rebuilds the
                         // chips and frequent row, and the new views aren't laid out yet, so a tap on them would hit
                         // nothing.
-                        (grid.parent as? View)?.takeIf { ev.y >= it.top && ev.y < it.bottom }?.let { tabAnim?.end() }
+                        (grid.parent as? View)?.takeIf { ev.y >= it.top && ev.y < it.bottom }?.let { endTabSwipe() }
                     }
                     return super.dispatchTouchEvent(ev)
                 }
@@ -1481,6 +1508,7 @@ class Drawer(private val a: MainActivity) {
     internal fun pullFrom(root: HomeRoot, x: Float, y: Float) =
         when {
             root.hits(searchBar, x, y) || root.hits(frequentRow, x, y) -> PullFrom.BAR
+            blankAlone() && root.hits(content, x, y) -> PullFrom.BAR
             searchPanel.richScroll.isShown &&
                 root.hits(searchPanel.richScroll, x, y) &&
                 !searchPanel.richScroll.canScrollVertically(-1) -> PullFrom.LIST
@@ -1498,7 +1526,7 @@ class Drawer(private val a: MainActivity) {
      */
     internal fun prepareTouch(root: HomeRoot, x: Float, y: Float) {
         if (!visible || !root.hits(content, x, y)) return
-        tabAnim?.end()
+        endTabSwipe()
         if (style == DrawerStyle.PAGES && (pager.translationX != 0f || pager.alpha != 1f)) {
             pager.animate().cancel()
             pager.translationX = 0f
@@ -1838,9 +1866,14 @@ class Drawer(private val a: MainActivity) {
 
     fun pull(up: Float, vy: Float, end: Boolean) = motion.pull(up, vy, end)
 
-    fun show(keyboard: Boolean) {
+    fun show(keyboard: Boolean, searchOnly: Boolean = false) {
         prepare()
-        keyboardOnOpen = keyboard
+        alone = searchOnly
+        if (alone) {
+            if (barOff) searchBar.visibility = View.VISIBLE
+            refresh()
+        }
+        keyboardOnOpen = keyboard || searchOnly
         motion.settle(open = true)
     }
 
@@ -1897,6 +1930,7 @@ class Drawer(private val a: MainActivity) {
                 putString("scope", explicitScope.key)
                 putString("engine", explicitEngine?.id.orEmpty())
                 putInt("scroll", at)
+                putBoolean("alone", alone)
             },
         )
     }
@@ -1911,17 +1945,20 @@ class Drawer(private val a: MainActivity) {
         explicitEngine =
             if (engineId.isNotEmpty()) a.store.searchConfig().allEngines().firstOrNull { it.id == engineId } else null
         val at = state.getInt("scroll", -1)
+        alone = state.getBoolean("alone", false)
         // Applied once the apps are in: a refresh before that leaves the list empty.
         if (style == DrawerStyle.PAGES) pendingPage = at.takeIf { it >= 0 }
         else if (text.isEmpty() && !pinned()) restoreScroll = at
-        if (text.isNotEmpty() || pinned()) {
+        if (text.isNotEmpty() || pinned() || alone) {
             if (barOff) searchBar.visibility = View.VISIBLE
-            clearing = true
-            try {
-                search.setText(text)
-                search.setSelection(search.text.length)
-            } finally {
-                clearing = false
+            if (text.isNotEmpty() || pinned()) {
+                clearing = true
+                try {
+                    search.setText(text)
+                    search.setSelection(search.text.length)
+                } finally {
+                    clearing = false
+                }
             }
         }
         refresh()
@@ -1938,19 +1975,24 @@ class Drawer(private val a: MainActivity) {
     internal fun closed(release: Boolean = true) {
         prefetchGen++
         flinging = false
-        // Nothing shows them, and each face holds its folder's preview icons: let them go with the drawer.
-        folderFaces.clear()
-        shortcutFaces.clear()
         found?.forget()
         lastAsyncHits = emptyList()
         lastAsyncPeople = emptyList()
         letterBubble.visibility = View.GONE
         showHidden = false
+        alone = false
         unpin()
         allAppsFor = null
         lastParsed = null
         lastAnswers = emptyList()
         searchPanel.clear()
+        // Clear any stale IME inset/padding if the drawer closed while the keyboard was dismissing on app launch
+        // (#363).
+        keyboard = 0
+        if (root.paddingBottom != restBottom) {
+            root.setPadding(root.paddingLeft, root.paddingTop, root.paddingRight, restBottom)
+        }
+        finishTabSwap()
         updateSearchSplit(searching = false, hasApps = true, hasRich = false, expandedApps = false)
         // Here, once it's gone, not as the close starts: that rebuilt the list on the close's first frame, and the
         // results swapped to the tab's apps while the sheet faded. Clearing silently avoids a full refresh while GONE.
@@ -2027,6 +2069,7 @@ class Drawer(private val a: MainActivity) {
             folderFaces.clear()
             shortcutFaces.clear()
             bound.clear()
+            folderBound.clear()
             shown = null
         }
         return released
@@ -2035,6 +2078,7 @@ class Drawer(private val a: MainActivity) {
     /** [animate] false for a drag leaving the drawer: it must be out of the way at once. */
     fun hide(animate: Boolean = true) {
         if (!visible) return
+        found?.cancel()
         a.homeMenus.closeMenu()
         pager.animate().cancel()
         pager.translationX = 0f
@@ -2194,7 +2238,10 @@ class Drawer(private val a: MainActivity) {
         /** The drawer's own shortcuts (#243), each with its name, as the tab the drawer opens on shows them. */
         val shortcuts: List<Pair<Item, String>> by
             lazy(LazyThreadSafetyMode.NONE) {
-                a.store.drawerShortcuts().map { it to a.drawerShortcutLabel(it) }
+                a.store
+                    .drawerShortcuts()
+                    .filterNot { a.isDrawerShortcutHidden(it) }
+                    .map { it to a.drawerShortcutLabel(it) }
             }
 
         /**
@@ -2389,7 +2436,7 @@ class Drawer(private val a: MainActivity) {
         }
 
     private fun updateBarChrome(parsed: ParsedQuery? = lastParsed) {
-        val hasText = search.text.isNotEmpty()
+        val hasText = search.text.isNotBlank()
         val hasScope = pinned() || parsed?.aliasUsed != null
         val live = search.hasFocus()
         val chipName =
@@ -2448,12 +2495,17 @@ class Drawer(private val a: MainActivity) {
 
     private fun updateHistoryStrip() {
         updateClipboardStrip()
-        if (search.text.isNotEmpty() || pinned() || !search.hasFocus()) {
+        if (blankAlone() || search.text.isNotBlank() || pinned() || !search.hasFocus()) {
             searchPanel.historyBar.visibility = View.GONE
             return
         }
         val config = a.store.searchConfig()
-        val history = a.store.searchHistory()
+        val history =
+            a.store.searchHistory().filterNot { entry ->
+                entry.kind == "shortcut" &&
+                    entry.value.startsWith("shortcut:") &&
+                    entry.value.substringAfterLast('/').toLongOrNull()?.let(a::isProfileSerialHidden) == true
+            }
         searchPanel.renderHistoryBar(
             config = config,
             entries = history,
@@ -2479,9 +2531,10 @@ class Drawer(private val a: MainActivity) {
     private fun updateClipboardStrip() {
         if (
             !visible ||
+                blankAlone() ||
                 !a.store.searchConfig().clipboardSuggest ||
                 !a.looks.on("quickAnswers") ||
-                search.text.isNotEmpty() ||
+                search.text.isNotBlank() ||
                 pinned()
         ) {
             searchPanel.clipboardBar.visibility = View.GONE
@@ -2631,6 +2684,7 @@ class Drawer(private val a: MainActivity) {
                     content.layoutParams = contentLp
                 }
                 searchPanel.richScroll.visibility = View.GONE
+                searchPanel.clearSelection()
             }
             !hasApps -> {
                 content.visibility = View.GONE
@@ -2649,6 +2703,7 @@ class Drawer(private val a: MainActivity) {
                     content.layoutParams = contentLp
                 }
                 searchPanel.richScroll.visibility = View.GONE
+                searchPanel.clearSelection()
             }
             else -> {
                 val rowH =
@@ -2692,16 +2747,21 @@ class Drawer(private val a: MainActivity) {
         scrollDir = if (stackFromBottom) -1 else 1
         val base = baseInputs()
         val rawQ = search.text.toString()
-        shown = base + listOf(tab, rawQ, explicitScope, explicitEngine?.id)
+        shown = base + listOf(tab, rawQ, explicitScope, explicitEngine?.id, alone)
         val q = rawQ.trim()
         val lists =
             if (base == cachedBaseInputs && cachedLists != null) cachedLists!!
-            else
+            else {
+                if (a.repo.spaces.privateLocked) {
+                    shortcutFaces.clear()
+                    found?.forget()
+                }
                 Lists(a.repo.spaces.hidden, a.launches()).also {
                     cachedBaseInputs = base
                     cachedLists = it
                     lastFrequentKeys = null
                 }
+            }
         val groups = lists.groups
         homeTab = lists.homeTab
         defaultTab = lists.defaultTab
@@ -2721,10 +2781,17 @@ class Drawer(private val a: MainActivity) {
                     groups.none { it.name == tab && it.type == GroupType.TAB }
         )
             tab = defaultTab
-        val activeSearch = q.isNotEmpty() || pinned()
+        val isBlankAlone = alone && q.isEmpty() && !pinned()
+        val activeSearch = q.isNotEmpty() || pinned() || isBlankAlone
         var expandedApps = false
         entries =
-            if (activeSearch) {
+            if (isBlankAlone) {
+                lastParsed = null
+                lastAnswers = emptyList()
+                found?.cancel()
+                searchPanel.clear()
+                emptyList()
+            } else if (activeSearch) {
                 val s = searcher()
                 val config = lists.searchConfig
                 val parsed =
@@ -2867,8 +2934,8 @@ class Drawer(private val a: MainActivity) {
                 val alive = a.lifetime.token()
                 if (parsed.engine == null) {
                     s.laterRich(parsed, lists.shownInSearch, iconStyle.sizePx) { shortcuts, contacts, events ->
-                        if (!alive() || (shortcuts.isEmpty() && contacts.isEmpty() && events.isEmpty()))
-                            return@laterRich
+                        if (!alive() || !visible || closing) return@laterRich
+                        if (shortcuts.isEmpty() && contacts.isEmpty() && events.isEmpty()) return@laterRich
                         val merged =
                             engineRows +
                                 commandRows +
@@ -2879,7 +2946,7 @@ class Drawer(private val a: MainActivity) {
                                 placesRows +
                                 settingRows +
                                 vulcanRows
-                        searchPanel.renderRich(answers, contacts, merged)
+                        searchPanel.renderRich(answers, contacts, merged, resetScroll = false)
                         val nowHasRich = searchPanel.hasRichContent
                         empty.visibility = if (apps.isEmpty() && !nowHasRich) View.VISIBLE else View.GONE
                         updateSearchSplit(
@@ -2945,7 +3012,8 @@ class Drawer(private val a: MainActivity) {
         if (recentEmpty) empty.text = a.getString(R.string.recent_empty)
         val awaitingEngineQuery = lastParsed?.engine != null && lastParsed?.query.isNullOrEmpty()
         empty.visibility =
-            if (recentEmpty || activeSearch && !awaitingEngineQuery && entries.isEmpty() && !hasRich) View.VISIBLE
+            if (recentEmpty || activeSearch && !isBlankAlone && !awaitingEngineQuery && entries.isEmpty() && !hasRich)
+                View.VISIBLE
             else View.GONE
         // All visible tabs in bar order, including All apps, Work, Recent, Private, and custom tabs (#261, #166, #149).
         buildTabs(groups, lists.tabOrder(tab), !activeSearch)
@@ -3000,6 +3068,9 @@ class Drawer(private val a: MainActivity) {
      * they read moved ([baseInputs], with the model's version), so they aren't dropped here.
      */
     fun invalidate() {
+        // Icons or looks changed: cached folder/shortcut faces may show the old ones.
+        folderFaces.clear()
+        shortcutFaces.clear()
         if (visible) refresh()
         else {
             shown = null
@@ -3015,24 +3086,44 @@ class Drawer(private val a: MainActivity) {
         if (visible) drawBadges()
     }
 
-    private fun drawBadges() {
+    /** Walks every [IconView] currently shown in the drawer's live cells (pages, list, peek, frequent, private). */
+    private fun walkIcons(action: (IconView) -> Unit) {
         fun walk(v: View) {
-            if (v is IconView) a.badges.show(v.image, if (showBadges) v.badgeKey else "")
-            else if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+            if (v is IconView) action(v) else if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
         }
         // As showEntries: pages, or the list. Not isShown, which is false as the drawer opens, before its root shows.
-        if (style == DrawerStyle.PAGES && pager.visibility == View.VISIBLE) walk(pager) else grid.invalidateViews()
+        if (style == DrawerStyle.PAGES && pager.visibility == View.VISIBLE) walk(pager) else walk(grid)
+        if (peekTab != null && peek.adapter != null) walk(peek)
         walk(frequentRow)
         walk(privateSection)
+    }
+
+    private fun drawBadges() {
+        // Update the cells already on screen in place: GridView.invalidateViews() rebinds every visible cell and
+        // cancels their reveal animations on every badge notification.
+        walkIcons { v -> a.badges.show(v.image, if (showBadges) v.badgeKey else "") }
     }
 
     /** The tab keys in chip order, as [buildTabs] last laid them out; empty while the chips are hidden. */
     private var tabKeys = listOf<String>()
 
     private var tabAnim: android.animation.ValueAnimator? = null
+    private var tabSwapGen = 0
+    private var pendingTabSwap = false
+
+    private fun finishTabSwap() {
+        tabSwapGen++
+        if (!pendingTabSwap) return
+        pendingTabSwap = false
+        grid.translationX = 0f
+        peek.visibility = View.GONE
+        peekTab = null
+        index.alpha = 1f
+    }
 
     internal fun endTabSwipe() {
         tabAnim?.end()
+        finishTabSwap()
     }
 
     /**
@@ -3041,7 +3132,7 @@ class Drawer(private val a: MainActivity) {
      */
     private fun dragTabs(dx: Float) {
         if (isolated) return
-        tabAnim?.end()
+        endTabSwipe()
         val w = grid.width.toFloat()
         val offset = dx.coerceIn(-w, w)
         val rtl = root.layoutDirection == View.LAYOUT_DIRECTION_RTL
@@ -3103,6 +3194,14 @@ class Drawer(private val a: MainActivity) {
                             if (landed != null && visible) {
                                 refresh()
                                 grid.setSelection(if (stackFromBottom) adapter.count - 1 else 0)
+                                // Keep peek onscreen until grid lays out the new tab's cells so grid doesn't flash the
+                                // old tab for one frame (#351).
+                                val gen = ++tabSwapGen
+                                pendingTabSwap = true
+                                a.afterLayout(grid) {
+                                    if (tabSwapGen == gen && pendingTabSwap) finishTabSwap()
+                                }
+                                return
                             }
                             grid.translationX = 0f
                             peek.visibility = View.GONE
@@ -3182,7 +3281,7 @@ class Drawer(private val a: MainActivity) {
                         else pill
                     // A swipe still settling would otherwise land after this and take its tab back.
                     setOnClickListener {
-                        tabAnim?.end()
+                        endTabSwipe()
                         if (key != tab && style == DrawerStyle.PAGES) pendingPage = 0
                         tab = key
                         refresh()
@@ -3309,12 +3408,23 @@ class Drawer(private val a: MainActivity) {
 
     /** Puts [entries] on show. The paged style has pages for its apps and a scrolling list for a query's results. */
     private fun showEntries() {
+        val emptyAlone = blankAlone()
+        content.setOnClickListener(if (emptyAlone) View.OnClickListener { hide() } else null)
+        content.isClickable = emptyAlone
+        if (emptyAlone) {
+            grid.visibility = View.GONE
+            if (style == DrawerStyle.PAGES) pager.visibility = View.GONE
+            pageIndicator?.suppressed = true
+            return
+        }
         val list = style != DrawerStyle.PAGES || search.text.isNotBlank() || pinned()
         if (style == DrawerStyle.PAGES) {
             // Each search starts at its first result, not where the last one was left.
             if (list && grid.visibility != View.VISIBLE) forgetScroll = true
             grid.visibility = if (list) View.VISIBLE else View.GONE
             pager.visibility = if (list) View.GONE else View.VISIBLE
+        } else {
+            grid.visibility = View.VISIBLE
         }
         pageIndicator?.suppressed = list
         if (list) {
@@ -3376,6 +3486,11 @@ class Drawer(private val a: MainActivity) {
     /** [recycled]: a view GridView no longer shows; an app's view is rebound instead of built again. */
     /** The app each recycled cell shows now, so a late icon lands only where it still belongs (read off-thread). */
     private val bound = java.util.Collections.synchronizedMap(java.util.WeakHashMap<IconView, App>())
+    /**
+     * The folder each recycled cell shows now (with its stamp), so a late preview lands only where it still belongs.
+     */
+    private val folderBound =
+        java.util.Collections.synchronizedMap(java.util.WeakHashMap<IconView, Pair<Group, String>>())
     private val placeholder =
         ShapePlaceholderDrawable(
             a.looks.str("shape"),
@@ -3443,7 +3558,7 @@ class Drawer(private val a: MainActivity) {
                 }
                 v
             }
-            is Entry.FolderE -> folderView(e.group, prefetch = deferLoad != null)
+            is Entry.FolderE -> folderView(e.group, recycled, prefetch = deferLoad != null)
             // A shortcut kept in the drawer (#243): cached and resolved off the UI thread so scrolling never blocks on
             // LauncherApps Binder IPC, recycling the IconView across cells.
             is Entry.ShortcutE -> {
@@ -3476,15 +3591,50 @@ class Drawer(private val a: MainActivity) {
                     val ref = java.lang.ref.WeakReference(v)
                     val item = e.item
                     val alive = a.lifetime.token()
-                    shortcutFaceLoader.execute {
-                        val face = runCatching { a.resolve(item)?.second }.getOrNull() ?: return@execute
-                        a.later {
-                            if (!alive() || (!persistAcrossTabs && viewGen != gen)) return@later
-                            shortcutFaces[scKey] = face
-                            ref.get()
-                                ?.takeIf { it.tag == SHORTCUT_VIEW && it.getTag(R.id.tag_drawer_shortcut_key) == scKey }
-                                ?.image
-                                ?.revealIcon(face, animate = true)
+                    val flightKey = "$gen|$scKey"
+                    val first =
+                        synchronized(shortcutWaiters) {
+                            val waiters = shortcutWaiters[flightKey]
+                            if (waiters != null) {
+                                waiters += ref
+                                false
+                            } else {
+                                shortcutWaiters[flightKey] = mutableListOf(ref)
+                                true
+                            }
+                        }
+                    if (first) {
+                        shortcutFaceLoader.execute {
+                            val live = {
+                                synchronized(shortcutWaiters) { shortcutWaiters[flightKey] }
+                                    ?.any { w ->
+                                        w.get()?.let {
+                                            it.tag == SHORTCUT_VIEW && it.getTag(R.id.tag_drawer_shortcut_key) == scKey
+                                        } == true
+                                    } == true
+                            }
+                            // Skip Binder IPC when every waiting cell was recycled to another shortcut first.
+                            val face = runCatching { if (live()) a.resolve(item)?.second else null }.getOrNull()
+                            a.later {
+                                val waiters =
+                                    synchronized(shortcutWaiters) { shortcutWaiters.remove(flightKey) }.orEmpty()
+                                if (
+                                    face == null ||
+                                        !alive() ||
+                                        a.isDrawerShortcutHidden(item) ||
+                                        (!persistAcrossTabs && viewGen != gen)
+                                )
+                                    return@later
+                                shortcutFaces[scKey] = face
+                                for (w in waiters) {
+                                    w.get()
+                                        ?.takeIf {
+                                            it.tag == SHORTCUT_VIEW && it.getTag(R.id.tag_drawer_shortcut_key) == scKey
+                                        }
+                                        ?.image
+                                        ?.revealIcon(face, animate = true)
+                                }
+                            }
                         }
                     }
                 }
@@ -3504,7 +3654,12 @@ class Drawer(private val a: MainActivity) {
                 IconView(
                     a,
                     e.name,
-                    e.photo ?: GlyphIcon(m3.primaryContainer, m3.onPrimaryContainer, text = e.name.take(1).uppercase()),
+                    e.photo
+                        ?: GlyphIcon(
+                            m3.primaryContainer,
+                            m3.onPrimaryContainer,
+                            text = dev.vulcanlauncher.home.glyphInitials(e.name, 1),
+                        ),
                     iconStyle,
                     badgeStyle,
                     "",
@@ -3526,6 +3681,14 @@ class Drawer(private val a: MainActivity) {
     private val folderFaces = HashMap<String, Pair<String, Drawable>>()
     /** Resolved drawer shortcut icons by model version and shortcut key, avoiding Binder IPC in getView (#243). */
     private val shortcutFaces = HashMap<String, Drawable>()
+    /**
+     * Views waiting for a shortcut face already being resolved, keyed by `generation|shortcut key` so a rebind before
+     * the load starts coalesces onto it instead of queueing duplicate Binder work on the single loader.
+     */
+    private val shortcutWaiters =
+        java.util.Collections.synchronizedMap(
+            HashMap<String, MutableList<java.lang.ref.WeakReference<IconView>>>(),
+        )
 
     /** What a folder's face is drawn from: its previews, the folder look, and the model they were read at. */
     private fun folderStamp(apps: List<App>) =
@@ -3538,56 +3701,57 @@ class Drawer(private val a: MainActivity) {
                 a.looks.str("folderIconColor"),
                 a.looks.str("folderColor"),
                 a.looks.int("folderAlpha"),
-                a.looks.on("folderClip"),
+                a.looks.str("folderClip"),
                 a.looks.on("folderFirstBig"),
                 m3.surfaceHigh,
             )
             .joinToString("|")
 
     /** Bind only drawn slots, keeping every member for badges. Never open an APK or decode a bitmap during scroll. */
-    private fun folderView(group: Group, prefetch: Boolean): IconView {
+    private fun folderView(group: Group, recycled: View?, prefetch: Boolean): IconView {
         val apps = folderApps(group, cachedLists?.hidden)
         val keys = apps.map { a.repo.badgeKey(it.pkg, it.serial) }.distinct().joinToString("|")
         val stamp = folderStamp(apps)
         val icons = MutableList(minOf(previewLimit, apps.size)) { a.repo.cachedIcon(apps[it]) ?: placeholder }
         val done = icons.none { it === placeholder }
         val kept = folderFaces[group.name]?.takeIf { done && it.first == stamp }?.second
+        val face = kept ?: a.folderFace(icons, m3.surfaceHigh, if (m3.dark) m3.onSurfaceVariant else m3.surfaceHigh)
         val view =
-            IconView(
-                    a,
-                    group.name,
-                    kept
-                        ?: a.folderFace(
-                            icons,
-                            m3.surfaceHigh,
-                            if (m3.dark) m3.onSurfaceVariant else m3.surfaceHigh,
-                        ),
-                    iconStyle,
-                    badgeStyle,
-                    keys,
-                    showProfile = false,
-                )
-                .apply {
-                    contentDescription =
-                        if (group.name.isEmpty()) a.getString(R.string.folder)
-                        else a.getString(R.string.a11y_folder_item, group.name)
+            (recycled as? IconView)?.takeIf { it.tag == FOLDER_VIEW }?.apply { bind(group.name, face, keys) }
+                ?: IconView(a, group.name, face, iconStyle, badgeStyle, keys, showProfile = false).apply {
+                    tag = FOLDER_VIEW
+                    // Installed once at view creation; reads the folder currently bound so recycling allocates nothing.
+                    accessibleActions(
+                        this,
+                        { folderBound[this]?.first?.let { g -> a.homeMenus.showPopup(this, g) } },
+                    )
                 }
+        view.contentDescription =
+            if (group.name.isEmpty()) a.getString(R.string.folder)
+            else a.getString(R.string.a11y_folder_item, group.name)
+        folderBound[view] = group to stamp
         if (showBadges) a.badges.show(view.image, keys)
-        accessibleActions(view, { a.homeMenus.showPopup(view, group) })
         if (done) {
             folderFaces[group.name] = stamp to view.image.icon
             return view
         }
 
-        // Folder views are never rebound. A tab change or a released view cancels outstanding work.
+        // Recycled views rebind, so a load only lands while its view still shows this folder at this stamp.
         val gen = viewGen
-        val ref = java.lang.ref.WeakReference(view.image)
-        val needed = { viewGen == gen && ref.get() != null }
+        val ref = java.lang.ref.WeakReference(view)
+        val needed = {
+            viewGen == gen &&
+                ref.get()?.let { v ->
+                    folderBound[v]?.let { it.first.name == group.name && it.second == stamp } == true
+                } == true
+        }
         for (i in icons.indices) {
             if (icons[i] !== placeholder) continue
             val hit =
                 a.repo.iconLater(apps[i], stillNeeded = needed, prefetch = prefetch) { icon ->
-                    val image = ref.get() ?: return@iconLater
+                    val v = ref.get() ?: return@iconLater
+                    if (folderBound[v]?.let { it.first.name == group.name && it.second == stamp } != true)
+                        return@iconLater
                     icons[i] = icon
                     // Refresh the drawable identity with an immutable snapshot so its off-thread shadow/colour reads
                     // never race with UI-thread updates.
@@ -3598,9 +3762,9 @@ class Drawer(private val a: MainActivity) {
                                 m3.surfaceHigh,
                                 if (m3.dark) m3.onSurfaceVariant else m3.surfaceHigh,
                             )
-                        image.icon = face
+                        v.image.icon = face
                         folderFaces[group.name] = stamp to face
-                    } else image.invalidate()
+                    } else v.image.invalidate()
                 }
             if (hit != null) icons[i] = hit
         }

@@ -145,7 +145,7 @@ class LooksTest {
             assertEquals(group, listed.size, listed.toSet().size)
             val keys =
                 LOOKS.filter { it.group == group }.map { it.key } +
-                    if (group == LOOK) listOf("iconPack") else emptyList()
+                    if (group == LOOK) listOf("iconPack", "nightIconPack") else emptyList()
             assertEquals(group, keys.toSet(), listed.toSet())
         }
     }
@@ -365,5 +365,39 @@ class LooksTest {
                 listOf("none")
         assertEquals(ACTIONS.size, listed.size)
         assertEquals(ACTIONS.toSet(), listed.toSet())
+    }
+
+    /** #362: Settings search resolves option labels safely even when Choice.names contains 0 sentinels. */
+    @Test
+    fun choiceNamesNeverPassZeroResourceId() {
+        for (c in LOOKS + PAGE_CHOICES) {
+            for (i in c.values.indices) {
+                val label =
+                    c.name(i) { id ->
+                        assertTrue("${c.key}[$i] passed 0 resource id", id != 0)
+                        "res_$id"
+                    }
+                if (c.names.isNotEmpty() || c.shown.isNotEmpty()) {
+                    assertTrue("${c.key}[$i] resolved empty label", label.isNotEmpty())
+                }
+            }
+        }
+    }
+
+    /** #347: Landscape side dock honors auto (phones < 600dp), side (tablets too), and bottom overrides. */
+    @Test
+    fun dockOnSideRespectsModeAndTabletThreshold() {
+        val land = android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val port = android.content.res.Configuration.ORIENTATION_PORTRAIT
+        assertTrue(dockOnSide(land, 411, "auto"))
+        assertTrue(dockOnSide(land, 599, "auto"))
+        assertTrue(!dockOnSide(land, 600, "auto"))
+        assertTrue(!dockOnSide(land, 800, "auto"))
+        assertTrue(dockOnSide(land, 800, "side"))
+        assertTrue(dockOnSide(land, 411, "side"))
+        assertTrue(!dockOnSide(land, 411, "bottom"))
+        assertTrue(!dockOnSide(land, 800, "bottom"))
+        assertTrue(!dockOnSide(port, 411, "side"))
+        assertTrue(!dockOnSide(port, 800, "side"))
     }
 }

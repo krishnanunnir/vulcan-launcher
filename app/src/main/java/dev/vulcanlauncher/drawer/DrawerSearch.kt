@@ -319,7 +319,8 @@ private const val LATER_RICH_DELAY_MS = 48L
 /** Subsample factor for a [width]×[height] contact photo rendered inside a [targetPx] avatar, or 0 if invalid. */
 internal fun contactPhotoSampleSize(width: Int, height: Int, targetPx: Int): Int {
     if (width <= 0 || height <= 0) return 0
-    return dev.vulcanlauncher.icons.sampleSize(minOf(width, height), targetPx.coerceAtLeast(1))
+    // Bound the longer side too: a 40dp avatar of an extreme-aspect photo must not decode a multi-MB bitmap.
+    return dev.vulcanlauncher.icons.sampleSize(maxOf(width, height), targetPx.coerceAtLeast(1))
 }
 
 private val WHATSAPP_PKGS = listOf("com.whatsapp", "com.whatsapp.w4b")
@@ -451,7 +452,13 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                 codes
                     .asSequence()
                     .mapNotNull { code ->
-                        runCatching { a.repo.shortcutOf(code)?.let { code to it } }.getOrNull()
+                        runCatching {
+                            a.repo
+                                .shortcutOf(code)
+                                ?.takeUnless { a.repo.isProfileHidden(it.userHandle) }
+                                ?.let { code to it }
+                        }
+                            .getOrNull()
                     }
                     .mapNotNull { (code, s) ->
                         runCatching {
@@ -1184,6 +1191,7 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
         val entries =
             listOf(
                 Triple("settings", a.getString(R.string.edit)) {
+                    a.drawerOrNull?.closeOnStop = true
                     a.showSettings(dev.vulcanlauncher.settings.SEARCH_COMMANDS_PAGE)
                 },
                 Triple("delete", a.getString(R.string.remove)) {
@@ -1478,7 +1486,7 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
         val sq = searchForm(q)
         val now = opening
         val all = shortcuts ?: a.repo.allShortcuts().also { if (opening == now) shortcuts = it }
-        val visible = all.filter { (it.`package` to it.userHandle) in shown }
+        val visible = all.filter { !a.repo.isProfileHidden(it.userHandle) && (it.`package` to it.userHandle) in shown }
         val limit = if (browse) 10 else 5
         val picked =
             if (browse && sq.isEmpty()) visible.take(limit)
@@ -1503,7 +1511,8 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                 category = HitCategory.SHORTCUT,
                 title = s.shortLabel?.toString().orEmpty(),
                 subtitle = appName,
-                icon = cachedShortcutIcon(s, iconPx, now),
+                // One bad shortcut drawable must not drop the whole shortcut result list.
+                icon = runCatching { cachedShortcutIcon(s, iconPx, now) }.getOrNull(),
                 onClick = { v -> a.startShortcut(s.`package`, s.id, s.userHandle, v) },
             )
         }
@@ -1512,7 +1521,10 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
     /** Pre-resolved Vulcan settings titles and their [searchForm]s, built once per drawer instead of per keystroke. */
     private val vulcanCatalog: List<Triple<Choice, String, String>> by
         lazy(LazyThreadSafetyMode.NONE) {
-            (LOOKS + PAGE_CHOICES + Choice(LOOK, "iconPack", R.string.set_iconPack, "", listOf("")))
+            (LOOKS +
+                    PAGE_CHOICES +
+                    Choice(LOOK, "iconPack", R.string.set_iconPack, "", listOf("")) +
+                    Choice(LOOK, "nightIconPack", R.string.set_nightIconPack, "", listOf("")))
                 .filter {
                     it.group in GROUP_TITLES && (it.key != "hideClock" || Build.VERSION.SDK_INT < 37)
                 }
@@ -1639,7 +1651,9 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
                 true
             }
             "shortcut" -> {
-                val s = a.repo.shortcutOf(entry.target) ?: return false
+                val s =
+                    a.repo.shortcutOf(entry.target)?.takeUnless { a.repo.isProfileHidden(it.userHandle) }
+                        ?: return false
                 a.startShortcut(s.`package`, s.id, s.userHandle, null)
                 true
             }
@@ -1655,7 +1669,10 @@ internal class DrawerSearch(private val a: MainActivity, private val m3: dev.vul
             "app" -> a.repo.app(entry.value)?.let { a.launch(it, null) }
             // A shortcut kept in the drawer (#243), found again by its key; one since removed does nothing.
             "shortcut" ->
-                a.store.drawerShortcuts().firstOrNull { drawerShortcutKey(it) == entry.value }?.let { a.open(it, null) }
+                a.store
+                    .drawerShortcuts()
+                    .firstOrNull { drawerShortcutKey(it) == entry.value && !a.isDrawerShortcutHidden(it) }
+                    ?.let { a.open(it, null) }
             "setting" -> startSafe(Intent(entry.value), entry.label)
             "bookmark" -> startSafe(Intent(Intent.ACTION_VIEW, Uri.parse(entry.value)), entry.label)
             "contact" -> startSafe(Intent(Intent.ACTION_VIEW, Uri.parse(entry.value)), entry.label)

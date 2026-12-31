@@ -51,6 +51,34 @@ internal fun fitClockDateSp(
 }
 
 /**
+ * Largest integer text size in [[minSp], [maxSp]] whose single-line big clock fits inside [maxWidthPx] × [maxHeightPx]
+ * without clipping (#267).
+ */
+internal fun fitClockTimeSp(
+    maxSp: Int,
+    minSp: Int,
+    maxWidthPx: Int,
+    maxHeightPx: Int,
+    measure: (Int) -> Pair<Int, Int>,
+): Int {
+    if (maxWidthPx <= 0 || maxHeightPx <= 0) return minSp
+    var lo = minSp
+    var hi = maxSp
+    var best = minSp
+    while (lo <= hi) {
+        val mid = (lo + hi) ushr 1
+        val (w, h) = measure(mid)
+        if (w <= maxWidthPx && h <= maxHeightPx) {
+            best = mid
+            lo = mid + 1
+        } else {
+            hi = mid - 1
+        }
+    }
+    return best
+}
+
+/**
  * The clock item's view. Appliance: a large light clock over a printed legend (date · status); otherwise the date over
  * a status line ("glanceStyle" picks either). The big clock grows with the item, like a clock widget. The date or clock
  * opens the calendar or clock; the status line is filled by [Glance.update]. A long-press anywhere on it is the item's
@@ -74,12 +102,50 @@ fun MainActivity.clockView(): LinearLayout {
         }
         Unit
     }
+    var bigClock: TextClock? = null
+    var legendRow: LinearLayout? = null
     var dateClock: TextClock? = null
     var statusView: TextView? = null
     return object : LinearLayout(this) {
+            private val measurePaint = android.text.TextPaint()
+            private var pendingBigSp = 0
+            private var pendingBigApply: Runnable? = null
             private var pendingDateSp = 0
             private var pendingDateFormat: String? = null
             private var pendingDateApply: Runnable? = null
+
+            private fun scheduleBigClockUpdate(sp: Int) {
+                val bc = bigClock ?: return
+                val targetPx =
+                    android.util.TypedValue.applyDimension(
+                        android.util.TypedValue.COMPLEX_UNIT_SP,
+                        sp.toFloat(),
+                        resources.displayMetrics,
+                    )
+                if (kotlin.math.abs(bc.textSize - targetPx) <= 0.5f) {
+                    pendingBigApply?.let(::removeCallbacks)
+                    pendingBigApply = null
+                    return
+                }
+                pendingBigSp = sp
+                if (pendingBigApply != null) return
+                val apply = Runnable {
+                    pendingBigApply = null
+                    val clock = bigClock ?: return@Runnable
+                    if (!isAttachedToWindow) return@Runnable
+                    val nextPx =
+                        android.util.TypedValue.applyDimension(
+                            android.util.TypedValue.COMPLEX_UNIT_SP,
+                            pendingBigSp.toFloat(),
+                            resources.displayMetrics,
+                        )
+                    if (kotlin.math.abs(clock.textSize - nextPx) > 0.5f) {
+                        clock.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, pendingBigSp.toFloat())
+                    }
+                }
+                pendingBigApply = apply
+                post(apply)
+            }
 
             private fun scheduleDateUpdate(sp: Int, formatted: String) {
                 val dc = dateClock ?: return
@@ -123,19 +189,56 @@ fun MainActivity.clockView(): LinearLayout {
             }
 
             override fun onDetachedFromWindow() {
+                pendingBigApply?.let(::removeCallbacks)
+                pendingBigApply = null
                 pendingDateApply?.let(::removeCallbacks)
                 pendingDateApply = null
                 super.onDetachedFromWindow()
             }
 
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val bc = bigClock
+                val lr = legendRow
                 val dc = dateClock
-                if (big && MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
-                    val h = MeasureSpec.getSize(heightMeasureSpec)
-                    val vPad = (h / 8).coerceIn((4 * dp).toInt(), (20 * dp).toInt())
-                    if (paddingTop != vPad || paddingBottom != vPad) {
-                        setPadding(paddingLeft, vPad, paddingRight, vPad)
-                    }
+                if (
+                    big &&
+                        bc != null &&
+                        MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED &&
+                        MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED
+                ) {
+                    val availW = (MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight).coerceAtLeast(1)
+                    val availH = (MeasureSpec.getSize(heightMeasureSpec) - paddingTop - paddingBottom).coerceAtLeast(1)
+                    val legendH =
+                        if (lr != null) {
+                            lr.measure(
+                                MeasureSpec.makeMeasureSpec(availW, MeasureSpec.AT_MOST),
+                                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+                            )
+                            lr.measuredHeight
+                        } else 0
+                    val timeMaxH = (availH - legendH).coerceAtLeast(1)
+                    val raw = bc.text?.toString()?.takeIf { it.isNotEmpty() } ?: "00:00"
+                    val sp =
+                        fitClockTimeSp(200, 20, availW, timeMaxH) { candidateSp ->
+                            measurePaint.set(bc.paint)
+                            measurePaint.textSize =
+                                android.util.TypedValue.applyDimension(
+                                    android.util.TypedValue.COMPLEX_UNIT_SP,
+                                    candidateSp.toFloat(),
+                                    resources.displayMetrics,
+                                )
+                            val textW =
+                                kotlin.math
+                                    .ceil(
+                                        maxOf(measurePaint.measureText(raw), measurePaint.measureText("00:00"))
+                                            .toDouble(),
+                                    )
+                                    .toInt()
+                            val fm = measurePaint.fontMetricsInt
+                            val textH = (fm.descent - fm.ascent).coerceAtLeast(1)
+                            textW to textH
+                        }
+                    scheduleBigClockUpdate(sp)
                 }
                 if (!big && dc != null && MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED) {
                     val availW = (MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight).coerceAtLeast(1)
@@ -201,8 +304,9 @@ fun MainActivity.clockView(): LinearLayout {
         }
         .apply {
             orientation = LinearLayout.VERTICAL
-            // Align vertically with adjacent icons instead of pushing content to the bottom edge (#267).
-            gravity = Gravity.CENTER_VERTICAL
+            // Big clock & date aligns cleanly to the top edge alongside adjacent icons; date-only centres vertically
+            // (#267).
+            gravity = if (big) Gravity.TOP else Gravity.CENTER_VERTICAL
             tag = big
             val box = this
             // A part held is the box held: the box buzzes as Haptic feedback says, so the part doesn't as well.
@@ -210,14 +314,15 @@ fun MainActivity.clockView(): LinearLayout {
                 isHapticFeedbackEnabled = false
                 setOnLongClickListener { box.performLongClick() }
             }
-            setPadding((12 * dp).toInt(), (8 * dp).toInt(), (12 * dp).toInt(), (8 * dp).toInt())
+            val vPad = ((if (big) 4 else 8) * dp).toInt()
+            setPadding((12 * dp).toInt(), vPad, (12 * dp).toInt(), vPad)
             if (big) {
-                addView(
+                val tc =
                     TextClock(context).apply {
                         format12Hour = "h:mm"
                         format24Hour = "HH:mm"
-                        setAutoSizeTextTypeUniformWithConfiguration(20, 200, 2, android.util.TypedValue.COMPLEX_UNIT_SP)
-                        gravity = Gravity.START or Gravity.BOTTOM
+                        textSize = 48f
+                        gravity = Gravity.START or Gravity.TOP
                         maxLines = 1
                         letterSpacing = -0.02f
                         includeFontPadding = false
@@ -234,12 +339,13 @@ fun MainActivity.clockView(): LinearLayout {
                             }
                         }
                         holdsBox()
-                    },
-                    LinearLayout.LayoutParams(-1, 0, 1f),
-                )
+                    }
+                bigClock = tc
+                addView(tc, LinearLayout.LayoutParams(-1, -2))
             }
             // Appliance: date and status on one printed legend line ("MON 19 OCT · CHARGED"); otherwise two lines.
             val legend = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+            legendRow = legend
             val dc =
                 TextClock(context).apply {
                     if (big) {

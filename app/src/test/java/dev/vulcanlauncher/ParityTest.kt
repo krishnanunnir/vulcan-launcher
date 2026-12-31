@@ -394,38 +394,41 @@ class ParityTest {
             folderPreview("grid", 3, false).map { it.cx to it.cy },
         )
         assertEquals(0.56f, folderPreview("grid", 3, true)[0].size)
-        // Fan, as Nova: upright, the front icon biggest, the pair behind it level and reaching the folder's edges.
-        val (front, right, left) = folderPreview("fan", 3, false)
-        assertEquals(Slot(0.5f, 0.5f, 0.6f), front)
-        assertEquals(1f, right.cx + right.size / 2, 0.001f)
-        assertEquals(0f, left.cx - left.size / 2, 0.001f)
+        // Fan (#352): front icon upright, side pair tilted behind it with clean breathing room inside the rim.
+        val (front, left, right) = folderPreview("fan", 3, false)
+        assertEquals(Slot(0.5f, 0.52f, 0.52f), front)
+        assertEquals(Slot(0.36f, 0.56f, 0.48f, -18f), left)
+        assertEquals(Slot(0.64f, 0.56f, 0.48f, 18f), right)
         assertTrue(folderPreview("grid", 0, false).isEmpty())
         assertTrue(folderPreview("grid3", 0, false).isEmpty())
     }
 
     @Test
     fun folderClipSpreadsPreviewsAcrossTheRim() {
-        // Unclipped, or with no rim to clip to, a folder icon draws exactly the plain preview slots (#186).
+        // Unclipped ("off"), or with no rim to clip to, a folder icon draws exactly the plain preview slots (#186).
         for (s in PREVIEWS) for (n in 1..10) for (big in listOf(false, true)) {
             val plain = folderPreview(s, n, big)
-            assertEquals(plain, folderDrawSlots(s, n, big, clip = false, bg = "circle"))
-            assertEquals(plain, folderDrawSlots(s, n, big, clip = true, bg = "none"))
-            assertEquals(plain, folderDrawSlots(s, n, big, clip = true, bg = "platform"))
+            assertEquals(plain, folderDrawSlots(s, n, big, clip = "off", bg = "circle"))
+            assertEquals(plain, folderDrawSlots(s, n, big, clip = "on", bg = "none"))
+            assertEquals(plain, folderDrawSlots(s, n, big, clip = "on", bg = "platform"))
+            assertEquals(plain, folderDrawSlots(s, n, big, clip = "overhang", bg = "none"))
+            assertEquals(plain, folderDrawSlots(s, n, big, clip = "overhang", bg = "platform"))
         }
-        // Clipped to a rimmed background, the layout expands about the centre so icons reach across the rim;
-        // edge-to-edge
-        // styles like fan (#287) extend up to 5% past 0..1 and are clipped cleanly by FolderIcon's shape path.
+        // Both "on" (cut at rim) and "overhang" (drawn past rim, #227) expand about the centre without overflowing 0..1
+        // (#186, #352).
         for (s in PREVIEWS) for (n in 1..10) for (big in listOf(false, true)) {
             val plain = folderPreview(s, n, big)
-            val clipped = folderDrawSlots(s, n, big, clip = true, bg = "circle")
+            val clipped = folderDrawSlots(s, n, big, clip = "on", bg = "circle")
+            val overhang = folderDrawSlots(s, n, big, clip = "overhang", bg = "circle")
+            assertEquals(clipped, overhang)
             assertEquals(plain.size, clipped.size)
             plain.zip(clipped).forEach { (p, c) ->
                 assertTrue("$s $n $big size", c.size > p.size)
                 assertTrue("$s $n $big rotation", p.rotation == c.rotation)
                 val rot = Math.toRadians(c.rotation.toDouble())
                 val h = c.size / 2 * (kotlin.math.abs(kotlin.math.cos(rot)) + kotlin.math.abs(kotlin.math.sin(rot)))
-                assertTrue("$s $n $big x", c.cx - h >= -0.055f && c.cx + h <= 1.055f)
-                assertTrue("$s $n $big y", c.cy - h >= -0.055f && c.cy + h <= 1.055f)
+                assertTrue("$s $n $big x", c.cx - h >= -0.001f && c.cx + h <= 1.001f)
+                assertTrue("$s $n $big y", c.cy - h >= -0.001f && c.cy + h <= 1.001f)
             }
         }
         // The expansion is what makes the clip visible: a clipped corner icon's outer edge crosses the circle a round
@@ -440,9 +443,85 @@ class ParityTest {
             assertTrue("$style plain stays inside the rim", rimDistance(folderPreview(style, n, false).first()) < 0.5)
             assertTrue(
                 "$style clipped crosses the rim",
-                rimDistance(folderDrawSlots(style, n, false, clip = true, bg = "circle").first()) > 0.5,
+                rimDistance(folderDrawSlots(style, n, false, clip = "on", bg = "circle").first()) > 0.5,
+            )
+            assertTrue(
+                "$style overhang crosses the rim",
+                rimDistance(folderDrawSlots(style, n, false, clip = "overhang", bg = "circle").first()) > 0.5,
             )
         }
+    }
+
+    @Test
+    fun catchAllTabReceivesUncategorizedAppsAndSurvivesJson() {
+        // #258: a catch-all tab collects uncategorized / newly installed apps when All apps is hidden,
+        // without pulling in apps from other visible tabs, hidden apps, folder-only folders, work, or private space.
+        val all = listOf("a", "b", "c", "d", "w", "p", "h")
+        val groups =
+            listOf(
+                Group("Games", GroupType.TAB, listOf("b")),
+                Group("Others", GroupType.TAB, listOf("a"), catchAll = true),
+                Group("Tools", GroupType.FOLDER, listOf("c"), keepInDrawer = false),
+            )
+        assertEquals(groups, groupsFromJson(groupsToJson(groups)))
+        assertEquals(
+            listOf("a", "d"),
+            tabApps(
+                all,
+                groups,
+                "Others",
+                hidden = setOf("h"),
+                keepInAll = false,
+                work = setOf("w"),
+                workTab = true,
+                private = setOf("p"),
+            ),
+        )
+        // With workTab = false (#321), uncategorized work apps merge into both All apps and a catch-all tab.
+        assertEquals(
+            listOf("a", "d", "w"),
+            tabApps(
+                all,
+                groups,
+                "Others",
+                hidden = setOf("h"),
+                keepInAll = false,
+                work = setOf("w"),
+                workTab = false,
+                private = setOf("p"),
+            ),
+        )
+        // Old JSON without catchAll defaults to false.
+        assertFalse(groupsFromJson("""[{"name":"Others","type":"tab","apps":["a"]}]""")[0].catchAll)
+    }
+
+    @Test
+    fun swipeHintEdgesAndNightIconPackSelection() {
+        // #285 #2: directional swipe hint edges reflect enabled flag and up/down actions independently.
+        assertEquals(
+            dev.vulcanlauncher.icons.SwipeHintEdges(false, false),
+            dev.vulcanlauncher.icons.swipeHintEdges(false, hasUp = true, hasDown = true),
+        )
+        assertEquals(
+            dev.vulcanlauncher.icons.SwipeHintEdges(true, false),
+            dev.vulcanlauncher.icons.swipeHintEdges(true, hasUp = true, hasDown = false),
+        )
+        assertEquals(
+            dev.vulcanlauncher.icons.SwipeHintEdges(false, true),
+            dev.vulcanlauncher.icons.swipeHintEdges(true, hasUp = false, hasDown = true),
+        )
+        assertEquals(
+            dev.vulcanlauncher.icons.SwipeHintEdges(true, true),
+            dev.vulcanlauncher.icons.swipeHintEdges(true, hasUp = true, hasDown = true),
+        )
+        // #285 #5: night icon pack activates in night mode when set and installed; otherwise falls back to day pack.
+        assertEquals("day.pack", dev.vulcanlauncher.icons.effectiveIconPack("day.pack", "night.pack", isNight = false))
+        assertEquals("night.pack", dev.vulcanlauncher.icons.effectiveIconPack("day.pack", "night.pack", isNight = true))
+        assertEquals("day.pack", dev.vulcanlauncher.icons.effectiveIconPack("day.pack", "", isNight = true))
+        assertEquals(
+            "day.pack",
+            dev.vulcanlauncher.icons.effectiveIconPack("day.pack", "gone.pack", isNight = true) { false },
+        )
     }
 
     @Test
@@ -550,8 +629,8 @@ class ParityTest {
     }
 
     @Test
-    fun folderWindowHugsItsGridAsNova() {
-        assertEquals(0, folderPadding(full = false))
+    fun folderWindowKeepsSymmetricPadding() {
+        assertEquals(16, folderPadding(full = false))
         assertEquals(16, folderPadding(full = true))
     }
 

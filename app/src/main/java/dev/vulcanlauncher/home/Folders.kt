@@ -100,14 +100,21 @@ fun folderPreview(style: String, n: Int, firstBig: Boolean): List<Slot> {
                 }
             }
         "stack" -> List(minOf(n, 3)) { Slot(0.42f + 0.08f * it, 0.42f + 0.08f * it, 0.56f) }
-        "line" -> List(minOf(n, 3)) { Slot(0.2f + 0.3f * it, 0.5f, 0.28f) }
-        // As Nova: the first in front, the next two upright behind it, reaching the folder's edges.
-        "fan" -> listOf(Slot(0.5f, 0.5f, 0.6f), Slot(0.76f, 0.5f, 0.48f), Slot(0.24f, 0.5f, 0.48f)).take(n)
-        "radial" ->
-            List(minOf(n, 6)) {
-                val a = -Math.PI / 2 + 2 * Math.PI * it / minOf(n, 6)
-                Slot((0.5 + 0.28 * Math.cos(a)).toFloat(), (0.5 + 0.28 * Math.sin(a)).toFloat(), 0.3f)
-            }
+        "line" -> {
+            val count = minOf(n, 3)
+            List(count) { Slot(0.5f + 0.3f * (it - (count - 1) / 2f), 0.5f, 0.28f) }
+        }
+        "fan" ->
+            listOf(Slot(0.5f, 0.52f, 0.52f), Slot(0.36f, 0.56f, 0.48f, -18f), Slot(0.64f, 0.56f, 0.48f, 18f)).take(n)
+        "radial" -> {
+            val count = minOf(n, 6)
+            if (count == 1) listOf(Slot(0.5f, 0.5f, 0.3f))
+            else
+                List(count) {
+                    val a = -Math.PI / 2 + 2 * Math.PI * it / count
+                    Slot((0.5 + 0.28 * Math.cos(a)).toFloat(), (0.5 + 0.28 * Math.sin(a)).toFloat(), 0.3f)
+                }
+        }
         // One or two icons sit on the middle row; three form an upright triangle (one centred on top, two below, #186).
         else ->
             when (n) {
@@ -130,14 +137,14 @@ fun folderPreview(style: String, n: Int, firstBig: Boolean): List<Slot> {
 private const val CLIP_SPREAD = 1.1f
 
 /**
- * The preview slots a folder icon draws with [clip] ("Clip to background") and background [bg]. Clipped to a background
- * with a rim, the layout expands about the icon's centre so the preview icons reach across the rim and the clip visibly
- * cuts them, as in Nova; unclipped, or with a background that has no rim ("none", "platform"), the slots are exactly
- * [folderPreview]'s, inset inside the shape (#186).
+ * The preview slots a folder icon draws with [clip] (`"off"` = inset, `"on"` = spread and cut at the rim, `"overhang"`
+ * = spread and drawn past the rim, #186, #227) and background [bg]. With `"on"` or `"overhang"` on a background with a
+ * rim, the layout expands about the icon's centre so preview icons reach across the rim; with `"off"` or a rimless
+ * background (`"none"`, `"platform"`), the slots are [folderPreview]'s, inset inside the shape.
  */
-fun folderDrawSlots(style: String, n: Int, firstBig: Boolean, clip: Boolean, bg: String): List<Slot> {
+fun folderDrawSlots(style: String, n: Int, firstBig: Boolean, clip: String, bg: String): List<Slot> {
     val slots = folderPreview(style, n, firstBig)
-    if (!clip || bg == "none" || bg == "platform") return slots
+    if (clip == "off" || bg == "none" || bg == "platform") return slots
     return slots.map { s ->
         Slot(
             0.5f + (s.cx - 0.5f) * CLIP_SPREAD,
@@ -154,7 +161,7 @@ class FolderIcon(
     private val style: String,
     private val bg: String,
     private val color: Int,
-    private val clip: Boolean,
+    private val clip: String,
     private val firstBig: Boolean,
 ) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -206,7 +213,7 @@ class FolderIcon(
                     p.color = color or 0xFF000000.toInt()
                     canvas.drawPath(path, p)
                 }
-                if (clip && bg != "platform") path else null
+                if (clip == "on" && bg != "platform") path else null
             } else null
         val bmpPaint = Paint(Paint.FILTER_BITMAP_FLAG)
         canvas.save()
@@ -297,7 +304,7 @@ class FolderIcon(
             canvas.drawPath(shape, paint)
         }
         canvas.save()
-        if (clip && bg != "none" && bg != "platform") canvas.clipPath(shape)
+        if (clip == "on" && bg != "none" && bg != "platform") canvas.clipPath(shape)
         for (i in slots.indices.reversed()) { // first item on top
             val s = slots[i]
             val half = s.size * w / 2
@@ -319,13 +326,41 @@ class FolderIcon(
     @Deprecated("Required override") override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
+/**
+ * Initials for a [GlyphIcon] from the first [count] Unicode code points of [name], uppercased. Slices by code point so
+ * emoji and other supplementary characters are never split into lone UTF-16 surrogates (tofu).
+ */
+fun glyphInitials(name: String, count: Int): String {
+    if (name.isEmpty() || count <= 0) return ""
+    val end = name.offsetByCodePoints(0, minOf(count, name.codePointCount(0, name.length)))
+    return name.substring(0, end).uppercase()
+}
+
+private fun withoutLoneSurrogates(s: String): String {
+    if (s.none { Character.isSurrogate(it) }) return s
+    val out = StringBuilder(s.length)
+    var i = 0
+    while (i < s.length) {
+        val c = s[i]
+        if (Character.isHighSurrogate(c) && i + 1 < s.length && Character.isLowSurrogate(s[i + 1])) {
+            out.append(c).append(s[i + 1])
+            i += 2
+        } else {
+            if (!Character.isSurrogate(c)) out.append(c)
+            i++
+        }
+    }
+    return out.toString()
+}
+
 /** Icon for an action shortcut, web search or contact: a tonal disc with a [symbol] or a short [text]. */
 class GlyphIcon(
     private val bg: Int,
     private val fg: Int,
-    private val text: String? = null,
+    text: String? = null,
     private val symbol: String? = null,
 ) : Drawable() {
+    private val text = text?.let(::withoutLoneSurrogates)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val cachedSymbol = symbol?.let { Symbol(it, fg, 0) }
 
@@ -459,7 +494,7 @@ internal fun MainActivity.folderFace(
         looks.str("folderPreview"),
         if (bg == "icon" || bg == "border") "$bg:" + looks.str("shape") else bg,
         folderTint(if (bg == "border") borderFallback else surfaceFallback),
-        looks.on("folderClip"),
+        looks.str("folderClip"),
         looks.on("folderFirstBig"),
     )
 }
@@ -501,6 +536,7 @@ class FolderFx(private val a: MainActivity) {
         openFolderToken++
         openFolderTile()?.alpha = 1f
         openFolderSpot = null
+        clearHover()
     }
 
     /**
@@ -538,6 +574,10 @@ class FolderFx(private val a: MainActivity) {
 
     fun clearHover() {
         ringAnim?.cancel()
+        ringAnim = null
+        hover
+            ?.let { a.views[it] }
+            ?.let { (it as? IconView)?.image?.animate()?.scaleX(1f)?.scaleY(1f)?.setDuration(150)?.start() }
         hoverCell?.ringR = 0f
         hover = null
         hoverCell = null
@@ -929,10 +969,10 @@ fun MainActivity.setFolderChildren(old: Item, children: List<Item>) {
 }
 
 /**
- * Room in dp around the grid of an open folder. As Nova: none in the pop-up and bottom card, whose cells already hold
- * 18 dp either side of each icon; full screen keeps 16 off the edges.
+ * Room in dp around the grid of an open folder: symmetric 16 dp padding on all sides so top icons don't press against
+ * the card's upper rim (#352).
  */
-fun folderPadding(full: Boolean) = if (full) 16 else 0
+fun folderPadding(full: Boolean) = 16
 
 /** Start of a [size] span centred on [center], kept within [min]..[max] (or at [min] if it doesn't fit). */
 fun spanAround(center: Int, size: Int, min: Int, max: Int) = (center - size / 2).coerceIn(min, maxOf(min, max - size))
@@ -955,12 +995,22 @@ fun folderGrid(
     return cols to minOf(cellW, avail / cols)
 }
 
-/** Safe horizontal span `[left, right]` inside a [rootWidth]-px window, clear of bars, cutouts and a side dock. */
-fun folderHorizontalBounds(rootWidth: Int, insetLeft: Int, insetRight: Int, dockLeft: Int?): Pair<Int, Int> {
+/**
+ * Safe horizontal span `[left, right]` inside a [rootWidth]-px window, clear of bars, cutouts and a side dock: a column
+ * dock on the right limits the right edge ([dockLeft]), one on the left (RTL) limits the left edge ([dockRight]).
+ */
+fun folderHorizontalBounds(
+    rootWidth: Int,
+    insetLeft: Int,
+    insetRight: Int,
+    dockLeft: Int?,
+    dockRight: Int? = null,
+): Pair<Int, Int> {
     val left = insetLeft.coerceIn(0, maxOf(0, rootWidth))
     val safeRight = (rootWidth - insetRight).coerceIn(left, maxOf(0, rootWidth))
-    val right = if (dockLeft != null) dockLeft.coerceIn(left, safeRight) else safeRight
-    return left to right
+    val start = if (dockRight != null) maxOf(left, dockRight.coerceIn(left, safeRight)) else left
+    val right = if (dockLeft != null) dockLeft.coerceIn(start, safeRight) else safeRight
+    return start to right
 }
 
 /**
@@ -994,7 +1044,9 @@ fun MainActivity.openFolderWindow(
     // a custom folder label color is chosen.
     val tinted = looks.str("folderColor") != "system"
     val windowColor = looks.color("folderColor") or 0xFF000000.toInt()
-    val autoInk = if (!tinted) panelText else softInk(windowColor)
+    val folderAlpha = looks.int("folderAlpha")
+    val autoInk =
+        if (!tinted) panelText else if (folderAlpha < 35) android.graphics.Color.WHITE else softInk(windowColor)
     val ink = if (looks.str("folderLabelColor") == "system") autoInk else looks.color("folderLabelColor")
     val folderFont = looks.str("folderLabelFont").let { if (it == "home") base.font else it }
     // Label size "off" hides the names under a folder's icons (#94).
@@ -1009,16 +1061,20 @@ fun MainActivity.openFolderWindow(
             font = folderFont,
             lines = base.lines,
             exactSize = base.exactSize,
+            swipeHints = looks.on("iconSwipeHints"),
         )
     // Stay clear of horizontal bars/cutouts and the dock: above it in portrait, left of its column in landscape.
     val dockR = if (dockBox.visibility == View.VISIBLE && dockBox.isLaidOut) homeMenus.screenRect(dockBox) else null
     val bottom = if (dockR != null && dockR.width() > dockR.height()) dockR.top else root.height - insets.bottom
+    val columnDock = dockR?.takeIf { it.width() <= it.height() }
+    val dockOnLeft = columnDock != null && columnDock.left + columnDock.right < root.width
     val (left, right) =
         folderHorizontalBounds(
             root.width,
             insets.left,
             insets.right,
-            dockR?.takeIf { it.width() <= it.height() }?.left,
+            dockLeft = columnDock?.takeIf { !dockOnLeft }?.left,
+            dockRight = columnDock?.takeIf { dockOnLeft }?.right,
         )
     val pad = folderPadding(full)
     // Within the safe horizontal span, less the window's margins (16 dp each side) and padding.
@@ -1237,18 +1293,21 @@ fun MainActivity.openFolderWindow(
     val alive = lifetime.token()
     val folderPlaceholder = ShapePlaceholderDrawable(looks.str("shape"), (ink and 0xFFFFFF) or 0x1E000000)
     fun buildTile(i: Int, localIdx: Int, c: Item): IconView? {
-        val plainApp = if (c.isApp && c.icon.isEmpty()) repo.app(c) else null
+        val plainApp = if (c.isApp && c.icon.isEmpty() && c.nightIcon.isEmpty()) repo.app(c) else null
         val cached = plainApp?.let { repo.cachedIcon(it) }
         val resolved =
             if (plainApp != null) (c.label.ifEmpty { repo.label(plainApp) } to (cached ?: folderPlaceholder))
             else resolve(c) ?: return null
         val (label, iconDrawable) = resolved
+        val key =
+            repo.badgeKey(c.pkg, c.user).let { base ->
+                if (c.isShortcut && base.isNotEmpty()) "$base/${c.shortcutId}" else base
+            }
         val view =
-            IconView(this, label, iconDrawable, style, badgeStyle(), repo.badgeKey(c.pkg, c.user))
+            IconView(this, label, iconDrawable, style, badgeStyle(), key)
                 .also { order[i] = it }
                 .apply {
                     layoutParams = CellLayout.CellParams(localIdx % cols, localIdx / cols, 1, 1)
-                    val key = repo.badgeKey(c.pkg, c.user)
                     if (looks.badgeMode().shows) badges.show(image, key)
                     // The flashlight keeps the folder open, so the same tap turns it off again (#103).
                     setOnClickListener { v ->
@@ -1714,7 +1773,7 @@ fun MainActivity.openFolderWindow(
             looks.str("folderPreview"),
             order.take(MAX_FOLDER_PREVIEW).count { it != null },
             looks.on("folderFirstBig"),
-            looks.on("folderClip"),
+            looks.str("folderClip"),
             looks.str("folderBg").let { if (it == "icon" || it == "border") "$it:" + looks.str("shape") else it },
         )
     // As Launcher3: the whole folder icon hides while open, its label too (it showed under the window).

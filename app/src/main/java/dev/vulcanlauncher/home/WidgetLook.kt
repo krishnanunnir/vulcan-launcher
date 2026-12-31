@@ -14,7 +14,7 @@ import dev.vulcanlauncher.settings.sheetToggle
 /** Puts [new] in place of [item], if home still has it. */
 private fun MainActivity.save(item: Item, new: Item) {
     editItems { list ->
-        val i = list.indexOf(item)
+        val i = list.indexOfFirst { it === item }.takeIf { it >= 0 } ?: list.indexOf(item)
         if (i >= 0) list[i] = new
     }
 }
@@ -36,8 +36,15 @@ fun MainActivity.padWidget(item: Item) {
                 build()
             },
         )
+        val shownPct = if (same) global else pct
         box.addView(
-            sheetSlider(getString(R.string.widget_padding), "$pct%", 8, pct / 25, enabled = !same) { i, value ->
+            sheetSlider(
+                getString(R.string.widget_padding),
+                "$shownPct%",
+                8,
+                (shownPct / 25).coerceIn(0, 8),
+                enabled = !same,
+            ) { i, value ->
                 pct = i * 25
                 value.text = "$pct%"
                 show()
@@ -62,11 +69,14 @@ fun MainActivity.tintWidget(item: Item) {
     pickWidgetColor(item.tint) { save(item, item.copy(tint = it.orEmpty())) }
 }
 
-/** Draws [item] over ([front]) or under the items that share its cells. */
+/** Draws [item] over ([front]) or under the items that share its cells without collapsing equal duplicates. */
 fun MainActivity.restack(item: Item, front: Boolean) {
     editItems { list ->
-        val next = restacked(list, item, front)
-        list.clear()
-        list.addAll(next)
+        val idx = list.indexOfFirst { it === item }.takeIf { it >= 0 } ?: list.indexOf(item)
+        if (idx < 0) return@editItems
+        val target = if (front) list.lastIndex else 0
+        if (idx == target) return@editItems
+        val moved = list.removeAt(idx)
+        if (front) list.add(moved) else list.add(0, moved)
     }
 }

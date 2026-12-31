@@ -29,7 +29,8 @@ enum class GroupType(val key: String) {
  * apps also stay loose in the main drawer list (`true` by default, as before the setting existed; `false` moves them
  * into the folder only). Saved only when `false`, so folders saved before it load as `true`. [tab]: for a folder, the
  * drawer tab that holds it (null for the home tab — All apps, or the first visible tab when All apps is hidden — or a
- * custom tab's name / `"work"`). Saved only when set.
+ * custom tab's name / `"work"`). Saved only when set. [catchAll]: for a tab, also show uncategorized apps (apps not in
+ * any other visible tab or folder-only folder, including new installs; #258). Saved only when `true`.
  */
 data class Group(
     val name: String,
@@ -41,6 +42,7 @@ data class Group(
     val keepInDrawer: Boolean = true,
     val tab: String? = null,
     val icon: String? = null,
+    val catchAll: Boolean = false,
 )
 
 /** Reads drawer tabs and folders directly from [Store] without instantiating [Drawer]. */
@@ -64,6 +66,7 @@ fun groupsFromJson(s: String): List<Group> =
                 val keepInDrawer = o.optBoolean("keepInDrawer", true)
                 val tab = if (type == GroupType.FOLDER) (o.opt("tab") as? String)?.trim()?.ifEmpty { null } else null
                 val icon = if (type == GroupType.TAB) tabIcon(o.opt("icon") as? String) else null
+                val catchAll = type == GroupType.TAB && o.optBoolean("catchAll")
                 Group(
                     name,
                     type,
@@ -74,6 +77,7 @@ fun groupsFromJson(s: String): List<Group> =
                     keepInDrawer,
                     tab,
                     icon,
+                    catchAll,
                 )
             }
             .fold(ArrayList<Group>()) { out, g ->
@@ -96,6 +100,7 @@ fun groupsToJson(groups: List<Group>) =
                         if (!it.keepInDrawer) put("keepInDrawer", false)
                         if (it.type == GroupType.FOLDER && !it.tab.isNullOrBlank()) put("tab", it.tab)
                         if (it.type == GroupType.TAB && it.icon != null) put("icon", it.icon)
+                        if (it.type == GroupType.TAB && it.catchAll) put("catchAll", true)
                     },
                 )
             }
@@ -199,11 +204,20 @@ fun tabApps(
         "private" -> shown.filter { it in private }
         else -> {
             val inFolders = hiddenByFolders(tabFolders(groups, tab, homeTab, visibleTabs))
-            groups
-                .firstOrNull { it.name == tab && it.type == GroupType.TAB }
-                ?.apps
-                ?.toSet()
-                ?.let { g -> shown.filter { it in g && it !in inFolders && it !in private } } ?: emptyList()
+            val group = groups.firstOrNull { it.name == tab && it.type == GroupType.TAB }
+            if (group == null) emptyList()
+            else {
+                val own = group.apps.toSet()
+                val extra =
+                    if (group.catchAll) {
+                        val inTabs =
+                            groups.filter { it.type == GroupType.TAB && !it.hidden }.flatMap { it.apps }.toSet()
+                        val foldersAll = hiddenByFolders(groups.filter { it.type == GroupType.FOLDER })
+                        val assigned = inTabs + foldersAll
+                        shown.filter { it !in assigned && !(workTab && it in work) && it !in private }.toSet()
+                    } else emptySet()
+                shown.filter { (it in own || it in extra) && it !in inFolders && it !in private }
+            }
         }
     }
 }
@@ -646,8 +660,21 @@ const val ALL_ICON = "allTabIcon"
 /** [v] when it's a tab colour ("#RRGGBB"), else null: a restored or hand-edited file can hold anything. */
 fun tabColor(v: String?) = v?.takeIf { Regex("#[0-9a-fA-F]{6}").matches(it) }
 
-/** [v] when it's a known tab icon symbol name, else null: a restored or hand-edited file can hold anything. */
-fun tabIcon(v: String?) = v?.takeIf { it in TAB_ICONS }
+/**
+ * [v] when it's a known tab symbol name ([TAB_ICONS]) or a valid custom icon code (`pack:<pkg>:<drawable>`,
+ * `app:<pkg>/<cls>`, `uri:<uri>`, `uriraw:<uri>`, #348), else null: a restored or hand-edited file can hold anything.
+ */
+fun tabIcon(v: String?): String? {
+    if (v.isNullOrBlank()) return null
+    if (v in TAB_ICONS) return v
+    return when {
+        v.startsWith("pack:") -> v.takeIf { it.indexOf(':', 5) in 6 until it.length - 1 }
+        v.startsWith("app:") -> v.takeIf { it.indexOf('/', 4) in 5 until it.length - 1 }
+        v.startsWith("uri:") -> v.takeIf { it.length > 4 }
+        v.startsWith("uriraw:") -> v.takeIf { it.length > 7 }
+        else -> null
+    }
+}
 
 fun VulcanActivity.allTabName() =
     store.data.getString(ALL_NAME, null)?.trim()?.ifEmpty { null } ?: getString(R.string.tab_all)
@@ -693,8 +720,21 @@ fun workAtAfter(old: List<String>, new: List<String>, at: Int) =
     if (new.size >= old.size) at else at - old.take(at.coerceAtLeast(0)).count { it !in new }
 
 /** [ALL_AT] after user tabs changed from [old] to [new] while Work was at [workAt] (#261). */
-fun allAtAfter(old: List<String>, new: List<String>, allAt: Int, workAt: Int): Int {
-    val oldWithWork = old.toMutableList().apply { add(workAt.coerceIn(0, size), "\u0000work") }
+fun allAtAfter(
+    old: List<String>,
+    new: List<String>,
+    allAt: Int,
+    workAt: Int,
+    renamed: Pair<String, String>? = null,
+): Int {
+    val oldWithWork =
+        old.toMutableList().apply {
+            renamed?.let { (from, to) ->
+                val i = indexOf(from)
+                if (i >= 0) set(i, to)
+            }
+            add(workAt.coerceIn(0, size), "\u0000work")
+        }
     val kept = new.toSet() + "\u0000work"
     return oldWithWork.take(allAt.coerceIn(0, oldWithWork.size)).count { it in kept }
 }

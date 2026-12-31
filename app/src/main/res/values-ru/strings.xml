@@ -296,7 +296,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="tab_icon_none">Нет</string>
     <string name="tab_icon_apps">Приложения</string>
     <string name="tab_icon_star">Звезда</string>
-    <string name="tab_icon_home">Домой</string>
+    <string name="tab_icon_home">Дом</string>
     <string name="tab_icon_briefcase">Работа</string>
     <string name="tab_icon_folder">Папка</string>
     <string name="tab_icon_globe">Глобус</string>
@@ -338,7 +338,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="searchStyle_rounded">Скруглённая</string>
     <string name="search_apps">Поиск приложений</string>
     <string name="search_scope_hint">Поиск: %1$s</string>
-    <string name="search_hint_live">Приложения, заметки, веб</string>
+    <string name="search_hint_live">Приложения, вычисления, заметки, веб</string>
     <string name="search_list">Поиск</string>
     <string name="search_web_for">Искать «%1$s»</string>
     <string name="set_accent">Цвет темы</string>
@@ -842,9 +842,9 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="tab_hide">Скрыть %s</string>
     <!-- Recent apps tab (#166) -->
     <string name="tab_recent">Недавние</string>
-    <string name="recent_max_apps">До %1$d приложений</string>
+    <string name="recent_max_apps">Максимум: %1$d</string>
     <string name="recent_max_apps_title">Сколько приложений</string>
-    <string name="recent_apps_count">%1$d приложений</string>
+    <string name="recent_apps_count">Приложений: %1$d</string>
     <string name="recent_empty">Открытые приложения появятся здесь: самые недавние сверху.</string>
     <string name="tabs_hint">Перетащите вкладку, чтобы переместить её. Смахните её влево, чтобы удалить.</string>
     <string name="tab_show">Показать %s</string>
@@ -909,7 +909,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="set_hiddenSearch">Включать скрытые приложения в поиск</string>
     <string name="set_hiddenSearch_info">Скрытые приложения можно найти по названию. В алфавитном списке приложений они не отображаются.</string>
     <string name="set_quickAnswers">Быстрые ответы</string>
-    <string name="set_quickAnswers_info">Вычисления, единицы измерения, таймеры, будильники, номера телефонов и ссылки</string>
+    <string name="set_quickAnswers_info">Калькулятор, единицы измерения, даты, мировое время, цвета, таймеры, будильники, номера телефонов и ссылки</string>
     <string name="set_searchSettings">Настройки Android</string>
     <string name="set_searchSettings_info">Например, разделы «Wi-Fi» или «Батарея»</string>
     <string name="set_searchShortcuts">Ярлыки приложений</string>
@@ -1054,7 +1054,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="badges_preview_dynamic">Показывает изображение из уведомления, если оно доступно; иначе используется цвет</string>
     <string name="badges_perm_title">Требуется доступ к уведомлениям</string>
     <string name="badges_perm_info">Разрешите Vulcan получать количество непрочитанных уведомлений для отображения на значках приложений</string>
-<string name="icon_first_app">Значок первого приложения</string>
+    <string name="icon_first_app">Значок первого приложения</string>
     <string name="iconPack_autogen_short">Автооформление остальных</string>
     <string name="iconPack_autogen_title">Оформлять значки вне набора</string>
     <string name="iconPack_autogen_info">Оформляет значки приложений, которых нет в этом наборе</string>
@@ -1561,7 +1561,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="search_cat_settings">Настройки устройства</string>
     <string name="search_cat_vulcan">Настройки Vulcan</string>
     <string name="search_badge_calc">Калькулятор</string>
-    <string name="search_badge_convert">Перевод единиц</string>
+    <string name="search_badge_convert">Конвертер единиц</string>
     <string name="search_badge_date">Дата и время</string>
     <string name="search_badge_clock">Мировое время</string>
     <string name="search_badge_color">Цвет</string>
@@ -1601,7 +1601,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
         <item quantity="one">%d запрос</item>
         <item quantity="few">%d запроса</item>
         <item quantity="many">%d запросов</item>
-        <item quantity="other">%d запроса</item>
+        <item quantity="other">%d запросов</item>
     </plurals>
     <string name="sec_search_engines_more">Другие поисковики</string>
     <string name="sec_search_engines_bar">На панели поиска</string>
@@ -1609,8 +1609,8 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="search_engine_web_default">Веб-поиск</string>
     <string name="search_choose_number">Выберите номер</string>
     <string name="search_edit_nickname">Псевдоним и триггер</string>
-    <string name="search_nickname_hint">Псевдонимы (через запятую, например bank, pay)</string>
-    <string name="search_trigger_hint">Мгновенный триггер (необязательно, например gm + пробел)</string>
+    <string name="search_nickname_hint">Псевдонимы (через запятую, например, bank, pay)</string>
+    <string name="search_trigger_hint">Мгновенный триггер (необязательно, например, gm + пробел)</string>
     <string name="search_nickname_saved">Псевдоним сохранён</string>
     <string name="search_nickname_summary">Псевдонимы: %1$s</string>
     <string name="search_trigger_summary">Триггер: %1$s + пробел</string>
@@ -1630,9 +1630,9 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="sec_search_notes">Быстрые заметки</string>
     <string name="search_add_engine">Добавить свою поисковую систему</string>
     <string name="search_edit_engine">Изменить свою поисковую систему</string>
-    <string name="search_engine_name_hint">Название поисковика (например MDN, GitHub)</string>
+    <string name="search_engine_name_hint">Название поисковика (например, MDN, GitHub)</string>
     <string name="search_engine_url_hint" formatted="false">https://example.com/search?q=%s</string>
-    <string name="search_engine_aliases_hint">Алиасы (через запятую, например gh, code)</string>
+    <string name="search_engine_aliases_hint">Алиасы (через запятую, например, gh, code)</string>
     <string name="search_engine_browser">Открывать в браузере</string>
     <string name="search_engine_browser_default">По умолчанию в системе</string>
     <string name="search_engine_aliases_label">Алиасы: %1$s</string>
@@ -1643,7 +1643,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="search_engine_bar_info">Включённые поисковики показываются на панели над клавиатурой в этом порядке. Нажмите на поисковик, чтобы переместить его или изменить псевдонимы. Удерживайте поисковик в поиске, чтобы открыть его в браузере.</string>
     <string name="search_suffix_aliases">Алиасы в конце</string>
     <string name="search_suffix_aliases_info">Распознавать алиасы и в конце запроса (например «lo-fi yt» или «mom c»)</string>
-    <string name="search_usage_ranking">Поднимать частые приложения</string>
+    <string name="search_usage_ranking">Показывать часто используемые приложения выше</string>
     <string name="search_usage_ranking_info">При равных совпадениях показывать выше приложения, которые вы открываете чаще (по локальным счётчикам)</string>
     <string name="search_save_history">Сохранять историю поиска</string>
     <string name="search_save_history_info">Хранить недавние запросы и открытые результаты только на этом устройстве</string>
@@ -1660,7 +1660,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
         <item quantity="one">Импортирована %1$d закладка</item>
         <item quantity="few">Импортировано %1$d закладки</item>
         <item quantity="many">Импортировано %1$d закладок</item>
-        <item quantity="other">Импортировано %1$d закладки</item>
+        <item quantity="other">Импортировано %1$d закладок</item>
     </plurals>
     <string name="search_bookmarks_none_new">В этом файле нет новых закладок</string>
     <string name="search_bookmark_title_hint">Название</string>
@@ -1677,7 +1677,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="page_nfc">Настройки NFC</string>
     <string name="page_data_usage">Передача данных</string>
     <string name="page_cast">Трансляция и демонстрация экрана</string>
-    <string name="page_night_light">Ночной режим</string>
+    <string name="page_night_light">Ночной свет</string>
     <string name="page_dnd">Не беспокоить</string>
     <string name="page_notifications">Уведомления</string>
     <string name="page_notification_history">История уведомлений</string>
@@ -1690,7 +1690,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="page_keyboard">Клавиатура и ввод</string>
     <string name="page_system_update">Обновление системы</string>
     <string name="page_printing">Печать</string>
-    <string name="page_usage_access">Доступ к истории использования</string>
+    <string name="page_usage_access">Доступ к данным об использовании</string>
     <string name="page_overlay">Поверх других приложений</string>
     <string name="page_unknown_apps">Установка неизвестных приложений</string>
     <string name="page_android_settings">Настройки Android</string>
@@ -1699,7 +1699,7 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="clipboard_call_number">Позвонить: %1$s</string>
     <string name="clipboard_action_save">Сохранить</string>
     <string name="clipboard_action_sms">SMS</string>
-    <string name="clipboard_action_inspect">Изучить</string>
+    <string name="clipboard_action_inspect">Просмотреть</string>
     <string name="clipboard_dismiss">Скрыть подсказку из буфера обмена</string>
     <string name="clipboard_copied">Скопировано: %1$s</string>
     <string name="now_notes_bookmarks">Заметки и закладки</string>
@@ -1715,10 +1715,10 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="search_command_add_activity_info">Выберите один из экранов приложения</string>
     <string name="search_command_new">Новая команда</string>
     <string name="search_command_edit">Изменить команду</string>
-    <string name="search_command_name_hint">Название (например Поиск в Obsidian)</string>
-    <string name="search_command_uri_hint" formatted="false">URI (например obsidian://search?query=%s)</string>
+    <string name="search_command_name_hint">Название (например, Поиск в Obsidian)</string>
+    <string name="search_command_uri_hint" formatted="false">URI (например, obsidian://search?query=%s)</string>
     <string name="search_command_activity_hint">Компонент (пакет/класс)</string>
-    <string name="search_command_aliases_hint">Алиасы (через запятую, например ob, vault)</string>
+    <string name="search_command_aliases_hint">Алиасы (через запятую, например, ob, vault)</string>
     <string name="search_command_invalid">Введите корректные название и цель (небезопасные схемы вроде javascript: или file: блокируются)</string>
     <string name="search_command_test">Проверить</string>
     <string name="search_command_no_activities">В %1$s нет экспортированных активностей</string>
@@ -1729,4 +1729,57 @@ adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS
     <string name="search_clear_filter">Сбросить фильтр «%1$s»</string>
     <string name="search_scope_empty">В разделе «%1$s» пока пусто</string>
     <string name="search_scope_off">Поиск по разделу «%1$s» выключен. Включите его в Настройки › Поиск.</string>
+    <string name="set_dockLandscape">Расположение в альбомной ориентации</string>
+    <string name="dockLandscape_auto">Автоматически</string>
+    <string name="dockLandscape_side">Сбоку</string>
+    <string name="dockLandscape_bottom">Снизу</string>
+    <string name="drawer_work_tab">Отдельная вкладка «Работа»</string>
+    <string name="drawer_work_tab_separate">Рабочие приложения на отдельной вкладке</string>
+    <string name="drawer_work_tab_merged">Рабочие приложения показаны во «Всех приложениях»</string>
+    <string name="tab_catch_new">Собирать новые приложения здесь</string>
+    <string name="tab_catch_new_info">Приложения вне других вкладок и папок, включая новые, попадают сюда</string>
+    <string name="tab_catch_new_short">Новые</string>
+    <string name="folderClip_off">Внутри</string>
+    <string name="folderClip_on">Обрезать по краю</string>
+    <string name="folderClip_overhang">Выступать</string>
+    <string name="search_icons">Поиск значков</string>
+    <string name="set_iconSwipeHints">Метки свайпов на значках</string>
+    <string name="set_iconSwipeHints_info">Показывать тонкую полоску на значках с действием по свайпу вверх или вниз</string>
+    <string name="set_nightIconPack">Ночной набор значков</string>
+    <string name="nightIconPack_same">Как днём</string>
+    <string name="nightIconPack_short">Ночь: %1$s</string>
+    <string name="tab_icon_calendar">Календарь</string>
+    <string name="tab_icon_clock">Часы</string>
+    <string name="tab_icon_search">Поиск</string>
+    <string name="tab_icon_mic">Голос</string>
+    <string name="tab_icon_person">Люди</string>
+    <string name="tab_icon_play">Медиа</string>
+    <string name="tab_icon_download">Загрузки</string>
+    <string name="tab_icon_link">Ссылки</string>
+    <string name="tab_icon_pin">Закреп.</string>
+    <string name="tab_icon_tag">Тег</string>
+    <string name="tab_icon_archive">Архив</string>
+    <string name="tab_icon_shield">Защита</string>
+    <string name="tab_icon_refresh">Обнов.</string>
+    <string name="tab_icon_history">История</string>
+    <string name="tab_icon_bookmark">Закладки</string>
+    <string name="tab_icon_note">Заметки</string>
+    <string name="tab_icon_image">Фото</string>
+    <string name="tab_icon_sun">День</string>
+    <string name="tab_icon_moon">Ночь</string>
+    <string name="tab_icon_sparkle">ИИ</string>
+    <string name="tab_icon_widgets">Виджеты</string>
+    <string name="tab_icon_layers">Слои</string>
+    <string name="tab_icon_cloud">Облако</string>
+    <string name="tab_icon_plane">Путеш.</string>
+    <string name="tab_icon_car">Авто</string>
+    <string name="tab_icon_wallet">Финансы</string>
+    <string name="tab_icon_gift">Подарки</string>
+    <string name="tab_icon_film">Видео</string>
+    <string name="tab_icon_headphones">Аудио</string>
+    <string name="tab_icon_code">Код</string>
+    <string name="tab_icon_flag">Флаг</string>
+    <string name="tab_icon_coffee">Еда</string>
+    <string name="tab_icon_map">Карты</string>
+    <string name="tab_icon_paw">Питомцы</string>
 </resources>

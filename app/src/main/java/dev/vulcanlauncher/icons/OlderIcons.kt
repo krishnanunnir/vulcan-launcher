@@ -30,30 +30,50 @@ fun olderIcon(context: Context, info: LauncherActivityInfo): Drawable? = runCatc
     val app = info.applicationInfo ?: return null
     val id = if (android.os.Build.VERSION.SDK_INT >= 31) info.activityInfo.iconResource else app.icon
     if (id == 0) return null
-    var best: Triple<String, String, Int>? = null
-    for (apk in listOfNotNull(app.sourceDir ?: app.publicSourceDir) + app.splitSourceDirs.orEmpty().filterNotNull()) {
-        val table = resourceTable(apk) ?: continue
-        val (file, density) = olderIconFile(table, id) ?: continue
-        if (best == null || density > best.third) best = Triple(apk, file, density)
+    val apks = ArrayList<String>()
+    val base = apkSourcePath(app.sourceDir, app.publicSourceDir)
+    if (base.isNotEmpty()) apks += base
+    for (p in app.splitSourceDirs.orEmpty().filterNotNull()) if (p.isNotEmpty() && p !in apks) apks += p
+    for (p in app.splitPublicSourceDirs.orEmpty().filterNotNull()) if (p.isNotEmpty() && p !in apks) apks += p
+    val candidates = ArrayList<Triple<String, String, Int>>()
+    for (apk in apks) {
+        runCatching {
+            val table = resourceTable(apk) ?: return@runCatching
+            val (file, density) = olderIconFile(table, id) ?: return@runCatching
+            candidates += Triple(apk, file, density)
+        }
     }
-    val (apk, file, density) = best ?: return null
-    val bmp =
-        ZipFile(apk).use { z ->
-            z.getEntry(file)?.let { e -> z.getInputStream(e).use(BitmapFactory::decodeStream) }
-        } ?: return null
-    bmp.density = density
-    OlderIcon(context.resources, bmp)
+    for ((apk, file, density) in candidates.sortedByDescending { it.third }) {
+        val bmp =
+            runCatching {
+                ZipFile(apk).use { z ->
+                    z.getEntry(file)?.let { e -> z.getInputStream(e).use(BitmapFactory::decodeStream) }
+                }
+            }
+                .getOrNull() ?: continue
+        bmp.density = density
+        return OlderIcon(context.resources, bmp)
+    }
+    null
 }
     .getOrNull()
 
 /** The APK's resources.arsc, mapped when stored as is (any app for Android 11 and later must), else read. */
-private fun resourceTable(apk: String): ByteBuffer? =
-    RandomAccessFile(apk, "r").use { f ->
-        zipStored(f.channel.map(FileChannel.MapMode.READ_ONLY, 0, f.length()), "resources.arsc")
+private fun resourceTable(apk: String): ByteBuffer? {
+    val mapped = runCatching {
+        RandomAccessFile(apk, "r").use { f ->
+            zipStored(f.channel.map(FileChannel.MapMode.READ_ONLY, 0, f.length()), "resources.arsc")
+        }
     }
-        ?: ZipFile(apk).use { z ->
+        .getOrNull()
+    if (mapped != null) return mapped
+    return runCatching {
+        ZipFile(apk).use { z ->
             z.getEntry("resources.arsc")?.let { ByteBuffer.wrap(z.getInputStream(it).use { s -> s.readBytes() }) }
         }
+    }
+        .getOrNull()
+}
 
 /** Zip [z]'s entry [name] as a slice of it, when stored uncompressed; null when absent or compressed. */
 fun zipStored(z: ByteBuffer, name: String): ByteBuffer? = runCatching {
@@ -113,23 +133,32 @@ fun olderIconFile(table: ByteBuffer, id: Int): Pair<String, Int>? = runCatching 
         if (type == 0x0200) packages += at
     }
     if (strings < 0) return null
-    fun files(id: Int, depth: Int): List<Pair<String, Int>> =
-        packages
-            .flatMap { values(b, it, id) }
-            .filter { it.plain && it.sdk < 26 }
-            .flatMap { v ->
-                when (v.type) {
-                    TYPE_STRING ->
-                        listOfNotNull(
-                            poolString(b, strings, v.data)
-                                ?.takeIf { f -> BITMAP_FILES.any { f.endsWith(it, ignoreCase = true) } }
-                                ?.let { it to v.density },
-                        )
-                    TYPE_REFERENCE,
-                    TYPE_DYNAMIC_REFERENCE -> if (depth < 3) files(v.data, depth + 1) else emptyList()
-                    else -> emptyList()
+    val memo = HashMap<Long, List<Pair<String, Int>>>()
+    fun files(id: Int, depth: Int): List<Pair<String, Int>> {
+        val key = (id.toLong() shl 8) or depth.toLong()
+        memo[key]?.let {
+            return it
+        }
+        val out =
+            packages
+                .flatMap { values(b, it, id) }
+                .filter { it.plain && it.sdk < 26 }
+                .flatMap { v ->
+                    when (v.type) {
+                        TYPE_STRING ->
+                            listOfNotNull(
+                                poolString(b, strings, v.data)
+                                    ?.takeIf { f -> BITMAP_FILES.any { f.endsWith(it, ignoreCase = true) } }
+                                    ?.let { it to v.density },
+                            )
+                        TYPE_REFERENCE,
+                        TYPE_DYNAMIC_REFERENCE -> if (depth < 3) files(v.data, depth + 1) else emptyList()
+                        else -> emptyList()
+                    }
                 }
-            }
+        memo[key] = out
+        return out
+    }
     files(id, 0).maxByOrNull { it.second }
 }
     .getOrNull()
@@ -191,16 +220,39 @@ private fun typeValue(b: ByteBuffer, at: Int, entry: Int): ResValue? {
 
 /** String [index] of the string pool chunk at [at], UTF-8 or UTF-16. */
 private fun poolString(b: ByteBuffer, at: Int, index: Int): String? {
+    if (at < 0 || b.limit() - at < 28) return null
     if (index < 0 || index >= b.getInt(at + 8)) return null
+    val size = b.getInt(at + 4)
+    if (size < 28) return null
+    val poolEnd = at + minOf(size, b.limit() - at)
+    val header = b.u16(at + 2)
+    if (header < 28 || header > poolEnd - at) return null
+    val offPos = at.toLong() + header + index.toLong() * 4
+    if (offPos < at || poolEnd.toLong() - offPos < 4) return null
+    val dataStart = at.toLong() + b.getInt(at + 20)
+    if (dataStart < at + header || dataStart > poolEnd) return null
+    val pLong = dataStart + b.getInt(offPos.toInt())
+    if (pLong < dataStart || pLong >= poolEnd) return null
+    var p = pLong.toInt()
     val utf8 = b.getInt(at + 16) and 0x100 != 0
-    var p = at + b.getInt(at + 20) + b.getInt(at + b.u16(at + 2) + index * 4)
     if (utf8) {
+        if (poolEnd - p < 1) return null
         p += if (b.u8(p) and 0x80 != 0) 2 else 1 // length in characters
-        val len = if (b.u8(p) and 0x80 != 0) ((b.u8(p) and 0x7F) shl 8 or b.u8(p + 1)).also { p += 2 } else b.u8(p++)
+        if (p >= poolEnd) return null
+        val len =
+            if (b.u8(p) and 0x80 != 0) {
+                if (poolEnd - p < 2) return null
+                ((b.u8(p) and 0x7F) shl 8 or b.u8(p + 1)).also { p += 2 }
+            } else b.u8(p++)
+        if (len < 0 || len > poolEnd - p) return null
         return ByteArray(len) { b.get(p + it) }.toString(Charsets.UTF_8)
     }
+    if (poolEnd - p < 2) return null
     val len =
-        if (b.u16(p) and 0x8000 != 0) ((b.u16(p) and 0x7FFF) shl 16 or b.u16(p + 2)).also { p += 4 }
-        else b.u16(p).also { p += 2 }
+        if (b.u16(p) and 0x8000 != 0) {
+            if (poolEnd - p < 4) return null
+            ((b.u16(p) and 0x7FFF) shl 16 or b.u16(p + 2)).also { p += 4 }
+        } else b.u16(p).also { p += 2 }
+    if (len < 0 || len > (poolEnd - p) / 2) return null
     return String(CharArray(len) { b.getChar(p + it * 2) })
 }

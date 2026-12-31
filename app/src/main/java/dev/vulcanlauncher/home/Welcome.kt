@@ -103,6 +103,17 @@ const val WELCOME_IMPORT = "welcomeImport"
 /** Over home, at the end of build(): home is already laid out under it, so finishing just lifts this away. */
 fun MainActivity.showWelcome() {
     if (!store.data.getBoolean(WELCOME, false)) return
+    // If Welcome was on the widgets step and every widget has already been restored (or skipped), finish cleanly
+    // instead of falling back to the setup step (#160).
+    if (
+        store.data.getString(WELCOME_STEP, null) == "widgets" &&
+            (!store.data.getBoolean(RESTORING_WIDGETS, false) || items.none { it.spots.isNotEmpty() })
+    ) {
+        store.edit(sync = true) {
+            data.putBoolean(WELCOME, false).remove(WELCOME_STEP).remove(WELCOME_IMPORT).remove(WELCOME_PICKS)
+        }
+        return
+    }
     addWelcome(WelcomeView(this))
 }
 
@@ -211,7 +222,7 @@ private fun MainActivity.finishReview(b: ImportedBackup, packs: List<String>): I
     // Another launcher's icon pack (and its icons) comes over only when it's installed here.
     val settings = withPack["iconPack"]?.let { if (it in packs) withPack else withPack - "iconPack" } ?: withPack
     var missing = 0
-    var missingWidgets = 0
+    var missingWidgets = layout.missingWidgets
     val kept =
         layout.items.mapNotNull {
             when {
@@ -301,10 +312,15 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                         a.items.any { it.spots.isNotEmpty() }
                 )
                     add("widgets")
-                if (isEmpty())
+                if (
+                    isEmpty() ||
+                        (import == null &&
+                            a.store.data.getString(WELCOME_STEP, null) == "widgets" &&
+                            "widgets" !in this)
+                )
                     add(
                         "widgets",
-                    ) // ponytail: an import-only welcome whose widgets went meanwhile; its Continue just finishes
+                    ) // ponytail: a welcome whose widgets finished meanwhile; resumed/init finishes cleanly (#160)
             }
     /** The launcher backup picked on "setup", shown on "review" before it replaces anything. */
     private var picked: ImportedBackup? = import
@@ -319,6 +335,9 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
             a.store.data.getString(WELCOME_STEP, "")!!.let { saved ->
                 steps.indexOf(saved).takeIf { it >= 0 } ?: if (saved.isEmpty()) 0 else steps.indexOf("setup")
             }
+    private val widgetsAlreadyDone =
+        steps[at] == "widgets" &&
+            (!a.store.data.getBoolean(RESTORING_WIDGETS, false) || a.items.none { it.spots.isNotEmpty() })
     private val sunSize = px(300f)
     private val sun = SunriseView(a, risen = steps[at] != "hello")
     private val sunArea = View(a)
@@ -389,7 +408,9 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
         stage.addView(first)
         focusPrimary(first)
         // The hello waits for the sunrise; a later step (a restart midway, the import's rebuild) eases in.
-        if (ValueAnimator.areAnimatorsEnabled()) {
+        if (widgetsAlreadyDone) {
+            post { if (tag != null) finish() }
+        } else if (ValueAnimator.areAnimatorsEnabled()) {
             hide(first)
             if (steps[at] == "hello") sun.onRise = { reveal(first, 650) } else post { reveal(first, 60) }
         }
@@ -474,7 +495,7 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             val compact = resources.displayMetrics.heightPixels <= px(640f)
-            val slots = a.items.count { it.isWidgetSlot }
+            val slots = a.items.sumOf { it.spots.size }
             addView(
                 ScrollView(a).apply {
                     isFillViewport = true
@@ -515,8 +536,13 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                             addView(View(a), LinearLayout.LayoutParams(1, 0, 1f))
                             addView(
                                 primary(R.string.widgets_continue) {
-                                    if (!a.store.data.getBoolean(RESTORING_WIDGETS, false)) finish()
-                                    else a.widgetFlow.restoreNextWidget()
+                                    if (
+                                        !a.store.data.getBoolean(RESTORING_WIDGETS, false) ||
+                                            a.items.none { it.spots.isNotEmpty() }
+                                    )
+                                        finish()
+                                    else if (a.handOffs.current == null && !a.widgetFlow.settingUp)
+                                        a.widgetFlow.restoreNextWidget()
                                 },
                                 keyParams(),
                             )
@@ -896,18 +922,22 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
                 primary(R.string.import_) {
                     // Allowed already: home puts the widgets back on its own (onResume), with nothing to explain.
                     val bindable = layout.widgets > 0 && a.widgetFlow.mayBindWidgets(layout.items)
-                    if (!a.applyImport(backup)) return@primary // said why; the review stays
+                    val needsWidgetsStep = layout.widgets > 0 && !bindable
+                    val ok =
+                        a.applyImport(
+                            backup,
+                            extraData =
+                                if (needsWidgetsStep) {
+                                    {
+                                        putBoolean(WELCOME, true)
+                                        putString(WELCOME_STEP, "widgets")
+                                        putBoolean(WELCOME_IMPORT, importOnly)
+                                    }
+                                } else null,
+                        )
+                    if (!ok) return@primary // said why; the review stays
                     picked = null
-                    if (layout.widgets == 0 || bindable) begin()
-                    else { // home rebuilt, then the widgets step
-                        a.store.edit(sync = true) {
-                            data
-                                .putBoolean(WELCOME, true)
-                                .putString(WELCOME_STEP, "widgets")
-                                .putBoolean(WELCOME_IMPORT, importOnly)
-                        }
-                        a.recreate()
-                    }
+                    if (!needsWidgetsStep) begin() else a.recreate()
                 },
                 keyParams(),
             )
@@ -1158,7 +1188,11 @@ class WelcomeView(private val a: MainActivity, import: ImportedBackup? = null) :
         }
         // Every widget is back (or the user stopped): lift away onto the finished home.
         // The stored flag, not memory: Android may have restarted Vulcan while a widget's setup screen was open.
-        if (steps[at] == "widgets" && !a.store.data.getBoolean(RESTORING_WIDGETS, false) && tag != null) {
+        if (
+            steps[at] == "widgets" &&
+                (!a.store.data.getBoolean(RESTORING_WIDGETS, false) || a.items.none { it.spots.isNotEmpty() }) &&
+                tag != null
+        ) {
             pendingFinish?.let(::removeCallbacks)
             pendingFinish =
                 Runnable {
@@ -1343,6 +1377,7 @@ class LayoutPreview(
             .sortedWith(compareBy({ if (isDock(it.page)) 1 else 0 }, { it.y }, { it.x }))
             .map { Tile(it, iconOf(it)?.let { d -> d.constantState?.newDrawable(resources)?.mutate() ?: d }) }
     private var p = if (ValueAnimator.areAnimatorsEnabled()) 0f else 1f
+    private var anim: ValueAnimator? = null
     private val frame =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
@@ -1389,17 +1424,25 @@ class LayoutPreview(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         if (p == 1f) return
-        ValueAnimator.ofFloat(0f, 1f)
-            .apply {
-                duration = 500L + tiles.size * 70L
-                startDelay = 380
-                interpolator = null
-                addUpdateListener {
-                    p = it.animatedValue as Float
-                    invalidate()
+        anim?.cancel()
+        anim =
+            ValueAnimator.ofFloat(0f, 1f)
+                .apply {
+                    duration = 500L + tiles.size * 70L
+                    startDelay = 380
+                    interpolator = null
+                    addUpdateListener {
+                        p = it.animatedValue as Float
+                        invalidate()
+                    }
                 }
-            }
-            .start()
+                .also { it.start() }
+    }
+
+    override fun onDetachedFromWindow() {
+        anim?.cancel()
+        anim = null
+        super.onDetachedFromWindow()
     }
 
     override fun onDraw(c: Canvas) {

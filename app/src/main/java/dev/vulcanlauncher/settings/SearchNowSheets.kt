@@ -2,6 +2,7 @@ package dev.vulcanlauncher.settings
 
 import android.view.View
 import android.widget.LinearLayout
+import dev.vulcanlauncher.MainActivity
 import dev.vulcanlauncher.R
 import dev.vulcanlauncher.SettingsActivity
 import dev.vulcanlauncher.applyChoice
@@ -46,7 +47,13 @@ fun SettingsActivity.searchEngineRow(): View {
             footer = gateNote,
         ) { i ->
             if (i < c.values.size) {
-                applyChoice(c, c.values[i])
+                val id = c.values[i]
+                val cfg = store.searchConfig()
+                if (cfg.enabledOverrides[id] == false) {
+                    store.saveSearchConfig(cfg.copy(enabledOverrides = cfg.enabledOverrides - id))
+                    MainActivity.running?.get()?.takeUnless { it.isDestroyed }?.drawerOrNull?.invalidate()
+                }
+                applyChoice(c, id)
                 changed(c.reload)
             } else
                 askSearchTemplate(custom.orEmpty()) {

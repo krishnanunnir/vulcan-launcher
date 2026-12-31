@@ -1,5 +1,6 @@
 package dev.vulcanlauncher
 
+import dev.vulcanlauncher.home.StackFlip
 import dev.vulcanlauncher.home.WidgetTarget
 import dev.vulcanlauncher.home.cellCount
 import dev.vulcanlauncher.home.dropSpan
@@ -12,6 +13,7 @@ import dev.vulcanlauncher.home.resizeEdge
 import dev.vulcanlauncher.home.resolveResizeBounds
 import dev.vulcanlauncher.home.restacked
 import dev.vulcanlauncher.home.scaleItems
+import dev.vulcanlauncher.home.stackFlip
 import dev.vulcanlauncher.home.stackOffset
 import dev.vulcanlauncher.home.widgetSpan
 import dev.vulcanlauncher.model.DOCK
@@ -97,7 +99,7 @@ class WidgetSpanTest {
         val full = Item(0, 0, 2, w = 10, h = 10, widgetId = 11)
         assertEquals(4 to 2, fitItems(listOf(full, home), 1, 10, 12, 0, 0, 2)[1].let { it.w to it.h })
         // Oversized dock widget shrinks inside dock when dockCols shrinks (5 → 3).
-        val wideDock = Item(DOCK, 2, 0, w = 3, h = 1, widgetId = 11)
+        val wideDock = Item(DOCK, 2, 0, w = 5, h = 1, widgetId = 11)
         val fitted = fitItems(listOf(wideDock), pages = 1, cols = 5, rows = 6, dockCols = 3, dockPages = 1)
         assertEquals(Item(DOCK, 0, 0, w = 3, h = 1, widgetId = 11), fitted.single())
         // WidgetTarget round-trips cleanly and falls back to HOME.
@@ -120,6 +122,21 @@ class WidgetSpanTest {
         assertEquals(listOf(a, b), restacked(listOf(a, b), gone, front = false))
         assertEquals(listOf(b, a), restacked(listOf(a, b), a, front = true))
         assertEquals(listOf(b, a), restacked(listOf(a, b), b, front = false))
+    }
+
+    @Test
+    fun stackFlipTurnsInPlaceAndSwapsEdgeOn() {
+        // #290: first half turns current 0->±90°, second half turns neighbour ∓90°->0°.
+        assertEquals(StackFlip(0f, 0f, false), stackFlip(0f, 200))
+        assertEquals(StackFlip(0f, 0f, false), stackFlip(-50f, 0))
+        assertEquals(StackFlip(-45f, 0f, false), stackFlip(-50f, 200))
+        assertEquals(StackFlip(-90f, 0f, false), stackFlip(-100f, 200))
+        assertEquals(StackFlip(0f, 45f, true), stackFlip(-150f, 200))
+        assertEquals(StackFlip(0f, 0f, true), stackFlip(-200f, 200))
+        assertEquals(StackFlip(45f, 0f, false), stackFlip(50f, 200))
+        assertEquals(StackFlip(90f, 0f, false), stackFlip(100f, 200))
+        assertEquals(StackFlip(0f, -45f, true), stackFlip(150f, 200))
+        assertEquals(StackFlip(0f, 0f, true), stackFlip(200f, 200))
     }
 
     @Test

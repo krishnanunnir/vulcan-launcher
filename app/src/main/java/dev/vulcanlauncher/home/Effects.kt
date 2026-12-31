@@ -80,6 +80,8 @@ fun pageTransform(effect: String, o: Float): PageTransform {
     }
 }
 
+private val EFFECT_ALPHA = Any()
+
 fun View.applyTransform(t: PageTransform) {
     if (t === IDENTITY_TRANSFORM) {
         if (rotationX != 0f) rotationX = 0f
@@ -87,7 +89,11 @@ fun View.applyTransform(t: PageTransform) {
         if (rotation != 0f) rotation = 0f
         if (scaleX != 1f) scaleX = 1f
         if (scaleY != 1f) scaleY = 1f
-        if (alpha != 1f) alpha = 1f
+        // Restore alpha only when a transition effect changed it; keep external dimming (overview page drag, #90).
+        if (tag === EFFECT_ALPHA) {
+            tag = null
+            if (alpha != 1f) alpha = 1f
+        }
         if (translationX != 0f) translationX = 0f
         val px = 0.5f * width
         val py = 0.5f * height
@@ -101,7 +107,10 @@ fun View.applyTransform(t: PageTransform) {
     rotation = t.rotation
     scaleX = t.scaleX
     scaleY = t.scaleY
-    alpha = t.alpha
+    if (t.alpha != 1f || tag === EFFECT_ALPHA) {
+        alpha = t.alpha
+        if (t.alpha != 1f && tag == null) tag = EFFECT_ALPHA else if (t.alpha == 1f && tag === EFFECT_ALPHA) tag = null
+    }
     translationX = t.tx * width
     pivotX = t.pivotX * width
     pivotY = t.pivotY * height

@@ -24,6 +24,7 @@ class ActionShortcutActivity : Activity() {
 
     private val l10n = L10n.Holder()
     private var localeOverride: String? = null
+    private var dialog: AlertDialog? = null
 
     override fun attachBaseContext(newBase: Context) {
         localeOverride = L10n.legacyOverride(newBase)
@@ -35,40 +36,55 @@ class ActionShortcutActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashLog.install(applicationContext)
+        if (savedInstanceState != null) {
+            setResult(RESULT_CANCELED)
+            finish()
+            return
+        }
         val actions = ACTION_LIST.filter { it.code != "none" }
         val labels = actions.map { getString(it.name) }.toTypedArray()
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(R.string.launcher_action)
-            .setItems(labels) { _, which ->
-                val picked = actions[which]
-                val launch =
-                    Intent(this, MainActivity::class.java)
-                        .setAction(ACTION_RUN)
-                        .putExtra(EXTRA_ACTION, picked.code)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                val size = (48 * resources.displayMetrics.density).roundToInt().coerceAtLeast(48)
-                val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-                val c = Canvas(bmp)
-                val bg =
-                    android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2A2A28.toInt() }
-                c.drawCircle(size / 2f, size / 2f, size / 2f, bg)
-                val symSize = (size * 0.55f).roundToInt()
-                val sym = Symbol(picked.symbol, Color.WHITE, symSize)
-                val pad = (size - symSize) / 2
-                sym.setBounds(pad, pad, pad + symSize, pad + symSize)
-                sym.draw(c)
-                val result =
-                    Intent()
-                        .putExtra(Intent.EXTRA_SHORTCUT_INTENT, launch)
-                        .putExtra(Intent.EXTRA_SHORTCUT_NAME, labels[which])
-                        .putExtra(Intent.EXTRA_SHORTCUT_ICON, bmp)
-                setResult(RESULT_OK, result)
-                finish()
-            }
-            .setOnCancelListener {
-                setResult(RESULT_CANCELED)
-                finish()
-            }
-            .show()
+        dialog =
+            AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(R.string.launcher_action)
+                .setItems(labels) { _, which ->
+                    val picked = actions[which]
+                    val launch =
+                        Intent(this, MainActivity::class.java)
+                            .setAction(ACTION_RUN)
+                            .putExtra(EXTRA_ACTION, picked.code)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    val size = (48 * resources.displayMetrics.density).roundToInt().coerceAtLeast(48)
+                    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+                    val c = Canvas(bmp)
+                    val bg =
+                        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                            color = 0xFF2A2A28.toInt()
+                        }
+                    c.drawCircle(size / 2f, size / 2f, size / 2f, bg)
+                    val symSize = (size * 0.55f).roundToInt()
+                    val sym = Symbol(picked.symbol, Color.WHITE, symSize)
+                    val pad = (size - symSize) / 2
+                    sym.setBounds(pad, pad, pad + symSize, pad + symSize)
+                    sym.draw(c)
+                    val result =
+                        Intent()
+                            .putExtra(Intent.EXTRA_SHORTCUT_INTENT, launch)
+                            .putExtra(Intent.EXTRA_SHORTCUT_NAME, labels[which])
+                            .putExtra(Intent.EXTRA_SHORTCUT_ICON, bmp)
+                    setResult(RESULT_OK, result)
+                    finish()
+                }
+                .setOnCancelListener {
+                    setResult(RESULT_CANCELED)
+                    finish()
+                }
+                .show()
+    }
+
+    override fun onDestroy() {
+        dialog?.dismiss()
+        dialog = null
+        super.onDestroy()
     }
 }

@@ -119,7 +119,7 @@ class ThemeTest {
 
     @Test
     fun hexArgbAndParseHexColorHandleAlphaCleanly() {
-        assertEquals("#1E88E5", hexArgb(0xFF1E88E5.toInt(), allowAlpha = true))
+        assertEquals("#FF1E88E5", hexArgb(0xFF1E88E5.toInt(), allowAlpha = true))
         assertEquals("#801E88E5", hexArgb(0x801E88E5.toInt(), allowAlpha = true))
         assertEquals("#1E88E5", hexArgb(0x801E88E5.toInt(), allowAlpha = false))
         assertEquals(0x801E88E5.toInt(), parseHexColor("#801e88e5", allowAlpha = true))

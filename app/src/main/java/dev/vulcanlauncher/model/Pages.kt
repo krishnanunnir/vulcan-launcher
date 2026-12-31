@@ -90,21 +90,25 @@ fun importedLayout(items: List<Item>, pages: Int?, defaultPage: Int): PageLayout
 }
 
 /**
- * [items] held to what the stored layout allows, as [decodeLayout] reads it: well-formed items, a page count in range,
- * a default page on one of them.
+ * [items] held to what the stored layout allows, as [decodeLayout] reads it: well-formed items with globally unique
+ * widget IDs (#63, #65), a page count in range, a default page on one of them.
  */
 fun PageLayout.checked(): PageLayout {
     val n = pages.coerceIn(1, MAX_PAGES)
-    return PageLayout(items.mapNotNull(::wellFormed), n, defaultPage.coerceIn(0, n - 1))
+    return PageLayout(dedupeWidgets(items.mapNotNull(::wellFormed)), n, defaultPage.coerceIn(0, n - 1))
 }
 
 /** [items] with every icon picked in Edit back to its default, folders' apps too, and how many there were. */
 fun withoutCustomIcons(items: List<Item>): Pair<List<Item>, Int> {
     var n = 0
     fun reset(i: Item): Item {
-        if (i.icon.isNotEmpty() && !(i.isApp && i.icon == "app:${i.pkg}/${i.cls}")) n++
+        val own = if (i.isApp) "app:${i.pkg}/${i.cls}" else null
+        val customIcon = i.icon.isNotEmpty() && i.icon != own
+        val customNight = i.nightIcon.isNotEmpty() && i.nightIcon != own
+        if (customIcon || customNight) n++
         val kids = i.children.map(::reset)
-        return if (i.icon.isEmpty() && kids == i.children) i else i.copy(icon = "", children = kids)
+        return if (i.icon.isEmpty() && i.nightIcon.isEmpty() && kids == i.children) i
+        else i.copy(icon = "", nightIcon = "", children = kids)
     }
     return items.map(::reset) to n
 }

@@ -45,14 +45,18 @@ fun takeCloseContract(intent: Intent): CloseContract? {
 /**
  * The icon an app closing to home shrinks into, on the [pages] about to show (the home page, then the dock's, as
  * [Item.page] values): that exact app ([pkg]/[cls] in profile [user]), else any icon of [pkg] there, else a folder
- * there holding one. Null when there's none.
+ * there holding one. Excludes widgets, widget slots, and clocks (#88), and prefers unobstructed icons over icons drawn
+ * under another item (#89). Null when there's none.
  */
 fun closeTarget(items: List<Item>, pkg: String, cls: String, user: Long, pages: List<Int>): Item? {
-    val shown = pages.flatMap { p -> items.filter { it.page == p && !it.isWidget } }
-    fun ofPkg(i: Item) = i.pkg == pkg && i.user == user && !i.folder
-    return shown.firstOrNull { ofPkg(it) && it.cls == cls }
-        ?: shown.firstOrNull(::ofPkg)
-        ?: shown.firstOrNull { it.folder && it.children.any(::ofPkg) }
+    val shown = pages.flatMap { p -> items.filter { it.page == p && !it.isBlock } }
+    fun ofPkg(i: Item) = i.pkg == pkg && i.user == user && !i.folder && !i.isBlock
+    fun pick(candidates: List<Item>) =
+        candidates.firstOrNull { ofPkg(it) && it.cls == cls }
+            ?: candidates.firstOrNull(::ofPkg)
+            ?: candidates.firstOrNull { it.folder && it.children.any(::ofPkg) }
+    val (covered, clear) = shown.partition { drawnUnder(items, it) == true }
+    return pick(clear) ?: pick(covered)
 }
 
 /**

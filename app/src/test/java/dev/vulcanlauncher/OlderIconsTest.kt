@@ -157,7 +157,22 @@ class OlderIconsTest {
         assertNull(olderIconFile(ByteBuffer.wrap(ByteArray(40)), icon))
         // Cut short anywhere, it reads nothing rather than throwing.
         val whole = table(launcherIcon).array()
-        for (n in listOf(10, 100, whole.size / 2, whole.size - 4)) olderIconFile(ByteBuffer.wrap(whole.copyOf(n)), icon)
+        for (n in listOf(10, 100, whole.size / 2, whole.size - 4)) assertNull(
+            olderIconFile(ByteBuffer.wrap(whole.copyOf(n)), icon),
+        )
+    }
+
+    @Test
+    fun referenceCyclesAndDagsTerminateFast() {
+        // Mutual cycle + multi-branch DAG in TYPE_REFERENCE must not hang or blow up exponentially.
+        val dag =
+            (0 until 32).flatMap { d ->
+                listOf(
+                    V(0, density = 160 + d, sdk = 4, ref = 0x7f010001),
+                    V(1, density = 160 + d, sdk = 4, ref = 0x7f010000),
+                )
+            }
+        assertNull(olderIconFile(table(dag), icon))
     }
 
     @Test

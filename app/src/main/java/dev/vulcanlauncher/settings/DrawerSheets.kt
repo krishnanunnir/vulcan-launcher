@@ -258,12 +258,17 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
         var labelColorVal = currentLabelColorVal
         var tab = 0
         var landAuto = currentLand == null
+        val drawerStyleNow = looks.drawerStyle()
+        val listStyle = drawerStyleNow == DrawerStyle.LIST
+        val glass = drawerStyleNow == DrawerStyle.GLASS
 
-        fun resolveDrawerLabelInk(key: String): Int =
-            if (key == "system") withAlpha(m3.onSurfaceVariant, 0x8C)
-            else
-                runCatching { android.graphics.Color.parseColor(key) }
-                    .getOrDefault(withAlpha(m3.onSurfaceVariant, 0x8C))
+        fun labelsVisible() = labelsOn || listStyle
+
+        fun resolveDrawerLabelInk(key: String): Int {
+            val systemInk = if (glass) withAlpha(m3.onSurface, 0xD9) else m3.onSurface
+            if (key == "system") return systemInk
+            return runCatching { android.graphics.Color.parseColor(key) }.getOrDefault(systemInk)
+        }
 
         fun labelSizeReadout(i: Int): String {
             val v = labelSizeChoice.values[i]
@@ -276,27 +281,45 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
             val iconDp = iconChoice.values[iconIdx].toIntOrNull() ?: looks.int("iconSize")
             val rawLabel = labelSizeChoice.values[labelSizeIdx]
             val labelSp = rawLabel.toIntOrNull() ?: homeLabelSp
-            return DrawerGridSpec(cols, rows, iconDp, labelsOn, labelSp, resolveDrawerLabelInk(labelColorVal))
+            return DrawerGridSpec(cols, rows, iconDp, labelsVisible(), labelSp, resolveDrawerLabelInk(labelColorVal))
         }
 
         // The drawer's cells as they'll be: its grid area now, split by the columns and rows set here, as the drawer
         // splits it (DrawerCells.kt). Unknown (no hint) until the drawer has been opened.
         val (areaW, areaH) = home.drawerOrNull?.cellArea ?: (0 to 0)
         val screen = resources.displayMetrics
-        val glass = looks.drawerStyle() == DrawerStyle.GLASS
         val sizeHint = sizeHint()
         var shown = 0
         val long = maxOf(screen.widthPixels, screen.heightPixels)
         val short = minOf(screen.widthPixels, screen.heightPixels)
 
+        fun clampLand(p: Pair<Int, Int>) =
+            p.first.coerceIn(DRAWER_LAND_COLS.first, DRAWER_LAND_COLS.last) to
+                p.second.coerceIn(DRAWER_LAND_ROWS.first, DRAWER_LAND_ROWS.last)
+
         // The landscape grid Automatic gives: the portrait one, scaled to the screen turned sideways.
-        fun autoLand() = spec().let { drawerGrid(it.cols, it.rows, "auto", long, short) }
-        var land = currentLand ?: autoLand()
+        fun autoLand() = clampLand(spec().let { drawerGrid(it.cols, it.rows, "auto", long, short) })
+        var land = clampLand(currentLand ?: autoLand())
 
         fun fitDrawer() {
             val s = spec()
-            val landValue = if (landAuto) "auto" else "${land.first}x${land.second}"
-            val (cols, rows) = drawerGrid(s.cols, s.rows, landValue, screen.widthPixels, screen.heightPixels)
+            if (listStyle) {
+                // List rows wrap their content and never shrink icons, so there is no fit cap to hint at.
+                shown = 0
+                sizeHint.visibility = View.GONE
+                return
+            }
+            val (cols, rows) =
+                if (tab == 1) (if (landAuto) autoLand() else land)
+                else
+                    drawerGrid(
+                            s.cols,
+                            s.rows,
+                            if (landAuto) "auto" else "${land.first}x${land.second}",
+                            screen.widthPixels,
+                            screen.heightPixels,
+                        )
+                        .let { if (landAuto) clampLand(it) else it }
             // Glass draws its labels a size smaller (Drawer.iconStyle).
             val labelSp = s.labelSp - if (glass) 1f else 0f
             val style =
@@ -311,8 +334,11 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
                     lines = looks.int("labelLines"),
                     exactSize = looks.on("exactIconSize"),
                 )
-            shown = shownIconDp(style, areaW / cols, areaH / rows)
-            sizeHint.showFit(shown, s.iconDp) { getString(R.string.icon_size_fits, shown, s.cols, s.rows) }
+            // On the landscape tab, show the cell area the screen has turned sideways.
+            val cellW = (if (tab == 1) areaH else areaW) / cols
+            val cellH = (if (tab == 1) areaW else areaH) / rows
+            shown = shownIconDp(style, cellW, cellH)
+            sizeHint.showFit(shown, s.iconDp) { getString(R.string.icon_size_fits, shown, cols, rows) }
         }
         fitDrawer()
 
@@ -341,7 +367,7 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
                 colorLinkRow(
                     labelColorChoice,
                     labelColorVal,
-                    enabled = labelsOn,
+                    enabled = labelsVisible(),
                     disabledSummary = getString(R.string.labels_off_unused),
                 ) { picked ->
                     labelColorVal = picked
@@ -363,7 +389,7 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
                     ownStart = labelSizeChoice.values.indexOf(homeLabelSp.toString()).coerceAtLeast(1),
                     homeText = "$homeLabelSp sp",
                     readout = ::labelSizeReadout,
-                    enabled = labelsOn,
+                    enabled = labelsVisible(),
                     disabledSummary = getString(R.string.labels_off_unused),
                 ) { i ->
                     labelSizeIdx = i
@@ -409,7 +435,7 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
                 ownStart = iconChoice.values.indexOf(looks.int("iconSize").toString()).coerceAtLeast(1),
                 homeText = "${looks.int("iconSize")} dp",
                 readout = { sizeName(iconChoice, it) },
-                note = if (icons) sizeHint else null,
+                note = null,
             ) { i ->
                 iconIdx = i
                 redraw()
@@ -418,7 +444,8 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
         val labelsToggle =
             sheetToggle(
                 title = getString(labelsChoice.title),
-                checked = labelsOn,
+                checked = labelsVisible(),
+                enabled = !listStyle,
             ) { on ->
                 labelsOn = on
                 rebuildLabelSizeRow()
@@ -443,7 +470,7 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
                 ) { i, valView ->
                     set(range.first + i)
                     valView.text = (range.first + i).toString()
-                    preview.invalidate()
+                    redraw()
                 }
             }
             landSlot.addView(
@@ -461,7 +488,7 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
                         ) { on ->
                             landAuto = on
                             rebuildLand()
-                            preview.invalidate()
+                            redraw()
                         },
                         gridSlider(R.string.set_drawerCols, DRAWER_LAND_COLS, land.first) { land = it to land.second },
                         gridSlider(R.string.set_drawerRows, DRAWER_LAND_ROWS, land.second) { land = land.first to it },
@@ -491,7 +518,7 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
                             else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
                     }
                     rebuildTabs()
-                    preview.invalidate()
+                    redraw()
                 },
                 FrameLayout.LayoutParams(-1, -2),
             )
@@ -507,6 +534,7 @@ fun SettingsActivity.drawerGridIconsRow(icons: Boolean): View {
                 }
                 if (icons) {
                     addView(sheetPanel(listOf(iconSlider, labelsToggle, labelSizeSlot, labelColorSlot)), gap(10f))
+                    addView(sizeHint, gap(6f))
                 } else {
                     addView(tabsHolder, gap(14f))
                     addView(deck, gap(10f))

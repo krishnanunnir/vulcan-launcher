@@ -717,14 +717,14 @@ private fun stripHtmlTags(s: String): String {
 }
 
 private fun decodeHtmlEntities(s: String): String =
-    s.replace("&amp;", "&")
-        .replace("&lt;", "<")
+    s.replace("&lt;", "<")
         .replace("&gt;", ">")
         .replace("&quot;", "\"")
         .replace("&#39;", "'")
         .replace("&apos;", "'")
         .replace("&#x27;", "'")
         .replace("&nbsp;", " ")
+        .replace("&amp;", "&")
 
 /**
  * Parses a standard Chrome / Firefox / Netscape exported `bookmarks.html` file cleanly without external dependencies.

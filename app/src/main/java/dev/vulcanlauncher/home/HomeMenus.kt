@@ -6,6 +6,9 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.os.Process
@@ -66,6 +69,52 @@ import java.io.File
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
+/** Background loader for menu/shortcut/activity icons, so opening a menu never inflates drawables on the UI thread. */
+private val menuIconLoader =
+    java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "vulcan-menu-icons").apply { isDaemon = true }
+    }
+
+/** Shortcut drawable constant states, bounded as the drawer's faces are; shared across popup opens. */
+private val shortcutIconStates = java.util.concurrent.ConcurrentHashMap<String, Drawable.ConstantState>()
+
+private fun putShortcutIconState(key: String, d: Drawable) {
+    if (shortcutIconStates.size >= 128) shortcutIconStates.clear()
+    d.constantState?.let { shortcutIconStates[key] = it }
+}
+
+/** A Drawable slot that starts blank and receives its icon from [menuIconLoader] without changing menu layout. */
+private class AsyncIconDrawable : Drawable() {
+    @Volatile private var inner: Drawable? = null
+
+    fun set(d: Drawable) {
+        inner = d
+        d.setBounds(bounds)
+        invalidateSelf()
+    }
+
+    override fun draw(canvas: Canvas) {
+        inner?.let {
+            it.setBounds(bounds)
+            it.draw(canvas)
+        }
+    }
+
+    override fun getIntrinsicWidth() = inner?.intrinsicWidth ?: -1
+
+    override fun getIntrinsicHeight() = inner?.intrinsicHeight ?: -1
+
+    override fun setAlpha(alpha: Int) {
+        inner?.alpha = alpha
+    }
+
+    override fun setColorFilter(colorFilter: ColorFilter?) {
+        inner?.colorFilter = colorFilter
+    }
+
+    @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
 /** The long-press menu, the home overview and menu, and the actions a gesture or a menu row can run. */
 class HomeMenus(private val a: MainActivity) {
     // ---- Long-press menu ----
@@ -87,13 +136,13 @@ class HomeMenus(private val a: MainActivity) {
             summary: String? = null,
             long: ((View) -> Unit)? = null,
             click: () -> Unit,
-        ) {
+        ): View {
             // As Nova: a draggable row (a shortcut) shows a grip at its end.
             val grip =
                 if (long != null && summary == null)
                     ImageView(a).apply { setImageDrawable(a.symbol("drag", a.m3.onSurfaceVariant, 20f)) }
                 else null
-            rows +=
+            val view =
                 a.listItem(icon, text, summary, trailing = grip, dense = true, summaryLines = 2) {
                         closeMenu()
                         click()
@@ -106,6 +155,8 @@ class HomeMenus(private val a: MainActivity) {
                                 if (a.drag.dragSource !== v) closeMenu()
                             }
                     }
+            rows += view
+            return view
         }
         fun tile(sym: String, title: String, onLong: (() -> Unit)? = null, click: () -> Unit) {
             tiles += PopupTile(sym, title, click, onLong)
@@ -135,12 +186,27 @@ class HomeMenus(private val a: MainActivity) {
             app ?: shortcut?.let { s -> a.repo.apps.values.firstOrNull { it.pkg == s.pkg && it.serial == s.user } }
         if (shortcutApp != null && a.looks.on("popupShortcuts"))
             a.repo.shortcutsFor(shortcutApp).forEach { s ->
+                val key = "${s.`package`}/${s.id}/${s.userHandle?.hashCode() ?: 0}"
+                val cached = shortcutIconStates[key]?.newDrawable(a.resources)
+                val icon: Drawable = cached ?: AsyncIconDrawable()
                 row(
-                    a.repo.shortcutIcon(s),
+                    icon,
                     s.shortLabel?.toString() ?: "",
                     long = if (a.locked) null else { v -> a.drag.startDrag(v, s) },
                 ) {
                     a.startShortcut(s.`package`, s.id, s.userHandle, anchor)
+                }
+                if (cached == null) {
+                    val holder = icon as AsyncIconDrawable
+                    menuIconLoader.execute {
+                        val loaded = runCatching { a.repo.shortcutIcon(s) }.getOrNull()
+                        if (loaded != null) {
+                            putShortcutIconState(key, loaded)
+                            a.runOnUiThread {
+                                if (!a.isDestroyed) holder.set(loaded.constantState?.newDrawable(a.resources) ?: loaded)
+                            }
+                        }
+                    }
                 }
             }
         if (owner != null && a.looks.on("popupNotifications")) {
@@ -158,7 +224,15 @@ class HomeMenus(private val a: MainActivity) {
                         body.toString(),
                         long = { BadgeService.instance?.cancelNotification(n.key) },
                     ) {
-                        runCatching { n.notification.contentIntent?.sendAllowed() }
+                        n.notification.contentIntent?.let { ci ->
+                            runCatching { ci.sendAllowed() }
+                                .onSuccess {
+                                    a.leftForApp()
+                                    if (a.drawerOrNull?.visible == true && a.looks.on("closeAfterLaunch"))
+                                        a.drawerOrNull?.hide(animate = false)
+                                    if (a.overlays.panel?.kind == OverlayKind.FOLDER) a.closeOverlay(animate = false)
+                                }
+                        }
                     }
                 }
         }
@@ -197,14 +271,17 @@ class HomeMenus(private val a: MainActivity) {
                     tile("resize", a.getString(R.string.resize)) { a.widgetFlow.resizeWidget(item) }
                 // A widget's own settings change what it shows, not where it is, so a locked layout keeps them.
                 val widget = if (item.isWidget) a.awm.getAppWidgetInfo(a.widgetFlow.shownWidget(item)) else null
-                val reconfigurable =
-                    widget?.configure != null &&
-                        (android.os.Build.VERSION.SDK_INT < 28 ||
-                            widget.widgetFeatures and
-                                android.appwidget.AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0)
-                if (reconfigurable)
+                if (widget.isReconfigurable())
                     tile("settings", a.getString(R.string.settings)) {
-                        if (!a.handOffs.launchWidgetSetup(a, a.host, a.widgetFlow.shownWidget(item), REQ_RECONFIG))
+                        if (
+                            !a.handOffs.launchWidgetSetup(
+                                a,
+                                a.host,
+                                a.widgetFlow.shownWidget(item),
+                                REQ_RECONFIG,
+                                profile = widget?.profile,
+                            )
+                        )
                             a.toast(R.string.cant_open, widget!!.loadLabel(a.packageManager))
                     }
                 if (!locked && item.isWidget && item.children.isNotEmpty() && a.widgetFlow.shownWidget(item) != -1)
@@ -214,8 +291,7 @@ class HomeMenus(private val a: MainActivity) {
                     // Below Android 12 there's no way to recolour another app's widget.
                     // shortcut: Android 17 refuses a launcher's widget colours ("no resources were overlaid"), so
                     // Color is left off there; open it to 37 once a recoloured widget changes on it.
-                    if (android.os.Build.VERSION.SDK_INT in 31..36)
-                        tile("palette", a.getString(R.string.menu_color)) { a.tintWidget(item) }
+                    if (supportsWidgetColors()) tile("palette", a.getString(R.string.menu_color)) { a.tintWidget(item) }
                 }
                 // Only where it shows: overlap on, and another item sharing its cells.
                 if (!locked && item.isBlock && a.looks.on("widgetOverlap"))
@@ -289,9 +365,16 @@ class HomeMenus(private val a: MainActivity) {
                 ?.let { page ->
                     tile("download", a.getString(R.string.tile_store)) { startAny(page) }
                 }
-            if (app != null && !a.locked && shown("widgets") && a.widgetFlow.hasWidgets(app))
+            if (app != null && shown("widgets") && a.widgetFlow.hasWidgets(app))
                 tile("widgets", a.getString(R.string.widgets)) {
-                    a.widgetFlow.pickWidget(app.pkg, user = app.info.user)
+                    val open = {
+                        a.drawerOrNull?.let { d ->
+                            d.closeOnStop = true
+                            if (d.visible) d.hide(animate = false)
+                        }
+                        a.widgetFlow.pickWidget(app.pkg, user = app.info.user)
+                    }
+                    if (a.locked) a.layoutLock.ask(open) else open()
                 }
             if (app != null && shown("saveApk")) tile("archive", a.getString(R.string.save_apk)) { saveApk(app) }
             if (app != null && shown("uninstall") && !isSystemApp(app))
@@ -405,6 +488,9 @@ class HomeMenus(private val a: MainActivity) {
             card.setFadingEdgeLength((24 * a.dp).toInt())
         }
         val up = y >= anchor.bottom
+        // When menuY falls back to overlapping a tall/full-height anchor, hide the arrow so it never floats over the
+        // card (#100).
+        val overlapsAnchor = y < anchor.bottom && y + h > anchor.top
         // As Nova: an arrow joins the menu to its anchor, in the menu's own glass (or housing) with its hairline edge.
         // Its base overlaps the panel by the edge's width, covering the edge there so the two read as one shape.
         // ponytail: on Samsung's blur the arrow is the glass tint without the blur behind it; close, not identical.
@@ -450,6 +536,7 @@ class HomeMenus(private val a: MainActivity) {
                 .apply {
                     elevation = card.elevation
                     outlineProvider = null
+                    if (overlapsAnchor) visibility = View.GONE
                 }
         val shade =
             FrameLayout(a).apply {
@@ -491,8 +578,10 @@ class HomeMenus(private val a: MainActivity) {
         // As Nova: the panel reveals out of the anchor, then its contents fade in.
         // ponytail: a circular reveal; Launcher3 reveals a growing rounded rectangle.
         card.visibility = View.INVISIBLE
-        arrow.alpha = 0f
-        arrow.animate().alpha(1f).setDuration(100).start()
+        if (!overlapsAnchor) {
+            arrow.alpha = 0f
+            arrow.animate().alpha(1f).setDuration(100).start()
+        }
         for (i in 0 until content.childCount) content.getChildAt(i).apply {
             alpha = 0f
             animate().alpha(1f).setStartDelay(90).setDuration(150).start()
@@ -502,8 +591,8 @@ class HomeMenus(private val a: MainActivity) {
             card.visibility = View.VISIBLE
             android.view.ViewAnimationUtils.createCircularReveal(
                     card,
-                    ax - x + aw / 2,
-                    if (up) 0 else card.height,
+                    if (overlapsAnchor) card.width / 2 else ax - x + aw / 2,
+                    if (overlapsAnchor) card.height / 2 else if (up) 0 else card.height,
                     0f,
                     hypot(card.width.toFloat(), card.height.toFloat()),
                 )
@@ -691,7 +780,7 @@ class HomeMenus(private val a: MainActivity) {
         val (pkg, serial, name) = payload.split(" ", limit = 3).takeIf { it.size == 3 } ?: return
         if (end == HandOffEnd.FAILED) return a.toast(R.string.apk_not_saved, name)
         if (uri == null) return
-        val user = a.repo.userOf(serial.toLongOrNull() ?: 0L)
+        val user = a.repo.userOfOrNull(serial.toLongOrNull() ?: 0L) ?: return a.toast(R.string.apk_not_saved, name)
         val resolver = a.contentResolver
         Thread {
             val ok = runCatching {
@@ -942,17 +1031,30 @@ class HomeMenus(private val a: MainActivity) {
                             a.toast(R.string.shortcut_requires_home)
                             return@setItems
                         }
+                        val pm = a.packageManager
                         val list =
-                            a.packageManager
-                                .queryIntentActivities(Intent(Intent.ACTION_CREATE_SHORTCUT), 0)
-                                .sortedWith(compareBy(labelOrder()) { it.loadLabel(a.packageManager).toString() })
+                            pm.queryIntentActivities(Intent(Intent.ACTION_CREATE_SHORTCUT), 0)
+                                .filter { it.activityInfo.packageName != a.packageName }
+                                .sortedWith(compareBy(labelOrder()) { it.loadLabel(pm).toString() })
                         // Each with its app's icon and name: shortcut names alone ("Contact", "Direct dial") don't say
-                        // whose they are.
+                        // whose they are. Icons inflate off the UI thread into the shown rows.
+                        val rows: List<Pair<Drawable?, CharSequence>> = list.map { info ->
+                            val slot = AsyncIconDrawable()
+                            menuIconLoader.execute {
+                                val loaded = runCatching { info.loadIcon(pm) }.getOrNull()
+                                if (loaded != null)
+                                    a.runOnUiThread {
+                                        if (!a.isDestroyed)
+                                            slot.set(loaded.constantState?.newDrawable(a.resources) ?: loaded)
+                                    }
+                            }
+                            (slot as Drawable) to info.loadLabel(pm)
+                        }
                         a.pickList(
                             a.getString(R.string.app_shortcut),
-                            list.map { it.loadIcon(a.packageManager) to it.loadLabel(a.packageManager) },
+                            rows,
                             appIcon = true,
-                            summaries = list.map { it.activityInfo.applicationInfo.loadLabel(a.packageManager) },
+                            summaries = list.map { it.activityInfo.applicationInfo.loadLabel(pm) },
                         ) { i ->
                             a.widgetFlow.createShortcut(list[i].activityInfo)
                         }
@@ -986,24 +1088,40 @@ class HomeMenus(private val a: MainActivity) {
                             // (Settings'
                             // homepage ones) can't inflate without loading its code into ours, which we won't; they get
                             // a blank slot.
-                            val res = runCatching { a.packageManager.getResourcesForApplication(app.pkg) }.getOrNull()
-                            val icons = named.map { (a, _) ->
-                                if (a.icon == 0 || a.icon == a.applicationInfo.icon || res == null) null
-                                else
-                                    runCatching {
-                                        res.getDrawable(
-                                            a.icon,
-                                            res.newTheme().apply {
-                                                applyStyle(a.applicationInfo.theme, true)
-                                                applyStyle(a.themeResource, true)
-                                            },
-                                        )
-                                    }
-                                        .getOrNull()
+                            val pm = a.packageManager
+                            val res = runCatching { pm.getResourcesForApplication(app.pkg) }.getOrNull()
+                            val hasOwn = named.map { (act, _) ->
+                                act.icon != 0 && act.icon != act.applicationInfo.icon && res != null
                             }
                             // An empty slot keeps the names lined up; no slot at all when no row has an icon.
-                            val anyIcon = icons.any { it != null }
-                            val rows = named.mapIndexed { i, (_, name) ->
+                            val anyIcon = hasOwn.any { it }
+                            val icons = named.mapIndexed { i, (act, _) ->
+                                if (!hasOwn[i] || res == null) null
+                                else {
+                                    val slot = AsyncIconDrawable()
+                                    menuIconLoader.execute {
+                                        val loaded = runCatching {
+                                            res.getDrawable(
+                                                act.icon,
+                                                res.newTheme().apply {
+                                                    applyStyle(act.applicationInfo.theme, true)
+                                                    applyStyle(act.themeResource, true)
+                                                },
+                                            )
+                                        }
+                                            .getOrNull()
+                                        if (loaded != null)
+                                            a.runOnUiThread {
+                                                if (!a.isDestroyed)
+                                                    slot.set(
+                                                        loaded.constantState?.newDrawable(a.resources) ?: loaded,
+                                                    )
+                                            }
+                                    }
+                                    slot as Drawable
+                                }
+                            }
+                            val rows: List<Pair<Drawable?, CharSequence>> = named.mapIndexed { i, (_, name) ->
                                 (icons[i] ?: if (anyIcon) android.graphics.drawable.ColorDrawable(0) else null) to name
                             }
                             a.pickList(
@@ -1061,7 +1179,9 @@ class HomeMenus(private val a: MainActivity) {
                 a.repo.app(action.removePrefix("app:"))?.let { a.launch(it, null) }
                     ?: a.toast(R.string.app_not_installed)
             action.startsWith("shortcut:") ->
-                shortcutAction(action)?.let { (p, id, u) -> a.startShortcut(p, id, a.repo.userOf(u), null) }
+                shortcutAction(action)?.let { (p, id, u) ->
+                    a.repo.userOfOrNull(u)?.let { user -> a.startShortcut(p, id, user, null) }
+                }
             action.startsWith(LEGACY_INTENT) -> a.startLegacyShortcut(action)
             action.startsWith(URI_ACTION) -> a.startIntentUri(action)
             action.startsWith("url:") ->
@@ -1072,6 +1192,10 @@ class HomeMenus(private val a: MainActivity) {
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                         )
                     }
+                        .onSuccess {
+                            if (a.looks.on("closeAfterLaunch")) a.drawerOrNull?.hide(animate = false)
+                            a.leftForApp()
+                        }
                         .onFailure { a.toast(R.string.no_app_handles) }
                 }
             else ->
@@ -1081,7 +1205,7 @@ class HomeMenus(private val a: MainActivity) {
                         if (a.repo.spaces.privateUser == null) a.toast(R.string.private_not_set_up)
                         else a.drawer.showPrivate()
                     "now" -> if (a.looks.on("nowPage")) a.showNow()
-                    "search" -> a.drawer.show(true)
+                    "search" -> a.drawer.show(keyboard = true, searchOnly = a.drawer.searchBarOff)
                     "notifications" ->
                         statusBar("expandNotificationsPanel", AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
                     "quicksettings" ->
@@ -1102,7 +1226,13 @@ class HomeMenus(private val a: MainActivity) {
                     "settings" -> a.showSettings()
                     "homemenu" ->
                         homeMenu(Rect(a.root.width / 2, a.root.height / 2, a.root.width / 2, a.root.height / 2))
-                    "widgets" -> a.widgetFlow.pickWidget()
+                    "widgets" -> {
+                        a.drawerOrNull?.let { d ->
+                            d.closeOnStop = true
+                            if (d.visible) d.hide(animate = false)
+                        }
+                        a.widgetFlow.pickWidget()
+                    }
                     "wallpaper" -> runCatching {
                             a.startActivity(
                                 Intent.createChooser(

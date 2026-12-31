@@ -105,6 +105,7 @@ class EntryActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashLog.install(applicationContext)
         // Brought back (a rotation while a file copies): the first one finishes the job.
         if (savedInstanceState != null) return finish()
         when (intent.action) {
