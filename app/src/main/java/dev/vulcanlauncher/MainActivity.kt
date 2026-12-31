@@ -251,7 +251,9 @@ class MainActivity : VulcanActivity() {
                     10L,
                     java.util.concurrent.TimeUnit.SECONDS,
                     java.util.concurrent.LinkedBlockingQueue(),
-                ) { r -> Thread(r, "vulcan-listen").apply { isDaemon = true } }
+                ) { r ->
+                    Thread(r, "vulcan-listen").apply { isDaemon = true }
+                }
                 .apply { allowCoreThreadTimeOut(true) }
         private val wallpaperThread = android.os.HandlerThread("vulcan-wallpaper").apply { start() }
         private val wallpaperWorker = android.os.Handler(wallpaperThread.looper)
@@ -1861,7 +1863,11 @@ class MainActivity : VulcanActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
+        // Preserve CATEGORY_HOME once this activity owns the home task: EntryActivity and action shortcuts deliver
+        // non-HOME intents here, and dropping CATEGORY_HOME would make handOffToHome() kill and restart home.
+        if (this.intent?.hasCategory(Intent.CATEGORY_HOME) != true || intent.hasCategory(Intent.CATEGORY_HOME)) {
+            setIntent(intent)
+        }
         if (!viewsReady) {
             takeCloseContract(intent)
             return // handed off to home in onCreate; Android 11 still delivers that home intent here

@@ -120,9 +120,10 @@ class Spaces(private val um: UserManager, private val launcherApps: LauncherApps
     // ponytail: kept in memory only, so after a restart the first press of the work switch learns it again.
     private val refused = HashSet<UserHandle>()
 
-    private fun classify(u: UserHandle, samsung: Boolean, typedApi: Boolean): Profile {
+    private fun classify(u: UserHandle, samsung: Boolean): Profile {
+        val typedApi = Build.VERSION.SDK_INT >= 35
         val type =
-            if (typedApi)
+            if (Build.VERSION.SDK_INT >= 35)
                 runCatching { launcherApps.getLauncherUserInfo(u)?.userType }
                     .onFailure { android.util.Log.w("Vulcan", "profile type", it) }
                     .getOrNull()
@@ -144,11 +145,10 @@ class Spaces(private val um: UserManager, private val launcherApps: LauncherApps
     /** Reads every profile's kind and state; [AppRepo.loadApps] calls it, so both are as of the app list on screen. */
     fun load(profiles: List<UserHandle>) {
         val samsung = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
-        val typedApi = Build.VERSION.SDK_INT >= 35
         // Drop stale entries when a profile is removed so recreated work profiles are never stuck as CLONE.
         refused.retainAll(profiles.toSet())
         // hashCode is the user id: UserHandle has no public getter for it.
-        kinds = profiles.associateWith { u -> classify(u, samsung, typedApi) }
+        kinds = profiles.associateWith { u -> classify(u, samsung) }
         states = profiles.associateWith(::stateNow)
         privateEntryHidden =
             Build.VERSION.SDK_INT >= 36 &&
@@ -167,8 +167,7 @@ class Spaces(private val um: UserManager, private val launcherApps: LauncherApps
     /** Asked of Android now, for a profile [load] may not have seen. */
     fun stateNow(u: UserHandle) = spaceState(um.isQuietModeEnabled(u), um.isUserUnlocked(u))
 
-    fun kind(u: UserHandle): Profile =
-        kinds[u] ?: classify(u, Build.MANUFACTURER.equals("samsung", ignoreCase = true), Build.VERSION.SDK_INT >= 35)
+    fun kind(u: UserHandle): Profile = kinds[u] ?: classify(u, Build.MANUFACTURER.equals("samsung", ignoreCase = true))
 
     fun state(u: UserHandle) = states[u] ?: SpaceState.ON
 

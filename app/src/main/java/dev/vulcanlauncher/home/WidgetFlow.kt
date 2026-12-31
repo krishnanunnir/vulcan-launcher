@@ -337,7 +337,7 @@ class WidgetFlow(private val a: MainActivity) {
             reportSize(hv, d) // the room inside changed, and the layout listener only sees the frame's size
         }
         // Android 17 refuses a launcher's widget colours (see HomeMenus' Color).
-        if (!supportsWidgetColors() || (tints[id] ?: "") == tint) return
+        if (Build.VERSION.SDK_INT < 31 || !supportsWidgetColors() || (tints[id] ?: "") == tint) return
         val seed = runCatching { Color.parseColor(tint) }.getOrNull()
         // Android writes the colours as a small overlay file, and only from the main thread.
         val policy = android.os.StrictMode.allowThreadDiskWrites()
@@ -1779,9 +1779,9 @@ fun initialWidgetSizeDp(
  * Shared widget-reconfiguration rule across home, search bar and Now menus (#244): has a configure activity, and on API
  * 28+ declares [AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE].
  */
-internal fun AppWidgetProviderInfo?.isReconfigurable(sdkInt: Int = Build.VERSION.SDK_INT): Boolean =
+internal fun AppWidgetProviderInfo?.isReconfigurable(): Boolean =
     this?.configure != null &&
-        (sdkInt < 28 || widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0)
+        (Build.VERSION.SDK_INT < 28 || widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0)
 
 /**
  * Shared widget-colour support rule (#244): Android 12–16 support `AppWidgetHostView.setColorResources`; Android 17
