@@ -54,7 +54,7 @@
     <string name="search_buttons">Botões</string>
     <string name="search_buttons_info">Até dois, no final, na ordem em que você tocar</string>
     <string name="search_tab_place">Posição &amp; forma</string>
-    <string name="search_tab_inside">Logotipo &amp; botões</string>
+    <string name="search_tab_inside">Logo &amp; botões</string>
     <string name="searchStyle_rect">Retângulo</string>
     <string name="searchStyle_rounded">Arredondado</string>
     <string name="searchStyle_pill">Pílula</string>
@@ -108,7 +108,7 @@
     <string name="set_dockColor">Cor de fundo</string>
     <string name="set_dockAlpha">Opacidade do fundo</string>
     <string name="set_dockBehindNav">Desenhar atrás da barra de navegação</string>
-    <string name="set_swipeIndicator">Seta de deslizar para cima acima do dock</string>
+    <string name="set_swipeIndicator">Seta de deslizar para cima acima da dock</string>
     <string name="set_dockShadow">Sombra de fundo</string>
     <string name="set_dockOverlay">Exibir como sobreposição</string>
     <string name="set_dockOverlay_info">A grade da tela inicial continua atrás da dock</string>
@@ -1233,7 +1233,7 @@
     <string name="status_bar_shadow_light">Exibida com sombra · Ícones claros</string>
     <string name="status_bar_shadow_dark">Exibida com sombra · Ícones escuros</string>
     <string name="sheet_dock_icons">Ícones &amp; espaçamento</string>
-    <string name="dock_off_unused">Não usado enquanto o dock estiver desativado</string>
+    <string name="dock_off_unused">Não usado enquanto a dock estiver desativada</string>
     <plurals name="dock_icons_summary">
         <item quantity="one">%1$d ícone · %2$d dp</item>
         <item quantity="other">%1$d ícones · %2$d dp</item>
@@ -1292,8 +1292,8 @@
     </plurals>
     <string name="folder_cols_auto_info">Se auto ajusta ao conteúdo</string>
     <plurals name="folder_cols_fixed_info">
-        <item quantity="one">Fixo %1$d Coluna na largura</item>
-        <item quantity="other">Fixo %1$d Colunas na largura</item>
+        <item quantity="one">%1$d coluna fixa na pasta</item>
+        <item quantity="other">%1$d colunas fixas na pasta</item>
     </plurals>
     <string name="folder_rows_auto_info">Auto exibe tudo sem rolar</string>
     <plurals name="folder_rows_fixed_info">
@@ -1436,9 +1436,9 @@
 
     <!-- Custom Intent URI actions (#295) -->
     <string name="intent_uri_item">URI de intent personalizado…</string>
-    <string name="intent_uri_info">Para um app sem ícone próprio: cola o URI de intent</string>
+    <string name="intent_uri_info">Para um app sem ícone próprio: cole o URI de intent</string>
     <string name="intent_uri_hint">intent://…#Intent;…;end</string>
-    <string name="intent_uri_invalid">Insira um URI de intenção válido, como intent:#Intent;component=com.example/.Main;end</string>
+    <string name="intent_uri_invalid">Insira um URI de Intent válido, como intent:#Intent;component=com.example/.Main;end</string>
     <string name="action_open_intent">Abrir %1$s</string>
 
     <!-- v0.36.2 Nova parity settings: folders, dock & drawer tabs -->
@@ -1456,11 +1456,11 @@
     <string name="dockAfterLaunch_stay">Manter como está</string>
     <string name="dockAfterLaunch_first">Primeira página</string>
     <string name="dockAfterLaunch_close">Fechar dock</string>
-    <string name="dockAfterLaunch_stay_info">A dock continua na página em que você saiu, visível ou oculta como estava</string>
+    <string name="dockAfterLaunch_stay_info">A dock continua na página em que você saiu, visível ou oculto como estava</string>
     <string name="dockAfterLaunch_first_info">Ao voltar à tela inicial, a dock volta para a página padrão</string>
     <string name="dockAfterLaunch_close_info">A dock se oculta assim que um aplicativo abre; o gesto Alternar dock exibe novamente</string>
     <string name="dockAfterLaunch_first_one_page">A primeira página precisa de uma dock com mais de uma página</string>
-    <string name="dockAfterLaunch_needs_toggle">Fechar dock exige um gesto configurado para Alternar dock, senão o dock ficaria oculto</string>
+    <string name="dockAfterLaunch_needs_toggle">Fechar dock exige um gesto configurado para Alternar dock, senão a dock ficaria oculta</string>
     <string name="dock_infinite_single_page">Adicionar uma segunda página da dock para rolagem contínua</string>
     <string name="tab_bar_equal">Igual</string>
     <string name="tab_bar_underline">Sublinhado</string>
